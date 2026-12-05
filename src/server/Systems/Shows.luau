@@ -126,7 +126,7 @@ local function relayout(owner: Player)
 	changed(owner)
 end
 
-local function tick()
+local function advanceAll()
 	local t = now()
 	for owner, state in cinemas do
 		local events = Showtimes.advance(state, PARAMS, t)
@@ -182,6 +182,7 @@ function Shows.arrived(owner: Player, guestId: number): boolean
 	if state == nil or not Showtimes.arrive(state, guestId) then
 		return false
 	end
+	publish(owner, state) -- the seat has no ticket holder now: maybe not SOLD OUT any more
 	changed(owner)
 	return true
 end
@@ -253,7 +254,7 @@ function Shows.skipForTesting(owner: Player, seconds: number?)
 	end
 	state.openedAt -= math.clamp(skip :: number, 0, 10 * PARAMS.cycleSeconds)
 	publish(owner, state)
-	tick()
+	advanceAll()
 end
 
 -- Runs `callback(owner)` after guests sit or leave, trash appears or goes,
@@ -279,7 +280,7 @@ function Shows.start()
 			return
 		end
 		accumulated = 0
-		tick()
+		advanceAll()
 	end)
 end
 

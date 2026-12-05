@@ -443,4 +443,137 @@ return function(t: TestKit.Kit)
 			expect(Showtimes.advance(state, PARAMS, 37.5).left).toEqual({ 1 })
 		end)
 	end)
+
+	describe("random play", function()
+		-- Every ticket points at a seat that knows its guest, every seat's
+		-- guests hold tickets for it, nobody sits on trash, and SOLD OUT
+		-- means every seat has a ticket holder.
+		local function check(state: State): string?
+			local listed = 0
+			for _, id in state.order do
+				listed += 1
+				local seat = state.seats[id]
+				if seat == nil then
+					return `seat {id} is listed but missing`
+				end
+				local viewer, holder = seat.viewer, seat.holder
+				if viewer ~= nil then
+					local ticket = state.tickets[viewer]
+					if ticket == nil or ticket.seat ~= id or ticket.status ~= "Seated" then
+						return `seat {id}: viewer {viewer} has no Seated ticket for it`
+					end
+					if seat.trash then
+						return `seat {id}: someone sits on trash`
+					end
+				end
+				if holder ~= nil then
+					local ticket = state.tickets[holder]
+					if ticket == nil or ticket.seat ~= id or ticket.status == "Seated" then
+						return `seat {id}: holder {holder} has no waiting ticket for it`
+					end
+					if holder == viewer then
+						return `seat {id}: the same guest holds it and sits on it`
+					end
+				end
+			end
+			local count = 0
+			for _ in state.seats do
+				count += 1
+			end
+			if count ~= listed then
+				return "seats and order disagree"
+			end
+			for guest, ticket in state.tickets do
+				local seat = state.seats[ticket.seat]
+				if seat == nil then
+					return `guest {guest} has a ticket for a missing seat`
+				end
+				local here = if ticket.status == "Seated" then seat.viewer else seat.holder
+				if here ~= guest then
+					return `guest {guest}'s seat {ticket.seat} does not know them ({ticket.status})`
+				end
+			end
+			local free = false
+			for _, id in state.order do
+				if state.seats[id].holder == nil then
+					free = true
+				end
+			end
+			local soldOut = Showtimes.soldOut(state)
+			if (soldOut == nil) ~= free then
+				return `soldOut is {soldOut} with a free seat: {free}`
+			end
+			return nil
+		end
+
+		it("keeps tickets and seats in step through 3000 random steps", function()
+			local seed = 12345
+			local function roll(count: number): number -- 1..count, a fixed sequence (Lune has no Random)
+				seed = (seed * 1103515245 + 12345) % 2147483648
+				return seed % count + 1
+			end
+			local state = Showtimes.new(0)
+			local t = 0
+			local nextGuest = 1
+			local nextSeat = 1
+			local layout: { Showtimes.SeatInfo } = {}
+			for _ = 1, 6 do
+				table.insert(layout, { id = `s{nextSeat}`, screen = 10 })
+				nextSeat += 1
+			end
+			Showtimes.setLayout(state, PARAMS, layout, { 10, 20 }, t)
+			local served = 0
+			for step = 1, 3000 do
+				t += roll(40) / 10
+				local action = roll(7)
+				if action == 1 then
+					if Showtimes.book(state, PARAMS, nextGuest, t) then
+						nextGuest += 1
+					end
+				elseif action == 2 then
+					-- The snack line: its oldest guest gets popcorn.
+					for guest = 1, nextGuest - 1 do
+						local ticket = Showtimes.ticketOf(state, guest)
+						if ticket and ticket.status == "Snack" then
+							Showtimes.toSeat(state, PARAMS, guest, t)
+							served += 1
+							break
+						end
+					end
+				elseif action == 3 then
+					Showtimes.arrive(state, roll(nextGuest))
+				elseif action == 4 then
+					local trash: { string } = {}
+					for _, id in state.order do
+						if state.seats[id].trash then
+							table.insert(trash, id)
+						end
+					end
+					if #trash > 0 then
+						Showtimes.clean(state, trash[roll(#trash)])
+					end
+				elseif action == 5 and roll(5) == 1 then
+					-- The player builds: a seat goes, a seat comes, or a seat changes screen.
+					local change = roll(3)
+					if change == 1 and #layout > 1 then
+						table.remove(layout, roll(#layout))
+					elseif change == 2 and #layout < 10 then
+						table.insert(layout, roll(#layout + 1), { id = `s{nextSeat}`, screen = 10 })
+						nextSeat += 1
+					elseif #layout > 0 then
+						local info = layout[roll(#layout)]
+						info.screen = if info.screen == 10 then 20 else 10
+					end
+					Showtimes.setLayout(state, PARAMS, layout, { 10, 20 }, t)
+				else
+					Showtimes.advance(state, PARAMS, t)
+				end
+				local problem = check(state)
+				if problem then
+					error(`step {step} (action {action}, t {t}): {problem}`)
+				end
+			end
+			expect(served > 100).toBe(true) -- the play really went through shows
+		end)
+	end)
 end
