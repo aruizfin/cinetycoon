@@ -82,8 +82,8 @@ effect, so nobody sees a sale that did not happen.
 | Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Not started |
 | Cleaning trash between showings | [MVP] | Not started |
 | Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); not started |
-| Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); not started |
-| Starter cinema for new players, rearranged freely | [MVP] | Not started (today's fixed greybox layout becomes it) |
+| Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); in code (FOR SALE signs, prices $500 x 1.5 per tile, saved; D-019) |
+| Starter cinema for new players, rearranged freely | [MVP] | Started: the greybox layout now fits the 2 x 2 start tiles (10 seats); rearranging comes with build mode |
 | Guests find their way through your layout (pathfinding) | [MVP] | Not started |
 | 3 staff types: cashier, snack worker, cleaner | [MVP] | Not started |
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | Not started |

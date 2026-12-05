@@ -10,6 +10,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ## [Unreleased]
 
 ### Added
+- Land you can expand (D-016): your cinema starts on 2 x 2 land tiles of a 4 x 4 plot. Hold E at a FOR SALE sign next to your land to buy that tile with cash. Each tile costs more than the last ($500, $750, $1,125 and so on). Bought land is saved.
 - Every sale now feels like a sale (D-018): your character hands over the ticket and it flies to the guest; popcorn pops out of the machine while you hold E and a bucket slides to the guest, who carries it to their seat; "+$5" floats up; a Legendary sale bursts gold coins and the guest cheers.
 - Guests who give up on their snack show a grumpy face.
 - Each player gets their own cinema plot on a 6-player server, with their name on the sign (6 greybox plots until the real map exists).
@@ -20,6 +21,8 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guide for builders: docs/04-BUILDING-A-PLOT.md.
 
 ### Changed
+- The starter cinema is compact so it fits on the start tiles: 10 seats (was 20), the ticket and snack lines snake in two lanes, and the plot sign faces the street. Build mode will let players add more seats.
+- Save format v2 (D-019): saves now hold the land you bought. Old saves upgrade automatically.
 - Serving popcorn is now a short hold (half a second) instead of a tap.
 - Game Vision v0.7: you build your own cinema (counters, seats, screens, walls, decor) on a plot you expand by buying land, like Restaurant Tycoon 3 (D-016). MVP build scope proposed (D-017). MVP estimate now about 100 to 155 team hours.
 - Service animations and effects for every sale are now part of the MVP (D-018).

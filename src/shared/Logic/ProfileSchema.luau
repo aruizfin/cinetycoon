@@ -9,12 +9,13 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 1
+ProfileSchema.CURRENT_VERSION = 2
 
 export type Profile = {
 	version: number,
 	cash: number,
 	upgrades: { [string]: number }, -- upgrade id -> level owned
+	land: { string }, -- v2: PURCHASED land tile keys ("col,row"); start tiles are not saved (LandGrid)
 	stats: {
 		ticketsSold: number,
 		snacksSold: number,
@@ -28,6 +29,7 @@ function ProfileSchema.new(): Profile
 		version = ProfileSchema.CURRENT_VERSION,
 		cash = 0,
 		upgrades = {},
+		land = {},
 		stats = {
 			ticketsSold = 0,
 			snacksSold = 0,
@@ -36,9 +38,13 @@ function ProfileSchema.new(): Profile
 end
 
 -- MIGRATIONS[n] turns version n data into version n + 1 data.
--- Example for the future:
--- [1] = function(data) data.settings = { music = true } return data end,
-local MIGRATIONS: { [number]: (any) -> any } = {}
+local MIGRATIONS: { [number]: (any) -> any } = {
+	-- v1 -> v2 (D-016): land you can expand. Old players own only the start tiles.
+	[1] = function(data)
+		data.land = {}
+		return data
+	end,
+}
 
 -- Brings saved data up to `currentVersion` using `migrations`.
 -- Returns (true, profile) or (false, reason). Fails when the data is from a
