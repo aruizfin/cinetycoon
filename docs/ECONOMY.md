@@ -1,0 +1,212 @@
+# Economy and progression (PROPOSED)
+
+**Status: PROPOSED, 2026-12-05.** Nothing here is in the code yet. Every
+number is a first guess to test in playtests, and the simulation below shows
+why each one is where it is. When the team agrees, the numbers move into
+`src/shared/Config.luau` (section 7 lists the exact changes) and the
+DECISION lines at the end go into [DECISION_LOG.md](../DECISION_LOG.md).
+
+Simulation: [`tools/economy-sim.luau`](../tools/economy-sim.luau). Run it from
+the repo root with `lune run tools/economy-sim` (add `360` for six hours,
+`log` to list every purchase, `casual` for a player who works half the time).
+Change a number at the top of the file, run it again, and compare.
+
+Research behind the targets: [Cinema Tycoon: Lessons from Restaurant
+Tycoon](https://claude.ai/artifact/EQ671sUACTDCt2CCkXsHK2).
+
+## 1. The problem with today's numbers
+
+Today the only things to buy are three price upgrades and land. Guests arrive
+every 4 seconds no matter what you build, so building does not earn money.
+
+| Sink today | Total cost | What it does |
+| --- | --- | --- |
+| Ticket Booth (10 levels) | about $9.1k | +$2 per ticket per level |
+| Popcorn Machine (10 levels) | about $4.5k | +$1 per popcorn per level |
+| Bigger Lobby (5 levels) | about $2.7k | +3 guests in line per level |
+| 12 land tiles | about $128.7k | Room, but room earns nothing |
+
+A player earning $100 to $250 a minute by hand buys every upgrade in about an
+hour, then grinds roughly 10 more hours for land that pays nothing back. That
+breaks pillar "Your cinema" (D-016): **building has to be what makes you
+richer.** Restaurant Tycoon 3 and Retail Tycoon 2 work because more tables or
+more checkouts means more customers served.
+
+## 2. The model in one line
+
+```text
+income per minute = guests per minute x (ticket + popcorn) x rarity bonus
+guests per minute = the smallest of: seats, ticket speed, cleaning speed
+```
+
+| Link | What sets it | How you grow it | Tag |
+| --- | --- | --- | --- |
+| **Seats bring guests** | Each seat brings one guest per show cycle (75 s: the film plus getting in and out). 12 seats = 9.6 guests a minute | Place more seats; seats need room (land) and a screen (24 seats each) | [MVP] |
+| **Your hands** | Selling a ticket takes about 2 s, a popcorn 3 s (walk + hold), picking up one guest's trash 1 s. You work about 80% of each minute | Hire staff so your hands are free for the rest | [MVP] |
+| **Staff** | Cashier sells tickets, snack worker serves popcorn, cleaner picks up trash, each at a set rate per minute | Train them (levels 1 to 10) | [MVP] |
+| **Prices** | Ticket $5 + $2 a level, popcorn $3 + $1 a level (today's Config) | Ticket Booth and Popcorn Machine upgrades | [MVP] |
+| **Rarity bonus** | Common x1 at 99.5%, Legendary x15 at 0.5% = x1.07 on average | Fixed in the MVP. Rare and Epic at [Release] make it x1.32 | [MVP] |
+
+Two things fall out of this on purpose:
+
+- **Busy hands early, staff later.** At the start your hands are the limit,
+  and you feel it: 12 seats bring more guests than one person can fully
+  serve, so some leave without popcorn. The first hire frees your hands.
+- **Legendaries scale with your cinema.** Rarity is rolled per guest, so a
+  bigger cinema sees more of them: about 1 every 20 minutes at the start,
+  1 every 5 minutes with 48 seats. That matches the vision's "about 1 per
+  10 minutes" in the middle of a session, and it rewards building.
+
+## 3. Income over the first two hours
+
+From `lune run tools/economy-sim` (active player who always buys the thing
+that pays itself back fastest). "AFK" is what staff earn with you away from
+the counters, the base for offline earnings.
+
+| Minute | Income / min | AFK / min | Guests / min | Seats | Screens | Land tiles | Earned so far |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | $92 | $0 | 9.6 | 12 | 1 | 4 | $78 |
+| 5 | $154 | $0 | 9.6 | 12 | 1 | 4 | $581 |
+| 10 | $257 | $0 | 16 | 20 | 1 | 4 | $1.7k |
+| 15 | $340 | $0 | 16 | 20 | 1 | 4 | $3.2k |
+| 20 | $432 | $0 | 19 | 24 | 1 | 5 | $5.1k |
+| 30 | $586 | $301 | 19 | 24 | 1 | 5 | $10.1k |
+| 45 | $876 | $500 | 29 | 36 | 2 | 6 | $20.6k |
+| 60 | $1,238 | $762 | 38 | 48 | 2 | 8 | $36.5k |
+| 90 | $1,529 | $1,177 | 38 | 48 | 2 | 8 | $79.7k |
+| 120 | $1,987 | $1,500 | 58 | 72 | 3 | 11 | $135.6k |
+| 180 | $2,272 | $1,935 | 58 | 72 | 3 | 11 | $266.5k |
+| 240 | $2,478 | $1,935 | 71 | 92 | 4 | 14 | $411.1k |
+
+Pacing against the targets we took from Restaurant Tycoon 3 and idle tycoons:
+
+| Target | Result | OK? |
+| --- | --- | --- |
+| First purchase within 1 minute | 0:42 (Ticket Booth level 1) | Yes |
+| Something to buy every 1 to 3 minutes in the first 15 minutes | 11 purchases by 14:23 | Yes |
+| First land tile at 10 to 20 minutes | 16:26 | Yes |
+| First staff hire at 10 to 20 minutes | 14:16 (cleaner) | Yes |
+| Second screen around 30 to 45 minutes | 37:55 | Yes |
+| Income x10 within the first hour | $92 to $1,238 (x13) | Yes |
+| Never more than 10 minutes with nothing to buy in the first 2 hours | Longest wait 12 minutes (78:09 to 90:08, saving for screen 3) | Close; fine |
+| A "casual" player (works half the time) is not left far behind | 2 h: $1,723/min vs $1,987/min | Yes |
+
+**Honest limit:** after about 3 hours of active play the curve flattens
+($2.5k a minute) and by about 3.5 hours there is nothing left to buy except the
+last show-off land tiles. That is enough for an MVP playtest. [Release]
+content (cinema level, star rating, more snacks, Rare and Epic guests,
+items unlocked by level) is what extends it, not bigger MVP numbers.
+
+## 4. What to buy, and in what order [MVP]
+
+MVP items are all for sale from the start (no level locks; those are
+[Release], per GAME_VISION section 4). The order below is what the simulation
+buys, which is the order the shop should **sort and highlight** things in.
+
+| Typical time | Purchase | Price | Why it comes here |
+| --- | --- | --- | --- |
+| 0 to 13 min | Ticket Booth levels 1 to 7 | $50 to $839 | Cheapest income: every guest buys a ticket |
+| 6 min | First 8 extra seats (fills the 2 x 2 start area to 20) | $50 each | More guests per minute |
+| 14 min | **Hire cleaner** | $400 | Your first hire: frees about 15 s of your minute |
+| 16 min | **First land tile** + seats on it | $500 | Room for more seats |
+| 21 to 24 min | **Hire cashier, hire snack worker** | $750, $1,000 | Now the staff, not you, set the speed |
+| 22 to 33 min | Popcorn Machine levels 1 to 8 | $40 to $683 | Pays once a snack worker serves every guest |
+| 38 min | **Second screen** (needs 6 tiles) + 12 seats | $2,500 | Seats were capped at 24 on one screen |
+| 40 to 80 min | Staff training, land tiles 3 and 4, price levels 9 and 10 | $1k to $6k | Keep service fast enough for 48 seats |
+| 90 min | **Third screen** (needs 10 tiles) | $12,000 | Next big jump |
+| 100 to 160 min | Staff training to level 10, more land | $5k to $28k | |
+| about 3 h 20 | **Fourth screen** (needs 14 tiles) | $40,000 | Last income item in the MVP |
+| any time | The last 2 land tiles, decor | $29k, $43k; decor $5 to $400 | Show-off space |
+
+### Price list [MVP]
+
+| Item | Price | Effect | Rule |
+| --- | --- | --- | --- |
+| Seat | $50 | +1 guest per 75 s | Needs room and a screen with a free slot. Sell back for half |
+| Seat row (4) | $200 | 4 seats | Same price per seat, faster to place |
+| Screen | 1st free (starter), 2nd $2,500, 3rd $12,000, 4th $40,000 | Up to 24 seats each | 2nd needs 6 land tiles owned, 3rd 10, 4th 14 |
+| Ticket booth, snack bar | Starter only | | Exactly one each (D-017) |
+| Cashier | Hire $750, then x1.45 per level | 6 tickets/min, +5 per level (51 at level 10) | One per role in the MVP |
+| Snack worker | Hire $1,000, then x1.45 per level | 5 popcorn/min, +4 per level (41 at level 10) | |
+| Cleaner | Hire $400, then x1.45 per level | 10 guests' trash/min, +6 per level (64 at level 10) | |
+| Land tile | $500 x 1.5 per tile bought (today's Config) | Room for about 8 more seats | Must touch land you own |
+| Decor (walls, doors, windows, floor, plants, posters, lights, bins, neon signs) | $5 to $400 | Looks only in the MVP; adds to the star rating at [Release] | |
+
+Room per land tile (about 8 seats with aisles, walls and lobby) and seats per
+screen (24) are planning numbers for the simulation, not server rules. The
+real limit is what fits on the grid, so measure them in the first build-mode
+playtest and put the measured numbers back into the simulation.
+
+## 5. Staff are hired, not paid wages [MVP]
+
+One-time hire, then training levels. No wages, no firing.
+
+Why: wages add a "money going down" number that confuses young players and
+punishes going AFK, which is the moment a tycoon should feel good. Restaurant
+Tycoon 3 lets staff work while you are away for the same reason. Wages could
+come back as a [Post-release] hard mode, never in the MVP.
+
+Multiple staff per role (two cashiers at one booth) is [Release], together
+with a second ticket booth.
+
+## 6. Offline earnings [Release]
+
+| Rule | Value | Why |
+| --- | --- | --- |
+| Rate | 20% of your AFK income per minute (staff only, no hands, no Legendaries) | No staff, no offline earnings: it rewards hiring |
+| Cap | 4 hours | At 2 h of play that is about $72k, half of what you earned so far: a welcome-back gift, not a replacement for playing |
+| When | Paid once on join, in a "While you were away" popup with a big "+$" | The welcome-back moment is the point |
+| Gamepass | The 2x Cash pass doubles it too. No separate "offline" pass | Convenience only (GAME_VISION section 8) |
+| Safety | The server computes it from the saved `lastOnline` time and its own clock, never from the client. Clamp to 0 to 4 h, so a clock jump cannot pay out more | Server authority |
+
+The save needs one new field (`lastOnline`, set on every save) and a schema
+bump. That is a pipeline task when [Release] starts, not now.
+
+The 2x Cash gamepass halves the time to buy everything (about 3.5 h of
+content becomes under 2 h). That is normal for the genre, but it is one more
+reason the MVP must not end too early.
+
+## 7. Config changes to make (pipeline thread) [MVP]
+
+Proposals only; the build-mode and showtimes PRs implement them. Values in
+**bold** change today's code.
+
+| Config key | Today | Proposed | Note |
+| --- | --- | --- | --- |
+| `TICKET_BASE_PRICE`, `TICKET_PRICE_PER_LEVEL` | 5, 2 | 5, 2 | Keep |
+| `SNACK_BASE_PRICE`, `SNACK_PRICE_PER_LEVEL` | 3, 1 | 3, 1 | Keep |
+| `Upgrades.TicketBooth` | 50, x1.6, 10 levels | Keep | |
+| `Upgrades.PopcornMachine` | 40, x1.5, 10 levels | Keep | |
+| `Upgrades.Lobby` | 120, x1.8, 5 levels | **Remove once build mode ships** | The line's length comes from the lobby you build |
+| `GUEST_ARRIVAL_SECONDS` | 4 (fixed) | **Replace with `SHOW_CYCLE_SECONDS = 75`** | Guests arrive every `75 / seats` seconds (6.25 s with 12 seats); waves come with showtimes |
+| `FILM_SECONDS` | 40 | 40 | Plus about 35 s of getting in, out and cleaning = the 75 s cycle |
+| New `STARTER_SEATS` | (10 in the vision) | **12** | 10 seats leave the first minutes too slow; 12 keeps one player just over-busy |
+| New `SEATS_PER_SCREEN` | | **24** | |
+| New `ScreenPrices`, `ScreenLandNeeded` | | **{2500, 12000, 40000}, {6, 10, 14}** | 2nd, 3rd, 4th screen |
+| New `MAX_SCREENS` | | **4** | See the note on D-001 below |
+| New `SEAT_PRICE` | | **50** | Flat. Land is the exponential gate, items stay flat (Restaurant Tycoon 3 style) |
+| New `Staff` table | | **Cashier 750 / 6 / +5, Snack worker 1000 / 5 / +4, Cleaner 400 / 10 / +6; growth 1.45; 10 levels** | hire price / rate per minute / rate per level |
+| `Land` | 500, x1.5 | Keep | Paced well once land earns money |
+| `RarityTiers` | Legendary 5 per 1000 | Keep | Scales with guests (section 2) |
+
+**Conflicts with earlier decisions, said plainly:**
+
+- **D-001 (PROPOSED)** says "1 to 2 auditoriums" in the MVP. This plan allows
+  up to 4 screens, because otherwise land tiles 7 to 12 earn nothing and the
+  MVP ends after about an hour. A screen is the same placeable item as the
+  first one, so 3 and 4 cost one Config number, not new code. If the team
+  wants to keep 2, the MVP runs out of goals at about 75 minutes.
+- **GAME_VISION section 4** says the starter cinema has 10 seats; this says 12.
+
+## 8. What playtests must check
+
+| Question | How to measure | If wrong |
+| --- | --- | --- |
+| Can one player really serve about 8 guests a minute by hand? | Time 5 minutes of play with no staff | Change `handTicketSeconds`, `handSnackSeconds` in the simulation, then rebalance |
+| How many seats fit on one land tile? | Count after the first build-mode playtest | Change `roomPerTile` |
+| Does saving 12 minutes for screen 3 feel boring? | Ask playtesters around minute 80 | Lower screen 3 to $9k |
+| Is the first hour too fast on the 2x Cash pass? | One playtester with the pass on | Raise screen and land prices, not sale prices |
+
+DECISION (proposed, D-020): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
+DECISION (proposed, D-021): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles), staff hired once and trained to level 10 (x1.45) with no wages; land and price upgrades unchanged.
+DECISION (proposed, D-022): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
