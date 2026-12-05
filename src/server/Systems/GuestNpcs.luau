@@ -433,6 +433,26 @@ local function linePosition(spots: { Vector3 }, at: number): Vector3?
 	return spots[index]:Lerp(spots[index + 1], at - index)
 end
 
+-- The way a guest at spot `at` faces: toward the guest ahead of them (at the
+-- counter, along its lane), so a line stays a line where it folds and a
+-- guest who walked up from the side turns to the counter. Nil = any way.
+local function lineFacing(spots: { Vector3 }, at: number): Vector3?
+	local direction: Vector3
+	if at > 1.05 then
+		local here, ahead = linePosition(spots, at), linePosition(spots, at - 1)
+		if here == nil or ahead == nil then
+			return nil
+		end
+		direction = ahead - here
+	elseif #spots >= 2 then
+		direction = spots[1] - spots[2]
+	else
+		return nil
+	end
+	direction *= Vector3.new(1, 0, 1)
+	return if direction.Magnitude > 0.1 then direction.Unit else nil
+end
+
 -- How much more line a guest needs than a person, in studs: in front of
 -- them and behind them (a creature's FrontReach and BackReach attributes).
 -- 0, 0 for a person, or a guest not drawn yet.
@@ -598,7 +618,22 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 end
 
 -- Sends a guest who is in a line (or just arrived) to the right spot.
-local function place(entry: PlotNpcs, guest: GuestQueue.Guest, phase: Phase, position: Vector3?)
+-- Turns a standing guest to face `direction` (flat), where they stand.
+local function face(npc: Npc, direction: Vector3?)
+	if direction == nil or npc.root.Anchored or not npc.model.Parent then
+		return
+	end
+	local position = npc.root.Position
+	npc.model:PivotTo(CFrame.lookAt(position, position + direction))
+end
+
+local function place(
+	entry: PlotNpcs,
+	guest: GuestQueue.Guest,
+	phase: Phase,
+	position: Vector3?,
+	facing: Vector3?
+)
 	local npc = entry.npcs[guest.id]
 	if npc == nil then
 		spawnNpc(entry, guest)
@@ -611,7 +646,9 @@ local function place(entry: PlotNpcs, guest: GuestQueue.Guest, phase: Phase, pos
 		return -- already going there
 	end
 	npc.phase = phase
-	walkTo(npc, position, nil)
+	walkTo(npc, position, function()
+		face(npc, facing)
+	end)
 end
 
 -- Makes the NPCs match the economy state for one owner.
@@ -634,7 +671,8 @@ refresh = function(owner: Player)
 			present[guest.id] = true
 			local front, back = extraRoom(entry, guest.id)
 			shift += front
-			place(entry, guest, phase, linePosition(spots, index + shift / spacing))
+			local at = index + shift / spacing
+			place(entry, guest, phase, linePosition(spots, at), lineFacing(spots, at))
 			shift += back
 		end
 	end

@@ -27,6 +27,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ### Changed
 - Legendary guests are now Ciak Ciak Pellicano instead of a big golden avatar (D-024): it arrives under a gold spotlight, queues, snaps "CIAK!" when served instead of cheering, sits in your seats and leaves. A gold outline and the LEGENDARY nametag still mark it. In a line it stands back by its beak length, so the beak never pokes into the counter or the guest ahead.
 - Popcorn buckets are white with red bands, so they show against the red seats.
+- Guests in a line turn to face the guest ahead of them (and the counter), also where the line folds, instead of facing the way they walked in.
 - Guests now come from your seats (D-021): each seat brings one guest every 75 seconds (a guest every 6.25 s with the 12 starter seats). A cinema with almost no seats still gets a few walk-ins.
 - The ticket line is as long as the lobby you leave free in front of the ticket booth (at most 12 guests). Lines fold back beside their counter like a real cinema queue instead of running into the seats.
 - "Bigger Lobby" upgrade removed: build a bigger lobby instead. Players who bought it get every level refunded at what it cost.
