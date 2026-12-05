@@ -67,7 +67,9 @@ those names.
 Guests walk around the things players build and through doorways: the
 code finds their way on the build grid (`Logic/GuestPath.luau`). If a seat,
 a line or the exit is walled off, guests walk through the wall rather than
-get stuck, and the owner gets a message. Guests never bump into anything;
+get stuck, and the owner gets a message. Guests already walking turn and
+go around anything built in their way. Building into a line shortens it:
+the guests past its new end leave. Guests never bump into anything;
 players do bump into walls.
 
 ## 3. Fastest way: start from the greybox plot

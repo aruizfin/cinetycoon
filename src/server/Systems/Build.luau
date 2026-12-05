@@ -118,6 +118,13 @@ local function onFloor(state: PlotState, x: number, height: number, z: number): 
 end
 
 -- The same quarter turns as BuildGrid.rotate.
+-- The build-grid cell under a world position on this plot (can be off it).
+local function cellOf(state: PlotState, position: Vector3): GuestPath.Cell
+	local spot = state.base.CFrame:PointToObjectSpace(position)
+	local x, z = BuildGrid.cellAt(params, spot.X, spot.Z)
+	return { x = x, z = z }
+end
+
 local function turn(rotation: number): CFrame
 	return CFrame.Angles(0, rotation * math.pi / 2, 0)
 end
@@ -271,15 +278,10 @@ local function countUnreachable(state: PlotState): number
 	if entrance == nil then
 		return 0
 	end
-	local function cellOf(position: Vector3): GuestPath.Cell
-		local spot = state.base.CFrame:PointToObjectSpace(position)
-		local x, z = BuildGrid.cellAt(params, spot.X, spot.Z)
-		return { x = x, z = z }
-	end
-	local reach = GuestPath.reachable(state.walk, cellOf(entrance.Position))
+	local reach = GuestPath.reachable(state.walk, cellOf(state, entrance.Position))
 	local missing = 0
 	local function check(position: Vector3)
-		if not GuestPath.canReach(state.walk, reach, cellOf(position)) then
+		if not GuestPath.canReach(state.walk, reach, cellOf(state, position)) then
 			missing += 1
 		end
 	end
@@ -630,11 +632,7 @@ function Build.route(player: Player, from: Vector3, to: Vector3): { Vector3 }
 	local state = states[player]
 	local route: { Vector3 } = {}
 	if state then
-		local a = state.base.CFrame:PointToObjectSpace(from)
-		local b = state.base.CFrame:PointToObjectSpace(to)
-		local ax, az = BuildGrid.cellAt(params, a.X, a.Z)
-		local bx, bz = BuildGrid.cellAt(params, b.X, b.Z)
-		for _, cell in GuestPath.corners(state.walk, { x = ax, z = az }, { x = bx, z = bz }) do
+		for _, cell in GuestPath.corners(state.walk, cellOf(state, from), cellOf(state, to)) do
 			local x = (cell.x + 0.5 - params.cols / 2) * params.cellSize
 			local z = (cell.z + 0.5 - params.rows / 2) * params.cellSize
 			local corner = onFloor(state, x, 0, z).Position
@@ -643,6 +641,22 @@ function Build.route(player: Player, from: Vector3, to: Vector3): { Vector3 }
 	end
 	table.insert(route, to)
 	return route
+end
+
+-- Is the rest of a guest's walk still clear of what the player built? From
+-- `from` through `points` (world positions: the corners still ahead of the
+-- guest, then where they are going). False once the player builds in the
+-- way, so the guest asks Build.route for a new walk.
+function Build.routeIsClear(player: Player, from: Vector3, points: { Vector3 }): boolean
+	local state = states[player]
+	if state == nil then
+		return true
+	end
+	local cells: { GuestPath.Cell } = {}
+	for _, point in points do
+		table.insert(cells, cellOf(state, point))
+	end
+	return GuestPath.stillClear(state.walk, cellOf(state, from), cells)
 end
 
 -- Runs `callback(player)` after the player's cinema changes (built, moved,

@@ -84,7 +84,7 @@ effect, so nobody sees a sale that did not happen.
 | Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); in code (D-027): the server checks every placement, the layout saves (save v3). Placeholder controls until the build mode UI (D-020) |
 | Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); in code (FOR SALE signs, prices $500 x 1.5 per tile, saved; D-019) |
 | Starter cinema for new players, rearranged freely | [MVP] | In code (D-027): ticket booth, snack bar, screen and 12 seats (D-022) on the start tiles; rearrange it in build mode |
-| Guests find their way through your layout (pathfinding) | [MVP] | In code: guests walk around what you build and through doorways (grid pathfinding, unit tested). If a seat, a line or the exit is walled off, they walk through and the owner gets a message (D-027) |
+| Guests find their way through your layout (pathfinding) | [MVP] | In code: guests walk around what you build and through doorways (grid pathfinding, unit tested), and turn when you build in their way. If a seat, a line or the exit is walled off, they walk through and the owner gets a message. Building into a line sends the guests past its new end away (D-027) |
 | 3 staff types: cashier, snack worker, cleaner | [MVP] | Not started |
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | Not started |
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |

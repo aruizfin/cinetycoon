@@ -311,6 +311,78 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("stillClear (the player builds while guests walk)", function()
+		local function ahead(corners: { Cell }, to: Cell): { Cell }
+			local points = table.clone(corners)
+			table.insert(points, to)
+			return points
+		end
+
+		it("keeps a walk around a wall when nothing new is in its way", function()
+			local grid = draw({
+				".......",
+				".......",
+				".#####.",
+				".......",
+				".......",
+			})
+			local corners = GuestPath.corners(grid, cell(3, 0), cell(3, 4))
+			expect(GuestPath.stillClear(grid, cell(3, 0), ahead(corners, cell(3, 4)))).toBe(true)
+		end)
+
+		it("is not clear once a wall is built across the way ahead", function()
+			local before = draw({ ".......", ".......", ".......", ".......", "......." })
+			local corners = GuestPath.corners(before, cell(3, 0), cell(3, 4))
+			expect(#corners).toBe(0) -- straight across
+			local after = draw({ ".......", ".......", ".#####.", ".......", "......." })
+			expect(GuestPath.stillClear(after, cell(3, 0), ahead(corners, cell(3, 4)))).toBe(false)
+			-- The new walk goes around it.
+			local again = GuestPath.corners(after, cell(3, 0), cell(3, 4))
+			expect(walkIsClear(after, cell(3, 0), again, cell(3, 4))).toBe(true)
+			expect(GuestPath.stillClear(after, cell(3, 0), ahead(again, cell(3, 4)))).toBe(true)
+		end)
+
+		it("ignores what is built behind the guest", function()
+			local grid = draw({
+				".......",
+				".#####.",
+				".......",
+				".......",
+			})
+			-- Walked from (3, 0) around the wall and is now at (6, 2), heading to (3, 3).
+			expect(GuestPath.stillClear(grid, cell(6, 2), { cell(3, 3) })).toBe(true)
+		end)
+
+		it("walks to a blocked spot (a seat) from the open cell nearest it", function()
+			local grid = draw({
+				".....",
+				".....",
+				"#####",
+				".....",
+			})
+			expect(GuestPath.stillClear(grid, cell(0, 0), { cell(4, 2) })).toBe(true)
+			-- A wall between the guest and that open cell: not clear any more.
+			local walled = draw({
+				".....",
+				"..###",
+				"#####",
+				".....",
+			})
+			expect(GuestPath.stillClear(walled, cell(0, 0), { cell(4, 2) })).toBe(false)
+		end)
+
+		it("is not clear for a guest something was built on top of", function()
+			local grid = draw({ "...", ".#.", "..." })
+			expect(GuestPath.stillClear(grid, cell(1, 1), { cell(1, 2), cell(2, 2) })).toBe(false)
+		end)
+
+		it("is clear with nothing left to walk", function()
+			local grid = draw({ "#.." })
+			expect(GuestPath.stillClear(grid, cell(1, 0), {})).toBe(true)
+			expect(GuestPath.stillClear(grid, cell(1, 0), { cell(1, 0) })).toBe(true)
+		end)
+	end)
+
 	describe("reachable and canReach", function()
 		it("reaches every open cell of an open room", function()
 			local grid = draw({ "...", "...", "..." })

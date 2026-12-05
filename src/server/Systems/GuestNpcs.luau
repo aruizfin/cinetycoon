@@ -20,7 +20,9 @@
 -- Guests walk around what the player built (Build.route, Logic/GuestPath),
 -- through doorways, and pass through it only when there is no way around:
 -- they never collide with built items (the "Layout" collision group), so a
--- guest is never stuck.
+-- guest is never stuck. When the player builds in the way of a guest who is
+-- walking, that guest turns and goes around it; when the player builds into
+-- a line, the guests past its new end leave it (BoxOffice).
 --
 -- Service feel (D-018): a served guest waves (a placeholder Rare or Epic
 -- cheers, the Pellicano snaps "CIAK!") and carries a popcorn bucket to their
@@ -85,6 +87,11 @@ type Npc = {
 	root: BasePart,
 	phase: Phase,
 	target: Vector3?,
+	route: { Vector3 }, -- the walk to `target`: corners, then the target itself
+	leg: number, -- index in `route` of the point being walked to now
+	routeStamp: number, -- the plot's `stamp` when `route` was planned
+	onArrive: (() -> ())?, -- what happens at `target`
+	walking: boolean, -- on the way to `target`
 	seatIndex: number?, -- index in Build.seats when the seats last changed
 	seat: CFrame?, -- the seat this guest is walking to or sitting on
 	token: number, -- bumped on every new order, so stale walks stop
@@ -101,6 +108,8 @@ type PlotNpcs = {
 	folder: Folder,
 	npcs: { [number]: Npc }, -- by guest id
 	spawning: { [number]: boolean },
+	walkedOut: { [number]: boolean }, -- left the line while still being spawned
+	stamp: number, -- counts the player's build changes, so routes planned since are not checked again
 	seats: { [number]: Npc }, -- seat index (in Build.seats) -> guest going to or sitting on it
 }
 
@@ -300,6 +309,8 @@ local function walkTo(entry: PlotNpcs, npc: Npc, position: Vector3, onArrive: ((
 	npc.token += 1
 	local myToken = npc.token
 	npc.target = position
+	npc.onArrive = onArrive
+	npc.walking = true
 	if npc.root.Anchored then
 		npc.root.Anchored = false
 		pcall(function()
@@ -308,14 +319,23 @@ local function walkTo(entry: PlotNpcs, npc: Npc, position: Vector3, onArrive: ((
 	end
 	-- Around what the player built: its corners first, then the spot itself.
 	local route = Build.route(entry.owner, npc.root.Position, position)
+	npc.route = route
+	npc.leg = 1
+	npc.routeStamp = entry.stamp
+	local function finish()
+		npc.walking = false
+		arrive()
+	end
 	task.spawn(function()
 		for index = 1, #route - 1 do
 			if npc.token ~= myToken or not npc.model.Parent then
 				return
 			end
+			npc.leg = index
 			npc.humanoid:MoveTo(route[index])
 			waitForMove(npc.humanoid, MOVE_TIMEOUT) -- one try each: a bumped guest just heads for the next one
 		end
+		npc.leg = #route
 		for _ = 1, MOVE_ATTEMPTS do
 			if npc.token ~= myToken or not npc.model.Parent then
 				return
@@ -327,16 +347,38 @@ local function walkTo(entry: PlotNpcs, npc: Npc, position: Vector3, onArrive: ((
 			end
 			local flat = (npc.root.Position - position) * Vector3.new(1, 0, 1)
 			if reached or flat.Magnitude < 2 then
-				arrive()
+				finish()
 				return
 			end
 		end
 		-- Blocked: snap into place so the line stays tidy.
 		if npc.token == myToken and npc.model.Parent then
 			npc.model:PivotTo(CFrame.new(position + Vector3.new(0, standingOffset(npc), 0)))
-			arrive()
+			finish()
 		end
 	end)
+end
+
+-- The player built something: a guest on the way somewhere whose walk now
+-- runs into it plans a new one from where they are. Walks planned since the
+-- change already go around it.
+local function reroute(entry: PlotNpcs)
+	for _, npc in entry.npcs do
+		local target = npc.target
+		local count = #npc.route
+		if not npc.walking or target == nil or npc.root.Anchored or count == 0 then
+			continue
+		end
+		if npc.routeStamp == entry.stamp then
+			continue
+		end
+		local ahead = table.move(npc.route, math.clamp(npc.leg, 1, count), count, 1, {})
+		if Build.routeIsClear(entry.owner, npc.root.Position, ahead) then
+			npc.routeStamp = entry.stamp
+		else
+			walkTo(entry, npc, target, npc.onArrive)
+		end
+	end
 end
 
 local function freeSeat(entry: PlotNpcs, npc: Npc)
@@ -376,6 +418,7 @@ end
 
 local function sit(npc: Npc, seat: CFrame)
 	npc.token += 1
+	npc.walking = false
 	npc.root.Anchored = true -- CreatureController reads this as "seated"
 	-- A creature says how high it sits (built at its own size); an avatar
 	-- sits at SIT_HEIGHT, grown with the placeholder Legendary.
@@ -509,6 +552,11 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 		if model == nil then
 			return
 		end
+		if entry.walkedOut[guest.id] then
+			entry.walkedOut[guest.id] = nil
+			model:Destroy() -- left the line while it loaded: never seen
+			return
+		end
 		if byOwner[entry.owner] ~= entry then
 			model:Destroy() -- the owner left while it loaded
 			return
@@ -558,6 +606,11 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 			root = root,
 			phase = "Line",
 			target = nil,
+			route = {},
+			leg = 1,
+			routeStamp = 0,
+			onArrive = nil,
+			walking = false,
 			seatIndex = nil,
 			seat = nil,
 			token = 0,
@@ -748,6 +801,24 @@ local function onGaveUp(owner: Player, guests: { GuestQueue.Guest })
 	end
 end
 
+-- The player built into the ticket line: these guests no longer fit, so
+-- they walk out grumpy without a ticket.
+local function onWalkedOut(owner: Player, guests: { GuestQueue.Guest })
+	local entry = byOwner[owner]
+	if entry == nil then
+		return
+	end
+	for _, guest in guests do
+		local npc = entry.npcs[guest.id]
+		if npc then
+			showGrumpy(npc)
+			leave(entry, npc)
+		elseif entry.spawning[guest.id] then
+			entry.walkedOut[guest.id] = true
+		end
+	end
+end
+
 local function clear(owner: Player)
 	local entry = byOwner[owner]
 	if entry == nil then
@@ -780,6 +851,8 @@ local function onAssigned(owner: Player, plot: Model)
 		folder = folder,
 		npcs = {},
 		spawning = {},
+		walkedOut = {},
+		stamp = 0,
 		seats = {},
 	}
 	refresh(owner)
@@ -833,11 +906,14 @@ function GuestNpcs.start()
 	BoxOffice.onChanged(refresh)
 	BoxOffice.onSale(onSale)
 	BoxOffice.onGaveUp(onGaveUp)
+	BoxOffice.onWalkedOut(onWalkedOut)
 	Build.onChanged(function(owner)
 		local entry = byOwner[owner]
 		if entry then
+			entry.stamp += 1
 			resyncSeats(entry)
 			refresh(owner) -- lines follow their counters
+			reroute(entry) -- everyone else on the way somewhere goes around it
 		end
 	end)
 end

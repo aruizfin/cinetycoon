@@ -13,6 +13,8 @@
 --               is clear, else the turns to walk through.
 --   reachable   every cell guests can walk to from one cell (the entrance),
 --   canReach    so build mode can tell the owner when a seat is walled in.
+--   stillClear  after the player builds: does a walk already under way now
+--               run into something, so the guest plans a new one?
 --
 -- Pure maths, unit tested (tests/GuestPath.spec.luau). Build turns cells
 -- into world positions; GuestNpcs walks them. No PathfindingService: the
@@ -383,6 +385,33 @@ function GuestPath.corners(grid: Grid, from: Cell, to: Cell): { Cell }
 		table.remove(corners)
 	end
 	return corners
+end
+
+-- After the player builds, moves or sells something: is the rest of a walk
+-- still clear? `from` is where the guest is now, `points` the corners still
+-- ahead and then the cell they are going to. A blocked last cell (a seat, a
+-- line spot past a wall) is reached from the open cell nearest it, the way
+-- `corners` plans it; a blocked `from` (built on top of the guest) is not
+-- clear, so they plan a new walk out of it.
+function GuestPath.stillClear(grid: Grid, from: Cell, points: { Cell }): boolean
+	local count = #points
+	local previous = from
+	for index, point in points do
+		local goal = point
+		if index == count and not GuestPath.isOpen(grid, point.x, point.z) then
+			local open = GuestPath.nearestOpen(grid, point, GuestPath.SEARCH_RADIUS, previous)
+			if open == nil then
+				return true -- nothing open near it: no walk would end anywhere better
+			end
+			goal = open
+		end
+		local same = previous.x == goal.x and previous.z == goal.z
+		if not same and not GuestPath.clearLine(grid, previous, goal) then
+			return false
+		end
+		previous = point
+	end
+	return true
 end
 
 return GuestPath
