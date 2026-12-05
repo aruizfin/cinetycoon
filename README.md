@@ -13,6 +13,7 @@ from one screen into a multiplex.
 5. [docs/04-BUILDING-A-PLOT.md](docs/04-BUILDING-A-PLOT.md): what the map must contain so the code finds it.
 6. [docs/05-UI.md](docs/05-UI.md): the UI plan (HUD, build mode, shop, settings), mobile-first.
 7. [docs/06-BUILD-ITEMS.md](docs/06-BUILD-ITEMS.md): the art contract for everything players place in build mode.
+8. [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md): the showtimes and cleaning plan (DECIDED, D-028).
 
 Records we keep up to date:
 

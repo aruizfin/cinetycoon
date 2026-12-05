@@ -25,9 +25,10 @@ most.
 
 Plans have nothing to play, so they get no score:
 [#2](https://github.com/aruizfin/cinetycoon/pull/2) (build your own cinema,
-land, service feel), [#5](https://github.com/aruizfin/cinetycoon/pull/5) (UI)
-and [#6](https://github.com/aruizfin/cinetycoon/pull/6) (economy). The
-features they describe are scored when they are built.
+land, service feel), [#5](https://github.com/aruizfin/cinetycoon/pull/5) (UI),
+[#6](https://github.com/aruizfin/cinetycoon/pull/6) (economy) and
+[#15](https://github.com/aruizfin/cinetycoon/pull/15) (showtimes and cleaning).
+The features they describe are scored when they are built.
 
 ## What the score means
 
