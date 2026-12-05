@@ -7,8 +7,9 @@ Most players are on phones. Games that look great on Roblox get there with
 cinema is perfect for this: dark rooms, glowing screens, neon signs.
 
 **Our look (PROPOSED):** stylized, colourful, chunky low-poly. "Toy cinema at
-night": warm lobby, neon signage, dark auditoriums lit by the screen, cute
-creatures with big readable silhouettes.
+night": warm lobby, neon signage, dark auditoriums lit by the screen, a
+normal Roblox-avatar crowd, and loud creature stars with big readable
+silhouettes. Blender work is for the creatures (Rare and up) and props only.
 
 ### The lighting recipe (in Studio)
 
@@ -33,7 +34,7 @@ Make a "lighting preset" Model once and reuse it, so every room matches.
 | Textures | **1024 x 1024 max** (Roblox downsizes larger ones); 512 for props |
 | Materials | Prefer one shared colour palette texture for many props |
 | Lights | A handful of PointLight / SurfaceLight per room, no shadows on small lights |
-| Creatures on screen | Test with 40 guests on a phone; cap per plot if it drops below 30 FPS |
+| Guests on screen | Test with 40 guests on a phone; cap per plot if it drops below 30 FPS |
 
 ## Blender to Roblox, step by step
 
@@ -41,7 +42,8 @@ Make a "lighting preset" Model once and reuse it, so every room matches.
 
 - Fix a scale and never change it: import a test cube 1 m tall into Studio,
   note how many studs tall it is, and write it here: **1 m = ____ studs**.
-  A creature should be about 4 to 6 studs tall so it fits our seats.
+  A creature should be about 4 to 6 studs tall, close to a Roblox avatar, so
+  both fit the same seats.
 - Model facing **-Y** in Blender (front view), standing on the origin.
 - Apply all transforms before export: **Ctrl+A > All Transforms**.
 
@@ -70,7 +72,7 @@ File > Export > FBX:
 - Transform > Apply Scalings: **FBX Units Scale**
 - Armature: **untick "Add Leaf Bones"**
 - Bake Animation: **off** for models; **on** only when exporting an animation
-- Export selected objects only; name the file `Creature_Blobby_v01.fbx`
+- Export selected objects only; name the file `Creature_Alligatore_v01.fbx`
 
 ### 5. Import into Studio
 
@@ -85,7 +87,8 @@ File > Export > FBX:
 
 ### 6. Animations
 
-Every species needs the same set, made once on the shared skeleton:
+Common guests are Roblox avatars and use Roblox's default animations. Every
+creature species needs the same set, made once on the shared skeleton:
 
 | Animation | Tag | Used when |
 | --- | --- | --- |
@@ -102,16 +105,18 @@ animation **to the group**, otherwise it will not play in the group's game.
 
 ### 7. Versioning art
 
-- `.blend` source files live in the shared drive: `Art/Creatures/Blobby/Blobby_v03.blend`.
+- `.blend` source files live in the shared drive: `Art/Creatures/Alligatore/Alligatore_v03.blend`.
   Never overwrite: save a new `_v04`.
 - In Studio, the place history (File > Version History) records map and model
   changes. Write a line in CHANGELOG.md when a new model goes in.
 
 ## Creature species sheet (Andres keeps this current)
 
-| Species | Look | Favourite genre | Favourite snack | Quirk | Tag |
-| --- | --- | --- | --- | --- | --- |
-| Blobby (example) | Round slime, three colours | Comedy | Popcorn | Leaves extra slime trash | [MVP] |
-| | | | | | [MVP] |
-| | | | | | [Release] |
-| | | | | | [Release] |
+Commons are Roblox avatars, so this sheet starts at Rare. Full roster ideas
+are in GAME_VISION.md section 6.
+
+| Species | Tier | Look | Favourite genre | Favourite snack | Quirk | Tag |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ciak Ciak Alligatore (example) | Legendary | Alligator with clapperboard jaws | Action | Nachos | "CIAK!" on every step startles nearby guests | [MVP] |
+| | Rare | | | | | [Release] |
+| | Epic | | | | | [Release] |

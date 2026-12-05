@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.3 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.4 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -11,8 +11,9 @@ Research behind this draft: [Cinema Tycoon: Lessons from Restaurant Tycoon](http
 
 **DECIDED (D-010):** Restaurant Tycoon, but a cinema. Sell tickets, serve
 snacks, clean the auditoriums, hire staff, build your dream multiplex. The
-twist: every guest is a silly creature, and now and then a **Rare, Epic or
-Legendary** creature walks in, absurd, loud, meme-style, and pays far more.
+twist: most guests are ordinary Roblox-style moviegoers, but now and then a
+**Rare, Epic or Legendary** creature walks in, absurd, loud, meme-style, and
+pays far more.
 Spotting a Legendary in your line is the moment players clip and share.
 
 Restaurant Tycoon taught us that the loop matters more than the theme. We copy
@@ -32,7 +33,7 @@ If an idea does not serve a pillar, it waits.
 ## 3. Core loop (the 60 seconds that must be fun)
 
 ```text
-Creatures queue -> sell ticket -> they order snacks -> serve popcorn/drinks
+Guests queue    -> sell ticket -> they order snacks -> serve popcorn/drinks
       ^                                                        |
       |                                                        v
  upgrade / build / hire  <-  cash  <-  film plays, rating  <-  they sit
@@ -41,7 +42,7 @@ Creatures queue -> sell ticket -> they order snacks -> serve popcorn/drinks
                                  trash -> clean auditorium
 ```
 
-Showtimes give natural rush hours: creatures arrive in waves before each
+Showtimes give natural rush hours: guests arrive in waves before each
 screening, and sit still during the film (cheap NPCs, good for phones).
 
 ## 4. MVP scope (what "first playable" means)
@@ -52,7 +53,7 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 | Snack bar: popcorn by hand | [MVP] | In code (greybox) |
 | Upgrades bought with cash | [MVP] | In code |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
-| Creature guest NPCs: 1 Common + 1 Legendary species, shared rig | [MVP] | DECIDED (D-010), not started |
+| Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | DECIDED (D-010, D-012), not started |
 | Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | DECIDED (D-010), not started |
 | 1 auditorium with a showtime timer, 1 more unlockable | [MVP] | Not started |
 | Cleaning trash between showings | [MVP] | Not started |
@@ -79,20 +80,22 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 - Real movie titles, posters, characters or trailers. Fictional films only.
 - Paid access or a paid beta. We launch free.
 - Pay-to-win: no paid luck, no subscription staff at launch.
-- Realistic humans. Our guests are stylized creatures.
+- Realistic humans. Commons are Roblox-style avatars; special guests are stylized creatures.
 - Existing meme or game characters (Italian brainrot, Steal a Brainrot, etc.). Original creatures only (D-011).
 - Selling rarity luck for Robux at launch.
 - A custom physics or vehicle system, combat, or PvP.
 
 ## 6. Creature guests and rarity
 
-**DECIDED (D-010, 2026-12-05, replaces D-007):** every guest is a creature.
-Most are **Common** (simple, cheap to make, the crowd). A few are rare,
-meme-style creatures that pay more. Same loop, bigger payout, bigger moment.
+**DECIDED (D-010 replaces D-007; Common look by D-012, 2026-12-05):**
+Common guests are ordinary **Roblox-avatar people** with random outfits: the
+crowd, with no Blender work. Rare, Epic and Legendary guests are
+**creatures**: absurd, meme-style, and they pay more. Same loop, bigger payout,
+bigger moment, and they stand out against a normal crowd.
 
 | Tier | Share of guests | Pays (x ticket + snack) | On arrival | Tag |
 | --- | --- | --- | --- | --- |
-| Common | about 85% | x1 | Nothing special | [MVP] |
+| Common | about 85% | x1 | A normal Roblox-avatar moviegoer | [MVP] |
 | Rare | about 11% | x2 | Coloured nametag | [Release] |
 | Epic | about 3.5% | x5 | Nametag + sparkle | [Release] |
 | Legendary | about 0.5% (roughly 1 per 10 minutes of play) | x15 | Spotlight, fanfare, server-wide chat message | [MVP] (1 species) |
@@ -111,6 +114,18 @@ Rules that keep it healthy:
 - [Post-release]: a "Creature Guestbook" collection of every species you have
   served, with a reward per tier. Collecting without gambling.
 
+### Common guests: Roblox-avatar people (D-012)
+
+- Built in code: a `HumanoidDescription` per guest, turned into an R15 model
+  with `Players:CreateHumanoidModelFromDescription`, using Roblox's default
+  walk, idle and sit animations.
+- The team picks **20 to 30 Marketplace items** (shirts, pants, hair, faces, a
+  few hats) and pastes their IDs into `Config.luau`; each guest gets a random
+  mix. Curate them: nothing inappropriate, nothing based on other brands or games.
+- Avatars with many accessories cost more on phones than a simple mesh: 1 to 2
+  accessories per guest, and test 40 guests on a phone.
+- Staff ([MVP]) reuse the same system with fixed uniforms.
+
 ### Original creatures only (D-011)
 
 **We do NOT use existing Italian brainrot characters** (Tralalero Tralala,
@@ -122,12 +137,11 @@ trademark complaints, which could take ours down after launch. We take the
 *spirit* (absurd object-animal mashups, sing-song pseudo-Italian names, loud
 sounds) and make our own, themed on cinema.
 
-Starter roster (original, cinema-themed; the team renames freely):
+Starter roster (original, cinema-themed; the team renames freely). Commons are
+people, so the roster starts at Rare:
 
 | Tier | Name | What it is |
 | --- | --- | --- |
-| Common | Blobby | Round jelly slime in three colours |
-| Common | Tickettino | A walking ticket stub with tiny legs |
 | Rare | Sodalino Fizzarello | Frog living in a giant soda cup, burps bubbles |
 | Rare | Nachosauro | Small dinosaur made of nacho chips |
 | Epic | Bobina Ragnatela | Film-reel spider that spins film strips |
@@ -142,8 +156,8 @@ it already exists, rename or redesign it.
 
 Every species uses **one shared skeleton**, so one set of animations (walk,
 idle, sit, eat, cheer, angry) works for all of them. A new species is a new
-mesh and texture, not new animation work. Commons can be simple; spend the art
-time on Legendaries, because they are the ones players film.
+mesh and texture, not new animation work. Commons need no Blender work at all;
+spend the art time on Legendaries, because they are the ones players film.
 
 Species depth comes later, with no new loop: each species has a favourite
 genre, a favourite snack, a patience level and a quirk. That is [Release] content.
@@ -168,4 +182,4 @@ VIP Lounge decor pack). The full game is playable free.
 | --- | --- |
 | Final game name | Something searchable with "Tycoon", e.g. "Monster Cinema Tycoon" |
 | Plot model | Shared server, about 6 plots, so visiting is built in |
-| Hours per week per person, MVP target date | About 90 to 145 team hours; see docs/02-STUDIO-PROCESS.md |
+| Hours per week per person, MVP target date | About 85 to 140 team hours; see docs/02-STUDIO-PROCESS.md |
