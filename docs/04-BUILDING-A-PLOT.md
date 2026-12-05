@@ -64,9 +64,11 @@ Reserved names: the code creates a folder named `Guests`, a folder named
 a prompt named `CounterPrompt` on each counter) inside each plot. Do not use
 those names.
 
-Guests walk in straight lines, and for now they walk through the things
-players build (no pathfinding yet; that is the next guest PR). Players do
-bump into walls.
+Guests walk around the things players build and through doorways: the
+code finds their way on the build grid (`Logic/GuestPath.luau`). If a seat,
+a line or the exit is walled off, guests walk through the wall rather than
+get stuck, and the owner gets a message. Guests never bump into anything;
+players do bump into walls.
 
 ## 3. Fastest way: start from the greybox plot
 

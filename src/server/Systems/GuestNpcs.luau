@@ -17,8 +17,10 @@
 -- -> exit. The entrance and exit are plot markers (docs/04-BUILDING-A-PLOT.md);
 -- the lines and seats are wherever the player built them (Build). When the
 -- player moves or sells a seat, its guest finds another one or goes home.
--- Until guests can find a path around things [MVP, next PR], they walk
--- through placed items (the "Layout" collision group).
+-- Guests walk around what the player built (Build.route, Logic/GuestPath),
+-- through doorways, and pass through it only when there is no way around:
+-- they never collide with built items (the "Layout" collision group), so a
+-- guest is never stuck.
 --
 -- Service feel (D-018): a served guest waves (a placeholder Rare or Epic
 -- cheers, the Pellicano snaps "CIAK!") and carries a popcorn bucket to their
@@ -293,7 +295,7 @@ local function waitForMove(humanoid: Humanoid, timeout: number): boolean
 	return reached
 end
 
-local function walkTo(npc: Npc, position: Vector3, onArrive: (() -> ())?)
+local function walkTo(entry: PlotNpcs, npc: Npc, position: Vector3, onArrive: (() -> ())?)
 	local arrive: () -> () = onArrive or function() end
 	npc.token += 1
 	local myToken = npc.token
@@ -304,7 +306,16 @@ local function walkTo(npc: Npc, position: Vector3, onArrive: (() -> ())?)
 			npc.root:SetNetworkOwner(nil)
 		end)
 	end
+	-- Around what the player built: its corners first, then the spot itself.
+	local route = Build.route(entry.owner, npc.root.Position, position)
 	task.spawn(function()
+		for index = 1, #route - 1 do
+			if npc.token ~= myToken or not npc.model.Parent then
+				return
+			end
+			npc.humanoid:MoveTo(route[index])
+			waitForMove(npc.humanoid, MOVE_TIMEOUT) -- one try each: a bumped guest just heads for the next one
+		end
 		for _ = 1, MOVE_ATTEMPTS do
 			if npc.token ~= myToken or not npc.model.Parent then
 				return
@@ -357,7 +368,7 @@ local function leave(entry: PlotNpcs, npc: Npc)
 		return
 	end
 	play(npc, "walk")
-	walkTo(npc, exit.Position, function()
+	walkTo(entry, npc, exit.Position, function()
 		destroyNpc(entry, npc)
 	end)
 	task.delay(LEAVE_TIMEOUT, destroyNpc, entry, npc)
@@ -391,9 +402,9 @@ local function goWatch(entry: PlotNpcs, npc: Npc)
 	npc.seatIndex = index
 	npc.seat = seat
 	-- Walk up behind the seat, then sit down facing the way it faces (the screen).
-	local approach = seat.Position - seat.LookVector * 2.5
+	local approach = seat.Position - seat.LookVector * Build.SEAT_APPROACH_STUDS
 	play(npc, "walk") -- a guest whose seat was moved stands up first
-	walkTo(npc, Vector3.new(approach.X, y, approach.Z), function()
+	walkTo(entry, npc, Vector3.new(approach.X, y, approach.Z), function()
 		if npc.phase ~= "Seat" or npc.seat ~= seat then
 			return
 		end
@@ -588,7 +599,7 @@ local function place(entry: PlotNpcs, guest: GuestQueue.Guest, phase: Phase, pos
 		return -- already going there
 	end
 	npc.phase = phase
-	walkTo(npc, position, nil)
+	walkTo(entry, npc, position, nil)
 end
 
 -- Makes the NPCs match the economy state for one owner.
@@ -783,7 +794,8 @@ local function registerCollisionGroups()
 	-- Guests walk through each other and through players, so nobody gets stuck.
 	PhysicsService:CollisionGroupSetCollidable(GUEST_GROUP, GUEST_GROUP, false)
 	PhysicsService:CollisionGroupSetCollidable(GUEST_GROUP, PLAYER_GROUP, false)
-	-- And through what players build, until they can find a path around it.
+	-- They walk around what players build (Build.route), but never bump into
+	-- it, so a guest is never stuck behind something built in the way.
 	PhysicsService:CollisionGroupSetCollidable(GUEST_GROUP, LAYOUT_GROUP, false)
 end
 

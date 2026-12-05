@@ -54,6 +54,7 @@ src/
 │       ├── Slots.luau            first free plot or seat
 │       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
 │       ├── BuildGrid.luau        build mode rules: what fits where, lines, seats, limits
+│       ├── GuestPath.luau        how guests find their way around what players build
 │       ├── CreatureSpec.luau     the shared creature skeleton + species sheet rules
 │       ├── CreaturePose.luau     creature idle, waddle, sit, "CIAK!" snap poses
 │       ├── ProfileSchema.luau    save format + migrations

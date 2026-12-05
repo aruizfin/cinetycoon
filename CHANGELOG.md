@@ -30,7 +30,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guests now come from your seats (D-021): each seat brings one guest every 75 seconds (a guest every 6.25 s with the 12 starter seats). A cinema with almost no seats still gets a few walk-ins.
 - The ticket line is as long as the lobby you leave free in front of the ticket booth (at most 12 guests). Lines fold back beside their counter like a real cinema queue instead of running into the seats.
 - "Bigger Lobby" upgrade removed: build a bigger lobby instead. Players who bought it get every level refunded at what it cost.
-- Guests walk through the things you build for now (until they can find a path around them).
+- Guests walk around the things you build (seats, counters, walls, decor) and through doorways. If you wall off a seat, a line or the exit, guests walk through the wall instead of getting stuck, and you get a message saying how many places they can't reach.
 - Save format v3 (D-027): saves now hold the cinema you built. Old saves upgrade automatically and get the starter cinema.
 - Game Vision v0.9: build mode, the starter cinema, seats bringing guests and screens 2 to 4 are in code; build mode rules proposed (D-027).
 - The starter cinema is compact so it fits on the start tiles: 10 seats (was 20), the ticket and snack lines snake in two lanes, and the plot sign faces the street. Build mode will let players add more seats.

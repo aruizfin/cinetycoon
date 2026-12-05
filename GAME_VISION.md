@@ -84,7 +84,7 @@ effect, so nobody sees a sale that did not happen.
 | Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); in code (D-027): the server checks every placement, the layout saves (save v3). Placeholder controls until the build mode UI (D-020) |
 | Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); in code (FOR SALE signs, prices $500 x 1.5 per tile, saved; D-019) |
 | Starter cinema for new players, rearranged freely | [MVP] | In code (D-027): ticket booth, snack bar, screen and 12 seats (D-022) on the start tiles; rearrange it in build mode |
-| Guests find their way through your layout (pathfinding) | [MVP] | Not started. Until then guests walk through placed items (D-027) |
+| Guests find their way through your layout (pathfinding) | [MVP] | In code: guests walk around what you build and through doorways (grid pathfinding, unit tested). If a seat, a line or the exit is walled off, they walk through and the owner gets a message (D-027) |
 | 3 staff types: cashier, snack worker, cleaner | [MVP] | Not started |
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | Not started |
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |
@@ -132,7 +132,7 @@ What the best build-your-own tycoons do, and what we take:
 | Counters | Exactly 1 ticket booth and 1 snack bar in the MVP. They can be moved but not sold, so no layout can break the money loop. Each keeps a clear lane in front for its line |
 | Screens and seats | Up to 4 screens (D-022), moved but never sold. Each screen shows the film to 24 seats, so more seats need another screen (D-027) |
 | Lines | The ticket line holds as many guests as there are clear spots in front of the booth, up to 12 (at least 6: the lane is always clear). Lines fold back beside their counter like a queue maze (D-027) |
-| Guests | Walk through your layout with pathfinding. If they cannot reach a counter or a seat, you get a warning instead of a stuck cinema. Until the pathfinding PR, they walk through placed items (D-027) |
+| Guests | Walk through your layout with pathfinding, through doorways. If they cannot reach a counter or a seat, you get a warning instead of a stuck cinema (they walk through the wall) (D-027) |
 | Safety | The server checks every placement: your plot, land you own, enough cash, no overlap, lanes kept clear. The client only shows a preview |
 | Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; old saves upgrade automatically) |
 

@@ -1,0 +1,388 @@
+--!strict
+-- GuestPath: how guests find their way around what players build. [MVP]
+--
+-- The plot is the build grid (BuildGrid cells, 2 studs each). A cell under a
+-- built item is blocked, except a doorway's opening; carpets, counter lanes
+-- and empty floor are open (BuildGrid.blockedForGuests).
+--
+--   find        A* in 8 directions that never cuts a corner, so a guest
+--               never squeezes diagonally between two items.
+--   straighten  keeps only the turns a guest needs, so they walk a few
+--               straight lines instead of a staircase.
+--   corners     the whole job for one walk: nothing when the straight line
+--               is clear, else the turns to walk through.
+--   reachable   every cell guests can walk to from one cell (the entrance),
+--   canReach    so build mode can tell the owner when a seat is walled in.
+--
+-- Pure maths, unit tested (tests/GuestPath.spec.luau). Build turns cells
+-- into world positions; GuestNpcs walks them. No PathfindingService: the
+-- layout is a grid we already know, and this way the routes are tested.
+
+local GuestPath = {}
+
+export type Cell = { x: number, z: number }
+
+export type Grid = {
+	cols: number,
+	rows: number,
+	blocked: { [number]: boolean }, -- cell index (z * cols + x) -> true
+}
+
+local SQRT2 = math.sqrt(2)
+-- How far (in cells) a guest walking a straight line keeps from a blocked
+-- cell. Under half a cell, so a 1-cell aisle is still a straight walk.
+local CLEARANCE = 0.3
+local SAMPLE_STEP = 0.25 -- cells between the points checked along a line
+-- How far (in cells) to look for an open cell when a guest starts or ends on
+-- a blocked one (standing up from a seat, a line spot past a wall).
+GuestPath.SEARCH_RADIUS = 4
+
+local DIRECTIONS: { { number } } = {
+	{ 1, 0 },
+	{ -1, 0 },
+	{ 0, 1 },
+	{ 0, -1 },
+	{ 1, 1 },
+	{ 1, -1 },
+	{ -1, 1 },
+	{ -1, -1 },
+}
+
+local function inside(grid: Grid, x: number, z: number): boolean
+	return x >= 0 and z >= 0 and x < grid.cols and z < grid.rows
+end
+
+-- On the grid and not under anything.
+function GuestPath.isOpen(grid: Grid, x: number, z: number): boolean
+	return inside(grid, x, z) and not grid.blocked[z * grid.cols + x]
+end
+
+-- Distance in cells when you can also walk diagonally.
+local function octile(ax: number, az: number, bx: number, bz: number): number
+	local dx, dz = math.abs(ax - bx), math.abs(az - bz)
+	return math.max(dx, dz) + (SQRT2 - 1) * math.min(dx, dz)
+end
+
+-- A small binary min-heap of cell indices, ordered by score.
+type Heap = { items: { number }, scores: { number } }
+
+local function push(heap: Heap, item: number, score: number)
+	local items, scores = heap.items, heap.scores
+	local i = #items + 1
+	items[i] = item
+	scores[i] = score
+	while i > 1 do
+		local parent = i // 2
+		if scores[parent] <= scores[i] then
+			break
+		end
+		items[parent], items[i] = items[i], items[parent]
+		scores[parent], scores[i] = scores[i], scores[parent]
+		i = parent
+	end
+end
+
+local function pop(heap: Heap): number?
+	local items, scores = heap.items, heap.scores
+	local count = #items
+	if count == 0 then
+		return nil
+	end
+	local top = items[1]
+	items[1], scores[1] = items[count], scores[count]
+	items[count], scores[count] = nil, nil
+	count -= 1
+	local i = 1
+	while true do
+		local left, right = i * 2, i * 2 + 1
+		local smallest = i
+		if left <= count and scores[left] < scores[smallest] then
+			smallest = left
+		end
+		if right <= count and scores[right] < scores[smallest] then
+			smallest = right
+		end
+		if smallest == i then
+			break
+		end
+		items[smallest], items[i] = items[i], items[smallest]
+		scores[smallest], scores[i] = scores[i], scores[smallest]
+		i = smallest
+	end
+	return top
+end
+
+-- The shortest way from `from` to `to` through open cells, both ends
+-- included, or nil when there is none. `from` may itself be blocked (it is
+-- where the guest already is); `to` must be open. Runs often on the server,
+-- so it works on flat arrays (cell index + 1) instead of tables of cells.
+function GuestPath.find(grid: Grid, from: Cell, to: Cell): { Cell }?
+	if not inside(grid, from.x, from.z) or not GuestPath.isOpen(grid, to.x, to.z) then
+		return nil
+	end
+	local cols, rows, blocked = grid.cols, grid.rows, grid.blocked
+	local function isFree(x: number, z: number): boolean
+		return x >= 0 and z >= 0 and x < cols and z < rows and not blocked[z * cols + x]
+	end
+	local size = cols * rows
+	local start = from.z * cols + from.x
+	local goal = to.z * cols + to.x
+	local cost = table.create(size, math.huge)
+	local cameFrom = table.create(size, -1)
+	local closed = table.create(size, false)
+	local open: Heap = { items = {}, scores = {} }
+	cost[start + 1] = 0
+	push(open, start, octile(from.x, from.z, to.x, to.z))
+	local reached = false
+	while true do
+		local current = pop(open)
+		if current == nil then
+			break
+		end
+		if current == goal then
+			reached = true
+			break
+		end
+		if not closed[current + 1] then
+			closed[current + 1] = true
+			local cx, cz = current % cols, current // cols
+			local here = cost[current + 1]
+			for _, direction in DIRECTIONS do
+				local dx, dz = direction[1], direction[2]
+				local nx, nz = cx + dx, cz + dz
+				local diagonal = dx ~= 0 and dz ~= 0
+				-- Never cut a corner: a diagonal step needs both side cells open too.
+				if isFree(nx, nz) and (not diagonal or (isFree(cx + dx, cz) and isFree(cx, cz + dz))) then
+					local neighbour = nz * cols + nx
+					local newCost = here + (if diagonal then SQRT2 else 1)
+					if not closed[neighbour + 1] and newCost < cost[neighbour + 1] then
+						cost[neighbour + 1] = newCost
+						cameFrom[neighbour + 1] = current
+						push(open, neighbour, newCost + octile(nx, nz, to.x, to.z))
+					end
+				end
+			end
+		end
+	end
+	if not reached then
+		return nil
+	end
+	local reversed: { Cell } = {}
+	local node = goal
+	while node >= 0 do
+		table.insert(reversed, { x = node % cols, z = node // cols })
+		node = cameFrom[node + 1]
+	end
+	local path: { Cell } = {}
+	for index = #reversed, 1, -1 do
+		table.insert(path, reversed[index])
+	end
+	return path
+end
+
+-- Can a guest walk straight from the middle of cell `a` to the middle of
+-- cell `b`, keeping CLEARANCE from every blocked cell (and on the grid)?
+function GuestPath.clearLine(grid: Grid, a: Cell, b: Cell): boolean
+	local cols, rows, blocked = grid.cols, grid.rows, grid.blocked
+	local ax, az = a.x + 0.5, a.z + 0.5
+	local dx, dz = b.x - a.x, b.z - a.z
+	local steps = math.max(1, math.ceil(math.sqrt(dx * dx + dz * dz) / SAMPLE_STEP))
+	for step = 0, steps do
+		local t = step / steps
+		local px, pz = ax + dx * t, az + dz * t
+		-- The four cells under a square of CLEARANCE around the point.
+		local x0, x1 = math.floor(px - CLEARANCE), math.floor(px + CLEARANCE)
+		local z0, z1 = math.floor(pz - CLEARANCE), math.floor(pz + CLEARANCE)
+		if x0 < 0 or z0 < 0 or x1 >= cols or z1 >= rows then
+			return false
+		end
+		if
+			blocked[z0 * cols + x0]
+			or blocked[z0 * cols + x1]
+			or blocked[z1 * cols + x0]
+			or blocked[z1 * cols + x1]
+		then
+			return false
+		end
+	end
+	return true
+end
+
+-- The cells where a path changes direction, and its two ends. A straight
+-- run of single steps between two of them is always clear.
+local function turnsOf(path: { Cell }): { Cell }
+	local result: { Cell } = { path[1] }
+	for index = 2, #path - 1 do
+		local a, b, c = path[index - 1], path[index], path[index + 1]
+		if b.x - a.x ~= c.x - b.x or b.z - a.z ~= c.z - b.z then
+			table.insert(result, b)
+		end
+	end
+	if #path > 1 then
+		table.insert(result, path[#path])
+	end
+	return result
+end
+
+-- Keeps the first and last cell of a path (from `find`) and only the turns
+-- in between that a guest needs: each kept cell sees the next one in a clear
+-- line. (The first leg always counts, even out of a blocked start.)
+function GuestPath.straighten(grid: Grid, path: { Cell }): { Cell }
+	local points = turnsOf(path)
+	if #points <= 2 then
+		return points
+	end
+	local result: { Cell } = { points[1] }
+	local anchor = 1
+	while anchor < #points do
+		local nextIndex = anchor + 1
+		for candidate = anchor + 2, #points do
+			if GuestPath.clearLine(grid, points[anchor], points[candidate]) then
+				nextIndex = candidate
+			else
+				break
+			end
+		end
+		table.insert(result, points[nextIndex])
+		anchor = nextIndex
+	end
+	return result
+end
+
+-- The open cell nearest to `cell` (itself when open), looking up to
+-- `radius` rings out; nil when there is none that close. Between cells as
+-- near as each other it picks the one nearest `toward` (where the guest is
+-- heading), so a guest stands up out of a row on the side they leave by.
+function GuestPath.nearestOpen(grid: Grid, cell: Cell, radius: number, toward: Cell): Cell?
+	if GuestPath.isOpen(grid, cell.x, cell.z) then
+		return cell
+	end
+	for ring = 1, radius do
+		local best: Cell? = nil
+		local bestDistance, bestToward = math.huge, math.huge
+		for dz = -ring, ring do
+			for dx = -ring, ring do
+				if math.max(math.abs(dx), math.abs(dz)) == ring then
+					local x, z = cell.x + dx, cell.z + dz
+					if GuestPath.isOpen(grid, x, z) then
+						local distance = dx * dx + dz * dz
+						local tx, tz = x - toward.x, z - toward.z
+						local towardDistance = tx * tx + tz * tz
+						if
+							distance < bestDistance
+							or (distance == bestDistance and towardDistance < bestToward)
+						then
+							best = { x = x, z = z }
+							bestDistance, bestToward = distance, towardDistance
+						end
+					end
+				end
+			end
+		end
+		if best then
+			return best
+		end
+	end
+	return nil
+end
+
+-- Every open cell a guest can walk to from `from` (or from the open cell
+-- nearest it), by the same moves as `find`: cell index -> true.
+function GuestPath.reachable(grid: Grid, from: Cell): { [number]: boolean }
+	local seen: { [number]: boolean } = {}
+	local start = GuestPath.nearestOpen(grid, from, GuestPath.SEARCH_RADIUS, from)
+	if start == nil then
+		return seen
+	end
+	local cols = grid.cols
+	local queue: { number } = { start.z * cols + start.x }
+	seen[queue[1]] = true
+	local head = 1
+	while head <= #queue do
+		local current = queue[head]
+		head += 1
+		local cx, cz = current % cols, current // cols
+		for _, direction in DIRECTIONS do
+			local dx, dz = direction[1], direction[2]
+			local nx, nz = cx + dx, cz + dz
+			local neighbour = nz * cols + nx
+			if
+				not seen[neighbour]
+				and GuestPath.isOpen(grid, nx, nz)
+				and (
+					dx == 0
+					or dz == 0
+					or (GuestPath.isOpen(grid, cx + dx, cz) and GuestPath.isOpen(grid, cx, cz + dz))
+				)
+			then
+				seen[neighbour] = true
+				table.insert(queue, neighbour)
+			end
+		end
+	end
+	return seen
+end
+
+-- Can a guest get to `cell`, given `reachable` from GuestPath.reachable? A
+-- blocked cell (a seat, a line spot past a wall) counts when an open cell
+-- among the nearest open ones around it can be reached.
+function GuestPath.canReach(grid: Grid, reachable: { [number]: boolean }, cell: Cell): boolean
+	if GuestPath.isOpen(grid, cell.x, cell.z) then
+		return reachable[cell.z * grid.cols + cell.x] == true
+	end
+	for ring = 1, GuestPath.SEARCH_RADIUS do
+		local anyOpen = false
+		for dz = -ring, ring do
+			for dx = -ring, ring do
+				if math.max(math.abs(dx), math.abs(dz)) == ring then
+					local x, z = cell.x + dx, cell.z + dz
+					if GuestPath.isOpen(grid, x, z) then
+						anyOpen = true
+						if reachable[z * grid.cols + x] then
+							return true
+						end
+					end
+				end
+			end
+		end
+		if anyOpen then
+			return false
+		end
+	end
+	return false
+end
+
+-- The turns a guest walks through to get from cell `from` (where they are)
+-- to cell `to` (where they are going), in order. Empty when the straight
+-- line is clear, and also when there is no way around: then they walk
+-- straight through (guests pass through built items rather than get stuck).
+-- Starting or ending on a blocked cell (a seat, a line spot past a wall), the
+-- route starts or ends at the nearest open cell.
+function GuestPath.corners(grid: Grid, from: Cell, to: Cell): { Cell }
+	if (from.x == to.x and from.z == to.z) or GuestPath.clearLine(grid, from, to) then
+		return {}
+	end
+	local start = GuestPath.nearestOpen(grid, from, GuestPath.SEARCH_RADIUS, to)
+	local goal = GuestPath.nearestOpen(grid, to, GuestPath.SEARCH_RADIUS, from)
+	if start == nil or goal == nil then
+		return {}
+	end
+	local path = GuestPath.find(grid, start, goal)
+	if path == nil then
+		return {}
+	end
+	local corners = GuestPath.straighten(grid, path)
+	-- The guest is already in `from`, and walks on from the last corner to the
+	-- exact spot in `to`: drop those two cells unless they had to step aside.
+	local first = corners[1]
+	if first and first.x == from.x and first.z == from.z then
+		table.remove(corners, 1)
+	end
+	local last = corners[#corners]
+	if last and last.x == to.x and last.z == to.z then
+		table.remove(corners)
+	end
+	return corners
+end
+
+return GuestPath

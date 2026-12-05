@@ -33,6 +33,7 @@ export type ItemShape = {
 	maxCount: number?,
 	floor: boolean,
 	lane: { width: number, length: number }?,
+	walkway: number?, -- cells across the middle that guests walk through (a doorway)
 	seats: { { x: number, z: number } }?,
 	audience: number?, -- seats this item shows a film to (a screen)
 }
@@ -139,6 +140,24 @@ function BuildGrid.laneRect(item: ItemShape, placement: Placement): Rect?
 	}
 end
 
+-- Cells guests can walk through inside an item (a doorway's opening): the
+-- middle `walkway` cells of its width, through its whole depth. Or nil.
+function BuildGrid.walkwayRect(item: ItemShape, placement: Placement): Rect?
+	local walkway = item.walkway
+	if walkway == nil then
+		return nil
+	end
+	local cx, cz = BuildGrid.centreCells(item, placement)
+	local ax, az = BuildGrid.rotate(-walkway / 2, -item.depth / 2, placement.rotation)
+	local bx, bz = BuildGrid.rotate(walkway / 2, item.depth / 2, placement.rotation)
+	return {
+		x0 = math.floor(cx + math.min(ax, bx) + 0.5),
+		z0 = math.floor(cz + math.min(az, bz) + 0.5),
+		x1 = math.floor(cx + math.max(ax, bx) + 0.5),
+		z1 = math.floor(cz + math.max(az, bz) + 0.5),
+	}
+end
+
 function BuildGrid.cellIndex(params: Params, x: number, z: number): number
 	return z * params.cols + x
 end
@@ -214,6 +233,32 @@ function BuildGrid.occupancy(params: Params, catalog: Catalog, layout: { Placeme
 		BuildGrid.occupy(params, catalog, occupancy, placement)
 	end
 	return occupancy
+end
+
+-- Cells guests walk around (GuestPath): under every built item except floor
+-- tiles and a doorway's opening. Lanes and kept-clear cells stay open.
+function BuildGrid.blockedForGuests(
+	params: Params,
+	catalog: Catalog,
+	layout: { Placement },
+	occupancy: Occupancy
+): { [number]: boolean }
+	local blocked: { [number]: boolean } = {}
+	for cell in occupancy.items do
+		blocked[cell] = true
+	end
+	for _, placement in layout do
+		local item = catalog[placement.itemId]
+		local walkway = if item then BuildGrid.walkwayRect(item, placement) else nil
+		if walkway then
+			for z = walkway.z0, walkway.z1 - 1 do
+				for x = walkway.x0, walkway.x1 - 1 do
+					blocked[BuildGrid.cellIndex(params, x, z)] = nil
+				end
+			end
+		end
+	end
+	return blocked
 end
 
 -- Can `placement` go here? Returns (true, nil) or (false, reason code).
