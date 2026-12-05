@@ -45,11 +45,25 @@ pressing Play.
    this is the most visible flaw. Fix: walk doorways on their centre line (a
    corner in the middle of the opening), and maybe a 3-cell opening or
    thinner posts.
+
+   Follow-up: fixed in `94f0f08`. A walk through a doorway now follows the
+   opening's middle line, lined up 3 cells before it (1 cell where something
+   is built closer, and not at all where even that is blocked), and the posts
+   are 1 stud thick instead of 2, so the opening is 6 studs wide: 0.65 studs
+   to spare for the widest guest, 1 stud for the Pellicano's wings, and the
+   beak is lined up before it reaches the wall. Re-check: steps 2 and 6.
 2. **Arms also brush walls that guests walk beside.** Routes keep a guest's
    centre 0.6 studs (0.3 cells) from a blocked cell, about half a guest's
    width, so walking along a wall puts the near arm up to 1 stud into it (seen
    on guests walking out past the front wall). Feet never go in. Cosmetic,
    but it adds to finding 1.
+
+   Follow-up: in `94f0f08` straight walks keep 0.45 cells (0.9 studs) from a
+   blocked cell instead of 0.3, the most that still lets guests walk a
+   1-cell aisle. Arms brush less, but not never: a guest walking the middle
+   of the cell next to a wall still puts the widest arm about 0.85 studs
+   past the wall's face. Keeping guests a whole cell off walls needs the
+   route search to prefer the middle of an aisle; left for later.
 3. **Step 8's wording.** Plants placed straight past the end of the yellow
    strip do nothing, because the line doesn't continue straight there: it
    folds sideways, and spots 7 to 12 come back along the other side. The
@@ -57,8 +71,15 @@ pressing Play.
    of the strip, so an item placed right past it touches that guest (feet
    against the pot, about 0.1 studs in). Suggest rewording the step, and
    maybe ending the last spot half a cell earlier.
+
+   Follow-up: in `94f0f08` guests within a fold of a long lane stand 3.25
+   studs apart instead of 3.5, so the 6th stands 1.75 studs inside the end
+   of the strip (was 0.5). Step 8 in the PR now says to put the plants on
+   the fold.
 4. Small code nit: in `Build.luau` the comment "The same quarter turns as
    BuildGrid.rotate." now sits above `cellOf` instead of `turn`.
+
+   Follow-up: fixed in `94f0f08`.
 
 ## Score: 6/10
 
