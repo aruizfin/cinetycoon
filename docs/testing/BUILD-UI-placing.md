@@ -178,12 +178,19 @@ then $7,960). DEV place saved as version 40 after `02fba95` and 41 after
 
 ## Re-checks after `78eb3ca`
 
-Code: `feature/build-ui` @ `78eb3ca` (/mnt/project-files/build-ui/RECHECK-78eb3ca.md).
+Code: `feature/build-ui` @ `78eb3ca` (`da3f769` plus the two notes above
+fixed), run with /mnt/project-files/build-ui/RECHECK-78eb3ca.md. All 62
+scripts byte-for-byte match.
 
 | Check | How | Expect | Result |
 | --- | --- | --- | --- |
-| R10 | Seat: rest the mouse on the floor, move to ROTATE, then slowly down to PLACE across the gap, then back up | The ghost stays where the mouse rested the whole time, with no jump to the bar's edge between the buttons | |
-| R11 | Browsing, catalog open: zoom in and turn until a tag would sit behind the catalog; then pick Seat (the catalog slides down to its tabs) and look again; also put a tag behind the action bar | No tag shows behind the catalog, its tabs or the action bar; tags elsewhere still show. A tile whose tag is hidden still asks when you click its floor (CANCEL) | |
+| R10 | Seat: rest the mouse on the floor, move to ROTATE, then slowly down to PLACE across the gap, then back up | The ghost stays where the mouse rested the whole time, with no jump to the bar's edge between the buttons | **Pass** (2026-12-05). The ghost went back to the rested spot as the pointer reached ROTATE (one frame after it entered the bar, as before), and then stayed there while the pointer crept down across the 8 px gap to PLACE (paused twice in the gap) and back up: not one more change of position logged |
+| R11 | Browsing, catalog open: zoom in and turn until a tag would sit behind the catalog; then pick Seat (the catalog slides down to its tabs) and look again; also put a tag behind the action bar | No tag shows behind the catalog, its tabs or the action bar; tags elsewhere still show. A tile whose tag is hidden still asks when you click its floor (CANCEL, don't BUY) | **Pass**. In the view where three tags had sat behind the open catalog (one turn, zoomed in a little), those three were hidden and the two others showed. With Seat picked (catalog down to its tabs, which now start 56 px from the bottom), the three were still hidden, as they would reach the tabs. Panning until a tag's box overlapped the action bar (x 1010 to 1146 against the bar from x 1100) hid that tag; browsing again (no bar) brought it back. Clicking the floor of a tile whose tag was hidden asked "Buy this land for $1,688?"; CANCEL. Screenshot `recheck-r11-tag-hidden-by-bar.jpg` |
+| R7, R8, R9 again | Quick repeats on this build | As before | **Pass**. R7: with a Seat ghost out, a tag opened tile (3, 4)'s question, the ghost went, nothing placed. R8: in every view I measured (street view zoomed all the way out, one turn, zoomed in, with the bar up), no two shown tags overlapped and none reached above the top row, onto the chat window, the catalog or the bar. R9: resting on a spot and going straight to PLACE put the seat on the rested spot |
+
+This round also left Andres's save as it was: 19 layout items (the test seat
+sold), 7 land tiles (nothing bought), $7,974 (set back). DEV place saved as
+version 42, not published.
 
 ## Scores
 
