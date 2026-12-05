@@ -52,7 +52,7 @@ export type Settings = {
 	cellSize: number, -- studs per grid cell
 	maxItems: number, -- per cinema, so servers and phones stay fast
 	sellRefund: number, -- share of the price you get back when you sell
-	lineSpacing: number, -- studs between guests in a line
+	lineSpacing: number, -- studs between guests in a line (a little less within a fold of a long lane, BuildGrid.lineSpots)
 	lineGap: number, -- studs from a counter's front to the first guest
 	lineSpots: number, -- line spots per counter; past the last one the line keeps going straight
 	seatTop: number, -- studs from the floor to the top of a seat cushion

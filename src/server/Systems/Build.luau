@@ -117,7 +117,6 @@ local function onFloor(state: PlotState, x: number, height: number, z: number): 
 	return state.base.CFrame * CFrame.new(x, state.base.Size.Y / 2 + height, z)
 end
 
--- The same quarter turns as BuildGrid.rotate.
 -- The build-grid cell under a world position on this plot (can be off it).
 local function cellOf(state: PlotState, position: Vector3): GuestPath.Cell
 	local spot = state.base.CFrame:PointToObjectSpace(position)
@@ -125,6 +124,7 @@ local function cellOf(state: PlotState, position: Vector3): GuestPath.Cell
 	return { x = x, z = z }
 end
 
+-- The same quarter turns as BuildGrid.rotate.
 local function turn(rotation: number): CFrame
 	return CFrame.Angles(0, rotation * math.pi / 2, 0)
 end
@@ -229,6 +229,7 @@ local function recompute(state: PlotState, layout: { Placement })
 		cols = params.cols,
 		rows = params.rows,
 		blocked = BuildGrid.blockedForGuests(params, catalog, layout, context.occupancy),
+		doors = BuildGrid.walkways(catalog, layout),
 	}
 	for _, placement in layout do
 		local def = BuildCatalog.byId[placement.itemId]

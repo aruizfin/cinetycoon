@@ -1,0 +1,94 @@
+# PR #14: Guests walk around what players build, and through doorways
+
+| | |
+| --- | --- |
+| PR | [#14](https://github.com/aruizfin/cinetycoon/pull/14) |
+| Code tested | `feature/guest-paths` @ `319a685` (on top of #13 @ `95deaee`); all 38 scripts byte-for-byte match. Steps 1 and 2 were also run on the earlier head `213c268` |
+| Tested | 2026-12-05, Claude solo in Studio; 2 players not run |
+| Result | **Pass** on all 9 steps, no red errors in Output; 1 visible flaw (finding 1) |
+| Score | **6/10**: guests now walk around what you build and through doorways, and walled-in seats get a clear warning, so a built cinema behaves like a real one; but every guest's arm passes through the doorway post, and it adds no new fun by itself |
+
+How it was checked: build requests were sent the same way the build menu sends
+them (the menu itself was tested in PR #11). A server probe watched every
+walking guest 20 times a second: whether its feet were inside a built item,
+where it crossed the wall line, whether it stalled while it still had
+somewhere to go, and how far its body went into a doorway.
+
+For steps 2 to 9 the seats were walled in on three sides (10 walls, the
+screen as the fourth side) with one Doorway in the front wall. That walled area
+with its doorway is still in Andres's save, so the feature can be seen by
+pressing Play.
+
+## Checks
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| 1. Starter cinema | Pass | Before any walls (on `213c268`; `319a685` only changed how guests face in lines), 8 guests walked entrance, ticket line, snack line, seat. Feet never inside an item while walking, here or in any later step (the only hits: a few frames standing up out of their own seat). 0 stalls. Server frames at most 20 ms. No "can't walk" message |
+| 2. Walls with one Doorway | Pass, but see finding 1 | Every guest went in and out through the doorway: 45 crossings checked, all inside the opening. No message while the doorway was there |
+| 3. Doorway swapped for a wall | Pass | At once: "Guests can't walk to 12 places in your cinema. Leave a way in, or build a Doorway." (12 = the seats). Guests then walked through the wall to their seats, no stalls |
+| 4. Doorway back | Pass | No message; guests used the doorway again |
+| 5. `/guests 20` | Pass | 30 in line. One 70 ms server frame (66 ms on the client) when the 20 appeared, otherwise at most 20 ms. 0 stalls, no pausing at corners, feet never inside an item |
+| 6. `/legendary` | Pass, but see finding 1 | The Pellicano went around too: in through the doorway (crossing the middle, x = -400.0) to a seat, fitting under the 8-stud opening. On its diagonal approach its beak went 1 stud into a post, and its wings touch both posts |
+| 7. Walled in, Stop, Play | Pass | The message showed once on joining, and nothing more in the next 8 s |
+| 8. Plants shorten the line | Pass (see finding 3) | With 2 plants where the line folds at the end of the yellow strip, the line went from 12 to 6 at once. The 6 behind got a 😠 marker and walked out to the exit around the plants (all gone within 7 s); the 6 in front stayed; no new guests joined |
+| 9. Wall built in front of a walking guest | Pass | The guest turned and went around the end of the new wall (its middle never closer than 0.23 studs), then later reached its seat through the doorway. That guest was walking from the ticket booth to the snack bar, not to a seat; the same reroute code handles both |
+| 10. 2 players (optional) | Not run | Needs a person in the extra windows |
+
+## Findings
+
+1. **Every guest's arm goes through a doorway post.** Guests are 3.7 to 4.7
+   studs wide with their arms, and the opening is exactly 4 studs (2 cells).
+   Routes run through the middle of one of the two opening cells, 1 stud off
+   the doorway's centre, so one arm passes 0.75 to 1.0 studs into a post: 22
+   of 22 guests measured. The Pellicano (4 studs across the wings) touches
+   both posts and its beak went 1 stud in. Since every guest uses the doorway,
+   this is the most visible flaw. Fix: walk doorways on their centre line (a
+   corner in the middle of the opening), and maybe a 3-cell opening or
+   thinner posts.
+
+   Follow-up: fixed in `94f0f08`. A walk through a doorway now follows the
+   opening's middle line, lined up 3 cells before it (1 cell where something
+   is built closer, and not at all where even that is blocked), and the posts
+   are 1 stud thick instead of 2, so the opening is 6 studs wide: 0.65 studs
+   to spare for the widest guest, 1 stud for the Pellicano's wings, and the
+   beak is lined up before it reaches the wall. Re-check: steps 2 and 6.
+2. **Arms also brush walls that guests walk beside.** Routes keep a guest's
+   centre 0.6 studs (0.3 cells) from a blocked cell, about half a guest's
+   width, so walking along a wall puts the near arm up to 1 stud into it (seen
+   on guests walking out past the front wall). Feet never go in. Cosmetic,
+   but it adds to finding 1.
+
+   Follow-up: in `94f0f08` straight walks keep 0.45 cells (0.9 studs) from a
+   blocked cell instead of 0.3, the most that still lets guests walk a
+   1-cell aisle. Arms brush less, but not never: a guest walking the middle
+   of the cell next to a wall still puts the widest arm about 0.85 studs
+   past the wall's face. Keeping guests a whole cell off walls needs the
+   route search to prefer the middle of an aisle; left for later.
+3. **Step 8's wording.** Plants placed straight past the end of the yellow
+   strip do nothing, because the line doesn't continue straight there: it
+   folds sideways, and spots 7 to 12 come back along the other side. The
+   plants have to go on the fold. Also, the 6th guest stands at the very end
+   of the strip, so an item placed right past it touches that guest (feet
+   against the pot, about 0.1 studs in). Suggest rewording the step, and
+   maybe ending the last spot half a cell earlier.
+
+   Follow-up: in `94f0f08` guests within a fold of a long lane stand 3.25
+   studs apart instead of 3.5, so the 6th stands 1.75 studs inside the end
+   of the strip (was 0.5). Step 8 in the PR now says to put the plants on
+   the fold.
+4. Small code nit: in `Build.luau` the comment "The same quarter turns as
+   BuildGrid.rotate." now sits above `cellOf` instead of `turn`.
+
+   Follow-up: fixed in `94f0f08`.
+
+## Score: 6/10
+
+This is the piece that makes the "Your cinema" pillar work: aisles and doors
+now matter, guests behave like people instead of ghosts, and a walled-in
+cinema says what's wrong instead of breaking. Building into a line now shortens
+it on the spot, with grumpy guests walking out, which is a nice small moment.
+It doesn't add a new reason to play by itself, though, and the arm through the
+doorpost is visible every time a guest walks in. Walking doorways down their
+middle and the build UI pointing at unreachable seats would make it a 7, and
+together with build mode's real UI and art it carries "Your cinema" toward the
+8 or 9 that PR #11 aims at.

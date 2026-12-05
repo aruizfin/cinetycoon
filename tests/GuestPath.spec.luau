@@ -529,6 +529,95 @@ return function(t: TestKit.Kit)
 			expect(throughDoor).toBe(true)
 		end)
 
+		-- A wall of 16 items across the plot at z = 20, with a doorway at cells
+		-- 32 to 35 (its opening: cells 33 and 34, middle line at x = 34).
+		local function wallWithDoorway(blockInFront: boolean?): Grid
+			local params = BuildGrid.paramsFor(4, 4, 32, 2)
+			local catalog: BuildGrid.Catalog = {}
+			for _, def in BuildCatalog.items do
+				catalog[def.id] = def
+			end
+			local layout: { BuildGrid.Placement } = {}
+			for x = 0, params.cols - 4, 4 do
+				local itemId = if x == 32 then "doorway" else "wall"
+				table.insert(layout, { placedId = #layout + 1, itemId = itemId, x = x, z = 20, rotation = 0 })
+			end
+			if blockInFront then
+				-- A plant (1 cell) right in front of the opening's left cell.
+				table.insert(
+					layout,
+					{ placedId = #layout + 1, itemId = "plant", x = 33, z = 19, rotation = 0 }
+				)
+			end
+			local occupancy = BuildGrid.occupancy(params, catalog, layout)
+			return {
+				cols = params.cols,
+				rows = params.rows,
+				blocked = BuildGrid.blockedForGuests(params, catalog, layout, occupancy),
+				doors = BuildGrid.walkways(catalog, layout),
+			}
+		end
+
+		-- Where each leg of a walk crosses the wall line (z = 20.5 in cell units).
+		local function wallCrossings(from: Cell, corners: { Cell }, to: Cell): { number }
+			local points = { from }
+			for _, corner in corners do
+				table.insert(points, corner)
+			end
+			table.insert(points, to)
+			local crossings: { number } = {}
+			for index = 2, #points do
+				local a, b = points[index - 1], points[index]
+				local az, bz = a.z + 0.5, b.z + 0.5
+				if (az < 20.5) ~= (bz < 20.5) then
+					local t = (20.5 - az) / (bz - az)
+					table.insert(crossings, a.x + 0.5 + (b.x - a.x) * t)
+				end
+			end
+			return crossings
+		end
+
+		it("lists every doorway's opening for the walks", function()
+			local grid = wallWithDoorway()
+			local doors = grid.doors
+			assert(doors, "no doors")
+			expect(doors).toEqual({ { x0 = 33, z0 = 20, x1 = 35, z1 = 21 } })
+		end)
+
+		it("walks a doorway down the middle of its opening, not 1 stud off it", function()
+			local grid = wallWithDoorway()
+			-- From the side: a walk with turns.
+			local from, to = cell(10, 10), cell(10, 30)
+			local corners = GuestPath.corners(grid, from, to)
+			expect(wallCrossings(from, corners, to)).toEqual({ 34 })
+			expect(walkIsClear(grid, from, corners, to)).toBe(true)
+			-- Straight at it through one of the opening's cells: still the middle,
+			-- lined up 3 cells before the wall so a long beak clears the posts.
+			from, to = cell(33, 10), cell(33, 30)
+			corners = GuestPath.corners(grid, from, to)
+			expect(corners).toEqual({ { x = 33.5, z = 17 }, { x = 33.5, z = 23 } })
+			-- And the other way round.
+			corners = GuestPath.corners(grid, to, from)
+			expect(corners).toEqual({ { x = 33.5, z = 23 }, { x = 33.5, z = 17 } })
+			-- Going to a spot 1 cell past the doorway: a short run-up, no walking back.
+			corners = GuestPath.corners(grid, from, cell(33, 22))
+			expect(corners).toEqual({ { x = 33.5, z = 19 }, { x = 33.5, z = 21 } })
+		end)
+
+		it("keeps the old way through when the opening's middle is built in front of", function()
+			local grid = wallWithDoorway(true)
+			local from, to = cell(36, 10), cell(36, 30)
+			local corners = GuestPath.corners(grid, from, to)
+			local crossings = wallCrossings(from, corners, to)
+			expect(#crossings).toBe(1)
+			-- Through the opening's right cell (34), clear of the plant, as before.
+			expect(crossings[1] > 34.4 and crossings[1] < 34.6).toBe(true)
+			expect(walkIsClear(grid, from, corners, to)).toBe(true)
+			for _, corner in corners do
+				expect(corner.x % 1).toBe(0) -- no half-cell corner on the middle line
+			end
+		end)
+
 		it("in the starter cinema, guests reach every seat and the exit in clear lines", function()
 			local grid, params, layout = starterGrid()
 			local entrance = cell(BuildGrid.cellAt(params, -30, -20)) -- Greybox markers
