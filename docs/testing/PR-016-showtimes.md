@@ -95,3 +95,8 @@ a fix for that and a cleaner to hire, it should be an 8.
 After the re-check: finding 1 is fixed, and seats cleaned at the end of a
 film now stay clean. It stays a 7 until the cleaner (feature/staff) is in
 and tested; with it, an 8.
+
+With the cleaner (tested on `feature/staff` @ `d5da315`, see
+[PR-017-staff.md](PR-017-staff.md)): **8/10**. A $400 cleaner keeps up with a full
+starter screen at level 1 and clears a whole screen in 14 s at level 10, so
+cleaning stays a choice instead of turning into a chore.

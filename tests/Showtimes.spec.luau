@@ -386,6 +386,69 @@ return function(t: TestKit.Kit)
 			expect(Showtimes.nextToClean(state)).toBe("1:2")
 		end)
 
+		it("cleans the nearest of seats alike, and still waiting guests first", function()
+			local state = cinema(4)
+			for _, id in { "1:1", "1:2", "1:3", "1:4" } do
+				state.seats[id].trash = true
+			end
+			-- The cleaner stands by seat 4: seat 1 is the furthest.
+			local away: { [string]: number } = { ["1:1"] = 12, ["1:2"] = 8, ["1:3"] = 4, ["1:4"] = 0 }
+			local function distance(id: string): number
+				return away[id]
+			end
+			expect(Showtimes.nextToClean(state, distance)).toBe("1:4")
+			expect(Showtimes.nextToClean(state)).toBe("1:1") -- no distance: layout order
+			expect(Showtimes.nextToClean(state, function()
+				return 1
+			end)).toBe("1:1") -- equally far: layout order
+			state.seats["1:4"].trash = false
+			expect(Showtimes.nextToClean(state, distance)).toBe("1:3")
+			state.seats["1:4"].trash = true
+			-- A guest holding seat 1 (still in the snack line) beats the nearer seats...
+			expect(Showtimes.book(state, PARAMS, 1, 0)).toBe("1:1")
+			expect(Showtimes.nextToClean(state, distance)).toBe("1:1")
+			-- ...and a guest standing by seat 2 beats them all.
+			expect(Showtimes.book(state, PARAMS, 2, 0)).toBe("1:2")
+			Showtimes.toSeat(state, PARAMS, 2, 0)
+			Showtimes.advance(state, PARAMS, 5)
+			expect(statusOf(state, 2)).toBe("Waiting")
+			expect(Showtimes.nextToClean(state, distance)).toBe("1:2")
+		end)
+
+		it("ranks a waiting guest nobody can see as a ticket holder", function()
+			local state = cinema(4)
+			for _, id in { "1:1", "1:2", "1:3", "1:4" } do
+				state.seats[id].trash = true
+			end
+			-- The cleaner stands by seat 4: seat 1 is the furthest.
+			local away: { [string]: number } = { ["1:1"] = 12, ["1:2"] = 8, ["1:3"] = 4, ["1:4"] = 0 }
+			local function distance(id: string): number
+				return away[id]
+			end
+			-- Guests 1 and 2 wait by seats 1 and 2.
+			expect(Showtimes.book(state, PARAMS, 1, 0)).toBe("1:1")
+			expect(Showtimes.book(state, PARAMS, 2, 0)).toBe("1:2")
+			Showtimes.toSeat(state, PARAMS, 1, 0)
+			Showtimes.toSeat(state, PARAMS, 2, 0)
+			Showtimes.advance(state, PARAMS, 5)
+			expect(statusOf(state, 1)).toBe("Waiting")
+			expect(statusOf(state, 2)).toBe("Waiting")
+			-- Both drawn: the nearer of the two.
+			expect(Showtimes.nextToClean(state, distance, function(_guest: number): boolean
+				return true
+			end)).toBe("1:2")
+			-- Guest 2 not drawn (the cap): seat 2 is only held, so seat 1, where
+			-- guest 1 can be seen waiting, comes first although it is further.
+			expect(Showtimes.nextToClean(state, distance, function(guest: number): boolean
+				return guest ~= 2
+			end)).toBe("1:1")
+			-- Nobody drawn: both are only held, and held seats still come before
+			-- the nearer empty ones (3 and 4).
+			expect(Showtimes.nextToClean(state, distance, function(_guest: number): boolean
+				return false
+			end)).toBe("1:2")
+		end)
+
 		it("counts trash per screen", function()
 			local state = Showtimes.new(0)
 			Showtimes.setLayout(

@@ -40,6 +40,10 @@ local ordered: { { name: string, controller: Controller } } = {
 		name = "CreatureController",
 		controller = require(Controllers:WaitForChild("CreatureController")) :: Controller,
 	},
+	{
+		name = "StaffAnimationController",
+		controller = require(Controllers:WaitForChild("StaffAnimationController")) :: Controller,
+	},
 }
 
 for _, entry in ordered do

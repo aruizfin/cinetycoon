@@ -266,28 +266,40 @@ function Showtimes.trashCount(state: State, screen: number): number
 end
 
 -- The seat to clean first (rule 7, for the cleaner): one a guest stands
--- waiting by, else one a guest holds a ticket for, else any, in layout
--- order. Nil when no seat has trash.
-function Showtimes.nextToClean(state: State): string?
-	local held: string? = nil
-	local any: string? = nil
+-- waiting by, else one a guest holds a ticket for, else any. Among seats
+-- alike, the one with the smallest `distance` (how far the cleaner is from
+-- it), so the cleaner works along a row instead of across the room; without
+-- `distance`, or on a tie, the first in layout order. `seen(guest)` says
+-- whether a guest is drawn: a waiting guest nobody can see (the cap on
+-- drawn guests) counts as a ticket holder, so the cleaner never rushes past
+-- guests standing there to a seat with nobody by it. Nil when no seat has
+-- trash.
+function Showtimes.nextToClean(
+	state: State,
+	distance: ((seatId: string) -> number)?,
+	seen: ((guest: number) -> boolean)?
+): string?
+	local best: string? = nil
+	local bestRank = math.huge
+	local bestDistance = math.huge
 	for _, id in state.order do
 		local seat = state.seats[id]
 		if seat.trash then
 			local holder = seat.holder
 			local ticket = if holder then state.tickets[holder] else nil
-			if ticket and ticket.status == "Waiting" then
-				return id
-			end
-			if holder and held == nil then
-				held = id
-			end
-			if any == nil then
-				any = id
+			local waiting = ticket ~= nil
+				and ticket.status == "Waiting"
+				and (seen == nil or seen(ticket.guest))
+			local rank = if waiting then 1 elseif holder then 2 else 3
+			local far = if distance then distance(id) else 0
+			if rank < bestRank or (rank == bestRank and far < bestDistance) then
+				best = id
+				bestRank = rank
+				bestDistance = far
 			end
 		end
 	end
-	return held or any
+	return best
 end
 
 -- A guest standing by a clean, empty seat they hold a ticket for sits down,
