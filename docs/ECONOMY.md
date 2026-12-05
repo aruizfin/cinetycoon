@@ -4,7 +4,8 @@
 number is a first guess to test in playtests, and the simulation below shows
 why each one is where it is. When the team agrees, the numbers move into
 `src/shared/Config.luau` (section 7 lists the exact changes) and the
-DECISION lines at the end go into [DECISION_LOG.md](../DECISION_LOG.md).
+DECISION lines at the end (D-021 to D-023, PROPOSED in
+[DECISION_LOG.md](../DECISION_LOG.md)) become DECIDED.
 
 Simulation: [`tools/economy-sim.luau`](../tools/economy-sim.luau). Run it from
 the repo root with `lune run tools/economy-sim` (add `360` for six hours,
@@ -149,6 +150,10 @@ come back as a [Post-release] hard mode, never in the MVP.
 Multiple staff per role (two cashiers at one booth) is [Release], together
 with a second ticket booth.
 
+UI: hiring and training go in the Upgrades panel planned in
+[docs/05-UI.md](05-UI.md) (PR #5), as a "Staff" section under the counter
+upgrades, with the same BUY / MAX button.
+
 ## 6. Offline earnings [Release]
 
 | Rule | Value | Why |
@@ -180,7 +185,7 @@ Proposals only; the build-mode and showtimes PRs implement them. Values in
 | `Upgrades.Lobby` | 120, x1.8, 5 levels | **Remove once build mode ships** | The line's length comes from the lobby you build |
 | `GUEST_ARRIVAL_SECONDS` | 4 (fixed) | **Replace with `SHOW_CYCLE_SECONDS = 75`** | Guests arrive every `75 / seats` seconds (6.25 s with 12 seats); waves come with showtimes |
 | `FILM_SECONDS` | 40 | 40 | Plus about 35 s of getting in, out and cleaning = the 75 s cycle |
-| New `STARTER_SEATS` | (10 in the vision) | **12** | 10 seats leave the first minutes too slow; 12 keeps one player just over-busy |
+| New `STARTER_SEATS` | 10 (starter cinema on main) | **12** | With 10, one player can just serve everyone (8 guests a minute), so nothing pushes you to hire; 12 puts you slightly over. Only about 10% more income early, so this one is optional |
 | New `SEATS_PER_SCREEN` | | **24** | |
 | New `ScreenPrices`, `ScreenLandNeeded` | | **{2500, 12000, 40000}, {6, 10, 14}** | 2nd, 3rd, 4th screen |
 | New `MAX_SCREENS` | | **4** | See the note on D-001 below |
@@ -196,7 +201,9 @@ Proposals only; the build-mode and showtimes PRs implement them. Values in
   MVP ends after about an hour. A screen is the same placeable item as the
   first one, so 3 and 4 cost one Config number, not new code. If the team
   wants to keep 2, the MVP runs out of goals at about 75 minutes.
-- **GAME_VISION section 4** says the starter cinema has 10 seats; this says 12.
+- **GAME_VISION section 4** and today's starter cinema have 10 seats; this says 12.
+- The **DECISION lines below are D-021 to D-023** because the UI plan (PR #5)
+  already uses D-020. They are in DECISION_LOG.md as PROPOSED.
 
 ## 8. What playtests must check
 
@@ -207,6 +214,6 @@ Proposals only; the build-mode and showtimes PRs implement them. Values in
 | Does saving 12 minutes for screen 3 feel boring? | Ask playtesters around minute 80 | Lower screen 3 to $9k |
 | Is the first hour too fast on the 2x Cash pass? | One playtester with the pass on | Raise screen and land prices, not sale prices |
 
-DECISION (proposed, D-020): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
-DECISION (proposed, D-021): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles), staff hired once and trained to level 10 (x1.45) with no wages; land and price upgrades unchanged.
-DECISION (proposed, D-022): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
+DECISION (proposed, D-021): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
+DECISION (proposed, D-022): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles), staff hired once and trained to level 10 (x1.45) with no wages; land and price upgrades unchanged.
+DECISION (proposed, D-023): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
