@@ -7,10 +7,14 @@
 -- (L - 1) jobs a minute: tickets for the cashier, popcorn for the snack
 -- worker, seats for the cleaner. Their progress toward the next job grows
 -- by rate / 60 every second. At 1 the next job is ready and is done as soon
--- as there is one; a staff member with nothing to do waits ready, without
--- saving up work for later (no burst of ten sales when the line comes back).
+-- as there is one; the time past 1 counts toward the job after it, so the
+-- rate the HUD shows is the rate they work at, however long a server tick
+-- is. A staff member with nothing to do waits ready (idle), without saving
+-- up work for later (no burst of ten sales when the line comes back).
 
 local StaffWork = {}
+
+local MAX_PROGRESS = 2 -- one job ready and one more banked, at most
 
 export type RateDef = {
 	rateBase: number?,
@@ -25,13 +29,14 @@ function StaffWork.rate(def: RateDef, level: number): number
 	return (def.rateBase or 0) + (def.ratePerLevel or 0) * (level - 1)
 end
 
--- Progress after `dt` seconds of work at `ratePerMinute`, never past one
--- job ready.
+-- Progress after `dt` seconds of work at `ratePerMinute`. It can pass 1
+-- (a job is ready, and the time past it counts toward the next), but never
+-- 2: a long server hitch banks at most one job more.
 function StaffWork.advance(progress: number, dt: number, ratePerMinute: number): number
 	if ratePerMinute <= 0 or dt <= 0 then
 		return progress
 	end
-	return math.min(1, progress + dt * ratePerMinute / 60)
+	return math.min(MAX_PROGRESS, progress + dt * ratePerMinute / 60)
 end
 
 -- Whether the next job is ready.
@@ -39,9 +44,16 @@ function StaffWork.ready(progress: number): boolean
 	return progress >= 1
 end
 
--- Progress after doing a job.
+-- Progress after doing a job: what was past it counts toward the next.
 function StaffWork.done(progress: number): number
 	return math.max(0, progress - 1)
+end
+
+-- Progress when the next job was ready but there was nothing to do (an
+-- empty line, SOLD OUT, no trash, or still walking to it): they wait ready
+-- and save nothing up.
+function StaffWork.idle(progress: number): number
+	return math.min(1, progress)
 end
 
 -- Seconds a job takes at `ratePerMinute` (math.huge when not hired).

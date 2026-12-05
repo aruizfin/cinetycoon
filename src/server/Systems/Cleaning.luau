@@ -10,8 +10,9 @@
 -- owner, distance and cooldown, like the counters. After a clean, every
 -- client hears it ("CleanFx" remote) to play the sparkle and the sound.
 --
--- Cleaning.clean(owner, seatId) is the one way to clean a seat: the cleaner
--- (D-022, staff PR) will call it too, on Shows.nextToClean.
+-- Cleaning.clean(owner, seatId, byStaff) is the one way to clean a seat:
+-- the hired cleaner (Systems/Staff, D-022) calls it too, on
+-- Shows.nextToClean.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -206,10 +207,10 @@ end
 
 -- PUBLIC API ---------------------------------------------------------------
 
--- Cleans a seat of the owner's cinema (the owner holding E, or later the
--- cleaner). True when it had trash: its waiting guest sits down, and every
--- client plays the clean effect there.
-function Cleaning.clean(owner: Player, seatId: string): boolean
+-- Cleans a seat of the owner's cinema (the owner holding E, or the hired
+-- cleaner when byStaff). True when it had trash: its waiting guest sits
+-- down, and every client plays the clean effect there.
+function Cleaning.clean(owner: Player, seatId: string, byStaff: boolean?): boolean
 	local seat = Build.seatCFrame(owner, seatId)
 	if not Shows.clean(owner, seatId) then
 		return false
@@ -217,7 +218,7 @@ function Cleaning.clean(owner: Player, seatId: string): boolean
 	if seat then
 		Remotes.get("CleanFx"):FireAllClients({
 			position = seat.Position,
-			actorUserId = owner.UserId,
+			actorUserId = if byStaff then 0 else owner.UserId, -- 0: the cleaner, nobody's hands
 		})
 	end
 	return true

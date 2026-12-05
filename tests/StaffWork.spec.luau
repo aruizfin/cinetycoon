@@ -64,10 +64,48 @@ return function(t: TestKit.Kit)
 		end)
 
 		it("waits ready with nothing to do, without saving up jobs", function()
-			local progress = StaffWork.advance(0, 600, 6) -- 10 minutes with no guests
+			local progress = 0
+			for _ = 1, 2400 do -- 10 minutes of 0.25 s ticks with no guests
+				progress = StaffWork.advance(progress, 0.25, 6)
+				if StaffWork.ready(progress) then
+					progress = StaffWork.idle(progress) -- nothing to do
+				end
+			end
 			expect(progress).toBe(1)
 			progress = StaffWork.done(progress)
 			expect(StaffWork.ready(progress)).toBe(false) -- one job, then the normal pace
+			expect(StaffWork.idle(0.4)).toBe(0.4) -- not ready yet: nothing changes
+		end)
+
+		-- Server ticks are about 0.25 s but never exact: jobs must still come
+		-- at the rate the HUD shows (51 a minute for a level 10 cashier).
+		it("works at the rate it shows, whatever the tick length", function()
+			for _, tick in { 0.25, 0.2667, 1 / 60, 0.5 } do
+				for _, rate in { 6, 51, 64 } do
+					local progress, jobs, elapsed = 0, 0, 0
+					while elapsed < 600 - 1e-9 do -- 10 minutes, always a guest to serve
+						progress = StaffWork.advance(progress, tick, rate)
+						elapsed += tick
+						while StaffWork.ready(progress) do
+							progress = StaffWork.done(progress)
+							jobs += 1
+						end
+					end
+					local expected = rate * elapsed / 60
+					expect(math.abs(jobs - expected) <= 1).toBe(true)
+				end
+			end
+		end)
+
+		it("banks at most one more job after a long hitch", function()
+			local progress = StaffWork.advance(0.5, 30, 51) -- 30 s without a tick
+			expect(progress).toBe(2)
+			local jobs = 0
+			while StaffWork.ready(progress) do
+				progress = StaffWork.done(progress)
+				jobs += 1
+			end
+			expect(jobs).toBe(2)
 		end)
 
 		it("does not work before the hire", function()

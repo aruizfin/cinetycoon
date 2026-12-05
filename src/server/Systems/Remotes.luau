@@ -22,7 +22,7 @@ local REMOTE_NAMES = {
 	"RequestSell", -- client -> server: (requestId: number, placedId: number)
 	"BuildResult", -- server -> one client: (requestId: number, ok: boolean, reason: string?)
 	"RequestBuyLand", -- client -> server: (col: number, row: number), same rules as the FOR SALE signs
-	"CleanFx", -- server -> all clients: { position: Vector3, actorUserId: number }, a seat just cleaned (Cleaning). Never listened to.
+	"CleanFx", -- server -> all clients: { position: Vector3, actorUserId: number (0 = the hired cleaner) }, a seat just cleaned (Cleaning). Never listened to.
 }
 
 function Remotes.get(name: string): RemoteEvent

@@ -36,8 +36,7 @@ local GUEST_GROUP = "Guests" -- staff walk like guests: through players, guests 
 local TICK_SECONDS = 0.25
 local BEHIND_COUNTER = 2.9 -- studs behind a counter part's middle where its worker stands
 local CLEANER_REACH = 2 -- flat studs from the spot behind a seat at which the cleaner cleans it
-local CLEANER_WALK_TIMEOUT = 6 -- seconds; a cleaner still on the way then steps there and cleans
-local MOVE_TIMEOUT = 4 -- seconds per MoveTo
+local WALK_SLACK = 3 -- seconds past the time a walk should take; a cleaner still on the way then steps there
 local RETRY_SECONDS = 30 -- after a worker failed to load
 
 local ANIMATION_IDS = {
@@ -81,7 +80,7 @@ type PlotStaff = {
 	retryAt: { [Role]: number }, -- after a worker failed to load (os.clock)
 	levels: { [Role]: number }, -- shown on the name tags
 	cleanTarget: string?, -- the seat the cleaner is on the way to
-	cleanSince: number, -- when they set off for it (os.clock)
+	cleanDeadline: number, -- (os.clock) a cleaner still on the way then steps there
 	cleanToken: number, -- bumped on every new walk, so a stale one stops
 }
 
@@ -286,6 +285,7 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 		entry.workers[role] = worker
 		entry.levels[role] = -1 -- the tag shows the level on the next tick
 		if role == "Cleaner" then
+			entry.cleanTarget = nil -- pick the seat again next tick, so they walk to it
 			-- The cleaner comes in where guests do and walks from there.
 			local entrance = Plots.marker(entry.plot, "GuestEntrance")
 			local start = if entrance then entrance.Position else entry.plot:GetPivot().Position
@@ -326,23 +326,46 @@ local function cleanSpot(owner: Player, seatId: string, y: number): Vector3?
 	return Vector3.new(behind.X, y, behind.Z)
 end
 
+local function flatDistance(a: Vector3, b: Vector3): number
+	return ((a - b) * Vector3.new(1, 0, 1)).Magnitude
+end
+
 local function walkCleaner(entry: PlotStaff, worker: Worker, target: Vector3)
 	entry.cleanToken += 1
 	local token = entry.cleanToken
-	local route = Build.route(entry.owner, worker.root.Position, target)
+	local start = worker.root.Position
+	local route = Build.route(entry.owner, start, target)
+	local speed = math.max(worker.humanoid.WalkSpeed, 1)
+	local length = 0
+	local last = start
+	for _, point in route do
+		length += flatDistance(point, last)
+		last = point
+	end
+	entry.cleanDeadline = os.clock() + length / speed + WALK_SLACK
 	setWalking(worker, true)
 	task.spawn(function()
+		local from = start
 		for _, point in route do
 			if entry.cleanToken ~= token or worker.model.Parent == nil then
 				return
 			end
 			worker.humanoid:MoveTo(point)
-			waitForMove(worker.humanoid, MOVE_TIMEOUT)
+			waitForMove(worker.humanoid, flatDistance(point, from) / speed + 1)
+			from = point
 		end
 		if entry.cleanToken == token and worker.model.Parent ~= nil then
 			setWalking(worker, false)
 		end
 	end)
+end
+
+-- Ends the cleaner's walk where they are (a walk in progress stops at its
+-- next point, and the Humanoid stops heading for the last one).
+local function stopWalking(entry: PlotStaff, worker: Worker)
+	entry.cleanToken += 1
+	worker.humanoid:MoveTo(worker.root.Position)
+	setWalking(worker, false)
 end
 
 -- The seat the cleaner works on: the one they are on the way to while it
@@ -356,7 +379,7 @@ local function pickSeat(entry: PlotStaff): string?
 	end
 	local nextSeat = Shows.nextToClean(owner)
 	entry.cleanTarget = nextSeat
-	entry.cleanSince = os.clock()
+	entry.cleanDeadline = os.clock() -- no walk: clean it once ready (a walk sets its own)
 	local worker = entry.workers.Cleaner
 	local entrance = Plots.marker(entry.plot, "GuestEntrance")
 	if nextSeat ~= nil and worker ~= nil and entrance ~= nil then
@@ -370,7 +393,9 @@ end
 
 local function workCleaner(entry: PlotStaff)
 	local seatId = pickSeat(entry)
-	if seatId == nil or not StaffWork.ready(entry.progress.Cleaner) then
+	local progress = entry.progress.Cleaner
+	if seatId == nil or not StaffWork.ready(progress) then
+		entry.progress.Cleaner = StaffWork.idle(progress) -- nothing to clean: wait ready
 		return
 	end
 	local owner = entry.owner
@@ -378,15 +403,15 @@ local function workCleaner(entry: PlotStaff)
 	local entrance = Plots.marker(entry.plot, "GuestEntrance")
 	local spot = if entrance then cleanSpot(owner, seatId, entrance.Position.Y) else nil
 	if worker ~= nil and spot ~= nil then
-		local flat = (worker.root.Position - spot) * Vector3.new(1, 0, 1)
-		if flat.Magnitude > CLEANER_REACH then
-			if os.clock() - entry.cleanSince < CLEANER_WALK_TIMEOUT then
-				return -- still on the way
+		if flatDistance(worker.root.Position, spot) > CLEANER_REACH then
+			if os.clock() < entry.cleanDeadline then
+				entry.progress.Cleaner = StaffWork.idle(progress) -- still on the way
+				return
 			end
-			entry.cleanToken += 1 -- stuck: step there
+			-- Stuck (no way through, or the walk is too long): step there.
 			worker.model:PivotTo(CFrame.new(spot + Vector3.new(0, standingOffset(worker), 0)))
-			setWalking(worker, false)
 		end
+		stopWalking(entry, worker)
 		local seat = Build.seatCFrame(owner, seatId)
 		local look = if seat then seat.LookVector * Vector3.new(1, 0, 1) else Vector3.zero
 		if look.Magnitude > 0.01 then
@@ -398,9 +423,9 @@ local function workCleaner(entry: PlotStaff)
 			point:Play(0.1)
 		end
 	end
-	if Cleaning.clean(owner, seatId) then
-		entry.progress.Cleaner = StaffWork.done(entry.progress.Cleaner)
-	end
+	entry.progress.Cleaner = if Cleaning.clean(owner, seatId, true)
+		then StaffWork.done(progress)
+		else StaffWork.idle(progress)
 	entry.cleanTarget = nil
 end
 
@@ -422,11 +447,18 @@ local function work(entry: PlotStaff, dt: number)
 		spawnWorker(entry, role)
 		entry.progress[role] = StaffWork.advance(entry.progress[role], dt, rate)
 	end
-	if StaffWork.ready(entry.progress.Cashier) and BoxOffice.staffSellTicket(owner) then
-		entry.progress.Cashier = StaffWork.done(entry.progress.Cashier)
+	-- A ready worker makes a sale if there is one to make, else waits ready.
+	local cashier = entry.progress.Cashier
+	if StaffWork.ready(cashier) then
+		entry.progress.Cashier = if BoxOffice.staffSellTicket(owner)
+			then StaffWork.done(cashier)
+			else StaffWork.idle(cashier)
 	end
-	if StaffWork.ready(entry.progress.SnackWorker) and BoxOffice.staffServeSnack(owner) then
-		entry.progress.SnackWorker = StaffWork.done(entry.progress.SnackWorker)
+	local snackWorker = entry.progress.SnackWorker
+	if StaffWork.ready(snackWorker) then
+		entry.progress.SnackWorker = if BoxOffice.staffServeSnack(owner)
+			then StaffWork.done(snackWorker)
+			else StaffWork.idle(snackWorker)
 	end
 	if rateOf(owner, "Cleaner") > 0 then
 		workCleaner(entry)
@@ -481,7 +513,7 @@ local function onAssigned(owner: Player, plot: Model)
 		retryAt = {},
 		levels = {},
 		cleanTarget = nil,
-		cleanSince = 0,
+		cleanDeadline = 0,
 		cleanToken = 0,
 	}
 end
