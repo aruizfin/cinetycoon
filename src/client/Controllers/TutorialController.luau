@@ -39,10 +39,11 @@ local RUN_ATTRIBUTE = "TutorialRun"
 local UPGRADE_PREFIX = "Upgrade_"
 local PLOT_TAG = "Plot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
+local ITEM_ATTRIBUTE = "ItemId" -- on each build item's model (Systems/Build)
 local UPDATE_SECONDS = 0.5
 local DONE_SECONDS = 6 -- the last card ("You're running a cinema!") stays this long
 local NEAR_STUDS = 8 -- the floor line hides when you are this close
-local HAND_LIFT = 2.5 -- studs between the top of the target and the hand
+local HAND_LIFT = 2.5 -- studs between the top of the target (see topOf) and the hand
 local LINE_LIFT = 0.3 -- studs over the floor
 
 -- What each step points at in the world: a tag on a part in your plot.
@@ -124,6 +125,22 @@ local function halfHeight(part: BasePart): number
 		+ math.abs(cframe.UpVector.Y) * size.Y
 		+ math.abs(cframe.LookVector.Y) * size.Z
 	) / 2
+end
+
+-- The height a hand over `target` floats above: the top of the build item
+-- it is part of (a booth's roof is over its counter, and the hand is drawn
+-- on top of everything, so under the roof it would show through it), else
+-- the top of `target` itself (trash on a seat).
+local function topOf(target: BasePart): number
+	local current: Instance? = target.Parent
+	while current ~= nil and current ~= Workspace do
+		if current:IsA("Model") and current:GetAttribute(ITEM_ATTRIBUTE) ~= nil then
+			local box, size = current:GetBoundingBox()
+			return box.Position.Y + size.Y / 2
+		end
+		current = current.Parent
+	end
+	return target.Position.Y + halfHeight(target)
 end
 
 -- The nearest part of yours with `tag`.
@@ -327,9 +344,9 @@ local function pointAt(target: BasePart?)
 		return
 	end
 	local current = getPointer()
-	local half = halfHeight(target)
-	current.handAt.WorldPosition = target.Position + Vector3.new(0, half + HAND_LIFT, 0)
-	current.lineTo.WorldPosition = target.Position - Vector3.new(0, half - LINE_LIFT, 0)
+	local position = target.Position
+	current.handAt.WorldPosition = Vector3.new(position.X, topOf(target) + HAND_LIFT, position.Z)
+	current.lineTo.WorldPosition = position - Vector3.new(0, halfHeight(target) - LINE_LIFT, 0)
 	if current.target ~= target then
 		current.target = target
 		current.hand.StudsOffset = Vector3.zero
@@ -377,9 +394,19 @@ local function finish()
 	end
 end
 
--- The last card: "ALL DONE!" for a few seconds, once no menu is open.
+-- The last card: "ALL DONE!" for a few seconds, once no menu is open. The
+-- card's screen is drawn over build mode's and the panels', so an open menu
+-- hides it: the last step's card when Build was the last step (it finishes
+-- as build mode opens), or ALL DONE itself, which then ends early.
 local function showDone(busy: boolean)
-	if donePending and not busy then
+	if busy then
+		if donePending or doneUntil > 0 then
+			doneUntil = 0
+			hideCard()
+		end
+		return
+	end
+	if donePending then
 		donePending = false
 		doneUntil = os.clock() + DONE_SECONDS
 		local current = getCard()
