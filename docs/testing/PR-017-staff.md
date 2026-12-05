@@ -1,4 +1,4 @@
-# Staff: cashier, snack worker and cleaner (branch, no PR yet)
+# PR #17: Staff: cashier, snack worker and cleaner
 
 | | |
 | --- | --- |
