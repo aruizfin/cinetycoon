@@ -45,6 +45,9 @@ server ran at 16.7 ms a frame on average over the 16.5-minute session.
    have the chat open. Idea: start the rail below the chat window (or lower
    on the screen), or move the chat with TextChatService's
    ChatWindowConfiguration.
+   *Follow-up: fixed in `8e7d7f7`: while the chat is open, the rail starts
+   8 px below the chat window (as far as the room above the thumbstick
+   allows); closed, it is centred as before. Re-check R1 below.*
 
 Notes, not bugs:
 
@@ -76,3 +79,9 @@ Andres's save: the cashier at level 1 (snack worker and cleaner not
 hired), Popcorn Machine level 1 (bought in step 4), a third extra land tile
 (4,1, bought in step 8), and $7,733 (set back with `/setcash` to what it
 was before step 5). DEV place saved as version 30, not published.
+
+## Re-checks after `8e7d7f7`
+
+| Check | How | Expect | Result |
+| --- | --- | --- | --- |
+| R1 | PC window like the test's (1278 x 607), chat open; then close the chat (its button in Roblox's top bar) | Chat open: Build's top edge sits below the chat window and a click on the hammer opens build mode. Chat closed: within a second the rail moves back to the middle | |
