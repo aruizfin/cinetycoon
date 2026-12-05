@@ -11,8 +11,9 @@ waits for the next save change (section 4).
 
 A small card at the bottom centre of the screen says what to do next, one
 step at a time: **STEP 1 OF 5**, a one-line hint, and a **Skip** button. A
-hand bobs over the thing to use, and a gold line on the floor runs from your
-feet to it, so you can find it when it is behind the camera. Each step ends
+hand bobs over the thing to use (over the top of it: above a booth's roof,
+since the hand is drawn on top of everything), and a gold line on the floor
+runs from your feet to it, so you can find it when it is behind the camera. Each step ends
 when you do it: the card flashes green and shows the next one.
 
 | Step | The card says (once you can do it) | While you can't yet | Points at | Ends when |
@@ -24,7 +25,9 @@ when you do it: the card flashes green and shows the next one.
 | 5. Build | More seats bring more guests. Press Build to add some. | (same) | The Build button | You open build mode |
 
 Then: **ALL DONE!** "You're running a cinema! Hire staff in Upgrades to make
-it run itself." for 6 seconds, shown once build mode is closed again.
+it run itself." for 6 seconds, shown once build mode is closed again. While
+build mode or a panel is open the card stays hidden, the last step's card
+too, and opening one while ALL DONE is up ends it early.
 
 Timing with the starter cinema: 12 seats bring a guest every 6.25 s (D-021),
 so the first guest is in line within seconds of joining, and the economy
@@ -53,8 +56,8 @@ player who follows the card sees all five steps in about 2 to 3 minutes.
 
 The card is a ScreenGui at DisplayOrder 4: over the HUD and panels (1 to 3),
 under toasts and the Legendary banner (5 and 6). It sits at the bottom centre,
-which only the build catalog uses, and the guide hides while build mode is
-open.
+which only the build catalog uses, and the guide (card and hands) hides
+while build mode or a panel is open, to the very end.
 
 ## 4. Not in this branch
 
