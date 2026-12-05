@@ -662,6 +662,48 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		it("walks the Wide Doorway and the Curtain Door down the middle too (D-030)", function()
+			local params = BuildGrid.paramsFor(4, 4, 32, 2)
+			local catalog: BuildGrid.Catalog = {}
+			for _, def in BuildCatalog.items do
+				catalog[def.id] = def
+			end
+			for _, doorId in { "doorway_wide", "curtain_doorway" } do
+				-- A wall across the plot at z = 20: walls on cells 0 to 31, the door
+				-- on 32 to 37 (its opening: the middle 4 cells, 33 to 36, middle line
+				-- at x = 35), walls on 38 to 61 and a short wall on 62 and 63.
+				local layout: { BuildGrid.Placement } = {}
+				local function add(itemId: string, x: number)
+					table.insert(
+						layout,
+						{ placedId = #layout + 1, itemId = itemId, x = x, z = 20, rotation = 0 }
+					)
+				end
+				for x = 0, 28, 4 do
+					add("wall", x)
+				end
+				add(doorId, 32)
+				for x = 38, 58, 4 do
+					add("wall", x)
+				end
+				add("wall_short", 62)
+				local occupancy = BuildGrid.occupancy(params, catalog, layout)
+				local grid: Grid = {
+					cols = params.cols,
+					rows = params.rows,
+					blocked = BuildGrid.blockedForGuests(params, catalog, layout, occupancy),
+					doors = BuildGrid.walkways(catalog, layout),
+				}
+				expect(grid.doors).toEqual({ { x0 = 33, z0 = 20, x1 = 37, z1 = 21 } })
+				for _, walk in { { cell(10, 10), cell(10, 30) }, { cell(50, 30), cell(50, 10) } } do
+					local from, to = walk[1], walk[2]
+					local corners = GuestPath.corners(grid, from, to)
+					expect(wallCrossings(from, corners, to)).toEqual({ 35 })
+					expect(walkIsClear(grid, from, corners, to)).toBe(true)
+				end
+			end
+		end)
+
 		-- The starter cinema with its seats walled in on three sides (the screen
 		-- is the fourth) and a doorway in the middle of the front wall, as in the
 		-- PR #14 Studio test: front wall z = 18 (x 22..41, the doorway x 30..33,
