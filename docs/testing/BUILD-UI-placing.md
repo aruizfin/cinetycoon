@@ -91,6 +91,13 @@ lands where SELL was.
    be clicked either: the chat takes the click. Screenshots
    `land-tags-and-grid.jpg`, `land-tags-after-turn.jpg`. Idea: shrink or
    hide tags far from the camera, or ones that would land under the HUD.
+
+   Follow-up: fixed in `da3f769`. Tags keep their tappable size (shrinking
+   them would make them too small to tap), but each frame, from the nearest
+   tag out, a tag hides when it would reach above the top bar's row, sit
+   over the open chat window, or come within 4 px of a nearer tag
+   (`BuildView.visibleTags`, unit tested). Its tile keeps the gold dashes
+   and a tap on its floor still asks. Re-check R8 below.
 3. **The notes at the top still cover the left of the `<` button** (catalog
    finding 1), now also the warning that stays and "You need $1,678 more for
    this land." (`land-not-enough-cash.jpg`).
@@ -107,6 +114,11 @@ Notes, not bugs:
   bar's edge (it follows the pointer until the pointer is on a button), so a
   click on ROTATE turns the ghost there, not where you aimed. R on the
   keyboard doesn't have this. For PLACE this is what the step asks for.
+
+  Follow-up: changed in `da3f769`. When the mouse reaches build mode's
+  buttons, the ghost goes back to where the mouse last rested (still within
+  4 px for 0.15 s, in the last 1.5 s), so ROTATE turns it, and PLACE puts
+  it, where you were aiming. Re-check R9 below.
 - A new ghost starts at the screen's middle, so after panning it can start on
   land you don't own and show red (it did once in step 5); it turns green as
   soon as you point at your floor.
@@ -124,6 +136,15 @@ re-checks (/mnt/project-files/build-ui/RECHECK-c976a98.md).
 | R5 | Place a seat on free floor. Click it, MOVE, put it one square over, PLACE. With it still selected, press R | Each time the server says yes: a gold square spreads out on the floor from under the seat and fades (about half a second), and the seat flashes white with a gold edge for about a third of a second. Nothing stays behind (Workspace > BuildFx is empty), no errors in Output | |
 | R6 | Optional, only if Andres says buying a tile on his save is fine: buy a tile from build mode (C5) | The new tile flashes gold for about 0.7 s as the grid grows onto it | |
 | R7 | C3 again: click a land price tag while browsing; then pick Seat and, with its ghost out, click a tag | Both times the tile turns gold and "Buy this land for $X?" shows with CANCEL and BUY $X; with the ghost out, the ghost goes and nothing is placed. CANCEL closes it | |
+
+## Re-checks after `da3f769`
+
+Code: `feature/build-ui` @ `da3f769` (/mnt/project-files/build-ui/RECHECK-da3f769.md).
+
+| Check | How | Expect | Result |
+| --- | --- | --- | --- |
+| R8 | With the chat open: zoom all the way out from the street view, then turn with E three times, then zoom back in | No two tags overlap, and no tag reaches above the `<` `>` DONE row or sits on the chat window; the hidden ones come back as you zoom in. Click the floor of a tile whose tag is hidden: "Buy this land for $X?" (CANCEL) | |
+| R9 | Seat: rest the mouse on a floor spot for a moment, then move it straight to ROTATE and click; rest on another spot, move straight to PLACE and click. Then rest, and move slowly to CANCEL taking more than 2 s | The ghost jumps back to where the mouse rested as the pointer reaches the bar: ROTATE turns it there, and PLACE puts the seat there. After the slow move it stays at the bar's edge (as before) | |
 
 ## Scores
 
