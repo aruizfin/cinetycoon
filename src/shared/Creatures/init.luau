@@ -8,8 +8,8 @@
 -- Humanoid, a HumanoidRootPart (the PrimaryPart), a "Head" for nametags and a
 -- "RightHand" that holds the popcorn bucket.
 --
--- HOOK POINTS for the guest code (server; docs/creatures/PELLICANO-DESIGN.md,
--- "Wiring it into GuestNpcs"):
+-- HOOK POINTS, used by GuestNpcs (server; docs/creatures/PELLICANO-DESIGN.md,
+-- "In the guest line"):
 --   Creatures.speciesFor(rarity)       -> species id, or nil for Common
 --   Creatures.build(speciesId)         -> a ready Model, or nil if it failed
 --   Creatures.isCreature(model)        -> true for a built creature

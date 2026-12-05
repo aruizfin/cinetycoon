@@ -1,8 +1,13 @@
 --!strict
--- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012).
+-- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012, D-024).
 --   Common guests  -> Roblox-avatar people with random outfits.
---   Rare and up    -> placeholder: a glowing avatar with a rarity label
---                     (Legendary is also bigger) until the creature models exist.
+--   Legendary      -> Ciak Ciak Pellicano, built by Shared/Creatures and
+--                     animated on each client by CreatureController. It snaps
+--                     "CIAK!" when served instead of cheering.
+--   Rare and Epic  -> placeholder: a glowing avatar with a rarity label, until
+--                     their creatures exist. A creature that fails to build
+--                     falls back to this placeholder too (a bigger one for a
+--                     Legendary), so a guest is never lost.
 --
 -- VISUAL ONLY. Money and rules live in BoxOffice and GuestQueue; this module
 -- just reads that state and moves people to match it. If an NPC fails to load,
@@ -15,8 +20,9 @@
 -- Until guests can find a path around things [MVP, next PR], they walk
 -- through placed items (the "Layout" collision group).
 --
--- Service feel (D-018): a served guest waves (a Legendary cheers) and carries
--- a popcorn bucket to their seat; a guest who gives up looks grumpy.
+-- Service feel (D-018): a served guest waves (a placeholder Rare or Epic
+-- cheers, the Pellicano snaps "CIAK!") and carries a popcorn bucket to their
+-- seat; a guest who gives up looks grumpy.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -26,6 +32,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
+local Creatures = require(Shared:WaitForChild("Creatures"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 local Slots = require(Logic:WaitForChild("Slots"))
 
@@ -139,7 +146,9 @@ local function decorate(model: Model, rarity: string)
 	if color == nil then
 		return -- Common: no decoration
 	end
-	if rarity == "Legendary" then
+	local creature = Creatures.isCreature(model)
+	-- A creature is built at its own size; only the avatar placeholder grows.
+	if rarity == "Legendary" and not creature then
 		local humanoid = model:FindFirstChildOfClass("Humanoid")
 		local hipHeight = if humanoid then humanoid.HipHeight else 0
 		local scaled = pcall(function()
@@ -153,7 +162,9 @@ local function decorate(model: Model, rarity: string)
 	end
 	local highlight = Instance.new("Highlight")
 	highlight.FillColor = color
-	highlight.FillTransparency = 0.6
+	-- A creature keeps its own colours (just the outline); a placeholder
+	-- avatar is tinted so it reads as special.
+	highlight.FillTransparency = if creature then 1 else 0.6
 	highlight.OutlineColor = color
 	highlight.Parent = model
 
@@ -185,6 +196,15 @@ end
 
 -- Builds a guest model, or returns nil if Roblox could not load it.
 local function createModel(guestId: number, rarity: string): Model?
+	local species = Creatures.speciesFor(rarity) -- nil for Common, and for now Rare and Epic
+	if species then
+		local creature = Creatures.build(species) -- nil (and a warning) if its sheet is broken
+		if creature then
+			creature.Name = `Guest{guestId}`
+			decorate(creature, rarity)
+			return creature
+		end
+	end
 	local ok, result = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(makeDescription(), Enum.HumanoidRigType.R15)
 	end)
@@ -345,9 +365,14 @@ end
 
 local function sit(npc: Npc, seat: CFrame)
 	npc.token += 1
-	npc.root.Anchored = true
-	local scale = npc.model:GetScale()
-	npc.model:PivotTo(seat * CFrame.new(0, SIT_HEIGHT * scale, 0))
+	npc.root.Anchored = true -- CreatureController reads this as "seated"
+	-- A creature says how high it sits (built at its own size); an avatar
+	-- sits at SIT_HEIGHT, grown with the placeholder Legendary.
+	local creatureHeight = npc.model:GetAttribute("SitHeight")
+	local height = if type(creatureHeight) == "number"
+		then creatureHeight
+		else SIT_HEIGHT * npc.model:GetScale()
+	npc.model:PivotTo(seat * CFrame.new(0, height, 0))
 	play(npc, "sit")
 end
 
@@ -511,6 +536,10 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 			newAnimator.Parent = humanoid
 			animator = newAnimator
 		end
+		local rig = animator :: Animator
+		-- Avatar animations only: CreatureController poses a creature on each
+		-- client, so it loads none (its joints are not an avatar's anyway).
+		local avatar = not Creatures.isCreature(model)
 		local npc: Npc = {
 			guestId = guest.id,
 			model = model,
@@ -521,25 +550,16 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 			seatIndex = nil,
 			seat = nil,
 			token = 0,
-			animator = animator :: Animator,
-			idleTrack = loadTrack(
-				animator :: Animator,
-				ANIMATION_IDS.idle,
-				Enum.AnimationPriority.Idle,
-				true
-			),
-			walkTrack = loadTrack(
-				animator :: Animator,
-				ANIMATION_IDS.walk,
-				Enum.AnimationPriority.Movement,
-				true
-			),
-			sitTrack = loadTrack(
-				animator :: Animator,
-				ANIMATION_IDS.sit,
-				Enum.AnimationPriority.Action,
-				true
-			),
+			animator = rig,
+			idleTrack = if avatar
+				then loadTrack(rig, ANIMATION_IDS.idle, Enum.AnimationPriority.Idle, true)
+				else nil,
+			walkTrack = if avatar
+				then loadTrack(rig, ANIMATION_IDS.walk, Enum.AnimationPriority.Movement, true)
+				else nil,
+			sitTrack = if avatar
+				then loadTrack(rig, ANIMATION_IDS.sit, Enum.AnimationPriority.Action, true)
+				else nil,
 			emoteTracks = {},
 		}
 		humanoid.Running:Connect(function(speed)
@@ -697,7 +717,11 @@ local function onSale(owner: Player, sale: BoxOffice.Sale)
 		return -- not drawn (cap reached) or still loading
 	end
 	attachPopcorn(npc)
-	playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
+	if Creatures.isCreature(npc.model) then
+		Creatures.playAction(npc.model, "Snap") -- "CIAK!": every client plays it
+	else
+		playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
+	end
 end
 
 local function onGaveUp(owner: Player, guests: { GuestQueue.Guest })
