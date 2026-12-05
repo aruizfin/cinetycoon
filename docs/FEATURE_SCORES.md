@@ -18,6 +18,7 @@ most.
 | [#4](https://github.com/aruizfin/cinetycoon/pull/4) | Land you can expand | **5/10** | The start of the "build your own cinema" hook, but bought land has no use until build mode | Build mode: about 8/10 once players can fill their land | [PR-004](testing/PR-004-land.md) |
 | [#7](https://github.com/aruizfin/cinetycoon/pull/7) | Save on shutdown fix | **4/10** | Invisible to players, but it prevents lost progress and lock-outs that would hurt ratings | Nothing: a must-have, scored low for fun on purpose | [PR-007](testing/PR-007-save-on-shutdown.md) |
 | [#9](https://github.com/aruizfin/cinetycoon/pull/9) | Ciak Ciak Pellicano, the blocky Legendary stand-in | **5/10** | A funny, readable Legendary with a real arrival moment, but players can't meet it yet (not wired into the guest line) and it has no sounds | Wire it into the guest line and add the "CIAK!" clap sound: about 7 to 8, the most shareable thing in the game so far | [PR-009](testing/PR-009-pellicano.md) |
+| [#11](https://github.com/aruizfin/cinetycoon/pull/11) | Build mode: players build their own cinema | **7/10** | The "build your own cinema" hook finally exists and building is what raises income, but the controls are rough placeholders and guests still walk through what you build | The real build mode UI, item art and guest pathfinding (PR #14): about 8 or 9 | [PR-011](testing/PR-011-build-mode.md) |
 
 Plans have nothing to play, so they get no score:
 [#2](https://github.com/aruizfin/cinetycoon/pull/2) (build your own cinema,
