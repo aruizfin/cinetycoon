@@ -132,8 +132,54 @@ the starter cinema's 12 seats full of trash (`/skip` to a film's end).
 | R1 | Cleaning order | The cleaner cleans a row seat by seat, neighbour to neighbour, and moves to the next row at the nearer end; it never crosses the room past seats with trash (seats with a guest waiting still come first) |
 | R2 | End of a walk | On the client, the walk animation keeps playing until the cleaner stops, then idles: no glide of more than about half a stud at the end of a walk or a 4-stud hop, and no walking on the spot for more than a moment. The cashier and snack worker stand idle at their counters and still point on each sale |
 
+## Re-check results
+
+Tested 2026-12-05 by Claude in Studio on `feature/hud` @ `416c60d`, which
+holds `403453f` (all 52 scripts byte-for-byte match), same save. Four
+clean-ups after a film: one at level 10 (11 seats) and three at level 1
+(11 or 12 seats each).
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| R1 | Pass | Every clean-up went row by row, neighbour to neighbour, and moved to the next row at the nearer end. Level 10: 6:4, 6:3, 6:2, 6:1, then 36:1, 36:2, 36:3, then 35:3, 35:4, 35:2, 35:1, all 11 in 9.8 s after the cleaner arrived. Level 1: 35:1 to 35:4, then 36:4 to 36:1, then 6:1 to 6:4, one seat every 6 s. Seats with a guest waiting came first: the cleaner crossed the room past dirty seats only to reach one, e.g. from the back row to the front row where guests stood (see the note below) |
+| R2 | Pass | I read the cleaner's walk and idle weights on the client 60 times a second over 40 walks (417 studs). At all 40 ends the walk played until the body stopped (0.00 studs of glide), and idle took over 0.08 to 0.17 s later (the fade). It never walked on the spot and the walk never flickered mid-walk. The cashier and snack worker were idle in every sample, never walking, and pointed on their sales. No "[StaffAnimation]" warnings in Output |
+
+Notes from the re-check:
+
+- **Invisible waiting guests.** Three times the cleaner went first to a seat
+  with nobody behind it while guests stood behind other dirty seats (seat
+  36:4 at level 1, row 36 at level 10, and once from the back row across
+  the room to seat 35:2). Each time the cinema was at its cap of 20 guest
+  NPCs, so some ticket holders were not drawn. The server counts them as
+  waiting, which is the rule working, but on screen the cleaner looks as if
+  it ignores the guests who are standing there. It only happens in a busy
+  cinema. Idea: rank a seat as "a guest waits here" only when that guest is
+  drawn.
+  *Follow-up: fixed in `8779a30`: a waiting guest who is not drawn counts
+  as holding a ticket (`Showtimes.nextToClean`'s new `seen`, from
+  `GuestNpcs.isDrawn`). Re-check R3 below.*
+- **The legs start a beat late.** The body moves 0.03 to 1.9 studs (0.7 on
+  average) before the walk shows, so each hop starts with a short slide.
+  That is the 0.05 s measure plus the 0.15 s fade-in; a shorter fade-in
+  when starting would hide it.
+  *Follow-up: fixed in `8779a30`: a walk starts on the first frame the
+  worker moves faster than 3 studs a second and fades in over 0.05 s;
+  stopping is unchanged. Re-check R4 below.*
+
+Score after the re-check: still **7/10**, now close to 8. Two of the three
+things that would make it an 8 are in: the nearest-seat route, and a
+"Cashier hired!" note (the HUD branch). What is left is a real hand-over and
+wiping animation instead of the point.
+
 ## State left behind
 
 Andres's save: the cashier at level 1 (the snack worker and cleaner not
 hired), $6,757, same layout (the booth moved back to where it was). DEV
 place saved as version 28, not published.
+
+## Re-checks after `8779a30`
+
+| Check | How | Expect | Result |
+| --- | --- | --- | --- |
+| R3 | Fill the cinema past 20 guests (`/guests 25` near a film's end, then `/skip`) with the cleaner hired, and watch a clean-up | The cleaner goes first to seats where a guest can be seen standing, never past them to a seat with nobody by it | |
+| R4 | Watch the cleaner set off from a seat (or read the walk weight on the client) | The legs move from the first step: under 0.3 studs of slide at the start of a walk, and still no glide at the end or flicker mid-walk | |
