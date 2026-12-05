@@ -101,6 +101,9 @@ local WARNING_ID = "BuildUnreachable" -- the sticky toast's id (5.7)
 local FLASHES = 3 -- a tap on the warning flashes what guests can't reach this many times
 local FLASH_SECONDS = 0.25 -- on, then off, each this long
 local LIFTED_FADE = 0.6 -- the item you move fades where it stands (5.5: "item lifted")
+local REST_PIXELS = 4 -- the mouse counts as resting while it stays this near one spot...
+local REST_SECONDS = 0.15 -- ...for this long: the ghost is then where the player aims
+local REST_KEEP_SECONDS = 1.5 -- reaching the buttons this soon after a rest puts the ghost back there
 local LANDED_LOOKS = 20 -- look for the model that landed this many times...
 local LANDED_LOOK_SECONDS = 0.05 -- ...this far apart (it can reach this screen after the answer)
 
@@ -172,6 +175,13 @@ local touches: { [InputObject]: { position: Vector3, at: number } } = {}
 -- Placing with a mouse: where it was when placing began; the ghost follows
 -- it once it moves (so it does not jump to the card you clicked).
 local mouseAnchor: Vector2? = nil
+-- Where the mouse last rested while placing, and the ghost's cell then: on
+-- the way to the action bar the ghost follows the mouse across the floor,
+-- so reaching a button puts it back there (placing test, note 1).
+local restSpot: Vector2? = nil
+local restSince = 0
+local restAim: { x: number, z: number, at: number }? = nil
+local wasOverButtons = false
 -- Placing with a finger on the ghost (5.5): where the drag started.
 local ghostDrag: { input: InputObject, fromX: number, fromZ: number, aimX: number, aimZ: number }? = nil
 local claimed: { [InputObject]: boolean } = {} -- fingers on the ghost: never taps or camera drags
@@ -725,6 +735,10 @@ local function drawLand()
 		return
 	end
 	local price = BuildLand.nextPrice(current.ownedTiles)
+	-- Tags show only below the top bar (< > DONE), whose row also holds the
+	-- cash pill and the notes. GUI positions are counted from under Roblox's
+	-- top bar; the tags' screen pixels from the window's top.
+	local top = topBar.AbsolutePosition.Y + topBar.AbsoluteSize.Y + GuiService:GetGuiInset().Y + Theme.PADDING
 	BuildLand.update({
 		base = basePart,
 		land = plotModel:FindFirstChild("Land"),
@@ -733,6 +747,7 @@ local function drawLand()
 		canAfford = cash() >= price,
 		touch = touchOnly(),
 		asked = landAsk,
+		top = top,
 	})
 end
 
@@ -870,6 +885,50 @@ local function mouseOverButtons(at: Vector2): boolean
 	return false
 end
 
+-- The ghost's cell now is where the player aims (the mouse rests there, or
+-- placing just began).
+local function rememberAim(now: number)
+	if not hasAim then
+		return
+	end
+	local rest = restAim
+	if rest then
+		rest.x, rest.z, rest.at = aimX, aimZ, now
+	else
+		restAim = { x = aimX, z = aimZ, at = now }
+	end
+end
+
+-- The mouse is on the floor at `at`: once it stays within REST_PIXELS for
+-- REST_SECONDS, the ghost under it is where the player aims.
+local function noteRest(at: Vector2, now: number)
+	local spot = restSpot
+	if spot == nil or (at - spot).Magnitude > REST_PIXELS then
+		restSpot = at
+		restSince = now
+	elseif now - restSince >= REST_SECONDS then
+		rememberAim(now)
+	end
+end
+
+-- The mouse just reached build mode's buttons. On its way it dragged the
+-- ghost across the floor to the bar's edge, so a click on ROTATE turned the
+-- ghost there (placing test, note 1): put the ghost back where the mouse
+-- last rested, if that was just now.
+local function backToRest(now: number)
+	local rest = restAim
+	if rest and now - rest.at <= REST_KEEP_SECONDS then
+		aimX, aimZ = rest.x, rest.z
+		hasAim = true
+	end
+end
+
+local function forgetRest()
+	restSpot = nil
+	restAim = nil
+	wasOverButtons = false
+end
+
 -- Whether a finger at `position` (an InputObject's) is on the ghost: on its
 -- box (a little bigger), or near its middle on screen.
 local function touchOnGhost(position: Vector3): boolean
@@ -1003,6 +1062,7 @@ local function pick(itemId: string)
 	selectItem(nil)
 	aimAtMiddle()
 	mouseAnchor = UserInputService:GetMouseLocation()
+	forgetRest()
 	setMode("Place") -- shows what to do (placeHint)
 end
 
@@ -1212,6 +1272,7 @@ local function startMove()
 		aimX, aimZ = x + width // 2, z + depth // 2
 		hasAim = true
 		mouseAnchor = UserInputService:GetMouseLocation()
+		forgetRest()
 		setMode("Move") -- shows what to do (placeHint)
 	end
 end
@@ -1489,6 +1550,7 @@ setMode = function(newMode: Mode)
 	if newMode ~= "Place" and newMode ~= "Move" then
 		ghostDrag = nil
 		mouseAnchor = nil
+		forgetRest()
 	end
 	lift(if newMode == "Move" and selectedId then modelOf(selectedId) else nil)
 	if newMode == "Off" then
@@ -1894,18 +1956,27 @@ function BuildController.start()
 		if (mode == "Place" or mode == "Move") and pending == nil and followsMouse() then
 			-- The ghost follows the mouse once it moves from where placing
 			-- began, and stays put while the mouse is over build mode's
-			-- buttons (so a click on PLACE places it where it is).
+			-- buttons (so a click on PLACE places it where it is). Reaching
+			-- the buttons puts it back where the mouse last rested.
 			local at = UserInputService:GetMouseLocation()
+			local now = os.clock()
 			local anchor = mouseAnchor
 			if anchor and (at - anchor).Magnitude >= FOLLOW_PIXELS then
 				mouseAnchor = nil
 			end
-			if mouseAnchor == nil and not mouseOverButtons(at) then
+			local over = mouseOverButtons(at)
+			if mouseAnchor ~= nil then
+				rememberAim(now) -- where the ghost starts counts as aimed at
+			elseif not over then
 				local ray = mouseRay()
 				if ray then
 					aimWith(ray)
 				end
+				noteRest(at, now)
+			elseif not wasOverButtons then
+				backToRest(now)
 			end
+			wasOverButtons = over
 		end
 		drawGhost()
 		drawGuides() -- cheap unless a counter moved

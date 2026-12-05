@@ -214,5 +214,46 @@ return function(t: TestKit.Kit)
 				return false
 			end, 4, 4, 16)).toBe(0)
 		end)
+
+		it("shows the land price tags that can be read and clicked", function()
+			local function spot(x: number, y: number, depth: number, onScreen: boolean?): BuildView.TagSpot
+				return { x = x, y = y, depth = depth, onScreen = onScreen ~= false, width = 100, height = 40 }
+			end
+			-- Apart, on screen and below the top bars: all show.
+			local apart = BuildView.visibleTags({ spot(200, 300, 50), spot(400, 300, 60) }, 100, 0, nil, 4)
+			expect(apart[1]).toBe(true)
+			expect(apart[2]).toBe(true)
+			-- Overlapping: the nearer one shows, whatever the order given.
+			local pile = BuildView.visibleTags({ spot(250, 300, 90), spot(200, 300, 50) }, 100, 0, nil, 4)
+			expect(pile[1]).toBe(false)
+			expect(pile[2]).toBe(true)
+			-- Closer than the gap counts as touching; just past it doesn't.
+			local touching = BuildView.visibleTags({ spot(200, 300, 50), spot(302, 300, 60) }, 100, 0, nil, 4)
+			expect(touching[2]).toBe(false)
+			local clear = BuildView.visibleTags({ spot(200, 300, 50), spot(305, 300, 60) }, 100, 0, nil, 4)
+			expect(clear[2]).toBe(true)
+			-- A hidden tag doesn't hide the ones behind it.
+			local chain = BuildView.visibleTags(
+				{ spot(200, 300, 50), spot(280, 300, 60), spot(360, 300, 70) },
+				100,
+				0,
+				nil,
+				4
+			)
+			expect(chain[1]).toBe(true)
+			expect(chain[2]).toBe(false)
+			expect(chain[3]).toBe(true)
+			-- Reaching above the top bars (its top edge at 90 < 100), or off screen: hidden.
+			local high =
+				BuildView.visibleTags({ spot(200, 110, 50), spot(600, 300, 60, false) }, 100, 0, nil, 4)
+			expect(high[1]).toBe(false)
+			expect(high[2]).toBe(false)
+			-- Over the open chat window's corner: hidden; the chat closed: shown.
+			local chat = BuildView.visibleTags({ spot(200, 160, 50), spot(700, 160, 60) }, 100, 480, 200, 4)
+			expect(chat[1]).toBe(false)
+			expect(chat[2]).toBe(true)
+			local closed = BuildView.visibleTags({ spot(200, 160, 50) }, 100, 480, nil, 4)
+			expect(closed[1]).toBe(true)
+		end)
 	end)
 end

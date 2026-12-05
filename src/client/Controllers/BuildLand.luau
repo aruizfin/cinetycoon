@@ -9,10 +9,15 @@
 -- what you can afford), asks the server to buy (RequestBuyLand, the same
 -- rules as the FOR SALE signs) and calls `update` every frame: it redraws
 -- only when something it shows changes. A tile that becomes yours while you
--- build flashes gold (BuildFx).
+-- build flashes gold (BuildFx). Every frame it hides the tags that can't be
+-- read or clicked: under the top bars or Roblox's chat window, or behind a
+-- nearer tag (placing test, finding 2).
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -38,6 +43,7 @@ export type State = {
 	canAfford: boolean,
 	touch: boolean, -- "TAP TO BUY" instead of "CLICK TO BUY"
 	asked: Tile?, -- the tile whose question is open
+	top: number, -- screen pixels from the top: tags show only below this (under build mode's top bar)
 }
 
 local LINE_STUDS = 0.08 -- grid line width
@@ -48,6 +54,8 @@ local DASH_SHARE = 0.6 -- of each quarter of the edge
 local DASH_STUDS = 0.3
 local TAG_LIFT = 8.5 -- studs over the tile: above the FOR SALE board (its top is at 6.3)
 local WASH_TRANSPARENCY = 0.6
+local TAG_GAP = 4 -- px: a tag closer than this to a nearer tag hides
+local CHAT_CHECK_SECONDS = 0.5
 
 local params = Config.Land
 local cellStuds = BuildCatalog.settings.cellSize -- the grid you build on (2 studs)
@@ -61,6 +69,13 @@ local floor: Folder? = nil -- the grid, the dashes and the wash (Workspace)
 local tags: Folder? = nil -- the price tags (PlayerGui, so they can be tapped)
 local drawnKey: string? = nil
 local seenOwned: { [string]: boolean }? = nil -- what you owned when last drawn; nil when not building
+
+-- The tags on screen now: where each floats (world) and its size (px).
+type ShownTag = { gui: BillboardGui, anchor: Vector3, width: number, height: number }
+local shownTags: { ShownTag } = {}
+local chatCheckedAt = -math.huge
+local chatBottom: number? = nil -- Roblox's chat window, in screen pixels; nil when closed
+local chatRight = 0
 
 local function flatPart(parent: Instance, name: string, color: Color3, transparency: number): Part
 	local part = Instance.new("Part")
@@ -136,10 +151,11 @@ end
 -- "$750" over "TAP TO BUY", floating over the tile; a tap on it calls onTag.
 local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: State)
 	local height = tagHeight()
+	local width = math.floor(height * 2.2)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = `Tag_{tile.col}_{tile.row}`
 	billboard.Adornee = adornee
-	billboard.Size = UDim2.fromOffset(math.floor(height * 2.2), height)
+	billboard.Size = UDim2.fromOffset(width, height)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, TAG_LIFT, 0)
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
@@ -182,6 +198,65 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 		onTag(tile)
 	end)
 	billboard.Parent = folder
+	table.insert(shownTags, {
+		gui = billboard,
+		anchor = adornee.Position + Vector3.new(0, TAG_LIFT, 0),
+		width = width,
+		height = height,
+	})
+end
+
+-- Roblox's chat window (top left), checked twice a second the same way the
+-- HUD's rail is (HudController): its right and bottom edges in screen
+-- pixels, or nil while it is closed. GUI positions are counted from under
+-- the top bar, so the inset is added; if it were already in, this would only
+-- hide a tag too many, never show one the chat would take the click from.
+local function chatCorner(now: number): (number?, number)
+	if now - chatCheckedAt >= CHAT_CHECK_SECONDS then
+		chatCheckedAt = now
+		chatBottom = nil
+		local config = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+		local ok, active = pcall(function()
+			return StarterGui:GetCore("ChatActive")
+		end)
+		local open = if ok and type(active) == "boolean" then active else true
+		if config and config.Enabled and open then
+			local inset = GuiService:GetGuiInset()
+			chatBottom = config.AbsolutePosition.Y + config.AbsoluteSize.Y + inset.Y
+			chatRight = config.AbsolutePosition.X + config.AbsoluteSize.X + inset.X
+		end
+	end
+	return chatBottom, chatRight
+end
+
+-- Shows only the tags that can be read and clicked (placing test, finding
+-- 2; the rule is BuildView.visibleTags). A hidden tag's tile keeps its gold
+-- dashes, and a tap on its floor still asks about it.
+local function placeTags(top: number)
+	local camera = Workspace.CurrentCamera
+	if camera == nil or #shownTags == 0 then
+		return
+	end
+	local bottom, right = chatCorner(os.clock())
+	local spots: { BuildView.TagSpot } = {}
+	for _, tag in shownTags do
+		local point: Vector3, onScreen: boolean = camera:WorldToViewportPoint(tag.anchor)
+		table.insert(spots, {
+			x = point.X,
+			y = point.Y,
+			depth = point.Z,
+			onScreen = onScreen,
+			width = tag.width,
+			height = tag.height,
+		})
+	end
+	local shown = BuildView.visibleTags(spots, top, right, bottom, TAG_GAP)
+	for index, tag in shownTags do
+		local show = shown[index] == true
+		if tag.gui.Enabled ~= show then
+			tag.gui.Enabled = show
+		end
+	end
 end
 
 -- Everything the drawing depends on, as one string.
@@ -206,6 +281,7 @@ local function removeDrawn()
 		tags:Destroy()
 		tags = nil
 	end
+	shownTags = {}
 	drawnKey = nil
 end
 
@@ -246,6 +322,7 @@ function BuildLand.update(state: State)
 	local key = keyOf(state)
 	local floorFolder, tagFolder = floor, tags
 	if key == drawnKey and floorFolder and tagFolder and floorFolder.Parent and tagFolder.Parent then
+		placeTags(state.top)
 		return
 	end
 	flashNewTiles(state)
@@ -275,6 +352,7 @@ function BuildLand.update(state: State)
 	floor = newFloor
 	tags = newTags
 	drawnKey = key
+	placeTags(state.top)
 end
 
 -- The tile under local floor point (x, z) if it is for sale now, else nil.

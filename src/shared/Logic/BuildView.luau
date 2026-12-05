@@ -228,6 +228,73 @@ end
 
 -- A straight line on the floor, in grid cells: x0 == x1 runs along z,
 -- z0 == z1 runs along x.
+-- A land price tag on screen (BuildLand): its middle and size in screen
+-- pixels, how far it is from the camera, and whether it is on screen.
+export type TagSpot = {
+	x: number,
+	y: number,
+	depth: number,
+	onScreen: boolean,
+	width: number,
+	height: number,
+}
+
+-- Which land price tags to show, one boolean per spot in the spots' order
+-- (placing test, finding 2: far tags piled up and ran under the HUD). From
+-- the nearest tag out, a tag hides when it reaches above `top` (the top
+-- bars), lies over the chat window's corner (`chatRight` and `chatBottom`;
+-- `chatBottom` nil while the chat is closed), or comes within `gap` pixels
+-- of a nearer tag that shows.
+function BuildView.visibleTags(
+	spots: { TagSpot },
+	top: number,
+	chatRight: number,
+	chatBottom: number?,
+	gap: number
+): { boolean }
+	local order: { number } = {}
+	local shown: { boolean } = {}
+	for index in spots do
+		table.insert(order, index)
+		table.insert(shown, false)
+	end
+	table.sort(order, function(a: number, b: number): boolean
+		local depthA, depthB = spots[a].depth, spots[b].depth
+		if depthA ~= depthB then
+			return depthA < depthB
+		end
+		return a < b
+	end)
+	local kept: { { x0: number, y0: number, x1: number, y1: number } } = {}
+	for _, index in order do
+		local spot = spots[index]
+		local x0, y0 = spot.x - spot.width / 2, spot.y - spot.height / 2
+		local x1, y1 = spot.x + spot.width / 2, spot.y + spot.height / 2
+		local show = spot.onScreen and y0 >= top
+		if show and chatBottom ~= nil and x0 < chatRight and y0 < chatBottom then
+			show = false
+		end
+		if show then
+			for _, other in kept do
+				if
+					x0 < other.x1 + gap
+					and other.x0 < x1 + gap
+					and y0 < other.y1 + gap
+					and other.y0 < y1 + gap
+				then
+					show = false
+					break
+				end
+			end
+		end
+		if show then
+			table.insert(kept, { x0 = x0, y0 = y0, x1 = x1, y1 = y1 })
+		end
+		shown[index] = show
+	end
+	return shown
+end
+
 export type Line = { x0: number, z0: number, x1: number, z1: number }
 
 -- Pieces [from, to] of a row of steps `size` cells long, where `drawn[i]`
