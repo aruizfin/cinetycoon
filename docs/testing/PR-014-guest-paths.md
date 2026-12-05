@@ -123,6 +123,31 @@ the walk out to the exit no longer runs along the front wall. In a 1-cell gap
 reaches the wall: that is the layout, not the route. Re-check: R5 to R7 in
 the PR.
 
+## Re-check round 2 (last round)
+
+Tested 2026-12-05 by Claude in Studio on `18afe41` (GuestPath was the only
+script that changed; it matches byte for byte), same save. Two batches: 22
+guests, 2 of them Pellicanos, went in through the doorway; 10, both
+Pellicanos included, also walked out to the exit. Collisions checked with
+exact part geometry.
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| R5. In and out down the doorway's middle, no arm, bucket or both arms in a post or the wall beside it | **Pass going in, fail going out** | In: every guest lined up on the middle line before the doorway (0.6 to 0.9 studs off it 6 studs out, 0.3 to 0.5 at 2 studs) and crossed 0.2 to 0.4 off the middle, with no contact at all with the doorway or the wall beside it (22 of 22). Out: guests come from their seats beside the front row, so the run-up inside is short. They were 1.3 to 1.8 studs off the middle 2 studs before the doorway, crossed 0.4 to 1.4 off, and 6 of 10 touched a post with a hand, an arm or their popcorn bucket (3 to 19 contacts each) |
+| R6. The Pellicano lines up; beak and wings off the posts, in and out | **Pass going in, fail going out** | Both Pellicanos lined up 5 studs out (0.6 off), crossed 0.2 off the middle and touched nothing going in. Going out, one touched a post with its wing (19 contacts) and the other with its popcorn bucket (10) |
+| R7. Walking out, about a cell off the walls and around the corner | Pass | After the doorway, the closest any of the 10 came to a wall was 2.33 to 2.58 studs (their middle to the wall's face); 3 brushed the front wall's corner with a hand for a single check each |
+
+Known limits seen (cosmetic, left for later as agreed):
+
+- **On the way out of a doorway**, guests sitting near it get only a short
+  run-up, so arms and buckets still catch the posts.
+- **1-cell gaps** (between the front wall and the front row, and between the
+  side walls and the row ends in this layout): every guest who walks one puts
+  an arm, and often the popcorn bucket, into the wall. There is no room.
+- **Lines beside a wall**: in this layout the walled area was built right
+  next to both counters' lanes, so guests standing in the lines touch it with
+  an arm. Same cause as the 1-cell gaps.
+
 ## Score: 6/10
 
 This is the piece that makes the "Your cinema" pillar work: aisles and doors
@@ -134,3 +159,8 @@ doorpost is visible every time a guest walks in. Walking doorways down their
 middle and the build UI pointing at unreachable seats would make it a 7, and
 together with build mode's real UI and art it carries "Your cinema" toward the
 8 or 9 that PR #11 aims at.
+
+After round 2 it stays a 6: going in, the doorway is now clean every time,
+and the walk out keeps a cell off the walls. Arms and buckets still catch the
+posts on the way out, though, and in 1-cell gaps. The build UI pointing at
+unreachable seats is still the step to a 7.
