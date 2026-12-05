@@ -57,6 +57,7 @@ src/
 │       ├── BuildGrid.luau        build mode rules: what fits where, lines, seats, limits
 │       ├── GuestPath.luau        how guests find their way around what players build
 │       ├── Showtimes.luau        shows, seats, tickets and trash for each screen (D-028)
+│       ├── StaffWork.luau        how fast hired staff work (D-022)
 │       ├── CreatureSpec.luau     the shared creature skeleton + species sheet rules
 │       ├── CreaturePose.luau     creature idle, waddle, sit, "CIAK!" snap poses
 │       ├── ProfileSchema.luau    save format + migrations
@@ -68,7 +69,7 @@ src/
 │       ├── PlayerData.luau       the ONLY code that touches DataStores
 │       ├── Cash.luau             the ONLY way money changes
 │       ├── Remotes.luau          every RemoteEvent, in one list
-│       ├── Upgrades.luau         buy upgrades (secure remote example)
+│       ├── Upgrades.luau         buy upgrades and hire or train staff (secure remote example)
 │       ├── Greybox.luau          placeholder plots for an empty place
 │       ├── Plots.luau            gives each player a cinema plot
 │       ├── Land.luau             land tiles and FOR SALE signs on each plot
@@ -77,8 +78,9 @@ src/
 │       ├── BoxOffice.luau        ticket and snack counters, payouts by rarity
 │       ├── Shows.luau            runs each screen's shows: who sits where, SOLD OUT
 │       ├── Cleaning.luau         trash on seats and hold-E cleaning
+│       ├── Staff.luau            hired staff: cashier, snack worker, cleaner
 │       ├── GuestNpcs.luau        draws guests as avatars walking the lines
-│       └── DevCommands.luau      /cash /guests /legendary /skip /resetdata
+│       └── DevCommands.luau      /cash /guests /legendary /skip /staff /resetdata
 └── client/                 -> ReplicatedStorage > Client
     ├── Main.client.luau       boots client controllers (RunContext = Client)
     ├── SoundBank.luau         every sale and creature sound, loaded once
