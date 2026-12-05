@@ -14,7 +14,7 @@ local folder: Folder? = nil
 
 local REMOTE_NAMES = {
 	"RequestUpgrade", -- client -> server: (upgradeId: string)
-	"Announce", -- server -> clients (everyone, or one player): (text: string). The server never listens to it.
+	"Announce", -- server -> clients (everyone, or one player): (text: string, kind: string?), kind = "info" (default), "success", "warning", "error", "rarity" (gold toast) or "legendary" (the banner); docs/05-UI.md section 9. The server never listens to it.
 	"ServiceFx", -- server -> all clients: a confirmed sale to animate (see BoxOffice). Never listened to.
 	-- Build mode (Build.luau; contract in docs/05-UI.md section 9):
 	"RequestPlace", -- client -> server: (requestId: number, itemId: string, x: number, z: number, rotation: number)

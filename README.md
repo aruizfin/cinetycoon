@@ -35,7 +35,7 @@ people) walk into the ticket line, you press **E** to sell tickets and serve
 popcorn, they sit and watch the film, then leave. Each guest has a rarity
 rolled by the server; a Legendary pays x15 and is announced to the whole
 server. You buy land with cash and **build your own cinema** in build mode
-(press **B** or the BUILD button): seats bring guests, screens make room for
+(press **B** or the Build button on the left): seats bring guests, screens make room for
 more seats, and the lobby you leave free sets how long the line can be.
 Upgrades are bought with cash, and progress (layout included) saves safely.
 
@@ -52,6 +52,8 @@ src/
 │       ├── GuestQueue.luau       guest line and snack orders
 │       ├── Rarity.luau           weighted rarity roll (Common to Legendary)
 │       ├── PayoutText.luau       the "+$75 (x15)" text after a sale
+│       ├── Format.luau           cash as the HUD shows it ("12,450", "124.5K")
+│       ├── UpgradeRows.luau      what the Upgrades panel shows, in what order
 │       ├── Slots.luau            first free plot or seat
 │       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
 │       ├── BuildGrid.luau        build mode rules: what fits where, lines, seats, limits
@@ -80,14 +82,20 @@ src/
 │       ├── Cleaning.luau         trash on seats and hold-E cleaning
 │       ├── Staff.luau            hired staff: cashier, snack worker, cleaner
 │       ├── GuestNpcs.luau        draws guests as avatars walking the lines
-│       └── DevCommands.luau      /cash /guests /legendary /skip /staff /resetdata
+│       └── DevCommands.luau      /cash /setcash /guests /legendary /skip /staff /resetdata
 └── client/                 -> ReplicatedStorage > Client
     ├── Main.client.luau       boots client controllers (RunContext = Client)
     ├── SoundBank.luau         every sale and creature sound, loaded once
+    ├── Ui/                    UI building blocks (docs/05-UI.md section 10)
+    │   ├── Theme.luau            colours, fonts, sizes, icons, animation timings
+    │   ├── Kit.luau              buttons, rail buttons, panels; press, pop, shake, flash
+    │   ├── Panels.luau           one panel open at a time
+    │   └── UpgradesPanel.luau    the Upgrades panel: counters and staff
     └── Controllers/
-        ├── HudController.luau           placeholder HUD
+        ├── HudController.luau           cash pill, left rail (Build, Upgrades, Shop)
+        ├── ToastController.luau         toasts + the Legendary banner and chat line
+        ├── CounterBubbleController.luau "3 waiting" over your counters
         ├── PlotPromptController.luau    hides counter and land prompts on other plots
-        ├── AnnouncementController.luau  Legendary arrival banner + chat line
         ├── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
         ├── ShowController.luau          screen countdowns, NOW SHOWING, the SOLD OUT sign
         ├── BuildController.luau         placeholder build mode controls (until the UI PR)

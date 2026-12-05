@@ -344,7 +344,8 @@ local function checkReach(state: PlotState)
 		local count = state.unreachable
 		Remotes.get("Announce"):FireClient(
 			state.owner,
-			`Guests can't walk to {count} {if count == 1 then "place" else "places"} in your cinema. Leave a way in, or build a Doorway.`
+			`Guests can't walk to {count} {if count == 1 then "place" else "places"} in your cinema. Leave a way in, or build a Doorway.`,
+			"warning"
 		)
 	end
 end

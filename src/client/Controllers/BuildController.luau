@@ -6,7 +6,7 @@
 -- BuildGrid, send RequestPlace / RequestMove / RequestSell, wait for
 -- BuildResult.
 --
---   BUILD button (or B): open or close build mode.
+--   Build on the HUD's left rail (or B): open build mode; Done (or B) closes it.
 --   Pick a tab and an item, aim with the mouse (on a phone: tap the floor),
 --   turn it with R / ROTATE, place it with a click / PLACE. It stays picked,
 --   so you can place several. Click or tap something you built to MOVE,
@@ -137,10 +137,12 @@ local currentTab = BuildCatalog.categories[1]
 local statusToken = 0
 local touches: { [InputObject]: { position: Vector3, at: number } } = {}
 
+local started = false
+local changedListeners: { (open: boolean) -> () } = {}
+
 -- Set in start().
 local remotes: Folder
 local gui: ScreenGui
-local buildButton: TextButton
 local catalogFrame: Frame
 local tabsFrame: Frame
 local itemsFrame: ScrollingFrame
@@ -930,18 +932,15 @@ buildItemButtons = function()
 end
 
 setMode = function(newMode: Mode)
+	local wasBuilding = mode ~= "Off"
 	mode = newMode
 	local building = newMode ~= "Off"
 	catalogFrame.Visible = building
 	actionsFrame.Visible = building
-	buildButton.Text = if building then "CLOSE" else "BUILD"
-	buildButton.BackgroundColor3 = if building then COLORS.danger else COLORS.go
-	-- The placeholder HUD's upgrade buttons sit where the catalog goes.
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local hud = playerGui and playerGui:FindFirstChild("Hud")
-	local upgrades = hud and hud:FindFirstChild("Upgrades")
-	if upgrades and upgrades:IsA("GuiObject") then
-		upgrades.Visible = not building
+	if building ~= wasBuilding then
+		for _, listener in changedListeners do
+			task.spawn(listener, building)
+		end
 	end
 	if newMode ~= "Selected" then
 		sellArmedAt = nil
@@ -1056,19 +1055,14 @@ local function buildGui()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "BuildMode"
 	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 2 -- over the HUD, under panels and toasts (docs/05-UI.md section 3)
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 
-	buildButton = textButton(gui, "BuildButton", "BUILD", COLORS.go)
-	buildButton.AnchorPoint = Vector2.new(0, 0.5)
-	buildButton.Position = UDim2.fromScale(0.01, 0.45)
-	buildButton.Size = UDim2.fromScale(0.09, 0.09)
-	buildButton.Activated:Connect(function()
-		toggle()
-	end)
-
+	-- Just above the catalog, near the thumbs; the top centre is the toasts'.
 	statusLabel = Instance.new("TextLabel")
 	statusLabel.Name = "Status"
-	statusLabel.AnchorPoint = Vector2.new(0.5, 0)
-	statusLabel.Position = UDim2.fromScale(0.5, 0.1)
+	statusLabel.AnchorPoint = Vector2.new(0.5, 1)
+	statusLabel.Position = UDim2.fromScale(0.5, 0.73)
 	statusLabel.Size = UDim2.fromScale(0.6, 0.06)
 	statusLabel.BackgroundTransparency = 1
 	statusLabel.Font = Enum.Font.FredokaOne
@@ -1135,11 +1129,28 @@ local function buildGui()
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
 
+-- Opens build mode, or closes it (the rail's Build button, like B).
+function BuildController.toggle()
+	if started then
+		toggle()
+	end
+end
+
+function BuildController.isOpen(): boolean
+	return mode ~= "Off"
+end
+
+-- `listener(open)` runs whenever build mode opens or closes.
+function BuildController.onChanged(listener: (open: boolean) -> ())
+	table.insert(changedListeners, listener)
+end
+
 function BuildController.init() end
 
 function BuildController.start()
 	remotes = ReplicatedStorage:WaitForChild("Remotes") :: Folder
 	buildGui()
+	started = true
 	local result = remotes:WaitForChild("BuildResult") :: RemoteEvent
 	result.OnClientEvent:Connect(onResult)
 

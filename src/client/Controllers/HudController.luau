@@ -1,160 +1,241 @@
 --!strict
--- HudController: placeholder HUD (cash, guests waiting, snack orders, upgrade
--- buttons: the counters, then the staff to hire and train, D-022). Built in
--- code so it works on an empty Baseplate.
--- [MVP] The artist replaces this with the real UI; keep the same data flow:
--- read Player attributes / leaderstats, send RequestUpgrade, nothing else.
+-- HudController: the HUD (docs/05-UI.md section 4).
 --
--- Mobile-first: sizes use Scale, buttons are big, everything sits at the
--- bottom where thumbs reach.
+--   * Cash pill, top centre, in Roblox's top bar row: counts up when money
+--     comes in (with a pop and a green flash), down when you spend.
+--   * Left rail: Build (opens build mode; "Done" closes it), Upgrades (the
+--     panel of counter upgrades and staff; a red dot when you can afford
+--     something) and Shop (greyed out until the gamepasses exist). While
+--     Roblox's chat window is open, the rail starts below it.
+--
+-- Toasts and the Legendary banner: ToastController. "N waiting" over your
+-- counters: CounterBubbleController. The HUD only reads replicated values
+-- (leaderstats.Cash, Upgrade_<id> attributes) and sends requests; the server
+-- decides everything, and the UI never computes money.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
-local Economy = require(Shared:WaitForChild("Logic"):WaitForChild("Economy"))
-local StaffWork = require(Shared:WaitForChild("Logic"):WaitForChild("StaffWork"))
+local Format = require(Shared:WaitForChild("Logic"):WaitForChild("Format"))
+
+local Controllers = script.Parent
+local BuildController = require(Controllers:WaitForChild("BuildController"))
+local ToastController = require(Controllers:WaitForChild("ToastController"))
+
+local Ui = Controllers.Parent:WaitForChild("Ui")
+local Kit = require(Ui:WaitForChild("Kit"))
+local Theme = require(Ui:WaitForChild("Theme"))
+local Panels = require(Ui:WaitForChild("Panels"))
+local UpgradesPanel = require(Ui:WaitForChild("UpgradesPanel"))
+
+local UPGRADES = "Upgrades"
+local RAIL_BOTTOM = 0.16 -- share of the screen kept free under the rail (the thumbstick)
+local CHAT_GAP = 8 -- px between Roblox's chat window and the rail
+local CHAT_CHECK_SECONDS = 0.5
 
 local player = Players.LocalPlayer
 
 local HudController = {}
 
-local function makeLabel(parent: Instance, name: string, order: number): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.LayoutOrder = order
-	label.Size = UDim2.fromScale(1, 0.3)
-	label.BackgroundTransparency = 1
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.4
-	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Parent = parent
-	return label
-end
+local cashPill: Frame? = nil
 
-local function getCash(): number
-	local leaderstats = player:FindFirstChild("leaderstats")
-	local value = leaderstats and leaderstats:FindFirstChild("Cash")
-	if value and value:IsA("NumberValue") then
-		return value.Value
+-- "Can't afford": the pill shakes and flashes red (docs/05-UI.md 4.1).
+function HudController.shakeCash()
+	local pill = cashPill
+	if pill then
+		Kit.shake(pill)
+		Kit.flash(pill, Theme.Colors.stop)
 	end
-	return 0
 end
 
-local function buildGui(): (ScreenGui, Frame, Frame)
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "Hud"
-	gui.ResetOnSpawn = false
-	gui.IgnoreGuiInset = false
+-- CASH PILL -------------------------------------------------------------------------
 
-	local stats = Instance.new("Frame")
-	stats.Name = "Stats"
-	stats.BackgroundTransparency = 1
-	stats.Position = UDim2.fromScale(0.02, 0.02)
-	stats.Size = UDim2.fromScale(0.3, 0.16)
-	stats.Parent = gui
-	local statsLayout = Instance.new("UIListLayout")
-	statsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	statsLayout.Parent = stats
+local function buildCashPill(): (Frame, TextLabel)
+	-- TopbarSafeInsets: the strip of Roblox's top bar between its own
+	-- buttons, so the pill costs no height on a phone.
+	local gui = Kit.screenGui("HudTop", 1, Enum.ScreenInsets.TopbarSafeInsets)
+	local pill = Instance.new("Frame")
+	pill.Name = "Cash"
+	pill.AnchorPoint = Vector2.new(0.5, 0.5)
+	pill.Position = UDim2.fromScale(0.5, 0.5)
+	pill.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	pill.Size = UDim2.fromScale(4.2, 0.8)
+	pill.BackgroundColor3 = Theme.Colors.panel
+	pill.BackgroundTransparency = Theme.Colors.panelTransparency
+	Kit.corner(pill, UDim.new(0.5, 0))
+	local limits = Instance.new("UISizeConstraint")
+	limits.MinSize = Vector2.new(130, 30)
+	limits.MaxSize = Vector2.new(320, 64)
+	limits.Parent = pill
 
-	local buttons = Instance.new("Frame")
-	buttons.Name = "Upgrades"
-	buttons.BackgroundTransparency = 1
-	buttons.AnchorPoint = Vector2.new(0.5, 1)
-	buttons.Position = UDim2.fromScale(0.5, 0.97)
-	buttons.Size = UDim2.fromScale(0.9, 0.12)
-	buttons.Parent = gui
-	local buttonLayout = Instance.new("UIListLayout")
-	buttonLayout.FillDirection = Enum.FillDirection.Horizontal
-	buttonLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	buttonLayout.Padding = UDim.new(0.02, 0)
-	buttonLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	buttonLayout.Parent = buttons
+	local coin = Instance.new("TextLabel")
+	coin.Name = "Coin"
+	coin.AnchorPoint = Vector2.new(0, 0.5)
+	coin.Position = UDim2.new(0, 5, 0.5, 0)
+	coin.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	coin.Size = UDim2.fromScale(0.8, 0.8)
+	coin.BackgroundColor3 = Theme.Colors.gold
+	coin.Font = Theme.FONT
+	coin.Text = Theme.Icons.cash
+	coin.TextColor3 = Theme.Colors.textOnGold
+	coin.TextScaled = true
+	coin.Parent = pill
+	Kit.corner(coin, UDim.new(0.5, 0))
 
-	return gui, stats, buttons
+	local amount = Kit.label(pill, {
+		name = "Amount",
+		text = "0",
+		size = UDim2.fromScale(0.7, 0.74),
+		position = UDim2.fromScale(0.58, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+		maxText = Theme.CASH_TEXT_MAX,
+	})
+
+	pill.Parent = gui
+	gui.Parent = player:WaitForChild("PlayerGui")
+	return pill, amount
+end
+
+-- Keeps the pill on leaderstats.Cash: counts to each new value in 0.4 s.
+local function watchCash(pill: Frame, amount: TextLabel)
+	local shown = Instance.new("NumberValue")
+	shown.Changed:Connect(function(value: number)
+		amount.Text = Format.cash(value)
+	end)
+	local leaderstats = player:WaitForChild("leaderstats")
+	local cash = leaderstats:WaitForChild("Cash")
+	if not cash:IsA("NumberValue") then
+		return
+	end
+	local target = cash.Value
+	shown.Value = target
+	amount.Text = Format.cash(target)
+	cash.Changed:Connect(function(value: number)
+		local gained = value > target
+		target = value
+		Kit.tween(shown, "count", Theme.Tweens.count, { Value = value })
+		if gained then
+			Kit.pop(pill)
+			Kit.flash(pill, Theme.Colors.go)
+		end
+	end)
+end
+
+-- LEFT RAIL ---------------------------------------------------------------------------
+
+-- Whether Roblox's chat window is open. Taken as open when it can't be read,
+-- which keeps the rail clear of it.
+local function chatOpen(): boolean
+	local ok, active = pcall(function()
+		return StarterGui:GetCore("ChatActive")
+	end)
+	return if ok and type(active) == "boolean" then active else true
+end
+
+-- Roblox's chat window sits at the top left, over the rail's top button in
+-- a short PC window (HUD Studio test, finding 1: clicks on the top of Build
+-- went to the chat). While it is open, the rail starts below it, as far as
+-- the room above the thumbstick allows; closed, the rail sits in the middle.
+local function keepClearOfChat(gui: ScreenGui, layout: UIListLayout, padding: UIPadding)
+	local config = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+	while true do -- the HUD lives as long as the player (ResetOnSpawn off)
+		local top = 0
+		if config and config.Enabled and chatOpen() then
+			local bottom = config.AbsolutePosition.Y + config.AbsoluteSize.Y
+			top = bottom - gui.AbsolutePosition.Y + CHAT_GAP
+		end
+		local room = gui.AbsoluteSize.Y * (1 - RAIL_BOTTOM) - layout.AbsoluteContentSize.Y
+		local wanted = math.floor(math.clamp(top, 0, math.max(room, 0)))
+		if padding.PaddingTop.Offset ~= wanted then
+			padding.PaddingTop = UDim.new(0, wanted)
+		end
+		task.wait(CHAT_CHECK_SECONDS)
+	end
+end
+
+type Rail = {
+	build: Kit.IconButton,
+	upgrades: Kit.IconButton,
+	shop: Kit.IconButton,
+}
+
+local function buildRail(gui: ScreenGui): Rail
+	-- As tall as the screen, so the buttons can size from its height; it
+	-- takes no taps itself (a Frame is not Active).
+	local rail = Instance.new("Frame")
+	rail.Name = "Rail"
+	rail.BackgroundTransparency = 1
+	rail.Size = UDim2.fromScale(1, 1)
+	rail.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Vertical
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(Theme.BUTTON_HEIGHT * 0.45, 0) -- room for each caption
+	layout.Parent = rail
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 10)
+	padding.PaddingBottom = UDim.new(RAIL_BOTTOM, 0) -- lifts the rail above the thumbstick
+	padding.Parent = rail
+	task.spawn(keepClearOfChat, gui, layout, padding)
+
+	local buttons: Rail = {
+		build = Kit.iconButton(rail, Theme.Icons.build, "Build", 1),
+		upgrades = Kit.iconButton(rail, Theme.Icons.upgrades, "Upgrades", 2),
+		shop = Kit.iconButton(rail, Theme.Icons.shop, "Shop", 3),
+	}
+	buttons.shop.setEnabled(false)
+	return buttons
 end
 
 function HudController.init() end
 
 function HudController.start()
-	local requestUpgrade =
-		ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RequestUpgrade") :: RemoteEvent
+	local pill, amount = buildCashPill()
+	cashPill = pill
+	task.spawn(watchCash, pill, amount)
 
-	local gui, stats, buttonsFrame = buildGui()
-	local cashLabel = makeLabel(stats, "Cash", 1)
-	local guestsLabel = makeLabel(stats, "Guests", 2)
-	local snacksLabel = makeLabel(stats, "Snacks", 3)
+	local gui = Kit.screenGui("Hud", 1)
+	local rail = buildRail(gui)
+	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local upgradeButtons: { [string]: TextButton } = {}
-	local count = 0
-	for _ in Config.Upgrades do
-		count += 1
-	end
-	for id, def in Config.Upgrades do
-		local button = Instance.new("TextButton")
-		button.Name = id
-		button.LayoutOrder = def.order
-		button.Size = UDim2.fromScale(0.98 / count - 0.02, 1)
-		button.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
-		button.TextColor3 = Color3.new(1, 1, 1)
-		button.TextScaled = true
-		button.Font = Enum.Font.FredokaOne
-		button.Text = def.displayName
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.2, 0)
-		corner.Parent = button
-		button.Activated:Connect(function()
-			requestUpgrade:FireServer(id) -- a request; the server decides
-		end)
-		button.Parent = buttonsFrame
-		upgradeButtons[id] = button
-	end
+	local panel = Panels.add(UPGRADES, "UPGRADES")
+	UpgradesPanel.mount({
+		panel = panel,
+		gui = gui,
+		toast = ToastController.show,
+		onTooExpensive = HudController.shakeCash,
+		onAffordable = rail.upgrades.setBadge,
+	})
 
-	local function refresh()
-		local cash = getCash()
-		cashLabel.Text = `$ {cash}`
-		guestsLabel.Text = `Guests in line: {player:GetAttribute("GuestsWaiting") or 0}`
-		snacksLabel.Text = `Snack orders: {player:GetAttribute("SnackOrders") or 0}`
-		for id, button in upgradeButtons do
-			local def = Config.Upgrades[id]
-			local level = player:GetAttribute(`Upgrade_{id}`)
-			local owned = if type(level) == "number" then level else 0
-			local cost = Economy.upgradeCost(owned, def)
-			local staff = def.category == "Staff"
-			local rate = if staff and owned > 0 then ` · {StaffWork.rate(def, owned)}/min` else ""
-			if cost == nil then
-				button.Text = `{def.displayName} MAX{rate}`
-				button.AutoButtonColor = false
-			else
-				if staff and owned == 0 then
-					button.Text = `Hire {def.displayName}\n$ {cost}`
-				elseif staff then
-					button.Text = `{def.displayName} Lv{owned}{rate}\nTrain $ {cost}`
-				else
-					button.Text = `{def.displayName} Lv{owned}\n$ {cost}`
-				end
-				button.BackgroundColor3 = if cash >= cost
-					then Color3.fromRGB(40, 140, 70)
-					else Color3.fromRGB(40, 40, 60)
-			end
+	rail.build.button.Activated:Connect(function()
+		Panels.close()
+		BuildController.toggle()
+	end)
+	rail.upgrades.button.Activated:Connect(function()
+		if BuildController.isOpen() then
+			BuildController.toggle() -- one thing at a time: leave build mode first
 		end
-	end
-
-	player.AttributeChanged:Connect(refresh)
-	task.spawn(function()
-		local leaderstats = player:WaitForChild("leaderstats")
-		local cash = leaderstats:WaitForChild("Cash")
-		if cash:IsA("NumberValue") then
-			cash.Changed:Connect(refresh)
-		end
-		refresh()
+		Panels.toggle(UPGRADES)
+	end)
+	rail.shop.button.Activated:Connect(function()
+		ToastController.show("The shop opens soon!", "info")
 	end)
 
-	refresh()
-	gui.Parent = player:WaitForChild("PlayerGui")
+	BuildController.onChanged(function(open: boolean)
+		rail.build.setActive(open)
+		rail.build.setCaption(if open then "Done" else "Build")
+		if open then
+			Panels.close()
+		end
+	end)
+	Panels.onChanged(function(name: string?)
+		rail.upgrades.setActive(name == UPGRADES)
+	end)
 end
 
 return HudController

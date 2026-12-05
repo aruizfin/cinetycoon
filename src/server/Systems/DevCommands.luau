@@ -1,5 +1,6 @@
 --!strict
--- DevCommands: chat commands for testing, e.g. "/cash 500", "/guests 10",
+-- DevCommands: chat commands for testing, e.g. "/cash 500" (adds $500),
+-- "/setcash 100" (exactly $100: tests what you can't afford), "/guests 10",
 -- "/legendary", "/skip" (to the next film's end; "/skip 30" = 30 seconds
 -- ahead), "/staff 3" (every staff member hired and trained to level 3; 0
 -- lets them go), "/resetdata". They save hours of grinding when testing
@@ -47,6 +48,15 @@ local COMMANDS: { [string]: Handler } = {
 	cash = function(player, args)
 		local amount = tonumber(args[1]) or 1000
 		Cash.add(player, math.max(amount, 0), "dev")
+	end,
+	setcash = function(player, args)
+		local target = math.max(0, math.floor(tonumber(args[1]) or 0))
+		local balance = Cash.get(player)
+		if target > balance then
+			Cash.add(player, target - balance, "dev")
+		elseif target < balance then
+			Cash.trySpend(player, balance - target, "dev")
+		end
 	end,
 	guests = function(player, args)
 		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 5)

@@ -59,8 +59,9 @@ local function tileName(col: number, row: number): string
 	return `Tile_{col}_{row}`
 end
 
-local function notify(player: Player, text: string)
-	Remotes.get("Announce"):FireClient(player, text)
+-- A toast for one player; kind is "success" or "error" (docs/05-UI.md 4.3).
+local function notify(player: Player, text: string, kind: string)
+	Remotes.get("Announce"):FireClient(player, text, kind)
 end
 
 local function landFolder(plot: Model): Folder?
@@ -223,12 +224,12 @@ local function tryBuy(player: Player, col: number, row: number)
 	end
 	local cost = LandGrid.nextCost(params, #profile.land)
 	if not Cash.trySpend(player, cost, "land") then
-		notify(player, `You need ${PayoutText.withCommas(cost)} to buy this land.`)
+		notify(player, `You need ${PayoutText.withCommas(cost)} to buy this land.`, "error")
 		return
 	end
 	table.insert(profile.land, LandGrid.key(col, row))
 	Land.refresh(player)
-	notify(player, "Land bought! Your cinema can grow here.")
+	notify(player, "Land bought! Your cinema can grow here.", "success")
 	for _, callback in changedCallbacks do
 		task.spawn(callback, player)
 	end
