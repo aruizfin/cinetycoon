@@ -1,6 +1,64 @@
 --!strict
 local TestKit = require("./TestKit")
 local CreaturePose = require("../src/shared/Logic/CreaturePose")
+local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
+local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
+
+local SPECIES: CreatureSpec.Species = Pellicano
+local BODY: CreaturePose.Body = CreatureSpec.body(SPECIES)
+
+type Vec = { x: number, y: number, z: number }
+
+local function vec(values: { number }): Vec
+	return { x = values[1], y = values[2], z = values[3] }
+end
+
+-- Rotates v like CFrame.Angles(pitch, yaw, roll): Rx * Ry * Rz.
+local function rotate(v: Vec, pitch: number, yaw: number, roll: number): Vec
+	local cz, sz = math.cos(roll), math.sin(roll)
+	local x, y, z = v.x * cz - v.y * sz, v.x * sz + v.y * cz, v.z
+	local cy, sy = math.cos(yaw), math.sin(yaw)
+	x, z = x * cy + z * sy, -x * sy + z * cy
+	local cx, sx = math.cos(pitch), math.sin(pitch)
+	y, z = y * cx - z * sx, y * sx + z * cx
+	return { x = x, y = y, z = z }
+end
+
+-- Height of the lowest sole corner of one foot, by forward kinematics through
+-- the Hips joint and the leg joint (independent of footDip's shortcut).
+local function lowestSole(pose: CreaturePose.Pose, side: string): number
+	local hipsJoint = CreatureSpec.findJoint(SPECIES, "Hips")
+	local legJoint = CreatureSpec.findJoint(SPECIES, `{side}Leg`)
+	local foot = CreatureSpec.findPart(SPECIES, `{side}Foot`)
+	assert(hipsJoint and legJoint and foot, "missing hips, leg or foot")
+	local hipsPivot, legPivot = vec(hipsJoint.pivot), vec(legJoint.pivot)
+	local hips, leg = pose.Hips, pose[`{side}Leg`]
+	local lowest = math.huge
+	for _, dx in { -1, 1 } do
+		for _, dz in { -1, 1 } do
+			local corner = {
+				x = foot.position[1] + dx * foot.size[1] / 2,
+				y = foot.position[2] - foot.size[2] / 2,
+				z = foot.position[3] + dz * foot.size[3] / 2,
+			}
+			-- Leg joint: rotate the corner around the leg pivot.
+			local fromLeg = rotate(
+				{ x = corner.x - legPivot.x, y = corner.y - legPivot.y, z = corner.z - legPivot.z },
+				leg.pitch,
+				leg.yaw,
+				leg.roll
+			)
+			-- Hips joint: rotate around the hips pivot, then add its offset.
+			local fromHips = rotate({
+				x = legPivot.x - hipsPivot.x + fromLeg.x,
+				y = legPivot.y - hipsPivot.y + fromLeg.y,
+				z = legPivot.z - hipsPivot.z + fromLeg.z,
+			}, hips.pitch, hips.yaw, hips.roll)
+			lowest = math.min(lowest, hipsPivot.y + hips.y + fromHips.y)
+		end
+	end
+	return lowest
+end
 
 local function near(a: number, b: number, tolerance: number): boolean
 	return math.abs(a - b) <= tolerance
@@ -53,40 +111,81 @@ return function(t: TestKit.Kit)
 	describe("base", function()
 		it("walks with the legs in opposite swing", function()
 			local pose = CreaturePose.newPose()
-			CreaturePose.base(pose, "Walk", 0.1, 1, 0.6)
+			CreaturePose.base(pose, "Walk", 0.1, 1, BODY)
 			expect(math.abs(pose.LeftLeg.pitch) > 0.1).toBe(true)
 			expect(near(pose.LeftLeg.pitch, -pose.RightLeg.pitch, 1e-9)).toBe(true)
 		end)
 		it("keeps the legs still when the walk amount is 0", function()
 			local pose = CreaturePose.newPose()
-			CreaturePose.base(pose, "Walk", 0.1, 0, 0.6)
+			CreaturePose.base(pose, "Walk", 0.1, 0, BODY)
 			expect(pose.LeftLeg.pitch).toBe(0)
 		end)
 		it("spreads the wings outward on both sides while walking", function()
 			local pose = CreaturePose.newPose()
-			CreaturePose.base(pose, "Walk", 0.3, 1, 0.6)
+			CreaturePose.base(pose, "Walk", 0.3, 1, BODY)
 			expect(pose.RightArm.roll > 0).toBe(true)
 			expect(pose.LeftArm.roll < 0).toBe(true)
 		end)
 		it("sits: body drops by sitDrop and the legs swing forward", function()
 			local pose = CreaturePose.newPose()
-			CreaturePose.base(pose, "Sit", 3, 0, 0.6)
-			expect(pose.Hips.y).toBe(-0.6)
+			CreaturePose.base(pose, "Sit", 3, 0, BODY)
+			expect(pose.Hips.y).toBe(-BODY.sitDrop)
 			expect(pose.LeftLeg.pitch > 1.2).toBe(true)
 			expect(pose.RightLeg.pitch > 1.2).toBe(true)
 		end)
 		it("clears the previous pose (no leftovers from walking)", function()
 			local pose = CreaturePose.newPose()
-			CreaturePose.base(pose, "Walk", 0.1, 1, 0.6)
-			CreaturePose.base(pose, "Idle", 0.1, 0, 0.6)
+			CreaturePose.base(pose, "Walk", 0.1, 1, BODY)
+			CreaturePose.base(pose, "Idle", 0.1, 0, BODY)
 			expect(pose.LeftLeg.pitch).toBe(0)
 			expect(pose.Hips.roll).toBe(0)
+		end)
+		it("keeps both soles on or above the floor through a whole waddle", function()
+			local pose = CreaturePose.newPose()
+			local worst = math.huge
+			for _, walk in { 0.25, 0.5, 1 } do
+				for step = 0, 240 do
+					CreaturePose.base(pose, "Walk", step / 240, walk, BODY)
+					worst = math.min(worst, lowestSole(pose, "Left"), lowestSole(pose, "Right"))
+				end
+			end
+			if worst < -0.01 then
+				error(`a sole goes {-worst} studs into the floor`)
+			end
+		end)
+		it("does not hop: the body lifts less than 0.2 studs while walking", function()
+			local pose = CreaturePose.newPose()
+			for step = 0, 240 do
+				CreaturePose.base(pose, "Walk", step / 240, 1, BODY)
+				expect(pose.Hips.y < 0.2).toBe(true)
+			end
+		end)
+		it("stands flat on the floor when idle or not moving", function()
+			local pose = CreaturePose.newPose()
+			for _, state in { "Idle", "Walk" } do
+				CreaturePose.base(pose, state :: CreaturePose.State, 1.234, 0, BODY)
+				expect(math.abs(lowestSole(pose, "Left")) < 1e-9).toBe(true)
+				expect(math.abs(lowestSole(pose, "Right")) < 1e-9).toBe(true)
+			end
+		end)
+		it("is the same pose for Idle and for Walk at speed 0", function()
+			local idle = CreaturePose.newPose()
+			local still = CreaturePose.newPose()
+			CreaturePose.base(idle, "Idle", 2.5, 0, BODY)
+			CreaturePose.base(still, "Walk", 2.5, 0, BODY)
+			for name, joint in idle do
+				local other = still[name]
+				expect(joint.pitch).toBe(other.pitch)
+				expect(joint.yaw).toBe(other.yaw)
+				expect(joint.roll).toBe(other.roll)
+				expect(joint.y).toBe(other.y)
+			end
 		end)
 		it("never produces NaN or infinity", function()
 			local pose = CreaturePose.newPose()
 			for _, state in { "Idle", "Walk", "Sit" } do
 				for step = 0, 200 do
-					CreaturePose.base(pose, state :: CreaturePose.State, step * 0.137, 1, 0.6)
+					CreaturePose.base(pose, state :: CreaturePose.State, step * 0.137, 1, BODY)
 					for _, joint in pose do
 						for _, value in { joint.pitch, joint.yaw, joint.roll, joint.x, joint.y, joint.z } do
 							expect(isFinite(value)).toBe(true)
@@ -94,6 +193,19 @@ return function(t: TestKit.Kit)
 					end
 				end
 			end
+		end)
+	end)
+
+	describe("footDip", function()
+		it("is 0 for a leg straight down", function()
+			expect(CreaturePose.footDip(BODY, 0, 0)).toBe(0)
+		end)
+		it("grows when a long toe swings back, and a raised hip cancels it", function()
+			local body = table.clone(BODY)
+			body.toeReach = 1.2
+			local dip = CreaturePose.footDip(body, -0.55, 0)
+			expect(dip > 0.2).toBe(true)
+			expect(CreaturePose.footDip(body, -0.55, dip)).toBe(0)
 		end)
 	end)
 
@@ -120,7 +232,7 @@ return function(t: TestKit.Kit)
 		end)
 		it("copies the base pose when no action or a finished one plays", function()
 			local base = CreaturePose.newPose()
-			CreaturePose.base(base, "Walk", 0.4, 1, 0.6)
+			CreaturePose.base(base, "Walk", 0.4, 1, BODY)
 			local out = CreaturePose.newPose()
 			CreaturePose.overlay(out, base, nil, 0)
 			expect(out.LeftLeg.pitch).toBe(base.LeftLeg.pitch)

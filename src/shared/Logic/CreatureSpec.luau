@@ -157,6 +157,70 @@ function CreatureSpec.findPart(species: Species, name: string): PartSpec?
 	return nil
 end
 
+function CreatureSpec.findJoint(species: Species, bone: string): JointSpec?
+	for _, joint in species.joints do
+		if joint.bone == bone then
+			return joint
+		end
+	end
+	return nil
+end
+
+-- The bone a part moves with: itself for a bone, else the end of its attachTo chain.
+function CreatureSpec.boneOf(species: Species, partName: string): string?
+	local current = partName
+	for _ = 1, #species.parts + 1 do
+		local part = CreatureSpec.findPart(species, current)
+		if part == nil then
+			return nil
+		end
+		local attachTo = part.attachTo
+		if attachTo == nil then
+			return current
+		end
+		current = attachTo
+	end
+	return nil -- a loop; validate() reports it
+end
+
+-- The measurements CreaturePose needs (its Body type), read off the sheet:
+-- the right leg and the parts that move with it (feet are not rotated).
+-- Call only on a sheet that passes validate().
+function CreatureSpec.body(species: Species)
+	local hips = CreatureSpec.findJoint(species, "Hips")
+	local leg = CreatureSpec.findJoint(species, "RightLeg")
+	assert(hips and leg, "body() needs the Hips and RightLeg joints")
+	local pivot = leg.pivot
+
+	local lowest = math.huge
+	for _, part in species.parts do
+		if CreatureSpec.boneOf(species, part.name) == "RightLeg" then
+			lowest = math.min(lowest, (CreatureSpec.verticalExtent(part)))
+		end
+	end
+	-- The sole: every leg part that reaches the floor.
+	local front, back, side = math.huge, -math.huge, 0
+	for _, part in species.parts do
+		if CreatureSpec.boneOf(species, part.name) == "RightLeg" then
+			local bottom = CreatureSpec.verticalExtent(part)
+			if bottom <= lowest + 0.05 then
+				front = math.min(front, part.position[3] - part.size[3] / 2)
+				back = math.max(back, part.position[3] + part.size[3] / 2)
+				side = math.max(side, math.abs(part.position[1] - pivot[1]) + part.size[1] / 2)
+			end
+		end
+	end
+	return {
+		sitDrop = species.sitDrop,
+		legLength = pivot[2] - lowest,
+		toeReach = pivot[3] - front, -- forward is -Z
+		heelReach = back - pivot[3],
+		soleHalfWidth = side,
+		hipSpread = math.abs(pivot[1] - hips.pivot[1]),
+		hipDepth = hips.pivot[2] - pivot[2],
+	}
+end
+
 -- Every problem with a species sheet, as readable sentences. Empty = valid.
 function CreatureSpec.validate(species: Species): { string }
 	local problems: { string } = {}

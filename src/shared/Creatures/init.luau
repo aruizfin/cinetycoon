@@ -313,14 +313,25 @@ function Creatures.preview(speciesId: string?): Model?
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
 
-	-- 14 studs in front of the player, facing them, feet on their floor.
+	-- The floor under a point: a ray straight down, ignoring the player.
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.FilterDescendantsInstances = { character :: Model, model }
+	local function floorAt(position: Vector3): Vector3
+		local hit = Workspace:Raycast(position + Vector3.new(0, 10, 0), Vector3.new(0, -60, 0), rayParams)
+		if hit then
+			return hit.Position
+		end
+		return Vector3.new(position.X, anchor.Position.Y - 3, position.Z) -- no floor found: guess
+	end
+
+	-- 14 studs in front of the player, facing them, feet on the floor there.
 	local look = anchor.CFrame.LookVector * Vector3.new(1, 0, 1)
 	if look.Magnitude < 0.01 then
 		look = Vector3.new(0, 0, -1)
 	end
 	look = look.Unit
-	local floor = anchor.Position.Y - 3 -- an R15 avatar's root is about 3 studs up
-	local spot = Vector3.new(anchor.Position.X, floor, anchor.Position.Z) + look * 14
+	local spot = floorAt(anchor.Position + look * 14)
 	local right = look:Cross(Vector3.yAxis)
 	model:PivotTo(CFrame.lookAt(spot, spot - look) + Vector3.new(0, CreatureSpec.rootCentreY(species), 0))
 	model.Parent = Workspace
@@ -329,7 +340,7 @@ function Creatures.preview(speciesId: string?): Model?
 	end)
 
 	-- A test seat like the greybox ones, beside the spawn spot, facing the player.
-	local seatSpot = spot + right * 7
+	local seatSpot = floorAt(spot + right * 7)
 	local seat = Instance.new("Part")
 	seat.Name = "PreviewSeat"
 	seat.Anchored = true

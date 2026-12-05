@@ -82,10 +82,10 @@ for _, side in SIDES do
 		color = ORANGE,
 	})
 	add({
-		name = `{name}Foot`,
+		name = `{name}Foot`, -- mostly under the leg, so the toe does not dig in mid-step
 		attachTo = `{name}Leg`,
-		size = { 1.0, 0.25, 1.5 },
-		position = { 0.8 * sign, 0.125, -0.15 },
+		size = { 1.0, 0.25, 1.3 },
+		position = { 0.8 * sign, 0.125, 0.1 },
 		color = ORANGE,
 	})
 end

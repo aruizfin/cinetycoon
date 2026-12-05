@@ -117,7 +117,7 @@ the existing popcorn code works unchanged.
 | Where | Behaviour | Tag |
 | --- | --- | --- |
 | In line | Slowly looks left and right (lingers at each side), breathes, tail wags | [MVP] |
-| Walking | Waddle: body rolls side to side, head bobs, wings held out for balance | [MVP] |
+| Walking | Waddle: body rolls side to side, short leg swings, head bobs, wings held out for balance; the body lifts just enough that the feet never go through the floor | [MVP] |
 | Seated | Drops onto the cushion, legs forward over the edge, leans back, looks up at the screen; munches popcorn every 7 s | [MVP] |
 | Demands | Same patience as everyone in the MVP (no extra system) | [MVP] |
 | Favourites | Genre: Action. Snack: Nachos. Shorter patience | [Release] |
@@ -143,7 +143,7 @@ Search Roblox and TikTok again before launch: names spread fast.
 | `src/shared/Logic/CreatureSpec.luau` | The shared skeleton and the rules every sheet must pass |
 | `src/shared/Logic/CreaturePose.luau` | Idle, waddle, sit, Snap and Honk poses as plain maths (tested) |
 | `src/client/Controllers/CreatureController.luau` | Animates every creature on each client and plays its sounds and effects |
-| `tests/CreatureSpec.spec.luau`, `tests/CreaturePose.spec.luau` | Feet on the floor, hinges in place, seat height matches GuestNpcs, poses sane |
+| `tests/CreatureSpec.spec.luau`, `tests/CreaturePose.spec.luau` | Feet on the floor (standing and through a whole waddle), hinges in place, seat height matches GuestNpcs, poses sane |
 
 Animation is procedural (code moves the joints every frame on each client), so
 there are no Animation IDs to publish. Nothing here touches money: the server
@@ -193,8 +193,8 @@ animations every frame anyway, so they can stay. Seating keys off
 2. In the **Test** tab, switch the view to **Server** (Current: Server).
 3. Paste in the command bar and press Enter:
    `require(game.ReplicatedStorage.Shared.Creatures).preview()`
-4. Switch back to **Client** to watch. In 25 seconds the pelican arrives in
-   front of you (spotlight, sparkles, honk), waddles, snaps "CIAK!" twice, sits
+4. Switch back to **Client** to watch. In 25 seconds the pelican arrives on
+   the floor 14 studs in front of you (spotlight, sparkles, honk), waddles, snaps "CIAK!" twice, sits
    on a test seat, snaps again, then leaves and cleans up.
 
 ### Studio test checklist

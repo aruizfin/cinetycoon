@@ -24,6 +24,17 @@ export type Pose = { [string]: JointPose }
 export type State = "Idle" | "Walk" | "Sit"
 export type Action = "Snap" | "Honk"
 
+-- The body measurements the poses need, from CreatureSpec.body(species).
+export type Body = {
+	sitDrop: number, -- how far the body lowers onto a seat
+	legLength: number, -- hip joint down to the sole
+	toeReach: number, -- how far the toe sticks out in front of the hip joint
+	heelReach: number, -- how far the heel sticks out behind it
+	soleHalfWidth: number, -- half the sole's width, from the leg's centre line
+	hipSpread: number, -- sideways distance from the Hips pivot to each hip joint
+	hipDepth: number, -- how far the hip joints sit below the Hips pivot
+}
+
 local CreaturePose = {}
 
 CreaturePose.JOINTS = table.freeze({
@@ -49,6 +60,8 @@ CreaturePose.SNAP_SLAM_TIME = 0.36
 CreaturePose.HONK_SECONDS = 1.4
 
 local STRIDE_HZ = 1.7 -- waddle steps per second (each leg)
+local LEG_SWING = 0.45 -- radians each way; the waddle is mostly in the body roll
+local WADDLE_ROLL = 0.14 -- radians
 local MUNCH_EVERY = 7 -- seconds between popcorn munches while seated
 local MUNCH_SECONDS = 1.2
 
@@ -102,21 +115,33 @@ function CreaturePose.honkCurve(t: number): number
 	return 1 - (t - 1) / (CreaturePose.HONK_SECONDS - 1)
 end
 
+-- How far a stiff leg swung forward by `swing` radians would push its sole
+-- below the floor (0 if it would not). `rise` is how far the hip joint itself
+-- moved up, for example because the body rolled toward the other side.
+function CreaturePose.footDip(body: Body, swing: number, rise: number): number
+	local s, c = math.sin(swing), math.cos(swing)
+	-- Swinging forward tips the heel down; swinging back tips the toe down.
+	local tip = math.max(body.heelReach * s, -body.toeReach * s)
+	return math.max(0, tip - body.legLength * (1 - c) - rise)
+end
+
 -- Writes the looping pose for `state` at `time` seconds into `out`.
--- `walk` is 0 to 1 (how fast it moves compared to normal walking speed).
--- `sitDrop` is the species' seated body drop (CreatureSpec.Species.sitDrop).
-function CreaturePose.base(out: Pose, state: State, time: number, walk: number, sitDrop: number): Pose
+-- `walk` is 0 to 1 (how fast it moves compared to normal walking speed);
+-- "Walk" at 0 is the same pose as "Idle", so the two blend without a jump.
+function CreaturePose.base(out: Pose, state: State, time: number, walk: number, body: Body): Pose
 	reset(out)
 	local breath = math.sin(time * 2)
 
-	-- Breathing and looking around, under every state.
+	-- Breathing and looking around, under every state. The chest rises and
+	-- falls, not the hips, so the feet stay on the floor.
 	out.Spine.pitch = 0.03 * breath
+	out.Spine.y = 0.03 * (1 + breath)
 	out.LeftArm.roll = -0.04 * breath
 	out.RightArm.roll = 0.04 * breath
 	out.Tail.yaw = 0.18 * math.sin(time * 3.2)
 
 	if state == "Sit" then
-		out.Hips.y = -sitDrop
+		out.Hips.y = -body.sitDrop
 		out.Hips.pitch = 0.1 -- leans back in the seat
 		out.LeftLeg.pitch = 1.35 -- legs forward over the seat edge
 		out.RightLeg.pitch = 1.35
@@ -140,16 +165,25 @@ function CreaturePose.base(out: Pose, state: State, time: number, walk: number, 
 	out.Head.yaw = 0.4 * look * look * look
 	out.Head.pitch = 0.05 * math.sin(time * 0.9)
 	out.Neck.pitch = 0.06 * math.sin(time * 1.1)
-	out.Hips.y = 0.04 * breath
 
 	if state == "Walk" then
 		local w = math.clamp(walk, 0, 1)
 		local phase = time * TAU * STRIDE_HZ
 		local swing = math.sin(phase)
-		out.LeftLeg.pitch = 0.55 * w * swing
-		out.RightLeg.pitch = -0.55 * w * swing
-		out.Hips.roll = 0.14 * w * swing -- the waddle
-		out.Hips.y += 0.08 * w * math.cos(2 * phase) -- up when the legs pass under
+		local roll = WADDLE_ROLL * w * swing -- the waddle: the body rocks side to side
+		out.LeftLeg.pitch = LEG_SWING * w * swing
+		out.RightLeg.pitch = -LEG_SWING * w * swing
+		out.Hips.roll = roll
+		-- Stiff legs have no knees or ankles: lift the body just enough that
+		-- neither sole goes through the floor. Rolling raises one hip joint,
+		-- lowers the other, and tips each sole onto one edge.
+		local tilt = body.hipDepth * (1 - math.cos(roll)) - body.soleHalfWidth * math.abs(math.sin(roll))
+		local leftRise = -body.hipSpread * math.sin(roll) + tilt
+		local rightRise = body.hipSpread * math.sin(roll) + tilt
+		out.Hips.y = math.max(
+			CreaturePose.footDip(body, out.LeftLeg.pitch, leftRise),
+			CreaturePose.footDip(body, out.RightLeg.pitch, rightRise)
+		)
 		out.Spine.roll = -0.07 * w * swing
 		out.Spine.pitch -= 0.08 * w -- leans into the walk
 		out.Neck.pitch += 0.12 * w * math.sin(2 * phase) - 0.05 * w -- head bob
@@ -158,7 +192,7 @@ function CreaturePose.base(out: Pose, state: State, time: number, walk: number, 
 		local flap = w * (0.22 + 0.1 * math.sin(2 * phase))
 		out.RightArm.roll += flap -- wings out for balance
 		out.LeftArm.roll -= flap
-		out.Tail.yaw = 0.35 * w * swing
+		out.Tail.yaw = out.Tail.yaw * (1 - w) + 0.35 * w * swing -- wag turns into a sway
 	end
 	return out
 end

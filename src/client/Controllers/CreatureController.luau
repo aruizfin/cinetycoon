@@ -18,12 +18,15 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
-local CreaturePose = require(Shared:WaitForChild("Logic"):WaitForChild("CreaturePose"))
+local Logic = Shared:WaitForChild("Logic")
+local CreaturePose = require(Logic:WaitForChild("CreaturePose"))
+local CreatureSpec = require(Logic:WaitForChild("CreatureSpec"))
 
 local ANIMATE_DISTANCE = 250 -- studs; farther creatures keep their last pose
 local MAX_FX_DISTANCE = 150 -- skip effects too far away to see (same as ServiceFx)
 local ARRIVAL_WINDOW = 4 -- seconds: a creature older than this streamed in, it did not just arrive
-local POSE_SMOOTHING = 10 -- higher = snappier changes between idle, walk and sit
+local POSE_SMOOTHING = 10 -- higher = snappier when it sits down or stands up
+local BLEND_SECONDS = 0.4 -- how long that blend lasts
 local TELEPORT_SPEED = 60 -- studs/s; faster than this is a snap into place, not walking
 
 local GOLD = Color3.fromRGB(255, 200, 40)
@@ -33,12 +36,15 @@ type Rig = {
 	model: Model,
 	root: BasePart,
 	species: Creatures.Species,
+	body: CreaturePose.Body,
 	motors: { [string]: Motor6D },
 	base: CreaturePose.Pose, -- smoothed looping pose
 	target: CreaturePose.Pose, -- scratch: this frame's looping pose
 	out: CreaturePose.Pose, -- scratch: base + action, applied to the motors
 	lastPosition: Vector3,
 	speed: number, -- smoothed horizontal studs per second
+	state: CreaturePose.State,
+	blendUntil: number, -- smooth the pose until then (just sat down or stood up)
 	timeOffset: number, -- so two creatures never move in sync
 	action: CreaturePose.Action?,
 	actionStart: number,
@@ -273,12 +279,15 @@ local function addRig(instance: Instance)
 		model = model,
 		root = root,
 		species = species,
+		body = CreatureSpec.body(species),
 		motors = {},
 		base = CreaturePose.newPose(),
 		target = CreaturePose.newPose(),
 		out = CreaturePose.newPose(),
 		lastPosition = root.Position,
 		speed = 0,
+		state = "Walk",
+		blendUntil = 0,
 		timeOffset = random:NextNumber(0, 100),
 		action = nil,
 		actionStart = 0,
@@ -335,13 +344,18 @@ local function step(dt: number)
 		end
 		rig.speed += (speed - rig.speed) * math.min(1, dt * 8)
 
-		local state: CreaturePose.State = if rig.root.Anchored
-			then "Sit" -- GuestNpcs anchors a seated guest
-			elseif rig.speed > 1.5 then "Walk"
-			else "Idle"
+		-- GuestNpcs anchors a seated guest. Standing still is "Walk" at 0
+		-- speed (the idle pose), so starting and stopping never jumps.
+		local state: CreaturePose.State = if rig.root.Anchored then "Sit" else "Walk"
+		if state ~= rig.state then
+			rig.state = state
+			rig.blendUntil = now + BLEND_SECONDS
+		end
 		local walk = rig.speed / math.max(Config.GUEST_WALK_SPEED, 1)
-		CreaturePose.base(rig.target, state, now + rig.timeOffset, walk, rig.species.sitDrop)
-		CreaturePose.smooth(rig.base, rig.target, alpha)
+		CreaturePose.base(rig.target, state, now + rig.timeOffset, walk, rig.body)
+		-- Smooth only while sitting down or standing up; otherwise use the exact
+		-- pose, so the lift that keeps the feet out of the floor stays in step.
+		CreaturePose.smooth(rig.base, rig.target, if now < rig.blendUntil then alpha else 1)
 
 		local elapsed = now - rig.actionStart
 		if rig.action ~= nil and elapsed >= CreaturePose.actionSeconds(rig.action) then

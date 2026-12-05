@@ -52,6 +52,7 @@ number from the pipeline scale test.
 | --- | --- | --- |
 | Whole creature | 7.95 tall, 4 wide (wings), 8.7 long (tail to beak tip) | 7.95 (beret stem) |
 | Legs | 0.45 thick, hip joint at 2.4 | 2.4 |
+| Feet | 1.0 wide, 1.3 long, mostly under the leg: toe 0.85 in front of the hip joint, heel 0.45 behind | 0.25 |
 | Body (hips + chest) | 3.2 wide, 3.4 deep at the bottom; 2.8 at the chest | 5.3 |
 | Neck | 1 thick, from 5.0 to 6.4 | 6.4 |
 | Head | 1.5 wide, 1.3 tall, 1.7 deep | 7.4 |
@@ -101,7 +102,7 @@ on the slam. 30 fps.
 | Animation | Length | Loop | Key moments |
 | --- | --- | --- | --- |
 | Idle | 2 s | Yes | Breathing; slow look left, hold, look right |
-| Walk | 0.6 s (one full stride) | Yes | Waddle: body rolls 8 degrees each step, head bobs twice, wings slightly out |
+| Walk | 0.6 s (one full stride) | Yes | Waddle: body rolls 8 degrees each step, legs swing 25 degrees each way, head bobs twice, wings slightly out. Lift the body just enough (up to about 0.15 studs) that no sole goes through the floor |
 | Sit | 2 s | Yes | Body down 0.6 studs, legs forward 80 degrees, leaning back, looking up |
 | Munch | 1.2 s | No | Three small beak chomps |
 | Snap | 0.6 s | No | Beak open by frame 5 (0.18 s), hold to frame 9, **slam on frame 11 (0.36 s)**, small bounce |
