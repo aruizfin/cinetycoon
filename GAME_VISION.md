@@ -74,7 +74,7 @@ effect, so nobody sees a sale that did not happen.
 | Player plots: each player owns a cinema on a shared server (6 plots) | [MVP] | In code (greybox plots); plot count PROPOSED (D-015) |
 | Box office: sell tickets by hand | [MVP] | In code (greybox) |
 | Snack bar: popcorn by hand | [MVP] | In code (greybox) |
-| Service feel: animation, effect and sound on every sale (D-018) | [MVP] | DECIDED; next PR |
+| Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes; sounds play once their IDs are picked |
 | Upgrades bought with cash | [MVP] | In code |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Legendary is a placeholder (big golden avatar) until the creature model exists. Outfit IDs not picked yet |

@@ -39,6 +39,7 @@ src/
 │       ├── Economy.luau          prices, upgrade costs, safe money math
 │       ├── GuestQueue.luau       guest line and snack orders
 │       ├── Rarity.luau           weighted rarity roll (Common to Legendary)
+│       ├── PayoutText.luau       the "+$75 (x15)" text after a sale
 │       ├── Slots.luau            first free plot or seat
 │       ├── ProfileSchema.luau    save format + migrations
 │       ├── SessionLock.luau      who owns a save right now
@@ -60,7 +61,8 @@ src/
     └── Controllers/
         ├── HudController.luau           placeholder HUD
         ├── PlotPromptController.luau    hides counter prompts on other plots
-        └── AnnouncementController.luau  Legendary arrival banner + chat line
+        ├── AnnouncementController.luau  Legendary arrival banner + chat line
+        └── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
 tests/                      unit tests, run with `lune run tests/run`
 ```
 

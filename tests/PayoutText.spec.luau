@@ -1,0 +1,38 @@
+--!strict
+local TestKit = require("./TestKit")
+local PayoutText = require("../src/shared/Logic/PayoutText")
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("withCommas", function()
+		it("leaves small numbers alone", function()
+			expect(PayoutText.withCommas(0)).toBe("0")
+			expect(PayoutText.withCommas(5)).toBe("5")
+			expect(PayoutText.withCommas(999)).toBe("999")
+		end)
+		it("groups thousands", function()
+			expect(PayoutText.withCommas(1000)).toBe("1,000")
+			expect(PayoutText.withCommas(1234567)).toBe("1,234,567")
+		end)
+		it("rounds to a whole number", function()
+			expect(PayoutText.withCommas(2.4)).toBe("2")
+			expect(PayoutText.withCommas(2.5)).toBe("3")
+		end)
+		it("keeps the minus sign", function()
+			expect(PayoutText.withCommas(-1500)).toBe("-1,500")
+		end)
+	end)
+
+	describe("format", function()
+		it("shows a plain payout", function()
+			expect(PayoutText.format(5, 1)).toBe("+$5")
+		end)
+		it("shows the rarity multiplier when it is above 1", function()
+			expect(PayoutText.format(75, 15)).toBe("+$75 (x15)")
+		end)
+		it("groups big payouts", function()
+			expect(PayoutText.format(12000, 1)).toBe("+$12,000")
+		end)
+	end)
+end
