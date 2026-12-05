@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Code tested | `feature/onboarding` @ `2d4d0ed` (the HUD branch plus the guide); all 55 scripts byte-for-byte match |
-| Decision | D-029 (PROPOSED), docs/08-ONBOARDING.md |
+| Decision | D-029 (PROPOSED when tested; DECIDED by Andres on 2026-12-05), docs/08-ONBOARDING.md |
 | Tested | 2026-12-05, Claude solo in Studio (a 1278 x 607 window), on Andres's save with `/tutorial`. Step 10 (phone emulator) not run: Studio's emulator can't be driven from here. Step 13 (a brand-new player) is Andres's |
 | Result | **Pass** on steps 1 to 9, 11 and 12, with 1 bug: when Build is the last step, its card stays on screen over the build catalog while build mode is open. No errors or "Infinite yield" warnings in Output |
 | Score | **6/10**: the guide gets a new player to a sale, a popcorn, an upgrade, a clean and build mode by doing each one, with a clear card, a hand and a gold line to follow, and hints that change the moment you can act; held back by the card left over the build catalog at the end, emoji pointers, no sounds, and on PC the Build button it points at is half under Roblox's chat window |

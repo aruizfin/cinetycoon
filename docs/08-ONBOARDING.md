@@ -1,7 +1,8 @@
 # Onboarding: the first minutes
 
-**Status: PROPOSED (D-029), waiting for Andres.** Built on the branch
-`feature/onboarding` (on top of the HUD branch), ready for a Studio test.
+**Status: DECIDED (D-029), 2026-12-05 (Andres).** Built on the branch
+`feature/onboarding` (on top of the HUD branch) and tested in Studio, 6/10
+(docs/FEATURE_SCORES.md).
 Part of step 9 of the plan in [02-STUDIO-PROCESS.md](02-STUDIO-PROCESS.md):
 "onboarding (first sale in 30 s)". Fills in half of the Game Vision row
 "Onboarding: name your cinema, first sale within 30 s"; naming your cinema
@@ -35,7 +36,7 @@ plan has the first upgrade affordable at 0:42 ([ECONOMY.md](ECONOMY.md)). The
 first film ends within 2 minutes ([07-SHOWTIMES.md](07-SHOWTIMES.md)), so a
 player who follows the card sees all five steps in about 2 to 3 minutes.
 
-## 2. The rules (D-029, PROPOSED)
+## 2. The rules (D-029, DECIDED)
 
 | # | Rule | Why |
 | --- | --- | --- |
@@ -83,7 +84,7 @@ or sound, and by not remembering progress across a rejoin.
 ## 6. Decision
 
 ```text
-DECISION (D-029, PROPOSED): New players get a 5-step guide (sell a ticket,
+DECISION (D-029, DECIDED 2026-12-05): New players get a 5-step guide (sell a ticket,
 serve popcorn, buy an upgrade, clean a seat, open build mode) that points at
 each thing, ends each step only when the server confirms it, never blocks and
 can be skipped. Starts for saves with no ticket sold; no save change.
