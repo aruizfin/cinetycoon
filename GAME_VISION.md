@@ -75,7 +75,7 @@ effect, so nobody sees a sale that did not happen.
 | Box office: sell tickets by hand | [MVP] | In code (greybox) |
 | Snack bar: popcorn by hand | [MVP] | In code (greybox) |
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes; sounds play once their IDs are picked |
-| Upgrades bought with cash | [MVP] | In code |
+| Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices) PROPOSED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md) |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Legendary creature Ciak Ciak Pellicano is built (blocky, animated in code, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md)); until GuestNpcs uses it, the Legendary is still drawn as a big golden avatar. Outfit IDs not picked yet |
 | Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
@@ -92,7 +92,7 @@ effect, so nobody sees a sale that did not happen.
 | Star rating and cinema level unlocks | [Release] | |
 | Rare and Epic tiers, more species with preferences | [Release] | |
 | Visiting other cinemas, likes, featured board | [Release] | |
-| Offline earnings | [Release] | |
+| Offline earnings | [Release] | PROPOSED (D-023): 20% of staff income, 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) |
 | Weekly update rhythm and short-form video | [Release] | |
 | Creature Guestbook: collect every species you have served, reward per tier | [Release] | PROPOSED (D-013) |
 | Premiere nights | [Post-release] | |

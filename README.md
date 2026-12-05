@@ -11,6 +11,7 @@ from one screen into a multiplex.
 3. [docs/02-STUDIO-PROCESS.md](docs/02-STUDIO-PROCESS.md): how we work each week, test, and track bugs.
 4. [docs/03-ART-PIPELINE.md](docs/03-ART-PIPELINE.md): Blender to Roblox, creatures, graphics.
 5. [docs/04-BUILDING-A-PLOT.md](docs/04-BUILDING-A-PLOT.md): what the map must contain so the code finds it.
+6. [docs/05-UI.md](docs/05-UI.md): the UI plan (HUD, build mode, shop, settings), mobile-first.
 
 Records we keep up to date:
 
@@ -71,7 +72,8 @@ src/
         ├── AnnouncementController.luau  Legendary arrival banner + chat line
         ├── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
         └── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
-tests/                      unit tests, run with `lune run tests/run`
+tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real
+                            save code against a fake DataStore: loads, leaves, server hops, shutdown)
 ```
 
 ## The rules of this codebase
