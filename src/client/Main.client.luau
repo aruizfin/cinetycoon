@@ -24,6 +24,10 @@ local ordered: { { name: string, controller: Controller } } = {
 		name = "AnnouncementController",
 		controller = require(Controllers:WaitForChild("AnnouncementController")) :: Controller,
 	},
+	{
+		name = "ServiceFxController",
+		controller = require(Controllers:WaitForChild("ServiceFxController")) :: Controller,
+	},
 }
 
 for _, entry in ordered do
