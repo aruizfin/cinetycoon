@@ -1,0 +1,601 @@
+--!strict
+local TestKit = require("./TestKit")
+local BuildGrid = require("../src/shared/Logic/BuildGrid")
+local BuildCatalog = require("../src/shared/BuildCatalog")
+
+-- Same land as Config.Land: 4 x 4 tiles of 32 studs, 2-stud cells.
+local PARAMS = BuildGrid.paramsFor(4, 4, 32, 2)
+local START_TILES = { ["2,1"] = true, ["3,1"] = true, ["2,2"] = true, ["3,2"] = true }
+
+-- A small catalog for rule tests.
+local CATALOG: BuildGrid.Catalog = {
+	box = { width = 2, depth = 2, price = 10, floor = false },
+	long = { width = 4, depth = 1, price = 10, floor = false },
+	counter = {
+		width = 4,
+		depth = 2,
+		price = 0,
+		floor = false,
+		maxCount = 1,
+		lane = { width = 2, length = 4 },
+	},
+	carpet = { width = 2, depth = 2, price = 5, floor = true },
+	row = {
+		width = 4,
+		depth = 2,
+		price = 100,
+		floor = false,
+		seats = { { x = -2, z = 0 }, { x = 2, z = 0 } },
+	},
+	screen = {
+		width = 6,
+		depth = 1,
+		price = 500,
+		prices = { 0, 500, 900 },
+		landNeeded = { 4, 6, 10 },
+		maxCount = 3,
+		floor = false,
+		audience = 4,
+	},
+}
+
+local function place(
+	itemId: string,
+	x: number,
+	z: number,
+	rotation: number?,
+	placedId: number?
+): BuildGrid.Placement
+	return { placedId = placedId or 1, itemId = itemId, x = x, z = z, rotation = rotation or 0 }
+end
+
+local function context(layout: { BuildGrid.Placement }?, reserved: { [number]: boolean }?): BuildGrid.Context
+	return {
+		owned = START_TILES,
+		occupancy = BuildGrid.occupancy(PARAMS, CATALOG, layout or {}),
+		reserved = reserved or {},
+	}
+end
+
+-- The greybox plot's guest entrance, guest exit and owner spawn
+-- (Greybox.luau, BuildCatalog.settings.clearMarkers), as cells.
+local function greyboxReserved(): { [number]: boolean }
+	local reserved = {}
+	for _, spot in { { x = -30, z = -20 }, { x = 30, z = -20 }, { x = 0, z = -58 } } do
+		local cx, cz = BuildGrid.cellAt(PARAMS, spot.x, spot.z)
+		BuildGrid.reserveAround(PARAMS, reserved, cx, cz, BuildCatalog.settings.keepClear)
+	end
+	return reserved
+end
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("grid", function()
+		it("is 64 x 64 cells of 2 studs, 16 cells per land tile", function()
+			expect(PARAMS.cols).toBe(64)
+			expect(PARAMS.rows).toBe(64)
+			expect(PARAMS.cellsPerTile).toBe(16)
+		end)
+		it("finds the tile under a cell", function()
+			local col, row = BuildGrid.tileOf(PARAMS, 16, 15)
+			expect(col).toBe(2)
+			expect(row).toBe(1)
+		end)
+		it("converts studs to cells and back to the item's middle", function()
+			local cx, cz = BuildGrid.cellAt(PARAMS, -14.5, -51)
+			expect(cx).toBe(24)
+			expect(cz).toBe(6)
+			local x, z = BuildGrid.centreStuds(PARAMS, CATALOG.box, place("box", 24, 6))
+			expect(x).toBe(-14)
+			expect(z).toBe(-50)
+		end)
+	end)
+
+	describe("rotation", function()
+		it("swaps width and depth on quarter turns", function()
+			local w, d = BuildGrid.size(CATALOG.long, 1)
+			expect(w).toBe(1)
+			expect(d).toBe(4)
+			w, d = BuildGrid.size(CATALOG.long, 2)
+			expect(w).toBe(4)
+			expect(d).toBe(1)
+		end)
+		it("turns offsets like CFrame.Angles(0, r * pi / 2, 0)", function()
+			-- The front (0, -1) faces -Z, then -X, then +Z, then +X.
+			local x, z = BuildGrid.rotate(0, -1, 1)
+			expect(x).toBe(-1)
+			expect(z).toBe(0)
+			x, z = BuildGrid.rotate(0, -1, 2)
+			expect(x).toBe(0)
+			expect(z).toBe(1)
+			x, z = BuildGrid.rotate(0, -1, 3)
+			expect(x).toBe(1)
+			expect(z).toBe(0)
+		end)
+		it("keeps the lane in front of the counter at every rotation", function()
+			-- Counter at cells x 30..33, z 20..21 (rotation 0): lane in front (-Z).
+			expect(BuildGrid.laneRect(CATALOG.counter, place("counter", 30, 20, 0))).toEqual({
+				x0 = 31,
+				z0 = 16,
+				x1 = 33,
+				z1 = 20,
+			})
+			-- Rotation 2: front faces +Z.
+			expect(BuildGrid.laneRect(CATALOG.counter, place("counter", 30, 20, 2))).toEqual({
+				x0 = 31,
+				z0 = 22,
+				x1 = 33,
+				z1 = 26,
+			})
+			-- Rotation 1: 2 wide, 4 deep; front faces -X.
+			expect(BuildGrid.laneRect(CATALOG.counter, place("counter", 30, 20, 1))).toEqual({
+				x0 = 26,
+				z0 = 21,
+				x1 = 30,
+				z1 = 23,
+			})
+		end)
+		it("rotates in place around the item's middle", function()
+			local turned = BuildGrid.rotatedInPlace(CATALOG.long, place("long", 20, 10, 0, 5))
+			-- 4 x 1 at x 20..23, z 10 -> 1 x 4 at x 22, z 9..12 (middle moves by half a cell at most).
+			expect(turned).toEqual({ placedId = 5, itemId = "long", x = 22, z = 9, rotation = 1 })
+		end)
+		it("centres an item on the pointer cell", function()
+			local x, z = BuildGrid.anchorAt(CATALOG.counter, 0, 30, 20)
+			expect(x).toBe(28)
+			expect(z).toBe(19)
+		end)
+	end)
+
+	describe("check", function()
+		it("allows an item on owned, empty land", function()
+			expect((BuildGrid.check(PARAMS, CATALOG, context(), place("box", 20, 4), nil))).toBe(true)
+		end)
+		it("refuses land the player has not bought", function()
+			local ok, reason = BuildGrid.check(PARAMS, CATALOG, context(), place("box", 4, 4), nil)
+			expect(ok).toBe(false)
+			expect(reason).toBe("LandNotOwned")
+		end)
+		it("refuses an item that straddles bought and unbought land", function()
+			local _, reason = BuildGrid.check(PARAMS, CATALOG, context(), place("box", 15, 4), nil)
+			expect(reason).toBe("LandNotOwned")
+		end)
+		it("refuses the plot edge", function()
+			local _, reason = BuildGrid.check(PARAMS, CATALOG, context(), place("box", 63, 4), nil)
+			expect(reason).toBe("OutOfBounds")
+			_, reason = BuildGrid.check(PARAMS, CATALOG, context(), place("box", -1, 4), nil)
+			expect(reason).toBe("OutOfBounds")
+		end)
+		it("refuses overlaps, but an item may move onto its own old cells", function()
+			local layout = { place("box", 20, 4, 0, 7) }
+			local _, reason =
+				BuildGrid.check(PARAMS, CATALOG, context(layout), place("box", 21, 5, 0, 8), nil)
+			expect(reason).toBe("Overlap")
+			expect((BuildGrid.check(PARAMS, CATALOG, context(layout), place("box", 21, 5, 0, 7), 7))).toBe(
+				true
+			)
+		end)
+		it("keeps every counter's lane clear", function()
+			local layout = { place("counter", 30, 20, 0, 1) } -- lane x 31..32, z 16..19
+			local _, reason =
+				BuildGrid.check(PARAMS, CATALOG, context(layout), place("box", 31, 17, 0, 2), nil)
+			expect(reason).toBe("BlocksLane")
+		end)
+		it("refuses a counter whose own lane is blocked or off the land", function()
+			local layout = { place("box", 31, 17, 0, 2) }
+			local _, reason =
+				BuildGrid.check(PARAMS, CATALOG, context(layout), place("counter", 30, 20, 0, 1), nil)
+			expect(reason).toBe("BlocksLane")
+			-- Front row of the start land: the lane would run onto the street.
+			_, reason = BuildGrid.check(PARAMS, CATALOG, context(), place("counter", 30, 1, 0, 1), nil)
+			expect(reason).toBe("OutOfBounds")
+			-- Facing the left edge of the start land: the lane is on land for sale.
+			_, reason = BuildGrid.check(PARAMS, CATALOG, context(), place("counter", 17, 10, 1, 1), nil)
+			expect(reason).toBe("LandNotOwned")
+		end)
+		it("keeps the guest entrance clear", function()
+			local reserved = {}
+			BuildGrid.reserveAround(PARAMS, reserved, 20, 10, 1)
+			local _, reason =
+				BuildGrid.check(PARAMS, CATALOG, context(nil, reserved), place("box", 20, 10), nil)
+			expect(reason).toBe("Overlap")
+		end)
+		it("lets furniture stand on carpet, but not carpet on carpet", function()
+			local layout = { place("carpet", 20, 4, 0, 1) }
+			expect((BuildGrid.check(PARAMS, CATALOG, context(layout), place("box", 20, 4, 0, 2), nil))).toBe(
+				true
+			)
+			local _, reason =
+				BuildGrid.check(PARAMS, CATALOG, context(layout), place("carpet", 21, 4, 0, 3), nil)
+			expect(reason).toBe("Overlap")
+			-- Carpet can go under a lane and next to the entrance.
+			local counterLayout = { place("counter", 30, 20, 0, 1) }
+			expect(
+				(BuildGrid.check(PARAMS, CATALOG, context(counterLayout), place("carpet", 31, 17, 0, 2), nil))
+			).toBe(true)
+		end)
+		it("refuses junk from a client", function()
+			local _, reason = BuildGrid.check(PARAMS, CATALOG, context(), place("box", 20.5, 4), nil)
+			expect(reason).toBe("Invalid")
+			_, reason = BuildGrid.check(PARAMS, CATALOG, context(), place("box", 20, 4, 5), nil)
+			expect(reason).toBe("Invalid")
+			_, reason = BuildGrid.check(PARAMS, CATALOG, context(), place("nope", 20, 4), nil)
+			expect(reason).toBe("Invalid")
+			_, reason = BuildGrid.check(PARAMS, CATALOG, context(), place("box", 0 / 0, 4), nil)
+			expect(reason).toBe("Invalid")
+		end)
+	end)
+
+	describe("lines and seats", function()
+		it("runs the line straight out of the counter's front, spot 1 nearest", function()
+			-- Rotation 2 counter, middle at cells (32, 22) = studs (0, -20); front faces +Z.
+			-- Its 8-stud lane holds 2 spots: 2 + 2 and 2 + 2 + 3.5 studs out.
+			local spots = BuildGrid.lineSpots(PARAMS, CATALOG.counter, place("counter", 30, 21, 2), 2, 3.5, 2)
+			expect(spots).toEqual({ { x = 0, z = -16 }, { x = 0, z = -12.5 } })
+		end)
+		it("folds the line back beside the lane once the lane is full", function()
+			local spots = BuildGrid.lineSpots(PARAMS, CATALOG.counter, place("counter", 30, 21, 2), 6, 3.5, 2)
+			expect(spots).toEqual({
+				{ x = 0, z = -16 },
+				{ x = 0, z = -12.5 },
+				{ x = -3.5, z = -12.5 }, -- fold 1 walks back toward the counter
+				{ x = -3.5, z = -16 },
+				{ x = -7, z = -16 }, -- fold 2 walks out again
+				{ x = -7, z = -12.5 },
+			})
+		end)
+		it("folds toward the outside of the plot, or inward at the plot's edge", function()
+			-- Starter booth and snack bar (rotation 2, lane of 10 cells = 6 spots): spot 7 is
+			-- the first one beside the lane, on the outer side of each counter.
+			local booth = BuildCatalog.byId.ticket_booth
+			local spots = BuildGrid.lineSpots(PARAMS, booth, place("ticket_booth", 23, 5, 2), 13, 3.5, 2)
+			expect(spots[6]).toEqual({ x = -14, z = -30.5 })
+			expect(spots[7]).toEqual({ x = -17.5, z = -30.5 })
+			expect(spots[12]).toEqual({ x = -17.5, z = -48 })
+			expect(spots[13]).toEqual({ x = -21, z = -48 })
+			local snack = BuildCatalog.byId.snack_bar
+			spots = BuildGrid.lineSpots(PARAMS, snack, place("snack_bar", 37, 5, 2), 7, 3.5, 2)
+			expect(spots[7]).toEqual({ x = 17.5, z = -30.5 })
+			-- Against the -X edge of the plot the line folds toward the middle instead.
+			spots = BuildGrid.lineSpots(PARAMS, CATALOG.counter, place("counter", 0, 21, 2), 5, 3.5, 2)
+			expect(spots[3]).toEqual({ x = -56.5, z = -12.5 })
+		end)
+		it("gives no line to items without a lane", function()
+			expect(#BuildGrid.lineSpots(PARAMS, CATALOG.box, place("box", 20, 4), 3, 3.5, 2)).toBe(0)
+		end)
+		it("turns seats with their row", function()
+			local seats = BuildGrid.seatSpots(PARAMS, CATALOG.row, place("row", 30, 21, 2))
+			-- Middle at studs (0, -20); rotation 2 mirrors x.
+			expect(seats).toEqual({ { x = 2, z = -20, rotation = 2 }, { x = -2, z = -20, rotation = 2 } })
+		end)
+	end)
+
+	describe("line room", function()
+		local booth = BuildCatalog.byId.ticket_booth
+
+		local function starterContext(extra: { BuildGrid.Placement }?): BuildGrid.Context
+			local layout = (BuildGrid.fromStarter(BuildCatalog.starter, 1))
+			for _, placement in extra or {} do
+				table.insert(layout, placement)
+			end
+			return {
+				owned = START_TILES,
+				occupancy = BuildGrid.occupancy(PARAMS, BuildCatalog.byId, layout),
+				reserved = greyboxReserved(),
+			}
+		end
+
+		it("counts every spot when the lobby in front of the booth is empty", function()
+			local spots = BuildGrid.lineSpots(PARAMS, booth, place("ticket_booth", 23, 5, 2, 1), 24, 3.5, 2)
+			expect(BuildGrid.lineRoom(PARAMS, starterContext(), spots, 1)).toBe(24)
+		end)
+		it("gives the starter snack bar a full line too (settings.lineSpots spots)", function()
+			local snack = BuildCatalog.byId.snack_bar
+			local count = BuildCatalog.settings.lineSpots
+			local spots = BuildGrid.lineSpots(PARAMS, snack, place("snack_bar", 37, 5, 2, 2), count, 3.5, 2)
+			expect(#spots).toBe(count)
+			expect(BuildGrid.lineRoom(PARAMS, starterContext(), spots, 2)).toBe(count)
+		end)
+		it("stops at the first spot under an item, but never inside the lane", function()
+			-- A plant on spot 7 (cell 23, 16), just beside the booth's lane.
+			local spots = BuildGrid.lineSpots(PARAMS, booth, place("ticket_booth", 23, 5, 2, 1), 24, 3.5, 2)
+			local context = starterContext({ place("plant", 23, 16, 0, 50) })
+			expect(BuildGrid.lineRoom(PARAMS, context, spots, 1)).toBe(6)
+		end)
+		it("stops where the land you own ends", function()
+			-- A counter at the left edge of the start land: its line folds outward, and the
+			-- second fold (spots 5 and 6, at x -35) is on the land for sale.
+			local spots =
+				BuildGrid.lineSpots(PARAMS, CATALOG.counter, place("counter", 16, 10, 2, 1), 6, 3.5, 2)
+			expect(spots[5]).toEqual({ x = -35, z = -38 })
+			local context: BuildGrid.Context =
+				{ owned = START_TILES, occupancy = BuildGrid.emptyOccupancy(), reserved = {} }
+			expect(BuildGrid.lineRoom(PARAMS, context, spots, 1)).toBe(4)
+		end)
+	end)
+
+	describe("limits and prices", function()
+		local tiles = 4
+
+		it("prices the next screen from its ladder, and has no price past the last", function()
+			expect(BuildGrid.priceFor(CATALOG.screen, 0)).toBe(0)
+			expect(BuildGrid.priceFor(CATALOG.screen, 1)).toBe(500)
+			expect(BuildGrid.priceFor(CATALOG.screen, 2)).toBe(900)
+			expect(BuildGrid.priceFor(CATALOG.screen, 3)).toBeNil()
+			expect(BuildGrid.priceFor(CATALOG.box, 40)).toBe(10)
+		end)
+		it("asks for more land before the next screen", function()
+			local layout = { place("screen", 20, 10, 0, 1) }
+			local ok, reason = BuildGrid.canAdd(CATALOG, layout, "screen", tiles, 100)
+			expect(ok).toBe(false)
+			expect(reason).toBe("NeedsMoreLand")
+			expect((BuildGrid.canAdd(CATALOG, layout, "screen", 6, 100))).toBe(true)
+		end)
+		it("stops at an item's own cap and at the cinema's cap", function()
+			local layout = { place("counter", 30, 20, 0, 1) }
+			local _, reason = BuildGrid.canAdd(CATALOG, layout, "counter", tiles, 100)
+			expect(reason).toBe("LimitReached")
+			_, reason = BuildGrid.canAdd(CATALOG, layout, "box", tiles, 1)
+			expect(reason).toBe("LimitReached")
+			_, reason = BuildGrid.canAdd(CATALOG, layout, "nope", tiles, 100)
+			expect(reason).toBe("Invalid")
+		end)
+		it("allows seats only while the screens have room for them", function()
+			-- One screen shows to 4 seats: two rows of 2 fit, a third does not.
+			local layout = { place("screen", 20, 10, 0, 1), place("row", 20, 4, 0, 2) }
+			expect((BuildGrid.canAdd(CATALOG, layout, "row", tiles, 100))).toBe(true)
+			table.insert(layout, place("row", 26, 4, 0, 3))
+			local _, reason = BuildGrid.canAdd(CATALOG, layout, "row", tiles, 100)
+			expect(reason).toBe("LimitReached")
+			expect((BuildGrid.canAdd(CATALOG, layout, "box", tiles, 100))).toBe(true)
+		end)
+		it("counts seats that bring guests: seats, up to what the screens show to", function()
+			local layout = { place("row", 20, 4, 0, 2), place("row", 26, 4, 0, 3), place("row", 32, 4, 0, 4) }
+			expect(BuildGrid.seatCount(CATALOG, layout)).toBe(6)
+			expect(BuildGrid.guestSeats(CATALOG, layout)).toBe(0) -- no screen, no film
+			table.insert(layout, place("screen", 20, 10, 0, 1))
+			expect(BuildGrid.audience(CATALOG, layout)).toBe(4)
+			expect(BuildGrid.guestSeats(CATALOG, layout)).toBe(4)
+		end)
+	end)
+
+	describe("sanitize", function()
+		it("keeps a valid saved layout as it was", function()
+			local saved = { place("box", 20, 4, 0, 3), place("long", 24, 4, 1, 9) }
+			local clean, nextId = BuildGrid.sanitize(PARAMS, CATALOG, saved, START_TILES, {}, 100)
+			expect(clean).toEqual(saved)
+			expect(nextId).toBe(10)
+		end)
+		it("drops junk, unknown items, overlaps and items over their limit", function()
+			local saved: { any } = {
+				place("box", 20, 4, 0, 1),
+				"junk",
+				{ itemId = "box", x = "20", z = 4, rotation = 0, placedId = 2 },
+				place("ghost", 30, 4, 0, 3),
+				place("box", 21, 5, 0, 4), -- overlaps the first box
+				place("counter", 30, 20, 0, 5),
+				place("counter", 40, 20, 0, 6), -- only 1 allowed
+			}
+			local clean = BuildGrid.sanitize(PARAMS, CATALOG, saved, START_TILES, {}, 100)
+			expect(#clean).toBe(2)
+			expect(clean[1].placedId).toBe(1)
+			expect(clean[2].placedId).toBe(5)
+		end)
+		it("gives fresh ids to entries with missing or repeated ids", function()
+			local saved: { any } = {
+				{ itemId = "box", x = 20, z = 4, rotation = 0, placedId = 4 },
+				{ itemId = "box", x = 24, z = 4, rotation = 0, placedId = 4 },
+				{ itemId = "box", x = 28, z = 4, rotation = 0 },
+			}
+			local clean, nextId = BuildGrid.sanitize(PARAMS, CATALOG, saved, START_TILES, {}, 100)
+			expect(clean[1].placedId).toBe(4)
+			expect(clean[2].placedId).toBe(5)
+			expect(clean[3].placedId).toBe(6)
+			expect(nextId).toBe(7)
+		end)
+		it("stops at the item cap", function()
+			local saved = { place("box", 20, 4, 0, 1), place("box", 24, 4, 0, 2), place("box", 28, 4, 0, 3) }
+			expect(#BuildGrid.sanitize(PARAMS, CATALOG, saved, START_TILES, {}, 2)).toBe(2)
+		end)
+		it("returns an empty layout for a save with no layout", function()
+			local clean, nextId = BuildGrid.sanitize(PARAMS, CATALOG, nil, START_TILES, {}, 100)
+			expect(#clean).toBe(0)
+			expect(nextId).toBe(1)
+		end)
+	end)
+
+	describe("required items", function()
+		it("puts a missing counter back on its starter spot", function()
+			local starter = { { itemId = "counter", x = 30, z = 20, rotation = 0 } }
+			local layout, nextId = BuildGrid.ensureRequired(
+				PARAMS,
+				CATALOG,
+				{},
+				{ "counter" },
+				starter,
+				START_TILES,
+				{},
+				7
+			)
+			expect(layout).toEqual({ place("counter", 30, 20, 0, 7) })
+			expect(nextId).toBe(8)
+		end)
+		it("finds another free spot when the starter spot is taken", function()
+			local starter = { { itemId = "counter", x = 30, z = 20, rotation = 0 } }
+			local blocked = { place("box", 30, 20, 0, 1) }
+			local layout = BuildGrid.ensureRequired(
+				PARAMS,
+				CATALOG,
+				blocked,
+				{ "counter" },
+				starter,
+				START_TILES,
+				{},
+				2
+			)
+			expect(#layout).toBe(2)
+			local counter = layout[2]
+			local others = { blocked[1] }
+			local ctx: BuildGrid.Context = {
+				owned = START_TILES,
+				occupancy = BuildGrid.occupancy(PARAMS, CATALOG, others),
+				reserved = {},
+			}
+			expect((BuildGrid.check(PARAMS, CATALOG, ctx, counter, nil))).toBe(true)
+		end)
+		it("leaves a layout that already has the counter alone", function()
+			local layout = { place("counter", 30, 20, 0, 1) }
+			local result, nextId = BuildGrid.ensureRequired(
+				PARAMS,
+				CATALOG,
+				layout,
+				{ "counter" },
+				{},
+				START_TILES,
+				{},
+				2
+			)
+			expect(#result).toBe(1)
+			expect(nextId).toBe(2)
+		end)
+	end)
+
+	describe("the real catalog", function()
+		it("keeps the owner spawn, guest entrance and guest exit clear", function()
+			expect(BuildCatalog.settings.clearMarkers).toEqual({ "GuestEntrance", "GuestExit", "OwnerSpawn" })
+			expect(BuildCatalog.settings.keepClear >= 1).toBe(true)
+		end)
+		it("has unique ids, known categories and sane sizes", function()
+			local seen = {}
+			local categories = {}
+			for _, name in BuildCatalog.categories do
+				categories[name] = true
+			end
+			for _, def in BuildCatalog.items do
+				expect(seen[def.id]).toBeNil()
+				seen[def.id] = true
+				expect(categories[def.category]).toBe(true)
+				expect(def.price >= 0).toBe(true)
+				expect(def.width >= 1 and def.width % 1 == 0).toBe(true)
+				expect(def.depth >= 1 and def.depth % 1 == 0).toBe(true)
+				expect(BuildCatalog.byId[def.id]).toBe(def)
+			end
+		end)
+		it("makes counters required, unsellable, one each, with a line", function()
+			local counters = 0
+			for _, def in BuildCatalog.items do
+				expect(def.sellable).toBe(not def.required)
+				if def.counterTag then
+					counters += 1
+					expect(def.required).toBe(true)
+					expect(def.maxCount).toBe(1)
+					expect(def.lane ~= nil).toBe(true)
+				end
+			end
+			expect(counters).toBe(2)
+		end)
+		it("sells screens on the economy plan's ladder (D-022)", function()
+			local screen = BuildCatalog.byId.screen
+			expect(screen.required).toBe(true) -- moved, never sold
+			expect(screen.maxCount).toBe(4)
+			expect(screen.audience).toBe(24)
+			expect(screen.prices).toEqual({ 0, 2500, 12000, 40000 })
+			expect(screen.landNeeded).toEqual({ 4, 6, 10, 14 })
+			expect(BuildCatalog.byId.seat.price).toBe(50)
+			expect(BuildCatalog.byId.seat_row.price).toBe(50 * #(BuildCatalog.byId.seat_row.seats or {}))
+		end)
+		it("centres every lane on its counter (same odd/even width)", function()
+			for _, def in BuildCatalog.items do
+				local lane = def.lane
+				if lane then
+					expect(lane.width % 2 == def.width % 2).toBe(true)
+				end
+			end
+		end)
+		it("keeps every seat inside its item", function()
+			local cell = BuildCatalog.settings.cellSize
+			for _, def in BuildCatalog.items do
+				for _, seat in def.seats or {} do
+					expect(math.abs(seat.x) <= def.width * cell / 2).toBe(true)
+					expect(math.abs(seat.z) <= def.depth * cell / 2).toBe(true)
+				end
+			end
+		end)
+		it("lists every reason code the rules can return", function()
+			for _, code in
+				{
+					"Invalid",
+					"OutOfBounds",
+					"LandNotOwned",
+					"Overlap",
+					"BlocksLane",
+					"LimitReached",
+					"NeedsMoreLand",
+				}
+			do
+				expect(BuildCatalog.Reasons[code]).toBe(code)
+			end
+		end)
+	end)
+
+	describe("the starter cinema", function()
+		local function starterLayout(): { BuildGrid.Placement }
+			return (BuildGrid.fromStarter(BuildCatalog.starter, 1))
+		end
+
+		it("fits the start land, item by item, with the entrance and exit clear", function()
+			local reserved = greyboxReserved()
+			local occupancy = BuildGrid.emptyOccupancy()
+			for _, placement in starterLayout() do
+				local ctx: BuildGrid.Context =
+					{ owned = START_TILES, occupancy = occupancy, reserved = reserved }
+				local ok, reason = BuildGrid.check(PARAMS, BuildCatalog.byId, ctx, placement, nil)
+				if not ok then
+					error(`{placement.itemId} at {placement.x},{placement.z}: {reason}`)
+				end
+				BuildGrid.occupy(PARAMS, BuildCatalog.byId, occupancy, placement)
+			end
+		end)
+		it("survives sanitize unchanged", function()
+			local layout = starterLayout()
+			local clean =
+				BuildGrid.sanitize(PARAMS, BuildCatalog.byId, layout, START_TILES, greyboxReserved(), 200)
+			expect(clean).toEqual(layout)
+		end)
+		it("has one ticket booth, one snack bar, a screen and 12 seats (D-022)", function()
+			local layout = starterLayout()
+			expect(BuildGrid.count(layout, "ticket_booth")).toBe(1)
+			expect(BuildGrid.count(layout, "snack_bar")).toBe(1)
+			expect(BuildGrid.count(layout, "screen")).toBe(1)
+			local seats = 0
+			for _, placement in layout do
+				seats += #BuildGrid.seatSpots(PARAMS, BuildCatalog.byId[placement.itemId], placement)
+			end
+			expect(seats).toBe(12)
+			expect(BuildGrid.guestSeats(BuildCatalog.byId, layout)).toBe(12)
+		end)
+		it(
+			"leaves room to grow: 12 more seats fit the first screen, the second needs 2 more tiles",
+			function()
+				local layout = starterLayout()
+				expect((BuildGrid.canAdd(BuildCatalog.byId, layout, "seat_row", 4, 200))).toBe(true)
+				local _, reason = BuildGrid.canAdd(BuildCatalog.byId, layout, "screen", 4, 200)
+				expect(reason).toBe("NeedsMoreLand")
+				expect(BuildGrid.priceFor(BuildCatalog.byId.screen, 1)).toBe(2500)
+			end
+		)
+		it("keeps the old greybox spots: counters at x -14 and 14, z -52, lines toward the seats", function()
+			local layout = starterLayout()
+			local booth = BuildCatalog.byId.ticket_booth
+			local x, z = BuildGrid.centreStuds(PARAMS, booth, layout[1])
+			expect(x).toBe(-14)
+			expect(z).toBe(-52)
+			local spots = BuildGrid.lineSpots(PARAMS, booth, layout[1], 2, 3.5, 2)
+			expect(spots).toEqual({ { x = -14, z = -48 }, { x = -14, z = -44.5 } })
+			x, z = BuildGrid.centreStuds(PARAMS, BuildCatalog.byId.snack_bar, layout[2])
+			expect(x).toBe(14)
+			expect(z).toBe(-52)
+		end)
+	end)
+end
