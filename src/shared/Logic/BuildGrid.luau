@@ -35,6 +35,7 @@ export type ItemShape = {
 	prices: { number }?, -- price of the 1st, 2nd, 3rd... in one cinema; nil = `price`
 	landNeeded: { number }?, -- land tiles owned before the 1st, 2nd, 3rd... fits
 	maxCount: number?,
+	required: boolean?, -- every cinema keeps at least one: the last one cannot be sold
 	floor: boolean,
 	lane: { width: number, length: number }?,
 	walkway: number?, -- cells across the middle that guests walk through (a doorway)
@@ -410,6 +411,33 @@ function BuildGrid.canAdd(
 		return false, "LimitReached"
 	end
 	return true, nil
+end
+
+-- Can the cinema sell one of `itemId`? Anything but the last of an item
+-- every cinema keeps (D-027: the 2 counters, and the last screen). Returns
+-- (true, nil) or (false, reason code).
+function BuildGrid.canSell(catalog: Catalog, layout: { Placement }, itemId: string): (boolean, string?)
+	local item = catalog[itemId]
+	if item == nil then
+		return false, "Invalid"
+	end
+	if item.required and BuildGrid.count(layout, itemId) <= 1 then
+		return false, "NotSellable"
+	end
+	return true, nil
+end
+
+-- Seats that would have no film to show (and bring no guests) if one
+-- `itemId` were sold: the seats past what the other screens show to. 0 for
+-- anything but a screen.
+function BuildGrid.seatsWithoutFilmIfSold(catalog: Catalog, layout: { Placement }, itemId: string): number
+	local item = catalog[itemId]
+	local audience = item and item.audience
+	if audience == nil then
+		return 0
+	end
+	local after = math.max(0, BuildGrid.audience(catalog, layout) - audience)
+	return math.max(0, BuildGrid.seatCount(catalog, layout) - after)
 end
 
 -- How many of an item the layout holds.

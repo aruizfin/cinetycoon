@@ -130,7 +130,7 @@ What the best build-your-own tycoons do, and what we take:
 | Placement | 2-stud grid, rotate in 90 degree steps, one floor. Place, move, rotate, sell (half the price back) |
 | Catalog | About 20 items: ticket booth, snack bar, screen, seats (single and row), walls, doors, windows, floor tiles, plants, posters, lights, bins |
 | Counters | Exactly 1 ticket booth and 1 snack bar in the MVP. They can be moved but not sold, so no layout can break the money loop. Each keeps a clear lane in front for its line |
-| Screens and seats | Up to 4 screens (D-022), moved but never sold. Each screen shows the film to 24 seats, so more seats need another screen (D-027) |
+| Screens and seats | Up to 4 screens (D-022); any but the last can be sold. Each screen shows the film to 24 seats, so more seats need another screen (D-027) |
 | Lines | The ticket line holds as many guests as there are clear spots in front of the booth, up to 12 (at least 6: the lane is always clear). Lines fold back beside their counter like a queue maze (D-027) |
 | Guests | Walk through your layout with pathfinding, through doorways. If they cannot reach a counter or a seat, you get a warning instead of a stuck cinema (they walk through the wall) (D-027) |
 | Safety | The server checks every placement: your plot, land you own, enough cash, no overlap, lanes kept clear. The client only shows a preview |
