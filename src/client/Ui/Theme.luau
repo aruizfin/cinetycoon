@@ -74,12 +74,36 @@ Theme.Icons = table.freeze({
 	-- The new-player guide's pointers (TutorialController, HudController.point).
 	pointDown = "👇",
 	pointLeft = "👈",
+	-- Build mode's catalog: the "needs more land" badge, and a card's
+	-- picture when the item has none below.
+	pin = "📍",
+	item = "📦",
 	-- Upgrade rows, by Config.Upgrades id.
 	TicketBooth = "🎟",
 	PopcornMachine = "🍿",
 	Cashier = "💵",
 	SnackWorker = "🥤",
 	Cleaner = "🧹",
+} :: { [string]: string })
+
+-- Catalog card pictures in build mode, by BuildCatalog item id, until the
+-- card images exist (BuildCatalog `icon`, docs/05-UI.md 5.4). Emoji from
+-- before 2020 only (🪟 and 🪴 are too new for some phones' fonts).
+Theme.ItemIcons = table.freeze({
+	ticket_booth = "🎟",
+	snack_bar = "🍿",
+	seat = "💺",
+	seat_row = "💺",
+	screen = "🎬",
+	wall = "🧱",
+	doorway = "🚪",
+	window_wall = "🔲",
+	carpet_red = "🟥",
+	carpet_blue = "🟦",
+	plant = "🌿",
+	poster = "🎞",
+	bin = "🗑",
+	lamp = "💡",
 } :: { [string]: string })
 
 -- How long each kind of toast stays, in seconds (section 4.3). "rarity" is

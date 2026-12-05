@@ -291,6 +291,8 @@ function HudController.start()
 		ToastController.show("The shop opens soon!", "info")
 	end)
 
+	-- A build card you can't afford shakes the cash, like the Upgrades panel.
+	BuildController.onTooExpensive(HudController.shakeCash)
 	BuildController.onChanged(function(open: boolean)
 		-- One thing at a time (section 5.1): build mode has its own DONE.
 		rail.frame.Visible = not open

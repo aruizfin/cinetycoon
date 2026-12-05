@@ -1,20 +1,24 @@
 --!strict
 -- BuildController: build mode (docs/05-UI.md section 5). The build-mode UI
 -- is being built in slices on branch feature/build-ui: done so far are
--- entering and leaving (5.1) and the build camera (5.2, BuildCamera). The
--- catalog, the action bar and the messages below are still PLACEHOLDERS
--- until their slices land (5.3 to 5.7). Keep the same data flow: read the
--- plot, preview with BuildGrid, send RequestPlace / RequestMove /
+-- entering and leaving (5.1), the build camera (5.2, BuildCamera) and the
+-- catalog drawer with its cards (5.3, 5.4, Ui/CatalogDrawer). The action
+-- bar and the ghost controls are still PLACEHOLDERS until their slice lands
+-- (5.5), then land and warnings (5.6, 5.7). Keep the same data flow: read
+-- the plot, preview with BuildGrid, send RequestPlace / RequestMove /
 -- RequestSell, wait for BuildResult.
 --
 --   Build on the HUD's left rail (or B): the rail hides, the camera flies
---   over your plot and your character stands still. DONE (top right) or B
---   leaves. Pan with WASD, a right-drag or one finger; zoom with the wheel,
---   I / O or a pinch; turn with Q / E or the turn buttons.
---   Pick a tab and an item, aim with the mouse (on a phone: tap the floor),
+--   over your plot, your character stands still and the catalog slides up.
+--   DONE (top right) or B leaves. Pan with WASD, a right-drag or one
+--   finger; zoom with the wheel, I / O or a pinch; turn with Q / E or the
+--   turn buttons.
+--   Pick a tab and a card, aim with the mouse (on a phone: tap the floor),
 --   turn it with R / ROTATE, place it with a click / PLACE. It stays picked,
 --   so you can place several. Click or tap something you built to MOVE,
 --   ROTATE or SELL it. CANCEL / BACK or a right click goes back one step.
+--   While you place, move or look at something you built, the catalog
+--   slides down to its tabs. A card you can't buy yet says why when tapped.
 --
 -- The preview runs the same rules as the server (BuildGrid) to tint the
 -- ghost green or red and say why. That is only a hint: every change is a
@@ -34,11 +38,15 @@ local Config = require(Shared:WaitForChild("Config"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
 local BuildView = require(Logic:WaitForChild("BuildView"))
+local CatalogCards = require(Logic:WaitForChild("CatalogCards"))
+local Format = require(Logic:WaitForChild("Format"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
 
 local BuildCamera = require(script.Parent:WaitForChild("BuildCamera"))
+local ToastController = require(script.Parent:WaitForChild("ToastController"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
+local CatalogDrawer = require(Ui:WaitForChild("CatalogDrawer"))
 local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
@@ -85,7 +93,6 @@ local COLORS = {
 	bad = Color3.fromRGB(235, 70, 70),
 	lane = Color3.fromRGB(255, 210, 60),
 	front = Color3.fromRGB(255, 255, 255),
-	panel = Color3.fromRGB(25, 25, 35),
 	button = Color3.fromRGB(45, 45, 65),
 	tab = Color3.fromRGB(70, 120, 220),
 	go = Color3.fromRGB(40, 140, 70),
@@ -150,16 +157,14 @@ local touches: { [InputObject]: { position: Vector3, at: number } } = {}
 
 local started = false
 local changedListeners: { (open: boolean) -> () } = {}
+local tooExpensiveListeners: { () -> () } = {}
 
 -- Set in start().
 local remotes: Folder
 local gui: ScreenGui
-local catalogFrame: Frame
-local tabsFrame: Frame
-local itemsFrame: ScrollingFrame
+local drawer: CatalogDrawer.Drawer -- the catalog, bottom (Ui/CatalogDrawer)
 local actionsFrame: Frame
 local topBar: Frame -- turn buttons and DONE, top right
-local statusLabel: TextLabel
 
 -- READING THE PLOT -------------------------------------------------------------
 
@@ -348,9 +353,12 @@ end
 
 -- STATUS LINE ------------------------------------------------------------------
 
+-- One line just above the catalog, near the thumbs (the top centre is the
+-- toasts'). It rides on the drawer, so it shows only in build mode.
 local function status(text: string, color: Color3?)
 	statusToken += 1
 	local token = statusToken
+	local statusLabel = drawer.status
 	statusLabel.Text = text
 	statusLabel.TextColor3 = color or COLORS.text
 	statusLabel.Visible = text ~= ""
@@ -879,72 +887,110 @@ local function refreshActions()
 	end
 end
 
-local function refreshTabs()
-	clearChildren(tabsFrame)
-	for index, category in BuildCatalog.categories do
-		local button = textButton(
-			tabsFrame,
-			category,
-			category,
-			if category == currentTab then COLORS.tab else COLORS.button
-		)
-		button.LayoutOrder = index
-		button.Size = UDim2.fromScale(1 / #BuildCatalog.categories - 0.01, 1)
-		button.Activated:Connect(function()
-			currentTab = category
-			refreshTabs()
-			buildItemButtons()
-		end)
-	end
-end
+-- CATALOG (docs/05-UI.md 5.3, 5.4) ------------------------------------------------
 
--- Prices and colours of the item buttons in the open tab. Updates the
--- buttons in place (never rebuilds them), so a tap is never lost.
-refreshCatalog = function()
+-- What the card for `def` says now (Logic/CatalogCards), from the same rules
+-- the server checks.
+local function cardFor(def: ItemDef): CatalogCards.Card
 	local current = getView()
-	local balance = cash()
-	for _, def in BuildCatalog.items do
-		local button = itemsFrame:FindFirstChild(def.id)
-		if button == nil or not button:IsA("TextButton") then
-			continue
+	local layout: { Placement } = if current then current.layout else {}
+	local ownedTiles = if current then current.ownedTiles else 0
+	local count = BuildGrid.count(layout, def.id)
+	local _, reason = BuildGrid.canAdd(catalog, layout, def.id, ownedTiles, settings.maxItems)
+	local landNeeded = def.landNeeded
+	return CatalogCards.card({
+		count = count,
+		maxCount = def.maxCount,
+		addReason = reason,
+		landNeeded = if landNeeded then landNeeded[count + 1] else nil,
+		price = BuildGrid.priceFor(def, count),
+		cash = cash(),
+	})
+end
+
+-- Why a card at its limit can't be added ("1/1", "4/4", "FULL").
+local function limitText(def: ItemDef): string
+	local current = getView()
+	local count = if current then BuildGrid.count(current.layout, def.id) else 0
+	local max = def.maxCount
+	if max and count >= max then
+		if max == 1 then
+			return `Your cinema has its {string.lower(def.name)}. Tap it to move it.`
 		end
-		local count = if current then BuildGrid.count(current.layout, def.id) else 0
-		local price = BuildGrid.priceFor(def, count)
-		local full = price == nil or (def.maxCount ~= nil and count >= def.maxCount)
-		local priceText = if full then "MAX" elseif price == 0 then "FREE" else money(price :: number)
-		button.Text = `{def.name}\n{priceText}`
-		button.BackgroundColor3 = if pickedId == def.id
-			then COLORS.tab
-			elseif full or (price or 0) > balance then COLORS.button
-			else COLORS.go
+		return `{def.name}: {count} of {max}, the most a cinema can have.`
+	end
+	return explain("LimitReached", def.id)
+end
+
+local function refreshTabs()
+	drawer.setTab(currentTab)
+end
+
+-- What each card in the open tab says. Updates the cards in place (never
+-- rebuilds them), so a tap is never lost.
+refreshCatalog = function()
+	for _, def in BuildCatalog.items do
+		if def.category == currentTab then
+			drawer.update(def.id, cardFor(def), pickedId == def.id)
+		end
 	end
 end
 
--- One button per item in the open tab.
+-- The cards of the open tab, in catalog order.
 buildItemButtons = function()
-	clearChildren(itemsFrame)
-	local order = 0
+	local items: { CatalogDrawer.Item } = {}
 	for _, def in BuildCatalog.items do
-		if def.category ~= currentTab then
-			continue
+		if def.category == currentTab then
+			table.insert(items, { id = def.id, name = def.name, icon = def.icon })
 		end
-		order += 1
-		local button = textButton(itemsFrame, def.id, def.name, COLORS.button)
-		button.LayoutOrder = order
-		button.Size = UDim2.new(0, 150, 1, -8)
-		button.Activated:Connect(function()
-			pick(def.id)
-			refreshCatalog()
-		end)
 	end
+	drawer.setItems(items)
 	refreshCatalog()
+end
+
+-- A tap on a card (5.4): start placing it, or say why not.
+local function onCard(itemId: string)
+	local def = BuildCatalog.byId[itemId]
+	if def == nil or pending ~= nil then
+		return -- taps wait while the server answers (5.5)
+	end
+	local card = cardFor(def)
+	if card.kind == "buy" then
+		pick(itemId)
+		refreshCatalog()
+	elseif card.kind == "expensive" then
+		ToastController.show(`{def.name}: you need {Format.price(card.short or 0)} more.`, "error")
+		for _, listener in tooExpensiveListeners do
+			task.spawn(listener)
+		end
+	elseif card.kind == "land" then
+		ToastController.show(explain("NeedsMoreLand", itemId), "info")
+	else
+		ToastController.show(limitText(def), "info")
+	end
+end
+
+-- A tab: show its cards. Placing, moving or a selection ends first, so the
+-- drawer opens on the tab you tapped.
+local function onTab(category: string)
+	if mode == "Place" or mode == "Move" or mode == "Selected" then
+		selectItem(nil)
+		setMode("Browse")
+	end
+	if category ~= currentTab then
+		currentTab = category
+		refreshTabs()
+		buildItemButtons()
+	end
 end
 
 setMode = function(newMode: Mode)
 	local wasBuilding = mode ~= "Off"
 	mode = newMode
 	local building = newMode ~= "Off"
-	catalogFrame.Visible = building
+	-- Open while browsing; down to its tabs while you place, move or look at
+	-- something you built, so you can see the floor (5.3).
+	drawer.setState(if newMode == "Off" then "hidden" elseif newMode == "Browse" then "open" else "tabs")
 	actionsFrame.Visible = building
 	topBar.Visible = building
 	if wasBuilding and not building then
@@ -1014,7 +1060,8 @@ local function open()
 	local reason = closedReason()
 	local plotModel, basePart = findMyPlot()
 	if reason or plotModel == nil or basePart == nil then
-		status(reason or "Your cinema is still loading. Try again in a moment.")
+		-- B pressed away from your plot (the rail's Build button says it too).
+		ToastController.show(reason or "Your cinema is still loading. Try again in a moment.", "info")
 		return
 	end
 	plot, base = plotModel, basePart
@@ -1025,7 +1072,8 @@ local function open()
 	buildItemButtons()
 	setMode("Browse")
 	enterCamera(plotModel, basePart)
-	status("Pick something to build, or click something you built.")
+	local touchOnly = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+	status(`Pick something to build, or {if touchOnly then "tap" else "click"} something you built.`)
 end
 
 local function toggle()
@@ -1156,60 +1204,12 @@ local function buildGui()
 	gui.DisplayOrder = 2 -- over the HUD, under panels and toasts (docs/05-UI.md section 3)
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 
-	-- Just above the catalog, near the thumbs; the top centre is the toasts'.
-	statusLabel = Instance.new("TextLabel")
-	statusLabel.Name = "Status"
-	statusLabel.AnchorPoint = Vector2.new(0.5, 1)
-	statusLabel.Position = UDim2.fromScale(0.5, 0.73)
-	statusLabel.Size = UDim2.fromScale(0.6, 0.06)
-	statusLabel.BackgroundTransparency = 1
-	statusLabel.Font = Enum.Font.FredokaOne
-	statusLabel.TextScaled = true
-	statusLabel.TextColor3 = COLORS.text
-	statusLabel.TextStrokeTransparency = 0.2
-	statusLabel.Visible = false
-	statusLabel.Parent = gui
-
-	catalogFrame = Instance.new("Frame")
-	catalogFrame.Name = "Catalog"
-	catalogFrame.AnchorPoint = Vector2.new(0.5, 1)
-	catalogFrame.Position = UDim2.fromScale(0.5, 0.98)
-	catalogFrame.Size = UDim2.fromScale(0.66, 0.24)
-	catalogFrame.BackgroundColor3 = COLORS.panel
-	catalogFrame.BackgroundTransparency = 0.2
-	catalogFrame.Visible = false
-	catalogFrame.Parent = gui
-	local catalogCorner = Instance.new("UICorner")
-	catalogCorner.CornerRadius = UDim.new(0.08, 0)
-	catalogCorner.Parent = catalogFrame
-
-	tabsFrame = Instance.new("Frame")
-	tabsFrame.Name = "Tabs"
-	tabsFrame.BackgroundTransparency = 1
-	tabsFrame.Position = UDim2.fromScale(0.01, 0.04)
-	tabsFrame.Size = UDim2.fromScale(0.98, 0.3)
-	tabsFrame.Parent = catalogFrame
-	local tabsLayout = Instance.new("UIListLayout")
-	tabsLayout.FillDirection = Enum.FillDirection.Horizontal
-	tabsLayout.Padding = UDim.new(0.01, 0)
-	tabsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	tabsLayout.Parent = tabsFrame
-
-	itemsFrame = Instance.new("ScrollingFrame")
-	itemsFrame.Name = "Items"
-	itemsFrame.BackgroundTransparency = 1
-	itemsFrame.Position = UDim2.fromScale(0.01, 0.38)
-	itemsFrame.Size = UDim2.fromScale(0.98, 0.58)
-	itemsFrame.ScrollingDirection = Enum.ScrollingDirection.X
-	itemsFrame.AutomaticCanvasSize = Enum.AutomaticSize.X
-	itemsFrame.CanvasSize = UDim2.new()
-	itemsFrame.ScrollBarThickness = 6
-	itemsFrame.Parent = catalogFrame
-	local itemsLayout = Instance.new("UIListLayout")
-	itemsLayout.FillDirection = Enum.FillDirection.Horizontal
-	itemsLayout.Padding = UDim.new(0, 8)
-	itemsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	itemsLayout.Parent = itemsFrame
+	drawer = CatalogDrawer.mount({
+		gui = gui,
+		categories = BuildCatalog.categories,
+		onTab = onTab,
+		onCard = onCard,
+	})
 
 	actionsFrame = Instance.new("Frame")
 	actionsFrame.Name = "Actions"
@@ -1251,6 +1251,12 @@ end
 -- `listener(open)` runs whenever build mode opens or closes.
 function BuildController.onChanged(listener: (open: boolean) -> ())
 	table.insert(changedListeners, listener)
+end
+
+-- `listener()` runs when a tapped card costs more than your cash (the HUD
+-- shakes the cash pill, as it does for the Upgrades panel).
+function BuildController.onTooExpensive(listener: () -> ())
+	table.insert(tooExpensiveListeners, listener)
 end
 
 function BuildController.init() end

@@ -1,0 +1,102 @@
+--!strict
+local TestKit = require("./TestKit")
+local BuildCatalog = require("../src/shared/BuildCatalog")
+local BuildGrid = require("../src/shared/Logic/BuildGrid")
+local CatalogCards = require("../src/shared/Logic/CatalogCards")
+
+-- The facts BuildController gathers, from the real catalog and rules.
+local function factsFor(layout: { BuildGrid.Placement }, itemId: string, ownedTiles: number, cash: number)
+	local catalog: BuildGrid.Catalog = {}
+	for _, def in BuildCatalog.items do
+		catalog[def.id] = def
+	end
+	local def = BuildCatalog.byId[itemId]
+	local count = BuildGrid.count(layout, itemId)
+	local _, reason = BuildGrid.canAdd(catalog, layout, itemId, ownedTiles, BuildCatalog.settings.maxItems)
+	local landNeeded = def.landNeeded
+	return {
+		count = count,
+		maxCount = def.maxCount,
+		addReason = reason,
+		landNeeded = if landNeeded then landNeeded[count + 1] else nil,
+		price = BuildGrid.priceFor(def, count),
+		cash = cash,
+	}
+end
+
+local function starter(): { BuildGrid.Placement }
+	local layout: { BuildGrid.Placement } = {}
+	for index, item in BuildCatalog.starter do
+		table.insert(layout, {
+			placedId = index,
+			itemId = item.itemId,
+			x = item.x,
+			z = item.z,
+			rotation = item.rotation,
+		})
+	end
+	return layout
+end
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("CatalogCards", function()
+		it("lets you buy what you can afford", function()
+			local card = CatalogCards.card(factsFor(starter(), "plant", 4, 1000))
+			expect(card.kind).toBe("buy")
+			expect(card.price).toBe(BuildCatalog.byId.plant.price)
+			expect(card.badge).toBeNil()
+		end)
+
+		it("says how much cash is missing", function()
+			local price = BuildCatalog.byId.lamp.price
+			local card = CatalogCards.card(factsFor(starter(), "lamp", 4, price - 5))
+			expect(card.kind).toBe("expensive")
+			expect(card.price).toBe(price)
+			expect(card.short).toBe(5)
+		end)
+
+		it("shows the land a 2nd screen needs", function()
+			local screen = BuildCatalog.byId.screen
+			local needs = screen.landNeeded
+			assert(needs, "screens need land")
+			local card = CatalogCards.card(factsFor(starter(), "screen", 4, 1e9))
+			expect(card.kind).toBe("land")
+			expect(card.badge).toBe(`{needs[2]} tiles`)
+			expect(card.price).toBe(BuildGrid.priceFor(screen, 1))
+		end)
+
+		it("shows 1/1 for the ticket booth a cinema already has", function()
+			local card = CatalogCards.card(factsFor(starter(), "ticket_booth", 4, 1e9))
+			expect(card.kind).toBe("limit")
+			expect(card.badge).toBe("1/1")
+			expect(card.price).toBeNil()
+		end)
+
+		it("shows FULL when the screens have no seats left", function()
+			-- The starter cinema's screen shows to 24 seats; fill them.
+			local layout = starter()
+			local seats = BuildGrid.seatCount(
+				{ seat = BuildCatalog.byId.seat, seat_row = BuildCatalog.byId.seat_row },
+				layout
+			)
+			for index = seats + 1, 24 do
+				table.insert(layout, { placedId = 100 + index, itemId = "seat", x = 0, z = 0, rotation = 0 })
+			end
+			local card = CatalogCards.card(factsFor(layout, "seat", 4, 1e9))
+			expect(card.kind).toBe("limit")
+			expect(card.badge).toBe("FULL")
+		end)
+
+		it("puts what the rules refuse before what the cash refuses", function()
+			-- No cash and no land: the card asks for land, not cash.
+			local card = CatalogCards.card(factsFor(starter(), "screen", 4, 0))
+			expect(card.kind).toBe("land")
+			-- No price left at all is a limit too.
+			local none = CatalogCards.card({ count = 3, addReason = nil, price = nil, cash = 0 })
+			expect(none.kind).toBe("limit")
+			expect(none.badge).toBe("FULL")
+		end)
+	end)
+end
