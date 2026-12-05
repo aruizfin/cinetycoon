@@ -190,7 +190,7 @@ Proposals only; the build-mode and showtimes PRs implement them. Values in
 | New `ScreenPrices`, `ScreenLandNeeded` | | **{2500, 12000, 40000}, {6, 10, 14}** | 2nd, 3rd, 4th screen |
 | New `MAX_SCREENS` | | **4** | See the note on D-001 below |
 | New `SEAT_PRICE` | | **50** | Flat. Land is the exponential gate, items stay flat (Restaurant Tycoon 3 style) |
-| New `Staff` table | | **Cashier 750 / 6 / +5, Snack worker 1000 / 5 / +4, Cleaner 400 / 10 / +6; growth 1.45; 10 levels** | hire price / rate per minute / rate per level |
+| `Upgrades`: new staff entries | | **Cashier (baseCost 750, rate 6, +5 per level), SnackWorker (1000, 5, +4), Cleaner (400, 10, +6); costGrowth 1.45, maxLevel 10; `category = "Staff"`** | Staff are ordinary upgrades: level 1 is the hire, and `Economy.upgradeCost` already gives hire x 1.45^level, so they reuse the `RequestUpgrade` remote and `Upgrade_<id>` attribute with no new remote. `UpgradeDef` gains optional `category` ("Counter" or "Staff"), `rateBase` and `ratePerLevel` (per minute; rate = rateBase + ratePerLevel x (level - 1)). Agreed with the UI plan (PR #5) |
 | `Land` | 500, x1.5 | Keep | Paced well once land earns money |
 | `RarityTiers` | Legendary 5 per 1000 | Keep | Scales with guests (section 2) |
 
