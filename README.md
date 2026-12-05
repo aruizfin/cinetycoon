@@ -56,6 +56,7 @@ src/
 │       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
 │       ├── BuildGrid.luau        build mode rules: what fits where, lines, seats, limits
 │       ├── GuestPath.luau        how guests find their way around what players build
+│       ├── Showtimes.luau        shows, seats, tickets and trash for each screen (D-028)
 │       ├── CreatureSpec.luau     the shared creature skeleton + species sheet rules
 │       ├── CreaturePose.luau     creature idle, waddle, sit, "CIAK!" snap poses
 │       ├── ProfileSchema.luau    save format + migrations
@@ -74,15 +75,19 @@ src/
 │       ├── Build.luau            build mode: place, move, sell; saves and draws the cinema
 │       ├── BuildItems.luau       the 3D model of each build item (art, or a grey stand-in)
 │       ├── BoxOffice.luau        ticket and snack counters, payouts by rarity
+│       ├── Shows.luau            runs each screen's shows: who sits where, SOLD OUT
+│       ├── Cleaning.luau         trash on seats and hold-E cleaning
 │       ├── GuestNpcs.luau        draws guests as avatars walking the lines
-│       └── DevCommands.luau      /cash /guests /legendary /resetdata
+│       └── DevCommands.luau      /cash /guests /legendary /skip /resetdata
 └── client/                 -> ReplicatedStorage > Client
     ├── Main.client.luau       boots client controllers (RunContext = Client)
+    ├── SoundBank.luau         every sale and creature sound, loaded once
     └── Controllers/
         ├── HudController.luau           placeholder HUD
         ├── PlotPromptController.luau    hides counter and land prompts on other plots
         ├── AnnouncementController.luau  Legendary arrival banner + chat line
         ├── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
+        ├── ShowController.luau          screen countdowns, NOW SHOWING, the SOLD OUT sign
         ├── BuildController.luau         placeholder build mode controls (until the UI PR)
         └── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
 tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real

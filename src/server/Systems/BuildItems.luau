@@ -129,8 +129,8 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 	end,
 	screen = function(model, def)
 		local width = def.width * CELL
-		local panel = part(model, "Screen", Vector3.new(width, 12, 0.6), Vector3.new(0, 8, 0), COLORS.screen)
-		text(panel, Enum.NormalId.Front, "NOW SHOWING: Popcorn Planet 3", Color3.fromRGB(240, 240, 255))
+		-- The picture: each client draws the show on its front (ShowController, D-028).
+		part(model, "Screen", Vector3.new(width, 12, 0.6), Vector3.new(0, 8, 0), COLORS.screen)
 		for _, x in { -width / 2 + 1, width / 2 - 1 } do
 			part(model, "Leg", Vector3.new(0.6, 2, 0.6), Vector3.new(x, 1, 0), COLORS.frame)
 		end

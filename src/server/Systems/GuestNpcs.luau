@@ -13,10 +13,15 @@
 -- just reads that state and moves people to match it. If an NPC fails to load,
 -- or the per-plot cap is reached, the game still works: you see fewer people.
 --
--- Lifecycle: entrance -> ticket line -> snack line -> seat (watch the film)
--- -> exit. The entrance and exit are plot markers (docs/04-BUILDING-A-PLOT.md);
--- the lines and seats are wherever the player built them (Build). When the
--- player moves or sells a seat, its guest finds another one or goes home.
+-- Lifecycle: entrance -> ticket line -> snack line -> seat -> exit. The
+-- entrance and exit are plot markers (docs/04-BUILDING-A-PLOT.md); the lines
+-- and seats are wherever the player built them (Build). Which seat each
+-- guest has, and when they sit and go home, is Shows' (showtimes, D-028
+-- PROPOSED): a guest walks up behind their seat and waits there, facing the
+-- screen, while its film is on or it has trash; sits once it is clean and
+-- empty; and leaves with the whole audience when the film ends. When the
+-- player moves or sells a seat, its guest follows it, or gets another seat
+-- or goes home (Shows decides).
 -- Guests walk around what the player built (Build.route, Logic/GuestPath),
 -- through doorways, and pass through it only when there is no way around:
 -- they never collide with built items (the "Layout" collision group), so a
@@ -39,12 +44,12 @@ local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
-local Slots = require(Logic:WaitForChild("Slots"))
 
 local Systems = script.Parent
 local Plots = require(Systems:WaitForChild("Plots"))
 local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
 local Build = require(Systems:WaitForChild("Build"))
+local Shows = require(Systems:WaitForChild("Shows"))
 
 local FOLDER_NAME = "Guests" -- reserved: the code owns this folder inside each plot
 local GUEST_GROUP = "Guests"
@@ -53,7 +58,6 @@ local LAYOUT_GROUP = Build.COLLISION_GROUP
 local TICKET_TAG = "TicketCounter"
 local SNACK_TAG = "SnackCounter"
 local SIT_HEIGHT = 1.6 -- studs from the top of a seat cushion to a seated guest's root; tweak if guests float or sink
-local SAME_SEAT_STUDS = 0.5 -- a seat this close to where it was is the same seat
 local MOVE_TIMEOUT = 8 -- seconds per MoveTo attempt
 local MOVE_ATTEMPTS = 3
 local LEAVE_TIMEOUT = 20
@@ -99,8 +103,8 @@ type Npc = {
 	routeStamp: number, -- the plot's `stamp` when `route` was planned
 	onArrive: (() -> ())?, -- what happens at `target`
 	walking: boolean, -- on the way to `target`
-	seatIndex: number?, -- index in Build.seats when the seats last changed
-	seat: CFrame?, -- the seat this guest is walking to or sitting on
+	seatId: string?, -- the seat (Shows' ticket) this guest is walking to, waiting by or sitting on
+	seat: CFrame?, -- where that seat was when they set off for it
 	token: number, -- bumped on every new order, so stale walks stop
 	animator: Animator,
 	idleTrack: AnimationTrack?,
@@ -117,7 +121,6 @@ type PlotNpcs = {
 	spawning: { [number]: boolean },
 	walkedOut: { [number]: boolean }, -- left the line while still being spawned
 	stamp: number, -- counts the player's build changes, so routes planned since are not checked again
-	seats: { [number]: Npc }, -- seat index (in Build.seats) -> guest going to or sitting on it
 }
 
 local GuestNpcs = {}
@@ -388,11 +391,8 @@ local function reroute(entry: PlotNpcs)
 	end
 end
 
-local function freeSeat(entry: PlotNpcs, npc: Npc)
-	if npc.seatIndex and entry.seats[npc.seatIndex] == npc then
-		entry.seats[npc.seatIndex] = nil
-	end
-	npc.seatIndex = nil
+local function freeSeat(npc: Npc)
+	npc.seatId = nil
 	npc.seat = nil
 end
 
@@ -402,15 +402,22 @@ local function destroyNpc(entry: PlotNpcs, npc: Npc)
 	end
 	npc.token += 1
 	entry.npcs[npc.guestId] = nil
-	freeSeat(entry, npc)
+	freeSeat(npc)
 	npc.model:Destroy()
 	-- A slot opened up under the cap: draw anyone still waiting unseen.
 	task.defer(refresh, entry.owner)
 end
 
 local function leave(entry: PlotNpcs, npc: Npc)
+	if npc.phase == "Seat" and npc.root.Anchored then
+		-- Their film ended: the empty bucket stays on the seat as trash (Cleaning).
+		local bucket = npc.model:FindFirstChild("PopcornBucket")
+		if bucket then
+			bucket:Destroy()
+		end
+	end
 	npc.phase = "Leaving"
-	freeSeat(entry, npc)
+	freeSeat(npc)
 	local exit = Plots.marker(entry.plot, "GuestExit")
 	if exit == nil then
 		destroyNpc(entry, npc)
@@ -435,37 +442,6 @@ local function sit(npc: Npc, seat: CFrame)
 		else SIT_HEIGHT * npc.model:GetScale()
 	npc.model:PivotTo(seat * CFrame.new(0, height, 0))
 	play(npc, "sit")
-end
-
-local function goWatch(entry: PlotNpcs, npc: Npc)
-	npc.phase = "Seat"
-	freeSeat(entry, npc)
-	local seats = Build.seats(entry.owner)
-	local index = Slots.firstFree(entry.seats, #seats)
-	local y = floorY(entry)
-	if index == nil or y == nil then
-		leave(entry, npc) -- full house: they go home
-		return
-	end
-	local seat = seats[index]
-	entry.seats[index] = npc
-	npc.seatIndex = index
-	npc.seat = seat
-	-- Walk up behind the seat, then sit down facing the way it faces (the screen).
-	local approach = seat.Position - seat.LookVector * Build.SEAT_APPROACH_STUDS
-	play(npc, "walk") -- a guest whose seat was moved stands up first
-	walkTo(entry, npc, Vector3.new(approach.X, y, approach.Z), function()
-		if npc.phase ~= "Seat" or npc.seat ~= seat then
-			return
-		end
-		sit(npc, seat)
-		local myToken = npc.token
-		task.delay(Config.FILM_SECONDS, function()
-			if npc.token == myToken and npc.phase == "Seat" then
-				leave(entry, npc)
-			end
-		end)
-	end)
 end
 
 -- Spot `at` in a line (1 = at the counter). `at` can fall between two spots,
@@ -519,45 +495,6 @@ local function extraRoom(entry: PlotNpcs, guestId: number): (number, number)
 	local back = npc.model:GetAttribute("BackReach")
 	return if type(front) == "number" then math.max(0, front - PERSON_REACH) else 0,
 		if type(back) == "number" then math.max(0, back - PERSON_REACH) else 0
-end
-
--- The player built, moved or sold something. Guests keep their seat if it
--- is still there, facing the same way; the others find another free seat,
--- or go home when the house is full.
-local function resyncSeats(entry: PlotNpcs)
-	local seats = Build.seats(entry.owner)
-	local old = entry.seats
-	entry.seats = {}
-	local lost: { Npc } = {}
-	for _, npc in old do
-		local seat = npc.seat
-		local match: number? = nil
-		if seat then
-			for index, candidate in seats do
-				if
-					entry.seats[index] == nil
-					and (candidate.Position - seat.Position).Magnitude < SAME_SEAT_STUDS
-					and candidate.LookVector:Dot(seat.LookVector) > 0.9 -- not turned
-				then
-					match = index
-					break
-				end
-			end
-		end
-		if match then
-			entry.seats[match] = npc
-			npc.seatIndex = match
-		else
-			npc.seatIndex = nil
-			npc.seat = nil
-			table.insert(lost, npc)
-		end
-	end
-	for _, npc in lost do
-		if npc.phase == "Seat" then
-			goWatch(entry, npc)
-		end
-	end
 end
 
 local function npcCount(entry: PlotNpcs): number
@@ -654,7 +591,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 			routeStamp = 0,
 			onArrive = nil,
 			walking = false,
-			seatIndex = nil,
+			seatId = nil,
 			seat = nil,
 			token = 0,
 			animator = rig,
@@ -715,6 +652,57 @@ local function place(
 	end)
 end
 
+local function sameSpot(a: CFrame, b: CFrame): boolean
+	return (a.Position - b.Position).Magnitude < 0.05 and a.LookVector:Dot(b.LookVector) > 0.999
+end
+
+-- Sends a guest with a ticket to their seat (docs/07-SHOWTIMES.md rule 5):
+-- up behind it, where they wait facing the screen while its film is on or
+-- it has trash, and onto it once Shows says they sit (it is clean and
+-- empty). A guest whose seat moved stands up and walks to where it is now.
+local function goToSeat(entry: PlotNpcs, npc: Npc, seatId: string, status: string)
+	local seat = Build.seatCFrame(entry.owner, seatId)
+	local y = floorY(entry)
+	if seat == nil or y == nil then
+		return -- the seat was just sold: Shows gives them another one in a moment
+	end
+	local current = npc.seat
+	local same = npc.seatId == seatId and current ~= nil and sameSpot(current, seat)
+	if same and npc.root.Anchored then
+		return -- sitting on it (only a guest Shows sat sits)
+	end
+	npc.phase = "Seat"
+	local approach = seat.Position - seat.LookVector * Build.SEAT_APPROACH_STUDS
+	local spot = Vector3.new(approach.X, y, approach.Z)
+	local target = npc.target
+	if same and target ~= nil and (target - spot).Magnitude < 0.5 then
+		if not npc.walking and status == "Seated" then
+			sit(npc, seat) -- waited by it, and it is theirs now
+		end
+		return -- on the way, or waiting by it
+	end
+	npc.seatId = seatId
+	npc.seat = seat
+	play(npc, "walk") -- a guest whose seat moved stands up first
+	walkTo(entry, npc, spot, function()
+		if npc.phase ~= "Seat" or npc.seatId ~= seatId or npc.seat ~= seat then
+			return
+		end
+		-- Here before Shows counted them there: they sit now if the seat is
+		-- free (the refresh that starts may already sit them).
+		Shows.arrived(entry.owner, npc.guestId)
+		if npc.root.Anchored then
+			return
+		end
+		local _, now = Shows.ticket(entry.owner, npc.guestId)
+		if now == "Seated" then
+			sit(npc, seat)
+		else
+			face(npc, seat.LookVector) -- waits behind it, facing the screen
+		end
+	end)
+end
+
 -- Makes the NPCs match the economy state for one owner.
 refresh = function(owner: Player)
 	local entry = byOwner[owner]
@@ -742,10 +730,18 @@ refresh = function(owner: Player)
 	end
 	placeLine(state.waiting, ticketLine, "Line")
 	placeLine(state.snackOrders, snackLine, "Snack")
-	-- Anyone who left both lines got their snack (or gave up): film time.
+	-- Anyone who left both lines got their snack (or gave up): film time,
+	-- at the seat on their ticket. No ticket (any more): their film ended,
+	-- or their seat went with none left for them, so they go home.
 	for guestId, npc in entry.npcs do
-		if not present[guestId] and (npc.phase == "Line" or npc.phase == "Snack") then
-			goWatch(entry, npc)
+		if present[guestId] or npc.phase == "Leaving" then
+			continue
+		end
+		local seatId, status = Shows.ticket(owner, guestId)
+		if seatId == nil or status == nil then
+			leave(entry, npc)
+		else
+			goToSeat(entry, npc, seatId, status)
 		end
 	end
 end
@@ -936,7 +932,6 @@ local function onAssigned(owner: Player, plot: Model)
 		spawning = {},
 		walkedOut = {},
 		stamp = 0,
-		seats = {},
 	}
 	refresh(owner)
 end
@@ -987,6 +982,7 @@ function GuestNpcs.start()
 		clear(owner)
 	end)
 	BoxOffice.onChanged(refresh)
+	Shows.onChanged(refresh) -- guests sit, films end, seats move
 	BoxOffice.onSale(onSale)
 	BoxOffice.onGaveUp(onGaveUp)
 	BoxOffice.onWalkedOut(onWalkedOut)
@@ -994,8 +990,7 @@ function GuestNpcs.start()
 		local entry = byOwner[owner]
 		if entry then
 			entry.stamp += 1
-			resyncSeats(entry)
-			refresh(owner) -- lines follow their counters
+			refresh(owner) -- lines follow their counters, guests their seats (Shows has heard first)
 			reroute(entry) -- everyone else on the way somewhere goes around it
 		end
 	end)

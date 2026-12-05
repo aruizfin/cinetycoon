@@ -1,10 +1,11 @@
 --!strict
 -- PlotPromptController: shows the counter prompts ("Sell ticket", "Serve
--- popcorn") and the "Buy land" signs only on YOUR plot, so you never see
--- buttons for someone else's cinema.
+-- popcorn"), the "Buy land" signs and the "Clean" prompts on trash only on
+-- YOUR plot, so you never see buttons for someone else's cinema.
 --
 -- Cosmetic only. The server already ignores prompts on other plots
--- (BoxOffice and Land check the plot owner), so a hacked client gains nothing.
+-- (BoxOffice, Land and Cleaning check the plot owner), so a hacked client
+-- gains nothing.
 -- Works with StreamingEnabled: counters, signs and prompts are picked up
 -- whenever they stream in.
 
@@ -13,7 +14,7 @@ local Players = game:GetService("Players")
 
 local PLOT_TAG = "Plot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
-local PROMPT_HOLDER_TAGS = { "TicketCounter", "SnackCounter", "LandForSale" }
+local PROMPT_HOLDER_TAGS = { "TicketCounter", "SnackCounter", "LandForSale", "Trash" }
 
 local player = Players.LocalPlayer
 

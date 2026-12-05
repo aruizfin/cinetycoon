@@ -4,6 +4,7 @@
 --   Popcorn -> kernels pop while you hold E, then a bucket slides to the guest.
 --   Every sale -> "+$5" floats up (gold "+$75 (x15)" for a Legendary), sound.
 --   Legendary -> a burst of gold coins.
+--   A seat cleaned -> a sparkle and a scrub on the seat (D-028, Cleaning).
 --
 -- COSMETIC ONLY. The server confirms the sale first and then fires the
 -- "ServiceFx" remote to every client; nothing here changes money. Effects are
@@ -24,6 +25,7 @@ local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 local MAX_FX_DISTANCE = 150 -- skip effects on cinemas too far away to see
 local HAND_OVER_ANIMATION = "rbxassetid://507770453" -- Roblox's built-in "point" emote, until our own [Release]
 local HAND_OVER_SECONDS = 0.7
+local CLEAN_SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds" -- built into Roblox
 local SNACK_TAG = "SnackCounter"
 local PLOT_TAG = "Plot"
 
@@ -41,6 +43,11 @@ type FxEvent = {
 	amount: number,
 	multiplier: number,
 	guestId: number,
+	actorUserId: number,
+}
+
+type CleanEvent = {
+	position: Vector3,
 	actorUserId: number,
 }
 
@@ -80,6 +87,19 @@ local function parse(payload: unknown): FxEvent?
 		guestId = guestId :: number,
 		actorUserId = actorUserId :: number,
 	}
+end
+
+local function parseClean(payload: unknown): CleanEvent?
+	if type(payload) ~= "table" then
+		return nil
+	end
+	local data = payload :: { [string]: unknown }
+	local position = data.position
+	local actorUserId = data.actorUserId
+	if typeof(position) ~= "Vector3" or type(actorUserId) ~= "number" then
+		return nil
+	end
+	return { position = position :: Vector3, actorUserId = actorUserId :: number }
 end
 
 local function isNearCamera(position: Vector3): boolean
@@ -257,6 +277,39 @@ local function onServiceFx(event: FxEvent)
 	end
 end
 
+-- A seat was cleaned: a sparkle on it and a scrub (the server cleaned it first).
+local function onCleanFx(event: CleanEvent)
+	if not isNearCamera(event.position) then
+		return
+	end
+	local spot = effectPart(
+		"FxClean",
+		Vector3.new(1, 1, 1),
+		Color3.new(1, 1, 1),
+		CFrame.new(event.position + Vector3.new(0, 0.8, 0))
+	)
+	spot.Transparency = 1
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = CLEAN_SPARKLE_TEXTURE
+	sparkle.Color = ColorSequence.new(Color3.new(1, 1, 1), GOLD)
+	sparkle.LightEmission = 1
+	sparkle.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	sparkle.Lifetime = NumberRange.new(0.4, 0.8)
+	sparkle.Speed = NumberRange.new(3, 7)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Rotation = NumberRange.new(0, 360)
+	sparkle.Rate = 0 -- only the burst below
+	sparkle.Parent = spot
+	sparkle:Emit(16)
+	playSound(Config.ServiceSounds.cleanSeat, spot)
+	task.delay(2, function()
+		spot:Destroy()
+	end)
+end
+
 -- Kernels pop out of the machine while you hold E on your snack counter.
 local function popWhileHolding(prompt: ProximityPrompt)
 	local counter = prompt.Parent
@@ -286,6 +339,7 @@ function ServiceFxController.start()
 		Config.ServiceSounds.ticketSale,
 		Config.ServiceSounds.snackServe,
 		Config.ServiceSounds.legendary,
+		Config.ServiceSounds.cleanSeat,
 	})
 	player.CharacterAdded:Connect(function()
 		handOverTrack = nil -- the new character has a new Animator
@@ -300,6 +354,14 @@ function ServiceFxController.start()
 		local event = parse(payload)
 		if event then
 			onServiceFx(event)
+		end
+	end)
+	local cleanRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CleanFx")
+	assert(cleanRemote:IsA("RemoteEvent"), "CleanFx must be a RemoteEvent")
+	cleanRemote.OnClientEvent:Connect(function(payload: unknown)
+		local event = parseClean(payload)
+		if event then
+			onCleanFx(event)
 		end
 	end)
 end

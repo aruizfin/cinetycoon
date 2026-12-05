@@ -15,8 +15,9 @@
 -- BuildResult with one reason code (BuildCatalog.Reasons).
 --
 -- Other systems read the result through the API at the bottom:
--- BoxOffice (seats bring guests, how long the line can be) and GuestNpcs
--- (where each line stands, where the seats are, the way around what is built).
+-- BoxOffice (seats bring guests, how long the line can be), Shows (each
+-- seat and screen, by id), GuestNpcs (where each line stands, where each
+-- seat is, the way around what is built) and Cleaning (where the trash goes).
 
 local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -68,6 +69,15 @@ for _, def in BuildCatalog.items do
 	end
 end
 
+-- A seat in the world, by an id that stays the same when its item moves
+-- ("placedId:n", the n-th seat of the item): on the cushion, facing the
+-- way a guest sits.
+export type SeatPlace = { id: string, cframe: CFrame }
+
+-- A screen in the world, by its placed id: in the middle of its floor,
+-- facing out of its picture, with the seats it shows a film to.
+export type ScreenPlace = { id: number, cframe: CFrame, audience: number }
+
 type PlotState = {
 	owner: Player,
 	plot: Model,
@@ -78,6 +88,9 @@ type PlotState = {
 	lines: { [string]: { Vector3 } }, -- counter tag -> line spots in the world, spot 1 at the counter
 	lineRoom: { [string]: number }, -- counter tag -> guests the line holds before it runs into something
 	seats: { CFrame }, -- every seat in the world: on the cushion, facing the way a guest sits
+	seatPlaces: { SeatPlace }, -- the same seats with their ids, in layout order
+	seatById: { [string]: CFrame },
+	screens: { ScreenPlace }, -- in the order they were placed
 	walk: GuestPath.Grid, -- cells guests walk around (Build.route)
 	unreachable: number, -- seats, line starts and the exit guests cannot walk to
 }
@@ -100,7 +113,8 @@ local states: { [Player]: PlotState } = {}
 local limiter = RateLimiter.new(REQUEST_COOLDOWN_SECONDS)
 local changedCallbacks: { (Player) -> () } = {}
 local NO_SPOTS: { Vector3 } = {} -- never written to
-local NO_SEATS: { CFrame } = {}
+local NO_SEAT_PLACES: { SeatPlace } = {}
+local NO_SCREENS: { ScreenPlace } = {}
 
 -- WORLD POSITIONS ------------------------------------------------------------
 
@@ -225,6 +239,9 @@ local function recompute(state: PlotState, layout: { Placement })
 	local lines: { [string]: { Vector3 } } = {}
 	local lineRoom: { [string]: number } = {}
 	local seats: { CFrame } = {}
+	local seatPlaces: { SeatPlace } = {}
+	local seatById: { [string]: CFrame } = {}
+	local screens: { ScreenPlace } = {}
 	local walk: GuestPath.Grid = {
 		cols = params.cols,
 		rows = params.rows,
@@ -253,14 +270,31 @@ local function recompute(state: PlotState, layout: { Placement })
 			lines[tag] = world
 			lineRoom[tag] = BuildGrid.lineRoom(params, context, spots, placement.placedId)
 		end
-		for _, seat in BuildGrid.seatSpots(params, def, placement) do
-			table.insert(seats, onFloor(state, seat.x, settings.seatTop, seat.z) * turn(seat.rotation))
+		for index, seat in BuildGrid.seatSpots(params, def, placement) do
+			local cframe = onFloor(state, seat.x, settings.seatTop, seat.z) * turn(seat.rotation)
+			local id = `{placement.placedId}:{index}`
+			table.insert(seats, cframe)
+			table.insert(seatPlaces, { id = id, cframe = cframe })
+			seatById[id] = cframe
+		end
+		local audience = def.audience
+		if audience then
+			table.insert(
+				screens,
+				{ id = placement.placedId, cframe = itemCFrame(state, def, placement), audience = audience }
+			)
 		end
 	end
+	table.sort(screens, function(a: ScreenPlace, b: ScreenPlace): boolean
+		return a.id < b.id -- placed ids only grow: the order screens were placed
+	end)
 	-- New tables (not cleared old ones), so a list another system holds stays whole.
 	state.lines = lines
 	state.lineRoom = lineRoom
 	state.seats = seats
+	state.seatPlaces = seatPlaces
+	state.seatById = seatById
+	state.screens = screens
 	state.walk = walk
 end
 
@@ -530,6 +564,9 @@ local function onAssigned(player: Player, plot: Model)
 		lines = {},
 		lineRoom = {},
 		seats = {},
+		seatPlaces = {},
+		seatById = {},
+		screens = {},
 		walk = { cols = params.cols, rows = params.rows, blocked = {} },
 		unreachable = 0,
 	}
@@ -608,11 +645,31 @@ function Build.lineRoom(player: Player, tag: string): number
 	return if state then state.lineRoom[tag] or 0 else 0
 end
 
--- Every seat in the player's cinema, in the world: on the cushion, facing
--- the way a guest sits. READ ONLY; a new list after every change.
-function Build.seats(player: Player): { CFrame }
+-- Every seat in the player's cinema with its id, in layout order (Shows).
+-- READ ONLY; a new list after every change.
+function Build.seatPlaces(player: Player): { SeatPlace }
 	local state = states[player]
-	return if state then state.seats else NO_SEATS
+	return if state then state.seatPlaces else NO_SEAT_PLACES
+end
+
+-- Where the seat with this id is now (GuestNpcs, Cleaning), or nil when it
+-- is gone (sold).
+function Build.seatCFrame(player: Player, seatId: string): CFrame?
+	local state = states[player]
+	return if state then state.seatById[seatId] else nil
+end
+
+-- Every screen in the player's cinema, in the order they were placed
+-- (Shows). READ ONLY; a new list after every change.
+function Build.screens(player: Player): { ScreenPlace }
+	local state = states[player]
+	return if state then state.screens else NO_SCREENS
+end
+
+-- The model drawn for a placed item (Shows sets a screen's sign on it), or nil.
+function Build.itemModel(player: Player, placedId: number): Model?
+	local state = states[player]
+	return if state then state.models[placedId] else nil
 end
 
 -- Seats that bring guests (D-021): every seat, up to what the screens show
