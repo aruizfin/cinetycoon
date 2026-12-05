@@ -272,8 +272,9 @@ return {
 		{ name = "ChestFx", part = "Spine", offset = { 0, 0, -1.6 } },
 	},
 	sounds = {
-		-- TODO(team): pick from the Creator Store (search terms in the design doc).
-		arrival = "",
-		snap = "",
+		-- Creator Store, Pro Sound Effects library (free to use in any Roblox
+		-- game). Picked by name and length; swap them if they sound wrong.
+		arrival = "rbxassetid://9113438365", -- "Bike Horn Squeeze 2 (SFX)": a few toy-horn honks, 1.3 s
+		snap = "rbxassetid://9120916820", -- "Wood Impacts 13 (SFX)": one wood-on-wood clunk, 0.5 s
 	},
 }

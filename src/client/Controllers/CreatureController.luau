@@ -21,6 +21,7 @@ local Creatures = require(Shared:WaitForChild("Creatures"))
 local Logic = Shared:WaitForChild("Logic")
 local CreaturePose = require(Logic:WaitForChild("CreaturePose"))
 local CreatureSpec = require(Logic:WaitForChild("CreatureSpec"))
+local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
 local ANIMATE_DISTANCE = 250 -- studs; farther creatures keep their last pose
 local MAX_FX_DISTANCE = 150 -- skip effects too far away to see (same as ServiceFx)
@@ -28,6 +29,9 @@ local ARRIVAL_WINDOW = 4 -- seconds: a creature older than this streamed in, it 
 local POSE_SMOOTHING = 10 -- higher = snappier when it sits down or stands up
 local BLEND_SECONDS = 0.4 -- how long that blend lasts
 local TELEPORT_SPEED = 60 -- studs/s; faster than this is a snap into place, not walking
+-- A creature arrives at the guest entrance, 45 to 61 studs from the counters,
+-- so its arrival honk stays at full volume farther out than other sounds.
+local HONK_FULL_VOLUME_STUDS = 40
 local MAX_SHORTFALL = 0.5 -- studs; a root lower than this below standing is not standing up
 
 local GOLD = Color3.fromRGB(255, 200, 40)
@@ -72,25 +76,16 @@ local function findPoint(rig: Rig, name: string): Attachment?
 	return if found and found:IsA("Attachment") then found else nil
 end
 
-local function playSound(rig: Rig, soundId: string)
-	if soundId == "" then
-		return -- the team has not picked this sound yet
-	end
-	local sound = Instance.new("Sound")
-	sound.SoundId = soundId
-	sound.Volume = 0.8
-	sound.RollOffMode = Enum.RollOffMode.InverseTapered
-	sound.RollOffMaxDistance = 140
-	sound.Parent = rig.root
-	sound:Play()
-	sound.Ended:Once(function()
-		sound:Destroy()
-	end)
-	task.delay(10, function()
-		if sound.Parent then
-			sound:Destroy()
-		end
-	end)
+-- From the creature, fading out by 140 studs. `fullVolumeStuds` keeps it at
+-- full volume that far out (default 10). SoundBank keeps the sound loaded, so
+-- the clap lands with the slam instead of 0.3 s after it.
+local function playSound(rig: Rig, soundId: string, fullVolumeStuds: number?)
+	SoundBank.play(soundId, rig.root, {
+		volume = 0.8,
+		rollOffMode = Enum.RollOffMode.InverseTapered,
+		minDistance = fullVolumeStuds,
+		maxDistance = 140,
+	})
 end
 
 -- Comic text that pops up at a point of the creature, floats up and fades.
@@ -214,7 +209,7 @@ local function startAction(rig: Rig, action: CreaturePose.Action)
 			popText(rig, "BeakTip", "CIAK!", CHALK, 1, 1)
 		end)
 	elseif action == "Honk" then
-		playSound(rig, rig.species.sounds.arrival)
+		playSound(rig, rig.species.sounds.arrival, HONK_FULL_VOLUME_STUDS)
 	end
 end
 
@@ -392,6 +387,7 @@ end
 function CreatureController.init() end
 
 function CreatureController.start()
+	task.spawn(SoundBank.preload, Creatures.soundIds())
 	CollectionService:GetInstanceAddedSignal(Creatures.TAG):Connect(function(instance)
 		task.spawn(addRig, instance)
 	end)

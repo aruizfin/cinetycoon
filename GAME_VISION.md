@@ -74,7 +74,7 @@ effect, so nobody sees a sale that did not happen.
 | Player plots: each player owns a cinema on a shared server (6 plots) | [MVP] | In code (greybox plots); plot count PROPOSED (D-015) |
 | Box office: sell tickets by hand | [MVP] | In code; the ticket booth is an item you place in build mode (D-027) |
 | Snack bar: popcorn by hand | [MVP] | In code; the snack bar is an item you place in build mode (D-027) |
-| Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes; sounds play once their IDs are picked |
+| Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes, and sounds from the Creator Store's partner libraries: a cash register, a cork pop and a Legendary fanfare; the Pellicano honks when it arrives and claps "CIAK!" |
 | Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices, up to 4 screens) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md). Seats bringing guests and screens 2 to 4 are in code with build mode; the Bigger Lobby upgrade is gone, you build a bigger lobby instead (D-027). Staff not started |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Every Legendary guest is Ciak Ciak Pellicano (blocky, animated in code, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md)): it queues, snaps "CIAK!" when served, sits and leaves like everyone else. Outfit IDs not picked yet |
