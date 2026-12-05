@@ -1,18 +1,19 @@
 # Build catalog and paint
 
-**Status: PROPOSED (D-030), waiting for Andres.** Andres asked on
-2026-12-05 for "a really good building mode with many types of seats and
-walls and colors, like Restaurant Tycoon". This plan answers that. The
-[MVP] slice is built on the branch `claude/project-thread-eqk21w` (on top
-of `feature/build-ui`); its Studio test log and score come with its PR (D-026).
+**Status: DECIDED (D-030), 2026-12-05.** Andres asked on 2026-12-05 for
+"a really good building mode with many types of seats and walls and
+colors, like Restaurant Tycoon". This plan answers that, and he picked
+"Paint + 33 items in MVP" on its decision card. Slices 1 to 3 (section 5)
+are built on the branch `claude/project-thread-eqk21w`; its Studio test log
+and score come with its PR (D-026).
 
 > **This changes earlier plans.** The Game Vision (section 4, "Not in the
 > MVP: ... paint and materials"), D-017 ("about 20 items ... paint ...
 > [Release]") and the UI plan (05-UI.md section 2, "paint ... [Release]")
 > all keep paint out of the MVP. This plan moves **paint into the MVP** and
-> grows the MVP catalog from **14 to 33 items**. D-017 is still PROPOSED, so
-> nothing decided is undone, but the Vision's MVP list changes if Andres
-> says yes.
+> grows the MVP catalog from **14 to 33 items**. D-017 was still PROPOSED,
+> so nothing decided was undone; the Vision's MVP list, D-017 and the UI
+> plan now point here.
 
 ## 1. What Restaurant Tycoon 3 does
 
@@ -191,7 +192,7 @@ cards have pictures.
 
 ## 6. Decision
 
-> DECISION (D-030, PROPOSED): Paint (16 colours x 9 materials, free, on
-> almost every item) is [MVP], and the MVP catalog grows to 33 items: 8 seat
-> kinds, 10 wall pieces, 6 floors, 6 decor. Seats stay $50 a seat and
-> looks-only until Atmosphere and Comfort seats [Release].
+> DECISION (D-030, DECIDED 2026-12-05 by Andres): Paint (16 colours x 9
+> materials, free, on almost every item) is [MVP], and the MVP catalog grows
+> to 33 items: 8 seat kinds, 10 wall pieces, 6 floors, 6 decor. Seats stay
+> $50 a seat and looks-only until Atmosphere and Comfort seats [Release].
