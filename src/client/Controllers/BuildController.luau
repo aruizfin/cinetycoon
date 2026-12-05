@@ -5,10 +5,11 @@
 -- catalog drawer with its cards (5.3, 5.4, Ui/CatalogDrawer), the ghost
 -- controls with the action bar (5.5, Ui/ActionBar), and the land: the grid
 -- and buying land from above (5.1 step 3, 5.6, BuildLand), warnings that
--- stay while guests can't reach something (5.7), and a pop when something
--- lands (BuildFx). Keep the same data
--- flow: read the plot, preview with BuildGrid, send RequestPlace /
--- RequestMove / RequestSell, wait for BuildResult.
+-- stay while guests can't reach something (5.7), a pop when something
+-- lands (BuildFx), and the Paint tab (D-030, docs/09-BUILD-CATALOG.md
+-- section 4, Ui/PaintPalette). Keep the same data flow: read the plot,
+-- preview with BuildGrid (BuildPaint for paint), send RequestPlace /
+-- RequestMove / RequestSell / RequestPaint, wait for BuildResult.
 --
 --   Build on the HUD's left rail (or B): the rail hides, the camera flies
 --   over your plot, your character stands still and the catalog slides up.
@@ -25,6 +26,11 @@
 --   its tabs and the action bar sits on its right. A card you can't buy yet
 --   says why when tapped. Tap a price tag on land for sale (or the tile) to
 --   buy it from above: CANCEL or BUY $750.
+--   The Paint tab (last) shows colors and materials instead of cards: pick
+--   one or both, tap the things to paint (each shows the new look at once,
+--   outlined in gold; tap again to leave it out), then APPLY. BACK puts
+--   everything back as it was. Paint is free. A new item comes in the paint
+--   you last used on its kind (a dot on its card shows the color).
 --
 -- The preview runs the same rules as the server (BuildGrid) to tint the
 -- ghost green or red and say why. That is only a hint: every change is a
@@ -44,11 +50,13 @@ local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
+local BuildPaint = require(Logic:WaitForChild("BuildPaint"))
 local BuildView = require(Logic:WaitForChild("BuildView"))
 local CatalogCards = require(Logic:WaitForChild("CatalogCards"))
 local Format = require(Logic:WaitForChild("Format"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
+local PaintLook = require(Shared:WaitForChild("PaintLook"))
 
 local BuildCamera = require(script.Parent:WaitForChild("BuildCamera"))
 local BuildFx = require(script.Parent:WaitForChild("BuildFx"))
@@ -58,12 +66,21 @@ local Ui = script.Parent.Parent:WaitForChild("Ui")
 local ActionBar = require(Ui:WaitForChild("ActionBar"))
 local CatalogDrawer = require(Ui:WaitForChild("CatalogDrawer"))
 local Kit = require(Ui:WaitForChild("Kit"))
+local PaintPalette = require(Ui:WaitForChild("PaintPalette"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
 type Placement = BuildGrid.Placement
 type ItemDef = BuildCatalog.ItemDef
-type Mode = "Off" | "Browse" | "Place" | "Selected" | "Move" | "Land"
-type RequestKind = "place" | "move" | "rotate" | "sell"
+type Mode = "Off" | "Browse" | "Place" | "Selected" | "Move" | "Land" | "Paint"
+type RequestKind = "place" | "move" | "rotate" | "sell" | "paint"
+
+-- Something picked to paint: its model shows the brush's look on this
+-- screen only, outlined in gold, until APPLY or BACK.
+type Mark = {
+	model: Model,
+	itemId: string,
+	box: SelectionBox,
+}
 
 -- What the client knows about its plot, read from the world (all replicated).
 type View = {
@@ -106,6 +123,8 @@ local REST_SECONDS = 0.15 -- ...for this long: the ghost is then where the playe
 local REST_KEEP_SECONDS = 1.5 -- reaching the buttons this soon after a rest puts the ghost back there
 local LANDED_LOOKS = 20 -- look for the model that landed this many times...
 local LANDED_LOOK_SECONDS = 0.05 -- ...this far apart (it can reach this screen after the answer)
+local PAINT_TAB = "Paint" -- the drawer's last tab: the palette instead of cards (D-030)
+local PAINT_FLASHES = 24 -- painted items that flash at most (Roblox draws 31 Highlights at once)
 
 local COLORS = {
 	ok = Color3.fromRGB(80, 220, 110),
@@ -134,6 +153,9 @@ local REASON_TEXT: { [string]: string } = {
 	KeepClear = "Keep the white squares clear: guests and players walk in there.",
 	-- Client only: ROTATE on a placed item found no turn that fits there.
 	NoRoomToTurn = "No room to turn it here. Press MOVE, then ROTATE.",
+	-- Client only: the Paint tab (D-030).
+	NotPaintable = "That can't be painted.",
+	NoBrush = "Pick a color or a material first.",
 }
 
 local player = Players.LocalPlayer
@@ -165,6 +187,7 @@ local guidesKey: string? = nil -- what the guides show now, to redraw only on a 
 local selectionBox: SelectionBox? = nil
 -- The request the server hasn't answered yet; `target` is where a placed,
 -- moved or turned item should land (its placedId is 0 for a new one).
+-- A paint request has no item: its itemId is "".
 local pending: { id: number, kind: RequestKind, itemId: string, target: Placement? }? = nil
 local nextRequestId = 0
 local sellAsking = false -- SELL's question is open: the bar shows KEEP and SELL +$X (5.5)
@@ -193,6 +216,14 @@ local landAsk: BuildLand.Tile? = nil -- the tile for sale whose question is open
 local landAfford: boolean? = nil -- whether you could pay for it, as last asked
 local warningShown: string? = nil -- the warning that stays, as shown (5.7)
 local flashing: Folder? = nil -- red boxes on what guests can't reach, while they flash
+-- The Paint tab (D-030): what painting does to each side (it stays picked
+-- for the session), what is picked to paint (by placedId), the item tab to
+-- go back to, and the paint you last applied to each kind of item (a new
+-- one comes in it).
+local brush: BuildPaint.Brush = { color = BuildPaint.KEEP, finish = BuildPaint.KEEP }
+local marks: { [number]: Mark } = {}
+local itemTab = BuildCatalog.categories[1]
+local rememberedPaint: { [string]: BuildPaint.Paint } = {}
 
 local started = false
 local changedListeners: { (open: boolean) -> () } = {}
@@ -204,6 +235,7 @@ local gui: ScreenGui
 local drawer: CatalogDrawer.Drawer -- the catalog, bottom (Ui/CatalogDrawer)
 local bar: ActionBar.Bar -- the buttons above the catalog, right (Ui/ActionBar)
 local topBar: Frame -- turn buttons and DONE, top right
+local paintPalette: PaintPalette.Palette -- the Paint tab's chips, in the drawer's body
 
 -- Defined further down.
 local hintFor: () -> string? -- what to do now, while placing or moving
@@ -226,6 +258,16 @@ local function findMyPlot(): (Model?, BasePart?)
 	return nil, nil
 end
 
+-- An item's paint as the server last set it (the model's attributes; none
+-- means its own look).
+local function paintOf(model: Instance): BuildPaint.Paint
+	local color, finish = model:GetAttribute("Color"), model:GetAttribute("Finish")
+	return {
+		color = if type(color) == "string" then color else nil,
+		finish = if type(finish) == "string" then finish else nil,
+	}
+end
+
 -- The placed items, from the attributes the server puts on each model.
 local function readLayout(folder: Instance?): { Placement }
 	local layout: { Placement } = {}
@@ -243,7 +285,16 @@ local function readLayout(folder: Instance?): { Placement }
 			and type(z) == "number"
 			and type(turn) == "number"
 		then
-			table.insert(layout, { placedId = placedId, itemId = itemId, x = x, z = z, rotation = turn })
+			local paint = paintOf(child)
+			table.insert(layout, {
+				placedId = placedId,
+				itemId = itemId,
+				x = x,
+				z = z,
+				rotation = turn,
+				color = paint.color,
+				finish = paint.finish,
+			})
 		end
 	end
 	return layout
@@ -1048,6 +1099,220 @@ local function send(kind: RequestKind, itemId: string, target: Placement?, remot
 	end)
 end
 
+-- PAINT (D-030, docs/09-BUILD-CATALOG.md section 4) -------------------------------
+
+-- Whether the brush changes anything (a row with nothing picked keeps that
+-- side of each item as it is).
+local function brushSet(): boolean
+	return brush.color ~= BuildPaint.KEEP or brush.finish ~= BuildPaint.KEEP
+end
+
+-- What the brush does, in words: "Cinema Red", "Brick", "Cinema Red +
+-- Brick", "Original color + Brick", "Original look".
+local function brushName(): string
+	local color, finish = brush.color, brush.finish
+	if color == BuildPaint.ORIGINAL and finish == BuildPaint.ORIGINAL then
+		return "Original look"
+	end
+	local words: { string } = {}
+	if color == BuildPaint.ORIGINAL then
+		table.insert(words, "Original color")
+	elseif color ~= BuildPaint.KEEP then
+		local def = BuildCatalog.colorById[color]
+		table.insert(words, if def then def.name else color)
+	end
+	if finish == BuildPaint.ORIGINAL then
+		table.insert(words, "original material")
+	elseif finish ~= BuildPaint.KEEP then
+		local def = BuildCatalog.finishById[finish]
+		table.insert(words, if def then def.name else finish)
+	end
+	return table.concat(words, " + ")
+end
+
+-- Shows `model` with the brush over its paint, on this screen only. The
+-- server's look comes back with `unpreview`, or with its answer to APPLY.
+local function preview(model: Model)
+	local paint = BuildPaint.apply(paintOf(model), brush)
+	PaintLook.apply(model, paint.color, paint.finish)
+end
+
+local function unpreview(model: Model)
+	local paint = paintOf(model)
+	PaintLook.apply(model, paint.color, paint.finish)
+end
+
+local function markCount(): number
+	local count = 0
+	for _ in marks do
+		count += 1
+	end
+	return count
+end
+
+-- Leaves something out of the paint again; `restore` puts its look back.
+local function unmark(placedId: number, restore: boolean)
+	local mark = marks[placedId]
+	if mark == nil then
+		return
+	end
+	marks[placedId] = nil
+	mark.box:Destroy()
+	if restore and mark.model.Parent ~= nil then
+		unpreview(mark.model)
+	end
+end
+
+local function clearMarks(restore: boolean)
+	for placedId in marks do
+		unmark(placedId, restore)
+	end
+end
+
+-- What to do now in the Paint tab.
+local function paintHintText(): string
+	local count = markCount()
+	local verb = if touchOnly() then "tap" else "click"
+	if not brushSet() then
+		return if count == 0
+			then `Pick a color or a material, then {verb} what to paint.`
+			else "Pick a color or a material for what you picked."
+	end
+	if count == 0 then
+		return `{brushName()}: now {verb} what to paint.`
+	end
+	return `{brushName()}: {verb} more, or press APPLY.`
+end
+
+local function showPaintHint()
+	status(paintHintText(), nil, true)
+end
+
+-- A tap or click on something you built while painting: pick it (it shows
+-- the brush's look at once, outlined in gold), or leave it out again.
+local function toggleMark(model: Model)
+	local placedId, itemId = model:GetAttribute("PlacedId"), model:GetAttribute("ItemId")
+	if type(placedId) ~= "number" or type(itemId) ~= "string" then
+		return
+	end
+	if marks[placedId] then
+		unmark(placedId, true)
+	else
+		local def = BuildCatalog.byId[itemId]
+		if def == nil or not def.paintable then
+			status(
+				if def then `The {string.lower(def.name)} can't be painted.` else REASON_TEXT.NotPaintable,
+				COLORS.bad
+			)
+			return
+		end
+		local box = Instance.new("SelectionBox")
+		box.Color3 = Theme.Colors.gold
+		box.LineThickness = 0.08
+		box.Adornee = model
+		box.Parent = Workspace
+		marks[placedId] = { model = model, itemId = itemId, box = box }
+		preview(model)
+	end
+	refreshActions()
+	showPaintHint()
+end
+
+-- The brush changed: everything picked shows it at once.
+local function afterBrush()
+	paintPalette.set(brush)
+	for _, mark in marks do
+		if mark.model.Parent ~= nil then
+			preview(mark.model)
+		end
+	end
+	refreshActions()
+	showPaintHint()
+end
+
+-- A chip: picks that color (or Original). Tapping the picked one again
+-- unpicks it, so that side of each item stays as it is.
+local function pickColor(id: string)
+	if pending ~= nil or mode ~= "Paint" then
+		return -- taps wait while the server answers (5.5)
+	end
+	brush = { color = if brush.color == id then BuildPaint.KEEP else id, finish = brush.finish }
+	afterBrush()
+end
+
+local function pickFinish(id: string)
+	if pending ~= nil or mode ~= "Paint" then
+		return
+	end
+	brush = { color = brush.color, finish = if brush.finish == id then BuildPaint.KEEP else id }
+	afterBrush()
+end
+
+-- APPLY: the server paints what you picked (Systems/Build checks it all
+-- again; paint is free).
+local function applyPaint()
+	if not brushSet() then
+		status(REASON_TEXT.NoBrush, COLORS.bad)
+		return
+	end
+	local ids: { number } = {}
+	for placedId, mark in marks do
+		if mark.model.Parent ~= nil then
+			table.insert(ids, placedId)
+		end
+	end
+	if #ids == 0 then
+		status(`{if touchOnly() then "Tap" else "Click"} what to paint first.`, COLORS.bad)
+		return
+	end
+	table.sort(ids)
+	send("paint", "", nil, "RequestPaint", ids, brush.color, brush.finish)
+end
+
+-- The server painted them: each kind of item remembers its new paint (the
+-- next one comes in it), the outlines go and the items flash. Returns how
+-- many were painted.
+local function paintApplied(): number
+	local ids: { number } = {}
+	for placedId, mark in marks do
+		if mark.model.Parent ~= nil then
+			table.insert(ids, placedId)
+		end
+	end
+	table.sort(ids) -- the newest of a kind is remembered
+	for index, placedId in ids do
+		local mark = marks[placedId]
+		rememberedPaint[mark.itemId] = BuildPaint.apply(paintOf(mark.model), brush)
+		if index <= PAINT_FLASHES then
+			BuildFx.flash(mark.model)
+		end
+	end
+	clearMarks(false) -- they show the new look already, as the server does now
+	return #ids
+end
+
+-- The layout as BuildPaint reads it, made once for a whole tab of cards.
+local function paintedItems(): { BuildPaint.PaintedItem }
+	local items: { BuildPaint.PaintedItem } = {}
+	local current = getView()
+	if current then
+		for _, placed in current.layout do
+			table.insert(items, placed)
+		end
+	end
+	return items
+end
+
+-- The paint a new `itemId` comes in (section 4, step 6): what you last
+-- painted its kind with, else the newest one's, else its own look.
+local function paintForNew(itemId: string, items: { BuildPaint.PaintedItem }): BuildPaint.Paint
+	local def = BuildCatalog.byId[itemId]
+	if def == nil or not def.paintable then
+		return { color = nil, finish = nil }
+	end
+	return BuildPaint.forNew(itemId, rememberedPaint, items)
+end
+
 -- UI ---------------------------------------------------------------------------
 
 local function selectItem(placedId: number?)
@@ -1082,6 +1347,9 @@ local function placeHint(): string
 end
 
 hintFor = function(): string?
+	if mode == "Paint" then
+		return paintHintText()
+	end
 	return if mode == "Place" or mode == "Move" then placeHint() else nil
 end
 
@@ -1160,6 +1428,9 @@ local function confirm()
 			placement.rotation
 		)
 	else
+		-- It comes in the paint you last used on its kind (D-030); the
+		-- server drops ids it doesn't know.
+		local paint = paintForNew(placement.itemId, paintedItems())
 		send(
 			"place",
 			placement.itemId,
@@ -1168,7 +1439,9 @@ local function confirm()
 			placement.itemId,
 			placement.x,
 			placement.z,
-			placement.rotation
+			placement.rotation,
+			paint.color,
+			paint.finish
 		)
 	end
 end
@@ -1281,8 +1554,8 @@ local function back()
 		end
 		selectItem(nil)
 		setMode("Browse")
-	elseif mode == "Land" then
-		setMode("Browse")
+	elseif mode == "Land" or mode == "Paint" then
+		setMode("Browse") -- from Paint, everything picked goes back to how it was
 	elseif mode == "Browse" then
 		setMode("Off")
 	end
@@ -1420,6 +1693,20 @@ refreshActions = function()
 				end,
 			},
 		})
+	elseif mode == "Paint" then
+		-- Nothing changes the world without APPLY (docs/05-UI.md section 1).
+		local count = markCount()
+		bar.set({
+			{ id = "back", text = "BACK", style = "plain", enabled = true, onPress = whenFree(back) },
+			{
+				id = "apply",
+				text = if count > 0 then `APPLY ({count})` else "APPLY",
+				style = "go",
+				enabled = count > 0 and brushSet(),
+				onPress = whenFree(applyPaint),
+				onBlocked = whenFree(applyPaint), -- says why
+			},
+		})
 	else -- browsing: DONE is top right
 		bar.set({})
 	end
@@ -1465,11 +1752,17 @@ local function refreshTabs()
 end
 
 -- What each card in the open tab says. Updates the cards in place (never
--- rebuilds them), so a tap is never lost.
+-- rebuilds them), so a tap is never lost. A dot shows the color a new one
+-- comes in (D-030).
 refreshCatalog = function()
+	if currentTab == PAINT_TAB then
+		return -- the palette, no cards
+	end
+	local items = paintedItems()
 	for _, def in BuildCatalog.items do
 		if def.category == currentTab then
 			drawer.update(def.id, cardFor(def), pickedId == def.id)
+			drawer.setDot(def.id, PaintLook.color(paintForNew(def.id, items).color))
 		end
 	end
 end
@@ -1508,9 +1801,37 @@ local function onCard(itemId: string)
 	end
 end
 
+-- The Paint tab (D-030): the palette shows where the cards were. Something
+-- selected starts picked (docs/09-BUILD-CATALOG.md section 4, step 5).
+local function startPaint()
+	local preselect = if mode == "Selected" then selectedId else nil
+	selectItem(nil)
+	if currentTab ~= PAINT_TAB then
+		itemTab = currentTab
+	end
+	currentTab = PAINT_TAB
+	refreshTabs()
+	setMode("Paint")
+	local model = if preselect then modelOf(preselect) else nil
+	if model then
+		toggleMark(model)
+	end
+end
+
 -- A tab: show its cards. Placing, moving or a selection ends first, so the
 -- drawer opens on the tab you tapped.
 local function onTab(category: string)
+	if category == PAINT_TAB then
+		if mode ~= "Paint" then
+			startPaint()
+		end
+		return
+	end
+	if mode == "Paint" then
+		currentTab = category -- leaving the Paint tab opens this one
+		setMode("Browse")
+		return
+	end
 	if mode == "Place" or mode == "Move" or mode == "Selected" then
 		selectItem(nil)
 		setMode("Browse")
@@ -1551,9 +1872,28 @@ setMode = function(newMode: Mode)
 	local wasBuilding = mode ~= "Off"
 	mode = newMode
 	local building = newMode ~= "Off"
-	-- Open while browsing; down to its tabs while you place, move or look at
-	-- something you built, so you can see the floor (5.3).
-	drawer.setState(if newMode == "Off" then "hidden" elseif newMode == "Browse" then "open" else "tabs")
+	-- The Paint tab shows its palette where the cards are. Leaving it puts
+	-- back the look of everything picked, and the item tab you came from.
+	if newMode == "Paint" and previous ~= "Paint" then
+		drawer.setContent("body")
+		paintPalette.set(brush)
+	elseif previous == "Paint" and newMode ~= "Paint" then
+		clearMarks(true)
+		drawer.setContent("cards")
+		if currentTab == PAINT_TAB then
+			currentTab = itemTab
+		end
+		refreshTabs()
+		buildItemButtons()
+	end
+	-- Open while browsing or painting; down to its tabs while you place,
+	-- move or look at something you built, so you can see the floor (5.3).
+	drawer.setState(
+		if newMode == "Off"
+			then "hidden"
+			elseif newMode == "Browse" or newMode == "Paint" then "open"
+			else "tabs"
+	)
 	topBar.Visible = building
 	if wasBuilding and not building then
 		BuildCamera.leave()
@@ -1573,7 +1913,7 @@ setMode = function(newMode: Mode)
 	if newMode ~= "Land" then
 		stopLandAsk()
 	end
-	if newMode == "Off" or newMode == "Browse" or newMode == "Land" then
+	if newMode == "Off" or newMode == "Browse" or newMode == "Land" or newMode == "Paint" then
 		pickedId = nil
 		hasAim = false
 	end
@@ -1671,6 +2011,14 @@ end
 
 -- Click or tap in the world (not on a button).
 local function pointAt(ray: Ray, isTap: boolean)
+	if mode == "Paint" then
+		-- Pick or unpick what to paint (D-030); the world only changes on APPLY.
+		local model = if pending == nil then itemUnder(ray) else nil
+		if model then
+			toggleMark(model)
+		end
+		return
+	end
 	if mode == "Place" or mode == "Move" then
 		if pending then
 			return -- the ghost waits for the server's answer (5.5)
@@ -1792,6 +2140,11 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown)
 		status(`{name} sold!`, COLORS.ok)
 		selectItem(nil)
 		setMode("Browse")
+	elseif waiting.kind == "paint" then
+		-- You stay in the Paint tab with the same brush, to paint more.
+		local painted = paintApplied()
+		status(if painted == 1 then "Painted!" else `{painted} things painted!`, COLORS.ok)
+		refreshActions()
 	end
 	-- The new model may land a moment after the answer.
 	task.delay(0.2, function()
@@ -1859,12 +2212,16 @@ local function buildGui()
 	gui.DisplayOrder = 2 -- over the HUD, under panels and toasts (docs/05-UI.md section 3)
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 
+	-- The catalog's tabs, then Paint (D-030).
+	local tabs = table.clone(BuildCatalog.categories)
+	table.insert(tabs, PAINT_TAB)
 	drawer = CatalogDrawer.mount({
 		gui = gui,
-		categories = BuildCatalog.categories,
+		categories = tabs,
 		onTab = onTab,
 		onCard = onCard,
 	})
+	paintPalette = PaintPalette.mount(drawer.body, { onColor = pickColor, onFinish = pickFinish })
 
 	bar = ActionBar.mount(gui, drawer.frame)
 
@@ -2020,6 +2377,20 @@ function BuildController.start()
 			sinceCatalog = 0
 			refreshCatalog() -- prices turn green as cash comes in
 			updateWarning() -- the server marks what guests can't reach after each change
+			if mode == "Paint" then
+				-- Something picked to paint was sold or rebuilt meanwhile.
+				local gone = false
+				for placedId, mark in marks do
+					if mark.model.Parent == nil then
+						unmark(placedId, false)
+						gone = true
+					end
+				end
+				if gone then
+					refreshActions()
+					showPaintHint()
+				end
+			end
 			local tile = landAsk
 			local current = getView()
 			if mode == "Land" and tile and current then

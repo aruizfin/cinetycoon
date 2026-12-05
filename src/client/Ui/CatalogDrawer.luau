@@ -7,7 +7,10 @@
 -- again.
 --
 -- It only draws. BuildController says which cards to show and what each
--- one says (Shared/Logic/CatalogCards), and gets the taps back.
+-- one says (Shared/Logic/CatalogCards), and gets the taps back. Under the
+-- tabs it shows either the cards or other content (the Paint tab's palette,
+-- Ui/PaintPalette) in `body`; with content it is a little taller on a phone,
+-- so two rows of 44 px chips fit.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,12 +24,14 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local DRAWER_HEIGHT = 0.3 -- share of the screen's height, open (section 5.3)
 local MIN_HEIGHT = 144 -- px: on a phone's 340 px of game, room for 44 px tabs and readable cards
+local CONTENT_MIN_HEIGHT = 168 -- px: the tab strip plus two rows of 44 px chips (the Paint tab)
 local MAX_HEIGHT = 240 -- px: a big monitor does not get huge cards
 local TABS_SHARE = 0.3 -- of the drawer's height: the tab strip...
 local TABS_MAX = 60 -- ...at most this, in px, and at least 44 px buttons plus INSET above and below
 local CARD_WIDTH = 0.9 -- a card's width, per pixel of its height
 local INSET = 6 -- px inside the drawer
 local DIM = 0.5 -- transparency of a card you can't place now (land, limit)
+local DOT = 0.2 -- the paint dot's size, per pixel of the card's height
 
 export type Item = {
 	id: string,
@@ -38,6 +43,9 @@ export type Item = {
 -- moving, something selected). "hidden": build mode is closed.
 export type State = "open" | "tabs" | "hidden"
 
+-- What shows under the tabs: the cards, or `body` (other content).
+export type Content = "cards" | "body"
+
 export type Options = {
 	gui: ScreenGui,
 	categories: { string },
@@ -48,10 +56,14 @@ export type Options = {
 export type Drawer = {
 	frame: Frame,
 	status: TextLabel, -- a one-line hint just above the drawer (BuildController's)
+	body: Frame, -- where the cards are, for other content (setContent "body")
 	setTab: (category: string) -> (),
 	setItems: (items: { Item }) -> (),
 	update: (id: string, card: CatalogCards.Card, picked: boolean) -> (),
+	-- A dot on a card in the colour a new one comes in (D-030), or none.
+	setDot: (id: string, color: Color3?) -> (),
 	setState: (state: State) -> (),
+	setContent: (content: Content) -> (),
 }
 
 type CardView = {
@@ -61,6 +73,7 @@ type CardView = {
 	price: TextLabel,
 	badge: TextLabel,
 	stroke: UIStroke,
+	dot: Frame,
 }
 
 local CatalogDrawer = {}
@@ -140,6 +153,18 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 	badge.ZIndex = 2
 	badge.Visible = false
 	Kit.corner(badge, UDim.new(0.3, 0))
+	-- The paint a new one comes in (D-030): a round dot, top right.
+	local dot = Instance.new("Frame")
+	dot.Name = "PaintDot"
+	dot.AnchorPoint = Vector2.new(1, 0)
+	dot.Position = UDim2.new(1, -5, 0, 5)
+	dot.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	dot.Size = UDim2.fromScale(DOT, DOT)
+	dot.ZIndex = 3
+	dot.Visible = false
+	dot.Parent = button
+	Kit.corner(dot, UDim.new(0.5, 0))
+	Kit.stroke(dot, Theme.Colors.text, 1.5)
 
 	button.Activated:Connect(function()
 		Kit.press(button)
@@ -153,6 +178,7 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 		price = price,
 		badge = badge,
 		stroke = stroke,
+		dot = dot,
 	}
 end
 
@@ -168,7 +194,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 	frame.Visible = false
 	Kit.corner(frame, UDim.new(0, 14))
 	local limits = Instance.new("UISizeConstraint")
-	limits.MinSize = Vector2.new(0, MIN_HEIGHT)
+	limits.MinSize = Vector2.new(0, MIN_HEIGHT) -- CONTENT_MIN_HEIGHT while `body` shows
 	limits.MaxSize = Vector2.new(math.huge, MAX_HEIGHT)
 	limits.Parent = frame
 
@@ -229,15 +255,34 @@ function CatalogDrawer.mount(options: Options): Drawer
 	cardsLayout.Padding = UDim.new(0, 8)
 	cardsLayout.Parent = cards
 
+	-- Other content (the Paint tab's palette) goes here, where the cards are.
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.BackgroundTransparency = 1
+	body.Visible = false
+	body.Parent = frame
+	Kit.padding(body, INSET)
+
 	local views: { [string]: CardView } = {}
 	local state: State = "hidden"
+	local content: Content = "cards"
 	local sliding = false
+
+	-- The cards or the body, while the drawer is open (or sliding).
+	local function showContent(on: boolean)
+		cards.Visible = on and content == "cards"
+		body.Visible = on and content == "body"
+	end
+
+	local function minHeight(): number
+		return if content == "body" then CONTENT_MIN_HEIGHT else MIN_HEIGHT
+	end
 
 	-- The drawer's height and its tab strip's, in px, from the screen's
 	-- height (the size constraint's rule, worked out here so a slide's goal
 	-- never waits for a layout pass).
 	local function heights(): (number, number)
-		local height = math.clamp(gui.AbsoluteSize.Y * DRAWER_HEIGHT, MIN_HEIGHT, MAX_HEIGHT)
+		local height = math.clamp(gui.AbsoluteSize.Y * DRAWER_HEIGHT, minHeight(), MAX_HEIGHT)
 		local strip = math.floor(math.clamp(height * TABS_SHARE, Theme.MIN_TAP + 2 * INSET, TABS_MAX))
 		return height, strip
 	end
@@ -255,9 +300,12 @@ function CatalogDrawer.mount(options: Options): Drawer
 
 	local function layout()
 		local _, strip = heights()
+		limits.MinSize = Vector2.new(0, minHeight())
 		tabs.Size = UDim2.new(1, 0, 0, strip)
 		cards.Position = UDim2.fromOffset(0, strip)
 		cards.Size = UDim2.new(1, 0, 1, -strip)
+		body.Position = UDim2.fromOffset(0, strip)
+		body.Size = UDim2.new(1, 0, 1, -strip)
 		if not sliding then
 			frame.Position = positionFor(state)
 		end
@@ -268,6 +316,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 	local drawer = {} :: Drawer
 	drawer.frame = frame
 	drawer.status = status
+	drawer.body = body
 
 	function drawer.setTab(category: string)
 		for name, tab in tabButtons do
@@ -317,6 +366,27 @@ function CatalogDrawer.mount(options: Options): Drawer
 		view.stroke.Enabled = picked
 	end
 
+	function drawer.setDot(id: string, color: Color3?)
+		local view = views[id]
+		if view == nil then
+			return
+		end
+		view.dot.Visible = color ~= nil
+		if color then
+			view.dot.BackgroundColor3 = color
+		end
+	end
+
+	-- Cards or other content under the tabs. Takes effect at once.
+	function drawer.setContent(wanted: Content)
+		if wanted == content then
+			return
+		end
+		content = wanted
+		layout()
+		showContent(state == "open")
+	end
+
 	function drawer.setState(wanted: State)
 		if wanted == state then
 			return
@@ -330,7 +400,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 			frame.Position = positionFor("hidden")
 			return
 		end
-		cards.Visible = true -- open, or until the slide down ends
+		showContent(true) -- open, or until the slide down ends
 		if was == "hidden" then
 			frame.Position = positionFor("hidden") -- slides up from below the screen (5.1)
 			frame.Visible = true
@@ -338,7 +408,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 		local goal = positionFor(wanted)
 		if GuiService.ReducedMotionEnabled then
 			frame.Position = goal
-			cards.Visible = wanted == "open"
+			showContent(wanted == "open")
 			return
 		end
 		sliding = true
@@ -349,7 +419,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 			end
 			sliding = false
 			-- Collapsed, the cards sit below the screen's safe area: hide them.
-			cards.Visible = state == "open"
+			showContent(state == "open")
 		end)
 	end
 
