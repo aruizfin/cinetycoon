@@ -68,14 +68,21 @@ slate below, striped clapper stick on top, orange hook at the tip).
 ## 5. Sounds
 
 Sound IDs go in `src/shared/Creatures/CiakCiakPellicano.luau` (`sounds`). Empty
-= silent, so the game works before they are picked.
+= silent. `tests/Sounds.spec.luau` checks every ID is well formed.
 
-| Moment | What it sounds like | Creator Store search | Field | Tag |
-| --- | --- | --- | --- | --- |
-| Arrival | 1 to 2 s brass fanfare ending in a proud goose honk | "fanfare short", "goose honk" | `arrival` | [MVP] |
-| Served | One sharp wooden clap, like a real clapperboard | "clapperboard", "wood clap", "slate clap" | `snap` | [MVP] |
-| Seated munching | Soft crunch | "popcorn crunch" | not wired yet | [Release] |
-| Walking | Wet flappy footsteps | "duck footsteps" | not wired yet | [Release] |
+| Moment | What it sounds like | Creator Store search | Field | Picked (2026-12-05) | Tag |
+| --- | --- | --- | --- | --- | --- |
+| Arrival | 1 to 2 s brass fanfare ending in a proud goose honk | "fanfare short", "goose honk" | `arrival` | `9113438365` "Bike Horn Squeeze 2 (SFX)", a few toy-horn honks, 1.5 s | [MVP] |
+| Served | One sharp wooden clap, like a real clapperboard | "clapperboard", "wood clap", "slate clap" | `snap` | `9120916820` "Wood Impacts 13 (SFX)", one wood-on-wood clunk, 0.9 s | [MVP] |
+| Seated munching | Soft crunch | "popcorn crunch" | not wired yet | | [Release] |
+| Walking | Wet flappy footsteps | "duck footsteps" | not wired yet | | [Release] |
+
+Both picks are from the Pro Sound Effects library in the Creator Store (a
+Roblox audio partner: free to use in any Roblox game), chosen by name and
+length, not by ear. The library has no goose and no film slate, so these are
+the closest: honks that read as "CIAK CIAK!" and a dry wooden clunk. Swap them
+after the Studio test if they sound wrong; a custom recorded clap is a
+[Release] upgrade.
 
 Use Roblox-uploaded or clearly free-to-use sounds, under 2 seconds, no music
 clips. The existing `Config.ServiceSounds.legendary` (coin burst, D-018) plays

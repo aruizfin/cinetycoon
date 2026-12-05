@@ -1,0 +1,47 @@
+--!strict
+-- Every sound the game plays is either empty (no sound) or a Roblox asset ID.
+-- A typo would only show in a game as "Failed to load sound", so check here.
+local fs = require("@lune/fs")
+local TestKit = require("./TestKit")
+local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
+
+local function isSoundId(value: string): boolean
+	return value == "" or string.match(value, "^rbxassetid://%d+$") ~= nil
+end
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("sound IDs", function()
+		it("accepts empty and rbxassetid://<number> only", function()
+			expect(isSoundId("")).toBe(true)
+			expect(isSoundId("rbxassetid://9113728625")).toBe(true)
+			expect(isSoundId("9113728625")).toBe(false)
+			expect(isSoundId("rbxassetid://")).toBe(false)
+			expect(isSoundId("rbxassetid://123 ")).toBe(false)
+		end)
+
+		it("Config.ServiceSounds has the 3 sale sounds, each well formed", function()
+			-- Config uses Roblox types (Color3), so read its text instead of requiring it.
+			local source = fs.readFile("src/shared/Config.luau")
+			local block = string.match(source, "local ServiceSounds: ServiceSounds = (%b{})")
+			assert(block, "ServiceSounds table not found in Config.luau")
+			local found: { [string]: boolean } = {}
+			for key, value in string.gmatch(block, '(%w+)%s*=%s*"([^"]*)"') do
+				assert(isSoundId(value), `ServiceSounds.{key} = "{value}" is not a sound ID`)
+				found[key] = true
+			end
+			expect(found.ticketSale).toBe(true)
+			expect(found.snackServe).toBe(true)
+			expect(found.legendary).toBe(true)
+		end)
+
+		it("the Pellicano's sounds are well formed", function()
+			for key, value in Pellicano.sounds :: { [string]: string } do
+				assert(isSoundId(value), `Pellicano sounds.{key} = "{value}" is not a sound ID`)
+			end
+			expect(isSoundId(Pellicano.sounds.arrival)).toBe(true)
+			expect(isSoundId(Pellicano.sounds.snap)).toBe(true)
+		end)
+	end)
+end

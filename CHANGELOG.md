@@ -10,6 +10,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ## [Unreleased]
 
 ### Added
+- Sounds for every sale (D-018): a cash register when you sell a ticket, a cork pop when you serve popcorn, and a fanfare on a Legendary sale. The Pellicano honks when it arrives and its beak claps on "CIAK!". All from the Creator Store's free partner libraries, easy to swap in one file.
 - Build mode (D-016, D-027): press **B** or the BUILD button to build your own cinema on the land you own. Place seats, rows of 4 seats, screens, walls, carpets and decor from a catalog; turn them with R; click something you built to move, turn or sell it (you get half back). A green or red preview says why a spot does not work. Everything is checked by the server and your cinema is saved. The controls are a simple placeholder until the build mode UI arrives.
 - Every new player starts with a starter cinema of 12 seats (3 rows of 4), a ticket booth, a snack bar and a screen. The ticket booth, snack bar and screens can be moved but not sold.
 - Up to 4 screens (D-022): the 2nd, 3rd and 4th cost $2,500, $12,000 and $40,000 and need 6, 10 and 14 land tiles. Each screen shows the film to 24 seats.

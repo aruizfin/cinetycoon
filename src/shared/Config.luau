@@ -40,8 +40,8 @@ export type LandParams = {
 }
 
 export type ServiceSounds = {
-	-- Sound asset IDs ("rbxassetid://123") picked by the team from the
-	-- Creator Store. Empty string = no sound yet (Decision D-018).
+	-- Sound asset IDs ("rbxassetid://123") from the Creator Store. Empty
+	-- string = no sound (Decision D-018). tests/Sounds.spec checks the format.
 	ticketSale: string,
 	snackServe: string,
 	legendary: string,
@@ -153,10 +153,13 @@ local Land: LandParams = {
 	costGrowth = 1.5,
 }
 
+-- From the Creator Store's partner libraries (Pro Sound Effects, APM Music),
+-- which are free to use in any Roblox game. Picked by name and length, not by
+-- ear: swap any that sound wrong in a playtest. Each plays at its counter.
 local ServiceSounds: ServiceSounds = {
-	ticketSale = "",
-	snackServe = "",
-	legendary = "",
+	ticketSale = "rbxassetid://9113728625", -- "Cash Register 1 (SFX)", Pro Sound Effects, 1.5 s
+	snackServe = "rbxassetid://9119669618", -- "Suction Pop 6 (SFX)", Pro Sound Effects, 0.5 s: a cork pop
+	legendary = "rbxassetid://1844584807", -- "Glamour Fanfare 4", APM Music, 4 s
 }
 
 local Config: Config = {
