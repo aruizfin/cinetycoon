@@ -39,7 +39,8 @@ local STORE_NAME = "PlayerData_v1" -- change only with a written migration plan
 local LOAD_ATTEMPTS = 5
 local SAVE_ATTEMPTS = 4
 local LOCK_STALE_SECONDS = Config.AUTOSAVE_INTERVAL_SECONDS * 3
-local SHUTDOWN_WAIT_SECONDS = 25
+local SHUTDOWN_WAIT_SECONDS = 25 -- Roblox gives BindToClose 30 seconds in total
+local STUDIO_SHUTDOWN_WAIT_SECONDS = 10 -- so Stop never hangs for long in Studio
 
 local PlayerData = {}
 
@@ -47,6 +48,7 @@ local store: DataStore? = nil
 local profiles: { [Player]: Profile } = {}
 local autosaving: { [Player]: boolean } = {} -- an autosave write is in flight
 local releasing: { [Player]: boolean } = {}
+local loadsInFlight = 0 -- players whose load (and lock claim) has not finished yet
 local loadedCallbacks: { (Player, Profile) -> () } = {}
 local releasedCallbacks: { (Player) -> () } = {}
 
@@ -157,7 +159,7 @@ local function save(userId: number, profile: Profile, release: boolean): boolean
 	return false
 end
 
-local function onPlayerAdded(player: Player)
+local function loadPlayer(player: Player)
 	local profile, problem = claimAndLoad(player.UserId)
 
 	if profile == nil then
@@ -178,6 +180,16 @@ local function onPlayerAdded(player: Player)
 	for _, callback in loadedCallbacks do
 		task.spawn(callback, player, profile)
 	end
+end
+
+local function onPlayerAdded(player: Player)
+	-- Counted so a shutdown waits for loads too: a load that finishes after
+	-- the server closed would leave its lock behind for minutes.
+	loadsInFlight += 1
+	xpcall(loadPlayer, function(err)
+		warn(`[PlayerData] load error for {player.UserId}: {err}\n{debug.traceback()}`)
+	end, player)
+	loadsInFlight -= 1
 end
 
 local function releasePlayer(player: Player)
@@ -233,18 +245,21 @@ local function autosaveLoop()
 end
 
 local function onShutdown()
-	local pending = 0
 	for player in profiles do
-		pending += 1
-		task.spawn(function()
-			releasePlayer(player)
-			pending -= 1
-		end)
+		-- Returns at once if PlayerRemoving already started this release.
+		task.spawn(releasePlayer, player)
 	end
-	local limit = if RunService:IsStudio() then 5 else SHUTDOWN_WAIT_SECONDS
+	-- Wait for EVERY save to land, including releases that PlayerRemoving
+	-- started before we got here: a profile leaves `profiles` only after its
+	-- final save. Returning early lets the server close mid-save, which loses
+	-- progress and leaves the lock, so the player's next server kicks them.
+	local limit = if RunService:IsStudio() then STUDIO_SHUTDOWN_WAIT_SECONDS else SHUTDOWN_WAIT_SECONDS
 	local started = os.clock()
-	while pending > 0 and os.clock() - started < limit do
+	while (next(profiles) ~= nil or loadsInFlight > 0) and os.clock() - started < limit do
 		task.wait(0.1)
+	end
+	if next(profiles) ~= nil or loadsInFlight > 0 then
+		warn("[PlayerData] shutdown timed out with saves still running")
 	end
 end
 
