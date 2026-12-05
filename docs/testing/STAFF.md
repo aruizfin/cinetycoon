@@ -155,10 +155,16 @@ Notes from the re-check:
   it ignores the guests who are standing there. It only happens in a busy
   cinema. Idea: rank a seat as "a guest waits here" only when that guest is
   drawn.
+  *Follow-up: fixed in `8779a30`: a waiting guest who is not drawn counts
+  as holding a ticket (`Showtimes.nextToClean`'s new `seen`, from
+  `GuestNpcs.isDrawn`). Re-check R3 below.*
 - **The legs start a beat late.** The body moves 0.03 to 1.9 studs (0.7 on
   average) before the walk shows, so each hop starts with a short slide.
   That is the 0.05 s measure plus the 0.15 s fade-in; a shorter fade-in
   when starting would hide it.
+  *Follow-up: fixed in `8779a30`: a walk starts on the first frame the
+  worker moves faster than 3 studs a second and fades in over 0.05 s;
+  stopping is unchanged. Re-check R4 below.*
 
 Score after the re-check: still **7/10**, now close to 8. Two of the three
 things that would make it an 8 are in: the nearest-seat route, and a
@@ -170,3 +176,10 @@ wiping animation instead of the point.
 Andres's save: the cashier at level 1 (the snack worker and cleaner not
 hired), $6,757, same layout (the booth moved back to where it was). DEV
 place saved as version 28, not published.
+
+## Re-checks after `8779a30`
+
+| Check | How | Expect | Result |
+| --- | --- | --- | --- |
+| R3 | Fill the cinema past 20 guests (`/guests 25` near a film's end, then `/skip`) with the cleaner hired, and watch a clean-up | The cleaner goes first to seats where a guest can be seen standing, never past them to a seat with nobody by it | |
+| R4 | Watch the cleaner set off from a seat (or read the walk weight on the client) | The legs move from the first step: under 0.3 studs of slide at the start of a walk, and still no glide at the end or flicker mid-walk | |
