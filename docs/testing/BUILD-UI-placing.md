@@ -133,18 +133,42 @@ re-checks (/mnt/project-files/build-ui/RECHECK-c976a98.md).
 
 | Check | How | Expect | Result |
 | --- | --- | --- | --- |
-| R5 | Place a seat on free floor. Click it, MOVE, put it one square over, PLACE. With it still selected, press R | Each time the server says yes: a gold square spreads out on the floor from under the seat and fades (about half a second), and the seat flashes white with a gold edge for about a third of a second. Nothing stays behind (Workspace > BuildFx is empty), no errors in Output | |
-| R6 | Optional, only if Andres says buying a tile on his save is fine: buy a tile from build mode (C5) | The new tile flashes gold for about 0.7 s as the grid grows onto it | |
-| R7 | C3 again: click a land price tag while browsing; then pick Seat and, with its ghost out, click a tag | Both times the tile turns gold and "Buy this land for $X?" shows with CANCEL and BUY $X; with the ghost out, the ghost goes and nothing is placed. CANCEL closes it | |
+| R5 | Place a seat on free floor. Click it, MOVE, put it one square over, PLACE. With it still selected, press R | Each time the server says yes: a gold square spreads out on the floor from under the seat and fades (about half a second), and the seat flashes white with a gold edge for about a third of a second. Nothing stays behind (Workspace > BuildFx is empty), no errors in Output | **Pass** (2026-12-05, on `feature/build-ui` @ `02fba95`). All three times (placed, moved one square, turned with R): a gold square (the seat's 4 x 4 footprint) appeared under the seat in the same frame as the answer and spread to 8 x 8 as it faded, gone after 0.43 to 0.45 s, and a white-and-gold Highlight on the seat, gone after 0.33 to 0.35 s. Workspace > BuildFx was empty afterwards, and Output had no errors. Screenshot `recheck-r5-pop-after-move.jpg` (the gold square round the moved seat) |
+| R6 | Optional, only if Andres says buying a tile on his save is fine: buy a tile from build mode (C5) | The new tile flashes gold for about 0.7 s as the grid grows onto it | Not run: it buys land for real on Andres's save |
+| R7 | C3 again: click a land price tag while browsing; then pick Seat and, with its ghost out, click a tag | Both times the tile turns gold and "Buy this land for $X?" shows with CANCEL and BUY $X; with the ghost out, the ghost goes and nothing is placed. CANCEL closes it | **Pass** (same build). The tags' BillboardGuis are now Active, and the tag's own button took the click both times (hover and press logged, the click marked as handled, so it no longer reaches the floor). Browsing: tile (1, 1) turned gold, "Buy this land for $1,688?", CANCEL and BUY $1,688. With a Seat ghost out: the same question, the ghost went, nothing placed (layout unchanged). CANCEL closed it both times; nothing bought (still 7 tiles). Screenshot `recheck-r7-tag-with-ghost-out.jpg` |
 
 ## Re-checks after `da3f769`
 
-Code: `feature/build-ui` @ `da3f769` (/mnt/project-files/build-ui/RECHECK-da3f769.md).
+Code: `feature/build-ui` @ `da3f769` (`02fba95` plus far tags hidden and the
+ghost going back to where the mouse rested), run right after the round above
+(/mnt/project-files/build-ui/RECHECK-da3f769.md). All 62 scripts
+byte-for-byte match.
 
 | Check | How | Expect | Result |
 | --- | --- | --- | --- |
-| R8 | With the chat open: zoom all the way out from the street view, then turn with E three times, then zoom back in | No two tags overlap, and no tag reaches above the `<` `>` DONE row or sits on the chat window; the hidden ones come back as you zoom in. Click the floor of a tile whose tag is hidden: "Buy this land for $X?" (CANCEL) | |
-| R9 | Seat: rest the mouse on a floor spot for a moment, then move it straight to ROTATE and click; rest on another spot, move straight to PLACE and click. Then rest, and move slowly to CANCEL taking more than 2 s | The ghost jumps back to where the mouse rested as the pointer reaches the bar: ROTATE turns it there, and PLACE puts the seat there. After the slow move it stays at the bar's edge (as before) | |
+| R8 | With the chat open: zoom all the way out from the street view, then turn with E three times, then zoom back in | No two tags overlap, and no tag reaches above the `<` `>` DONE row or sits on the chat window; the hidden ones come back as you zoom in. Click the floor of a tile whose tag is hidden: "Buy this land for $X?" (CANCEL, don't BUY) | **Pass**, see the note below. I measured every tag's box on screen in each view: from the street view zoomed all the way out 2 of the 7 tags showed (the far ones would reach above the top row, one would sit on the chat's corner), after each E turn 1, 4 and 4 showed, and never did two shown tags overlap, reach above the top row (y 137 on screen) or touch the chat window. Zooming in from the third turn brought back the tag that had been hidden behind its neighbour (5 shown). Clicking the floor of tile (4, 2), whose tag was hidden: "Buy this land for $1,688?"; CANCEL. Screenshot `recheck-r8-far-tags-hidden.jpg` (tags drawn without always-on-top for the capture only) |
+| R9 | Seat: rest the mouse on a floor spot for a moment, then move it straight to ROTATE and click; rest on another spot, move straight to PLACE and click. Then rest, and move slowly to CANCEL taking more than 2 s | The ghost jumps back to where the mouse rested as the pointer reaches the bar: ROTATE turns it there, and PLACE puts the seat there. After the slow move it stays at the bar's edge (as before) | **Pass**. The ghost still follows the pointer across the floor to the bar (as the design says), then, in the next frame after the pointer reached ROTATE, jumped back to where the mouse had rested, and ROTATE turned it there. Resting on another spot and going straight to PLACE put the seat exactly on the rested spot. After a slow move (over 2 s, never pausing), the ghost stayed at the bar's edge. Also R7 again on this build (BuildLand changed): with a Seat ghost out, a tag opened its question and the ghost went |
+
+Notes from these rounds, not bugs:
+
+- On the way from ROTATE down to PLACE the pointer crosses the 8 px gap
+  between the buttons, and for that one frame the ghost jumps to the bar's
+  edge, then back. It flickers once; nothing else.
+- Tags that land behind the open catalog drawer at the bottom still count as
+  shown (zoomed in from the third turn, three tags sat under the drawer, seen
+  faintly through it). They can't be clicked there (the drawer takes the
+  click); their tiles' floor still asks. Screenshot
+  `recheck-r8-tags-behind-drawer.jpg`. Hiding tags whose box reaches the
+  drawer's top edge, as for the top row, would tidy it.
+- From the street view zoomed all the way out, with the chat open, only 2 of
+  the 7 tags show; the gold dashed outlines still mark every tile for sale.
+- The grid lines now sit 0.05 studs over the floor; in captures at full
+  zoom-out they looked steady (a live glance while zooming is the real test).
+
+Both rounds left Andres's save as it was: 19 layout items (the test seats and
+walls sold), 7 land tiles (nothing bought), cash set back each time ($7,939,
+then $7,960). DEV place saved as version 40 after `02fba95` and 41 after
+`da3f769`, not published.
 
 ## Scores
 

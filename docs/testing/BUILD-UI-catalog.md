@@ -98,10 +98,10 @@ Notes, not bugs:
 
 | # | Do | Expect | Result |
 | --- | --- | --- | --- |
-| R1 | In build mode, tap a dimmed card (Ticket Booth) so a note shows at the top | The note sits just under the top bar: <, > and DONE stay fully visible while it shows | |
-| R2 | Counters tab (Ticket Booth and Snack Bar at "1/1"), then Screens (the 3rd screen's "📍 10 tiles", or any card with a ribbon) | The whole emoji shows under the ribbon (a little smaller than on the other cards); nothing overlaps the name or the price | |
-| R3 | Phone emulator, iPhone SE (needs Andres): open build mode | The tab buttons are at least 44 px tall and the cards still readable | |
-| R4 | Click Seat and wait 10 s without moving the mouse; then place a seat; then right click | The hint "Point where it goes and click. R turns it." stays the whole 10 s; "Seat placed!" shows, and 3 s later the hint is back; after the right click it goes | |
+| R1 | In build mode, tap a dimmed card (Ticket Booth) so a note shows at the top | The note sits just under the top bar: <, > and DONE stay fully visible while it shows | **Pass** (2026-12-05, on `feature/build-ui` @ `02fba95`, which holds `c976a98`). In build mode the notes now start at y 86, below the top bar's buttons (which end at y 79): "Your cinema has its ticket booth. Tap it to move it." showed with `<`, `>` and DONE fully visible. The warning that stays sits there too: with the Doorway walled off, "⚠ Guests can't reach 12 seats. Click to show them." ran from y 86 to 124, clear of the `<` button. Screenshots `recheck-r1-note-under-top-bar.jpg`, `recheck-r1-warning-under-top-bar.jpg` |
+| R2 | Counters tab (Ticket Booth and Snack Bar at "1/1"), then Screens (the 3rd screen's "📍 10 tiles", or any card with a ribbon) | The whole emoji shows under the ribbon (a little smaller than on the other cards); nothing overlaps the name or the price | **Pass** (same build, checked on the Counters cards). The "1/1" ribbon runs from y 441 to 460, the 🎟 and 🍿 from 462 to 489 (whole, smaller than on cards without a ribbon), the name from 490 and the price from 511: nothing overlaps (same screenshot as R1) |
+| R3 | Phone emulator, iPhone SE (needs Andres): open build mode | The tab buttons are at least 44 px tall and the cards still readable | Not run: Andres's step |
+| R4 | Click Seat and wait 10 s without moving the mouse; then place a seat; then right click | The hint "Point where it goes and click. R turns it." stays the whole 10 s; "Seat placed!" shows, and 3 s later the hint is back; after the right click it goes | **Pass** (same build). The hint stayed for the whole wait (18.8 s in all before I placed), "Seat placed!" showed, the hint came back 3.0 s later, and the right click took it away |
 
 ## Score: 6/10
 
