@@ -54,6 +54,7 @@ src/
 │       ├── PayoutText.luau       the "+$75 (x15)" text after a sale
 │       ├── Format.luau           cash as the HUD shows it ("12,450", "124.5K")
 │       ├── UpgradeRows.luau      what the Upgrades panel shows, in what order
+│       ├── Tutorial.luau         the new-player guide's steps and hints
 │       ├── Slots.luau            first free plot or seat
 │       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
 │       ├── BuildGrid.luau        build mode rules: what fits where, lines, seats, limits
@@ -82,7 +83,8 @@ src/
 │       ├── Cleaning.luau         trash on seats and hold-E cleaning
 │       ├── Staff.luau            hired staff: cashier, snack worker, cleaner
 │       ├── GuestNpcs.luau        draws guests as avatars walking the lines
-│       └── DevCommands.luau      /cash /setcash /guests /legendary /skip /staff /resetdata
+│       ├── Onboarding.luau       starts the new-player guide (TutorialRun attribute)
+│       └── DevCommands.luau      /cash /setcash /guests /legendary /skip /staff /tutorial /resetdata
 └── client/                 -> ReplicatedStorage > Client
     ├── Main.client.luau       boots client controllers (RunContext = Client)
     ├── SoundBank.luau         every sale and creature sound, loaded once
@@ -100,7 +102,8 @@ src/
         ├── ShowController.luau          screen countdowns, NOW SHOWING, the SOLD OUT sign
         ├── BuildController.luau         placeholder build mode controls (until the UI PR)
         ├── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
-        └── StaffAnimationController.luau  staff walk and idle, from how fast they move on screen
+        ├── StaffAnimationController.luau  staff walk and idle, from how fast they move on screen
+        └── TutorialController.luau      the new-player guide: hint card, hand and floor line
 tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real
                             save code against a fake DataStore: loads, leaves, server hops, shutdown)
 ```

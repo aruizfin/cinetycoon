@@ -71,6 +71,9 @@ Theme.Icons = table.freeze({
 	close = "✕",
 	cash = "$",
 	plus = "+",
+	-- The new-player guide's pointers (TutorialController, HudController.point).
+	pointDown = "👇",
+	pointLeft = "👈",
 	-- Upgrade rows, by Config.Upgrades id.
 	TicketBooth = "🎟",
 	PopcornMachine = "🍿",
@@ -104,6 +107,8 @@ Theme.Tweens = table.freeze({
 	flash = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 	banner = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 	shimmer = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
+	-- A pointer bobbing back and forth for as long as it shows.
+	bob = TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 })
 
 Theme.SHAKE_PIXELS = 3

@@ -9,10 +9,12 @@
 --     Roblox's chat window is open, the rail starts below it.
 --
 -- Toasts and the Legendary banner: ToastController. "N waiting" over your
--- counters: CounterBubbleController. The HUD only reads replicated values
+-- counters: CounterBubbleController. The new-player guide points at rail
+-- buttons through HudController.point. The HUD only reads replicated values
 -- (leaderstats.Cash, Upgrade_<id> attributes) and sends requests; the server
 -- decides everything, and the UI never computes money.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -41,6 +43,10 @@ local player = Players.LocalPlayer
 local HudController = {}
 
 local cashPill: Frame? = nil
+local railButtons: { [string]: Kit.IconButton } = {} -- by caption: "Build", "Upgrades", "Shop"
+local affordable = false -- something in the Upgrades panel costs no more than your cash
+local pointer: TextLabel? = nil
+local pointedAt: string? = nil
 
 -- "Can't afford": the pill shakes and flashes red (docs/05-UI.md 4.1).
 function HudController.shakeCash()
@@ -48,6 +54,44 @@ function HudController.shakeCash()
 	if pill then
 		Kit.shake(pill)
 		Kit.flash(pill, Theme.Colors.stop)
+	end
+end
+
+-- Whether you can afford anything in the Upgrades panel (its red dot).
+function HudController.canAffordUpgrade(): boolean
+	return affordable
+end
+
+-- A hand bobbing next to a rail button ("Build", "Upgrades"); nil takes it
+-- away. The new-player guide (TutorialController) uses it.
+function HudController.point(name: string?)
+	local target = if name then railButtons[name] else nil
+	local wanted = if target then name else nil -- before the rail exists, the next call tries again
+	if wanted == pointedAt then
+		return
+	end
+	pointedAt = wanted
+	local old = pointer
+	if old then
+		Kit.forget(old)
+		old:Destroy()
+		pointer = nil
+	end
+	if target == nil then
+		return
+	end
+	local hand = Kit.label(target.button, {
+		name = "Pointer",
+		text = Theme.Icons.pointLeft,
+		size = UDim2.fromScale(0.7, 0.7),
+		position = UDim2.new(1, 8, 0.5, 0),
+		anchor = Vector2.new(0, 0.5),
+		maxText = 48,
+	})
+	hand.ZIndex = 3
+	pointer = hand
+	if not GuiService.ReducedMotionEnabled then
+		Kit.tween(hand, "bob", Theme.Tweens.bob, { Position = UDim2.new(1, 20, 0.5, 0) })
 	end
 end
 
@@ -189,6 +233,9 @@ local function buildRail(gui: ScreenGui): Rail
 		shop = Kit.iconButton(rail, Theme.Icons.shop, "Shop", 3),
 	}
 	buttons.shop.setEnabled(false)
+	railButtons.Build = buttons.build
+	railButtons.Upgrades = buttons.upgrades
+	railButtons.Shop = buttons.shop
 	return buttons
 end
 
@@ -209,7 +256,10 @@ function HudController.start()
 		gui = gui,
 		toast = ToastController.show,
 		onTooExpensive = HudController.shakeCash,
-		onAffordable = rail.upgrades.setBadge,
+		onAffordable = function(any: boolean)
+			affordable = any
+			rail.upgrades.setBadge(any)
+		end,
 	})
 
 	rail.build.button.Activated:Connect(function()
