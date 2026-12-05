@@ -65,7 +65,8 @@ src/
         ├── PlotPromptController.luau    hides counter and land prompts on other plots
         ├── AnnouncementController.luau  Legendary arrival banner + chat line
         └── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
-tests/                      unit tests, run with `lune run tests/run`
+tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real
+                            save code against a fake DataStore: loads, leaves, server hops, shutdown)
 ```
 
 ## The rules of this codebase

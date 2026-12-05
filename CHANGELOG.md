@@ -34,6 +34,10 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Studio process rewritten for 2 generalists: task ownership, one code seat at a time, review by the other person (D-009).
 - Game Vision v0.2: creatures are the guests ("cinema for monsters"), decision D-007.
 
+### Fixed
+- Progress could be lost when a server shut down while a player's last save was still running, and that player's next server then refused to load them for a few minutes. The server now waits for every save (and every save still loading) before it closes.
+
+
 ## [0.0.1] - 2026-12-05
 
 ### Added
