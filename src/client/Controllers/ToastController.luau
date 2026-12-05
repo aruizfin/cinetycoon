@@ -10,6 +10,9 @@
 --   * Banner: a Legendary guest in YOUR line. It slides down with a bounce,
 --     a shine sweeps across, it stays 4 s; a second one waits its turn.
 --   * Legendary and rarity messages also go in the chat, in gold.
+--   * Sticky toasts stay until taken back (stick / unstick): build mode's
+--     warnings that stay (section 5.7). They sit above the passing toasts,
+--     and a tap on one calls back.
 --
 -- Server messages arrive on the "Announce" remote as (text, kind?); kind
 -- defaults to "info". Client code calls ToastController.show(text, kind).
@@ -52,8 +55,16 @@ type Toast = {
 	leaving: boolean,
 }
 
+type Sticky = {
+	button: TextButton,
+	label: TextLabel,
+	onTap: (() -> ())?,
+}
+
 local stack: Frame? = nil
 local toasts: { Toast } = {} -- oldest first
+local stickies: { [string]: Sticky } = {}
+local topOffset = 0 -- px the toasts sit lower (build mode: under its top bar)
 local nextOrder = 0
 local textSize = 16
 
@@ -95,7 +106,7 @@ local function ensureStack(): Frame
 	list.Name = "Stack"
 	list.BackgroundTransparency = 1
 	list.AnchorPoint = Vector2.new(0.5, 0)
-	list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING)
+	list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING + topOffset)
 	list.Size = UDim2.fromScale(0.56, 0.5)
 	list.Parent = gui
 	local layout = Instance.new("UIListLayout")
@@ -107,6 +118,9 @@ local function ensureStack(): Frame
 		textSize = Theme.textSize(height, 0.05, 14, 24)
 		for _, toast in toasts do
 			toast.label.TextSize = textSize
+		end
+		for _, sticky in stickies do
+			sticky.label.TextSize = textSize
 		end
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -208,6 +222,85 @@ function ToastController.show(text: string, kind: string?)
 	}
 	table.insert(toasts, toast)
 	schedule(toast)
+end
+
+-- Moves the toasts `pixels` lower, or back up with 0. Build mode puts them
+-- under its top bar, so a toast never covers the turn buttons or DONE (the
+-- catalog test found one over the < button).
+function ToastController.setTopOffset(pixels: number)
+	topOffset = pixels
+	local list = stack
+	if list then
+		list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING + topOffset)
+	end
+end
+
+-- STICKY TOASTS (section 5.7) ---------------------------------------------------------
+
+-- Shows a toast that stays until `unstick(id)`, above the passing toasts,
+-- such as "Guests can't reach 4 seats. Tap to show them." `kind` as in
+-- show (default "warning"); a tap on it calls `onTap`. The same id again
+-- changes its text, colour and callback.
+function ToastController.stick(id: string, text: string, kind: string?, onTap: (() -> ())?)
+	local list = ensureStack()
+	local k = if kind and Theme.TOAST_SECONDS[kind] then kind else "warning"
+	local existing = stickies[id]
+	if existing then
+		existing.label.Text = text
+		existing.button.BackgroundColor3 = background(k)
+		existing.onTap = onTap
+		return
+	end
+	local button = Instance.new("TextButton")
+	button.Name = `Sticky_{id}`
+	button.LayoutOrder = -1 -- above the passing toasts (theirs count up from 1)
+	button.Size = UDim2.fromScale(1, 0)
+	button.AutomaticSize = Enum.AutomaticSize.Y
+	button.BackgroundColor3 = background(k)
+	button.BackgroundTransparency = 0.06
+	button.AutoButtonColor = false
+	button.Text = ""
+	Kit.corner(button, UDim.new(0, 10))
+	Kit.stroke(button, Theme.Colors.text, 2)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 7)
+	padding.PaddingBottom = UDim.new(0, 7)
+	padding.PaddingLeft = UDim.new(0, 12)
+	padding.PaddingRight = UDim.new(0, 12)
+	padding.Parent = button
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 0)
+	label.AutomaticSize = Enum.AutomaticSize.Y
+	label.Font = Theme.FONT
+	label.TextSize = textSize
+	label.TextWrapped = true
+	label.TextColor3 = Theme.Colors.text
+	label.Text = text
+	label.Parent = button
+	local sticky: Sticky = { button = button, label = label, onTap = onTap }
+	button.Activated:Connect(function()
+		Kit.press(button)
+		local tap = sticky.onTap
+		if tap then
+			tap()
+		end
+	end)
+	button.Parent = list
+	stickies[id] = sticky
+	Kit.pop(button, 1.05)
+end
+
+-- Takes a sticky toast away (nothing if it is not showing).
+function ToastController.unstick(id: string)
+	local sticky = stickies[id]
+	if sticky == nil then
+		return
+	end
+	stickies[id] = nil
+	Kit.forget(sticky.button)
+	sticky.button:Destroy()
 end
 
 -- LEGENDARY BANNER ------------------------------------------------------------------

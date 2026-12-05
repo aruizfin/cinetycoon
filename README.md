@@ -58,6 +58,8 @@ src/
 │       ├── Slots.luau            first free plot or seat
 │       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
 │       ├── BuildGrid.luau        build mode rules: what fits where, lines, seats, limits
+│       ├── BuildView.luau        build mode's maths: camera, grabbing and dragging the ghost, the land grid
+│       ├── CatalogCards.luau     what each build catalog card says: price, badge, why not
 │       ├── GuestPath.luau        how guests find their way around what players build
 │       ├── Showtimes.luau        shows, seats, tickets and trash for each screen (D-028)
 │       ├── StaffWork.luau        how fast hired staff work (D-022)
@@ -92,15 +94,20 @@ src/
     │   ├── Theme.luau            colours, fonts, sizes, icons, animation timings
     │   ├── Kit.luau              buttons, rail buttons, panels; press, pop, shake, flash
     │   ├── Panels.luau           one panel open at a time
-    │   └── UpgradesPanel.luau    the Upgrades panel: counters and staff
+    │   ├── UpgradesPanel.luau    the Upgrades panel: counters and staff
+    │   ├── CatalogDrawer.luau    build mode's catalog: tabs and a row of cards
+    │   └── ActionBar.luau        build mode's buttons: PLACE, MOVE, ROTATE, SELL, CANCEL
     └── Controllers/
         ├── HudController.luau           cash pill, left rail (Build, Upgrades, Shop)
-        ├── ToastController.luau         toasts + the Legendary banner and chat line
+        ├── ToastController.luau         toasts, sticky warnings, the Legendary banner and chat line
         ├── CounterBubbleController.luau "3 waiting" over your counters
         ├── PlotPromptController.luau    hides counter and land prompts on other plots
         ├── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
         ├── ShowController.luau          screen countdowns, NOW SHOWING, the SOLD OUT sign
-        ├── BuildController.luau         placeholder build mode controls (until the UI PR)
+        ├── BuildController.luau         build mode: catalog, ghost, action bar, requests to the server
+        ├── BuildCamera.luau             the build camera: fly in, pan, zoom, turn; character and prompts off
+        ├── BuildLand.luau               build mode's land: the grid, price tags on land for sale
+        ├── BuildFx.luau                 build mode's pop when an item lands or land is bought
         ├── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
         ├── StaffAnimationController.luau  staff walk and idle, from how fast they move on screen
         └── TutorialController.luau      the new-player guide: hint card, hand and floor line
