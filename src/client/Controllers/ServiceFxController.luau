@@ -19,6 +19,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local PayoutText = require(Shared:WaitForChild("Logic"):WaitForChild("PayoutText"))
+local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
 local MAX_FX_DISTANCE = 150 -- skip effects on cinemas too far away to see
 local HAND_OVER_ANIMATION = "rbxassetid://507770453" -- Roblox's built-in "point" emote, until our own [Release]
@@ -183,20 +184,15 @@ local function burst(origin: Vector3, count: number, colors: { Color3 }, size: n
 	end
 end
 
-local function playSound(soundId: string, parent: Instance)
-	if soundId == "" then
-		return -- no sound picked yet (Config.ServiceSounds)
-	end
-	local sound = Instance.new("Sound")
-	sound.SoundId = soundId
-	sound.Parent = parent
-	sound.Ended:Connect(function()
-		sound:Destroy()
-	end)
-	sound:Play()
-	task.delay(10, function()
-		sound:Destroy() -- in case Ended never fires (asset failed to load)
-	end)
+-- The Legendary fanfare peaks about 3.7 times louder than the cash register
+-- at the same volume (PR #13 Studio test), so it plays at half the default.
+local LEGENDARY_VOLUME = 0.25
+
+-- Each sound comes from its counter and fades with distance (Roblox's
+-- default: full volume within 10 studs). SoundBank keeps every sale sound
+-- loaded, so it starts the moment the sale shows.
+local function playSound(soundId: string, parent: Instance, options: SoundBank.Options?)
+	SoundBank.play(soundId, parent, options)
 end
 
 local function playHandOver()
@@ -254,7 +250,7 @@ local function onServiceFx(event: FxEvent)
 	floatText(counter, PayoutText.format(event.amount, event.multiplier), if isLegendary then GOLD else GREEN)
 	if isLegendary then
 		burst(top, 24, { GOLD, Color3.fromRGB(255, 230, 120) }, 0.5)
-		playSound(Config.ServiceSounds.legendary, counter)
+		playSound(Config.ServiceSounds.legendary, counter, { volume = LEGENDARY_VOLUME })
 	end
 	if event.actorUserId == player.UserId then
 		playHandOver()
@@ -286,6 +282,11 @@ end
 function ServiceFxController.init() end
 
 function ServiceFxController.start()
+	task.spawn(SoundBank.preload, {
+		Config.ServiceSounds.ticketSale,
+		Config.ServiceSounds.snackServe,
+		Config.ServiceSounds.legendary,
+	})
 	player.CharacterAdded:Connect(function()
 		handOverTrack = nil -- the new character has a new Animator
 	end)

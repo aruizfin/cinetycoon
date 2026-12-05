@@ -157,9 +157,9 @@ local Land: LandParams = {
 -- which are free to use in any Roblox game. Picked by name and length, not by
 -- ear: swap any that sound wrong in a playtest. Each plays at its counter.
 local ServiceSounds: ServiceSounds = {
-	ticketSale = "rbxassetid://9113728625", -- "Cash Register 1 (SFX)", Pro Sound Effects, 1.5 s
-	snackServe = "rbxassetid://9119669618", -- "Suction Pop 6 (SFX)", Pro Sound Effects, 0.5 s: a cork pop
-	legendary = "rbxassetid://1844584807", -- "Glamour Fanfare 4", APM Music, 4 s
+	ticketSale = "rbxassetid://9113728625", -- "Cash Register 1 (SFX)", Pro Sound Effects, 1.1 s
+	snackServe = "rbxassetid://9119669618", -- "Suction Pop 6 (SFX)", Pro Sound Effects, 0.3 s: a cork pop
+	legendary = "rbxassetid://1844584807", -- "Glamour Fanfare 4", APM Music, 3.7 s (played quieter: ServiceFxController)
 }
 
 local Config: Config = {

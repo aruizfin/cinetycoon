@@ -30,9 +30,14 @@
    first line spot is 2 studs from the counter, which fits people, but the
    Pellicano's beak sticks out about 5 studs in front of its body. A
    per-species line gap, or standing it back by its beak length, would fix it.
+   **Follow-up:** fixed in `f300779` (merged into #13 as `3aa563d`) and checked
+   on `249c8fb` (PR #13's head): the beak tip now stops 1.97 studs short of the
+   booth. See [PR-013](PR-013-service-sounds.md).
 2. **The popcorn bucket hides when it sits.** The bucket is red like the
    seats and ends up low beside the cushion, so it's hard to spot. A
    different bucket colour, or holding it higher, would read better.
+   **Follow-up:** fixed in `f300779` and checked on `249c8fb`: buckets are now
+   white with two red bands and stand out on the red seats.
 
 ## Score: 6/10
 
