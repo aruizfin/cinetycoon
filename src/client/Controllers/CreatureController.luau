@@ -28,6 +28,7 @@ local ARRIVAL_WINDOW = 4 -- seconds: a creature older than this streamed in, it 
 local POSE_SMOOTHING = 10 -- higher = snappier when it sits down or stands up
 local BLEND_SECONDS = 0.4 -- how long that blend lasts
 local TELEPORT_SPEED = 60 -- studs/s; faster than this is a snap into place, not walking
+local MAX_SHORTFALL = 0.5 -- studs; a root lower than this below standing is not standing up
 
 local GOLD = Color3.fromRGB(255, 200, 40)
 local CHALK = Color3.fromRGB(242, 242, 242)
@@ -45,6 +46,7 @@ type Rig = {
 	speed: number, -- smoothed horizontal studs per second
 	state: CreaturePose.State,
 	blendUntil: number, -- smooth the pose until then (just sat down or stood up)
+	standingY: number?, -- the root's height while it last walked (where the Humanoid holds it)
 	timeOffset: number, -- so two creatures never move in sync
 	action: CreaturePose.Action?,
 	actionStart: number,
@@ -288,6 +290,7 @@ local function addRig(instance: Instance)
 		speed = 0,
 		state = "Walk",
 		blendUntil = 0,
+		standingY = nil,
 		timeOffset = random:NextNumber(0, 100),
 		action = nil,
 		actionStart = 0,
@@ -357,11 +360,19 @@ local function step(dt: number)
 		-- pose, so the lift that keeps the feet out of the floor stays in step.
 		local blending = now < rig.blendUntil
 		CreaturePose.smooth(rig.base, rig.target, if blending then alpha else 1)
-		if blending then
+		-- How far the root is below its standing height: a seat holds it a
+		-- little lower than the Humanoid stands (0.1 stud for the Pellicano),
+		-- and after standing up it takes about 0.25 s to rise (PR #13 test).
+		if state == "Walk" and not blending and rig.speed > 1 then
+			rig.standingY = position.Y
+		end
+		local standingY = rig.standingY
+		local shortfall = if standingY then math.clamp(standingY - position.Y, 0, MAX_SHORTFALL) else 0
+		if blending or (state == "Walk" and shortfall > 0.01) then
 			-- Part-way there, each joint is between its two poses: the legs
 			-- still forward, the body already low. Lift it so the feet stay
-			-- out of the floor.
-			CreaturePose.liftFeet(rig.base, rig.body)
+			-- out of the floor, also while the root is still low.
+			CreaturePose.liftFeet(rig.base, rig.body, shortfall)
 		end
 
 		local elapsed = now - rig.actionStart
