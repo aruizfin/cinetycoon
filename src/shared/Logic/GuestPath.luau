@@ -6,12 +6,14 @@
 -- and empty floor are open (BuildGrid.blockedForGuests).
 --
 --   find        A* in 8 directions that never cuts a corner, so a guest
---               never squeezes diagonally between two items.
+--               never squeezes diagonally between two items, and keeps a
+--               cell off walls where there is room (arms stick out).
 --   straighten  keeps only the turns a guest needs, so they walk a few
 --               straight lines instead of a staircase.
 --   corners     the whole job for one walk: nothing when the straight line
---               is clear, else the turns to walk through. A walk through a
---               doorway goes down the middle of its opening.
+--               keeps well clear of everything, else the turns to walk
+--               through. A walk through a doorway lines up with the middle
+--               of its opening first, and stays on it until past it.
 --   reachable   every cell guests can walk to from one cell (the entrance),
 --   canReach    so build mode can tell the owner when a seat is walled in.
 --   stillClear  after the player builds: does a walk already under way now
@@ -37,10 +39,19 @@ export type Grid = {
 
 local SQRT2 = math.sqrt(2)
 -- How far (in cells) a guest walking a straight line keeps from a blocked
--- cell. Under half a cell, so a 1-cell aisle is still a straight walk; as
--- close to half as that allows, because guests' arms stick out (0.3 let arms
--- brush walls in the PR #14 Studio test).
+-- cell, at least: under half a cell, so a 1-cell aisle is still a straight
+-- walk.
 local CLEARANCE = 0.45
+-- ...and where there is room: 1.9 studs, half the widest guest with their
+-- arms out (4.7 studs across) less the half stud a wall's face sits inside
+-- its cell. Any closer and an arm goes into the wall (PR #14 Studio test).
+local COMFORT = 0.95
+-- What A* adds to a step onto a cell next to a blocked one (in cells of
+-- walking), so a route keeps a cell off walls where there is room.
+local WALL_COST = 1
+-- How much of each end of a line the COMFORT check leaves out (cells): a
+-- walk this short or twice as long is never worth going around for.
+local END_ROOM = 1.25
 local SAMPLE_STEP = 0.25 -- cells between the points checked along a line
 -- How far (in cells) to look for an open cell when a guest starts or ends on
 -- a blocked one (standing up from a seat, a line spot past a wall).
@@ -122,9 +133,11 @@ local function pop(heap: Heap): number?
 end
 
 -- The shortest way from `from` to `to` through open cells, both ends
--- included, or nil when there is none. `from` may itself be blocked (it is
--- where the guest already is); `to` must be open. Runs often on the server,
--- so it works on flat arrays (cell index + 1) instead of tables of cells.
+-- included, or nil when there is none. A step onto a cell next to a blocked
+-- one counts WALL_COST more, so the way keeps a cell off walls where there
+-- is room. `from` may itself be blocked (it is where the guest already is);
+-- `to` must be open. Runs often on the server, so it works on flat arrays
+-- (cell index + 1) instead of tables of cells.
 function GuestPath.find(grid: Grid, from: Cell, to: Cell): { Cell }?
 	if not inside(grid, from.x, from.z) or not GuestPath.isOpen(grid, to.x, to.z) then
 		return nil
@@ -132,6 +145,24 @@ function GuestPath.find(grid: Grid, from: Cell, to: Cell): { Cell }?
 	local cols, rows, blocked = grid.cols, grid.rows, grid.blocked
 	local function isFree(x: number, z: number): boolean
 		return x >= 0 and z >= 0 and x < cols and z < rows and not blocked[z * cols + x]
+	end
+	local nearWall: { [number]: boolean } = {}
+	local function isNearWall(x: number, z: number): boolean
+		local index = z * cols + x
+		local known = nearWall[index]
+		if known ~= nil then
+			return known
+		end
+		local near = false
+		for _, direction in DIRECTIONS do
+			local nx, nz = x + direction[1], z + direction[2]
+			if nx >= 0 and nz >= 0 and nx < cols and nz < rows and blocked[nz * cols + nx] then
+				near = true
+				break
+			end
+		end
+		nearWall[index] = near
+		return near
 	end
 	local size = cols * rows
 	local start = from.z * cols + from.x
@@ -163,7 +194,9 @@ function GuestPath.find(grid: Grid, from: Cell, to: Cell): { Cell }?
 				-- Never cut a corner: a diagonal step needs both side cells open too.
 				if isFree(nx, nz) and (not diagonal or (isFree(cx + dx, cz) and isFree(cx, cz + dz))) then
 					local neighbour = nz * cols + nx
-					local newCost = here + (if diagonal then SQRT2 else 1)
+					local newCost = here
+						+ (if diagonal then SQRT2 else 1)
+						+ (if isNearWall(nx, nz) then WALL_COST else 0)
 					if not closed[neighbour + 1] and newCost < cost[neighbour + 1] then
 						cost[neighbour + 1] = newCost
 						cameFrom[neighbour + 1] = current
@@ -190,37 +223,72 @@ function GuestPath.find(grid: Grid, from: Cell, to: Cell): { Cell }?
 end
 
 -- Can a guest walk straight from point (ax, az) to point (bx, bz), keeping
--- CLEARANCE from every blocked cell (and on the grid)? Points are in cells:
--- cell x spans x to x + 1, so its middle is x + 0.5.
-local function clearSegment(grid: Grid, ax: number, az: number, bx: number, bz: number): boolean
+-- `keep` cells from every blocked cell? Points are in cells: cell x spans x
+-- to x + 1, so its middle is x + 0.5. With `offGridBlocks` the edge of the
+-- grid counts as blocked too; without it only blocked cells count (the edge
+-- of the plot is not a wall a guest's arm can go into). The first and last
+-- `skipEnds` cells of the line are not checked.
+local function keepsClear(
+	grid: Grid,
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number,
+	keep: number,
+	offGridBlocks: boolean,
+	skipEnds: number
+): boolean
 	local cols, rows, blocked = grid.cols, grid.rows, grid.blocked
 	local dx, dz = bx - ax, bz - az
-	local steps = math.max(1, math.ceil(math.sqrt(dx * dx + dz * dz) / SAMPLE_STEP))
+	local length = math.sqrt(dx * dx + dz * dz)
+	local steps = math.max(1, math.ceil(length / SAMPLE_STEP))
 	for step = 0, steps do
 		local t = step / steps
+		if skipEnds > 0 and (t * length < skipEnds or (1 - t) * length < skipEnds) then
+			continue
+		end
 		local px, pz = ax + dx * t, az + dz * t
-		-- The four cells under a square of CLEARANCE around the point.
-		local x0, x1 = math.floor(px - CLEARANCE), math.floor(px + CLEARANCE)
-		local z0, z1 = math.floor(pz - CLEARANCE), math.floor(pz + CLEARANCE)
-		if x0 < 0 or z0 < 0 or x1 >= cols or z1 >= rows then
+		-- Every cell under a square of `keep` around the point.
+		local x0, x1 = math.floor(px - keep), math.floor(px + keep)
+		local z0, z1 = math.floor(pz - keep), math.floor(pz + keep)
+		if offGridBlocks and (x0 < 0 or z0 < 0 or x1 >= cols or z1 >= rows) then
 			return false
 		end
-		if
-			blocked[z0 * cols + x0]
-			or blocked[z0 * cols + x1]
-			or blocked[z1 * cols + x0]
-			or blocked[z1 * cols + x1]
-		then
-			return false
+		for z = math.max(z0, 0), math.min(z1, rows - 1) do
+			for x = math.max(x0, 0), math.min(x1, cols - 1) do
+				if blocked[z * cols + x] then
+					return false
+				end
+			end
 		end
 	end
 	return true
+end
+
+-- Can a guest walk straight from point (ax, az) to point (bx, bz), keeping
+-- CLEARANCE from every blocked cell (and on the grid)?
+local function clearSegment(grid: Grid, ax: number, az: number, bx: number, bz: number): boolean
+	return keepsClear(grid, ax, az, bx, bz, CLEARANCE, true, 0)
+end
+
+-- ...and, away from its ends, keeping COMFORT from every blocked cell, so
+-- no arm goes into it? A guest who stands next to a wall starts there, but
+-- should not walk on along it; a short step (up a line) is never worth a
+-- way around.
+local function comfortSegment(grid: Grid, ax: number, az: number, bx: number, bz: number): boolean
+	return clearSegment(grid, ax, az, bx, bz) and keepsClear(grid, ax, az, bx, bz, COMFORT, false, END_ROOM)
 end
 
 -- Can a guest walk straight from the middle of cell `a` to the middle of
 -- cell `b`, keeping CLEARANCE from every blocked cell (and on the grid)?
 function GuestPath.clearLine(grid: Grid, a: Cell, b: Cell): boolean
 	return clearSegment(grid, a.x + 0.5, a.z + 0.5, b.x + 0.5, b.z + 0.5)
+end
+
+-- ...and, away from its ends, keeping COMFORT from every blocked cell, so
+-- no arm goes into it?
+function GuestPath.comfortLine(grid: Grid, a: Cell, b: Cell): boolean
+	return comfortSegment(grid, a.x + 0.5, a.z + 0.5, b.x + 0.5, b.z + 0.5)
 end
 
 -- The cells where a path changes direction, and its two ends. A straight
@@ -239,24 +307,43 @@ local function turnsOf(path: { Cell }): { Cell }
 	return result
 end
 
+-- The furthest of `points` after `anchor` that the anchor sees in a line
+-- `isClear` accepts, looking no further than the first one it cannot see;
+-- the next one when it sees none.
+local function furthestSeen(points: { Cell }, anchor: number, isClear: (a: Cell, b: Cell) -> boolean): number
+	local found = anchor + 1
+	for candidate = anchor + 2, #points do
+		if isClear(points[anchor], points[candidate]) then
+			found = candidate
+		else
+			break
+		end
+	end
+	return found
+end
+
 -- Keeps the first and last cell of a path (from `find`) and only the turns
--- in between that a guest needs: each kept cell sees the next one in a clear
--- line. (The first leg always counts, even out of a blocked start.)
+-- in between that a guest needs: each kept cell sees the next one in a
+-- line that keeps COMFORT from what is built (comfortLine), or, where the
+-- path itself squeezes past something, in a clear line. (The first leg
+-- always counts, even out of a blocked start.)
 function GuestPath.straighten(grid: Grid, path: { Cell }): { Cell }
 	local points = turnsOf(path)
 	if #points <= 2 then
 		return points
 	end
+	local function comfortable(a: Cell, b: Cell): boolean
+		return GuestPath.comfortLine(grid, a, b)
+	end
+	local function clear(a: Cell, b: Cell): boolean
+		return GuestPath.clearLine(grid, a, b)
+	end
 	local result: { Cell } = { points[1] }
 	local anchor = 1
 	while anchor < #points do
-		local nextIndex = anchor + 1
-		for candidate = anchor + 2, #points do
-			if GuestPath.clearLine(grid, points[anchor], points[candidate]) then
-				nextIndex = candidate
-			else
-				break
-			end
+		local nextIndex = furthestSeen(points, anchor, comfortable)
+		if nextIndex == anchor + 1 and not comfortable(points[anchor], points[nextIndex]) then
+			nextIndex = furthestSeen(points, anchor, clear) -- squeezing past something anyway
 		end
 		table.insert(result, points[nextIndex])
 		anchor = nextIndex
@@ -368,123 +455,93 @@ function GuestPath.canReach(grid: Grid, reachable: { [number]: boolean }, cell: 
 end
 
 -- How far in front of a doorway's opening, and past it, a walk follows the
--- opening's middle line (cells from the opening's edge): far enough first
--- that a long beak lines up before it reaches the posts (the Pellicano's
--- reaches 5.2 studs ahead), else one cell, else not at all.
-local DOOR_RUN_UPS = { 2.5, 0.5 }
+-- opening's middle line (cells from the opening's edge), longest first:
+-- far enough that a long beak is lined up before it reaches the posts (the
+-- Pellicano's reaches 2.6 cells ahead; turning onto the line it clears the
+-- posts from 1.9 cells out), shorter where something is built closer.
+local RUN_UPS = { 2.5, 1.5, 0.5 }
 
--- The first doorway a straight walk from point p to point q (in cells, as
--- in clearSegment) goes through, or nil.
-local function doorCrossed(doors: { Door }, px: number, pz: number, qx: number, qz: number): Door?
-	local dx, dz = qx - px, qz - pz
-	local steps = math.max(1, math.ceil(math.sqrt(dx * dx + dz * dz) / SAMPLE_STEP))
-	for step = 1, steps - 1 do
-		local t = step / steps
-		local x, z = px + dx * t, pz + dz * t
-		for _, door in doors do
-			if x >= door.x0 and x < door.x1 and z >= door.z0 and z < door.z1 then
-				return door
+type Point = { x: number, z: number } -- in cells, as in keepsClear
+
+-- A doorway as a walk crosses it: the middle of its opening, the way
+-- through (a unit step along x or z) and half the opening's depth.
+type Crossing = { mx: number, mz: number, ux: number, uz: number, half: number }
+
+-- The doorways a walk through `points` goes through, in order, each with
+-- the way the walk crosses it.
+local function crossingsOf(doors: { Door }, points: { Point }): { Crossing }
+	local crossings: { Crossing } = {}
+	local seen: { [Door]: boolean } = {}
+	for index = 2, #points do
+		local p, q = points[index - 1], points[index]
+		local dx, dz = q.x - p.x, q.z - p.z
+		local steps = math.max(1, math.ceil(math.sqrt(dx * dx + dz * dz) / SAMPLE_STEP))
+		for step = 1, steps - 1 do
+			local t = step / steps
+			local x, z = p.x + dx * t, p.z + dz * t
+			for _, door in doors do
+				if not seen[door] and x >= door.x0 and x < door.x1 and z >= door.z0 and z < door.z1 then
+					seen[door] = true
+					local mx, mz = (door.x0 + door.x1) / 2, (door.z0 + door.z1) / 2
+					if door.x1 - door.x0 >= door.z1 - door.z0 then
+						-- The opening runs along x: guests cross it along z.
+						local uz = if dz < 0 then -1 else 1
+						table.insert(
+							crossings,
+							{ mx = mx, mz = mz, ux = 0, uz = uz, half = (door.z1 - door.z0) / 2 }
+						)
+					else
+						local ux = if dx < 0 then -1 else 1
+						table.insert(
+							crossings,
+							{ mx = mx, mz = mz, ux = ux, uz = 0, half = (door.x1 - door.x0) / 2 }
+						)
+					end
+				end
+			end
+		end
+	end
+	return crossings
+end
+
+-- The point `r` cells out from a doorway's opening on its middle line,
+-- before it (side -1) or past it (side 1).
+local function onMiddleLine(c: Crossing, side: number, r: number): Point
+	local s = side * (c.half + r)
+	return { x = c.mx + c.ux * s, z = c.mz + c.uz * s }
+end
+
+-- The longest run-up (RUN_UPS) on one side of a doorway that its middle
+-- line is clear for, for a walk that comes from (side -1) or goes on to
+-- (side 1) `point`. It reaches further out than that point only when the
+-- point is off to the side, by at most half as much as it is to the side,
+-- so a guest never turns back to line up. Nil when none fits.
+local function runUp(grid: Grid, c: Crossing, side: number, point: Point): number?
+	local ox, oz = point.x - c.mx, point.z - c.mz
+	local depth = side * (ox * c.ux + oz * c.uz) - c.half
+	local aside = math.abs(ox * c.uz - oz * c.ux)
+	for _, r in RUN_UPS do
+		local back = r - depth
+		if back <= 0 or aside >= 2 * back then
+			local spot = onMiddleLine(c, side, r)
+			if clearSegment(grid, c.mx, c.mz, spot.x, spot.z) then
+				return r
 			end
 		end
 	end
 	return nil
 end
 
--- The two points on a doorway's middle line `runUp` cells in front of its
--- opening and past it, in walking order for a walk heading (dx, dz).
-local function doorLine(door: Door, runUp: number, dx: number, dz: number): (number, number, number, number)
-	if door.x1 - door.x0 >= door.z1 - door.z0 then
-		-- The opening runs along x: guests cross it along z.
-		local middle = (door.x0 + door.x1) / 2
-		local before, after = door.z0 - runUp, door.z1 + runUp
-		if dz < 0 then
-			before, after = after, before
-		end
-		return middle, before, middle, after
-	end
-	local middle = (door.z0 + door.z1) / 2
-	local before, after = door.x0 - runUp, door.x1 + runUp
-	if dx < 0 then
-		before, after = after, before
-	end
-	return before, middle, after, middle
-end
-
--- Adds the middle line of each doorway a walk goes through to its corners,
--- so a guest walks through the middle of the opening instead of 1 stud off
--- it, where their arm would go into a post (PR #14 Studio test). A doorway
--- is left as it was when its middle line is not clear (something built
--- right in front of it) or would make the guest walk back, and for a first
--- leg out of a blocked cell or a last leg into one (`corners` steps those
--- to the nearest open cell). Corners can be half cells: the middle line of
--- a 2-cell opening runs between its cells.
-local function throughDoors(grid: Grid, from: Cell, corners: { Cell }, to: Cell): { Cell }
-	local doors = grid.doors
-	if doors == nil or #doors == 0 then
-		return corners
-	end
-	local points: { Cell } = { from }
-	for _, corner in corners do
-		table.insert(points, corner)
-	end
-	table.insert(points, to)
-	local result: { Cell } = {}
-	for index = 2, #points do
-		local a, b = points[index - 1], points[index]
-		local outOfBlocked = index == 2 and not GuestPath.isOpen(grid, a.x, a.z)
-		local intoBlocked = index == #points and not GuestPath.isOpen(grid, b.x, b.z)
-		if not outOfBlocked and not intoBlocked then
-			local px, pz = a.x + 0.5, a.z + 0.5
-			local qx, qz = b.x + 0.5, b.z + 0.5
-			for _ = 1, #doors do -- through each doorway once at most
-				local door = doorCrossed(doors, px, pz, qx, qz)
-				if door == nil then
-					break
-				end
-				local found = false
-				for _, runUp in DOOR_RUN_UPS do
-					local ax, az, bx, bz = doorLine(door, runUp, qx - px, qz - pz)
-					local ux, uz = bx - ax, bz - az
-					local noWayBack = (ax - px) * ux + (az - pz) * uz >= 0
-						and (qx - bx) * ux + (qz - bz) * uz >= 0
-					if
-						noWayBack
-						and clearSegment(grid, px, pz, ax, az)
-						and clearSegment(grid, ax, az, bx, bz)
-						and clearSegment(grid, bx, bz, qx, qz)
-					then
-						table.insert(result, { x = ax - 0.5, z = az - 0.5 })
-						table.insert(result, { x = bx - 0.5, z = bz - 0.5 })
-						px, pz = bx, bz
-						found = true
-						break
-					end
-				end
-				if not found then
-					break
-				end
-			end
-		end
-		if index < #points then
-			table.insert(result, b)
-		end
-	end
-	return result
-end
-
--- The turns a guest walks through to get from cell `from` (where they are)
--- to cell `to` (where they are going), in order. Empty when the straight
--- line is clear (unless it goes through a doorway: then the opening's
--- middle), and also when there is no way around: then they walk straight
--- through (guests pass through built items rather than get stuck).
--- Starting or ending on a blocked cell (a seat, a line spot past a wall), the
--- route starts or ends at the nearest open cell.
-function GuestPath.corners(grid: Grid, from: Cell, to: Cell): { Cell }
+-- The turns of a walk from cell `from` to cell `to`, not lined up with
+-- doorways: none when the straight line keeps COMFORT from what is built,
+-- else the turns of the way `find` finds, straightened, and none when there
+-- is no way (the guest walks straight through).
+local function plainCorners(grid: Grid, from: Cell, to: Cell): { Cell }
 	if from.x == to.x and from.z == to.z then
 		return {}
 	end
-	if GuestPath.clearLine(grid, from, to) then
-		return throughDoors(grid, from, {}, to)
+	if GuestPath.comfortLine(grid, from, to) then
+		return {}
 	end
 	local start = GuestPath.nearestOpen(grid, from, GuestPath.SEARCH_RADIUS, to)
 	local goal = GuestPath.nearestOpen(grid, to, GuestPath.SEARCH_RADIUS, from)
@@ -506,7 +563,81 @@ function GuestPath.corners(grid: Grid, from: Cell, to: Cell): { Cell }
 	if last and last.x == to.x and last.z == to.z then
 		table.remove(corners)
 	end
-	return throughDoors(grid, from, corners, to)
+	return corners
+end
+
+-- A walk's corners, lined up with each doorway it goes through: on to the
+-- run-up point in front of the opening's middle, along the middle line to
+-- the run-up point past it, then on (PR #14 Studio test: a guest who comes
+-- at a doorway at an angle sweeps an arm, or a beak, into a post). A
+-- doorway with something built on its middle line keeps the walk's own way
+-- through. Corners can be half cells: the middle line of a 2-cell opening
+-- runs between its cells.
+local function throughDoors(grid: Grid, from: Cell, corners: { Cell }, to: Cell): { Cell }
+	local doors = grid.doors
+	if doors == nil or #doors == 0 then
+		return corners
+	end
+	local points: { Point } = { { x = from.x + 0.5, z = from.z + 0.5 } }
+	for _, corner in corners do
+		table.insert(points, { x = corner.x + 0.5, z = corner.z + 0.5 })
+	end
+	local goal: Point = { x = to.x + 0.5, z = to.z + 0.5 }
+	table.insert(points, goal)
+	local crossings = crossingsOf(doors, points)
+	if #crossings == 0 then
+		return corners
+	end
+	-- Each doorway's two run-up points, where its middle line has room.
+	local lineUps: { { Point } } = {}
+	local comingFrom = points[1]
+	for index, c in crossings do
+		local after = crossings[index + 1]
+		local goingTo: Point = if after then { x = after.mx, z = after.mz } else goal
+		local before = runUp(grid, c, -1, comingFrom)
+		local past = runUp(grid, c, 1, goingTo)
+		if before and past then
+			local exit = onMiddleLine(c, 1, past)
+			table.insert(lineUps, { onMiddleLine(c, -1, before), exit })
+			comingFrom = exit
+		end
+	end
+	if #lineUps == 0 then
+		return corners
+	end
+	-- Walk to each doorway's first run-up point, through, and on.
+	local result: { Cell } = {}
+	local startCell, start = from, points[1]
+	local function walkOn(target: Point, targetCell: Cell)
+		if not comfortSegment(grid, start.x, start.z, target.x, target.z) then
+			for _, corner in plainCorners(grid, startCell, targetCell) do
+				table.insert(result, corner)
+			end
+		end
+	end
+	for _, lineUp in lineUps do
+		local a, b = lineUp[1], lineUp[2]
+		walkOn(a, { x = math.floor(a.x), z = math.floor(a.z) })
+		table.insert(result, { x = a.x - 0.5, z = a.z - 0.5 })
+		table.insert(result, { x = b.x - 0.5, z = b.z - 0.5 })
+		startCell, start = { x = math.floor(b.x), z = math.floor(b.z) }, b
+	end
+	walkOn(goal, to)
+	return result
+end
+
+-- The turns a guest walks through to get from cell `from` (where they are)
+-- to cell `to` (where they are going), in order. Empty when the straight
+-- line keeps well clear of everything (unless it goes through a doorway:
+-- then the opening's middle line), and also when there is no way around:
+-- then they walk straight through (guests pass through built items rather
+-- than get stuck). Starting or ending on a blocked cell (a seat, a line
+-- spot past a wall), the route starts or ends at the nearest open cell.
+function GuestPath.corners(grid: Grid, from: Cell, to: Cell): { Cell }
+	if from.x == to.x and from.z == to.z then
+		return {}
+	end
+	return throughDoors(grid, from, plainCorners(grid, from, to), to)
 end
 
 -- After the player builds, moves or sells something: is the rest of a walk

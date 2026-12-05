@@ -120,6 +120,21 @@ return function(t: TestKit.Kit)
 			expect(#path).toBe(7) -- 6 steps: no diagonal can clip the wall's corners
 		end)
 
+		it("keeps a cell off a wall where there is room (arms stick out)", function()
+			local grid = draw({
+				"#########",
+				".........",
+				".........",
+				".........",
+			})
+			local path = GuestPath.find(grid, cell(0, 1), cell(8, 1))
+			assert(path, "no path")
+			expect(isValidPath(grid, path)).toBe(true)
+			for index = 2, #path - 1 do
+				expect(path[index].z >= 2).toBe(true) -- never along the wall's own row of cells
+			end
+		end)
+
 		it("returns nil when the way is walled off", function()
 			local grid = draw({ ".#.", ".#.", ".#." })
 			expect(GuestPath.find(grid, cell(0, 0), cell(2, 2))).toBeNil()
@@ -274,6 +289,27 @@ return function(t: TestKit.Kit)
 			local corners = GuestPath.corners(grid, cell(3, 0), cell(3, 4))
 			expect(#corners > 0).toBe(true)
 			expect(walkIsClear(grid, cell(3, 0), corners, cell(3, 4))).toBe(true)
+		end)
+
+		it("steps away from a wall instead of walking along it", function()
+			local grid = draw({
+				"#########",
+				".........",
+				".........",
+				".........",
+			})
+			local corners = GuestPath.corners(grid, cell(0, 1), cell(8, 1))
+			expect(corners).toEqual({ cell(1, 2), cell(7, 2) })
+			expect(walkIsClear(grid, cell(0, 1), corners, cell(8, 1))).toBe(true)
+			-- A short walk along it (moving up a line: line spots are 1 or 2 cells
+			-- apart) stays one straight step.
+			expect(#GuestPath.corners(grid, cell(0, 1), cell(2, 1))).toBe(0)
+			expect(#GuestPath.corners(grid, cell(3, 1), cell(5, 1))).toBe(0)
+		end)
+
+		it("still walks a one-cell aisle in one straight line", function()
+			local grid = draw({ "#########", ".........", "#########" })
+			expect(#GuestPath.corners(grid, cell(0, 1), cell(8, 1))).toBe(0)
 		end)
 
 		it("is empty when there is no way around (walk straight through)", function()
@@ -599,9 +635,17 @@ return function(t: TestKit.Kit)
 			-- And the other way round.
 			corners = GuestPath.corners(grid, to, from)
 			expect(corners).toEqual({ { x = 33.5, z = 23 }, { x = 33.5, z = 17 } })
-			-- Going to a spot 1 cell past the doorway: a short run-up, no walking back.
+			-- Going to a spot 1 cell past the doorway: the whole run-up before it,
+			-- and past it only as far as that spot (no walking back).
 			corners = GuestPath.corners(grid, from, cell(33, 22))
-			expect(corners).toEqual({ { x = 33.5, z = 19 }, { x = 33.5, z = 21 } })
+			expect(corners).toEqual({ { x = 33.5, z = 17 }, { x = 33.5, z = 22 } })
+			-- Standing right in front of it: lines up where they stand, no step back.
+			corners = GuestPath.corners(grid, cell(33, 18), to)
+			expect(corners).toEqual({ { x = 33.5, z = 18 }, { x = 33.5, z = 23 } })
+			-- Standing beside it against the wall, far to the side: a little back
+			-- out is fine, to line up 3 cells out.
+			corners = GuestPath.corners(grid, cell(45, 18), to)
+			expect(corners).toEqual({ { x = 33.5, z = 17 }, { x = 33.5, z = 23 } })
 		end)
 
 		it("keeps the old way through when the opening's middle is built in front of", function()
@@ -615,6 +659,113 @@ return function(t: TestKit.Kit)
 			expect(walkIsClear(grid, from, corners, to)).toBe(true)
 			for _, corner in corners do
 				expect(corner.x % 1).toBe(0) -- no half-cell corner on the middle line
+			end
+		end)
+
+		-- The starter cinema with its seats walled in on three sides (the screen
+		-- is the fourth) and a doorway in the middle of the front wall, as in the
+		-- PR #14 Studio test: front wall z = 18 (x 22..41, the doorway x 30..33,
+		-- its opening cells 31 and 32, middle line x = 32), side walls x = 21
+		-- and 42 (z 18..29).
+		local function walledSeats(): (Grid, BuildGrid.Params, { BuildGrid.Placement })
+			local params = BuildGrid.paramsFor(4, 4, 32, 2)
+			local catalog: BuildGrid.Catalog = {}
+			for _, def in BuildCatalog.items do
+				catalog[def.id] = def
+			end
+			local layout = BuildGrid.fromStarter(BuildCatalog.starter, 1)
+			local function add(itemId: string, x: number, z: number, rotation: number)
+				table.insert(
+					layout,
+					{ placedId = #layout + 1, itemId = itemId, x = x, z = z, rotation = rotation }
+				)
+			end
+			for _, x in { 22, 26, 34, 38 } do
+				add("wall", x, 18, 0)
+			end
+			add("doorway", 30, 18, 0)
+			for _, z in { 18, 22, 26 } do
+				add("wall", 21, z, 1)
+				add("wall", 42, z, 1)
+			end
+			local occupancy = BuildGrid.occupancy(params, catalog, layout)
+			return {
+				cols = params.cols,
+				rows = params.rows,
+				blocked = BuildGrid.blockedForGuests(params, catalog, layout, occupancy),
+				doors = BuildGrid.walkways(catalog, layout),
+			},
+				params,
+				layout
+		end
+
+		-- Where GuestNpcs sends a guest for each seat: 2.5 studs behind it.
+		local function seatApproaches(params: BuildGrid.Params, layout: { BuildGrid.Placement }): { Cell }
+			local approaches: { Cell } = {}
+			for _, placement in layout do
+				local def = BuildCatalog.byId[placement.itemId]
+				for _, seat in BuildGrid.seatSpots(params, def, placement) do
+					local bx, bz = BuildGrid.rotate(0, 2.5, seat.rotation)
+					table.insert(approaches, cell(BuildGrid.cellAt(params, seat.x + bx, seat.z + bz)))
+				end
+			end
+			return approaches
+		end
+
+		it("lines up with a doorway 3 cells before it, coming from the side (PR #14 re-check)", function()
+			local grid, params, layout = walledSeats()
+			local snackBar = BuildCatalog.byId.snack_bar
+			local spots: { Cell } = {}
+			for _, placement in layout do
+				if placement.itemId == "snack_bar" then
+					for _, spot in BuildGrid.lineSpots(params, snackBar, placement, 12, 3.5, 2) do
+						table.insert(spots, cell(BuildGrid.cellAt(params, spot.x, spot.z)))
+					end
+				end
+			end
+			expect(#spots).toBe(12)
+			local approaches = seatApproaches(params, layout)
+			expect(#approaches).toBe(12)
+			local walks = 0
+			for _, from in { spots[1], spots[6], spots[12] } do
+				for _, to in approaches do
+					local corners = GuestPath.corners(grid, from, to)
+					expect(walkIsClear(grid, from, corners, to)).toBe(true)
+					-- On the middle line (cell 31.5 = x 32) 2.5 cells before the
+					-- opening, then straight through it: a long beak turning onto the
+					-- line there clears the posts (it needs 1.9 cells).
+					expect(corners[1]).toEqual({ x = 31.5, z = 15 })
+					expect(corners[2].x).toBe(31.5)
+					expect(corners[2].z >= 19).toBe(true) -- past the opening (cells z 18)
+					walks += 1
+				end
+			end
+			expect(walks).toBe(36)
+		end)
+
+		it("walks out of the walled seats a cell clear of the walls outside", function()
+			local grid, params, layout = walledSeats()
+			local exit = cell(BuildGrid.cellAt(params, 30, -20)) -- Greybox marker
+			for _, from in seatApproaches(params, layout) do
+				local corners = GuestPath.corners(grid, from, exit)
+				expect(walkIsClear(grid, from, corners, exit)).toBe(true)
+				-- Out through the middle line...
+				local out: number? = nil
+				for index, corner in corners do
+					if corner.x == 31.5 and corner.z == 15 then
+						out = index
+					end
+				end
+				assert(out, "the walk does not leave through the doorway's middle line")
+				-- ...and from there on, no arm in a wall.
+				local points: { Cell } = {}
+				for index = out, #corners do
+					table.insert(points, corners[index])
+				end
+				table.insert(points, exit)
+				for index = 2, #points do
+					expect(GuestPath.comfortLine(grid, points[index - 1], points[index])).toBe(true)
+				end
 			end
 		end)
 
