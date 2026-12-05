@@ -18,8 +18,10 @@ local ordered: { { name: string, system: System } } = {
 	{ name = "PlayerData", system = require(Systems:WaitForChild("PlayerData")) :: System },
 	{ name = "Cash", system = require(Systems:WaitForChild("Cash")) :: System },
 	{ name = "Upgrades", system = require(Systems:WaitForChild("Upgrades")) :: System },
-	{ name = "BoxOffice", system = require(Systems:WaitForChild("BoxOffice")) :: System },
 	{ name = "Greybox", system = require(Systems:WaitForChild("Greybox")) :: System },
+	{ name = "Plots", system = require(Systems:WaitForChild("Plots")) :: System },
+	{ name = "BoxOffice", system = require(Systems:WaitForChild("BoxOffice")) :: System },
+	{ name = "GuestNpcs", system = require(Systems:WaitForChild("GuestNpcs")) :: System },
 	{ name = "DevCommands", system = require(Systems:WaitForChild("DevCommands")) :: System },
 }
 

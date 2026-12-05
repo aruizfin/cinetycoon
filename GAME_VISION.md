@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.5 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.6 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -49,12 +49,13 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 
 | Feature | Tag | Status |
 | --- | --- | --- |
+| Player plots: each player owns a cinema on a shared server (6 plots) | [MVP] | In code (greybox plots); plot count PROPOSED (D-015) |
 | Box office: sell tickets by hand | [MVP] | In code (greybox) |
 | Snack bar: popcorn by hand | [MVP] | In code (greybox) |
 | Upgrades bought with cash | [MVP] | In code |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
-| Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | DECIDED (D-010, D-012), not started |
-| Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | DECIDED (D-010), not started |
+| Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Legendary is a placeholder (big golden avatar) until the creature model exists. Outfit IDs not picked yet |
+| Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
 | 1 auditorium with a showtime timer, 1 more unlockable | [MVP] | Not started |
 | Cleaning trash between showings | [MVP] | Not started |
 | Grid building: seats and decor, saved | [MVP] | Not started |
@@ -189,5 +190,5 @@ VIP Lounge decor pack). The full game is playable free.
 | Question | Recommendation |
 | --- | --- |
 | Final game name | Something searchable with "Tycoon", e.g. "Monster Cinema Tycoon" |
-| Plot model | Shared server, about 6 plots, so visiting is built in |
+| Plot model | PROPOSED (D-015): shared server, 6 plots, server size 6, so visiting is built in. Already in code; one number in `Config.luau` to change |
 | Hours per week per person, MVP target date | About 85 to 140 team hours; see docs/02-STUDIO-PROCESS.md |

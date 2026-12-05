@@ -36,8 +36,8 @@ change is recorded, and nobody overwrites anybody.
 2. Top-left account switcher > **+** > Create Group > name, logo > **Purchase**
    (costs 100 Robux).
 3. In the group: account switcher > **Roles**. Create a role "Developer" whose
-   Creation permissions allow editing the group's experiences. Give it to the
-   other two teammates (account switcher > Members).
+   Creation permissions allow editing the group's experiences. Give it to
+   your teammate (account switcher > Members).
 
 Why a group: if the game lives on one person's account, and that person quits
 or gets locked out, the team loses the game and its Robux. Group-owned
@@ -53,7 +53,11 @@ games pay out to the group.
    (needed so saves work when testing in Studio).
 5. **Game Settings > Permissions**: keep the experience **Private** while we
    build. Make sure **place copying is off**.
-6. **File > Collaborate** (Team Create) and confirm the other two can open it.
+6. **File > Collaborate** (Team Create) and confirm your teammate can open it.
+7. **Game Settings > Places**, the **⋯** next to the place, **Edit**: set
+   **Max Players** to **6**. Each player owns one of the 6 cinema plots, so a
+   7th player would have nowhere to play (see
+   [04-BUILDING-A-PLOT.md](04-BUILDING-A-PLOT.md)).
 
 > We will make a **separate** "live" experience later for players
 > ([Release]). The DEV experience is where we break things. Never test risky
