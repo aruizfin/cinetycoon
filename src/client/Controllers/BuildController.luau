@@ -538,6 +538,7 @@ end
 
 local setMode: (newMode: Mode) -> ()
 local refreshCatalog: () -> ()
+local buildItemButtons: () -> ()
 
 local function textButton(parent: Instance, name: string, text: string, color: Color3): TextButton
 	local button = Instance.new("TextButton")
@@ -597,9 +598,16 @@ local function selectItem(placedId: number?)
 	end
 end
 
+-- Seats start facing the back of the plot, where the starter screen is;
+-- everything else starts facing the street. R turns it.
+local function defaultRotation(itemId: string): number
+	local def = BuildCatalog.byId[itemId]
+	return if def and def.seats then 2 else 0
+end
+
 local function pick(itemId: string)
 	pickedId = itemId
-	rotation = lastRotation[itemId] or 0
+	rotation = lastRotation[itemId] or defaultRotation(itemId)
 	hasAim = false
 	selectItem(nil)
 	setMode("Place")
@@ -764,30 +772,43 @@ local function refreshTabs()
 		button.Activated:Connect(function()
 			currentTab = category
 			refreshTabs()
-			refreshCatalog()
+			buildItemButtons()
 		end)
 	end
 end
 
+-- Prices and colours of the item buttons in the open tab. Updates the
+-- buttons in place (never rebuilds them), so a tap is never lost.
 refreshCatalog = function()
-	clearChildren(itemsFrame)
 	local current = getView()
 	local balance = cash()
+	for _, def in BuildCatalog.items do
+		local button = itemsFrame:FindFirstChild(def.id)
+		if button == nil or not button:IsA("TextButton") then
+			continue
+		end
+		local count = if current then BuildGrid.count(current.layout, def.id) else 0
+		local price = BuildGrid.priceFor(def, count)
+		local full = price == nil or (def.maxCount ~= nil and count >= def.maxCount)
+		local priceText = if full then "MAX" elseif price == 0 then "FREE" else money(price :: number)
+		button.Text = `{def.name}\n{priceText}`
+		button.BackgroundColor3 = if pickedId == def.id
+			then COLORS.tab
+			elseif full or (price or 0) > balance then COLORS.button
+			else COLORS.go
+	end
+end
+
+-- One button per item in the open tab.
+buildItemButtons = function()
+	clearChildren(itemsFrame)
 	local order = 0
 	for _, def in BuildCatalog.items do
 		if def.category ~= currentTab then
 			continue
 		end
 		order += 1
-		local count = if current then BuildGrid.count(current.layout, def.id) else 0
-		local price = BuildGrid.priceFor(def, count)
-		local full = price == nil or (def.maxCount ~= nil and count >= def.maxCount)
-		local priceText = if full then "MAX" elseif price == 0 then "FREE" else money(price :: number)
-		local color = if pickedId == def.id
-			then COLORS.tab
-			elseif full or (price or 0) > balance then COLORS.button
-			else COLORS.go
-		local button = textButton(itemsFrame, def.id, `{def.name}\n{priceText}`, color)
+		local button = textButton(itemsFrame, def.id, def.name, COLORS.button)
 		button.LayoutOrder = order
 		button.Size = UDim2.new(0, 150, 1, -8)
 		button.Activated:Connect(function()
@@ -795,6 +816,7 @@ refreshCatalog = function()
 			refreshCatalog()
 		end)
 	end
+	refreshCatalog()
 end
 
 setMode = function(newMode: Mode)
@@ -839,6 +861,7 @@ local function open()
 	view = nil
 	currentTab = BuildCatalog.categories[1]
 	refreshTabs()
+	buildItemButtons()
 	setMode("Browse")
 	status("Pick something to build, or click something you built.")
 end
@@ -946,8 +969,8 @@ local function buildGui()
 	catalogFrame = Instance.new("Frame")
 	catalogFrame.Name = "Catalog"
 	catalogFrame.AnchorPoint = Vector2.new(0.5, 1)
-	catalogFrame.Position = UDim2.fromScale(0.45, 0.98)
-	catalogFrame.Size = UDim2.fromScale(0.78, 0.24)
+	catalogFrame.Position = UDim2.fromScale(0.5, 0.98)
+	catalogFrame.Size = UDim2.fromScale(0.66, 0.24)
 	catalogFrame.BackgroundColor3 = COLORS.panel
 	catalogFrame.BackgroundTransparency = 0.2
 	catalogFrame.Visible = false
