@@ -96,6 +96,9 @@ local REASON_TEXT: { [string]: string } = {
 	OutOfBounds = "That is outside your plot.",
 	RateLimited = "One thing at a time!",
 	Invalid = "That did not work. Try again.",
+	-- Client only: the server answers Overlap for these cells (a kept-clear
+	-- cell is "taken"), but the player sees white squares, not an item.
+	KeepClear = "Keep the white squares clear: guests and players walk in there.",
 }
 
 local player = Players.LocalPlayer
@@ -122,6 +125,8 @@ local hasAim = false
 local rotation = 0
 local lastRotation: { [string]: number } = {}
 local ghost: Ghost? = nil
+local guides: Folder? = nil -- yellow line spaces and white kept-clear cells
+local guidesKey: string? = nil -- what the guides show now, to redraw only on a change
 local selectionBox: SelectionBox? = nil
 local pending: { id: number, kind: RequestKind, itemId: string }? = nil
 local nextRequestId = 0
@@ -279,6 +284,16 @@ local function evaluate(current: View, placement: Placement, movingId: number?):
 	end
 	local fits, reason = BuildGrid.check(params, catalog, current.grid, placement, movingId)
 	if not fits then
+		if reason == "Overlap" and not def.floor then
+			local rect = BuildGrid.footprint(def, placement)
+			for z = rect.z0, rect.z1 - 1 do
+				for x = rect.x0, rect.x1 - 1 do
+					if current.grid.reserved[BuildGrid.cellIndex(params, x, z)] then
+						return false, "KeepClear"
+					end
+				end
+			end
+		end
 		return false, reason
 	end
 	if movingId == nil then
@@ -343,6 +358,22 @@ local function ghostPart(parent: Instance, name: string, color: Color3, transpar
 	part.Size = Vector3.new(1, 1, 1)
 	part.Parent = parent
 	return part
+end
+
+-- Lays `part` flat on the plot floor over the cells of `rect`, `lift` studs up
+-- (carpets are 0.1 tall, so guides float just above them).
+local function onCells(
+	part: BasePart,
+	basePart: BasePart,
+	rect: BuildGrid.Rect,
+	lift: number,
+	thickness: number
+)
+	local cx = ((rect.x0 + rect.x1) / 2 - params.cols / 2) * params.cellSize
+	local cz = ((rect.z0 + rect.z1) / 2 - params.rows / 2) * params.cellSize
+	part.Size =
+		Vector3.new((rect.x1 - rect.x0) * params.cellSize, thickness, (rect.z1 - rect.z0) * params.cellSize)
+	part.CFrame = basePart.CFrame * CFrame.new(cx, basePart.Size.Y / 2 + lift, cz)
 end
 
 local function makeGhost(): Ghost
@@ -428,11 +459,7 @@ local function drawGhost()
 	g.front.CFrame = floor * CFrame.new(0, 0.15, -depth / 2 - 0.3)
 	local lane = BuildGrid.laneRect(def, placement)
 	if lane then
-		local lx = ((lane.x0 + lane.x1) / 2 - params.cols / 2) * params.cellSize
-		local lz = ((lane.z0 + lane.z1) / 2 - params.rows / 2) * params.cellSize
-		g.lane.Size =
-			Vector3.new((lane.x1 - lane.x0) * params.cellSize, 0.2, (lane.z1 - lane.z0) * params.cellSize)
-		g.lane.CFrame = basePart.CFrame * CFrame.new(lx, basePart.Size.Y / 2 + 0.1, lz)
+		onCells(g.lane, basePart, lane, 0.1, 0.2)
 		g.lane.Transparency = 0.7
 	else
 		g.lane.Transparency = 1
@@ -446,6 +473,61 @@ local function drawGhost()
 		g.label.Text = if price > 0 then `{def.name}: {money(price)}` else def.name
 	end
 	g.label.TextColor3 = if ok then COLORS.ok else COLORS.bad
+end
+
+-- GUIDES (what build mode shows on the floor) -----------------------------------
+
+-- While building, every counter's line space shows as a yellow strip and the
+-- cells kept clear around the entrance, exit and spawn as white squares, so a
+-- red ghost always has something visible to point at. Client only.
+local function clearGuides()
+	if guides then
+		guides:Destroy()
+		guides = nil
+	end
+	guidesKey = nil
+end
+
+local function drawGuides()
+	local current = getView()
+	local basePart = base
+	if current == nil or basePart == nil or mode == "Off" then
+		clearGuides()
+		return
+	end
+	-- The counter being moved shows its lane on the ghost instead.
+	local movingId = if mode == "Move" then selectedId else nil
+	local lanes: { { placement: Placement, shape: BuildGrid.ItemShape } } = {}
+	local keys: { string } = {}
+	for _, placed in current.layout do
+		local shape = catalog[placed.itemId]
+		if shape and shape.lane and placed.placedId ~= movingId then
+			table.insert(lanes, { placement = placed, shape = shape })
+			table.insert(keys, `{placed.placedId}:{placed.x},{placed.z},{placed.rotation}`)
+		end
+	end
+	table.sort(keys)
+	local key = table.concat(keys, ";")
+	if guides and key == guidesKey then
+		return
+	end
+	clearGuides()
+	local folder = Instance.new("Folder")
+	folder.Name = "BuildGuides"
+	for _, lane in lanes do
+		local rect = BuildGrid.laneRect(lane.shape, lane.placement)
+		if rect then
+			onCells(ghostPart(folder, "Lane", COLORS.lane, 0.75), basePart, rect, 0.15, 0.05)
+		end
+	end
+	for cell in current.grid.reserved do
+		local x, z = cell % params.cols, cell // params.cols
+		local square = { x0 = x, z0 = z, x1 = x + 1, z1 = z + 1 }
+		onCells(ghostPart(folder, "KeepClear", COLORS.front, 0.7), basePart, square, 0.15, 0.05)
+	end
+	folder.Parent = Workspace
+	guides = folder
+	guidesKey = key
 end
 
 -- POINTER ----------------------------------------------------------------------
@@ -849,6 +931,7 @@ setMode = function(newMode: Mode)
 		refreshCatalog()
 	end
 	drawGhost()
+	drawGuides()
 end
 
 local function open()
@@ -859,6 +942,7 @@ local function open()
 	end
 	plot, base = plotModel, basePart
 	view = nil
+	clearGuides() -- a fresh plot (or a new one after a rejoin): draw them again
 	currentTab = BuildCatalog.categories[1]
 	refreshTabs()
 	buildItemButtons()
@@ -1082,6 +1166,7 @@ function BuildController.start()
 			end
 		end
 		drawGhost()
+		drawGuides() -- cheap unless a counter moved
 		if mode == "Selected" and selectedId and modelOf(selectedId) == nil and pending == nil then
 			selectItem(nil) -- sold or reset elsewhere
 			setMode("Browse")
