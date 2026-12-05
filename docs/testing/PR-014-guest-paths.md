@@ -81,6 +81,31 @@ pressing Play.
 
    Follow-up: fixed in `94f0f08`.
 
+## Re-check after the fixes
+
+Tested 2026-12-05 by Claude in Studio on `8f7327e` (all 38 scripts
+byte-for-byte match), with the same walled seats and doorway. Collisions were
+checked with exact part geometry this time (`GetPartsInPart`), not only
+bounding boxes.
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| R1. Through the middle, lined up, no arm in a post | **Partly** | The doorway is now 6 studs wide (1-stud posts, x -403 to -397). Guests cross the doorway line 0.4 to 0.5 studs from its middle (16 crossings, in and out; was 1 to 1.5). But they are not lined up before it: coming from the snack bar they are 5.4 to 7.4 studs off the middle 6 studs before the doorway, 3.3 to 4.2 at 4 studs, and still 0.7 to 1.1 at 2 studs. In the last batch, 4 of 6 guests touched a post or the wall beside it with an arm, their popcorn bucket or both arms (exact contacts in 2 to 55 checks); 2 were clean |
+| R2. The Pellicano lined up, beak and wings off the posts | **Fail** | It crossed the doorway's middle (x -399.7) to a front-row seat, but its beak (mouth, slate, hook) touched a post in 58 checks on the way in |
+| R3. Plants on the fold; the 6th guest clear of a plant right past the strip | Pass | Line 12 to 6 at once; 6 grumpy guests walked out (all gone within 7 s); no new guests joined. The 6th spot is now 1.75 studs inside the strip, and the two plants placed right past the strip touch nobody. The 6th guest's arm does reach into the leaves of the fold plant right beside it (cosmetic) |
+| R4. Arms brush walls less | Not seen | Guests walking along the outside of the front wall still put an arm into it (exact contacts with both arms for 2 of 6; bounding-box overlap up to a whole arm on the way out). 0.9 studs of clearance is still less than half a guest's width (1.9 to 2.4 studs) |
+
+**Likely cause of R1 and R2:** the line-up is only added on the route leg
+that crosses the doorway. Coming from the side, the route's previous corner
+sits right in front of the doorway, so the 3-cell run-up point would be
+behind that corner and is rejected ("no walking back"). The 1-cell run-up is
+used instead, and the guest still arrives diagonally, sweeping past the post
+and the wall beside it. Walks to the front row of seats (about 2 cells past
+the doorway) can't use the 3-cell run-up on the far side either. Suggestion:
+plan the run-up from the corner before the doorway (replace that corner with
+the run-up point), and choose the distance before and after the doorway
+separately.
+
 ## Score: 6/10
 
 This is the piece that makes the "Your cinema" pillar work: aisles and doors
