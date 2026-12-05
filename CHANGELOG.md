@@ -34,6 +34,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - "Bigger Lobby" upgrade removed: build a bigger lobby instead. Players who bought it get every level refunded at what it cost.
 - Guests walk around the things you build (seats, counters, walls, decor) and through doorways. If you wall off a seat, a line or the exit, guests walk through the wall instead of getting stuck, and you get a message saying how many places they can't reach. Guests already walking turn and go around what you just built. If you build into a line, the guests past its new end leave it: grumpy out of the cinema from the ticket line, or on to the film without popcorn from the snack line.
 - Save format v3 (D-027): saves now hold the cinema you built. Old saves upgrade automatically and get the starter cinema.
+- Game Vision v0.10: showtimes and cleaning plan proposed (D-028, docs/07-SHOWTIMES.md): a ticket is a seat at the next show, the audience leaves together and leaves trash, hold E to clean. Guests keep arriving steadily instead of in waves.
 - Game Vision v0.9: build mode, the starter cinema, seats bringing guests and screens 2 to 4 are in code; build mode rules proposed (D-027).
 - The starter cinema is compact so it fits on the start tiles: 10 seats (was 20), the ticket and snack lines snake in two lanes, and the plot sign faces the street. Build mode will let players add more seats.
 - Save format v2 (D-019): saves now hold the land you bought. Old saves upgrade automatically.

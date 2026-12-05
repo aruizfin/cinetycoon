@@ -186,7 +186,8 @@ seats still gets that many seats' worth of walk-ins) and `GUEST_QUEUE_MAX = 12`
 one place: the seat price (`seat`, `seat_row`), `ScreenPrices` and
 `ScreenLandNeeded` (`screen.prices`, `screen.landNeeded`), `MAX_SCREENS`
 (`screen.maxCount`) and `SEATS_PER_SCREEN` (`screen.audience`). Still to do:
-staff (own PR) and show timers (showtimes PR).
+staff (own PR) and show timers (showtimes PR; plan and simulation in
+[07-SHOWTIMES.md](07-SHOWTIMES.md): income stays within 1 to 6% of this plan).
 
 | Config key | Today | New | Note |
 | --- | --- | --- | --- |

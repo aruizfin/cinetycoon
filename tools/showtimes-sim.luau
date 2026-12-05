@@ -1,0 +1,682 @@
+--!strict
+-- Showtimes and cleaning simulation (docs/07-SHOWTIMES.md, D-028 PROPOSED).
+-- Plays one cinema second by second under the proposed showtime rules and
+-- compares guests, snacks and income per minute with the rate model of
+-- tools/economy-sim.luau (docs/ECONOMY.md), which spreads all work evenly
+-- over each minute. The question it answers: do showtimes (everyone leaves
+-- together, a seat must be cleaned before it is sold again) cost income
+-- that the economy plan counted on?
+--
+-- Usage (from the repo root):
+--   lune run tools/showtimes-sim             -- every scenario, 60 minutes each
+--   lune run tools/showtimes-sim -- 120      -- 120 minutes each
+--
+-- Pure Luau, no Roblox APIs. The scenarios are the economy sim's cinema at
+-- minutes 5, 15, 30, 60, 120 and 240 (seats, screens, price levels, staff).
+
+local process = require("@lune/process")
+
+local P = {
+	cycleSeconds = 75, -- one show: doors open (break), then the film
+	filmSeconds = 40,
+	minGuestSeats = 4,
+	seatsPerScreen = 24,
+	snackPatience = 30,
+	walkToSeat = 6, -- seconds from the snack bar to a seat
+	lineRoom = 12, -- the starter lobby's ticket line (GUEST_QUEUE_MAX)
+	ticketBase = 5,
+	ticketPerLevel = 2,
+	snackBase = 3,
+	snackPerLevel = 1,
+	rarityAverage = 0.995 * 1 + 0.005 * 15,
+	-- The player's hands. Tickets and popcorn as in the economy sim; cleaning
+	-- is 0.8 s a seat plus a 3 s walk each way between counters and seats
+	-- (about 1.3 s a seat for a row of 12, a bit slower than the sim's 1 s).
+	handTicket = 2,
+	handSnack = 3,
+	handClean = 0.8,
+	tripSeconds = 3,
+	activeShare = 0.8, -- the player works 80% of the time (jobs take 1 / 0.8 longer)
+	cashier = { base = 6, perLevel = 5 }, -- per minute
+	snackWorker = { base = 5, perLevel = 4 },
+	cleaner = { base = 10, perLevel = 6 },
+	step = 0.1,
+	warmupSeconds = 300, -- not counted
+}
+
+export type Rules = {
+	name: string,
+	showtimes: boolean, -- false: each guest watches 40 s from when they sit (today's code)
+	stagger: boolean, -- screens start their shows spread over the cycle
+	latecomersStay: boolean, -- a guest who sits down during a film stays for the next one too
+	waves: boolean?, -- guests arrive only while a screen's doors are open (its seats' guests, all in the break)
+	sell: "clean" | "dirty" | "ahead", -- which seats a ticket can be sold for (see sellable)
+	cleanSeconds: number?, -- per seat (default P.handClean)
+	tripSeconds: number?, -- each way between counters and seats (default P.tripSeconds)
+}
+
+export type Scenario = {
+	name: string,
+	seats: number,
+	screens: number,
+	ticketLevel: number,
+	snackLevel: number,
+	cashier: number, -- staff levels, 0 = not hired
+	snackWorker: number,
+	cleaner: number,
+}
+
+local SCENARIOS: { Scenario } = {
+	{
+		name = "min 5",
+		seats = 12,
+		screens = 1,
+		ticketLevel = 4,
+		snackLevel = 0,
+		cashier = 0,
+		snackWorker = 0,
+		cleaner = 0,
+	},
+	{
+		name = "min 15",
+		seats = 20,
+		screens = 1,
+		ticketLevel = 7,
+		snackLevel = 1,
+		cashier = 0,
+		snackWorker = 0,
+		cleaner = 1,
+	},
+	{
+		name = "min 30",
+		seats = 24,
+		screens = 1,
+		ticketLevel = 8,
+		snackLevel = 7,
+		cashier = 2,
+		snackWorker = 1,
+		cleaner = 2,
+	},
+	{
+		name = "min 60",
+		seats = 48,
+		screens = 2,
+		ticketLevel = 10,
+		snackLevel = 8,
+		cashier = 4,
+		snackWorker = 4,
+		cleaner = 4,
+	},
+	{
+		name = "min 120",
+		seats = 72,
+		screens = 3,
+		ticketLevel = 10,
+		snackLevel = 10,
+		cashier = 8,
+		snackWorker = 7,
+		cleaner = 8,
+	},
+	{
+		name = "min 240",
+		seats = 92,
+		screens = 4,
+		ticketLevel = 10,
+		snackLevel = 10,
+		cashier = 10,
+		snackWorker = 10,
+		cleaner = 10,
+	},
+}
+
+-- Every variant but one cleans at the economy sim's 1 s a seat, so the rows
+-- differ only by their rules; "+ walking" adds the walk to the seats and
+-- back (0.8 s a seat plus 3 s each way). Each variant changes one rule of
+-- "Proposed" (docs/07-SHOWTIMES.md section 3).
+local RULES: { Rules } = {
+	{
+		name = "Proposed",
+		showtimes = true,
+		stagger = true,
+		latecomersStay = false,
+		sell = "ahead",
+		cleanSeconds = 1,
+		tripSeconds = 0,
+	},
+	{
+		name = "Proposed + walking",
+		showtimes = true,
+		stagger = true,
+		latecomersStay = false,
+		sell = "ahead",
+	},
+	{
+		name = "Clean seats only",
+		showtimes = true,
+		stagger = true,
+		latecomersStay = false,
+		sell = "clean",
+		cleanSeconds = 1,
+		tripSeconds = 0,
+	},
+	{
+		name = "Sell dirty seats",
+		showtimes = true,
+		stagger = true,
+		latecomersStay = false,
+		sell = "dirty",
+		cleanSeconds = 1,
+		tripSeconds = 0,
+	},
+	{
+		name = "Latecomers stay",
+		showtimes = true,
+		stagger = true,
+		latecomersStay = true,
+		sell = "ahead",
+		cleanSeconds = 1,
+		tripSeconds = 0,
+	},
+	{
+		name = "Arrivals in waves",
+		showtimes = true,
+		stagger = true,
+		latecomersStay = false,
+		waves = true,
+		sell = "ahead",
+		cleanSeconds = 1,
+		tripSeconds = 0,
+	},
+	{
+		name = "Screens in sync",
+		showtimes = true,
+		stagger = false,
+		latecomersStay = false,
+		sell = "ahead",
+		cleanSeconds = 1,
+		tripSeconds = 0,
+	},
+	{
+		name = "No showtimes",
+		showtimes = false,
+		stagger = true,
+		latecomersStay = false,
+		sell = "clean",
+		cleanSeconds = 1,
+		tripSeconds = 0,
+	},
+}
+
+-- Screens start their shows at these fractions of the cycle, in the order
+-- they were placed: 2 screens are half a cycle apart, 4 are a quarter apart,
+-- and adding a screen never moves the others.
+local STAGGER = { 0, 0.5, 0.25, 0.75 }
+
+local function staffRate(def: { base: number, perLevel: number }, level: number): number
+	if level <= 0 then
+		return 0
+	end
+	return def.base + def.perLevel * (level - 1)
+end
+
+local function guestSeats(sc: Scenario): number
+	return math.min(sc.seats, P.seatsPerScreen * sc.screens)
+end
+
+-- THE RATE MODEL (copied from tools/economy-sim.luau) ------------------------
+
+type Rates = { guests: number, snacks: number, income: number }
+
+local function rateModel(sc: Scenario): Rates
+	local demand = guestSeats(sc) * 60 / P.cycleSeconds
+	local hand = 60 * P.activeShare
+	local cashierRate = staffRate(P.cashier, sc.cashier)
+	local workerRate = staffRate(P.snackWorker, sc.snackWorker)
+	local cleanerRate = staffRate(P.cleaner, sc.cleaner)
+	local lo, hi = 0, demand
+	for _ = 1, 40 do
+		local g = (lo + hi) / 2
+		local need = math.max(0, g - cashierRate) * 2 + math.max(0, g - cleanerRate) * 1
+		if need <= hand then
+			lo = g
+		else
+			hi = g
+		end
+	end
+	local guests = lo
+	local handLeft = hand - math.max(0, guests - cashierRate) * 2 - math.max(0, guests - cleanerRate) * 1
+	local snacks = math.min(guests, workerRate + math.max(0, handLeft) / 3)
+	local ticketPrice = P.ticketBase + P.ticketPerLevel * sc.ticketLevel
+	local snackPrice = P.snackBase + P.snackPerLevel * sc.snackLevel
+	return {
+		guests = guests,
+		snacks = snacks,
+		income = (guests * ticketPrice + snacks * snackPrice) * P.rarityAverage,
+	}
+end
+
+-- THE SHOWTIMES MODEL -------------------------------------------------------
+
+type Seat = {
+	screen: number,
+	dirty: boolean, -- trash on it: nobody sits until it is cleaned
+	viewer: boolean, -- a guest sits on it
+	booked: boolean, -- a guest with a ticket for it has not sat down yet
+	arrived: boolean, -- ...and is standing by it (or in the lobby), waiting
+	seatedAt: number, -- when the viewer's film started for them
+}
+type Order = { seat: number, at: number }
+type Walker = { seat: number, arriveAt: number }
+
+export type Result = {
+	guests: number, -- per minute (tickets sold)
+	snacks: number, -- per minute
+	income: number, -- per minute
+	lost: number, -- arrivals per minute that found no room and went away
+	soldOut: number, -- share of the time guests waited in line and no seat could be sold
+	line: number, -- average ticket line length
+	watched: number, -- average seconds of film a guest saw
+	late: number, -- share of guests who saw less than 20 s of film
+	wait: number, -- average seconds a guest stood waiting for their seat
+	idle: number, -- share of the player's time with nothing to do
+}
+
+local function simulate(sc: Scenario, rules: Rules, minutes: number): Result
+	local screens = sc.screens
+	local seatCount = guestSeats(sc)
+	local seats: { Seat } = {}
+	for i = 1, seatCount do
+		-- Seats fill the screens in turn, up to 24 each (D-027).
+		table.insert(seats, {
+			screen = (i - 1) % screens + 1,
+			dirty = false,
+			viewer = false,
+			booked = false,
+			arrived = false,
+			seatedAt = 0,
+		})
+	end
+	local screenSeats: { number } = table.create(screens, 0)
+	for _, seat in seats do
+		screenSeats[seat.screen] += 1
+	end
+	local arrivedAt: { [number]: number } = {}
+	local offsets: { number } = {}
+	for k = 1, screens do
+		offsets[k] = if rules.stagger then STAGGER[k] * P.cycleSeconds else 0
+	end
+	local breakSeconds = P.cycleSeconds - P.filmSeconds
+
+	-- Phase 0 = the doors open (the last film just ended); the film runs
+	-- from breakSeconds to the end of the cycle.
+	local function phase(k: number, t: number): number
+		return (t - offsets[k]) % P.cycleSeconds
+	end
+	local function showIndex(k: number, t: number): number
+		return math.floor((t - offsets[k]) / P.cycleSeconds)
+	end
+
+	local interval = P.cycleSeconds / math.max(seatCount, P.minGuestSeats)
+	local arrivalTimer = 0
+	local line = 0
+	local orders: { Order } = {}
+	local walkers: { Walker } = {}
+	local lastShow: { number } = {}
+	for k = 1, screens do
+		lastShow[k] = showIndex(k, 0)
+	end
+
+	local cashierSeconds = 60 / math.max(staffRate(P.cashier, sc.cashier), 1e-9)
+	local workerSeconds = 60 / math.max(staffRate(P.snackWorker, sc.snackWorker), 1e-9)
+	local cleanerSeconds = 60 / math.max(staffRate(P.cleaner, sc.cleaner), 1e-9)
+	local cashierFree, workerFree, cleanerFree = 0, 0, 0
+	local playerFree = 0
+	local playerAt: "counters" | "seats" = "counters"
+	local cleanSeconds = rules.cleanSeconds or P.handClean
+	local tripSeconds = rules.tripSeconds or P.tripSeconds
+
+	local counted = false
+	local tickets, snacks, lost = 0, 0, 0
+	local soldOutTime, lineTime, idleTime = 0, 0, 0
+	local watchedTotal, watchedCount, lateCount = 0, 0, 0
+	local waitTotal, waitCount = 0, 0
+
+	-- Can a ticket be sold for this seat? Always a seat nobody else holds a
+	-- ticket for; "clean" also needs it clean and empty, "dirty" empty.
+	local function sellable(seat: Seat): boolean
+		if seat.booked then
+			return false
+		end
+		if rules.sell == "clean" then
+			return not seat.dirty and not seat.viewer
+		elseif rules.sell == "dirty" then
+			return not seat.viewer
+		end
+		return true -- "ahead": also a seat whose film is still on
+	end
+
+	-- The seat a new ticket gets: one the guest can sit in now before one that
+	-- needs cleaning, before one whose film is still on. Among clean or dirty
+	-- seats, the screen whose film starts soonest, screens already showing a
+	-- film last (the one with the most film left first); among taken seats,
+	-- the one whose viewer leaves soonest.
+	local function pickSeat(t: number): number?
+		local best: number? = nil
+		local bestRank = math.huge
+		for index, seat in seats do
+			if not sellable(seat) then
+				continue
+			end
+			local p = phase(seat.screen, t)
+			local rank = if not rules.showtimes
+				then 0
+				elseif p < breakSeconds then breakSeconds - p
+				else 100 + p
+			if seat.viewer then
+				-- Its viewer leaves when their film ends: the sooner the better.
+				local untilEnd = if p < breakSeconds
+					then breakSeconds - p + P.filmSeconds
+					else P.cycleSeconds - p
+				rank = 20000 + (if rules.showtimes then untilEnd else 0)
+			elseif seat.dirty then
+				rank += 10000
+			end
+			if rank < bestRank then
+				best, bestRank = index, rank
+			end
+		end
+		return best
+	end
+
+	local function countSellable(): number
+		local count = 0
+		for _, seat in seats do
+			if sellable(seat) and not seat.dirty and not seat.viewer then
+				count += 1
+			end
+		end
+		return count
+	end
+
+	-- A dirty seat to clean, one a guest is waiting for first.
+	local function dirtySeat(): number?
+		local any: number? = nil
+		for index, seat in seats do
+			if seat.dirty then
+				if seat.booked then
+					return index
+				end
+				any = any or index
+			end
+		end
+		return any
+	end
+
+	local function guestsWaitingForCleaning(): boolean
+		for _, seat in seats do
+			if seat.dirty and seat.booked then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function sell(t: number): boolean
+		if line <= 0 then
+			return false
+		end
+		local index = pickSeat(t)
+		if index == nil then
+			return false
+		end
+		line -= 1
+		seats[index].booked = true
+		table.insert(orders, { seat = index, at = t })
+		if counted then
+			tickets += 1
+		end
+		return true
+	end
+
+	local function serve(t: number): boolean
+		local order = table.remove(orders, 1)
+		if order == nil then
+			return false
+		end
+		table.insert(walkers, { seat = order.seat, arriveAt = t + P.walkToSeat })
+		if counted then
+			snacks += 1
+		end
+		return true
+	end
+
+	local function clean(): boolean
+		local index = dirtySeat()
+		if index == nil then
+			return false
+		end
+		seats[index].dirty = false
+		return true
+	end
+
+	local function leaveSeat(seat: Seat, watched: number)
+		seat.viewer = false
+		seat.dirty = true
+		if counted then
+			watchedTotal += watched
+			watchedCount += 1
+			if watched < 20 then
+				lateCount += 1
+			end
+		end
+	end
+
+	local t = 0
+	local endTime = P.warmupSeconds + minutes * 60
+	while t < endTime do
+		counted = t >= P.warmupSeconds
+
+		-- 1. Films end: everyone on that screen leaves, and their seat needs cleaning.
+		if rules.showtimes then
+			for k = 1, screens do
+				local show = showIndex(k, t)
+				if show ~= lastShow[k] then
+					lastShow[k] = show
+					local filmStart = t - P.filmSeconds
+					for _, seat in seats do
+						if seat.screen == k and seat.viewer then
+							if rules.latecomersStay and seat.seatedAt > filmStart + 1 then
+								seat.seatedAt = filmStart + P.cycleSeconds -- watches the next film whole
+							else
+								leaveSeat(seat, t - math.max(seat.seatedAt, filmStart))
+							end
+						end
+					end
+				end
+			end
+		else
+			for _, seat in seats do
+				if seat.viewer and t - seat.seatedAt >= P.filmSeconds then
+					leaveSeat(seat, P.filmSeconds)
+				end
+			end
+		end
+
+		-- 2. Guests reach their seats, and sit down once it is clean and empty.
+		for i = #walkers, 1, -1 do
+			local walker = walkers[i]
+			if t >= walker.arriveAt then
+				table.remove(walkers, i)
+				seats[walker.seat].arrived = true
+				arrivedAt[walker.seat] = t
+			end
+		end
+		for index, seat in seats do
+			if seat.arrived and not seat.dirty and not seat.viewer then
+				seat.booked = false
+				seat.arrived = false
+				seat.viewer = true
+				local p = phase(seat.screen, t)
+				-- Sitting down during the break = watching the next film from its start.
+				seat.seatedAt = if rules.showtimes and p < breakSeconds then t + (breakSeconds - p) else t
+				if counted then
+					waitTotal += t - (arrivedAt[index] or t)
+					waitCount += 1
+				end
+			end
+		end
+
+		-- 3. Snack orders that waited too long: the guest goes to the film without one.
+		while orders[1] and t - orders[1].at > P.snackPatience do
+			local order = table.remove(orders, 1) :: Order
+			table.insert(walkers, { seat = order.seat, arriveAt = t + P.walkToSeat })
+		end
+
+		-- 4. Arrivals: one every 75 s / seats while the line has room (as
+		-- GuestQueue does today); a full line turns them away. "Arrivals in
+		-- waves" brings the same number per cycle, but each screen's guests
+		-- only while its doors are open.
+		if rules.waves then
+			local walkIns = math.max(seatCount, P.minGuestSeats) / seatCount
+			for k = 1, screens do
+				if phase(k, t) < breakSeconds then
+					arrivalTimer += P.step * screenSeats[k] * walkIns / breakSeconds
+				end
+			end
+		else
+			arrivalTimer += P.step / interval
+		end
+		while arrivalTimer >= 1 do
+			arrivalTimer -= 1
+			if line < P.lineRoom then
+				line += 1
+			elseif counted then
+				lost += 1
+			end
+		end
+
+		-- 5. Staff, each at their own job.
+		if sc.cashier > 0 and t >= cashierFree and sell(t) then
+			cashierFree = t + cashierSeconds
+		end
+		if sc.snackWorker > 0 and t >= workerFree and serve(t) then
+			workerFree = t + workerSeconds
+		end
+		if sc.cleaner > 0 and t >= cleanerFree and clean() then
+			cleanerFree = t + cleanerSeconds
+		end
+
+		-- 6. The player does what pays most first, like the rate model: sell a
+		-- ticket; else clean seats that guests wait for; else serve popcorn;
+		-- else clean what is left. Back to the counters once nobody waits for
+		-- a seat to be cleaned (or nothing is dirty).
+		if t >= playerFree then
+			local speed = 1 / P.activeShare
+			if playerAt == "counters" then
+				local blocked = guestsWaitingForCleaning() or (line > 0 and pickSeat(t) == nil)
+				if sell(t) then
+					playerFree = t + P.handTicket * speed
+				elseif blocked and dirtySeat() ~= nil then
+					playerAt = "seats"
+					playerFree = t + tripSeconds * speed
+				elseif serve(t) then
+					playerFree = t + P.handSnack * speed
+				elseif dirtySeat() ~= nil then
+					playerAt = "seats"
+					playerFree = t + tripSeconds * speed
+				elseif counted then
+					idleTime += P.step
+				end
+			else
+				local needed = guestsWaitingForCleaning() or countSellable() < line or orders[1] == nil
+				if needed and clean() then
+					playerFree = t + cleanSeconds * speed
+				else
+					playerAt = "counters"
+					playerFree = t + tripSeconds * speed
+				end
+			end
+		end
+
+		if counted then
+			lineTime += line * P.step
+			if line > 0 and pickSeat(t) == nil then
+				soldOutTime += P.step
+			end
+		end
+		t += P.step
+	end
+
+	local ticketPrice = P.ticketBase + P.ticketPerLevel * sc.ticketLevel
+	local snackPrice = P.snackBase + P.snackPerLevel * sc.snackLevel
+	local countedSeconds = minutes * 60
+	return {
+		guests = tickets / minutes,
+		snacks = snacks / minutes,
+		income = (tickets * ticketPrice + snacks * snackPrice) * P.rarityAverage / minutes,
+		lost = lost / minutes,
+		soldOut = soldOutTime / countedSeconds,
+		line = lineTime / countedSeconds,
+		watched = if watchedCount > 0 then watchedTotal / watchedCount else 0,
+		late = if watchedCount > 0 then lateCount / watchedCount else 0,
+		wait = if waitCount > 0 then waitTotal / waitCount else 0,
+		idle = idleTime / countedSeconds,
+	}
+end
+
+-- RUN ----------------------------------------------------------------------
+
+local args = table.clone(process.args)
+if args[1] == "--" then
+	table.remove(args, 1)
+end
+local minutes = tonumber(args[1]) or 60
+
+local function money(n: number): string
+	return string.format("$%d", math.floor(n + 0.5))
+end
+
+print(`Showtimes simulation: {minutes} minutes per run after a 5 minute warm-up.`)
+print("Rate model = tools/economy-sim.luau (all work spread evenly over the minute).")
+print("")
+for _, sc in SCENARIOS do
+	local r = rateModel(sc)
+	print(
+		string.format(
+			"%s: %d seats, %d screen(s), staff C/S/Cl %d/%d/%d | rate model: %.1f guests/min, %.1f snacks/min, %s/min",
+			sc.name,
+			sc.seats,
+			sc.screens,
+			sc.cashier,
+			sc.snackWorker,
+			sc.cleaner,
+			r.guests,
+			r.snacks,
+			money(r.income)
+		)
+	)
+	print(
+		"  rules               | guests | snacks | income  | vs model | lost/min | sold out | line | film seen | late | wait | idle"
+	)
+	for _, rules in RULES do
+		local s = simulate(sc, rules, minutes)
+		print(
+			string.format(
+				"  %-19s | %6.1f | %6.1f | %7s | %+7.0f%% | %8.1f | %7.0f%% | %4.1f | %7.0f s | %3.0f%% | %2.0f s | %3.0f%%",
+				rules.name,
+				s.guests,
+				s.snacks,
+				money(s.income),
+				(s.income / r.income - 1) * 100,
+				s.lost,
+				s.soldOut * 100,
+				s.line,
+				s.watched,
+				s.late * 100,
+				s.wait,
+				s.idle * 100
+			)
+		)
+	end
+	print("")
+end
