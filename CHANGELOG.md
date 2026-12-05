@@ -9,7 +9,16 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 
 ## [Unreleased]
 
+### Added
+- Each player gets their own cinema plot on a 6-player server, with their name on the sign (6 greybox plots until the real map exists).
+- Guests are now people: Roblox avatars in random outfits walk into the ticket line, then the snack line, sit and watch the film, and leave.
+- Guest rarity: the server rolls Common or Legendary for each guest. Legendary guests pay x15, glow gold, and are announced to the whole server.
+- Counter prompts only show on your own plot.
+- Dev command `/legendary` adds a Legendary guest for testing.
+- Guide for builders: docs/04-BUILDING-A-PLOT.md.
+
 ### Changed
+- Snack orders now expire after 30 seconds (the guest gives up on the snack and goes to their seat).
 - D-011 decided: original creatures only (Steal an Egg added to the list). Legendary examples redesigned as a pelican and a giraffe so neither looks like a famous brainrot character. Creature Guestbook proposed for [Release] (D-013).
 - Common guests are Roblox-avatar people with random outfits; only Rare to Legendary guests are creatures (D-012). MVP estimate trimmed to about 85 to 140 team hours.
 - Game Vision v0.3: creature guests get rarity tiers (Common to Legendary, higher pay more), original creatures only (D-010, D-011).

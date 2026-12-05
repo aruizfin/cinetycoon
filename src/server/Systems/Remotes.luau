@@ -14,6 +14,7 @@ local folder: Folder? = nil
 
 local REMOTE_NAMES = {
 	"RequestUpgrade", -- client -> server: (upgradeId: string)
+	"Announce", -- server -> all clients: (text: string). The server never listens to it.
 }
 
 function Remotes.get(name: string): RemoteEvent

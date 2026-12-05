@@ -10,6 +10,7 @@ from one screen into a multiplex.
 2. [docs/01-GETTING-STARTED.md](docs/01-GETTING-STARTED.md): set up Studio, Team Create, Git and Blender.
 3. [docs/02-STUDIO-PROCESS.md](docs/02-STUDIO-PROCESS.md): how we work each week, test, and track bugs.
 4. [docs/03-ART-PIPELINE.md](docs/03-ART-PIPELINE.md): Blender to Roblox, creatures, graphics.
+5. [docs/04-BUILDING-A-PLOT.md](docs/04-BUILDING-A-PLOT.md): what the map must contain so the code finds it.
 
 Records we keep up to date:
 
@@ -23,9 +24,12 @@ Records we keep up to date:
 
 ## What is in the code right now
 
-A working first loop on an empty Baseplate: two greybox counters spawn, guests
-line up (as a number, NPCs come later), you press **E** to sell tickets and
-serve popcorn, earn cash, and buy upgrades. Progress saves safely.
+A working first loop on an empty Baseplate: 6 greybox cinema plots appear and
+each player gets their own. Guests (Roblox-avatar people) walk into the ticket
+line, you press **E** to sell tickets and serve popcorn, they sit and watch the
+film, then leave. Each guest has a rarity rolled by the server; a Legendary
+pays x15 and is announced to the whole server. Upgrades are bought with cash,
+and progress saves safely.
 
 ```text
 src/
@@ -34,6 +38,8 @@ src/
 │   └── Logic/                 PURE rules, no Roblox APIs, unit tested
 │       ├── Economy.luau          prices, upgrade costs, safe money math
 │       ├── GuestQueue.luau       guest line and snack orders
+│       ├── Rarity.luau           weighted rarity roll (Common to Legendary)
+│       ├── Slots.luau            first free plot or seat
 │       ├── ProfileSchema.luau    save format + migrations
 │       ├── SessionLock.luau      who owns a save right now
 │       └── RateLimiter.luau      anti-spam cooldowns
@@ -44,13 +50,17 @@ src/
 │       ├── Cash.luau             the ONLY way money changes
 │       ├── Remotes.luau          every RemoteEvent, in one list
 │       ├── Upgrades.luau         buy upgrades (secure remote example)
-│       ├── BoxOffice.luau        ticket and snack counters
-│       ├── Greybox.luau          placeholder counters for an empty place
-│       └── DevCommands.luau      /cash /guests /resetdata for testing
+│       ├── Greybox.luau          placeholder plots for an empty place
+│       ├── Plots.luau            gives each player a cinema plot
+│       ├── BoxOffice.luau        ticket and snack counters, payouts by rarity
+│       ├── GuestNpcs.luau        draws guests as avatars walking the lines
+│       └── DevCommands.luau      /cash /guests /legendary /resetdata
 └── client/                 -> ReplicatedStorage > Client
     ├── Main.client.luau       boots client controllers (RunContext = Client)
     └── Controllers/
-        └── HudController.luau    placeholder HUD
+        ├── HudController.luau           placeholder HUD
+        ├── PlotPromptController.luau    hides counter prompts on other plots
+        └── AnnouncementController.luau  Legendary arrival banner + chat line
 tests/                      unit tests, run with `lune run tests/run`
 ```
 
@@ -80,4 +90,5 @@ lune run tests/run         # unit tests
 | --- | --- |
 | `/cash 500` | Add 500 cash |
 | `/guests 10` | Add 10 guests to your line |
+| `/legendary` | Add a Legendary guest to your line (`/legendary 3` for three) |
 | `/resetdata` | Reset your save to a new player |

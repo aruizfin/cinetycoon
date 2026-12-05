@@ -1,0 +1,592 @@
+--!strict
+-- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012).
+--   Common guests  -> Roblox-avatar people with random outfits.
+--   Rare and up    -> placeholder: a glowing avatar with a rarity label
+--                     (Legendary is also bigger) until the creature models exist.
+--
+-- VISUAL ONLY. Money and rules live in BoxOffice and GuestQueue; this module
+-- just reads that state and moves people to match it. If an NPC fails to load,
+-- or the per-plot cap is reached, the game still works: you see fewer people.
+--
+-- Lifecycle: entrance -> ticket line -> snack line -> seat (watch the film)
+-- -> exit. Positions come from the plot's markers (docs/04-BUILDING-A-PLOT.md).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local PhysicsService = game:GetService("PhysicsService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Logic = Shared:WaitForChild("Logic")
+local Config = require(Shared:WaitForChild("Config"))
+local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
+local Slots = require(Logic:WaitForChild("Slots"))
+
+local Systems = script.Parent
+local Plots = require(Systems:WaitForChild("Plots"))
+local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
+
+local FOLDER_NAME = "Guests" -- reserved: the code owns this folder inside each plot
+local GUEST_GROUP = "Guests"
+local PLAYER_GROUP = "Players"
+local SIT_HEIGHT = 1.6 -- studs from the seat marker to a seated guest's root; tweak if guests float or sink
+local MOVE_TIMEOUT = 8 -- seconds per MoveTo attempt
+local MOVE_ATTEMPTS = 3
+local LEAVE_TIMEOUT = 20
+
+-- Roblox's default R15 animations, usable in any game.
+local ANIMATION_IDS = {
+	idle = "rbxassetid://507766666",
+	walk = "rbxassetid://507777826",
+	sit = "rbxassetid://2506281703",
+}
+
+local RARITY_COLORS: { [string]: Color3 } = {
+	Rare = Color3.fromRGB(80, 160, 255),
+	Epic = Color3.fromRGB(180, 90, 255),
+	Legendary = Color3.fromRGB(255, 200, 40),
+}
+
+type Phase = "Line" | "Snack" | "Seat" | "Leaving"
+
+type Npc = {
+	guestId: number,
+	model: Model,
+	humanoid: Humanoid,
+	root: BasePart,
+	phase: Phase,
+	target: Vector3?,
+	seatIndex: number?,
+	token: number, -- bumped on every new order, so stale walks stop
+	idleTrack: AnimationTrack?,
+	walkTrack: AnimationTrack?,
+	sitTrack: AnimationTrack?,
+}
+
+type PlotNpcs = {
+	owner: Player,
+	plot: Model,
+	folder: Folder,
+	npcs: { [number]: Npc }, -- by guest id
+	spawning: { [number]: boolean },
+	seats: { [number]: Npc }, -- seat index -> guest sitting there
+}
+
+local GuestNpcs = {}
+
+local byOwner: { [Player]: PlotNpcs } = {}
+local random = Random.new()
+
+-- Forward declaration: several helpers below ask for a refresh.
+local refresh: (owner: Player) -> ()
+
+local function pick<T>(list: { T }): T?
+	if #list == 0 then
+		return nil
+	end
+	return list[random:NextInteger(1, #list)]
+end
+
+local function makeDescription(): HumanoidDescription
+	local outfits = Config.GuestOutfits
+	local skin = pick(outfits.skinTones) or Color3.fromRGB(234, 192, 134)
+	local description = Instance.new("HumanoidDescription")
+	description.HeadColor = skin
+	description.LeftArmColor = skin
+	description.RightArmColor = skin
+	-- Coloured torso and legs read as clothes when no shirt or pants IDs are set.
+	description.TorsoColor = pick(outfits.clothingColors) or Color3.fromRGB(13, 105, 172)
+	local legs = pick(outfits.clothingColors) or Color3.fromRGB(27, 42, 53)
+	description.LeftLegColor = legs
+	description.RightLegColor = legs
+	description.Shirt = pick(outfits.shirts) or 0
+	description.Pants = pick(outfits.pants) or 0
+	description.Face = pick(outfits.faces) or 0
+	local hair = pick(outfits.hair)
+	if hair then
+		description.HairAccessory = tostring(hair)
+	end
+	description.HeightScale = random:NextNumber(0.92, 1.05)
+	description.WidthScale = random:NextNumber(0.9, 1)
+	return description
+end
+
+local function decorate(model: Model, rarity: string)
+	local color: Color3? = RARITY_COLORS[rarity]
+	if color == nil then
+		return -- Common: no decoration
+	end
+	if rarity == "Legendary" then
+		local humanoid = model:FindFirstChildOfClass("Humanoid")
+		local hipHeight = if humanoid then humanoid.HipHeight else 0
+		local scaled = pcall(function()
+			model:ScaleTo(Config.LEGENDARY_SCALE)
+		end)
+		-- Make sure the legs reach the floor whether or not ScaleTo scaled HipHeight.
+		local wanted = hipHeight * Config.LEGENDARY_SCALE
+		if scaled and humanoid and math.abs(humanoid.HipHeight - wanted) > 0.05 then
+			humanoid.HipHeight = wanted
+		end
+	end
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = color
+	highlight.FillTransparency = 0.6
+	highlight.OutlineColor = color
+	highlight.Parent = model
+
+	local head = model:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local billboard = Instance.new("BillboardGui")
+		billboard.Size = UDim2.fromOffset(180, 40)
+		billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+		billboard.AlwaysOnTop = true
+		billboard.MaxDistance = 150
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = string.upper(rarity)
+		label.TextColor3 = color
+		label.TextStrokeTransparency = 0
+		label.TextScaled = true
+		label.Font = Enum.Font.FredokaOne
+		label.Parent = billboard
+		billboard.Parent = head
+
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Brightness = 2
+		light.Range = 12
+		light.Parent = head
+	end
+end
+
+-- Builds a guest model, or returns nil if Roblox could not load it.
+local function createModel(guestId: number, rarity: string): Model?
+	local ok, result = pcall(function()
+		return Players:CreateHumanoidModelFromDescriptionAsync(makeDescription(), Enum.HumanoidRigType.R15)
+	end)
+	if not ok then
+		warn(`[GuestNpcs] could not create guest {guestId}: {result}`)
+		return nil
+	end
+	local model = result
+	model.Name = `Guest{guestId}`
+	-- The player Animate script does nothing on a server NPC; we animate below.
+	local animate = model:FindFirstChild("Animate")
+	if animate then
+		animate:Destroy()
+	end
+	decorate(model, rarity)
+	return model
+end
+
+local function loadTrack(animator: Animator, id: string, priority: Enum.AnimationPriority): AnimationTrack?
+	local animation = Instance.new("Animation")
+	animation.AnimationId = id
+	local ok, track = pcall(function()
+		return animator:LoadAnimation(animation)
+	end)
+	if not ok then
+		warn(`[GuestNpcs] could not load animation {id}: {track}`)
+		return nil
+	end
+	track.Priority = priority
+	track.Looped = true
+	return track
+end
+
+local function setPlaying(track: AnimationTrack?, playing: boolean)
+	if track == nil then
+		return
+	end
+	if playing and not track.IsPlaying then
+		track:Play(0.2)
+	elseif not playing and track.IsPlaying then
+		track:Stop(0.2)
+	end
+end
+
+local function play(npc: Npc, which: "idle" | "walk" | "sit")
+	setPlaying(npc.idleTrack, which == "idle")
+	setPlaying(npc.walkTrack, which == "walk")
+	setPlaying(npc.sitTrack, which == "sit")
+end
+
+-- Root height above the floor for a standing guest of any size.
+local function standingOffset(npc: Npc): number
+	return npc.humanoid.HipHeight + npc.root.Size.Y / 2
+end
+
+local function floorY(entry: PlotNpcs): number?
+	local entrance = Plots.marker(entry.plot, "GuestEntrance")
+	return if entrance then entrance.Position.Y else nil
+end
+
+-- Waits for MoveToFinished, but never longer than `timeout` seconds.
+local function waitForMove(humanoid: Humanoid, timeout: number): boolean
+	local thread = coroutine.running()
+	local finished = false
+	local reached = false
+	local connection: RBXScriptConnection? = nil
+	local function finish(result: boolean)
+		if finished then
+			return
+		end
+		finished = true
+		reached = result
+		if connection then
+			connection:Disconnect()
+		end
+		task.spawn(thread)
+	end
+	connection = humanoid.MoveToFinished:Connect(finish)
+	task.delay(timeout, finish, false)
+	coroutine.yield()
+	return reached
+end
+
+local function walkTo(npc: Npc, position: Vector3, onArrive: (() -> ())?)
+	local arrive: () -> () = onArrive or function() end
+	npc.token += 1
+	local myToken = npc.token
+	npc.target = position
+	if npc.root.Anchored then
+		npc.root.Anchored = false
+		pcall(function()
+			npc.root:SetNetworkOwner(nil)
+		end)
+	end
+	task.spawn(function()
+		for _ = 1, MOVE_ATTEMPTS do
+			if npc.token ~= myToken or not npc.model.Parent then
+				return
+			end
+			npc.humanoid:MoveTo(position)
+			local reached = waitForMove(npc.humanoid, MOVE_TIMEOUT)
+			if npc.token ~= myToken or not npc.model.Parent then
+				return
+			end
+			local flat = (npc.root.Position - position) * Vector3.new(1, 0, 1)
+			if reached or flat.Magnitude < 2 then
+				arrive()
+				return
+			end
+		end
+		-- Blocked: snap into place so the line stays tidy.
+		if npc.token == myToken and npc.model.Parent then
+			npc.model:PivotTo(CFrame.new(position + Vector3.new(0, standingOffset(npc), 0)))
+			arrive()
+		end
+	end)
+end
+
+local function destroyNpc(entry: PlotNpcs, npc: Npc)
+	if entry.npcs[npc.guestId] ~= npc then
+		return
+	end
+	npc.token += 1
+	entry.npcs[npc.guestId] = nil
+	if npc.seatIndex and entry.seats[npc.seatIndex] == npc then
+		entry.seats[npc.seatIndex] = nil
+	end
+	npc.model:Destroy()
+	-- A slot opened up under the cap: draw anyone still waiting unseen.
+	task.defer(refresh, entry.owner)
+end
+
+local function leave(entry: PlotNpcs, npc: Npc)
+	npc.phase = "Leaving"
+	if npc.seatIndex and entry.seats[npc.seatIndex] == npc then
+		entry.seats[npc.seatIndex] = nil
+	end
+	npc.seatIndex = nil
+	local exit = Plots.marker(entry.plot, "GuestExit")
+	if exit == nil then
+		destroyNpc(entry, npc)
+		return
+	end
+	play(npc, "walk")
+	walkTo(npc, exit.Position, function()
+		destroyNpc(entry, npc)
+	end)
+	task.delay(LEAVE_TIMEOUT, destroyNpc, entry, npc)
+end
+
+local function sit(npc: Npc, seatMarker: BasePart)
+	npc.token += 1
+	npc.root.Anchored = true
+	local scale = npc.model:GetScale()
+	npc.model:PivotTo(seatMarker.CFrame * CFrame.new(0, SIT_HEIGHT * scale, 0))
+	play(npc, "sit")
+end
+
+local function goWatch(entry: PlotNpcs, npc: Npc)
+	npc.phase = "Seat"
+	local seats = Plots.markerSeries(entry.plot, "Seat")
+	local index = Slots.firstFree(entry.seats, #seats)
+	local y = floorY(entry)
+	if index == nil or y == nil then
+		leave(entry, npc) -- full house: they go home
+		return
+	end
+	entry.seats[index] = npc
+	npc.seatIndex = index
+	local seatMarker = seats[index]
+	-- Walk up behind the seat, then sit down facing the screen.
+	local approach = seatMarker.Position - seatMarker.CFrame.LookVector * 2.5
+	walkTo(npc, Vector3.new(approach.X, y, approach.Z), function()
+		if npc.phase ~= "Seat" then
+			return
+		end
+		sit(npc, seatMarker)
+		local myToken = npc.token
+		task.delay(Config.FILM_SECONDS, function()
+			if npc.token == myToken and npc.phase == "Seat" then
+				leave(entry, npc)
+			end
+		end)
+	end)
+end
+
+-- Spot `index` in a line of markers; past the last marker the line continues
+-- in the same direction.
+local function linePosition(markers: { BasePart }, index: number): Vector3?
+	local count = #markers
+	if count == 0 then
+		return nil
+	end
+	if index <= count then
+		return markers[index].Position
+	end
+	local last = markers[count].Position
+	if count == 1 then
+		return last
+	end
+	return last + (last - markers[count - 1].Position) * (index - count)
+end
+
+local function npcCount(entry: PlotNpcs): number
+	local count = 0
+	for _ in entry.npcs do
+		count += 1
+	end
+	for _ in entry.spawning do
+		count += 1
+	end
+	return count
+end
+
+local function setCollisionGroup(model: Model, group: string)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			descendant.CollisionGroup = group
+		end
+	end
+end
+
+local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
+	if entry.spawning[guest.id] or npcCount(entry) >= Config.MAX_GUEST_NPCS_PER_PLOT then
+		return
+	end
+	local entrance = Plots.marker(entry.plot, "GuestEntrance")
+	if entrance == nil then
+		return
+	end
+	entry.spawning[guest.id] = true
+
+	task.spawn(function()
+		local model = createModel(guest.id, guest.rarity)
+		entry.spawning[guest.id] = nil
+		if model == nil then
+			return
+		end
+		if byOwner[entry.owner] ~= entry then
+			model:Destroy() -- the owner left while it loaded
+			return
+		end
+		local humanoid = model:FindFirstChildOfClass("Humanoid")
+		local root = model:FindFirstChild("HumanoidRootPart")
+		if humanoid == nil or root == nil or not root:IsA("BasePart") then
+			model:Destroy()
+			return
+		end
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		humanoid.WalkSpeed = Config.GUEST_WALK_SPEED
+		for _, state in
+			{
+				Enum.HumanoidStateType.FallingDown,
+				Enum.HumanoidStateType.Ragdoll,
+				Enum.HumanoidStateType.Climbing,
+				Enum.HumanoidStateType.Swimming,
+			}
+		do
+			humanoid:SetStateEnabled(state, false)
+		end
+		setCollisionGroup(model, GUEST_GROUP)
+
+		model.PrimaryPart = root -- so PivotTo moves the guest by its root
+		model:PivotTo(CFrame.new(entrance.Position + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)))
+		model.Parent = entry.folder
+		pcall(function()
+			root:SetNetworkOwner(nil) -- the server moves guests, not a nearby player
+		end)
+
+		local animator = humanoid:FindFirstChildOfClass("Animator")
+		if animator == nil then
+			local newAnimator = Instance.new("Animator")
+			newAnimator.Parent = humanoid
+			animator = newAnimator
+		end
+		local npc: Npc = {
+			guestId = guest.id,
+			model = model,
+			humanoid = humanoid,
+			root = root,
+			phase = "Line",
+			target = nil,
+			seatIndex = nil,
+			token = 0,
+			idleTrack = loadTrack(animator :: Animator, ANIMATION_IDS.idle, Enum.AnimationPriority.Idle),
+			walkTrack = loadTrack(animator :: Animator, ANIMATION_IDS.walk, Enum.AnimationPriority.Movement),
+			sitTrack = loadTrack(animator :: Animator, ANIMATION_IDS.sit, Enum.AnimationPriority.Action),
+		}
+		humanoid.Running:Connect(function(speed)
+			if npc.root.Anchored then
+				return -- seated
+			end
+			play(npc, if speed > 0.5 then "walk" else "idle")
+		end)
+		play(npc, "idle")
+		entry.npcs[guest.id] = npc
+		refresh(entry.owner)
+	end)
+end
+
+-- Sends a guest who is in a line (or just arrived) to the right spot.
+local function place(entry: PlotNpcs, guest: GuestQueue.Guest, phase: Phase, position: Vector3?)
+	local npc = entry.npcs[guest.id]
+	if npc == nil then
+		spawnNpc(entry, guest)
+		return
+	end
+	if position == nil then
+		return
+	end
+	if npc.phase == phase and npc.target ~= nil and (npc.target - position).Magnitude < 0.5 then
+		return -- already going there
+	end
+	npc.phase = phase
+	walkTo(npc, position, nil)
+end
+
+-- Makes the NPCs match the economy state for one owner.
+refresh = function(owner: Player)
+	local entry = byOwner[owner]
+	local state = BoxOffice.getQueue(owner)
+	if entry == nil or state == nil then
+		return
+	end
+	local ticketLine = Plots.markerSeries(entry.plot, "TicketLine")
+	local snackLine = Plots.markerSeries(entry.plot, "SnackLine")
+	local present: { [number]: boolean } = {}
+
+	for index, guest in state.waiting do
+		present[guest.id] = true
+		place(entry, guest, "Line", linePosition(ticketLine, index))
+	end
+	for index, guest in state.snackOrders do
+		present[guest.id] = true
+		place(entry, guest, "Snack", linePosition(snackLine, index))
+	end
+	-- Anyone who left both lines got their snack (or gave up): film time.
+	for guestId, npc in entry.npcs do
+		if not present[guestId] and (npc.phase == "Line" or npc.phase == "Snack") then
+			goWatch(entry, npc)
+		end
+	end
+end
+
+local function clear(owner: Player)
+	local entry = byOwner[owner]
+	if entry == nil then
+		return
+	end
+	byOwner[owner] = nil
+	for _, npc in entry.npcs do
+		npc.token += 1
+	end
+	entry.folder:Destroy()
+end
+
+local function removeLeftovers(plot: Instance)
+	-- A plot copied out of a Play session still holds the guests drawn then.
+	local leftover = plot:FindFirstChild(FOLDER_NAME)
+	if leftover then
+		leftover:Destroy()
+	end
+end
+
+local function onAssigned(owner: Player, plot: Model)
+	clear(owner)
+	removeLeftovers(plot)
+	local folder = Instance.new("Folder")
+	folder.Name = FOLDER_NAME
+	folder.Parent = plot
+	byOwner[owner] = {
+		owner = owner,
+		plot = plot,
+		folder = folder,
+		npcs = {},
+		spawning = {},
+		seats = {},
+	}
+	refresh(owner)
+end
+
+local function registerCollisionGroups()
+	for _, name in { GUEST_GROUP, PLAYER_GROUP } do
+		if not PhysicsService:IsCollisionGroupRegistered(name) then
+			PhysicsService:RegisterCollisionGroup(name)
+		end
+	end
+	-- Guests walk through each other and through players, so nobody gets stuck.
+	PhysicsService:CollisionGroupSetCollidable(GUEST_GROUP, GUEST_GROUP, false)
+	PhysicsService:CollisionGroupSetCollidable(GUEST_GROUP, PLAYER_GROUP, false)
+end
+
+local function watchCharacterGroups(player: Player)
+	local function onCharacter(character: Model)
+		setCollisionGroup(character, PLAYER_GROUP)
+		character.DescendantAdded:Connect(function(descendant)
+			if descendant:IsA("BasePart") then
+				descendant.CollisionGroup = PLAYER_GROUP
+			end
+		end)
+	end
+	player.CharacterAdded:Connect(onCharacter)
+	if player.Character then
+		onCharacter(player.Character)
+	end
+end
+
+function GuestNpcs.init()
+	registerCollisionGroups()
+end
+
+function GuestNpcs.start()
+	for _, plot in CollectionService:GetTagged("Plot") do
+		removeLeftovers(plot)
+	end
+	Players.PlayerAdded:Connect(watchCharacterGroups)
+	for _, player in Players:GetPlayers() do
+		watchCharacterGroups(player)
+	end
+	Plots.onAssigned(onAssigned)
+	Plots.onReleased(function(owner)
+		clear(owner)
+	end)
+	BoxOffice.onChanged(refresh)
+end
+
+return GuestNpcs

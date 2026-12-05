@@ -1,14 +1,14 @@
 --!strict
--- BoxOffice: the first playable loop.
---   Guests line up -> player sells a ticket at the counter -> that guest wants
---   a snack -> player serves popcorn at the snack bar -> cash -> upgrades.
+-- BoxOffice: the core loop on each player's own plot.
+--   Guests arrive with a rarity -> player sells a ticket at the counter ->
+--   the guest orders a snack -> player serves popcorn (or the guest gives up)
+--   -> cash, multiplied by the guest's rarity (Decision D-010).
 --
--- MVP placeholder: guests are a number per player (GuestQueue). The creature
--- NPC milestone will draw that many guests in line, using the same state.
+-- Counters are parts tagged "TicketCounter" / "SnackCounter" inside a plot.
+-- ProximityPrompt.Triggered fires on the SERVER, so no RemoteEvent is needed;
+-- we still check the plot owner, distance and cooldown.
 --
--- Counters are any BasePart tagged "TicketCounter" or "SnackCounter" (tag them
--- in Studio with the Tag Editor). ProximityPrompt.Triggered fires on the
--- SERVER, so no RemoteEvent is needed; we still check distance and cooldown.
+-- The NPCs you see are drawn by GuestNpcs from the state kept here.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -20,25 +20,60 @@ local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Logic:WaitForChild("Economy"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
+local Rarity = require(Logic:WaitForChild("Rarity"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 
 local Systems = script.Parent
 local PlayerData = require(Systems:WaitForChild("PlayerData"))
 local Cash = require(Systems:WaitForChild("Cash"))
 local Upgrades = require(Systems:WaitForChild("Upgrades"))
+local Plots = require(Systems:WaitForChild("Plots"))
+local Remotes = require(Systems:WaitForChild("Remotes"))
 
 local TICKET_TAG = "TicketCounter"
 local SNACK_TAG = "SnackCounter"
+local PROMPT_NAME = "CounterPrompt"
 local TICK_SECONDS = 0.5
+
+export type Guest = GuestQueue.Guest
 
 local BoxOffice = {}
 
 local queues: { [Player]: GuestQueue.State } = {}
 local limiter = RateLimiter.new(Config.INTERACT_COOLDOWN_SECONDS)
+local random = Random.new()
+local changedCallbacks: { (Player) -> () } = {}
+
+local function rollRarity(): string
+	return Rarity.roll(Config.RarityTiers, function()
+		return random:NextNumber()
+	end)
+end
 
 local function publish(player: Player, state: GuestQueue.State)
-	player:SetAttribute("GuestsWaiting", state.waiting)
-	player:SetAttribute("SnackOrders", state.snackOrders)
+	player:SetAttribute("GuestsWaiting", #state.waiting)
+	player:SetAttribute("SnackOrders", #state.snackOrders)
+end
+
+local function changed(player: Player)
+	local state = queues[player]
+	if state then
+		publish(player, state)
+	end
+	for _, callback in changedCallbacks do
+		task.spawn(callback, player)
+	end
+end
+
+local function announceArrivals(player: Player, guests: { Guest })
+	for _, guest in guests do
+		local tier = Rarity.find(Config.RarityTiers, guest.rarity)
+		if tier and tier.announce then
+			Remotes.get("Announce"):FireAllClients(
+				`A {string.upper(guest.rarity)} guest just joined the line at {player.DisplayName}'s cinema!`
+			)
+		end
+	end
 end
 
 local function maxWaiting(player: Player): number
@@ -56,6 +91,9 @@ end
 
 -- Shared checks for both counters. Returns the player's queue if allowed.
 local function canInteract(player: Player, part: BasePart): GuestQueue.State?
+	if Plots.ownerOf(part) ~= player then
+		return nil -- someone else's cinema
+	end
 	if not limiter:allow(player, os.clock()) then
 		return nil
 	end
@@ -65,38 +103,53 @@ local function canInteract(player: Player, part: BasePart): GuestQueue.State?
 	return queues[player]
 end
 
+local function pay(
+	player: Player,
+	guest: Guest,
+	basePrice: number,
+	pricePerLevel: number,
+	upgradeId: string,
+	reason: string
+)
+	local price = Economy.salePrice(Upgrades.level(player, upgradeId), {
+		basePrice = basePrice,
+		pricePerLevel = pricePerLevel,
+	})
+	Cash.add(player, price * Rarity.multiplier(Config.RarityTiers, guest.rarity), reason)
+end
+
 local function onSellTicket(player: Player, part: BasePart)
 	local state = canInteract(player, part)
-	if state == nil or not GuestQueue.sellTicket(state) then
+	if state == nil then
 		return
 	end
-	local price = Economy.salePrice(Upgrades.level(player, "TicketBooth"), {
-		basePrice = Config.TICKET_BASE_PRICE,
-		pricePerLevel = Config.TICKET_PRICE_PER_LEVEL,
-	})
-	Cash.add(player, price, "ticket")
+	local guest = GuestQueue.sellTicket(state)
+	if guest == nil then
+		return
+	end
+	pay(player, guest, Config.TICKET_BASE_PRICE, Config.TICKET_PRICE_PER_LEVEL, "TicketBooth", "ticket")
 	local profile = PlayerData.get(player)
 	if profile then
 		profile.stats.ticketsSold += 1
 	end
-	publish(player, state)
+	changed(player)
 end
 
 local function onServeSnack(player: Player, part: BasePart)
 	local state = canInteract(player, part)
-	if state == nil or not GuestQueue.serveSnack(state) then
+	if state == nil then
 		return
 	end
-	local price = Economy.salePrice(Upgrades.level(player, "PopcornMachine"), {
-		basePrice = Config.SNACK_BASE_PRICE,
-		pricePerLevel = Config.SNACK_PRICE_PER_LEVEL,
-	})
-	Cash.add(player, price, "snack")
+	local guest = GuestQueue.serveSnack(state)
+	if guest == nil then
+		return
+	end
+	pay(player, guest, Config.SNACK_BASE_PRICE, Config.SNACK_PRICE_PER_LEVEL, "PopcornMachine", "snack")
 	local profile = PlayerData.get(player)
 	if profile then
 		profile.stats.snacksSold += 1
 	end
-	publish(player, state)
+	changed(player)
 end
 
 local function setupCounter(instance: Instance, actionText: string, handler: (Player, BasePart) -> ())
@@ -105,9 +158,15 @@ local function setupCounter(instance: Instance, actionText: string, handler: (Pl
 		return
 	end
 	local part = instance
+	-- A plot copied out of a Play session still has the old prompt: replace it.
+	local old = part:FindFirstChild(PROMPT_NAME)
+	if old then
+		old:Destroy()
+	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = PROMPT_NAME
 	prompt.ActionText = actionText
-	prompt.ObjectText = part.Name
+	prompt.ObjectText = if CollectionService:HasTag(part, TICKET_TAG) then "Ticket Booth" else "Snack Bar"
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = Config.INTERACT_MAX_DISTANCE - 2
 	prompt.RequiresLineOfSight = false
@@ -126,13 +185,30 @@ local function watchTag(tag: string, actionText: string, handler: (Player, BaseP
 	end
 end
 
--- For the /guests dev command.
-function BoxOffice.addGuestsForTesting(player: Player, count: number)
+-- PUBLIC API ---------------------------------------------------------------
+
+-- The live queue for a player. READ ONLY outside this module.
+function BoxOffice.getQueue(player: Player): GuestQueue.State?
+	return queues[player]
+end
+
+-- Runs `callback(player)` after any change to that player's guests.
+function BoxOffice.onChanged(callback: (Player) -> ())
+	table.insert(changedCallbacks, callback)
+end
+
+-- For the /guests and /legendary dev commands.
+function BoxOffice.addGuestsForTesting(player: Player, count: number, rarity: string?)
 	local state = queues[player]
-	if state then
-		state.waiting = math.clamp(state.waiting + count, 0, 999)
-		publish(player, state)
+	if state == nil then
+		return
 	end
+	local added: { Guest } = {}
+	for _ = 1, math.clamp(count, 0, 50) do
+		table.insert(added, GuestQueue.addGuest(state, rarity or rollRarity()))
+	end
+	announceArrivals(player, added)
+	changed(player)
 end
 
 function BoxOffice.init() end
@@ -142,9 +218,8 @@ function BoxOffice.start()
 	watchTag(SNACK_TAG, "Serve popcorn", onServeSnack)
 
 	PlayerData.onLoaded(function(player)
-		local state = GuestQueue.new()
-		queues[player] = state
-		publish(player, state)
+		queues[player] = GuestQueue.new()
+		changed(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		queues[player] = nil
@@ -160,8 +235,18 @@ function BoxOffice.start()
 		local step = accumulated
 		accumulated = 0
 		for player, state in queues do
-			if GuestQueue.tick(state, step, Config.GUEST_ARRIVAL_SECONDS, maxWaiting(player)) > 0 then
-				publish(player, state)
+			if Plots.getPlot(player) == nil then
+				continue -- no plot, no guests
+			end
+			local result = GuestQueue.tick(state, step, {
+				arrivalSeconds = Config.GUEST_ARRIVAL_SECONDS,
+				maxWaiting = maxWaiting(player),
+				snackPatience = Config.SNACK_PATIENCE_SECONDS,
+				rollRarity = rollRarity,
+			})
+			if #result.arrived > 0 or #result.gaveUp > 0 then
+				announceArrivals(player, result.arrived)
+				changed(player)
 			end
 		end
 	end)

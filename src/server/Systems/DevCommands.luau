@@ -1,6 +1,7 @@
 --!strict
 -- DevCommands: chat commands for testing, e.g. "/cash 500", "/guests 10",
--- "/resetdata". They save hours of grinding when testing late-game states.
+-- "/legendary", "/resetdata". They save hours of grinding when testing
+-- late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
 -- The check runs on the SERVER inside every command. Hiding a button on the
@@ -41,6 +42,9 @@ local COMMANDS: { [string]: Handler } = {
 	end,
 	guests = function(player, args)
 		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 5)
+	end,
+	legendary = function(player, args)
+		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 1, "Legendary")
 	end,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then

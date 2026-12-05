@@ -21,6 +21,8 @@ re-arguing the same thing in three weeks.
 | D-011 | 2026-12-05 | Original creatures only: no Italian brainrot characters, no creatures from Steal a Brainrot, Steal an Egg or other games. Same absurd spirit, our own cinema-themed designs and names. | Trademark and copyright complaints get Roblox games taken down. | DECIDED 2026-12-05 (Andres) |
 | D-012 | 2026-12-05 | Common guests are Roblox-avatar people (R15, random outfits from a curated Marketplace list), not creatures. Only Rare, Epic and Legendary guests are creatures. MVP creature work = 1 Legendary. Amends D-010. | Saves 10+ Blender hours, and Legendaries stand out more against a normal crowd. | DECIDED 2026-12-05 (Andres) |
 | D-013 | 2026-12-05 | Creature Guestbook (collect every species you have served, reward per tier) moves from [Post-release] to [Release]. | Gives Rare to Legendary guests a goal beyond cash; completing a collection is the core reward loop in creature games like Steal an Egg. Cheap: a list of species in the save plus one UI page. | PROPOSED |
+| D-014 | 2026-12-05 | Every feature arrives as a Pull Request with Studio test steps. Andres switches to the branch in GitHub Desktop, tests it in Studio, and merges it if it works. Nothing goes to `main` without that test. | Andres's job is prompting, reviewing and testing; a PR per feature gives one clear thing to test and an easy undo. | DECIDED 2026-12-05 (Andres) |
+| D-015 | 2026-12-05 | Shared servers with 6 cinema plots, one per player; server size (Max Players) = 6. | Restaurant Tycoon's structure: you see other cinemas (visiting is built in), and 6 keeps NPC counts phone-friendly. | PROPOSED |
 
 ## How to add an entry
 

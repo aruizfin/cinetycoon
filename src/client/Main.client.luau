@@ -16,6 +16,14 @@ type Controller = {
 
 local ordered: { { name: string, controller: Controller } } = {
 	{ name = "HudController", controller = require(Controllers:WaitForChild("HudController")) :: Controller },
+	{
+		name = "PlotPromptController",
+		controller = require(Controllers:WaitForChild("PlotPromptController")) :: Controller,
+	},
+	{
+		name = "AnnouncementController",
+		controller = require(Controllers:WaitForChild("AnnouncementController")) :: Controller,
+	},
 }
 
 for _, entry in ordered do
