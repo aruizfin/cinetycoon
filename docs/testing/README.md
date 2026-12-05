@@ -2,7 +2,7 @@
 
 Every pull request that changes the game gets tested in the DEV place before
 or right after it merges, and gets a log here (rule from Andres, 2026-12-05,
-D-024). Each log records what was checked, what happened, what is still rough,
+D-026). Each log records what was checked, what happened, what is still rough,
 and an honest **score from 1 to 10 for how much the feature makes the game good
 and popular**.
 

@@ -124,7 +124,7 @@ A task is Done only when all of these are true:
 - [ ] Money, saves or rules changed? Unit test added or updated
 - [ ] Save format changed? Schema version bumped, migration and test added
 - [ ] CHANGELOG.md line added; DECISION_LOG.md entry if a design choice was made
-- [ ] Test log in [testing/](testing/README.md) and an honest 1 to 10 score on the scoreboard, [FEATURE_SCORES.md](FEATURE_SCORES.md) (D-024)
+- [ ] Test log in [testing/](testing/README.md) and an honest 1 to 10 score on the scoreboard, [FEATURE_SCORES.md](FEATURE_SCORES.md) (D-026)
 
 ## Testing layers
 

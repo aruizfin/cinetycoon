@@ -1,6 +1,6 @@
 # Feature scores
 
-One scoreboard for the whole game. Rule from Andres (2026-12-05, D-024): every
+One scoreboard for the whole game. Rule from Andres (2026-12-05, D-026): every
 feature is tested in Studio, gets a written test log in
 [docs/testing/](testing/README.md), and gets an **honest score from 1 to 10 for
 how much it helps make the game good and popular**, with a one-line reason.
