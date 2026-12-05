@@ -3,14 +3,29 @@
 | | |
 | --- | --- |
 | PR | [#9](https://github.com/aruizfin/cinetycoon/pull/9) |
-| Code tested | `claude/project-thread-5x4p6r` @ `b6e4f65` (31 scripts, byte-for-byte match; includes PR #7) |
+| Code tested | `claude/project-thread-5x4p6r` @ `b6e4f65` (31 scripts, byte-for-byte match; includes PR #7), then re-tested @ `7682055` (toe and preview-floor fixes) |
 | Tested | 2026-12-05, Claude solo in Studio, with the PR's preview command |
-| Result | **Pass**: renders and animates correctly, no red errors in Output |
+| Result | **Pass**: renders and animates correctly, no red errors in Output; both fixes confirmed |
 | Score | **5/10**: a funny, readable Legendary with a real arrival moment, but players can't meet it yet (not wired into the guest line) and it has no sounds |
 
-Andres has not confirmed yet which creature is the MVP Legendary (D-024 is
-PROPOSED), so this test checks that the creature renders and animates, not
-the design choice.
+The first test checked rendering and animation before the MVP Legendary was
+chosen. D-024 has since been marked DECIDED: Ciak Ciak Pellicano is the MVP
+Legendary.
+
+## Re-test after the fixes (`7682055`)
+
+| Check | Before | After |
+| --- | --- | --- |
+| Feet during a normal walk | Toe corners up to 0.27 studs under the floor | **0.000**: never under the floor |
+| Feet while standing still | Within ±0.05 (the hips "breathed") | Exactly on the floor (the chest breathes now) |
+| Preview spawn height | 0.6 studs in the air, then dropped | Root at exactly standing height from the first frame |
+| Preview test seat | Floated about 0.8 studs above the floor | Bottom exactly on the floor |
+| Everything else (arrival, 3 snaps, sit, munch, leave) | Pass | Pass, no errors |
+
+One small thing left: for about 0.3 s after standing up from a seat, while the
+sitting pose blends back to walking, a foot dips up to 0.12 studs into the
+floor. It is brief and hard to see. Finishing the hip lift before the legs
+swing would remove it.
 
 ## Checks
 
@@ -38,11 +53,11 @@ server. A client probe sampled the creature every 0.2 s for the whole
   section 10) is what makes players actually meet it.
 - **No sounds.** The arrival fanfare and the "CIAK!" snap have empty IDs.
   A loud clapperboard clap is half of this creature's joke.
-- Mid-waddle, the toe corners dip up to about 0.3 studs into the floor for a
-  moment. Hard to notice; a slightly smaller leg swing would fix it.
-- Preview only: it spawns about 0.6 studs in the air and drops, because it
-  assumes an avatar's root is 3 studs up (Andres's avatar is taller). It also
-  spawned right beside the ticket line. Neither affects the real game.
+- ~~Mid-waddle, the toe corners dip up to about 0.3 studs into the floor.~~
+  Fixed in `7682055` (see the re-test above).
+- ~~Preview only: it spawns about 0.6 studs in the air and drops.~~ Fixed in
+  `7682055` with a floor raycast. The preview still spawns right beside the
+  ticket line, which doesn't affect the real game.
 - There's no "LEGENDARY" nametag in the preview. GuestNpcs adds that.
 
 ## Score: 5/10
