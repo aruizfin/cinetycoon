@@ -17,6 +17,7 @@ local CATALOG: BuildGrid.Catalog = {
 		price = 0,
 		floor = false,
 		maxCount = 1,
+		required = true,
 		lane = { width = 2, length = 4 },
 	},
 	carpet = { width = 2, depth = 2, price = 5, floor = true },
@@ -34,6 +35,7 @@ local CATALOG: BuildGrid.Catalog = {
 		prices = { 0, 500, 900 },
 		landNeeded = { 4, 6, 10 },
 		maxCount = 3,
+		required = true,
 		floor = false,
 		audience = 4,
 	},
@@ -493,6 +495,34 @@ return function(t: TestKit.Kit)
 			}
 			expect((BuildGrid.check(PARAMS, CATALOG, ctx, counter, nil))).toBe(true)
 		end)
+		-- Studio test of showtimes option A, finding 3: a 2nd screen could not be sold.
+		it("sells anything but the last of an item every cinema keeps (D-027)", function()
+			local layout =
+				{ place("counter", 30, 20, 0, 1), place("screen", 30, 10, 0, 2), place("box", 20, 20, 0, 3) }
+			local ok, reason = BuildGrid.canSell(CATALOG, layout, "counter")
+			expect(ok).toBe(false)
+			expect(reason).toBe("NotSellable")
+			ok, reason = BuildGrid.canSell(CATALOG, layout, "screen")
+			expect(ok).toBe(false) -- the last screen
+			expect(reason).toBe("NotSellable")
+			expect((BuildGrid.canSell(CATALOG, layout, "box"))).toBe(true)
+			table.insert(layout, place("screen", 30, 30, 0, 4))
+			expect((BuildGrid.canSell(CATALOG, layout, "screen"))).toBe(true) -- one of 2 screens can go
+			ok, reason = BuildGrid.canSell(CATALOG, layout, "nope")
+			expect(ok).toBe(false)
+			expect(reason).toBe("Invalid")
+		end)
+		it("counts the seats a sold screen would leave with no film", function()
+			-- Test screens show to 4 seats; a row has 2.
+			local layout =
+				{ place("screen", 30, 10, 0, 1), place("row", 0, 0, 0, 2), place("row", 0, 4, 0, 3) }
+			expect(BuildGrid.seatsWithoutFilmIfSold(CATALOG, layout, "screen")).toBe(4) -- the only screen
+			table.insert(layout, place("screen", 30, 30, 0, 4))
+			expect(BuildGrid.seatsWithoutFilmIfSold(CATALOG, layout, "screen")).toBe(0) -- the other shows to 4
+			table.insert(layout, place("row", 0, 8, 0, 5))
+			expect(BuildGrid.seatsWithoutFilmIfSold(CATALOG, layout, "screen")).toBe(2) -- 6 seats, room for 4
+			expect(BuildGrid.seatsWithoutFilmIfSold(CATALOG, layout, "row")).toBe(0) -- not a screen
+		end)
 		it("leaves a layout that already has the counter alone", function()
 			local layout = { place("counter", 30, 20, 0, 1) }
 			local result, nextId = BuildGrid.ensureRequired(
@@ -534,7 +564,8 @@ return function(t: TestKit.Kit)
 		it("makes counters required, unsellable, one each, with a line", function()
 			local counters = 0
 			for _, def in BuildCatalog.items do
-				expect(def.sellable).toBe(not def.required)
+				-- Only an item a cinema keeps exactly one of can never be sold.
+				expect(def.sellable).toBe(not (def.required and def.maxCount == 1))
 				if def.counterTag then
 					counters += 1
 					expect(def.required).toBe(true)
@@ -546,7 +577,8 @@ return function(t: TestKit.Kit)
 		end)
 		it("sells screens on the economy plan's ladder (D-022)", function()
 			local screen = BuildCatalog.byId.screen
-			expect(screen.required).toBe(true) -- moved, never sold
+			expect(screen.required).toBe(true) -- the last one is moved, never sold
+			expect(screen.sellable).toBe(true) -- the others can be sold
 			expect(screen.maxCount).toBe(4)
 			expect(screen.audience).toBe(24)
 			expect(screen.prices).toEqual({ 0, 2500, 12000, 40000 })
