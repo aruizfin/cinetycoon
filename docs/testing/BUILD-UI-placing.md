@@ -154,12 +154,18 @@ Notes from these rounds, not bugs:
 - On the way from ROTATE down to PLACE the pointer crosses the 8 px gap
   between the buttons, and for that one frame the ghost jumps to the bar's
   edge, then back. It flickers once; nothing else.
+
+  Follow-up: fixed in `78eb3ca`: the box round the bar's buttons, gaps
+  included, counts as over the buttons. Re-check R10 below.
 - Tags that land behind the open catalog drawer at the bottom still count as
   shown (zoomed in from the third turn, three tags sat under the drawer, seen
   faintly through it). They can't be clicked there (the drawer takes the
   click); their tiles' floor still asks. Screenshot
   `recheck-r8-tags-behind-drawer.jpg`. Hiding tags whose box reaches the
   drawer's top edge, as for the top row, would tidy it.
+
+  Follow-up: done in `78eb3ca`: a tag that reaches the catalog (open or
+  down to its tabs) or the action bar hides too. Re-check R11 below.
 - From the street view zoomed all the way out, with the chat open, only 2 of
   the 7 tags show; the gold dashed outlines still mark every tile for sale.
 - The grid lines now sit 0.05 studs over the floor; in captures at full
@@ -169,6 +175,15 @@ Both rounds left Andres's save as it was: 19 layout items (the test seats and
 walls sold), 7 land tiles (nothing bought), cash set back each time ($7,939,
 then $7,960). DEV place saved as version 40 after `02fba95` and 41 after
 `da3f769`, not published.
+
+## Re-checks after `78eb3ca`
+
+Code: `feature/build-ui` @ `78eb3ca` (/mnt/project-files/build-ui/RECHECK-78eb3ca.md).
+
+| Check | How | Expect | Result |
+| --- | --- | --- | --- |
+| R10 | Seat: rest the mouse on the floor, move to ROTATE, then slowly down to PLACE across the gap, then back up | The ghost stays where the mouse rested the whole time, with no jump to the bar's edge between the buttons | |
+| R11 | Browsing, catalog open: zoom in and turn until a tag would sit behind the catalog; then pick Seat (the catalog slides down to its tabs) and look again; also put a tag behind the action bar | No tag shows behind the catalog, its tabs or the action bar; tags elsewhere still show. A tile whose tag is hidden still asks when you click its floor (CANCEL) | |
 
 ## Scores
 
