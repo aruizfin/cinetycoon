@@ -58,6 +58,7 @@ src/
 │       ├── Slots.luau            first free plot or seat
 │       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
 │       ├── BuildGrid.luau        build mode rules: what fits where, lines, seats, limits
+│       ├── BuildView.luau        the build camera's maths: pan, zoom, 90 degree turns
 │       ├── GuestPath.luau        how guests find their way around what players build
 │       ├── Showtimes.luau        shows, seats, tickets and trash for each screen (D-028)
 │       ├── StaffWork.luau        how fast hired staff work (D-022)
@@ -100,7 +101,8 @@ src/
         ├── PlotPromptController.luau    hides counter and land prompts on other plots
         ├── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
         ├── ShowController.luau          screen countdowns, NOW SHOWING, the SOLD OUT sign
-        ├── BuildController.luau         placeholder build mode controls (until the UI PR)
+        ├── BuildController.luau         build mode: top bar, catalog and actions (catalog and actions still placeholders)
+        ├── BuildCamera.luau             the build camera: fly in, pan, zoom, turn; character and prompts off
         ├── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
         ├── StaffAnimationController.luau  staff walk and idle, from how fast they move on screen
         └── TutorialController.luau      the new-player guide: hint card, hand and floor line

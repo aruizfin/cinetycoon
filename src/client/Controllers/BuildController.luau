@@ -1,16 +1,20 @@
 --!strict
--- BuildController: PLACEHOLDER controls for build mode, so the team can test
--- build mode in Studio now. [MVP] The build-mode UI PR replaces this with the
--- real thing from docs/05-UI.md section 5 (build camera, catalog cards, the
--- fixed action bar). Keep the same data flow: read the plot, preview with
--- BuildGrid, send RequestPlace / RequestMove / RequestSell, wait for
--- BuildResult.
+-- BuildController: build mode (docs/05-UI.md section 5). The build-mode UI
+-- is being built in slices on branch feature/build-ui: done so far are
+-- entering and leaving (5.1) and the build camera (5.2, BuildCamera). The
+-- catalog, the action bar and the messages below are still PLACEHOLDERS
+-- until their slices land (5.3 to 5.7). Keep the same data flow: read the
+-- plot, preview with BuildGrid, send RequestPlace / RequestMove /
+-- RequestSell, wait for BuildResult.
 --
---   Build on the HUD's left rail (or B): open build mode; Done (or B) closes it.
+--   Build on the HUD's left rail (or B): the rail hides, the camera flies
+--   over your plot and your character stands still. DONE (top right) or B
+--   leaves. Pan with WASD, a right-drag or one finger; zoom with the wheel,
+--   I / O or a pinch; turn with Q / E or the turn buttons.
 --   Pick a tab and an item, aim with the mouse (on a phone: tap the floor),
 --   turn it with R / ROTATE, place it with a click / PLACE. It stays picked,
 --   so you can place several. Click or tap something you built to MOVE,
---   ROTATE or SELL it. Q / CANCEL goes back one step.
+--   ROTATE or SELL it. CANCEL / BACK or a right click goes back one step.
 --
 -- The preview runs the same rules as the server (BuildGrid) to tint the
 -- ghost green or red and say why. That is only a hint: every change is a
@@ -29,8 +33,14 @@ local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
+local BuildView = require(Logic:WaitForChild("BuildView"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
+
+local BuildCamera = require(script.Parent:WaitForChild("BuildCamera"))
+local Ui = script.Parent.Parent:WaitForChild("Ui")
+local Kit = require(Ui:WaitForChild("Kit"))
+local Theme = require(Ui:WaitForChild("Theme"))
 
 type Placement = BuildGrid.Placement
 type ItemDef = BuildCatalog.ItemDef
@@ -62,6 +72,7 @@ type Button = {
 local PLOT_TAG = "Plot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
 local REPLY_TIMEOUT_SECONDS = 3
+local AWAY_STUDS = 24 -- how far past your plot's edge build mode still opens (section 4.2)
 local VIEW_MAX_AGE_SECONDS = 0.3 -- re-read the plot this often while building
 local STATUS_SECONDS = 3
 local SELL_CONFIRM_SECONDS = 3
@@ -147,6 +158,7 @@ local catalogFrame: Frame
 local tabsFrame: Frame
 local itemsFrame: ScrollingFrame
 local actionsFrame: Frame
+local topBar: Frame -- turn buttons and DONE, top right
 local statusLabel: TextLabel
 
 -- READING THE PLOT -------------------------------------------------------------
@@ -821,7 +833,7 @@ local function refreshActions()
 		setActions({
 			{ text = "ROTATE (R)", color = COLORS.button, onPress = rotate },
 			{ text = "PLACE", color = COLORS.go, onPress = confirm },
-			{ text = "CANCEL (Q)", color = COLORS.button, onPress = back },
+			{ text = "CANCEL", color = COLORS.button, onPress = back },
 		})
 	elseif mode == "Selected" then
 		local current = getView()
@@ -859,13 +871,10 @@ local function refreshActions()
 			},
 			{ text = "ROTATE (R)", color = COLORS.button, onPress = rotate },
 			{ text = sellText, color = COLORS.danger, onPress = sell },
-			{ text = "DONE (Q)", color = COLORS.button, onPress = back },
+			-- BACK, not DONE: DONE (top right) leaves build mode.
+			{ text = "BACK", color = COLORS.button, onPress = back },
 		})
-	elseif mode == "Browse" then
-		setActions({
-			{ text = "DONE (Q)", color = COLORS.button, onPress = back },
-		})
-	else
+	else -- browsing: DONE is top right
 		setActions({})
 	end
 end
@@ -937,6 +946,10 @@ setMode = function(newMode: Mode)
 	local building = newMode ~= "Off"
 	catalogFrame.Visible = building
 	actionsFrame.Visible = building
+	topBar.Visible = building
+	if wasBuilding and not building then
+		BuildCamera.leave()
+	end
 	if building ~= wasBuilding then
 		for _, listener in changedListeners do
 			task.spawn(listener, building)
@@ -961,10 +974,47 @@ setMode = function(newMode: Mode)
 	drawGuides()
 end
 
-local function open()
+-- Flies the build camera over the land you own (BuildView.frame).
+local function enterCamera(plotModel: Model, basePart: BasePart)
+	local owned = readOwned(plotModel:FindFirstChild("Land"))
+	local centres: { { x: number, z: number } } = {}
+	for key in owned do
+		local col, row = LandGrid.parseKey(key)
+		if col and row then
+			local x, z = LandGrid.tileCenter(Config.Land, col, row)
+			table.insert(centres, { x = x, z = z })
+		end
+	end
+	local limits = BuildView.limits(basePart.Size.X / 2, basePart.Size.Z / 2)
+	local x, z, distance = BuildView.frame(limits, centres, Config.Land.tileSize)
+	BuildCamera.enter(basePart, x, z, distance)
+end
+
+-- Why build mode can't open now, or nil (section 4.2: only on your own
+-- plot; a [Release] "Teleport home" button can come later).
+local function closedReason(): string?
 	local plotModel, basePart = findMyPlot()
 	if plotModel == nil or basePart == nil then
-		status("Your cinema is still loading. Try again in a moment.")
+		return "Your cinema is still loading. Try again in a moment."
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local spot = basePart.CFrame:PointToObjectSpace(root.Position)
+		local awayX = math.abs(spot.X) - basePart.Size.X / 2
+		local awayZ = math.abs(spot.Z) - basePart.Size.Z / 2
+		if awayX > AWAY_STUDS or awayZ > AWAY_STUDS then
+			return "Go back to your cinema to build."
+		end
+	end
+	return nil
+end
+
+local function open()
+	local reason = closedReason()
+	local plotModel, basePart = findMyPlot()
+	if reason or plotModel == nil or basePart == nil then
+		status(reason or "Your cinema is still loading. Try again in a moment.")
 		return
 	end
 	plot, base = plotModel, basePart
@@ -974,6 +1024,7 @@ local function open()
 	refreshTabs()
 	buildItemButtons()
 	setMode("Browse")
+	enterCamera(plotModel, basePart)
 	status("Pick something to build, or click something you built.")
 end
 
@@ -1047,6 +1098,53 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown)
 			end
 			refreshActions()
 			refreshCatalog()
+		end
+	end)
+end
+
+-- Top right (section 5.3): turn the camera left / right, and DONE. Sized
+-- from the screen's height like the HUD rail (Theme: 44 to 80 px).
+local function buildTopBar()
+	topBar = Instance.new("Frame")
+	topBar.Name = "TopBar"
+	topBar.AnchorPoint = Vector2.new(1, 0)
+	topBar.Position = UDim2.new(1, -Theme.PADDING, 0, Theme.PADDING)
+	topBar.Size = UDim2.fromScale(1, Theme.BUTTON_HEIGHT)
+	topBar.BackgroundTransparency = 1
+	topBar.Visible = false
+	topBar.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, Theme.PADDING)
+	layout.Parent = topBar
+
+	local function square(button: GuiObject, wide: number)
+		button.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		button.Size = UDim2.fromScale(wide, 1)
+		local limits = Instance.new("UISizeConstraint")
+		limits.MinSize = Vector2.new(Theme.MIN_TAP * wide, Theme.MIN_TAP)
+		limits.MaxSize = Vector2.new(Theme.MAX_TAP * wide, Theme.MAX_TAP)
+		limits.Parent = button
+	end
+	local turnLeft = Kit.button(topBar, { name = "TurnLeft", text = "<", order = 1, maxText = 40 })
+	square(turnLeft, 1)
+	turnLeft.Activated:Connect(function()
+		BuildCamera.turn(-1)
+	end)
+	local turnRight = Kit.button(topBar, { name = "TurnRight", text = ">", order = 2, maxText = 40 })
+	square(turnRight, 1)
+	turnRight.Activated:Connect(function()
+		BuildCamera.turn(1)
+	end)
+	local done = Kit.button(topBar, { name = "Done", text = "DONE", color = Theme.Colors.gold, order = 3 })
+	done.TextColor3 = Theme.Colors.textOnGold
+	square(done, 2)
+	done.Activated:Connect(function()
+		if mode ~= "Off" then
+			toggle()
 		end
 	end)
 end
@@ -1126,6 +1224,7 @@ local function buildGui()
 	actionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	actionsLayout.Parent = actionsFrame
 
+	buildTopBar()
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
 
@@ -1138,6 +1237,15 @@ end
 
 function BuildController.isOpen(): boolean
 	return mode ~= "Off"
+end
+
+-- Why the Build button can't open build mode now (far from your plot, or
+-- still loading), or nil. Closing always works.
+function BuildController.blockedReason(): string?
+	if mode ~= "Off" then
+		return nil
+	end
+	return closedReason()
 end
 
 -- `listener(open)` runs whenever build mode opens or closes.
@@ -1153,6 +1261,14 @@ function BuildController.start()
 	started = true
 	local result = remotes:WaitForChild("BuildResult") :: RemoteEvent
 	result.OnClientEvent:Connect(onResult)
+	BuildCamera.start()
+	-- A right click (no drag) cancels or goes back one step; while browsing
+	-- it does nothing, so a stray click never closes build mode.
+	BuildCamera.onRightClick(function()
+		if mode ~= "Off" and mode ~= "Browse" then
+			back()
+		end
+	end)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
@@ -1164,8 +1280,6 @@ function BuildController.start()
 			return
 		elseif input.KeyCode == Enum.KeyCode.R then
 			rotate()
-		elseif input.KeyCode == Enum.KeyCode.Q then
-			back()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			local ray = mouseRay()
 			if ray then

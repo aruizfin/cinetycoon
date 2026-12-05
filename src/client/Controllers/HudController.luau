@@ -3,9 +3,10 @@
 --
 --   * Cash pill, top centre, in Roblox's top bar row: counts up when money
 --     comes in (with a pop and a green flash), down when you spend.
---   * Left rail: Build (opens build mode; "Done" closes it), Upgrades (the
---     panel of counter upgrades and staff; a red dot when you can afford
---     something) and Shop (greyed out until the gamepasses exist).
+--   * Left rail: Build (opens build mode, and the rail hides until you
+--     leave it: build mode has its own DONE), Upgrades (the panel of counter
+--     upgrades and staff; a red dot when you can afford something) and Shop
+--     (greyed out until the gamepasses exist).
 --
 -- Toasts and the Legendary banner: ToastController. "N waiting" over your
 -- counters: CounterBubbleController. The new-player guide points at rail
@@ -165,6 +166,7 @@ end
 -- LEFT RAIL ---------------------------------------------------------------------------
 
 type Rail = {
+	frame: Frame,
 	build: Kit.IconButton,
 	upgrades: Kit.IconButton,
 	shop: Kit.IconButton,
@@ -191,6 +193,7 @@ local function buildRail(gui: ScreenGui): Rail
 	padding.Parent = rail
 
 	local buttons: Rail = {
+		frame = rail,
 		build = Kit.iconButton(rail, Theme.Icons.build, "Build", 1),
 		upgrades = Kit.iconButton(rail, Theme.Icons.upgrades, "Upgrades", 2),
 		shop = Kit.iconButton(rail, Theme.Icons.shop, "Shop", 3),
@@ -226,8 +229,20 @@ function HudController.start()
 	})
 
 	rail.build.button.Activated:Connect(function()
+		local reason = BuildController.blockedReason()
+		if reason then
+			ToastController.show(reason, "info")
+			return
+		end
 		Panels.close()
 		BuildController.toggle()
+	end)
+	-- Build looks disabled away from your plot (section 4.2).
+	task.spawn(function()
+		while true do
+			rail.build.setEnabled(BuildController.blockedReason() == nil)
+			task.wait(0.5)
+		end
 	end)
 	rail.upgrades.button.Activated:Connect(function()
 		if BuildController.isOpen() then
@@ -240,8 +255,8 @@ function HudController.start()
 	end)
 
 	BuildController.onChanged(function(open: boolean)
-		rail.build.setActive(open)
-		rail.build.setCaption(if open then "Done" else "Build")
+		-- One thing at a time (section 5.1): build mode has its own DONE.
+		rail.frame.Visible = not open
 		if open then
 			Panels.close()
 		end
