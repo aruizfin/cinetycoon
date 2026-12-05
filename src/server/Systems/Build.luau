@@ -460,8 +460,9 @@ local function onRequestSell(player: Player, requestId: unknown, placedId: unkno
 		return
 	end
 	local def = BuildCatalog.byId[current.itemId]
-	if def == nil or not def.sellable then
-		reply(player, request.id, false, Reasons.NotSellable)
+	local canSell, reason = BuildGrid.canSell(catalog, profile.layout, current.itemId)
+	if def == nil or not canSell then
+		reply(player, request.id, false, reason or Reasons.NotSellable)
 		return
 	end
 	table.remove(profile.layout, index)

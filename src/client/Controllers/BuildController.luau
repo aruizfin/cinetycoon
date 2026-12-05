@@ -320,6 +320,9 @@ local function explain(reason: string?, itemId: string?): string
 		if reason == "NeedsMoreLand" and needed then
 			return `Own {needed} land tiles to add {def.name} #{count + 1} (you own {current.ownedTiles}).`
 		end
+		if reason == "NotSellable" and def.audience and def.sellable then
+			return "Your cinema needs at least one screen. You can move it, not sell it."
+		end
 		if reason == "LimitReached" and def.seats then
 			local screen = BuildCatalog.byId.screen
 			local perScreen = if screen and screen.audience then screen.audience else 24
@@ -767,8 +770,9 @@ local function sell()
 	if placed == nil or def == nil or current == nil then
 		return
 	end
-	if not def.sellable then
-		status(REASON_TEXT.NotSellable, COLORS.bad)
+	local canSell, reason = BuildGrid.canSell(catalog, current.layout, def.id)
+	if not canSell then
+		status(explain(reason, def.id), COLORS.bad)
 		return
 	end
 	local now = os.clock()
@@ -776,6 +780,13 @@ local function sell()
 	if armed == nil or now - armed > SELL_CONFIRM_SECONDS then
 		sellArmedAt = now
 		setMode("Selected") -- redraws the SELL button as "SURE?"
+		local idle = BuildGrid.seatsWithoutFilmIfSold(catalog, current.layout, def.id)
+		if idle > 0 then
+			status(
+				`Without it, {idle} {if idle == 1 then "seat has" else "seats have"} no film to show and bring no guests.`,
+				COLORS.bad
+			)
+		end
 		return
 	end
 	sellArmedAt = nil
@@ -816,7 +827,7 @@ local function refreshActions()
 		local def = if placed then BuildCatalog.byId[placed.itemId] else nil
 		local sellText = "SELL"
 		if def and current then
-			if not def.sellable then
+			if not BuildGrid.canSell(catalog, current.layout, def.id) then
 				sellText = "CAN'T SELL"
 			elseif sellArmedAt then
 				sellText = `SURE? +{money(refundFor(current, def))}`
