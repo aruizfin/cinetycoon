@@ -138,5 +138,37 @@ return function(t: TestKit.Kit)
 			expect(nz).toBe(0)
 			expect(none).toBe(BuildView.MAX_DISTANCE)
 		end)
+
+		it("tells when a finger's ray hits the ghost's box", function()
+			-- Straight down from above the middle: hit. Two studs to the side
+			-- of a box 1 stud across: miss.
+			expect(BuildView.rayHitsBox(0, 10, 0, 0, -1, 0, 1, 1, 1)).toBe(true)
+			expect(BuildView.rayHitsBox(2, 10, 0, 0, -1, 0, 1, 1, 1)).toBe(false)
+			-- Pointing away from the box: the box is behind the ray.
+			expect(BuildView.rayHitsBox(0, 10, 0, 0, 1, 0, 1, 1, 1)).toBe(false)
+			-- Along an axis: inside that slab hits, outside it misses.
+			expect(BuildView.rayHitsBox(-10, 0.5, 0, 1, 0, 0, 1, 1, 1)).toBe(true)
+			expect(BuildView.rayHitsBox(-10, 1.5, 0, 1, 0, 0, 1, 1, 1)).toBe(false)
+			-- The build camera's 55 degree look at a wall 10 studs tall: a ray
+			-- that would meet the floor 4 studs behind it hits the wall first.
+			local pitch = math.rad(55)
+			local dy, dz = -math.sin(pitch), math.cos(pitch)
+			local height = 5 -- half of the wall, which stands from -5 to 5
+			local t = (height + 5) / math.sin(pitch) -- from 5 studs over its top...
+			local oz = 4 - dz * (t + 5 / math.sin(pitch)) -- ...down to the floor at z = 4
+			expect(BuildView.rayHitsBox(0, 10, oz, 0, dy, dz, 2, height, 0.5)).toBe(true)
+		end)
+
+		it("drags the ghost by whole cells and keeps it on the grid", function()
+			-- The finger moves 3 cells right and 1 back: so does the ghost,
+			-- wherever on it the finger is.
+			local x, z = BuildView.dragCell(10, 10, 4, 4, 7, 3, 64, 64)
+			expect(x).toBe(13)
+			expect(z).toBe(9)
+			-- Past the grid's edge it stops at the last cell.
+			local ex, ez = BuildView.dragCell(62, 1, 0, 0, 5, -5, 64, 64)
+			expect(ex).toBe(63)
+			expect(ez).toBe(0)
+		end)
 	end)
 end

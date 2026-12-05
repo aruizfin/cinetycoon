@@ -9,7 +9,8 @@
 --     proximity prompts (E turns the camera here, and must not sell a
 --     ticket or buy land by the way);
 --   * pan: WASD or the arrow keys, a right-drag, or one finger dragged on
---     the floor (the floor follows the finger);
+--     the floor (the floor follows the finger); a finger that starts on the
+--     ghost drags the ghost instead (setTouchClaim);
 --   * zoom: the mouse wheel, I / O, or a pinch, from 30 to 140 studs;
 --   * turn: Q / E or the turn buttons (BuildController), 90 degrees a step;
 --   * a right click that does not drag calls the onRightClick listeners
@@ -106,6 +107,7 @@ local saved: Saved? = nil
 local rightDrag: Drag? = nil
 local touches: { [InputObject]: Drag } = {}
 local rightClickListeners: { () -> () } = {}
+local touchClaim: ((input: InputObject) -> boolean)? = nil
 local started = false
 
 -- CONTROLS ---------------------------------------------------------------------
@@ -395,6 +397,10 @@ local function onInputBegan(input: InputObject, processed: boolean)
 	elseif kind == Enum.UserInputType.MouseButton2 then
 		rightDrag = { start = input.Position, last = input.Position, at = os.clock(), dragging = false }
 	elseif kind == Enum.UserInputType.Touch then
+		local claim = touchClaim
+		if claim and claim(input) then
+			return -- someone else's finger (the ghost being dragged): no pan, no pinch
+		end
 		touches[input] = { start = input.Position, last = input.Position, at = os.clock(), dragging = false }
 	end
 end
@@ -503,6 +509,14 @@ end
 -- `listener()` runs on a right click that did not drag, while building.
 function BuildCamera.onRightClick(listener: () -> ())
 	table.insert(rightClickListeners, listener)
+end
+
+-- `claim(input)` runs when a finger touches the screen while building; if
+-- it returns true the finger is the caller's (BuildController: a finger on
+-- the ghost drags the ghost) and never moves the camera (05-UI.md 5.5: a
+-- drag moves the ghost or the camera, never both). One claimer.
+function BuildCamera.setTouchClaim(claim: ((input: InputObject) -> boolean)?)
+	touchClaim = claim
 end
 
 -- Connects the input once (BuildController.start calls it).

@@ -166,4 +166,64 @@ function BuildView.frame(
 	return (minX + maxX) / 2, (minZ + maxZ) / 2, distance
 end
 
+-- One axis of a ray-box test: narrows the ray's [enter, leave] stretch to
+-- where it is between -half and half on this axis.
+local function slab(
+	origin: number,
+	direction: number,
+	half: number,
+	enter: number,
+	leave: number
+): (number, number)
+	if math.abs(direction) < 1e-9 then
+		if math.abs(origin) > half then
+			return 1, 0 -- parallel to this axis and outside the box: no hit
+		end
+		return enter, leave
+	end
+	local near = (-half - origin) / direction
+	local far = (half - origin) / direction
+	if near > far then
+		near, far = far, near
+	end
+	return math.max(enter, near), math.min(leave, far)
+end
+
+-- Whether a ray hits a box, both in the box's own space (its middle at
+-- 0, 0, 0): the ray's origin and direction, then the box's half sizes. Only
+-- ahead of the origin counts. A finger on the ghost grabs it (05-UI.md 5.5).
+function BuildView.rayHitsBox(
+	ox: number,
+	oy: number,
+	oz: number,
+	dx: number,
+	dy: number,
+	dz: number,
+	hx: number,
+	hy: number,
+	hz: number
+): boolean
+	local enter, leave = slab(ox, dx, hx, 0, math.huge)
+	enter, leave = slab(oy, dy, hy, enter, leave)
+	enter, leave = slab(oz, dz, hz, enter, leave)
+	return enter <= leave
+end
+
+-- Where a dragged ghost's middle cell goes: it keeps its offset from the
+-- finger, in whole cells (so it never jumps to the finger), and stays on a
+-- grid of `cols` x `rows` cells. The finger went from cell (fromX, fromZ) to
+-- (toX, toZ); the ghost's middle was on (aimX, aimZ).
+function BuildView.dragCell(
+	aimX: number,
+	aimZ: number,
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number,
+	cols: number,
+	rows: number
+): (number, number)
+	return clampNumber(aimX + toX - fromX, 0, cols - 1), clampNumber(aimZ + toZ - fromZ, 0, rows - 1)
+end
+
 return table.freeze(BuildView)
