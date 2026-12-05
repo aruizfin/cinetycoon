@@ -17,6 +17,7 @@ most.
 | [#3](https://github.com/aruizfin/cinetycoon/pull/3) | Service animations and effects on every sale | **6/10** | Every sale now feels like a reward, but there are no sounds yet and the emotes are generic | 3 sound IDs in `Config.ServiceSounds` (cash register, popcorn pop, fanfare): the cheapest point in the game | [PR-003](testing/PR-003-service-feel.md) |
 | [#4](https://github.com/aruizfin/cinetycoon/pull/4) | Land you can expand | **5/10** | The start of the "build your own cinema" hook, but bought land has no use until build mode | Build mode: about 8/10 once players can fill their land | [PR-004](testing/PR-004-land.md) |
 | [#7](https://github.com/aruizfin/cinetycoon/pull/7) | Save on shutdown fix | **4/10** | Invisible to players, but it prevents lost progress and lock-outs that would hurt ratings | Nothing: a must-have, scored low for fun on purpose | [PR-007](testing/PR-007-save-on-shutdown.md) |
+| [#9](https://github.com/aruizfin/cinetycoon/pull/9) | Ciak Ciak Pellicano, the blocky Legendary stand-in | **5/10** | A funny, readable Legendary with a real arrival moment, but players can't meet it yet (not wired into the guest line) and it has no sounds | Wire it into the guest line and add the "CIAK!" clap sound: about 7 to 8, the most shareable thing in the game so far | [PR-009](testing/PR-009-pellicano.md) |
 
 Plans have nothing to play, so they get no score:
 [#2](https://github.com/aruizfin/cinetycoon/pull/2) (build your own cinema,
