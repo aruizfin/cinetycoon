@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.1 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.2 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -9,7 +9,7 @@ Research behind this draft: [Cinema Tycoon: Lessons from Restaurant Tycoon](http
 
 ## 1. Pitch
 
-**PROPOSED:** Run a cinema for monsters. Cute, weird creatures queue for
+**DECIDED (D-007):** Run a cinema for monsters. Cute, weird creatures queue for
 tickets, demand snacks, react loudly to the film, and leave a mess. You start
 behind the counter doing everything yourself, then hire staff and build your
 dream multiplex.
@@ -51,7 +51,7 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 | Snack bar: popcorn by hand | [MVP] | In code (greybox) |
 | Upgrades bought with cash | [MVP] | In code |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
-| Creature guest NPCs (1 to 2 species, shared rig) | [MVP] | PROPOSED, see section 6 |
+| Creature guest NPCs (1 to 2 species, shared rig) | [MVP] | DECIDED (D-007), not started |
 | 1 auditorium with a showtime timer, 1 more unlockable | [MVP] | Not started |
 | Cleaning trash between showings | [MVP] | Not started |
 | Grid building: seats and decor, saved | [MVP] | Not started |
@@ -82,7 +82,7 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 
 ## 6. Creatures
 
-**PROPOSED (waiting for Andres):** creatures are the **guests**.
+**DECIDED (D-007, 2026-12-05):** creatures are the **guests**.
 
 | Where creatures could go | Fit with the core loop | Cost | Recommendation |
 | --- | --- | --- | --- |
@@ -121,6 +121,5 @@ VIP Lounge decor pack). The full game is playable free.
 | --- | --- |
 | Final game name | Something searchable with "Tycoon", e.g. "Monster Cinema Tycoon" |
 | Who does what (scripting, building/Blender, UI) | Fill in docs/02-STUDIO-PROCESS.md roles table |
-| Creatures as guests? | Yes, see section 6 |
 | Plot model | Shared server, about 6 plots, so visiting is built in |
 | Hours per week per person, MVP target date | About 10 weeks part-time for the MVP above |

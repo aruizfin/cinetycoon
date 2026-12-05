@@ -9,6 +9,9 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 
 ## [Unreleased]
 
+### Changed
+- Game Vision v0.2: creatures are the guests ("cinema for monsters"), decision D-007.
+
 ## [0.0.1] - 2026-12-05
 
 ### Added
