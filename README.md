@@ -12,6 +12,7 @@ from one screen into a multiplex.
 4. [docs/03-ART-PIPELINE.md](docs/03-ART-PIPELINE.md): Blender to Roblox, creatures, graphics.
 5. [docs/04-BUILDING-A-PLOT.md](docs/04-BUILDING-A-PLOT.md): what the map must contain so the code finds it.
 6. [docs/05-UI.md](docs/05-UI.md): the UI plan (HUD, build mode, shop, settings), mobile-first.
+7. [docs/06-BUILD-ITEMS.md](docs/06-BUILD-ITEMS.md): the art contract for everything players place in build mode.
 
 Records we keep up to date:
 
@@ -26,16 +27,20 @@ Records we keep up to date:
 ## What is in the code right now
 
 A working first loop on an empty Baseplate: 6 greybox cinema plots appear and
-each player gets their own. Guests (Roblox-avatar people) walk into the ticket
-line, you press **E** to sell tickets and serve popcorn, they sit and watch the
-film, then leave. Each guest has a rarity rolled by the server; a Legendary
-pays x15 and is announced to the whole server. Upgrades are bought with cash,
-and progress saves safely.
+each player gets their own, with a starter cinema. Guests (Roblox-avatar
+people) walk into the ticket line, you press **E** to sell tickets and serve
+popcorn, they sit and watch the film, then leave. Each guest has a rarity
+rolled by the server; a Legendary pays x15 and is announced to the whole
+server. You buy land with cash and **build your own cinema** in build mode
+(press **B** or the BUILD button): seats bring guests, screens make room for
+more seats, and the lobby you leave free sets how long the line can be.
+Upgrades are bought with cash, and progress (layout included) saves safely.
 
 ```text
 src/
 ├── shared/                 -> ReplicatedStorage > Shared   (server + client can read)
 │   ├── Config.luau            all tunable numbers (prices, timers, upgrades)
+│   ├── BuildCatalog.luau      everything you can build: prices, sizes, limits, the starter cinema
 │   └── Logic/                 PURE rules, no Roblox APIs, unit tested
 │       ├── Economy.luau          prices, upgrade costs, safe money math
 │       ├── GuestQueue.luau       guest line and snack orders
@@ -43,6 +48,7 @@ src/
 │       ├── PayoutText.luau       the "+$75 (x15)" text after a sale
 │       ├── Slots.luau            first free plot or seat
 │       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
+│       ├── BuildGrid.luau        build mode rules: what fits where, lines, seats, limits
 │       ├── ProfileSchema.luau    save format + migrations
 │       ├── SessionLock.luau      who owns a save right now
 │       └── RateLimiter.luau      anti-spam cooldowns
@@ -56,6 +62,8 @@ src/
 │       ├── Greybox.luau          placeholder plots for an empty place
 │       ├── Plots.luau            gives each player a cinema plot
 │       ├── Land.luau             land tiles and FOR SALE signs on each plot
+│       ├── Build.luau            build mode: place, move, sell; saves and draws the cinema
+│       ├── BuildItems.luau       the 3D model of each build item (art, or a grey stand-in)
 │       ├── BoxOffice.luau        ticket and snack counters, payouts by rarity
 │       ├── GuestNpcs.luau        draws guests as avatars walking the lines
 │       └── DevCommands.luau      /cash /guests /legendary /resetdata
@@ -65,7 +73,8 @@ src/
         ├── HudController.luau           placeholder HUD
         ├── PlotPromptController.luau    hides counter and land prompts on other plots
         ├── AnnouncementController.luau  Legendary arrival banner + chat line
-        └── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
+        ├── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
+        └── BuildController.luau         placeholder build mode controls (until the UI PR)
 tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real
                             save code against a fake DataStore: loads, leaves, server hops, shutdown)
 ```

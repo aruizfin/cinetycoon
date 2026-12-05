@@ -10,6 +10,9 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ## [Unreleased]
 
 ### Added
+- Build mode (D-016, D-027): press **B** or the BUILD button to build your own cinema on the land you own. Place seats, rows of 4 seats, screens, walls, carpets and decor from a catalog; turn them with R; click something you built to move, turn or sell it (you get half back). A green or red preview says why a spot does not work. Everything is checked by the server and your cinema is saved. The controls are a simple placeholder until the build mode UI arrives.
+- Every new player starts with a starter cinema of 12 seats (3 rows of 4), a ticket booth, a snack bar and a screen. The ticket booth, snack bar and screens can be moved but not sold.
+- Up to 4 screens (D-022): the 2nd, 3rd and 4th cost $2,500, $12,000 and $40,000 and need 6, 10 and 14 land tiles. Each screen shows the film to 24 seats.
 - Land you can expand (D-016): your cinema starts on 2 x 2 land tiles of a 4 x 4 plot. Hold E at a FOR SALE sign next to your land to buy that tile with cash. Each tile costs more than the last ($500, $750, $1,125 and so on). Bought land is saved.
 - Every sale now feels like a sale (D-018): your character hands over the ticket and it flies to the guest; popcorn pops out of the machine while you hold E and a bucket slides to the guest, who carries it to their seat; "+$5" floats up; a Legendary sale bursts gold coins and the guest cheers.
 - Guests who give up on their snack show a grumpy face.
@@ -21,6 +24,11 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guide for builders: docs/04-BUILDING-A-PLOT.md.
 
 ### Changed
+- Guests now come from your seats (D-021): each seat brings one guest every 75 seconds (a guest every 6.25 s with the 12 starter seats). A cinema with almost no seats still gets a few walk-ins.
+- The ticket line is as long as the lobby you leave free in front of the ticket booth (at most 12 guests). Lines fold back beside their counter like a real cinema queue instead of running into the seats.
+- "Bigger Lobby" upgrade removed: build a bigger lobby instead. Players who bought it get every level refunded at what it cost.
+- Guests walk through the things you build for now (until they can find a path around them).
+- Save format v3 (D-027): saves now hold the cinema you built. Old saves upgrade automatically and get the starter cinema.
 - The starter cinema is compact so it fits on the start tiles: 10 seats (was 20), the ticket and snack lines snake in two lanes, and the plot sign faces the street. Build mode will let players add more seats.
 - Save format v2 (D-019): saves now hold the land you bought. Old saves upgrade automatically.
 - Serving popcorn is now a short hold (half a second) instead of a tap.
