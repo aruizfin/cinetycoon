@@ -1,7 +1,7 @@
 # Economy and progression
 
 **Status: DECIDED (D-021 to D-023 in [DECISION_LOG.md](../DECISION_LOG.md)),
-2026-12-05: Andres approved phase 0 and merged this plan.** The model and the
+2026-12-05: Andres approved the phase 0 plans and merged this one.** The model and the
 structure are settled. Every number is still a first guess to tune in
 playtests; the simulation below shows why each one is where it is. The
 numbers move into `src/shared/Config.luau` with the build-mode and showtimes
@@ -217,9 +217,9 @@ Decided, not in the code yet: the build-mode and showtimes PRs make these change
 
 Andres asked for an honest score per feature: how much it makes the game good
 and popular. These are **expected** scores for the plan, before anything is
-playable. The real score comes from the test log when build mode is tested,
-on the one scoreboard, [FEATURE_SCORES.md](FEATURE_SCORES.md), with its log in
-[testing/](testing/README.md). Same scale as there: 1 to 3
+playable. Plans get no score on the one scoreboard,
+[FEATURE_SCORES.md](FEATURE_SCORES.md) (D-026); the real score goes there
+after build mode is tested in Studio. Same scale as there: 1 to 3
 barely noticed, 4 to 6 needed or nice, 7 to 8 a reason to stay or come back,
 9 to 10 a hook people share.
 
