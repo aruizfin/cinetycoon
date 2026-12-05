@@ -75,7 +75,7 @@ effect, so nobody sees a sale that did not happen.
 | Box office: sell tickets by hand | [MVP] | In code (greybox) |
 | Snack bar: popcorn by hand | [MVP] | In code (greybox) |
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes; sounds play once their IDs are picked |
-| Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices, up to 4 screens) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md) |
+| Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md) |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Legendary is a placeholder (big golden avatar) until the creature model exists. Outfit IDs not picked yet |
 | Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
@@ -83,7 +83,7 @@ effect, so nobody sees a sale that did not happen.
 | Cleaning trash between showings | [MVP] | Not started |
 | Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); not started |
 | Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); in code (FOR SALE signs, prices $500 x 1.5 per tile, saved; D-019) |
-| Starter cinema for new players, rearranged freely | [MVP] | Started: the greybox layout now fits the 2 x 2 start tiles (10 seats); rearranging comes with build mode |
+| Starter cinema for new players, rearranged freely | [MVP] | Started: the greybox layout now fits the 2 x 2 start tiles (10 seats today, 12 once build mode ships, D-022); rearranging comes with build mode |
 | Guests find their way through your layout (pathfinding) | [MVP] | Not started |
 | 3 staff types: cashier, snack worker, cleaner | [MVP] | Not started |
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | Not started |
@@ -125,7 +125,7 @@ What the best build-your-own tycoons do, and what we take:
 | Rule | MVP value |
 | --- | --- |
 | Plot size | 4 x 4 land tiles, each 32 x 32 studs (128 x 128 studs in all) |
-| Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 10 seats. Rearrange it freely |
+| Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 12 seats (D-022). Rearrange it freely |
 | Expansion | Buy a tile next to land you own, with cash. Each tile costs more than the last |
 | Placement | 2-stud grid, rotate in 90 degree steps, one floor. Place, move, rotate, sell (half the price back) |
 | Catalog | About 20 items: ticket booth, snack bar, screen, seats (single and row), walls, doors, windows, floor tiles, plants, posters, lights, bins |
