@@ -160,6 +160,20 @@ function Creatures.getSpecies(speciesId: string): Species?
 	return SPECIES[speciesId]
 end
 
+-- Every sound ID the species use, once each, for the client's SoundBank to
+-- keep loaded. A new key in CreatureSpec.Sounds must be added here too.
+function Creatures.soundIds(): { string }
+	local ids: { string } = {}
+	for _, species in SPECIES do
+		for _, soundId in { species.sounds.arrival, species.sounds.snap } do
+			if soundId ~= "" and table.find(ids, soundId) == nil then
+				table.insert(ids, soundId)
+			end
+		end
+	end
+	return ids
+end
+
 -- A species that can arrive at this rarity, or nil (Common guests are people).
 function Creatures.speciesFor(rarity: string, random: Random?): string?
 	local list = BY_RARITY[rarity]

@@ -36,6 +36,17 @@ return function(t: TestKit.Kit)
 			expect(found.legendary).toBe(true)
 		end)
 
+		it("every sound goes through SoundBank (a Sound made per play starts late)", function()
+			-- PR #13 Studio test: a Sound made and destroyed per sale loaded its
+			-- audio again each time and started 0.23 to 0.30 s late.
+			for _, entry in fs.readDir("src/client/Controllers") do
+				local source = fs.readFile(`src/client/Controllers/{entry}`)
+				if string.find(source, 'Instance.new("Sound")', 1, true) then
+					error(`{entry} makes its own Sound: play it with SoundBank.play instead`)
+				end
+			end
+		end)
+
 		it("the Pellicano's sounds are well formed", function()
 			for key, value in Pellicano.sounds :: { [string]: string } do
 				assert(isSoundId(value), `Pellicano sounds.{key} = "{value}" is not a sound ID`)
