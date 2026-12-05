@@ -120,6 +120,5 @@ VIP Lounge decor pack). The full game is playable free.
 | Question | Recommendation |
 | --- | --- |
 | Final game name | Something searchable with "Tycoon", e.g. "Monster Cinema Tycoon" |
-| Who does what (scripting, building/Blender, UI) | Fill in docs/02-STUDIO-PROCESS.md roles table |
 | Plot model | Shared server, about 6 plots, so visiting is built in |
-| Hours per week per person, MVP target date | About 10 weeks part-time for the MVP above |
+| Hours per week per person, MVP target date | About 10 to 12 weeks part-time for 2 people |

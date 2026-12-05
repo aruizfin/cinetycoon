@@ -10,7 +10,7 @@ cinema is perfect for this: dark rooms, glowing screens, neon signs.
 night": warm lobby, neon signage, dark auditoriums lit by the screen, cute
 creatures with big readable silhouettes.
 
-### The lighting recipe (builder, in Studio)
+### The lighting recipe (in Studio)
 
 | Setting | Where | Suggested start |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ File > Export > FBX:
 - Check the preview: size, textures, no warnings. Rigged models come in as a
   Model with bones.
 - Put it in `ReplicatedStorage > Assets > Creatures` (or Props). Name it
-  clearly. The programmer's code finds assets by these names.
+  clearly. The code finds assets by these names.
 - Tag props that code uses (for example a counter part gets the
   `TicketCounter` tag with the Tag Editor). **Tag parts and models, never
   scripts.**
@@ -107,7 +107,7 @@ animation **to the group**, otherwise it will not play in the group's game.
 - In Studio, the place history (File > Version History) records map and model
   changes. Write a line in CHANGELOG.md when a new model goes in.
 
-## Creature species sheet (designer fills this in)
+## Creature species sheet (Andres keeps this current)
 
 | Species | Look | Favourite genre | Favourite snack | Quirk | Tag |
 | --- | --- | --- | --- | --- | --- |

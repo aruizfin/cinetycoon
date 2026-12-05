@@ -2,21 +2,33 @@
 
 Professional studios are not magic. They do four boring things every week:
 **plan small, record decisions, test on purpose, track every bug.** This is
-our version, sized for 3 people working part-time.
+our version, sized for 2 people working part-time.
 
-## Roles (fill in the names)
+## How 2 generalists split the work
 
-Everyone builds, everyone tests. A role means you **own** the area: you make
-the final call there and you keep its docs current.
+There are two of us and we both do everything: code, building, Blender, UI,
+testing. Studios with tiny teams make that work with three rules (Decision D-009):
 
-| Role | Owns | Name |
+1. **Every task has exactly one owner**: the person assigned to the GitHub
+   Issue. Pick it up by assigning yourself and moving it to "Doing". Nobody
+   touches a task someone else is doing.
+2. **One code seat at a time.** Only one person has Script Sync on. Hand it
+   over with commit, push, "code seat free" in Discord (details in
+   [01-GETTING-STARTED.md](01-GETTING-STARTED.md), Step 6).
+3. **The other person reviews.** Code: the other one reads the Pull Request
+   before it merges. Art and map changes: the other one plays it before it
+   counts as Done. A second pair of eyes is the cheapest bug filter there is.
+
+Two areas still need a named keeper so they don't rot. Keepers don't do all
+the work there; they just make sure it stays up to date:
+
+| Area | Keeper | Keeps current |
 | --- | --- | --- |
-| **Producer / Designer** | GAME_VISION.md, DECISION_LOG.md, the weekly plan, numbers in `Config.luau`, playtests, marketing clips | Andres? |
-| **Programmer** | Everything in `src/`, GitHub, CI, saves and security, CHANGELOG.md | |
-| **Artist / Builder** | Blender creatures and props, the cinema map, UI art, lighting and VFX | |
+| Design records | Andres | GAME_VISION.md, DECISION_LOG.md, the weekly plan, numbers in `Config.luau` |
+| Code health | Andres's friend (or swap monthly) | CI green, CHANGELOG.md, saves and security rules followed |
 
-If two people write code, split by system (for example, one owns guests and
-staff, the other owns building and UI), and never sync the same folder.
+When we only have a short session, pick from the **Quick wins** column on the
+board (tasks under 2 hours: a prop, a bug, a sound, a price tweak).
 
 ## The weekly rhythm
 
@@ -30,11 +42,15 @@ staff, the other owns building and UI), and never sync the same folder.
 
 Rule of thumb: if a task will take more than 3 days, split it.
 
-## Milestones to the MVP (about 10 part-time weeks)
+## Milestones to the MVP (about 10 to 12 part-time weeks)
 
-Each milestone ends with something you can **play**, not just code.
+Each milestone ends with something you can **play**, not just code. The
+columns are kinds of work, not people: split them however suits that week.
+With 2 people instead of 3, plan on about **12 weeks** rather than 10; if it
+runs long, cut scope (one creature species, fewer decor items) before
+cutting playtests.
 
-| Week | Milestone | Programmer | Artist / Builder | Designer |
+| Week | Milestone | Code tasks | Art and build tasks | Design tasks |
 | --- | --- | --- | --- | --- |
 | 1 | **Setup** | Repo, CI green, Script Sync, greybox loop runs | Blender installed, test export works | Game Vision v1 signed off, roles filled |
 | 2 | **Greybox cinema** | Tag-driven counters on the real map | Greybox lobby, box office, snack bar, 1 auditorium | Economy sheet for the first 30 minutes |
@@ -65,7 +81,7 @@ A task is Done only when all of these are true:
 
 | Layer | What | When | Who |
 | --- | --- | --- | --- |
-| **Unit tests** (automatic) | Pure rules in `shared/Logic`: prices, costs, saves, locks, anti-spam | Every push (CI) | Programmer writes them |
+| **Unit tests** (automatic) | Pure rules in `shared/Logic`: prices, costs, saves, locks, anti-spam | Every push (CI) | Whoever changes the rule writes the test |
 | **Self-test** | Play Solo + 2-player test of the thing you changed, using `/cash`, `/guests`, `/resetdata` to reach the state fast | Before every PR | Whoever made the change |
 | **Team playtest** | Whole game, fresh account, checklist below | Every Friday | Everyone |
 | **External playtest** | 10 to 20 friends who have never seen it; watch, do not explain | Weeks 9 and 10, then before each big update | Designer runs it |

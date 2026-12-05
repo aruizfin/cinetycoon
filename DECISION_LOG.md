@@ -8,7 +8,7 @@ re-arguing the same thing in three weeks.
 
 | ID | Date | Decision | Why | Status |
 | --- | --- | --- | --- | --- |
-| D-001 | 2026-12-05 | MVP = box office + 1 snack bar + 1 to 2 auditoriums + cleaning, 3 staff types, grid building, safe saves, 2 to 3 convenience passes. Everything else waits. | A team of 3 that copies Restaurant Tycoon 3's feature list never ships. | PROPOSED |
+| D-001 | 2026-12-05 | MVP = box office + 1 snack bar + 1 to 2 auditoriums + cleaning, 3 staff types, grid building, safe saves, 2 to 3 convenience passes. Everything else waits. | A small team that copies Restaurant Tycoon 3's feature list never ships. | PROPOSED |
 | D-002 | 2026-12-05 | Fictional films only; mobile-first UI; launch free (no paid access). | Real film IP gets games taken down; most players are on phones; paid access needs an existing fan base. | PROPOSED |
 | D-003 | 2026-12-05 | Workflow: group-owned experience, Team Create, Studio Script Sync + Git/GitHub for code. Rojo is NOT used for syncing (its project file exists only for CI type checks). | Builders need live Team Create; Rojo makes files the source of truth, which fights Team Create. Script Sync gives code history without that conflict. | PROPOSED |
 | D-004 | 2026-12-05 | Code architecture: one `Main` Script per side, everything else ModuleScripts booted in a fixed order (init, then start); rules and math as pure modules in `shared/Logic` with unit tests run in CI by Lune. | Predictable load order, no `_G`, and the riskiest code (money, saves) is tested automatically. | PROPOSED |
@@ -16,6 +16,7 @@ re-arguing the same thing in three weeks.
 | D-006 | 2026-12-05 | Client entry is a Script with RunContext = Client in ReplicatedStorage, not a LocalScript in StarterPlayerScripts. | That is what Script Sync's `.client.luau` creates, and Client-RunContext scripts in Starter folders can run twice. | PROPOSED |
 | D-007 | 2026-12-05 | Creatures are the guests ("cinema for monsters"). MVP: 1 to 2 species on one shared rig. Creature staff [Release]. | Makes the game stand out, and new species become cheap content updates. | DECIDED 2026-12-05 (Andres) |
 | D-008 | 2026-12-05 | Art pipeline: Blender, export FBX, Roblox 3D Importer. One shared creature skeleton; max 1024 px textures; creature meshes under 5,000 triangles. | Animations are reused across species; phones stay smooth. | PROPOSED |
+| D-009 | 2026-12-05 | Team is 2 generalists, not 3 specialists: whoever is working does any task. Ownership is per task (the Issue's assignee), not per role. Only one person holds the "code seat" (Script Sync on) at a time. | Matches how Andres and his friend actually work, and avoids two Script Sync sessions overwriting each other. | DECIDED 2026-12-05 (Andres) |
 
 ## How to add an entry
 

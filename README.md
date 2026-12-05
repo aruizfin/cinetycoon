@@ -1,6 +1,6 @@
 # Cinema Tycoon (working name)
 
-A Roblox cinema tycoon in the style of Restaurant Tycoon, made by a team of 3.
+A Roblox cinema tycoon in the style of Restaurant Tycoon, made by a team of 2 (Andres and a friend), both generalists.
 Sell tickets, serve popcorn, keep the auditoriums clean, hire staff, and grow
 from one screen into a multiplex.
 

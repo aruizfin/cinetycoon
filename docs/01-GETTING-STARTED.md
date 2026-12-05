@@ -7,15 +7,15 @@ change is recorded, and nobody overwrites anybody.
 | Tool | Used for | Who |
 | --- | --- | --- |
 | **Roblox group** | Owns the game and its money, not one person's account | Owner (Andres) |
-| **Roblox Studio + Team Create** | Building the world, UI, testing; all 3 work in the same place live | Everyone |
+| **Roblox Studio + Team Create** | Building the world, UI, testing; both of you work in the same place live | Everyone |
 | **GitHub + Git** | History of every code change, Pull Requests, automatic tests, bug tracker | Programmer(s); everyone reads Issues |
-| **VS Code + Script Sync** | Writing code with autocomplete, linked to Studio | Programmer(s) |
-| **Blender** | Creatures and custom 3D models | Artist |
+| **VS Code + Script Sync** | Writing code with autocomplete, linked to Studio | Both |
+| **Blender** | Creatures and custom 3D models | Both |
 | **Discord (or group chat)** | Daily talk: #general, #bugs, #ideas, #decisions | Everyone |
 
 > **Is Rojo + VS Code + Git worth it for us?** Git and VS Code: **yes**, for
 > whoever writes code. Rojo: **no, not now.** Rojo makes the files on your PC
-> the "real" game, which fights Team Create, where builders work live in
+> the "real" game, which fights Team Create, where you build live in
 > Studio. Roblox's own **Script Sync** links Studio scripts to files on disk
 > and works inside Team Create, so we get Git history without that fight.
 > (Decision D-003.) The repo still has a `default.project.json`; it is only
@@ -28,7 +28,7 @@ change is recorded, and nobody overwrites anybody.
 1. Each person has their own Roblox account. Never share passwords.
 2. Turn on **2-Step Verification** (Roblox Settings > Security). Some group
    permissions require it.
-3. Programmer(s): create a free **GitHub** account.
+3. Both: create a free **GitHub** account (Andres has one already).
 
 ## Step 2. Create the Roblox group (owner, 100 Robux)
 
@@ -59,18 +59,19 @@ games pay out to the group.
 > ([Release]). The DEV experience is where we break things. Never test risky
 > changes in the live one.
 
-## Step 4. GitHub repository (programmer)
+## Step 4. GitHub repository (Andres)
 
-1. On GitHub: New repository > name `cinetycoon` > **Private**.
-2. Upload this project folder to it (or tell Claude the repo name and connect
-   GitHub at <https://claude.ai/connect-github>, and Claude will push it).
+1. On GitHub: New repository > name `cinetycoon` > **Private** > leave "Add a
+   README" **unticked** (it must start empty) > Create. Then tell Claude, which
+   pushes this project into it.
+2. Settings > Collaborators > invite your teammate.
 3. Repository Settings > Branches > add a rule for `main`: **require a pull
    request** and **require status checks (CI) to pass**. Nobody pushes straight
    to `main`, including you.
 4. Settings > General > Features: turn on **Issues** (bug tracker) and create a
-   **Project** board with columns: Backlog, This week, Doing, Review, Done.
+   **Project** board with columns: Backlog, Quick wins, This week, Doing, Review, Done.
 
-## Step 5. Programmer PC setup (Windows, about 30 minutes)
+## Step 5. PC setup for coding (each of you, Windows, about 30 minutes)
 
 1. Install **Git for Windows** (default options) and **VS Code**.
 2. In VS Code, install the recommended extensions when it asks (Luau Language
@@ -80,7 +81,7 @@ games pay out to the group.
    in `rokit.toml` (StyLua, Selene, Lune, luau-lsp, Rojo).
 4. Clone the repo: `git clone https://github.com/<you>/cinetycoon.git`
 
-## Step 6. Connect Studio to the code with Script Sync (programmer)
+## Step 6. Connect Studio to the code with Script Sync (whoever holds the code seat)
 
 Script Sync keeps Studio scripts and the files in the repo identical.
 
@@ -98,16 +99,18 @@ Script Sync keeps Studio scripts and the files in the repo identical.
 
 **Script Sync rules (important):**
 
-- Only **one person** syncs a given folder. Two people syncing and editing the
-  same script can overwrite each other.
-- Builders and artists do **not** edit scripts. Ask the programmer, or open an
-  Issue.
+- **One code seat at a time.** Only the person currently coding has Script
+  Sync turned on. Two people syncing the same scripts can overwrite each other.
+- **Handing over the code seat:** commit and push, stop Script Sync, say "code
+  seat free" in Discord. The next person pulls (`git pull`), then turns on
+  Script Sync. If you both want to code at once, one of you takes a
+  building, Blender or UI task for that session instead.
 - Never put **Tags or Attributes on Script objects**: Script Sync does not keep
   them and can lose data. Put tags on Parts and Models instead.
 - Scripts are in Git; **the map, models and UI are not**. They live in the
   Team Create place. Studio keeps their history (File > Version History).
 
-## Step 7. Daily code routine (programmer)
+## Step 7. Daily code routine
 
 ```bash
 git checkout main && git pull           # start from the latest
@@ -122,7 +125,7 @@ The Pull Request shows a green tick when the automatic checks pass
 (formatting, lint, strict type check, unit tests). Someone else reads it,
 then merge. Add a line to `CHANGELOG.md` in the same Pull Request.
 
-## Step 8. Blender (artist)
+## Step 8. Blender (both)
 
 1. Install **Blender** (current LTS version) from blender.org.
 2. Follow [03-ART-PIPELINE.md](03-ART-PIPELINE.md) for scale, export and import
@@ -140,10 +143,10 @@ Issues), `#ideas`, `#decisions` (copy each DECISION here and into the log),
 
 ## Week 1 done when
 
-- [ ] Group exists, all 3 have the Developer role, 2-Step Verification on
+- [ ] Group exists, both of you have the Developer role, 2-Step Verification on
 - [ ] "Cinema Tycoon [DEV]" is group-owned, private, Team Create on, API access on
 - [ ] Repo on GitHub, private, `main` protected, CI shows green
-- [ ] Programmer has Script Sync working and the greybox loop plays
-- [ ] Everyone has pressed Play and sold a ticket
-- [ ] Artist has Blender installed and has exported a test cube into Studio
-- [ ] Roles in [02-STUDIO-PROCESS.md](02-STUDIO-PROCESS.md) filled in
+- [ ] Both of you have had Script Sync working once and the greybox loop plays
+- [ ] Both have pressed Play and sold a ticket
+- [ ] Both have Blender installed, and one of you has exported a test cube into Studio
+- [ ] You have read the 3 rules in [02-STUDIO-PROCESS.md](02-STUDIO-PROCESS.md) and set up the board with a "Quick wins" column
