@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.10 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.11 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -46,7 +46,7 @@ Guests queue    -> sell ticket -> they order snacks -> serve popcorn/drinks
                                  trash -> clean auditorium
 ```
 
-**PROPOSED (D-028, [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md)):**
+**DECIDED (D-028, [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md)):**
 showtimes give natural rush hours: when a film ends, its whole audience walks
 out together and leaves trash on every seat, and the guests waiting in the
 lobby need those seats cleaned before the next film. During the film guests
@@ -83,9 +83,9 @@ effect, so nobody sees a sale that did not happen.
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Every Legendary guest is Ciak Ciak Pellicano (blocky, animated in code, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md)): it queues, snaps "CIAK!" when served, sits and leaves like everyone else. Outfit IDs not picked yet |
 | Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
-| Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Screens are items you place, and the 2nd to 4th need more land (in code, D-022, D-027). Show timers PROPOSED (D-028): 75 s shows (35 s doors open, 40 s film) spread over the cycle; a ticket is a seat at the next show. Plan: [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md). Built on branch `feature/showtimes` (option A), PR after the team's yes |
-| Cleaning trash between showings | [MVP] | PROPOSED (D-028): the audience leaves together and leaves trash on its seats; nobody sits on trash; hold E to clean a seat, the cleaner cleans seats with a waiting guest first. Hold-E cleaning built on branch `feature/showtimes`; the cleaner comes with staff |
-| Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); in code (D-027): the server checks every placement, the layout saves (save v3). Placeholder controls until the build mode UI (D-020) |
+| Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Screens are items you place, and the 2nd to 4th need more land (in code, D-022, D-027). Show timers DECIDED (D-028, option A): 75 s shows (35 s doors open, 40 s film) spread over the cycle; a ticket is a seat at the next show. Plan: [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md). Built on branch `feature/showtimes` (option A), PR after the team's yes |
+| Cleaning trash between showings | [MVP] | DECIDED (D-028): the audience leaves together and leaves trash on its seats; nobody sits on trash; hold E to clean a seat, the cleaner cleans seats with a waiting guest first. Hold-E cleaning built on branch `feature/showtimes`; the cleaner comes with staff |
+| Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); rules DECIDED and in code (D-027): the server checks every placement, the layout saves (save v3). Placeholder controls until the build mode UI (D-020) |
 | Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); in code (FOR SALE signs, prices $500 x 1.5 per tile, saved; D-019) |
 | Starter cinema for new players, rearranged freely | [MVP] | In code (D-027): ticket booth, snack bar, screen and 12 seats (D-022) on the start tiles; rearrange it in build mode |
 | Guests find their way through your layout (pathfinding) | [MVP] | In code: guests walk around what you build and through doorways (grid pathfinding, unit tested), and turn when you build in their way. If a seat, a line or the exit is walled off, they walk through and the owner gets a message. Building into a line sends the guests past its new end away (D-027) |
@@ -262,5 +262,4 @@ finish the game.
 | --- | --- |
 | Final game name | Something searchable with "Tycoon", e.g. "Monster Cinema Tycoon" |
 | Plot model | PROPOSED (D-015): shared server, 6 plots, server size 6, so visiting is built in. Already in code; one number in `Config.luau` to change |
-| Showtimes: sell seats for the next show, or only clean, empty seats? | Sell the next show (PROPOSED, D-028): selling only clean, empty seats loses 10 to 22% of income in the first half hour and shows SOLD OUT almost half the time. See [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md) section 4 |
 | Hours per week per person, MVP target date | About 100 to 155 team hours since build mode became the core; see docs/02-STUDIO-PROCESS.md |
