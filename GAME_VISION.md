@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.7 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.8 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -75,7 +75,7 @@ effect, so nobody sees a sale that did not happen.
 | Box office: sell tickets by hand | [MVP] | In code (greybox) |
 | Snack bar: popcorn by hand | [MVP] | In code (greybox) |
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes; sounds play once their IDs are picked |
-| Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices) PROPOSED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md) |
+| Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices, up to 4 screens) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md) |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Legendary is a placeholder (big golden avatar) until the creature model exists. Outfit IDs not picked yet |
 | Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
@@ -88,11 +88,11 @@ effect, so nobody sees a sale that did not happen.
 | 3 staff types: cashier, snack worker, cleaner | [MVP] | Not started |
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | Not started |
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |
-| Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one |
+| Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one. UI plan (HUD, build mode, shop, settings) DECIDED (D-020): [docs/05-UI.md](docs/05-UI.md) |
 | Star rating and cinema level unlocks | [Release] | |
 | Rare and Epic tiers, more species with preferences | [Release] | |
 | Visiting other cinemas, likes, featured board | [Release] | |
-| Offline earnings | [Release] | PROPOSED (D-023): 20% of staff income, 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) |
+| Offline earnings | [Release] | DECIDED (D-023): 20% of staff income, 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) |
 | Weekly update rhythm and short-form video | [Release] | |
 | Creature Guestbook: collect every species you have served, reward per tier | [Release] | PROPOSED (D-013) |
 | Premiere nights | [Post-release] | |

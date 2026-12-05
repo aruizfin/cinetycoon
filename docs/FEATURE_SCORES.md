@@ -1,0 +1,45 @@
+# Feature scores
+
+One scoreboard for the whole game. Rule from Andres (2026-12-05, D-024): every
+feature is tested in Studio, gets a written test log in
+[docs/testing/](testing/README.md), and gets an **honest score from 1 to 10 for
+how much it helps make the game good and popular**, with a one-line reason.
+
+Claude scores each feature after its Studio test; Andres can overrule any
+score. Low scores are useful: they show where the next hour of work pays off
+most.
+
+## Scoreboard
+
+| PR | Feature | Score | Why | What would raise it | Log |
+| --- | --- | --- | --- | --- | --- |
+| [#1](https://github.com/aruizfin/cinetycoon/pull/1) | Player plots, guest rarity, avatar guests | **6/10** | The base everything else needs, plus the first shareable moment (the server-wide Legendary banner), but not fun on its own yet | The Legendary as a real creature instead of a gold-painted person | [PR-001](testing/PR-001-plots-and-guests.md) |
+| [#3](https://github.com/aruizfin/cinetycoon/pull/3) | Service animations and effects on every sale | **6/10** | Every sale now feels like a reward, but there are no sounds yet and the emotes are generic | 3 sound IDs in `Config.ServiceSounds` (cash register, popcorn pop, fanfare): the cheapest point in the game | [PR-003](testing/PR-003-service-feel.md) |
+| [#4](https://github.com/aruizfin/cinetycoon/pull/4) | Land you can expand | **5/10** | The start of the "build your own cinema" hook, but bought land has no use until build mode | Build mode: about 8/10 once players can fill their land | [PR-004](testing/PR-004-land.md) |
+| [#7](https://github.com/aruizfin/cinetycoon/pull/7) | Save on shutdown fix | **4/10** | Invisible to players, but it prevents lost progress and lock-outs that would hurt ratings | Nothing: a must-have, scored low for fun on purpose | [PR-007](testing/PR-007-save-on-shutdown.md) |
+
+Plans have nothing to play, so they get no score:
+[#2](https://github.com/aruizfin/cinetycoon/pull/2) (build your own cinema,
+land, service feel), [#5](https://github.com/aruizfin/cinetycoon/pull/5) (UI)
+and [#6](https://github.com/aruizfin/cinetycoon/pull/6) (economy). The
+features they describe are scored when they are built.
+
+## What the score means
+
+The score judges the feature **as it is when tested**, against the design
+pillars in [GAME_VISION.md](../GAME_VISION.md): Busy hands, Your cinema,
+Creature chaos. A feature that only becomes fun later says so in its log.
+
+| Score | Meaning |
+| --- | --- |
+| 1 to 3 | Players would not notice it, or it barely changes the fun |
+| 4 to 6 | Needed or nice, but not a reason to play, stay or share |
+| 7 to 8 | A real reason players enjoy the game, stay longer or come back |
+| 9 to 10 | A hook that makes the game stand out or gets clipped and shared |
+
+## Rules
+
+- One row per tested PR. When a later PR changes a feature (build mode makes
+  land useful, for example), add a new row for that PR and keep the old one,
+  so the trend stays visible.
+- The "Why" and the score are copied word for word into the PR description.
