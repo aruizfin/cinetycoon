@@ -29,6 +29,16 @@ export type GuestOutfits = {
 	clothingColors: { Color3 },
 }
 
+-- Same shape as LandGrid.Params (shared/Logic/LandGrid.luau).
+export type LandParams = {
+	cols: number,
+	rows: number,
+	tileSize: number, -- studs per tile side
+	startTiles: { { col: number, row: number } }, -- owned by everyone from the start
+	baseCost: number, -- price of the first purchased tile
+	costGrowth: number, -- each purchase multiplies the next price by this
+}
+
 export type ServiceSounds = {
 	-- Sound asset IDs ("rbxassetid://123") picked by the team from the
 	-- Creator Store. Empty string = no sound yet (Decision D-018).
@@ -62,7 +72,8 @@ export type Config = {
 
 	-- Plots (each player owns one cinema on a shared server)
 	PLOT_COUNT: number, -- greybox plots to build; set the server's max players to the same number
-	PLOT_SPACING: number, -- studs between greybox plots
+	PLOT_SPACING: number, -- studs between greybox plot centres (plots are Land.cols * tileSize wide)
+	Land: LandParams, -- land you can expand (D-016, D-017)
 
 	-- Interaction
 	INTERACT_COOLDOWN_SECONDS: number,
@@ -131,6 +142,22 @@ local GuestOutfits: GuestOutfits = {
 	},
 }
 
+-- D-017 (PROPOSED): 4 x 4 tiles of 32 studs, start on the 2 x 2 at the front
+-- centre (row 1 is the street side). Prices are a first guess for playtests.
+local Land: LandParams = {
+	cols = 4,
+	rows = 4,
+	tileSize = 32,
+	startTiles = {
+		{ col = 2, row = 1 },
+		{ col = 3, row = 1 },
+		{ col = 2, row = 2 },
+		{ col = 3, row = 2 },
+	},
+	baseCost = 500,
+	costGrowth = 1.5,
+}
+
 local ServiceSounds: ServiceSounds = {
 	ticketSale = "",
 	snackServe = "",
@@ -158,7 +185,8 @@ local Config: Config = {
 	GuestOutfits = GuestOutfits,
 
 	PLOT_COUNT = 6,
-	PLOT_SPACING = 140,
+	PLOT_SPACING = 160,
+	Land = Land,
 
 	INTERACT_COOLDOWN_SECONDS = 0.35,
 	INTERACT_MAX_DISTANCE = 14,
@@ -181,4 +209,9 @@ table.freeze(GuestOutfits.skinTones)
 table.freeze(GuestOutfits.clothingColors)
 table.freeze(GuestOutfits)
 table.freeze(ServiceSounds)
+for _, tile in Land.startTiles do
+	table.freeze(tile)
+end
+table.freeze(Land.startTiles)
+table.freeze(Land)
 return table.freeze(Config)

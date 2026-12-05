@@ -41,6 +41,7 @@ src/
 │       ├── Rarity.luau           weighted rarity roll (Common to Legendary)
 │       ├── PayoutText.luau       the "+$75 (x15)" text after a sale
 │       ├── Slots.luau            first free plot or seat
+│       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
 │       ├── ProfileSchema.luau    save format + migrations
 │       ├── SessionLock.luau      who owns a save right now
 │       └── RateLimiter.luau      anti-spam cooldowns
@@ -53,6 +54,7 @@ src/
 │       ├── Upgrades.luau         buy upgrades (secure remote example)
 │       ├── Greybox.luau          placeholder plots for an empty place
 │       ├── Plots.luau            gives each player a cinema plot
+│       ├── Land.luau             land tiles and FOR SALE signs on each plot
 │       ├── BoxOffice.luau        ticket and snack counters, payouts by rarity
 │       ├── GuestNpcs.luau        draws guests as avatars walking the lines
 │       └── DevCommands.luau      /cash /guests /legendary /resetdata
@@ -60,7 +62,7 @@ src/
     ├── Main.client.luau       boots client controllers (RunContext = Client)
     └── Controllers/
         ├── HudController.luau           placeholder HUD
-        ├── PlotPromptController.luau    hides counter prompts on other plots
+        ├── PlotPromptController.luau    hides counter and land prompts on other plots
         ├── AnnouncementController.luau  Legendary arrival banner + chat line
         └── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
 tests/                      unit tests, run with `lune run tests/run`
