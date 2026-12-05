@@ -99,6 +99,8 @@ local REASON_TEXT: { [string]: string } = {
 	-- Client only: the server answers Overlap for these cells (a kept-clear
 	-- cell is "taken"), but the player sees white squares, not an item.
 	KeepClear = "Keep the white squares clear: guests and players walk in there.",
+	-- Client only: ROTATE on a placed item found no turn that fits there.
+	NoRoomToTurn = "No room to turn it here. Press MOVE, then ROTATE.",
 }
 
 local player = Players.LocalPlayer
@@ -697,18 +699,33 @@ local function pick(itemId: string)
 end
 
 local function rotate()
-	rotation = (rotation + 1) % 4
-	if mode == "Place" and pickedId then
-		lastRotation[pickedId] = rotation
-	elseif mode == "Selected" and selectedId then
-		-- Turn the item where it stands.
+	if mode == "Selected" and selectedId then
+		-- Turn the item where it stands: the next turn that fits, so a turn
+		-- that would point a counter's line off the plot is skipped.
 		local current = getView()
 		local placed = if current then placementOf(current, selectedId) else nil
 		local def = if placed then BuildCatalog.byId[placed.itemId] else nil
-		if placed and def then
-			local turned = BuildGrid.rotatedInPlace(def, placed)
-			send("rotate", placed.itemId, "RequestMove", placed.placedId, turned.x, turned.z, turned.rotation)
+		if current and placed and def then
+			local turned = BuildGrid.nextTurnThatFits(params, catalog, current.grid, def, placed)
+			if turned then
+				send(
+					"rotate",
+					placed.itemId,
+					"RequestMove",
+					placed.placedId,
+					turned.x,
+					turned.z,
+					turned.rotation
+				)
+			else
+				status(REASON_TEXT.NoRoomToTurn, COLORS.bad)
+			end
 		end
+		return
+	end
+	rotation = (rotation + 1) % 4
+	if mode == "Place" and pickedId then
+		lastRotation[pickedId] = rotation
 	end
 	drawGhost()
 end
