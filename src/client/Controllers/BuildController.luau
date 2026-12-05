@@ -92,6 +92,7 @@ local SHAKE_SECONDS = 0.3 -- the ghost shakes when the server says no
 local SHAKE_STUDS = 0.35
 local GHOST_TRANSPARENCY = 0.55
 local WAITING_TRANSPARENCY = 0.8 -- white and see-through while the server answers
+local LIFTED_FADE = 0.6 -- the item you move fades where it stands (5.5: "item lifted")
 
 local COLORS = {
 	ok = Color3.fromRGB(80, 220, 110),
@@ -164,6 +165,7 @@ local claimed: { [InputObject]: boolean } = {} -- fingers on the ghost: never ta
 local ghostOk: boolean? = nil -- the ghost's tint as last drawn (PLACE is off while red)
 local ghostReason: string? = nil
 local shakeUntil = 0
+local lifted: Model? = nil -- the item being moved, faded on this screen only
 
 local started = false
 local changedListeners: { (open: boolean) -> () } = {}
@@ -1175,6 +1177,30 @@ local function onTab(category: string)
 	end
 end
 
+-- Fades `model` (the item being moved) where it stands, on this screen
+-- only, and brings back the one faded before.
+local function lift(model: Model?)
+	local was = lifted
+	if was == model then
+		return
+	end
+	lifted = model
+	if was then
+		for _, part in was:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = 0
+			end
+		end
+	end
+	if model then
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.LocalTransparencyModifier = LIFTED_FADE
+			end
+		end
+	end
+end
+
 setMode = function(newMode: Mode)
 	local wasBuilding = mode ~= "Off"
 	mode = newMode
@@ -1202,6 +1228,7 @@ setMode = function(newMode: Mode)
 		ghostDrag = nil
 		mouseAnchor = nil
 	end
+	lift(if newMode == "Move" and selectedId then modelOf(selectedId) else nil)
 	if newMode == "Off" then
 		selectItem(nil)
 		view = nil
