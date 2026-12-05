@@ -53,7 +53,7 @@ No errors in Output from the game (one line from my own probe script).
    building, or hold the character still (save and zero its WalkSpeed and
    jump, then restore them).
 
-   *Follow-up: fixed in the commit after this log: both. While building,
+   *Follow-up: fixed in `1bdbb68`, both ways. While building,
    the movement keys (WASD, the arrows, Space, a gamepad's left stick and
    A) are sunk with ContextActionService at high priority, and the
    Humanoid's WalkSpeed, JumpPower and JumpHeight are 0, put back as they
@@ -82,7 +82,7 @@ Andres's save: the cashier at level 1 (snack worker and cleaner not hired),
 $7,757 (set back to what it was), layout unchanged (the test seat was sold).
 DEV place saved as version 33, not published.
 
-## Re-checks after the fix
+## Re-checks after `1bdbb68`
 
 | Check | How | Expect | Result |
 | --- | --- | --- | --- |
