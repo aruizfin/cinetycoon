@@ -21,6 +21,8 @@ Records we keep up to date:
 | [GAME_VISION.md](GAME_VISION.md) | The design source of truth | Designer, after a decision |
 | [DECISION_LOG.md](DECISION_LOG.md) | Every settled decision, with date and reason | Whoever made the decision |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each build players see | Whoever merges the change |
+| [docs/FEATURE_SCORES.md](docs/FEATURE_SCORES.md) | One honest 1 to 10 score per feature, with the reason | Whoever tests the feature |
+| [docs/testing/](docs/testing/README.md) | A test log for every feature PR | Whoever tests the feature |
 | GitHub Issues | Bugs and ideas | Anyone |
 | [Google Drive folder](https://drive.google.com/drive/folders/1TUfICKCJCiGsHO9CDvnmysoaFq2WDmuq) | Blender files, images, playtest videos, weekly place backups (not code, not docs) | Anyone; shared by Andres |
 
