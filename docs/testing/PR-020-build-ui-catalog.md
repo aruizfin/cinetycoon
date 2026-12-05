@@ -1,4 +1,4 @@
-# Build mode UI slice 2: the catalog drawer and cards (branch, no PR yet)
+# PR #20: Build mode UI slice 2: the catalog drawer and cards
 
 | | |
 | --- | --- |
@@ -9,7 +9,7 @@
 | Score | **6/10**: the catalog now reads like a real game's build menu (big tabs, cards with a picture, name and price) and shows what stops you before you try, with one clear line when you tap; held back by emoji pictures, the placeholder action bar, and a phone layout nobody has checked yet |
 
 Part A (the build camera's WASD re-check) passes: the result is R1 in
-[BUILD-UI-camera.md](BUILD-UI-camera.md).
+[PR-020-build-ui-camera.md](PR-020-build-ui-camera.md).
 
 How it was checked: a client probe logged the drawer's position every
 frame, each card's texts, colours and transparency, every note at the top

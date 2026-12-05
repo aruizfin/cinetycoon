@@ -1,4 +1,4 @@
-# Build mode UI slices 3, 4a and 4b: placing, the action bar, land, warnings (branch, no PR yet)
+# PR #20: Build mode UI slices 3, 4a and 4b: placing, the action bar, land, warnings
 
 | | |
 | --- | --- |
@@ -105,7 +105,7 @@ lands where SELL was.
    Follow-up: already fixed in `c976a98`, which this test's code (`10dda19`)
    didn't have yet: in build mode the notes at the top sit under the top bar
    (`ToastController.setTopOffset`), and the warning that stays is in the
-   same stack. Re-check: R1 in [BUILD-UI-catalog.md](BUILD-UI-catalog.md),
+   same stack. Re-check: R1 in [PR-020-build-ui-catalog.md](PR-020-build-ui-catalog.md),
    run in the same round as the re-checks below, watching the warning too.
 
 Notes, not bugs:
