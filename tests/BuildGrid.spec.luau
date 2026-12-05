@@ -710,6 +710,11 @@ return function(t: TestKit.Kit)
 				expect(def.paintable).toBe(def.id ~= "screen")
 			end
 		end)
+		it("keeps names short enough for a card (14 letters; longer ones shrink to 11 px)", function()
+			for _, def in BuildCatalog.items do
+				expect(#def.name <= 14).toBe(true)
+			end
+		end)
 		it("lists every reason code the rules can return", function()
 			for _, code in
 				{

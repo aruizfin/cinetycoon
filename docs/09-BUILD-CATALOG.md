@@ -101,8 +101,8 @@ width x depth.
 | **`wall_half`** | Half Wall | 4 x 1 | $10 | 4 studs tall: you see over it, guests walk round |
 | **`pillar`** | Pillar | 1 x 1 | $10 | Closes a corner where two walls meet |
 | `doorway` | Doorway | 4 x 1 | $30 | Guests walk through its 2 middle cells |
-| **`doorway_wide`** | Double Doorway | 6 x 1 | $45 | 10-stud opening, 4 cells to walk through |
-| **`curtain_doorway`** | Curtain Doorway | 6 x 1 | $50 | Velvet curtains tied back: the door to a screen room |
+| **`doorway_wide`** | Wide Doorway | 6 x 1 | $45 | 10-stud opening, 4 cells to walk through |
+| **`curtain_doorway`** | Curtain Door | 6 x 1 | $50 | Velvet curtains tied back: the door to a screen room |
 | `window_wall` | Window Wall | 4 x 1 | $25 | |
 | **`glass_wall`** | Glass Wall | 4 x 1 | $30 | Full-height glass in a thin frame |
 | **`rope_barrier`** | Velvet Rope | 4 x 1 | $20 | Brass posts and a rope; guests walk round it |
@@ -123,7 +123,7 @@ width x depth.
 | Id | Name | Cells | Price | Notes |
 | --- | --- | --- | --- | --- |
 | `plant`, `poster`, `bin`, `lamp` | | 1 x 1 | $20, $25, $10, $35 | As before |
-| **`now_showing`** | Now Showing Sign | 2 x 1 | $60 | A lit marquee board |
+| **`now_showing`** | Now Showing | 2 x 1 | $60 | A lit marquee board |
 | **`giant_popcorn`** | Giant Popcorn | 2 x 2 | $75 | A striped bucket taller than a guest |
 | `ticket_booth`, `snack_bar`, `screen` | | | | Unchanged; the counters can be painted, the screen can't |
 

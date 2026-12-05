@@ -79,8 +79,8 @@ front face plain.
 | `wall_half` | Half Wall | Walls | $10 | 4 x 1 | 8 x 2 | 4 | Players see over it |
 | `pillar` | Pillar | Walls | $10 | 1 x 1 | 2 x 2 | 10 | |
 | `doorway` | Doorway | Walls | $30 | 4 x 1 | 8 x 2 | 10 | 2 open cells (see Doorways above) |
-| `doorway_wide` | Double Doorway | Walls | $45 | 6 x 1 | 12 x 2 | 10 | 4 open cells |
-| `curtain_doorway` | Curtain Doorway | Walls | $50 | 6 x 1 | 12 x 2 | 10 | 4 open cells; curtains tied back at the posts |
+| `doorway_wide` | Wide Doorway | Walls | $45 | 6 x 1 | 12 x 2 | 10 | 4 open cells |
+| `curtain_doorway` | Curtain Door | Walls | $50 | 6 x 1 | 12 x 2 | 10 | 4 open cells; curtains tied back at the posts |
 | `window_wall` | Window Wall | Walls | $25 | 4 x 1 | 8 x 2 | 10 | The glass stays as drawn |
 | `glass_wall` | Glass Wall | Walls | $30 | 4 x 1 | 8 x 2 | 10 | Glass from floor to top; the frame takes paint |
 | `rope_barrier` | Velvet Rope | Walls | $20 | 4 x 1 | 8 x 2 | 3 | Posts and a sagging rope; it blocks like a wall |
@@ -94,7 +94,7 @@ front face plain.
 | `poster` | Film Poster | Decor | $25 | 1 x 1 | 2 x 2 | 5 | Fictional films only (D-002); the frame takes paint |
 | `bin` | Bin | Decor | $10 | 1 x 1 | 2 x 2 | 2 | |
 | `lamp` | Lamp | Decor | $35 | 1 x 1 | 2 x 2 | 8 | |
-| `now_showing` | Now Showing Sign | Decor | $60 | 2 x 1 | 4 x 2 | 6 | The board takes paint, the lights stay |
+| `now_showing` | Now Showing | Decor | $60 | 2 x 1 | 4 x 2 | 6 | The board takes paint, the lights stay |
 | `giant_popcorn` | Giant Popcorn | Decor | $75 | 2 x 2 | 4 x 4 | 6 | The bucket takes paint |
 
 Selling gives back half the price. Prices and limits are tuned in

@@ -320,7 +320,7 @@ local items: { ItemDef } = {
 	}),
 	item({
 		id = "doorway_wide",
-		name = "Double Doorway",
+		name = "Wide Doorway",
 		category = "Walls",
 		price = 45,
 		width = 6,
@@ -330,7 +330,7 @@ local items: { ItemDef } = {
 	}),
 	item({
 		id = "curtain_doorway",
-		name = "Curtain Doorway",
+		name = "Curtain Door",
 		category = "Walls",
 		price = 50,
 		width = 6,
@@ -443,7 +443,7 @@ local items: { ItemDef } = {
 	item({ id = "lamp", name = "Lamp", category = "Decor", price = 35, width = 1, depth = 1, height = 8 }),
 	item({
 		id = "now_showing",
-		name = "Now Showing Sign",
+		name = "Now Showing",
 		category = "Decor",
 		price = 60,
 		width = 2,

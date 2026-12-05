@@ -31,7 +31,8 @@ local TABS_MAX = 60 -- ...at most this, in px, and at least 44 px buttons plus I
 local CARD_WIDTH = 0.9 -- a card's width, per pixel of its height
 local INSET = 6 -- px inside the drawer
 local DIM = 0.5 -- transparency of a card you can't place now (land, limit)
-local DOT = 0.2 -- the paint dot's size, per pixel of the card's height
+local DOT = 0.17 -- the paint dot's size, per pixel of the card's height
+local DOT_TOP = 0.25 -- where it starts, per pixel of the card's height: under the badge's ribbon
 
 export type Item = {
 	id: string,
@@ -153,11 +154,12 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 	badge.ZIndex = 2
 	badge.Visible = false
 	Kit.corner(badge, UDim.new(0.3, 0))
-	-- The paint a new one comes in (D-030): a round dot, top right.
+	-- The paint a new one comes in (D-030): a round dot at the picture's top
+	-- right, under the ribbon, so it never covers "FULL" or "1/1".
 	local dot = Instance.new("Frame")
 	dot.Name = "PaintDot"
 	dot.AnchorPoint = Vector2.new(1, 0)
-	dot.Position = UDim2.new(1, -5, 0, 5)
+	dot.Position = UDim2.new(1, -5, DOT_TOP, 0)
 	dot.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	dot.Size = UDim2.fromScale(DOT, DOT)
 	dot.ZIndex = 3
