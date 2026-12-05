@@ -78,7 +78,7 @@ local function paintable<T>(target: T & BasePart): T
 	return target
 end
 
--- A soft part: fabric, and it takes paint (cushions, backs, arms, curtains).
+-- A soft part: fabric, and it takes paint (cushions, backs, arms, a rope).
 local function soft(model: Model, name: string, size: Vector3, position: Vector3, color: Color3): Part
 	local cloth = paintable(part(model, name, size, position, color))
 	cloth.Material = Enum.Material.Fabric
@@ -330,6 +330,7 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 		doorFrame(model, def)
 		-- Velvet curtains tied back against the posts, and a valance under
 		-- the beam: the opening between them stays more than 6 studs wide.
+		-- They stay velvet red; paint goes on the frame, to match the walls.
 		local width = def.width * CELL
 		local height = def.height
 		local hang = height - 2 -- under the beam
