@@ -67,6 +67,19 @@ Server frames: mostly under 20 ms, at most 42 ms in the run.
 | R1 | `/skip` to end a film and leave its trash until guests stand behind those seats. Then `/skip 66` (the next film has 9 s left) and clean 3 of those seats | Those 3 guests stay standing until the film ends, then sit for the next show. When the audience leaves, the 3 seats you cleaned have no trash |
 | R2 | With 2 screens (Andres's save has 2), open build mode, click the 2nd screen | SELL +$1,250, then SURE?; if seats would be left with no film, the status line says how many. Selling it refunds $1,250. The last screen says CAN'T SELL |
 
+## Re-check results
+
+Tested 2026-12-05 by Claude in Studio on `1a589da` (all 42 scripts
+byte-for-byte match), same save.
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| R1 | Pass | 12 seated guests left at a film's end and left trash on all 12 seats. 5 new guests booked trashed seats and waited behind them. I cleaned 3 of those seats with 6 to 8 s of film left: those 3 guests stayed standing, then sat the moment the next show opened (0.1 s into it). When the audience left, the 3 cleaned seats had no trash; every seat that had an audience did, and the guest by the one seat I didn't clean kept waiting |
+| R2 | Pass | In build mode, clicking the 2nd screen showed "Cinema Screen" with SELL +$1,250. Two clicks sold it: "Cinema Screen sold!", cash +$1,250 exactly. No warning line, which is right: that screen had no seats of its own (12 seats, 24 places left). Clicking the last screen showed CAN'T SELL, and pressing it said "Your cinema needs at least one screen. You can move it, not sell it." My watcher missed the in-between SURE? label, but the second click within 0.9 s completed the sale, so the two-step confirm worked |
+
+Andres's save is back to one screen (the extra one was sold in R2); the
+walled seats and doorway are unchanged. No errors in Output.
+
 ## Score: 7/10
 
 This gives the cinema a rhythm. You sell into a show, watch it light up,
@@ -78,3 +91,7 @@ reads clearly: the countdown, the orange count and the SOLD OUT reason say
 what to do. It's a 7 rather than an 8 because cleaning only stays fun while
 the cinema is small, and finding 1 can make a cleaning run feel wasted. With
 a fix for that and a cleaner to hire, it should be an 8.
+
+After the re-check: finding 1 is fixed, and seats cleaned at the end of a
+film now stay clean. It stays a 7 until the cleaner (feature/staff) is in
+and tested; with it, an 8.
