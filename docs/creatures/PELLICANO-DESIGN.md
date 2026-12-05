@@ -1,0 +1,214 @@
+# Ciak Ciak Pellicano: the MVP Legendary
+
+**Status: DECIDED (D-024, Andres), 2026-12-05.** Tag: [MVP]. The blocky version is
+in code (`src/shared/Creatures/`); the Blender version is
+[PELLICANO-BLENDER-BRIEF.md](PELLICANO-BLENDER-BRIEF.md).
+
+![Ciak Ciak Pellicano, blocky version](img/pellicano-hero.png)
+
+## 1. Why this one, not Il Grande Popcornasso
+
+Both are in the Game Vision roster (section 6). The MVP ships one Legendary
+(D-010, D-012), so pick the one that is cheapest to make great.
+
+| | Ciak Ciak Pellicano | Il Grande Popcornasso |
+| --- | --- | --- |
+| Reads on a phone at 30 studs | Yes: a black-and-white striped box beak is a logo | Yes: tall neck |
+| Fits avatar-sized seats and doors | Yes: 8 studs tall, sits like an avatar | No: a giraffe neck is 12+ studs, or it stops looking like a giraffe |
+| Built-in "moment" for clips | The beak IS a clapperboard: "CIAK!" + slam on every sale, no new system | Its gag (blocks the screen for the row behind) needs a sightline system |
+| Shared skeleton (one rig for all species) | Standard biped bird | Needs a long neck chain the other species don't use |
+| Originality check (D-011) | No pelican or clapperboard character found in Italian brainrot lists or Steal a Brainrot | Steal a Brainrot already has a giraffe ("Girafa Celestre"); different gimmick, but closer |
+| Verdict | **[MVP]** | [Release] candidate, if the neck gag becomes a feature |
+
+## 2. Concept, name and lore
+
+- **Ciak** is Italian for the film clapperboard and for the take number
+  ("Ciak, si gira!" = "Mark, rolling!"). **Pellicano** is pelican, and it sounds
+  like *pellicola*, film stock. Sing-song, pseudo-Italian, cinema-themed: our
+  own take on the brainrot spirit, not a copy (D-011).
+- **Personality:** a snobby film director. Serious eyebrows, a red beret, a
+  gold film-reel medallion. It judges every film and pays like a producer.
+- **Guestbook blurb** ([Release], D-013): *"Swallowed a director's clapperboard
+  on an old Roman film set and never gave it back. Now every scene it walks
+  into gets a CIAK!"*
+- The slate on its beak reads **"SCENA 1 - CIAK 15"**: take 15, a wink at the
+  x15 payout.
+
+## 3. Silhouette and size
+
+Three shapes, readable from far away: a **pear-shaped white body**, a **tall
+neck and head under a red beret**, and a **long striped box beak** (black
+slate below, striped clapper stick on top, orange hook at the tip).
+
+![Turnaround: front, side, top](img/pellicano-turnaround.png)
+
+| Measure | Value | Why |
+| --- | --- | --- |
+| Height | 7.95 studs (avatar: about 5) | Legendary = bigger than everyone, still fits doorways |
+| Root centre | 3.2 studs up, HipHeight 2.2 | Same as the old 1.5x placeholder, so lines and seats line up |
+| Width | 4 studs across the wings | Fits the 6-stud seat spacing |
+| Beak | 3.5 studs long, tip 5.35 studs in front of the root | Seated, it hangs over the head of the guest in front: a gag, not a bug |
+| Seated | Body rests on the cushion: root 1.6 studs above it (GuestNpcs `SIT_HEIGHT`) | A test checks these numbers match |
+| Parts | 45 Parts (44 + the root), 10 joints | One creature on screen at a time; fine on phones |
+
+## 4. Colours
+
+| Use | Hex | Note |
+| --- | --- | --- |
+| Feathers | `F5F3EC` | Warm white, not pure white, so the screen light shows shape |
+| Chest and belly | `FFE7B8` | Cream plates break up the white body |
+| Wings | `E6E8EC` | A cooler white |
+| Flight feathers, slate, clapper | `1C1C21` | Near black |
+| Clapper stripes, chalk writing | `F2F2F2` | |
+| Legs, feet, beak hook | `FF8C28` | Orange, like a real pelican |
+| Eye patch | `FFB347` | Bare skin round the eye; makes the eye readable on a white head |
+| Beret | `C81E2D` | Director red |
+| Medallion and chain | `FFC828` | Legendary gold, same as the nametag |
+
+## 5. Sounds
+
+Sound IDs go in `src/shared/Creatures/CiakCiakPellicano.luau` (`sounds`). Empty
+= silent, so the game works before they are picked.
+
+| Moment | What it sounds like | Creator Store search | Field | Tag |
+| --- | --- | --- | --- | --- |
+| Arrival | 1 to 2 s brass fanfare ending in a proud goose honk | "fanfare short", "goose honk" | `arrival` | [MVP] |
+| Served | One sharp wooden clap, like a real clapperboard | "clapperboard", "wood clap", "slate clap" | `snap` | [MVP] |
+| Seated munching | Soft crunch | "popcorn crunch" | not wired yet | [Release] |
+| Walking | Wet flappy footsteps | "duck footsteps" | not wired yet | [Release] |
+
+Use Roblox-uploaded or clearly free-to-use sounds, under 2 seconds, no music
+clips. The existing `Config.ServiceSounds.legendary` (coin burst, D-018) plays
+at the same sale; the clap lands 0.36 s later, so the two layer instead of
+clashing.
+
+## 6. Arrival (spawn) effects [MVP]
+
+Already in the game: the server-wide gold announcement and the gold glow and
+LEGENDARY nametag. New in `CreatureController`, for players within 150 studs:
+
+1. A gold **spotlight beam** drops from the sky onto it (3.4 s).
+2. 40 **gold sparkles** burst from its chest.
+3. **"CIAK CIAK!"** pops up above the nametag.
+4. **Honk pose** (1.4 s): head up, beak open and fluttering, wings spread wide.
+5. The arrival sound.
+
+[Release] ideas: a red carpet that rolls out from the entrance; a small camera
+nudge for the cinema's owner.
+
+## 7. Served effects: "CIAK!" [MVP]
+
+When the snack sale lands (the D-018 flow), instead of the avatar cheer emote:
+
+| Time | What happens |
+| --- | --- |
+| 0 to 0.18 s | The clapper stick (upper beak) swings open 43 degrees, the head tosses back |
+| 0.18 to 0.30 s | Holds open: the anticipation |
+| 0.36 s | **Slam.** Clap sound, chalk-dust puff from the beak tip, "CIAK!" pops at the beak, wings flare, tiny hop |
+| 0.36 to 0.6 s | Small rebound, then back to normal |
+
+The popcorn bucket goes into its right wingtip (the part named `RightHand`), so
+the existing popcorn code works unchanged.
+
+![Poses: walk, arrival, served, seated](img/pellicano-poses.png)
+
+## 8. Behaviour
+
+| Where | Behaviour | Tag |
+| --- | --- | --- |
+| In line | Slowly looks left and right (lingers at each side), breathes, tail wags | [MVP] |
+| Walking | Waddle: body rolls side to side, short leg swings, head bobs, wings held out for balance; the body lifts just enough that the feet never go through the floor | [MVP] |
+| Seated | Drops onto the cushion, legs forward over the edge, leans back, looks up at the screen; munches popcorn every 7 s | [MVP] |
+| Demands | Same patience as everyone in the MVP (no extra system) | [MVP] |
+| Favourites | Genre: Action. Snack: Nachos. Shorter patience | [Release] |
+| Quirk: "Scoop" | After the film it scoops up the trash in its row (helps cleaning) and startles the neighbours | [Release], needs the cleaning system |
+| Guestbook entry | Blurb above, gold frame | [Release] (D-013) |
+
+## 9. Originality check (D-011)
+
+Searched on 2026-12-05: "Ciak Ciak Pellicano" (no game or meme uses it), the
+Italian brainrot character lists (no pelican, clapperboard, cinema or popcorn
+character), and Steal a Brainrot's full list (no pelican or clapperboard; its
+birds are a toucan and a flamingo, and it has a giraffe). Sources:
+[Italian brainrot (Wikiwand)](https://www.wikiwand.com/en/articles/Italian_brainrot),
+[All brainrots in Steal a Brainrot (Beebom)](https://beebom.com/all-brainrots-in-steal-a-brainrot/).
+Search Roblox and TikTok again before launch: names spread fast.
+
+## 10. How the blocky version works (code)
+
+| File | What it does |
+| --- | --- |
+| `src/shared/Creatures/CiakCiakPellicano.luau` | The species sheet: every part, colour, joint and sound. Edit numbers here |
+| `src/shared/Creatures/init.luau` | `Creatures.build(id)` turns a sheet into a Model: invisible HumanoidRootPart, Parts, a Motor6D per bone, a Weld per decoration, a Humanoid. Plus the hook points below |
+| `src/shared/Logic/CreatureSpec.luau` | The shared skeleton and the rules every sheet must pass |
+| `src/shared/Logic/CreaturePose.luau` | Idle, waddle, sit, Snap and Honk poses as plain maths (tested) |
+| `src/client/Controllers/CreatureController.luau` | Animates every creature on each client and plays its sounds and effects |
+| `tests/CreatureSpec.spec.luau`, `tests/CreaturePose.spec.luau` | Feet on the floor (standing, through a whole waddle, and while sitting down and standing up, also while its root is still lower than standing height), hinges in place, seat height matches GuestNpcs, poses sane |
+
+Animation is procedural (code moves the joints every frame on each client), so
+there are no Animation IDs to publish. Nothing here touches money: the server
+still rolls rarity and pays in BoxOffice.
+
+### Wiring it into GuestNpcs (gameplay code, small change)
+
+GuestNpcs still draws the Legendary as a big golden avatar. The change that
+swaps in the pelican, for whoever owns GuestNpcs:
+
+```lua
+local Creatures = require(Shared:WaitForChild("Creatures"))
+
+-- createModel(guestId, rarity): before making an avatar
+local species = Creatures.speciesFor(rarity) -- nil for Common
+if species then
+	local creature = Creatures.build(species)
+	if creature then
+		creature.Name = `Guest{guestId}`
+		decorate(creature, rarity) -- keep the glow and nametag...
+		return creature
+	end -- ...and fall back to the avatar if the build failed
+end
+
+-- decorate(): skip model:ScaleTo(Config.LEGENDARY_SCALE) when Creatures.isCreature(model)
+-- (the pelican is built at Legendary size).
+
+-- sit(): use the creature's seat height when it has one
+local sitHeight = npc.model:GetAttribute("SitHeight") or SIT_HEIGHT
+
+-- onSale(): the pelican snaps instead of the cheer emote
+if Creatures.isCreature(npc.model) then
+	Creatures.playAction(npc.model, "Snap")
+else
+	playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
+end
+```
+
+The avatar animation tracks GuestNpcs loads do nothing on the pelican (its
+joints have creature names), and `CreatureController` sets the pose after
+animations every frame anyway, so they can stay. Seating keys off
+`root.Anchored`, which GuestNpcs already sets when a guest sits.
+
+### See it in Studio now (no wiring needed)
+
+1. Press **Play**.
+2. In the **Test** tab, switch the view to **Server** (Current: Server).
+3. Paste in the command bar and press Enter:
+   `require(game.ReplicatedStorage.Shared.Creatures).preview()`
+4. Switch back to **Client** to watch. In 25 seconds the pelican arrives on
+   the floor 14 studs in front of you (spotlight, sparkles, honk), waddles, snaps "CIAK!" twice, sits
+   on a test seat, snaps again, then leaves and cleans up.
+
+### Studio test checklist
+
+- [ ] No red errors in Output during the preview
+- [ ] It stands on the floor: feet touch, not floating or sinking
+- [ ] It waddles while walking and looks around while standing
+- [ ] Arrival: gold beam, gold sparkles, "CIAK CIAK!", wings spread
+- [ ] Snap: beak opens, slams, white puff, "CIAK!" at the beak
+- [ ] Seated: body on the cushion, legs forward, beak munches now and then
+- [ ] The slate reads "CIAK!" on both sides
+- [ ] Phone emulator: still smooth with the pelican on screen
+
+> **DECISION (D-024, DECIDED 2026-12-05):** The MVP Legendary is Ciak Ciak Pellicano
+> (pelican with a clapperboard beak, x15). It ships as a blocky Part-built
+> model with code-driven animation; the Blender model replaces it when ready.
+> Il Grande Popcornasso becomes a [Release] candidate.

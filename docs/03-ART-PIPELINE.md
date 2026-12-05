@@ -60,9 +60,11 @@ Make a "lighting preset" Model once and reuse it, so every room matches.
   most important art decision for our scope (Decision D-008).
 - Root bone at 0, 0, 0; bones with scale 1 and rotation 0, transforms frozen.
 - Max **4 bone influences per vertex** (Roblox limit). Normalize weights.
-- Suggested skeleton: Root > Hips > Spine > Head; Hips > LeftLeg, RightLeg;
-  Spine > LeftArm, RightArm; optional Neck, Tail, Ears (every species walks upright, cartoon style). Short, stubby limbs hide
-  animation flaws.
+- Skeleton (used by the code since D-025): Root > Hips > Spine > Neck > Head;
+  Hips > LeftLeg, RightLeg, Tail; Spine > LeftArm, RightArm; Head > Mouth
+  (beak or jaw). Tail and Mouth are optional; every species walks upright,
+  cartoon style. Short, stubby limbs hide animation flaws. Bone names and
+  pivots for the first species: [creatures/PELLICANO-BLENDER-BRIEF.md](creatures/PELLICANO-BLENDER-BRIEF.md).
 
 ### 4. Export FBX (Roblox's recommended settings)
 
@@ -117,6 +119,6 @@ are in GAME_VISION.md section 6.
 
 | Species | Tier | Look | Favourite genre | Favourite snack | Quirk | Tag |
 | --- | --- | --- | --- | --- | --- | --- |
-| Ciak Ciak Pellicano (example) | Legendary | Pelican whose beak is a clapperboard | Action | Nachos | Snaps "CIAK!" and scoops up dropped snacks, startling nearby guests | [MVP] |
+| [Ciak Ciak Pellicano](creatures/PELLICANO-DESIGN.md) | Legendary | Pelican whose beak is a clapperboard; red beret, gold film-reel medallion | Action | Nachos | Snaps "CIAK!" when served; [Release]: scoops up the trash in its row, startling nearby guests | [MVP] (blocky version in code; Blender model: [brief](creatures/PELLICANO-BLENDER-BRIEF.md)) |
 | | Rare | | | | | [Release] |
 | | Epic | | | | | [Release] |

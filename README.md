@@ -36,6 +36,9 @@ and progress saves safely.
 src/
 ├── shared/                 -> ReplicatedStorage > Shared   (server + client can read)
 │   ├── Config.luau            all tunable numbers (prices, timers, upgrades)
+│   ├── Creatures/             creature guests: species sheets + the blocky model builder
+│   │   ├── init.luau             build(), speciesFor(), playAction(), Studio preview()
+│   │   └── CiakCiakPellicano.luau  the MVP Legendary (docs/creatures/)
 │   └── Logic/                 PURE rules, no Roblox APIs, unit tested
 │       ├── Economy.luau          prices, upgrade costs, safe money math
 │       ├── GuestQueue.luau       guest line and snack orders
@@ -43,6 +46,8 @@ src/
 │       ├── PayoutText.luau       the "+$75 (x15)" text after a sale
 │       ├── Slots.luau            first free plot or seat
 │       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
+│       ├── CreatureSpec.luau     the shared creature skeleton + species sheet rules
+│       ├── CreaturePose.luau     creature idle, waddle, sit, "CIAK!" snap poses
 │       ├── ProfileSchema.luau    save format + migrations
 │       ├── SessionLock.luau      who owns a save right now
 │       └── RateLimiter.luau      anti-spam cooldowns
@@ -65,7 +70,8 @@ src/
         ├── HudController.luau           placeholder HUD
         ├── PlotPromptController.luau    hides counter and land prompts on other plots
         ├── AnnouncementController.luau  Legendary arrival banner + chat line
-        └── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
+        ├── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
+        └── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
 tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real
                             save code against a fake DataStore: loads, leaves, server hops, shutdown)
 ```
