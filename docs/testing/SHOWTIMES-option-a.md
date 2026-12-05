@@ -39,13 +39,33 @@ Server frames: mostly under 20 ms, at most 42 ms in the run.
    during a film stays for the rest of it), but it will feel like wasted
    work. Ideas: a guest who would sit with only a few seconds of film left
    waits for the next show, or leaves no trash if they watched only a little.
+
+   Follow-up: fixed in `00b0454` with the first idea: nobody sits down in a
+   film's last 10 s (`LATE_SEATING_SECONDS`, a playtest knob). The guest
+   waits behind the seat and sits when the next show's doors open, so a seat
+   cleaned as a film ends stays clean. Re-check step R1 below.
 2. **Cleaning grows with the cinema.** With 12 seats, a lap of the rows is
    about 10 to 15 s in each 75 s show: a job, not a chore. With 24 seats a
    screen and 2 screens half a show apart, it would take most of the
    player's time. A cleaner (staff, D-022) is what keeps this fun at size.
+
+   Follow-up: the cleaner is built on branch `feature/staff` (on top of this
+   branch); it cleans seats with a waiting guest first.
 3. Not from this branch: a 2nd screen can't be sold ("NotSellable"), because
    every screen counts as a required item. Selling a second screen should
    probably be allowed.
+
+   Follow-up: fixed in build mode (PR #11, `11b6a57`, merged up the stack):
+   any screen but the last one can be sold, for half its price, and build
+   mode warns first if its seats would be left with no film. D-027's text
+   (PROPOSED) says so. Re-check step R2 below.
+
+## Re-check steps (after the fixes)
+
+| Step | What to do | Expect |
+| --- | --- | --- |
+| R1 | `/skip` to end a film and leave its trash until guests stand behind those seats. Then `/skip 66` (the next film has 9 s left) and clean 3 of those seats | Those 3 guests stay standing until the film ends, then sit for the next show. When the audience leaves, the 3 seats you cleaned have no trash |
+| R2 | With 2 screens (Andres's save has 2), open build mode, click the 2nd screen | SELL +$1,250, then SURE?; if seats would be left with no film, the status line says how many. Selling it refunds $1,250. The last screen says CAN'T SELL |
 
 ## Score: 7/10
 
