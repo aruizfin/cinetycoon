@@ -46,10 +46,18 @@ properties and its position on screen.
    (steps 6 and 9); screenshot `onboarding-card-over-catalog.jpg`. Idea:
    hide the card while build mode or a panel is open even after the last
    step, then show ALL DONE.
+
+   *Follow-up: fixed in `cf72d60`: an open menu hides the card at the end
+   too, ALL DONE shows once build mode closes, and opening a menu while ALL
+   DONE is up ends it early. Re-checks R1 and R2 below.*
 2. **On PC the guide's last step points at a button that is half under
    Roblox's chat window.** The HUD test found that the chat covers the top
    of the Build button; the 👈 points there and the hint says "Press
    Build". Fixing the rail position (HUD finding 1) fixes this too.
+
+   *Follow-up: the rail starts below the open chat since `8e7d7f7` (HUD
+   branch, merged into this one in `1db6a44`). Re-checked as HUD R1 in the
+   build camera test.*
 
 Notes, not bugs:
 
@@ -57,6 +65,8 @@ Notes, not bugs:
   the booth's roof (6.3 against a roof at 7.0 to 7.4 studs). It is drawn on
   top of everything, so it shows through the roof, but it sits over the
   TICKETS sign rather than clearly above the booth.
+  *Follow-up: since `cf72d60` the hand floats 2.5 studs over the top of the
+  item it points at (above the booth's roof). Re-check R3 below.*
 - From some camera angles the booth's "N waiting" bubble lands right behind
   the cash pill at the top of the screen.
 
@@ -79,3 +89,11 @@ Andres's save: the cashier at level 1 (snack worker and cleaner not hired),
 Ticket Booth level 1 and Popcorn Machine level 2 (bought during the test),
 and $7,757 (set back to the starting amount, plus a few sales). DEV place
 saved as version 31, not published.
+
+## Re-checks after `cf72d60`
+
+| Check | How | Expect | Result |
+| --- | --- | --- | --- |
+| R1 | `/tutorial`, do steps 1 to 4 (or hire the Cleaner as in step 9) so Build is the last step, then press Build | The card goes the moment build mode opens (nothing over the catalog). Press Done: ALL DONE shows with a green flash, no Skip, and goes after 6 s | |
+| R2 | Get ALL DONE on screen again, then press Upgrades within 6 s | The card goes at once and does not come back when the panel closes | |
+| R3 | `/tutorial`, step 1, look at the ticket booth from the side and from above | The 👇 bobs over the booth's roof (about 2.5 studs above it), not under it or over the TICKETS sign | |
