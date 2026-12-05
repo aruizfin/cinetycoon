@@ -67,8 +67,8 @@ local banner: Banner? = nil
 local bannerQueue: { string } = {}
 local bannerBusy = false
 
-local BANNER_SHOWN = UDim2.new(0.5, 0, 0.03, 0)
-local BANNER_HIDDEN = UDim2.new(0.5, 0, -0.4, 0)
+local BANNER_SHOWN = UDim2.fromScale(0.5, 0.03)
+local BANNER_HIDDEN = UDim2.fromScale(0.5, -0.4)
 
 -- TOASTS -------------------------------------------------------------------------
 
