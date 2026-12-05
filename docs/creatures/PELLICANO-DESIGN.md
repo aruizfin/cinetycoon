@@ -150,7 +150,7 @@ Search Roblox and TikTok again before launch: names spread fast.
 | `src/shared/Logic/CreatureSpec.luau` | The shared skeleton and the rules every sheet must pass |
 | `src/shared/Logic/CreaturePose.luau` | Idle, waddle, sit, Snap and Honk poses as plain maths (tested) |
 | `src/client/Controllers/CreatureController.luau` | Animates every creature on each client and plays its sounds and effects |
-| `tests/CreatureSpec.spec.luau`, `tests/CreaturePose.spec.luau` | Feet on the floor (standing, through a whole waddle, and while sitting down and standing up), hinges in place, seat height matches GuestNpcs, poses sane |
+| `tests/CreatureSpec.spec.luau`, `tests/CreaturePose.spec.luau` | Feet on the floor (standing, through a whole waddle, and while sitting down and standing up, also while its root is still lower than standing height), hinges in place, seat height matches GuestNpcs, poses sane |
 
 Animation is procedural (code moves the joints every frame on each client), so
 there are no Animation IDs to publish. Nothing here touches money: the server
@@ -169,7 +169,7 @@ uses the hook points like this:
 | `spawnNpc` | Loads no avatar animations: `CreatureController` poses it on every client |
 | `sit` | Sits at the model's `SitHeight` attribute (1.6 studs above the cushion), anchored; `CreatureController` reads the anchored root as "seated" |
 | `onSale` | `Creatures.playAction(model, "Snap")`: "CIAK!" instead of the cheer emote. The popcorn bucket (white with red bands, so it shows against the red seats) goes in its `RightHand` (right wingtip) |
-| `refresh` (the lines) | Stands back by its beak: `Creatures.build` sets the model attributes `FrontReach` and `BackReach` (studs it sticks out in front of and behind its root), and the line gives it that much more room than a person, so the beak never pokes into the counter or the guest ahead. The guests behind it move back too |
+| `refresh` (the lines) | Stands back by its beak: `Creatures.build` sets the model attributes `FrontReach` and `BackReach` (studs it sticks out in front of and behind its root), and the line gives it that much more room than a person, so the beak never pokes into the counter or the guest ahead. The guests behind it move back too. Every guest who reaches their line spot turns to face the guest ahead (`lineFacing`), so the Pellicano no longer stands sideways at the snack bar |
 
 To add a species later: add its sheet to `SPECIES` and its rarity to
 `BY_RARITY` in `src/shared/Creatures/init.luau`. GuestNpcs needs no change.
