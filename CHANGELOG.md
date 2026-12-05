@@ -10,7 +10,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ## [Unreleased]
 
 ### Added
-- The first Legendary creature, Ciak Ciak Pellicano (proposed, D-024): a pelican whose beak is a film clapperboard. It arrives under a gold spotlight with a honk, waddles, looks around, sits and munches popcorn, and snaps "CIAK!" with a chalk puff when served. Built from parts and animated in code until the Blender model exists. See it in Studio with the preview command in docs/creatures/PELLICANO-DESIGN.md (the guest line still shows the golden avatar until it is wired in).
+- The first Legendary creature, Ciak Ciak Pellicano (D-024): a pelican whose beak is a film clapperboard. It arrives under a gold spotlight with a honk, waddles, looks around, sits and munches popcorn, and snaps "CIAK!" with a chalk puff when served. Built from parts and animated in code until the Blender model exists. See it in Studio with the preview command in docs/creatures/PELLICANO-DESIGN.md (the guest line still shows the golden avatar until it is wired in).
 - Land you can expand (D-016): your cinema starts on 2 x 2 land tiles of a 4 x 4 plot. Hold E at a FOR SALE sign next to your land to buy that tile with cash. Each tile costs more than the last ($500, $750, $1,125 and so on). Bought land is saved.
 - Every sale now feels like a sale (D-018): your character hands over the ticket and it flies to the guest; popcorn pops out of the machine while you hold E and a bucket slides to the guest, who carries it to their seat; "+$5" floats up; a Legendary sale bursts gold coins and the guest cheers.
 - Guests who give up on their snack show a grumpy face.

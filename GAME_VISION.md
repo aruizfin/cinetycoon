@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.7 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.8 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -213,7 +213,7 @@ people, so the roster starts at Rare:
 | Rare | Nachosauro | Small dinosaur made of nacho chips |
 | Epic | Bobina Ragnatela | Film-reel spider that spins film strips |
 | Epic | Gufo Proiettore | Owl with a projector for eyes, beams on the walls |
-| Legendary | Ciak Ciak Pellicano | Pelican whose beak is a clapperboard; snaps "CIAK!" and scoops up dropped snacks. **The MVP Legendary** (PROPOSED, D-024): [design sheet](docs/creatures/PELLICANO-DESIGN.md) |
+| Legendary | Ciak Ciak Pellicano | Pelican whose beak is a clapperboard; snaps "CIAK!" and scoops up dropped snacks. **The MVP Legendary** (DECIDED, D-024): [design sheet](docs/creatures/PELLICANO-DESIGN.md) |
 | Legendary | Il Grande Popcornasso | Giraffe with a popcorn-bucket body; its long neck blocks the screen for the row behind. [Release] candidate: the neck gag needs a sightline system, and Steal a Brainrot already has a giraffe |
 
 Before adding any creature, search its name and look on Roblox and TikTok. If

@@ -1,6 +1,6 @@
 # Ciak Ciak Pellicano: the MVP Legendary
 
-**Status: PROPOSED (D-024), 2026-12-05.** Tag: [MVP]. The blocky version is
+**Status: DECIDED (D-024, Andres), 2026-12-05.** Tag: [MVP]. The blocky version is
 in code (`src/shared/Creatures/`); the Blender version is
 [PELLICANO-BLENDER-BRIEF.md](PELLICANO-BLENDER-BRIEF.md).
 
@@ -208,7 +208,7 @@ animations every frame anyway, so they can stay. Seating keys off
 - [ ] The slate reads "CIAK!" on both sides
 - [ ] Phone emulator: still smooth with the pelican on screen
 
-> **DECISION (D-024, PROPOSED):** The MVP Legendary is Ciak Ciak Pellicano
+> **DECISION (D-024, DECIDED 2026-12-05):** The MVP Legendary is Ciak Ciak Pellicano
 > (pelican with a clapperboard beak, x15). It ships as a blocky Part-built
 > model with code-driven animation; the Blender model replaces it when ready.
 > Il Grande Popcornasso becomes a [Release] candidate.
