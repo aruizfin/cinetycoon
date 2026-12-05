@@ -91,7 +91,8 @@ src/
         ├── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
         ├── ShowController.luau          screen countdowns, NOW SHOWING, the SOLD OUT sign
         ├── BuildController.luau         placeholder build mode controls (until the UI PR)
-        └── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
+        ├── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
+        └── StaffAnimationController.luau  staff walk and idle, from how fast they move on screen
 tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real
                             save code against a fake DataStore: loads, leaves, server hops, shutdown)
 ```

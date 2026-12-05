@@ -266,28 +266,30 @@ function Showtimes.trashCount(state: State, screen: number): number
 end
 
 -- The seat to clean first (rule 7, for the cleaner): one a guest stands
--- waiting by, else one a guest holds a ticket for, else any, in layout
--- order. Nil when no seat has trash.
-function Showtimes.nextToClean(state: State): string?
-	local held: string? = nil
-	local any: string? = nil
+-- waiting by, else one a guest holds a ticket for, else any. Among seats
+-- alike, the one with the smallest `distance` (how far the cleaner is from
+-- it), so the cleaner works along a row instead of across the room; without
+-- `distance`, or on a tie, the first in layout order. Nil when no seat has
+-- trash.
+function Showtimes.nextToClean(state: State, distance: ((seatId: string) -> number)?): string?
+	local best: string? = nil
+	local bestRank = math.huge
+	local bestDistance = math.huge
 	for _, id in state.order do
 		local seat = state.seats[id]
 		if seat.trash then
 			local holder = seat.holder
 			local ticket = if holder then state.tickets[holder] else nil
-			if ticket and ticket.status == "Waiting" then
-				return id
-			end
-			if holder and held == nil then
-				held = id
-			end
-			if any == nil then
-				any = id
+			local rank = if ticket and ticket.status == "Waiting" then 1 elseif holder then 2 else 3
+			local far = if distance then distance(id) else 0
+			if rank < bestRank or (rank == bestRank and far < bestDistance) then
+				best = id
+				bestRank = rank
+				bestDistance = far
 			end
 		end
 	end
-	return held or any
+	return best
 end
 
 -- A guest standing by a clean, empty seat they hold a ticket for sits down,
