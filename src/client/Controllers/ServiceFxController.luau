@@ -246,7 +246,7 @@ local function onServiceFx(event: FxEvent)
 	else
 		burst(top, 10, KERNEL_COLORS, 0.35)
 		local bucket =
-			effectPart("FxBucket", Vector3.new(0.8, 1, 0.8), Color3.fromRGB(200, 30, 40), CFrame.new(top))
+			effectPart("FxBucket", Vector3.new(0.8, 1, 0.8), Color3.fromRGB(245, 242, 232), CFrame.new(top)) -- the white bucket guests hold (GuestNpcs)
 		fly(bucket, targetPosition, 0.4)
 		playSound(Config.ServiceSounds.snackServe, counter)
 	end
