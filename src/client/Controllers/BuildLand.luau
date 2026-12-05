@@ -8,7 +8,8 @@
 -- It only draws. BuildController owns the state (which tile is asked about,
 -- what you can afford), asks the server to buy (RequestBuyLand, the same
 -- rules as the FOR SALE signs) and calls `update` every frame: it redraws
--- only when something it shows changes.
+-- only when something it shows changes. A tile that becomes yours while you
+-- build flashes gold (BuildFx).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +23,7 @@ local BuildView = require(Logic:WaitForChild("BuildView"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
 
+local BuildFx = require(script.Parent:WaitForChild("BuildFx"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
@@ -58,6 +60,7 @@ local onTag: (tile: Tile) -> () = function(_tile: Tile) end
 local floor: Folder? = nil -- the grid, the dashes and the wash (Workspace)
 local tags: Folder? = nil -- the price tags (PlayerGui, so they can be tapped)
 local drawnKey: string? = nil
+local seenOwned: { [string]: boolean }? = nil -- what you owned when last drawn; nil when not building
 
 local function flatPart(parent: Instance, name: string, color: Color3, transparency: number): Part
 	local part = Instance.new("Part")
@@ -191,8 +194,7 @@ local function keyOf(state: State): string
 	return `{table.concat(bits)}|{state.price}|{state.canAfford}|{state.touch}|{askedKey}|{tagHeight()}`
 end
 
--- Takes the land off the screen (leaving build mode).
-function BuildLand.clear()
+local function removeDrawn()
 	if floor then
 		floor:Destroy()
 		floor = nil
@@ -202,6 +204,34 @@ function BuildLand.clear()
 		tags = nil
 	end
 	drawnKey = nil
+end
+
+-- Takes the land off the screen (leaving build mode).
+function BuildLand.clear()
+	removeDrawn()
+	seenOwned = nil
+end
+
+-- Tiles that became yours since the last drawing flash gold (5.6, "pop").
+-- The first drawing after entering build mode flashes nothing.
+local function flashNewTiles(state: State)
+	local before = seenOwned
+	seenOwned = table.clone(state.owned)
+	if before == nil then
+		return
+	end
+	local base = state.base
+	local half = params.tileSize / 2
+	for row = 1, params.rows do
+		for col = 1, params.cols do
+			local key = LandGrid.key(col, row)
+			if state.owned[key] and not before[key] then
+				local x0, z0 = tileCorner(col, row)
+				local middle = base.CFrame * CFrame.new(x0 + half, base.Size.Y / 2, z0 + half)
+				BuildFx.landBought(middle, params.tileSize)
+			end
+		end
+	end
 end
 
 -- Shows `state`, redrawing only when it changed since the last call.
@@ -215,7 +245,8 @@ function BuildLand.update(state: State)
 	if key == drawnKey and floorFolder and tagFolder and floorFolder.Parent and tagFolder.Parent then
 		return
 	end
-	BuildLand.clear()
+	flashNewTiles(state)
+	removeDrawn()
 	local base = state.base
 	local newFloor = Instance.new("Folder")
 	newFloor.Name = "BuildLand"

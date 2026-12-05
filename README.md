@@ -107,6 +107,7 @@ src/
         ├── BuildController.luau         build mode: catalog, ghost, action bar, requests to the server
         ├── BuildCamera.luau             the build camera: fly in, pan, zoom, turn; character and prompts off
         ├── BuildLand.luau               build mode's land: the grid, price tags on land for sale
+        ├── BuildFx.luau                 build mode's pop when an item lands or land is bought
         ├── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
         ├── StaffAnimationController.luau  staff walk and idle, from how fast they move on screen
         └── TutorialController.luau      the new-player guide: hint card, hand and floor line

@@ -4,8 +4,9 @@
 -- entering and leaving (5.1), the build camera (5.2, BuildCamera), the
 -- catalog drawer with its cards (5.3, 5.4, Ui/CatalogDrawer), the ghost
 -- controls with the action bar (5.5, Ui/ActionBar), and the land: the grid
--- and buying land from above (5.1 step 3, 5.6, BuildLand), and warnings
--- that stay while guests can't reach something (5.7). Keep the same data
+-- and buying land from above (5.1 step 3, 5.6, BuildLand), warnings that
+-- stay while guests can't reach something (5.7), and a pop when something
+-- lands (BuildFx). Keep the same data
 -- flow: read the plot, preview with BuildGrid, send RequestPlace /
 -- RequestMove / RequestSell, wait for BuildResult.
 --
@@ -50,6 +51,7 @@ local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
 
 local BuildCamera = require(script.Parent:WaitForChild("BuildCamera"))
+local BuildFx = require(script.Parent:WaitForChild("BuildFx"))
 local BuildLand = require(script.Parent:WaitForChild("BuildLand"))
 local ToastController = require(script.Parent:WaitForChild("ToastController"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
@@ -99,6 +101,8 @@ local WARNING_ID = "BuildUnreachable" -- the sticky toast's id (5.7)
 local FLASHES = 3 -- a tap on the warning flashes what guests can't reach this many times
 local FLASH_SECONDS = 0.25 -- on, then off, each this long
 local LIFTED_FADE = 0.6 -- the item you move fades where it stands (5.5: "item lifted")
+local LANDED_LOOKS = 20 -- look for the model that landed this many times...
+local LANDED_LOOK_SECONDS = 0.05 -- ...this far apart (it can reach this screen after the answer)
 
 local COLORS = {
 	ok = Color3.fromRGB(80, 220, 110),
@@ -156,7 +160,9 @@ local ghost: Ghost? = nil
 local guides: Folder? = nil -- yellow line spaces and white kept-clear cells
 local guidesKey: string? = nil -- what the guides show now, to redraw only on a change
 local selectionBox: SelectionBox? = nil
-local pending: { id: number, kind: RequestKind, itemId: string }? = nil
+-- The request the server hasn't answered yet; `target` is where a placed,
+-- moved or turned item should land (its placedId is 0 for a new one).
+local pending: { id: number, kind: RequestKind, itemId: string, target: Placement? }? = nil
 local nextRequestId = 0
 local sellAsking = false -- SELL's question is open: the bar shows KEEP and SELL +$X (5.5)
 local currentTab = BuildCatalog.categories[1]
@@ -930,14 +936,14 @@ end
 
 -- REQUESTS ---------------------------------------------------------------------
 
-local function send(kind: RequestKind, itemId: string, remoteName: string, ...: any)
+local function send(kind: RequestKind, itemId: string, target: Placement?, remoteName: string, ...: any)
 	if pending then
 		status("Waiting for the server...")
 		return
 	end
 	nextRequestId += 1
 	local id = nextRequestId
-	pending = { id = id, kind = kind, itemId = itemId }
+	pending = { id = id, kind = kind, itemId = itemId, target = target }
 	local remote = remotes:FindFirstChild(remoteName)
 	if remote == nil or not remote:IsA("RemoteEvent") then
 		pending = nil
@@ -1017,6 +1023,7 @@ local function rotate()
 				send(
 					"rotate",
 					placed.itemId,
+					turned,
 					"RequestMove",
 					placed.placedId,
 					turned.x,
@@ -1052,11 +1059,21 @@ local function confirm()
 		return
 	end
 	if movingId then
-		send("move", placement.itemId, "RequestMove", movingId, placement.x, placement.z, placement.rotation)
+		send(
+			"move",
+			placement.itemId,
+			placement,
+			"RequestMove",
+			movingId,
+			placement.x,
+			placement.z,
+			placement.rotation
+		)
 	else
 		send(
 			"place",
 			placement.itemId,
+			placement,
 			"RequestPlace",
 			placement.itemId,
 			placement.x,
@@ -1105,7 +1122,7 @@ local function sell()
 		return
 	end
 	stopAsking()
-	send("sell", placed.itemId, "RequestSell", placed.placedId)
+	send("sell", placed.itemId, nil, "RequestSell", placed.placedId)
 end
 
 -- KEEP on SELL's question.
@@ -1593,6 +1610,54 @@ local function pointAt(ray: Ray, isTap: boolean)
 	end
 end
 
+-- The model the server put at `target` (the one with its placedId, or for a
+-- new item the one now standing there), once its change reached this screen.
+local function landedModel(itemId: string, target: Placement): Model?
+	local folder = plot and plot:FindFirstChild("Layout")
+	if folder == nil then
+		return nil
+	end
+	for _, child in folder:GetChildren() do
+		if
+			child:IsA("Model")
+			and child:GetAttribute("ItemId") == itemId
+			and child:GetAttribute("GridX") == target.x
+			and child:GetAttribute("GridZ") == target.z
+			and child:GetAttribute("Rotation") == target.rotation
+			and (target.placedId == 0 or child:GetAttribute("PlacedId") == target.placedId)
+		then
+			return child
+		end
+	end
+	return nil
+end
+
+-- 5.5, "ok -> pop": what you placed, moved or turned pops where it landed.
+-- The floor pops at once (from the request, so it never waits for the
+-- model); the model flashes as soon as it is here.
+local function popLanded(itemId: string, target: Placement)
+	local def = BuildCatalog.byId[itemId]
+	local basePart = base
+	if def == nil or basePart == nil then
+		return
+	end
+	local cx, cz = BuildGrid.centreStuds(params, def, target)
+	local floor = basePart.CFrame
+		* CFrame.new(cx, basePart.Size.Y / 2, cz)
+		* CFrame.Angles(0, target.rotation * math.pi / 2, 0)
+	BuildFx.spread(floor, def.width * params.cellSize, def.depth * params.cellSize)
+	task.spawn(function()
+		for _ = 1, LANDED_LOOKS do
+			local model = landedModel(itemId, target)
+			if model then
+				BuildFx.flash(model)
+				return
+			end
+			task.wait(LANDED_LOOK_SECONDS)
+		end
+	end)
+end
+
 local function onResult(requestId: unknown, ok: unknown, reason: unknown)
 	local waiting = pending
 	if waiting == nil or requestId ~= waiting.id then
@@ -1613,6 +1678,10 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown)
 		end
 		refreshActions()
 		return
+	end
+	local target = waiting.target
+	if target then
+		popLanded(waiting.itemId, target)
 	end
 	if waiting.kind == "place" then
 		status(`{name} placed!`, COLORS.ok)
