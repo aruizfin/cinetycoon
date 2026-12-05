@@ -37,7 +37,6 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ### Fixed
 - Progress could be lost when a server shut down while a player's last save was still running, and that player's next server then refused to load them for a few minutes. The server now waits for every save (and every save still loading) before it closes.
 
-
 ## [0.0.1] - 2026-12-05
 
 ### Added
