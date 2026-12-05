@@ -1,4 +1,4 @@
-# Build mode UI slice 1: the build camera (branch, no PR yet)
+# PR #20: Build mode UI slice 1: the build camera
 
 | | |
 | --- | --- |
@@ -9,7 +9,7 @@
 | Score | **6/10**: building is the core of the game, and you can now see your whole cinema from above and move around it smoothly, with no prompts going off by mistake; held back by your character walking off while you pan with WASD, and the catalog and action bar still being placeholders |
 
 Part A (re-checks of the HUD test's fixes) went into the two logs it names:
-HUD R1 in [HUD.md](HUD.md) and staff R3 and R4 in [STAFF.md](STAFF.md). All
+HUD R1 in [PR-018-hud.md](PR-018-hud.md) and staff R3 and R4 in [PR-017-staff.md](PR-017-staff.md). All
 three pass.
 
 How it was checked: a client probe recorded the camera every frame

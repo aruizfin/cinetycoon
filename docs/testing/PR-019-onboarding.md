@@ -1,4 +1,4 @@
-# Onboarding: the new-player guide (branch, no PR yet)
+# PR #19: Onboarding: the new-player guide
 
 | | |
 | --- | --- |

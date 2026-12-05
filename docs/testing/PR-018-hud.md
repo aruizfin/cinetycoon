@@ -1,4 +1,4 @@
-# HUD: cash pill, left rail, Upgrades panel, toasts, banner, counter bubbles (branch, no PR yet)
+# PR #18: HUD: cash pill, left rail, Upgrades panel, toasts, banner, counter bubbles
 
 | | |
 | --- | --- |
