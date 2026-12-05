@@ -141,6 +141,55 @@ return function(t: TestKit.Kit)
 			-- 4 x 1 at x 20..23, z 10 -> 1 x 4 at x 22, z 9..12 (middle moves by half a cell at most).
 			expect(turned).toEqual({ placedId = 5, itemId = "long", x = 22, z = 9, rotation = 1 })
 		end)
+		it("rotates in place by a half or three quarter turn around the same middle", function()
+			local start = place("long", 20, 10, 0, 5)
+			expect(BuildGrid.rotatedInPlace(CATALOG.long, start, 2)).toEqual({
+				placedId = 5,
+				itemId = "long",
+				x = 20,
+				z = 10,
+				rotation = 2,
+			})
+			expect(BuildGrid.rotatedInPlace(CATALOG.long, start, 3)).toEqual({
+				placedId = 5,
+				itemId = "long",
+				x = 22,
+				z = 9,
+				rotation = 3,
+			})
+		end)
+		it("ROTATE skips a turn that would point a counter's line off the plot", function()
+			-- Counter by the front edge of the plot (z 0), line toward +X. A quarter
+			-- turn points the line at -Z, off the plot; the half turn (-X) fits.
+			local counter = place("counter", 24, 1, 3, 7)
+			local here = context({ counter })
+			expect((BuildGrid.check(PARAMS, CATALOG, here, counter, 7))).toBe(true)
+			local _, quarterReason =
+				BuildGrid.check(PARAMS, CATALOG, here, BuildGrid.rotatedInPlace(CATALOG.counter, counter), 7)
+			expect(quarterReason).toBe("OutOfBounds")
+			local turned, reason = BuildGrid.nextTurnThatFits(PARAMS, CATALOG, here, CATALOG.counter, counter)
+			expect(reason).toBe(nil)
+			expect(turned).toEqual({ placedId = 7, itemId = "counter", x = 24, z = 1, rotation = 1 })
+		end)
+		it("ROTATE says why when no turn fits where the item stands", function()
+			-- Same spot. Boxes block the -X and +Z lines, and -Z is off the plot.
+			local counter = place("counter", 24, 1, 3, 7)
+			local here = context({ counter, place("box", 20, 2, 0, 8), place("box", 24, 6, 0, 9) })
+			expect((BuildGrid.check(PARAMS, CATALOG, here, counter, 7))).toBe(true)
+			for turns, why in { "OutOfBounds", "BlocksLane", "BlocksLane" } do
+				local _, turnReason = BuildGrid.check(
+					PARAMS,
+					CATALOG,
+					here,
+					BuildGrid.rotatedInPlace(CATALOG.counter, counter, turns),
+					7
+				)
+				expect(turnReason).toBe(why)
+			end
+			local turned, reason = BuildGrid.nextTurnThatFits(PARAMS, CATALOG, here, CATALOG.counter, counter)
+			expect(turned).toBe(nil)
+			expect(reason).toBe("OutOfBounds") -- the quarter turn's reason
+		end)
 		it("centres an item on the pointer cell", function()
 			local x, z = BuildGrid.anchorAt(CATALOG.counter, 0, 30, 20)
 			expect(x).toBe(28)

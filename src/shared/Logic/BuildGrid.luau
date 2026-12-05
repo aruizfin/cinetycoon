@@ -381,9 +381,10 @@ function BuildGrid.anchorAt(item: ItemShape, rotation: number, cellX: number, ce
 	return cellX - w // 2, cellZ - d // 2
 end
 
--- The same item turned a quarter turn about its own middle.
-function BuildGrid.rotatedInPlace(item: ItemShape, placement: Placement): Placement
-	local rotation = (placement.rotation + 1) % 4
+-- The same item turned about its own middle by `turns` quarter turns
+-- (default 1).
+function BuildGrid.rotatedInPlace(item: ItemShape, placement: Placement, turns: number?): Placement
+	local rotation = (placement.rotation + (turns or 1)) % 4
 	local cx, cz = BuildGrid.centreCells(item, placement)
 	local w, d = BuildGrid.size(item, rotation)
 	return {
@@ -393,6 +394,29 @@ function BuildGrid.rotatedInPlace(item: ItemShape, placement: Placement): Placem
 		z = math.floor(cz - d / 2 + 0.5),
 		rotation = rotation,
 	}
+end
+
+-- ROTATE on a placed item: the first of the next three quarter turns, in
+-- order, that fits where it stands. A counter by the plot edge skips the turn
+-- that would point its line off the plot, so the player can keep turning.
+-- Nil and the quarter turn's reason when no turn fits.
+function BuildGrid.nextTurnThatFits(
+	params: Params,
+	catalog: Catalog,
+	context: Context,
+	item: ItemShape,
+	placement: Placement
+): (Placement?, string?)
+	local firstReason: string? = nil
+	for turns = 1, 3 do
+		local turned = BuildGrid.rotatedInPlace(item, placement, turns)
+		local ok, reason = BuildGrid.check(params, catalog, context, turned, placement.placedId)
+		if ok then
+			return turned, nil
+		end
+		firstReason = firstReason or reason
+	end
+	return nil, firstReason
 end
 
 -- Where guests stand in a counter's line, in plot-local studs; spot 1 is
