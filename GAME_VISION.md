@@ -77,7 +77,7 @@ effect, so nobody sees a sale that did not happen.
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes; sounds play once their IDs are picked |
 | Upgrades bought with cash | [MVP] | In code |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
-| Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Legendary is a placeholder (big golden avatar) until the creature model exists. Outfit IDs not picked yet |
+| Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Legendary creature Ciak Ciak Pellicano is built (blocky, animated in code, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md)); until GuestNpcs uses it, the Legendary is still drawn as a big golden avatar. Outfit IDs not picked yet |
 | Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
 | Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Not started |
 | Cleaning trash between showings | [MVP] | Not started |
@@ -213,8 +213,8 @@ people, so the roster starts at Rare:
 | Rare | Nachosauro | Small dinosaur made of nacho chips |
 | Epic | Bobina Ragnatela | Film-reel spider that spins film strips |
 | Epic | Gufo Proiettore | Owl with a projector for eyes, beams on the walls |
-| Legendary | Ciak Ciak Pellicano | Pelican whose beak is a clapperboard; snaps "CIAK!" and scoops up dropped snacks |
-| Legendary | Il Grande Popcornasso | Giraffe with a popcorn-bucket body; its long neck blocks the screen for the row behind |
+| Legendary | Ciak Ciak Pellicano | Pelican whose beak is a clapperboard; snaps "CIAK!" and scoops up dropped snacks. **The MVP Legendary** (PROPOSED, D-024): [design sheet](docs/creatures/PELLICANO-DESIGN.md) |
+| Legendary | Il Grande Popcornasso | Giraffe with a popcorn-bucket body; its long neck blocks the screen for the row behind. [Release] candidate: the neck gag needs a sightline system, and Steal a Brainrot already has a giraffe |
 
 Before adding any creature, search its name and look on Roblox and TikTok. If
 it already exists, rename or redesign it. Check the idea, not just the name:

@@ -1,0 +1,255 @@
+--!strict
+-- Pure procedural poses for creature rigs: idle, waddle, sit, and the
+-- one-shot actions "Snap" (served) and "Honk" (arrival). Stand-in for real
+-- Blender animations (docs/creatures/PELLICANO-BLENDER-BRIEF.md).
+-- No Roblox APIs and no requires, so it runs in Lune tests.
+--
+-- Joint names are the shared skeleton's bones (Logic/CreatureSpec.luau).
+-- Angles are radians around the joint's pivot, in model space (facing -Z):
+--   pitch (around X): + lifts the front up; + swings a leg forward
+--   yaw   (around Y): + turns to the left
+--   roll  (around Z): + swings a RIGHT limb outward, - swings a LEFT one out
+-- Offsets x, y, z are studs. The client applies each joint as
+--   Motor6D.Transform = CFrame.new(x, y, z) * CFrame.Angles(pitch, yaw, roll)
+
+export type JointPose = {
+	pitch: number,
+	yaw: number,
+	roll: number,
+	x: number,
+	y: number,
+	z: number,
+}
+export type Pose = { [string]: JointPose }
+export type State = "Idle" | "Walk" | "Sit"
+export type Action = "Snap" | "Honk"
+
+local CreaturePose = {}
+
+CreaturePose.JOINTS = table.freeze({
+	"Hips",
+	"Spine",
+	"Neck",
+	"Head",
+	"Mouth",
+	"LeftArm",
+	"RightArm",
+	"LeftLeg",
+	"RightLeg",
+	"Tail",
+})
+
+CreaturePose.ACTIONS = table.freeze({ "Snap", "Honk" })
+
+-- Snap: the beak (a clapperboard) opens, holds, then slams shut. The "CIAK!"
+-- sound and the chalk-dust puff fire at SNAP_SLAM_TIME.
+CreaturePose.SNAP_SECONDS = 0.6
+CreaturePose.SNAP_SLAM_TIME = 0.36
+-- Honk: head up, beak open, wings wide. Plays on arrival.
+CreaturePose.HONK_SECONDS = 1.4
+
+local STRIDE_HZ = 1.7 -- waddle steps per second (each leg)
+local MUNCH_EVERY = 7 -- seconds between popcorn munches while seated
+local MUNCH_SECONDS = 1.2
+
+local TAU = 2 * math.pi
+
+function CreaturePose.newPose(): Pose
+	local pose: Pose = {}
+	for _, joint in CreaturePose.JOINTS do
+		pose[joint] = { pitch = 0, yaw = 0, roll = 0, x = 0, y = 0, z = 0 }
+	end
+	return pose
+end
+
+local function reset(pose: Pose)
+	for _, joint in pose do
+		joint.pitch, joint.yaw, joint.roll = 0, 0, 0
+		joint.x, joint.y, joint.z = 0, 0, 0
+	end
+end
+
+-- How open the beak is (0 = shut, 1 = wide) `t` seconds into a Snap.
+function CreaturePose.snapCurve(t: number): number
+	if t < 0 or t >= CreaturePose.SNAP_SECONDS then
+		return 0
+	end
+	if t < 0.18 then
+		local u = t / 0.18
+		return 1 - (1 - u) * (1 - u) -- ease out: fast start, soft stop
+	end
+	if t < 0.3 then
+		return 1 -- hold it open: the anticipation
+	end
+	if t < CreaturePose.SNAP_SLAM_TIME then
+		return 1 - (t - 0.3) / (CreaturePose.SNAP_SLAM_TIME - 0.3) -- slam
+	end
+	local u = (t - CreaturePose.SNAP_SLAM_TIME) / (CreaturePose.SNAP_SECONDS - CreaturePose.SNAP_SLAM_TIME)
+	return 0.12 * math.sin(u * math.pi) -- small rebound
+end
+
+-- Strength (0 to 1) of a Honk `t` seconds in.
+function CreaturePose.honkCurve(t: number): number
+	if t < 0 or t >= CreaturePose.HONK_SECONDS then
+		return 0
+	end
+	if t < 0.2 then
+		return t / 0.2
+	end
+	if t < 1 then
+		return 1
+	end
+	return 1 - (t - 1) / (CreaturePose.HONK_SECONDS - 1)
+end
+
+-- Writes the looping pose for `state` at `time` seconds into `out`.
+-- `walk` is 0 to 1 (how fast it moves compared to normal walking speed).
+-- `sitDrop` is the species' seated body drop (CreatureSpec.Species.sitDrop).
+function CreaturePose.base(out: Pose, state: State, time: number, walk: number, sitDrop: number): Pose
+	reset(out)
+	local breath = math.sin(time * 2)
+
+	-- Breathing and looking around, under every state.
+	out.Spine.pitch = 0.03 * breath
+	out.LeftArm.roll = -0.04 * breath
+	out.RightArm.roll = 0.04 * breath
+	out.Tail.yaw = 0.18 * math.sin(time * 3.2)
+
+	if state == "Sit" then
+		out.Hips.y = -sitDrop
+		out.Hips.pitch = 0.1 -- leans back in the seat
+		out.LeftLeg.pitch = 1.35 -- legs forward over the seat edge
+		out.RightLeg.pitch = 1.35
+		out.LeftLeg.yaw = 0.12
+		out.RightLeg.yaw = -0.12
+		out.Neck.pitch = -0.15
+		out.Head.pitch = 0.12 -- looks up at the screen
+		out.Tail.yaw = 0.08 * math.sin(time * 1.5)
+		-- Munches popcorn now and then.
+		local munch = time % MUNCH_EVERY
+		if munch < MUNCH_SECONDS then
+			local chew = math.abs(math.sin(munch * math.pi * 2.5))
+			out.Mouth.pitch = 0.18 * chew
+			out.Head.pitch += 0.05 * chew
+		end
+		return out
+	end
+
+	-- Idle look-around: lingers at each side (sine cubed).
+	local look = math.sin(time * 0.45)
+	out.Head.yaw = 0.4 * look * look * look
+	out.Head.pitch = 0.05 * math.sin(time * 0.9)
+	out.Neck.pitch = 0.06 * math.sin(time * 1.1)
+	out.Hips.y = 0.04 * breath
+
+	if state == "Walk" then
+		local w = math.clamp(walk, 0, 1)
+		local phase = time * TAU * STRIDE_HZ
+		local swing = math.sin(phase)
+		out.LeftLeg.pitch = 0.55 * w * swing
+		out.RightLeg.pitch = -0.55 * w * swing
+		out.Hips.roll = 0.14 * w * swing -- the waddle
+		out.Hips.y += 0.08 * w * math.cos(2 * phase) -- up when the legs pass under
+		out.Spine.roll = -0.07 * w * swing
+		out.Spine.pitch -= 0.08 * w -- leans into the walk
+		out.Neck.pitch += 0.12 * w * math.sin(2 * phase) - 0.05 * w -- head bob
+		out.Head.pitch -= 0.08 * w * math.sin(2 * phase)
+		out.Head.yaw *= 1 - w -- looks ahead while walking
+		local flap = w * (0.22 + 0.1 * math.sin(2 * phase))
+		out.RightArm.roll += flap -- wings out for balance
+		out.LeftArm.roll -= flap
+		out.Tail.yaw = 0.35 * w * swing
+	end
+	return out
+end
+
+-- Moves `current` toward `target` by `alpha` (0 to 1). Smooths state changes.
+function CreaturePose.smooth(current: Pose, target: Pose, alpha: number)
+	local a = math.clamp(alpha, 0, 1)
+	for name, joint in current do
+		local goal = target[name]
+		if goal then
+			joint.pitch += (goal.pitch - joint.pitch) * a
+			joint.yaw += (goal.yaw - joint.yaw) * a
+			joint.roll += (goal.roll - joint.roll) * a
+			joint.x += (goal.x - joint.x) * a
+			joint.y += (goal.y - joint.y) * a
+			joint.z += (goal.z - joint.z) * a
+		end
+	end
+end
+
+-- Frame-rate independent smoothing factor: rate 10 = about 0.1 s to settle.
+function CreaturePose.smoothingAlpha(dt: number, rate: number): number
+	return 1 - math.exp(-rate * math.max(dt, 0))
+end
+
+-- Writes `base` plus a one-shot action into `out`. Actions are not smoothed,
+-- so the slam stays snappy. Unknown or finished actions just copy `base`.
+function CreaturePose.overlay(out: Pose, base: Pose, action: string?, elapsed: number): Pose
+	for name, joint in base do
+		local target = out[name]
+		target.pitch, target.yaw, target.roll = joint.pitch, joint.yaw, joint.roll
+		target.x, target.y, target.z = joint.x, joint.y, joint.z
+	end
+
+	if action == "Snap" then
+		local open = CreaturePose.snapCurve(elapsed)
+		if elapsed >= 0 and elapsed < CreaturePose.SNAP_SECONDS then
+			out.Mouth.pitch = 0.75 * open
+			out.Head.pitch += 0.15 * open -- tosses the head back as it opens
+			out.Neck.pitch += 0.1 * open
+			if elapsed >= CreaturePose.SNAP_SLAM_TIME then
+				-- Wings flare and a little hop on the slam.
+				local after = 1
+					- (elapsed - CreaturePose.SNAP_SLAM_TIME)
+						/ (CreaturePose.SNAP_SECONDS - CreaturePose.SNAP_SLAM_TIME)
+				out.RightArm.roll += 0.45 * after
+				out.LeftArm.roll -= 0.45 * after
+				out.Hips.y += 0.08 * after
+			end
+		end
+	elseif action == "Honk" then
+		local strength = CreaturePose.honkCurve(elapsed)
+		if strength > 0 then
+			local flutter = math.sin(elapsed * 40)
+			out.Neck.pitch += 0.2 * strength -- stretches up and back
+			out.Head.pitch += 0.2 * strength -- beak to the sky
+			out.Mouth.pitch = (0.55 + 0.08 * flutter) * strength
+			local spread = (1.1 + 0.15 * math.sin(elapsed * 18)) * strength
+			out.RightArm.roll += spread
+			out.LeftArm.roll -= spread
+			out.Hips.y += 0.15 * strength
+		end
+	end
+	return out
+end
+
+-- How long an action lasts, in seconds (0 for none).
+function CreaturePose.actionSeconds(action: string?): number
+	if action == "Snap" then
+		return CreaturePose.SNAP_SECONDS
+	elseif action == "Honk" then
+		return CreaturePose.HONK_SECONDS
+	end
+	return 0
+end
+
+-- True for action names a client should play.
+function CreaturePose.isAction(name: string): boolean
+	return table.find(CreaturePose.ACTIONS, name) ~= nil
+end
+
+-- Server attribute format "Snap:7" -> "Snap", 7. Nil if malformed.
+function CreaturePose.parseAction(value: unknown): (Action?, number?)
+	if type(value) ~= "string" then
+		return nil, nil
+	end
+	local name, serial = string.match(value, "^(%a+):(%d+)$")
+	if name == nil or serial == nil or not CreaturePose.isAction(name) then
+		return nil, nil
+	end
+	return name :: Action, tonumber(serial)
+end
+
+return CreaturePose
