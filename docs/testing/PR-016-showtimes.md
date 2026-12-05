@@ -1,9 +1,9 @@
-# Showtimes and cleaning, option A (branch, no PR yet)
+# PR #16: Showtimes and cleaning, option A
 
 | | |
 | --- | --- |
 | Code tested | `feature/showtimes` @ `03ead7a` (#14's code + this feature); all 42 scripts byte-for-byte match |
-| Decision | D-028, PROPOSED: waits on Andres's A/B choice. Only the ticket rule differs under B |
+| Decision | D-028 (PROPOSED when tested; Andres picked option A on 2026-12-05). Only the ticket rule differs under B |
 | Tested | 2026-12-05, Claude solo in Studio, on Andres's save (walled seats with one doorway); steps 9 (2 players) and 10 (phone emulator) not run |
 | Result | **Pass** on steps 1 to 8, no errors in Output; 1 design issue and 2 notes below |
 | Score | **7/10**: the cinema now has a rhythm (doors open, film, everyone out together, trash, clean, SOLD OUT) that keeps your hands busy between sales; held back because cleaning will grow into a chore without a cleaner, and cleaning late in a film is undone seconds later |
