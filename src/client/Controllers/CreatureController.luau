@@ -1,0 +1,392 @@
+--!strict
+-- CreatureController: brings creature guests to life on this client.
+--   Every frame  -> idle, waddle or sit pose on the creature's Motor6D rig
+--                   (procedural, until the Blender animations exist).
+--   Arrival      -> gold spotlight, sparkles, "CIAK CIAK!", honk pose, sound.
+--   "Snap"       -> the clapperboard beak opens and slams: "CIAK!", chalk
+--                   dust, sound (the server calls Creatures.playAction).
+--
+-- COSMETIC ONLY. The server builds the creature and decides everything; this
+-- reads the model's tag and attributes and draws effects only this client sees.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Creatures = require(Shared:WaitForChild("Creatures"))
+local Logic = Shared:WaitForChild("Logic")
+local CreaturePose = require(Logic:WaitForChild("CreaturePose"))
+local CreatureSpec = require(Logic:WaitForChild("CreatureSpec"))
+
+local ANIMATE_DISTANCE = 250 -- studs; farther creatures keep their last pose
+local MAX_FX_DISTANCE = 150 -- skip effects too far away to see (same as ServiceFx)
+local ARRIVAL_WINDOW = 4 -- seconds: a creature older than this streamed in, it did not just arrive
+local POSE_SMOOTHING = 10 -- higher = snappier when it sits down or stands up
+local BLEND_SECONDS = 0.4 -- how long that blend lasts
+local TELEPORT_SPEED = 60 -- studs/s; faster than this is a snap into place, not walking
+
+local GOLD = Color3.fromRGB(255, 200, 40)
+local CHALK = Color3.fromRGB(242, 242, 242)
+
+type Rig = {
+	model: Model,
+	root: BasePart,
+	species: Creatures.Species,
+	body: CreaturePose.Body,
+	motors: { [string]: Motor6D },
+	base: CreaturePose.Pose, -- smoothed looping pose
+	target: CreaturePose.Pose, -- scratch: this frame's looping pose
+	out: CreaturePose.Pose, -- scratch: base + action, applied to the motors
+	lastPosition: Vector3,
+	speed: number, -- smoothed horizontal studs per second
+	state: CreaturePose.State,
+	blendUntil: number, -- smooth the pose until then (just sat down or stood up)
+	timeOffset: number, -- so two creatures never move in sync
+	action: CreaturePose.Action?,
+	actionStart: number,
+	lastSerial: number,
+	connections: { RBXScriptConnection },
+}
+
+local CreatureController = {}
+
+local rigs: { [Model]: Rig } = {}
+local random = Random.new()
+
+local function cameraDistance(position: Vector3): number
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return math.huge
+	end
+	return (camera.CFrame.Position - position).Magnitude
+end
+
+local function findPoint(rig: Rig, name: string): Attachment?
+	local found = rig.model:FindFirstChild(name, true)
+	return if found and found:IsA("Attachment") then found else nil
+end
+
+local function playSound(rig: Rig, soundId: string)
+	if soundId == "" then
+		return -- the team has not picked this sound yet
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = soundId
+	sound.Volume = 0.8
+	sound.RollOffMode = Enum.RollOffMode.InverseTapered
+	sound.RollOffMaxDistance = 140
+	sound.Parent = rig.root
+	sound:Play()
+	sound.Ended:Once(function()
+		sound:Destroy()
+	end)
+	task.delay(10, function()
+		if sound.Parent then
+			sound:Destroy()
+		end
+	end)
+end
+
+-- Comic text that pops up at a point of the creature, floats up and fades.
+-- `lift` starts it higher, e.g. above the rarity nametag.
+local function popText(rig: Rig, pointName: string, text: string, color: Color3, scale: number, lift: number)
+	local anchor = findPoint(rig, pointName)
+	if anchor == nil then
+		return
+	end
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "CreatureText"
+	billboard.Adornee = anchor
+	billboard.Size = UDim2.fromScale(7 * scale, 2.2 * scale)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
+	billboard.AlwaysOnTop = true
+	billboard.LightInfluence = 0
+	billboard.MaxDistance = MAX_FX_DISTANCE
+
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.Text = text
+	label.TextColor3 = color
+	label.TextScaled = true
+	label.TextStrokeTransparency = 0
+	label.TextStrokeColor3 = Color3.fromRGB(25, 20, 10)
+	label.Rotation = random:NextNumber(-8, 8)
+	label.Parent = billboard
+
+	local uiScale = Instance.new("UIScale")
+	uiScale.Scale = 0.2
+	uiScale.Parent = label
+	billboard.Parent = anchor
+
+	TweenService
+		:Create(uiScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
+	TweenService:Create(billboard, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		StudsOffsetWorldSpace = Vector3.new(0, lift + 2, 0),
+	}):Play()
+	task.delay(0.8, function()
+		TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 })
+			:Play()
+	end)
+	task.delay(1.3, function()
+		billboard:Destroy()
+	end)
+end
+
+local function burst(at: Attachment, color: Color3, count: number, speed: NumberRange, spread: number)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Enabled = false
+	emitter.Color = ColorSequence.new(color)
+	emitter.LightEmission = 0.4
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.45),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Lifetime = NumberRange.new(0.4, 0.8)
+	emitter.Speed = speed
+	emitter.SpreadAngle = Vector2.new(spread, spread)
+	emitter.Drag = 4
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-180, 180)
+	emitter.Parent = at
+	emitter:Emit(count)
+	task.delay(1.5, function()
+		emitter:Destroy()
+	end)
+end
+
+-- A gold beam from the sky onto the creature, like a premiere spotlight.
+local function spotlight(rig: Rig)
+	local floorY = rig.root.Position.Y - rig.root.Size.Y / 2 - rig.species.hipHeight
+	local height = 30
+	local beam = Instance.new("Part")
+	beam.Name = "CreatureSpotlight"
+	beam.Anchored = true
+	beam.CanCollide = false
+	beam.CanQuery = false
+	beam.CanTouch = false
+	beam.CastShadow = false
+	beam.Shape = Enum.PartType.Cylinder
+	beam.Material = Enum.Material.Neon
+	beam.Color = GOLD
+	beam.Transparency = 1
+	beam.Size = Vector3.new(height, 7, 7)
+	beam.CFrame = CFrame.new(rig.root.Position.X, floorY + height / 2, rig.root.Position.Z)
+		* CFrame.Angles(0, 0, math.pi / 2)
+	beam.Parent = Workspace
+	TweenService:Create(beam, TweenInfo.new(0.3), { Transparency = 0.78 }):Play()
+	task.delay(2.2, function()
+		TweenService:Create(beam, TweenInfo.new(1), { Transparency = 1 }):Play()
+	end)
+	task.delay(3.4, function()
+		beam:Destroy()
+	end)
+end
+
+local function startAction(rig: Rig, action: CreaturePose.Action)
+	rig.action = action
+	rig.actionStart = os.clock()
+	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE then
+		return -- still animate, but skip sound and effects far away
+	end
+	if action == "Snap" then
+		task.delay(CreaturePose.SNAP_SLAM_TIME, function()
+			if rigs[rig.model] ~= rig then
+				return
+			end
+			playSound(rig, rig.species.sounds.snap)
+			local tip = findPoint(rig, "BeakTip")
+			if tip then
+				burst(tip, CHALK, 14, NumberRange.new(5, 9), 70) -- chalk dust off the slate
+			end
+			popText(rig, "BeakTip", "CIAK!", CHALK, 1, 1)
+		end)
+	elseif action == "Honk" then
+		playSound(rig, rig.species.sounds.arrival)
+	end
+end
+
+local function playArrival(rig: Rig)
+	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE then
+		return
+	end
+	startAction(rig, "Honk")
+	spotlight(rig)
+	local chest = findPoint(rig, "ChestFx")
+	if chest then
+		burst(chest, GOLD, 40, NumberRange.new(8, 14), 180)
+	end
+	popText(rig, "AboveHead", "CIAK CIAK!", GOLD, 1.3, 2.5) -- above the LEGENDARY nametag
+end
+
+local function onActionChanged(rig: Rig)
+	local action: CreaturePose.Action?, serial: number? =
+		CreaturePose.parseAction(rig.model:GetAttribute("Action"))
+	if action == nil or serial == nil or serial == rig.lastSerial then
+		return
+	end
+	rig.lastSerial = serial
+	startAction(rig, action)
+end
+
+local function collectMotors(rig: Rig)
+	for _, descendant in rig.model:GetDescendants() do
+		if descendant:IsA("Motor6D") and rig.base[descendant.Name] ~= nil then
+			rig.motors[descendant.Name] = descendant
+		end
+	end
+end
+
+local function removeRig(model: Model)
+	local rig = rigs[model]
+	if rig == nil then
+		return
+	end
+	rigs[model] = nil
+	for _, connection in rig.connections do
+		connection:Disconnect()
+	end
+end
+
+local function addRig(instance: Instance)
+	if not instance:IsA("Model") then
+		return
+	end
+	local model = instance
+	if rigs[model] then
+		return
+	end
+	local speciesId = model:GetAttribute("Species")
+	local species = if type(speciesId) == "string" then Creatures.getSpecies(speciesId) else nil
+	local root = model:WaitForChild("HumanoidRootPart", 5)
+	if species == nil or root == nil or not root:IsA("BasePart") then
+		return
+	end
+	if not CollectionService:HasTag(model, Creatures.TAG) or not model:IsDescendantOf(Workspace) then
+		return -- removed while we waited
+	end
+	local rig: Rig = {
+		model = model,
+		root = root,
+		species = species,
+		body = CreatureSpec.body(species),
+		motors = {},
+		base = CreaturePose.newPose(),
+		target = CreaturePose.newPose(),
+		out = CreaturePose.newPose(),
+		lastPosition = root.Position,
+		speed = 0,
+		state = "Walk",
+		blendUntil = 0,
+		timeOffset = random:NextNumber(0, 100),
+		action = nil,
+		actionStart = 0,
+		lastSerial = 0,
+		connections = {},
+	}
+	collectMotors(rig)
+	-- Anything that arrives after the model (slow replication) is picked up too.
+	table.insert(
+		rig.connections,
+		model.DescendantAdded:Connect(function(descendant)
+			if descendant:IsA("Motor6D") and rig.base[descendant.Name] ~= nil then
+				rig.motors[descendant.Name] = descendant
+			end
+		end)
+	)
+	table.insert(
+		rig.connections,
+		model:GetAttributeChangedSignal("Action"):Connect(function()
+			onActionChanged(rig)
+		end)
+	)
+	-- An action that is already set happened before we saw the creature: skip it.
+	local _, serial = CreaturePose.parseAction(model:GetAttribute("Action"))
+	rig.lastSerial = serial or 0
+	rigs[model] = rig
+
+	local spawnedAt = model:GetAttribute("SpawnedAt")
+	if type(spawnedAt) == "number" and Workspace:GetServerTimeNow() - spawnedAt < ARRIVAL_WINDOW then
+		playArrival(rig)
+	end
+end
+
+local function step(dt: number)
+	local now = os.clock()
+	local alpha = CreaturePose.smoothingAlpha(dt, POSE_SMOOTHING)
+	for model, rig in rigs do
+		if model.Parent == nil then
+			removeRig(model)
+			continue
+		end
+		local position = rig.root.Position
+		if cameraDistance(position) > ANIMATE_DISTANCE then
+			rig.lastPosition = position
+			continue
+		end
+
+		-- Speed from how far the root moved (works for server-moved NPCs).
+		local moved = (position - rig.lastPosition) * Vector3.new(1, 0, 1)
+		rig.lastPosition = position
+		local speed = if dt > 0 then moved.Magnitude / dt else 0
+		if speed > TELEPORT_SPEED then
+			speed = 0
+		end
+		rig.speed += (speed - rig.speed) * math.min(1, dt * 8)
+
+		-- GuestNpcs anchors a seated guest. Standing still is "Walk" at 0
+		-- speed (the idle pose), so starting and stopping never jumps.
+		local state: CreaturePose.State = if rig.root.Anchored then "Sit" else "Walk"
+		if state ~= rig.state then
+			rig.state = state
+			rig.blendUntil = now + BLEND_SECONDS
+		end
+		local walk = rig.speed / math.max(Config.GUEST_WALK_SPEED, 1)
+		CreaturePose.base(rig.target, state, now + rig.timeOffset, walk, rig.body)
+		-- Smooth only while sitting down or standing up; otherwise use the exact
+		-- pose, so the lift that keeps the feet out of the floor stays in step.
+		CreaturePose.smooth(rig.base, rig.target, if now < rig.blendUntil then alpha else 1)
+
+		local elapsed = now - rig.actionStart
+		if rig.action ~= nil and elapsed >= CreaturePose.actionSeconds(rig.action) then
+			rig.action = nil
+		end
+		CreaturePose.overlay(rig.out, rig.base, rig.action, elapsed)
+
+		for joint, motor in rig.motors do
+			local pose = rig.out[joint]
+			motor.Transform = CFrame.new(pose.x, pose.y, pose.z)
+				* CFrame.Angles(pose.pitch, pose.yaw, pose.roll)
+		end
+	end
+end
+
+function CreatureController.init() end
+
+function CreatureController.start()
+	CollectionService:GetInstanceAddedSignal(Creatures.TAG):Connect(function(instance)
+		task.spawn(addRig, instance)
+	end)
+	CollectionService:GetInstanceRemovedSignal(Creatures.TAG):Connect(function(instance)
+		if instance:IsA("Model") then
+			removeRig(instance)
+		end
+	end)
+	for _, instance in CollectionService:GetTagged(Creatures.TAG) do
+		task.spawn(addRig, instance)
+	end
+	-- After the Animator (so nothing overrides these poses), before physics.
+	RunService.PreSimulation:Connect(step)
+end
+
+return CreatureController

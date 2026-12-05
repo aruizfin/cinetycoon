@@ -41,6 +41,9 @@ src/
 ├── shared/                 -> ReplicatedStorage > Shared   (server + client can read)
 │   ├── Config.luau            all tunable numbers (prices, timers, upgrades)
 │   ├── BuildCatalog.luau      everything you can build: prices, sizes, limits, the starter cinema
+│   ├── Creatures/             creature guests: species sheets + the blocky model builder
+│   │   ├── init.luau             build(), speciesFor(), playAction(), Studio preview()
+│   │   └── CiakCiakPellicano.luau  the MVP Legendary (docs/creatures/)
 │   └── Logic/                 PURE rules, no Roblox APIs, unit tested
 │       ├── Economy.luau          prices, upgrade costs, safe money math
 │       ├── GuestQueue.luau       guest line and snack orders
@@ -49,6 +52,8 @@ src/
 │       ├── Slots.luau            first free plot or seat
 │       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
 │       ├── BuildGrid.luau        build mode rules: what fits where, lines, seats, limits
+│       ├── CreatureSpec.luau     the shared creature skeleton + species sheet rules
+│       ├── CreaturePose.luau     creature idle, waddle, sit, "CIAK!" snap poses
 │       ├── ProfileSchema.luau    save format + migrations
 │       ├── SessionLock.luau      who owns a save right now
 │       └── RateLimiter.luau      anti-spam cooldowns
@@ -74,7 +79,8 @@ src/
         ├── PlotPromptController.luau    hides counter and land prompts on other plots
         ├── AnnouncementController.luau  Legendary arrival banner + chat line
         ├── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst
-        └── BuildController.luau         placeholder build mode controls (until the UI PR)
+        ├── BuildController.luau         placeholder build mode controls (until the UI PR)
+        └── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
 tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real
                             save code against a fake DataStore: loads, leaves, server hops, shutdown)
 ```
