@@ -59,17 +59,18 @@ end
 -- A hand bobbing next to a rail button ("Build", "Upgrades"); nil takes it
 -- away. The new-player guide (TutorialController) uses it.
 function HudController.point(name: string?)
-	if name == pointedAt then
+	local target = if name then railButtons[name] else nil
+	local wanted = if target then name else nil -- before the rail exists, the next call tries again
+	if wanted == pointedAt then
 		return
 	end
-	pointedAt = name
+	pointedAt = wanted
 	local old = pointer
 	if old then
 		Kit.forget(old)
 		old:Destroy()
 		pointer = nil
 	end
-	local target = if name then railButtons[name] else nil
 	if target == nil then
 		return
 	end
