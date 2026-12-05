@@ -82,6 +82,23 @@ PlaybackLoudness goes above 0) and is cleaned up afterwards. Whether each one
    **Follow-up:** the comments next to the IDs now give these lengths
    (`7384152`).
 
+## Re-check after the fixes
+
+Tested 2026-12-05 by Claude in Studio on `95deaee`, loaded as part of PR #14's
+head `319a685` (all 38 scripts byte-for-byte match). Steps 8 to 12 of the PR:
+
+| Step | Result | Evidence |
+| --- | --- | --- |
+| 8. The clap lands with the slam; quieter fanfare | Pass | The clap started 0.37 s after the Pellicano's popcorn sale (the slam is at 0.36 s), already loaded. The fanfare starts with the gold coins at Volume 0.25 (was 0.5) |
+| 9. Honk heard from the counters | Pass | Full volume out to 40 studs now. Heard from the counter at 45.6 studs: about 88% of full volume (was about 20%) |
+| 10. First cash register after a pause | Pass | SoundBank keeps all 5 sounds loaded in SoundService from the start. All 24 sounds in the run, including the first sale of the session, were loaded when they started |
+| 11. No foot dip when it sits and stands | Pass | 0 frames with a foot below the floor while sitting down, seated, standing up or walking (was 0.09 to 0.10 studs for up to 18 frames) |
+| 12. Guests face the guest ahead | Pass | All 13 guests standing in the two lines faced the guest ahead (0 to 6 degrees off, one still turning at 11), including where the snack line folds; the front guests face their counters. The Pellicano wasn't in the snack line during this check; it uses the same facing code |
+
+Still open: finding 5 (the stand-in's wings brush the next lane of a folded
+line) is left as cosmetic until the Blender model, and nobody has listened to
+the sounds yet.
+
 ## Score: 6/10
 
 Sound is a big part of how a game feels. A cash register on every ticket and
@@ -91,3 +108,7 @@ though, the clap comes after the slam, which blunts the main gag, the honk is
 quiet from the counters, and nobody has listened to the sounds yet. Preloading
 the sounds, a louder arrival and a five-minute listen by Andres should make it
 a 7, and the whole Pellicano moment about 7 or 8.
+
+After the re-check, the first two are done: every sound now starts on time and
+the arrival is heard across the plot. It stays 6 until someone has listened;
+once Andres keeps or swaps each sound, it's a 7.
