@@ -34,6 +34,7 @@ local PARAMS: Showtimes.Params = {
 	filmSeconds = Config.FILM_SECONDS,
 	stagger = Config.SHOW_STAGGER,
 	walkSeconds = Config.WALK_TO_SEAT_SECONDS,
+	lateSeconds = Config.LATE_SEATING_SECONDS,
 }
 
 local DARK = Color3.fromRGB(12, 12, 18)

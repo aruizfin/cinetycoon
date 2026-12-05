@@ -10,6 +10,7 @@ local PARAMS: Showtimes.Params = {
 	filmSeconds = 40,
 	stagger = { 0, 0.5, 0.25, 0.75 },
 	walkSeconds = 5,
+	lateSeconds = 10,
 }
 
 -- A cinema opened at t = 0 with `count` seats ("1:1", "1:2"...) on screen 10.
@@ -266,7 +267,7 @@ return function(t: TestKit.Kit)
 			expect(events.sat).toEqual({}) -- trash on it now
 			expect(statusOf(state, 2)).toBe("Waiting")
 			expect(Showtimes.soldOut(state)).toBe("trash")
-			local cleaned, sat = Showtimes.clean(state, "1:1")
+			local cleaned, sat = Showtimes.clean(state, PARAMS, "1:1", 76)
 			expect(cleaned).toBe(true)
 			expect(sat).toBe(2)
 			expect(statusOf(state, 2)).toBe("Seated")
@@ -276,22 +277,22 @@ return function(t: TestKit.Kit)
 		it("a drawn guest who gets to the seat early sits at once, but never on trash or a viewer", function()
 			local state = cinema(3)
 			seatGuest(state, 1, 0) -- seat 1:1, clean and empty
-			expect(Showtimes.arrive(state, 1)).toBe(true)
+			expect(Showtimes.arrive(state, PARAMS, 1, 0)).toBe(true)
 			expect(statusOf(state, 1)).toBe("Seated")
-			expect(Showtimes.arrive(state, 1)).toBe(false) -- already sitting
+			expect(Showtimes.arrive(state, PARAMS, 1, 0)).toBe(false) -- already sitting
 
 			expect(Showtimes.book(state, PARAMS, 2, 1)).toBe("1:2")
-			expect(Showtimes.arrive(state, 2)).toBe(false) -- still in the snack line
+			expect(Showtimes.arrive(state, PARAMS, 2, 1)).toBe(false) -- still in the snack line
 			expect(statusOf(state, 2)).toBe("Snack")
 
 			state.seats["1:3"].trash = true
 			expect(seatGuest(state, 3, 1)).toBe("1:3")
-			expect(Showtimes.arrive(state, 3)).toBe(false)
+			expect(Showtimes.arrive(state, PARAMS, 3, 1)).toBe(false)
 			expect(statusOf(state, 3)).toBe("Waiting") -- stands by it until it is clean
-			local _, sat = Showtimes.clean(state, "1:3")
+			local _, sat = Showtimes.clean(state, PARAMS, "1:3", 1)
 			expect(sat).toBe(3)
 
-			expect(Showtimes.arrive(state, 99)).toBe(false) -- no ticket
+			expect(Showtimes.arrive(state, PARAMS, 99, 1)).toBe(false) -- no ticket
 		end)
 
 		it("nobody leaves when no film has ended, and a show with nobody in it leaves no trash", function()
@@ -301,15 +302,69 @@ return function(t: TestKit.Kit)
 			expect(events.trashed).toBe(0)
 			expect(Showtimes.trashCount(state, 10)).toBe(0)
 		end)
+
+		-- Studio test of option A, finding 1: guests who sat down for a film's
+		-- last few seconds left trash at once, undoing the cleaning.
+		it("in a film's last 10 s a guest waits for the next show instead of sitting down", function()
+			expect(Showtimes.tooLateToSit(cinema(1), PARAMS, 10, 64.9)).toBe(false) -- 10.1 s of film left
+			expect(Showtimes.tooLateToSit(cinema(1), PARAMS, 10, 65)).toBe(false) -- exactly 10 s left
+			expect(Showtimes.tooLateToSit(cinema(1), PARAMS, 10, 65.1)).toBe(true)
+			expect(Showtimes.tooLateToSit(cinema(1), PARAMS, 10, 75)).toBe(false) -- the next show's doors
+
+			local state = cinema(2)
+			seatGuest(state, 1, 60) -- there at 65, with 10 s left: in time
+			seatGuest(state, 2, 61) -- there at 66, with 9 s left: too late
+			local events = Showtimes.advance(state, PARAMS, 65)
+			expect(events.sat).toEqual({ 1 })
+			events = Showtimes.advance(state, PARAMS, 66)
+			expect(events.sat).toEqual({})
+			expect(statusOf(state, 2)).toBe("Waiting")
+			expect(Showtimes.arrive(state, PARAMS, 2, 70)).toBe(false) -- already there, still waiting
+
+			events = Showtimes.advance(state, PARAMS, 75.2) -- the film ended
+			expect(events.left).toEqual({ 1 })
+			expect(events.trashed).toBe(1) -- guest 1 watched: their seat has trash
+			expect(events.sat).toEqual({ 2 }) -- guest 2 sits for the next show
+			expect(state.seats["1:2"].trash).toBe(false)
+			expect(statusOf(state, 2)).toBe("Seated")
+		end)
+
+		it("a seat cleaned in a film's last seconds stays clean: its guest sits for the next show", function()
+			local state = cinema(2)
+			for _, id in { "1:1", "1:2" } do
+				state.seats[id].trash = true
+			end
+			seatGuest(state, 1, 40)
+			seatGuest(state, 2, 40)
+			Showtimes.advance(state, PARAMS, 50)
+			expect(statusOf(state, 1)).toBe("Waiting")
+			expect(statusOf(state, 2)).toBe("Waiting")
+
+			local cleaned, sat = Showtimes.clean(state, PARAMS, "1:1", 55) -- 20 s left: sits now
+			expect(cleaned).toBe(true)
+			expect(sat).toBe(1)
+			cleaned, sat = Showtimes.clean(state, PARAMS, "1:2", 70) -- 5 s left: waits
+			expect(cleaned).toBe(true)
+			expect(sat).toBeNil()
+			expect(statusOf(state, 2)).toBe("Waiting")
+			expect(Showtimes.nextToClean(state)).toBeNil()
+
+			local events = Showtimes.advance(state, PARAMS, 76)
+			expect(events.left).toEqual({ 1 }) -- only guest 1 watched this film
+			expect(events.trashed).toBe(1)
+			expect(events.sat).toEqual({ 2 })
+			expect(state.seats["1:2"].trash).toBe(false) -- the late cleaning was not undone
+			expect(state.seats["1:1"].trash).toBe(true) -- guest 1 watched the end: clean it again
+		end)
 	end)
 
 	describe("cleaning (rule 7)", function()
 		it("cleaning a clean seat, or a seat that is not there, does nothing", function()
 			local state = cinema(1)
-			local cleaned, sat = Showtimes.clean(state, "1:1")
+			local cleaned, sat = Showtimes.clean(state, PARAMS, "1:1", 0)
 			expect(cleaned).toBe(false)
 			expect(sat).toBeNil()
-			cleaned = Showtimes.clean(state, "9:9")
+			cleaned = Showtimes.clean(state, PARAMS, "9:9", 0)
 			expect(cleaned).toBe(false)
 		end)
 
@@ -541,7 +596,7 @@ return function(t: TestKit.Kit)
 						end
 					end
 				elseif action == 3 then
-					Showtimes.arrive(state, roll(nextGuest))
+					Showtimes.arrive(state, PARAMS, roll(nextGuest), t)
 				elseif action == 4 then
 					local trash: { string } = {}
 					for _, id in state.order do
@@ -550,7 +605,7 @@ return function(t: TestKit.Kit)
 						end
 					end
 					if #trash > 0 then
-						Showtimes.clean(state, trash[roll(#trash)])
+						Showtimes.clean(state, PARAMS, trash[roll(#trash)], t)
 					end
 				elseif action == 5 and roll(5) == 1 then
 					-- The player builds: a seat goes, a seat comes, or a seat changes screen.
@@ -567,6 +622,19 @@ return function(t: TestKit.Kit)
 					Showtimes.setLayout(state, PARAMS, layout, { 10, 20 }, t)
 				else
 					Showtimes.advance(state, PARAMS, t)
+					-- Right after an advance, a guest stands by their seat only while
+					-- it has trash or a viewer, or while its film is nearly over.
+					for guest, ticket in state.tickets do
+						local seat = state.seats[ticket.seat]
+						if
+							ticket.status == "Waiting"
+							and not seat.trash
+							and seat.viewer == nil
+							and not Showtimes.tooLateToSit(state, PARAMS, seat.screen, t)
+						then
+							error(`step {step} (t {t}): guest {guest} stands by a free seat {seat.id}`)
+						end
+					end
 				end
 				local problem = check(state)
 				if problem then

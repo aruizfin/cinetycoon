@@ -26,8 +26,9 @@ with the economy plan.
 2. At 0:00 the film starts: **NOW SHOWING · The Popcorn Heist · 0:40**, and the
    screen lights up with a title card (no real films, D-002).
 3. The booth keeps selling during the film. A guest whose seat is empty slips
-   in late. When every seat is taken, the ticket is for the next show and the
-   guest waits behind their seat with their popcorn until the film ends.
+   in late, but not in the film's last 10 seconds: then they wait for the
+   next show. When every seat is taken, the ticket is for the next show and
+   the guest waits behind their seat with their popcorn until the film ends.
 4. The film ends: the whole audience stands up and walks out together, and
    every seat they used now holds an empty popcorn bucket and a cup. The sign
    says **12 SEATS TO CLEAN** and the next countdown starts.
@@ -50,7 +51,7 @@ with the economy plan.
 | 2 | Screens are spread over the cycle in the order they were placed: the 2nd runs half a cycle after the 1st, the 3rd and 4th a quarter. Adding a screen never moves the others; a new screen joins its slot, maybe in the middle of a film. | One screen's trash at a time. With all screens in sync, guests wait up to 34 s for a seat (section 3). |
 | 3 | Each seat belongs to one screen: the nearest screen in front of it that still has room for it (24 seats), else the nearest screen with room. | Every seat needs a show clock. D-027 already caps seats at 24 a screen. |
 | 4 | A ticket is a seat. The booth sells the best seat nobody holds a ticket for: a clean empty seat (on the screen whose film starts soonest; if every film is on, the one with the most film left), then a seat with trash, then a seat whose guest leaves soonest. **SOLD OUT** only when every seat already has a ticket holder. | Option A in section 4: income stays within 1 to 6% of the plan, and SOLD OUT shows 0 to 3% of the time. |
-| 5 | A guest sits only on a clean, empty seat. Sitting before the film starts means the whole film; during it, the rest of it. Until then they wait standing behind their seat: while its film is on, and while it has trash. | Nobody sits on trash, and a guest standing by a seat shows which one to clean. |
+| 5 | A guest sits only on a clean, empty seat. Sitting before the film starts means the whole film; during it, the rest of it, but nobody sits down in a film's last 10 s (`LATE_SEATING_SECONDS`): they wait for the next show. Until they sit they wait standing behind their seat: while someone still watches from it, while it has trash, or while its film is nearly over. | Nobody sits on trash, and a guest standing by a seat shows which one to clean. A seat cleaned as a film ends stays clean: in the Studio test of option A, guests who sat for the last few seconds left trash at once, so cleaning felt wasted. |
 | 6 | When a film ends, the whole audience of that screen leaves together and leaves trash on their seats. | The rush hour: a burst of trash, and a lobby waiting for those seats. |
 | 7 | Cleaning: hold E on a seat with trash for about 0.4 s (`CLEAN_HOLD_SECONDS`), owner only. The cleaner cleans seats with a waiting guest first. | A second hands-on job between sales ("Busy hands"). A hold, not a walk-over: walking over a row would clean it in a second and make the cleaner worth about a third as much. The hold time is a playtest knob. |
 | 8 | Signs in the world, not the HUD: over each screen NEXT SHOW or NOW SHOWING with the title, a countdown and the seats to clean; SOLD OUT on the booth with the reason ("Clean seats to sell more" or "Full house: build more seats"). | You always know what to do next, and the HUD stays clear (D-020). |
