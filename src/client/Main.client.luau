@@ -28,6 +28,10 @@ local ordered: { { name: string, controller: Controller } } = {
 		name = "ServiceFxController",
 		controller = require(Controllers:WaitForChild("ServiceFxController")) :: Controller,
 	},
+	{
+		name = "BuildController",
+		controller = require(Controllers:WaitForChild("BuildController")) :: Controller,
+	},
 }
 
 for _, entry in ordered do
