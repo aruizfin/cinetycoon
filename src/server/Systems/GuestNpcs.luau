@@ -31,6 +31,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
@@ -52,6 +53,12 @@ local SAME_SEAT_STUDS = 0.5 -- a seat this close to where it was is the same sea
 local MOVE_TIMEOUT = 8 -- seconds per MoveTo attempt
 local MOVE_ATTEMPTS = 3
 local LEAVE_TIMEOUT = 20
+-- How far a person sticks out in front of their root, and behind it. A guest
+-- that sticks out further (the Pellicano's beak) gets the difference as extra
+-- room in a line, so it never pokes into the counter or the guest ahead.
+local PERSON_REACH = 0.75
+local BUCKET_WHITE = Color3.fromRGB(245, 242, 232)
+local BUCKET_RED = Color3.fromRGB(200, 30, 40)
 
 -- Roblox's default R15 animations, usable in any game.
 local ANIMATION_IDS = {
@@ -407,21 +414,37 @@ local function goWatch(entry: PlotNpcs, npc: Npc)
 	end)
 end
 
--- Spot `index` in a line; past the last spot the line continues in the
--- same direction.
-local function linePosition(spots: { Vector3 }, index: number): Vector3?
+-- Spot `at` in a line (1 = at the counter). `at` can fall between two spots,
+-- behind a guest who needs more room than a person; past the last spot the
+-- line continues in the same direction.
+local function linePosition(spots: { Vector3 }, at: number): Vector3?
 	local count = #spots
 	if count == 0 then
 		return nil
 	end
-	if index <= count then
-		return spots[index]
+	if count == 1 or at <= 1 then
+		return spots[1]
 	end
-	local last = spots[count]
-	if count == 1 then
-		return last
+	if at >= count then
+		local last = spots[count]
+		return last + (last - spots[count - 1]) * (at - count)
 	end
-	return last + (last - spots[count - 1]) * (index - count)
+	local index = math.floor(at)
+	return spots[index]:Lerp(spots[index + 1], at - index)
+end
+
+-- How much more line a guest needs than a person, in studs: in front of
+-- them and behind them (a creature's FrontReach and BackReach attributes).
+-- 0, 0 for a person, or a guest not drawn yet.
+local function extraRoom(entry: PlotNpcs, guestId: number): (number, number)
+	local npc = entry.npcs[guestId]
+	if npc == nil then
+		return 0, 0
+	end
+	local front = npc.model:GetAttribute("FrontReach")
+	local back = npc.model:GetAttribute("BackReach")
+	return if type(front) == "number" then math.max(0, front - PERSON_REACH) else 0,
+		if type(back) == "number" then math.max(0, back - PERSON_REACH) else 0
 end
 
 -- The player built, moved or sold something. Guests keep their seat if it
@@ -602,14 +625,21 @@ refresh = function(owner: Player)
 	local snackLine = Build.lineSpots(owner, SNACK_TAG)
 	local present: { [number]: boolean } = {}
 
-	for index, guest in state.waiting do
-		present[guest.id] = true
-		place(entry, guest, "Line", linePosition(ticketLine, index))
+	-- Each guest's spot, moved back by the extra room the guests ahead of
+	-- them (and their own beak) need.
+	local spacing = BuildCatalog.settings.lineSpacing
+	local function placeLine(guests: { GuestQueue.Guest }, spots: { Vector3 }, phase: Phase)
+		local shift = 0
+		for index, guest in guests do
+			present[guest.id] = true
+			local front, back = extraRoom(entry, guest.id)
+			shift += front
+			place(entry, guest, phase, linePosition(spots, index + shift / spacing))
+			shift += back
+		end
 	end
-	for index, guest in state.snackOrders do
-		present[guest.id] = true
-		place(entry, guest, "Snack", linePosition(snackLine, index))
-	end
+	placeLine(state.waiting, ticketLine, "Line")
+	placeLine(state.snackOrders, snackLine, "Snack")
 	-- Anyone who left both lines got their snack (or gave up): film time.
 	for guestId, npc in entry.npcs do
 		if not present[guestId] and (npc.phase == "Line" or npc.phase == "Snack") then
@@ -656,13 +686,28 @@ local function attachPopcorn(npc: Npc)
 	local holder = if hand and hand:IsA("BasePart") then hand else npc.root
 	local scale = npc.model:GetScale()
 
+	-- White with red bands, so it shows against the red seats.
 	local bucket = Instance.new("Part")
 	bucket.Name = "PopcornBucket"
 	bucket.Size = Vector3.new(0.8, 1, 0.8) * scale
-	bucket.Color = Color3.fromRGB(200, 30, 40)
+	bucket.Color = BUCKET_WHITE
 	bucket.Material = Enum.Material.SmoothPlastic
 	setCosmeticFlags(bucket)
 	bucket.CFrame = holder.CFrame * CFrame.new(0, -0.3 * scale, -0.45 * scale)
+	for _, y in { 0.3, -0.3 } do
+		local band = Instance.new("Part")
+		band.Name = "Band"
+		band.Size = Vector3.new(0.84, 0.18, 0.84) * scale
+		band.Color = BUCKET_RED
+		band.Material = Enum.Material.SmoothPlastic
+		setCosmeticFlags(band)
+		band.CFrame = bucket.CFrame * CFrame.new(0, y * scale, 0)
+		local bandWeld = Instance.new("WeldConstraint")
+		bandWeld.Part0 = bucket
+		bandWeld.Part1 = band
+		bandWeld.Parent = band
+		band.Parent = bucket
+	end
 
 	local popcorn = Instance.new("Part")
 	popcorn.Name = "Popcorn"
