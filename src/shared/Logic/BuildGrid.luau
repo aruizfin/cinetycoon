@@ -1,0 +1,713 @@
+--!strict
+-- Pure rules for build mode (Decisions D-016, D-017, D-022, D-027). The server uses these
+-- to decide; the client uses the SAME functions to tint the preview, so the
+-- preview is right almost every time. Unit tested in tests/BuildGrid.spec.
+--
+-- The plot is a grid of square cells. Cell (x, z): x = 0 is the -X edge,
+-- z = 0 is the front edge (-Z, the street). A placement stores the cell of
+-- its corner with the lowest x and z AFTER rotation, plus the rotation
+-- (0 to 3 quarter turns, the same turn as CFrame.Angles(0, rotation * pi/2, 0)).
+--
+-- An item covers width x depth cells (swapped at rotation 1 and 3). Counters
+-- also keep a LANE of cells clear in front of them for their line. Floor
+-- tiles sit under everything: they only collide with other floor tiles.
+--
+-- Positions in studs are LOCAL to the plot: (0, 0) is the plot's centre.
+
+local BuildGrid = {}
+
+export type Params = {
+	cols: number, -- cells across the plot (X)
+	rows: number, -- cells front to back (Z)
+	cellsPerTile: number, -- cells along one side of a land tile
+	cellSize: number, -- studs per cell
+}
+
+-- The parts of a catalog item these rules need (BuildCatalog.ItemDef has them).
+export type ItemShape = {
+	width: number,
+	depth: number,
+	price: number,
+	prices: { number }?, -- price of the 1st, 2nd, 3rd... in one cinema; nil = `price`
+	landNeeded: { number }?, -- land tiles owned before the 1st, 2nd, 3rd... fits
+	maxCount: number?,
+	required: boolean?, -- every cinema keeps at least one: the last one cannot be sold
+	floor: boolean,
+	lane: { width: number, length: number }?,
+	seats: { { x: number, z: number } }?,
+	audience: number?, -- seats this item shows a film to (a screen)
+}
+
+export type Catalog = { [string]: ItemShape }
+
+export type Placement = {
+	placedId: number,
+	itemId: string,
+	x: number,
+	z: number,
+	rotation: number,
+}
+
+export type Rect = { x0: number, z0: number, x1: number, z1: number } -- cells [x0, x1) x [z0, z1)
+
+export type Occupancy = {
+	items: { [number]: number }, -- cell index -> placedId
+	lanes: { [number]: number },
+	floors: { [number]: number },
+}
+
+export type Context = {
+	owned: { [string]: boolean }, -- land tile keys "col,row" (LandGrid.Owned)
+	occupancy: Occupancy,
+	reserved: { [number]: boolean }, -- cell index -> true: kept clear (guest entrance and exit)
+}
+
+export type Point = { x: number, z: number }
+export type SeatSpot = { x: number, z: number, rotation: number }
+
+-- Plot size in cells from the land settings.
+function BuildGrid.paramsFor(landCols: number, landRows: number, tileSize: number, cellSize: number): Params
+	local cellsPerTile = tileSize // cellSize
+	return {
+		cols = landCols * cellsPerTile,
+		rows = landRows * cellsPerTile,
+		cellsPerTile = cellsPerTile,
+		cellSize = cellSize,
+	}
+end
+
+local function isWhole(value: any): boolean
+	return type(value) == "number" and value == value and value % 1 == 0 and math.abs(value) < 1e6
+end
+
+function BuildGrid.isRotation(value: any): boolean
+	return value == 0 or value == 1 or value == 2 or value == 3
+end
+
+-- Footprint size in cells after rotation.
+function BuildGrid.size(item: ItemShape, rotation: number): (number, number)
+	if rotation % 2 == 1 then
+		return item.depth, item.width
+	end
+	return item.width, item.depth
+end
+
+-- Turns a local offset (x, z) by `rotation` quarter turns, the same way
+-- CFrame.Angles(0, rotation * pi / 2, 0) does.
+function BuildGrid.rotate(x: number, z: number, rotation: number): (number, number)
+	if rotation == 1 then
+		return z, -x
+	elseif rotation == 2 then
+		return -x, -z
+	elseif rotation == 3 then
+		return -z, x
+	end
+	return x, z
+end
+
+function BuildGrid.footprint(item: ItemShape, placement: Placement): Rect
+	local w, d = BuildGrid.size(item, placement.rotation)
+	return { x0 = placement.x, z0 = placement.z, x1 = placement.x + w, z1 = placement.z + d }
+end
+
+-- The item's centre in cells (can be a half cell).
+function BuildGrid.centreCells(item: ItemShape, placement: Placement): (number, number)
+	local w, d = BuildGrid.size(item, placement.rotation)
+	return placement.x + w / 2, placement.z + d / 2
+end
+
+-- The item's centre in plot-local studs.
+function BuildGrid.centreStuds(params: Params, item: ItemShape, placement: Placement): (number, number)
+	local cx, cz = BuildGrid.centreCells(item, placement)
+	return (cx - params.cols / 2) * params.cellSize, (cz - params.rows / 2) * params.cellSize
+end
+
+-- Cells kept clear in front of a counter, or nil.
+function BuildGrid.laneRect(item: ItemShape, placement: Placement): Rect?
+	local lane = item.lane
+	if lane == nil then
+		return nil
+	end
+	local cx, cz = BuildGrid.centreCells(item, placement)
+	-- At rotation 0 the lane runs from the front edge (-Z) outward.
+	local ax, az = BuildGrid.rotate(-lane.width / 2, -item.depth / 2 - lane.length, placement.rotation)
+	local bx, bz = BuildGrid.rotate(lane.width / 2, -item.depth / 2, placement.rotation)
+	return {
+		x0 = math.floor(cx + math.min(ax, bx) + 0.5),
+		z0 = math.floor(cz + math.min(az, bz) + 0.5),
+		x1 = math.floor(cx + math.max(ax, bx) + 0.5),
+		z1 = math.floor(cz + math.max(az, bz) + 0.5),
+	}
+end
+
+function BuildGrid.cellIndex(params: Params, x: number, z: number): number
+	return z * params.cols + x
+end
+
+local function isInside(params: Params, rect: Rect): boolean
+	return rect.x0 >= 0 and rect.z0 >= 0 and rect.x1 <= params.cols and rect.z1 <= params.rows
+end
+
+-- The land tile (col, row) a cell is on, 1-based like LandGrid.
+function BuildGrid.tileOf(params: Params, x: number, z: number): (number, number)
+	return x // params.cellsPerTile + 1, z // params.cellsPerTile + 1
+end
+
+local function isOnOwnedLand(params: Params, owned: { [string]: boolean }, rect: Rect): boolean
+	local col0, row0 = BuildGrid.tileOf(params, rect.x0, rect.z0)
+	local col1, row1 = BuildGrid.tileOf(params, rect.x1 - 1, rect.z1 - 1)
+	for row = row0, row1 do
+		for col = col0, col1 do
+			if not owned[`{col},{row}`] then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Is any cell of `rect` taken in `map` by something other than `ignore`?
+local function hits(params: Params, map: { [any]: any }, rect: Rect, ignore: number?): boolean
+	for z = rect.z0, rect.z1 - 1 do
+		for x = rect.x0, rect.x1 - 1 do
+			local owner = map[BuildGrid.cellIndex(params, x, z)]
+			if owner ~= nil and owner ~= ignore then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function fill(params: Params, map: { [number]: number }, rect: Rect, placedId: number)
+	for z = math.max(rect.z0, 0), math.min(rect.z1, params.rows) - 1 do
+		for x = math.max(rect.x0, 0), math.min(rect.x1, params.cols) - 1 do
+			map[BuildGrid.cellIndex(params, x, z)] = placedId
+		end
+	end
+end
+
+function BuildGrid.emptyOccupancy(): Occupancy
+	return { items = {}, lanes = {}, floors = {} }
+end
+
+-- Records one placement in an occupancy map.
+function BuildGrid.occupy(params: Params, catalog: Catalog, occupancy: Occupancy, placement: Placement)
+	local item = catalog[placement.itemId]
+	if item == nil then
+		return
+	end
+	local rect = BuildGrid.footprint(item, placement)
+	if item.floor then
+		fill(params, occupancy.floors, rect, placement.placedId)
+		return
+	end
+	fill(params, occupancy.items, rect, placement.placedId)
+	local lane = BuildGrid.laneRect(item, placement)
+	if lane then
+		fill(params, occupancy.lanes, lane, placement.placedId)
+	end
+end
+
+function BuildGrid.occupancy(params: Params, catalog: Catalog, layout: { Placement }): Occupancy
+	local occupancy = BuildGrid.emptyOccupancy()
+	for _, placement in layout do
+		BuildGrid.occupy(params, catalog, occupancy, placement)
+	end
+	return occupancy
+end
+
+-- Can `placement` go here? Returns (true, nil) or (false, reason code).
+-- `movingId` is the placedId of the item being moved (its old cells are free).
+-- Reason codes match BuildCatalog.Reasons. Counts and cash are checked by
+-- the caller (they depend on whether this is a new item or a move).
+function BuildGrid.check(
+	params: Params,
+	catalog: Catalog,
+	context: Context,
+	placement: Placement,
+	movingId: number?
+): (boolean, string?)
+	local item = catalog[placement.itemId]
+	if item == nil or not isWhole(placement.x) or not isWhole(placement.z) then
+		return false, "Invalid"
+	end
+	if not BuildGrid.isRotation(placement.rotation) then
+		return false, "Invalid"
+	end
+	local rect = BuildGrid.footprint(item, placement)
+	if not isInside(params, rect) then
+		return false, "OutOfBounds"
+	end
+	if not isOnOwnedLand(params, context.owned, rect) then
+		return false, "LandNotOwned"
+	end
+	local occupancy = context.occupancy
+	if item.floor then
+		if hits(params, occupancy.floors, rect, movingId) then
+			return false, "Overlap"
+		end
+		return true, nil
+	end
+	if hits(params, occupancy.items, rect, movingId) or hits(params, context.reserved, rect, nil) then
+		return false, "Overlap"
+	end
+	if hits(params, occupancy.lanes, rect, movingId) then
+		return false, "BlocksLane"
+	end
+	local lane = BuildGrid.laneRect(item, placement)
+	if lane then
+		if not isInside(params, lane) then
+			return false, "OutOfBounds"
+		end
+		if not isOnOwnedLand(params, context.owned, lane) then
+			return false, "LandNotOwned"
+		end
+		if
+			hits(params, occupancy.items, lane, movingId)
+			or hits(params, occupancy.lanes, lane, movingId)
+			or hits(params, context.reserved, lane, nil)
+		then
+			return false, "BlocksLane"
+		end
+	end
+	return true, nil
+end
+
+-- Price of the next one of `item` when the cinema already has `owned` of
+-- them, or nil when there is no next one (past the last price).
+function BuildGrid.priceFor(item: ItemShape, owned: number): number?
+	local prices = item.prices
+	if prices then
+		return prices[owned + 1]
+	end
+	return item.price
+end
+
+-- Seats in the layout (a row counts each of its seats).
+function BuildGrid.seatCount(catalog: Catalog, layout: { Placement }): number
+	local total = 0
+	for _, placement in layout do
+		local item = catalog[placement.itemId]
+		local seats = item and item.seats
+		if seats then
+			total += #seats
+		end
+	end
+	return total
+end
+
+-- Seats the layout's screens can show a film to.
+function BuildGrid.audience(catalog: Catalog, layout: { Placement }): number
+	local total = 0
+	for _, placement in layout do
+		local item = catalog[placement.itemId]
+		local audience = item and item.audience
+		if audience then
+			total += audience
+		end
+	end
+	return total
+end
+
+-- Seats that bring guests (D-021): seats, but no more than the screens show to.
+function BuildGrid.guestSeats(catalog: Catalog, layout: { Placement }): number
+	return math.min(BuildGrid.seatCount(catalog, layout), BuildGrid.audience(catalog, layout))
+end
+
+-- Can the cinema take one MORE of `itemId`, wherever it goes? Checks the
+-- limits that do not depend on the spot: the cinema's item cap, the item's
+-- own cap, the land the next one needs (screens, D-022) and free seats on
+-- the screens. Returns (true, nil) or (false, reason code). Where it goes is
+-- `check`; the money is the caller's.
+function BuildGrid.canAdd(
+	catalog: Catalog,
+	layout: { Placement },
+	itemId: string,
+	ownedTiles: number,
+	maxItems: number
+): (boolean, string?)
+	local item = catalog[itemId]
+	if item == nil then
+		return false, "Invalid"
+	end
+	if #layout >= maxItems then
+		return false, "LimitReached"
+	end
+	local count = BuildGrid.count(layout, itemId)
+	if (item.maxCount ~= nil and count >= item.maxCount) or BuildGrid.priceFor(item, count) == nil then
+		return false, "LimitReached"
+	end
+	local landNeeded = item.landNeeded
+	local needed = landNeeded and landNeeded[count + 1]
+	if needed ~= nil and ownedTiles < needed then
+		return false, "NeedsMoreLand"
+	end
+	local seats = item.seats
+	if seats and BuildGrid.seatCount(catalog, layout) + #seats > BuildGrid.audience(catalog, layout) then
+		return false, "LimitReached"
+	end
+	return true, nil
+end
+
+-- Can the cinema sell one of `itemId`? Anything but the last of an item
+-- every cinema keeps (D-027: the 2 counters, and the last screen). Returns
+-- (true, nil) or (false, reason code).
+function BuildGrid.canSell(catalog: Catalog, layout: { Placement }, itemId: string): (boolean, string?)
+	local item = catalog[itemId]
+	if item == nil then
+		return false, "Invalid"
+	end
+	if item.required and BuildGrid.count(layout, itemId) <= 1 then
+		return false, "NotSellable"
+	end
+	return true, nil
+end
+
+-- Seats that would have no film to show (and bring no guests) if one
+-- `itemId` were sold: the seats past what the other screens show to. 0 for
+-- anything but a screen.
+function BuildGrid.seatsWithoutFilmIfSold(catalog: Catalog, layout: { Placement }, itemId: string): number
+	local item = catalog[itemId]
+	local audience = item and item.audience
+	if audience == nil then
+		return 0
+	end
+	local after = math.max(0, BuildGrid.audience(catalog, layout) - audience)
+	return math.max(0, BuildGrid.seatCount(catalog, layout) - after)
+end
+
+-- How many of an item the layout holds.
+function BuildGrid.count(layout: { Placement }, itemId: string): number
+	local total = 0
+	for _, placement in layout do
+		if placement.itemId == itemId then
+			total += 1
+		end
+	end
+	return total
+end
+
+function BuildGrid.find(layout: { Placement }, placedId: number): (Placement?, number?)
+	for index, placement in layout do
+		if placement.placedId == placedId then
+			return placement, index
+		end
+	end
+	return nil, nil
+end
+
+-- The cell under a plot-local position in studs (can be off the plot).
+function BuildGrid.cellAt(params: Params, x: number, z: number): (number, number)
+	return math.floor(x / params.cellSize + params.cols / 2),
+		math.floor(z / params.cellSize + params.rows / 2)
+end
+
+-- Corner cell that puts an item's middle on the cell under the pointer.
+function BuildGrid.anchorAt(item: ItemShape, rotation: number, cellX: number, cellZ: number): (number, number)
+	local w, d = BuildGrid.size(item, rotation)
+	return cellX - w // 2, cellZ - d // 2
+end
+
+-- The same item turned about its own middle by `turns` quarter turns
+-- (default 1).
+function BuildGrid.rotatedInPlace(item: ItemShape, placement: Placement, turns: number?): Placement
+	local rotation = (placement.rotation + (turns or 1)) % 4
+	local cx, cz = BuildGrid.centreCells(item, placement)
+	local w, d = BuildGrid.size(item, rotation)
+	return {
+		placedId = placement.placedId,
+		itemId = placement.itemId,
+		x = math.floor(cx - w / 2 + 0.5),
+		z = math.floor(cz - d / 2 + 0.5),
+		rotation = rotation,
+	}
+end
+
+-- ROTATE on a placed item: the first of the next three quarter turns, in
+-- order, that fits where it stands. A counter by the plot edge skips the turn
+-- that would point its line off the plot, so the player can keep turning.
+-- Nil and the quarter turn's reason when no turn fits.
+function BuildGrid.nextTurnThatFits(
+	params: Params,
+	catalog: Catalog,
+	context: Context,
+	item: ItemShape,
+	placement: Placement
+): (Placement?, string?)
+	local firstReason: string? = nil
+	for turns = 1, 3 do
+		local turned = BuildGrid.rotatedInPlace(item, placement, turns)
+		local ok, reason = BuildGrid.check(params, catalog, context, turned, placement.placedId)
+		if ok then
+			return turned, nil
+		end
+		firstReason = firstReason or reason
+	end
+	return nil, firstReason
+end
+
+-- Where guests stand in a counter's line, in plot-local studs; spot 1 is
+-- at the counter. Empty for items without a lane.
+--
+-- The line runs straight out through the counter's lane (which is always
+-- kept clear), as far as the lane is long. Then it folds back beside it,
+-- like the ropes in a real cinema, so a long line stays near its counter
+-- instead of running into the seats. It folds toward the outside of the
+-- plot (away from the middle), unless that would leave the plot.
+function BuildGrid.lineSpots(
+	params: Params,
+	item: ItemShape,
+	placement: Placement,
+	count: number,
+	spacing: number,
+	gap: number
+): { Point }
+	local spots: { Point } = {}
+	local lane = item.lane
+	if lane == nil then
+		return spots
+	end
+	local cx, cz = BuildGrid.centreStuds(params, item, placement)
+	local frontEdge = item.depth * params.cellSize / 2
+	local perFold = math.max(1, math.floor((lane.length * params.cellSize - gap) / spacing) + 1)
+	local folds = (math.max(count, 1) - 1) // perFold
+	-- The counter's own +X, in plot space: the sideways direction of a fold.
+	local sx, sz = BuildGrid.rotate(1, 0, placement.rotation)
+	local side = if cx * sx + cz * sz >= 0 then 1 else -1
+	local function fits(direction: number): boolean
+		local reach = direction * folds * spacing
+		return math.abs(cx + sx * reach) <= params.cols * params.cellSize / 2
+			and math.abs(cz + sz * reach) <= params.rows * params.cellSize / 2
+	end
+	if not fits(side) and fits(-side) then
+		side = -side
+	end
+	for index = 1, count do
+		local fold = (index - 1) // perFold
+		local step = (index - 1) % perFold
+		if fold % 2 == 1 then
+			step = perFold - 1 - step -- odd folds walk back toward the counter
+		end
+		local ox, oz =
+			BuildGrid.rotate(side * fold * spacing, -(frontEdge + gap + step * spacing), placement.rotation)
+		table.insert(spots, { x = cx + ox, z = cz + oz })
+	end
+	return spots
+end
+
+-- How many guests a line can hold: its spots counted from the counter until
+-- one is off the plot, off your land, or on a cell taken by an item, a kept
+-- clear cell, or another counter's lane. `ownerId` is the counter's placedId
+-- (its own lane is fine). The first spots are in the counter's lane, which
+-- the rules keep clear, so building around a counter can shorten its line
+-- but never close it.
+function BuildGrid.lineRoom(params: Params, context: Context, spots: { Point }, ownerId: number): number
+	for index, spot in spots do
+		local x, z = BuildGrid.cellAt(params, spot.x, spot.z)
+		if x < 0 or z < 0 or x >= params.cols or z >= params.rows then
+			return index - 1
+		end
+		local col, row = BuildGrid.tileOf(params, x, z)
+		if not context.owned[`{col},{row}`] then
+			return index - 1
+		end
+		local cell = BuildGrid.cellIndex(params, x, z)
+		local laneOwner = context.occupancy.lanes[cell]
+		if
+			context.occupancy.items[cell] ~= nil
+			or context.reserved[cell]
+			or (laneOwner ~= nil and laneOwner ~= ownerId)
+		then
+			return index - 1
+		end
+	end
+	return #spots
+end
+
+-- Seats of an item in plot-local studs. Each faces the item's front, so its
+-- rotation is the item's rotation.
+function BuildGrid.seatSpots(params: Params, item: ItemShape, placement: Placement): { SeatSpot }
+	local spots: { SeatSpot } = {}
+	local seats = item.seats
+	if seats == nil then
+		return spots
+	end
+	local cx, cz = BuildGrid.centreStuds(params, item, placement)
+	for _, seat in seats do
+		local ox, oz = BuildGrid.rotate(seat.x, seat.z, placement.rotation)
+		table.insert(spots, { x = cx + ox, z = cz + oz, rotation = placement.rotation })
+	end
+	return spots
+end
+
+-- Marks the cells within `radius` of (x, z) as reserved (kept clear).
+function BuildGrid.reserveAround(
+	params: Params,
+	reserved: { [number]: boolean },
+	x: number,
+	z: number,
+	radius: number
+)
+	for dz = -radius, radius do
+		for dx = -radius, radius do
+			local cx, cz = x + dx, z + dz
+			if cx >= 0 and cz >= 0 and cx < params.cols and cz < params.rows then
+				reserved[BuildGrid.cellIndex(params, cx, cz)] = true
+			end
+		end
+	end
+end
+
+-- Cleans a layout loaded from a save: drops junk, unknown items, items over
+-- their limit or the cinema's cap, and anything that no longer fits (in
+-- save order, so earlier items win). Keeps valid placedIds; gives new ones
+-- to entries without. Returns the clean layout and the next free placedId.
+function BuildGrid.sanitize(
+	params: Params,
+	catalog: Catalog,
+	saved: any,
+	owned: { [string]: boolean },
+	reserved: { [number]: boolean },
+	maxItems: number
+): ({ Placement }, number)
+	local clean: { Placement } = {}
+	local needsId: { Placement } = {}
+	local usedIds: { [number]: boolean } = {}
+	local counts: { [string]: number } = {}
+	local maxId = 0
+	local context: Context = { owned = owned, occupancy = BuildGrid.emptyOccupancy(), reserved = reserved }
+	if type(saved) ~= "table" then
+		return clean, 1
+	end
+	for _, entry in saved do
+		if #clean >= maxItems then
+			break
+		end
+		if type(entry) ~= "table" or type(entry.itemId) ~= "string" then
+			continue
+		end
+		local item = catalog[entry.itemId]
+		if item == nil then
+			continue
+		end
+		local count = counts[entry.itemId] or 0
+		if item.maxCount ~= nil and count >= item.maxCount then
+			continue
+		end
+		local placement: Placement = {
+			placedId = 0,
+			itemId = entry.itemId,
+			x = entry.x,
+			z = entry.z,
+			rotation = entry.rotation,
+		}
+		if not BuildGrid.check(params, catalog, context, placement, nil) then
+			continue
+		end
+		local id = entry.placedId
+		if isWhole(id) and id > 0 and not usedIds[id] then
+			placement.placedId = id
+			usedIds[id] = true
+			maxId = math.max(maxId, id)
+		else
+			table.insert(needsId, placement)
+		end
+		counts[entry.itemId] = count + 1
+		BuildGrid.occupy(params, catalog, context.occupancy, placement)
+		table.insert(clean, placement)
+	end
+	for _, placement in needsId do
+		maxId += 1
+		placement.placedId = maxId
+	end
+	return clean, maxId + 1
+end
+
+-- Turns a starter layout into placements with ids firstId, firstId + 1, ...
+function BuildGrid.fromStarter(
+	starter: { { itemId: string, x: number, z: number, rotation: number } },
+	firstId: number
+): ({ Placement }, number)
+	local layout: { Placement } = {}
+	local nextId = firstId
+	for _, entry in starter do
+		table.insert(layout, {
+			placedId = nextId,
+			itemId = entry.itemId,
+			x = entry.x,
+			z = entry.z,
+			rotation = entry.rotation,
+		})
+		nextId += 1
+	end
+	return layout, nextId
+end
+
+-- Makes sure the layout has each item in `requiredIds` (the counters). A
+-- missing one goes back to its starter spot if that is free, else the first
+-- free spot on owned land. Returns the layout and the next free placedId.
+function BuildGrid.ensureRequired(
+	params: Params,
+	catalog: Catalog,
+	layout: { Placement },
+	requiredIds: { string },
+	starter: { { itemId: string, x: number, z: number, rotation: number } },
+	owned: { [string]: boolean },
+	reserved: { [number]: boolean },
+	nextId: number
+): ({ Placement }, number)
+	for _, itemId in requiredIds do
+		if BuildGrid.count(layout, itemId) > 0 or catalog[itemId] == nil then
+			continue
+		end
+		local context: Context = {
+			owned = owned,
+			occupancy = BuildGrid.occupancy(params, catalog, layout),
+			reserved = reserved,
+		}
+		local found: Placement? = nil
+		for _, entry in starter do
+			if entry.itemId == itemId then
+				local candidate: Placement = {
+					placedId = nextId,
+					itemId = itemId,
+					x = entry.x,
+					z = entry.z,
+					rotation = entry.rotation,
+				}
+				if BuildGrid.check(params, catalog, context, candidate, nil) then
+					found = candidate
+					break
+				end
+			end
+		end
+		if found == nil then
+			for _, rotation in { 2, 0, 1, 3 } do
+				for z = 0, params.rows - 1 do
+					for x = 0, params.cols - 1 do
+						local candidate: Placement =
+							{ placedId = nextId, itemId = itemId, x = x, z = z, rotation = rotation }
+						if BuildGrid.check(params, catalog, context, candidate, nil) then
+							found = candidate
+							break
+						end
+					end
+					if found then
+						break
+					end
+				end
+				if found then
+					break
+				end
+			end
+		end
+		if found then
+			table.insert(layout, found)
+			nextId += 1
+		end
+	end
+	return layout, nextId
+end
+
+return BuildGrid

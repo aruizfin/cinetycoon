@@ -1,0 +1,1210 @@
+--!strict
+-- BuildController: PLACEHOLDER controls for build mode, so the team can test
+-- build mode in Studio now. [MVP] The build-mode UI PR replaces this with the
+-- real thing from docs/05-UI.md section 5 (build camera, catalog cards, the
+-- fixed action bar). Keep the same data flow: read the plot, preview with
+-- BuildGrid, send RequestPlace / RequestMove / RequestSell, wait for
+-- BuildResult.
+--
+--   BUILD button (or B): open or close build mode.
+--   Pick a tab and an item, aim with the mouse (on a phone: tap the floor),
+--   turn it with R / ROTATE, place it with a click / PLACE. It stays picked,
+--   so you can place several. Click or tap something you built to MOVE,
+--   ROTATE or SELL it. Q / CANCEL goes back one step.
+--
+-- The preview runs the same rules as the server (BuildGrid) to tint the
+-- ghost green or red and say why. That is only a hint: every change is a
+-- request the server checks again and answers on BuildResult. The client
+-- never moves a model or money itself.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Logic = Shared:WaitForChild("Logic")
+local Config = require(Shared:WaitForChild("Config"))
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
+local LandGrid = require(Logic:WaitForChild("LandGrid"))
+local PayoutText = require(Logic:WaitForChild("PayoutText"))
+
+type Placement = BuildGrid.Placement
+type ItemDef = BuildCatalog.ItemDef
+type Mode = "Off" | "Browse" | "Place" | "Selected" | "Move"
+type RequestKind = "place" | "move" | "rotate" | "sell"
+
+-- What the client knows about its plot, read from the world (all replicated).
+type View = {
+	layout: { Placement },
+	ownedTiles: number,
+	grid: BuildGrid.Context,
+	madeAt: number,
+}
+
+type Ghost = {
+	model: Model,
+	body: Part,
+	front: Part,
+	lane: Part,
+	label: TextLabel,
+}
+
+type Button = {
+	text: string,
+	color: Color3,
+	onPress: () -> (),
+}
+
+local PLOT_TAG = "Plot"
+local OWNER_ATTRIBUTE = "OwnerUserId"
+local REPLY_TIMEOUT_SECONDS = 3
+local VIEW_MAX_AGE_SECONDS = 0.3 -- re-read the plot this often while building
+local STATUS_SECONDS = 3
+local SELL_CONFIRM_SECONDS = 3
+local TAP_MAX_SECONDS = 0.35 -- a longer touch is a camera drag, not a tap
+local TAP_MAX_PIXELS = 12
+local RAY_LENGTH = 1000
+
+local COLORS = {
+	ok = Color3.fromRGB(80, 220, 110),
+	bad = Color3.fromRGB(235, 70, 70),
+	lane = Color3.fromRGB(255, 210, 60),
+	front = Color3.fromRGB(255, 255, 255),
+	panel = Color3.fromRGB(25, 25, 35),
+	button = Color3.fromRGB(45, 45, 65),
+	tab = Color3.fromRGB(70, 120, 220),
+	go = Color3.fromRGB(40, 140, 70),
+	danger = Color3.fromRGB(170, 45, 45),
+	text = Color3.fromRGB(255, 255, 255),
+}
+
+-- One friendly sentence per reason code (BuildCatalog.Reasons); players
+-- never see a code. `explain` adds the details for a few of them.
+local REASON_TEXT: { [string]: string } = {
+	NotYourPlot = "You can only build in your own cinema.",
+	LandNotOwned = "Buy this land first.",
+	Overlap = "Something is already there.",
+	BlocksLane = "Keep the space in front of the counters clear for the line.",
+	TooExpensive = "You need more cash for that.",
+	LimitReached = "You already have as many of these as you can.",
+	NeedsMoreLand = "Buy more land first.",
+	NotSellable = "Your cinema needs this. You can move it, not sell it.",
+	OutOfBounds = "That is outside your plot.",
+	RateLimited = "One thing at a time!",
+	Invalid = "That did not work. Try again.",
+	-- Client only: the server answers Overlap for these cells (a kept-clear
+	-- cell is "taken"), but the player sees white squares, not an item.
+	KeepClear = "Keep the white squares clear: guests and players walk in there.",
+	-- Client only: ROTATE on a placed item found no turn that fits there.
+	NoRoomToTurn = "No room to turn it here. Press MOVE, then ROTATE.",
+}
+
+local player = Players.LocalPlayer
+local settings = BuildCatalog.settings
+local params =
+	BuildGrid.paramsFor(Config.Land.cols, Config.Land.rows, Config.Land.tileSize, settings.cellSize)
+
+-- BuildGrid only needs the shape of each item: list the catalog in its type.
+local catalog: BuildGrid.Catalog = {}
+for _, def in BuildCatalog.items do
+	catalog[def.id] = def
+end
+
+local BuildController = {}
+
+local mode: Mode = "Off"
+local plot: Model? = nil
+local base: BasePart? = nil
+local view: View? = nil
+local pickedId: string? = nil -- the catalog item being placed
+local selectedId: number? = nil -- placedId of the item picked in the world
+local aimX, aimZ = 0, 0 -- the cell under the pointer (the ghost's middle)
+local hasAim = false
+local rotation = 0
+local lastRotation: { [string]: number } = {}
+local ghost: Ghost? = nil
+local guides: Folder? = nil -- yellow line spaces and white kept-clear cells
+local guidesKey: string? = nil -- what the guides show now, to redraw only on a change
+local selectionBox: SelectionBox? = nil
+local pending: { id: number, kind: RequestKind, itemId: string }? = nil
+local nextRequestId = 0
+local sellArmedAt: number? = nil
+local currentTab = BuildCatalog.categories[1]
+local statusToken = 0
+local touches: { [InputObject]: { position: Vector3, at: number } } = {}
+
+-- Set in start().
+local remotes: Folder
+local gui: ScreenGui
+local buildButton: TextButton
+local catalogFrame: Frame
+local tabsFrame: Frame
+local itemsFrame: ScrollingFrame
+local actionsFrame: Frame
+local statusLabel: TextLabel
+
+-- READING THE PLOT -------------------------------------------------------------
+
+local function findMyPlot(): (Model?, BasePart?)
+	for _, instance in CollectionService:GetTagged(PLOT_TAG) do
+		if instance:IsA("Model") and instance:GetAttribute(OWNER_ATTRIBUTE) == player.UserId then
+			local candidate = instance.PrimaryPart or instance:FindFirstChild("Base")
+			if candidate and candidate:IsA("BasePart") then
+				return instance, candidate
+			end
+		end
+	end
+	return nil, nil
+end
+
+-- The placed items, from the attributes the server puts on each model.
+local function readLayout(folder: Instance?): { Placement }
+	local layout: { Placement } = {}
+	if folder == nil then
+		return layout
+	end
+	for _, child in folder:GetChildren() do
+		local itemId, placedId = child:GetAttribute("ItemId"), child:GetAttribute("PlacedId")
+		local x, z, turn =
+			child:GetAttribute("GridX"), child:GetAttribute("GridZ"), child:GetAttribute("Rotation")
+		if
+			type(itemId) == "string"
+			and type(placedId) == "number"
+			and type(x) == "number"
+			and type(z) == "number"
+			and type(turn) == "number"
+		then
+			table.insert(layout, { placedId = placedId, itemId = itemId, x = x, z = z, rotation = turn })
+		end
+	end
+	return layout
+end
+
+-- Owned land, from the tiles' "Owned" attributes (Land.luau).
+local function readOwned(folder: Instance?): ({ [string]: boolean }, number)
+	local owned: { [string]: boolean } = {}
+	local count = 0
+	if folder == nil then
+		return owned, count
+	end
+	for _, tile in folder:GetChildren() do
+		local col, row = tile:GetAttribute("Col"), tile:GetAttribute("Row")
+		if tile:GetAttribute("Owned") == true and type(col) == "number" and type(row) == "number" then
+			owned[LandGrid.key(col, row)] = true
+			count += 1
+		end
+	end
+	return owned, count
+end
+
+-- Cells kept clear around the plot's markers (the same rule as Build.luau).
+local function readReserved(plotModel: Model, basePart: BasePart): { [number]: boolean }
+	local reserved: { [number]: boolean } = {}
+	local markers = plotModel:FindFirstChild("Markers")
+	for _, name in settings.clearMarkers do
+		local marker = markers and markers:FindFirstChild(name)
+		if marker and marker:IsA("BasePart") then
+			local spot = basePart.CFrame:PointToObjectSpace(marker.Position)
+			local x, z = BuildGrid.cellAt(params, spot.X, spot.Z)
+			BuildGrid.reserveAround(params, reserved, x, z, settings.keepClear)
+		end
+	end
+	return reserved
+end
+
+local function getView(): View?
+	local plotModel, basePart = plot, base
+	if plotModel == nil or basePart == nil then
+		return nil
+	end
+	local now = os.clock()
+	local current = view
+	if current and now - current.madeAt < VIEW_MAX_AGE_SECONDS then
+		return current
+	end
+	local layout = readLayout(plotModel:FindFirstChild("Layout"))
+	local owned, ownedTiles = readOwned(plotModel:FindFirstChild("Land"))
+	local fresh: View = {
+		layout = layout,
+		ownedTiles = ownedTiles,
+		grid = {
+			owned = owned,
+			occupancy = BuildGrid.occupancy(params, catalog, layout),
+			reserved = readReserved(plotModel, basePart),
+		},
+		madeAt = now,
+	}
+	view = fresh
+	return fresh
+end
+
+local function cash(): number
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local value = leaderstats and leaderstats:FindFirstChild("Cash")
+	return if value and value:IsA("NumberValue") then value.Value else 0
+end
+
+local function money(amount: number): string
+	return `${PayoutText.withCommas(amount)}`
+end
+
+local function modelOf(placedId: number): Model?
+	local folder = plot and plot:FindFirstChild("Layout")
+	if folder == nil then
+		return nil
+	end
+	for _, child in folder:GetChildren() do
+		if child:IsA("Model") and child:GetAttribute("PlacedId") == placedId then
+			return child
+		end
+	end
+	return nil
+end
+
+local function placementOf(current: View, placedId: number): Placement?
+	return (BuildGrid.find(current.layout, placedId))
+end
+
+-- RULES (a preview of what the server will say) -------------------------------
+
+-- Same checks, same order as Build.luau: limits, then the spot, then cash.
+local function evaluate(current: View, placement: Placement, movingId: number?): (boolean, string?)
+	local def = BuildCatalog.byId[placement.itemId]
+	if def == nil then
+		return false, "Invalid"
+	end
+	if movingId == nil then
+		local ok, reason =
+			BuildGrid.canAdd(catalog, current.layout, def.id, current.ownedTiles, settings.maxItems)
+		if not ok then
+			return false, reason
+		end
+	end
+	local fits, reason = BuildGrid.check(params, catalog, current.grid, placement, movingId)
+	if not fits then
+		if reason == "Overlap" and not def.floor then
+			local rect = BuildGrid.footprint(def, placement)
+			for z = rect.z0, rect.z1 - 1 do
+				for x = rect.x0, rect.x1 - 1 do
+					if current.grid.reserved[BuildGrid.cellIndex(params, x, z)] then
+						return false, "KeepClear"
+					end
+				end
+			end
+		end
+		return false, reason
+	end
+	if movingId == nil then
+		local price = BuildGrid.priceFor(def, BuildGrid.count(current.layout, def.id))
+		if price == nil or price > cash() then
+			return false, "TooExpensive"
+		end
+	end
+	return true, nil
+end
+
+local function explain(reason: string?, itemId: string?): string
+	local def = if itemId then BuildCatalog.byId[itemId] else nil
+	local current = getView()
+	if reason == "LimitReached" and current and #current.layout >= settings.maxItems then
+		return `Your cinema holds at most {settings.maxItems} things.`
+	end
+	if def and current then
+		local count = BuildGrid.count(current.layout, def.id)
+		local landNeeded = def.landNeeded
+		local needed = if landNeeded then landNeeded[count + 1] else nil
+		if reason == "NeedsMoreLand" and needed then
+			return `Own {needed} land tiles to add {def.name} #{count + 1} (you own {current.ownedTiles}).`
+		end
+		if reason == "NotSellable" and def.audience and def.sellable then
+			return "Your cinema needs at least one screen. You can move it, not sell it."
+		end
+		if reason == "LimitReached" and def.seats then
+			local screen = BuildCatalog.byId.screen
+			local perScreen = if screen and screen.audience then screen.audience else 24
+			return `Each screen seats {perScreen}. Add a screen for more seats.`
+		end
+	end
+	return REASON_TEXT[reason or "Invalid"] or REASON_TEXT.Invalid
+end
+
+-- STATUS LINE ------------------------------------------------------------------
+
+local function status(text: string, color: Color3?)
+	statusToken += 1
+	local token = statusToken
+	statusLabel.Text = text
+	statusLabel.TextColor3 = color or COLORS.text
+	statusLabel.Visible = text ~= ""
+	task.delay(STATUS_SECONDS, function()
+		if statusToken == token then
+			statusLabel.Visible = false
+		end
+	end)
+end
+
+-- GHOST (the preview box) -------------------------------------------------------
+
+local function ghostPart(parent: Instance, name: string, color: Color3, transparency: number): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Material = Enum.Material.SmoothPlastic
+	part.Color = color
+	part.Transparency = transparency
+	part.Size = Vector3.new(1, 1, 1)
+	part.Parent = parent
+	return part
+end
+
+-- Lays `part` flat on the plot floor over the cells of `rect`, `lift` studs up
+-- (carpets are 0.1 tall, so guides float just above them).
+local function onCells(
+	part: BasePart,
+	basePart: BasePart,
+	rect: BuildGrid.Rect,
+	lift: number,
+	thickness: number
+)
+	local cx = ((rect.x0 + rect.x1) / 2 - params.cols / 2) * params.cellSize
+	local cz = ((rect.z0 + rect.z1) / 2 - params.rows / 2) * params.cellSize
+	part.Size =
+		Vector3.new((rect.x1 - rect.x0) * params.cellSize, thickness, (rect.z1 - rect.z0) * params.cellSize)
+	part.CFrame = basePart.CFrame * CFrame.new(cx, basePart.Size.Y / 2 + lift, cz)
+end
+
+local function makeGhost(): Ghost
+	local model = Instance.new("Model")
+	model.Name = "BuildGhost"
+	local body = ghostPart(model, "Body", COLORS.ok, 0.55)
+	local front = ghostPart(model, "Front", COLORS.front, 0.2) -- shows which way it faces
+	local lane = ghostPart(model, "Lane", COLORS.lane, 0.7) -- a counter's line space
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(320, 56)
+	billboard.StudsOffset = Vector3.new(0, 4, 0)
+	billboard.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextStrokeTransparency = 0.2
+	label.Parent = billboard
+	billboard.Parent = body
+	model.Parent = Workspace -- made on the client, so only this player sees it
+	return { model = model, body = body, front = front, lane = lane, label = label }
+end
+
+local function hideGhost()
+	if ghost then
+		ghost.model:Destroy()
+		ghost = nil
+	end
+end
+
+-- Where the ghost is now: the picked item (or the one being moved) with its
+-- middle on the aimed cell.
+local function ghostPlacement(current: View): (Placement?, number?)
+	if not hasAim then
+		return nil, nil
+	end
+	local itemId: string? = nil
+	local movingId: number? = nil
+	if mode == "Place" then
+		itemId = pickedId
+	elseif mode == "Move" and selectedId then
+		local placed = placementOf(current, selectedId)
+		if placed then
+			itemId = placed.itemId
+			movingId = placed.placedId
+		end
+	end
+	local def = if itemId then BuildCatalog.byId[itemId] else nil
+	if def == nil then
+		return nil, nil
+	end
+	local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
+	return { placedId = movingId or 0, itemId = def.id, x = x, z = z, rotation = rotation }, movingId
+end
+
+local function drawGhost()
+	local current = getView()
+	local basePart = base
+	if current == nil or basePart == nil or (mode ~= "Place" and mode ~= "Move") then
+		hideGhost()
+		return
+	end
+	local placement, movingId = ghostPlacement(current)
+	local def = if placement then BuildCatalog.byId[placement.itemId] else nil
+	if placement == nil or def == nil then
+		hideGhost()
+		return
+	end
+	local g = ghost or makeGhost()
+	ghost = g
+	local ok, reason = evaluate(current, placement, movingId)
+	local cx, cz = BuildGrid.centreStuds(params, def, placement)
+	local floor = basePart.CFrame
+		* CFrame.new(cx, basePart.Size.Y / 2, cz)
+		* CFrame.Angles(0, placement.rotation * math.pi / 2, 0)
+	local width, depth = def.width * params.cellSize, def.depth * params.cellSize
+	local height = math.max(def.height, 0.4)
+	g.body.Size = Vector3.new(width, height, depth)
+	g.body.CFrame = floor * CFrame.new(0, height / 2, 0)
+	g.body.Color = if ok then COLORS.ok else COLORS.bad
+	g.front.Size = Vector3.new(width, 0.3, 0.6)
+	g.front.CFrame = floor * CFrame.new(0, 0.15, -depth / 2 - 0.3)
+	local lane = BuildGrid.laneRect(def, placement)
+	if lane then
+		onCells(g.lane, basePart, lane, 0.1, 0.2)
+		g.lane.Transparency = 0.7
+	else
+		g.lane.Transparency = 1
+	end
+	if not ok then
+		g.label.Text = explain(reason, def.id)
+	elseif movingId then
+		g.label.Text = "Move here"
+	else
+		local price = BuildGrid.priceFor(def, BuildGrid.count(current.layout, def.id)) or 0
+		g.label.Text = if price > 0 then `{def.name}: {money(price)}` else def.name
+	end
+	g.label.TextColor3 = if ok then COLORS.ok else COLORS.bad
+end
+
+-- GUIDES (what build mode shows on the floor) -----------------------------------
+
+-- While building, every counter's line space shows as a yellow strip and the
+-- cells kept clear around the entrance, exit and spawn as white squares, so a
+-- red ghost always has something visible to point at. Client only.
+local function clearGuides()
+	if guides then
+		guides:Destroy()
+		guides = nil
+	end
+	guidesKey = nil
+end
+
+local function drawGuides()
+	local current = getView()
+	local basePart = base
+	if current == nil or basePart == nil or mode == "Off" then
+		clearGuides()
+		return
+	end
+	-- The counter being moved shows its lane on the ghost instead.
+	local movingId = if mode == "Move" then selectedId else nil
+	local lanes: { { placement: Placement, shape: BuildGrid.ItemShape } } = {}
+	local keys: { string } = {}
+	for _, placed in current.layout do
+		local shape = catalog[placed.itemId]
+		if shape and shape.lane and placed.placedId ~= movingId then
+			table.insert(lanes, { placement = placed, shape = shape })
+			table.insert(keys, `{placed.placedId}:{placed.x},{placed.z},{placed.rotation}`)
+		end
+	end
+	table.sort(keys)
+	local key = table.concat(keys, ";")
+	if guides and key == guidesKey then
+		return
+	end
+	clearGuides()
+	local folder = Instance.new("Folder")
+	folder.Name = "BuildGuides"
+	for _, lane in lanes do
+		local rect = BuildGrid.laneRect(lane.shape, lane.placement)
+		if rect then
+			onCells(ghostPart(folder, "Lane", COLORS.lane, 0.75), basePart, rect, 0.15, 0.05)
+		end
+	end
+	for cell in current.grid.reserved do
+		local x, z = cell % params.cols, cell // params.cols
+		local square = { x0 = x, z0 = z, x1 = x + 1, z1 = z + 1 }
+		onCells(ghostPart(folder, "KeepClear", COLORS.front, 0.7), basePart, square, 0.15, 0.05)
+	end
+	folder.Parent = Workspace
+	guides = folder
+	guidesKey = key
+end
+
+-- POINTER ----------------------------------------------------------------------
+
+-- The cell where a screen ray meets the plot's floor (a flat plane, so
+-- items and guests in the way do not matter).
+local function cellOnFloor(ray: Ray): (number?, number?)
+	local basePart = base
+	if basePart == nil then
+		return nil, nil
+	end
+	local up = basePart.CFrame.UpVector
+	local floorPoint = basePart.Position + up * (basePart.Size.Y / 2)
+	local facing = ray.Direction:Dot(up)
+	if math.abs(facing) < 1e-4 then
+		return nil, nil
+	end
+	local distance = (floorPoint - ray.Origin):Dot(up) / facing
+	if distance < 0 then
+		return nil, nil
+	end
+	local spot = basePart.CFrame:PointToObjectSpace(ray.Origin + ray.Direction * distance)
+	return BuildGrid.cellAt(params, spot.X, spot.Z)
+end
+
+local function aimWith(ray: Ray)
+	local x, z = cellOnFloor(ray)
+	if x and z then
+		aimX, aimZ = x, z
+		hasAim = true
+	end
+end
+
+local function mouseRay(): Ray?
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return nil
+	end
+	local position = UserInputService:GetMouseLocation()
+	return camera:ViewportPointToRay(position.X, position.Y)
+end
+
+-- The placed item under a screen ray, if it is on your plot.
+local function itemUnder(ray: Ray): Model?
+	local folder = plot and plot:FindFirstChild("Layout")
+	if folder == nil then
+		return nil
+	end
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Include
+	rayParams.FilterDescendantsInstances = { folder }
+	local result = Workspace:Raycast(ray.Origin, ray.Direction * RAY_LENGTH, rayParams)
+	local current: Instance? = if result then result.Instance else nil
+	while current and current.Parent ~= folder do
+		current = current.Parent
+	end
+	return if current and current:IsA("Model") then current else nil
+end
+
+local function followsMouse(): boolean
+	return UserInputService.MouseEnabled and UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch
+end
+
+-- REQUESTS ---------------------------------------------------------------------
+
+local function send(kind: RequestKind, itemId: string, remoteName: string, ...: any)
+	if pending then
+		status("Waiting for the server...")
+		return
+	end
+	nextRequestId += 1
+	local id = nextRequestId
+	pending = { id = id, kind = kind, itemId = itemId }
+	local remote = remotes:FindFirstChild(remoteName)
+	if remote == nil or not remote:IsA("RemoteEvent") then
+		pending = nil
+		return
+	end
+	remote:FireServer(id, ...)
+	task.delay(REPLY_TIMEOUT_SECONDS, function()
+		local waiting = pending
+		if waiting and waiting.id == id then
+			pending = nil
+			status("No answer from the server. Try again.", COLORS.bad)
+		end
+	end)
+end
+
+-- UI ---------------------------------------------------------------------------
+
+local setMode: (newMode: Mode) -> ()
+local refreshCatalog: () -> ()
+local buildItemButtons: () -> ()
+
+local function textButton(parent: Instance, name: string, text: string, color: Color3): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.BackgroundColor3 = color
+	button.TextColor3 = COLORS.text
+	button.Font = Enum.Font.FredokaOne
+	button.TextScaled = true
+	button.Text = text
+	button.AutoButtonColor = true
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.2, 0)
+	corner.Parent = button
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0.06, 0)
+	padding.PaddingRight = UDim.new(0.06, 0)
+	padding.PaddingTop = UDim.new(0.08, 0)
+	padding.PaddingBottom = UDim.new(0.08, 0)
+	padding.Parent = button
+	button.Parent = parent
+	return button
+end
+
+local function clearChildren(frame: Instance)
+	for _, child in frame:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+local function setActions(buttons: { Button })
+	clearChildren(actionsFrame)
+	for index, spec in buttons do
+		local button = textButton(actionsFrame, `Action{index}`, spec.text, spec.color)
+		button.LayoutOrder = index
+		button.Size = UDim2.fromScale(1, 0.22)
+		button.Activated:Connect(function()
+			spec.onPress()
+		end)
+	end
+end
+
+local function selectItem(placedId: number?)
+	selectedId = placedId
+	sellArmedAt = nil
+	local model = if placedId then modelOf(placedId) else nil
+	if model then
+		local box = selectionBox or Instance.new("SelectionBox")
+		box.Color3 = COLORS.tab
+		box.LineThickness = 0.08
+		box.Adornee = model
+		box.Parent = Workspace
+		selectionBox = box
+	elseif selectionBox then
+		selectionBox.Adornee = nil
+	end
+end
+
+-- Seats start facing the back of the plot, where the starter screen is;
+-- everything else starts facing the street. R turns it.
+local function defaultRotation(itemId: string): number
+	local def = BuildCatalog.byId[itemId]
+	return if def and def.seats then 2 else 0
+end
+
+local function pick(itemId: string)
+	pickedId = itemId
+	rotation = lastRotation[itemId] or defaultRotation(itemId)
+	hasAim = false
+	selectItem(nil)
+	setMode("Place")
+	status("Aim at the floor, then click or press PLACE.")
+end
+
+local function rotate()
+	if mode == "Selected" and selectedId then
+		-- Turn the item where it stands: the next turn that fits, so a turn
+		-- that would point a counter's line off the plot is skipped.
+		local current = getView()
+		local placed = if current then placementOf(current, selectedId) else nil
+		local def = if placed then BuildCatalog.byId[placed.itemId] else nil
+		if current and placed and def then
+			local turned = BuildGrid.nextTurnThatFits(params, catalog, current.grid, def, placed)
+			if turned then
+				send(
+					"rotate",
+					placed.itemId,
+					"RequestMove",
+					placed.placedId,
+					turned.x,
+					turned.z,
+					turned.rotation
+				)
+			else
+				status(REASON_TEXT.NoRoomToTurn, COLORS.bad)
+			end
+		end
+		return
+	end
+	rotation = (rotation + 1) % 4
+	if mode == "Place" and pickedId then
+		lastRotation[pickedId] = rotation
+	end
+	drawGhost()
+end
+
+local function confirm()
+	local current = getView()
+	if current == nil then
+		return
+	end
+	local placement, movingId = ghostPlacement(current)
+	if placement == nil then
+		status("Aim at the floor first.")
+		return
+	end
+	local ok, reason = evaluate(current, placement, movingId)
+	if not ok then
+		status(explain(reason, placement.itemId), COLORS.bad) -- the server would say no too
+		return
+	end
+	if movingId then
+		send("move", placement.itemId, "RequestMove", movingId, placement.x, placement.z, placement.rotation)
+	else
+		send(
+			"place",
+			placement.itemId,
+			"RequestPlace",
+			placement.itemId,
+			placement.x,
+			placement.z,
+			placement.rotation
+		)
+	end
+end
+
+local function sell()
+	local current = getView()
+	local placed = if current and selectedId then placementOf(current, selectedId) else nil
+	local def = if placed then BuildCatalog.byId[placed.itemId] else nil
+	if placed == nil or def == nil or current == nil then
+		return
+	end
+	local canSell, reason = BuildGrid.canSell(catalog, current.layout, def.id)
+	if not canSell then
+		status(explain(reason, def.id), COLORS.bad)
+		return
+	end
+	local now = os.clock()
+	local armed = sellArmedAt
+	if armed == nil or now - armed > SELL_CONFIRM_SECONDS then
+		sellArmedAt = now
+		setMode("Selected") -- redraws the SELL button as "SURE?"
+		local idle = BuildGrid.seatsWithoutFilmIfSold(catalog, current.layout, def.id)
+		if idle > 0 then
+			status(
+				`Without it, {idle} {if idle == 1 then "seat has" else "seats have"} no film to show and bring no guests.`,
+				COLORS.bad
+			)
+		end
+		return
+	end
+	sellArmedAt = nil
+	send("sell", placed.itemId, "RequestSell", placed.placedId)
+end
+
+-- Half back, as the server works it out (Build.luau).
+local function refundFor(current: View, def: ItemDef): number
+	local count = BuildGrid.count(current.layout, def.id)
+	local paid = BuildGrid.priceFor(def, math.max(count - 1, 0)) or def.price
+	return math.floor(paid * settings.sellRefund)
+end
+
+local function back()
+	if mode == "Place" then
+		pickedId = nil
+		setMode("Browse")
+	elseif mode == "Move" then
+		setMode("Selected")
+	elseif mode == "Selected" then
+		selectItem(nil)
+		setMode("Browse")
+	elseif mode == "Browse" then
+		setMode("Off")
+	end
+end
+
+local function refreshActions()
+	if mode == "Place" or mode == "Move" then
+		setActions({
+			{ text = "ROTATE (R)", color = COLORS.button, onPress = rotate },
+			{ text = "PLACE", color = COLORS.go, onPress = confirm },
+			{ text = "CANCEL (Q)", color = COLORS.button, onPress = back },
+		})
+	elseif mode == "Selected" then
+		local current = getView()
+		local placed = if current and selectedId then placementOf(current, selectedId) else nil
+		local def = if placed then BuildCatalog.byId[placed.itemId] else nil
+		local sellText = "SELL"
+		if def and current then
+			if not BuildGrid.canSell(catalog, current.layout, def.id) then
+				sellText = "CAN'T SELL"
+			elseif sellArmedAt then
+				sellText = `SURE? +{money(refundFor(current, def))}`
+			else
+				sellText = `SELL +{money(refundFor(current, def))}`
+			end
+		end
+		setActions({
+			{
+				text = "MOVE",
+				color = COLORS.go,
+				onPress = function()
+					local model = if selectedId then modelOf(selectedId) else nil
+					local x = model and model:GetAttribute("GridX")
+					local z = model and model:GetAttribute("GridZ")
+					local turn = model and model:GetAttribute("Rotation")
+					local itemDef = if placed then BuildCatalog.byId[placed.itemId] else nil
+					if type(x) == "number" and type(z) == "number" and type(turn) == "number" and itemDef then
+						-- Start the ghost exactly where the item stands.
+						rotation = turn
+						local width, depth = BuildGrid.size(itemDef, turn)
+						aimX, aimZ = x + width // 2, z + depth // 2
+						hasAim = true
+						setMode("Move")
+					end
+				end,
+			},
+			{ text = "ROTATE (R)", color = COLORS.button, onPress = rotate },
+			{ text = sellText, color = COLORS.danger, onPress = sell },
+			{ text = "DONE (Q)", color = COLORS.button, onPress = back },
+		})
+	elseif mode == "Browse" then
+		setActions({
+			{ text = "DONE (Q)", color = COLORS.button, onPress = back },
+		})
+	else
+		setActions({})
+	end
+end
+
+local function refreshTabs()
+	clearChildren(tabsFrame)
+	for index, category in BuildCatalog.categories do
+		local button = textButton(
+			tabsFrame,
+			category,
+			category,
+			if category == currentTab then COLORS.tab else COLORS.button
+		)
+		button.LayoutOrder = index
+		button.Size = UDim2.fromScale(1 / #BuildCatalog.categories - 0.01, 1)
+		button.Activated:Connect(function()
+			currentTab = category
+			refreshTabs()
+			buildItemButtons()
+		end)
+	end
+end
+
+-- Prices and colours of the item buttons in the open tab. Updates the
+-- buttons in place (never rebuilds them), so a tap is never lost.
+refreshCatalog = function()
+	local current = getView()
+	local balance = cash()
+	for _, def in BuildCatalog.items do
+		local button = itemsFrame:FindFirstChild(def.id)
+		if button == nil or not button:IsA("TextButton") then
+			continue
+		end
+		local count = if current then BuildGrid.count(current.layout, def.id) else 0
+		local price = BuildGrid.priceFor(def, count)
+		local full = price == nil or (def.maxCount ~= nil and count >= def.maxCount)
+		local priceText = if full then "MAX" elseif price == 0 then "FREE" else money(price :: number)
+		button.Text = `{def.name}\n{priceText}`
+		button.BackgroundColor3 = if pickedId == def.id
+			then COLORS.tab
+			elseif full or (price or 0) > balance then COLORS.button
+			else COLORS.go
+	end
+end
+
+-- One button per item in the open tab.
+buildItemButtons = function()
+	clearChildren(itemsFrame)
+	local order = 0
+	for _, def in BuildCatalog.items do
+		if def.category ~= currentTab then
+			continue
+		end
+		order += 1
+		local button = textButton(itemsFrame, def.id, def.name, COLORS.button)
+		button.LayoutOrder = order
+		button.Size = UDim2.new(0, 150, 1, -8)
+		button.Activated:Connect(function()
+			pick(def.id)
+			refreshCatalog()
+		end)
+	end
+	refreshCatalog()
+end
+
+setMode = function(newMode: Mode)
+	mode = newMode
+	local building = newMode ~= "Off"
+	catalogFrame.Visible = building
+	actionsFrame.Visible = building
+	buildButton.Text = if building then "CLOSE" else "BUILD"
+	buildButton.BackgroundColor3 = if building then COLORS.danger else COLORS.go
+	-- The placeholder HUD's upgrade buttons sit where the catalog goes.
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	local hud = playerGui and playerGui:FindFirstChild("Hud")
+	local upgrades = hud and hud:FindFirstChild("Upgrades")
+	if upgrades and upgrades:IsA("GuiObject") then
+		upgrades.Visible = not building
+	end
+	if newMode ~= "Selected" then
+		sellArmedAt = nil
+	end
+	if newMode == "Off" or newMode == "Browse" then
+		pickedId = nil
+		hasAim = false
+	end
+	if newMode == "Off" then
+		selectItem(nil)
+		view = nil
+	end
+	refreshActions()
+	if building then
+		refreshCatalog()
+	end
+	drawGhost()
+	drawGuides()
+end
+
+local function open()
+	local plotModel, basePart = findMyPlot()
+	if plotModel == nil or basePart == nil then
+		status("Your cinema is still loading. Try again in a moment.")
+		return
+	end
+	plot, base = plotModel, basePart
+	view = nil
+	clearGuides() -- a fresh plot (or a new one after a rejoin): draw them again
+	currentTab = BuildCatalog.categories[1]
+	refreshTabs()
+	buildItemButtons()
+	setMode("Browse")
+	status("Pick something to build, or click something you built.")
+end
+
+local function toggle()
+	if mode == "Off" then
+		open()
+	else
+		selectItem(nil)
+		setMode("Off")
+	end
+end
+
+-- Click or tap in the world (not on a button).
+local function pointAt(ray: Ray, isTap: boolean)
+	if mode == "Place" or mode == "Move" then
+		aimWith(ray)
+		if isTap then
+			drawGhost() -- on a phone: tap to aim, then press PLACE
+		else
+			confirm()
+		end
+		return
+	end
+	if mode == "Browse" or mode == "Selected" then
+		local model = itemUnder(ray)
+		local placedId = model and model:GetAttribute("PlacedId")
+		if type(placedId) == "number" then
+			selectItem(placedId)
+			setMode("Selected")
+			local itemId = model and model:GetAttribute("ItemId")
+			local def = if type(itemId) == "string" then BuildCatalog.byId[itemId] else nil
+			status(if def then def.name else "")
+		else
+			selectItem(nil)
+			setMode("Browse")
+		end
+	end
+end
+
+local function onResult(requestId: unknown, ok: unknown, reason: unknown)
+	local waiting = pending
+	if waiting == nil or requestId ~= waiting.id then
+		return
+	end
+	pending = nil
+	view = nil -- the plot changed (or we were wrong about it): read it again
+	local def = BuildCatalog.byId[waiting.itemId]
+	local name = if def then def.name else "Item"
+	if ok ~= true then
+		status(explain(if type(reason) == "string" then reason else nil, waiting.itemId), COLORS.bad)
+		refreshActions()
+		return
+	end
+	if waiting.kind == "place" then
+		status(`{name} placed!`, COLORS.ok)
+	elseif waiting.kind == "move" then
+		status(`{name} moved!`, COLORS.ok)
+		setMode("Selected")
+	elseif waiting.kind == "rotate" then
+		status(`{name} turned!`, COLORS.ok)
+	elseif waiting.kind == "sell" then
+		status(`{name} sold!`, COLORS.ok)
+		selectItem(nil)
+		setMode("Browse")
+	end
+	-- The new model may land a moment after the answer.
+	task.delay(0.2, function()
+		if mode ~= "Off" then
+			if selectedId then
+				selectItem(selectedId)
+			end
+			refreshActions()
+			refreshCatalog()
+		end
+	end)
+end
+
+local function buildGui()
+	gui = Instance.new("ScreenGui")
+	gui.Name = "BuildMode"
+	gui.ResetOnSpawn = false
+
+	buildButton = textButton(gui, "BuildButton", "BUILD", COLORS.go)
+	buildButton.AnchorPoint = Vector2.new(0, 0.5)
+	buildButton.Position = UDim2.fromScale(0.01, 0.45)
+	buildButton.Size = UDim2.fromScale(0.09, 0.09)
+	buildButton.Activated:Connect(function()
+		toggle()
+	end)
+
+	statusLabel = Instance.new("TextLabel")
+	statusLabel.Name = "Status"
+	statusLabel.AnchorPoint = Vector2.new(0.5, 0)
+	statusLabel.Position = UDim2.fromScale(0.5, 0.1)
+	statusLabel.Size = UDim2.fromScale(0.6, 0.06)
+	statusLabel.BackgroundTransparency = 1
+	statusLabel.Font = Enum.Font.FredokaOne
+	statusLabel.TextScaled = true
+	statusLabel.TextColor3 = COLORS.text
+	statusLabel.TextStrokeTransparency = 0.2
+	statusLabel.Visible = false
+	statusLabel.Parent = gui
+
+	catalogFrame = Instance.new("Frame")
+	catalogFrame.Name = "Catalog"
+	catalogFrame.AnchorPoint = Vector2.new(0.5, 1)
+	catalogFrame.Position = UDim2.fromScale(0.5, 0.98)
+	catalogFrame.Size = UDim2.fromScale(0.66, 0.24)
+	catalogFrame.BackgroundColor3 = COLORS.panel
+	catalogFrame.BackgroundTransparency = 0.2
+	catalogFrame.Visible = false
+	catalogFrame.Parent = gui
+	local catalogCorner = Instance.new("UICorner")
+	catalogCorner.CornerRadius = UDim.new(0.08, 0)
+	catalogCorner.Parent = catalogFrame
+
+	tabsFrame = Instance.new("Frame")
+	tabsFrame.Name = "Tabs"
+	tabsFrame.BackgroundTransparency = 1
+	tabsFrame.Position = UDim2.fromScale(0.01, 0.04)
+	tabsFrame.Size = UDim2.fromScale(0.98, 0.3)
+	tabsFrame.Parent = catalogFrame
+	local tabsLayout = Instance.new("UIListLayout")
+	tabsLayout.FillDirection = Enum.FillDirection.Horizontal
+	tabsLayout.Padding = UDim.new(0.01, 0)
+	tabsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	tabsLayout.Parent = tabsFrame
+
+	itemsFrame = Instance.new("ScrollingFrame")
+	itemsFrame.Name = "Items"
+	itemsFrame.BackgroundTransparency = 1
+	itemsFrame.Position = UDim2.fromScale(0.01, 0.38)
+	itemsFrame.Size = UDim2.fromScale(0.98, 0.58)
+	itemsFrame.ScrollingDirection = Enum.ScrollingDirection.X
+	itemsFrame.AutomaticCanvasSize = Enum.AutomaticSize.X
+	itemsFrame.CanvasSize = UDim2.new()
+	itemsFrame.ScrollBarThickness = 6
+	itemsFrame.Parent = catalogFrame
+	local itemsLayout = Instance.new("UIListLayout")
+	itemsLayout.FillDirection = Enum.FillDirection.Horizontal
+	itemsLayout.Padding = UDim.new(0, 8)
+	itemsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	itemsLayout.Parent = itemsFrame
+
+	actionsFrame = Instance.new("Frame")
+	actionsFrame.Name = "Actions"
+	actionsFrame.AnchorPoint = Vector2.new(1, 0.5)
+	actionsFrame.Position = UDim2.fromScale(0.99, 0.42)
+	actionsFrame.Size = UDim2.fromScale(0.14, 0.5)
+	actionsFrame.BackgroundTransparency = 1
+	actionsFrame.Visible = false
+	actionsFrame.Parent = gui
+	local actionsLayout = Instance.new("UIListLayout")
+	actionsLayout.Padding = UDim.new(0.02, 0)
+	actionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	actionsLayout.Parent = actionsFrame
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+end
+
+function BuildController.init() end
+
+function BuildController.start()
+	remotes = ReplicatedStorage:WaitForChild("Remotes") :: Folder
+	buildGui()
+	local result = remotes:WaitForChild("BuildResult") :: RemoteEvent
+	result.OnClientEvent:Connect(onResult)
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return -- typing in chat, or pressing a button
+		end
+		if input.KeyCode == Enum.KeyCode.B then
+			toggle()
+		elseif mode == "Off" then
+			return
+		elseif input.KeyCode == Enum.KeyCode.R then
+			rotate()
+		elseif input.KeyCode == Enum.KeyCode.Q then
+			back()
+		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+			local ray = mouseRay()
+			if ray then
+				pointAt(ray, false)
+			end
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			touches[input] = { position = input.Position, at = os.clock() }
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		local touch = touches[input]
+		if touch == nil then
+			return
+		end
+		touches[input] = nil
+		local moved = (input.Position - touch.position).Magnitude
+		local camera = Workspace.CurrentCamera
+		if
+			mode ~= "Off"
+			and camera
+			and os.clock() - touch.at <= TAP_MAX_SECONDS
+			and moved <= TAP_MAX_PIXELS
+		then
+			pointAt(camera:ScreenPointToRay(input.Position.X, input.Position.Y), true)
+		end
+	end)
+
+	local sinceCatalog = 0
+	RunService.RenderStepped:Connect(function(dt)
+		if mode == "Off" then
+			return
+		end
+		if (mode == "Place" or mode == "Move") and followsMouse() then
+			local ray = mouseRay()
+			if ray then
+				aimWith(ray)
+			end
+		end
+		drawGhost()
+		drawGuides() -- cheap unless a counter moved
+		if mode == "Selected" and selectedId and modelOf(selectedId) == nil and pending == nil then
+			selectItem(nil) -- sold or reset elsewhere
+			setMode("Browse")
+		end
+		sinceCatalog += dt
+		if sinceCatalog >= 0.5 then
+			sinceCatalog = 0
+			refreshCatalog() -- prices turn green as cash comes in
+		end
+	end)
+end
+
+return BuildController

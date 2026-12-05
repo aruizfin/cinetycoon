@@ -124,13 +124,15 @@ A task is Done only when all of these are true:
 - [ ] Money, saves or rules changed? Unit test added or updated
 - [ ] Save format changed? Schema version bumped, migration and test added
 - [ ] CHANGELOG.md line added; DECISION_LOG.md entry if a design choice was made
+- [ ] Test log in [testing/](testing/README.md) and an honest 1 to 10 score on the scoreboard, [FEATURE_SCORES.md](FEATURE_SCORES.md) (D-026)
 
-## Testing: three layers
+## Testing layers
 
 | Layer | What | When | Who |
 | --- | --- | --- | --- |
 | **Unit tests** (automatic) | Pure rules in `shared/Logic`: prices, costs, saves, locks, anti-spam | Every push (CI) | Whoever changes the rule writes the test |
 | **Self-test** | Play Solo + 2-player test of the thing you changed, using `/cash`, `/guests`, `/resetdata` to reach the state fast | Before every PR | Whoever made the change |
+| **Studio test log** | Every check of the PR in the DEV place, what is still rough, and an honest 1 to 10 score ([testing/](testing/README.md), [FEATURE_SCORES.md](FEATURE_SCORES.md)) | Every feature PR, before or right after it merges | Claude plays it solo; Andres runs the 2-player check |
 | **Team playtest** | Whole game, fresh account, checklist below | Every Friday | Everyone |
 | **External playtest** | 10 to 20 friends who have never seen it; watch, do not explain | Weeks 9 and 10, then before each big update | Designer runs it |
 

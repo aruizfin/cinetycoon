@@ -184,6 +184,8 @@ local function paint(plot: Model, purchased: { string }?)
 			if oldSign then
 				oldSign:Destroy()
 			end
+			-- Build mode reads this to show where you can build (cosmetic; the server re-checks).
+			tile:SetAttribute("Owned", owned[LandGrid.key(col, row)] == true)
 			if owned[LandGrid.key(col, row)] then
 				tile.Color = COLORS.owned
 				tile.Material = Enum.Material.SmoothPlastic
@@ -208,16 +210,11 @@ local function isNear(player: Player, part: BasePart): boolean
 	return (root.Position - part.Position).Magnitude <= BUY_MAX_DISTANCE
 end
 
-onBuy = function(player: Player, board: BasePart)
-	if Plots.ownerOf(board) ~= player then
-		return -- someone else's land
-	end
-	if not limiter:allow(player, os.clock()) or not isNear(player, board) then
-		return
-	end
+-- Buys tile (col, row) for the player if every rule allows it. The caller
+-- has already checked how the request arrived (sign distance, cooldown).
+local function tryBuy(player: Player, col: number, row: number)
 	local profile = PlayerData.get(player)
-	local col, row = board:GetAttribute("Col"), board:GetAttribute("Row")
-	if profile == nil or type(col) ~= "number" or type(row) ~= "number" then
+	if profile == nil or Plots.getPlot(player) == nil then
 		return
 	end
 	local owned = LandGrid.owned(params, profile.land)
@@ -235,6 +232,31 @@ onBuy = function(player: Player, board: BasePart)
 	for _, callback in changedCallbacks do
 		task.spawn(callback, player)
 	end
+end
+
+onBuy = function(player: Player, board: BasePart)
+	if Plots.ownerOf(board) ~= player then
+		return -- someone else's land
+	end
+	if not limiter:allow(player, os.clock()) or not isNear(player, board) then
+		return
+	end
+	local col, row = board:GetAttribute("Col"), board:GetAttribute("Row")
+	if type(col) == "number" and type(row) == "number" then
+		tryBuy(player, col, row)
+	end
+end
+
+-- Build mode buys land from above, without walking to the sign (docs/05-UI.md).
+-- Same rules; the tile comes from the client, so check it is two whole numbers.
+local function onRequestBuyLand(player: Player, col: unknown, row: unknown)
+	if type(col) ~= "number" or type(row) ~= "number" or col % 1 ~= 0 or row % 1 ~= 0 then
+		return
+	end
+	if not limiter:allow(player, os.clock()) then
+		return
+	end
+	tryBuy(player, col, row)
 end
 
 -- PUBLIC API ---------------------------------------------------------------
@@ -291,6 +313,7 @@ function Land.start()
 	PlayerData.onLoaded(function(player)
 		Land.refresh(player)
 	end)
+	Remotes.get("RequestBuyLand").OnServerEvent:Connect(onRequestBuyLand)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)
 	end)

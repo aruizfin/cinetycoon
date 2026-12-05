@@ -9,13 +9,24 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 2
+ProfileSchema.CURRENT_VERSION = 3
+
+-- One placed build item (same shape as BuildGrid.Placement).
+export type LayoutEntry = {
+	placedId: number,
+	itemId: string, -- BuildCatalog id
+	x: number, -- grid cell of the corner with the lowest x and z
+	z: number,
+	rotation: number, -- 0 to 3 quarter turns
+}
 
 export type Profile = {
 	version: number,
 	cash: number,
 	upgrades: { [string]: number }, -- upgrade id -> level owned
 	land: { string }, -- v2: PURCHASED land tile keys ("col,row"); start tiles are not saved (LandGrid)
+	layout: { LayoutEntry }, -- v3: the cinema the player built; empty = give the starter cinema (Build)
+	nextPlacedId: number, -- v3: id for the next placed item
 	stats: {
 		ticketsSold: number,
 		snacksSold: number,
@@ -30,6 +41,8 @@ function ProfileSchema.new(): Profile
 		cash = 0,
 		upgrades = {},
 		land = {},
+		layout = {},
+		nextPlacedId = 1,
 		stats = {
 			ticketsSold = 0,
 			snacksSold = 0,
@@ -37,11 +50,37 @@ function ProfileSchema.new(): Profile
 	}
 end
 
+-- The removed "Bigger Lobby" upgrade as it was in save v2 (Config then).
+-- Frozen here on purpose: a migration must not change when Config does.
+local LOBBY_BASE_COST = 120
+local LOBBY_COST_GROWTH = 1.8
+local LOBBY_MAX_LEVEL = 5
+
 -- MIGRATIONS[n] turns version n data into version n + 1 data.
 local MIGRATIONS: { [number]: (any) -> any } = {
 	-- v1 -> v2 (D-016): land you can expand. Old players own only the start tiles.
 	[1] = function(data)
 		data.land = {}
+		return data
+	end,
+	-- v2 -> v3 (D-016, D-027): build mode. An empty layout gets the starter
+	-- cinema on first load (Build). The "Bigger Lobby" upgrade is gone: the
+	-- ticket line now holds as many guests as the lobby you build. Its levels
+	-- are refunded at what they cost then (120 x 1.8^level, rounded), so
+	-- nobody loses money: 120, 216, 389, 700, 1260.
+	[2] = function(data)
+		data.layout = {}
+		data.nextPlacedId = 1
+		local upgrades = data.upgrades
+		if type(upgrades) == "table" then
+			local level = upgrades.Lobby
+			if type(level) == "number" and level == level and type(data.cash) == "number" then
+				for owned = 0, math.clamp(math.floor(level), 0, LOBBY_MAX_LEVEL) - 1 do
+					data.cash += math.floor(LOBBY_BASE_COST * LOBBY_COST_GROWTH ^ owned + 0.5)
+				end
+			end
+			upgrades.Lobby = nil
+		end
 		return data
 	end,
 }

@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.8 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.9 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -72,27 +72,27 @@ effect, so nobody sees a sale that did not happen.
 | Feature | Tag | Status |
 | --- | --- | --- |
 | Player plots: each player owns a cinema on a shared server (6 plots) | [MVP] | In code (greybox plots); plot count PROPOSED (D-015) |
-| Box office: sell tickets by hand | [MVP] | In code (greybox) |
-| Snack bar: popcorn by hand | [MVP] | In code (greybox) |
+| Box office: sell tickets by hand | [MVP] | In code; the ticket booth is an item you place in build mode (D-027) |
+| Snack bar: popcorn by hand | [MVP] | In code; the snack bar is an item you place in build mode (D-027) |
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes; sounds play once their IDs are picked |
-| Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices) PROPOSED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md) |
+| Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices, up to 4 screens) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md). Seats bringing guests and screens 2 to 4 are in code with build mode; the Bigger Lobby upgrade is gone, you build a bigger lobby instead (D-027). Staff not started |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Legendary creature Ciak Ciak Pellicano is built (blocky, animated in code, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md)); until GuestNpcs uses it, the Legendary is still drawn as a big golden avatar. Outfit IDs not picked yet |
 | Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
-| Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Not started |
+| Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Screens are items you place, and the 2nd to 4th need more land (in code, D-022, D-027). Show timers not started |
 | Cleaning trash between showings | [MVP] | Not started |
-| Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); not started |
+| Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); in code (D-027): the server checks every placement, the layout saves (save v3). Placeholder controls until the build mode UI (D-020) |
 | Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); in code (FOR SALE signs, prices $500 x 1.5 per tile, saved; D-019) |
-| Starter cinema for new players, rearranged freely | [MVP] | Started: the greybox layout now fits the 2 x 2 start tiles (10 seats); rearranging comes with build mode |
-| Guests find their way through your layout (pathfinding) | [MVP] | Not started |
+| Starter cinema for new players, rearranged freely | [MVP] | In code (D-027): ticket booth, snack bar, screen and 12 seats (D-022) on the start tiles; rearrange it in build mode |
+| Guests find their way through your layout (pathfinding) | [MVP] | Not started. Until then guests walk through placed items (D-027) |
 | 3 staff types: cashier, snack worker, cleaner | [MVP] | Not started |
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | Not started |
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |
-| Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one |
+| Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one. UI plan (HUD, build mode, shop, settings) DECIDED (D-020): [docs/05-UI.md](docs/05-UI.md) |
 | Star rating and cinema level unlocks | [Release] | |
 | Rare and Epic tiers, more species with preferences | [Release] | |
 | Visiting other cinemas, likes, featured board | [Release] | |
-| Offline earnings | [Release] | PROPOSED (D-023): 20% of staff income, 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) |
+| Offline earnings | [Release] | DECIDED (D-023): 20% of staff income, 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) |
 | Weekly update rhythm and short-form video | [Release] | |
 | Creature Guestbook: collect every species you have served, reward per tier | [Release] | PROPOSED (D-013) |
 | Premiere nights | [Post-release] | |
@@ -125,14 +125,16 @@ What the best build-your-own tycoons do, and what we take:
 | Rule | MVP value |
 | --- | --- |
 | Plot size | 4 x 4 land tiles, each 32 x 32 studs (128 x 128 studs in all) |
-| Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 10 seats. Rearrange it freely |
+| Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 12 seats (D-022). Rearrange it freely |
 | Expansion | Buy a tile next to land you own, with cash. Each tile costs more than the last |
 | Placement | 2-stud grid, rotate in 90 degree steps, one floor. Place, move, rotate, sell (half the price back) |
 | Catalog | About 20 items: ticket booth, snack bar, screen, seats (single and row), walls, doors, windows, floor tiles, plants, posters, lights, bins |
 | Counters | Exactly 1 ticket booth and 1 snack bar in the MVP. They can be moved but not sold, so no layout can break the money loop. Each keeps a clear lane in front for its line |
-| Guests | Walk through your layout with pathfinding. If they cannot reach a counter or a seat, you get a warning instead of a stuck cinema |
+| Screens and seats | Up to 4 screens (D-022); any but the last can be sold. Each screen shows the film to 24 seats, so more seats need another screen (D-027) |
+| Lines | The ticket line holds as many guests as there are clear spots in front of the booth, up to 12 (at least 6: the lane is always clear). Lines fold back beside their counter like a queue maze (D-027) |
+| Guests | Walk through your layout with pathfinding. If they cannot reach a counter or a seat, you get a warning instead of a stuck cinema. Until the pathfinding PR, they walk through placed items (D-027) |
 | Safety | The server checks every placement: your plot, land you own, enough cash, no overlap, lanes kept clear. The client only shows a preview |
-| Saving | Land and layout save with the rest of your progress (save format v2, with a migration) |
+| Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; old saves upgrade automatically) |
 
 Not in the MVP: several floors and stairs, paint and materials, an inventory,
 the copy tool, terrain, and items unlocked by cinema level are [Release].

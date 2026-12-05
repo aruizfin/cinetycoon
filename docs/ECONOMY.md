@@ -1,11 +1,11 @@
-# Economy and progression (PROPOSED)
+# Economy and progression
 
-**Status: PROPOSED, 2026-12-05.** Nothing here is in the code yet. Every
-number is a first guess to test in playtests, and the simulation below shows
-why each one is where it is. When the team agrees, the numbers move into
-`src/shared/Config.luau` (section 7 lists the exact changes) and the
-DECISION lines at the end (D-021 to D-023, PROPOSED in
-[DECISION_LOG.md](../DECISION_LOG.md)) become DECIDED.
+**Status: DECIDED (D-021 to D-023 in [DECISION_LOG.md](../DECISION_LOG.md)),
+2026-12-05: Andres approved the phase 0 plans and merged this one.** The model and the
+structure are settled. Every number is still a first guess to tune in
+playtests; the simulation below shows why each one is where it is. The
+numbers move into `src/shared/Config.luau` with the build-mode and showtimes
+PRs (section 7 lists the exact changes).
 
 Simulation: [`tools/economy-sim.luau`](../tools/economy-sim.luau). Run it from
 the repo root with `lune run tools/economy-sim` (add `360` for six hours,
@@ -173,10 +173,22 @@ reason the MVP must not end too early.
 
 ## 7. Config changes to make (pipeline thread) [MVP]
 
-Proposals only; the build-mode and showtimes PRs implement them. Values in
+Decided, not in the code yet: the build-mode and showtimes PRs make these changes. Values in
 **bold** change today's code.
 
-| Config key | Today | Proposed | Note |
+**Done in the build-mode PR (D-027):** `Upgrades.Lobby` removed (save v3
+refunds its levels); `GUEST_ARRIVAL_SECONDS` replaced by
+`SHOW_CYCLE_SECONDS = 75`, with `MIN_GUEST_SEATS = 4` (a cinema with fewer
+seats still gets that many seats' worth of walk-ins) and `GUEST_QUEUE_MAX = 12`
+(the line is also cut short by whatever you build in front of the booth);
+12 starter seats. The item numbers live with the items in
+`src/shared/BuildCatalog.luau`, not in Config, so each item's numbers sit in
+one place: the seat price (`seat`, `seat_row`), `ScreenPrices` and
+`ScreenLandNeeded` (`screen.prices`, `screen.landNeeded`), `MAX_SCREENS`
+(`screen.maxCount`) and `SEATS_PER_SCREEN` (`screen.audience`). Still to do:
+staff (own PR) and show timers (showtimes PR).
+
+| Config key | Today | New | Note |
 | --- | --- | --- | --- |
 | `TICKET_BASE_PRICE`, `TICKET_PRICE_PER_LEVEL` | 5, 2 | 5, 2 | Keep |
 | `SNACK_BASE_PRICE`, `SNACK_PRICE_PER_LEVEL` | 3, 1 | 3, 1 | Keep |
@@ -188,22 +200,21 @@ Proposals only; the build-mode and showtimes PRs implement them. Values in
 | New `STARTER_SEATS` | 10 (starter cinema on main) | **12** | With 10, one player can just serve everyone (8 guests a minute), so nothing pushes you to hire; 12 puts you slightly over. Only about 10% more income early, so this one is optional |
 | New `SEATS_PER_SCREEN` | | **24** | |
 | New `ScreenPrices`, `ScreenLandNeeded` | | **{2500, 12000, 40000}, {6, 10, 14}** | 2nd, 3rd, 4th screen |
-| New `MAX_SCREENS` | | **4** | See the note on D-001 below |
+| New `MAX_SCREENS` | | **4** | Amends D-001, see below |
 | New `SEAT_PRICE` | | **50** | Flat. Land is the exponential gate, items stay flat (Restaurant Tycoon 3 style) |
 | `Upgrades`: new staff entries | | **Cashier (baseCost 750, rate 6, +5 per level), SnackWorker (1000, 5, +4), Cleaner (400, 10, +6); costGrowth 1.45, maxLevel 10; `category = "Staff"`** | Staff are ordinary upgrades: level 1 is the hire, and `Economy.upgradeCost` already gives hire x 1.45^level, so they reuse the `RequestUpgrade` remote and `Upgrade_<id>` attribute with no new remote. `UpgradeDef` gains optional `category` ("Counter" or "Staff"), `rateBase` and `ratePerLevel` (per minute; rate = rateBase + ratePerLevel x (level - 1)). Agreed with the UI plan (PR #5) |
 | `Land` | 500, x1.5 | Keep | Paced well once land earns money |
 | `RarityTiers` | Legendary 5 per 1000 | Keep | Scales with guests (section 2) |
 
-**Conflicts with earlier decisions, said plainly:**
+**What this changed in earlier decisions (decided with D-022):**
 
-- **D-001 (PROPOSED)** says "1 to 2 auditoriums" in the MVP. This plan allows
-  up to 4 screens, because otherwise land tiles 7 to 12 earn nothing and the
-  MVP ends after about an hour. A screen is the same placeable item as the
-  first one, so 3 and 4 cost one Config number, not new code. If the team
-  wants to keep 2, the MVP runs out of goals at about 75 minutes.
-- **GAME_VISION section 4** and today's starter cinema have 10 seats; this says 12.
-- The **DECISION lines below are D-021 to D-023** because the UI plan (PR #5)
-  already uses D-020. They are in DECISION_LOG.md as PROPOSED.
+- **D-001** said "1 to 2 auditoriums" in the MVP. The MVP now allows up to 4
+  screens, because otherwise land tiles 7 to 12 earn nothing and the MVP ends
+  after about an hour. A screen is the same placeable item as the first one,
+  so screens 3 and 4 cost one Config number, not new code. With only 2, the
+  MVP runs out of goals at about 75 minutes.
+- **The starter cinema** gets 12 seats instead of 10 (GAME_VISION section 4
+  updated). Today's greybox keeps 10 until build mode replaces it.
 
 ## 8. What playtests must check
 
@@ -214,6 +225,32 @@ Proposals only; the build-mode and showtimes PRs implement them. Values in
 | Does saving 12 minutes for screen 3 feel boring? | Ask playtesters around minute 80 | Lower screen 3 to $9k |
 | Is the first hour too fast on the 2x Cash pass? | One playtester with the pass on | Raise screen and land prices, not sale prices |
 
-DECISION (proposed, D-021): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
-DECISION (proposed, D-022): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles), staff hired once and trained to level 10 (x1.45) with no wages; land and price upgrades unchanged.
-DECISION (proposed, D-023): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
+## 9. How much each piece helps the game (1 to 10)
+
+Andres asked for an honest score per feature: how much it makes the game good
+and popular. These are **expected** scores for the plan, before anything is
+playable. Plans get no score on the one scoreboard,
+[FEATURE_SCORES.md](FEATURE_SCORES.md) (D-026); the real score goes there
+after build mode is tested in Studio. Same scale as there: 1 to 3
+barely noticed, 4 to 6 needed or nice, 7 to 8 a reason to stay or come back,
+9 to 10 a hook people share.
+
+| Piece | Tag | Score | Why, honestly |
+| --- | --- | --- | --- |
+| Seats bring guests (D-021) | [MVP] | **8** | The backbone: without it build mode is decoration and land is a 10-hour grind. It is how Restaurant Tycoon 3 and Retail Tycoon 2 make building pay. Players never see it as a feature; they feel "my cinema grows" |
+| Staff you hire and train, no wages | [MVP] | **7** | Watching your cinema run itself is the tycoon payoff, and many Roblox players leave a tycoon running while they do something else. Freeing your hands is the first big moment (minute 14) |
+| Up to 4 screens | [MVP] | **6** | Gives goals at 38 min, 90 min and about 3 h 20, which keeps a session going. Still "more of the same", not a new reason to play |
+| Offline earnings | [Release] | **6** | A "while you were away" gift brings people back the next day. It is common in idle and simulator games, so it gets nobody to try ours |
+| Flat item prices, land as the expensive gate | [MVP] | **5** | Feels fair and lets players build freely. Invisible when it works, which is the point |
+| Ticket and popcorn price upgrades | [MVP] | **4** | Fine for the first 15 minutes, then a dull "+$2". Already in the game |
+| 12 starter seats instead of 10 | [MVP] | **3** | Only changes how busy the first 5 minutes feel |
+| The economy plan as a whole | [MVP] | **7** | It can't make the game popular on its own; building, show-off layouts and Legendary creatures do that. But a bad economy kills a tycoon in the first hour, and this one makes building pay |
+
+Biggest risk: after about 3 hours the curve flattens and the MVP runs out
+of goals at about 3.5 hours. That is fine for playtests. At launch, [Release]
+content (cinema level, star rating, more snacks, Rare and Epic guests) has to
+extend it.
+
+DECISION (D-021, DECIDED): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
+DECISION (D-022, DECIDED): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles; amends D-001), staff hired once and trained to level 10 (x1.45) with no wages, 12 starter seats; land and price upgrades unchanged.
+DECISION (D-023, DECIDED): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.

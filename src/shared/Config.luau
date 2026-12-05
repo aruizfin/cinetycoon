@@ -58,10 +58,10 @@ export type Config = {
 	SNACK_HOLD_SECONDS: number, -- hold E this long to scoop popcorn; 0 = tap
 	ServiceSounds: ServiceSounds,
 
-	-- Guests
-	GUEST_ARRIVAL_SECONDS: number,
-	GUEST_QUEUE_BASE_MAX: number,
-	GUEST_QUEUE_MAX_PER_LEVEL: number,
+	-- Guests (D-021: seats bring guests)
+	SHOW_CYCLE_SECONDS: number, -- each seat brings one guest per cycle: a guest every SHOW_CYCLE_SECONDS / seats
+	MIN_GUEST_SEATS: number, -- walk-ins: a cinema with fewer seats still gets guests as if it had this many
+	GUEST_QUEUE_MAX: number, -- most guests in the ticket line; a crowded lobby holds fewer (Build.lineRoom)
 	SNACK_PATIENCE_SECONDS: number, -- a ticket holder gives up on the snack after this long
 	FILM_SECONDS: number, -- how long a guest sits watching (placeholder until showtimes)
 	GUEST_WALK_SPEED: number,
@@ -100,13 +100,8 @@ local Upgrades: { [string]: UpgradeDef } = {
 		costGrowth = 1.5,
 		maxLevel = 10,
 	},
-	Lobby = {
-		id = "Lobby",
-		displayName = "Bigger Lobby",
-		baseCost = 120,
-		costGrowth = 1.8,
-		maxLevel = 5,
-	},
+	-- "Bigger Lobby" is gone (D-027): the ticket line is as long as the lobby
+	-- you leave free in build mode. Save v3 refunded its levels (ProfileSchema).
 }
 
 -- Decision D-010. MVP: only Common and Legendary are on. At [Release] the
@@ -173,9 +168,9 @@ local Config: Config = {
 	SNACK_HOLD_SECONDS = 0.5,
 	ServiceSounds = ServiceSounds,
 
-	GUEST_ARRIVAL_SECONDS = 4,
-	GUEST_QUEUE_BASE_MAX = 5,
-	GUEST_QUEUE_MAX_PER_LEVEL = 3,
+	SHOW_CYCLE_SECONDS = 75, -- docs/ECONOMY.md: 40 s of film + about 35 s getting in, out and cleaning
+	MIN_GUEST_SEATS = 4,
+	GUEST_QUEUE_MAX = 12,
 	SNACK_PATIENCE_SECONDS = 30,
 	FILM_SECONDS = 40,
 	GUEST_WALK_SPEED = 10,
