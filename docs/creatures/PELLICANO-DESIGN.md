@@ -143,7 +143,7 @@ Search Roblox and TikTok again before launch: names spread fast.
 | `src/shared/Logic/CreatureSpec.luau` | The shared skeleton and the rules every sheet must pass |
 | `src/shared/Logic/CreaturePose.luau` | Idle, waddle, sit, Snap and Honk poses as plain maths (tested) |
 | `src/client/Controllers/CreatureController.luau` | Animates every creature on each client and plays its sounds and effects |
-| `tests/CreatureSpec.spec.luau`, `tests/CreaturePose.spec.luau` | Feet on the floor (standing and through a whole waddle), hinges in place, seat height matches GuestNpcs, poses sane |
+| `tests/CreatureSpec.spec.luau`, `tests/CreaturePose.spec.luau` | Feet on the floor (standing, through a whole waddle, and while sitting down and standing up), hinges in place, seat height matches GuestNpcs, poses sane |
 
 Animation is procedural (code moves the joints every frame on each client), so
 there are no Animation IDs to publish. Nothing here touches money: the server

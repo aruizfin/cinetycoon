@@ -196,6 +196,61 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("liftFeet (blending between poses)", function()
+		-- Like CreatureController: blend the pose for 0.4 s at 60 frames a
+		-- second, smoothing rate 10, and return the deepest sole on the way.
+		local function deepestWhileBlending(
+			from: CreaturePose.State,
+			to: CreaturePose.State,
+			lift: boolean
+		): number
+			local pose = CreaturePose.newPose()
+			local target = CreaturePose.newPose()
+			CreaturePose.base(pose, from, 0, 0, BODY)
+			local alpha = CreaturePose.smoothingAlpha(1 / 60, 10)
+			local deepest = math.huge
+			for frame = 1, 24 do
+				CreaturePose.base(target, to, frame / 60, 0, BODY)
+				CreaturePose.smooth(pose, target, alpha)
+				if lift then
+					CreaturePose.liftFeet(pose, BODY)
+				end
+				deepest = math.min(deepest, lowestSole(pose, "Left"), lowestSole(pose, "Right"))
+			end
+			return deepest
+		end
+
+		it("standing up from a seat dipped the feet into the floor without it", function()
+			-- Studio, PR #9 re-test: about 0.12 studs, 0.3 s after standing up.
+			expect(deepestWhileBlending("Sit", "Walk", false) < -0.05).toBe(true)
+		end)
+		it("keeps both soles on or above the floor while standing up", function()
+			local deepest = deepestWhileBlending("Sit", "Walk", true)
+			if deepest < -0.01 then
+				error(`a sole goes {-deepest} studs into the floor while standing up`)
+			end
+		end)
+		it("keeps both soles on or above the floor while sitting down", function()
+			local deepest = deepestWhileBlending("Walk", "Sit", true)
+			if deepest < -0.01 then
+				error(`a sole goes {-deepest} studs into the floor while sitting down`)
+			end
+		end)
+		it("leaves a pose alone when its feet are already clear", function()
+			for _, state in { "Sit", "Idle", "Walk" } do
+				local pose = CreaturePose.newPose()
+				for step = 0, 60 do
+					CreaturePose.base(pose, state :: CreaturePose.State, step / 60, 1, BODY)
+					local before = pose.Hips.y
+					CreaturePose.liftFeet(pose, BODY)
+					if math.abs(pose.Hips.y - before) > 1e-9 then
+						error(`{state} moved the body by {pose.Hips.y - before}`)
+					end
+				end
+			end
+		end)
+	end)
+
 	describe("footDip", function()
 		it("is 0 for a leg straight down", function()
 			expect(CreaturePose.footDip(BODY, 0, 0)).toBe(0)

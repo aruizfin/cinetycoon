@@ -218,6 +218,7 @@ function CreatureSpec.body(species: Species)
 		soleHalfWidth = side,
 		hipSpread = math.abs(pivot[1] - hips.pivot[1]),
 		hipDepth = hips.pivot[2] - pivot[2],
+		hipForward = pivot[3] - hips.pivot[3],
 	}
 end
 
