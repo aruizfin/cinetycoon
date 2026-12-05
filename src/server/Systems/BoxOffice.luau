@@ -69,6 +69,7 @@ export type Sale = {
 	amount: number, -- cash paid, after the rarity multiplier
 	multiplier: number,
 	counter: BasePart,
+	byStaff: boolean, -- the cashier or the snack worker made it, not the owner's hands
 }
 
 local BoxOffice = {}
@@ -208,28 +209,27 @@ local function announceSale(player: Player, sale: Sale)
 		multiplier = sale.multiplier,
 		rarity = sale.guest.rarity,
 		guestId = sale.guest.id,
-		actorUserId = player.UserId,
+		actorUserId = if sale.byStaff then 0 else player.UserId, -- 0: nobody's hands, no hand-over
 	})
 	for _, callback in saleCallbacks do
 		task.spawn(callback, player, sale)
 	end
 end
 
-local function onSellTicket(player: Player, part: BasePart)
-	local state = canInteract(player, part)
-	if state == nil then
-		return
+-- Sells the next guest in line a ticket and its seat (the owner at the
+-- booth, or the cashier). Returns nil when it sold one, else why not:
+-- "empty" (nobody in line) or why the booth is SOLD OUT (Shows.soldOut).
+local function sellTicket(player: Player, state: GuestQueue.State, part: BasePart, byStaff: boolean): string?
+	if #state.waiting == 0 then
+		return "empty"
 	end
 	local soldOut = Shows.soldOut(player)
 	if soldOut then
-		if #state.waiting > 0 and soldOutNotice:allow(player, os.clock()) then
-			Remotes.get("Announce"):FireClient(player, SOLD_OUT_TEXT[soldOut])
-		end
-		return
+		return soldOut
 	end
 	local guest = GuestQueue.sellTicket(state)
 	if guest == nil then
-		return
+		return "empty"
 	end
 	-- Always a seat: the booth was not sold out a moment ago, and nothing yields in between.
 	Shows.book(player, guest.id)
@@ -239,21 +239,24 @@ local function onSellTicket(player: Player, part: BasePart)
 	if profile then
 		profile.stats.ticketsSold += 1
 	end
-	announceSale(
-		player,
-		{ kind = "ticket", guest = guest, amount = amount, multiplier = multiplier, counter = part }
-	)
+	announceSale(player, {
+		kind = "ticket",
+		guest = guest,
+		amount = amount,
+		multiplier = multiplier,
+		counter = part,
+		byStaff = byStaff,
+	})
 	changed(player)
+	return nil
 end
 
-local function onServeSnack(player: Player, part: BasePart)
-	local state = canInteract(player, part)
-	if state == nil then
-		return
-	end
+-- Serves popcorn to the oldest snack order (the owner, or the snack
+-- worker); the guest heads for their seat. Returns whether it served one.
+local function serveSnack(player: Player, state: GuestQueue.State, part: BasePart, byStaff: boolean): boolean
 	local guest = GuestQueue.serveSnack(state)
 	if guest == nil then
-		return
+		return false
 	end
 	Shows.toSeat(player, guest.id)
 	local amount, multiplier =
@@ -262,11 +265,44 @@ local function onServeSnack(player: Player, part: BasePart)
 	if profile then
 		profile.stats.snacksSold += 1
 	end
-	announceSale(
-		player,
-		{ kind = "snack", guest = guest, amount = amount, multiplier = multiplier, counter = part }
-	)
+	announceSale(player, {
+		kind = "snack",
+		guest = guest,
+		amount = amount,
+		multiplier = multiplier,
+		counter = part,
+		byStaff = byStaff,
+	})
 	changed(player)
+	return true
+end
+
+local function onSellTicket(player: Player, part: BasePart)
+	local state = canInteract(player, part)
+	if state == nil then
+		return
+	end
+	local why = sellTicket(player, state, part, false)
+	if why and why ~= "empty" and soldOutNotice:allow(player, os.clock()) then
+		Remotes.get("Announce"):FireClient(player, SOLD_OUT_TEXT[why])
+	end
+end
+
+local function onServeSnack(player: Player, part: BasePart)
+	local state = canInteract(player, part)
+	if state then
+		serveSnack(player, state, part, false)
+	end
+end
+
+-- The player's own counter part with this tag (their booth or snack bar).
+local function counterOf(player: Player, tag: string): BasePart?
+	for _, instance in CollectionService:GetTagged(tag) do
+		if instance:IsA("BasePart") and Plots.ownerOf(instance) == player then
+			return instance
+		end
+	end
+	return nil
 end
 
 local function setupCounter(instance: Instance, actionText: string, handler: (Player, BasePart) -> ())
@@ -341,6 +377,33 @@ end
 -- takes them off the line.
 function BoxOffice.onWalkedOut(callback: (Player, { Guest }) -> ())
 	table.insert(walkedOutCallbacks, callback)
+end
+
+-- The cashier sells a ticket (Staff). True when it sold one: nobody in
+-- line, or SOLD OUT, and it waits.
+function BoxOffice.staffSellTicket(player: Player): boolean
+	local state = queues[player]
+	local part = counterOf(player, TICKET_TAG)
+	if state == nil or part == nil then
+		return false
+	end
+	return sellTicket(player, state, part, true) == nil
+end
+
+-- The snack worker serves popcorn (Staff). True when it served one.
+function BoxOffice.staffServeSnack(player: Player): boolean
+	local state = queues[player]
+	local part = counterOf(player, SNACK_TAG)
+	if state == nil or part == nil then
+		return false
+	end
+	return serveSnack(player, state, part, true)
+end
+
+-- The player's ticket booth or snack bar counter part (Staff stands its
+-- workers behind them), or nil.
+function BoxOffice.counter(player: Player, kind: "ticket" | "snack"): BasePart?
+	return counterOf(player, if kind == "ticket" then TICKET_TAG else SNACK_TAG)
 end
 
 -- For the /guests and /legendary dev commands.

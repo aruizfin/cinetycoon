@@ -1,6 +1,7 @@
 --!strict
 -- HudController: placeholder HUD (cash, guests waiting, snack orders, upgrade
--- buttons). Built in code so it works on an empty Baseplate.
+-- buttons: the counters, then the staff to hire and train, D-022). Built in
+-- code so it works on an empty Baseplate.
 -- [MVP] The artist replaces this with the real UI; keep the same data flow:
 -- read Player attributes / leaderstats, send RequestUpgrade, nothing else.
 --
@@ -13,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Shared:WaitForChild("Logic"):WaitForChild("Economy"))
+local StaffWork = require(Shared:WaitForChild("Logic"):WaitForChild("StaffWork"))
 
 local player = Players.LocalPlayer
 
@@ -87,13 +89,15 @@ function HudController.start()
 	local snacksLabel = makeLabel(stats, "Snacks", 3)
 
 	local upgradeButtons: { [string]: TextButton } = {}
-	local order = 0
+	local count = 0
+	for _ in Config.Upgrades do
+		count += 1
+	end
 	for id, def in Config.Upgrades do
-		order += 1
 		local button = Instance.new("TextButton")
 		button.Name = id
-		button.LayoutOrder = order
-		button.Size = UDim2.fromScale(0.3, 1)
+		button.LayoutOrder = def.order
+		button.Size = UDim2.fromScale(0.98 / count - 0.02, 1)
 		button.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
 		button.TextColor3 = Color3.new(1, 1, 1)
 		button.TextScaled = true
@@ -119,11 +123,19 @@ function HudController.start()
 			local level = player:GetAttribute(`Upgrade_{id}`)
 			local owned = if type(level) == "number" then level else 0
 			local cost = Economy.upgradeCost(owned, def)
+			local staff = def.category == "Staff"
+			local rate = if staff and owned > 0 then ` · {StaffWork.rate(def, owned)}/min` else ""
 			if cost == nil then
-				button.Text = `{def.displayName}\nMAX`
+				button.Text = `{def.displayName} MAX{rate}`
 				button.AutoButtonColor = false
 			else
-				button.Text = `{def.displayName} Lv{owned}\n$ {cost}`
+				if staff and owned == 0 then
+					button.Text = `Hire {def.displayName}\n$ {cost}`
+				elseif staff then
+					button.Text = `{def.displayName} Lv{owned}{rate}\nTrain $ {cost}`
+				else
+					button.Text = `{def.displayName} Lv{owned}\n$ {cost}`
+				end
 				button.BackgroundColor3 = if cash >= cost
 					then Color3.fromRGB(40, 140, 70)
 					else Color3.fromRGB(40, 40, 60)

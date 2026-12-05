@@ -9,6 +9,13 @@ export type UpgradeDef = {
 	baseCost: number,
 	costGrowth: number, -- cost multiplier per level already owned
 	maxLevel: number,
+	order: number, -- where its button goes (HUD), left to right
+	-- Staff (D-022, docs/ECONOMY.md section 5): level 1 hires them, levels 2
+	-- to 10 train them. They work at rateBase jobs a minute, plus
+	-- ratePerLevel for each level past the first. No wages.
+	category: ("Counter" | "Staff")?,
+	rateBase: number?,
+	ratePerLevel: number?,
 }
 
 export type RarityTier = {
@@ -72,6 +79,7 @@ export type Config = {
 	CLEAN_HOLD_SECONDS: number, -- hold E this long on a seat with trash to clean it
 	FILM_TITLES: { string }, -- fictional films (D-002): each show plays the next one
 	GUEST_WALK_SPEED: number,
+	STAFF_WALK_SPEED: number, -- the cleaner hurries from seat to seat
 	MAX_GUEST_NPCS_PER_PLOT: number, -- visual cap for phones; the economy keeps counting
 	LEGENDARY_SCALE: number, -- only for the avatar stand-in if a Legendary creature fails to build
 	RarityTiers: { RarityTier },
@@ -99,6 +107,8 @@ local Upgrades: { [string]: UpgradeDef } = {
 		baseCost = 50,
 		costGrowth = 1.6,
 		maxLevel = 10,
+		order = 1,
+		category = "Counter",
 	},
 	PopcornMachine = {
 		id = "PopcornMachine",
@@ -106,6 +116,42 @@ local Upgrades: { [string]: UpgradeDef } = {
 		baseCost = 40,
 		costGrowth = 1.5,
 		maxLevel = 10,
+		order = 2,
+		category = "Counter",
+	},
+	-- Staff (D-022): docs/ECONOMY.md section 4 has the numbers and why.
+	Cashier = {
+		id = "Cashier",
+		displayName = "Cashier",
+		baseCost = 750,
+		costGrowth = 1.45,
+		maxLevel = 10,
+		order = 3,
+		category = "Staff",
+		rateBase = 6, -- tickets a minute (51 at level 10)
+		ratePerLevel = 5,
+	},
+	SnackWorker = {
+		id = "SnackWorker",
+		displayName = "Snack Worker",
+		baseCost = 1000,
+		costGrowth = 1.45,
+		maxLevel = 10,
+		order = 4,
+		category = "Staff",
+		rateBase = 5, -- popcorn a minute (41 at level 10)
+		ratePerLevel = 4,
+	},
+	Cleaner = {
+		id = "Cleaner",
+		displayName = "Cleaner",
+		baseCost = 400,
+		costGrowth = 1.45,
+		maxLevel = 10,
+		order = 5,
+		category = "Staff",
+		rateBase = 10, -- seats cleaned a minute (64 at level 10)
+		ratePerLevel = 6,
 	},
 	-- "Bigger Lobby" is gone (D-027): the ticket line is as long as the lobby
 	-- you leave free in build mode. Save v3 refunded its levels (ProfileSchema).
@@ -201,6 +247,7 @@ local Config: Config = {
 	CLEAN_HOLD_SECONDS = 0.4, -- a playtest knob: long enough to feel like a job, short enough for 24 seats
 	FILM_TITLES = FILM_TITLES,
 	GUEST_WALK_SPEED = 10,
+	STAFF_WALK_SPEED = 16,
 	MAX_GUEST_NPCS_PER_PLOT = 20,
 	LEGENDARY_SCALE = 1.5,
 	RarityTiers = RarityTiers,

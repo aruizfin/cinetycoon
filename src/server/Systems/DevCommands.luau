@@ -1,7 +1,8 @@
 --!strict
 -- DevCommands: chat commands for testing, e.g. "/cash 500", "/guests 10",
 -- "/legendary", "/skip" (to the next film's end; "/skip 30" = 30 seconds
--- ahead), "/resetdata". They save hours of grinding when testing
+-- ahead), "/staff 3" (every staff member hired and trained to level 3; 0
+-- lets them go), "/resetdata". They save hours of grinding when testing
 -- late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
@@ -11,8 +12,11 @@
 -- testing with them tests the real code paths.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
 local Systems = script.Parent
 local PlayerData = require(Systems:WaitForChild("PlayerData"))
@@ -49,6 +53,19 @@ local COMMANDS: { [string]: Handler } = {
 	end,
 	legendary = function(player, args)
 		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 1, "Legendary")
+	end,
+	staff = function(player, args)
+		local profile = PlayerData.get(player)
+		if profile == nil then
+			return
+		end
+		local level = math.clamp(math.floor(tonumber(args[1]) or 1), 0, 10)
+		for id, def in Config.Upgrades do
+			if def.category == "Staff" then
+				profile.upgrades[id] = math.min(level, def.maxLevel)
+			end
+		end
+		Upgrades.publish(player)
 	end,
 	skip = function(player, args)
 		Shows.skipForTesting(player, tonumber(args[1]))

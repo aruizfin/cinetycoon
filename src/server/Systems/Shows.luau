@@ -213,6 +213,13 @@ function Shows.trashSeats(owner: Player): { string }
 	return ids
 end
 
+-- Whether a seat has trash (the cleaner checks its next seat still does).
+function Shows.hasTrash(owner: Player, seatId: string): boolean
+	local state = cinemas[owner]
+	local seat = if state then state.seats[seatId] else nil
+	return seat ~= nil and seat.trash
+end
+
 -- Cleans a seat (rule 7). True when it had trash; a guest standing by it
 -- sits down.
 function Shows.clean(owner: Player, seatId: string): boolean

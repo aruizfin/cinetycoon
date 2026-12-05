@@ -79,7 +79,7 @@ effect, so nobody sees a sale that did not happen.
 | Box office: sell tickets by hand | [MVP] | In code; the ticket booth is an item you place in build mode (D-027) |
 | Snack bar: popcorn by hand | [MVP] | In code; the snack bar is an item you place in build mode (D-027) |
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes, and sounds from the Creator Store's partner libraries: a cash register, a cork pop and a Legendary fanfare; the Pellicano honks when it arrives and claps "CIAK!" |
-| Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices, up to 4 screens) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md). Seats bringing guests and screens 2 to 4 are in code with build mode; the Bigger Lobby upgrade is gone, you build a bigger lobby instead (D-027). Staff not started |
+| Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices, up to 4 screens) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md). Seats bringing guests and screens 2 to 4 are in code with build mode; the Bigger Lobby upgrade is gone, you build a bigger lobby instead (D-027). Staff built on branch `feature/staff` |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Every Legendary guest is Ciak Ciak Pellicano (blocky, animated in code, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md)): it queues, snaps "CIAK!" when served, sits and leaves like everyone else. Outfit IDs not picked yet |
 | Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
@@ -89,7 +89,7 @@ effect, so nobody sees a sale that did not happen.
 | Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); in code (FOR SALE signs, prices $500 x 1.5 per tile, saved; D-019) |
 | Starter cinema for new players, rearranged freely | [MVP] | In code (D-027): ticket booth, snack bar, screen and 12 seats (D-022) on the start tiles; rearrange it in build mode |
 | Guests find their way through your layout (pathfinding) | [MVP] | In code: guests walk around what you build and through doorways (grid pathfinding, unit tested), and turn when you build in their way. If a seat, a line or the exit is walled off, they walk through and the owner gets a message. Building into a line sends the guests past its new end away (D-027) |
-| 3 staff types: cashier, snack worker, cleaner | [MVP] | Not started |
+| 3 staff types: cashier, snack worker, cleaner | [MVP] | Built on branch `feature/staff` (on top of showtimes), PR after the showtimes PR: hired and trained as upgrades with D-022's numbers, in uniforms; the cleaner cleans seats with a waiting guest first. Hired from placeholder HUD buttons until the Upgrades panel (D-020) |
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | Not started |
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |
 | Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one. UI plan (HUD, build mode, shop, settings) DECIDED (D-020): [docs/05-UI.md](docs/05-UI.md) |
