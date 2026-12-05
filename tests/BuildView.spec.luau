@@ -170,5 +170,49 @@ return function(t: TestKit.Kit)
 			expect(ex).toBe(63)
 			expect(ez).toBe(0)
 		end)
+
+		it("draws the grid on the land you own with as few lines as it takes", function()
+			local function key(line: BuildView.Line): string
+				return `{line.x0},{line.z0}-{line.x1},{line.z1}`
+			end
+			local function keys(lines: { BuildView.Line }): { [string]: boolean }
+				local set: { [string]: boolean } = {}
+				for _, line in lines do
+					set[key(line)] = true
+				end
+				return set
+			end
+			-- One tile of 2 x 2 cells in the corner: 3 lines each way.
+			local one = BuildView.gridLines(function(col: number, row: number): boolean
+				return col == 1 and row == 1
+			end, 2, 2, 2)
+			expect(#one).toBe(6)
+			local set = keys(one)
+			expect(set["0,0-0,2"]).toBe(true)
+			expect(set["2,0-2,2"]).toBe(true)
+			expect(set["0,2-2,2"]).toBe(true)
+			-- Two tiles side by side: the lines along x run straight across both.
+			local two = BuildView.gridLines(function(_col: number, row: number): boolean
+				return row == 1
+			end, 2, 2, 2)
+			expect(#two).toBe(8)
+			expect(keys(two)["0,1-4,1"]).toBe(true)
+			-- An L of three 1-cell tiles: the edge shared by two of them is one
+			-- line, and nothing is drawn beside the corner you don't own.
+			local ell = keys(BuildView.gridLines(function(col: number, row: number): boolean
+				return not (col == 2 and row == 1)
+			end, 2, 2, 1))
+			expect(ell["0,0-0,2"]).toBe(true)
+			expect(ell["1,0-1,2"]).toBe(true)
+			expect(ell["2,1-2,2"]).toBe(true)
+			expect(ell["0,0-1,0"]).toBe(true)
+			expect(ell["0,1-2,1"]).toBe(true)
+			expect(ell["0,2-2,2"]).toBe(true)
+			expect(ell["2,0-2,1"]).toBe(nil)
+			-- No land, no lines.
+			expect(#BuildView.gridLines(function(): boolean
+				return false
+			end, 4, 4, 16)).toBe(0)
+		end)
 	end)
 end

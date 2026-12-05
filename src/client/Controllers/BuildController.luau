@@ -2,11 +2,12 @@
 -- BuildController: build mode (docs/05-UI.md section 5). The build-mode UI
 -- is being built in slices on branch feature/build-ui: done so far are
 -- entering and leaving (5.1), the build camera (5.2, BuildCamera), the
--- catalog drawer with its cards (5.3, 5.4, Ui/CatalogDrawer), and the
--- ghost controls with the action bar (5.5, Ui/ActionBar). Still to come:
--- land and warnings (5.6, 5.7). Keep the same data flow: read the plot,
--- preview with BuildGrid, send RequestPlace / RequestMove / RequestSell,
--- wait for BuildResult.
+-- catalog drawer with its cards (5.3, 5.4, Ui/CatalogDrawer), the ghost
+-- controls with the action bar (5.5, Ui/ActionBar), and the land: the grid
+-- and buying land from above (5.1 step 3, 5.6, BuildLand). Still to come:
+-- warnings that stay (5.7). Keep the same data flow: read the plot, preview
+-- with BuildGrid, send RequestPlace / RequestMove / RequestSell, wait for
+-- BuildResult.
 --
 --   Build on the HUD's left rail (or B): the rail hides, the camera flies
 --   over your plot, your character stands still and the catalog slides up.
@@ -21,7 +22,8 @@
 --   first). CANCEL / BACK or a right click goes back one step. While you
 --   place, move or look at something you built, the catalog slides down to
 --   its tabs and the action bar sits on its right. A card you can't buy yet
---   says why when tapped.
+--   says why when tapped. Tap a price tag on land for sale (or the tile) to
+--   buy it from above: CANCEL or BUY $750.
 --
 -- The preview runs the same rules as the server (BuildGrid) to tint the
 -- ghost green or red and say why. That is only a hint: every change is a
@@ -48,6 +50,7 @@ local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
 
 local BuildCamera = require(script.Parent:WaitForChild("BuildCamera"))
+local BuildLand = require(script.Parent:WaitForChild("BuildLand"))
 local ToastController = require(script.Parent:WaitForChild("ToastController"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local ActionBar = require(Ui:WaitForChild("ActionBar"))
@@ -57,7 +60,7 @@ local Theme = require(Ui:WaitForChild("Theme"))
 
 type Placement = BuildGrid.Placement
 type ItemDef = BuildCatalog.ItemDef
-type Mode = "Off" | "Browse" | "Place" | "Selected" | "Move"
+type Mode = "Off" | "Browse" | "Place" | "Selected" | "Move" | "Land"
 type RequestKind = "place" | "move" | "rotate" | "sell"
 
 -- What the client knows about its plot, read from the world (all replicated).
@@ -166,6 +169,8 @@ local ghostOk: boolean? = nil -- the ghost's tint as last drawn (PLACE is off wh
 local ghostReason: string? = nil
 local shakeUntil = 0
 local lifted: Model? = nil -- the item being moved, faded on this screen only
+local landAsk: BuildLand.Tile? = nil -- the tile for sale whose question is open (5.6)
+local landAfford: boolean? = nil -- whether you could pay for it, as last asked
 
 local started = false
 local changedListeners: { (open: boolean) -> () } = {}
@@ -606,25 +611,44 @@ end
 
 -- POINTER ----------------------------------------------------------------------
 
--- The cell where a screen ray meets the plot's floor (a flat plane, so
--- items and guests in the way do not matter).
-local function cellOnFloor(ray: Ray): (number?, number?)
+-- Where a screen ray meets the plot's floor, in the plot's own space (a
+-- flat plane, so items and guests in the way do not matter).
+local function floorSpot(ray: Ray): Vector3?
 	local basePart = base
 	if basePart == nil then
-		return nil, nil
+		return nil
 	end
 	local up = basePart.CFrame.UpVector
 	local floorPoint = basePart.Position + up * (basePart.Size.Y / 2)
 	local facing = ray.Direction:Dot(up)
 	if math.abs(facing) < 1e-4 then
-		return nil, nil
+		return nil
 	end
 	local distance = (floorPoint - ray.Origin):Dot(up) / facing
 	if distance < 0 then
+		return nil
+	end
+	local spot: Vector3 = basePart.CFrame:PointToObjectSpace(ray.Origin + ray.Direction * distance)
+	return spot
+end
+
+-- The cell where a screen ray meets the plot's floor.
+local function cellOnFloor(ray: Ray): (number?, number?)
+	local spot = floorSpot(ray)
+	if spot == nil then
 		return nil, nil
 	end
-	local spot = basePart.CFrame:PointToObjectSpace(ray.Origin + ray.Direction * distance)
 	return BuildGrid.cellAt(params, spot.X, spot.Z)
+end
+
+-- The land tile for sale where a screen ray meets the floor, if any (5.6).
+local function tileForSale(ray: Ray): BuildLand.Tile?
+	local spot = floorSpot(ray)
+	local current = getView()
+	if spot == nil or current == nil then
+		return nil
+	end
+	return BuildLand.forSaleAt(current.grid.owned, spot.X, spot.Z)
 end
 
 local function aimWith(ray: Ray)
@@ -668,6 +692,27 @@ end
 -- A phone or tablet with no mouse: hints say "tap", not "click".
 local function touchOnly(): boolean
 	return UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+end
+
+-- The grid on your land and the price tags on land for sale (5.1 step 3,
+-- 5.6; Controllers/BuildLand). Cheap unless something it shows changed.
+local function drawLand()
+	local current = getView()
+	local plotModel, basePart = plot, base
+	if mode == "Off" or current == nil or plotModel == nil or basePart == nil then
+		BuildLand.clear()
+		return
+	end
+	local price = BuildLand.nextPrice(current.ownedTiles)
+	BuildLand.update({
+		base = basePart,
+		land = plotModel:FindFirstChild("Land"),
+		owned = current.grid.owned,
+		price = price,
+		canAfford = cash() >= price,
+		touch = touchOnly(),
+		asked = landAsk,
+	})
 end
 
 -- A new ghost starts in the middle of what you can see (5.5), never under
@@ -950,6 +995,53 @@ local function keep()
 	refreshActions()
 end
 
+-- LAND (5.6) --------------------------------------------------------------------
+
+-- Closes the land question, if it is open, and its text with it.
+local function stopLandAsk()
+	if landAsk ~= nil then
+		landAsk = nil
+		landAfford = nil
+		status("")
+	end
+end
+
+-- A tap on a tile for sale or its price tag: asks first, like SELL. The
+-- tile turns gold and the bar shows CANCEL and BUY $750.
+local function askLand(tile: BuildLand.Tile)
+	local current = getView()
+	if mode == "Off" or pending ~= nil or current == nil then
+		return
+	end
+	selectItem(nil)
+	landAsk = tile
+	local price = BuildLand.nextPrice(current.ownedTiles)
+	local short = price - cash()
+	landAfford = short <= 0
+	setMode("Land")
+	if short > 0 then
+		status(`This land costs {money(price)}. You need {money(short)} more.`, COLORS.bad, true)
+	else
+		status(`Buy this land for {money(price)}?`, nil, true)
+	end
+end
+
+-- BUY: the server checks it all again (Systems/Land, the same rules as the
+-- FOR SALE signs) and answers with a note: "Land bought!" or why not.
+local function buyLand()
+	local tile = landAsk
+	if tile == nil then
+		return
+	end
+	local remote = remotes:FindFirstChild("RequestBuyLand")
+	if remote == nil or not remote:IsA("RemoteEvent") then
+		ToastController.show("Could not reach the server, try again.", "error")
+		return
+	end
+	remote:FireServer(tile.col, tile.row)
+	setMode("Browse")
+end
+
 local function back()
 	if mode == "Place" then
 		pickedId = nil
@@ -962,6 +1054,8 @@ local function back()
 			return
 		end
 		selectItem(nil)
+		setMode("Browse")
+	elseif mode == "Land" then
 		setMode("Browse")
 	elseif mode == "Browse" then
 		setMode("Off")
@@ -1073,6 +1167,31 @@ refreshActions = function()
 				style = "go",
 				enabled = placed ~= nil,
 				onPress = whenFree(startMove),
+			},
+		})
+	elseif mode == "Land" then
+		local current = getView()
+		local price = if current then BuildLand.nextPrice(current.ownedTiles) else 0
+		bar.set({
+			{ id = "cancel", text = "CANCEL", style = "plain", enabled = true, onPress = whenFree(back) },
+			{
+				id = "buy",
+				text = `BUY {money(price)}`,
+				style = "go",
+				enabled = landAfford == true,
+				onPress = whenFree(buyLand),
+				onBlocked = function()
+					local tile = landAsk
+					local short = price - cash()
+					if short <= 0 and tile then
+						askLand(tile) -- the cash came in meanwhile: BUY lights up
+						return
+					end
+					ToastController.show(`You need {money(short)} more for this land.`, "error")
+					for _, listener in tooExpensiveListeners do
+						task.spawn(listener)
+					end
+				end,
 			},
 		})
 	else -- browsing: DONE is top right
@@ -1220,7 +1339,10 @@ setMode = function(newMode: Mode)
 	if newMode ~= "Selected" then
 		stopAsking()
 	end
-	if newMode == "Off" or newMode == "Browse" then
+	if newMode ~= "Land" then
+		stopLandAsk()
+	end
+	if newMode == "Off" or newMode == "Browse" or newMode == "Land" then
 		pickedId = nil
 		hasAim = false
 	end
@@ -1239,6 +1361,7 @@ setMode = function(newMode: Mode)
 	end
 	drawGhost()
 	drawGuides()
+	drawLand()
 end
 
 -- Flies the build camera over the land you own (BuildView.frame).
@@ -1319,15 +1442,18 @@ local function pointAt(ray: Ray, isTap: boolean)
 		end
 		return
 	end
-	if mode == "Browse" or mode == "Selected" then
+	if mode == "Browse" or mode == "Selected" or mode == "Land" then
 		local model = itemUnder(ray)
 		local placedId = model and model:GetAttribute("PlacedId")
+		local forSale = if type(placedId) == "number" then nil else tileForSale(ray)
 		if type(placedId) == "number" then
 			selectItem(placedId)
 			setMode("Selected")
 			local itemId = model and model:GetAttribute("ItemId")
 			local def = if type(itemId) == "string" then BuildCatalog.byId[itemId] else nil
 			status(if def then def.name else "")
+		elseif forSale then
+			askLand(forSale) -- land for sale: buy it from here (5.6)
 		else
 			selectItem(nil)
 			setMode("Browse")
@@ -1502,6 +1628,8 @@ function BuildController.start()
 	end)
 	-- A finger that lands on the ghost drags the ghost, not the camera.
 	BuildCamera.setTouchClaim(claimTouch)
+	-- A tap on a land price tag asks to buy that tile (5.6).
+	BuildLand.onTag(askLand)
 
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
@@ -1580,6 +1708,7 @@ function BuildController.start()
 		end
 		drawGhost()
 		drawGuides() -- cheap unless a counter moved
+		drawLand() -- cheap unless the land, the price or the question changed
 		if mode == "Selected" and selectedId and modelOf(selectedId) == nil and pending == nil then
 			selectItem(nil) -- sold or reset elsewhere
 			setMode("Browse")
@@ -1588,6 +1717,14 @@ function BuildController.start()
 		if sinceCatalog >= 0.5 then
 			sinceCatalog = 0
 			refreshCatalog() -- prices turn green as cash comes in
+			local tile = landAsk
+			local current = getView()
+			if mode == "Land" and tile and current then
+				local afford = cash() >= BuildLand.nextPrice(current.ownedTiles)
+				if afford ~= landAfford then
+					askLand(tile) -- BUY lights up (or dims) as the cash changes
+				end
+			end
 		end
 	end)
 end

@@ -226,4 +226,66 @@ function BuildView.dragCell(
 	return clampNumber(aimX + toX - fromX, 0, cols - 1), clampNumber(aimZ + toZ - fromZ, 0, rows - 1)
 end
 
+-- A straight line on the floor, in grid cells: x0 == x1 runs along z,
+-- z0 == z1 runs along x.
+export type Line = { x0: number, z0: number, x1: number, z1: number }
+
+-- Pieces [from, to] of a row of steps `size` cells long, where `drawn[i]`
+-- says whether step i is drawn; steps that touch join into one piece.
+local function runs(drawn: { boolean }, size: number): { { number } }
+	local pieces: { { number } } = {}
+	local start: number? = nil
+	for i = 1, #drawn + 1 do
+		local on = drawn[i] == true
+		if on and start == nil then
+			start = (i - 1) * size
+		elseif not on and start ~= nil then
+			table.insert(pieces, { start, (i - 1) * size })
+			start = nil
+		end
+	end
+	return pieces
+end
+
+-- The grid build mode draws on the land you own (05-UI.md 5.1 step 3): a
+-- line along every cell edge that touches a tile you own, joined into as few
+-- straight lines as draw it. `isOwned(col, row)` says whether land tile
+-- (col, row) is yours (1-based, as LandGrid counts them); the plot is
+-- `tileCols` x `tileRows` tiles of `cellsPerTile` x `cellsPerTile` cells.
+function BuildView.gridLines(
+	isOwned: (col: number, row: number) -> boolean,
+	tileCols: number,
+	tileRows: number,
+	cellsPerTile: number
+): { Line }
+	local lines: { Line } = {}
+	local function owned(col: number, row: number): boolean
+		return col >= 1 and col <= tileCols and row >= 1 and row <= tileRows and isOwned(col, row)
+	end
+	-- Lines along z, one at each cell edge x = k: drawn beside a tile you own,
+	-- on either side of the line.
+	for k = 0, tileCols * cellsPerTile do
+		local left, right = (k - 1) // cellsPerTile + 1, k // cellsPerTile + 1
+		local drawn: { boolean } = {}
+		for row = 1, tileRows do
+			table.insert(drawn, owned(left, row) or owned(right, row))
+		end
+		for _, piece in runs(drawn, cellsPerTile) do
+			table.insert(lines, { x0 = k, z0 = piece[1], x1 = k, z1 = piece[2] })
+		end
+	end
+	-- Lines along x, one at each cell edge z = k.
+	for k = 0, tileRows * cellsPerTile do
+		local above, below = (k - 1) // cellsPerTile + 1, k // cellsPerTile + 1
+		local drawn: { boolean } = {}
+		for col = 1, tileCols do
+			table.insert(drawn, owned(col, above) or owned(col, below))
+		end
+		for _, piece in runs(drawn, cellsPerTile) do
+			table.insert(lines, { x0 = piece[1], z0 = k, x1 = piece[2], z1 = k })
+		end
+	end
+	return lines
+end
+
 return table.freeze(BuildView)
