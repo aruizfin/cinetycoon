@@ -10,6 +10,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ## [Unreleased]
 
 ### Changed
+- D-011 decided: original creatures only (Steal an Egg added to the list). Legendary examples redesigned as a pelican and a giraffe so neither looks like a famous brainrot character. Creature Guestbook proposed for [Release] (D-013).
 - Common guests are Roblox-avatar people with random outfits; only Rare to Legendary guests are creatures (D-012). MVP estimate trimmed to about 85 to 140 team hours.
 - Game Vision v0.3: creature guests get rarity tiers (Common to Legendary, higher pay more), original creatures only (D-010, D-011).
 - Studio process: Claude writes the code, the team tests, builds and makes art; MVP estimate now based on human hours (about 90 to 145).

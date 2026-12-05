@@ -61,7 +61,7 @@ Make a "lighting preset" Model once and reuse it, so every room matches.
 - Root bone at 0, 0, 0; bones with scale 1 and rotation 0, transforms frozen.
 - Max **4 bone influences per vertex** (Roblox limit). Normalize weights.
 - Suggested skeleton: Root > Hips > Spine > Head; Hips > LeftLeg, RightLeg;
-  Spine > LeftArm, RightArm; optional Tail, Ears. Short, stubby limbs hide
+  Spine > LeftArm, RightArm; optional Neck, Tail, Ears (every species walks upright, cartoon style). Short, stubby limbs hide
   animation flaws.
 
 ### 4. Export FBX (Roblox's recommended settings)
@@ -72,7 +72,7 @@ File > Export > FBX:
 - Transform > Apply Scalings: **FBX Units Scale**
 - Armature: **untick "Add Leaf Bones"**
 - Bake Animation: **off** for models; **on** only when exporting an animation
-- Export selected objects only; name the file `Creature_Alligatore_v01.fbx`
+- Export selected objects only; name the file `Creature_Pellicano_v01.fbx`
 
 ### 5. Import into Studio
 
@@ -105,7 +105,7 @@ animation **to the group**, otherwise it will not play in the group's game.
 
 ### 7. Versioning art
 
-- `.blend` source files live in the shared drive: `Art/Creatures/Alligatore/Alligatore_v03.blend`.
+- `.blend` source files live in the shared drive: `Art/Creatures/Pellicano/Pellicano_v03.blend`.
   Never overwrite: save a new `_v04`.
 - In Studio, the place history (File > Version History) records map and model
   changes. Write a line in CHANGELOG.md when a new model goes in.
@@ -117,6 +117,6 @@ are in GAME_VISION.md section 6.
 
 | Species | Tier | Look | Favourite genre | Favourite snack | Quirk | Tag |
 | --- | --- | --- | --- | --- | --- | --- |
-| Ciak Ciak Alligatore (example) | Legendary | Alligator with clapperboard jaws | Action | Nachos | "CIAK!" on every step startles nearby guests | [MVP] |
+| Ciak Ciak Pellicano (example) | Legendary | Pelican whose beak is a clapperboard | Action | Nachos | Snaps "CIAK!" and scoops up dropped snacks, startling nearby guests | [MVP] |
 | | Rare | | | | | [Release] |
 | | Epic | | | | | [Release] |

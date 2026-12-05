@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.4 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.5 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -67,7 +67,8 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 | Visiting other cinemas, likes, featured board | [Release] | |
 | Offline earnings | [Release] | |
 | Weekly update rhythm and short-form video | [Release] | |
-| Premiere nights, Creature Guestbook collection | [Post-release] | |
+| Creature Guestbook: collect every species you have served, reward per tier | [Release] | PROPOSED (D-013) |
+| Premiere nights | [Post-release] | |
 | Skill trees, film licensing, premium formats | [Post-release] | |
 | Co-op ownership, roleplay as staff | [Post-release] | |
 | Franchises | [Post-release] | |
@@ -81,7 +82,7 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 - Paid access or a paid beta. We launch free.
 - Pay-to-win: no paid luck, no subscription staff at launch.
 - Realistic humans. Commons are Roblox-style avatars; special guests are stylized creatures.
-- Existing meme or game characters (Italian brainrot, Steal a Brainrot, etc.). Original creatures only (D-011).
+- Existing meme or game characters (Italian brainrot, Steal a Brainrot, Steal an Egg, etc.). Original creatures only (D-011).
 - Selling rarity luck for Robux at launch.
 - A custom physics or vehicle system, combat, or PvP.
 
@@ -111,8 +112,10 @@ Rules that keep it healthy:
   Selling luck edges toward pay-to-win (see section 8).
 - Rare guests are more demanding (shorter patience, want a better seat or
   snack), so serving them well is a skill, not just luck.
-- [Post-release]: a "Creature Guestbook" collection of every species you have
-  served, with a reward per tier. Collecting without gambling.
+- [Release] (PROPOSED, D-013): a "Creature Guestbook" collection of every
+  species you have served, with a reward per tier. It gives rare guests a goal
+  beyond cash; completing a collection is the reward loop that keeps creature
+  games sticky, and it involves no gambling.
 
 ### Common guests: Roblox-avatar people (D-012)
 
@@ -126,16 +129,18 @@ Rules that keep it healthy:
   accessories per guest, and test 40 guests on a phone.
 - Staff ([MVP]) reuse the same system with fixed uniforms.
 
-### Original creatures only (D-011)
+### Original creatures only (D-011, DECIDED 2026-12-05)
 
 **We do NOT use existing Italian brainrot characters** (Tralalero Tralala,
 Tung Tung Tung Sahur, Bombardiro Crocodilo and the rest) **or any creature from
-Steal a Brainrot, Grow a Garden or other games.** Some brainrot names have had
+Steal a Brainrot, Steal an Egg, Grow a Garden or other games.** Some brainrot names have had
 trademark filings and ownership disputes, and other games' creature models
 and art belong to their studios. Roblox removes games on copyright and
 trademark complaints, which could take ours down after launch. We take the
 *spirit* (absurd object-animal mashups, sing-song pseudo-Italian names, loud
-sounds) and make our own, themed on cinema.
+sounds) and make our own, themed on cinema. Research: section "Legendary
+creature guests: research check" in the
+[research report](https://claude.ai/artifact/EQ671sUACTDCt2CCkXsHK2).
 
 Starter roster (original, cinema-themed; the team renames freely). Commons are
 people, so the roster starts at Rare:
@@ -146,11 +151,14 @@ people, so the roster starts at Rare:
 | Rare | Nachosauro | Small dinosaur made of nacho chips |
 | Epic | Bobina Ragnatela | Film-reel spider that spins film strips |
 | Epic | Gufo Proiettore | Owl with a projector for eyes, beams on the walls |
-| Legendary | Ciak Ciak Alligatore | Alligator whose jaws are a clapperboard; "CIAK!" on every step |
-| Legendary | Il Grande Popcornasso | Popcorn-bucket kraken; tentacles grab snacks from everyone |
+| Legendary | Ciak Ciak Pellicano | Pelican whose beak is a clapperboard; snaps "CIAK!" and scoops up dropped snacks |
+| Legendary | Il Grande Popcornasso | Giraffe with a popcorn-bucket body; its long neck blocks the screen for the row behind |
 
 Before adding any creature, search its name and look on Roblox and TikTok. If
-it already exists, rename or redesign it.
+it already exists, rename or redesign it. Check the idea, not just the name:
+don't pair an animal with the gimmick a famous character already uses
+(crocodile + machine, octopus + food, shark + sneakers). That is why the
+Legendaries are a pelican and a giraffe.
 
 ### Art rule that keeps this affordable
 
