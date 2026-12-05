@@ -1,5 +1,11 @@
 # Building a cinema plot
 
+> **Heads-up (D-016):** players will build their own cinemas. Do not build
+> cinema interiors by hand yet. The next Pull Requests turn the counters and
+> seats into items players place, and this guide will then cover only the
+> land: the plot base, its land tiles, the entrance and the exit. Until then
+> the contract below matches the code that runs today.
+
 Every player who joins a server owns one cinema plot, like the restaurants in
 Restaurant Tycoon. Until you build real plots, the code builds 6 grey
 placeholder plots (`Greybox`) so the game is always playable.

@@ -18,6 +18,8 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guide for builders: docs/04-BUILDING-A-PLOT.md.
 
 ### Changed
+- Game Vision v0.7: you build your own cinema (counters, seats, screens, walls, decor) on a plot you expand by buying land, like Restaurant Tycoon 3 (D-016). MVP build scope proposed (D-017). MVP estimate now about 100 to 155 team hours.
+- Service animations and effects for every sale are now part of the MVP (D-018).
 - Snack orders now expire after 30 seconds (the guest gives up on the snack and goes to their seat).
 - D-011 decided: original creatures only (Steal an Egg added to the list). Legendary examples redesigned as a pelican and a giraffe so neither looks like a famous brainrot character. Creature Guestbook proposed for [Release] (D-013).
 - Common guests are Roblox-avatar people with random outfits; only Rare to Legendary guests are creatures (D-012). MVP estimate trimmed to about 85 to 140 team hours.
