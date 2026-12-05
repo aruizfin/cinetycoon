@@ -53,6 +53,13 @@ No errors in Output from the game (one line from my own probe script).
    building, or hold the character still (save and zero its WalkSpeed and
    jump, then restore them).
 
+   *Follow-up: fixed in the commit after this log: both. While building,
+   the movement keys (WASD, the arrows, Space, a gamepad's left stick and
+   A) are sunk with ContextActionService at high priority, and the
+   Humanoid's WalkSpeed, JumpPower and JumpHeight are 0, put back as they
+   were when you leave (also after a respawn while building). Re-check R1
+   below.*
+
 Notes, not bugs:
 
 - With the chat open the rail's buttons are 44 px (the smallest tap size)
@@ -74,3 +81,9 @@ the character held still and the catalog slice: about 7.
 Andres's save: the cashier at level 1 (snack worker and cleaner not hired),
 $7,757 (set back to what it was), layout unchanged (the test seat was sold).
 DEV place saved as version 33, not published.
+
+## Re-checks after the fix
+
+| Check | How | Expect | Result |
+| --- | --- | --- | --- |
+| R1 | Stand on your plot, note where your character is, press B, then hold W, A, S, D, each arrow key and Space for a second each; press DONE | The view pans with WASD and the arrows; the character does not move or jump (same position within 0.1 stud); after DONE the camera flies back to behind the character, and WASD and Space walk and jump at the usual speed | |

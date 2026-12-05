@@ -3,9 +3,11 @@
 -- BuildController calls enter() when build mode opens and leave() when it
 -- closes. While it is on:
 --   * the camera flies (0.4 s) to look down at your plot at 55 degrees and
---     stays over it; your character stands still, Roblox's thumbstick and
---     jump button hide, and so do the proximity prompts (E turns the camera
---     here, and must not sell a ticket or buy land by the way);
+--     stays over it; your character stands still (the movement keys are
+--     sunk and it can't walk or jump, whatever control script the place
+--     runs), Roblox's thumbstick and jump button hide, and so do the
+--     proximity prompts (E turns the camera here, and must not sell a
+--     ticket or buy land by the way);
 --   * pan: WASD or the arrow keys, a right-drag, or one finger dragged on
 --     the floor (the floor follows the finger);
 --   * zoom: the mouse wheel, I / O, or a pinch, from 30 to 140 studs;
@@ -13,11 +15,12 @@
 --   * a right click that does not drag calls the onRightClick listeners
 --     (BuildController: cancel, or go back one step).
 -- leave() flies back (0.3 s) and gives back the camera, the controls, the
--- touch buttons and the prompts as they were.
+-- character's walk and jump, the touch buttons and the prompts as they were.
 --
 -- The view maths are in Shared/Logic/BuildView (tested). This module only
 -- reads input and moves the camera: it never changes the game.
 
+local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -42,6 +45,23 @@ local CLICK_SECONDS = 0.6 -- a longer right press is not a click
 -- the focus sits above the middle of the screen, in the middle of what the
 -- catalog at the bottom leaves visible.
 local LOOK_AHEAD = 0.2
+-- While building these are sunk, so no control script moves the character
+-- with them (the camera reads WASD and the arrows with IsKeyDown, which
+-- sinking does not change).
+local HOLD_ACTION = "BuildCameraHoldStill"
+local HOLD_INPUTS: { Enum.KeyCode } = {
+	Enum.KeyCode.W,
+	Enum.KeyCode.A,
+	Enum.KeyCode.S,
+	Enum.KeyCode.D,
+	Enum.KeyCode.Up,
+	Enum.KeyCode.Down,
+	Enum.KeyCode.Left,
+	Enum.KeyCode.Right,
+	Enum.KeyCode.Space,
+	Enum.KeyCode.Thumbstick1,
+	Enum.KeyCode.ButtonA,
+}
 
 type State = "Off" | "On" | "Leaving"
 
@@ -52,12 +72,21 @@ type Drag = {
 	dragging: boolean,
 }
 
+-- A character held still: what its Humanoid could do before.
+type Held = {
+	humanoid: Humanoid,
+	walkSpeed: number,
+	jumpPower: number,
+	jumpHeight: number,
+}
+
 type Saved = {
 	cameraType: Enum.CameraType,
 	cframe: CFrame,
 	touchControls: boolean,
 	prompts: boolean,
 	controls: any, -- the PlayerModule's controls, if they were turned off
+	held: Held?, -- the character's Humanoid, held still
 }
 
 local player = Players.LocalPlayer
@@ -115,6 +144,57 @@ local function setControls(controls: any, enabled: boolean)
 	end)
 end
 
+-- Turning the PlayerModule's controls off is not enough: a place can run
+-- its own (the build camera test's Studio had no PlayerModule where
+-- getControls looks, and WASD walked the character off). So the movement
+-- keys are sunk and the Humanoid can't walk or jump; release() undoes both.
+local function sinkMovement(on: boolean)
+	if on then
+		ContextActionService:BindActionAtPriority(HOLD_ACTION, function()
+			return Enum.ContextActionResult.Sink
+		end, false, Enum.ContextActionPriority.High.Value, table.unpack(HOLD_INPUTS))
+	else
+		ContextActionService:UnbindAction(HOLD_ACTION)
+	end
+end
+
+local function holdHumanoid(humanoid: Humanoid): Held
+	local held: Held = {
+		humanoid = humanoid,
+		walkSpeed = humanoid.WalkSpeed,
+		jumpPower = humanoid.JumpPower,
+		jumpHeight = humanoid.JumpHeight,
+	}
+	humanoid.WalkSpeed = 0
+	humanoid.JumpPower = 0
+	humanoid.JumpHeight = 0
+	humanoid:Move(Vector3.zero)
+	return held
+end
+
+local function holdCharacter(): Held?
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	return if humanoid then holdHumanoid(humanoid) else nil
+end
+
+-- Gives back what holdHumanoid took, unless something changed it since.
+local function release(held: Held?)
+	if held == nil then
+		return
+	end
+	local humanoid = held.humanoid
+	if humanoid.WalkSpeed == 0 then
+		humanoid.WalkSpeed = held.walkSpeed
+	end
+	if humanoid.JumpPower == 0 then
+		humanoid.JumpPower = held.jumpPower
+	end
+	if humanoid.JumpHeight == 0 then
+		humanoid.JumpHeight = held.jumpHeight
+	end
+end
+
 -- THE VIEW ---------------------------------------------------------------------
 
 local function ease(t: number): number
@@ -158,6 +238,8 @@ local function finish()
 		GuiService.TouchControlsEnabled = was.touchControls
 		setPrompts(was.prompts)
 		setControls(was.controls, true)
+		sinkMovement(false)
+		release(was.held)
 	end
 end
 
@@ -371,8 +453,10 @@ function BuildCamera.enter(part: BasePart, x: number, z: number, distance: numbe
 			touchControls = GuiService.TouchControlsEnabled,
 			prompts = ProximityPromptService.Enabled,
 			controls = controls,
+			held = holdCharacter(),
 		}
 		setControls(controls, false)
+		sinkMovement(true)
 		GuiService.TouchControlsEnabled = false
 		setPrompts(false)
 		RunService:BindToRenderStep(RENDER_NAME, Enum.RenderPriority.Camera.Value + 1, step)
@@ -430,11 +514,17 @@ function BuildCamera.start()
 	UserInputService.InputBegan:Connect(onInputBegan)
 	UserInputService.InputChanged:Connect(onInputChanged)
 	UserInputService.InputEnded:Connect(onInputEnded)
-	-- A respawn while building can turn the controls back on.
-	player.CharacterAdded:Connect(function()
+	-- A respawn while building: the PlayerModule can turn its controls back
+	-- on, and the new Humanoid can walk.
+	player.CharacterAdded:Connect(function(character: Model)
 		local was = saved
-		if state == "On" and was then
-			task.defer(setControls, was.controls, false)
+		if state == "Off" or was == nil then
+			return
+		end
+		task.defer(setControls, was.controls, false)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") and saved == was then
+			was.held = holdHumanoid(humanoid)
 		end
 	end)
 end
