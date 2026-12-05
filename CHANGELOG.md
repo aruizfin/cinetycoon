@@ -10,6 +10,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ## [Unreleased]
 
 ### Changed
+- Game Vision v0.3: creature guests get rarity tiers (Common to Legendary, higher pay more), original creatures only (D-010, D-011).
 - Studio process: Claude writes the code, the team tests, builds and makes art; MVP estimate now based on human hours (about 90 to 145).
 - Studio process rewritten for 2 generalists: task ownership, one code seat at a time, review by the other person (D-009).
 - Game Vision v0.2: creatures are the guests ("cinema for monsters"), decision D-007.

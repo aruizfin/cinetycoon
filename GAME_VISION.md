@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.2 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.3 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -9,14 +9,15 @@ Research behind this draft: [Cinema Tycoon: Lessons from Restaurant Tycoon](http
 
 ## 1. Pitch
 
-**DECIDED (D-007):** Run a cinema for monsters. Cute, weird creatures queue for
-tickets, demand snacks, react loudly to the film, and leave a mess. You start
-behind the counter doing everything yourself, then hire staff and build your
-dream multiplex.
+**DECIDED (D-010):** Restaurant Tycoon, but a cinema. Sell tickets, serve
+snacks, clean the auditoriums, hire staff, build your dream multiplex. The
+twist: every guest is a silly creature, and now and then a **Rare, Epic or
+Legendary** creature walks in, absurd, loud, meme-style, and pays far more.
+Spotting a Legendary in your line is the moment players clip and share.
 
-Restaurant Tycoon taught us that the loop matters more than the theme. The
-creatures are the twist that makes our game look different in a thumbnail and
-gives us endless "new guest type" updates without new systems.
+Restaurant Tycoon taught us that the loop matters more than the theme. We copy
+its structure, not its content. The rarity twist adds a lottery thrill to every
+showtime without adding a new loop.
 
 ## 2. Design pillars
 
@@ -51,7 +52,8 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 | Snack bar: popcorn by hand | [MVP] | In code (greybox) |
 | Upgrades bought with cash | [MVP] | In code |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
-| Creature guest NPCs (1 to 2 species, shared rig) | [MVP] | DECIDED (D-007), not started |
+| Creature guest NPCs: 1 Common + 1 Legendary species, shared rig | [MVP] | DECIDED (D-010), not started |
+| Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | DECIDED (D-010), not started |
 | 1 auditorium with a showtime timer, 1 more unlockable | [MVP] | Not started |
 | Cleaning trash between showings | [MVP] | Not started |
 | Grid building: seats and decor, saved | [MVP] | Not started |
@@ -60,11 +62,11 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |
 | Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one |
 | Star rating and cinema level unlocks | [Release] | |
-| More creature species with preferences | [Release] | |
+| Rare and Epic tiers, more species with preferences | [Release] | |
 | Visiting other cinemas, likes, featured board | [Release] | |
 | Offline earnings | [Release] | |
 | Weekly update rhythm and short-form video | [Release] | |
-| Premiere nights, celebrity creatures | [Post-release] | |
+| Premiere nights, Creature Guestbook collection | [Post-release] | |
 | Skill trees, film licensing, premium formats | [Post-release] | |
 | Co-op ownership, roleplay as staff | [Post-release] | |
 | Franchises | [Post-release] | |
@@ -78,28 +80,73 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 - Paid access or a paid beta. We launch free.
 - Pay-to-win: no paid luck, no subscription staff at launch.
 - Realistic humans. Our guests are stylized creatures.
+- Existing meme or game characters (Italian brainrot, Steal a Brainrot, etc.). Original creatures only (D-011).
+- Selling rarity luck for Robux at launch.
 - A custom physics or vehicle system, combat, or PvP.
 
-## 6. Creatures
+## 6. Creature guests and rarity
 
-**DECIDED (D-007, 2026-12-05):** creatures are the **guests**.
+**DECIDED (D-010, 2026-12-05, replaces D-007):** every guest is a creature.
+Most are **Common** (simple, cheap to make, the crowd). A few are rare,
+meme-style creatures that pay more. Same loop, bigger payout, bigger moment.
 
-| Where creatures could go | Fit with the core loop | Cost | Recommendation |
-| --- | --- | --- | --- |
-| **Guests** (each species = a customer type) | Direct: they are who you serve. Species = variety without new systems | 1 shared rig, 1 to 2 species for MVP | **[MVP]** |
-| Staff (creature workers you hire) | Good, but staff need more animations (carry, sweep, serve) | High | [Release], reuse the guest rig |
-| Mascot / player avatar costume | Cosmetic only | Low | [Post-release] or a gamepass |
-| Collectible creatures (gacha) | Pulls focus from the cinema; pay-to-win risk | High | Not planned |
+| Tier | Share of guests | Pays (x ticket + snack) | On arrival | Tag |
+| --- | --- | --- | --- | --- |
+| Common | about 85% | x1 | Nothing special | [MVP] |
+| Rare | about 11% | x2 | Coloured nametag | [Release] |
+| Epic | about 3.5% | x5 | Nametag + sparkle | [Release] |
+| Legendary | about 0.5% (roughly 1 per 10 minutes of play) | x15 | Spotlight, fanfare, server-wide chat message | [MVP] (1 species) |
 
-How species add depth later, with no new loop: each species has a favourite
-genre, a favourite snack, a patience level and a quirk (slime species leaves
-extra mess, shy species needs quiet seats, big species takes two seats).
-That is [Release] content.
+MVP ships two tiers: Common and one Legendary, which proves the system works
+and gives the first shareable moment. Rare and Epic come at [Release] as new
+species. Numbers live in `Config.luau` and will be tuned in playtests.
 
-**Art rule that keeps this affordable:** every species uses **one shared
-skeleton** (same bone names and proportions within a range), so one set of
-animations (walk, idle, sit, eat, cheer, angry) works for all of them. A new
-species is a new mesh and texture, not new animation work.
+Rules that keep it healthy:
+
+- **The server rolls rarity**, never the client. Odds can be raised by in-game
+  upgrades (for example a "Red Carpet" lobby upgrade), never by Robux at launch.
+  Selling luck edges toward pay-to-win (see section 8).
+- Rare guests are more demanding (shorter patience, want a better seat or
+  snack), so serving them well is a skill, not just luck.
+- [Post-release]: a "Creature Guestbook" collection of every species you have
+  served, with a reward per tier. Collecting without gambling.
+
+### Original creatures only (D-011)
+
+**We do NOT use existing Italian brainrot characters** (Tralalero Tralala,
+Tung Tung Tung Sahur, Bombardiro Crocodilo and the rest) **or any creature from
+Steal a Brainrot, Grow a Garden or other games.** Some brainrot names have had
+trademark filings and ownership disputes, and other games' creature models
+and art belong to their studios. Roblox removes games on copyright and
+trademark complaints, which could take ours down after launch. We take the
+*spirit* (absurd object-animal mashups, sing-song pseudo-Italian names, loud
+sounds) and make our own, themed on cinema.
+
+Starter roster (original, cinema-themed; the team renames freely):
+
+| Tier | Name | What it is |
+| --- | --- | --- |
+| Common | Blobby | Round jelly slime in three colours |
+| Common | Tickettino | A walking ticket stub with tiny legs |
+| Rare | Sodalino Fizzarello | Frog living in a giant soda cup, burps bubbles |
+| Rare | Nachosauro | Small dinosaur made of nacho chips |
+| Epic | Bobina Ragnatela | Film-reel spider that spins film strips |
+| Epic | Gufo Proiettore | Owl with a projector for eyes, beams on the walls |
+| Legendary | Ciak Ciak Alligatore | Alligator whose jaws are a clapperboard; "CIAK!" on every step |
+| Legendary | Il Grande Popcornasso | Popcorn-bucket kraken; tentacles grab snacks from everyone |
+
+Before adding any creature, search its name and look on Roblox and TikTok. If
+it already exists, rename or redesign it.
+
+### Art rule that keeps this affordable
+
+Every species uses **one shared skeleton**, so one set of animations (walk,
+idle, sit, eat, cheer, angry) works for all of them. A new species is a new
+mesh and texture, not new animation work. Commons can be simple; spend the art
+time on Legendaries, because they are the ones players film.
+
+Species depth comes later, with no new loop: each species has a favourite
+genre, a favourite snack, a patience level and a quirk. That is [Release] content.
 
 ## 7. Art direction ("cool graphics" that run on phones)
 
