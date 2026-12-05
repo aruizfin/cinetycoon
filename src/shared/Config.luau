@@ -29,12 +29,24 @@ export type GuestOutfits = {
 	clothingColors: { Color3 },
 }
 
+export type ServiceSounds = {
+	-- Sound asset IDs ("rbxassetid://123") picked by the team from the
+	-- Creator Store. Empty string = no sound yet (Decision D-018).
+	ticketSale: string,
+	snackServe: string,
+	legendary: string,
+}
+
 export type Config = {
 	-- Economy
 	TICKET_BASE_PRICE: number,
 	TICKET_PRICE_PER_LEVEL: number,
 	SNACK_BASE_PRICE: number,
 	SNACK_PRICE_PER_LEVEL: number,
+
+	-- Service feel (D-018)
+	SNACK_HOLD_SECONDS: number, -- hold E this long to scoop popcorn; 0 = tap
+	ServiceSounds: ServiceSounds,
 
 	-- Guests
 	GUEST_ARRIVAL_SECONDS: number,
@@ -119,11 +131,20 @@ local GuestOutfits: GuestOutfits = {
 	},
 }
 
+local ServiceSounds: ServiceSounds = {
+	ticketSale = "",
+	snackServe = "",
+	legendary = "",
+}
+
 local Config: Config = {
 	TICKET_BASE_PRICE = 5,
 	TICKET_PRICE_PER_LEVEL = 2,
 	SNACK_BASE_PRICE = 3,
 	SNACK_PRICE_PER_LEVEL = 1,
+
+	SNACK_HOLD_SECONDS = 0.5,
+	ServiceSounds = ServiceSounds,
 
 	GUEST_ARRIVAL_SECONDS = 4,
 	GUEST_QUEUE_BASE_MAX = 5,
@@ -159,4 +180,5 @@ table.freeze(GuestOutfits.hair)
 table.freeze(GuestOutfits.skinTones)
 table.freeze(GuestOutfits.clothingColors)
 table.freeze(GuestOutfits)
+table.freeze(ServiceSounds)
 return table.freeze(Config)

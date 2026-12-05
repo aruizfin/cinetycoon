@@ -9,6 +9,8 @@
 -- we still check the plot owner, distance and cooldown.
 --
 -- The NPCs you see are drawn by GuestNpcs from the state kept here.
+-- After every confirmed sale we tell all clients ("ServiceFx" remote) so they
+-- can play the effects (Decision D-018), and tell server listeners (onSale).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -37,12 +39,22 @@ local TICK_SECONDS = 0.5
 
 export type Guest = GuestQueue.Guest
 
+export type Sale = {
+	kind: "ticket" | "snack",
+	guest: Guest,
+	amount: number, -- cash paid, after the rarity multiplier
+	multiplier: number,
+	counter: BasePart,
+}
+
 local BoxOffice = {}
 
 local queues: { [Player]: GuestQueue.State } = {}
 local limiter = RateLimiter.new(Config.INTERACT_COOLDOWN_SECONDS)
 local random = Random.new()
 local changedCallbacks: { (Player) -> () } = {}
+local saleCallbacks: { (Player, Sale) -> () } = {}
+local gaveUpCallbacks: { (Player, { Guest }) -> () } = {}
 
 local function rollRarity(): string
 	return Rarity.roll(Config.RarityTiers, function()
@@ -103,6 +115,7 @@ local function canInteract(player: Player, part: BasePart): GuestQueue.State?
 	return queues[player]
 end
 
+-- Pays for a sale and returns (amount paid, rarity multiplier).
 local function pay(
 	player: Player,
 	guest: Guest,
@@ -110,12 +123,31 @@ local function pay(
 	pricePerLevel: number,
 	upgradeId: string,
 	reason: string
-)
+): (number, number)
 	local price = Economy.salePrice(Upgrades.level(player, upgradeId), {
 		basePrice = basePrice,
 		pricePerLevel = pricePerLevel,
 	})
-	Cash.add(player, price * Rarity.multiplier(Config.RarityTiers, guest.rarity), reason)
+	local multiplier = Rarity.multiplier(Config.RarityTiers, guest.rarity)
+	local amount = price * multiplier
+	Cash.add(player, amount, reason)
+	return amount, multiplier
+end
+
+-- Runs after the money moved: effects for everyone, then server listeners.
+local function announceSale(player: Player, sale: Sale)
+	Remotes.get("ServiceFx"):FireAllClients({
+		kind = sale.kind,
+		counter = sale.counter,
+		amount = sale.amount,
+		multiplier = sale.multiplier,
+		rarity = sale.guest.rarity,
+		guestId = sale.guest.id,
+		actorUserId = player.UserId,
+	})
+	for _, callback in saleCallbacks do
+		task.spawn(callback, player, sale)
+	end
 end
 
 local function onSellTicket(player: Player, part: BasePart)
@@ -127,11 +159,16 @@ local function onSellTicket(player: Player, part: BasePart)
 	if guest == nil then
 		return
 	end
-	pay(player, guest, Config.TICKET_BASE_PRICE, Config.TICKET_PRICE_PER_LEVEL, "TicketBooth", "ticket")
+	local amount, multiplier =
+		pay(player, guest, Config.TICKET_BASE_PRICE, Config.TICKET_PRICE_PER_LEVEL, "TicketBooth", "ticket")
 	local profile = PlayerData.get(player)
 	if profile then
 		profile.stats.ticketsSold += 1
 	end
+	announceSale(
+		player,
+		{ kind = "ticket", guest = guest, amount = amount, multiplier = multiplier, counter = part }
+	)
 	changed(player)
 end
 
@@ -144,11 +181,16 @@ local function onServeSnack(player: Player, part: BasePart)
 	if guest == nil then
 		return
 	end
-	pay(player, guest, Config.SNACK_BASE_PRICE, Config.SNACK_PRICE_PER_LEVEL, "PopcornMachine", "snack")
+	local amount, multiplier =
+		pay(player, guest, Config.SNACK_BASE_PRICE, Config.SNACK_PRICE_PER_LEVEL, "PopcornMachine", "snack")
 	local profile = PlayerData.get(player)
 	if profile then
 		profile.stats.snacksSold += 1
 	end
+	announceSale(
+		player,
+		{ kind = "snack", guest = guest, amount = amount, multiplier = multiplier, counter = part }
+	)
 	changed(player)
 end
 
@@ -163,11 +205,13 @@ local function setupCounter(instance: Instance, actionText: string, handler: (Pl
 	if old then
 		old:Destroy()
 	end
+	local isTicket = CollectionService:HasTag(part, TICKET_TAG)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = PROMPT_NAME
 	prompt.ActionText = actionText
-	prompt.ObjectText = if CollectionService:HasTag(part, TICKET_TAG) then "Ticket Booth" else "Snack Bar"
-	prompt.HoldDuration = 0
+	prompt.ObjectText = if isTicket then "Ticket Booth" else "Snack Bar"
+	-- Popcorn is a short hold so scooping feels like work (D-018); tickets are a tap.
+	prompt.HoldDuration = if isTicket then 0 else Config.SNACK_HOLD_SECONDS
 	prompt.MaxActivationDistance = Config.INTERACT_MAX_DISTANCE - 2
 	prompt.RequiresLineOfSight = false
 	prompt.Triggered:Connect(function(player)
@@ -195,6 +239,16 @@ end
 -- Runs `callback(player)` after any change to that player's guests.
 function BoxOffice.onChanged(callback: (Player) -> ())
 	table.insert(changedCallbacks, callback)
+end
+
+-- Runs `callback(player, sale)` after every paid ticket or snack.
+function BoxOffice.onSale(callback: (Player, Sale) -> ())
+	table.insert(saleCallbacks, callback)
+end
+
+-- Runs `callback(player, guests)` when guests give up waiting for a snack.
+function BoxOffice.onGaveUp(callback: (Player, { Guest }) -> ())
+	table.insert(gaveUpCallbacks, callback)
 end
 
 -- For the /guests and /legendary dev commands.
@@ -244,6 +298,11 @@ function BoxOffice.start()
 				snackPatience = Config.SNACK_PATIENCE_SECONDS,
 				rollRarity = rollRarity,
 			})
+			if #result.gaveUp > 0 then
+				for _, callback in gaveUpCallbacks do
+					task.spawn(callback, player, result.gaveUp)
+				end
+			end
 			if #result.arrived > 0 or #result.gaveUp > 0 then
 				announceArrivals(player, result.arrived)
 				changed(player)

@@ -10,6 +10,8 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ## [Unreleased]
 
 ### Added
+- Every sale now feels like a sale (D-018): your character hands over the ticket and it flies to the guest; popcorn pops out of the machine while you hold E and a bucket slides to the guest, who carries it to their seat; "+$5" floats up; a Legendary sale bursts gold coins and the guest cheers.
+- Guests who give up on their snack show a grumpy face.
 - Each player gets their own cinema plot on a 6-player server, with their name on the sign (6 greybox plots until the real map exists).
 - Guests are now people: Roblox avatars in random outfits walk into the ticket line, then the snack line, sit and watch the film, and leave.
 - Guest rarity: the server rolls Common or Legendary for each guest. Legendary guests pay x15, glow gold, and are announced to the whole server.
@@ -18,6 +20,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guide for builders: docs/04-BUILDING-A-PLOT.md.
 
 ### Changed
+- Serving popcorn is now a short hold (half a second) instead of a tap.
 - Game Vision v0.7: you build your own cinema (counters, seats, screens, walls, decor) on a plot you expand by buying land, like Restaurant Tycoon 3 (D-016). MVP build scope proposed (D-017). MVP estimate now about 100 to 155 team hours.
 - Service animations and effects for every sale are now part of the MVP (D-018).
 - Snack orders now expire after 30 seconds (the guest gives up on the snack and goes to their seat).

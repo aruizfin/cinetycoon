@@ -10,6 +10,9 @@
 --
 -- Lifecycle: entrance -> ticket line -> snack line -> seat (watch the film)
 -- -> exit. Positions come from the plot's markers (docs/04-BUILDING-A-PLOT.md).
+--
+-- Service feel (D-018): a served guest waves (a Legendary cheers) and carries
+-- a popcorn bucket to their seat; a guest who gives up looks grumpy.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -41,6 +44,14 @@ local ANIMATION_IDS = {
 	sit = "rbxassetid://2506281703",
 }
 
+-- Roblox's built-in R15 emotes. [Release]: our own animations (D-018).
+type Emote = "wave" | "cheer"
+local EMOTE_IDS: { [Emote]: string } = {
+	wave = "rbxassetid://507770239",
+	cheer = "rbxassetid://507770677",
+}
+local GRUMPY_SECONDS = 3
+
 local RARITY_COLORS: { [string]: Color3 } = {
 	Rare = Color3.fromRGB(80, 160, 255),
 	Epic = Color3.fromRGB(180, 90, 255),
@@ -58,9 +69,11 @@ type Npc = {
 	target: Vector3?,
 	seatIndex: number?,
 	token: number, -- bumped on every new order, so stale walks stop
+	animator: Animator,
 	idleTrack: AnimationTrack?,
 	walkTrack: AnimationTrack?,
 	sitTrack: AnimationTrack?,
+	emoteTracks: { [Emote]: AnimationTrack },
 }
 
 type PlotNpcs = {
@@ -180,7 +193,12 @@ local function createModel(guestId: number, rarity: string): Model?
 	return model
 end
 
-local function loadTrack(animator: Animator, id: string, priority: Enum.AnimationPriority): AnimationTrack?
+local function loadTrack(
+	animator: Animator,
+	id: string,
+	priority: Enum.AnimationPriority,
+	looped: boolean
+): AnimationTrack?
 	local animation = Instance.new("Animation")
 	animation.AnimationId = id
 	local ok, track = pcall(function()
@@ -191,7 +209,7 @@ local function loadTrack(animator: Animator, id: string, priority: Enum.Animatio
 		return nil
 	end
 	track.Priority = priority
-	track.Looped = true
+	track.Looped = looped
 	return track
 end
 
@@ -447,9 +465,26 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 			target = nil,
 			seatIndex = nil,
 			token = 0,
-			idleTrack = loadTrack(animator :: Animator, ANIMATION_IDS.idle, Enum.AnimationPriority.Idle),
-			walkTrack = loadTrack(animator :: Animator, ANIMATION_IDS.walk, Enum.AnimationPriority.Movement),
-			sitTrack = loadTrack(animator :: Animator, ANIMATION_IDS.sit, Enum.AnimationPriority.Action),
+			animator = animator :: Animator,
+			idleTrack = loadTrack(
+				animator :: Animator,
+				ANIMATION_IDS.idle,
+				Enum.AnimationPriority.Idle,
+				true
+			),
+			walkTrack = loadTrack(
+				animator :: Animator,
+				ANIMATION_IDS.walk,
+				Enum.AnimationPriority.Movement,
+				true
+			),
+			sitTrack = loadTrack(
+				animator :: Animator,
+				ANIMATION_IDS.sit,
+				Enum.AnimationPriority.Action,
+				true
+			),
+			emoteTracks = {},
 		}
 		humanoid.Running:Connect(function(speed)
 			if npc.root.Anchored then
@@ -503,6 +538,121 @@ refresh = function(owner: Player)
 	for guestId, npc in entry.npcs do
 		if not present[guestId] and (npc.phase == "Line" or npc.phase == "Snack") then
 			goWatch(entry, npc)
+		end
+	end
+end
+
+-- SERVICE FEEL (D-018) -------------------------------------------------------
+
+local function emoteTrack(npc: Npc, which: Emote): AnimationTrack?
+	local existing: AnimationTrack? = npc.emoteTracks[which]
+	if existing then
+		return existing
+	end
+	local loaded = loadTrack(npc.animator, EMOTE_IDS[which], Enum.AnimationPriority.Action2, false)
+	if loaded then
+		npc.emoteTracks[which] = loaded
+	end
+	return loaded
+end
+
+local function playEmote(npc: Npc, which: Emote)
+	local track = emoteTrack(npc, which)
+	if track then
+		track:Play(0.1)
+	end
+end
+
+local function setCosmeticFlags(part: BasePart)
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.CollisionGroup = GUEST_GROUP
+end
+
+-- A red bucket topped with popcorn, held in the right hand until the guest leaves.
+local function attachPopcorn(npc: Npc)
+	if npc.model:FindFirstChild("PopcornBucket") then
+		return
+	end
+	local hand = npc.model:FindFirstChild("RightHand")
+	local holder = if hand and hand:IsA("BasePart") then hand else npc.root
+	local scale = npc.model:GetScale()
+
+	local bucket = Instance.new("Part")
+	bucket.Name = "PopcornBucket"
+	bucket.Size = Vector3.new(0.8, 1, 0.8) * scale
+	bucket.Color = Color3.fromRGB(200, 30, 40)
+	bucket.Material = Enum.Material.SmoothPlastic
+	setCosmeticFlags(bucket)
+	bucket.CFrame = holder.CFrame * CFrame.new(0, -0.3 * scale, -0.45 * scale)
+
+	local popcorn = Instance.new("Part")
+	popcorn.Name = "Popcorn"
+	popcorn.Shape = Enum.PartType.Ball
+	popcorn.Size = Vector3.new(0.85, 0.85, 0.85) * scale
+	popcorn.Color = Color3.fromRGB(255, 236, 170)
+	popcorn.Material = Enum.Material.SmoothPlastic
+	setCosmeticFlags(popcorn)
+	popcorn.CFrame = bucket.CFrame * CFrame.new(0, 0.5 * scale, 0)
+	popcorn.Parent = bucket
+
+	local topWeld = Instance.new("WeldConstraint")
+	topWeld.Part0 = bucket
+	topWeld.Part1 = popcorn
+	topWeld.Parent = bucket
+	local handWeld = Instance.new("WeldConstraint")
+	handWeld.Part0 = holder
+	handWeld.Part1 = bucket
+	handWeld.Parent = bucket
+	bucket.Parent = npc.model
+end
+
+local function showGrumpy(npc: Npc)
+	local head = npc.model:FindFirstChild("Head")
+	if head == nil or not head:IsA("BasePart") then
+		return
+	end
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Grumpy"
+	billboard.Size = UDim2.fromOffset(56, 56)
+	billboard.StudsOffset = Vector3.new(0, 2.2, 0)
+	billboard.MaxDistance = 120
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Text = "😠"
+	label.Parent = billboard
+	billboard.Parent = head
+	task.delay(GRUMPY_SECONDS, function()
+		billboard:Destroy()
+	end)
+end
+
+local function onSale(owner: Player, sale: BoxOffice.Sale)
+	if sale.kind ~= "snack" then
+		return -- after a ticket the guest just walks to the snack line
+	end
+	local entry = byOwner[owner]
+	local npc = entry and entry.npcs[sale.guest.id]
+	if npc == nil then
+		return -- not drawn (cap reached) or still loading
+	end
+	attachPopcorn(npc)
+	playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
+end
+
+local function onGaveUp(owner: Player, guests: { GuestQueue.Guest })
+	local entry = byOwner[owner]
+	if entry == nil then
+		return
+	end
+	for _, guest in guests do
+		local npc = entry.npcs[guest.id]
+		if npc then
+			showGrumpy(npc)
 		end
 	end
 end
@@ -587,6 +737,8 @@ function GuestNpcs.start()
 		clear(owner)
 	end)
 	BoxOffice.onChanged(refresh)
+	BoxOffice.onSale(onSale)
+	BoxOffice.onGaveUp(onGaveUp)
 end
 
 return GuestNpcs
