@@ -17,9 +17,10 @@ local REMOTE_NAMES = {
 	"Announce", -- server -> clients (everyone, or one player): (text: string, kind: string?), kind = "info" (default), "success", "warning", "error", "rarity" (gold toast) or "legendary" (the banner); docs/05-UI.md section 9. The server never listens to it.
 	"ServiceFx", -- server -> all clients: a confirmed sale to animate (see BoxOffice). Never listened to.
 	-- Build mode (Build.luau; contract in docs/05-UI.md section 9):
-	"RequestPlace", -- client -> server: (requestId: number, itemId: string, x: number, z: number, rotation: number)
+	"RequestPlace", -- client -> server: (requestId: number, itemId: string, x: number, z: number, rotation: number, color: string?, finish: string?), the paint it comes in (D-030)
 	"RequestMove", -- client -> server: (requestId: number, placedId: number, x: number, z: number, rotation: number)
 	"RequestSell", -- client -> server: (requestId: number, placedId: number)
+	"RequestPaint", -- client -> server: (requestId: number, placedIds: { number }, color: string, finish: string), each "" (keep), "original" or an id (D-030, BuildPaint)
 	"BuildResult", -- server -> one client: (requestId: number, ok: boolean, reason: string?)
 	"RequestBuyLand", -- client -> server: (col: number, row: number), same rules as the FOR SALE signs
 	"CleanFx", -- server -> all clients: { position: Vector3, actorUserId: number (0 = the hired cleaner) }, a seat just cleaned (Cleaning). Never listened to.

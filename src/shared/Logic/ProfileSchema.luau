@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 3
+ProfileSchema.CURRENT_VERSION = 4
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -18,6 +18,8 @@ export type LayoutEntry = {
 	x: number, -- grid cell of the corner with the lowest x and z
 	z: number,
 	rotation: number, -- 0 to 3 quarter turns
+	color: string?, -- v4: paint colour id (BuildCatalog.colors); nil = the item's own look
+	finish: string?, -- v4: paint finish id (BuildCatalog.finishes); nil = the item's own
 }
 
 export type Profile = {
@@ -25,7 +27,7 @@ export type Profile = {
 	cash: number,
 	upgrades: { [string]: number }, -- upgrade id -> level owned
 	land: { string }, -- v2: PURCHASED land tile keys ("col,row"); start tiles are not saved (LandGrid)
-	layout: { LayoutEntry }, -- v3: the cinema the player built; empty = give the starter cinema (Build)
+	layout: { LayoutEntry }, -- v3: the cinema the player built; empty = give the starter cinema (Build). v4: with paint
 	nextPlacedId: number, -- v3: id for the next placed item
 	stats: {
 		ticketsSold: number,
@@ -80,6 +82,27 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 				end
 			end
 			upgrades.Lobby = nil
+		end
+		return data
+	end,
+	-- v3 -> v4 (D-030): paint. Placed items may carry a colour and a finish
+	-- (absent = the item's own look, so old items need nothing). Red Carpet
+	-- and Blue Carpet became one Carpet you can paint: the red one is the
+	-- carpet's own look, the blue one is painted Royal Blue (the same blue).
+	-- The ids are frozen here on purpose: the catalog can change, this can't.
+	[3] = function(data)
+		local layout = data.layout
+		if type(layout) == "table" then
+			for _, entry in layout do
+				if type(entry) == "table" then
+					if entry.itemId == "carpet_red" then
+						entry.itemId = "carpet"
+					elseif entry.itemId == "carpet_blue" then
+						entry.itemId = "carpet"
+						entry.color = "blue"
+					end
+				end
+			end
 		end
 		return data
 	end,

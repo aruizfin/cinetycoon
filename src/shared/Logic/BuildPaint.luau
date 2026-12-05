@@ -1,0 +1,134 @@
+--!strict
+-- BuildPaint: the rules for paint in build mode (D-030, docs/09-BUILD-CATALOG.md
+-- section 4). The server decides with these; the client previews with the
+-- same functions. No Roblox APIs and no requires: callers pass the palette
+-- (BuildCatalog.colorById and .finishById), so the unit tests run in Lune.
+--
+-- A placed item's PAINT is an optional colour id and an optional finish id;
+-- nil means the item's own look ("Original"). A BRUSH says what painting
+-- does to each of the two: KEEP leaves it as it is, ORIGINAL goes back to the
+-- item's own look, an id sets it.
+
+local BuildPaint = {}
+
+BuildPaint.KEEP = ""
+BuildPaint.ORIGINAL = "original"
+
+export type Paint = { color: string?, finish: string? }
+
+export type Brush = {
+	color: string, -- KEEP, ORIGINAL or a colour id
+	finish: string, -- KEEP, ORIGINAL or a finish id
+}
+
+export type Palette = {
+	colors: { [string]: any }, -- colour id -> anything (BuildCatalog.colorById)
+	finishes: { [string]: any }, -- finish id -> anything (BuildCatalog.finishById)
+}
+
+-- What the client remembers or reads off a placed item.
+export type PaintedItem = { placedId: number, itemId: string, color: string?, finish: string? }
+
+local function isSide(value: unknown, known: { [string]: any }): boolean
+	if value == BuildPaint.KEEP or value == BuildPaint.ORIGINAL then
+		return true
+	end
+	return type(value) == "string" and known[value] ~= nil
+end
+
+-- A brush from a request's two values, or nil when either is junk or the
+-- brush would change nothing (both KEEP).
+function BuildPaint.brush(palette: Palette, color: unknown, finish: unknown): Brush?
+	if not isSide(color, palette.colors) or not isSide(finish, palette.finishes) then
+		return nil
+	end
+	if color == BuildPaint.KEEP and finish == BuildPaint.KEEP then
+		return nil
+	end
+	return { color = color :: string, finish = finish :: string }
+end
+
+-- The paint after `brush` goes over `current`.
+function BuildPaint.apply(current: Paint, brush: Brush): Paint
+	local color = current.color
+	if brush.color == BuildPaint.ORIGINAL then
+		color = nil
+	elseif brush.color ~= BuildPaint.KEEP then
+		color = brush.color
+	end
+	local finish = current.finish
+	if brush.finish == BuildPaint.ORIGINAL then
+		finish = nil
+	elseif brush.finish ~= BuildPaint.KEEP then
+		finish = brush.finish
+	end
+	return { color = color, finish = finish }
+end
+
+-- Paint from a save or a request, cleaned: an id the palette does not know
+-- (junk, or one an update removed) becomes nil, the item's own look.
+function BuildPaint.clean(palette: Palette, color: unknown, finish: unknown): Paint
+	return {
+		color = if type(color) == "string" and palette.colors[color] ~= nil then color else nil,
+		finish = if type(finish) == "string" and palette.finishes[finish] ~= nil then finish else nil,
+	}
+end
+
+function BuildPaint.same(a: Paint, b: Paint): boolean
+	return a.color == b.color and a.finish == b.finish
+end
+
+-- Whether painting changes the item's own look at all.
+function BuildPaint.isPainted(paint: Paint): boolean
+	return paint.color ~= nil or paint.finish ~= nil
+end
+
+-- The placed ids of a paint request, checked: a list of 1 to `max` whole
+-- numbers, without repeats. Nil when it is anything else.
+function BuildPaint.idList(value: unknown, max: number): { number }?
+	if type(value) ~= "table" then
+		return nil
+	end
+	local list = value :: { [any]: any }
+	local count = #list
+	if count < 1 or count > max then
+		return nil
+	end
+	local seen: { [number]: boolean } = {}
+	local ids: { number } = {}
+	local entries = 0
+	for key, id in list do
+		entries += 1
+		if type(key) ~= "number" or type(id) ~= "number" or id ~= id or id % 1 ~= 0 or seen[id] then
+			return nil
+		end
+		seen[id] = true
+		table.insert(ids, id)
+	end
+	if entries ~= count then
+		return nil -- holes or extra keys: not a plain list
+	end
+	return ids
+end
+
+-- The paint a new `itemId` gets (section 4, step 6): what you last painted
+-- that kind of item with in this session, else the paint of the newest one
+-- of that kind in your cinema, else its own look.
+function BuildPaint.forNew(itemId: string, remembered: { [string]: Paint }, layout: { PaintedItem }): Paint
+	local last = remembered[itemId]
+	if last then
+		return { color = last.color, finish = last.finish }
+	end
+	local newest: PaintedItem? = nil
+	for _, placed in layout do
+		if placed.itemId == itemId and (newest == nil or placed.placedId > newest.placedId) then
+			newest = placed
+		end
+	end
+	if newest then
+		return { color = newest.color, finish = newest.finish }
+	end
+	return { color = nil, finish = nil }
+end
+
+return BuildPaint

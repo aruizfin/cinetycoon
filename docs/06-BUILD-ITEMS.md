@@ -27,15 +27,32 @@ named `Counter`), the Output says so and the grey model is used instead.
 | No part named `Hitbox` | The code adds an invisible `Hitbox` the size of the footprint, so taps always hit the item, never thin legs |
 | Anchored, collisions and collision groups: leave them | The code anchors every part, turns touch events off and sets the collision group |
 | Textures at most 1024 px; keep decor under about 2,000 triangles | Phones (D-008) |
+| Parts that take **paint** carry the attribute **`Paint = true`** (a Boolean attribute) and are plain Parts or MeshParts **without** a `TextureID` or a `SurfaceAppearance` | Players paint items with 16 colours and 9 materials (D-030). A texture hides the colour |
 
 **Counters** (`ticket_booth`, `snack_bar`): one part named **`Counter`**,
 about waist high, at the front. The sale prompt appears on it and the code
 tags it. Leave the cells in front of a counter open in your art: the line
 stands there (2 cells wide, 10 deep, kept clear by the rules).
 
-**Seats** (`seat`, `seat_row`): the top of each cushion at **1.5 studs**
-above the floor (`settings.seatTop`), centred on the seat spots below. A
-seated guest's hips go there, facing the front.
+**Seats** (the 8 items in the Seating tab): the top of each cushion at
+**1.5 studs** above the floor (`settings.seatTop`), centred on the seat
+spots in the table below. A seated guest's hips go there, facing the front.
+Guests walk up from **behind**: keep 2.5 studs behind each seat spot free of
+art that blocks, or they clip through it (the unit tests check that the
+spot lies outside the item's footprint).
+
+**Doorways** (`doorway`, `doorway_wide`, `curtain_doorway`): guests walk
+down the middle of the open cells (2 or 4). Keep the posts at the very
+ends, at most 1 stud thick, so the opening is at least 6 studs wide (guests
+are up to 4.7 studs across with their arms), and at least 8 studs tall so
+the Legendary fits. A curtain doorway's curtains hug the posts.
+
+**Paint** (D-030): mark the parts that make the item's look (cushions,
+backs, wall panels, frames, a floor's top, a pot) with `Paint = true`. Leave
+glass, neon, a screen's picture, legs, posts and small trim unmarked: they
+stay as drawn. When the model is built the code records each marked part's
+own colour and material, so **Original** always goes back to your art. A
+model with no marked part simply can't be painted.
 
 **Screen**: one part named **`Screen`**, the picture, on the front face, at
 least 12 studs tall. Each client draws the show on it (the film's title card,
@@ -46,20 +63,39 @@ front face plain.
 
 | Id | Name | Tab | Price | Footprint (cells) | Studs | Height (studs) | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ticket_booth` | Ticket Booth | Counters | Free, exactly 1 | 4 x 2 | 8 x 4 | 7 | Counter; move it, never sell it |
-| `snack_bar` | Snack Bar | Counters | Free, exactly 1 | 4 x 2 | 8 x 4 | 7 | Counter; move it, never sell it |
+| `ticket_booth` | Ticket Booth | Counters | Free, exactly 1 | 4 x 2 | 8 x 4 | 7 | Counter; move it, never sell it. Counter and roof take paint |
+| `snack_bar` | Snack Bar | Counters | Free, exactly 1 | 4 x 2 | 8 x 4 | 7 | Counter; move it, never sell it. Counter and roof take paint |
 | `seat` | Seat | Seating | $50 | 2 x 2 | 4 x 4 | 3 | One seat at the middle |
+| `seat_pair` | Row of 2 Seats | Seating | $100 | 4 x 2 | 8 x 4 | 3 | Seats at x = -2, 2 |
 | `seat_row` | Row of 4 Seats | Seating | $200 | 8 x 2 | 16 x 4 | 3 | Seats at x = -6, -2, 2, 6 studs from the middle |
-| `screen` | Cinema Screen | Screens | 1st free, then $2,500, $12,000, $40,000 | 20 x 1 | 40 x 2 | 14 | Up to 4; each shows the film to 24 seats; the 2nd, 3rd and 4th need 6, 10 and 14 land tiles (D-022). Sell any but the last one (half back); the last one can only be moved |
+| `seat_row_6` | Row of 6 Seats | Seating | $300 | 12 x 2 | 24 x 4 | 3 | Seats at x = -10, -6, -2, 2, 6, 10 |
+| `loveseat` | Love Seat | Seating | $100 | 4 x 2 | 8 x 4 | 3.2 | Two seats at x = -2, 2, one cushion, no arm between |
+| `sofa` | Cinema Sofa | Seating | $150 | 6 x 2 | 12 x 4 | 3.4 | Seats at x = -4, 0, 4 |
+| `recliner` | Recliner | Seating | $50 | 2 x 3 | 4 x 6 | 4 | One seat at z = 1 (towards the back: the footrest is in front) |
+| `beanbag` | Beanbag | Seating | $50 | 2 x 2 | 4 x 4 | 2.6 | One seat at the middle |
+| `screen` | Cinema Screen | Screens | 1st free, then $2,500, $12,000, $40,000 | 20 x 1 | 40 x 2 | 14 | Up to 4; each shows the film to 24 seats; the 2nd, 3rd and 4th need 6, 10 and 14 land tiles (D-022). Sell any but the last one (half back); the last one can only be moved. **Can't be painted** |
 | `wall` | Wall | Walls | $15 | 4 x 1 | 8 x 2 | 10 | |
-| `doorway` | Doorway | Walls | $30 | 4 x 1 | 8 x 2 | 10 | Guests walk down the middle of its 2 open cells. Keep the posts at the very ends, at most 1 stud thick, so the opening is 6 studs wide (guests are up to 4.7 studs across with their arms), and at least 8 studs tall so the Legendary fits |
-| `window_wall` | Window Wall | Walls | $25 | 4 x 1 | 8 x 2 | 10 | |
-| `carpet_red` | Red Carpet | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile: other items stand on it |
-| `carpet_blue` | Blue Carpet | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile |
-| `plant` | Plant | Decor | $20 | 1 x 1 | 2 x 2 | 4 | |
-| `poster` | Film Poster | Decor | $25 | 1 x 1 | 2 x 2 | 5 | Fictional films only (D-002) |
+| `wall_short` | Short Wall | Walls | $8 | 2 x 1 | 4 x 2 | 10 | Fills the gaps a 4-cell wall can't |
+| `wall_half` | Half Wall | Walls | $10 | 4 x 1 | 8 x 2 | 4 | Players see over it |
+| `pillar` | Pillar | Walls | $10 | 1 x 1 | 2 x 2 | 10 | |
+| `doorway` | Doorway | Walls | $30 | 4 x 1 | 8 x 2 | 10 | 2 open cells (see Doorways above) |
+| `doorway_wide` | Wide Doorway | Walls | $45 | 6 x 1 | 12 x 2 | 10 | 4 open cells |
+| `curtain_doorway` | Curtain Door | Walls | $50 | 6 x 1 | 12 x 2 | 10 | 4 open cells; curtains tied back at the posts |
+| `window_wall` | Window Wall | Walls | $25 | 4 x 1 | 8 x 2 | 10 | The glass stays as drawn |
+| `glass_wall` | Glass Wall | Walls | $30 | 4 x 1 | 8 x 2 | 10 | Glass from floor to top; the frame takes paint |
+| `rope_barrier` | Velvet Rope | Walls | $20 | 4 x 1 | 8 x 2 | 3 | Posts and a sagging rope; it blocks like a wall |
+| `carpet` | Carpet | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile: other items stand on it. Red, any colour with paint |
+| `floor_wood` | Wood Floor | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile |
+| `floor_tiles` | Tile Floor | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile |
+| `carpet_big` | Big Carpet | Floors | $80 | 8 x 8 | 16 x 16 | 0.1 | 16 small tiles in one ($5 a square, 200-item cap) |
+| `floor_wood_big` | Big Wood Floor | Floors | $80 | 8 x 8 | 16 x 16 | 0.1 | |
+| `floor_tiles_big` | Big Tile Floor | Floors | $80 | 8 x 8 | 16 x 16 | 0.1 | |
+| `plant` | Plant | Decor | $20 | 1 x 1 | 2 x 2 | 4 | The pot takes paint |
+| `poster` | Film Poster | Decor | $25 | 1 x 1 | 2 x 2 | 5 | Fictional films only (D-002); the frame takes paint |
 | `bin` | Bin | Decor | $10 | 1 x 1 | 2 x 2 | 2 | |
 | `lamp` | Lamp | Decor | $35 | 1 x 1 | 2 x 2 | 8 | |
+| `now_showing` | Now Showing | Decor | $60 | 2 x 1 | 4 x 2 | 6 | The board takes paint, the lights stay |
+| `giant_popcorn` | Giant Popcorn | Decor | $75 | 2 x 2 | 4 x 4 | 6 | The bucket takes paint |
 
 Selling gives back half the price. Prices and limits are tuned in
 `BuildCatalog.luau` only (the economy plan, [ECONOMY.md](ECONOMY.md), says
@@ -68,7 +104,18 @@ why they are what they are).
 ## 4. Adding a new item
 
 A new item is one entry in `BuildCatalog.items` (id, name, tab, price,
-footprint, height, and `seats` or `counterTag` if it has them), then its art
-as above. The unit tests check every entry (`tests/BuildGrid.spec.luau`), so
-CI tells you if a size or a seat is impossible. Catalog card pictures go in
-the item's `icon` field (`rbxassetid://...`) once the UI PR uses them.
+footprint, height, and `seats`, `walkway` or `counterTag` if it has them;
+`paintable = false` if nothing on it should take paint), then its art as
+above, and its emoji in `Theme.ItemIcons` until the card picture exists. The
+unit tests check every entry (`tests/BuildGrid.spec.luau`), so CI tells you
+if a size, a seat or a doorway is impossible. Catalog card pictures go in
+the item's `icon` field (`rbxassetid://...`).
+
+**A new item, colour or finish needs a new save version** in the same PR
+(`ProfileSchema.CURRENT_VERSION` plus a migration that changes nothing).
+While Roblox updates servers, old and new ones run side by side: an old
+server drops an item id it doesn't know when it loads a save, and the drop
+is saved. With the version bumped, an old server refuses the newer save
+instead (the player rejoins a new server) and nothing is lost. [Release]: a
+catalog version check can replace the bump. Removing or renaming an id
+needs a migration, like v4's `carpet_red`/`carpet_blue` to `carpet`.

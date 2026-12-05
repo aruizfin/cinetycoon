@@ -10,6 +10,8 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ## [Unreleased]
 
 ### Added
+- A much bigger build catalog (D-030): 33 things to build instead of 14. Seating: single seats, rows of 2, 4 and 6, a love seat, a cinema sofa, a recliner and a beanbag (all $50 a seat). Walls: wall, short wall, half wall, pillar, doorway, wide doorway, curtain door, window wall, glass wall and a velvet rope. Floors: carpet, wood and tiles, in small (2 x 2) and big (8 x 8) pieces. Decor: plant, film poster, bin, lamp, a Now Showing sign and a giant popcorn.
+- Paint (D-030): the Paint tab in build mode has 16 colors and 9 materials (Smooth, Plaster, Brick, Wood, Marble, Concrete, Tiles, Carpet, Leather), each with Original to go back to the item's own look. Pick a color, a material or both, tap the things to paint (they change on your screen at once, outlined in gold), then APPLY. BACK puts everything back. Paint is free and works on everything but the screen. New things come in the paint you last used on that kind, and their catalog card shows a dot in that color.
 - Build mode pops when something lands: when the server says yes to placing, moving or turning an item, a gold square spreads out on the floor from under it and the item flashes white with a gold edge; land you buy from build mode flashes gold. Sounds come with the toast sounds.
 - Build mode warns until it's fixed (D-017, docs/05-UI.md 5.7): while guests can't walk to some seats, a counter's line or the exit, an amber note stays at the top, "Guests can't reach 4 seats. Tap to show them."; tapping it flashes those items red. It goes away by itself once there is a way in.
 - Buy land from build mode (D-016, D-020, docs/05-UI.md 5.6): every tile you can buy next shows a gold dashed outline and a price tag ("$750, TAP TO BUY"). Tap it, or the tile, and build mode asks "Buy this land for $750?" with CANCEL and BUY $750; the server checks it the same way as the FOR SALE signs. Land you own shows the 2-stud grid you build on. From far away only the nearest tags show, never under the top bar or the chat window, so they don't pile up; a hidden tag's tile still asks when you tap its floor.
@@ -37,6 +39,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guide for builders: docs/04-BUILDING-A-PLOT.md.
 
 ### Changed
+- Red Carpet and Blue Carpet are now one Carpet you can paint any color; carpets already placed keep their color (save format v4; older servers refuse a v4 save rather than lose anything).
 - The placeholder HUD is gone: the upgrade buttons along the bottom moved into the Upgrades panel, and the "Guests in line" and "Snack orders" counts in the corner became bubbles over your counters. Build mode opens from the Build button on the left (it reads Done while you build), and its hints show just above the catalog.
 - Legendary guests are now Ciak Ciak Pellicano instead of a big golden avatar (D-024): it arrives under a gold spotlight, queues, snaps "CIAK!" when served instead of cheering, sits in your seats and leaves. A gold outline and the LEGENDARY nametag still mark it. In a line it stands back by its beak length, so the beak never pokes into the counter or the guest ahead.
 - Popcorn buckets are white with red bands, so they show against the red seats.

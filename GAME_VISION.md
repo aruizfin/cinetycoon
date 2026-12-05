@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.12 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.13 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -132,16 +132,19 @@ What the best build-your-own tycoons do, and what we take:
 | Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 12 seats (D-022). Rearrange it freely |
 | Expansion | Buy a tile next to land you own, with cash. Each tile costs more than the last |
 | Placement | 2-stud grid, rotate in 90 degree steps, one floor. Place, move, rotate, sell (half the price back) |
-| Catalog | About 20 items: ticket booth, snack bar, screen, seats (single and row), walls, doors, windows, floor tiles, plants, posters, lights, bins |
+| Catalog | 33 items (D-030, [docs/09-BUILD-CATALOG.md](docs/09-BUILD-CATALOG.md)): ticket booth, snack bar, screen; 8 seat kinds (single, rows of 2, 4 and 6, love seat, sofa, recliner, beanbag) at $50 a seat, looks only until Atmosphere; 10 wall pieces (wall, short and half walls, pillar, 3 doorways, window and glass walls, velvet rope); 6 floors (carpet, wood, tiles, small and big); 6 decor |
+| Paint | **DECIDED (D-030):** 16 colours x 9 materials (Smooth, Plaster, Brick, Wood, Marble, Concrete, Tiles, Carpet, Leather) on every item but the screen, free. A Paint tab in build mode: pick, tap what to paint, APPLY. New items come in the paint last used on their kind |
 | Counters | Exactly 1 ticket booth and 1 snack bar in the MVP. They can be moved but not sold, so no layout can break the money loop. Each keeps a clear lane in front for its line |
 | Screens and seats | Up to 4 screens (D-022); any but the last can be sold. Each screen shows the film to 24 seats, so more seats need another screen (D-027) |
 | Lines | The ticket line holds as many guests as there are clear spots in front of the booth, up to 12 (at least 6: the lane is always clear). Lines fold back beside their counter like a queue maze (D-027) |
 | Guests | Walk through your layout with pathfinding, through doorways. If they cannot reach a counter or a seat, you get a warning instead of a stuck cinema (they walk through the wall) (D-027) |
 | Safety | The server checks every placement: your plot, land you own, enough cash, no overlap, lanes kept clear. The client only shows a preview |
-| Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; old saves upgrade automatically) |
+| Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; paint: v4, D-030; old saves upgrade automatically) |
 
-Not in the MVP: several floors and stairs, paint and materials, an inventory,
-the copy tool, terrain, and items unlocked by cinema level are [Release].
+Not in the MVP: several floors and stairs, an inventory, the copy tool,
+terrain, items unlocked by cinema level, Atmosphere (decor raising a
+rating) and Comfort seats that pay more are [Release]. Paint and materials
+moved into the MVP with D-030.
 Layout templates and sharing layouts are [Post-release].
 
 ## 5. Non-goals (we are NOT doing these)
