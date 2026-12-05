@@ -33,6 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
+local Creatures = require(Shared:WaitForChild("Creatures"))
 local Economy = require(Logic:WaitForChild("Economy"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 local Rarity = require(Logic:WaitForChild("Rarity"))
@@ -104,13 +105,22 @@ local function changed(player: Player)
 	end
 end
 
+-- A guest whose tier announces (Legendary): the owner gets the big banner,
+-- everyone else a gold toast; both see it in the chat (docs/05-UI.md 4.4).
 local function announceArrivals(player: Player, guests: { Guest })
+	local announce = Remotes.get("Announce")
 	for _, guest in guests do
 		local tier = Rarity.find(Config.RarityTiers, guest.rarity)
 		if tier and tier.announce then
-			Remotes.get("Announce"):FireAllClients(
+			local name = Creatures.nameFor(guest.rarity) or `A {string.upper(guest.rarity)} guest`
+			announce:FireClient(player, `{name} is in your line! It pays x{tier.payMultiplier}.`, "legendary")
+			local text =
 				`A {string.upper(guest.rarity)} guest just joined the line at {player.DisplayName}'s cinema!`
-			)
+			for _, other in Players:GetPlayers() do
+				if other ~= player then
+					announce:FireClient(other, text, "rarity")
+				end
+			end
 		end
 	end
 end
@@ -284,7 +294,7 @@ local function onSellTicket(player: Player, part: BasePart)
 	end
 	local why = sellTicket(player, state, part, false)
 	if why and why ~= "empty" and soldOutNotice:allow(player, os.clock()) then
-		Remotes.get("Announce"):FireClient(player, SOLD_OUT_TEXT[why])
+		Remotes.get("Announce"):FireClient(player, SOLD_OUT_TEXT[why], "warning")
 	end
 end
 

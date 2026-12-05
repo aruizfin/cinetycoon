@@ -11,6 +11,7 @@
 -- HOOK POINTS, used by GuestNpcs (server; docs/creatures/PELLICANO-DESIGN.md,
 -- "In the guest line"):
 --   Creatures.speciesFor(rarity)       -> species id, or nil for Common
+--   Creatures.nameFor(rarity)          -> the name to announce, if only one species fits
 --   Creatures.build(speciesId)         -> a ready Model, or nil if it failed
 --   Creatures.isCreature(model)        -> true for a built creature
 --   Creatures.playAction(model, "Snap") -> the served "CIAK!" (every client)
@@ -172,6 +173,18 @@ function Creatures.soundIds(): { string }
 		end
 	end
 	return ids
+end
+
+-- The name to announce for a guest of this rarity: the species' name when
+-- only one species has it (MVP: "Ciak Ciak Pellicano" for Legendary), else
+-- nil (the guest's species is picked later, when its model is built).
+function Creatures.nameFor(rarity: string): string?
+	local list = BY_RARITY[rarity]
+	if list == nil or #list ~= 1 then
+		return nil
+	end
+	local species = SPECIES[list[1]]
+	return if species then species.displayName else nil
 end
 
 -- A species that can arrive at this rarity, or nil (Common guests are people).

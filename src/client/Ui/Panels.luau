@@ -1,0 +1,122 @@
+--!strict
+-- Panels: the centred panels (Upgrades now; Shop and Settings later), one
+-- open at a time (docs/05-UI.md section 2). Opening one closes the other;
+-- tapping the dark area around it, or its X, closes it.
+--
+-- Panels live in their own ScreenGui ("Panels", DisplayOrder 3): over the
+-- HUD and build mode, under toasts and the rarity banner.
+
+local Players = game:GetService("Players")
+
+local Ui = script.Parent
+local Kit = require(Ui:WaitForChild("Kit"))
+local Theme = require(Ui:WaitForChild("Theme"))
+
+local player = Players.LocalPlayer
+
+local Panels = {}
+
+local SCRIM_TRANSPARENCY = 0.55
+
+local gui: ScreenGui? = nil
+local scrim: TextButton? = nil
+local panels: { [string]: Kit.Panel } = {}
+local openName: string? = nil
+local listeners: { (name: string?) -> () } = {}
+
+local function screen(): (ScreenGui, TextButton)
+	local existingGui, existingScrim = gui, scrim
+	if existingGui and existingScrim then
+		return existingGui, existingScrim
+	end
+	local newGui = Kit.screenGui("Panels", 3)
+	-- The dark area behind a panel: it takes the taps (the world and the
+	-- thumbstick stay still) and closes the panel.
+	local newScrim = Instance.new("TextButton")
+	newScrim.Name = "Scrim"
+	newScrim.AutoButtonColor = false
+	newScrim.Text = ""
+	newScrim.BackgroundColor3 = Color3.new(0, 0, 0)
+	newScrim.BackgroundTransparency = 1
+	newScrim.Size = UDim2.fromScale(1, 1)
+	newScrim.Visible = false
+	newScrim.ZIndex = 1
+	newScrim.Parent = newGui
+	newScrim.Activated:Connect(function()
+		Panels.close()
+	end)
+	newGui.Parent = player:WaitForChild("PlayerGui")
+	gui, scrim = newGui, newScrim
+	return newGui, newScrim
+end
+
+local function changed()
+	for _, listener in listeners do
+		task.spawn(listener, openName)
+	end
+end
+
+-- Makes a panel called `name` (closed). Fill its `body`.
+function Panels.add(name: string, title: string): Kit.Panel
+	assert(panels[name] == nil, `panel {name} exists`)
+	local parent = screen()
+	local panel = Kit.panel(parent, name, title, function()
+		Panels.close()
+	end)
+	panels[name] = panel
+	return panel
+end
+
+function Panels.open(name: string)
+	local panel = panels[name]
+	if panel == nil or openName == name then
+		return
+	end
+	local current = if openName then panels[openName] else nil
+	if current then
+		current.hide()
+	end
+	local _, dark = screen()
+	dark.Visible = true
+	Kit.tween(dark, "fade", Theme.Tweens.slide, { BackgroundTransparency = SCRIM_TRANSPARENCY })
+	openName = name
+	panel.show()
+	changed()
+end
+
+function Panels.close()
+	local current = if openName then panels[openName] else nil
+	if current == nil then
+		return
+	end
+	openName = nil
+	current.hide()
+	local _, dark = screen()
+	local fade = Kit.tween(dark, "fade", Theme.Tweens.close, { BackgroundTransparency = 1 })
+	fade.Completed:Connect(function(state)
+		if state == Enum.PlaybackState.Completed and openName == nil then
+			dark.Visible = false
+		end
+	end)
+	changed()
+end
+
+function Panels.toggle(name: string)
+	if openName == name then
+		Panels.close()
+	else
+		Panels.open(name)
+	end
+end
+
+-- The open panel's name, or nil.
+function Panels.current(): string?
+	return openName
+end
+
+-- `listener(name)` runs whenever a panel opens or closes (nil = none open).
+function Panels.onChanged(listener: (name: string?) -> ())
+	table.insert(listeners, listener)
+end
+
+return Panels

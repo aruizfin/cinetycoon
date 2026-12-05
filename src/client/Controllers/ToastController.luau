@@ -1,0 +1,363 @@
+--!strict
+-- ToastController: short messages at the top centre (docs/05-UI.md section
+-- 4.3) and the Legendary banner (section 4.4). It replaces the placeholder
+-- AnnouncementController.
+--
+--   * Toasts: info (dark blue, 3 s), success (green, 3 s), warning (amber,
+--     5 s), error (red, 4 s) and rarity (gold text, 5 s: a Legendary guest
+--     in someone else's cinema). At most 3 show; a 4th pushes the oldest
+--     out. The same text twice in a row becomes one toast with "x2".
+--   * Banner: a Legendary guest in YOUR line. It slides down with a bounce,
+--     a shine sweeps across, it stays 4 s; a second one waits its turn.
+--   * Legendary and rarity messages also go in the chat, in gold.
+--
+-- Server messages arrive on the "Announce" remote as (text, kind?); kind
+-- defaults to "info". Client code calls ToastController.show(text, kind).
+-- Sales never make toasts: the "+$5" pop-ups are their feedback.
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
+
+local Ui = script.Parent.Parent:WaitForChild("Ui")
+local Kit = require(Ui:WaitForChild("Kit"))
+local Theme = require(Ui:WaitForChild("Theme"))
+
+local player = Players.LocalPlayer
+
+local ToastController = {}
+
+local MAX_TOASTS = 3
+local MAX_TEXT = 200 -- characters; the server's messages are far shorter
+local BANNER_SECONDS = 4
+local BANNER_TITLE = "⭐ LEGENDARY GUEST! ⭐"
+local GOLD_HEX = "#FFC828"
+local KINDS: { [string]: true } = {
+	info = true,
+	success = true,
+	warning = true,
+	error = true,
+	rarity = true,
+	legendary = true,
+}
+
+type Toast = {
+	frame: CanvasGroup,
+	label: TextLabel,
+	text: string,
+	kind: string,
+	count: number,
+	token: number, -- bumped on every merge, so only the newest timer removes it
+	leaving: boolean,
+}
+
+local stack: Frame? = nil
+local toasts: { Toast } = {} -- oldest first
+local nextOrder = 0
+local textSize = 16
+
+type Banner = {
+	root: CanvasGroup,
+	body: TextLabel,
+	shine: UIGradient,
+}
+
+local banner: Banner? = nil
+local bannerQueue: { string } = {}
+local bannerBusy = false
+
+local BANNER_SHOWN = UDim2.new(0.5, 0, 0.03, 0)
+local BANNER_HIDDEN = UDim2.new(0.5, 0, -0.4, 0)
+
+-- TOASTS -------------------------------------------------------------------------
+
+local function background(kind: string): Color3
+	if kind == "success" then
+		return Theme.Colors.success
+	elseif kind == "warning" then
+		return Theme.Colors.warning
+	elseif kind == "error" then
+		return Theme.Colors.error
+	elseif kind == "rarity" then
+		return Theme.Colors.panel
+	end
+	return Theme.Colors.info
+end
+
+local function ensureStack(): Frame
+	local existing = stack
+	if existing then
+		return existing
+	end
+	local gui = Kit.screenGui("Toasts", 5)
+	local list = Instance.new("Frame")
+	list.Name = "Stack"
+	list.BackgroundTransparency = 1
+	list.AnchorPoint = Vector2.new(0.5, 0)
+	list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING)
+	list.Size = UDim2.fromScale(0.56, 0.5)
+	list.Parent = gui
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Padding = UDim.new(0, 6)
+	layout.Parent = list
+	Kit.onHeight(gui, function(height: number)
+		textSize = Theme.textSize(height, 0.05, 14, 24)
+		for _, toast in toasts do
+			toast.label.TextSize = textSize
+		end
+	end)
+	gui.Parent = player:WaitForChild("PlayerGui")
+	stack = list
+	return list
+end
+
+local function remove(toast: Toast, quick: boolean?)
+	if toast.leaving then
+		return
+	end
+	toast.leaving = true
+	local index = table.find(toasts, toast)
+	if index then
+		table.remove(toasts, index)
+	end
+	local fade = Kit.tween(
+		toast.frame,
+		"fade",
+		if quick then Theme.Tweens.close else Theme.Tweens.fade,
+		{ GroupTransparency = 1 }
+	)
+	fade.Completed:Connect(function()
+		Kit.forget(toast.frame)
+		toast.frame:Destroy()
+	end)
+end
+
+local function schedule(toast: Toast)
+	toast.token += 1
+	local token = toast.token
+	task.delay(Theme.TOAST_SECONDS[toast.kind] or 3, function()
+		if toast.token == token then
+			remove(toast)
+		end
+	end)
+end
+
+-- Shows a toast. `kind`: "info" (default), "success", "warning", "error" or
+-- "rarity".
+function ToastController.show(text: string, kind: string?)
+	local list = ensureStack()
+	local k = if kind and Theme.TOAST_SECONDS[kind] then kind else "info"
+	local newest = toasts[#toasts]
+	if newest and not newest.leaving and newest.text == text and newest.kind == k then
+		newest.count += 1
+		newest.label.Text = `{text}  x{newest.count}`
+		Kit.pop(newest.frame, 1.05)
+		schedule(newest)
+		return
+	end
+	while #toasts >= MAX_TOASTS do
+		remove(toasts[1], true)
+	end
+
+	nextOrder += 1
+	local frame = Instance.new("CanvasGroup")
+	frame.Name = "Toast"
+	frame.LayoutOrder = nextOrder
+	frame.Size = UDim2.fromScale(1, 0)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	frame.BackgroundColor3 = background(k)
+	frame.BackgroundTransparency = 0.06
+	frame.GroupTransparency = 1
+	Kit.corner(frame, UDim.new(0, 10))
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 7)
+	padding.PaddingBottom = UDim.new(0, 7)
+	padding.PaddingLeft = UDim.new(0, 12)
+	padding.PaddingRight = UDim.new(0, 12)
+	padding.Parent = frame
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 0)
+	label.AutomaticSize = Enum.AutomaticSize.Y
+	label.Font = Theme.FONT
+	label.TextSize = textSize
+	label.TextWrapped = true
+	label.TextColor3 = if k == "rarity" then Theme.Colors.gold else Theme.Colors.text
+	label.Text = text
+	label.Parent = frame
+	local scale = Instance.new("UIScale")
+	scale.Name = "KitScale" -- Kit.pop reuses it
+	scale.Scale = if GuiService.ReducedMotionEnabled then 1 else 0.9
+	scale.Parent = frame
+	frame.Parent = list
+
+	Kit.tween(frame, "fade", Theme.Tweens.slide, { GroupTransparency = 0 })
+	Kit.tween(scale, "scale", Theme.Tweens.slide, { Scale = 1 })
+	local toast: Toast = {
+		frame = frame,
+		label = label,
+		text = text,
+		kind = k,
+		count = 1,
+		token = 0,
+		leaving = false,
+	}
+	table.insert(toasts, toast)
+	schedule(toast)
+end
+
+-- LEGENDARY BANNER ------------------------------------------------------------------
+
+local function ensureBanner(): Banner
+	local existing = banner
+	if existing then
+		return existing
+	end
+	local gui = Kit.screenGui("Banner", 6)
+	local root = Instance.new("CanvasGroup")
+	root.Name = "Legendary"
+	root.AnchorPoint = Vector2.new(0.5, 0)
+	root.Position = BANNER_HIDDEN
+	root.Size = UDim2.fromScale(0.6, 0.24)
+	root.BackgroundColor3 = Theme.Colors.panel
+	root.BackgroundTransparency = 0.04
+	root.Visible = false
+	Kit.corner(root, UDim.new(0.18, 0))
+	local limits = Instance.new("UISizeConstraint")
+	limits.MaxSize = Vector2.new(760, 200)
+	limits.Parent = root
+
+	-- A gold band along the top, the banner's colour.
+	local band = Instance.new("Frame")
+	band.Name = "Band"
+	band.BackgroundColor3 = Theme.Colors.gold
+	band.BorderSizePixel = 0
+	band.Size = UDim2.fromScale(1, 0.08)
+	band.Parent = root
+
+	Kit.label(root, {
+		name = "Title",
+		text = BANNER_TITLE,
+		size = UDim2.fromScale(0.92, 0.4),
+		position = UDim2.fromScale(0.5, 0.12),
+		anchor = Vector2.new(0.5, 0),
+		color = Theme.Colors.gold,
+		maxText = 44,
+		stroke = true,
+	})
+	local body = Kit.label(root, {
+		name = "Body",
+		size = UDim2.fromScale(0.92, 0.36),
+		position = UDim2.fromScale(0.5, 0.56),
+		anchor = Vector2.new(0.5, 0),
+		maxText = 28,
+	})
+
+	-- The shine: a white stripe that a UIGradient slides across once.
+	local shineFrame = Instance.new("Frame")
+	shineFrame.Name = "Shine"
+	shineFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+	shineFrame.BorderSizePixel = 0
+	shineFrame.Size = UDim2.fromScale(1, 1)
+	shineFrame.ZIndex = 3
+	shineFrame.Parent = root
+	local shine = Instance.new("UIGradient")
+	shine.Rotation = 20
+	shine.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.42, 1),
+		NumberSequenceKeypoint.new(0.5, 0.45),
+		NumberSequenceKeypoint.new(0.58, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	shine.Offset = Vector2.new(-1, 0)
+	shine.Parent = shineFrame
+
+	root.Parent = gui
+	gui.Parent = player:WaitForChild("PlayerGui")
+	local made: Banner = { root = root, body = body, shine = shine }
+	banner = made
+	return made
+end
+
+local function showNextBanner()
+	if bannerBusy then
+		return
+	end
+	local text = table.remove(bannerQueue, 1)
+	if text == nil then
+		return
+	end
+	bannerBusy = true
+	local b = ensureBanner()
+	b.body.Text = text
+	b.root.Visible = true
+	b.root.GroupTransparency = 0
+	if GuiService.ReducedMotionEnabled then
+		b.root.Position = BANNER_SHOWN
+	else
+		b.root.Position = BANNER_HIDDEN
+		Kit.tween(b.root, "position", Theme.Tweens.banner, { Position = BANNER_SHOWN })
+		b.shine.Offset = Vector2.new(-1, 0)
+		task.delay(0.3, function()
+			Kit.tween(b.shine, "offset", Theme.Tweens.shimmer, { Offset = Vector2.new(1, 0) })
+		end)
+	end
+	task.delay(BANNER_SECONDS, function()
+		local out = Kit.tween(b.root, "fade", Theme.Tweens.fade, { GroupTransparency = 1 })
+		out.Completed:Wait()
+		b.root.Visible = false
+		bannerBusy = false
+		showNextBanner()
+	end)
+end
+
+-- Shows the Legendary banner (after any banner already showing).
+function ToastController.banner(text: string)
+	table.insert(bannerQueue, text)
+	showNextBanner()
+end
+
+-- CHAT ---------------------------------------------------------------------------------
+
+local function escapeRichText(text: string): string
+	return (text:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
+end
+
+local function showInChat(text: string)
+	local channels = TextChatService:FindFirstChild("TextChannels")
+	local general = channels and channels:FindFirstChild("RBXGeneral")
+	if general and general:IsA("TextChannel") then
+		general:DisplaySystemMessage(`<font color="{GOLD_HEX}">{escapeRichText(text)}</font>`)
+	end
+end
+
+function ToastController.init() end
+
+function ToastController.start()
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Announce")
+	assert(remote:IsA("RemoteEvent"), "Announce must be a RemoteEvent")
+	remote.OnClientEvent:Connect(function(text: unknown, kind: unknown)
+		if type(text) ~= "string" or text == "" then
+			return
+		end
+		local cut = utf8.offset(text, MAX_TEXT + 1) -- never split a character
+		local message = if cut then string.sub(text, 1, cut - 1) else text
+		local k = if type(kind) == "string" and KINDS[kind] then kind else "info"
+		if k == "legendary" then
+			showInChat(message)
+			ToastController.banner(message)
+		elseif k == "rarity" then
+			showInChat(message)
+			ToastController.show(message, "rarity")
+		else
+			ToastController.show(message, k)
+		end
+	end)
+end
+
+return ToastController
