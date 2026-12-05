@@ -1,0 +1,146 @@
+--!strict
+-- Pure rules for a cinema plot's land (Decisions D-016, D-017).
+--
+-- A plot is a grid of square land tiles. Tile (col, row): col 1 is the -X
+-- edge, row 1 is the front (-Z, the street side). Everyone starts owning
+-- `startTiles`; more tiles are bought one at a time with cash, and only
+-- next to land you already own. Each purchase costs more than the last.
+--
+-- Positions here are LOCAL to the plot: (0, 0) is the plot's centre.
+-- The save stores only PURCHASED tile keys ("col,row"); start tiles come from
+-- Config, so changing them later never breaks old saves.
+
+local LandGrid = {}
+
+export type Tile = { col: number, row: number }
+
+export type Params = {
+	cols: number,
+	rows: number,
+	tileSize: number, -- studs per tile side
+	startTiles: { Tile },
+	baseCost: number, -- price of the first purchased tile
+	costGrowth: number, -- each purchase multiplies the next price by this
+}
+
+export type Owned = { [string]: boolean } -- tile key -> true
+
+function LandGrid.key(col: number, row: number): string
+	return `{col},{row}`
+end
+
+-- "3,2" -> 3, 2. Returns nil for anything that is not two whole numbers.
+function LandGrid.parseKey(key: string): (number?, number?)
+	local colText, rowText = string.match(key, "^(%d+),(%d+)$")
+	if colText == nil or rowText == nil then
+		return nil, nil
+	end
+	return tonumber(colText), tonumber(rowText)
+end
+
+function LandGrid.isInside(params: Params, col: number, row: number): boolean
+	return col >= 1
+		and col <= params.cols
+		and row >= 1
+		and row <= params.rows
+		and col % 1 == 0
+		and row % 1 == 0
+end
+
+-- Cleans purchased keys loaded from a save: drops junk, duplicates, tiles
+-- outside the grid and start tiles (they are owned anyway).
+function LandGrid.sanitize(params: Params, purchased: { any }): { string }
+	local start: Owned = {}
+	for _, tile in params.startTiles do
+		start[LandGrid.key(tile.col, tile.row)] = true
+	end
+	local seen: Owned = {}
+	local clean: { string } = {}
+	for _, value in purchased do
+		if type(value) == "string" then
+			local col, row = LandGrid.parseKey(value)
+			if col and row and LandGrid.isInside(params, col, row) then
+				local key = LandGrid.key(col, row)
+				if not seen[key] and not start[key] then
+					seen[key] = true
+					table.insert(clean, key)
+				end
+			end
+		end
+	end
+	return clean
+end
+
+-- Every tile the player owns: start tiles plus purchased ones.
+function LandGrid.owned(params: Params, purchased: { string }): Owned
+	local owned: Owned = {}
+	for _, tile in params.startTiles do
+		owned[LandGrid.key(tile.col, tile.row)] = true
+	end
+	for _, key in purchased do
+		owned[key] = true
+	end
+	return owned
+end
+
+local NEIGHBOURS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
+
+function LandGrid.touchesOwned(owned: Owned, col: number, row: number): boolean
+	for _, offset in NEIGHBOURS do
+		if owned[LandGrid.key(col + offset[1], row + offset[2])] then
+			return true
+		end
+	end
+	return false
+end
+
+-- Price of the next tile, given how many have been purchased so far.
+function LandGrid.nextCost(params: Params, purchasedCount: number): number
+	return math.floor(params.baseCost * params.costGrowth ^ purchasedCount + 0.5)
+end
+
+-- Can this tile be bought right now? Returns (true, nil) or (false, reason).
+function LandGrid.canBuy(params: Params, owned: Owned, col: number, row: number): (boolean, string?)
+	if not LandGrid.isInside(params, col, row) then
+		return false, "outside"
+	end
+	if owned[LandGrid.key(col, row)] then
+		return false, "owned"
+	end
+	if not LandGrid.touchesOwned(owned, col, row) then
+		return false, "not next to your land"
+	end
+	return true, nil
+end
+
+-- Every tile that can be bought right now, in a stable order.
+function LandGrid.buyable(params: Params, owned: Owned): { Tile }
+	local tiles: { Tile } = {}
+	for row = 1, params.rows do
+		for col = 1, params.cols do
+			if LandGrid.canBuy(params, owned, col, row) then
+				table.insert(tiles, { col = col, row = row })
+			end
+		end
+	end
+	return tiles
+end
+
+-- Local (x, z) of a tile's centre.
+function LandGrid.tileCenter(params: Params, col: number, row: number): (number, number)
+	local halfWidth = params.cols * params.tileSize / 2
+	local halfDepth = params.rows * params.tileSize / 2
+	return -halfWidth + (col - 0.5) * params.tileSize, -halfDepth + (row - 0.5) * params.tileSize
+end
+
+-- The tile under a local (x, z) position, or nil off the plot.
+function LandGrid.tileAt(params: Params, x: number, z: number): (number?, number?)
+	local col = math.floor((x + params.cols * params.tileSize / 2) / params.tileSize) + 1
+	local row = math.floor((z + params.rows * params.tileSize / 2) / params.tileSize) + 1
+	if not LandGrid.isInside(params, col, row) then
+		return nil, nil
+	end
+	return col, row
+end
+
+return LandGrid

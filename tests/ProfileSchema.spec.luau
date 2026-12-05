@@ -48,6 +48,23 @@ return function(t: TestKit.Kit)
 			expect(ok).toBe(true)
 			expect(result).toEqual({ version = 3, cash = 20, settings = { music = true } })
 		end)
+		it("v1 -> v2 gives old players an empty list of purchased land", function()
+			local v1 = {
+				version = 1,
+				cash = 250,
+				upgrades = { TicketBooth = 2 },
+				stats = { ticketsSold = 10, snacksSold = 4 },
+			}
+			local ok, result = ProfileSchema.migrate(v1)
+			expect(ok).toBe(true)
+			expect(result).toEqual({
+				version = 2,
+				cash = 250,
+				upgrades = { TicketBooth = 2 },
+				land = {},
+				stats = { ticketsSold = 10, snacksSold = 4 },
+			})
+		end)
 		it("fails loudly when a migration step is missing", function()
 			local ok = ProfileSchema.migrateWith({ version = 1 }, {}, 2)
 			expect(ok).toBe(false)

@@ -1,0 +1,306 @@
+--!strict
+-- ServiceFxController: the "juice" on every sale (Decision D-018).
+--   Ticket  -> your character hands it over, a ticket flies to the guest.
+--   Popcorn -> kernels pop while you hold E, then a bucket slides to the guest.
+--   Every sale -> "+$5" floats up (gold "+$75 (x15)" for a Legendary), sound.
+--   Legendary -> a burst of gold coins.
+--
+-- COSMETIC ONLY. The server confirms the sale first and then fires the
+-- "ServiceFx" remote to every client; nothing here changes money. Effects are
+-- local parts that only this client sees and cleans up.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local PayoutText = require(Shared:WaitForChild("Logic"):WaitForChild("PayoutText"))
+
+local MAX_FX_DISTANCE = 150 -- skip effects on cinemas too far away to see
+local HAND_OVER_ANIMATION = "rbxassetid://507770453" -- Roblox's built-in "point" emote, until our own [Release]
+local HAND_OVER_SECONDS = 0.7
+local SNACK_TAG = "SnackCounter"
+local PLOT_TAG = "Plot"
+
+local GREEN = Color3.fromRGB(90, 230, 110)
+local GOLD = Color3.fromRGB(255, 200, 40)
+local KERNEL_COLORS =
+	{ Color3.fromRGB(255, 250, 230), Color3.fromRGB(255, 236, 170), Color3.fromRGB(255, 214, 120) }
+
+local player = Players.LocalPlayer
+local random = Random.new()
+
+type FxEvent = {
+	kind: "ticket" | "snack",
+	counter: BasePart,
+	amount: number,
+	multiplier: number,
+	guestId: number,
+	actorUserId: number,
+}
+
+local ServiceFxController = {}
+
+local handOverTrack: AnimationTrack? = nil
+local holdingPrompt: ProximityPrompt? = nil
+
+-- The server sends a plain table; check every field before trusting its shape.
+local function parse(payload: unknown): FxEvent?
+	if type(payload) ~= "table" then
+		return nil
+	end
+	local data = payload :: { [string]: unknown }
+	local kind = data.kind
+	local counter = data.counter
+	local amount = data.amount
+	local multiplier = data.multiplier
+	local guestId = data.guestId
+	local actorUserId = data.actorUserId
+	if
+		(kind ~= "ticket" and kind ~= "snack")
+		or typeof(counter) ~= "Instance"
+		or not (counter :: Instance):IsA("BasePart")
+		or type(amount) ~= "number"
+		or type(multiplier) ~= "number"
+		or type(guestId) ~= "number"
+		or type(actorUserId) ~= "number"
+	then
+		return nil -- e.g. the counter has not streamed in on this client
+	end
+	return {
+		kind = kind :: "ticket" | "snack",
+		counter = counter :: BasePart,
+		amount = amount :: number,
+		multiplier = multiplier :: number,
+		guestId = guestId :: number,
+		actorUserId = actorUserId :: number,
+	}
+end
+
+local function isNearCamera(position: Vector3): boolean
+	local camera = Workspace.CurrentCamera
+	return camera ~= nil and (camera.CFrame.Position - position).Magnitude <= MAX_FX_DISTANCE
+end
+
+local function counterTop(counter: BasePart): Vector3
+	return counter.Position + Vector3.new(0, counter.Size.Y / 2 + 0.5, 0)
+end
+
+local function guestRoot(counter: BasePart, guestId: number): BasePart?
+	local plot: Instance? = counter
+	while plot ~= nil and not (plot:IsA("Model") and CollectionService:HasTag(plot, PLOT_TAG)) do
+		plot = plot.Parent
+	end
+	local guests = plot and plot:FindFirstChild("Guests")
+	local model = guests and guests:FindFirstChild(`Guest{guestId}`)
+	local root = model and model:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root
+	end
+	return nil
+end
+
+local function effectPart(name: string, size: Vector3, color: Color3, cframe: CFrame): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.CFrame = cframe
+	part.Parent = Workspace
+	return part
+end
+
+-- Slides a local part to `target`, then removes it.
+local function fly(part: BasePart, target: Vector3, seconds: number)
+	local tween = TweenService:Create(
+		part,
+		TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ CFrame = CFrame.new(target) * part.CFrame.Rotation }
+	)
+	tween.Completed:Connect(function()
+		part:Destroy()
+	end)
+	tween:Play()
+end
+
+local function floatText(counter: BasePart, text: string, color: Color3)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "PayoutText"
+	billboard.Adornee = counter
+	billboard.Size = UDim2.fromOffset(220, 50)
+	billboard.StudsOffset = Vector3.new(0, counter.Size.Y / 2 + 2, 0)
+	billboard.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0
+	label.Text = text
+	label.Parent = billboard
+	billboard.Parent = player:WaitForChild("PlayerGui")
+
+	local info = TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(billboard, info, { StudsOffset = billboard.StudsOffset + Vector3.new(0, 3, 0) })
+		:Play()
+	local fade = TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
+	fade.Completed:Connect(function()
+		billboard:Destroy()
+	end)
+	fade:Play()
+end
+
+-- Little balls that jump out of the counter and fall: popcorn, or gold coins.
+local function burst(origin: Vector3, count: number, colors: { Color3 }, size: number)
+	for _ = 1, count do
+		local kernel = Instance.new("Part")
+		kernel.Name = "FxKernel"
+		kernel.Shape = Enum.PartType.Ball
+		kernel.Size = Vector3.new(size, size, size)
+		kernel.Color = colors[random:NextInteger(1, #colors)]
+		kernel.Material = Enum.Material.SmoothPlastic
+		kernel.CanQuery = false
+		kernel.CanTouch = false
+		kernel.CastShadow = false
+		kernel.Position = origin
+		kernel.Parent = Workspace
+		kernel.AssemblyLinearVelocity =
+			Vector3.new(random:NextNumber(-6, 6), random:NextNumber(14, 22), random:NextNumber(-6, 6))
+		task.delay(1.5, function()
+			kernel:Destroy()
+		end)
+	end
+end
+
+local function playSound(soundId: string, parent: Instance)
+	if soundId == "" then
+		return -- no sound picked yet (Config.ServiceSounds)
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = soundId
+	sound.Parent = parent
+	sound.Ended:Connect(function()
+		sound:Destroy()
+	end)
+	sound:Play()
+	task.delay(10, function()
+		sound:Destroy() -- in case Ended never fires (asset failed to load)
+	end)
+end
+
+local function playHandOver()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if animator == nil then
+		return
+	end
+	if handOverTrack == nil then
+		local animation = Instance.new("Animation")
+		animation.AnimationId = HAND_OVER_ANIMATION
+		local ok, track = pcall(function()
+			return animator:LoadAnimation(animation)
+		end)
+		if not ok then
+			return
+		end
+		track.Priority = Enum.AnimationPriority.Action
+		track.Looped = false
+		handOverTrack = track
+	end
+	local track = handOverTrack :: AnimationTrack
+	track:Play(0.1)
+	task.delay(HAND_OVER_SECONDS, function()
+		track:Stop(0.2)
+	end)
+end
+
+local function onServiceFx(event: FxEvent)
+	local counter = event.counter
+	local top = counterTop(counter)
+	if not isNearCamera(top) then
+		return
+	end
+	local isLegendary = event.multiplier > 1
+	local target = guestRoot(counter, event.guestId)
+	local targetPosition = if target
+		then target.Position + Vector3.new(0, 1, 0)
+		else top + Vector3.new(0, 0, 4)
+
+	if event.kind == "ticket" then
+		local ticket =
+			effectPart("FxTicket", Vector3.new(1, 0.1, 0.55), Color3.fromRGB(250, 240, 220), CFrame.new(top))
+		fly(ticket, targetPosition, 0.35)
+		playSound(Config.ServiceSounds.ticketSale, counter)
+	else
+		burst(top, 10, KERNEL_COLORS, 0.35)
+		local bucket =
+			effectPart("FxBucket", Vector3.new(0.8, 1, 0.8), Color3.fromRGB(200, 30, 40), CFrame.new(top))
+		fly(bucket, targetPosition, 0.4)
+		playSound(Config.ServiceSounds.snackServe, counter)
+	end
+
+	floatText(counter, PayoutText.format(event.amount, event.multiplier), if isLegendary then GOLD else GREEN)
+	if isLegendary then
+		burst(top, 24, { GOLD, Color3.fromRGB(255, 230, 120) }, 0.5)
+		playSound(Config.ServiceSounds.legendary, counter)
+	end
+	if event.actorUserId == player.UserId then
+		playHandOver()
+	end
+end
+
+-- Kernels pop out of the machine while you hold E on your snack counter.
+local function popWhileHolding(prompt: ProximityPrompt)
+	local counter = prompt.Parent
+	if counter == nil or not counter:IsA("BasePart") or not CollectionService:HasTag(counter, SNACK_TAG) then
+		return
+	end
+	holdingPrompt = prompt
+	local stopAt = os.clock() + Config.SNACK_HOLD_SECONDS + 0.5
+	task.spawn(function()
+		while holdingPrompt == prompt and os.clock() < stopAt and counter.Parent ~= nil do
+			burst(counterTop(counter), 2, KERNEL_COLORS, 0.3)
+			task.wait(0.1)
+		end
+	end)
+end
+
+local function stopPopping(prompt: ProximityPrompt)
+	if holdingPrompt == prompt then
+		holdingPrompt = nil
+	end
+end
+
+function ServiceFxController.init() end
+
+function ServiceFxController.start()
+	player.CharacterAdded:Connect(function()
+		handOverTrack = nil -- the new character has a new Animator
+	end)
+	ProximityPromptService.PromptButtonHoldBegan:Connect(popWhileHolding)
+	ProximityPromptService.PromptButtonHoldEnded:Connect(stopPopping)
+	ProximityPromptService.PromptTriggered:Connect(stopPopping)
+
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ServiceFx")
+	assert(remote:IsA("RemoteEvent"), "ServiceFx must be a RemoteEvent")
+	remote.OnClientEvent:Connect(function(payload: unknown)
+		local event = parse(payload)
+		if event then
+			onServiceFx(event)
+		end
+	end)
+end
+
+return ServiceFxController

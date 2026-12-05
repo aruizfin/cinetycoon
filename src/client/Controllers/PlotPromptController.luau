@@ -1,19 +1,19 @@
 --!strict
 -- PlotPromptController: shows the counter prompts ("Sell ticket", "Serve
--- popcorn") only on YOUR plot, so you never see buttons for someone else's
--- cinema.
+-- popcorn") and the "Buy land" signs only on YOUR plot, so you never see
+-- buttons for someone else's cinema.
 --
 -- Cosmetic only. The server already ignores prompts on other plots
--- (BoxOffice checks the plot owner), so a hacked client gains nothing.
--- Works with StreamingEnabled: counters and prompts are picked up whenever
--- they stream in.
+-- (BoxOffice and Land check the plot owner), so a hacked client gains nothing.
+-- Works with StreamingEnabled: counters, signs and prompts are picked up
+-- whenever they stream in.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 
 local PLOT_TAG = "Plot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
-local COUNTER_TAGS = { "TicketCounter", "SnackCounter" }
+local PROMPT_HOLDER_TAGS = { "TicketCounter", "SnackCounter", "LandForSale" }
 
 local player = Players.LocalPlayer
 
@@ -56,14 +56,14 @@ local function track(prompt: ProximityPrompt)
 	end)
 end
 
-local function watchCounter(counter: Instance)
-	for _, child in counter:GetChildren() do
+local function watchHolder(holder: Instance)
+	for _, child in holder:GetChildren() do
 		if child:IsA("ProximityPrompt") then
 			track(child)
 		end
 	end
-	-- The server adds the prompt a moment after the counter appears.
-	counter.ChildAdded:Connect(function(child)
+	-- The server may add the prompt a moment after the part appears.
+	holder.ChildAdded:Connect(function(child)
 		if child:IsA("ProximityPrompt") then
 			track(child)
 		end
@@ -82,10 +82,10 @@ function PlotPromptController.start()
 	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
 		watchPlot(plot)
 	end
-	for _, tag in COUNTER_TAGS do
-		CollectionService:GetInstanceAddedSignal(tag):Connect(watchCounter)
-		for _, counter in CollectionService:GetTagged(tag) do
-			watchCounter(counter)
+	for _, tag in PROMPT_HOLDER_TAGS do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(watchHolder)
+		for _, holder in CollectionService:GetTagged(tag) do
+			watchHolder(holder)
 		end
 	end
 end
