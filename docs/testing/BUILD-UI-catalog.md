@@ -53,6 +53,10 @@ the picked card's gold outline go with it.
    in build mode, keep the note left of the top bar (a narrower note, or
    the top bar a little lower).
 
+   **Follow-up:** fixed in `c976a98`: while you build, the notes sit under
+   the top bar (`ToastController.setTopOffset`), so none covers < > DONE.
+   Re-check R1.
+
 Notes, not bugs:
 
 1. SELL's "SURE?" does not go back to "SELL" when its 3 s to confirm run
@@ -61,21 +65,43 @@ Notes, not bugs:
    (my second press came about 4 s after the first); two presses 0.4 s
    apart sold the seat. This is the placeholder action bar, which the next
    slice replaces: worth checking there.
+   **Follow-up:** replaced in `363d766` (slice 3): SELL now asks "Sell your
+   seat for $25?" with KEEP and SELL +$25, and the question has no time
+   limit. Checked by the placing test, step 8.
 2. The ribbons ("1/1", "📍 10 tiles") sit over the top of the card's
    picture: the ribbon takes the top 20% of the card and the picture starts
    at 6%, so they hide the top of 🎟, 🍿 and 🎬. Fine with emoji, but real
    item pictures would lose their top.
+   **Follow-up:** fixed in `c976a98`: on a card with a ribbon the picture
+   moves down under it, a little smaller. Re-check R2.
 3. For step 12: by the code, on an iPhone SE in landscape (about 340 px of
    game height) the drawer sits at its 136 px minimum and the tab strip at
    its 44 px minimum, but the strip's 6 px padding at the top and bottom
    leaves the tab buttons 32 px tall, under the 44 px the code aims for. In
    this window they are 37 px, which is fine for a mouse.
+   **Follow-up:** fixed in `c976a98`: the tab strip is at least 56 px (44
+   px buttons plus the 6 px above and below) and the drawer at least 144
+   px. Re-check R3 (phone emulator: needs Andres).
 4. The hint above the drawer goes after 3 s, "Aim at the floor, then click
    or press PLACE." included, even while you are still placing. A slow
    reader loses it.
+   **Follow-up:** fixed in `c976a98`: while you place or move, the hint
+   stays, and comes back 3 s after any other note. Re-check R4.
 5. The ghost keeps following the mouse while the pointer is over the
    drawer, so it shows behind the tabs. Clicks there are ignored (step 11),
    so it does no harm.
+   **Follow-up:** changed in `363d766` (slice 3): the ghost stays where it
+   is while the mouse is over the catalog or any of build mode's buttons.
+   Checked by the placing test, step 3.
+
+## Re-checks after `c976a98`
+
+| # | Do | Expect | Result |
+| --- | --- | --- | --- |
+| R1 | In build mode, tap a dimmed card (Ticket Booth) so a note shows at the top | The note sits just under the top bar: <, > and DONE stay fully visible while it shows | |
+| R2 | Counters tab (Ticket Booth and Snack Bar at "1/1"), then Screens (the 3rd screen's "📍 10 tiles", or any card with a ribbon) | The whole emoji shows under the ribbon (a little smaller than on the other cards); nothing overlaps the name or the price | |
+| R3 | Phone emulator, iPhone SE (needs Andres): open build mode | The tab buttons are at least 44 px tall and the cards still readable | |
+| R4 | Click Seat and wait 10 s without moving the mouse; then place a seat; then right click | The hint "Point where it goes and click. R turns it." stays the whole 10 s; "Seat placed!" shows, and 3 s later the hint is back; after the right click it goes | |
 
 ## Score: 6/10
 
