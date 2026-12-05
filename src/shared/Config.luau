@@ -69,6 +69,7 @@ export type Config = {
 	FILM_SECONDS: number, -- the film at the end of each SHOW_CYCLE_SECONDS show; the doors are open before it
 	SHOW_STAGGER: { number }, -- when each screen's shows start, as a share of a show, in the order screens were placed
 	WALK_TO_SEAT_SECONDS: number, -- a guest counts as at their seat this long after leaving the snack line, drawn or not
+	LATE_SEATING_SECONDS: number, -- nobody sits down in a film's last seconds: they wait by the seat for the next show
 	CLEAN_HOLD_SECONDS: number, -- hold E this long on a seat with trash to clean it
 	FILM_TITLES: { string }, -- fictional films (D-002): each show plays the next one
 	GUEST_WALK_SPEED: number,
@@ -198,6 +199,7 @@ local Config: Config = {
 	FILM_SECONDS = 40, -- docs/ECONOMY.md: so the doors are open for the first 35 s of each show
 	SHOW_STAGGER = { 0, 0.5, 0.25, 0.75 }, -- the 2nd screen half a show after the 1st, the 3rd and 4th a quarter
 	WALK_TO_SEAT_SECONDS = 5,
+	LATE_SEATING_SECONDS = 10, -- a playtest knob: so a seat cleaned as a film ends stays clean for the next show
 	CLEAN_HOLD_SECONDS = 0.4, -- a playtest knob: long enough to feel like a job, short enough for 24 seats
 	FILM_TITLES = FILM_TITLES,
 	GUEST_WALK_SPEED = 10,

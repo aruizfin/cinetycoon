@@ -41,6 +41,7 @@ local PARAMS: Showtimes.Params = {
 	filmSeconds = Config.FILM_SECONDS,
 	stagger = Config.SHOW_STAGGER,
 	walkSeconds = Config.WALK_TO_SEAT_SECONDS,
+	lateSeconds = Config.LATE_SEATING_SECONDS,
 }
 
 local Shows = {}
@@ -176,10 +177,11 @@ end
 
 -- A drawn guest reached their seat before WALK_TO_SEAT_SECONDS were up
 -- (GuestNpcs): they sit at once if it is clean and empty, so nobody stands
--- by a free seat. Returns whether they sat.
+-- by a free seat (but in a film's last LATE_SEATING_SECONDS they wait for
+-- the next show). Returns whether they sat.
 function Shows.arrived(owner: Player, guestId: number): boolean
 	local state = cinemas[owner]
-	if state == nil or not Showtimes.arrive(state, guestId) then
+	if state == nil or not Showtimes.arrive(state, PARAMS, guestId, now()) then
 		return false
 	end
 	publish(owner, state) -- the seat has no ticket holder now: maybe not SOLD OUT any more
@@ -214,13 +216,13 @@ function Shows.trashSeats(owner: Player): { string }
 end
 
 -- Cleans a seat (rule 7). True when it had trash; a guest standing by it
--- sits down.
+-- sits down (in a film's last seconds: when the next show opens).
 function Shows.clean(owner: Player, seatId: string): boolean
 	local state = cinemas[owner]
 	if state == nil then
 		return false
 	end
-	local cleaned = Showtimes.clean(state, seatId)
+	local cleaned = Showtimes.clean(state, PARAMS, seatId, now())
 	if cleaned then
 		publish(owner, state)
 		changed(owner)

@@ -14,8 +14,10 @@
 --
 -- A ticket is a seat (rule 4): the best seat nobody holds a ticket for. Its
 -- guest gets popcorn, walks to the seat and sits once it is clean and empty
--- (rule 5). When a film ends its whole audience leaves, and each seat they
--- used has trash (rule 6) until someone cleans it (rule 7).
+-- (rule 5), except in the last `lateSeconds` of its film: then they wait
+-- for the next show, so a seat cleaned just before a film ends stays clean.
+-- When a film ends its whole audience leaves, and each seat they used has
+-- trash (rule 6) until someone cleans it (rule 7).
 
 local Showtimes = {}
 
@@ -24,10 +26,12 @@ export type Params = {
 	filmSeconds: number, -- the film, at the end of each show
 	stagger: { number }, -- when each screen's shows start, as a share of a show, by slot
 	walkSeconds: number, -- from the snack bar to a seat: when a guest counts as there, drawn or not
+	lateSeconds: number, -- in a film's last lateSeconds nobody sits down: they wait for the next show
 }
 
 -- Where a ticket holder is: in the snack line, on the way to the seat,
--- standing by it (its film is still on, or it has trash), or sitting on it.
+-- standing by it (its last viewer is still watching, it has trash, or its
+-- film is nearly over), or sitting on it.
 export type Status = "Snack" | "Walking" | "Waiting" | "Seated"
 
 export type Ticket = {
@@ -128,6 +132,13 @@ function Showtimes.signAt(params: Params, epoch: number, t: number): (boolean, n
 		return false, doors - phase
 	end
 	return true, params.cycleSeconds - phase
+end
+
+-- Whether a guest by a free seat of this screen waits for the next show at
+-- `t` instead of sitting down: its film is in its last `lateSeconds`.
+function Showtimes.tooLateToSit(state: State, params: Params, screen: number, t: number): boolean
+	local filmOn, left = Showtimes.signAt(params, Showtimes.epochOf(state, params, screen), t)
+	return filmOn and left < params.lateSeconds
 end
 
 -- The film a show plays: the next title every show, each screen starting
@@ -279,11 +290,15 @@ function Showtimes.nextToClean(state: State): string?
 	return held or any
 end
 
--- A guest standing by a clean, empty seat they hold a ticket for sits down.
--- Returns that guest, or nil.
-local function sitIfReady(state: State, seat: Seat): number?
+-- A guest standing by a clean, empty seat they hold a ticket for sits down,
+-- unless its film is nearly over (they wait for the next show). Returns
+-- that guest, or nil.
+local function sitIfReady(state: State, params: Params, seat: Seat, t: number): number?
 	local holder = seat.holder
 	if holder == nil or seat.trash or seat.viewer ~= nil then
+		return nil
+	end
+	if Showtimes.tooLateToSit(state, params, seat.screen, t) then
 		return nil
 	end
 	local ticket = state.tickets[holder]
@@ -409,22 +424,23 @@ function Showtimes.toSeat(state: State, params: Params, guest: number, t: number
 	end
 end
 
--- A drawn guest reached their seat before `walkSeconds` were up: they are
--- there now, and sit at once if it is clean and empty (else they wait by
--- it). Returns whether they sat. A guest not walking to a seat is left as
--- they are.
-function Showtimes.arrive(state: State, guest: number): boolean
+-- A drawn guest reached their seat at `t`, before `walkSeconds` were up:
+-- they are there now, and sit at once if it is clean and empty and its film
+-- is not nearly over (else they wait by it). Returns whether they sat. A
+-- guest not walking to a seat is left as they are.
+function Showtimes.arrive(state: State, params: Params, guest: number, t: number): boolean
 	local ticket = state.tickets[guest]
 	if ticket == nil or ticket.status ~= "Walking" then
 		return false
 	end
 	ticket.status = "Waiting"
-	return sitIfReady(state, state.seats[ticket.seat]) == guest
+	return sitIfReady(state, params, state.seats[ticket.seat], t) == guest
 end
 
 -- Runs the cinema up to `t`: films that ended send their audience home and
 -- leave trash on their seats (rule 6), walking guests reach their seats,
--- and every guest by a clean, empty seat sits down (rule 5).
+-- and every guest by a clean, empty seat sits down (rule 5), unless its
+-- film is nearly over.
 function Showtimes.advance(state: State, params: Params, t: number): Events
 	local events: Events = { left = {}, sat = {}, trashed = 0 }
 	local ended: { [number]: boolean } = {}
@@ -456,7 +472,7 @@ function Showtimes.advance(state: State, params: Params, t: number): Events
 		end
 	end
 	for _, id in state.order do
-		local sat = sitIfReady(state, state.seats[id])
+		local sat = sitIfReady(state, params, state.seats[id], t)
 		if sat then
 			table.insert(events.sat, sat)
 		end
@@ -464,15 +480,16 @@ function Showtimes.advance(state: State, params: Params, t: number): Events
 	return events
 end
 
--- Cleans a seat (rule 7). Returns whether it had trash and, when its
--- ticket holder was standing by it, that guest, who sits down now.
-function Showtimes.clean(state: State, seatId: string): (boolean, number?)
+-- Cleans a seat at `t` (rule 7). Returns whether it had trash and, when
+-- its ticket holder was standing by it, that guest, who sits down now (or,
+-- in the last seconds of its film, when the next show opens).
+function Showtimes.clean(state: State, params: Params, seatId: string, t: number): (boolean, number?)
 	local seat = state.seats[seatId]
 	if seat == nil or not seat.trash then
 		return false, nil
 	end
 	seat.trash = false
-	return true, sitIfReady(state, seat)
+	return true, sitIfReady(state, params, seat, t)
 end
 
 -- A guest's ticket, or nil.
