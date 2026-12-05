@@ -106,6 +106,23 @@ plan the run-up from the corner before the doorway (replace that corner with
 the run-up point), and choose the distance before and after the doorway
 separately.
 
+Follow-up (R1, R2, R4): fixed in `ceb8053`. A walk through a doorway is now
+planned in three parts: on to the run-up point 2.5 cells (5 studs) in front
+of the opening's middle, straight along the middle line, then on from the
+run-up point past it. The two run-ups are chosen separately (2.5, 1.5 or 0.5
+cells, as far as the middle line is clear), and the one before the doorway
+reaches further out than where the guest comes from only when the guest
+comes from the side. In a copy of this save's layout every walk from the
+snack line to each of the 12 seats joins the middle line 2.5 cells out; the
+Pellicano's beak (2.6 cells) clears the posts when it turns onto the line
+from 1.9 cells out. For R4, routes keep a cell off walls where there is
+room: A* adds a cost to steps next to a blocked cell, and straight lines keep
+0.95 cells (1.9 studs) from blocked cells away from the ends of a walk, so
+the walk out to the exit no longer runs along the front wall. In a 1-cell gap
+(like the one between the front wall and the front row here) an arm still
+reaches the wall: that is the layout, not the route. Re-check: R5 to R7 in
+the PR.
+
 ## Score: 6/10
 
 This is the piece that makes the "Your cinema" pillar work: aisles and doors
