@@ -42,15 +42,60 @@ board (tasks under 2 hours: a prop, a bug, a sound, a price tweak).
 
 Rule of thumb: if a task will take more than 3 days, split it.
 
-## Milestones to the MVP (about 10 to 12 part-time weeks)
+## Working with Claude
+
+Claude writes the code; the two of you are the hands and eyes inside Roblox.
+
+| Claude does | You do (Claude cannot) |
+| --- | --- |
+| Writes every system in `src/`, with tests, as a Pull Request | Press Play in Studio and report what happened (Claude cannot run Studio) |
+| Keeps CI green, CHANGELOG and Decision Log current | Build the map, place and tag counters, lighting, import models |
+| Fixes bugs from your reports (steps + screenshot) | Blender: creatures, rig, animations, props |
+| Tunes numbers in `Config.luau` from playtest notes | Create the group, experience, gamepasses, publish |
+| Writes the playtest checklist for each feature | Run playtests with friends and say what felt good or boring |
+
+**The code loop:** Claude opens a PR, then you `git pull` that branch, turn on
+Script Sync, press Play, follow the PR's test steps, and reply "works" or a
+bug report. Then merge. One feature = one loop, about 30 to 60 minutes of your time.
+
+## Milestones to the MVP
+
+**How long it really takes depends on your hours, not on the code.** With
+Claude writing the code, coding stops being the bottleneck. What remains is
+human work: testing every feature in Studio, building the map, and above all
+Blender creatures (modelling, rigging and animating is the biggest job in the MVP).
+
+Estimated human hours for the whole MVP (both of you together):
+
+| Work | Hours | Notes |
+| --- | --- | --- |
+| Setup (group, experience, Script Sync, Blender test export) | 6 | Week 1 |
+| Testing about 10 feature PRs in Studio | 10 to 15 | About 1 hour each |
+| Map: lobby, box office, snack bar, 2 auditoriums | 15 to 25 | Greybox first, art pass later |
+| Creatures: 1 species, shared rig, 4 animations | 20 to 35 | First creature is slow; learning Blender rigging |
+| Creature #2 on the same rig | 6 to 10 | Animations reused |
+| Props: seats, decor, popcorn machine (10 to 15 items) | 15 to 25 | Low-poly, reuse a palette texture |
+| Lighting, VFX, sounds, UI art | 10 to 15 | |
+| Playtests (team weekly + 2 external) | 10 to 15 | |
+| **Total** | **about 90 to 145** | |
+
+| Your combined hours per week | MVP in about |
+| --- | --- |
+| 30 (each about 15) | 3 to 5 weeks |
+| 20 (each about 10) | 5 to 7 weeks |
+| 10 (each about 5) | 9 to 14 weeks |
+
+**Fastest lever:** make MVP creatures from Roblox parts (blocky, animated in
+Studio's Animation Editor) instead of skinned Blender meshes. That cuts the
+creature line from 20 to 35 hours to about 8 to 12, and Blender creatures can
+replace them at [Release] without code changes. If it runs long, cut scope (one
+creature species, fewer decor items) before cutting playtests.
 
 Each milestone ends with something you can **play**, not just code. The
-columns are kinds of work, not people: split them however suits that week.
-With 2 people instead of 3, plan on about **12 weeks** rather than 10; if it
-runs long, cut scope (one creature species, fewer decor items) before
-cutting playtests.
+table below is the order of work; with Claude on code, how fast you move
+through it depends on the hours above. "Code tasks" are Claude's PRs.
 
-| Week | Milestone | Code tasks | Art and build tasks | Design tasks |
+| Step | Milestone | Code tasks (Claude) | Art and build tasks (you) | Design tasks (you + Claude) |
 | --- | --- | --- | --- | --- |
 | 1 | **Setup** | Repo, CI green, Script Sync, greybox loop runs | Blender installed, test export works | Game Vision v1 signed off, roles filled |
 | 2 | **Greybox cinema** | Tag-driven counters on the real map | Greybox lobby, box office, snack bar, 1 auditorium | Economy sheet for the first 30 minutes |
