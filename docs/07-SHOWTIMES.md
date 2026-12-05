@@ -1,7 +1,8 @@
 # Showtimes and cleaning
 
-**Status: PROPOSED (D-028), waiting for Andres.** A plan only: no code until
-the team says yes. Plans get no score on the scoreboard (D-026); the expected
+**Status: PROPOSED (D-028), waiting for Andres.** Option A (section 4) is
+built on the branch `feature/showtimes`, ready to test; its PR opens once the
+team says yes. Plans get no score on the scoreboard (D-026); the expected
 score is in section 7.
 
 This fills in two Game Vision rows that still say "Not started":
@@ -20,18 +21,18 @@ with the economy plan.
 ## 1. What the player sees [MVP]
 
 1. Over each screen a sign counts down: **NEXT SHOW 0:35**. Guests buy
-   tickets, get popcorn, walk to their seat and sit. The first sale still
-   comes in the first seconds: the doors are open when you join.
+   tickets, get popcorn, walk up behind their seat and sit. The first sale
+   still comes in the first seconds: the doors are open when you join.
 2. At 0:00 the film starts: **NOW SHOWING · The Popcorn Heist · 0:40**, and the
    screen lights up with a title card (no real films, D-002).
 3. The booth keeps selling during the film. A guest whose seat is empty slips
    in late. When every seat is taken, the ticket is for the next show and the
-   guest waits in the lobby with their popcorn.
+   guest waits behind their seat with their popcorn until the film ends.
 4. The film ends: the whole audience stands up and walks out together, and
    every seat they used now holds an empty popcorn bucket and a cup. The sign
    says **12 SEATS TO CLEAN** and the next countdown starts.
 5. Hold **E** on a seat (about 0.4 s): a swish, a sparkle, clean. Guests whose
-   seat still has trash on it stand next to it, so you can see which seat to
+   seat still has trash on it stand behind it, so you can see which seat to
    clean first; they sit down as soon as it is clean.
 6. Trash you leave keeps seats empty. If every seat has trash and a ticket
    holder, the booth shows **SOLD OUT · Clean seats to sell more** and the
@@ -49,7 +50,7 @@ with the economy plan.
 | 2 | Screens are spread over the cycle in the order they were placed: the 2nd runs half a cycle after the 1st, the 3rd and 4th a quarter. Adding a screen never moves the others; a new screen joins its slot, maybe in the middle of a film. | One screen's trash at a time. With all screens in sync, guests wait up to 34 s for a seat (section 3). |
 | 3 | Each seat belongs to one screen: the nearest screen in front of it that still has room for it (24 seats), else the nearest screen with room. | Every seat needs a show clock. D-027 already caps seats at 24 a screen. |
 | 4 | A ticket is a seat. The booth sells the best seat nobody holds a ticket for: a clean empty seat (on the screen whose film starts soonest; if every film is on, the one with the most film left), then a seat with trash, then a seat whose guest leaves soonest. **SOLD OUT** only when every seat already has a ticket holder. | Option A in section 4: income stays within 1 to 6% of the plan, and SOLD OUT shows 0 to 3% of the time. |
-| 5 | A guest sits only on a clean, empty seat. Sitting before the film starts means the whole film; during it, the rest of it. Until then they wait: in the lobby while their seat's film is on, next to the seat while it has trash. | Nobody sits on trash, and a guest standing by a seat shows which one to clean. |
+| 5 | A guest sits only on a clean, empty seat. Sitting before the film starts means the whole film; during it, the rest of it. Until then they wait standing behind their seat: while its film is on, and while it has trash. | Nobody sits on trash, and a guest standing by a seat shows which one to clean. |
 | 6 | When a film ends, the whole audience of that screen leaves together and leaves trash on their seats. | The rush hour: a burst of trash, and a lobby waiting for those seats. |
 | 7 | Cleaning: hold E on a seat with trash for about 0.4 s (`CLEAN_HOLD_SECONDS`), owner only. The cleaner cleans seats with a waiting guest first. | A second hands-on job between sales ("Busy hands"). A hold, not a walk-over: walking over a row would clean it in a second and make the cleaner worth about a third as much. The hold time is a playtest knob. |
 | 8 | Signs in the world, not the HUD: over each screen NEXT SHOW or NOW SHOWING with the title, a countdown and the seats to clean; SOLD OUT on the booth with the reason ("Clean seats to sell more" or "Full house: build more seats"). | You always know what to do next, and the HUD stays clear (D-020). |
@@ -133,7 +134,7 @@ simulation. This one changes how the game feels, so it is yours:
 
 | Option | What happens | First 30 minutes | After an hour |
 | --- | --- | --- | --- |
-| **A. Sell the next show (recommended)** | The booth sells a seat even while it has trash or a guest watching; the ticket holder waits in the lobby, or next to the seat until you clean it | -1 to -6% income; SOLD OUT almost never | -3% |
+| **A. Sell the next show (recommended)** | The booth sells a seat even while it has trash or a guest watching; the ticket holder waits behind the seat until the film ends and until you clean it | -1 to -6% income; SOLD OUT almost never | -3% |
 | B. Only clean, empty seats | The booth sells only seats a guest can sit in right now; otherwise SOLD OUT | -10 to -22% income; SOLD OUT 39 to 48% of the time | -4 to -7% |
 
 Why A: B hits new players hardest, before they can hire a cleaner, and a
@@ -173,9 +174,9 @@ cannot be tested on their own. The cleaner itself comes with the staff PR
 | Show rules | New `src/shared/Logic/Showtimes.luau` (pure, unit tested) | A screen's phase and seconds left at a time; the stagger; which seat a ticket gets (rule 4); which seat to clean first (rule 7); seat to screen (rule 3) |
 | Seats and clocks | New `src/server/Systems/Shows.luau` | Per player: each seat's trash, guest and ticket holder; screen clocks from the server clock; film ends, audience out, trash on |
 | Cleaning | New `src/server/Systems/Cleaning.luau` | Trash on each seat (a bucket and a cup built from Parts in code, cosmetic, like today's popcorn bucket) with a hold-E prompt; owner, distance and cooldown checks like the counters; `Cleaning.clean(player, seatId)` for the cleaner later |
-| Tickets | `BoxOffice`, `Logic/GuestQueue` | A sale needs a seat from Shows and the guest keeps its seat id; no seat = SOLD OUT on the booth and the line waits. Arrivals unchanged |
-| Guests | `GuestNpcs` | Walk to the ticket's seat, wait in the lobby or by a seat with trash, sit when it is clean, stand up and leave together at the film's end. Guests not drawn (20-NPC cap) follow the same seat states on the server |
-| Seat ids | `Build`, `Logic/BuildGrid` | Each seat gets an id that survives moves (placement id plus its place in a row of 4) and a screen (rule 3); Shows hears when seats move, turn or sell |
+| Tickets | `BoxOffice` | A sale needs a seat from Shows, which keeps each guest's ticket by guest id; no seat = SOLD OUT on the booth and the line waits. Arrivals and `Logic/GuestQueue` unchanged |
+| Guests | `GuestNpcs` | Walk to the ticket's seat, wait behind it while its film is on or it has trash, sit when it is clean, stand up and leave together at the film's end. Guests not drawn (20-NPC cap) follow the same seat states on the server |
+| Seat ids | `Build` | Each seat gets an id that survives moves (placement id plus its place in a row of 4); Shows gives it a screen (rule 3) and hears when seats move, turn or sell |
 | Signs | New `src/client/Controllers/ShowController.luau` | NEXT SHOW / NOW SHOWING on each screen, SOLD OUT on the booth, from attributes the server sets when a show starts or a count changes, and `workspace:GetServerTimeNow()`; the countdown ticks on each client, no per-second remotes |
 | Config | `Config.luau` | `FILM_SECONDS` is now the film inside the show; new `SHOW_STAGGER = {0, 0.5, 0.25, 0.75}`, `CLEAN_HOLD_SECONDS = 0.4`, `FILM_TITLES` (fictional, D-002) |
 | Save | None | Shows and trash are not saved: after a rejoin every seat is clean and the first show starts with its doors open |
@@ -212,6 +213,9 @@ Studio test steps (for the PR's test log, D-026):
 8. 2 players: the other player cannot clean your seats; each cinema runs its
    own shows.
 9. Phone emulator: the clean prompt can be held, the signs are readable.
+
+Tip: type `/skip` in chat to jump to the end of the next film (`/skip 30`:
+30 seconds ahead), to get to steps 3 to 7 faster.
 
 ## 7. Expected score
 

@@ -1,0 +1,286 @@
+--!strict
+-- Shows: showtimes and trash in each player's cinema (Decision D-028,
+-- PROPOSED; docs/07-SHOWTIMES.md). The rules are Logic/Showtimes (pure,
+-- unit tested). This module keeps one state per cinema on the server clock
+-- (Workspace:GetServerTimeNow(), which every client shares) and tells the
+-- world:
+--   * each screen model is tagged "CinemaScreen" and gets the attributes
+--     its sign reads (ShowController): ShowEpoch (the server time its first
+--     show began), ShowSlot (1 = the screen placed first) and SeatsToClean;
+--   * the ticket booth's Counter part gets SoldOut: "" while it can sell,
+--     else "trash", "full" or "noSeats";
+--   * onChanged listeners hear when guests sit or leave, trash appears or
+--     goes, or the seats change: GuestNpcs moves guests, Cleaning draws
+--     the trash.
+-- BoxOffice sells a ticket only when the booth is not sold out (soldOut),
+-- books its seat (book) and says when the guest heads for it (toSeat);
+-- GuestNpcs says when a drawn guest gets there early (arrived). Cleaning
+-- cleans (clean). Nothing here is saved: after a rejoin every seat is clean
+-- and the first show starts with its doors open.
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Showtimes = require(Shared:WaitForChild("Logic"):WaitForChild("Showtimes"))
+
+local Systems = script.Parent
+local Plots = require(Systems:WaitForChild("Plots"))
+local Build = require(Systems:WaitForChild("Build"))
+
+local TICKET_TAG = "TicketCounter"
+local SCREEN_TAG = "CinemaScreen"
+local TICK_SECONDS = 0.25
+
+local PARAMS: Showtimes.Params = {
+	cycleSeconds = Config.SHOW_CYCLE_SECONDS,
+	filmSeconds = Config.FILM_SECONDS,
+	stagger = Config.SHOW_STAGGER,
+	walkSeconds = Config.WALK_TO_SEAT_SECONDS,
+}
+
+local Shows = {}
+
+local cinemas: { [Player]: Showtimes.State } = {}
+local changedCallbacks: { (Player) -> () } = {}
+local NO_SEATS: { string } = {}
+
+local function now(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function changed(owner: Player)
+	for _, callback in changedCallbacks do
+		task.spawn(callback, owner)
+	end
+end
+
+-- Sets what the signs show: each screen's clock and trash, and the booth's SOLD OUT.
+local function publish(owner: Player, state: Showtimes.State)
+	for _, screen in Build.screens(owner) do
+		local model = Build.itemModel(owner, screen.id)
+		if model then
+			model:SetAttribute("ShowEpoch", Showtimes.epochOf(state, PARAMS, screen.id))
+			model:SetAttribute("ShowSlot", state.slots[screen.id] or 1)
+			model:SetAttribute("SeatsToClean", Showtimes.trashCount(state, screen.id))
+			if not CollectionService:HasTag(model, SCREEN_TAG) then
+				CollectionService:AddTag(model, SCREEN_TAG)
+			end
+		end
+	end
+	local soldOut: string = Showtimes.soldOut(state) or ""
+	for _, counter in CollectionService:GetTagged(TICKET_TAG) do
+		if Plots.ownerOf(counter) == owner and counter:GetAttribute("SoldOut") ~= soldOut then
+			counter:SetAttribute("SoldOut", soldOut)
+		end
+	end
+end
+
+-- The owner built, moved or sold something (or the cinema just loaded):
+-- give each seat its screen again and update the state. The cinema opens
+-- with its first screen, so a new player's first show starts as they join.
+local function relayout(owner: Player)
+	local screens = Build.screens(owner)
+	local existing = cinemas[owner]
+	if existing == nil and #screens == 0 then
+		return -- still loading
+	end
+	local state = existing or Showtimes.new(now())
+	cinemas[owner] = state
+
+	local seatSpots: { Showtimes.SeatSpot } = {}
+	for _, seat in Build.seatPlaces(owner) do
+		local position, look = seat.cframe.Position, seat.cframe.LookVector
+		table.insert(seatSpots, { id = seat.id, x = position.X, z = position.Z, dx = look.X, dz = look.Z })
+	end
+	local screenSpots: { Showtimes.ScreenSpot } = {}
+	local screenIds: { number } = {}
+	for _, screen in screens do
+		local position, look = screen.cframe.Position, screen.cframe.LookVector
+		table.insert(screenSpots, {
+			id = screen.id,
+			x = position.X,
+			z = position.Z,
+			dx = look.X,
+			dz = look.Z,
+			room = screen.audience,
+		})
+		table.insert(screenIds, screen.id)
+	end
+	local assigned = Showtimes.assignScreens(seatSpots, screenSpots)
+	local seats: { Showtimes.SeatInfo } = {}
+	for _, spot in seatSpots do
+		local screen = assigned[spot.id]
+		if screen then
+			table.insert(seats, { id = spot.id, screen = screen })
+		end
+	end
+	-- Guests whose seat went with nothing left to give them lose their
+	-- ticket here; GuestNpcs walks them out on the change below.
+	Showtimes.setLayout(state, PARAMS, seats, screenIds, now())
+	publish(owner, state)
+	changed(owner)
+end
+
+local function tick()
+	local t = now()
+	for owner, state in cinemas do
+		local events = Showtimes.advance(state, PARAMS, t)
+		if #events.left > 0 or #events.sat > 0 or events.trashed > 0 then
+			publish(owner, state)
+			changed(owner)
+		end
+	end
+end
+
+-- PUBLIC API ---------------------------------------------------------------
+
+-- The rules' numbers, from Config (READ ONLY).
+Shows.PARAMS = PARAMS
+
+-- Why the booth cannot sell a ticket ("trash", "full" or "noSeats"), or
+-- nil when it can (rule 4: a seat nobody holds a ticket for).
+function Shows.soldOut(owner: Player): Showtimes.SoldOut?
+	local state = cinemas[owner]
+	if state == nil then
+		return "noSeats"
+	end
+	return Showtimes.soldOut(state)
+end
+
+-- Sells the guest their seat. Returns its id, or nil when sold out.
+function Shows.book(owner: Player, guestId: number): string?
+	local state = cinemas[owner]
+	if state == nil then
+		return nil
+	end
+	local seat = Showtimes.book(state, PARAMS, guestId, now())
+	if seat then
+		publish(owner, state) -- maybe SOLD OUT now
+	end
+	return seat
+end
+
+-- The guest got popcorn, or gave up on it: they head for their seat now.
+-- (BoxOffice's own change makes GuestNpcs walk them there.)
+function Shows.toSeat(owner: Player, guestId: number)
+	local state = cinemas[owner]
+	if state then
+		Showtimes.toSeat(state, PARAMS, guestId, now())
+	end
+end
+
+-- A drawn guest reached their seat before WALK_TO_SEAT_SECONDS were up
+-- (GuestNpcs): they sit at once if it is clean and empty, so nobody stands
+-- by a free seat. Returns whether they sat.
+function Shows.arrived(owner: Player, guestId: number): boolean
+	local state = cinemas[owner]
+	if state == nil or not Showtimes.arrive(state, guestId) then
+		return false
+	end
+	changed(owner)
+	return true
+end
+
+-- A guest's seat and where they are with it ("Snack", "Walking", "Waiting"
+-- or "Seated"), or nil when they have no ticket (any more).
+function Shows.ticket(owner: Player, guestId: number): (string?, Showtimes.Status?)
+	local state = cinemas[owner]
+	local ticket = if state then Showtimes.ticketOf(state, guestId) else nil
+	if ticket == nil then
+		return nil, nil
+	end
+	return ticket.seat, ticket.status
+end
+
+-- The ids of the seats with trash, in layout order (Cleaning draws them).
+function Shows.trashSeats(owner: Player): { string }
+	local state = cinemas[owner]
+	if state == nil then
+		return NO_SEATS
+	end
+	local ids: { string } = {}
+	for _, id in state.order do
+		if state.seats[id].trash then
+			table.insert(ids, id)
+		end
+	end
+	return ids
+end
+
+-- Cleans a seat (rule 7). True when it had trash; a guest standing by it
+-- sits down.
+function Shows.clean(owner: Player, seatId: string): boolean
+	local state = cinemas[owner]
+	if state == nil then
+		return false
+	end
+	local cleaned = Showtimes.clean(state, seatId)
+	if cleaned then
+		publish(owner, state)
+		changed(owner)
+	end
+	return cleaned
+end
+
+-- The seat to clean first (the cleaner, with staff): one a guest stands by,
+-- else one a guest holds, else any. Nil when every seat is clean.
+function Shows.nextToClean(owner: Player): string?
+	local state = cinemas[owner]
+	return if state then Showtimes.nextToClean(state) else nil
+end
+
+-- For the /skip dev command: moves the owner's show clock `seconds` ahead
+-- (every screen at once), or with no number to the next film's end.
+function Shows.skipForTesting(owner: Player, seconds: number?)
+	local state = cinemas[owner]
+	if state == nil then
+		return
+	end
+	local skip = seconds
+	if skip == nil then
+		local t = now()
+		local soonest = PARAMS.cycleSeconds
+		for _, screen in state.screens do
+			local phase = Showtimes.phaseAt(PARAMS, Showtimes.epochOf(state, PARAMS, screen), t)
+			soonest = math.min(soonest, PARAMS.cycleSeconds - phase)
+		end
+		skip = soonest + 0.05
+	end
+	state.openedAt -= math.clamp(skip :: number, 0, 10 * PARAMS.cycleSeconds)
+	publish(owner, state)
+	tick()
+end
+
+-- Runs `callback(owner)` after guests sit or leave, trash appears or goes,
+-- or the seats change.
+function Shows.onChanged(callback: (Player) -> ())
+	table.insert(changedCallbacks, callback)
+end
+
+function Shows.init() end
+
+function Shows.start()
+	Build.onChanged(relayout)
+	Plots.onReleased(function(owner)
+		cinemas[owner] = nil
+	end)
+	Players.PlayerRemoving:Connect(function(owner)
+		cinemas[owner] = nil
+	end)
+	local accumulated = 0
+	RunService.Heartbeat:Connect(function(dt)
+		accumulated += dt
+		if accumulated < TICK_SECONDS then
+			return
+		end
+		accumulated = 0
+		tick()
+	end)
+end
+
+return Shows

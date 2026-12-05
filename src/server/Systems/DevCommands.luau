@@ -1,6 +1,7 @@
 --!strict
 -- DevCommands: chat commands for testing, e.g. "/cash 500", "/guests 10",
--- "/legendary", "/resetdata". They save hours of grinding when testing
+-- "/legendary", "/skip" (to the next film's end; "/skip 30" = 30 seconds
+-- ahead), "/resetdata". They save hours of grinding when testing
 -- late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
@@ -20,6 +21,7 @@ local Upgrades = require(Systems:WaitForChild("Upgrades"))
 local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
 local Land = require(Systems:WaitForChild("Land"))
 local Build = require(Systems:WaitForChild("Build"))
+local Shows = require(Systems:WaitForChild("Shows"))
 
 -- TODO(team): add each teammate's Roblox UserId (profile URL number).
 local DEV_USER_IDS: { [number]: true } = {
@@ -47,6 +49,9 @@ local COMMANDS: { [string]: Handler } = {
 	end,
 	legendary = function(player, args)
 		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 1, "Legendary")
+	end,
+	skip = function(player, args)
+		Shows.skipForTesting(player, tonumber(args[1]))
 	end,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then

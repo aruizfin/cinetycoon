@@ -15,6 +15,12 @@
 -- the player builds into a line, the guests past its new end leave it: out
 -- of the cinema from the ticket line, on to the film from the snack line.
 --
+-- Showtimes (D-028, PROPOSED): a ticket is a seat. The booth sells only
+-- while Shows has a seat nobody holds a ticket for, and books it with the
+-- sale; otherwise it is SOLD OUT (the booth's sign says why) and the line
+-- waits. A guest heads for their seat once they get popcorn or give up on
+-- it (Shows.toSeat).
+--
 -- The NPCs you see are drawn by GuestNpcs from the state kept here.
 -- After every confirmed sale we tell all clients ("ServiceFx" remote) so they
 -- can play the effects (Decision D-018), and tell server listeners (onSale).
@@ -39,11 +45,21 @@ local Upgrades = require(Systems:WaitForChild("Upgrades"))
 local Plots = require(Systems:WaitForChild("Plots"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local Build = require(Systems:WaitForChild("Build"))
+local Shows = require(Systems:WaitForChild("Shows"))
 
 local TICKET_TAG = "TicketCounter"
 local SNACK_TAG = "SnackCounter"
 local PROMPT_NAME = "CounterPrompt"
 local TICK_SECONDS = 0.5
+local SOLD_OUT_NOTICE_SECONDS = 3
+
+-- What the owner hears when they try to sell while the booth is SOLD OUT
+-- (Shows.soldOut). The booth's own sign says it too (ShowController).
+local SOLD_OUT_TEXT: { [string]: string } = {
+	trash = "SOLD OUT: every seat has a ticket holder. Clean seats to sell more.",
+	full = "SOLD OUT: full house. Build more seats, or wait for a film to end.",
+	noSeats = "No tickets to sell yet: build seats in front of a screen.",
+}
 
 export type Guest = GuestQueue.Guest
 
@@ -59,6 +75,7 @@ local BoxOffice = {}
 
 local queues: { [Player]: GuestQueue.State } = {}
 local limiter = RateLimiter.new(Config.INTERACT_COOLDOWN_SECONDS)
+local soldOutNotice = RateLimiter.new(SOLD_OUT_NOTICE_SECONDS)
 local random = Random.new()
 local changedCallbacks: { (Player) -> () } = {}
 local saleCallbacks: { (Player, Sale) -> () } = {}
@@ -120,14 +137,17 @@ local function fitLines(player: Player)
 	end
 	local ticketRoom = Build.lineRoom(player, TICKET_TAG)
 	local snackRoom = Build.lineRoom(player, SNACK_TAG)
-	local walkedOut = if ticketRoom > 0 then GuestQueue.trimWaiting(state, ticketRoom) else {}
-	local skipped = if snackRoom > 0 then GuestQueue.trimSnackOrders(state, snackRoom) else {}
+	local walkedOut: { Guest } = if ticketRoom > 0 then GuestQueue.trimWaiting(state, ticketRoom) else {}
+	local skipped: { Guest } = if snackRoom > 0 then GuestQueue.trimSnackOrders(state, snackRoom) else {}
 	if #walkedOut > 0 then
 		for _, callback in walkedOutCallbacks do
 			task.spawn(callback, player, walkedOut)
 		end
 	end
 	if #skipped > 0 then
+		for _, guest in skipped do
+			Shows.toSeat(player, guest.id) -- no popcorn: straight to the film
+		end
 		for _, callback in gaveUpCallbacks do
 			task.spawn(callback, player, skipped)
 		end
@@ -200,10 +220,19 @@ local function onSellTicket(player: Player, part: BasePart)
 	if state == nil then
 		return
 	end
+	local soldOut = Shows.soldOut(player)
+	if soldOut then
+		if #state.waiting > 0 and soldOutNotice:allow(player, os.clock()) then
+			Remotes.get("Announce"):FireClient(player, SOLD_OUT_TEXT[soldOut])
+		end
+		return
+	end
 	local guest = GuestQueue.sellTicket(state)
 	if guest == nil then
 		return
 	end
+	-- Always a seat: the booth was not sold out a moment ago, and nothing yields in between.
+	Shows.book(player, guest.id)
 	local amount, multiplier =
 		pay(player, guest, Config.TICKET_BASE_PRICE, Config.TICKET_PRICE_PER_LEVEL, "TicketBooth", "ticket")
 	local profile = PlayerData.get(player)
@@ -226,6 +255,7 @@ local function onServeSnack(player: Player, part: BasePart)
 	if guest == nil then
 		return
 	end
+	Shows.toSeat(player, guest.id)
 	local amount, multiplier =
 		pay(player, guest, Config.SNACK_BASE_PRICE, Config.SNACK_PRICE_PER_LEVEL, "PopcornMachine", "snack")
 	local profile = PlayerData.get(player)
@@ -262,6 +292,15 @@ local function setupCounter(instance: Instance, actionText: string, handler: (Pl
 	prompt.Triggered:Connect(function(player)
 		handler(player, part)
 	end)
+	if isTicket then
+		-- Shows sets SoldOut on the booth: "" while it can sell.
+		local function showSoldOut()
+			local soldOut = part:GetAttribute("SoldOut")
+			prompt.ActionText = if type(soldOut) == "string" and soldOut ~= "" then "Sold out" else actionText
+		end
+		part:GetAttributeChangedSignal("SoldOut"):Connect(showSoldOut)
+		showSoldOut()
+	end
 	prompt.Parent = part
 end
 
@@ -332,6 +371,7 @@ function BoxOffice.start()
 	Players.PlayerRemoving:Connect(function(player)
 		queues[player] = nil
 		limiter:forget(player)
+		soldOutNotice:forget(player)
 	end)
 
 	local accumulated = 0
@@ -353,6 +393,9 @@ function BoxOffice.start()
 				rollRarity = rollRarity,
 			})
 			if #result.gaveUp > 0 then
+				for _, guest in result.gaveUp do
+					Shows.toSeat(player, guest.id) -- no popcorn: straight to the film
+				end
 				for _, callback in gaveUpCallbacks do
 					task.spawn(callback, player, result.gaveUp)
 				end

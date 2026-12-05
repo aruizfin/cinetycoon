@@ -21,7 +21,7 @@ return function(t: TestKit.Kit)
 			expect(isSoundId("rbxassetid://123 ")).toBe(false)
 		end)
 
-		it("Config.ServiceSounds has the 3 sale sounds, each well formed", function()
+		it("Config.ServiceSounds has the 3 sale sounds and the clean sound, each well formed", function()
 			-- Config uses Roblox types (Color3), so read its text instead of requiring it.
 			local source = fs.readFile("src/shared/Config.luau")
 			local block = string.match(source, "local ServiceSounds: ServiceSounds = (%b{})")
@@ -34,6 +34,7 @@ return function(t: TestKit.Kit)
 			expect(found.ticketSale).toBe(true)
 			expect(found.snackServe).toBe(true)
 			expect(found.legendary).toBe(true)
+			expect(found.cleanSeat).toBe(true)
 		end)
 
 		it("every sound goes through SoundBank (a Sound made per play starts late)", function()

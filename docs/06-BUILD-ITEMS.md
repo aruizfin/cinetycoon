@@ -37,7 +37,10 @@ stands there (2 cells wide, 10 deep, kept clear by the rules).
 above the floor (`settings.seatTop`), centred on the seat spots below. A
 seated guest's hips go there, facing the front.
 
-**Screen**: the picture on the front face, at least 12 studs tall.
+**Screen**: one part named **`Screen`**, the picture, on the front face, at
+least 12 studs tall. Each client draws the show on it (the film's title card,
+the countdown and the seats to clean; `ShowController`, D-028), so leave its
+front face plain.
 
 ## 3. The items
 

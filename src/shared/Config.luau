@@ -45,6 +45,7 @@ export type ServiceSounds = {
 	ticketSale: string,
 	snackServe: string,
 	legendary: string,
+	cleanSeat: string,
 }
 
 export type Config = {
@@ -63,7 +64,13 @@ export type Config = {
 	MIN_GUEST_SEATS: number, -- walk-ins: a cinema with fewer seats still gets guests as if it had this many
 	GUEST_QUEUE_MAX: number, -- most guests in the ticket line; a crowded lobby holds fewer (Build.lineRoom)
 	SNACK_PATIENCE_SECONDS: number, -- a ticket holder gives up on the snack after this long
-	FILM_SECONDS: number, -- how long a guest sits watching (placeholder until showtimes)
+
+	-- Showtimes and cleaning (D-028, PROPOSED; docs/07-SHOWTIMES.md)
+	FILM_SECONDS: number, -- the film at the end of each SHOW_CYCLE_SECONDS show; the doors are open before it
+	SHOW_STAGGER: { number }, -- when each screen's shows start, as a share of a show, in the order screens were placed
+	WALK_TO_SEAT_SECONDS: number, -- a guest counts as at their seat this long after leaving the snack line, drawn or not
+	CLEAN_HOLD_SECONDS: number, -- hold E this long on a seat with trash to clean it
+	FILM_TITLES: { string }, -- fictional films (D-002): each show plays the next one
 	GUEST_WALK_SPEED: number,
 	MAX_GUEST_NPCS_PER_PLOT: number, -- visual cap for phones; the economy keeps counting
 	LEGENDARY_SCALE: number, -- only for the avatar stand-in if a Legendary creature fails to build
@@ -160,6 +167,18 @@ local ServiceSounds: ServiceSounds = {
 	ticketSale = "rbxassetid://9113728625", -- "Cash Register 1 (SFX)", Pro Sound Effects, 1.1 s
 	snackServe = "rbxassetid://9119669618", -- "Suction Pop 6 (SFX)", Pro Sound Effects, 0.3 s: a cork pop
 	legendary = "rbxassetid://1844584807", -- "Glamour Fanfare 4", APM Music, 3.7 s (played quieter: ServiceFxController)
+	cleanSeat = "rbxassetid://9113596014", -- "Brush Scrub Rubbing On Wood 3 (SFX)", Pro Sound Effects, 0.9 s
+}
+
+-- Fictional, D-002. Check them against real films before launch.
+local FILM_TITLES: { string } = {
+	"Popcorn Planet 3",
+	"The Popcorn Heist",
+	"Night of the Sticky Floor",
+	"The Last Usher",
+	"Ciak Ciak in Space",
+	"Love in Row F",
+	"Revenge of the Nachos",
 }
 
 local Config: Config = {
@@ -175,7 +194,12 @@ local Config: Config = {
 	MIN_GUEST_SEATS = 4,
 	GUEST_QUEUE_MAX = 12,
 	SNACK_PATIENCE_SECONDS = 30,
-	FILM_SECONDS = 40,
+
+	FILM_SECONDS = 40, -- docs/ECONOMY.md: so the doors are open for the first 35 s of each show
+	SHOW_STAGGER = { 0, 0.5, 0.25, 0.75 }, -- the 2nd screen half a show after the 1st, the 3rd and 4th a quarter
+	WALK_TO_SEAT_SECONDS = 5,
+	CLEAN_HOLD_SECONDS = 0.4, -- a playtest knob: long enough to feel like a job, short enough for 24 seats
+	FILM_TITLES = FILM_TITLES,
 	GUEST_WALK_SPEED = 10,
 	MAX_GUEST_NPCS_PER_PLOT = 20,
 	LEGENDARY_SCALE = 1.5,
@@ -207,6 +231,8 @@ table.freeze(GuestOutfits.skinTones)
 table.freeze(GuestOutfits.clothingColors)
 table.freeze(GuestOutfits)
 table.freeze(ServiceSounds)
+table.freeze(FILM_TITLES)
+table.freeze(Config.SHOW_STAGGER)
 for _, tile in Land.startTiles do
 	table.freeze(tile)
 end
