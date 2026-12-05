@@ -7,8 +7,8 @@
 --   Cashier      -> sells tickets at the booth (BoxOffice.staffSellTicket)
 --   Snack worker -> serves popcorn at the snack bar (BoxOffice.staffServeSnack)
 --   Cleaner      -> walks to the seat Shows says to clean first (one a guest
---                   waits by, Shows.nextToClean) and cleans it like holding E
---                   (Cleaning.clean)
+--                   you can see waits by, Shows.nextToClean) and cleans it
+--                   like holding E (Cleaning.clean)
 -- The cashier and the snack worker stand behind their counter in uniform
 -- and point when they make a sale; the cleaner walks around what is built
 -- (Build.route), to the nearest of the seats it should clean first. The
@@ -33,6 +33,7 @@ local Build = require(Systems:WaitForChild("Build"))
 local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
 local Shows = require(Systems:WaitForChild("Shows"))
 local Cleaning = require(Systems:WaitForChild("Cleaning"))
+local GuestNpcs = require(Systems:WaitForChild("GuestNpcs"))
 
 local FOLDER_NAME = "Staff" -- reserved: the code owns this folder inside each plot
 local GUEST_GROUP = "Guests" -- staff walk like guests: through players, guests and what is built
@@ -362,7 +363,11 @@ local function pickSeat(entry: PlotStaff): string?
 			return if spot then flatDistance(from, spot) else math.huge
 		end
 	end
-	local nextSeat = Shows.nextToClean(owner, distance)
+	-- A waiting guest the cap on drawn guests hides is no reason to cross
+	-- the room: on screen nobody stands there (HUD Studio test, staff re-check).
+	local nextSeat = Shows.nextToClean(owner, distance, function(guest: number): boolean
+		return GuestNpcs.isDrawn(owner, guest)
+	end)
 	entry.cleanTarget = nextSeat
 	entry.cleanDeadline = os.clock() -- no walk: clean it once ready (a walk sets its own)
 	local entrance = Plots.marker(entry.plot, "GuestEntrance")

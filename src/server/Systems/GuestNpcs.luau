@@ -965,6 +965,14 @@ local function watchCharacterGroups(player: Player)
 	end
 end
 
+-- Whether `guestId` has a person drawn on `owner`'s plot now. The cap on
+-- drawn guests (or a slow load) can leave a guest undrawn: Staff sends the
+-- cleaner first to seats where a guest can be seen waiting.
+function GuestNpcs.isDrawn(owner: Player, guestId: number): boolean
+	local entry = byOwner[owner]
+	return entry ~= nil and entry.npcs[guestId] ~= nil
+end
+
 function GuestNpcs.init()
 	registerCollisionGroups()
 end
