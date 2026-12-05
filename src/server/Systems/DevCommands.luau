@@ -3,7 +3,8 @@
 -- "/setcash 100" (exactly $100: tests what you can't afford), "/guests 10",
 -- "/legendary", "/skip" (to the next film's end; "/skip 30" = 30 seconds
 -- ahead), "/staff 3" (every staff member hired and trained to level 3; 0
--- lets them go), "/resetdata". They save hours of grinding when testing
+-- lets them go), "/tutorial" (the new-player guide again, on any save),
+-- "/resetdata". They save hours of grinding when testing
 -- late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
@@ -27,6 +28,7 @@ local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
 local Land = require(Systems:WaitForChild("Land"))
 local Build = require(Systems:WaitForChild("Build"))
 local Shows = require(Systems:WaitForChild("Shows"))
+local Onboarding = require(Systems:WaitForChild("Onboarding"))
 
 -- TODO(team): add each teammate's Roblox UserId (profile URL number).
 local DEV_USER_IDS: { [number]: true } = {
@@ -79,6 +81,9 @@ local COMMANDS: { [string]: Handler } = {
 	end,
 	skip = function(player, args)
 		Shows.skipForTesting(player, tonumber(args[1]))
+	end,
+	tutorial = function(player)
+		Onboarding.restart(player)
 	end,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then

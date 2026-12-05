@@ -1,0 +1,538 @@
+--!strict
+-- TutorialController: the guided first minutes for a new player (D-029,
+-- PROPOSED; docs/08-ONBOARDING.md). Five steps, one at a time (Logic/Tutorial):
+-- sell a ticket, serve popcorn, buy an upgrade, clean a seat, open build mode.
+--
+--   * A hint card, bottom centre: "STEP 1 OF 5", what to do, and Skip.
+--   * A hand bobbing over the thing to use (your booth, your snack bar, the
+--     nearest seat with trash) and a gold line on the floor from your feet to
+--     it, so you can find it when it is behind the camera.
+--   * For the Upgrades and Build steps, a hand next to that rail button
+--     (HudController.point).
+--
+-- The guide only points; it changes nothing. A step ends when the server
+-- says you did it: the ServiceFx and CleanFx remotes name who did a sale or
+-- a clean, and Upgrade_<id> attributes go up when you buy. It starts when the
+-- server sets the "TutorialRun" attribute on your Player (Systems/Onboarding:
+-- a save that never sold a ticket, or the /tutorial dev command). While build
+-- mode or a panel is open, the guide steps back.
+
+local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Tutorial = require(Shared:WaitForChild("Logic"):WaitForChild("Tutorial"))
+
+local Controllers = script.Parent
+local BuildController = require(Controllers:WaitForChild("BuildController"))
+local HudController = require(Controllers:WaitForChild("HudController"))
+
+local Ui = Controllers.Parent:WaitForChild("Ui")
+local Kit = require(Ui:WaitForChild("Kit"))
+local Theme = require(Ui:WaitForChild("Theme"))
+local Panels = require(Ui:WaitForChild("Panels"))
+
+local RUN_ATTRIBUTE = "TutorialRun"
+local UPGRADE_PREFIX = "Upgrade_"
+local PLOT_TAG = "Plot"
+local OWNER_ATTRIBUTE = "OwnerUserId"
+local UPDATE_SECONDS = 0.5
+local DONE_SECONDS = 6 -- the last card ("You're running a cinema!") stays this long
+local NEAR_STUDS = 8 -- the floor line hides when you are this close
+local HAND_LIFT = 2.5 -- studs between the top of the target and the hand
+local LINE_LIFT = 0.3 -- studs over the floor
+
+-- What each step points at in the world: a tag on a part in your plot.
+local WORLD_TAG: { [string]: string } = {
+	ticket = "TicketCounter",
+	snack = "SnackCounter",
+	clean = "Trash",
+}
+-- ...or on the HUD: a rail button.
+local RAIL_BUTTON: { [string]: string } = {
+	upgrade = "Upgrades",
+	build = "Build",
+}
+-- Hiring the staff for a job during the guide counts as knowing that job.
+local STEP_FOR_HIRE: { [string]: Tutorial.Step } = {
+	Upgrade_Cashier = "ticket",
+	Upgrade_SnackWorker = "snack",
+	Upgrade_Cleaner = "clean",
+}
+
+type Card = {
+	frame: Frame,
+	step: TextLabel,
+	hint: TextLabel,
+	skip: TextButton,
+}
+
+type Pointer = {
+	hand: BillboardGui,
+	handAt: Attachment, -- over the target
+	lineTo: Attachment, -- at the target's foot
+	line: Beam,
+	target: BasePart?,
+}
+
+local player = Players.LocalPlayer
+
+local TutorialController = {}
+
+local run: Tutorial.State? = nil
+local runNumber = 0 -- the TutorialRun this client is showing
+local card: Card? = nil
+local pointer: Pointer? = nil
+local feet: Attachment? = nil -- in your HumanoidRootPart, for the floor line
+local levels: { [string]: number } = {} -- Upgrade_<id> -> the level last seen
+local lastStep: Tutorial.Step? = nil
+local doneUntil = 0 -- os.clock() when the last card goes; 0 while it is not up
+local donePending = false -- finished while a menu was open: show the last card after
+
+local function numberAttribute(name: string): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else 0
+end
+
+local function isMine(instance: Instance): boolean
+	local current: Instance? = instance
+	while current ~= nil do
+		if current:IsA("Model") and CollectionService:HasTag(current, PLOT_TAG) then
+			local owner = current:GetAttribute(OWNER_ATTRIBUTE)
+			return type(owner) == "number" and owner == player.UserId
+		end
+		current = current.Parent
+	end
+	return false
+end
+
+local function rootPart(): BasePart?
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+-- Half a part's height in the world, turned or not (a trash bucket lies on
+-- its side).
+local function halfHeight(part: BasePart): number
+	local cframe, size = part.CFrame, part.Size
+	return (
+		math.abs(cframe.RightVector.Y) * size.X
+		+ math.abs(cframe.UpVector.Y) * size.Y
+		+ math.abs(cframe.LookVector.Y) * size.Z
+	) / 2
+end
+
+-- The nearest part of yours with `tag`.
+local function nearestMine(tag: string): BasePart?
+	local root = rootPart()
+	local best: BasePart? = nil
+	local bestDistance = math.huge
+	for _, instance in CollectionService:GetTagged(tag) do
+		if instance:IsA("BasePart") and instance:IsDescendantOf(Workspace) and isMine(instance) then
+			local distance = if root then (instance.Position - root.Position).Magnitude else 0
+			if distance < bestDistance then
+				best = instance
+				bestDistance = distance
+			end
+		end
+	end
+	return best
+end
+
+-- CARD ------------------------------------------------------------------------------
+
+local function buildCard(): Card
+	local gui = Kit.screenGui("Tutorial", 4)
+	-- Bottom centre, between a phone's thumbstick and jump button. Only Skip
+	-- takes taps: the card itself is not Active, so a thumb landing on it
+	-- still moves the character.
+	local frame = Instance.new("Frame")
+	frame.Name = "Card"
+	frame.AnchorPoint = Vector2.new(0.5, 1)
+	frame.Position = UDim2.new(0.5, 0, 1, -6)
+	frame.Size = UDim2.fromScale(0.44, 0.16)
+	frame.BackgroundColor3 = Theme.Colors.panel
+	frame.BackgroundTransparency = Theme.Colors.panelTransparency
+	frame.Visible = false
+	frame.Parent = gui
+	Kit.corner(frame)
+	Kit.stroke(frame, Theme.Colors.gold, 2)
+	Kit.padding(frame, 6)
+	local limits = Instance.new("UISizeConstraint")
+	limits.MinSize = Vector2.new(300, 56)
+	limits.MaxSize = Vector2.new(560, 110)
+	limits.Parent = frame
+
+	-- Skip: a square as tall as the card, so it is a full tap target.
+	local skip = Kit.button(frame, {
+		name = "Skip",
+		text = "Skip",
+		size = UDim2.fromScale(1, 1),
+		position = UDim2.fromScale(1, 0.5),
+		anchor = Vector2.new(1, 0.5),
+		maxText = 18,
+	})
+	skip.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	local skipLimits = Instance.new("UISizeConstraint")
+	skipLimits.MinSize = Vector2.new(Theme.MIN_TAP, Theme.MIN_TAP)
+	skipLimits.MaxSize = Vector2.new(72, 72)
+	skipLimits.Parent = skip
+
+	local text = Instance.new("Frame")
+	text.Name = "Text"
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(0.8, 1)
+	text.Parent = frame
+	local function fitText()
+		text.Size = UDim2.new(1, -(skip.AbsoluteSize.X + Theme.PADDING), 1, 0)
+	end
+	skip:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitText)
+	fitText()
+
+	local step = Kit.label(text, {
+		name = "Step",
+		size = UDim2.fromScale(1, 0.32),
+		color = Theme.Colors.gold,
+		align = Enum.TextXAlignment.Left,
+		minText = 10,
+		maxText = 16,
+	})
+	local hint = Kit.label(text, {
+		name = "Hint",
+		size = UDim2.fromScale(1, 0.66),
+		position = UDim2.fromScale(0, 0.34),
+		align = Enum.TextXAlignment.Left,
+		maxText = 22,
+	})
+	hint.TextYAlignment = Enum.TextYAlignment.Top
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+	return { frame = frame, step = step, hint = hint, skip = skip }
+end
+
+local function getCard(): Card
+	local existing = card
+	if existing then
+		return existing
+	end
+	local made = buildCard()
+	card = made
+	return made
+end
+
+-- Shows `hint` on the card (a pop when it changes).
+local function showCard(stepText: string, hint: string, visible: boolean)
+	local current = getCard()
+	current.step.Text = stepText
+	if current.hint.Text ~= hint then
+		current.hint.Text = hint
+		if visible then
+			Kit.pop(current.frame, 1.04)
+		end
+	end
+	current.frame.Visible = visible
+end
+
+local function hideCard()
+	local current = card
+	if current then
+		current.frame.Visible = false
+		current.hint.Text = ""
+	end
+end
+
+-- POINTER -----------------------------------------------------------------------------
+
+local function getFeet(): Attachment?
+	local root = rootPart()
+	if root == nil then
+		return nil
+	end
+	local existing = feet
+	if existing and existing.Parent == root then
+		return existing
+	end
+	if existing then
+		existing:Destroy()
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local down = root.Size.Y / 2
+		+ (if humanoid and humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight else 2)
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "TutorialFeet"
+	attachment.Position = Vector3.new(0, LINE_LIFT - down, 0)
+	attachment.Parent = root -- on this client only; it goes with the character
+	feet = attachment
+	return attachment
+end
+
+local function getPointer(): Pointer
+	local existing = pointer
+	if existing then
+		return existing
+	end
+	-- Attachments in Terrain sit at a world position: the target can be
+	-- destroyed (a counter moved in build mode) without taking them along.
+	local terrain = Workspace.Terrain
+	local handAt = Instance.new("Attachment")
+	handAt.Name = "TutorialHand"
+	handAt.Parent = terrain
+	local lineTo = Instance.new("Attachment")
+	lineTo.Name = "TutorialLineEnd"
+	lineTo.Parent = terrain
+
+	local hand = Instance.new("BillboardGui")
+	hand.Name = "Hand"
+	hand.AlwaysOnTop = true
+	hand.LightInfluence = 0
+	hand.Size = UDim2.fromOffset(56, 56) -- pixels: as easy to see far away as near
+	hand.Enabled = false
+	hand.Adornee = handAt
+	Kit.label(hand, { name = "Icon", text = Theme.Icons.pointDown, maxText = 56 })
+	hand.Parent = handAt
+
+	local line = Instance.new("Beam")
+	line.Name = "TutorialLine"
+	line.Attachment1 = lineTo
+	line.Color = ColorSequence.new(Theme.Colors.gold)
+	line.Transparency = NumberSequence.new(0.25)
+	line.LightEmission = 0.6
+	line.LightInfluence = 0
+	line.Width0 = 0.35
+	line.Width1 = 0.35
+	line.FaceCamera = true
+	line.Segments = 1
+	line.Enabled = false
+	line.Parent = terrain
+
+	local made: Pointer = { hand = hand, handAt = handAt, lineTo = lineTo, line = line, target = nil }
+	pointer = made
+	return made
+end
+
+-- Points at `target`, or at nothing (nil).
+local function pointAt(target: BasePart?)
+	if target == nil then
+		local current = pointer
+		if current then
+			current.hand.Enabled = false
+			current.line.Enabled = false
+			current.target = nil
+		end
+		return
+	end
+	local current = getPointer()
+	local half = halfHeight(target)
+	current.handAt.WorldPosition = target.Position + Vector3.new(0, half + HAND_LIFT, 0)
+	current.lineTo.WorldPosition = target.Position - Vector3.new(0, half - LINE_LIFT, 0)
+	if current.target ~= target then
+		current.target = target
+		current.hand.StudsOffset = Vector3.zero
+		if not GuiService.ReducedMotionEnabled then
+			Kit.tween(current.hand, "bob", Theme.Tweens.bob, { StudsOffset = Vector3.new(0, 0.8, 0) })
+		end
+	end
+	current.hand.Enabled = true
+
+	local root = rootPart()
+	local from = getFeet()
+	local far = root ~= nil and (root.Position - target.Position).Magnitude > NEAR_STUDS
+	current.line.Attachment0 = from
+	current.line.Enabled = far and from ~= nil
+end
+
+-- STEPS -------------------------------------------------------------------------------
+
+-- Whether the player can do `step` right now.
+local function isReady(step: Tutorial.Step, target: BasePart?): boolean
+	if step == "ticket" then
+		return numberAttribute("GuestsWaiting") > 0
+	elseif step == "snack" then
+		return numberAttribute("SnackOrders") > 0
+	elseif step == "upgrade" then
+		return HudController.canAffordUpgrade()
+	elseif step == "clean" then
+		return target ~= nil
+	end
+	return true
+end
+
+local function finish()
+	local state = run
+	run = nil
+	lastStep = nil
+	pointAt(nil)
+	HudController.point(nil)
+	if state and Tutorial.finished(state) then
+		donePending = true
+	else
+		donePending = false
+		doneUntil = 0
+		hideCard()
+	end
+end
+
+-- The last card: "ALL DONE!" for a few seconds, once no menu is open.
+local function showDone(busy: boolean)
+	if donePending and not busy then
+		donePending = false
+		doneUntil = os.clock() + DONE_SECONDS
+		local current = getCard()
+		current.skip.Visible = false
+		showCard("ALL DONE!", Tutorial.DONE_TEXT, true)
+		Kit.flash(current.frame, Theme.Colors.go)
+		Kit.pop(current.frame, 1.08)
+	elseif doneUntil > 0 and os.clock() >= doneUntil then
+		doneUntil = 0
+		hideCard()
+	end
+end
+
+local function update()
+	local busy = BuildController.isOpen() or Panels.current() ~= nil
+	local state = run
+	if state == nil then
+		showDone(busy)
+		return
+	end
+	local step: Tutorial.Step? = Tutorial.current(state)
+	if step == nil then
+		finish()
+		showDone(busy)
+		return
+	end
+	if lastStep ~= nil and lastStep ~= step and card then
+		Kit.flash(card.frame, Theme.Colors.go) -- the last step is done
+	end
+	lastStep = step
+
+	local tag = WORLD_TAG[step]
+	local target = if tag then nearestMine(tag) else nil
+	local ready = isReady(step, target)
+	showCard(`STEP {Tutorial.number(step)} OF {#Tutorial.STEPS}`, Tutorial.hint(step, ready), not busy)
+	pointAt(if busy then nil else target)
+	local button = RAIL_BUTTON[step]
+	HudController.point(if button and not busy and (step ~= "upgrade" or ready) then button else nil)
+end
+
+local function did(step: Tutorial.Step)
+	local state = run
+	if state and Tutorial.record(state, step) then
+		update()
+	end
+end
+
+-- A new TutorialRun from the server: start again from step 1.
+local function onRun()
+	local number = numberAttribute(RUN_ATTRIBUTE)
+	if number <= 0 or number == runNumber then
+		return
+	end
+	runNumber = number
+	run = Tutorial.new()
+	lastStep = nil
+	donePending = false
+	doneUntil = 0
+	getCard().skip.Visible = true
+	-- What you own now is not a purchase: only a level going up from here is.
+	for name, value in player:GetAttributes() do
+		if string.sub(name, 1, #UPGRADE_PREFIX) == UPGRADE_PREFIX and type(value) == "number" then
+			levels[name] = value
+		end
+	end
+	update()
+end
+
+local function onAttribute(name: string)
+	if name == RUN_ATTRIBUTE then
+		onRun()
+		return
+	end
+	if string.sub(name, 1, #UPGRADE_PREFIX) ~= UPGRADE_PREFIX then
+		return
+	end
+	local value = player:GetAttribute(name)
+	if type(value) ~= "number" then
+		return
+	end
+	local before = levels[name]
+	levels[name] = value
+	local state = run
+	if state == nil or before == nil or value <= before then
+		return -- no guide, or not a purchase (what you owned when it started)
+	end
+	local hired: Tutorial.Step? = if before < 1 then STEP_FOR_HIRE[name] else nil
+	local changed = Tutorial.record(state, "upgrade")
+	if hired and Tutorial.record(state, hired) then
+		changed = true
+	end
+	if changed then
+		update()
+	end
+end
+
+-- Who did it: the remotes carry actorUserId (0 = staff).
+local function actorOf(payload: unknown): number?
+	if type(payload) ~= "table" then
+		return nil
+	end
+	local actor = (payload :: { [string]: unknown }).actorUserId
+	return if type(actor) == "number" then actor else nil
+end
+
+local function remote(name: string): RemoteEvent
+	local instance = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild(name)
+	assert(instance:IsA("RemoteEvent"), `{name} must be a RemoteEvent`)
+	return instance
+end
+
+function TutorialController.init() end
+
+function TutorialController.start()
+	remote("ServiceFx").OnClientEvent:Connect(function(payload: unknown)
+		if actorOf(payload) ~= player.UserId then
+			return
+		end
+		local kind = (payload :: { [string]: unknown }).kind
+		if kind == "ticket" then
+			did("ticket")
+		elseif kind == "snack" then
+			did("snack")
+		end
+	end)
+	remote("CleanFx").OnClientEvent:Connect(function(payload: unknown)
+		if actorOf(payload) == player.UserId then
+			did("clean")
+		end
+	end)
+	BuildController.onChanged(function(open: boolean)
+		if open then
+			did("build")
+		end
+		update()
+	end)
+	Panels.onChanged(function()
+		update()
+	end)
+	player.AttributeChanged:Connect(onAttribute)
+	getCard().skip.Activated:Connect(function()
+		local state = run
+		if state then
+			Tutorial.skip(state)
+			finish()
+		end
+	end)
+	onRun()
+
+	while true do
+		task.wait(UPDATE_SECONDS)
+		update()
+	end
+end
+
+return TutorialController

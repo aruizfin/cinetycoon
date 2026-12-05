@@ -1,0 +1,87 @@
+# Onboarding: the first minutes
+
+**Status: PROPOSED (D-029), waiting for Andres.** Built on the branch
+`feature/onboarding` (on top of the HUD branch), ready for a Studio test.
+Part of step 9 of the plan in [02-STUDIO-PROCESS.md](02-STUDIO-PROCESS.md):
+"onboarding (first sale in 30 s)". Fills in half of the Game Vision row
+"Onboarding: name your cinema, first sale within 30 s"; naming your cinema
+waits for the next save change (section 4).
+
+## 1. What a new player sees [MVP]
+
+A small card at the bottom centre of the screen says what to do next, one
+step at a time: **STEP 1 OF 5**, a one-line hint, and a **Skip** button. A
+hand bobs over the thing to use, and a gold line on the floor runs from your
+feet to it, so you can find it when it is behind the camera. Each step ends
+when you do it: the card flashes green and shows the next one.
+
+| Step | The card says (once you can do it) | While you can't yet | Points at | Ends when |
+| --- | --- | --- | --- | --- |
+| 1. Sell a ticket | A guest is waiting! Press Sell ticket at your ticket booth. | Walk to your ticket booth. Your first guest is on the way! | Your ticket booth | You sell a ticket |
+| 2. Serve popcorn | Your guest wants popcorn: hold Serve popcorn at your snack bar. | Go to your snack bar: guests with a ticket come for popcorn. | Your snack bar | You serve popcorn |
+| 3. Buy an upgrade | You can afford an upgrade! Press Upgrades and buy one. | Keep serving. When Upgrades shows a red dot, you can buy something. | The Upgrades button (once you can afford something) | You buy any upgrade or hire anyone |
+| 4. Clean a seat | Guests left trash. Hold Clean on a seat: nobody sits on trash. | When the film ends, guests leave trash. Keep serving until then. | The nearest of your seats with trash | You clean a seat |
+| 5. Build | More seats bring more guests. Press Build to add some. | (same) | The Build button | You open build mode |
+
+Then: **ALL DONE!** "You're running a cinema! Hire staff in Upgrades to make
+it run itself." for 6 seconds, shown once build mode is closed again.
+
+Timing with the starter cinema: 12 seats bring a guest every 6.25 s (D-021),
+so the first guest is in line within seconds of joining, and the economy
+plan has the first upgrade affordable at 0:42 ([ECONOMY.md](ECONOMY.md)). The
+first film ends within 2 minutes ([07-SHOWTIMES.md](07-SHOWTIMES.md)), so a
+player who follows the card sees all five steps in about 2 to 3 minutes.
+
+## 2. The rules (D-029, PROPOSED)
+
+| # | Rule | Why |
+| --- | --- | --- |
+| 1 | The guide starts for a save that has never sold a ticket (`stats.ticketsSold == 0`). The server sets the Player attribute `TutorialRun`; every new number starts it again from step 1 (the `/tutorial` dev command). | No save change: the stack's saves stay v3, and older code kicks newer saves. A player who sold a ticket already knows the first step. |
+| 2 | One step at a time, in order. A step ends only when the server confirms it happened (the sale and clean effects name who did it; upgrade levels go up). Doing a later step early counts, and hiring the staff for a job during the guide counts as that job. | The guide never says "done" for something that did not happen, and never asks for something you already did. |
+| 3 | Hints name the prompt players see ("Sell ticket", "Clean"), never a key. | The same words work on a phone (tap), a PC (E or click) and a gamepad. |
+| 4 | It never blocks: no forced camera, no locked buttons, Skip at any time. It steps back while build mode or a panel is open, and the card takes no taps except Skip (a thumb on it still moves the character). | New players learn by doing; a guide that locks the game turns the first minute into homework. |
+| 5 | It only points. Nothing in it changes money, guests or rules. | The server stays the only judge (Game Vision section 7); the guide is cosmetic. |
+
+## 3. How it is built
+
+| Part | Where | What it does |
+| --- | --- | --- |
+| Steps and hints | `src/shared/Logic/Tutorial.luau` (pure, 7 unit tests) | The 5 steps, both hints for each (70 characters at most, to fit a phone), which step is next, Skip |
+| Start | `src/server/Systems/Onboarding.luau` | Sets `TutorialRun` on load when the save has sold no ticket; `Onboarding.restart(player)` for `/tutorial` |
+| The guide | `src/client/Controllers/TutorialController.luau` | The card, the hand and the floor line, listening to `ServiceFx`, `CleanFx`, `Upgrade_<id>` attributes and build mode |
+| HUD pointer | `HudController.point(name)`, `HudController.canAffordUpgrade()` | A hand bobbing next to a rail button; whether the Upgrades red dot is on |
+
+The card is a ScreenGui at DisplayOrder 4: over the HUD and panels (1 to 3),
+under toasts and the Legendary banner (5 and 6). It sits at the bottom centre,
+which only the build catalog uses, and the guide hides while build mode is
+open.
+
+## 4. Not in this branch
+
+| What | Tag | Why not now |
+| --- | --- | --- |
+| Name your cinema (first join) | [MVP] | Needs a new save field (save v4) and text filtering (`TextService`). Save changes wait until the open PRs merge, because older code refuses a newer save and kicks the player. Its own PR after that. |
+| Remembering the guide across a rejoin | [MVP] | Also needs the save. Today a player who leaves after step 1 does not get the guide again (they sold a ticket). |
+| A sound for each step done | [MVP] | Picked by ear with the toast chime and the Legendary fanfare. |
+| Funnel analytics: where new players stop | [MVP], playtest phase | Roblox's onboarding funnel (`AnalyticsService:LogOnboardingFunnelStepEvent`, server only, published games only) would show how many new players reach each step. The server can see steps 1 to 4 itself; step 5 needs build mode to tell it. Worth adding before the closed playtest (step 10 of the plan). |
+| Voice-over, a guide character, a cutscene | [Post-release] | Text and pointers are what the genre uses; a character costs art time the MVP doesn't have. |
+
+## 5. Testing
+
+Studio steps: `/mnt/project-files/onboarding/STUDIO-TEST-onboarding.md`
+(the log goes to `docs/testing/` when the PR opens). On a save that already
+sold tickets, `/tutorial` starts the guide again.
+
+Expected score: **6/10**. The first minute is where most new players quit,
+and the guide gets them to a sale, an upgrade, a clean and build mode by
+doing each one. Held back by emoji pointers and text instead of a character
+or sound, and by not remembering progress across a rejoin.
+
+## 6. Decision
+
+```text
+DECISION (D-029, PROPOSED): New players get a 5-step guide (sell a ticket,
+serve popcorn, buy an upgrade, clean a seat, open build mode) that points at
+each thing, ends each step only when the server confirms it, never blocks and
+can be skipped. Starts for saves with no ticket sold; no save change.
+```
