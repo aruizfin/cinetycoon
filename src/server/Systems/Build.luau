@@ -1,6 +1,7 @@
 --!strict
--- Build: build mode on the server (Decisions D-016, D-017, D-022, D-027).
--- Players place, move and sell the items in BuildCatalog on land they own.
+-- Build: build mode on the server (Decisions D-016, D-017, D-022, D-027,
+-- D-030). Players place, move, paint and sell the items in BuildCatalog on
+-- land they own.
 -- The cinema they build is saved (profile.layout, save format v3) and drawn
 -- in the plot's "Layout" folder (models from BuildItems). A new player gets
 -- the starter cinema; the counters and screens can be moved, never sold.
@@ -29,6 +30,7 @@ local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
+local BuildPaint = require(Logic:WaitForChild("BuildPaint"))
 local GuestPath = require(Logic:WaitForChild("GuestPath"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
@@ -52,6 +54,14 @@ local COUNTER_TAGS = { "TicketCounter", "SnackCounter" }
 
 local settings = BuildCatalog.settings
 local Reasons = BuildCatalog.Reasons
+-- Every colour and finish there is (D-030): paint ids are checked against these.
+local palette: BuildPaint.Palette = { colors = BuildCatalog.colorById, finishes = BuildCatalog.finishById }
+
+-- Keeps a saved item's paint when the palette still knows it (BuildGrid.sanitize).
+local function cleanPaint(color: unknown, finish: unknown): (string?, string?)
+	local paint = BuildPaint.clean(palette, color, finish)
+	return paint.color, paint.finish
+end
 local params =
 	BuildGrid.paramsFor(Config.Land.cols, Config.Land.rows, Config.Land.tileSize, settings.cellSize)
 
@@ -192,6 +202,9 @@ local function setAttributes(model: Model, placement: Placement)
 	model:SetAttribute("GridX", placement.x)
 	model:SetAttribute("GridZ", placement.z)
 	model:SetAttribute("Rotation", placement.rotation)
+	-- Its paint (D-030), for build mode's Paint tab; nil = its own look.
+	model:SetAttribute("Color", placement.color)
+	model:SetAttribute("Finish", placement.finish)
 end
 
 local function addModel(state: PlotState, placement: Placement)
@@ -199,7 +212,7 @@ local function addModel(state: PlotState, placement: Placement)
 	if def == nil then
 		return
 	end
-	local model = BuildItems.create(def)
+	local model = BuildItems.create(def, placement.color, placement.finish)
 	model.Name = `{def.id}_{placement.placedId}`
 	setAttributes(model, placement)
 	model:PivotTo(itemCFrame(state, def, placement))
@@ -426,7 +439,9 @@ local function onRequestPlace(
 	itemId: unknown,
 	x: unknown,
 	z: unknown,
-	rotation: unknown
+	rotation: unknown,
+	color: unknown,
+	finish: unknown
 )
 	local request = begin(player, requestId)
 	if request == nil then
@@ -456,8 +471,18 @@ local function onRequestPlace(
 		return
 	end
 	-- ...then the spot (BuildGrid.check rejects fractions, NaN and bad turns)...
-	local placement: Placement =
-		{ placedId = profile.nextPlacedId, itemId = def.id, x = x, z = z, rotation = rotation }
+	-- The paint it comes in (D-030): ids the server doesn't know are dropped,
+	-- so a stale client still places the item, in its own look.
+	local paint: BuildPaint.Paint = if def.paintable then BuildPaint.clean(palette, color, finish) else {}
+	local placement: Placement = {
+		placedId = profile.nextPlacedId,
+		itemId = def.id,
+		x = x,
+		z = z,
+		rotation = rotation,
+		color = paint.color,
+		finish = paint.finish,
+	}
 	local fits, spotReason =
 		BuildGrid.check(params, catalog, contextFor(request.state, profile.layout, owned), placement, nil)
 	if not fits then
@@ -503,8 +528,15 @@ local function onRequestMove(
 		reply(player, request.id, false, Reasons.Invalid) -- not one of yours (or already sold)
 		return
 	end
-	local moved: Placement =
-		{ placedId = current.placedId, itemId = current.itemId, x = x, z = z, rotation = rotation }
+	local moved: Placement = {
+		placedId = current.placedId,
+		itemId = current.itemId,
+		x = x,
+		z = z,
+		rotation = rotation,
+		color = current.color,
+		finish = current.finish,
+	}
 	local context = contextFor(request.state, profile.layout, Land.ownedTiles(player))
 	local fits, reason = BuildGrid.check(params, catalog, context, moved, current.placedId)
 	if not fits then
@@ -514,6 +546,48 @@ local function onRequestMove(
 	profile.layout[index] = moved
 	moveModel(request.state, moved)
 	commit(player, request)
+end
+
+-- Paints placed items (D-030, docs/09-BUILD-CATALOG.md section 4). `color`
+-- and `finish` are each BuildPaint.KEEP (""), BuildPaint.ORIGINAL or an id.
+-- Paint is free and changes nothing guests do, so there is nothing to
+-- recompute. Ids that are gone (sold) or can't take paint are skipped; none
+-- painted at all is Invalid.
+local function onRequestPaint(
+	player: Player,
+	requestId: unknown,
+	placedIds: unknown,
+	color: unknown,
+	finish: unknown
+)
+	local request = begin(player, requestId)
+	if request == nil then
+		return
+	end
+	local ids = BuildPaint.idList(placedIds, settings.maxItems)
+	local brush = BuildPaint.brush(palette, color, finish)
+	if ids == nil or brush == nil then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local painted = 0
+	for _, placedId in ids do
+		local current = BuildGrid.find(request.profile.layout, placedId)
+		local def = if current then BuildCatalog.byId[current.itemId] else nil
+		if current == nil or def == nil or not def.paintable then
+			continue
+		end
+		local paint = BuildPaint.apply({ color = current.color, finish = current.finish }, brush)
+		current.color = paint.color
+		current.finish = paint.finish
+		local model = request.state.models[current.placedId]
+		if model then
+			BuildItems.paint(model, def, paint.color, paint.finish)
+			setAttributes(model, current)
+		end
+		painted += 1
+	end
+	reply(player, request.id, painted > 0, if painted > 0 then nil else Reasons.Invalid)
 end
 
 local function onRequestSell(player: Player, requestId: unknown, placedId: unknown)
@@ -633,7 +707,7 @@ function Build.refresh(player: Player)
 	local owned = Land.ownedTiles(player)
 	local stored: any = profile.layout
 	local layout, nextId =
-		BuildGrid.sanitize(params, catalog, stored, owned, state.reserved, settings.maxItems)
+		BuildGrid.sanitize(params, catalog, stored, owned, state.reserved, settings.maxItems, cleanPaint)
 	if #layout == 0 then
 		-- A new player (or a reset): the starter cinema (D-017, D-022).
 		local starter = BuildGrid.fromStarter(BuildCatalog.starter, nextId)
@@ -794,6 +868,7 @@ function Build.start()
 	Remotes.get("RequestPlace").OnServerEvent:Connect(onRequestPlace)
 	Remotes.get("RequestMove").OnServerEvent:Connect(onRequestMove)
 	Remotes.get("RequestSell").OnServerEvent:Connect(onRequestSell)
+	Remotes.get("RequestPaint").OnServerEvent:Connect(onRequestPaint)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)
 	end)

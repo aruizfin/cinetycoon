@@ -3,17 +3,21 @@
 --
 -- Art first: if ReplicatedStorage > BuildItems holds a Model named like the
 -- item id (for example "seat_row"), we clone it; see docs/06-BUILD-ITEMS.md
--- for the art contract. Otherwise we build a simple greybox model from
--- parts, so every item works before its art exists.
+-- for the art contract. Otherwise we build a model from parts, so every item
+-- works before its art exists. Walls and floors built from parts are final
+-- art (D-030: with paint, Roblox's materials make the variety).
 --
 -- Every model is built with its pivot at the middle of its footprint on the
 -- floor, its front facing -Z. It always gets an invisible "Hitbox" part the
 -- size of its footprint (taps in build mode hit that, never thin legs).
+-- Parts that take the player's paint carry the attribute `Paint` (PaintLook).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local BuildCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BuildCatalog"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local PaintLook = require(Shared:WaitForChild("PaintLook"))
 
 type ItemDef = BuildCatalog.ItemDef
 
@@ -26,6 +30,8 @@ local ART_FOLDER_NAME = "BuildItems"
 local CELL = BuildCatalog.settings.cellSize
 local SEAT_TOP = BuildCatalog.settings.seatTop
 local DOOR_POST = 1 -- studs: a doorway post's width
+local ARM_TOP = 2 -- studs: armrests stop here, under a seated guest's hands
+local NO_SEATS: { BuildCatalog.SeatPoint } = {}
 
 local COLORS = {
 	ticket = Color3.fromRGB(200, 60, 60),
@@ -33,13 +39,23 @@ local COLORS = {
 	frame = Color3.fromRGB(45, 45, 55),
 	seat = Color3.fromRGB(150, 30, 40),
 	wall = Color3.fromRGB(225, 220, 210),
+	trim = Color3.fromRGB(170, 162, 150),
 	glass = Color3.fromRGB(170, 210, 240),
 	pot = Color3.fromRGB(120, 80, 50),
 	leaves = Color3.fromRGB(70, 150, 70),
 	bin = Color3.fromRGB(110, 115, 120),
 	light = Color3.fromRGB(255, 230, 180),
 	red = Color3.fromRGB(170, 30, 40),
-	blue = Color3.fromRGB(40, 70, 160),
+	velvet = Color3.fromRGB(140, 18, 36),
+	wine = Color3.fromRGB(105, 25, 45),
+	brass = Color3.fromRGB(212, 170, 70),
+	wood = Color3.fromRGB(160, 110, 70),
+	tiles = Color3.fromRGB(225, 225, 220),
+	sofa = Color3.fromRGB(70, 60, 110),
+	leather = Color3.fromRGB(95, 55, 35),
+	beanbag = Color3.fromRGB(235, 125, 40),
+	popcorn = Color3.fromRGB(250, 236, 190),
+	white = Color3.fromRGB(245, 245, 240),
 	screen = Color3.fromRGB(15, 15, 20),
 }
 
@@ -54,6 +70,34 @@ local function part(model: Model, name: string, size: Vector3, position: Vector3
 	newPart.BottomSurface = Enum.SurfaceType.Smooth
 	newPart.Parent = model
 	return newPart
+end
+
+-- Marks a part as one the player's paint goes on (D-030).
+local function paintable<T>(target: T & BasePart): T
+	target:SetAttribute(PaintLook.ATTRIBUTE, true)
+	return target
+end
+
+-- A soft part: fabric, and it takes paint (cushions, backs, arms, curtains).
+local function soft(model: Model, name: string, size: Vector3, position: Vector3, color: Color3): Part
+	local cloth = paintable(part(model, name, size, position, color))
+	cloth.Material = Enum.Material.Fabric
+	return cloth
+end
+
+-- A cylinder standing up (Roblox cylinders lie along X).
+local function upright(
+	model: Model,
+	name: string,
+	height: number,
+	across: number,
+	at: Vector3,
+	color: Color3
+): Part
+	local tube = part(model, name, Vector3.new(height, across, across), at, color)
+	tube.Shape = Enum.PartType.Cylinder
+	tube.CFrame = CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2)
+	return tube
 end
 
 local function text(target: BasePart, face: Enum.NormalId, value: string, color: Color3)
@@ -73,28 +117,93 @@ local function text(target: BasePart, face: Enum.NormalId, value: string, color:
 end
 
 -- Counter: the "Counter" part is where the sale prompt goes (BoxOffice).
+-- The counter and its roof take paint; the sign stays readable.
 local function counter(model: Model, color: Color3, sign: string)
-	part(model, "Counter", Vector3.new(8, 3.5, 4), Vector3.new(0, 1.75, 0), color)
+	paintable(part(model, "Counter", Vector3.new(8, 3.5, 4), Vector3.new(0, 1.75, 0), color))
 	for _, x in { -3.75, 3.75 } do
 		part(model, "Post", Vector3.new(0.5, 3.3, 0.5), Vector3.new(x, 5.15, 1.75), COLORS.frame)
 	end
-	part(model, "Roof", Vector3.new(8.4, 0.4, 4.4), Vector3.new(0, 7, 0), color)
+	paintable(part(model, "Roof", Vector3.new(8.4, 0.4, 4.4), Vector3.new(0, 7, 0), color))
 	local board = part(model, "SignBoard", Vector3.new(6, 1.2, 0.3), Vector3.new(0, 6.1, -1.9), COLORS.frame)
 	text(board, Enum.NormalId.Front, sign, Color3.new(1, 1, 1))
 end
 
-local function seatAt(model: Model, x: number)
-	part(model, "Cushion", Vector3.new(2.5, SEAT_TOP, 2.5), Vector3.new(x, SEAT_TOP / 2, 0), COLORS.seat)
+-- A row of cinema seats (1, 2, 4 or 6): one dark base, and a cushion and a
+-- back for each seat the catalog lists. The cushion's top is SEAT_TOP, where
+-- a seated guest's hips go.
+local function seatRow(model: Model, def: ItemDef)
+	local width = def.width * CELL
+	part(model, "Base", Vector3.new(width - 0.6, 0.9, 2.2), Vector3.new(0, 0.45, 0.2), COLORS.frame)
+	for _, seat in def.seats or NO_SEATS do
+		soft(
+			model,
+			"Cushion",
+			Vector3.new(2.6, 0.6, 2.4),
+			Vector3.new(seat.x, SEAT_TOP - 0.3, seat.z),
+			COLORS.seat
+		)
+		soft(model, "Back", Vector3.new(2.6, 2.2, 0.5), Vector3.new(seat.x, 1.9, seat.z + 1.45), COLORS.seat)
+	end
 end
 
--- One cushion per seat the catalog lists (seats sit in a row along X).
-local function seatsOf(model: Model, def: ItemDef)
-	local seats = def.seats
-	if seats then
-		for _, seat in seats do
-			seatAt(model, seat.x)
-		end
+-- A low arm at each end of a couch, under a seated guest's hands.
+local function arms(model: Model, halfWidth: number, depth: number, z: number, color: Color3)
+	for _, side in { -1, 1 } do
+		soft(
+			model,
+			"Arm",
+			Vector3.new(0.4, ARM_TOP - 0.8, depth),
+			Vector3.new(side * (halfWidth - 0.2), 0.8 + (ARM_TOP - 0.8) / 2, z),
+			color
+		)
 	end
+end
+
+local function floorTile(model: Model, def: ItemDef, color: Color3, material: Enum.Material)
+	local tile = paintable(
+		part(
+			model,
+			"Floor",
+			Vector3.new(def.width * CELL, 0.1, def.depth * CELL),
+			Vector3.new(0, 0.05, 0),
+			color
+		)
+	)
+	tile.Material = material
+	tile.CanCollide = false
+end
+
+local function wallPiece(model: Model, def: ItemDef)
+	paintable(
+		part(
+			model,
+			"Wall",
+			Vector3.new(def.width * CELL, def.height, 1),
+			Vector3.new(0, def.height / 2, 0),
+			COLORS.wall
+		)
+	)
+end
+
+-- Thin posts at the ends and a beam on top leave the middle open: guests
+-- walk its middle (GuestPath) and are up to 4.7 studs across with their arms.
+local function doorFrame(model: Model, def: ItemDef)
+	local width = def.width * CELL
+	local height = def.height
+	for _, x in { -width / 2 + DOOR_POST / 2, width / 2 - DOOR_POST / 2 } do
+		paintable(
+			part(model, "Side", Vector3.new(DOOR_POST, height, 1), Vector3.new(x, height / 2, 0), COLORS.wall)
+		)
+	end
+	paintable(
+		part(
+			model,
+			"Top",
+			Vector3.new(width - 2 * DOOR_POST, 2, 1),
+			Vector3.new(0, height - 1, 0),
+			COLORS.wall
+		)
+	)
 end
 
 local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
@@ -113,19 +222,82 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 		machine.Transparency = 0.4
 		machine.Material = Enum.Material.Glass
 	end,
-	seat = function(model, def)
-		seatsOf(model, def)
-		part(model, "Back", Vector3.new(2.5, 2, 0.5), Vector3.new(0, SEAT_TOP + 0.25, 1.5), COLORS.seat)
-	end,
-	seat_row = function(model, def)
-		seatsOf(model, def)
-		part(
+	seat = seatRow,
+	seat_pair = seatRow,
+	seat_row = seatRow,
+	seat_row_6 = seatRow,
+	loveseat = function(model, def)
+		local width = def.width * CELL
+		part(model, "Base", Vector3.new(width - 0.6, 0.9, 3.2), Vector3.new(0, 0.45, 0.2), COLORS.frame)
+		soft(
 			model,
-			"Back",
-			Vector3.new(def.width * CELL - 0.5, 2, 0.5),
-			Vector3.new(0, SEAT_TOP + 0.25, 1.5),
-			COLORS.seat
+			"Cushion",
+			Vector3.new(width - 1.2, 0.6, 2.6),
+			Vector3.new(0, SEAT_TOP - 0.3, 0),
+			COLORS.velvet
 		)
+		soft(model, "Back", Vector3.new(width - 0.4, 2.4, 0.6), Vector3.new(0, 2, 1.5), COLORS.velvet)
+		arms(model, width / 2, 3.2, 0.2, COLORS.velvet)
+	end,
+	sofa = function(model, def)
+		local width = def.width * CELL
+		part(model, "Base", Vector3.new(width - 0.6, 0.8, 3.4), Vector3.new(0, 0.4, 0.2), COLORS.frame)
+		for _, seat in def.seats or NO_SEATS do
+			soft(
+				model,
+				"Cushion",
+				Vector3.new(3.6, 0.7, 2.8),
+				Vector3.new(seat.x, SEAT_TOP - 0.35, seat.z - 0.1),
+				COLORS.sofa
+			)
+		end
+		soft(model, "Back", Vector3.new(width - 0.4, 2.6, 0.8), Vector3.new(0, 2.1, 1.5), COLORS.sofa)
+		arms(model, width / 2, 3.4, 0.1, COLORS.sofa)
+	end,
+	recliner = function(model, def)
+		local seats = def.seats
+		local z: number = if seats and seats[1] then seats[1].z else 1
+		part(model, "Base", Vector3.new(3.4, 0.9, 4.6), Vector3.new(0, 0.45, 0.4), COLORS.frame)
+		local leather = Enum.Material.Leather
+		local footrest = paintable(
+			part(model, "Footrest", Vector3.new(2.8, 0.5, 1.8), Vector3.new(0, 0.9, -1.9), COLORS.leather)
+		)
+		footrest.Material = leather
+		local cushion = paintable(
+			part(
+				model,
+				"Cushion",
+				Vector3.new(2.8, 0.6, 2.6),
+				Vector3.new(0, SEAT_TOP - 0.3, z - 0.1),
+				COLORS.leather
+			)
+		)
+		cushion.Material = leather
+		-- The back leans 15 degrees, its top toward the back of the footprint.
+		local back = paintable(
+			part(model, "Back", Vector3.new(2.8, 2.8, 0.6), Vector3.new(0, 2.6, 2.3), COLORS.leather)
+		)
+		back.CFrame = CFrame.new(0, 2.6, 2.3) * CFrame.Angles(math.rad(15), 0, 0)
+		back.Material = leather
+		for _, side in { -1, 1 } do
+			local arm = paintable(
+				part(
+					model,
+					"Arm",
+					Vector3.new(0.4, ARM_TOP - 1.2, 3),
+					Vector3.new(side * 1.7, 1.2 + (ARM_TOP - 1.2) / 2, z - 0.1),
+					COLORS.leather
+				)
+			)
+			arm.Material = leather
+		end
+	end,
+	beanbag = function(model)
+		local body =
+			paintable(upright(model, "Bag", SEAT_TOP, 3.6, Vector3.new(0, SEAT_TOP / 2, 0), COLORS.beanbag))
+		body.Material = Enum.Material.Fabric
+		local lump = soft(model, "Back", Vector3.new(2.2, 2.2, 2.2), Vector3.new(0, 1.6, 0.9), COLORS.beanbag)
+		lump.Shape = Enum.PartType.Ball
 	end,
 	screen = function(model, def)
 		local width = def.width * CELL
@@ -135,36 +307,53 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 			part(model, "Leg", Vector3.new(0.6, 2, 0.6), Vector3.new(x, 1, 0), COLORS.frame)
 		end
 	end,
-	wall = function(model, def)
-		part(
-			model,
-			"Wall",
-			Vector3.new(def.width * CELL, def.height, 1),
-			Vector3.new(0, def.height / 2, 0),
-			COLORS.wall
+	wall = wallPiece,
+	wall_short = wallPiece,
+	wall_half = wallPiece,
+	pillar = function(model, def)
+		local height = def.height
+		paintable(
+			part(
+				model,
+				"Shaft",
+				Vector3.new(1.6, height - 0.6, 1.6),
+				Vector3.new(0, height / 2, 0),
+				COLORS.wall
+			)
 		)
+		part(model, "Foot", Vector3.new(2, 0.3, 2), Vector3.new(0, 0.15, 0), COLORS.trim)
+		part(model, "Cap", Vector3.new(2, 0.3, 2), Vector3.new(0, height - 0.15, 0), COLORS.trim)
 	end,
-	doorway = function(model, def)
-		-- Thin posts at the ends leave a 6-stud opening: guests walk its middle
-		-- (GuestPath) and are up to 4.7 studs across with their arms.
+	doorway = doorFrame,
+	doorway_wide = doorFrame,
+	curtain_doorway = function(model, def)
+		doorFrame(model, def)
+		-- Velvet curtains tied back against the posts, and a valance under
+		-- the beam: the opening between them stays more than 6 studs wide.
 		local width = def.width * CELL
 		local height = def.height
-		for _, x in { -width / 2 + DOOR_POST / 2, width / 2 - DOOR_POST / 2 } do
-			part(model, "Side", Vector3.new(DOOR_POST, height, 1), Vector3.new(x, height / 2, 0), COLORS.wall)
-		end
+		local hang = height - 2 -- under the beam
 		part(
 			model,
-			"Top",
-			Vector3.new(width - 2 * DOOR_POST, 2, 1),
-			Vector3.new(0, height - 1, 0),
-			COLORS.wall
-		)
+			"Valance",
+			Vector3.new(width - 2 * DOOR_POST, 1.2, 0.4),
+			Vector3.new(0, hang - 0.6, -0.4),
+			COLORS.velvet
+		).Material =
+			Enum.Material.Fabric
+		for _, side in { -1, 1 } do
+			local x = side * (width / 2 - DOOR_POST - 0.7)
+			part(model, "Curtain", Vector3.new(1.4, hang, 0.4), Vector3.new(x, hang / 2, -0.4), COLORS.velvet).Material =
+				Enum.Material.Fabric
+			part(model, "TieBack", Vector3.new(1.5, 0.3, 0.5), Vector3.new(x, 3, -0.4), COLORS.brass).Material =
+				Enum.Material.Metal
+		end
 	end,
 	window_wall = function(model, def)
 		local width = def.width * CELL
 		local height = def.height
-		part(model, "Bottom", Vector3.new(width, 3, 1), Vector3.new(0, 1.5, 0), COLORS.wall)
-		part(model, "Top", Vector3.new(width, 2, 1), Vector3.new(0, height - 1, 0), COLORS.wall)
+		paintable(part(model, "Bottom", Vector3.new(width, 3, 1), Vector3.new(0, 1.5, 0), COLORS.wall))
+		paintable(part(model, "Top", Vector3.new(width, 2, 1), Vector3.new(0, height - 1, 0), COLORS.wall))
 		local glass = part(
 			model,
 			"Glass",
@@ -175,30 +364,84 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 		glass.Material = Enum.Material.Glass
 		glass.Transparency = 0.6
 	end,
-	carpet_red = function(model, def)
-		local carpet = part(
-			model,
-			"Carpet",
-			Vector3.new(def.width * CELL, 0.1, def.depth * CELL),
-			Vector3.new(0, 0.05, 0),
-			COLORS.red
+	glass_wall = function(model, def)
+		local width = def.width * CELL
+		local height = def.height
+		paintable(part(model, "Bottom", Vector3.new(width, 0.6, 1), Vector3.new(0, 0.3, 0), COLORS.frame))
+		paintable(
+			part(model, "Top", Vector3.new(width, 0.6, 1), Vector3.new(0, height - 0.3, 0), COLORS.frame)
 		)
-		carpet.Material = Enum.Material.Fabric
-		carpet.CanCollide = false
+		for _, x in { -width / 2 + 0.2, width / 2 - 0.2 } do
+			paintable(
+				part(
+					model,
+					"Side",
+					Vector3.new(0.4, height - 1.2, 1),
+					Vector3.new(x, height / 2, 0),
+					COLORS.frame
+				)
+			)
+		end
+		local glass = part(
+			model,
+			"Glass",
+			Vector3.new(width - 0.8, height - 1.2, 0.2),
+			Vector3.new(0, height / 2, 0),
+			COLORS.glass
+		)
+		glass.Material = Enum.Material.Glass
+		glass.Transparency = 0.55
 	end,
-	carpet_blue = function(model, def)
-		local carpet = part(
-			model,
-			"Carpet",
-			Vector3.new(def.width * CELL, 0.1, def.depth * CELL),
-			Vector3.new(0, 0.05, 0),
-			COLORS.blue
-		)
-		carpet.Material = Enum.Material.Fabric
-		carpet.CanCollide = false
+	rope_barrier = function(model, def)
+		local width = def.width * CELL
+		local postX = width / 2 - 0.5
+		for _, side in { -1, 1 } do
+			local x = side * postX
+			upright(model, "Post", 2.8, 0.4, Vector3.new(x, 1.5, 0), COLORS.brass).Material =
+				Enum.Material.Metal
+			upright(model, "Foot", 0.2, 1, Vector3.new(x, 0.1, 0), COLORS.brass).Material =
+				Enum.Material.Metal
+			local knob =
+				part(model, "Knob", Vector3.new(0.6, 0.6, 0.6), Vector3.new(x, 2.95, 0), COLORS.brass)
+			knob.Shape = Enum.PartType.Ball
+			knob.Material = Enum.Material.Metal
+		end
+		-- The rope sags a little to the middle: two straight halves.
+		local high, low = 2.6, 2.2
+		local length = math.sqrt(postX * postX + (high - low) ^ 2)
+		local tilt = math.atan2(high - low, postX)
+		for _, side in { -1, 1 } do
+			local rope = soft(
+				model,
+				"Rope",
+				Vector3.new(length, 0.3, 0.3),
+				Vector3.new(side * postX / 2, (high + low) / 2, 0),
+				COLORS.velvet
+			)
+			rope.Shape = Enum.PartType.Cylinder
+			rope.CFrame = CFrame.new(side * postX / 2, (high + low) / 2, 0) * CFrame.Angles(0, 0, side * tilt)
+		end
+	end,
+	carpet = function(model, def)
+		floorTile(model, def, COLORS.red, Enum.Material.Fabric)
+	end,
+	carpet_big = function(model, def)
+		floorTile(model, def, COLORS.red, Enum.Material.Fabric)
+	end,
+	floor_wood = function(model, def)
+		floorTile(model, def, COLORS.wood, Enum.Material.WoodPlanks)
+	end,
+	floor_wood_big = function(model, def)
+		floorTile(model, def, COLORS.wood, Enum.Material.WoodPlanks)
+	end,
+	floor_tiles = function(model, def)
+		floorTile(model, def, COLORS.tiles, Enum.Material.CeramicTiles)
+	end,
+	floor_tiles_big = function(model, def)
+		floorTile(model, def, COLORS.tiles, Enum.Material.CeramicTiles)
 	end,
 	plant = function(model)
-		part(model, "Pot", Vector3.new(1.4, 1.2, 1.4), Vector3.new(0, 0.6, 0), COLORS.pot)
+		paintable(part(model, "Pot", Vector3.new(1.4, 1.2, 1.4), Vector3.new(0, 0.6, 0), COLORS.pot))
 		local leaves =
 			part(model, "Leaves", Vector3.new(2.2, 2.2, 2.2), Vector3.new(0, 2.4, 0), COLORS.leaves)
 		leaves.Shape = Enum.PartType.Ball
@@ -206,21 +449,22 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 	end,
 	poster = function(model)
 		part(model, "Post", Vector3.new(0.3, 4.5, 0.3), Vector3.new(0, 2.25, 0.3), COLORS.frame)
-		local board = part(model, "Board", Vector3.new(1.8, 2.6, 0.2), Vector3.new(0, 3.4, 0), COLORS.frame)
+		local board =
+			paintable(part(model, "Board", Vector3.new(1.8, 2.6, 0.2), Vector3.new(0, 3.4, 0), COLORS.frame))
 		text(board, Enum.NormalId.Front, "COMING SOON", Color3.fromRGB(255, 200, 40))
 	end,
 	bin = function(model)
-		local bin = part(model, "Bin", Vector3.new(1.8, 1.4, 1.4), Vector3.new(0, 0.9, 0), COLORS.bin)
-		bin.Shape = Enum.PartType.Cylinder
-		bin.CFrame = CFrame.new(0, 0.9, 0) * CFrame.Angles(0, 0, math.pi / 2) -- stand the cylinder up
+		paintable(upright(model, "Bin", 1.8, 1.4, Vector3.new(0, 0.9, 0), COLORS.bin))
 	end,
 	lamp = function(model, def)
-		part(
-			model,
-			"Pole",
-			Vector3.new(0.4, def.height - 1, 0.4),
-			Vector3.new(0, (def.height - 1) / 2, 0),
-			COLORS.frame
+		paintable(
+			part(
+				model,
+				"Pole",
+				Vector3.new(0.4, def.height - 1, 0.4),
+				Vector3.new(0, (def.height - 1) / 2, 0),
+				COLORS.frame
+			)
 		)
 		local head =
 			part(model, "Head", Vector3.new(1.2, 0.6, 1.2), Vector3.new(0, def.height - 0.7, 0), COLORS.light)
@@ -231,6 +475,39 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 		light.Color = COLORS.light
 		light.Parent = head
 	end,
+	now_showing = function(model, def)
+		local width = def.width * CELL
+		for _, x in { -width / 2 + 0.6, width / 2 - 0.6 } do
+			part(model, "Leg", Vector3.new(0.3, 3.2, 0.3), Vector3.new(x, 1.6, 0), COLORS.frame)
+		end
+		local board = paintable(
+			part(model, "Board", Vector3.new(width - 0.2, 2.6, 0.4), Vector3.new(0, 4.3, 0), COLORS.wine)
+		)
+		text(board, Enum.NormalId.Front, "NOW SHOWING", COLORS.light)
+		-- Marquee lights along its top and bottom edges.
+		for _, y in { 5.7, 2.9 } do
+			part(model, "Lights", Vector3.new(width - 0.2, 0.2, 0.5), Vector3.new(0, y, 0), COLORS.light).Material =
+				Enum.Material.Neon
+		end
+	end,
+	giant_popcorn = function(model)
+		paintable(upright(model, "Bucket", 4, 3.2, Vector3.new(0, 2, 0), COLORS.red))
+		upright(model, "Rim", 0.4, 3.4, Vector3.new(0, 4.1, 0), COLORS.white)
+		-- A heap of popped corn on top.
+		for _, spot in
+			{
+				Vector3.new(0, 4.9, 0),
+				Vector3.new(0.8, 4.6, 0.5),
+				Vector3.new(-0.8, 4.6, 0.4),
+				Vector3.new(0.3, 4.6, -0.9),
+				Vector3.new(-0.5, 4.5, -0.6),
+				Vector3.new(0.2, 5.4, 0.2),
+			}
+		do
+			local kernel = part(model, "Kernel", Vector3.new(1.2, 1.2, 1.2), spot, COLORS.popcorn)
+			kernel.Shape = Enum.PartType.Ball
+		end
+	end,
 }
 
 local function greybox(def: ItemDef): Model
@@ -240,12 +517,14 @@ local function greybox(def: ItemDef): Model
 		build(model, def)
 	else
 		-- A new catalog item without a builder yet: a plain box.
-		part(
-			model,
-			"Box",
-			Vector3.new(def.width * CELL, def.height, def.depth * CELL),
-			Vector3.new(0, def.height / 2, 0),
-			COLORS.wall
+		paintable(
+			part(
+				model,
+				"Box",
+				Vector3.new(def.width * CELL, def.height, def.depth * CELL),
+				Vector3.new(0, def.height / 2, 0),
+				COLORS.wall
+			)
 		)
 	end
 	model.WorldPivot = CFrame.new() -- the middle of the footprint, on the floor
@@ -267,8 +546,9 @@ local function artFor(def: ItemDef): Model?
 	return nil
 end
 
--- Builds the model for `def`, pivot on the floor at the footprint's middle.
-function BuildItems.create(def: ItemDef): Model
+-- Builds the model for `def`, pivot on the floor at the footprint's middle,
+-- in the paint `color` and `finish` (ids; nil = its own look, D-030).
+function BuildItems.create(def: ItemDef, color: string?, finish: string?): Model
 	local model = artFor(def) or greybox(def)
 	local pivot = model:GetPivot()
 	model.PrimaryPart = nil
@@ -278,6 +558,10 @@ function BuildItems.create(def: ItemDef): Model
 			descendant.CanTouch = false
 			descendant.CollisionGroup = BuildItems.COLLISION_GROUP
 		end
+	end
+	PaintLook.remember(model) -- before any paint: "Original" goes back to this
+	if def.paintable then
+		PaintLook.apply(model, color, finish)
 	end
 
 	local height = math.max(def.height, 0.2)
@@ -302,6 +586,14 @@ function BuildItems.create(def: ItemDef): Model
 		end
 	end
 	return model
+end
+
+-- Paints a model made by `create` (ids; nil = its own look). Only items
+-- that take paint change.
+function BuildItems.paint(model: Model, def: ItemDef, color: string?, finish: string?)
+	if def.paintable then
+		PaintLook.apply(model, color, finish)
+	end
 end
 
 return BuildItems

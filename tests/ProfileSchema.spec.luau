@@ -1,6 +1,7 @@
 --!strict
 local TestKit = require("./TestKit")
 local ProfileSchema = require("../src/shared/Logic/ProfileSchema")
+local BuildCatalog = require("../src/shared/BuildCatalog")
 
 return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
@@ -48,7 +49,7 @@ return function(t: TestKit.Kit)
 			expect(ok).toBe(true)
 			expect(result).toEqual({ version = 3, cash = 20, settings = { music = true } })
 		end)
-		it("v1 -> v3 gives old players no purchased land and an empty layout", function()
+		it("v1 -> v4 gives old players no purchased land and an empty layout", function()
 			local v1 = {
 				version = 1,
 				cash = 250,
@@ -58,7 +59,7 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(v1)
 			expect(ok).toBe(true)
 			expect(result).toEqual({
-				version = 3,
+				version = 4,
 				cash = 250,
 				upgrades = { TicketBooth = 2 },
 				land = {},
@@ -67,7 +68,7 @@ return function(t: TestKit.Kit)
 				stats = { ticketsSold = 10, snacksSold = 4 },
 			})
 		end)
-		it("v2 -> v3 keeps bought land and adds an empty layout", function()
+		it("v2 -> v4 keeps bought land and adds an empty layout", function()
 			local v2 = {
 				version = 2,
 				cash = 346,
@@ -78,7 +79,7 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(v2)
 			expect(ok).toBe(true)
 			expect(result).toEqual({
-				version = 3,
+				version = 4,
 				cash = 346,
 				upgrades = {},
 				land = { "1,1", "4,2" },
@@ -116,6 +117,60 @@ return function(t: TestKit.Kit)
 			expect(profile.cash).toBe(7)
 			expect(profile.upgrades).toEqual({})
 		end)
+		it(
+			"v3 -> v4 turns Red and Blue Carpet into one Carpet, the blue one painted Royal Blue (D-030)",
+			function()
+				local v3 = {
+					version = 3,
+					cash = 50,
+					upgrades = {},
+					land = {},
+					layout = {
+						{ placedId = 1, itemId = "ticket_booth", x = 23, z = 5, rotation = 2 },
+						{ placedId = 7, itemId = "carpet_red", x = 20, z = 10, rotation = 0 },
+						{ placedId = 8, itemId = "carpet_blue", x = 22, z = 10, rotation = 1 },
+					},
+					nextPlacedId = 9,
+					stats = { ticketsSold = 3, snacksSold = 1 },
+				}
+				local ok, result = ProfileSchema.migrate(v3)
+				expect(ok).toBe(true)
+				expect(result).toEqual({
+					version = 4,
+					cash = 50,
+					upgrades = {},
+					land = {},
+					layout = {
+						{ placedId = 1, itemId = "ticket_booth", x = 23, z = 5, rotation = 2 },
+						{ placedId = 7, itemId = "carpet", x = 20, z = 10, rotation = 0 },
+						{ placedId = 8, itemId = "carpet", x = 22, z = 10, rotation = 1, color = "blue" },
+					},
+					nextPlacedId = 9,
+					stats = { ticketsSold = 3, snacksSold = 1 },
+				})
+			end
+		)
+		it("v3 -> v4 leaves a broken layout for Build to clean", function()
+			local ok, result = ProfileSchema.migrate({ version = 3, cash = 0, layout = "junk" })
+			expect(ok).toBe(true)
+			expect((result :: any).layout).toBe("junk")
+			local ok2, result2 =
+				ProfileSchema.migrate({ version = 3, cash = 0, layout = { 5, "x", { itemId = 4 } } })
+			expect(ok2).toBe(true)
+			expect((result2 :: any).layout).toEqual({ 5, "x", { itemId = 4 } })
+		end)
+		it(
+			"v3 -> v4 matches the catalog: Carpet exists, the old carpets don't, Royal Blue is the old blue",
+			function()
+				expect(BuildCatalog.byId.carpet ~= nil).toBe(true)
+				expect(BuildCatalog.byId.carpet_red).toBeNil()
+				expect(BuildCatalog.byId.carpet_blue).toBeNil()
+				local blue = BuildCatalog.colorById.blue
+				expect(blue.r).toBe(40)
+				expect(blue.g).toBe(70)
+				expect(blue.b).toBe(160)
+			end
+		)
 		it("fails loudly when a migration step is missing", function()
 			local ok = ProfileSchema.migrateWith({ version = 1 }, {}, 2)
 			expect(ok).toBe(false)

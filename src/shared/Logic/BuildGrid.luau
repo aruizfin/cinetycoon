@@ -41,6 +41,7 @@ export type ItemShape = {
 	walkway: number?, -- cells across the middle that guests walk through (a doorway)
 	seats: { { x: number, z: number } }?,
 	audience: number?, -- seats this item shows a film to (a screen)
+	paintable: boolean?, -- takes paint (D-030)
 }
 
 export type Catalog = { [string]: ItemShape }
@@ -51,7 +52,13 @@ export type Placement = {
 	x: number,
 	z: number,
 	rotation: number,
+	color: string?, -- paint (D-030, BuildPaint): a colour id, nil = the item's own
+	finish: string?, -- a finish id, nil = the item's own
 }
+
+-- Cleans a saved item's paint (Build passes BuildPaint.clean with the
+-- palette): the colour and finish to keep, nil for the item's own look.
+export type PaintCleaner = (color: unknown, finish: unknown) -> (string?, string?)
 
 export type Rect = { x0: number, z0: number, x1: number, z1: number } -- cells [x0, x1) x [z0, z1)
 
@@ -484,6 +491,8 @@ function BuildGrid.rotatedInPlace(item: ItemShape, placement: Placement, turns: 
 		x = math.floor(cx - w / 2 + 0.5),
 		z = math.floor(cz - d / 2 + 0.5),
 		rotation = rotation,
+		color = placement.color,
+		finish = placement.finish,
 	}
 end
 
@@ -632,14 +641,17 @@ end
 -- Cleans a layout loaded from a save: drops junk, unknown items, items over
 -- their limit or the cinema's cap, and anything that no longer fits (in
 -- save order, so earlier items win). Keeps valid placedIds; gives new ones
--- to entries without. Returns the clean layout and the next free placedId.
+-- to entries without. Keeps the paint of items that take paint, cleaned by
+-- `cleanPaint` (without one, every item gets its own look back). Returns
+-- the clean layout and the next free placedId.
 function BuildGrid.sanitize(
 	params: Params,
 	catalog: Catalog,
 	saved: any,
 	owned: { [string]: boolean },
 	reserved: { [number]: boolean },
-	maxItems: number
+	maxItems: number,
+	cleanPaint: PaintCleaner?
 ): ({ Placement }, number)
 	local clean: { Placement } = {}
 	local needsId: { Placement } = {}
@@ -674,6 +686,9 @@ function BuildGrid.sanitize(
 		}
 		if not BuildGrid.check(params, catalog, context, placement, nil) then
 			continue
+		end
+		if cleanPaint and item.paintable then
+			placement.color, placement.finish = cleanPaint(entry.color, entry.finish)
 		end
 		local id = entry.placedId
 		if isWhole(id) and id > 0 and not usedIds[id] then

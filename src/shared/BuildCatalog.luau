@@ -1,8 +1,9 @@
 --!strict
--- BuildCatalog: everything a player can place in build mode, and the starter
--- cinema every new player gets (Decisions D-016, D-017, D-022, D-027). Prices
--- and limits live here and nowhere else: the server charges from this table
--- and the UI shows it (BuildGrid.priceFor gives the price of the next one).
+-- BuildCatalog: everything a player can place in build mode, the paint they
+-- can put on it, and the starter cinema every new player gets (Decisions
+-- D-016, D-017, D-022, D-027, D-030). Prices and limits live here and nowhere
+-- else: the server charges from this table and the UI shows it
+-- (BuildGrid.priceFor gives the price of the next one).
 --
 -- Plain data with no Roblox types, so the unit tests load it too
 -- (tests/BuildGrid.spec.luau checks every item and the starter cinema).
@@ -38,8 +39,17 @@ export type ItemDef = {
 	walkway: number?, -- cells across the middle of the item that guests walk through (a doorway's opening)
 	seats: { SeatPoint }?, -- where guests sit, facing the item's front
 	audience: number?, -- seats this item shows a film to (a screen: 24). Seats past the total cannot be placed
+	paintable: boolean?, -- takes paint (D-030): its parts marked `Paint` get the colour and finish (PaintLook). Always set; optional like BuildGrid.ItemShape's
 	icon: string, -- picture for the catalog card ("rbxassetid://..."), "" until the art exists
 }
+
+-- A paint colour (D-030). Plain numbers, so the unit tests can load it;
+-- PaintLook turns it into a Color3.
+export type ColorDef = { id: string, name: string, r: number, g: number, b: number }
+
+-- A paint finish: what the painted parts are made of. `material` is an
+-- Enum.Material name (PaintLook turns it into the material).
+export type FinishDef = { id: string, name: string, material: string }
 
 export type StarterItem = {
 	itemId: string,
@@ -76,25 +86,28 @@ local settings: Settings = {
 -- Tabs in build mode, in order (docs/05-UI.md).
 local categories: { string } = { "Counters", "Seating", "Screens", "Walls", "Floors", "Decor" }
 
-local function item(def: {
-	id: string,
-	name: string,
-	category: string,
-	price: number,
-	width: number,
-	depth: number,
-	height: number,
-	prices: { number }?,
-	landNeeded: { number }?,
-	maxCount: number?,
-	required: boolean?,
-	floor: boolean?,
-	counterTag: string?,
-	lane: Lane?,
-	walkway: number?,
-	seats: { SeatPoint }?,
-	audience: number?,
-}): ItemDef
+local function item(
+	def: {
+		id: string,
+		name: string,
+		category: string,
+		price: number,
+		width: number,
+		depth: number,
+		height: number,
+		prices: { number }?,
+		landNeeded: { number }?,
+		maxCount: number?,
+		required: boolean?,
+		floor: boolean?,
+		counterTag: string?,
+		lane: Lane?,
+		walkway: number?,
+		seats: { SeatPoint }?,
+		audience: number?,
+		paintable: boolean?, -- default true
+	}
+): ItemDef
 	local required = def.required == true
 	return {
 		id = def.id,
@@ -115,15 +128,20 @@ local function item(def: {
 		walkway = def.walkway,
 		seats = def.seats,
 		audience = def.audience,
+		paintable = def.paintable ~= false,
 		icon = "",
 	}
 end
 
 -- Display order inside each tab follows this list. Prices come from the
--- economy plan (docs/ECONOMY.md, D-022): seats a flat $50 each, screens
+-- economy plan (docs/ECONOMY.md, D-022): seats a flat $50 a seat, screens
 -- $2,500 / $12,000 / $40,000 for the 2nd / 3rd / 4th, each needing more land.
--- Decor prices are a first guess. Tune them in playtests, then here.
+-- Every seat brings guests the same way, whatever it looks like (D-030:
+-- comfort seats that pay more are [Release]). Wall, floor and decor prices
+-- are a first guess: tune them in playtests, then here. The full list and
+-- why: docs/09-BUILD-CATALOG.md; the art contract: docs/06-BUILD-ITEMS.md.
 local items: { ItemDef } = {
+	-- COUNTERS: exactly one of each (D-027).
 	item({
 		id = "ticket_booth",
 		name = "Ticket Booth",
@@ -150,6 +168,8 @@ local items: { ItemDef } = {
 		counterTag = "SnackCounter",
 		lane = { width = 2, length = 10 },
 	}),
+	-- SEATING: $50 a seat. A seat point is where a guest's hips go, facing
+	-- the item's front (-Z); guests walk up behind it (Build.SEAT_APPROACH_STUDS).
 	item({
 		id = "seat",
 		name = "Seat",
@@ -159,6 +179,16 @@ local items: { ItemDef } = {
 		depth = 2,
 		height = 3,
 		seats = { { x = 0, z = 0 } },
+	}),
+	item({
+		id = "seat_pair",
+		name = "Row of 2 Seats",
+		category = "Seating",
+		price = 100,
+		width = 4,
+		depth = 2,
+		height = 3,
+		seats = { { x = -2, z = 0 }, { x = 2, z = 0 } },
 	}),
 	item({
 		id = "seat_row",
@@ -176,6 +206,64 @@ local items: { ItemDef } = {
 		},
 	}),
 	item({
+		id = "seat_row_6",
+		name = "Row of 6 Seats",
+		category = "Seating",
+		price = 300, -- four rows fill one screen's 24 seats
+		width = 12,
+		depth = 2,
+		height = 3,
+		seats = {
+			{ x = -10, z = 0 },
+			{ x = -6, z = 0 },
+			{ x = -2, z = 0 },
+			{ x = 2, z = 0 },
+			{ x = 6, z = 0 },
+			{ x = 10, z = 0 },
+		},
+	}),
+	item({
+		id = "loveseat",
+		name = "Love Seat",
+		category = "Seating",
+		price = 100,
+		width = 4,
+		depth = 2,
+		height = 3.2,
+		seats = { { x = -2, z = 0 }, { x = 2, z = 0 } },
+	}),
+	item({
+		id = "sofa",
+		name = "Cinema Sofa",
+		category = "Seating",
+		price = 150,
+		width = 6,
+		depth = 2,
+		height = 3.4,
+		seats = { { x = -4, z = 0 }, { x = 0, z = 0 }, { x = 4, z = 0 } },
+	}),
+	item({
+		id = "recliner",
+		name = "Recliner",
+		category = "Seating",
+		price = 50, -- takes more room than a seat: a look, not a better seat (D-030)
+		width = 2,
+		depth = 3,
+		height = 4,
+		seats = { { x = 0, z = 1 } }, -- the footrest is in front, so the guest sits back
+	}),
+	item({
+		id = "beanbag",
+		name = "Beanbag",
+		category = "Seating",
+		price = 50,
+		width = 2,
+		depth = 2,
+		height = 2.6,
+		seats = { { x = 0, z = 0 } },
+	}),
+	-- SCREENS
+	item({
 		id = "screen",
 		name = "Cinema Screen",
 		category = "Screens",
@@ -188,8 +276,38 @@ local items: { ItemDef } = {
 		maxCount = 4, -- D-022 (replaces D-001's "1 to 2 auditoriums")
 		required = true, -- sell any but the last: a cinema without a screen has no guests
 		audience = 24, -- seats per screen
+		paintable = false, -- each client draws the show on its picture (ShowController)
 	}),
+	-- WALLS: 10 studs tall unless it says otherwise. Guests walk round them,
+	-- and through a doorway's opening (`walkway`).
 	item({ id = "wall", name = "Wall", category = "Walls", price = 15, width = 4, depth = 1, height = 10 }),
+	item({
+		id = "wall_short",
+		name = "Short Wall",
+		category = "Walls",
+		price = 8,
+		width = 2,
+		depth = 1,
+		height = 10,
+	}),
+	item({
+		id = "wall_half",
+		name = "Half Wall",
+		category = "Walls",
+		price = 10,
+		width = 4,
+		depth = 1,
+		height = 4, -- you see over it; guests still walk round it
+	}),
+	item({
+		id = "pillar",
+		name = "Pillar",
+		category = "Walls",
+		price = 10,
+		width = 1,
+		depth = 1,
+		height = 10,
+	}),
 	item({
 		id = "doorway",
 		name = "Doorway",
@@ -201,6 +319,26 @@ local items: { ItemDef } = {
 		walkway = 2, -- the opening between its two posts (BuildItems)
 	}),
 	item({
+		id = "doorway_wide",
+		name = "Double Doorway",
+		category = "Walls",
+		price = 45,
+		width = 6,
+		depth = 1,
+		height = 10,
+		walkway = 4,
+	}),
+	item({
+		id = "curtain_doorway",
+		name = "Curtain Doorway",
+		category = "Walls",
+		price = 50,
+		width = 6,
+		depth = 1,
+		height = 10,
+		walkway = 4, -- the curtains hang beside the opening, never in it
+	}),
+	item({
 		id = "window_wall",
 		name = "Window Wall",
 		category = "Walls",
@@ -210,8 +348,29 @@ local items: { ItemDef } = {
 		height = 10,
 	}),
 	item({
-		id = "carpet_red",
-		name = "Red Carpet",
+		id = "glass_wall",
+		name = "Glass Wall",
+		category = "Walls",
+		price = 30,
+		width = 4,
+		depth = 1,
+		height = 10,
+	}),
+	item({
+		id = "rope_barrier",
+		name = "Velvet Rope",
+		category = "Walls",
+		price = 20,
+		width = 4,
+		depth = 1,
+		height = 3,
+	}),
+	-- FLOORS: tiles other items stand on. Each comes in a big size too: a
+	-- cinema holds at most settings.maxItems things, and small tiles alone
+	-- could not cover it. Big ones cost the same per square.
+	item({
+		id = "carpet",
+		name = "Carpet",
 		category = "Floors",
 		price = 5,
 		width = 2,
@@ -220,8 +379,8 @@ local items: { ItemDef } = {
 		floor = true,
 	}),
 	item({
-		id = "carpet_blue",
-		name = "Blue Carpet",
+		id = "floor_wood",
+		name = "Wood Floor",
 		category = "Floors",
 		price = 5,
 		width = 2,
@@ -229,6 +388,47 @@ local items: { ItemDef } = {
 		height = 0.1,
 		floor = true,
 	}),
+	item({
+		id = "floor_tiles",
+		name = "Tile Floor",
+		category = "Floors",
+		price = 5,
+		width = 2,
+		depth = 2,
+		height = 0.1,
+		floor = true,
+	}),
+	item({
+		id = "carpet_big",
+		name = "Big Carpet",
+		category = "Floors",
+		price = 80,
+		width = 8,
+		depth = 8,
+		height = 0.1,
+		floor = true,
+	}),
+	item({
+		id = "floor_wood_big",
+		name = "Big Wood Floor",
+		category = "Floors",
+		price = 80,
+		width = 8,
+		depth = 8,
+		height = 0.1,
+		floor = true,
+	}),
+	item({
+		id = "floor_tiles_big",
+		name = "Big Tile Floor",
+		category = "Floors",
+		price = 80,
+		width = 8,
+		depth = 8,
+		height = 0.1,
+		floor = true,
+	}),
+	-- DECOR
 	item({ id = "plant", name = "Plant", category = "Decor", price = 20, width = 1, depth = 1, height = 4 }),
 	item({
 		id = "poster",
@@ -241,11 +441,74 @@ local items: { ItemDef } = {
 	}),
 	item({ id = "bin", name = "Bin", category = "Decor", price = 10, width = 1, depth = 1, height = 2 }),
 	item({ id = "lamp", name = "Lamp", category = "Decor", price = 35, width = 1, depth = 1, height = 8 }),
+	item({
+		id = "now_showing",
+		name = "Now Showing Sign",
+		category = "Decor",
+		price = 60,
+		width = 2,
+		depth = 1,
+		height = 6,
+	}),
+	item({
+		id = "giant_popcorn",
+		name = "Giant Popcorn",
+		category = "Decor",
+		price = 75,
+		width = 2,
+		depth = 2,
+		height = 6,
+	}),
+}
+
+-- Paint (D-030): any colour with any finish on every item that takes paint.
+-- Each part keeps its own look until painted ("Original"). Ids are saved
+-- with each placed item: never rename one without a save migration
+-- (ProfileSchema); add new ones at the end of a list.
+local colors: { ColorDef } = {
+	{ id = "white", name = "White", r = 242, g = 242, b = 238 },
+	{ id = "cream", name = "Cream", r = 238, g = 224, b = 190 },
+	{ id = "sand", name = "Sand", r = 205, g = 175, b = 130 },
+	{ id = "grey", name = "Grey", r = 150, g = 155, b = 165 },
+	{ id = "charcoal", name = "Charcoal", r = 60, g = 62, b = 72 },
+	{ id = "black", name = "Black", r = 28, g = 28, b = 32 },
+	{ id = "red", name = "Cinema Red", r = 170, g = 30, b = 40 }, -- the carpet's own red
+	{ id = "wine", name = "Wine", r = 105, g = 25, b = 45 },
+	{ id = "orange", name = "Orange", r = 235, g = 125, b = 40 },
+	{ id = "gold", name = "Popcorn Gold", r = 245, g = 195, b = 55 },
+	{ id = "green", name = "Green", r = 45, g = 125, b = 70 },
+	{ id = "teal", name = "Teal", r = 30, g = 145, b = 150 },
+	{ id = "sky", name = "Sky Blue", r = 110, g = 175, b = 235 },
+	{ id = "blue", name = "Royal Blue", r = 40, g = 70, b = 160 }, -- the old Blue Carpet's blue
+	{ id = "purple", name = "Purple", r = 115, g = 60, b = 165 },
+	{ id = "pink", name = "Pink", r = 235, g = 115, b = 165 },
+}
+
+local finishes: { FinishDef } = {
+	{ id = "smooth", name = "Smooth", material = "SmoothPlastic" },
+	{ id = "plaster", name = "Plaster", material = "Plaster" },
+	{ id = "brick", name = "Brick", material = "Brick" },
+	{ id = "wood", name = "Wood", material = "WoodPlanks" },
+	{ id = "marble", name = "Marble", material = "Marble" },
+	{ id = "concrete", name = "Concrete", material = "Concrete" },
+	{ id = "tiles", name = "Tiles", material = "CeramicTiles" },
+	{ id = "carpet", name = "Carpet", material = "Carpet" },
+	{ id = "leather", name = "Leather", material = "Leather" },
 }
 
 local byId: { [string]: ItemDef } = {}
 for _, def in items do
 	byId[def.id] = def
+end
+
+local colorById: { [string]: ColorDef } = {}
+for _, color in colors do
+	colorById[color.id] = color
+end
+
+local finishById: { [string]: FinishDef } = {}
+for _, finish in finishes do
+	finishById[finish.id] = finish
 end
 
 -- The starter cinema: every new player gets this, then rearranges it freely.
@@ -285,6 +548,10 @@ local BuildCatalog = {
 	categories = table.freeze(categories),
 	items = items,
 	byId = byId,
+	colors = colors,
+	colorById = colorById,
+	finishes = finishes,
+	finishById = finishById,
 	starter = starter,
 	Reasons = table.freeze(Reasons),
 }
@@ -309,6 +576,16 @@ for _, def in items do
 end
 table.freeze(items)
 table.freeze(byId)
+for _, color in colors do
+	table.freeze(color)
+end
+for _, finish in finishes do
+	table.freeze(finish)
+end
+table.freeze(colors)
+table.freeze(colorById)
+table.freeze(finishes)
+table.freeze(finishById)
 for _, entry in starter do
 	table.freeze(entry)
 end

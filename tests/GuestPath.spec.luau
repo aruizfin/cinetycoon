@@ -507,7 +507,7 @@ return function(t: TestKit.Kit)
 			end
 			local layout: { BuildGrid.Placement } = {
 				{ placedId = 1, itemId = "doorway", x = 20, z = 10, rotation = 0 }, -- cells 20..23, z 10
-				{ placedId = 2, itemId = "carpet_red", x = 30, z = 10, rotation = 0 },
+				{ placedId = 2, itemId = "carpet", x = 30, z = 10, rotation = 0 },
 				{ placedId = 3, itemId = "ticket_booth", x = 40, z = 10, rotation = 0 }, -- lane in front (z < 10)
 			}
 			local occupancy = BuildGrid.occupancy(params, catalog, layout)

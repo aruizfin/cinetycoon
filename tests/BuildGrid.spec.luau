@@ -2,6 +2,7 @@
 local TestKit = require("./TestKit")
 local BuildGrid = require("../src/shared/Logic/BuildGrid")
 local BuildCatalog = require("../src/shared/BuildCatalog")
+local BuildPaint = require("../src/shared/Logic/BuildPaint")
 
 -- Same land as Config.Land: 4 x 4 tiles of 32 studs, 2-stud cells.
 local PARAMS = BuildGrid.paramsFor(4, 4, 32, 2)
@@ -9,7 +10,7 @@ local START_TILES = { ["2,1"] = true, ["3,1"] = true, ["2,2"] = true, ["3,2"] = 
 
 -- A small catalog for rule tests.
 local CATALOG: BuildGrid.Catalog = {
-	box = { width = 2, depth = 2, price = 10, floor = false },
+	box = { width = 2, depth = 2, price = 10, floor = false, paintable = true },
 	long = { width = 4, depth = 1, price = 10, floor = false },
 	counter = {
 		width = 4,
@@ -466,6 +467,43 @@ return function(t: TestKit.Kit)
 			expect(#clean).toBe(0)
 			expect(nextId).toBe(1)
 		end)
+		it("keeps the paint of items that take paint, cleaned (D-030)", function()
+			local palette = { colors = BuildCatalog.colorById, finishes = BuildCatalog.finishById }
+			local function clean(color: unknown, finish: unknown): (string?, string?)
+				local paint = BuildPaint.clean(palette, color, finish)
+				return paint.color, paint.finish
+			end
+			local saved: { any } = {
+				{
+					placedId = 1,
+					itemId = "box",
+					x = 20,
+					z = 4,
+					rotation = 0,
+					color = "blue",
+					finish = "brick",
+				},
+				{ placedId = 2, itemId = "box", x = 24, z = 4, rotation = 0, color = "neon", finish = 5 },
+				{ placedId = 3, itemId = "long", x = 28, z = 4, rotation = 0, color = "blue" }, -- takes no paint
+			}
+			local layout = BuildGrid.sanitize(PARAMS, CATALOG, saved, START_TILES, {}, 100, clean)
+			expect(#layout).toBe(3)
+			expect(layout[1]).toEqual({
+				placedId = 1,
+				itemId = "box",
+				x = 20,
+				z = 4,
+				rotation = 0,
+				color = "blue",
+				finish = "brick",
+			})
+			expect(layout[2].color).toBeNil()
+			expect(layout[2].finish).toBeNil()
+			expect(layout[3].color).toBeNil()
+			-- Without a cleaner every item gets its own look back.
+			local plain = BuildGrid.sanitize(PARAMS, CATALOG, saved, START_TILES, {}, 100)
+			expect(plain[1].color).toBeNil()
+		end)
 	end)
 
 	describe("required items", function()
@@ -613,6 +651,63 @@ return function(t: TestKit.Kit)
 					expect(math.abs(seat.x) <= def.width * cell / 2).toBe(true)
 					expect(math.abs(seat.z) <= def.depth * cell / 2).toBe(true)
 				end
+			end
+		end)
+		it("has the D-030 catalog: 33 items, 8 seats, 10 wall pieces, 6 floors, 6 decor", function()
+			local perTab: { [string]: number } = {}
+			for _, def in BuildCatalog.items do
+				perTab[def.category] = (perTab[def.category] or 0) + 1
+			end
+			expect(#BuildCatalog.items).toBe(33)
+			expect(perTab).toEqual({
+				Counters = 2,
+				Seating = 8,
+				Screens = 1,
+				Walls = 10,
+				Floors = 6,
+				Decor = 6,
+			})
+		end)
+		it("prices every seat at $50 a seat, whatever it looks like (D-022, D-030)", function()
+			for _, def in BuildCatalog.items do
+				local seats = def.seats
+				if seats then
+					expect(def.price).toBe(50 * #seats)
+				end
+			end
+		end)
+		it("leaves room behind every seat for its guest to walk up to (2.5 studs, off the item)", function()
+			local cell = BuildCatalog.settings.cellSize
+			for _, def in BuildCatalog.items do
+				for _, seat in def.seats or {} do
+					expect(seat.z + 2.5 > def.depth * cell / 2).toBe(true)
+				end
+			end
+		end)
+		it("keeps every doorway's opening centred and at least 6 studs wide", function()
+			local cell = BuildCatalog.settings.cellSize
+			for _, def in BuildCatalog.items do
+				local walkway = def.walkway
+				if walkway then
+					expect(walkway % 2 == def.width % 2).toBe(true)
+					expect(walkway < def.width).toBe(true)
+					expect(def.width * cell - 2 >= 6).toBe(true) -- 1-stud posts at the ends (BuildItems)
+				end
+			end
+		end)
+		it("prices big floor tiles the same per square as small ones, and they can floor the plot", function()
+			local biggest = 0
+			for _, def in BuildCatalog.items do
+				if def.floor then
+					expect(def.price / (def.width * def.depth)).toBe(5 / 4)
+					biggest = math.max(biggest, def.width * def.depth)
+				end
+			end
+			expect(PARAMS.cols * PARAMS.rows / biggest <= BuildCatalog.settings.maxItems).toBe(true)
+		end)
+		it("lets every item but the screen take paint (D-030)", function()
+			for _, def in BuildCatalog.items do
+				expect(def.paintable).toBe(def.id ~= "screen")
 			end
 		end)
 		it("lists every reason code the rules can return", function()
