@@ -16,6 +16,10 @@
 
 local BuildGrid = {}
 
+-- Studs between the last guest of a line fold and the end of its lane: half
+-- a guest and some air (BuildGrid.lineSpots).
+local LINE_END_ROOM = 1.75
+
 export type Params = {
 	cols: number, -- cells across the plot (X)
 	rows: number, -- cells front to back (Z)
@@ -34,6 +38,7 @@ export type ItemShape = {
 	required: boolean?, -- every cinema keeps at least one: the last one cannot be sold
 	floor: boolean,
 	lane: { width: number, length: number }?,
+	walkway: number?, -- cells across the middle that guests walk through (a doorway)
 	seats: { { x: number, z: number } }?,
 	audience: number?, -- seats this item shows a film to (a screen)
 }
@@ -140,6 +145,38 @@ function BuildGrid.laneRect(item: ItemShape, placement: Placement): Rect?
 	}
 end
 
+-- Cells guests can walk through inside an item (a doorway's opening): the
+-- middle `walkway` cells of its width, through its whole depth. Or nil.
+function BuildGrid.walkwayRect(item: ItemShape, placement: Placement): Rect?
+	local walkway = item.walkway
+	if walkway == nil then
+		return nil
+	end
+	local cx, cz = BuildGrid.centreCells(item, placement)
+	local ax, az = BuildGrid.rotate(-walkway / 2, -item.depth / 2, placement.rotation)
+	local bx, bz = BuildGrid.rotate(walkway / 2, item.depth / 2, placement.rotation)
+	return {
+		x0 = math.floor(cx + math.min(ax, bx) + 0.5),
+		z0 = math.floor(cz + math.min(az, bz) + 0.5),
+		x1 = math.floor(cx + math.max(ax, bx) + 0.5),
+		z1 = math.floor(cz + math.max(az, bz) + 0.5),
+	}
+end
+
+-- Every doorway's opening in the layout, so guests can walk through its
+-- middle (GuestPath).
+function BuildGrid.walkways(catalog: Catalog, layout: { Placement }): { Rect }
+	local rects: { Rect } = {}
+	for _, placement in layout do
+		local item = catalog[placement.itemId]
+		local rect = if item then BuildGrid.walkwayRect(item, placement) else nil
+		if rect then
+			table.insert(rects, rect)
+		end
+	end
+	return rects
+end
+
 function BuildGrid.cellIndex(params: Params, x: number, z: number): number
 	return z * params.cols + x
 end
@@ -215,6 +252,32 @@ function BuildGrid.occupancy(params: Params, catalog: Catalog, layout: { Placeme
 		BuildGrid.occupy(params, catalog, occupancy, placement)
 	end
 	return occupancy
+end
+
+-- Cells guests walk around (GuestPath): under every built item except floor
+-- tiles and a doorway's opening. Lanes and kept-clear cells stay open.
+function BuildGrid.blockedForGuests(
+	params: Params,
+	catalog: Catalog,
+	layout: { Placement },
+	occupancy: Occupancy
+): { [number]: boolean }
+	local blocked: { [number]: boolean } = {}
+	for cell in occupancy.items do
+		blocked[cell] = true
+	end
+	for _, placement in layout do
+		local item = catalog[placement.itemId]
+		local walkway = if item then BuildGrid.walkwayRect(item, placement) else nil
+		if walkway then
+			for z = walkway.z0, walkway.z1 - 1 do
+				for x = walkway.x0, walkway.x1 - 1 do
+					blocked[BuildGrid.cellIndex(params, x, z)] = nil
+				end
+			end
+		end
+	end
+	return blocked
 end
 
 -- Can `placement` go here? Returns (true, nil) or (false, reason code).
@@ -470,7 +533,14 @@ function BuildGrid.lineSpots(
 	end
 	local cx, cz = BuildGrid.centreStuds(params, item, placement)
 	local frontEdge = item.depth * params.cellSize / 2
-	local perFold = math.max(1, math.floor((lane.length * params.cellSize - gap) / spacing) + 1)
+	local laneLength = lane.length * params.cellSize
+	local perFold = math.max(1, math.floor((laneLength - gap) / spacing) + 1)
+	-- Within a fold guests stand a little closer when that keeps the last one
+	-- LINE_END_ROOM studs inside the lane, so an item built right past the
+	-- lane never touches them (PR #14 Studio test). Folds stay `spacing` apart.
+	local along = if perFold > 1
+		then math.min(spacing, (laneLength - gap - LINE_END_ROOM) / (perFold - 1))
+		else spacing
 	local folds = (math.max(count, 1) - 1) // perFold
 	-- The counter's own +X, in plot space: the sideways direction of a fold.
 	local sx, sz = BuildGrid.rotate(1, 0, placement.rotation)
@@ -490,7 +560,7 @@ function BuildGrid.lineSpots(
 			step = perFold - 1 - step -- odd folds walk back toward the counter
 		end
 		local ox, oz =
-			BuildGrid.rotate(side * fold * spacing, -(frontEdge + gap + step * spacing), placement.rotation)
+			BuildGrid.rotate(side * fold * spacing, -(frontEdge + gap + step * along), placement.rotation)
 		table.insert(spots, { x = cx + ox, z = cz + oz })
 	end
 	return spots

@@ -6,6 +6,9 @@
 -- Flow: guest arrives (with a rarity) -> waits in the ticket line ->
 -- ticket sold -> orders a snack -> snack served, or gives up after
 -- `snackPatience` seconds -> goes to watch the film (handled by the NPCs).
+-- A line only holds the guests that fit in front of its counter: when the
+-- player builds into it, the ones past its new end leave it (trimWaiting,
+-- trimSnackOrders).
 
 local GuestQueue = {}
 
@@ -103,6 +106,31 @@ end
 -- Serves the oldest snack order. Returns that guest, or nil if none.
 function GuestQueue.serveSnack(state: State): Guest?
 	return table.remove(state.snackOrders, 1)
+end
+
+-- Removes the guests past the first `max` of `list` and returns them, in
+-- the order they stood.
+local function trimBack(list: { Guest }, max: number): { Guest }
+	local keep = math.max(0, math.floor(max))
+	local removed: { Guest } = {}
+	while #list > keep do
+		table.insert(removed, 1, table.remove(list) :: Guest)
+	end
+	return removed
+end
+
+-- The player built into the ticket line: only `max` guests still fit.
+-- Returns the ones past them (the back of the line); they leave without a
+-- ticket.
+function GuestQueue.trimWaiting(state: State, max: number): { Guest }
+	return trimBack(state.waiting, max)
+end
+
+-- The player built into the snack line: only `max` orders still fit.
+-- Returns the newest ones past them; like an order that waited too long,
+-- they skip the snack.
+function GuestQueue.trimSnackOrders(state: State, max: number): { Guest }
+	return trimBack(state.snackOrders, max)
 end
 
 -- Adds a guest straight to the line, ignoring the line limit.

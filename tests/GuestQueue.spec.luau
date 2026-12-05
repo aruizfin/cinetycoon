@@ -134,4 +134,53 @@ return function(t: TestKit.Kit)
 			expect(#state.waiting).toBe(50)
 		end)
 	end)
+
+	describe("building into a line", function()
+		local function ids(guests: { GuestQueue.Guest }): { number }
+			local result = {}
+			for _, guest in guests do
+				table.insert(result, guest.id)
+			end
+			return result
+		end
+
+		it("sends the back of the ticket line away, in line order", function()
+			local state = GuestQueue.new()
+			for _ = 1, 8 do
+				GuestQueue.addGuest(state, "Common")
+			end
+			local left = GuestQueue.trimWaiting(state, 5)
+			expect(ids(left)).toEqual({ 6, 7, 8 })
+			expect(ids(state.waiting)).toEqual({ 1, 2, 3, 4, 5 })
+		end)
+		it("leaves a line that still fits alone", function()
+			local state = GuestQueue.new()
+			for _ = 1, 3 do
+				GuestQueue.addGuest(state, "Common")
+			end
+			expect(#GuestQueue.trimWaiting(state, 3)).toBe(0)
+			expect(#GuestQueue.trimWaiting(state, 12)).toBe(0)
+			expect(#state.waiting).toBe(3)
+		end)
+		it("never keeps less than nothing", function()
+			local state = GuestQueue.new()
+			GuestQueue.addGuest(state, "Common")
+			expect(#GuestQueue.trimWaiting(state, -2)).toBe(1)
+			expect(#state.waiting).toBe(0)
+		end)
+		it("sends the newest snack orders away and keeps the oldest", function()
+			local state = GuestQueue.new()
+			for _ = 1, 4 do
+				GuestQueue.addGuest(state, "Common")
+			end
+			for _ = 1, 4 do
+				GuestQueue.sellTicket(state)
+			end
+			local skipped = GuestQueue.trimSnackOrders(state, 2)
+			expect(ids(skipped)).toEqual({ 3, 4 })
+			expect(ids(state.snackOrders)).toEqual({ 1, 2 })
+			-- They already paid for a ticket: nothing else changes.
+			expect(#state.waiting).toBe(0)
+		end)
+	end)
 end

@@ -11,7 +11,9 @@
 --
 -- How many guests come is set by the cinema the player built (D-021): each
 -- seat brings one guest per show cycle, and the ticket line holds only as
--- many guests as the lobby in front of the ticket booth has room for.
+-- many guests as the lobby in front of the ticket booth has room for. When
+-- the player builds into a line, the guests past its new end leave it: out
+-- of the cinema from the ticket line, on to the film from the snack line.
 --
 -- The NPCs you see are drawn by GuestNpcs from the state kept here.
 -- After every confirmed sale we tell all clients ("ServiceFx" remote) so they
@@ -61,6 +63,7 @@ local random = Random.new()
 local changedCallbacks: { (Player) -> () } = {}
 local saleCallbacks: { (Player, Sale) -> () } = {}
 local gaveUpCallbacks: { (Player, { Guest }) -> () } = {}
+local walkedOutCallbacks: { (Player, { Guest }) -> () } = {}
 
 local function rollRarity(): string
 	return Rarity.roll(Config.RarityTiers, function()
@@ -103,6 +106,35 @@ end
 -- The ticket line is as long as the lobby you leave free (D-027), up to a cap.
 local function maxWaiting(player: Player): number
 	return math.min(Config.GUEST_QUEUE_MAX, Build.lineRoom(player, TICKET_TAG))
+end
+
+-- The player built, moved or sold something: a line now holds only the
+-- guests that fit in front of its counter. Past the new end, ticket guests
+-- walk out without buying; snack guests skip the snack and go to the film,
+-- like an order that waited too long. A line with no room yet (the cinema
+-- is still loading) is left alone.
+local function fitLines(player: Player)
+	local state = queues[player]
+	if state == nil then
+		return
+	end
+	local ticketRoom = Build.lineRoom(player, TICKET_TAG)
+	local snackRoom = Build.lineRoom(player, SNACK_TAG)
+	local walkedOut = if ticketRoom > 0 then GuestQueue.trimWaiting(state, ticketRoom) else {}
+	local skipped = if snackRoom > 0 then GuestQueue.trimSnackOrders(state, snackRoom) else {}
+	if #walkedOut > 0 then
+		for _, callback in walkedOutCallbacks do
+			task.spawn(callback, player, walkedOut)
+		end
+	end
+	if #skipped > 0 then
+		for _, callback in gaveUpCallbacks do
+			task.spawn(callback, player, skipped)
+		end
+	end
+	if #walkedOut > 0 or #skipped > 0 then
+		changed(player)
+	end
 end
 
 local function isNear(player: Player, part: BasePart): boolean
@@ -259,9 +291,17 @@ function BoxOffice.onSale(callback: (Player, Sale) -> ())
 	table.insert(saleCallbacks, callback)
 end
 
--- Runs `callback(player, guests)` when guests give up waiting for a snack.
+-- Runs `callback(player, guests)` when guests give up waiting for a snack
+-- (too long a wait, or the player built into the snack line).
 function BoxOffice.onGaveUp(callback: (Player, { Guest }) -> ())
 	table.insert(gaveUpCallbacks, callback)
+end
+
+-- Runs `callback(player, guests)` when guests leave the ticket line without
+-- buying, because the player built into it. Runs before the change that
+-- takes them off the line.
+function BoxOffice.onWalkedOut(callback: (Player, { Guest }) -> ())
+	table.insert(walkedOutCallbacks, callback)
 end
 
 -- For the /guests and /legendary dev commands.
@@ -283,6 +323,7 @@ function BoxOffice.init() end
 function BoxOffice.start()
 	watchTag(TICKET_TAG, "Sell ticket", onSellTicket)
 	watchTag(SNACK_TAG, "Serve popcorn", onServeSnack)
+	Build.onChanged(fitLines)
 
 	PlayerData.onLoaded(function(player)
 		queues[player] = GuestQueue.new()

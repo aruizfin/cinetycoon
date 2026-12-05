@@ -16,7 +16,7 @@
 --
 -- Other systems read the result through the API at the bottom:
 -- BoxOffice (seats bring guests, how long the line can be) and GuestNpcs
--- (where each line stands, where the seats are).
+-- (where each line stands, where the seats are, the way around what is built).
 
 local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -28,6 +28,7 @@ local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
+local GuestPath = require(Logic:WaitForChild("GuestPath"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
@@ -77,6 +78,8 @@ type PlotState = {
 	lines: { [string]: { Vector3 } }, -- counter tag -> line spots in the world, spot 1 at the counter
 	lineRoom: { [string]: number }, -- counter tag -> guests the line holds before it runs into something
 	seats: { CFrame }, -- every seat in the world: on the cushion, facing the way a guest sits
+	walk: GuestPath.Grid, -- cells guests walk around (Build.route)
+	unreachable: number, -- seats, line starts and the exit guests cannot walk to
 }
 
 -- A request that passed the checks every request shares.
@@ -90,6 +93,8 @@ local Build = {}
 
 -- Placed items are in this collision group (GuestNpcs lets guests walk through it).
 Build.COLLISION_GROUP = BuildItems.COLLISION_GROUP
+-- A guest walks to this far behind a seat, then sits down (GuestNpcs).
+Build.SEAT_APPROACH_STUDS = 2.5
 
 local states: { [Player]: PlotState } = {}
 local limiter = RateLimiter.new(REQUEST_COOLDOWN_SECONDS)
@@ -110,6 +115,13 @@ end
 -- A point `height` studs above the floor, (x, z) studs from the plot's centre.
 local function onFloor(state: PlotState, x: number, height: number, z: number): CFrame
 	return state.base.CFrame * CFrame.new(x, state.base.Size.Y / 2 + height, z)
+end
+
+-- The build-grid cell under a world position on this plot (can be off it).
+local function cellOf(state: PlotState, position: Vector3): GuestPath.Cell
+	local spot = state.base.CFrame:PointToObjectSpace(position)
+	local x, z = BuildGrid.cellAt(params, spot.X, spot.Z)
+	return { x = x, z = z }
 end
 
 -- The same quarter turns as BuildGrid.rotate.
@@ -213,6 +225,12 @@ local function recompute(state: PlotState, layout: { Placement })
 	local lines: { [string]: { Vector3 } } = {}
 	local lineRoom: { [string]: number } = {}
 	local seats: { CFrame } = {}
+	local walk: GuestPath.Grid = {
+		cols = params.cols,
+		rows = params.rows,
+		blocked = BuildGrid.blockedForGuests(params, catalog, layout, context.occupancy),
+		doors = BuildGrid.walkways(catalog, layout),
+	}
 	for _, placement in layout do
 		local def = BuildCatalog.byId[placement.itemId]
 		if def == nil then
@@ -243,11 +261,57 @@ local function recompute(state: PlotState, layout: { Placement })
 	state.lines = lines
 	state.lineRoom = lineRoom
 	state.seats = seats
+	state.walk = walk
 end
 
 local function changed(player: Player)
 	for _, callback in changedCallbacks do
 		task.spawn(callback, player)
+	end
+end
+
+-- How many places guests need (the exit, the start of each line, every
+-- seat) they cannot walk to from the entrance. They still get there (they
+-- pass through what is in the way), but it looks broken, so the owner hears
+-- about it (D-027; GAME_VISION "Guests").
+local function countUnreachable(state: PlotState): number
+	local entrance = Plots.marker(state.plot, "GuestEntrance")
+	if entrance == nil then
+		return 0
+	end
+	local reach = GuestPath.reachable(state.walk, cellOf(state, entrance.Position))
+	local missing = 0
+	local function check(position: Vector3)
+		if not GuestPath.canReach(state.walk, reach, cellOf(state, position)) then
+			missing += 1
+		end
+	end
+	local exit = Plots.marker(state.plot, "GuestExit")
+	if exit then
+		check(exit.Position)
+	end
+	for _, spots in state.lines do
+		if spots[1] then
+			check(spots[1])
+		end
+	end
+	for _, seat in state.seats do
+		check(seat.Position - seat.LookVector * Build.SEAT_APPROACH_STUDS)
+	end
+	return missing
+end
+
+-- Tells the owner when guests can no longer walk somewhere they need to,
+-- once per change that makes it worse (and once on joining).
+local function checkReach(state: PlotState)
+	local before = state.unreachable
+	state.unreachable = countUnreachable(state)
+	if state.unreachable > before then
+		local count = state.unreachable
+		Remotes.get("Announce"):FireClient(
+			state.owner,
+			`Guests can't walk to {count} {if count == 1 then "place" else "places"} in your cinema. Leave a way in, or build a Doorway.`
+		)
 	end
 end
 
@@ -280,6 +344,7 @@ end
 local function commit(player: Player, request: Request)
 	recompute(request.state, request.profile.layout)
 	reply(player, request.id, true, nil)
+	checkReach(request.state)
 	changed(player)
 end
 
@@ -465,6 +530,8 @@ local function onAssigned(player: Player, plot: Model)
 		lines = {},
 		lineRoom = {},
 		seats = {},
+		walk = { cols = params.cols, rows = params.rows, blocked = {} },
+		unreachable = 0,
 	}
 	Build.refresh(player)
 end
@@ -522,6 +589,8 @@ function Build.refresh(player: Player)
 		addModel(state, placement)
 	end
 	recompute(state, layout)
+	state.unreachable = 0
+	checkReach(state) -- a saved cinema that is walled in: say so once
 	changed(player)
 end
 
@@ -556,6 +625,42 @@ function Build.guestSeats(player: Player): number
 	return BuildGrid.guestSeats(catalog, profile.layout)
 end
 
+-- A guest's walk across this player's plot from `from` to `to` (world
+-- positions): the corners to pass, then `to` itself, going around what the
+-- player built (GuestPath). Just { to } when the way is clear, and also when
+-- there is no way around: guests pass through built items (they are in a
+-- collision group that does not collide) rather than get stuck.
+function Build.route(player: Player, from: Vector3, to: Vector3): { Vector3 }
+	local state = states[player]
+	local route: { Vector3 } = {}
+	if state then
+		for _, cell in GuestPath.corners(state.walk, cellOf(state, from), cellOf(state, to)) do
+			local x = (cell.x + 0.5 - params.cols / 2) * params.cellSize
+			local z = (cell.z + 0.5 - params.rows / 2) * params.cellSize
+			local corner = onFloor(state, x, 0, z).Position
+			table.insert(route, Vector3.new(corner.X, to.Y, corner.Z))
+		end
+	end
+	table.insert(route, to)
+	return route
+end
+
+-- Is the rest of a guest's walk still clear of what the player built? From
+-- `from` through `points` (world positions: the corners still ahead of the
+-- guest, then where they are going). False once the player builds in the
+-- way, so the guest asks Build.route for a new walk.
+function Build.routeIsClear(player: Player, from: Vector3, points: { Vector3 }): boolean
+	local state = states[player]
+	if state == nil then
+		return true
+	end
+	local cells: { GuestPath.Cell } = {}
+	for _, point in points do
+		table.insert(cells, cellOf(state, point))
+	end
+	return GuestPath.stillClear(state.walk, cellOf(state, from), cells)
+end
+
 -- Runs `callback(player)` after the player's cinema changes (built, moved,
 -- sold, redrawn, or new land that makes a line longer).
 function Build.onChanged(callback: (Player) -> ())
@@ -585,6 +690,7 @@ function Build.start()
 		local profile = PlayerData.get(player)
 		if state and profile then
 			recompute(state, profile.layout)
+			checkReach(state)
 			changed(player)
 		end
 	end)

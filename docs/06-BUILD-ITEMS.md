@@ -49,7 +49,7 @@ seated guest's hips go there, facing the front.
 | `seat_row` | Row of 4 Seats | Seating | $200 | 8 x 2 | 16 x 4 | 3 | Seats at x = -6, -2, 2, 6 studs from the middle |
 | `screen` | Cinema Screen | Screens | 1st free, then $2,500, $12,000, $40,000 | 20 x 1 | 40 x 2 | 14 | Up to 4; each shows the film to 24 seats; the 2nd, 3rd and 4th need 6, 10 and 14 land tiles (D-022). Sell any but the last one (half back); the last one can only be moved |
 | `wall` | Wall | Walls | $15 | 4 x 1 | 8 x 2 | 10 | |
-| `doorway` | Doorway | Walls | $30 | 4 x 1 | 8 x 2 | 10 | |
+| `doorway` | Doorway | Walls | $30 | 4 x 1 | 8 x 2 | 10 | Guests walk down the middle of its 2 open cells. Keep the posts at the very ends, at most 1 stud thick, so the opening is 6 studs wide (guests are up to 4.7 studs across with their arms), and at least 8 studs tall so the Legendary fits |
 | `window_wall` | Window Wall | Walls | $25 | 4 x 1 | 8 x 2 | 10 | |
 | `carpet_red` | Red Carpet | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile: other items stand on it |
 | `carpet_blue` | Blue Carpet | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile |

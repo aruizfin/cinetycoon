@@ -35,6 +35,7 @@ export type ItemDef = {
 	floor: boolean, -- a floor tile: other items stand on it, it only blocks other floor tiles
 	counterTag: string?, -- "TicketCounter" / "SnackCounter": a service counter with a line
 	lane: Lane?, -- cells kept clear in front of a counter for its line
+	walkway: number?, -- cells across the middle of the item that guests walk through (a doorway's opening)
 	seats: { SeatPoint }?, -- where guests sit, facing the item's front
 	audience: number?, -- seats this item shows a film to (a screen: 24). Seats past the total cannot be placed
 	icon: string, -- picture for the catalog card ("rbxassetid://..."), "" until the art exists
@@ -51,7 +52,7 @@ export type Settings = {
 	cellSize: number, -- studs per grid cell
 	maxItems: number, -- per cinema, so servers and phones stay fast
 	sellRefund: number, -- share of the price you get back when you sell
-	lineSpacing: number, -- studs between guests in a line
+	lineSpacing: number, -- studs between guests in a line (a little less within a fold of a long lane, BuildGrid.lineSpots)
 	lineGap: number, -- studs from a counter's front to the first guest
 	lineSpots: number, -- line spots per counter; past the last one the line keeps going straight
 	seatTop: number, -- studs from the floor to the top of a seat cushion
@@ -90,6 +91,7 @@ local function item(def: {
 	floor: boolean?,
 	counterTag: string?,
 	lane: Lane?,
+	walkway: number?,
 	seats: { SeatPoint }?,
 	audience: number?,
 }): ItemDef
@@ -110,6 +112,7 @@ local function item(def: {
 		floor = def.floor == true,
 		counterTag = def.counterTag,
 		lane = def.lane,
+		walkway = def.walkway,
 		seats = def.seats,
 		audience = def.audience,
 		icon = "",
@@ -195,6 +198,7 @@ local items: { ItemDef } = {
 		width = 4,
 		depth = 1,
 		height = 10,
+		walkway = 2, -- the opening between its two posts (BuildItems)
 	}),
 	item({
 		id = "window_wall",
