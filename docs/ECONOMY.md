@@ -218,7 +218,8 @@ Decided, not in the code yet: the build-mode and showtimes PRs make these change
 Andres asked for an honest score per feature: how much it makes the game good
 and popular. These are **expected** scores for the plan, before anything is
 playable. The real score comes from the test log when build mode is tested,
-in the one scoreboard under `docs/testing/`. Same scale as there: 1 to 3
+on the one scoreboard, [FEATURE_SCORES.md](FEATURE_SCORES.md), with its log in
+[testing/](testing/README.md). Same scale as there: 1 to 3
 barely noticed, 4 to 6 needed or nice, 7 to 8 a reason to stay or come back,
 9 to 10 a hook people share.
 
