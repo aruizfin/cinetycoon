@@ -236,6 +236,67 @@ return function(t: TestKit.Kit)
 				error(`a sole goes {-deepest} studs into the floor while sitting down`)
 			end
 		end)
+		-- The root is not always at standing height: on a seat it sits 0.1
+		-- stud lower, and after standing up it takes about 0.25 s to rise
+		-- (Studio, PR #13). `shortfall(frame)` is how far below it is.
+		local function deepestWithShortfall(
+			from: CreaturePose.State,
+			to: CreaturePose.State,
+			shortfall: (number) -> number,
+			lift: boolean
+		): number
+			local pose = CreaturePose.newPose()
+			local target = CreaturePose.newPose()
+			CreaturePose.base(pose, from, 0, 0, BODY)
+			local alpha = CreaturePose.smoothingAlpha(1 / 60, 10)
+			local deepest = math.huge
+			for frame = 1, 30 do
+				local low = shortfall(frame)
+				CreaturePose.base(target, to, frame / 60, 0, BODY)
+				CreaturePose.smooth(pose, target, if frame <= 24 then alpha else 1)
+				CreaturePose.liftFeet(pose, BODY, if lift then low else 0)
+				deepest = math.min(deepest, lowestSole(pose, "Left") - low, lowestSole(pose, "Right") - low)
+			end
+			return deepest
+		end
+		-- Studio: the root stays 0.1 low for 0.25 s (15 frames), then rises.
+		local function risingRoot(frame: number): number
+			return if frame <= 15 then 0.1 else math.max(0, 0.1 - (frame - 15) * 0.02)
+		end
+		local function seatedRoot(_frame: number): number
+			return 0.1
+		end
+
+		it("standing up with the root still low dipped the feet without the shortfall", function()
+			-- Studio, PR #13 test: 0.10 studs for 0.25 s.
+			expect(deepestWithShortfall("Sit", "Walk", risingRoot, false) < -0.05).toBe(true)
+		end)
+		it("keeps both soles out of the floor while the root rises after standing up", function()
+			local deepest = deepestWithShortfall("Sit", "Walk", risingRoot, true)
+			if deepest < -0.01 then
+				error(`a sole goes {-deepest} studs into the floor while standing up`)
+			end
+		end)
+		it("keeps both soles out of the floor while sitting down onto a lower seat", function()
+			local deepest = deepestWithShortfall("Walk", "Sit", seatedRoot, true)
+			if deepest < -0.01 then
+				error(`a sole goes {-deepest} studs into the floor while sitting down`)
+			end
+		end)
+		it("lifts a standing pose just enough for a low root, not more", function()
+			local pose = CreaturePose.newPose()
+			CreaturePose.base(pose, "Idle", 0, 0, BODY)
+			CreaturePose.liftFeet(pose, BODY, 0.1)
+			local lowest = math.min(lowestSole(pose, "Left"), lowestSole(pose, "Right")) - 0.1
+			expect(near(lowest, 0, 0.01)).toBe(true)
+		end)
+		it("leaves a seated pose alone on a seat lower than standing", function()
+			local pose = CreaturePose.newPose()
+			CreaturePose.base(pose, "Sit", 0, 0, BODY)
+			local before = pose.Hips.y
+			CreaturePose.liftFeet(pose, BODY, 0.1)
+			expect(pose.Hips.y).toBe(before)
+		end)
 		it("leaves a pose alone when its feet are already clear", function()
 			for _, state in { "Sit", "Idle", "Walk" } do
 				local pose = CreaturePose.newPose()

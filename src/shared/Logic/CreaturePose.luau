@@ -143,7 +143,10 @@ end
 -- For a pose part-way between two others (standing up from a seat), where
 -- every joint blends on its own, so the lift each pose had no longer fits:
 -- halfway up, the legs are still forward but the body is already low.
-function CreaturePose.liftFeet(pose: Pose, body: Body)
+-- `shortfall` is how far the creature's root is below its standing height
+-- (a seat holds it a little lower, and after standing up it takes a moment
+-- to rise): the soles are that much lower than the pose alone says.
+function CreaturePose.liftFeet(pose: Pose, body: Body, shortfall: number?)
 	local roll = pose.Hips.roll
 	local tilt = body.hipDepth * (1 - math.cos(roll)) - body.soleHalfWidth * math.abs(math.sin(roll))
 	-- Leaning back swings both legs forward with the body, and moves the hip
@@ -155,7 +158,7 @@ function CreaturePose.liftFeet(pose: Pose, body: Body)
 	local needed = math.max(
 		soleDepth(body, pose.LeftLeg.pitch + lean, leftRise, pose.LeftLeg.yaw),
 		soleDepth(body, pose.RightLeg.pitch + lean, rightRise, pose.RightLeg.yaw)
-	)
+	) + math.max(0, shortfall or 0)
 	if pose.Hips.y < needed then
 		pose.Hips.y = needed
 	end
