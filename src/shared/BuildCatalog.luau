@@ -30,8 +30,8 @@ export type ItemDef = {
 	prices: { number }?, -- price of the 1st, 2nd, 3rd... in one cinema (screens); nil = `price` every time
 	landNeeded: { number }?, -- land tiles owned (start tiles count) before the 1st, 2nd, 3rd... fits
 	maxCount: number?, -- per cinema; nil = only the cinema's item cap
-	required: boolean, -- every cinema keeps at least one, and it cannot be sold (counters, screen)
-	sellable: boolean,
+	required: boolean?, -- every cinema keeps at least one: the last one can be moved, not sold (counters, screen). Optional like BuildGrid.ItemShape's
+	sellable: boolean, -- false when no one can ever be sold (an item a cinema keeps exactly 1 of: the counters). BuildGrid.canSell says whether this one can
 	floor: boolean, -- a floor tile: other items stand on it, it only blocks other floor tiles
 	counterTag: string?, -- "TicketCounter" / "SnackCounter": a service counter with a line
 	lane: Lane?, -- cells kept clear in front of a counter for its line
@@ -106,7 +106,7 @@ local function item(def: {
 		landNeeded = def.landNeeded,
 		maxCount = def.maxCount,
 		required = required,
-		sellable = not required,
+		sellable = not required or (def.maxCount or math.huge) > 1,
 		floor = def.floor == true,
 		counterTag = def.counterTag,
 		lane = def.lane,
@@ -183,7 +183,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 14,
 		maxCount = 4, -- D-022 (replaces D-001's "1 to 2 auditoriums")
-		required = true, -- move it, never sell it: a cinema without a screen has no guests
+		required = true, -- sell any but the last: a cinema without a screen has no guests
 		audience = 24, -- seats per screen
 	}),
 	item({ id = "wall", name = "Wall", category = "Walls", price = 15, width = 4, depth = 1, height = 10 }),
