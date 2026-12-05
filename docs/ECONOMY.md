@@ -176,6 +176,18 @@ reason the MVP must not end too early.
 Decided, not in the code yet: the build-mode and showtimes PRs make these changes. Values in
 **bold** change today's code.
 
+**Done in the build-mode PR (D-027):** `Upgrades.Lobby` removed (save v3
+refunds its levels); `GUEST_ARRIVAL_SECONDS` replaced by
+`SHOW_CYCLE_SECONDS = 75`, with `MIN_GUEST_SEATS = 4` (a cinema with fewer
+seats still gets that many seats' worth of walk-ins) and `GUEST_QUEUE_MAX = 12`
+(the line is also cut short by whatever you build in front of the booth);
+12 starter seats. The item numbers live with the items in
+`src/shared/BuildCatalog.luau`, not in Config, so each item's numbers sit in
+one place: the seat price (`seat`, `seat_row`), `ScreenPrices` and
+`ScreenLandNeeded` (`screen.prices`, `screen.landNeeded`), `MAX_SCREENS`
+(`screen.maxCount`) and `SEATS_PER_SCREEN` (`screen.audience`). Still to do:
+staff (own PR) and show timers (showtimes PR).
+
 | Config key | Today | New | Note |
 | --- | --- | --- | --- |
 | `TICKET_BASE_PRICE`, `TICKET_PRICE_PER_LEVEL` | 5, 2 | 5, 2 | Keep |
