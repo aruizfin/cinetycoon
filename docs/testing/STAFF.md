@@ -50,6 +50,10 @@ over 33 ms. During the 12-seat clean-up at level 10 the slowest frame was
    level 10 those two row changes took 1.8 s and 2.65 s of the 14.1 s, and
    it looks aimless. Idea: among seats with the same priority, clean the one
    nearest the cleaner first.
+
+   **Follow-up: fixed in `403453f`.** Among seats alike (a waiting guest's
+   seat first, then a held one, then the rest) the cleaner takes the one
+   nearest to where it stands, so it works along a row. Re-check R1 below.
 2. **Each walk ends with a short glide.** On my screen the walk animation
    switches to idle about 0.2 s before the cleaner stops, so the last 1.3 to
    2.4 studs of every walk slide in the idle pose (3 of 3 walk ends I
@@ -58,9 +62,19 @@ over 33 ms. During the 12-seat clean-up at level 10 the slowest frame was
    animation, and the cleaner never walked on the spot or tipped over. Idea:
    switch to idle only once the cleaner has actually stopped (its speed, not
    the end of the route).
+
+   **Follow-up: fixed in `403453f`.** The server no longer plays the staff
+   walk and idle. Each client plays them (`StaffAnimationController`) from
+   how fast it sees the worker move, measured every 0.05 s, so the legs stop
+   when the body stops on that screen. The point on each sale still comes
+   from the server. Re-check R2 below.
 3. **The staff buttons are cramped.** "Snack Worker Lv1 · 5/min, Train
    $ 1450" wraps into 3 lines in a 1278 px wide window. Fine for a
    placeholder; the real Upgrades panel is PR #5's.
+
+   **Follow-up:** the Upgrades panel on `feature/hud` (`0dd039a`) replaces
+   these buttons: one row per upgrade, with the rate and price on their own
+   lines.
 
 Notes, not bugs:
 
@@ -107,6 +121,16 @@ placeholder people who only point (no hand-over or wiping), hiring has no
 moment of its own (they just appear), and the cleaner's build-order route
 and end-of-walk glide make it look less smart than it is. With a nearest-seat
 route, a proper hand-over and wipe, and a small "hired!" moment: about 8.
+
+## Re-checks (after the fixes)
+
+To run on the next build that holds `403453f`, with the cleaner hired and
+the starter cinema's 12 seats full of trash (`/skip` to a film's end).
+
+| # | Check | Pass if |
+| --- | --- | --- |
+| R1 | Cleaning order | The cleaner cleans a row seat by seat, neighbour to neighbour, and moves to the next row at the nearer end; it never crosses the room past seats with trash (seats with a guest waiting still come first) |
+| R2 | End of a walk | On the client, the walk animation keeps playing until the cleaner stops, then idles: no glide of more than about half a stud at the end of a walk or a 4-stud hop, and no walking on the spot for more than a moment. The cashier and snack worker stand idle at their counters and still point on each sale |
 
 ## State left behind
 
