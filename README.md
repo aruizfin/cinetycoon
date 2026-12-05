@@ -82,7 +82,7 @@ src/
 │       ├── Cleaning.luau         trash on seats and hold-E cleaning
 │       ├── Staff.luau            hired staff: cashier, snack worker, cleaner
 │       ├── GuestNpcs.luau        draws guests as avatars walking the lines
-│       └── DevCommands.luau      /cash /guests /legendary /skip /staff /resetdata
+│       └── DevCommands.luau      /cash /setcash /guests /legendary /skip /staff /resetdata
 └── client/                 -> ReplicatedStorage > Client
     ├── Main.client.luau       boots client controllers (RunContext = Client)
     ├── SoundBank.luau         every sale and creature sound, loaded once
