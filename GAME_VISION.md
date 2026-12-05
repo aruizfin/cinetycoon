@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.6 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.7 DRAFT, 2026-12-05.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -16,6 +16,10 @@ twist: most guests are ordinary Roblox-style moviegoers, but now and then a
 pays far more.
 Spotting a Legendary in your line is the moment players clip and share.
 
+**DECIDED (D-016):** you build the cinema yourself. Like Restaurant Tycoon 3
+and Retail Tycoon 2, each player lays out their own cinema on their own plot
+and buys more land to grow it.
+
 Restaurant Tycoon taught us that the loop matters more than the theme. We copy
 its structure, not its content. The rarity twist adds a lottery thrill to every
 showtime without adding a new loop.
@@ -25,7 +29,7 @@ showtime without adding a new loop.
 | Pillar | Means | Test for any new idea |
 | --- | --- | --- |
 | **Busy hands** | You are doing something useful within 10 seconds of joining | Does it add a satisfying action, or a menu? |
-| **Your cinema** | Building and decorating is the long-term hook and the thing players show off | Does it give players something to build or show? |
+| **Your cinema** | Building your own layout on land you keep expanding is the core hook and the thing players show off (D-016) | Does it give players something to build or show? |
 | **Creature chaos** | Guests have personality: reactions, quirks, mess | Does it make guests feel alive, cheaply? |
 
 If an idea does not serve a pillar, it waits.
@@ -36,7 +40,7 @@ If an idea does not serve a pillar, it waits.
 Guests queue    -> sell ticket -> they order snacks -> serve popcorn/drinks
       ^                                                        |
       |                                                        v
- upgrade / build / hire  <-  cash  <-  film plays, rating  <-  they sit
+ build / expand / hire   <-  cash  <-  film plays, rating  <-  they sit
                                          |
                                          v
                                  trash -> clean auditorium
@@ -45,6 +49,24 @@ Guests queue    -> sell ticket -> they order snacks -> serve popcorn/drinks
 Showtimes give natural rush hours: guests arrive in waves before each
 screening, and sit still during the film (cheap NPCs, good for phones).
 
+### Service feel (D-018)
+
+**DECIDED (D-018, Andres asked for it; details chosen by Claude, tuned in
+playtests):** every sale is a small show. Pressing E must feel like doing a
+job, not clicking a menu (pillar "Busy hands").
+
+| Moment | What you see and hear | Tag |
+| --- | --- | --- |
+| Sell a ticket (tap E) | Your character hands it over, a ticket flies to the guest, "+$5" floats up, cash sound | [MVP] |
+| Serve popcorn (hold E, about half a second) | The machine pops, a bucket slides to the guest, who carries it to their seat and holds it during the film; "+$3", pop sound | [MVP] |
+| Legendary payout | Gold coin burst, "x15" over the counter, fanfare | [MVP] |
+| A guest gives up on their snack | Grumpy icon over their head on the way to their seat | [MVP] |
+| Our own animations | Made in Studio's Animation Editor: scoop, hand over, eat in the seat, angry stomp. The MVP uses Roblox's built-in emotes | [Release] |
+| Carry the popcorn yourself | Walk it from the machine to the counter, Restaurant Tycoon style | [Release], only if playtests say serving feels too simple |
+
+The server confirms the sale first, then tells every client to play the
+effect, so nobody sees a sale that did not happen.
+
 ## 4. MVP scope (what "first playable" means)
 
 | Feature | Tag | Status |
@@ -52,13 +74,17 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 | Player plots: each player owns a cinema on a shared server (6 plots) | [MVP] | In code (greybox plots); plot count PROPOSED (D-015) |
 | Box office: sell tickets by hand | [MVP] | In code (greybox) |
 | Snack bar: popcorn by hand | [MVP] | In code (greybox) |
+| Service feel: animation, effect and sound on every sale (D-018) | [MVP] | DECIDED; next PR |
 | Upgrades bought with cash | [MVP] | In code |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Legendary is a placeholder (big golden avatar) until the creature model exists. Outfit IDs not picked yet |
 | Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
-| 1 auditorium with a showtime timer, 1 more unlockable | [MVP] | Not started |
+| Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Not started |
 | Cleaning trash between showings | [MVP] | Not started |
-| Grid building: seats and decor, saved | [MVP] | Not started |
+| Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); not started |
+| Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); not started |
+| Starter cinema for new players, rearranged freely | [MVP] | Not started (today's fixed greybox layout becomes it) |
+| Guests find their way through your layout (pathfinding) | [MVP] | Not started |
 | 3 staff types: cashier, snack worker, cleaner | [MVP] | Not started |
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | Not started |
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |
@@ -76,6 +102,41 @@ screening, and sit still during the film (cheap NPCs, good for phones).
 
 **Scope rule:** nothing tagged [Release] or [Post-release] is built until every
 [MVP] row is done and a playtest says the loop is fun.
+
+### Build mode and land (D-016)
+
+**DECIDED (D-016, Andres, 2026-12-05):** this is not a button tycoon. Like
+Restaurant Tycoon 3 and Retail Tycoon 2, every player **builds their own
+cinema**: where the ticket booth goes, how the line bends, how many seats, the
+walls and the decor. Their plot starts small, and they **buy more land** with
+in-game cash to grow it. The layout is what players show off (pillar "Your
+cinema") and the long-term goal after the first hour.
+
+What the best build-your-own tycoons do, and what we take:
+
+| Game | What works there | What we take |
+| --- | --- | --- |
+| Restaurant Tycoon 3 | 6 plots per server. New players get a ready-made restaurant in a style they pick. Build Mode: grid placement, paint, copy, store and sell. Plot expansions bought with cash, up to a 32 x 32-cell floor (128 x 128 studs). Several floors. Good-looking layouts raise the rating | 6 plots, a starter cinema, grid build mode, land up to 128 x 128 studs. Rating from layout is [Release] |
+| Retail Tycoon 2 | You claim an empty plot and build the walls, floor and roof yourself, then place checkouts and shelves. An efficient layout earns more. Staff automate later | Counters and seats are things you place; short walks mean faster service |
+| Theme Park Tycoon 2 | Land is bought one plot at a time; extra land is also sold as a gamepass (24 plots for 374 Robux) | Land tiles bought one at a time with cash. Selling extra land for Robux is a [Release] question (section 8) |
+
+**MVP build mode (PROPOSED, D-017; numbers get tuned in playtests):**
+
+| Rule | MVP value |
+| --- | --- |
+| Plot size | 4 x 4 land tiles, each 32 x 32 studs (128 x 128 studs in all) |
+| Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 10 seats. Rearrange it freely |
+| Expansion | Buy a tile next to land you own, with cash. Each tile costs more than the last |
+| Placement | 2-stud grid, rotate in 90 degree steps, one floor. Place, move, rotate, sell (half the price back) |
+| Catalog | About 20 items: ticket booth, snack bar, screen, seats (single and row), walls, doors, windows, floor tiles, plants, posters, lights, bins |
+| Counters | Exactly 1 ticket booth and 1 snack bar in the MVP. They can be moved but not sold, so no layout can break the money loop. Each keeps a clear lane in front for its line |
+| Guests | Walk through your layout with pathfinding. If they cannot reach a counter or a seat, you get a warning instead of a stuck cinema |
+| Safety | The server checks every placement: your plot, land you own, enough cash, no overlap, lanes kept clear. The client only shows a preview |
+| Saving | Land and layout save with the rest of your progress (save format v2, with a migration) |
+
+Not in the MVP: several floors and stairs, paint and materials, an inventory,
+the copy tool, terrain, and items unlocked by cinema level are [Release].
+Layout templates and sharing layouts are [Post-release].
 
 ## 5. Non-goals (we are NOT doing these)
 
@@ -185,10 +246,14 @@ count. Our budget and recipe are in [docs/03-ART-PIPELINE.md](docs/03-ART-PIPELI
 **PROPOSED:** 2 to 3 convenience gamepasses (2x Cash, Auto Collect, maybe a
 VIP Lounge decor pack). The full game is playable free.
 
+[Release] question: Theme Park Tycoon 2 sells extra land as a gamepass. If we
+ever sell land, it is only land beyond the free maximum, never land needed to
+finish the game.
+
 ## 9. Open questions for the team
 
 | Question | Recommendation |
 | --- | --- |
 | Final game name | Something searchable with "Tycoon", e.g. "Monster Cinema Tycoon" |
 | Plot model | PROPOSED (D-015): shared server, 6 plots, server size 6, so visiting is built in. Already in code; one number in `Config.luau` to change |
-| Hours per week per person, MVP target date | About 85 to 140 team hours; see docs/02-STUDIO-PROCESS.md |
+| Hours per week per person, MVP target date | About 100 to 155 team hours since build mode became the core; see docs/02-STUDIO-PROCESS.md |

@@ -54,9 +54,10 @@ Claude writes the code; the two of you are the hands and eyes inside Roblox.
 | Tunes numbers in `Config.luau` from playtest notes | Create the group, experience, gamepasses, publish |
 | Writes the playtest checklist for each feature | Run playtests with friends and say what felt good or boring |
 
-**The code loop:** Claude opens a PR, then you `git pull` that branch, turn on
-Script Sync, press Play, follow the PR's test steps, and reply "works" or a
-bug report. Then merge. One feature = one loop, about 30 to 60 minutes of your time.
+**The code loop (D-014):** Claude opens a PR, then you switch to that branch
+in GitHub Desktop (Script Sync loads it into Studio), press Play, follow the
+PR's test steps, and reply "works" or a bug report. Then merge. One feature =
+one loop, about 30 to 60 minutes of your time.
 
 ## Milestones to the MVP
 
@@ -70,20 +71,22 @@ Estimated human hours for the whole MVP (both of you together):
 | Work | Hours | Notes |
 | --- | --- | --- |
 | Setup (group, experience, Script Sync, Blender test export) | 6 | Week 1 |
-| Testing about 10 feature PRs in Studio | 10 to 15 | About 1 hour each |
-| Map: lobby, box office, snack bar, 2 auditoriums | 15 to 25 | Greybox first, art pass later |
+| Testing about 12 feature PRs in Studio | 12 to 18 | About 1 hour each; build mode also on the phone emulator |
+| Map: 6 plots of land, the street between them, spawn | 8 to 15 | Players build the cinemas themselves now (D-016) |
+| Starter cinema (what a new player gets) | 3 to 5 | Made from the placeable items |
 | Legendary creature: 1 species, shared rig, 4 animations | 20 to 35 | First creature is slow; learning Blender rigging |
 | Common guests: pick 20 to 30 outfit items | 1 to 2 | Roblox avatars, no Blender (D-012) |
-| Props: seats, decor, popcorn machine (10 to 15 items) | 15 to 25 | Low-poly, reuse a palette texture |
-| Lighting, VFX, sounds, UI art | 10 to 15 | |
+| Placeable items: counters, screen, seats, walls, doors, floors, decor (about 20) | 25 to 40 | Low-poly, reuse a palette texture |
+| Lighting, VFX, sounds, UI art (build mode icons, service sounds) | 12 to 18 | |
 | Playtests (team weekly + 2 external) | 10 to 15 | |
-| **Total** | **about 85 to 140** | |
+| **Total** | **about 100 to 155** | Was 85 to 140 before build mode became the core |
 
 | Your combined hours per week | MVP in about |
 | --- | --- |
-| 30 (each about 15) | 3 to 5 weeks |
-| 20 (each about 10) | 4 to 7 weeks |
-| 10 (each about 5) | 9 to 14 weeks |
+| 40 (Andres about 8 hours a day) | 2.5 to 4 weeks |
+| 30 (each about 15) | 3.5 to 5 weeks |
+| 20 (each about 10) | 5 to 8 weeks |
+| 10 (each about 5) | 10 to 16 weeks |
 
 **Fastest lever:** make the MVP Legendary from Roblox parts (blocky, animated
 in Studio's Animation Editor) instead of a skinned Blender mesh. That cuts the
@@ -97,16 +100,16 @@ through it depends on the hours above. "Code tasks" are Claude's PRs.
 
 | Step | Milestone | Code tasks (Claude) | Art and build tasks (you) | Design tasks (you + Claude) |
 | --- | --- | --- | --- | --- |
-| 1 | **Setup** | Repo, CI green, Script Sync, greybox loop runs | Blender installed, test export works | Game Vision v1 signed off |
-| 2 | **Greybox cinema** | Tag-driven counters on the real map | Greybox lobby, box office, snack bar, 1 auditorium | Economy sheet for the first 30 minutes |
-| 3 | **First guests walk** | Avatar guest NPCs drawn from GuestQueue: queue, counter, seat, leave | Pick Common outfit items; Legendary blockout, shared skeleton | Creature species sheet (name, quirk, colours) |
-| 4 | **Showtimes + cleaning** | Showtime timer, guests sit, trash spawns, clean action; rarity roll and Legendary payout | Legendary rigged + walk/idle/sit imported | Tune showtime length, prices and rarity odds |
-| 5 | **Building** | Grid placement of seats/decor, save layout (schema v2 + migration) | Seat and decor models (5 to 10) | Prices and unlock order |
-| 6 | **Staff** | Cashier, snack worker, cleaner automate actions | Staff uniforms (avatar outfits) | Staff costs and speeds |
-| 7 | **Real UI + progression** | Upgrade shop, cinema level, onboarding | HUD and shop art; Legendary spotlight and fanfare | Onboarding script: first sale in 30 s |
-| 8 | **Polish pass** | Analytics funnel, performance on phone | Lighting, VFX, sounds, screen effects | Thumbnail and icon drafts |
-| 9 | **Closed playtest #1** | 2 gamepasses, bug fixing | Fix art bugs | Run playtest with 10 to 20 friends |
-| 10 | **MVP done** | Fix all S1 and S2 bugs | Final pass on the first 5 minutes | Go / no-go for [Release] work |
+| 1 | **Setup** | Repo, CI green, greybox loop runs (done) | Blender installed, test export works | Game Vision v1 signed off |
+| 2 | **Plots and guests** (PR #1) | Own plot per player, rarity and Legendary payout, avatar guests walk line, seat, exit (done) | Test it solo and with 2 players (done) | Pick Common outfit items |
+| 3 | **Service feel** (D-018) | Hand-over animation, ticket and popcorn effects, guest carries popcorn, "+$", sounds | Pick 4 to 6 sounds from the Creator Store | Tune the popcorn hold time |
+| 4 | **Land you can expand** (D-016) | Land tiles, buy the next tile with cash, save format v2 + migration | Greybox the 6 plots of land and the street | Land prices for the first hour |
+| 5 | **Build mode** (D-016, D-017) | Place, move, rotate, sell on a grid; server checks; layout saved; starter cinema | First 8 items: counters, screen, seat, wall, door, floor | Item catalog and prices |
+| 6 | **Guests use your layout** | Pathfinding through walls and doors, lines from your counters, seats from your seats, "can't reach" warnings | The other decor items | Try weird layouts on purpose |
+| 7 | **Showtimes + cleaning** | Show timer per screen, trash after shows, clean action | Legendary blockout, shared skeleton | Show length, prices, rarity odds |
+| 8 | **Staff** | Cashier, snack worker, cleaner | Staff uniforms (avatar outfits) | Staff costs and speeds |
+| 9 | **Real UI, progression, gamepasses** | Upgrade shop, cinema level, onboarding (first sale in 30 s), 2 gamepasses | HUD, shop and build mode art; Legendary rigged and imported | Onboarding script |
+| 10 | **Polish, closed playtest, MVP done** | Phone performance, analytics, fix all S1 and S2 bugs | Lighting, VFX, sounds; fix art bugs | Playtest with 10 to 20 friends; go / no-go for [Release] |
 
 If we fall behind, cut scope (fewer decor items, a part-built Legendary), not
 quality, and never skip the playtests.
