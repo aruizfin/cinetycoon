@@ -6,7 +6,7 @@
 -- also switched the animation, the "stop walking" reached clients a little
 -- before the last of the movement did. Every walk ended in a 1.3 to 2.4 stud
 -- glide in the idle pose (Studio test of the staff branch,
--- docs/testing/STAFF.md, finding 2). Judged from this screen's own view of
+-- docs/testing/PR-017-staff.md, finding 2). Judged from this screen's own view of
 -- the worker, the legs stop when the body stops. The "point" on each sale
 -- still comes from the server.
 --
