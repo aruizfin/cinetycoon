@@ -4,10 +4,10 @@
 -- entering and leaving (5.1), the build camera (5.2, BuildCamera), the
 -- catalog drawer with its cards (5.3, 5.4, Ui/CatalogDrawer), the ghost
 -- controls with the action bar (5.5, Ui/ActionBar), and the land: the grid
--- and buying land from above (5.1 step 3, 5.6, BuildLand). Still to come:
--- warnings that stay (5.7). Keep the same data flow: read the plot, preview
--- with BuildGrid, send RequestPlace / RequestMove / RequestSell, wait for
--- BuildResult.
+-- and buying land from above (5.1 step 3, 5.6, BuildLand), and warnings
+-- that stay while guests can't reach something (5.7). Keep the same data
+-- flow: read the plot, preview with BuildGrid, send RequestPlace /
+-- RequestMove / RequestSell, wait for BuildResult.
 --
 --   Build on the HUD's left rail (or B): the rail hides, the camera flies
 --   over your plot, your character stands still and the catalog slides up.
@@ -95,6 +95,9 @@ local SHAKE_SECONDS = 0.3 -- the ghost shakes when the server says no
 local SHAKE_STUDS = 0.35
 local GHOST_TRANSPARENCY = 0.55
 local WAITING_TRANSPARENCY = 0.8 -- white and see-through while the server answers
+local WARNING_ID = "BuildUnreachable" -- the sticky toast's id (5.7)
+local FLASHES = 3 -- a tap on the warning flashes what guests can't reach this many times
+local FLASH_SECONDS = 0.25 -- on, then off, each this long
 local LIFTED_FADE = 0.6 -- the item you move fades where it stands (5.5: "item lifted")
 
 local COLORS = {
@@ -171,6 +174,8 @@ local shakeUntil = 0
 local lifted: Model? = nil -- the item being moved, faded on this screen only
 local landAsk: BuildLand.Tile? = nil -- the tile for sale whose question is open (5.6)
 local landAfford: boolean? = nil -- whether you could pay for it, as last asked
+local warningShown: string? = nil -- the warning that stays, as shown (5.7)
+local flashing: Folder? = nil -- red boxes on what guests can't reach, while they flash
 
 local started = false
 local changedListeners: { (open: boolean) -> () } = {}
@@ -713,6 +718,107 @@ local function drawLand()
 		touch = touchOnly(),
 		asked = landAsk,
 	})
+end
+
+-- WARNINGS THAT STAY (5.7) -----------------------------------------------------
+
+-- What guests can't walk to, from the plot's attributes (Systems/Build marks
+-- them), as "4 seats", "4 seats and a counter's line" or "a seat, 2 counter
+-- lines and the exit"; nil when they can reach it all.
+local function unreachableList(plotModel: Model): string?
+	local parts: { string } = {}
+	local seats = plotModel:GetAttribute("UnreachableSeats")
+	if type(seats) == "number" and seats > 0 then
+		table.insert(parts, if seats == 1 then "a seat" else `{seats} seats`)
+	end
+	local lines = plotModel:GetAttribute("UnreachableLines")
+	if type(lines) == "number" and lines > 0 then
+		table.insert(parts, if lines == 1 then "a counter's line" else `{lines} counter lines`)
+	end
+	if plotModel:GetAttribute("UnreachableExit") == true then
+		table.insert(parts, "the exit")
+	end
+	if #parts == 0 then
+		return nil
+	end
+	local last = table.remove(parts) :: string
+	return if #parts == 0 then last else `{table.concat(parts, ", ")} and {last}`
+end
+
+-- A tap on the warning: red boxes flash on the items guests can't reach,
+-- and on the exit if they can't reach it.
+local function flashUnreachable()
+	local plotModel = plot
+	if plotModel == nil then
+		return
+	end
+	local old = flashing
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "BuildWarnings"
+	local boxes: { SelectionBox } = {}
+	local function box(target: PVInstance)
+		local outline = Instance.new("SelectionBox")
+		outline.Adornee = target
+		outline.Color3 = COLORS.bad
+		outline.SurfaceColor3 = COLORS.bad
+		outline.SurfaceTransparency = 0.6
+		outline.LineThickness = 0.12
+		outline.Parent = folder
+		table.insert(boxes, outline)
+	end
+	local layout = plotModel:FindFirstChild("Layout")
+	if layout then
+		for _, model in layout:GetChildren() do
+			if model:IsA("Model") and model:GetAttribute("Unreachable") == true then
+				box(model)
+			end
+		end
+	end
+	if plotModel:GetAttribute("UnreachableExit") == true then
+		local markers = plotModel:FindFirstChild("Markers")
+		local exit = markers and markers:FindFirstChild("GuestExit")
+		if exit and exit:IsA("BasePart") then
+			box(exit)
+		end
+	end
+	folder.Parent = Workspace
+	flashing = folder
+	task.spawn(function()
+		for step = 1, FLASHES * 2 do
+			for _, outline in boxes do
+				outline.Visible = step % 2 == 1
+			end
+			task.wait(FLASH_SECONDS)
+			if flashing ~= folder then
+				return -- a newer flash took over
+			end
+		end
+		folder:Destroy()
+		flashing = nil
+	end)
+end
+
+-- Shows the warning that stays while you build and something can't be
+-- reached (a sticky amber toast at the top), changes it as you build, and
+-- takes it away once guests can walk everywhere again or build mode closes.
+local function updateWarning()
+	local plotModel = plot
+	local list = if mode ~= "Off" and plotModel then unreachableList(plotModel) else nil
+	local text = if list
+		then `⚠ Guests can't reach {list}. {if touchOnly() then "Tap" else "Click"} to show them.`
+		else nil
+	if text == warningShown then
+		return
+	end
+	warningShown = text
+	if text then
+		ToastController.stick(WARNING_ID, text, "warning", flashUnreachable)
+	else
+		ToastController.unstick(WARNING_ID)
+	end
 end
 
 -- A new ghost starts in the middle of what you can see (5.5), never under
@@ -1362,6 +1468,7 @@ setMode = function(newMode: Mode)
 	drawGhost()
 	drawGuides()
 	drawLand()
+	updateWarning()
 end
 
 -- Flies the build camera over the land you own (BuildView.frame).
@@ -1717,6 +1824,7 @@ function BuildController.start()
 		if sinceCatalog >= 0.5 then
 			sinceCatalog = 0
 			refreshCatalog() -- prices turn green as cash comes in
+			updateWarning() -- the server marks what guests can't reach after each change
 			local tile = landAsk
 			local current = getView()
 			if mode == "Land" and tile and current then

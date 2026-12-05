@@ -99,7 +99,7 @@ src/
     │   └── ActionBar.luau        build mode's buttons: PLACE, MOVE, ROTATE, SELL, CANCEL
     └── Controllers/
         ├── HudController.luau           cash pill, left rail (Build, Upgrades, Shop)
-        ├── ToastController.luau         toasts + the Legendary banner and chat line
+        ├── ToastController.luau         toasts, sticky warnings, the Legendary banner and chat line
         ├── CounterBubbleController.luau "3 waiting" over your counters
         ├── PlotPromptController.luau    hides counter and land prompts on other plots
         ├── ServiceFxController.luau     sale effects: ticket, popcorn, "+$", gold burst

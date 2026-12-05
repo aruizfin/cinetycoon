@@ -86,6 +86,7 @@ type PlotState = {
 	models: { [number]: Model }, -- by placedId
 	reserved: { [number]: boolean }, -- cells kept clear around the plot's markers
 	lines: { [string]: { Vector3 } }, -- counter tag -> line spots in the world, spot 1 at the counter
+	lineItems: { [string]: number }, -- counter tag -> placed id of the counter whose line it is
 	lineRoom: { [string]: number }, -- counter tag -> guests the line holds before it runs into something
 	seats: { CFrame }, -- every seat in the world: on the cushion, facing the way a guest sits
 	seatPlaces: { SeatPlace }, -- the same seats with their ids, in layout order
@@ -237,6 +238,7 @@ end
 local function recompute(state: PlotState, layout: { Placement })
 	local context = contextFor(state, layout, Land.ownedTiles(state.owner))
 	local lines: { [string]: { Vector3 } } = {}
+	local lineItems: { [string]: number } = {}
 	local lineRoom: { [string]: number } = {}
 	local seats: { CFrame } = {}
 	local seatPlaces: { SeatPlace } = {}
@@ -268,6 +270,7 @@ local function recompute(state: PlotState, layout: { Placement })
 				table.insert(world, onFloor(state, spot.x, 0, spot.z).Position)
 			end
 			lines[tag] = world
+			lineItems[tag] = placement.placedId
 			lineRoom[tag] = BuildGrid.lineRoom(params, context, spots, placement.placedId)
 		end
 		for index, seat in BuildGrid.seatSpots(params, def, placement) do
@@ -290,6 +293,7 @@ local function recompute(state: PlotState, layout: { Placement })
 	end)
 	-- New tables (not cleared old ones), so a list another system holds stays whole.
 	state.lines = lines
+	state.lineItems = lineItems
 	state.lineRoom = lineRoom
 	state.seats = seats
 	state.seatPlaces = seatPlaces
@@ -304,42 +308,75 @@ local function changed(player: Player)
 	end
 end
 
--- How many places guests need (the exit, the start of each line, every
--- seat) they cannot walk to from the entrance. They still get there (they
--- pass through what is in the way), but it looks broken, so the owner hears
--- about it (D-027; GAME_VISION "Guests").
-local function countUnreachable(state: PlotState): number
+-- The places guests need (the exit, the start of each line, every seat)
+-- that they cannot walk to from the entrance, and the placed items they
+-- belong to. Guests still get there (they pass through what is in the way),
+-- but it looks broken, so the owner hears about it (D-027; GAME_VISION
+-- "Guests").
+type Unreachable = {
+	seats: number,
+	lines: number,
+	exit: boolean,
+	items: { [number]: boolean }, -- placed ids: a seat or row with a seat, a counter
+}
+
+local function findUnreachable(state: PlotState): Unreachable
+	local found: Unreachable = { seats = 0, lines = 0, exit = false, items = {} }
 	local entrance = Plots.marker(state.plot, "GuestEntrance")
 	if entrance == nil then
-		return 0
+		return found
 	end
 	local reach = GuestPath.reachable(state.walk, cellOf(state, entrance.Position))
-	local missing = 0
-	local function check(position: Vector3)
-		if not GuestPath.canReach(state.walk, reach, cellOf(state, position)) then
-			missing += 1
-		end
+	local function reached(position: Vector3): boolean
+		return GuestPath.canReach(state.walk, reach, cellOf(state, position))
 	end
 	local exit = Plots.marker(state.plot, "GuestExit")
-	if exit then
-		check(exit.Position)
+	if exit and not reached(exit.Position) then
+		found.exit = true
 	end
-	for _, spots in state.lines do
-		if spots[1] then
-			check(spots[1])
+	for tag, spots in state.lines do
+		if spots[1] and not reached(spots[1]) then
+			found.lines += 1
+			local placedId = state.lineItems[tag]
+			if placedId then
+				found.items[placedId] = true
+			end
 		end
 	end
-	for _, seat in state.seats do
-		check(seat.Position - seat.LookVector * Build.SEAT_APPROACH_STUDS)
+	for _, seat in state.seatPlaces do
+		local cframe = seat.cframe
+		if not reached(cframe.Position - cframe.LookVector * Build.SEAT_APPROACH_STUDS) then
+			found.seats += 1
+			local placedId = tonumber(string.match(seat.id, "^(%d+):"))
+			if placedId then
+				found.items[placedId] = true
+			end
+		end
 	end
-	return missing
+	return found
+end
+
+-- Build mode's warning that stays (docs/05-UI.md 5.7) reads these: counts on
+-- the plot, and "Unreachable" on each item guests can't get to. Cosmetic;
+-- nil when all is well.
+local function markUnreachable(state: PlotState, found: Unreachable?)
+	local plot = state.plot
+	plot:SetAttribute("UnreachableSeats", if found and found.seats > 0 then found.seats else nil)
+	plot:SetAttribute("UnreachableLines", if found and found.lines > 0 then found.lines else nil)
+	plot:SetAttribute("UnreachableExit", if found and found.exit then true else nil)
+	for placedId, model in state.models do
+		model:SetAttribute("Unreachable", if found and found.items[placedId] then true else nil)
+	end
 end
 
 -- Tells the owner when guests can no longer walk somewhere they need to,
--- once per change that makes it worse (and once on joining).
+-- once per change that makes it worse (and once on joining), and marks
+-- what they can't reach for build mode.
 local function checkReach(state: PlotState)
 	local before = state.unreachable
-	state.unreachable = countUnreachable(state)
+	local found = findUnreachable(state)
+	state.unreachable = found.seats + found.lines + (if found.exit then 1 else 0)
+	markUnreachable(state, found)
 	if state.unreachable > before then
 		local count = state.unreachable
 		Remotes.get("Announce"):FireClient(
@@ -519,6 +556,7 @@ local function clear(player: Player)
 		return
 	end
 	states[player] = nil
+	markUnreachable(state, nil) -- the plot goes to someone else
 	state.folder:Destroy()
 end
 
@@ -563,6 +601,7 @@ local function onAssigned(player: Player, plot: Model)
 		models = {},
 		reserved = reservedCells(plot, base),
 		lines = {},
+		lineItems = {},
 		lineRoom = {},
 		seats = {},
 		seatPlaces = {},
