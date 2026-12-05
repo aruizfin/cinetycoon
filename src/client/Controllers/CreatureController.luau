@@ -355,7 +355,14 @@ local function step(dt: number)
 		CreaturePose.base(rig.target, state, now + rig.timeOffset, walk, rig.body)
 		-- Smooth only while sitting down or standing up; otherwise use the exact
 		-- pose, so the lift that keeps the feet out of the floor stays in step.
-		CreaturePose.smooth(rig.base, rig.target, if now < rig.blendUntil then alpha else 1)
+		local blending = now < rig.blendUntil
+		CreaturePose.smooth(rig.base, rig.target, if blending then alpha else 1)
+		if blending then
+			-- Part-way there, each joint is between its two poses: the legs
+			-- still forward, the body already low. Lift it so the feet stay
+			-- out of the floor.
+			CreaturePose.liftFeet(rig.base, rig.body)
+		end
 
 		local elapsed = now - rig.actionStart
 		if rig.action ~= nil and elapsed >= CreaturePose.actionSeconds(rig.action) then
