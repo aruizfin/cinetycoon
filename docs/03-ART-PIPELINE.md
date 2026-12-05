@@ -105,7 +105,7 @@ animation **to the group**, otherwise it will not play in the group's game.
 
 ### 7. Versioning art
 
-- `.blend` source files live in the shared drive: `Art/Creatures/Pellicano/Pellicano_v03.blend`.
+- `.blend` source files live in the team's [Google Drive folder](https://drive.google.com/drive/folders/1TUfICKCJCiGsHO9CDvnmysoaFq2WDmuq), under 01 Art: `Art/Creatures/Pellicano/Pellicano_v03.blend`.
   Never overwrite: save a new `_v04`.
 - In Studio, the place history (File > Version History) records map and model
   changes. Write a line in CHANGELOG.md when a new model goes in.

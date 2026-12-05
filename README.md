@@ -19,6 +19,7 @@ Records we keep up to date:
 | [DECISION_LOG.md](DECISION_LOG.md) | Every settled decision, with date and reason | Whoever made the decision |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each build players see | Whoever merges the change |
 | GitHub Issues | Bugs and ideas | Anyone |
+| [Google Drive folder](https://drive.google.com/drive/folders/1TUfICKCJCiGsHO9CDvnmysoaFq2WDmuq) | Blender files, images, playtest videos, weekly place backups (not code, not docs) | Anyone; shared by Andres |
 
 ## What is in the code right now
 

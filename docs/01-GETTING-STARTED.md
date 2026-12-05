@@ -61,25 +61,30 @@ games pay out to the group.
 
 ## Step 4. GitHub repository (Andres)
 
-1. On GitHub: New repository > name `cinetycoon` > **Private** > leave "Add a
-   README" **unticked** (it must start empty) > Create. Then tell Claude, which
-   pushes this project into it.
+1. Done: the private repo [aruizfin/cinetycoon](https://github.com/aruizfin/cinetycoon)
+   exists and holds the project.
 2. Settings > Collaborators > invite your teammate.
-3. Repository Settings > Branches > add a rule for `main`: **require a pull
-   request** and **require status checks (CI) to pass**. Nobody pushes straight
-   to `main`, including you.
-4. Settings > General > Features: turn on **Issues** (bug tracker) and create a
+3. Settings > General > Features: turn on **Issues** (bug tracker), and create a
    **Project** board with columns: Backlog, Quick wins, This week, Doing, Review, Done.
+4. If we work with Pull Requests: Settings > Branches > add a rule for `main`
+   that **requires a pull request** and **requires status checks (CI) to pass**,
+   so nothing untested reaches `main`.
 
-## Step 5. PC setup for coding (each of you, Windows, about 30 minutes)
+## Step 5. Get the code onto your PC (each of you, about 15 minutes)
 
-1. Install **Git for Windows** (default options) and **VS Code**.
-2. In VS Code, install the recommended extensions when it asks (Luau Language
-   Server, StyLua, Selene); they are listed in `.vscode/extensions.json`.
-3. Install **Rokit** (tool manager) from its GitHub releases page, then in the
-   project folder run `rokit install`. That installs the exact tool versions
-   in `rokit.toml` (StyLua, Selene, Lune, luau-lsp, Rojo).
-4. Clone the repo: `git clone https://github.com/<you>/cinetycoon.git`
+Claude writes the code, so you only need a way to download it and switch
+between versions. No command line needed.
+
+1. Install **GitHub Desktop** (desktop.github.com) and sign in with GitHub.
+2. File > Clone repository > `aruizfin/cinetycoon` > pick a folder such as
+   `Documents\cinetycoon` > Clone.
+3. To get Claude's latest work: **Fetch origin**, then **Pull origin**. To test
+   a feature that is not on `main` yet, choose its branch in the
+   **Current branch** menu, then pull.
+
+Only if you want to write code yourself later: install VS Code (accept the
+recommended extensions in `.vscode/extensions.json`) and Rokit, then run
+`rokit install` in the project folder for the format, lint and test tools.
 
 ## Step 6. Connect Studio to the code with Script Sync (whoever holds the code seat)
 
@@ -90,14 +95,23 @@ Script Sync keeps Studio scripts and the files in the repo identical.
    - `ReplicatedStorage > Shared`
    - `ReplicatedStorage > Client`
 2. Right-click `Server` > **Script Sync > Sync with Directory...** > choose
-   `cinetycoon/src/server`. Do the same: `Shared` -> `src/shared`,
-   `Client` -> `src/client`.
+   the `src\server` folder inside your `cinetycoon` folder. Do the same:
+   `Shared` -> `src\shared`, `Client` -> `src\client`.
 3. The scripts appear in Studio. Press **Play**: two coloured blocks appear,
    walk up, press **E** on the red one to sell a ticket, then the yellow one
    to serve popcorn. Your cash goes up and the upgrade buttons light up.
 4. Type `/cash 1000` in chat to test upgrades fast.
 
+**Testing a new feature from Claude:** in GitHub Desktop, switch to the
+branch Claude names (or stay on `main`) and pull. Script Sync copies the new
+code into Studio by itself. Press Play and follow the test steps Claude sent.
+
 **Script Sync rules (important):**
+
+- **Don't edit scripts in Studio.** Script Sync writes your edit to disk, and
+  GitHub Desktop will then show changed files. If that happens by accident,
+  right-click the files in GitHub Desktop > Discard changes. Ask Claude for
+  code changes instead.
 
 - **One code seat at a time.** Only the person currently coding has Script
   Sync turned on. Two people syncing the same scripts can overwrite each other.
@@ -110,7 +124,7 @@ Script Sync keeps Studio scripts and the files in the repo identical.
 - Scripts are in Git; **the map, models and UI are not**. They live in the
   Team Create place. Studio keeps their history (File > Version History).
 
-## Step 7. Daily code routine
+## Step 7. Daily code routine (only if you write code yourself)
 
 ```bash
 git checkout main && git pull           # start from the latest
@@ -130,8 +144,9 @@ then merge. Add a line to `CHANGELOG.md` in the same Pull Request.
 1. Install **Blender** (current LTS version) from blender.org.
 2. Follow [03-ART-PIPELINE.md](03-ART-PIPELINE.md) for scale, export and import
    settings, the creature rig, and the graphics budget.
-3. Keep `.blend` source files in a shared drive folder (`Art/Creatures`,
-   `Art/Props`), not in Git. Git is for code; big binary files bloat it.
+3. Keep `.blend` source files in the team's
+   [Google Drive folder](https://drive.google.com/drive/folders/1TUfICKCJCiGsHO9CDvnmysoaFq2WDmuq)
+   (01 Art > Creatures, Props), not in Git. Git is for code; big binary files bloat it.
 
 ## Step 9. Team chat
 
@@ -145,7 +160,7 @@ Issues), `#ideas`, `#decisions` (copy each DECISION here and into the log),
 
 - [ ] Group exists, both of you have the Developer role, 2-Step Verification on
 - [ ] "Cinema Tycoon [DEV]" is group-owned, private, Team Create on, API access on
-- [ ] Repo on GitHub, private, `main` protected, CI shows green
+- [ ] Repo on GitHub, private, teammate invited, CI shows green
 - [ ] Both of you have had Script Sync working once and the greybox loop plays
 - [ ] Both have pressed Play and sold a ticket
 - [ ] Both have Blender installed, and one of you has exported a test cube into Studio
