@@ -299,16 +299,28 @@ return function(t: TestKit.Kit)
 			-- the first one beside the lane, on the outer side of each counter.
 			local booth = BuildCatalog.byId.ticket_booth
 			local spots = BuildGrid.lineSpots(PARAMS, booth, place("ticket_booth", 23, 5, 2), 13, 3.5, 2)
-			expect(spots[6]).toEqual({ x = -14, z = -30.5 })
-			expect(spots[7]).toEqual({ x = -17.5, z = -30.5 })
+			expect(spots[6]).toEqual({ x = -14, z = -31.75 })
+			expect(spots[7]).toEqual({ x = -17.5, z = -31.75 })
 			expect(spots[12]).toEqual({ x = -17.5, z = -48 })
 			expect(spots[13]).toEqual({ x = -21, z = -48 })
 			local snack = BuildCatalog.byId.snack_bar
 			spots = BuildGrid.lineSpots(PARAMS, snack, place("snack_bar", 37, 5, 2), 7, 3.5, 2)
-			expect(spots[7]).toEqual({ x = 17.5, z = -30.5 })
+			expect(spots[7]).toEqual({ x = 17.5, z = -31.75 })
 			-- Against the -X edge of the plot the line folds toward the middle instead.
 			spots = BuildGrid.lineSpots(PARAMS, CATALOG.counter, place("counter", 0, 21, 2), 5, 3.5, 2)
 			expect(spots[3]).toEqual({ x = -56.5, z = -12.5 })
+		end)
+		it("keeps the last guest of a fold 1.75 studs inside the lane", function()
+			-- The booth's lane runs 20 studs out from its front edge (z -50 to -30). Six
+			-- spots 3.5 apart would put the 6th at z -30.5, half a stud from the end,
+			-- where an item built right past the lane touches that guest (PR #14 test).
+			-- So within a fold they stand 3.25 apart; folds stay 3.5 apart.
+			local booth = BuildCatalog.byId.ticket_booth
+			local spots = BuildGrid.lineSpots(PARAMS, booth, place("ticket_booth", 23, 5, 2), 7, 3.5, 2)
+			expect(spots[1]).toEqual({ x = -14, z = -48 })
+			expect(spots[2]).toEqual({ x = -14, z = -44.75 })
+			expect(spots[6].z).toBe(-30 - 1.75)
+			expect(spots[7].x - spots[6].x).toBe(-3.5)
 		end)
 		it("gives no line to items without a lane", function()
 			expect(#BuildGrid.lineSpots(PARAMS, CATALOG.box, place("box", 20, 4), 3, 3.5, 2)).toBe(0)
@@ -641,7 +653,8 @@ return function(t: TestKit.Kit)
 			expect(x).toBe(-14)
 			expect(z).toBe(-52)
 			local spots = BuildGrid.lineSpots(PARAMS, booth, layout[1], 2, 3.5, 2)
-			expect(spots).toEqual({ { x = -14, z = -48 }, { x = -14, z = -44.5 } })
+			-- 3.25 studs apart within a fold (the last one stays inside the lane).
+			expect(spots).toEqual({ { x = -14, z = -48 }, { x = -14, z = -44.75 } })
 			x, z = BuildGrid.centreStuds(PARAMS, BuildCatalog.byId.snack_bar, layout[2])
 			expect(x).toBe(14)
 			expect(z).toBe(-52)

@@ -25,6 +25,7 @@ BuildItems.COLLISION_GROUP = "Layout"
 local ART_FOLDER_NAME = "BuildItems"
 local CELL = BuildCatalog.settings.cellSize
 local SEAT_TOP = BuildCatalog.settings.seatTop
+local DOOR_POST = 1 -- studs: a doorway post's width
 
 local COLORS = {
 	ticket = Color3.fromRGB(200, 60, 60),
@@ -144,12 +145,20 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 		)
 	end,
 	doorway = function(model, def)
+		-- Thin posts at the ends leave a 6-stud opening: guests walk its middle
+		-- (GuestPath) and are up to 4.7 studs across with their arms.
 		local width = def.width * CELL
 		local height = def.height
-		for _, x in { -width / 2 + 1, width / 2 - 1 } do
-			part(model, "Side", Vector3.new(2, height, 1), Vector3.new(x, height / 2, 0), COLORS.wall)
+		for _, x in { -width / 2 + DOOR_POST / 2, width / 2 - DOOR_POST / 2 } do
+			part(model, "Side", Vector3.new(DOOR_POST, height, 1), Vector3.new(x, height / 2, 0), COLORS.wall)
 		end
-		part(model, "Top", Vector3.new(width - 4, 2, 1), Vector3.new(0, height - 1, 0), COLORS.wall)
+		part(
+			model,
+			"Top",
+			Vector3.new(width - 2 * DOOR_POST, 2, 1),
+			Vector3.new(0, height - 1, 0),
+			COLORS.wall
+		)
 	end,
 	window_wall = function(model, def)
 		local width = def.width * CELL

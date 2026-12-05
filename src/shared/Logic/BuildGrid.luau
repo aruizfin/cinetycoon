@@ -16,6 +16,10 @@
 
 local BuildGrid = {}
 
+-- Studs between the last guest of a line fold and the end of its lane: half
+-- a guest and some air (BuildGrid.lineSpots).
+local LINE_END_ROOM = 1.75
+
 export type Params = {
 	cols: number, -- cells across the plot (X)
 	rows: number, -- cells front to back (Z)
@@ -156,6 +160,20 @@ function BuildGrid.walkwayRect(item: ItemShape, placement: Placement): Rect?
 		x1 = math.floor(cx + math.max(ax, bx) + 0.5),
 		z1 = math.floor(cz + math.max(az, bz) + 0.5),
 	}
+end
+
+-- Every doorway's opening in the layout, so guests can walk through its
+-- middle (GuestPath).
+function BuildGrid.walkways(catalog: Catalog, layout: { Placement }): { Rect }
+	local rects: { Rect } = {}
+	for _, placement in layout do
+		local item = catalog[placement.itemId]
+		local rect = if item then BuildGrid.walkwayRect(item, placement) else nil
+		if rect then
+			table.insert(rects, rect)
+		end
+	end
+	return rects
 end
 
 function BuildGrid.cellIndex(params: Params, x: number, z: number): number
@@ -487,7 +505,14 @@ function BuildGrid.lineSpots(
 	end
 	local cx, cz = BuildGrid.centreStuds(params, item, placement)
 	local frontEdge = item.depth * params.cellSize / 2
-	local perFold = math.max(1, math.floor((lane.length * params.cellSize - gap) / spacing) + 1)
+	local laneLength = lane.length * params.cellSize
+	local perFold = math.max(1, math.floor((laneLength - gap) / spacing) + 1)
+	-- Within a fold guests stand a little closer when that keeps the last one
+	-- LINE_END_ROOM studs inside the lane, so an item built right past the
+	-- lane never touches them (PR #14 Studio test). Folds stay `spacing` apart.
+	local along = if perFold > 1
+		then math.min(spacing, (laneLength - gap - LINE_END_ROOM) / (perFold - 1))
+		else spacing
 	local folds = (math.max(count, 1) - 1) // perFold
 	-- The counter's own +X, in plot space: the sideways direction of a fold.
 	local sx, sz = BuildGrid.rotate(1, 0, placement.rotation)
@@ -507,7 +532,7 @@ function BuildGrid.lineSpots(
 			step = perFold - 1 - step -- odd folds walk back toward the counter
 		end
 		local ox, oz =
-			BuildGrid.rotate(side * fold * spacing, -(frontEdge + gap + step * spacing), placement.rotation)
+			BuildGrid.rotate(side * fold * spacing, -(frontEdge + gap + step * along), placement.rotation)
 		table.insert(spots, { x = cx + ox, z = cz + oz })
 	end
 	return spots
