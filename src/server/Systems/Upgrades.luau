@@ -1,5 +1,6 @@
 --!strict
--- Upgrades: buying levels for the ticket booth, popcorn machine and lobby.
+-- Upgrades: buying levels for the ticket booth and the popcorn machine.
+-- (The "Bigger Lobby" upgrade is gone: build mode sets the line's length.)
 -- Shows the full secure-remote pattern; copy it for every new remote.
 
 local Players = game:GetService("Players")

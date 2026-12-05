@@ -19,6 +19,7 @@ local Cash = require(Systems:WaitForChild("Cash"))
 local Upgrades = require(Systems:WaitForChild("Upgrades"))
 local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
 local Land = require(Systems:WaitForChild("Land"))
+local Build = require(Systems:WaitForChild("Build"))
 
 -- TODO(team): add each teammate's Roblox UserId (profile URL number).
 local DEV_USER_IDS: { [number]: true } = {
@@ -52,6 +53,7 @@ local COMMANDS: { [string]: Handler } = {
 			Cash.refresh(player)
 			Upgrades.publish(player)
 			Land.refresh(player) -- back to the start tiles
+			Build.refresh(player) -- back to the starter cinema
 		end
 	end,
 }

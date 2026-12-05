@@ -16,6 +16,12 @@ local REMOTE_NAMES = {
 	"RequestUpgrade", -- client -> server: (upgradeId: string)
 	"Announce", -- server -> clients (everyone, or one player): (text: string). The server never listens to it.
 	"ServiceFx", -- server -> all clients: a confirmed sale to animate (see BoxOffice). Never listened to.
+	-- Build mode (Build.luau; contract in docs/05-UI.md section 9):
+	"RequestPlace", -- client -> server: (requestId: number, itemId: string, x: number, z: number, rotation: number)
+	"RequestMove", -- client -> server: (requestId: number, placedId: number, x: number, z: number, rotation: number)
+	"RequestSell", -- client -> server: (requestId: number, placedId: number)
+	"BuildResult", -- server -> one client: (requestId: number, ok: boolean, reason: string?)
+	"RequestBuyLand", -- client -> server: (col: number, row: number), same rules as the FOR SALE signs
 }
 
 function Remotes.get(name: string): RemoteEvent

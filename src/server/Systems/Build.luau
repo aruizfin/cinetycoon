@@ -1,0 +1,598 @@
+--!strict
+-- Build: build mode on the server (Decisions D-016, D-017, D-022, D-027).
+-- Players place, move and sell the items in BuildCatalog on land they own.
+-- The cinema they build is saved (profile.layout, save format v3) and drawn
+-- in the plot's "Layout" folder (models from BuildItems). A new player gets
+-- the starter cinema; the counters and screens can be moved, never sold.
+--
+-- The rules are BuildGrid (pure, unit tested). The client runs the same
+-- rules to tint its preview, but that is only a hint: this module checks
+-- every request again and decides. Contract: docs/05-UI.md section 9.
+--
+-- SERVER-AUTHORITATIVE: each request is checked for its types, the rate,
+-- the player's plot and save, the item's limits, the spot and the cash,
+-- in that order, before anything changes. The answer goes back on
+-- BuildResult with one reason code (BuildCatalog.Reasons).
+--
+-- Other systems read the result through the API at the bottom:
+-- BoxOffice (seats bring guests, how long the line can be) and GuestNpcs
+-- (where each line stands, where the seats are).
+
+local CollectionService = game:GetService("CollectionService")
+local PhysicsService = game:GetService("PhysicsService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Logic = Shared:WaitForChild("Logic")
+local Config = require(Shared:WaitForChild("Config"))
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
+local LandGrid = require(Logic:WaitForChild("LandGrid"))
+local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
+local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
+
+local Systems = script.Parent
+local PlayerData = require(Systems:WaitForChild("PlayerData"))
+local Cash = require(Systems:WaitForChild("Cash"))
+local Plots = require(Systems:WaitForChild("Plots"))
+local Land = require(Systems:WaitForChild("Land"))
+local Remotes = require(Systems:WaitForChild("Remotes"))
+local BuildItems = require(Systems:WaitForChild("BuildItems"))
+
+type Placement = BuildGrid.Placement
+type Profile = ProfileSchema.Profile
+
+local FOLDER_NAME = "Layout" -- reserved: the code owns this folder inside each plot
+local REQUEST_COOLDOWN_SECONDS = 0.1
+local MAX_PLACED_ID = 1e6 -- placed ids only grow; a save past this is broken
+local COUNTER_TAGS = { "TicketCounter", "SnackCounter" }
+
+local settings = BuildCatalog.settings
+local Reasons = BuildCatalog.Reasons
+local params =
+	BuildGrid.paramsFor(Config.Land.cols, Config.Land.rows, Config.Land.tileSize, settings.cellSize)
+
+-- BuildGrid only needs the shape of each item: list the catalog in its type.
+local catalog: BuildGrid.Catalog = {}
+for _, def in BuildCatalog.items do
+	catalog[def.id] = def
+end
+
+-- Items every cinema keeps (the counters and the first screen), in catalog order.
+local REQUIRED_IDS: { string } = {}
+for _, def in BuildCatalog.items do
+	if def.required then
+		table.insert(REQUIRED_IDS, def.id)
+	end
+end
+
+type PlotState = {
+	owner: Player,
+	plot: Model,
+	base: BasePart, -- the plot's reference part: its top is the floor
+	folder: Folder,
+	models: { [number]: Model }, -- by placedId
+	reserved: { [number]: boolean }, -- cells kept clear around the plot's markers
+	lines: { [string]: { Vector3 } }, -- counter tag -> line spots in the world, spot 1 at the counter
+	lineRoom: { [string]: number }, -- counter tag -> guests the line holds before it runs into something
+	seats: { CFrame }, -- every seat in the world: on the cushion, facing the way a guest sits
+}
+
+-- A request that passed the checks every request shares.
+type Request = {
+	id: number,
+	state: PlotState,
+	profile: Profile,
+}
+
+local Build = {}
+
+-- Placed items are in this collision group (GuestNpcs lets guests walk through it).
+Build.COLLISION_GROUP = BuildItems.COLLISION_GROUP
+
+local states: { [Player]: PlotState } = {}
+local limiter = RateLimiter.new(REQUEST_COOLDOWN_SECONDS)
+local changedCallbacks: { (Player) -> () } = {}
+local NO_SPOTS: { Vector3 } = {} -- never written to
+local NO_SEATS: { CFrame } = {}
+
+-- WORLD POSITIONS ------------------------------------------------------------
+
+local function baseOf(plot: Model): BasePart?
+	if plot.PrimaryPart then
+		return plot.PrimaryPart
+	end
+	local base = plot:FindFirstChild("Base")
+	return if base and base:IsA("BasePart") then base else nil
+end
+
+-- A point `height` studs above the floor, (x, z) studs from the plot's centre.
+local function onFloor(state: PlotState, x: number, height: number, z: number): CFrame
+	return state.base.CFrame * CFrame.new(x, state.base.Size.Y / 2 + height, z)
+end
+
+-- The same quarter turns as BuildGrid.rotate.
+local function turn(rotation: number): CFrame
+	return CFrame.Angles(0, rotation * math.pi / 2, 0)
+end
+
+local function itemCFrame(state: PlotState, def: BuildCatalog.ItemDef, placement: Placement): CFrame
+	local x, z = BuildGrid.centreStuds(params, def, placement)
+	return onFloor(state, x, 0, z) * turn(placement.rotation)
+end
+
+-- Cells kept clear around the guest entrance, guest exit and owner spawn.
+local function reservedCells(plot: Model, base: BasePart): { [number]: boolean }
+	local reserved: { [number]: boolean } = {}
+	for _, name in settings.clearMarkers do
+		local marker = Plots.marker(plot, name)
+		if marker then
+			local spot = base.CFrame:PointToObjectSpace(marker.Position)
+			local x, z = BuildGrid.cellAt(params, spot.X, spot.Z)
+			BuildGrid.reserveAround(params, reserved, x, z, settings.keepClear)
+		end
+	end
+	return reserved
+end
+
+-- Land tiles the player owns, start tiles included (only real tiles count).
+local function ownedTileCount(owned: LandGrid.Owned): number
+	local count = 0
+	for row = 1, Config.Land.rows do
+		for col = 1, Config.Land.cols do
+			if owned[LandGrid.key(col, row)] then
+				count += 1
+			end
+		end
+	end
+	return count
+end
+
+local function contextFor(state: PlotState, layout: { Placement }, owned: LandGrid.Owned): BuildGrid.Context
+	return {
+		owned = owned,
+		occupancy = BuildGrid.occupancy(params, catalog, layout),
+		reserved = state.reserved,
+	}
+end
+
+-- MODELS ---------------------------------------------------------------------
+
+local function setAttributes(model: Model, placement: Placement)
+	model:SetAttribute("ItemId", placement.itemId)
+	model:SetAttribute("PlacedId", placement.placedId)
+	model:SetAttribute("GridX", placement.x)
+	model:SetAttribute("GridZ", placement.z)
+	model:SetAttribute("Rotation", placement.rotation)
+end
+
+local function addModel(state: PlotState, placement: Placement)
+	local def = BuildCatalog.byId[placement.itemId]
+	if def == nil then
+		return
+	end
+	local model = BuildItems.create(def)
+	model.Name = `{def.id}_{placement.placedId}`
+	setAttributes(model, placement)
+	model:PivotTo(itemCFrame(state, def, placement))
+	model.Parent = state.folder
+	state.models[placement.placedId] = model
+end
+
+local function moveModel(state: PlotState, placement: Placement)
+	local model: Model? = state.models[placement.placedId]
+	local def = BuildCatalog.byId[placement.itemId]
+	if model == nil or def == nil then
+		addModel(state, placement)
+		return
+	end
+	setAttributes(model, placement)
+	model:PivotTo(itemCFrame(state, def, placement))
+end
+
+local function removeModel(state: PlotState, placedId: number)
+	local model = state.models[placedId]
+	if model then
+		model:Destroy()
+		state.models[placedId] = nil
+	end
+end
+
+local function clearModels(state: PlotState)
+	for _, model in state.models do
+		model:Destroy()
+	end
+	table.clear(state.models)
+end
+
+-- Works out the lines and seats other systems read. Run after every change
+-- to the layout or the land (the line stops where your land ends).
+local function recompute(state: PlotState, layout: { Placement })
+	local context = contextFor(state, layout, Land.ownedTiles(state.owner))
+	local lines: { [string]: { Vector3 } } = {}
+	local lineRoom: { [string]: number } = {}
+	local seats: { CFrame } = {}
+	for _, placement in layout do
+		local def = BuildCatalog.byId[placement.itemId]
+		if def == nil then
+			continue
+		end
+		local tag = def.counterTag
+		if tag and def.lane then
+			local spots = BuildGrid.lineSpots(
+				params,
+				def,
+				placement,
+				settings.lineSpots,
+				settings.lineSpacing,
+				settings.lineGap
+			)
+			local world: { Vector3 } = {}
+			for _, spot in spots do
+				table.insert(world, onFloor(state, spot.x, 0, spot.z).Position)
+			end
+			lines[tag] = world
+			lineRoom[tag] = BuildGrid.lineRoom(params, context, spots, placement.placedId)
+		end
+		for _, seat in BuildGrid.seatSpots(params, def, placement) do
+			table.insert(seats, onFloor(state, seat.x, settings.seatTop, seat.z) * turn(seat.rotation))
+		end
+	end
+	-- New tables (not cleared old ones), so a list another system holds stays whole.
+	state.lines = lines
+	state.lineRoom = lineRoom
+	state.seats = seats
+end
+
+local function changed(player: Player)
+	for _, callback in changedCallbacks do
+		task.spawn(callback, player)
+	end
+end
+
+-- REQUESTS -------------------------------------------------------------------
+
+local function reply(player: Player, requestId: number, ok: boolean, reason: string?)
+	Remotes.get("BuildResult"):FireClient(player, requestId, ok, reason)
+end
+
+-- Checks every request shares: an id we can answer, the rate, and a loaded
+-- player on their own plot. Returns nil after answering when one fails.
+local function begin(player: Player, requestId: unknown): Request?
+	if type(requestId) ~= "number" or requestId ~= requestId or requestId % 1 ~= 0 then
+		return nil -- a real client always sends a whole number; there is nothing to answer
+	end
+	if not limiter:allow(player, os.clock()) then
+		reply(player, requestId, false, Reasons.RateLimited)
+		return nil
+	end
+	local state = states[player]
+	local profile = PlayerData.get(player)
+	if state == nil or profile == nil or Plots.getPlot(player) ~= state.plot then
+		reply(player, requestId, false, Reasons.NotYourPlot)
+		return nil
+	end
+	return { id = requestId, state = state, profile = profile }
+end
+
+-- Finishes a request that changed the layout.
+local function commit(player: Player, request: Request)
+	recompute(request.state, request.profile.layout)
+	reply(player, request.id, true, nil)
+	changed(player)
+end
+
+local function onRequestPlace(
+	player: Player,
+	requestId: unknown,
+	itemId: unknown,
+	x: unknown,
+	z: unknown,
+	rotation: unknown
+)
+	local request = begin(player, requestId)
+	if request == nil then
+		return
+	end
+	if
+		type(itemId) ~= "string"
+		or type(x) ~= "number"
+		or type(z) ~= "number"
+		or type(rotation) ~= "number"
+	then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local def = BuildCatalog.byId[itemId]
+	if def == nil then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local profile = request.profile
+	local owned = Land.ownedTiles(player)
+	-- Limits first (item cap, land the next screen needs, seats per screen)...
+	local canAdd, limitReason =
+		BuildGrid.canAdd(catalog, profile.layout, def.id, ownedTileCount(owned), settings.maxItems)
+	if not canAdd then
+		reply(player, request.id, false, limitReason)
+		return
+	end
+	-- ...then the spot (BuildGrid.check rejects fractions, NaN and bad turns)...
+	local placement: Placement =
+		{ placedId = profile.nextPlacedId, itemId = def.id, x = x, z = z, rotation = rotation }
+	local fits, spotReason =
+		BuildGrid.check(params, catalog, contextFor(request.state, profile.layout, owned), placement, nil)
+	if not fits then
+		reply(player, request.id, false, spotReason)
+		return
+	end
+	-- ...then the cash, at the price the SERVER works out.
+	local price = BuildGrid.priceFor(def, BuildGrid.count(profile.layout, def.id))
+	if price == nil or not Cash.trySpend(player, price, `build:{def.id}`) then
+		reply(player, request.id, false, Reasons.TooExpensive)
+		return
+	end
+	table.insert(profile.layout, placement)
+	profile.nextPlacedId += 1
+	addModel(request.state, placement)
+	commit(player, request)
+end
+
+local function onRequestMove(
+	player: Player,
+	requestId: unknown,
+	placedId: unknown,
+	x: unknown,
+	z: unknown,
+	rotation: unknown
+)
+	local request = begin(player, requestId)
+	if request == nil then
+		return
+	end
+	if
+		type(placedId) ~= "number"
+		or type(x) ~= "number"
+		or type(z) ~= "number"
+		or type(rotation) ~= "number"
+	then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local profile = request.profile
+	local current, index = BuildGrid.find(profile.layout, placedId)
+	if current == nil or index == nil then
+		reply(player, request.id, false, Reasons.Invalid) -- not one of yours (or already sold)
+		return
+	end
+	local moved: Placement =
+		{ placedId = current.placedId, itemId = current.itemId, x = x, z = z, rotation = rotation }
+	local context = contextFor(request.state, profile.layout, Land.ownedTiles(player))
+	local fits, reason = BuildGrid.check(params, catalog, context, moved, current.placedId)
+	if not fits then
+		reply(player, request.id, false, reason)
+		return
+	end
+	profile.layout[index] = moved
+	moveModel(request.state, moved)
+	commit(player, request)
+end
+
+local function onRequestSell(player: Player, requestId: unknown, placedId: unknown)
+	local request = begin(player, requestId)
+	if request == nil then
+		return
+	end
+	if type(placedId) ~= "number" then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local profile = request.profile
+	local current, index = BuildGrid.find(profile.layout, placedId)
+	if current == nil or index == nil then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local def = BuildCatalog.byId[current.itemId]
+	if def == nil or not def.sellable then
+		reply(player, request.id, false, Reasons.NotSellable)
+		return
+	end
+	table.remove(profile.layout, index)
+	-- Half of what the last one bought cost (the same price for most items).
+	local paid = BuildGrid.priceFor(def, BuildGrid.count(profile.layout, def.id)) or def.price
+	local refund = math.floor(paid * settings.sellRefund)
+	if refund > 0 then
+		Cash.add(player, refund, `sell:{def.id}`)
+	end
+	removeModel(request.state, current.placedId)
+	commit(player, request)
+end
+
+-- PLOTS ----------------------------------------------------------------------
+
+local function clear(player: Player)
+	local state = states[player]
+	if state == nil then
+		return
+	end
+	states[player] = nil
+	state.folder:Destroy()
+end
+
+local function removeLeftovers(plot: Instance)
+	-- A plot copied out of a Play session still holds the items drawn then.
+	local leftover = plot:FindFirstChild(FOLDER_NAME)
+	if leftover then
+		leftover:Destroy()
+	end
+end
+
+-- Counters are build items now. One left over from the old fixed cinema
+-- (a plot saved in the place before build mode) would sell tickets too.
+local function warnOldCounters(plot: Instance)
+	for _, tag in COUNTER_TAGS do
+		for _, counter in CollectionService:GetTagged(tag) do
+			if counter:IsDescendantOf(plot) and counter:FindFirstAncestor(FOLDER_NAME) == nil then
+				warn(
+					`[Build] {counter:GetFullName()} is an old fixed counter: delete it, counters are build items now (docs/04-BUILDING-A-PLOT.md)`
+				)
+			end
+		end
+	end
+end
+
+local function onAssigned(player: Player, plot: Model)
+	clear(player)
+	removeLeftovers(plot)
+	local base = baseOf(plot)
+	if base == nil then
+		warn(`[Build] {plot:GetFullName()} has no PrimaryPart or "Base" part; nothing can be built there`)
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = FOLDER_NAME
+	folder.Parent = plot
+	states[player] = {
+		owner = player,
+		plot = plot,
+		base = base,
+		folder = folder,
+		models = {},
+		reserved = reservedCells(plot, base),
+		lines = {},
+		lineRoom = {},
+		seats = {},
+	}
+	Build.refresh(player)
+end
+
+-- PUBLIC API -------------------------------------------------------------------
+
+-- Redraws a player's cinema from their save (on join, and after /resetdata).
+-- Cleans the save first: saves come from outside the code. An empty layout
+-- gets the starter cinema; a missing counter or screen comes back.
+function Build.refresh(player: Player)
+	local state = states[player]
+	if state == nil then
+		return
+	end
+	clearModels(state)
+	local profile = PlayerData.get(player)
+	if profile == nil then
+		recompute(state, {}) -- drawn once the save loads
+		changed(player)
+		return
+	end
+	local owned = Land.ownedTiles(player)
+	local stored: any = profile.layout
+	local layout, nextId =
+		BuildGrid.sanitize(params, catalog, stored, owned, state.reserved, settings.maxItems)
+	if #layout == 0 then
+		-- A new player (or a reset): the starter cinema (D-017, D-022).
+		local starter = BuildGrid.fromStarter(BuildCatalog.starter, nextId)
+		layout, nextId =
+			BuildGrid.sanitize(params, catalog, starter, owned, state.reserved, settings.maxItems)
+	end
+	-- Never hand out an id again, even one of a sold item.
+	local storedNext: any = profile.nextPlacedId
+	if
+		type(storedNext) == "number"
+		and storedNext % 1 == 0
+		and storedNext > nextId
+		and storedNext < MAX_PLACED_ID
+	then
+		nextId = storedNext
+	end
+	layout, nextId = BuildGrid.ensureRequired(
+		params,
+		catalog,
+		layout,
+		REQUIRED_IDS,
+		BuildCatalog.starter,
+		owned,
+		state.reserved,
+		nextId
+	)
+	profile.layout = layout
+	profile.nextPlacedId = nextId
+	for _, placement in layout do
+		addModel(state, placement)
+	end
+	recompute(state, layout)
+	changed(player)
+end
+
+-- Where guests stand in a counter's line, in the world (spot 1 at the
+-- counter), for `tag` "TicketCounter" or "SnackCounter". READ ONLY.
+function Build.lineSpots(player: Player, tag: string): { Vector3 }
+	local state = states[player]
+	return if state then state.lines[tag] or NO_SPOTS else NO_SPOTS
+end
+
+-- How many guests a counter's line holds before it runs into something you
+-- built, a wall of your land or a kept-clear spot. 0 = no such counter.
+function Build.lineRoom(player: Player, tag: string): number
+	local state = states[player]
+	return if state then state.lineRoom[tag] or 0 else 0
+end
+
+-- Every seat in the player's cinema, in the world: on the cushion, facing
+-- the way a guest sits. READ ONLY; a new list after every change.
+function Build.seats(player: Player): { CFrame }
+	local state = states[player]
+	return if state then state.seats else NO_SEATS
+end
+
+-- Seats that bring guests (D-021): every seat, up to what the screens show
+-- a film to (24 a screen).
+function Build.guestSeats(player: Player): number
+	local profile = PlayerData.get(player)
+	if profile == nil or states[player] == nil then
+		return 0
+	end
+	return BuildGrid.guestSeats(catalog, profile.layout)
+end
+
+-- Runs `callback(player)` after the player's cinema changes (built, moved,
+-- sold, redrawn, or new land that makes a line longer).
+function Build.onChanged(callback: (Player) -> ())
+	table.insert(changedCallbacks, callback)
+end
+
+function Build.init()
+	if not PhysicsService:IsCollisionGroupRegistered(Build.COLLISION_GROUP) then
+		PhysicsService:RegisterCollisionGroup(Build.COLLISION_GROUP)
+	end
+end
+
+function Build.start()
+	for _, plot in CollectionService:GetTagged("Plot") do
+		removeLeftovers(plot)
+		warnOldCounters(plot)
+	end
+	Plots.onAssigned(onAssigned)
+	Plots.onReleased(function(player)
+		clear(player)
+	end)
+	PlayerData.onLoaded(function(player)
+		Build.refresh(player)
+	end)
+	Land.onChanged(function(player)
+		local state = states[player]
+		local profile = PlayerData.get(player)
+		if state and profile then
+			recompute(state, profile.layout)
+			changed(player)
+		end
+	end)
+	Remotes.get("RequestPlace").OnServerEvent:Connect(onRequestPlace)
+	Remotes.get("RequestMove").OnServerEvent:Connect(onRequestMove)
+	Remotes.get("RequestSell").OnServerEvent:Connect(onRequestSell)
+	Players.PlayerRemoving:Connect(function(player)
+		limiter:forget(player)
+	end)
+end
+
+return Build

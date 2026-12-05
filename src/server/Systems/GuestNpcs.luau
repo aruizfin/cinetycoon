@@ -9,7 +9,11 @@
 -- or the per-plot cap is reached, the game still works: you see fewer people.
 --
 -- Lifecycle: entrance -> ticket line -> snack line -> seat (watch the film)
--- -> exit. Positions come from the plot's markers (docs/04-BUILDING-A-PLOT.md).
+-- -> exit. The entrance and exit are plot markers (docs/04-BUILDING-A-PLOT.md);
+-- the lines and seats are wherever the player built them (Build). When the
+-- player moves or sells a seat, its guest finds another one or goes home.
+-- Until guests can find a path around things [MVP, next PR], they walk
+-- through placed items (the "Layout" collision group).
 --
 -- Service feel (D-018): a served guest waves (a Legendary cheers) and carries
 -- a popcorn bucket to their seat; a guest who gives up looks grumpy.
@@ -28,11 +32,16 @@ local Slots = require(Logic:WaitForChild("Slots"))
 local Systems = script.Parent
 local Plots = require(Systems:WaitForChild("Plots"))
 local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
+local Build = require(Systems:WaitForChild("Build"))
 
 local FOLDER_NAME = "Guests" -- reserved: the code owns this folder inside each plot
 local GUEST_GROUP = "Guests"
 local PLAYER_GROUP = "Players"
-local SIT_HEIGHT = 1.6 -- studs from the seat marker to a seated guest's root; tweak if guests float or sink
+local LAYOUT_GROUP = Build.COLLISION_GROUP
+local TICKET_TAG = "TicketCounter"
+local SNACK_TAG = "SnackCounter"
+local SIT_HEIGHT = 1.6 -- studs from the top of a seat cushion to a seated guest's root; tweak if guests float or sink
+local SAME_SEAT_STUDS = 0.5 -- a seat this close to where it was is the same seat
 local MOVE_TIMEOUT = 8 -- seconds per MoveTo attempt
 local MOVE_ATTEMPTS = 3
 local LEAVE_TIMEOUT = 20
@@ -67,7 +76,8 @@ type Npc = {
 	root: BasePart,
 	phase: Phase,
 	target: Vector3?,
-	seatIndex: number?,
+	seatIndex: number?, -- index in Build.seats when the seats last changed
+	seat: CFrame?, -- the seat this guest is walking to or sitting on
 	token: number, -- bumped on every new order, so stale walks stop
 	animator: Animator,
 	idleTrack: AnimationTrack?,
@@ -82,7 +92,7 @@ type PlotNpcs = {
 	folder: Folder,
 	npcs: { [number]: Npc }, -- by guest id
 	spawning: { [number]: boolean },
-	seats: { [number]: Npc }, -- seat index -> guest sitting there
+	seats: { [number]: Npc }, -- seat index (in Build.seats) -> guest going to or sitting on it
 }
 
 local GuestNpcs = {}
@@ -298,15 +308,21 @@ local function walkTo(npc: Npc, position: Vector3, onArrive: (() -> ())?)
 	end)
 end
 
+local function freeSeat(entry: PlotNpcs, npc: Npc)
+	if npc.seatIndex and entry.seats[npc.seatIndex] == npc then
+		entry.seats[npc.seatIndex] = nil
+	end
+	npc.seatIndex = nil
+	npc.seat = nil
+end
+
 local function destroyNpc(entry: PlotNpcs, npc: Npc)
 	if entry.npcs[npc.guestId] ~= npc then
 		return
 	end
 	npc.token += 1
 	entry.npcs[npc.guestId] = nil
-	if npc.seatIndex and entry.seats[npc.seatIndex] == npc then
-		entry.seats[npc.seatIndex] = nil
-	end
+	freeSeat(entry, npc)
 	npc.model:Destroy()
 	-- A slot opened up under the cap: draw anyone still waiting unseen.
 	task.defer(refresh, entry.owner)
@@ -314,10 +330,7 @@ end
 
 local function leave(entry: PlotNpcs, npc: Npc)
 	npc.phase = "Leaving"
-	if npc.seatIndex and entry.seats[npc.seatIndex] == npc then
-		entry.seats[npc.seatIndex] = nil
-	end
-	npc.seatIndex = nil
+	freeSeat(entry, npc)
 	local exit = Plots.marker(entry.plot, "GuestExit")
 	if exit == nil then
 		destroyNpc(entry, npc)
@@ -330,33 +343,36 @@ local function leave(entry: PlotNpcs, npc: Npc)
 	task.delay(LEAVE_TIMEOUT, destroyNpc, entry, npc)
 end
 
-local function sit(npc: Npc, seatMarker: BasePart)
+local function sit(npc: Npc, seat: CFrame)
 	npc.token += 1
 	npc.root.Anchored = true
 	local scale = npc.model:GetScale()
-	npc.model:PivotTo(seatMarker.CFrame * CFrame.new(0, SIT_HEIGHT * scale, 0))
+	npc.model:PivotTo(seat * CFrame.new(0, SIT_HEIGHT * scale, 0))
 	play(npc, "sit")
 end
 
 local function goWatch(entry: PlotNpcs, npc: Npc)
 	npc.phase = "Seat"
-	local seats = Plots.markerSeries(entry.plot, "Seat")
+	freeSeat(entry, npc)
+	local seats = Build.seats(entry.owner)
 	local index = Slots.firstFree(entry.seats, #seats)
 	local y = floorY(entry)
 	if index == nil or y == nil then
 		leave(entry, npc) -- full house: they go home
 		return
 	end
+	local seat = seats[index]
 	entry.seats[index] = npc
 	npc.seatIndex = index
-	local seatMarker = seats[index]
-	-- Walk up behind the seat, then sit down facing the screen.
-	local approach = seatMarker.Position - seatMarker.CFrame.LookVector * 2.5
+	npc.seat = seat
+	-- Walk up behind the seat, then sit down facing the way it faces (the screen).
+	local approach = seat.Position - seat.LookVector * 2.5
+	play(npc, "walk") -- a guest whose seat was moved stands up first
 	walkTo(npc, Vector3.new(approach.X, y, approach.Z), function()
-		if npc.phase ~= "Seat" then
+		if npc.phase ~= "Seat" or npc.seat ~= seat then
 			return
 		end
-		sit(npc, seatMarker)
+		sit(npc, seat)
 		local myToken = npc.token
 		task.delay(Config.FILM_SECONDS, function()
 			if npc.token == myToken and npc.phase == "Seat" then
@@ -366,21 +382,60 @@ local function goWatch(entry: PlotNpcs, npc: Npc)
 	end)
 end
 
--- Spot `index` in a line of markers; past the last marker the line continues
--- in the same direction.
-local function linePosition(markers: { BasePart }, index: number): Vector3?
-	local count = #markers
+-- Spot `index` in a line; past the last spot the line continues in the
+-- same direction.
+local function linePosition(spots: { Vector3 }, index: number): Vector3?
+	local count = #spots
 	if count == 0 then
 		return nil
 	end
 	if index <= count then
-		return markers[index].Position
+		return spots[index]
 	end
-	local last = markers[count].Position
+	local last = spots[count]
 	if count == 1 then
 		return last
 	end
-	return last + (last - markers[count - 1].Position) * (index - count)
+	return last + (last - spots[count - 1]) * (index - count)
+end
+
+-- The player built, moved or sold something. Guests keep their seat if it
+-- is still there, facing the same way; the others find another free seat,
+-- or go home when the house is full.
+local function resyncSeats(entry: PlotNpcs)
+	local seats = Build.seats(entry.owner)
+	local old = entry.seats
+	entry.seats = {}
+	local lost: { Npc } = {}
+	for _, npc in old do
+		local seat = npc.seat
+		local match: number? = nil
+		if seat then
+			for index, candidate in seats do
+				if
+					entry.seats[index] == nil
+					and (candidate.Position - seat.Position).Magnitude < SAME_SEAT_STUDS
+					and candidate.LookVector:Dot(seat.LookVector) > 0.9 -- not turned
+				then
+					match = index
+					break
+				end
+			end
+		end
+		if match then
+			entry.seats[match] = npc
+			npc.seatIndex = match
+		else
+			npc.seatIndex = nil
+			npc.seat = nil
+			table.insert(lost, npc)
+		end
+	end
+	for _, npc in lost do
+		if npc.phase == "Seat" then
+			goWatch(entry, npc)
+		end
+	end
 end
 
 local function npcCount(entry: PlotNpcs): number
@@ -464,6 +519,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 			phase = "Line",
 			target = nil,
 			seatIndex = nil,
+			seat = nil,
 			token = 0,
 			animator = animator :: Animator,
 			idleTrack = loadTrack(
@@ -522,8 +578,8 @@ refresh = function(owner: Player)
 	if entry == nil or state == nil then
 		return
 	end
-	local ticketLine = Plots.markerSeries(entry.plot, "TicketLine")
-	local snackLine = Plots.markerSeries(entry.plot, "SnackLine")
+	local ticketLine = Build.lineSpots(owner, TICKET_TAG)
+	local snackLine = Build.lineSpots(owner, SNACK_TAG)
 	local present: { [number]: boolean } = {}
 
 	for index, guest in state.waiting do
@@ -695,7 +751,7 @@ local function onAssigned(owner: Player, plot: Model)
 end
 
 local function registerCollisionGroups()
-	for _, name in { GUEST_GROUP, PLAYER_GROUP } do
+	for _, name in { GUEST_GROUP, PLAYER_GROUP, LAYOUT_GROUP } do
 		if not PhysicsService:IsCollisionGroupRegistered(name) then
 			PhysicsService:RegisterCollisionGroup(name)
 		end
@@ -703,6 +759,8 @@ local function registerCollisionGroups()
 	-- Guests walk through each other and through players, so nobody gets stuck.
 	PhysicsService:CollisionGroupSetCollidable(GUEST_GROUP, GUEST_GROUP, false)
 	PhysicsService:CollisionGroupSetCollidable(GUEST_GROUP, PLAYER_GROUP, false)
+	-- And through what players build, until they can find a path around it.
+	PhysicsService:CollisionGroupSetCollidable(GUEST_GROUP, LAYOUT_GROUP, false)
 end
 
 local function watchCharacterGroups(player: Player)
@@ -739,6 +797,13 @@ function GuestNpcs.start()
 	BoxOffice.onChanged(refresh)
 	BoxOffice.onSale(onSale)
 	BoxOffice.onGaveUp(onGaveUp)
+	Build.onChanged(function(owner)
+		local entry = byOwner[owner]
+		if entry then
+			resyncSeats(entry)
+			refresh(owner) -- lines follow their counters
+		end
+	end)
 end
 
 return GuestNpcs

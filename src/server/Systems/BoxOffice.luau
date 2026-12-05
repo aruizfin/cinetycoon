@@ -4,9 +4,14 @@
 --   the guest orders a snack -> player serves popcorn (or the guest gives up)
 --   -> cash, multiplied by the guest's rarity (Decision D-010).
 --
--- Counters are parts tagged "TicketCounter" / "SnackCounter" inside a plot.
--- ProximityPrompt.Triggered fires on the SERVER, so no RemoteEvent is needed;
--- we still check the plot owner, distance and cooldown.
+-- Counters are parts tagged "TicketCounter" / "SnackCounter" inside a plot
+-- (the counters players place in build mode). ProximityPrompt.Triggered
+-- fires on the SERVER, so no RemoteEvent is needed; we still check the plot
+-- owner, distance and cooldown.
+--
+-- How many guests come is set by the cinema the player built (D-021): each
+-- seat brings one guest per show cycle, and the ticket line holds only as
+-- many guests as the lobby in front of the ticket booth has room for.
 --
 -- The NPCs you see are drawn by GuestNpcs from the state kept here.
 -- After every confirmed sale we tell all clients ("ServiceFx" remote) so they
@@ -31,6 +36,7 @@ local Cash = require(Systems:WaitForChild("Cash"))
 local Upgrades = require(Systems:WaitForChild("Upgrades"))
 local Plots = require(Systems:WaitForChild("Plots"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
+local Build = require(Systems:WaitForChild("Build"))
 
 local TICKET_TAG = "TicketCounter"
 local SNACK_TAG = "SnackCounter"
@@ -88,8 +94,15 @@ local function announceArrivals(player: Player, guests: { Guest })
 	end
 end
 
+-- Seconds between guests: every seat brings one guest per show cycle, and a
+-- cinema with almost no seats still gets a few walk-ins (never stuck at zero).
+local function arrivalSeconds(player: Player): number
+	return Config.SHOW_CYCLE_SECONDS / math.max(Build.guestSeats(player), Config.MIN_GUEST_SEATS)
+end
+
+-- The ticket line is as long as the lobby you leave free (D-027), up to a cap.
 local function maxWaiting(player: Player): number
-	return Config.GUEST_QUEUE_BASE_MAX + Config.GUEST_QUEUE_MAX_PER_LEVEL * Upgrades.level(player, "Lobby")
+	return math.min(Config.GUEST_QUEUE_MAX, Build.lineRoom(player, TICKET_TAG))
 end
 
 local function isNear(player: Player, part: BasePart): boolean
@@ -293,7 +306,7 @@ function BoxOffice.start()
 				continue -- no plot, no guests
 			end
 			local result = GuestQueue.tick(state, step, {
-				arrivalSeconds = Config.GUEST_ARRIVAL_SECONDS,
+				arrivalSeconds = arrivalSeconds(player),
 				maxWaiting = maxWaiting(player),
 				snackPatience = Config.SNACK_PATIENCE_SECONDS,
 				rollRarity = rollRarity,

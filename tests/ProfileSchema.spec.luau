@@ -48,7 +48,7 @@ return function(t: TestKit.Kit)
 			expect(ok).toBe(true)
 			expect(result).toEqual({ version = 3, cash = 20, settings = { music = true } })
 		end)
-		it("v1 -> v2 gives old players an empty list of purchased land", function()
+		it("v1 -> v3 gives old players no purchased land and an empty layout", function()
 			local v1 = {
 				version = 1,
 				cash = 250,
@@ -58,12 +58,63 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(v1)
 			expect(ok).toBe(true)
 			expect(result).toEqual({
-				version = 2,
+				version = 3,
 				cash = 250,
 				upgrades = { TicketBooth = 2 },
 				land = {},
+				layout = {},
+				nextPlacedId = 1,
 				stats = { ticketsSold = 10, snacksSold = 4 },
 			})
+		end)
+		it("v2 -> v3 keeps bought land and adds an empty layout", function()
+			local v2 = {
+				version = 2,
+				cash = 346,
+				upgrades = {},
+				land = { "1,1", "4,2" },
+				stats = { ticketsSold = 1, snacksSold = 0 },
+			}
+			local ok, result = ProfileSchema.migrate(v2)
+			expect(ok).toBe(true)
+			expect(result).toEqual({
+				version = 3,
+				cash = 346,
+				upgrades = {},
+				land = { "1,1", "4,2" },
+				layout = {},
+				nextPlacedId = 1,
+				stats = { ticketsSold = 1, snacksSold = 0 },
+			})
+		end)
+		it("v2 -> v3 refunds the Bigger Lobby at what each level cost and removes it", function()
+			local v2 = {
+				version = 2,
+				cash = 100,
+				upgrades = { TicketBooth = 3, Lobby = 3 },
+				land = {},
+				stats = { ticketsSold = 0, snacksSold = 0 },
+			}
+			local ok, result = ProfileSchema.migrate(v2)
+			expect(ok).toBe(true)
+			local profile = result :: ProfileSchema.Profile
+			expect(profile.cash).toBe(100 + 120 + 216 + 389)
+			expect(profile.upgrades).toEqual({ TicketBooth = 3 })
+		end)
+		it("v2 -> v3 refunds a maxed lobby (5 levels, $2,685) and caps junk levels at the max", function()
+			local _, maxed =
+				ProfileSchema.migrate({ version = 2, cash = 0, upgrades = { Lobby = 5 }, land = {} })
+			expect((maxed :: ProfileSchema.Profile).cash).toBe(120 + 216 + 389 + 700 + 1260)
+			local _, junk =
+				ProfileSchema.migrate({ version = 2, cash = 0, upgrades = { Lobby = 99 }, land = {} })
+			expect((junk :: ProfileSchema.Profile).cash).toBe(2685)
+		end)
+		it("v2 -> v3 drops a broken lobby level without paying anything", function()
+			local _, result =
+				ProfileSchema.migrate({ version = 2, cash = 7, upgrades = { Lobby = "lots" }, land = {} })
+			local profile = result :: ProfileSchema.Profile
+			expect(profile.cash).toBe(7)
+			expect(profile.upgrades).toEqual({})
 		end)
 		it("fails loudly when a migration step is missing", function()
 			local ok = ProfileSchema.migrateWith({ version = 1 }, {}, 2)
