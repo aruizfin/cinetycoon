@@ -20,10 +20,10 @@ local Kit = require(script.Parent:WaitForChild("Kit"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local DRAWER_HEIGHT = 0.3 -- share of the screen's height, open (section 5.3)
-local MIN_HEIGHT = 136 -- px: on a phone's 360 px, room for 44 px tabs and readable cards
+local MIN_HEIGHT = 144 -- px: on a phone's 340 px of game, room for 44 px tabs and readable cards
 local MAX_HEIGHT = 240 -- px: a big monitor does not get huge cards
 local TABS_SHARE = 0.3 -- of the drawer's height: the tab strip...
-local TABS_MAX = 60 -- ...at least Theme.MIN_TAP and at most this, in px
+local TABS_MAX = 60 -- ...at most this, in px, and at least 44 px buttons plus INSET above and below
 local CARD_WIDTH = 0.9 -- a card's width, per pixel of its height
 local INSET = 6 -- px inside the drawer
 local DIM = 0.5 -- transparency of a card you can't place now (land, limit)
@@ -238,7 +238,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 	-- never waits for a layout pass).
 	local function heights(): (number, number)
 		local height = math.clamp(gui.AbsoluteSize.Y * DRAWER_HEIGHT, MIN_HEIGHT, MAX_HEIGHT)
-		local strip = math.floor(math.clamp(height * TABS_SHARE, Theme.MIN_TAP, TABS_MAX))
+		local strip = math.floor(math.clamp(height * TABS_SHARE, Theme.MIN_TAP + 2 * INSET, TABS_MAX))
 		return height, strip
 	end
 
@@ -300,6 +300,10 @@ function CatalogDrawer.mount(options: Options): Drawer
 		view.price.Text = if price == nil then "" elseif price == 0 then "FREE" else Format.price(price)
 		view.price.TextColor3 = if kind == "expensive" then Theme.Colors.stop else Theme.Colors.text
 		local badge = card.badge
+		-- With a ribbon, the picture moves down under it, a little smaller, so
+		-- the ribbon never hides its top (catalog test note 2).
+		view.picture.Position = if badge then UDim2.fromScale(0.5, 0.25) else UDim2.fromScale(0.5, 0.06)
+		view.picture.Size = if badge then UDim2.fromScale(0.8, 0.28) else UDim2.fromScale(0.8, 0.46)
 		view.badge.Visible = badge ~= nil
 		view.badge.Text = if badge == nil
 			then ""

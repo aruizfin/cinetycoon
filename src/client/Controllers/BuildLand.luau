@@ -39,7 +39,7 @@ export type State = {
 }
 
 local LINE_STUDS = 0.08 -- grid line width
-local LINE_LIFT = 0.03 -- over the floor, under carpets
+local LINE_LIFT = 0.05 -- over the floor (no flicker from far away), still under carpets (0.1)
 local LINE_TRANSPARENCY = 0.75
 local DASHES = 4 -- per edge of a tile for sale
 local DASH_SHARE = 0.6 -- of each quarter of the edge
@@ -206,6 +206,10 @@ end
 
 -- Shows `state`, redrawing only when it changed since the last call.
 function BuildLand.update(state: State)
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return -- not yet: never wait inside a frame
+	end
 	local key = keyOf(state)
 	local floorFolder, tagFolder = floor, tags
 	if key == drawnKey and floorFolder and tagFolder and floorFolder.Parent and tagFolder.Parent then
@@ -233,7 +237,7 @@ function BuildLand.update(state: State)
 		lay(wash, base, x0, z0, x0 + params.tileSize, z0 + params.tileSize, LINE_LIFT)
 	end
 	newFloor.Parent = Workspace
-	newTags.Parent = player:WaitForChild("PlayerGui")
+	newTags.Parent = playerGui
 	floor = newFloor
 	tags = newTags
 	drawnKey = key

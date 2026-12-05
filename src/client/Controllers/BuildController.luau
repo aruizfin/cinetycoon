@@ -161,6 +161,7 @@ local nextRequestId = 0
 local sellAsking = false -- SELL's question is open: the bar shows KEEP and SELL +$X (5.5)
 local currentTab = BuildCatalog.categories[1]
 local statusToken = 0
+local statusHeld = false -- the status line stays until the next one (a question, a hint)
 local touches: { [InputObject]: { position: Vector3, at: number } } = {}
 -- Placing with a mouse: where it was when placing began; the ghost follows
 -- it once it moves (so it does not jump to the card you clicked).
@@ -189,6 +190,7 @@ local bar: ActionBar.Bar -- the buttons above the catalog, right (Ui/ActionBar)
 local topBar: Frame -- turn buttons and DONE, top right
 
 -- Defined further down.
+local hintFor: () -> string? -- what to do now, while placing or moving
 local setMode: (newMode: Mode) -> ()
 local refreshActions: () -> ()
 local refreshCatalog: () -> ()
@@ -392,12 +394,20 @@ local function status(text: string, color: Color3?, hold: boolean?)
 	statusLabel.Text = text
 	statusLabel.TextColor3 = color or COLORS.text
 	statusLabel.Visible = text ~= ""
+	statusHeld = hold == true
 	if hold then
 		return
 	end
 	task.delay(STATUS_SECONDS, function()
 		if statusToken == token then
-			statusLabel.Visible = false
+			-- While placing or moving, what to do comes back (catalog test
+			-- note 4: a slow reader lost it).
+			local hint = hintFor()
+			if hint then
+				status(hint, nil, true)
+			else
+				statusLabel.Visible = false
+			end
 		end
 	end)
 end
@@ -976,6 +986,10 @@ local function placeHint(): string
 	return "Point where it goes and click. R turns it."
 end
 
+hintFor = function(): string?
+	return if mode == "Place" or mode == "Move" then placeHint() else nil
+end
+
 local function pick(itemId: string)
 	pickedId = itemId
 	rotation = lastRotation[itemId] or defaultRotation(itemId)
@@ -983,8 +997,7 @@ local function pick(itemId: string)
 	selectItem(nil)
 	aimAtMiddle()
 	mouseAnchor = UserInputService:GetMouseLocation()
-	setMode("Place")
-	status(placeHint())
+	setMode("Place") -- shows what to do (placeHint)
 end
 
 local function rotate()
@@ -1182,8 +1195,7 @@ local function startMove()
 		aimX, aimZ = x + width // 2, z + depth // 2
 		hasAim = true
 		mouseAnchor = UserInputService:GetMouseLocation()
-		setMode("Move")
-		status(placeHint())
+		setMode("Move") -- shows what to do (placeHint)
 	end
 end
 
@@ -1427,6 +1439,7 @@ local function lift(model: Model?)
 end
 
 setMode = function(newMode: Mode)
+	local previous = mode
 	local wasBuilding = mode ~= "Off"
 	mode = newMode
 	local building = newMode ~= "Off"
@@ -1438,6 +1451,10 @@ setMode = function(newMode: Mode)
 		BuildCamera.leave()
 	end
 	if building ~= wasBuilding then
+		-- Toasts go under the top bar while building, so none covers < > DONE.
+		ToastController.setTopOffset(
+			if building then Theme.tapSize(gui.AbsoluteSize.Y) + Theme.PADDING else 0
+		)
 		for _, listener in changedListeners do
 			task.spawn(listener, building)
 		end
@@ -1469,6 +1486,14 @@ setMode = function(newMode: Mode)
 	drawGuides()
 	drawLand()
 	updateWarning()
+	if newMode ~= previous then
+		local hint = hintFor()
+		if hint then
+			status(hint, nil, true) -- stays while you place or move
+		elseif statusHeld then
+			status("") -- a held line belongs to the mode you left
+		end
+	end
 end
 
 -- Flies the build camera over the land you own (BuildView.frame).

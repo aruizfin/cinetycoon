@@ -64,6 +64,7 @@ type Sticky = {
 local stack: Frame? = nil
 local toasts: { Toast } = {} -- oldest first
 local stickies: { [string]: Sticky } = {}
+local topOffset = 0 -- px the toasts sit lower (build mode: under its top bar)
 local nextOrder = 0
 local textSize = 16
 
@@ -105,7 +106,7 @@ local function ensureStack(): Frame
 	list.Name = "Stack"
 	list.BackgroundTransparency = 1
 	list.AnchorPoint = Vector2.new(0.5, 0)
-	list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING)
+	list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING + topOffset)
 	list.Size = UDim2.fromScale(0.56, 0.5)
 	list.Parent = gui
 	local layout = Instance.new("UIListLayout")
@@ -221,6 +222,17 @@ function ToastController.show(text: string, kind: string?)
 	}
 	table.insert(toasts, toast)
 	schedule(toast)
+end
+
+-- Moves the toasts `pixels` lower, or back up with 0. Build mode puts them
+-- under its top bar, so a toast never covers the turn buttons or DONE (the
+-- catalog test found one over the < button).
+function ToastController.setTopOffset(pixels: number)
+	topOffset = pixels
+	local list = stack
+	if list then
+		list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING + topOffset)
+	end
 end
 
 -- STICKY TOASTS (section 5.7) ---------------------------------------------------------
