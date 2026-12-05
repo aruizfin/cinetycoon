@@ -1,8 +1,8 @@
 # Showtimes and cleaning
 
-**Status: PROPOSED (D-028), waiting for Andres.** A plan only: no code until
-the team says yes. Plans get no score on the scoreboard (D-026); the expected
-score is in section 7.
+**Status: DECIDED (D-028), 2026-12-05: Andres picked option A (section 4).**
+The code comes in its own PR (branch `feature/showtimes`). Plans get no score
+on the scoreboard (D-026); the expected score is in section 7.
 
 This fills in two Game Vision rows that still say "Not started":
 **Showtimes** and **Cleaning trash between showings** (step 7 of the plan in
@@ -41,7 +41,7 @@ with the economy plan.
    a waiting guest first, like the servers clearing dishes in Restaurant
    Tycoon 3.
 
-## 2. The rules (D-028, PROPOSED)
+## 2. The rules (D-028, DECIDED)
 
 | # | Rule | Why |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ D-021 (DECIDED) guests arrive steadily, one per seat per 75 s, and the
 simulation says waves would cost up to 11% in the first half hour and make
 about half the guests late. This plan keeps arrivals steady and gets the rush
 from the other end, the audience leaving together. This PR changes that line
-(marked PROPOSED, D-028) to:
+(DECIDED, D-028) to:
 
 > Showtimes give natural rush hours: when a film ends, its whole audience
 > walks out together and leaves trash on every seat, and the guests waiting
@@ -240,7 +240,7 @@ First film titles (fictional, D-002; check them against real films before
 launch): The Popcorn Heist, Night of the Sticky Floor, The Last Usher, Ciak
 Ciak in Space, Love in Row F, Revenge of the Nachos.
 
-DECISION (D-028, PROPOSED): Each screen runs 75 s shows (35 s doors open, then
+DECISION (D-028, DECIDED 2026-12-05, option A): Each screen runs 75 s shows (35 s doors open, then
 a 40 s film), spread over the cycle in placement order. A ticket is a seat at
 the next show (SOLD OUT only when every seat has a ticket holder); guests sit
 only on clean seats, and when the film ends the whole audience leaves together

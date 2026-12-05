@@ -106,7 +106,7 @@ through it depends on the hours above. "Code tasks" are Claude's PRs.
 | 4 | **Land you can expand** (D-016) | Land tiles, buy the next tile with cash, save format v2 + migration | Greybox the 6 plots of land and the street | Land prices for the first hour |
 | 5 | **Build mode** (D-016, D-017) | Place, move, rotate, sell on a grid; server checks; layout saved; starter cinema | First 8 items: counters, screen, seat, wall, door, floor | Item catalog and prices |
 | 6 | **Guests use your layout** | Pathfinding through walls and doors, lines from your counters, seats from your seats, "can't reach" warnings | The other decor items | Try weird layouts on purpose |
-| 7 | **Showtimes + cleaning** ([plan](07-SHOWTIMES.md), D-028 PROPOSED) | Show timer per screen, trash after shows, clean action | Legendary blockout, shared skeleton | Show length, prices, rarity odds |
+| 7 | **Showtimes + cleaning** ([plan](07-SHOWTIMES.md), D-028 DECIDED) | Show timer per screen, trash after shows, clean action | Legendary blockout, shared skeleton | Show length, prices, rarity odds |
 | 8 | **Staff** | Cashier, snack worker, cleaner | Staff uniforms (avatar outfits) | Staff costs and speeds |
 | 9 | **Real UI, progression, gamepasses** | Upgrade shop, cinema level, onboarding (first sale in 30 s), 2 gamepasses | HUD, shop and build mode art; Legendary rigged and imported | Onboarding script |
 | 10 | **Polish, closed playtest, MVP done** | Phone performance, analytics, fix all S1 and S2 bugs | Lighting, VFX, sounds; fix art bugs | Playtest with 10 to 20 friends; go / no-go for [Release] |
