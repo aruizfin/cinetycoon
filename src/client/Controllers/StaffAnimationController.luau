@@ -10,6 +10,11 @@
 -- the worker, the legs stop when the body stops. The "point" on each sale
 -- still comes from the server.
 --
+-- Starting is judged every frame and fades in fast, so the legs move with
+-- the body: measured only every 0.05 s with a 0.15 s fade, the body slid
+-- 0.7 studs on average before the walk showed (HUD Studio test, staff
+-- re-check). Stopping keeps the 0.05 s measure, so a walk never flickers.
+--
 -- COSMETIC ONLY: animations played on this client are seen by this client.
 
 local CollectionService = game:GetService("CollectionService")
@@ -21,16 +26,19 @@ local IDLE_ANIMATION = "rbxassetid://507766666" -- Roblox's default R15 idle
 local WALK_ANIMATION = "rbxassetid://507777826" -- Roblox's default R15 walk
 local SAMPLE_SECONDS = 0.05 -- how often the speed is measured: a stop shows within about this
 local WALKING_SPEED = 1 -- studs a second: faster than this is a walk
+local START_SPEED = 3 -- studs a second within ONE frame: a walk starts (well above a standing worker's jitter)
 local TELEPORT_SPEED = 60 -- studs a second: faster than this is a jump into place, not a walk
-local FADE_SECONDS = 0.15
+local START_FADE_SECONDS = 0.05 -- legs start almost at once
+local FADE_SECONDS = 0.15 -- stopping, back to idle
 local WAIT_SECONDS = 10 -- for a streamed-in worker's parts
 
 type Worker = {
 	root: BasePart,
 	idle: AnimationTrack?,
 	walk: AnimationTrack?,
-	last: Vector3,
-	elapsed: number,
+	last: Vector3, -- where it was at the last measure
+	elapsed: number, -- seconds since the last measure
+	previous: Vector3, -- where it was last frame
 	walking: boolean?, -- nil until the first measure
 }
 
@@ -61,14 +69,14 @@ local function setWalking(worker: Worker, walking: boolean)
 	local walk, idle = worker.walk, worker.idle
 	if walk then
 		if walking then
-			walk:Play(FADE_SECONDS)
+			walk:Play(START_FADE_SECONDS)
 		else
 			walk:Stop(FADE_SECONDS)
 		end
 	end
 	if idle then
 		if walking then
-			idle:Stop(FADE_SECONDS)
+			idle:Stop(START_FADE_SECONDS)
 		else
 			idle:Play(FADE_SECONDS)
 		end
@@ -100,6 +108,7 @@ local function add(instance: Instance)
 			walk = loadTrack(animator, WALK_ANIMATION, Enum.AnimationPriority.Movement),
 			last = root.Position,
 			elapsed = 0,
+			previous = root.Position,
 			walking = nil,
 		}
 		workers[model] = worker
@@ -133,9 +142,21 @@ local function step(dt: number)
 			remove(model)
 			continue
 		end
+		local position = worker.root.Position
+		if worker.walking ~= true and dt > 0 then
+			-- Starting: judged every frame, so the legs move with the body.
+			local frameSpeed = ((position - worker.previous) * Vector3.new(1, 0, 1)).Magnitude / dt
+			if frameSpeed > START_SPEED and frameSpeed < TELEPORT_SPEED then
+				worker.previous = position
+				worker.last = position
+				worker.elapsed = 0
+				setWalking(worker, true)
+				continue
+			end
+		end
+		worker.previous = position
 		worker.elapsed += dt
 		if worker.elapsed >= SAMPLE_SECONDS then
-			local position = worker.root.Position
 			local moved = ((position - worker.last) * Vector3.new(1, 0, 1)).Magnitude
 			local speed = moved / worker.elapsed
 			worker.last = position

@@ -269,9 +269,16 @@ end
 -- waiting by, else one a guest holds a ticket for, else any. Among seats
 -- alike, the one with the smallest `distance` (how far the cleaner is from
 -- it), so the cleaner works along a row instead of across the room; without
--- `distance`, or on a tie, the first in layout order. Nil when no seat has
+-- `distance`, or on a tie, the first in layout order. `seen(guest)` says
+-- whether a guest is drawn: a waiting guest nobody can see (the cap on
+-- drawn guests) counts as a ticket holder, so the cleaner never rushes past
+-- guests standing there to a seat with nobody by it. Nil when no seat has
 -- trash.
-function Showtimes.nextToClean(state: State, distance: ((seatId: string) -> number)?): string?
+function Showtimes.nextToClean(
+	state: State,
+	distance: ((seatId: string) -> number)?,
+	seen: ((guest: number) -> boolean)?
+): string?
 	local best: string? = nil
 	local bestRank = math.huge
 	local bestDistance = math.huge
@@ -280,7 +287,10 @@ function Showtimes.nextToClean(state: State, distance: ((seatId: string) -> numb
 		if seat.trash then
 			local holder = seat.holder
 			local ticket = if holder then state.tickets[holder] else nil
-			local rank = if ticket and ticket.status == "Waiting" then 1 elseif holder then 2 else 3
+			local waiting = ticket ~= nil
+				and ticket.status == "Waiting"
+				and (seen == nil or seen(ticket.guest))
+			local rank = if waiting then 1 elseif holder then 2 else 3
 			local far = if distance then distance(id) else 0
 			if rank < bestRank or (rank == bestRank and far < bestDistance) then
 				best = id

@@ -6,7 +6,8 @@
 --   * Left rail: Build (opens build mode, and the rail hides until you
 --     leave it: build mode has its own DONE), Upgrades (the panel of counter
 --     upgrades and staff; a red dot when you can afford something) and Shop
---     (greyed out until the gamepasses exist).
+--     (greyed out until the gamepasses exist). While Roblox's chat window is
+--     open, the rail starts below it.
 --
 -- Toasts and the Legendary banner: ToastController. "N waiting" over your
 -- counters: CounterBubbleController. The new-player guide points at rail
@@ -17,6 +18,8 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Logic"):WaitForChild("Format"))
@@ -32,6 +35,9 @@ local Panels = require(Ui:WaitForChild("Panels"))
 local UpgradesPanel = require(Ui:WaitForChild("UpgradesPanel"))
 
 local UPGRADES = "Upgrades"
+local RAIL_BOTTOM = 0.16 -- share of the screen kept free under the rail (the thumbstick)
+local CHAT_GAP = 8 -- px between Roblox's chat window and the rail
+local CHAT_CHECK_SECONDS = 0.5
 
 local player = Players.LocalPlayer
 
@@ -165,6 +171,36 @@ end
 
 -- LEFT RAIL ---------------------------------------------------------------------------
 
+-- Whether Roblox's chat window is open. Taken as open when it can't be read,
+-- which keeps the rail clear of it.
+local function chatOpen(): boolean
+	local ok, active = pcall(function()
+		return StarterGui:GetCore("ChatActive")
+	end)
+	return if ok and type(active) == "boolean" then active else true
+end
+
+-- Roblox's chat window sits at the top left, over the rail's top button in
+-- a short PC window (HUD Studio test, finding 1: clicks on the top of Build
+-- went to the chat). While it is open, the rail starts below it, as far as
+-- the room above the thumbstick allows; closed, the rail sits in the middle.
+local function keepClearOfChat(gui: ScreenGui, layout: UIListLayout, padding: UIPadding)
+	local config = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+	while true do -- the HUD lives as long as the player (ResetOnSpawn off)
+		local top = 0
+		if config and config.Enabled and chatOpen() then
+			local bottom = config.AbsolutePosition.Y + config.AbsoluteSize.Y
+			top = bottom - gui.AbsolutePosition.Y + CHAT_GAP
+		end
+		local room = gui.AbsoluteSize.Y * (1 - RAIL_BOTTOM) - layout.AbsoluteContentSize.Y
+		local wanted = math.floor(math.clamp(top, 0, math.max(room, 0)))
+		if padding.PaddingTop.Offset ~= wanted then
+			padding.PaddingTop = UDim.new(0, wanted)
+		end
+		task.wait(CHAT_CHECK_SECONDS)
+	end
+end
+
 type Rail = {
 	frame: Frame,
 	build: Kit.IconButton,
@@ -189,8 +225,9 @@ local function buildRail(gui: ScreenGui): Rail
 	layout.Parent = rail
 	local padding = Instance.new("UIPadding")
 	padding.PaddingLeft = UDim.new(0, 10)
-	padding.PaddingBottom = UDim.new(0.16, 0) -- lifts the rail above the thumbstick
+	padding.PaddingBottom = UDim.new(RAIL_BOTTOM, 0) -- lifts the rail above the thumbstick
 	padding.Parent = rail
+	task.spawn(keepClearOfChat, gui, layout, padding)
 
 	local buttons: Rail = {
 		frame = rail,
