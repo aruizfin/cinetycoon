@@ -11,8 +11,11 @@
 --                   (Cleaning.clean)
 -- The cashier and the snack worker stand behind their counter in uniform
 -- and point when they make a sale; the cleaner walks around what is built
--- (Build.route). The people are cosmetic: if one fails to load, the work is
--- still done.
+-- (Build.route), to the nearest of the seats it should clean first. The
+-- people are cosmetic: if one fails to load, the work is still done. Their
+-- walk and idle play on each client (StaffAnimationController), from how
+-- fast a worker moves on that screen, so a walk never ends in a glide; the
+-- server plays only the point.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -39,11 +42,8 @@ local CLEANER_REACH = 2 -- flat studs from the spot behind a seat at which the c
 local WALK_SLACK = 3 -- seconds past the time a walk should take; a cleaner still on the way then steps there
 local RETRY_SECONDS = 30 -- after a worker failed to load
 
-local ANIMATION_IDS = {
-	idle = "rbxassetid://507766666",
-	walk = "rbxassetid://507777826",
-	point = "rbxassetid://507770453", -- Roblox's built-in "point" emote: hands over a sale
-}
+local STAFF_TAG = "StaffWorker" -- each client walks and idles these (StaffAnimationController)
+local POINT_ANIMATION = "rbxassetid://507770453" -- Roblox's built-in "point" emote: hands over a sale
 
 -- A staff role: its Config.Upgrades id ("Cashier", "SnackWorker" or "Cleaner").
 type Role = string
@@ -65,8 +65,6 @@ type Worker = {
 	humanoid: Humanoid,
 	root: BasePart,
 	tag: TextLabel, -- "CASHIER Lv 2" over their head
-	idle: AnimationTrack?,
-	walk: AnimationTrack?,
 	point: AnimationTrack?,
 }
 
@@ -115,24 +113,6 @@ local function loadTrack(
 	track.Priority = priority
 	track.Looped = looped
 	return track
-end
-
-local function setWalking(worker: Worker, walking: boolean)
-	local walk, idle = worker.walk, worker.idle
-	if walk and walking ~= walk.IsPlaying then
-		if walking then
-			walk:Play(0.2)
-		else
-			walk:Stop(0.2)
-		end
-	end
-	if idle and walking == idle.IsPlaying then
-		if walking then
-			idle:Stop(0.2)
-		else
-			idle:Play(0.2)
-		end
-	end
 end
 
 -- Waits for MoveToFinished, but never longer than `timeout` seconds.
@@ -244,7 +224,7 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 		end
 		local animate = model:FindFirstChild("Animate")
 		if animate then
-			animate:Destroy() -- does nothing on a server NPC; we animate below
+			animate:Destroy() -- does nothing on a server NPC; each client walks it (STAFF_TAG)
 		end
 		model.Name = role
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -278,12 +258,11 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 			humanoid = humanoid,
 			root = root,
 			tag = nameTag(model, uniform.title),
-			idle = loadTrack(rig, ANIMATION_IDS.idle, Enum.AnimationPriority.Idle, true),
-			walk = loadTrack(rig, ANIMATION_IDS.walk, Enum.AnimationPriority.Movement, true),
-			point = loadTrack(rig, ANIMATION_IDS.point, Enum.AnimationPriority.Action, false),
+			point = loadTrack(rig, POINT_ANIMATION, Enum.AnimationPriority.Action, false),
 		}
 		entry.workers[role] = worker
 		entry.levels[role] = -1 -- the tag shows the level on the next tick
+		CollectionService:AddTag(model, STAFF_TAG) -- before it is parented, so it arrives tagged
 		if role == "Cleaner" then
 			entry.cleanTarget = nil -- pick the seat again next tick, so they walk to it
 			-- The cleaner comes in where guests do and walks from there.
@@ -299,7 +278,6 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 			model.Parent = entry.folder
 			placeAtCounter(entry, role)
 		end
-		setWalking(worker, false)
 	end)
 end
 
@@ -343,7 +321,6 @@ local function walkCleaner(entry: PlotStaff, worker: Worker, target: Vector3)
 		last = point
 	end
 	entry.cleanDeadline = os.clock() + length / speed + WALK_SLACK
-	setWalking(worker, true)
 	task.spawn(function()
 		local from = start
 		for _, point in route do
@@ -354,9 +331,6 @@ local function walkCleaner(entry: PlotStaff, worker: Worker, target: Vector3)
 			waitForMove(worker.humanoid, flatDistance(point, from) / speed + 1)
 			from = point
 		end
-		if entry.cleanToken == token and worker.model.Parent ~= nil then
-			setWalking(worker, false)
-		end
 	end)
 end
 
@@ -365,22 +339,32 @@ end
 local function stopWalking(entry: PlotStaff, worker: Worker)
 	entry.cleanToken += 1
 	worker.humanoid:MoveTo(worker.root.Position)
-	setWalking(worker, false)
 end
 
 -- The seat the cleaner works on: the one they are on the way to while it
--- still has trash, else the one Shows says to clean first (they set off
--- for it). Nil when every seat is clean.
+-- still has trash, else the one Shows says to clean first, the nearest of
+-- those alike (they set off for it). Nil when every seat is clean.
 local function pickSeat(entry: PlotStaff): string?
 	local owner = entry.owner
 	local current = entry.cleanTarget
 	if current ~= nil and Shows.hasTrash(owner, current) then
 		return current
 	end
-	local nextSeat = Shows.nextToClean(owner)
+	local worker = entry.workers.Cleaner
+	local distance: ((seatId: string) -> number)? = nil
+	if worker ~= nil then
+		-- Straight from where they stand to the spot behind each seat: along
+		-- a row, the next seat is the neighbour (Studio test of the staff
+		-- branch: in build order the cleaner crossed the room between rows).
+		local from = worker.root.Position
+		distance = function(seatId: string): number
+			local spot = cleanSpot(owner, seatId, from.Y)
+			return if spot then flatDistance(from, spot) else math.huge
+		end
+	end
+	local nextSeat = Shows.nextToClean(owner, distance)
 	entry.cleanTarget = nextSeat
 	entry.cleanDeadline = os.clock() -- no walk: clean it once ready (a walk sets its own)
-	local worker = entry.workers.Cleaner
 	local entrance = Plots.marker(entry.plot, "GuestEntrance")
 	if nextSeat ~= nil and worker ~= nil and entrance ~= nil then
 		local spot = cleanSpot(owner, nextSeat, entrance.Position.Y)
