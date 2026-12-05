@@ -240,9 +240,13 @@ end
 -- The seat to clean first (the cleaner, with staff): one a guest stands by,
 -- else one a guest holds, else any; among those, the smallest `distance`
 -- (Showtimes.nextToClean). Nil when every seat is clean.
-function Shows.nextToClean(owner: Player, distance: ((seatId: string) -> number)?): string?
+function Shows.nextToClean(
+	owner: Player,
+	distance: ((seatId: string) -> number)?,
+	seen: ((guest: number) -> boolean)?
+): string?
 	local state = cinemas[owner]
-	return if state then Showtimes.nextToClean(state, distance) else nil
+	return if state then Showtimes.nextToClean(state, distance, seen) else nil
 end
 
 -- For the /skip dev command: moves the owner's show clock `seconds` ahead
