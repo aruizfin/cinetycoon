@@ -66,7 +66,7 @@ export type Config = {
 	FILM_SECONDS: number, -- how long a guest sits watching (placeholder until showtimes)
 	GUEST_WALK_SPEED: number,
 	MAX_GUEST_NPCS_PER_PLOT: number, -- visual cap for phones; the economy keeps counting
-	LEGENDARY_SCALE: number, -- placeholder Legendary = big golden avatar until the creature model exists
+	LEGENDARY_SCALE: number, -- only for the avatar stand-in if a Legendary creature fails to build
 	RarityTiers: { RarityTier },
 	GuestOutfits: GuestOutfits,
 

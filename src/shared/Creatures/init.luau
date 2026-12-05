@@ -8,8 +8,8 @@
 -- Humanoid, a HumanoidRootPart (the PrimaryPart), a "Head" for nametags and a
 -- "RightHand" that holds the popcorn bucket.
 --
--- HOOK POINTS for the guest code (server; docs/creatures/PELLICANO-DESIGN.md,
--- "Wiring it into GuestNpcs"):
+-- HOOK POINTS, used by GuestNpcs (server; docs/creatures/PELLICANO-DESIGN.md,
+-- "In the guest line"):
 --   Creatures.speciesFor(rarity)       -> species id, or nil for Common
 --   Creatures.build(speciesId)         -> a ready Model, or nil if it failed
 --   Creatures.isCreature(model)        -> true for a built creature
@@ -267,6 +267,12 @@ function Creatures.build(speciesId: string): Model?
 	model.PrimaryPart = root
 	model:SetAttribute("Species", species.id)
 	model:SetAttribute("SitHeight", species.seatHeight) -- GuestNpcs: root height above the seat
+	-- How far it sticks out in front of its root (the beak) and behind it, in
+	-- the rest pose: GuestNpcs gives it that much room in a line.
+	local box, size = model:GetBoundingBox()
+	local centre = root.CFrame:PointToObjectSpace(box.Position)
+	model:SetAttribute("FrontReach", math.max(0, size.Z / 2 - centre.Z))
+	model:SetAttribute("BackReach", math.max(0, size.Z / 2 + centre.Z))
 	model:SetAttribute("SpawnedAt", Workspace:GetServerTimeNow()) -- clients play the arrival only when fresh
 	pcall(function()
 		-- Stream the whole creature at once, never half a pelican.

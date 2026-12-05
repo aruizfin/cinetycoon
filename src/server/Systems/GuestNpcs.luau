@@ -1,8 +1,13 @@
 --!strict
--- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012).
+-- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012, D-024).
 --   Common guests  -> Roblox-avatar people with random outfits.
---   Rare and up    -> placeholder: a glowing avatar with a rarity label
---                     (Legendary is also bigger) until the creature models exist.
+--   Legendary      -> Ciak Ciak Pellicano, built by Shared/Creatures and
+--                     animated on each client by CreatureController. It snaps
+--                     "CIAK!" when served instead of cheering.
+--   Rare and Epic  -> placeholder: a glowing avatar with a rarity label, until
+--                     their creatures exist. A creature that fails to build
+--                     falls back to this placeholder too (a bigger one for a
+--                     Legendary), so a guest is never lost.
 --
 -- VISUAL ONLY. Money and rules live in BoxOffice and GuestQueue; this module
 -- just reads that state and moves people to match it. If an NPC fails to load,
@@ -15,8 +20,9 @@
 -- Until guests can find a path around things [MVP, next PR], they walk
 -- through placed items (the "Layout" collision group).
 --
--- Service feel (D-018): a served guest waves (a Legendary cheers) and carries
--- a popcorn bucket to their seat; a guest who gives up looks grumpy.
+-- Service feel (D-018): a served guest waves (a placeholder Rare or Epic
+-- cheers, the Pellicano snaps "CIAK!") and carries a popcorn bucket to their
+-- seat; a guest who gives up looks grumpy.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -25,7 +31,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
+local Creatures = require(Shared:WaitForChild("Creatures"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 local Slots = require(Logic:WaitForChild("Slots"))
 
@@ -45,6 +53,12 @@ local SAME_SEAT_STUDS = 0.5 -- a seat this close to where it was is the same sea
 local MOVE_TIMEOUT = 8 -- seconds per MoveTo attempt
 local MOVE_ATTEMPTS = 3
 local LEAVE_TIMEOUT = 20
+-- How far a person sticks out in front of their root, and behind it. A guest
+-- that sticks out further (the Pellicano's beak) gets the difference as extra
+-- room in a line, so it never pokes into the counter or the guest ahead.
+local PERSON_REACH = 0.75
+local BUCKET_WHITE = Color3.fromRGB(245, 242, 232)
+local BUCKET_RED = Color3.fromRGB(200, 30, 40)
 
 -- Roblox's default R15 animations, usable in any game.
 local ANIMATION_IDS = {
@@ -139,7 +153,9 @@ local function decorate(model: Model, rarity: string)
 	if color == nil then
 		return -- Common: no decoration
 	end
-	if rarity == "Legendary" then
+	local creature = Creatures.isCreature(model)
+	-- A creature is built at its own size; only the avatar placeholder grows.
+	if rarity == "Legendary" and not creature then
 		local humanoid = model:FindFirstChildOfClass("Humanoid")
 		local hipHeight = if humanoid then humanoid.HipHeight else 0
 		local scaled = pcall(function()
@@ -153,7 +169,9 @@ local function decorate(model: Model, rarity: string)
 	end
 	local highlight = Instance.new("Highlight")
 	highlight.FillColor = color
-	highlight.FillTransparency = 0.6
+	-- A creature keeps its own colours (just the outline); a placeholder
+	-- avatar is tinted so it reads as special.
+	highlight.FillTransparency = if creature then 1 else 0.6
 	highlight.OutlineColor = color
 	highlight.Parent = model
 
@@ -185,6 +203,15 @@ end
 
 -- Builds a guest model, or returns nil if Roblox could not load it.
 local function createModel(guestId: number, rarity: string): Model?
+	local species = Creatures.speciesFor(rarity) -- nil for Common, and for now Rare and Epic
+	if species then
+		local creature = Creatures.build(species) -- nil (and a warning) if its sheet is broken
+		if creature then
+			creature.Name = `Guest{guestId}`
+			decorate(creature, rarity)
+			return creature
+		end
+	end
 	local ok, result = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(makeDescription(), Enum.HumanoidRigType.R15)
 	end)
@@ -345,9 +372,14 @@ end
 
 local function sit(npc: Npc, seat: CFrame)
 	npc.token += 1
-	npc.root.Anchored = true
-	local scale = npc.model:GetScale()
-	npc.model:PivotTo(seat * CFrame.new(0, SIT_HEIGHT * scale, 0))
+	npc.root.Anchored = true -- CreatureController reads this as "seated"
+	-- A creature says how high it sits (built at its own size); an avatar
+	-- sits at SIT_HEIGHT, grown with the placeholder Legendary.
+	local creatureHeight = npc.model:GetAttribute("SitHeight")
+	local height = if type(creatureHeight) == "number"
+		then creatureHeight
+		else SIT_HEIGHT * npc.model:GetScale()
+	npc.model:PivotTo(seat * CFrame.new(0, height, 0))
 	play(npc, "sit")
 end
 
@@ -382,21 +414,57 @@ local function goWatch(entry: PlotNpcs, npc: Npc)
 	end)
 end
 
--- Spot `index` in a line; past the last spot the line continues in the
--- same direction.
-local function linePosition(spots: { Vector3 }, index: number): Vector3?
+-- Spot `at` in a line (1 = at the counter). `at` can fall between two spots,
+-- behind a guest who needs more room than a person; past the last spot the
+-- line continues in the same direction.
+local function linePosition(spots: { Vector3 }, at: number): Vector3?
 	local count = #spots
 	if count == 0 then
 		return nil
 	end
-	if index <= count then
-		return spots[index]
+	if count == 1 or at <= 1 then
+		return spots[1]
 	end
-	local last = spots[count]
-	if count == 1 then
-		return last
+	if at >= count then
+		local last = spots[count]
+		return last + (last - spots[count - 1]) * (at - count)
 	end
-	return last + (last - spots[count - 1]) * (index - count)
+	local index = math.floor(at)
+	return spots[index]:Lerp(spots[index + 1], at - index)
+end
+
+-- The way a guest at spot `at` faces: toward the guest ahead of them (at the
+-- counter, along its lane), so a line stays a line where it folds and a
+-- guest who walked up from the side turns to the counter. Nil = any way.
+local function lineFacing(spots: { Vector3 }, at: number): Vector3?
+	local direction: Vector3
+	if at > 1.05 then
+		local here, ahead = linePosition(spots, at), linePosition(spots, at - 1)
+		if here == nil or ahead == nil then
+			return nil
+		end
+		direction = ahead - here
+	elseif #spots >= 2 then
+		direction = spots[1] - spots[2]
+	else
+		return nil
+	end
+	direction *= Vector3.new(1, 0, 1)
+	return if direction.Magnitude > 0.1 then direction.Unit else nil
+end
+
+-- How much more line a guest needs than a person, in studs: in front of
+-- them and behind them (a creature's FrontReach and BackReach attributes).
+-- 0, 0 for a person, or a guest not drawn yet.
+local function extraRoom(entry: PlotNpcs, guestId: number): (number, number)
+	local npc = entry.npcs[guestId]
+	if npc == nil then
+		return 0, 0
+	end
+	local front = npc.model:GetAttribute("FrontReach")
+	local back = npc.model:GetAttribute("BackReach")
+	return if type(front) == "number" then math.max(0, front - PERSON_REACH) else 0,
+		if type(back) == "number" then math.max(0, back - PERSON_REACH) else 0
 end
 
 -- The player built, moved or sold something. Guests keep their seat if it
@@ -511,6 +579,10 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 			newAnimator.Parent = humanoid
 			animator = newAnimator
 		end
+		local rig = animator :: Animator
+		-- Avatar animations only: CreatureController poses a creature on each
+		-- client, so it loads none (its joints are not an avatar's anyway).
+		local avatar = not Creatures.isCreature(model)
 		local npc: Npc = {
 			guestId = guest.id,
 			model = model,
@@ -521,25 +593,16 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 			seatIndex = nil,
 			seat = nil,
 			token = 0,
-			animator = animator :: Animator,
-			idleTrack = loadTrack(
-				animator :: Animator,
-				ANIMATION_IDS.idle,
-				Enum.AnimationPriority.Idle,
-				true
-			),
-			walkTrack = loadTrack(
-				animator :: Animator,
-				ANIMATION_IDS.walk,
-				Enum.AnimationPriority.Movement,
-				true
-			),
-			sitTrack = loadTrack(
-				animator :: Animator,
-				ANIMATION_IDS.sit,
-				Enum.AnimationPriority.Action,
-				true
-			),
+			animator = rig,
+			idleTrack = if avatar
+				then loadTrack(rig, ANIMATION_IDS.idle, Enum.AnimationPriority.Idle, true)
+				else nil,
+			walkTrack = if avatar
+				then loadTrack(rig, ANIMATION_IDS.walk, Enum.AnimationPriority.Movement, true)
+				else nil,
+			sitTrack = if avatar
+				then loadTrack(rig, ANIMATION_IDS.sit, Enum.AnimationPriority.Action, true)
+				else nil,
 			emoteTracks = {},
 		}
 		humanoid.Running:Connect(function(speed)
@@ -555,7 +618,22 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 end
 
 -- Sends a guest who is in a line (or just arrived) to the right spot.
-local function place(entry: PlotNpcs, guest: GuestQueue.Guest, phase: Phase, position: Vector3?)
+-- Turns a standing guest to face `direction` (flat), where they stand.
+local function face(npc: Npc, direction: Vector3?)
+	if direction == nil or npc.root.Anchored or not npc.model.Parent then
+		return
+	end
+	local position = npc.root.Position
+	npc.model:PivotTo(CFrame.lookAt(position, position + direction))
+end
+
+local function place(
+	entry: PlotNpcs,
+	guest: GuestQueue.Guest,
+	phase: Phase,
+	position: Vector3?,
+	facing: Vector3?
+)
 	local npc = entry.npcs[guest.id]
 	if npc == nil then
 		spawnNpc(entry, guest)
@@ -568,7 +646,9 @@ local function place(entry: PlotNpcs, guest: GuestQueue.Guest, phase: Phase, pos
 		return -- already going there
 	end
 	npc.phase = phase
-	walkTo(npc, position, nil)
+	walkTo(npc, position, function()
+		face(npc, facing)
+	end)
 end
 
 -- Makes the NPCs match the economy state for one owner.
@@ -582,14 +662,22 @@ refresh = function(owner: Player)
 	local snackLine = Build.lineSpots(owner, SNACK_TAG)
 	local present: { [number]: boolean } = {}
 
-	for index, guest in state.waiting do
-		present[guest.id] = true
-		place(entry, guest, "Line", linePosition(ticketLine, index))
+	-- Each guest's spot, moved back by the extra room the guests ahead of
+	-- them (and their own beak) need.
+	local spacing = BuildCatalog.settings.lineSpacing
+	local function placeLine(guests: { GuestQueue.Guest }, spots: { Vector3 }, phase: Phase)
+		local shift = 0
+		for index, guest in guests do
+			present[guest.id] = true
+			local front, back = extraRoom(entry, guest.id)
+			shift += front
+			local at = index + shift / spacing
+			place(entry, guest, phase, linePosition(spots, at), lineFacing(spots, at))
+			shift += back
+		end
 	end
-	for index, guest in state.snackOrders do
-		present[guest.id] = true
-		place(entry, guest, "Snack", linePosition(snackLine, index))
-	end
+	placeLine(state.waiting, ticketLine, "Line")
+	placeLine(state.snackOrders, snackLine, "Snack")
 	-- Anyone who left both lines got their snack (or gave up): film time.
 	for guestId, npc in entry.npcs do
 		if not present[guestId] and (npc.phase == "Line" or npc.phase == "Snack") then
@@ -636,13 +724,28 @@ local function attachPopcorn(npc: Npc)
 	local holder = if hand and hand:IsA("BasePart") then hand else npc.root
 	local scale = npc.model:GetScale()
 
+	-- White with red bands, so it shows against the red seats.
 	local bucket = Instance.new("Part")
 	bucket.Name = "PopcornBucket"
 	bucket.Size = Vector3.new(0.8, 1, 0.8) * scale
-	bucket.Color = Color3.fromRGB(200, 30, 40)
+	bucket.Color = BUCKET_WHITE
 	bucket.Material = Enum.Material.SmoothPlastic
 	setCosmeticFlags(bucket)
 	bucket.CFrame = holder.CFrame * CFrame.new(0, -0.3 * scale, -0.45 * scale)
+	for _, y in { 0.3, -0.3 } do
+		local band = Instance.new("Part")
+		band.Name = "Band"
+		band.Size = Vector3.new(0.84, 0.18, 0.84) * scale
+		band.Color = BUCKET_RED
+		band.Material = Enum.Material.SmoothPlastic
+		setCosmeticFlags(band)
+		band.CFrame = bucket.CFrame * CFrame.new(0, y * scale, 0)
+		local bandWeld = Instance.new("WeldConstraint")
+		bandWeld.Part0 = bucket
+		bandWeld.Part1 = band
+		bandWeld.Parent = band
+		band.Parent = bucket
+	end
 
 	local popcorn = Instance.new("Part")
 	popcorn.Name = "Popcorn"
@@ -697,7 +800,11 @@ local function onSale(owner: Player, sale: BoxOffice.Sale)
 		return -- not drawn (cap reached) or still loading
 	end
 	attachPopcorn(npc)
-	playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
+	if Creatures.isCreature(npc.model) then
+		Creatures.playAction(npc.model, "Snap") -- "CIAK!": every client plays it
+	else
+		playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
+	end
 end
 
 local function onGaveUp(owner: Player, guests: { GuestQueue.Guest })

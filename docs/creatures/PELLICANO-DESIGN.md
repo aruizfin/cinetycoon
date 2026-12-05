@@ -46,7 +46,7 @@ slate below, striped clapper stick on top, orange hook at the tip).
 | --- | --- | --- |
 | Height | 7.95 studs (avatar: about 5) | Legendary = bigger than everyone, still fits doorways |
 | Root centre | 3.2 studs up, HipHeight 2.2 | Same as the old 1.5x placeholder, so lines and seats line up |
-| Width | 4 studs across the wings | Fits the 6-stud seat spacing |
+| Width | 4 studs across the wings | Fits one seat (seats are 4 studs apart in build mode), so neighbours stay clear |
 | Beak | 3.5 studs long, tip 5.35 studs in front of the root | Seated, it hangs over the head of the guest in front: a gag, not a bug |
 | Seated | Body rests on the cushion: root 1.6 studs above it (GuestNpcs `SIT_HEIGHT`) | A test checks these numbers match |
 | Parts | 45 Parts (44 + the root), 10 joints | One creature on screen at a time; fine on phones |
@@ -147,47 +147,27 @@ Search Roblox and TikTok again before launch: names spread fast.
 
 Animation is procedural (code moves the joints every frame on each client), so
 there are no Animation IDs to publish. Nothing here touches money: the server
-still rolls rarity and pays in BoxOffice.
+still rolls rarity and pays in BoxOffice. In a game, type `/legendary` to
+send one into your cinema.
 
-### Wiring it into GuestNpcs (gameplay code, small change)
+### In the guest line (GuestNpcs)
 
-GuestNpcs still draws the Legendary as a big golden avatar. The change that
-swaps in the pelican, for whoever owns GuestNpcs:
+Every Legendary guest is a Pellicano. `src/server/Systems/GuestNpcs.luau`
+uses the hook points like this:
 
-```lua
-local Creatures = require(Shared:WaitForChild("Creatures"))
+| Where in GuestNpcs | What it does with a creature |
+| --- | --- |
+| `createModel` | `Creatures.speciesFor(rarity)` picks the species (nil for Common, and for Rare and Epic until they have creatures), `Creatures.build` builds it. If the build fails, the guest falls back to the big golden avatar, so no guest is ever lost |
+| `decorate` | No `ScaleTo` (the pelican is built at Legendary size). Gold outline only, no gold tint, so its own colours show. LEGENDARY nametag and gold light as before |
+| `spawnNpc` | Loads no avatar animations: `CreatureController` poses it on every client |
+| `sit` | Sits at the model's `SitHeight` attribute (1.6 studs above the cushion), anchored; `CreatureController` reads the anchored root as "seated" |
+| `onSale` | `Creatures.playAction(model, "Snap")`: "CIAK!" instead of the cheer emote. The popcorn bucket (white with red bands, so it shows against the red seats) goes in its `RightHand` (right wingtip) |
+| `refresh` (the lines) | Stands back by its beak: `Creatures.build` sets the model attributes `FrontReach` and `BackReach` (studs it sticks out in front of and behind its root), and the line gives it that much more room than a person, so the beak never pokes into the counter or the guest ahead. The guests behind it move back too. Every guest who reaches their line spot turns to face the guest ahead (`lineFacing`), so the Pellicano no longer stands sideways at the snack bar |
 
--- createModel(guestId, rarity): before making an avatar
-local species = Creatures.speciesFor(rarity) -- nil for Common
-if species then
-	local creature = Creatures.build(species)
-	if creature then
-		creature.Name = `Guest{guestId}`
-		decorate(creature, rarity) -- keep the glow and nametag...
-		return creature
-	end -- ...and fall back to the avatar if the build failed
-end
+To add a species later: add its sheet to `SPECIES` and its rarity to
+`BY_RARITY` in `src/shared/Creatures/init.luau`. GuestNpcs needs no change.
 
--- decorate(): skip model:ScaleTo(Config.LEGENDARY_SCALE) when Creatures.isCreature(model)
--- (the pelican is built at Legendary size).
-
--- sit(): use the creature's seat height when it has one
-local sitHeight = npc.model:GetAttribute("SitHeight") or SIT_HEIGHT
-
--- onSale(): the pelican snaps instead of the cheer emote
-if Creatures.isCreature(npc.model) then
-	Creatures.playAction(npc.model, "Snap")
-else
-	playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
-end
-```
-
-The avatar animation tracks GuestNpcs loads do nothing on the pelican (its
-joints have creature names), and `CreatureController` sets the pose after
-animations every frame anyway, so they can stay. Seating keys off
-`root.Anchored`, which GuestNpcs already sets when a guest sits.
-
-### See it in Studio now (no wiring needed)
+### See it in Studio on its own (the preview)
 
 1. Press **Play**.
 2. In the **Test** tab, switch the view to **Server** (Current: Server).
