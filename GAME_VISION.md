@@ -88,7 +88,7 @@ effect, so nobody sees a sale that did not happen.
 | 3 staff types: cashier, snack worker, cleaner | [MVP] | Not started |
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | Not started |
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |
-| Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one |
+| Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one. UI plan (HUD, build mode, shop, settings) PROPOSED (D-020): [docs/05-UI.md](docs/05-UI.md) |
 | Star rating and cinema level unlocks | [Release] | |
 | Rare and Epic tiers, more species with preferences | [Release] | |
 | Visiting other cinemas, likes, featured board | [Release] | |
