@@ -144,6 +144,9 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
 	billboard.ResetOnSpawn = false
+	-- Without Active a click goes through the tag to the floor: it would
+	-- place the ghost instead of asking about the land (placing test, C3).
+	billboard.Active = true
 	local button = Kit.button(billboard, { name = "Buy", color = Theme.Colors.panel })
 	button.BackgroundTransparency = Theme.Colors.panelTransparency
 	local asked = state.asked
