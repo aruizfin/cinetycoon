@@ -239,19 +239,20 @@ export type TagSpot = {
 	height: number,
 }
 
+-- A box on screen, in pixels; math.huge for an edge that runs off screen.
+export type ScreenBox = { x0: number, y0: number, x1: number, y1: number }
+
+local function overlaps(a: ScreenBox, b: ScreenBox, gap: number): boolean
+	return a.x0 < b.x1 + gap and b.x0 < a.x1 + gap and a.y0 < b.y1 + gap and b.y0 < a.y1 + gap
+end
+
 -- Which land price tags to show, one boolean per spot in the spots' order
 -- (placing test, finding 2: far tags piled up and ran under the HUD). From
--- the nearest tag out, a tag hides when it reaches above `top` (the top
--- bars), lies over the chat window's corner (`chatRight` and `chatBottom`;
--- `chatBottom` nil while the chat is closed), or comes within `gap` pixels
--- of a nearer tag that shows.
-function BuildView.visibleTags(
-	spots: { TagSpot },
-	top: number,
-	chatRight: number,
-	chatBottom: number?,
-	gap: number
-): { boolean }
+-- the nearest tag out, a tag hides when it is off screen, overlaps one of
+-- the `keepOut` boxes (the top bars, the chat window, the catalog drawer,
+-- the action bar: what would hide it or take its tap), or comes within
+-- `gap` pixels of a nearer tag that shows.
+function BuildView.visibleTags(spots: { TagSpot }, keepOut: { ScreenBox }, gap: number): { boolean }
 	local order: { number } = {}
 	local shown: { boolean } = {}
 	for index in spots do
@@ -265,30 +266,34 @@ function BuildView.visibleTags(
 		end
 		return a < b
 	end)
-	local kept: { { x0: number, y0: number, x1: number, y1: number } } = {}
+	local kept: { ScreenBox } = {}
 	for _, index in order do
 		local spot = spots[index]
-		local x0, y0 = spot.x - spot.width / 2, spot.y - spot.height / 2
-		local x1, y1 = spot.x + spot.width / 2, spot.y + spot.height / 2
-		local show = spot.onScreen and y0 >= top
-		if show and chatBottom ~= nil and x0 < chatRight and y0 < chatBottom then
-			show = false
-		end
+		local box: ScreenBox = {
+			x0 = spot.x - spot.width / 2,
+			y0 = spot.y - spot.height / 2,
+			x1 = spot.x + spot.width / 2,
+			y1 = spot.y + spot.height / 2,
+		}
+		local show = spot.onScreen
 		if show then
-			for _, other in kept do
-				if
-					x0 < other.x1 + gap
-					and other.x0 < x1 + gap
-					and y0 < other.y1 + gap
-					and other.y0 < y1 + gap
-				then
+			for _, out in keepOut do
+				if overlaps(box, out, 0) then
 					show = false
 					break
 				end
 			end
 		end
 		if show then
-			table.insert(kept, { x0 = x0, y0 = y0, x1 = x1, y1 = y1 })
+			for _, other in kept do
+				if overlaps(box, other, gap) then
+					show = false
+					break
+				end
+			end
+		end
+		if show then
+			table.insert(kept, box)
 		end
 		shown[index] = show
 	end

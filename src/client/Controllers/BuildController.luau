@@ -735,10 +735,31 @@ local function drawLand()
 		return
 	end
 	local price = BuildLand.nextPrice(current.ownedTiles)
-	-- Tags show only below the top bar (< > DONE), whose row also holds the
-	-- cash pill and the notes. GUI positions are counted from under Roblox's
-	-- top bar; the tags' screen pixels from the window's top.
-	local top = topBar.AbsolutePosition.Y + topBar.AbsoluteSize.Y + GuiService:GetGuiInset().Y + Theme.PADDING
+	-- Where build mode's UI would hide a tag or take its tap. GUI positions
+	-- are counted from under Roblox's top bar; the tags' screen pixels from
+	-- the window's top, so the inset is added.
+	local inset = GuiService:GetGuiInset()
+	local huge = math.huge
+	local keepOut: { BuildView.ScreenBox } = {
+		-- The top bar's row (< > DONE; the cash pill and the notes share it).
+		{
+			x0 = -huge,
+			y0 = -huge,
+			x1 = huge,
+			y1 = topBar.AbsolutePosition.Y + topBar.AbsoluteSize.Y + inset.Y + Theme.PADDING,
+		},
+		-- The catalog, open or down to its tabs, from its top edge down.
+		{ x0 = -huge, y0 = drawer.frame.AbsolutePosition.Y + inset.Y, x1 = huge, y1 = huge },
+	}
+	local actions = bar.bounds()
+	if actions then
+		table.insert(keepOut, {
+			x0 = actions.Min.X + inset.X,
+			y0 = actions.Min.Y + inset.Y,
+			x1 = actions.Max.X + inset.X,
+			y1 = actions.Max.Y + inset.Y,
+		})
+	end
 	BuildLand.update({
 		base = basePart,
 		land = plotModel:FindFirstChild("Land"),
@@ -747,7 +768,7 @@ local function drawLand()
 		canAfford = cash() >= price,
 		touch = touchOnly(),
 		asked = landAsk,
-		top = top,
+		keepOut = keepOut,
 	})
 end
 
@@ -877,12 +898,21 @@ local function mouseOverButtons(at: Vector2): boolean
 		return false
 	end
 	local inset = GuiService:GetGuiInset()
-	for _, object in playerGui:GetGuiObjectsAtPosition(at.X - inset.X, at.Y - inset.Y) do
+	local x, y = at.X - inset.X, at.Y - inset.Y
+	for _, object in playerGui:GetGuiObjectsAtPosition(x, y) do
 		if object.Active and object:IsDescendantOf(gui) then
 			return true
 		end
 	end
-	return false
+	-- The gaps between the action bar's buttons count too, or the ghost
+	-- would jump to the bar's edge for a frame on the way from ROTATE to
+	-- PLACE (re-check note).
+	local actions = bar.bounds()
+	return actions ~= nil
+		and x >= actions.Min.X
+		and x <= actions.Max.X
+		and y >= actions.Min.Y
+		and y <= actions.Max.Y
 end
 
 -- The ghost's cell now is where the player aims (the mouse rests there, or

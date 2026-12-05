@@ -30,6 +30,9 @@ export type Action = {
 export type Bar = {
 	frame: Frame,
 	set: (actions: { Action }) -> (),
+	-- The box round the buttons shown, gaps between them included, in GUI
+	-- pixels (as AbsolutePosition); nil with no buttons.
+	bounds: () -> Rect?,
 }
 
 type Slot = {
@@ -107,6 +110,21 @@ function ActionBar.mount(gui: ScreenGui, parent: GuiObject): Bar
 		end)
 		slots[action.id] = made
 		return made
+	end
+
+	function bar.bounds(): Rect?
+		local low: Vector2? = nil
+		local high: Vector2? = nil
+		for _, slot in slots do
+			local from = slot.button.AbsolutePosition
+			local to = from + slot.button.AbsoluteSize
+			low = if low then low:Min(from) else from
+			high = if high then high:Max(to) else to
+		end
+		if low and high then
+			return Rect.new(low, high)
+		end
+		return nil
 	end
 
 	-- Shows `actions`, top to bottom (the last one is the main action).

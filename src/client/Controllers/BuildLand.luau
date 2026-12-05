@@ -10,8 +10,8 @@
 -- rules as the FOR SALE signs) and calls `update` every frame: it redraws
 -- only when something it shows changes. A tile that becomes yours while you
 -- build flashes gold (BuildFx). Every frame it hides the tags that can't be
--- read or clicked: under the top bars or Roblox's chat window, or behind a
--- nearer tag (placing test, finding 2).
+-- read or clicked: under the top bars, Roblox's chat window, the catalog or
+-- the action bar, or behind a nearer tag (placing test, finding 2).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -43,7 +43,7 @@ export type State = {
 	canAfford: boolean,
 	touch: boolean, -- "TAP TO BUY" instead of "CLICK TO BUY"
 	asked: Tile?, -- the tile whose question is open
-	top: number, -- screen pixels from the top: tags show only below this (under build mode's top bar)
+	keepOut: { BuildView.ScreenBox }, -- screen pixels where build mode's UI would hide a tag or take its tap
 }
 
 local LINE_STUDS = 0.08 -- grid line width
@@ -207,11 +207,11 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 end
 
 -- Roblox's chat window (top left), checked twice a second the same way the
--- HUD's rail is (HudController): its right and bottom edges in screen
--- pixels, or nil while it is closed. GUI positions are counted from under
--- the top bar, so the inset is added; if it were already in, this would only
--- hide a tag too many, never show one the chat would take the click from.
-local function chatCorner(now: number): (number?, number)
+-- HUD's rail is (HudController): the screen from its right and bottom edges
+-- up and left, or nil while it is closed. GUI positions are counted from
+-- under the top bar, so the inset is added; if it were already in, this
+-- would only hide a tag too many, never show one the chat takes the tap of.
+local function chatBox(now: number): BuildView.ScreenBox?
 	if now - chatCheckedAt >= CHAT_CHECK_SECONDS then
 		chatCheckedAt = now
 		chatBottom = nil
@@ -226,18 +226,26 @@ local function chatCorner(now: number): (number?, number)
 			chatRight = config.AbsolutePosition.X + config.AbsoluteSize.X + inset.X
 		end
 	end
-	return chatBottom, chatRight
+	local bottom = chatBottom
+	if bottom == nil then
+		return nil
+	end
+	return { x0 = -math.huge, y0 = -math.huge, x1 = chatRight, y1 = bottom }
 end
 
 -- Shows only the tags that can be read and clicked (placing test, finding
 -- 2; the rule is BuildView.visibleTags). A hidden tag's tile keeps its gold
 -- dashes, and a tap on its floor still asks about it.
-local function placeTags(top: number)
+local function placeTags(keepOut: { BuildView.ScreenBox })
 	local camera = Workspace.CurrentCamera
 	if camera == nil or #shownTags == 0 then
 		return
 	end
-	local bottom, right = chatCorner(os.clock())
+	local boxes = table.clone(keepOut)
+	local chat = chatBox(os.clock())
+	if chat then
+		table.insert(boxes, chat)
+	end
 	local spots: { BuildView.TagSpot } = {}
 	for _, tag in shownTags do
 		local point: Vector3, onScreen: boolean = camera:WorldToViewportPoint(tag.anchor)
@@ -250,7 +258,7 @@ local function placeTags(top: number)
 			height = tag.height,
 		})
 	end
-	local shown = BuildView.visibleTags(spots, top, right, bottom, TAG_GAP)
+	local shown = BuildView.visibleTags(spots, boxes, TAG_GAP)
 	for index, tag in shownTags do
 		local show = shown[index] == true
 		if tag.gui.Enabled ~= show then
@@ -322,7 +330,7 @@ function BuildLand.update(state: State)
 	local key = keyOf(state)
 	local floorFolder, tagFolder = floor, tags
 	if key == drawnKey and floorFolder and tagFolder and floorFolder.Parent and tagFolder.Parent then
-		placeTags(state.top)
+		placeTags(state.keepOut)
 		return
 	end
 	flashNewTiles(state)
@@ -352,7 +360,7 @@ function BuildLand.update(state: State)
 	floor = newFloor
 	tags = newTags
 	drawnKey = key
-	placeTags(state.top)
+	placeTags(state.keepOut)
 end
 
 -- The tile under local floor point (x, z) if it is for sale now, else nil.

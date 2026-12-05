@@ -219,41 +219,58 @@ return function(t: TestKit.Kit)
 			local function spot(x: number, y: number, depth: number, onScreen: boolean?): BuildView.TagSpot
 				return { x = x, y = y, depth = depth, onScreen = onScreen ~= false, width = 100, height = 40 }
 			end
+			local huge = math.huge
+			-- The top bars' row ends at y 100.
+			local topRow: BuildView.ScreenBox = { x0 = -huge, y0 = -huge, x1 = huge, y1 = 100 }
+			local keepOut = { topRow }
 			-- Apart, on screen and below the top bars: all show.
-			local apart = BuildView.visibleTags({ spot(200, 300, 50), spot(400, 300, 60) }, 100, 0, nil, 4)
+			local apart = BuildView.visibleTags({ spot(200, 300, 50), spot(400, 300, 60) }, keepOut, 4)
 			expect(apart[1]).toBe(true)
 			expect(apart[2]).toBe(true)
 			-- Overlapping: the nearer one shows, whatever the order given.
-			local pile = BuildView.visibleTags({ spot(250, 300, 90), spot(200, 300, 50) }, 100, 0, nil, 4)
+			local pile = BuildView.visibleTags({ spot(250, 300, 90), spot(200, 300, 50) }, keepOut, 4)
 			expect(pile[1]).toBe(false)
 			expect(pile[2]).toBe(true)
 			-- Closer than the gap counts as touching; just past it doesn't.
-			local touching = BuildView.visibleTags({ spot(200, 300, 50), spot(302, 300, 60) }, 100, 0, nil, 4)
+			local touching = BuildView.visibleTags({ spot(200, 300, 50), spot(302, 300, 60) }, keepOut, 4)
 			expect(touching[2]).toBe(false)
-			local clear = BuildView.visibleTags({ spot(200, 300, 50), spot(305, 300, 60) }, 100, 0, nil, 4)
+			local clear = BuildView.visibleTags({ spot(200, 300, 50), spot(305, 300, 60) }, keepOut, 4)
 			expect(clear[2]).toBe(true)
 			-- A hidden tag doesn't hide the ones behind it.
 			local chain = BuildView.visibleTags(
 				{ spot(200, 300, 50), spot(280, 300, 60), spot(360, 300, 70) },
-				100,
-				0,
-				nil,
+				keepOut,
 				4
 			)
 			expect(chain[1]).toBe(true)
 			expect(chain[2]).toBe(false)
 			expect(chain[3]).toBe(true)
 			-- Reaching above the top bars (its top edge at 90 < 100), or off screen: hidden.
-			local high =
-				BuildView.visibleTags({ spot(200, 110, 50), spot(600, 300, 60, false) }, 100, 0, nil, 4)
+			local high = BuildView.visibleTags({ spot(200, 110, 50), spot(600, 300, 60, false) }, keepOut, 4)
 			expect(high[1]).toBe(false)
 			expect(high[2]).toBe(false)
-			-- Over the open chat window's corner: hidden; the chat closed: shown.
-			local chat = BuildView.visibleTags({ spot(200, 160, 50), spot(700, 160, 60) }, 100, 480, 200, 4)
-			expect(chat[1]).toBe(false)
-			expect(chat[2]).toBe(true)
-			local closed = BuildView.visibleTags({ spot(200, 160, 50) }, 100, 480, nil, 4)
-			expect(closed[1]).toBe(true)
+			-- Over the open chat window's corner: hidden; with the chat closed: shown.
+			local chat: BuildView.ScreenBox = { x0 = -huge, y0 = -huge, x1 = 480, y1 = 200 }
+			local withChat = BuildView.visibleTags(
+				{ spot(200, 160, 50), spot(700, 160, 60) },
+				{ topRow, chat },
+				4
+			)
+			expect(withChat[1]).toBe(false)
+			expect(withChat[2]).toBe(true)
+			expect(BuildView.visibleTags({ spot(200, 160, 50) }, keepOut, 4)[1]).toBe(true)
+			-- Reaching the catalog drawer (its top edge at y 450) or the action
+			-- bar: hidden.
+			local drawer: BuildView.ScreenBox = { x0 = -huge, y0 = 450, x1 = huge, y1 = huge }
+			local actions: BuildView.ScreenBox = { x0 = 900, y0 = 250, x1 = 1000, y1 = 440 }
+			local low = BuildView.visibleTags(
+				{ spot(200, 440, 50), spot(400, 420, 60), spot(930, 300, 70) },
+				{ topRow, drawer, actions },
+				4
+			)
+			expect(low[1]).toBe(false) -- its bottom edge at 460 reaches the drawer
+			expect(low[2]).toBe(true) -- its bottom edge at 440 stays above it
+			expect(low[3]).toBe(false) -- on the action bar
 		end)
 	end)
 end
