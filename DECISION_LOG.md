@@ -1,0 +1,24 @@
+# Decision Log
+
+One entry per settled decision. Never delete an entry: if we change our mind,
+add a new entry that says which one it replaces. This is how we avoid
+re-arguing the same thing in three weeks.
+
+**Status:** PROPOSED (waiting for the team) / DECIDED / REPLACED by D-xxx
+
+| ID | Date | Decision | Why | Status |
+| --- | --- | --- | --- | --- |
+| D-001 | 2026-12-05 | MVP = box office + 1 snack bar + 1 to 2 auditoriums + cleaning, 3 staff types, grid building, safe saves, 2 to 3 convenience passes. Everything else waits. | A team of 3 that copies Restaurant Tycoon 3's feature list never ships. | PROPOSED |
+| D-002 | 2026-12-05 | Fictional films only; mobile-first UI; launch free (no paid access). | Real film IP gets games taken down; most players are on phones; paid access needs an existing fan base. | PROPOSED |
+| D-003 | 2026-12-05 | Workflow: group-owned experience, Team Create, Studio Script Sync + Git/GitHub for code. Rojo is NOT used for syncing (its project file exists only for CI type checks). | Builders need live Team Create; Rojo makes files the source of truth, which fights Team Create. Script Sync gives code history without that conflict. | PROPOSED |
+| D-004 | 2026-12-05 | Code architecture: one `Main` Script per side, everything else ModuleScripts booted in a fixed order (init, then start); rules and math as pure modules in `shared/Logic` with unit tests run in CI by Lune. | Predictable load order, no `_G`, and the riskiest code (money, saves) is tested automatically. | PROPOSED |
+| D-005 | 2026-12-05 | Saves: our own `PlayerData` module (UpdateAsync, session lock, autosave, BindToClose, versioned schema with migrations). Kick on load failure, never play on a blank profile. Revisit before [Release]: two-server rejoin test, or switch to ProfileStore. | Small, readable, and its lock rules are unit tested; ProfileStore stays the fallback if testing shows problems. | PROPOSED |
+| D-006 | 2026-12-05 | Client entry is a Script with RunContext = Client in ReplicatedStorage, not a LocalScript in StarterPlayerScripts. | That is what Script Sync's `.client.luau` creates, and Client-RunContext scripts in Starter folders can run twice. | PROPOSED |
+| D-007 | 2026-12-05 | Creatures are the guests ("cinema for monsters"). MVP: 1 to 2 species on one shared rig. Creature staff [Release]. | Makes the game stand out, and new species become cheap content updates. | PROPOSED, waiting for Andres |
+| D-008 | 2026-12-05 | Art pipeline: Blender, export FBX, Roblox 3D Importer. One shared creature skeleton; max 1024 px textures; creature meshes under 5,000 triangles. | Animations are reused across species; phones stay smooth. | PROPOSED |
+
+## How to add an entry
+
+1. Next free ID.
+2. One sentence for the decision, one for the why.
+3. If it changes the design, update GAME_VISION.md in the same Pull Request.

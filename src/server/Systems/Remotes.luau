@@ -1,0 +1,40 @@
+--!strict
+-- Remotes: creates every RemoteEvent in one place, so the full list of things
+-- a client can ask the server to do is visible at a glance.
+--
+-- SECURITY RULE: anything a client sends is a request, never a fact.
+-- Every handler must check: argument types, the player's data is loaded,
+-- rate limit, and that the request is allowed (cost, distance, ownership).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = {}
+
+local folder: Folder? = nil
+
+local REMOTE_NAMES = {
+	"RequestUpgrade", -- client -> server: (upgradeId: string)
+}
+
+function Remotes.get(name: string): RemoteEvent
+	assert(folder ~= nil, "Remotes.get called before Remotes.init")
+	local remote = folder:FindFirstChild(name)
+	assert(remote ~= nil and remote:IsA("RemoteEvent"), `unknown remote {name}`)
+	return remote
+end
+
+function Remotes.init()
+	local newFolder = Instance.new("Folder")
+	newFolder.Name = "Remotes"
+	for _, name in REMOTE_NAMES do
+		local remote = Instance.new("RemoteEvent")
+		remote.Name = name
+		remote.Parent = newFolder
+	end
+	newFolder.Parent = ReplicatedStorage
+	folder = newFolder
+end
+
+function Remotes.start() end
+
+return Remotes

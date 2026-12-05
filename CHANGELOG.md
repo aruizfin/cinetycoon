@@ -1,0 +1,21 @@
+# Changelog
+
+Every change players (or playtesters) can notice goes here, newest first.
+Add your line under **Unreleased** in the same Pull Request as the change.
+When we publish a build, rename "Unreleased" to the version and date, and tag
+the commit in Git (`v0.1.0`).
+
+Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
+
+## [Unreleased]
+
+## [0.0.1] - 2026-12-05
+
+### Added
+- Project scaffold: strict Luau, server-authoritative systems, CI (format, lint, type check, unit tests).
+- First greybox loop: guests line up, sell tickets, serve popcorn, earn cash.
+- Upgrades: Ticket Booth, Popcorn Machine, Bigger Lobby.
+- Safe saving: session-locked, autosave every 60 s, saves on leave and shutdown, versioned schema.
+- Placeholder HUD (mobile-friendly).
+- Dev chat commands: `/cash`, `/guests`, `/resetdata`.
+- Game Vision v0.1 draft, Decision Log, studio process and art pipeline docs.

@@ -1,1 +1,82 @@
-# cinetycoon
+# Cinema Tycoon (working name)
+
+A Roblox cinema tycoon in the style of Restaurant Tycoon, made by a team of 3.
+Sell tickets, serve popcorn, keep the auditoriums clean, hire staff, and grow
+from one screen into a multiplex.
+
+**New here? Read in this order:**
+
+1. [GAME_VISION.md](GAME_VISION.md): what we are making, and what we are NOT making.
+2. [docs/01-GETTING-STARTED.md](docs/01-GETTING-STARTED.md): set up Studio, Team Create, Git and Blender.
+3. [docs/02-STUDIO-PROCESS.md](docs/02-STUDIO-PROCESS.md): how we work each week, test, and track bugs.
+4. [docs/03-ART-PIPELINE.md](docs/03-ART-PIPELINE.md): Blender to Roblox, creatures, graphics.
+
+Records we keep up to date:
+
+| File | What goes in it | Who updates it |
+| --- | --- | --- |
+| [GAME_VISION.md](GAME_VISION.md) | The design source of truth | Designer, after a decision |
+| [DECISION_LOG.md](DECISION_LOG.md) | Every settled decision, with date and reason | Whoever made the decision |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each build players see | Whoever merges the change |
+| GitHub Issues | Bugs and ideas | Anyone |
+
+## What is in the code right now
+
+A working first loop on an empty Baseplate: two greybox counters spawn, guests
+line up (as a number, NPCs come later), you press **E** to sell tickets and
+serve popcorn, earn cash, and buy upgrades. Progress saves safely.
+
+```text
+src/
+├── shared/                 -> ReplicatedStorage > Shared   (server + client can read)
+│   ├── Config.luau            all tunable numbers (prices, timers, upgrades)
+│   └── Logic/                 PURE rules, no Roblox APIs, unit tested
+│       ├── Economy.luau          prices, upgrade costs, safe money math
+│       ├── GuestQueue.luau       guest line and snack orders
+│       ├── ProfileSchema.luau    save format + migrations
+│       ├── SessionLock.luau      who owns a save right now
+│       └── RateLimiter.luau      anti-spam cooldowns
+├── server/                 -> ServerScriptService > Server
+│   ├── Main.server.luau       boots every system in order
+│   └── Systems/
+│       ├── PlayerData.luau       the ONLY code that touches DataStores
+│       ├── Cash.luau             the ONLY way money changes
+│       ├── Remotes.luau          every RemoteEvent, in one list
+│       ├── Upgrades.luau         buy upgrades (secure remote example)
+│       ├── BoxOffice.luau        ticket and snack counters
+│       ├── Greybox.luau          placeholder counters for an empty place
+│       └── DevCommands.luau      /cash /guests /resetdata for testing
+└── client/                 -> ReplicatedStorage > Client
+    ├── Main.client.luau       boots client controllers (RunContext = Client)
+    └── Controllers/
+        └── HudController.luau    placeholder HUD
+tests/                      unit tests, run with `lune run tests/run`
+```
+
+## The rules of this codebase
+
+1. Every script starts with `--!strict`.
+2. **The server decides everything.** The client shows things and sends
+   requests. Money, prices, progress and saves are never trusted from a client.
+3. One Script per side (`Main`); everything else is a ModuleScript.
+4. Rules and math go in `shared/Logic` as pure functions with tests.
+5. Only `PlayerData` touches DataStores. Change the save format only with a
+   migration and a test (see `ProfileSchema.luau`).
+6. Every change goes through a Pull Request with green CI.
+
+## Checks (run before you push; CI runs them too)
+
+```bash
+rokit install              # once: installs the pinned tools from rokit.toml
+stylua src tests           # format
+selene src                 # lint
+lune run tests/run         # unit tests
+```
+
+## Dev commands (Studio, or allowlisted UserIds in live servers)
+
+| Chat command | Effect |
+| --- | --- |
+| `/cash 500` | Add 500 cash |
+| `/guests 10` | Add 10 guests to your line |
+| `/resetdata` | Reset your save to a new player |

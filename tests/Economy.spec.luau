@@ -1,0 +1,81 @@
+--!strict
+local TestKit = require("./TestKit")
+local Economy = require("../src/shared/Logic/Economy")
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("salePrice", function()
+		it("is the base price at level 0", function()
+			expect(Economy.salePrice(0, { basePrice = 5, pricePerLevel = 2 })).toBe(5)
+		end)
+		it("grows linearly with level", function()
+			expect(Economy.salePrice(3, { basePrice = 5, pricePerLevel = 2 })).toBe(11)
+		end)
+		it("rejects negative levels", function()
+			expect(function()
+				Economy.salePrice(-1, { basePrice = 5, pricePerLevel = 2 })
+			end).toThrow()
+		end)
+	end)
+
+	describe("upgradeCost", function()
+		local params = { baseCost = 50, costGrowth = 1.6, maxLevel = 3 }
+		it("costs the base cost for the first level", function()
+			expect(Economy.upgradeCost(0, params)).toBe(50)
+		end)
+		it("grows each level", function()
+			expect(Economy.upgradeCost(1, params)).toBe(80)
+			expect(Economy.upgradeCost(2, params)).toBe(128)
+		end)
+		it("returns nil when maxed", function()
+			expect(Economy.upgradeCost(3, params)).toBeNil()
+		end)
+		it("never decreases as level rises", function()
+			local big = { baseCost = 40, costGrowth = 1.5, maxLevel = 50 }
+			local previous = 0
+			for level = 0, 49 do
+				local cost = Economy.upgradeCost(level, big) :: number
+				expect(cost >= previous).toBeTruthy()
+				previous = cost
+			end
+		end)
+	end)
+
+	describe("addCash", function()
+		it("adds positive amounts", function()
+			expect(Economy.addCash(10, 5)).toBe(15)
+		end)
+		it("rejects negative, NaN and infinite amounts", function()
+			expect(function()
+				Economy.addCash(10, -5)
+			end).toThrow()
+			expect(function()
+				Economy.addCash(10, 0 / 0)
+			end).toThrow()
+			expect(function()
+				Economy.addCash(10, math.huge)
+			end).toThrow()
+		end)
+		it("caps at MAX_CASH", function()
+			expect(Economy.addCash(Economy.MAX_CASH, 1)).toBe(Economy.MAX_CASH)
+		end)
+	end)
+
+	describe("trySpend", function()
+		it("spends when affordable", function()
+			local ok, balance = Economy.trySpend(100, 30)
+			expect(ok).toBe(true)
+			expect(balance).toBe(70)
+		end)
+		it("refuses when too expensive", function()
+			local ok, balance = Economy.trySpend(10, 30)
+			expect(ok).toBe(false)
+			expect(balance).toBe(10)
+		end)
+		it("refuses negative and NaN costs (exploit guard)", function()
+			expect((Economy.trySpend(10, -100))).toBe(false)
+			expect((Economy.trySpend(10, 0 / 0))).toBe(false)
+		end)
+	end)
+end

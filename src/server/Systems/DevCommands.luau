@@ -1,0 +1,77 @@
+--!strict
+-- DevCommands: chat commands for testing, e.g. "/cash 500", "/guests 10",
+-- "/resetdata". They save hours of grinding when testing late-game states.
+--
+-- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
+-- The check runs on the SERVER inside every command. Hiding a button on the
+-- client is not security.
+-- Commands go through the same systems as real gameplay (Cash.add, etc.), so
+-- testing with them tests the real code paths.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
+
+local Systems = script.Parent
+local PlayerData = require(Systems:WaitForChild("PlayerData"))
+local Cash = require(Systems:WaitForChild("Cash"))
+local Upgrades = require(Systems:WaitForChild("Upgrades"))
+local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
+
+-- TODO(team): add each teammate's Roblox UserId (profile URL number).
+local DEV_USER_IDS: { [number]: true } = {
+	-- [123456789] = true,
+}
+
+local DevCommands = {}
+
+local function isAuthorized(player: Player): boolean
+	if RunService:IsStudio() then
+		return true
+	end
+	return DEV_USER_IDS[player.UserId] == true
+end
+
+type Handler = (player: Player, args: { string }) -> ()
+
+local COMMANDS: { [string]: Handler } = {
+	cash = function(player, args)
+		local amount = tonumber(args[1]) or 1000
+		Cash.add(player, math.max(amount, 0), "dev")
+	end,
+	guests = function(player, args)
+		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 5)
+	end,
+	resetdata = function(player)
+		if PlayerData.resetForTesting(player) then
+			Cash.refresh(player)
+			Upgrades.publish(player)
+		end
+	end,
+}
+
+local function register(name: string, handler: Handler)
+	local command = Instance.new("TextChatCommand")
+	command.Name = `Dev_{name}`
+	command.PrimaryAlias = `/{name}`
+	command.Parent = TextChatService
+	command.Triggered:Connect(function(source: TextSource, text: string)
+		local player = Players:GetPlayerByUserId(source.UserId)
+		if player == nil or not isAuthorized(player) then
+			return
+		end
+		local args = string.split(text, " ")
+		table.remove(args, 1) -- drop the "/name" part
+		handler(player, args)
+	end)
+end
+
+function DevCommands.init() end
+
+function DevCommands.start()
+	for name, handler in COMMANDS do
+		register(name, handler)
+	end
+end
+
+return DevCommands

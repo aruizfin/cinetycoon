@@ -1,0 +1,31 @@
+--!strict
+-- Client entry point (ReplicatedStorage > Client > Main).
+-- A Script with RunContext = Client, kept in ReplicatedStorage so it runs once
+-- per player. (Do NOT move it into StarterPlayerScripts: Client-RunContext
+-- scripts there can run twice.)
+--
+-- The client only DISPLAYS state and SENDS requests. It never decides money,
+-- prices or progress; the server does.
+
+local Controllers = script.Parent:WaitForChild("Controllers")
+
+type Controller = {
+	init: () -> (),
+	start: () -> (),
+}
+
+local ordered: { { name: string, controller: Controller } } = {
+	{ name = "HudController", controller = require(Controllers:WaitForChild("HudController")) :: Controller },
+}
+
+for _, entry in ordered do
+	entry.controller.init()
+end
+
+for _, entry in ordered do
+	task.spawn(function()
+		xpcall(entry.controller.start, function(err)
+			warn(`[Client] {entry.name}.start failed: {err}\n{debug.traceback()}`)
+		end)
+	end)
+end
