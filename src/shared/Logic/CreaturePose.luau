@@ -33,6 +33,7 @@ export type Body = {
 	soleHalfWidth: number, -- half the sole's width, from the leg's centre line
 	hipSpread: number, -- sideways distance from the Hips pivot to each hip joint
 	hipDepth: number, -- how far the hip joints sit below the Hips pivot
+	hipForward: number, -- how far the hip joints sit behind the Hips pivot (+Z)
 }
 
 local CreaturePose = {}
@@ -115,14 +116,49 @@ function CreaturePose.honkCurve(t: number): number
 	return 1 - (t - 1) / (CreaturePose.HONK_SECONDS - 1)
 end
 
+-- How far below the floor the sole of a stiff leg swung forward by `swing`
+-- radians reaches; negative when it stays above the floor. `rise` is how far
+-- the hip joint itself moved up, for example because the body rolled toward
+-- the other side. `turn` is the leg's yaw: a foot turned in or out reaches a
+-- little further forward and back with its corners.
+local function soleDepth(body: Body, swing: number, rise: number, turn: number): number
+	local s, c = math.sin(swing), math.cos(swing)
+	local corner = body.soleHalfWidth * math.abs(math.sin(turn))
+	local heel = body.heelReach * math.cos(turn) + corner
+	local toe = body.toeReach * math.cos(turn) + corner
+	-- Swinging forward tips the heel down; swinging back tips the toe down.
+	local tip = math.max(heel * s, -toe * s)
+	return tip - body.legLength * (1 - c) - rise
+end
+
 -- How far a stiff leg swung forward by `swing` radians would push its sole
 -- below the floor (0 if it would not). `rise` is how far the hip joint itself
 -- moved up, for example because the body rolled toward the other side.
 function CreaturePose.footDip(body: Body, swing: number, rise: number): number
-	local s, c = math.sin(swing), math.cos(swing)
-	-- Swinging forward tips the heel down; swinging back tips the toe down.
-	local tip = math.max(body.heelReach * s, -body.toeReach * s)
-	return math.max(0, tip - body.legLength * (1 - c) - rise)
+	return math.max(0, soleDepth(body, swing, rise, 0))
+end
+
+-- Raises the body (Hips.y) just enough that neither sole is below the floor,
+-- for the pose as it is now: the hips' roll and lean and each leg's swing.
+-- For a pose part-way between two others (standing up from a seat), where
+-- every joint blends on its own, so the lift each pose had no longer fits:
+-- halfway up, the legs are still forward but the body is already low.
+function CreaturePose.liftFeet(pose: Pose, body: Body)
+	local roll = pose.Hips.roll
+	local tilt = body.hipDepth * (1 - math.cos(roll)) - body.soleHalfWidth * math.abs(math.sin(roll))
+	-- Leaning back swings both legs forward with the body, and moves the hip
+	-- joints (below and behind the Hips pivot) a little down.
+	local lean = pose.Hips.pitch
+	local leanRise = body.hipDepth * (1 - math.cos(lean)) - body.hipForward * math.sin(lean)
+	local leftRise = -body.hipSpread * math.sin(roll) + tilt + leanRise
+	local rightRise = body.hipSpread * math.sin(roll) + tilt + leanRise
+	local needed = math.max(
+		soleDepth(body, pose.LeftLeg.pitch + lean, leftRise, pose.LeftLeg.yaw),
+		soleDepth(body, pose.RightLeg.pitch + lean, rightRise, pose.RightLeg.yaw)
+	)
+	if pose.Hips.y < needed then
+		pose.Hips.y = needed
+	end
 end
 
 -- Writes the looping pose for `state` at `time` seconds into `out`.
