@@ -72,14 +72,14 @@ Screenshots (project files, not in the repo): `showcase/screens/`
    numbers above came from a copy that looks anywhere under the workspace
    and reported "Plot1: 20 guests, 3 staff".
 
-   **Follow-up:** fixed in the PR (tool only, no game code): the probe now
+   **Follow-up:** fixed in `218a2f8` (tool only, no game code): the probe now
    finds the plots wherever they sit (`FindFirstChild("Plots", true)`).
 3. **The room names had left and right swapped.** The file and the PR body
    said "Red Room (back left)" as on the cell map, where x grows to the
    right. Standing in the street facing the cinema, x = 0 is on your right,
    so the Red Room is at the back right.
 
-   **Follow-up:** fixed in the PR (comments only): the file and the PR body
+   **Follow-up:** fixed in `218a2f8` (comments only): the file and the PR body
    now name each room as you see it from the street: the Red Room back
    right, the VIP Lounge back left, the Love Room front right, the Blue Room
    front left.
