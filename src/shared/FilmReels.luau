@@ -1,6 +1,6 @@
 --!strict
 -- FilmReels: the films that play on the screens during a show (Decision
--- D-033, PROPOSED; docs/12-PROJECTOR-AND-FILMS.md). One film for each title
+-- D-033; docs/12-PROJECTOR-AND-FILMS.md). One film for each title
 -- in Config.FILM_TITLES (fictional, D-002), drawn in code from flat shapes
 -- like a paper cut-out cartoon: no footage, no uploads, no real films or
 -- characters.

@@ -1,10 +1,8 @@
 # Projector and films
 
-**Status: PROPOSED (D-033), 2026-12-06.** Built in
-[PR #28](https://github.com/aruizfin/cinetycoon/pull/28) (branch
-`claude/project-thread-gd1ylm`). Studio test passed after two fixes, score
-**7/10** ([test log](testing/PR-028-projector-films.md)). Merging it is
-Andres's call.
+**Status: DECIDED (D-033), 2026-12-06** (Andres, decision card). Built in
+[PR #28](https://github.com/aruizfin/cinetycoon/pull/28). Studio test passed
+after two fixes, score **7/10** ([test log](testing/PR-028-projector-films.md)).
 
 Andres, after playing on 2026-12-05: "there is not a projector, the movie
 doesn't show anything, just what movie title is showing". Today the screen
@@ -146,7 +144,7 @@ silent, and guests do not react to them. What would raise it: sound
 (projector whirr, a sting per film), guests reacting to big moments, and,
 later, real animated shorts in a video frame.
 
-DECISION (D-033, PROPOSED): During each film the screen plays a short
+DECISION (D-033, DECIDED 2026-12-06): During each film the screen plays a short
 original cartoon drawn in code (7 films, one per title) with the sign's facts
 in a strip under it, and a new Projector item ($150, Screens tab, up to 4,
 one in the starter cinema) throws a light beam onto the screen it faces.

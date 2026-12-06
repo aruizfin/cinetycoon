@@ -1,6 +1,6 @@
 --!strict
 -- ShowController: the show signs and the films on the screens (Decisions
--- D-028, docs/07-SHOWTIMES.md rule 8, and D-033, PROPOSED,
+-- D-028, docs/07-SHOWTIMES.md rule 8, and D-033,
 -- docs/12-PROJECTOR-AND-FILMS.md).
 --   Each screen    -> while the doors are open its picture shows NEXT SHOW,
 --                     the film's title and the countdown; under it, the

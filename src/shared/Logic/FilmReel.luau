@@ -1,6 +1,6 @@
 --!strict
 -- FilmReel: the maths of the films that play on the screens during a show
--- and of the projectors that light them (Decision D-033, PROPOSED;
+-- and of the projectors that light them (Decision D-033;
 -- docs/12-PROJECTOR-AND-FILMS.md). Pure: no Roblox APIs and no requires, so
 -- the unit tests (tests/FilmReel.spec.luau) run it.
 --   * the timeline: which part of a film is on `filmTime` seconds in (the

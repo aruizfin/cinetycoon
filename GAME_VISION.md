@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.14 DRAFT, 2026-12-06.** This file is the design source of truth.
+**Version 0.15 DRAFT, 2026-12-06.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -85,7 +85,7 @@ effect, so nobody sees a sale that did not happen.
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests walk line, snack line, seat, exit. Every Legendary guest is Ciak Ciak Pellicano (blocky, animated in code, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md)): it queues, snaps "CIAK!" when served, sits and leaves like everyone else. Outfit IDs not picked yet |
 | Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
 | Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Screens are items you place, and the 2nd to 4th need more land (in code, D-022, D-027). Show timers DECIDED (D-028, option A): 75 s shows (35 s doors open, 40 s film) spread over the cycle; a ticket is a seat at the next show. Plan: [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md). Built on branch `feature/showtimes` (option A), PR after the team's yes |
-| Films on the screens and a projector item | [MVP] | **PROPOSED (D-033, [docs/12-PROJECTOR-AND-FILMS.md](docs/12-PROJECTOR-AND-FILMS.md)):** during each film a short original cartoon drawn in code plays on the picture (7 films, one per title), with the sign's facts in a strip under it; a Projector item ($150, looks only, one in the starter cinema) throws a beam onto the screen it faces. Films move on the 2 nearest screens in view, 15 frames a second. Real video films (VideoFrame) are a [Release] candidate. Built on branch `claude/project-thread-gd1ylm` |
+| Films on the screens and a projector item | [MVP] | DECIDED (D-033, [docs/12-PROJECTOR-AND-FILMS.md](docs/12-PROJECTOR-AND-FILMS.md)) and in code (PR #28): during each film a short original cartoon drawn in code plays on the picture (7 films, one per title), with the sign's facts in a strip under it; a Projector item ($150, looks only, one in the starter cinema) throws a beam onto the screen it faces. Films move on the 2 nearest screens in view, 15 frames a second. Real video films (VideoFrame) are a [Release] candidate |
 | Cleaning trash between showings | [MVP] | DECIDED (D-028): the audience leaves together and leaves trash on its seats; nobody sits on trash; hold E to clean a seat, the cleaner cleans seats with a waiting guest first. Hold-E cleaning built on branch `feature/showtimes`; the cleaner comes with staff |
 | Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); rules DECIDED and in code (D-027): the server checks every placement, the layout saves (save v3). Placeholder controls until the build mode UI (D-020) |
 | Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); in code (FOR SALE signs, prices $500 x 1.5 per tile, saved; D-019) |
@@ -132,17 +132,17 @@ What the best build-your-own tycoons do, and what we take:
 | Rule | MVP value |
 | --- | --- |
 | Plot size | 4 x 4 land tiles, each 32 x 32 studs (128 x 128 studs in all), at the front of a 192 x 192-stud lot on the island; the lot's outer 20 tiles open at [Release] (D-034) |
-| Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 12 seats (D-022). Rearrange it freely |
+| Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 12 seats (D-022) and a projector (D-033). Rearrange it freely |
 | Expansion | Buy a tile next to land you own, with cash. Each tile costs more than the last |
 | Placement | 2-stud grid, rotate in 90 degree steps, one floor. Place, move, rotate, sell (half the price back) |
-| Catalog | 33 items (D-030, [docs/09-BUILD-CATALOG.md](docs/09-BUILD-CATALOG.md)), 34 with the Projector if D-033 is approved: ticket booth, snack bar, screen; 8 seat kinds (single, rows of 2, 4 and 6, love seat, sofa, recliner, beanbag) at $50 a seat, looks only until Atmosphere; 10 wall pieces (wall, short and half walls, pillar, 3 doorways, window and glass walls, velvet rope); 6 floors (carpet, wood, tiles, small and big); 6 decor |
+| Catalog | 34 items (D-030, [docs/09-BUILD-CATALOG.md](docs/09-BUILD-CATALOG.md), and D-033's projector): ticket booth, snack bar, screen, projector; 8 seat kinds (single, rows of 2, 4 and 6, love seat, sofa, recliner, beanbag) at $50 a seat, looks only until Atmosphere; 10 wall pieces (wall, short and half walls, pillar, 3 doorways, window and glass walls, velvet rope); 6 floors (carpet, wood, tiles, small and big); 6 decor |
 | Paint | **DECIDED (D-030):** 16 colours x 9 materials (Smooth, Plaster, Brick, Wood, Marble, Concrete, Tiles, Carpet, Leather) on every item but the screen, free. A Paint tab in build mode: pick, tap what to paint, APPLY. New items come in the paint last used on their kind |
 | Counters | Exactly 1 ticket booth and 1 snack bar in the MVP. They can be moved but not sold, so no layout can break the money loop. Each keeps a clear lane in front for its line |
 | Screens and seats | Up to 4 screens (D-022); any but the last can be sold. Each screen shows the film to 24 seats, so more seats need another screen (D-027) |
 | Lines | The ticket line holds as many guests as there are clear spots in front of the booth, up to 12 (at least 6: the lane is always clear). Lines fold back beside their counter like a queue maze (D-027) |
 | Guests | Walk through your layout with pathfinding, through doorways. If they cannot reach a counter or a seat, you get a warning instead of a stuck cinema (they walk through the wall) (D-027) |
 | Safety | The server checks every placement: your plot, land you own, enough cash, no overlap, lanes kept clear. The client only shows a preview |
-| Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; paint: v4, D-030; the projector: v5, D-033 if approved; old saves upgrade automatically) |
+| Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; paint: v4, D-030; the projector: v5, D-033; old saves upgrade automatically) |
 
 Not in the MVP: several floors and stairs, an inventory, the copy tool,
 terrain, items unlocked by cinema level, Atmosphere (decor raising a

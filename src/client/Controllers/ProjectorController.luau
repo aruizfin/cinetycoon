@@ -1,5 +1,5 @@
 --!strict
--- ProjectorController: the light of the projectors (Decision D-033, PROPOSED;
+-- ProjectorController: the light of the projectors (Decision D-033;
 -- docs/12-PROJECTOR-AND-FILMS.md section 3). A projector is a build item;
 -- BuildItems tags its model "CinemaProjector". Each one aims at the nearest
 -- screen of its own cinema in front of its lens (FilmReel.aim). While that

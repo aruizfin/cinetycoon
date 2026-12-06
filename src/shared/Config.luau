@@ -80,7 +80,7 @@ export type Config = {
 	CLEAN_HOLD_SECONDS: number, -- hold E this long on a seat with trash to clean it
 	FILM_TITLES: { string }, -- fictional films (D-002): each show plays the next one
 
-	-- Films on the screens and projectors (D-033, PROPOSED; docs/12-PROJECTOR-AND-FILMS.md)
+	-- Films on the screens and projectors (D-033; docs/12-PROJECTOR-AND-FILMS.md)
 	FILM_FPS: number, -- frames a second of a moving film: a flip-book look, and cheap
 	FILM_ANIMATED_SCREENS: number, -- films move on at most this many screens per player (the nearest in view)
 	FILM_DRAW_DISTANCE: number, -- studs: nearer screens show the film (moving or a still), farther ones the title card

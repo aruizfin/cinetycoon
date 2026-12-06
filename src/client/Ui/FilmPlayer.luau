@@ -1,6 +1,6 @@
 --!strict
 -- FilmPlayer: draws a film (FilmReels) in a frame on a screen's picture
--- (Decision D-033, PROPOSED; docs/12-PROJECTOR-AND-FILMS.md). ShowController
+-- (Decision D-033; docs/12-PROJECTOR-AND-FILMS.md). ShowController
 -- makes one per screen and calls `show(film, filmTime, moving)`:
 --   moving = true  -> the shapes move (at most FILM_ANIMATED_SCREENS screens,
 --                     FILM_FPS times a second), with flicker, grain and the
