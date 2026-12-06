@@ -1,8 +1,9 @@
 --!strict
 -- IslandGreybox: the scenery of the greybox island map (D-034,
--- docs/13-CITY-ISLAND-MAP.md): the sea and the beach (terrain), the plaza
--- and its landmark, the ring road and the town streets, town buildings,
--- hedges round the lots, trees, palms, and a pier with a lighthouse.
+-- docs/13-CITY-ISLAND-MAP.md): the island's grass (one flat part), the sea
+-- and the beach (terrain), the plaza and its landmark, the ring road and
+-- the town streets, town buildings, hedges round the lots, trees, palms,
+-- and a pier with a lighthouse.
 --
 -- Grey-box quality on purpose: plain anchored parts in Roblox materials,
 -- so the team can see the layout, play on it, and build the real map over
@@ -24,9 +25,10 @@ type Box = IslandLayout.Box
 
 local IslandGreybox = {}
 
+local LAND = 0 -- the top of the island's grass, where hedges, trees and the town stand
 local GROUND = 0.2 -- the top of the roads, the plaza and the plots' land tiles
 local CURB = 0.45 -- the top of a sidewalk
-local SEA_LEVEL = -3
+local BEACH = -2 -- the dry sand (terrain), two studs under the grass
 local SEA_RADIUS = 1150 -- studs of sea around the centre; the haze hides the edge
 local SEA_FLOOR = -23
 local FLOOR_HEIGHT = 10 -- studs per storey of a town building
@@ -38,6 +40,7 @@ local COLORS = {
 	paving = Color3.fromRGB(214, 200, 176),
 	line = Color3.fromRGB(245, 205, 60),
 	zebra = Color3.fromRGB(240, 240, 235),
+	grass = Color3.fromRGB(92, 156, 70),
 	lawn = Color3.fromRGB(96, 158, 72),
 	hedge = Color3.fromRGB(52, 112, 56),
 	trunk = Color3.fromRGB(110, 80, 52),
@@ -183,11 +186,19 @@ local function column(
 	return part(parent, name, Vector3.new(height, across, across), cframe, color, options)
 end
 
-local function label(target: BasePart, face: Enum.NormalId, text: string, color: Color3)
+-- Text on one face of a part. Scaled text tops out at 100 pixels, so fewer
+-- pixels per stud make bigger letters (the tower's CINE).
+local function label(
+	target: BasePart,
+	face: Enum.NormalId,
+	text: string,
+	color: Color3,
+	pixelsPerStud: number?
+)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 20
+	gui.PixelsPerStud = pixelsPerStud or 20
 	gui.LightInfluence = 0
 	local textLabel = Instance.new("TextLabel")
 	textLabel.Size = UDim2.fromScale(1, 1)
@@ -200,14 +211,14 @@ local function label(target: BasePart, face: Enum.NormalId, text: string, color:
 	gui.Parent = target
 end
 
-local function tree(parent: Instance, x: number, z: number, size: number)
-	column(parent, "Trunk", x, z, GROUND, size * 0.7, size * 0.18, COLORS.trunk, { query = false })
+local function tree(parent: Instance, x: number, z: number, size: number, base: number)
+	column(parent, "Trunk", x, z, base, size * 0.7, size * 0.18, COLORS.trunk, { query = false })
 	local crown = size * 0.9
 	part(
 		parent,
 		"Leaves",
 		Vector3.new(crown, crown, crown),
-		CFrame.new(x, GROUND + size * 0.7 + crown * 0.35, z),
+		CFrame.new(x, base + size * 0.7 + crown * 0.35, z),
 		COLORS.leaves,
 		{ material = Enum.Material.Grass, shape = Enum.PartType.Ball, collide = false, query = false }
 	)
@@ -269,11 +280,24 @@ local function onCircle(angle: number, radius: number): (number, number)
 	return math.sin(angle) * radius, math.cos(angle) * radius
 end
 
--- TERRAIN --------------------------------------------------------------------
+-- GROUND AND TERRAIN ---------------------------------------------------------
 
--- The sea, a sand shelf that slopes up to the beach, and the grass the town
--- stands on. Terrain is only filled where there is none yet, so a place
--- that has its own terrain keeps it.
+-- The island's grass: one flat part, its top at LAND, level with the plots
+-- (their land tiles lie on top at GROUND). Not terrain: see fillTerrain.
+local function islandGround(folder: Folder, p: Params)
+	local radius = IslandLayout.islandRadius(p)
+	column(folder, "Island", 0, 0, LAND - 4, 4, radius * 2, COLORS.grass, { material = Enum.Material.Grass })
+end
+
+-- The beach and the sea. Terrain snaps to 4-stud voxels, so a fill cannot
+-- put its surface at any height. Measured in Studio (2026-12-06): a sand
+-- FillCylinder whose top is anywhere from -7.5 to -3.5 makes a surface at
+-- -2, from -11.5 to -7.5 one at -6 (and so on, every 4 studs); a water fill
+-- from -7.5 to -3.5 makes water at -4. A fill from -3.5 to 0 makes a
+-- surface at +2, over the roads and the plots, which is why the island's
+-- flat top is a part. Each fill below names the surface it gives.
+-- Terrain is only filled where there is none yet, so a place that has its
+-- own terrain keeps it.
 local function fillTerrain(p: Params)
 	local terrain = workspace.Terrain
 	local ok, cells = pcall(function()
@@ -283,27 +307,20 @@ local function fillTerrain(p: Params)
 		warn("[IslandGreybox] the place already has terrain; the island keeps it and adds no sea")
 		return
 	end
-	local island = IslandLayout.islandRadius(p)
 	local beach = IslandLayout.beachRadius(p)
 	local function disc(radius: number, top: number, material: Enum.Material)
 		local height = top - SEA_FLOOR
 		terrain:FillCylinder(CFrame.new(0, SEA_FLOOR + height / 2, 0), height, radius, material)
 	end
-	disc(SEA_RADIUS, SEA_LEVEL, Enum.Material.Water)
-	disc(SEA_RADIUS, SEA_FLOOR + 4, Enum.Material.Sand) -- the sea floor
-	-- Rings of sand, each a little higher, from the sea up to the grass:
-	-- the outer ones stay under water (shallow, light water over sand).
-	disc(beach + 60, SEA_LEVEL - 6, Enum.Material.Sand)
-	disc(beach + 30, SEA_LEVEL - 3, Enum.Material.Sand)
-	disc(beach, SEA_LEVEL - 1.5, Enum.Material.Sand)
-	disc(beach - 25, SEA_LEVEL + 0.5, Enum.Material.Sand)
-	disc(island + 22, -1.2, Enum.Material.Sand)
-	disc(island, -0.25, Enum.Material.Grass)
+	disc(SEA_RADIUS, -5.5, Enum.Material.Water) -- the sea, its surface at -4
+	disc(SEA_RADIUS, -21.5, Enum.Material.Sand) -- the sea floor at -18
+	disc(beach + 70, -13.5, Enum.Material.Sand) -- -10: the water turns deep here
+	disc(beach + 30, -9.5, Enum.Material.Sand) -- -6: shallow, light water over sand
+	disc(beach - 20, -5.5, Enum.Material.Sand) -- BEACH (-2): dry sand, under the island too
 	-- Turquoise water and pale sand; only while the greybox runs.
 	terrain.WaterColor = Color3.fromRGB(32, 150, 170)
 	terrain.WaterTransparency = 0.55
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(226, 206, 162))
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(92, 156, 70))
 end
 
 -- PLAZA ----------------------------------------------------------------------
@@ -323,7 +340,7 @@ local function landmark(folder: Folder, facing: number)
 		{ material = Enum.Material.Brick, shadow = true }
 	)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
-		label(tower, face, "C\nI\nN\nE", COLORS.glow)
+		label(tower, face, "C\nI\nN\nE", COLORS.glow, 8)
 	end
 	part(folder, "Crown", Vector3.new(15, 4, 15), CFrame.new(0, GROUND + 50, 0), COLORS.glow, {
 		material = Enum.Material.Neon,
@@ -406,7 +423,7 @@ local function plaza(folder: Folder, p: Params, lots: { Lot })
 	for index = 1, p.plotCount * 2 do
 		local angle = lots[1].yaw + (index - 0.5) * math.pi / p.plotCount
 		local tx, tz = onCircle(angle, (middle + radius - 14) / 2)
-		tree(folder, tx, tz, 12)
+		tree(folder, tx, tz, 12, GROUND)
 		local lx, lz = onCircle(angle, radius - 4)
 		lamp(folder, lx, lz, GROUND)
 		-- On the paved rim, its back to the road, looking at the tower.
@@ -512,10 +529,10 @@ local function lotEdges(folder: Folder, p: Params, lots: { Lot }, spots: { Islan
 	local open = 24 -- studs of each side left open by the sidewalk
 	for _, lot in lots do
 		local back = IslandLayout.lotBox(lot, 0, size + 1, size + 4, 2)
-		slab(folder, "Hedge", back, GROUND + 3, 3, COLORS.hedge, Enum.Material.Grass)
+		slab(folder, "Hedge", back, LAND + 3, 3, COLORS.hedge, Enum.Material.Grass)
 		for _, side in { -1, 1 } do
 			local hedge = IslandLayout.lotBox(lot, side * (size / 2 + 1), (size + open) / 2, 2, size - open)
-			slab(folder, "Hedge", hedge, GROUND + 3, 3, COLORS.hedge, Enum.Material.Grass)
+			slab(folder, "Hedge", hedge, LAND + 3, 3, COLORS.hedge, Enum.Material.Grass)
 			local corner = IslandLayout.toWorld(lot, side * (size / 2 - 6), -p.sidewalk / 2)
 			lamp(folder, corner.x, corner.z, CURB)
 		end
@@ -530,7 +547,7 @@ local function lotEdges(folder: Folder, p: Params, lots: { Lot }, spots: { Islan
 				end
 			end
 			if free then
-				tree(folder, spot.x, spot.z, 14)
+				tree(folder, spot.x, spot.z, 14, LAND)
 			end
 		end
 	end
@@ -542,7 +559,7 @@ local function townBuilding(folder: Folder, spot: IslandLayout.TownSpot, random:
 	local big = spot.width >= 36
 	local storeys = if big then random:NextInteger(3, 6) else random:NextInteger(1, 3)
 	local height = storeys * FLOOR_HEIGHT + 4
-	local frame = CFrame.new(spot.x, GROUND, spot.z) * CFrame.Angles(0, spot.yaw, 0)
+	local frame = CFrame.new(spot.x, LAND, spot.z) * CFrame.Angles(0, spot.yaw, 0)
 	local wall = WALL_COLORS[random:NextInteger(1, #WALL_COLORS)]
 	local material = if random:NextNumber() < 0.5 then Enum.Material.Plaster else Enum.Material.Concrete
 	local body = part(
@@ -646,11 +663,11 @@ local function beach(folder: Folder, p: Params, lots: { Lot })
 		local gap = math.abs(math.atan2(math.sin(angle - pierAngle), math.cos(angle - pierAngle)))
 		if gap > 0.12 then
 			local x, z = onCircle(angle, island + 14 + random:NextNumber() * 14)
-			palm(folder, x, z, 14 + random:NextNumber() * 6, random:NextNumber() * math.pi, -1.4)
+			palm(folder, x, z, 14 + random:NextNumber() * 6, random:NextNumber() * math.pi, BEACH - 0.3)
 		end
 	end
 	local along = Vector3.new(math.sin(pierAngle), 0, math.cos(pierAngle))
-	local from, to = island + 6, beachRadius + 75
+	local from, to = island - 4, beachRadius + 75 -- from the grass's edge out to sea
 	local deck = CFrame.lookAt(along * ((from + to) / 2), along * to) + Vector3.new(0, 0.5, 0)
 	part(
 		folder,
@@ -724,6 +741,9 @@ function IslandGreybox.build(map: Instance, p: Params, tidy: boolean)
 		tidyTemplate(lots)
 	end
 	fillTerrain(p)
+	group(map, "Island", function(folder)
+		islandGround(folder, p)
+	end)
 	group(map, "Plaza", function(folder)
 		plaza(folder, p, lots)
 	end)
