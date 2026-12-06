@@ -24,6 +24,7 @@ local PayoutText = require(Shared:WaitForChild("Logic"):WaitForChild("PayoutText
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
 local MAX_FX_DISTANCE = 150 -- skip effects on cinemas too far away to see
+local SEAT_PROBE_RADIUS = 0.5 -- around a seat's cushion top (Build.seatCFrame)
 local HAND_OVER_ANIMATION = "rbxassetid://507770453" -- Roblox's built-in "point" emote, until our own [Release]
 local HAND_OVER_SECONDS = 0.7
 local CLEAN_SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds" -- built into Roblox
@@ -185,6 +186,19 @@ local function isNearCamera(position: Vector3): boolean
 	return camera ~= nil and (camera.CFrame.Position - position).Magnitude <= MAX_FX_DISTANCE
 end
 
+-- Build mode hides the floors above the one you build on, on this screen only
+-- (docs/16-FLOORS.md). A seat up there is hidden when everything at its
+-- cushion (the seat, its trash, the floor) is faded out.
+local function isHiddenSeat(position: Vector3): boolean
+	local parts = Workspace:GetPartBoundsInRadius(position, SEAT_PROBE_RADIUS)
+	for _, part in parts do
+		if part.LocalTransparencyModifier < 1 then
+			return false
+		end
+	end
+	return #parts > 0
+end
+
 local function counterTop(counter: BasePart): Vector3
 	return counter.Position + Vector3.new(0, counter.Size.Y / 2 + 0.5, 0)
 end
@@ -331,28 +345,48 @@ local function onServiceFx(event: FxEvent)
 	local targetPosition = if target
 		then target.Position + Vector3.new(0, 1, 0)
 		else top + Vector3.new(0, 0, 4)
+	-- Build mode hides the counters while you build in the basement under
+	-- them (docs/16-FLOORS.md): the sale still rings, but nothing flies out
+	-- of a counter you can't see.
+	local seen = counter.LocalTransparencyModifier < 1
 
 	if event.kind == "ticket" then
-		local ticket =
-			effectPart("FxTicket", Vector3.new(1, 0.1, 0.55), Color3.fromRGB(250, 240, 220), CFrame.new(top))
-		fly(ticket, targetPosition, 0.35)
+		if seen then
+			local ticket = effectPart(
+				"FxTicket",
+				Vector3.new(1, 0.1, 0.55),
+				Color3.fromRGB(250, 240, 220),
+				CFrame.new(top)
+			)
+			fly(ticket, targetPosition, 0.35)
+		end
 		playSound(Config.ServiceSounds.ticketSale, counter)
 	else
 		local items: { string } = if #event.items > 0 then event.items else { "Popcorn" }
-		burst(top, 10, lookOf(items[1]).crumbs, 0.35)
-		-- Each item slides over, side by side, one just after the other.
-		for index, id in items do
-			local look = lookOf(id)
-			local side = Vector3.new((index - (#items + 1) / 2) * 0.9, 0, 0)
-			local snack = effectPart(`Fx{id}`, look.size, look.color, CFrame.new(top + side))
-			task.delay((index - 1) * 0.08, fly, snack, targetPosition + side * 0.5, 0.4)
+		if seen then
+			burst(top, 10, lookOf(items[1]).crumbs, 0.35)
+			-- Each item slides over, side by side, one just after the other.
+			for index, id in items do
+				local look = lookOf(id)
+				local side = Vector3.new((index - (#items + 1) / 2) * 0.9, 0, 0)
+				local snack = effectPart(`Fx{id}`, look.size, look.color, CFrame.new(top + side))
+				task.delay((index - 1) * 0.08, fly, snack, targetPosition + side * 0.5, 0.4)
+			end
 		end
 		playSound(Config.ServiceSounds.snackServe, counter)
 	end
 
-	floatText(counter, PayoutText.format(event.amount, event.multiplier), if isLegendary then GOLD else GREEN)
+	if seen then
+		floatText(
+			counter,
+			PayoutText.format(event.amount, event.multiplier),
+			if isLegendary then GOLD else GREEN
+		)
+	end
 	if isLegendary then
-		burst(top, 24, { GOLD, Color3.fromRGB(255, 230, 120) }, 0.5)
+		if seen then
+			burst(top, 24, { GOLD, Color3.fromRGB(255, 230, 120) }, 0.5)
+		end
 		playSound(Config.ServiceSounds.legendary, counter, { volume = LEGENDARY_VOLUME })
 	end
 	if event.actorUserId == player.UserId then
@@ -372,21 +406,25 @@ local function onCleanFx(event: CleanEvent)
 		CFrame.new(event.position + Vector3.new(0, 0.8, 0))
 	)
 	spot.Transparency = 1
-	local sparkle = Instance.new("ParticleEmitter")
-	sparkle.Texture = CLEAN_SPARKLE_TEXTURE
-	sparkle.Color = ColorSequence.new(Color3.new(1, 1, 1), GOLD)
-	sparkle.LightEmission = 1
-	sparkle.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.9),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	sparkle.Lifetime = NumberRange.new(0.4, 0.8)
-	sparkle.Speed = NumberRange.new(3, 7)
-	sparkle.SpreadAngle = Vector2.new(180, 180)
-	sparkle.Rotation = NumberRange.new(0, 360)
-	sparkle.Rate = 0 -- only the burst below
-	sparkle.Parent = spot
-	sparkle:Emit(16)
+	-- A seat on a floor build mode hides still sounds clean, but sparkles
+	-- nothing over the floor you build on.
+	if not isHiddenSeat(event.position) then
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Texture = CLEAN_SPARKLE_TEXTURE
+		sparkle.Color = ColorSequence.new(Color3.new(1, 1, 1), GOLD)
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.9),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparkle.Lifetime = NumberRange.new(0.4, 0.8)
+		sparkle.Speed = NumberRange.new(3, 7)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Rotation = NumberRange.new(0, 360)
+		sparkle.Rate = 0 -- only the burst below
+		sparkle.Parent = spot
+		sparkle:Emit(16)
+	end
 	playSound(Config.ServiceSounds.cleanSeat, spot)
 	task.delay(2, function()
 		spot:Destroy()

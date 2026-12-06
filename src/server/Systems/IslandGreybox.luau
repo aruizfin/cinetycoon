@@ -16,15 +16,22 @@
 -- flower beds on the plaza, a fountain that sprays, and umbrellas, boats,
 -- rocks and a lifeguard tower on the beach.
 --
+-- Basements (D-037, docs/16-FLOORS.md slice F4): under each plot the sand
+-- terrain is cleared and the island's flat top is cut open, once, as the map
+-- is built (Logic/BasementPit has the sizes). Build lines the pit; the land
+-- tiles cover it. A real map built in Studio needs the same holes.
+--
 -- Budget (from the lag thread's measurements, docs/15-PERFORMANCE.md):
 -- under 1,500 parts for the whole island, few big parts rather than many
 -- small ones, and no shadows from small props. Guests cost far more.
 
 local CollectionService = game:GetService("CollectionService")
+local GeometryService = game:GetService("GeometryService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BasementPit = require(Shared:WaitForChild("Logic"):WaitForChild("BasementPit"))
 local IslandLayout = require(Shared:WaitForChild("Logic"):WaitForChild("IslandLayout"))
 local FilmReels = require(Shared:WaitForChild("FilmReels"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
@@ -32,6 +39,13 @@ local Creatures = require(Shared:WaitForChild("Creatures"))
 type Params = IslandLayout.Params
 type Lot = IslandLayout.Lot
 type Box = IslandLayout.Box
+
+-- Where the basements' pits go: each plot's ground floor top (its base's
+-- top, turned like the plot), and the pit's sizes.
+export type Basements = {
+	plots: { CFrame },
+	sizes: BasementPit.Sizes,
+}
 
 local IslandGreybox = {}
 
@@ -381,9 +395,96 @@ end
 
 -- The island's grass: one flat part, its top at LAND, level with the plots
 -- (their land tiles lie on top at GROUND). Not terrain: see fillTerrain.
+local ISLAND_THICKNESS = 4 -- studs of the flat top, over the sand
+
 local function islandGround(folder: Folder, p: Params)
 	local radius = IslandLayout.islandRadius(p)
-	column(folder, "Island", 0, 0, LAND - 4, 4, radius * 2, COLORS.grass, { material = Enum.Material.Grass })
+	column(
+		folder,
+		"Island",
+		0,
+		0,
+		LAND - ISLAND_THICKNESS,
+		ISLAND_THICKNESS,
+		radius * 2,
+		COLORS.grass,
+		{ material = Enum.Material.Grass }
+	)
+end
+
+-- Clears the sand under each plot for its basement's pit and the walls
+-- round it (the voxels' ragged edge ends inside the walls).
+local function carveBasements(basements: Basements)
+	local terrain = workspace.Terrain
+	local hole = BasementPit.carve(basements.sizes)
+	for _, top in basements.plots do
+		terrain:FillBlock(
+			top * CFrame.new(hole.x, hole.y, hole.z),
+			Vector3.new(hole.sx, hole.sy, hole.sz),
+			Enum.Material.Air
+		)
+	end
+end
+
+-- Cuts the island's flat top open over every plot (one CSG subtract, a
+-- second or so, so it runs after the map is up). Its collision follows the
+-- holes exactly, so a dug basement is open to the land tiles over it. If
+-- the cut fails the top stays whole: the basement still works, with the
+-- island's 4 studs under its ceiling.
+local function cutIsland(map: Instance, basements: Basements)
+	local folder = map:FindFirstChild("Island")
+	local island = if folder then folder:FindFirstChild("Island") else nil
+	if folder == nil or island == nil or not island:IsA("BasePart") then
+		warn("[IslandGreybox] no island part to cut the basements' pits out of")
+		return
+	end
+	local started = os.clock()
+	local hole = BasementPit.cut(basements.sizes, ISLAND_THICKNESS)
+	local cutters: { Instance } = {}
+	for _, top in basements.plots do
+		local cutter = Instance.new("Part")
+		cutter.Anchored = true
+		cutter.Size = Vector3.new(hole.sx, hole.sy, hole.sz)
+		cutter.CFrame = top * CFrame.new(hole.x, hole.y, hole.z)
+		table.insert(cutters, cutter)
+	end
+	local ok, result = pcall(function()
+		return GeometryService:SubtractAsync(island, cutters, {
+			CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition,
+			RenderFidelity = Enum.RenderFidelity.Precise,
+			SplitApart = false,
+		})
+	end)
+	for _, cutter in cutters do
+		cutter:Destroy()
+	end
+	local made: { Instance }? = if ok and type(result) == "table" then result else nil
+	local cut: Instance? = if made then made[1] else nil
+	if cut == nil or not cut:IsA("BasePart") then
+		warn(
+			`[IslandGreybox] could not cut the island over the basements: {if ok then "no result" else result}`
+		)
+		return
+	end
+	if cut:IsA("PartOperation") then
+		cut.UsePartColor = true
+	end
+	cut.Name = island.Name
+	cut.Anchored = true
+	cut.Color = island.Color
+	cut.Material = island.Material
+	cut.CanCollide = island.CanCollide
+	cut.CanQuery = island.CanQuery
+	cut.CanTouch = island.CanTouch
+	cut.CastShadow = island.CastShadow
+	cut.Parent = folder
+	island:Destroy()
+	print(
+		`[IslandGreybox] cut the island over {#basements.plots} basements in {string.format(
+			"%.2f",
+			os.clock() - started
+		)} s`
+	)
 end
 
 -- The beach and the sea. Terrain snaps to 4-stud voxels, so a fill cannot
@@ -1282,7 +1383,8 @@ end
 
 -- Builds the island's scenery into `map`. `tidy` removes the template
 -- Baseplate and moves the spawn (do it at runtime; in Edit, by hand).
-function IslandGreybox.build(map: Instance, p: Params, tidy: boolean)
+-- `basements`: the plots to dig a basement's pit under (slice F4).
+function IslandGreybox.build(map: Instance, p: Params, tidy: boolean, basements: Basements?)
 	local lots = IslandLayout.lots(p)
 	local townOptions = IslandLayout.defaultTown()
 	local spots = IslandLayout.townSpots(p, townOptions)
@@ -1290,6 +1392,9 @@ function IslandGreybox.build(map: Instance, p: Params, tidy: boolean)
 		tidyTemplate(lots)
 	end
 	fillTerrain(p)
+	if basements then
+		carveBasements(basements)
+	end
 	lighting()
 	group(map, "Island", function(folder)
 		islandGround(folder, p)
@@ -1315,6 +1420,9 @@ function IslandGreybox.build(map: Instance, p: Params, tidy: boolean)
 	group(map, "BeachLife", function(folder)
 		beachLife(folder, p, lots)
 	end)
+	if basements then
+		task.spawn(cutIsland, map, basements)
+	end
 end
 
 return IslandGreybox

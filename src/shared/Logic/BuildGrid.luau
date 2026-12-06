@@ -13,6 +13,15 @@
 -- tiles sit under everything: they only collide with other floor tiles.
 --
 -- Positions in studs are LOCAL to the plot: (0, 0) is the plot's centre.
+--
+-- Floors (docs/16-FLOORS.md, D-037): a placement can stand on a level
+-- above the ground or in the basement under it (`level`, nil or 0 = the
+-- ground, -1 = the basement). Each level is the same grid; another level's
+-- land is the floor tiles bought there (`Upper`). Stairs stand on one level
+-- and arrive on the next one up: the floor above them is open (a
+-- stairwell; the ground itself over basement stairs) and a landing at each
+-- end is kept clear. Occupancy maps hold every level, by `cellIndex` with
+-- the level.
 
 local BuildGrid = {}
 
@@ -42,6 +51,7 @@ export type ItemShape = {
 	seats: { { x: number, z: number } }?,
 	audience: number?, -- seats this item shows a film to (a screen)
 	paintable: boolean?, -- takes paint (D-030)
+	stairs: boolean?, -- climbs from its back (low) end to its front (high) end, onto the level above
 }
 
 export type Catalog = { [string]: ItemShape }
@@ -54,6 +64,7 @@ export type Placement = {
 	rotation: number,
 	color: string?, -- paint (D-030, BuildPaint): a colour id, nil = the item's own
 	finish: string?, -- a finish id, nil = the item's own
+	level: number?, -- the floor it stands on: nil or 0 = the ground, 1 = Floor 2, -1 = the basement (docs/16-FLOORS.md)
 }
 
 -- Cleans a saved item's paint (Build passes BuildPaint.clean with the
@@ -63,19 +74,32 @@ export type PaintCleaner = (color: unknown, finish: unknown) -> (string?, string
 export type Rect = { x0: number, z0: number, x1: number, z1: number } -- cells [x0, x1) x [z0, z1)
 
 export type Occupancy = {
-	items: { [number]: number }, -- cell index -> placedId
+	items: { [number]: number }, -- cell index (with its level) -> placedId
 	lanes: { [number]: number },
 	floors: { [number]: number },
+	wells: { [number]: number }, -- open over a stair: nothing is built there (docs/16-FLOORS.md)
+	landings: { [number]: number }, -- kept clear at each end of a stair
+}
+
+-- The levels other than the ground (docs/16-FLOORS.md).
+export type Upper = {
+	land: { [string]: boolean }, -- floor tiles bought: "col,row,level"
+	top: number, -- the highest level anything may stand on (0: the ground only)
+	bottom: number?, -- the lowest (nil or 0: no basement, -1: the basement)
 }
 
 export type Context = {
 	owned: { [string]: boolean }, -- land tile keys "col,row" (LandGrid.Owned)
 	occupancy: Occupancy,
 	reserved: { [number]: boolean }, -- cell index -> true: kept clear (guest entrance and exit)
+	upper: Upper?, -- nil: the ground only
+	level: number?, -- the level drags build on (nil = the ground)
 }
 
 export type Point = { x: number, z: number }
 export type SeatSpot = { x: number, z: number, rotation: number }
+-- A stair as guests walk it (the same shape as GuestPath.Stair).
+export type GuestStair = { level: number, low: Point, high: Point, length: number }
 
 -- Plot size in cells from the land settings.
 function BuildGrid.paramsFor(landCols: number, landRows: number, tileSize: number, cellSize: number): Params
@@ -171,12 +195,14 @@ function BuildGrid.walkwayRect(item: ItemShape, placement: Placement): Rect?
 end
 
 -- Every doorway's opening in the layout, so guests can walk through its
--- middle (GuestPath).
-function BuildGrid.walkways(catalog: Catalog, layout: { Placement }): { Rect }
+-- middle (GuestPath): on `level` only (a level's own walk grid), or on
+-- every level when it is nil.
+function BuildGrid.walkways(catalog: Catalog, layout: { Placement }, level: number?): { Rect }
 	local rects: { Rect } = {}
 	for _, placement in layout do
 		local item = catalog[placement.itemId]
-		local rect = if item then BuildGrid.walkwayRect(item, placement) else nil
+		local onLevel = level == nil or BuildGrid.levelOf(placement) == level
+		local rect = if item and onLevel then BuildGrid.walkwayRect(item, placement) else nil
 		if rect then
 			table.insert(rects, rect)
 		end
@@ -184,8 +210,20 @@ function BuildGrid.walkways(catalog: Catalog, layout: { Placement }): { Rect }
 	return rects
 end
 
-function BuildGrid.cellIndex(params: Params, x: number, z: number): number
-	return z * params.cols + x
+-- A cell's index in occupancy maps; on a level above the ground, past every
+-- cell of the levels below it (negative in the basement).
+function BuildGrid.cellIndex(params: Params, x: number, z: number, level: number?): number
+	return ((level or 0) * params.rows + z) * params.cols + x
+end
+
+-- The level a placement stands on (0 = the ground).
+function BuildGrid.levelOf(placement: Placement): number
+	return placement.level or 0
+end
+
+-- The key of a floor tile bought on `level` over land tile (col, row).
+function BuildGrid.upperKey(col: number, row: number, level: number): string
+	return `{col},{row},{level}`
 end
 
 local function isInside(params: Params, rect: Rect): boolean
@@ -210,11 +248,59 @@ local function isOnOwnedLand(params: Params, owned: { [string]: boolean }, rect:
 	return true
 end
 
--- Is any cell of `rect` taken in `map` by something other than `ignore`?
-local function hits(params: Params, map: { [any]: any }, rect: Rect, ignore: number?): boolean
+-- Is all of `rect` on `level`'s land: owned land on the ground, floor tiles
+-- bought on any other level?
+local function isOnLevelLand(params: Params, context: Context, rect: Rect, level: number): boolean
+	if level == 0 then
+		return isOnOwnedLand(params, context.owned, rect)
+	end
+	local upper = context.upper
+	if upper == nil then
+		return false
+	end
+	local col0, row0 = BuildGrid.tileOf(params, rect.x0, rect.z0)
+	local col1, row1 = BuildGrid.tileOf(params, rect.x1 - 1, rect.z1 - 1)
+	for row = row0, row1 do
+		for col = col0, col1 do
+			if not upper.land[BuildGrid.upperKey(col, row, level)] then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Does a floor cover any cell of what `placement` stands on? Over the
+-- basement the ground always does (a basement tile is dug under land you
+-- own); over any other level, a floor tile bought on the level above. A wall
+-- under one is drawn up to it (docs/16-FLOORS.md, slice F3).
+function BuildGrid.isUnderFloor(params: Params, upper: Upper?, item: ItemShape, placement: Placement): boolean
+	local level = BuildGrid.levelOf(placement)
+	if level < 0 then
+		return true
+	end
+	if upper == nil or level >= upper.top then
+		return false
+	end
+	local rect = BuildGrid.footprint(item, placement)
+	local col0, row0 = BuildGrid.tileOf(params, rect.x0, rect.z0)
+	local col1, row1 = BuildGrid.tileOf(params, rect.x1 - 1, rect.z1 - 1)
+	for row = row0, row1 do
+		for col = col0, col1 do
+			if upper.land[BuildGrid.upperKey(col, row, level + 1)] then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Is any cell of `rect` on `level` taken in `map` by something other than
+-- `ignore`?
+local function hits(params: Params, map: { [any]: any }, rect: Rect, ignore: number?, level: number?): boolean
 	for z = rect.z0, rect.z1 - 1 do
 		for x = rect.x0, rect.x1 - 1 do
-			local owner = map[BuildGrid.cellIndex(params, x, z)]
+			local owner = map[BuildGrid.cellIndex(params, x, z, level)]
 			if owner ~= nil and owner ~= ignore then
 				return true
 			end
@@ -223,16 +309,203 @@ local function hits(params: Params, map: { [any]: any }, rect: Rect, ignore: num
 	return false
 end
 
-local function fill(params: Params, map: { [number]: number }, rect: Rect, placedId: number)
+local function fill(params: Params, map: { [number]: number }, rect: Rect, placedId: number, level: number?)
 	for z = math.max(rect.z0, 0), math.min(rect.z1, params.rows) - 1 do
 		for x = math.max(rect.x0, 0), math.min(rect.x1, params.cols) - 1 do
-			map[BuildGrid.cellIndex(params, x, z)] = placedId
+			map[BuildGrid.cellIndex(params, x, z, level)] = placedId
 		end
 	end
 end
 
 function BuildGrid.emptyOccupancy(): Occupancy
-	return { items = {}, lanes = {}, floors = {} }
+	return { items = {}, lanes = {}, floors = {}, wells = {}, landings = {} }
+end
+
+local function cloneOccupancy(occupancy: Occupancy): Occupancy
+	return {
+		items = table.clone(occupancy.items),
+		lanes = table.clone(occupancy.lanes),
+		floors = table.clone(occupancy.floors),
+		wells = table.clone(occupancy.wells),
+		landings = table.clone(occupancy.landings),
+	}
+end
+
+-- STAIRS (docs/16-FLOORS.md) ---------------------------------------------------
+
+-- How deep a stair's landings are, in cells: the space kept clear past each
+-- end, as wide as the stair.
+BuildGrid.LANDING_DEPTH = 2
+
+-- A rect of cells from local offsets (cells, at rotation 0) about the item's
+-- middle, turned like the item.
+local function turnedRect(
+	item: ItemShape,
+	placement: Placement,
+	ax: number,
+	az: number,
+	bx: number,
+	bz: number
+): Rect
+	local cx, cz = BuildGrid.centreCells(item, placement)
+	local rax, raz = BuildGrid.rotate(ax, az, placement.rotation)
+	local rbx, rbz = BuildGrid.rotate(bx, bz, placement.rotation)
+	return {
+		x0 = math.floor(cx + math.min(rax, rbx) + 0.5),
+		z0 = math.floor(cz + math.min(raz, rbz) + 0.5),
+		x1 = math.floor(cx + math.max(rax, rbx) + 0.5),
+		z1 = math.floor(cz + math.max(raz, rbz) + 0.5),
+	}
+end
+
+-- A stair's two landings: behind its low (back) end on its own level, and
+-- in front of its high (front, -Z) end on the level above. Nil for other
+-- items.
+function BuildGrid.landingRects(item: ItemShape, placement: Placement): (Rect?, Rect?)
+	if not item.stairs then
+		return nil, nil
+	end
+	local w, d, l = item.width / 2, item.depth / 2, BuildGrid.LANDING_DEPTH
+	return turnedRect(item, placement, -w, d, w, d + l), turnedRect(item, placement, -w, -d - l, w, -d)
+end
+
+-- Where a guest steps onto a stair and off it: the middle cell of each
+-- landing, next to the stair. The first is on the stair's level, the
+-- second on the level above.
+function BuildGrid.stairEnds(item: ItemShape, placement: Placement): (Point, Point)
+	local cx, cz = BuildGrid.centreCells(item, placement)
+	local lx, lz = BuildGrid.rotate(0, item.depth / 2 + 0.5, placement.rotation)
+	local hx, hz = BuildGrid.rotate(0, -item.depth / 2 - 0.5, placement.rotation)
+	return { x = math.floor(cx + lx), z = math.floor(cz + lz) }, {
+		x = math.floor(cx + hx),
+		z = math.floor(cz + hz),
+	}
+end
+
+-- The layout's stairs as guests walk them (GuestPath.Stair): each one's
+-- level, the cells where it is stepped on and off, and its length in cells.
+function BuildGrid.stairsOf(catalog: Catalog, layout: { Placement }): { GuestStair }
+	local stairs: { GuestStair } = {}
+	for _, placement in layout do
+		local item = catalog[placement.itemId]
+		if item and item.stairs then
+			local low, high = BuildGrid.stairEnds(item, placement)
+			table.insert(
+				stairs,
+				{ level = BuildGrid.levelOf(placement), low = low, high = high, length = item.depth + 1 }
+			)
+		end
+	end
+	return stairs
+end
+
+-- The floor on `level` over the land tiles `has` says have one, less the
+-- stairwells, as few rectangles as rows of cells allow, each on one tile (a
+-- tile with no stairwell is one rectangle). Cells.
+local function floorPieces(
+	params: Params,
+	occupancy: Occupancy,
+	level: number,
+	has: (col: number, row: number) -> boolean
+): { Rect }
+	local per = params.cellsPerTile
+	-- Each row's runs of floor, as "x0:x1" text, so equal rows can merge.
+	local rects: { Rect } = {}
+	local open: { [string]: Rect } = {} -- run -> the rect it is growing, from the row above
+	for z = 0, params.rows - 1 do
+		local runs: { [string]: boolean } = {}
+		local order: { string } = {}
+		local x = 0
+		while x < params.cols do
+			local col, row = BuildGrid.tileOf(params, x, z)
+			local solid = has(col, row) and occupancy.wells[BuildGrid.cellIndex(params, x, z, level)] == nil
+			if solid then
+				local start = x
+				while x < params.cols do
+					local c, r = BuildGrid.tileOf(params, x, z)
+					if
+						not has(c, r)
+						or occupancy.wells[BuildGrid.cellIndex(params, x, z, level)] ~= nil
+						-- Runs stop at tile edges, so each part stays on one tile.
+						or (x > start and x % per == 0)
+					then
+						break
+					end
+					x += 1
+				end
+				local run = `{start}:{x}`
+				runs[run] = true
+				table.insert(order, run)
+			else
+				x += 1
+			end
+		end
+		-- Runs that went on from the row above grow down; the rest close.
+		local next: { [string]: Rect } = {}
+		for run, rect in open do
+			if runs[run] and rect.z1 == z and z % per ~= 0 then
+				rect.z1 = z + 1
+				next[run] = rect
+			else
+				table.insert(rects, rect)
+			end
+		end
+		for _, run in order do
+			if next[run] == nil then
+				local x0, x1 = string.match(run, "^(%d+):(%d+)$")
+				next[run] = { x0 = tonumber(x0) :: number, z0 = z, x1 = tonumber(x1) :: number, z1 = z + 1 }
+			end
+		end
+		open = next
+	end
+	for _, rect in open do
+		table.insert(rects, rect)
+	end
+	table.sort(rects, function(a: Rect, b: Rect): boolean
+		if a.z0 ~= b.z0 then
+			return a.z0 < b.z0
+		end
+		return a.x0 < b.x0
+	end)
+	return rects
+end
+
+-- The floor's slab parts on `level` (not the ground): every floor tile
+-- bought there, less the stairwells. Cells.
+function BuildGrid.slabRects(params: Params, upper: Upper, occupancy: Occupancy, level: number): { Rect }
+	return floorPieces(params, occupancy, level, function(col: number, row: number): boolean
+		return upper.land[BuildGrid.upperKey(col, row, level)] == true
+	end)
+end
+
+-- The ground's land tiles that basement stairs open (docs/16-FLOORS.md
+-- slice F4), by tile key ("col,row", LandGrid.key): the pieces of each round
+-- its hole, in cells (none if the hole takes it all). Tiles with no hole
+-- stay whole and are left out.
+function BuildGrid.groundPieces(params: Params, occupancy: Occupancy): { [string]: { Rect } }
+	local ground = params.cols * params.rows -- the ground's cell numbers: 0 to this - 1
+	local holes: { [string]: boolean } = {}
+	for index in occupancy.wells do
+		if index >= 0 and index < ground then
+			local col, row = BuildGrid.tileOf(params, index % params.cols, index // params.cols)
+			holes[`{col},{row}`] = true
+		end
+	end
+	local pieces: { [string]: { Rect } } = {}
+	if next(holes) == nil then
+		return pieces
+	end
+	for key in holes do
+		pieces[key] = {}
+	end
+	local cut = floorPieces(params, occupancy, 0, function(col: number, row: number): boolean
+		return holes[`{col},{row}`] == true
+	end)
+	for _, rect in cut do
+		local col, row = BuildGrid.tileOf(params, rect.x0, rect.z0)
+		table.insert(pieces[`{col},{row}`], rect)
+	end
+	return pieces
 end
 
 -- Records one placement in an occupancy map.
@@ -241,15 +514,22 @@ function BuildGrid.occupy(params: Params, catalog: Catalog, occupancy: Occupancy
 	if item == nil then
 		return
 	end
+	local level = BuildGrid.levelOf(placement)
 	local rect = BuildGrid.footprint(item, placement)
 	if item.floor then
-		fill(params, occupancy.floors, rect, placement.placedId)
+		fill(params, occupancy.floors, rect, placement.placedId, level)
 		return
 	end
-	fill(params, occupancy.items, rect, placement.placedId)
+	fill(params, occupancy.items, rect, placement.placedId, level)
 	local lane = BuildGrid.laneRect(item, placement)
 	if lane then
-		fill(params, occupancy.lanes, lane, placement.placedId)
+		fill(params, occupancy.lanes, lane, placement.placedId, level)
+	end
+	local low, high = BuildGrid.landingRects(item, placement)
+	if low and high then
+		fill(params, occupancy.wells, rect, placement.placedId, level + 1)
+		fill(params, occupancy.landings, low, placement.placedId, level)
+		fill(params, occupancy.landings, high, placement.placedId, level + 1)
 	end
 end
 
@@ -261,25 +541,51 @@ function BuildGrid.occupancy(params: Params, catalog: Catalog, layout: { Placeme
 	return occupancy
 end
 
--- Cells guests walk around (GuestPath): under every built item except floor
--- tiles and a doorway's opening. Lanes and kept-clear cells stay open.
+-- Cells guests walk around (GuestPath) on `level` (nil = the ground), by
+-- cell index on that level alone: under every built item except floor
+-- tiles and a doorway's opening, and over a stair (its stairwell). On a
+-- level other than the ground, every cell off the floor tiles bought there
+-- (in `upper`) is a drop or solid earth, so it is blocked too. Lanes, landings and kept-clear
+-- cells stay open.
 function BuildGrid.blockedForGuests(
 	params: Params,
 	catalog: Catalog,
 	layout: { Placement },
-	occupancy: Occupancy
+	occupancy: Occupancy,
+	level: number?,
+	upper: Upper?
 ): { [number]: boolean }
+	local on = level or 0
+	local size = params.cols * params.rows
+	local offset = on * size
 	local blocked: { [number]: boolean } = {}
-	for cell in occupancy.items do
-		blocked[cell] = true
+	for _, map in { occupancy.items, occupancy.wells } do
+		for cell in map do
+			local at = cell - offset
+			if at >= 0 and at < size then
+				blocked[at] = true
+			end
+		end
 	end
 	for _, placement in layout do
 		local item = catalog[placement.itemId]
-		local walkway = if item then BuildGrid.walkwayRect(item, placement) else nil
+		local walkway = if item and BuildGrid.levelOf(placement) == on
+			then BuildGrid.walkwayRect(item, placement)
+			else nil
 		if walkway then
 			for z = walkway.z0, walkway.z1 - 1 do
 				for x = walkway.x0, walkway.x1 - 1 do
 					blocked[BuildGrid.cellIndex(params, x, z)] = nil
+				end
+			end
+		end
+	end
+	if on ~= 0 then
+		for z = 0, params.rows - 1 do
+			for x = 0, params.cols - 1 do
+				local col, row = BuildGrid.tileOf(params, x, z)
+				if upper == nil or not upper.land[BuildGrid.upperKey(col, row, on)] then
+					blocked[BuildGrid.cellIndex(params, x, z)] = true
 				end
 			end
 		end
@@ -305,25 +611,44 @@ function BuildGrid.check(
 	if not BuildGrid.isRotation(placement.rotation) then
 		return false, "Invalid"
 	end
+	local level = BuildGrid.levelOf(placement)
+	local upper = context.upper
+	local top = if upper then upper.top else 0
+	local bottom = if upper then upper.bottom or 0 else 0
+	if not isWhole(level) or level < bottom or level > top then
+		return false, "Invalid"
+	end
 	local rect = BuildGrid.footprint(item, placement)
 	if not isInside(params, rect) then
 		return false, "OutOfBounds"
 	end
-	if not isOnOwnedLand(params, context.owned, rect) then
-		return false, "LandNotOwned"
+	if not isOnLevelLand(params, context, rect, level) then
+		return false, if level == 0 then "LandNotOwned" else "NeedsFloor"
+	end
+	if level ~= 0 and item.lane then
+		return false, "GroundOnly" -- the counters stay where guests come in
 	end
 	local occupancy = context.occupancy
+	if hits(params, occupancy.wells, rect, movingId, level) then
+		return false, "BlocksStairs"
+	end
 	if item.floor then
-		if hits(params, occupancy.floors, rect, movingId) then
+		if hits(params, occupancy.floors, rect, movingId, level) then
 			return false, "Overlap"
 		end
 		return true, nil
 	end
-	if hits(params, occupancy.items, rect, movingId) or hits(params, context.reserved, rect, nil) then
+	if
+		hits(params, occupancy.items, rect, movingId, level)
+		or (level == 0 and hits(params, context.reserved, rect, nil))
+	then
 		return false, "Overlap"
 	end
-	if hits(params, occupancy.lanes, rect, movingId) then
+	if hits(params, occupancy.lanes, rect, movingId, level) then
 		return false, "BlocksLane"
+	end
+	if hits(params, occupancy.landings, rect, movingId, level) then
+		return false, "BlocksStairs"
 	end
 	local lane = BuildGrid.laneRect(item, placement)
 	if lane then
@@ -336,9 +661,53 @@ function BuildGrid.check(
 		if
 			hits(params, occupancy.items, lane, movingId)
 			or hits(params, occupancy.lanes, lane, movingId)
+			or hits(params, occupancy.landings, lane, movingId)
+			or hits(params, occupancy.wells, lane, movingId)
 			or hits(params, context.reserved, lane, nil)
 		then
 			return false, "BlocksLane"
+		end
+	end
+	local low, high = BuildGrid.landingRects(item, placement)
+	if low and high then
+		if upper == nil or level + 1 > upper.top then
+			return false, "NoFloorAbove"
+		end
+		local above = level + 1
+		-- Nothing built over it on the level above: that is its stairwell
+		-- (on the ground, over basement stairs, no line or kept-clear cell
+		-- either).
+		for _, map in
+			{ occupancy.items, occupancy.floors, occupancy.wells, occupancy.landings, occupancy.lanes }
+		do
+			if hits(params, map, rect, movingId, above) then
+				return false, "BlocksStairs"
+			end
+		end
+		if above == 0 and hits(params, context.reserved, rect, nil) then
+			return false, "BlocksStairs"
+		end
+		-- Room to step on and off: each landing inside the plot, on its
+		-- level's land, and clear.
+		for _, side in { { rect = low, level = level }, { rect = high, level = above } } do
+			if not isInside(params, side.rect) then
+				return false, "OutOfBounds"
+			end
+			if not isOnLevelLand(params, context, side.rect, side.level) then
+				return false,
+					if side.level == 0
+						then "LandNotOwned"
+						elseif side.level == above then "NoFloorAbove"
+						else "NeedsFloor"
+			end
+			if
+				hits(params, occupancy.items, side.rect, movingId, side.level)
+				or hits(params, occupancy.lanes, side.rect, movingId, side.level)
+				or hits(params, occupancy.wells, side.rect, movingId, side.level)
+				or (side.level == 0 and hits(params, context.reserved, side.rect, nil))
+			then
+				return false, "BlocksStairs"
+			end
 		end
 	end
 	return true, nil
@@ -493,6 +862,7 @@ function BuildGrid.rotatedInPlace(item: ItemShape, placement: Placement, turns: 
 		rotation = rotation,
 		color = placement.color,
 		finish = placement.finish,
+		level = placement.level,
 	}
 end
 
@@ -595,6 +965,8 @@ function BuildGrid.lineRoom(params: Params, context: Context, spots: { Point }, 
 		local laneOwner = context.occupancy.lanes[cell]
 		if
 			context.occupancy.items[cell] ~= nil
+			or context.occupancy.landings[cell] ~= nil
+			or context.occupancy.wells[cell] ~= nil
 			or context.reserved[cell]
 			or (laneOwner ~= nil and laneOwner ~= ownerId)
 		then
@@ -651,14 +1023,16 @@ function BuildGrid.sanitize(
 	owned: { [string]: boolean },
 	reserved: { [number]: boolean },
 	maxItems: number,
-	cleanPaint: PaintCleaner?
+	cleanPaint: PaintCleaner?,
+	upper: Upper?
 ): ({ Placement }, number)
 	local clean: { Placement } = {}
 	local needsId: { Placement } = {}
 	local usedIds: { [number]: boolean } = {}
 	local counts: { [string]: number } = {}
 	local maxId = 0
-	local context: Context = { owned = owned, occupancy = BuildGrid.emptyOccupancy(), reserved = reserved }
+	local context: Context =
+		{ owned = owned, occupancy = BuildGrid.emptyOccupancy(), reserved = reserved, upper = upper }
 	if type(saved) ~= "table" then
 		return clean, 1
 	end
@@ -683,6 +1057,7 @@ function BuildGrid.sanitize(
 			x = entry.x,
 			z = entry.z,
 			rotation = entry.rotation,
+			level = if entry.level == 0 then nil else entry.level,
 		}
 		if not BuildGrid.check(params, catalog, context, placement, nil) then
 			continue
@@ -853,15 +1228,21 @@ function BuildGrid.dragsAllow(tools: DragTools, itemId: string): boolean
 	return false
 end
 
--- Free for a wall line: on the plot, with no item, line space or kept-clear
--- cell on it. Floor tiles don't count: walls stand on them.
+-- Free for a wall line on the context's level: on the plot, with no item,
+-- line space, stair space or kept-clear cell on it. Floor tiles don't
+-- count: walls stand on them.
 local function freeForLine(params: Params, context: Context, x: number, z: number): boolean
 	if x < 0 or z < 0 or x >= params.cols or z >= params.rows then
 		return false
 	end
-	local index = BuildGrid.cellIndex(params, x, z)
+	local level = context.level or 0
+	local index = BuildGrid.cellIndex(params, x, z, level)
 	local occupancy = context.occupancy
-	return occupancy.items[index] == nil and occupancy.lanes[index] == nil and context.reserved[index] == nil
+	return occupancy.items[index] == nil
+		and occupancy.lanes[index] == nil
+		and occupancy.wells[index] == nil
+		and occupancy.landings[index] == nil
+		and (level ~= 0 or context.reserved[index] == nil)
 end
 
 -- What a drag lays in a line, first item first, at most `tools.batchMax`.
@@ -909,6 +1290,7 @@ function BuildGrid.lineOf(
 				x = if axis == "x" then ax + offset else ax,
 				z = if axis == "z" then az + offset else az,
 				rotation = rotation,
+				level = context.level,
 			})
 		end
 		return out
@@ -962,6 +1344,7 @@ function BuildGrid.lineOf(
 					x = if axis == "x" then low else fixed,
 					z = if axis == "z" then low else fixed,
 					rotation = turn,
+					level = context.level,
 				})
 				laid += size
 			end
@@ -1022,7 +1405,8 @@ function BuildGrid.areaOf(
 	while z + bd <= z1 do
 		local x = x0
 		while x + bw <= x1 do
-			local candidate: Placement = { placedId = 0, itemId = pair.big, x = x, z = z, rotation = 0 }
+			local candidate: Placement =
+				{ placedId = 0, itemId = pair.big, x = x, z = z, rotation = 0, level = context.level }
 			if not add(candidate, BuildGrid.footprint(big, candidate)) then
 				return out
 			end
@@ -1034,7 +1418,8 @@ function BuildGrid.areaOf(
 	while z + sd <= z1 do
 		local x = x0
 		while x + sw <= x1 do
-			local candidate: Placement = { placedId = 0, itemId = pair.small, x = x, z = z, rotation = 0 }
+			local candidate: Placement =
+				{ placedId = 0, itemId = pair.small, x = x, z = z, rotation = 0, level = context.level }
 			local rect = BuildGrid.footprint(small, candidate)
 			local free = true
 			for cz = rect.z0, rect.z1 - 1 do
@@ -1126,12 +1511,9 @@ function BuildGrid.fitMany(
 	cash: number
 ): Fit
 	local working = table.clone(layout)
-	local occupancy: Occupancy = {
-		items = table.clone(context.occupancy.items),
-		lanes = table.clone(context.occupancy.lanes),
-		floors = table.clone(context.occupancy.floors),
-	}
-	local scratch: Context = { owned = context.owned, occupancy = occupancy, reserved = context.reserved }
+	local occupancy = cloneOccupancy(context.occupancy)
+	local scratch: Context = table.clone(context)
+	scratch.occupancy = occupancy
 	local fit: Fit = { ok = {}, prices = {}, reasons = {}, total = 0 }
 	local broke = false -- the cash ran out at an earlier entry
 	for index, entry in entries do
@@ -1220,7 +1602,7 @@ function BuildGrid.swapTargetAt(
 	if tools.swap[itemId] ~= true or x < 0 or z < 0 or x >= params.cols or z >= params.rows then
 		return nil
 	end
-	local owner = context.occupancy.items[BuildGrid.cellIndex(params, x, z)]
+	local owner = context.occupancy.items[BuildGrid.cellIndex(params, x, z, context.level)]
 	if owner == nil then
 		return nil
 	end
@@ -1271,6 +1653,7 @@ local function copyPlacement(placement: Placement): Placement
 		rotation = placement.rotation,
 		color = placement.color,
 		finish = placement.finish,
+		level = placement.level,
 	}
 end
 
@@ -1323,7 +1706,7 @@ function BuildGrid.undoPlan(
 			return nil, "CantUndo"
 		end
 		local back = copyPlacement(current)
-		back.x, back.z, back.rotation = before.x, before.z, before.rotation
+		back.x, back.z, back.rotation, back.level = before.x, before.z, before.rotation, before.level
 		if not BuildGrid.check(params, catalog, context, back, current.placedId) then
 			return nil, "CantUndo"
 		end
@@ -1368,7 +1751,7 @@ function BuildGrid.undoPlan(
 			return nil, "CantUndo"
 		end
 		local back = copyPlacement(out)
-		back.x, back.z, back.rotation = current.x, current.z, current.rotation
+		back.x, back.z, back.rotation, back.level = current.x, current.z, current.rotation, current.level
 		if not BuildGrid.check(params, catalog, context, back, current.placedId) then
 			return nil, "CantUndo"
 		end

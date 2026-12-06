@@ -21,6 +21,7 @@ export type Placement = {
 	rotation: number,
 	color: string?,
 	finish: string?,
+	level: number?, -- floors (docs/16-FLOORS.md)
 }
 
 -- One build action (BuildGrid.UndoStep, plus when it was done).
@@ -56,6 +57,7 @@ function BuildJournal.copy(placement: Placement): Placement
 		rotation = placement.rotation,
 		color = placement.color,
 		finish = placement.finish,
+		level = placement.level,
 	}
 end
 
