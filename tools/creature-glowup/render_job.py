@@ -1,0 +1,307 @@
+"""Render driver for the creature glow-up. Reads job.json next to this file.
+
+job.json: {"mode": "cards" | "lineup" | "stats", "tag": "p1", "only": [ids] (optional),
+           "res": 1100, "samples": 96, "out": <renders dir>, "blend": <blend dir>}
+Run headless:  blender -b --factory-startup --python render_job.py
+"""
+import bpy, sys, os, json, math, time, traceback
+from mathutils import Vector, Matrix, Euler
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import importlib
+import glowup
+importlib.reload(glowup)
+from bpy_extras.object_utils import world_to_camera_view
+
+JOB = json.load(open(os.path.join(HERE, "job.json"), encoding="utf-8-sig"))
+LOG = open(os.path.join(JOB["out"], "_log_%s_%s.txt" % (JOB["mode"], JOB["tag"])), "w", buffering=1, encoding="utf-8")
+
+
+def log(*a):
+    LOG.write(" ".join(str(x) for x in a) + "\n")
+    LOG.flush()
+
+
+RIM = {"RARE": "#4FA3FF", "EPIC": "#B36BFF", "LEGENDARY": "#FFC93C", "COMMON": "#C9CEDC"}
+
+
+def fresh_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    glowup.reset_materials()
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "OPTIX"
+        prefs.get_devices()
+        for d in prefs.devices:
+            d.use = d.type == "OPTIX"
+        sc.cycles.device = "GPU"
+    except Exception as e:
+        log("gpu setup failed, CPU:", e)
+    sc.cycles.samples = JOB.get("samples", 96)
+    sc.cycles.use_adaptive_sampling = True
+    sc.cycles.use_denoising = True
+    try:
+        sc.cycles.denoiser = "OPTIX"
+    except Exception:
+        pass
+    sc.render.film_transparent = True
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.view_settings.view_transform = "AgX"
+    for look in ("AgX - Punchy", "Punchy", "AgX - Medium High Contrast"):
+        try:
+            sc.view_settings.look = look
+            break
+        except Exception:
+            continue
+    w = bpy.data.worlds.new("World")
+    sc.world = w
+    try:
+        w.use_nodes = True
+    except Exception:
+        pass
+    bg = w.node_tree.nodes.get("Background")
+    bg.inputs["Color"].default_value = glowup.hexcol("#C8D2EA")
+    bg.inputs["Strength"].default_value = 0.45
+    return sc
+
+
+def floor(sc):
+    me = bpy.data.meshes.new("floor")
+    import bmesh
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=200)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("ShadowCatcher", me)
+    sc.collection.objects.link(ob)
+    ob.is_shadow_catcher = True
+    return ob
+
+
+def add_light(sc, name, kind, loc, target, energy, color="#FFFFFF", size=6.0):
+    ld = bpy.data.lights.new(name, kind)
+    ld.energy = energy
+    ld.color = glowup.hexcol(color)[:3]
+    if kind == "AREA":
+        ld.shape = "DISK"
+        ld.size = size
+    ob = bpy.data.objects.new(name, ld)
+    sc.collection.objects.link(ob)
+    ob.location = loc
+    d = (Vector(target) - Vector(loc)).normalized()
+    ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+    return ob
+
+
+def geo_objects(objs):
+    return [o for o in objs if o.type in ("MESH", "CURVE", "FONT")]
+
+
+def bbox(objs):
+    dg = bpy.context.evaluated_depsgraph_get()
+    lo = Vector((1e9, 1e9, 1e9))
+    hi = Vector((-1e9, -1e9, -1e9))
+    for o in geo_objects(objs):
+        oe = o.evaluated_get(dg)
+        for c in oe.bound_box:
+            p = oe.matrix_world @ Vector(c)
+            lo = Vector((min(lo.x, p.x), min(lo.y, p.y), min(lo.z, p.z)))
+            hi = Vector((max(hi.x, p.x), max(hi.y, p.y), max(hi.z, p.z)))
+    return lo, hi
+
+
+def exact_extent(objs):
+    dg = bpy.context.evaluated_depsgraph_get()
+    lo = Vector((1e9, 1e9, 1e9))
+    hi = Vector((-1e9, -1e9, -1e9))
+    for o in geo_objects(objs):
+        oe = o.evaluated_get(dg)
+        try:
+            me = oe.to_mesh()
+        except Exception:
+            continue
+        mw = oe.matrix_world
+        for v in me.vertices:
+            p = mw @ v.co
+            lo = Vector((min(lo.x, p.x), min(lo.y, p.y), min(lo.z, p.z)))
+            hi = Vector((max(hi.x, p.x), max(hi.y, p.y), max(hi.z, p.z)))
+        oe.to_mesh_clear()
+    return lo, hi
+
+
+def tri_count(objs):
+    dg = bpy.context.evaluated_depsgraph_get()
+    n = 0
+    for o in geo_objects(objs):
+        oe = o.evaluated_get(dg)
+        try:
+            me = oe.to_mesh()
+            n += sum(len(p.vertices) - 2 for p in me.polygons)
+            oe.to_mesh_clear()
+        except Exception:
+            pass
+    return n
+
+
+def corners(objs):
+    dg = bpy.context.evaluated_depsgraph_get()
+    pts = []
+    for o in geo_objects(objs):
+        oe = o.evaluated_get(dg)
+        for c in oe.bound_box:
+            pts.append(oe.matrix_world @ Vector(c))
+    return pts
+
+
+def frame_camera(sc, cam, objs, direction, lens=55, fill=0.80, iters=4):
+    cam.data.lens = lens
+    lo, hi = bbox(objs)
+    target = (lo + hi) / 2
+    dist = (hi - lo).length * 1.6
+    d = Vector(direction).normalized()
+    pts = corners(objs)
+    for _ in range(iters):
+        cam.location = target + d * dist
+        cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+        bpy.context.view_layer.update()
+        xs, ys = [], []
+        for p in pts:
+            v = world_to_camera_view(sc, cam, p)
+            xs.append(v.x)
+            ys.append(v.y)
+        span = max(max(xs) - min(xs), max(ys) - min(ys))
+        cx, cy = (max(xs) + min(xs)) / 2 - 0.5, (max(ys) + min(ys)) / 2 - 0.5
+        # re-centre: move target along the camera's right/up axes
+        right = cam.matrix_world.to_3x3() @ Vector((1, 0, 0))
+        up = cam.matrix_world.to_3x3() @ Vector((0, 1, 0))
+        fov = 2 * math.atan(18.0 / lens)
+        world_w = 2 * dist * math.tan(fov / 2)
+        target = target + right * (cx * world_w) + up * (cy * world_w)
+        dist = dist * span / fill
+    cam.location = target + d * dist
+    cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.view_layer.update()
+    return target, dist
+
+
+def light_rig(sc, target, radius, rarity):
+    t = Vector(target)
+    r = max(radius, 3.0)
+    k = (r * 3.2) ** 2
+    add_light(sc, "Key", "AREA", t + Vector((-1.1, -1.6, 1.3)) * r * 2.2, t, 9.0 * k / 4, "#FFF1DE", size=r * 1.6)
+    add_light(sc, "Fill", "AREA", t + Vector((1.8, -1.2, 0.4)) * r * 2.2, t, 3.0 * k / 4, "#D8E6FF", size=r * 2.0)
+    add_light(sc, "Rim", "AREA", t + Vector((0.6, 2.2, 1.6)) * r * 2.2, t, 11.0 * k / 4, RIM.get(rarity, "#FFFFFF"), size=r * 1.2)
+    add_light(sc, "Rim2", "AREA", t + Vector((-1.6, 1.6, 0.9)) * r * 2.2, t, 6.0 * k / 4, RIM.get(rarity, "#FFFFFF"), size=r * 1.0)
+    add_light(sc, "Top", "AREA", t + Vector((0, 0, 2.6)) * r * 2.2, t, 3.0 * k / 4, "#FFFFFF", size=r * 2.5)
+
+
+def camera(sc, name="Cam"):
+    cd = bpy.data.cameras.new(name)
+    cd.clip_end = 1000
+    ob = bpy.data.objects.new(name, cd)
+    sc.collection.objects.link(ob)
+    sc.camera = ob
+    return ob
+
+
+def save_blend(path):
+    bpy.ops.wm.save_as_mainfile(filepath=path, copy=True, compress=True)
+
+
+def do_cards():
+    meta = {}
+    for cid in JOB.get("only") or glowup.ORDER:
+        t0 = time.time()
+        sc = fresh_scene()
+        sc.render.resolution_x = sc.render.resolution_y = JOB.get("res", 1100)
+        c = glowup.Creature(cid)
+        info = glowup.BUILDERS[cid](c, hero=True)
+        bpy.context.view_layer.update()
+        floor(sc)
+        cam = camera(sc)
+        target, dist = frame_camera(sc, cam, c.objs, info.get("cam", (0.62, -1.0, 0.30)), lens=55, fill=0.80)
+        lo, hi = bbox(c.objs)
+        light_rig(sc, target, (hi - lo).length / 2, info["rarity"])
+        sc.render.filepath = os.path.join(JOB["out"], "%s_hero_%s.png" % (cid, JOB["tag"]))
+        bpy.ops.render.render(write_still=True)
+        save_blend(os.path.join(JOB["blend"], "%s_glowup_%s.blend" % (cid, JOB["tag"])))
+        meta[cid] = info
+        log(cid, "card rendered in %.1fs" % (time.time() - t0))
+    json.dump(meta, open(os.path.join(JOB["out"], "cards_%s.json" % JOB["tag"]), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+
+
+def do_lineup():
+    sc = fresh_scene()
+    sc.render.resolution_x = JOB.get("res_x", 3600)
+    sc.render.resolution_y = JOB.get("res_y", 1350)
+    sc.view_settings.exposure = JOB.get("exposure", 0.0)
+    ids = ["Avatar"] + list(glowup.ORDER)
+    cursor = 0.0
+    gap = JOB.get("gap", 1.4)
+    entries = []
+    allobjs = []
+    turn = JOB.get("turn", 22)
+    for cid in ids:
+        c = glowup.Creature(cid)
+        info = glowup.BUILDERS[cid](c, hero=False) or {"rarity": "COMMON", "name": "Avatar (5 studs)", "gag": ""}
+        bpy.context.view_layer.update()
+        lo, hi = exact_extent(c.objs)
+        stats = {"height": round(hi.z - lo.z, 2), "width": round(hi.x - lo.x, 2), "depth": round(hi.y - lo.y, 2),
+                 "tris": tri_count(c.objs), "parts": len(geo_objects(c.objs))}
+        c.root.rotation_euler = Euler((0, 0, turn * glowup.D2R))
+        bpy.context.view_layer.update()
+        lo, hi = bbox(c.objs)
+        c.root.location = Vector((cursor - lo.x, 0, 0))
+        bpy.context.view_layer.update()
+        lo, hi = bbox(c.objs)
+        cursor = hi.x + gap
+        entries.append({"id": cid, "info": info, "stats": stats, "obj": c})
+        allobjs += c.objs
+        log(cid, stats)
+    floor(sc)
+    cam = camera(sc)
+    cam.data.type = "ORTHO"
+    lo, hi = bbox(allobjs)
+    aspect = sc.render.resolution_x / sc.render.resolution_y
+    ortho = max((hi.x - lo.x) * 1.07, aspect * hi.z / 0.60)
+    V = ortho / aspect
+    # feet about 72 % down the frame, room for name labels underneath
+    center = Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, 0.22 * V))
+    elev = 8 * glowup.D2R
+    d = Vector((0, -math.cos(elev), math.sin(elev)))
+    cam.location = center + d * 80
+    cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+    cam.data.ortho_scale = ortho
+    bpy.context.view_layer.update()
+    light_rig(sc, center, (hi - lo).length / 3, "LEGENDARY")
+    for L in ("Rim", "Rim2"):
+        bpy.data.objects[L].data.color = glowup.hexcol("#B9C7FF")[:3]
+    bpy.context.view_layer.update()
+    out = []
+    for e in entries:
+        lo_, hi_ = bbox(e["obj"].objs)
+        foot = world_to_camera_view(sc, cam, Vector(((lo_.x + hi_.x) / 2, (lo_.y + hi_.y) / 2, lo_.z)))
+        top = world_to_camera_view(sc, cam, Vector(((lo_.x + hi_.x) / 2, (lo_.y + hi_.y) / 2, hi_.z)))
+        out.append({"id": e["id"], "name": e["info"]["name"], "rarity": e["info"]["rarity"], "stats": e["stats"],
+                    "x": foot.x, "foot_y": 1 - foot.y, "top_y": 1 - top.y})
+    sc.render.filepath = os.path.join(JOB["out"], "LINEUP_%s.png" % JOB["tag"])
+    bpy.ops.render.render(write_still=True)
+    json.dump({"res": [sc.render.resolution_x, sc.render.resolution_y], "items": out},
+              open(os.path.join(JOB["out"], "lineup_%s.json" % JOB["tag"]), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    save_blend(os.path.join(JOB["blend"], "LINEUP_glowup_%s.blend" % JOB["tag"]))
+
+
+try:
+    log("job", JOB)
+    if JOB["mode"] == "cards":
+        do_cards()
+    elif JOB["mode"] == "lineup":
+        do_lineup()
+    log("done")
+except Exception:
+    log(traceback.format_exc())
+LOG.close()
