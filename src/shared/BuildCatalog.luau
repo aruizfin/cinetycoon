@@ -58,6 +58,19 @@ export type StarterItem = {
 	rotation: number,
 }
 
+-- Easier building (D-031): see `tools` below.
+export type LineKind = "follow" | "copy"
+export type FloorPair = { big: string, small: string }
+export type Tools = {
+	batchMax: number,
+	undoMax: number,
+	undoSeconds: number,
+	line: { [string]: LineKind },
+	lineFill: { [string]: { string } },
+	area: { [string]: FloorPair },
+	swap: { [string]: boolean },
+}
+
 export type Settings = {
 	cellSize: number, -- studs per grid cell
 	maxItems: number, -- per cinema, so servers and phones stay fast
@@ -543,6 +556,68 @@ local starter: { StarterItem } = {
 	{ itemId = "plant", x = 45, z = 2, rotation = 0 },
 }
 
+-- Easier building (D-031, docs/10-EASIER-BUILDING.md). BuildGrid.lineOf and
+-- BuildGrid.areaOf read these to work out what a drag lays; the server checks
+-- each item a drag places like any other placement.
+local tools: Tools = {
+	batchMax = 64, -- items one drag places (one request)
+	undoMax = 20, -- build actions the server remembers per player...
+	undoSeconds = 120, -- ...for this long each, so nobody "rents" seats for free
+	-- Items a drag lays in a line. "follow": turned to run along the line
+	-- (wall pieces, the rope); "copy": copies side by side, turned the way you
+	-- turned the first one (seats, decor). Doorways are left out: one at a time.
+	line = {
+		wall = "follow",
+		wall_short = "follow",
+		wall_half = "follow",
+		window_wall = "follow",
+		glass_wall = "follow",
+		rope_barrier = "follow",
+		pillar = "copy",
+		seat = "copy",
+		seat_pair = "copy",
+		seat_row = "copy",
+		seat_row_6 = "copy",
+		loveseat = "copy",
+		sofa = "copy",
+		recliner = "copy",
+		beanbag = "copy",
+		plant = "copy",
+		poster = "copy",
+		bin = "copy",
+		lamp = "copy",
+		now_showing = "copy",
+		giant_popcorn = "copy",
+	},
+	-- What closes the end of a wall line where the piece no longer fits,
+	-- biggest first, so a drawn room has no holes at its corners.
+	lineFill = {
+		wall = { "wall_short", "pillar" },
+		wall_short = { "pillar" },
+		window_wall = { "wall_short", "pillar" },
+		glass_wall = { "wall_short", "pillar" },
+	},
+	-- Floors a drag lays as an area: big tiles where they fit, small ones
+	-- round them (the same price per square).
+	area = {
+		carpet = { big = "carpet_big", small = "carpet" },
+		carpet_big = { big = "carpet_big", small = "carpet" },
+		floor_wood = { big = "floor_wood_big", small = "floor_wood" },
+		floor_wood_big = { big = "floor_wood_big", small = "floor_wood" },
+		floor_tiles = { big = "floor_tiles_big", small = "floor_tiles" },
+		floor_tiles_big = { big = "floor_tiles_big", small = "floor_tiles" },
+	},
+	-- Wall pieces of one size that swap in place for one another: aim a
+	-- Doorway at a Wall and it takes the wall's place.
+	swap = {
+		wall = true,
+		wall_half = true,
+		window_wall = true,
+		glass_wall = true,
+		doorway = true,
+	},
+}
+
 -- Reasons a build request can fail (docs/05-UI.md section 9). The UI turns
 -- each into one friendly sentence; players never see the code.
 local Reasons = {
@@ -557,6 +632,8 @@ local Reasons = {
 	OutOfBounds = "OutOfBounds",
 	RateLimited = "RateLimited",
 	Invalid = "Invalid",
+	NothingToUndo = "NothingToUndo", -- D-031: no build action left to take back
+	CantUndo = "CantUndo", -- D-031: the newest one can't be taken back any more (it is dropped)
 }
 
 table.freeze(settings.clearMarkers)
@@ -570,6 +647,7 @@ local BuildCatalog = {
 	finishes = finishes,
 	finishById = finishById,
 	starter = starter,
+	tools = tools,
 	Reasons = table.freeze(Reasons),
 }
 
@@ -607,5 +685,16 @@ for _, entry in starter do
 	table.freeze(entry)
 end
 table.freeze(starter)
+for _, fill in tools.lineFill do
+	table.freeze(fill)
+end
+for _, pair in tools.area do
+	table.freeze(pair)
+end
+table.freeze(tools.line)
+table.freeze(tools.lineFill)
+table.freeze(tools.area)
+table.freeze(tools.swap)
+table.freeze(tools)
 
 return table.freeze(BuildCatalog)
