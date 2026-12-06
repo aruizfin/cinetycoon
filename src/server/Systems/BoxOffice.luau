@@ -1,8 +1,18 @@
 --!strict
 -- BoxOffice: the core loop on each player's own plot.
 --   Guests arrive with a rarity -> player sells a ticket at the counter ->
---   the guest orders a snack -> player serves popcorn (or the guest gives up)
---   -> cash, multiplied by the guest's rarity (Decision D-010).
+--   the guest orders snacks from the menu, or not (D-032) -> player serves
+--   the order (or the guest gives up) -> cash, multiplied by the guest's
+--   rarity (Decision D-010).
+--
+-- The snack menu (D-032, DECIDED; docs/11-SNACK-MENU.md): with each ticket
+-- the server rolls the guest's order from what this player sells
+-- (Logic/SnackOrders, Config.SnackMenu, the menu upgrades' levels). A guest
+-- with no order walks from the booth to their seat; one who wanted a food
+-- you don't sell says so (onSkipped: the "🌭?" over their head). An order
+-- is served with one hold of E, or one snack-worker job, and pays each item
+-- at its level's price. The snack bar's prompt names the next order
+-- ("Serve hot dog + soda").
 --
 -- Counters are parts tagged "TicketCounter" / "SnackCounter" inside a plot
 -- (the counters players place in build mode). ProximityPrompt.Triggered
@@ -38,6 +48,7 @@ local Economy = require(Logic:WaitForChild("Economy"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 local Rarity = require(Logic:WaitForChild("Rarity"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
+local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
 
 local Systems = script.Parent
 local PlayerData = require(Systems:WaitForChild("PlayerData"))
@@ -53,6 +64,8 @@ local SNACK_TAG = "SnackCounter"
 local PROMPT_NAME = "CounterPrompt"
 local TICK_SECONDS = 0.5
 local SOLD_OUT_NOTICE_SECONDS = 3
+local SNACK_IDLE_TEXT = "Serve snacks" -- the snack bar's prompt while nobody has ordered
+local ORDER_ATTRIBUTE = "SnackOrder" -- on the snack bar: the order it would serve now
 
 -- What the owner hears when they try to sell while the booth is SOLD OUT
 -- (Shows.soldOut). The booth's own sign says it too (ShowController).
@@ -71,6 +84,7 @@ export type Sale = {
 	multiplier: number,
 	counter: BasePart,
 	byStaff: boolean, -- the cashier or the snack worker made it, not the owner's hands
+	items: { string }, -- a snack sale's order (SnackMenu item ids); empty for a ticket
 }
 
 local BoxOffice = {}
@@ -83,6 +97,7 @@ local changedCallbacks: { (Player) -> () } = {}
 local saleCallbacks: { (Player, Sale) -> () } = {}
 local gaveUpCallbacks: { (Player, { Guest }) -> () } = {}
 local walkedOutCallbacks: { (Player, { Guest }) -> () } = {}
+local skippedCallbacks: { (Player, Guest, string?) -> () } = {}
 
 local function rollRarity(): string
 	return Rarity.roll(Config.RarityTiers, function()
@@ -95,10 +110,51 @@ local function publish(player: Player, state: GuestQueue.State)
 	player:SetAttribute("SnackOrders", #state.snackOrders)
 end
 
+-- The player's own counter part with this tag (their booth or snack bar).
+local function counterOf(player: Player, tag: string): BasePart?
+	for _, instance in CollectionService:GetTagged(tag) do
+		if instance:IsA("BasePart") and Plots.ownerOf(instance) == player then
+			return instance
+		end
+	end
+	return nil
+end
+
+-- The order the snack bar would serve now (nil: nobody has ordered).
+local function frontOrder(state: GuestQueue.State?): SnackOrders.Order?
+	local front = if state then state.snackOrders[1] else nil
+	local order = if front then front.order else nil
+	return if order and #order > 0 then order else nil
+end
+
+-- The snack bar shows the order it would serve now: in its prompt ("Serve
+-- hot dog + soda") and in its SnackOrder attribute ("HotDog,Soda"; the
+-- client pops that food out of the counter while you hold E).
+local function showSnackOrder(part: BasePart, prompt: ProximityPrompt, state: GuestQueue.State?)
+	local order = frontOrder(state)
+	local text = if order then `Serve {SnackOrders.describe(Config.SnackMenu, order)}` else SNACK_IDLE_TEXT
+	if prompt.ActionText ~= text then
+		prompt.ActionText = text
+	end
+	local list = if order then table.concat(order, ",") else nil
+	if part:GetAttribute(ORDER_ATTRIBUTE) ~= list then
+		part:SetAttribute(ORDER_ATTRIBUTE, list)
+	end
+end
+
+local function updateSnackPrompt(player: Player, state: GuestQueue.State)
+	local part = counterOf(player, SNACK_TAG)
+	local prompt = if part then part:FindFirstChild(PROMPT_NAME) else nil
+	if part and prompt and prompt:IsA("ProximityPrompt") then
+		showSnackOrder(part, prompt, state)
+	end
+end
+
 local function changed(player: Player)
 	local state = queues[player]
 	if state then
 		publish(player, state)
+		updateSnackPrompt(player, state)
 	end
 	for _, callback in changedCallbacks do
 		task.spawn(callback, player)
@@ -191,23 +247,42 @@ local function canInteract(player: Player, part: BasePart): GuestQueue.State?
 	return queues[player]
 end
 
--- Pays for a sale and returns (amount paid, rarity multiplier).
-local function pay(
-	player: Player,
-	guest: Guest,
-	basePrice: number,
-	pricePerLevel: number,
-	upgradeId: string,
-	reason: string
-): (number, number)
-	local price = Economy.salePrice(Upgrades.level(player, upgradeId), {
-		basePrice = basePrice,
-		pricePerLevel = pricePerLevel,
-	})
+-- Pays `price` times the guest's rarity multiplier. Returns (amount paid,
+-- rarity multiplier).
+local function pay(player: Player, guest: Guest, price: number, reason: string): (number, number)
 	local multiplier = Rarity.multiplier(Config.RarityTiers, guest.rarity)
 	local amount = price * multiplier
 	Cash.add(player, amount, reason)
 	return amount, multiplier
+end
+
+-- The level of every menu item's upgrade (D-032): what this player sells.
+local function menuLevels(player: Player): SnackOrders.Levels
+	local levels: SnackOrders.Levels = {}
+	for _, item in Config.SnackMenu.items do
+		levels[item.upgrade] = Upgrades.level(player, item.upgrade)
+	end
+	return levels
+end
+
+-- Creatures (Rare and up) always order, and so does every guest of a save
+-- that has never served a snack, so the guide's snack step (D-029) always
+-- has an order to serve.
+local function alwaysOrders(player: Player, guest: Guest): boolean
+	local tier = Rarity.find(Config.RarityTiers, guest.rarity)
+	if tier and tier.payMultiplier > 1 then
+		return true
+	end
+	local profile = PlayerData.get(player)
+	return profile ~= nil and profile.stats.snacksSold == 0
+end
+
+-- Rolls what `guest` orders (D-032). Returns the order and, when they order
+-- nothing because you don't sell what they wanted, that item's id.
+local function rollOrder(player: Player, guest: Guest): (SnackOrders.Order, string?)
+	return SnackOrders.roll(Config.SnackMenu, menuLevels(player), function()
+		return random:NextNumber()
+	end, alwaysOrders(player, guest))
 end
 
 -- Runs after the money moved: effects for everyone, then server listeners.
@@ -220,6 +295,7 @@ local function announceSale(player: Player, sale: Sale)
 		rarity = sale.guest.rarity,
 		guestId = sale.guest.id,
 		actorUserId = if sale.byStaff then 0 else player.UserId, -- 0: nobody's hands, no hand-over
+		items = sale.items,
 	})
 	for _, callback in saleCallbacks do
 		task.spawn(callback, player, sale)
@@ -237,14 +313,25 @@ local function sellTicket(player: Player, state: GuestQueue.State, part: BasePar
 	if soldOut then
 		return soldOut
 	end
-	local guest = GuestQueue.sellTicket(state)
+	local front = state.waiting[1]
+	if front == nil then
+		return "empty"
+	end
+	local order, missed = rollOrder(player, front)
+	local guest = GuestQueue.sellTicket(state, order)
 	if guest == nil then
 		return "empty"
 	end
 	-- Always a seat: the booth was not sold out a moment ago, and nothing yields in between.
 	Shows.book(player, guest.id)
-	local amount, multiplier =
-		pay(player, guest, Config.TICKET_BASE_PRICE, Config.TICKET_PRICE_PER_LEVEL, "TicketBooth", "ticket")
+	if #order == 0 then
+		Shows.toSeat(player, guest.id) -- no snack: from the booth to the film
+	end
+	local price = Economy.salePrice(Upgrades.level(player, "TicketBooth"), {
+		basePrice = Config.TICKET_BASE_PRICE,
+		pricePerLevel = Config.TICKET_PRICE_PER_LEVEL,
+	})
+	local amount, multiplier = pay(player, guest, price, "ticket")
 	local profile = PlayerData.get(player)
 	if profile then
 		profile.stats.ticketsSold += 1
@@ -256,24 +343,32 @@ local function sellTicket(player: Player, state: GuestQueue.State, part: BasePar
 		multiplier = multiplier,
 		counter = part,
 		byStaff = byStaff,
+		items = {},
 	})
+	if #order == 0 then
+		for _, callback in skippedCallbacks do
+			task.spawn(callback, player, guest, missed)
+		end
+	end
 	changed(player)
 	return nil
 end
 
--- Serves popcorn to the oldest snack order (the owner, or the snack
--- worker); the guest heads for their seat. Returns whether it served one.
+-- Serves the oldest snack order (the owner, or the snack worker): every
+-- item in it at its level's price (D-032); the guest heads for their seat.
+-- Returns whether it served one.
 local function serveSnack(player: Player, state: GuestQueue.State, part: BasePart, byStaff: boolean): boolean
 	local guest = GuestQueue.serveSnack(state)
 	if guest == nil then
 		return false
 	end
 	Shows.toSeat(player, guest.id)
-	local amount, multiplier =
-		pay(player, guest, Config.SNACK_BASE_PRICE, Config.SNACK_PRICE_PER_LEVEL, "PopcornMachine", "snack")
+	local order: SnackOrders.Order = guest.order or { "Popcorn" }
+	local price = SnackOrders.total(Config.SnackMenu, order, menuLevels(player))
+	local amount, multiplier = pay(player, guest, price, "snack")
 	local profile = PlayerData.get(player)
 	if profile then
-		profile.stats.snacksSold += 1
+		profile.stats.snacksSold += #order
 	end
 	announceSale(player, {
 		kind = "snack",
@@ -282,6 +377,7 @@ local function serveSnack(player: Player, state: GuestQueue.State, part: BasePar
 		multiplier = multiplier,
 		counter = part,
 		byStaff = byStaff,
+		items = table.clone(order),
 	})
 	changed(player)
 	return true
@@ -305,16 +401,6 @@ local function onServeSnack(player: Player, part: BasePart)
 	end
 end
 
--- The player's own counter part with this tag (their booth or snack bar).
-local function counterOf(player: Player, tag: string): BasePart?
-	for _, instance in CollectionService:GetTagged(tag) do
-		if instance:IsA("BasePart") and Plots.ownerOf(instance) == player then
-			return instance
-		end
-	end
-	return nil
-end
-
 local function setupCounter(instance: Instance, actionText: string, handler: (Player, BasePart) -> ())
 	if not instance:IsA("BasePart") then
 		warn(`[BoxOffice] {instance:GetFullName()} is tagged but is not a part`)
@@ -329,7 +415,13 @@ local function setupCounter(instance: Instance, actionText: string, handler: (Pl
 	local isTicket = CollectionService:HasTag(part, TICKET_TAG)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = PROMPT_NAME
-	prompt.ActionText = actionText
+	if isTicket then
+		prompt.ActionText = actionText
+	else
+		-- The order it would serve now (a moved snack bar is a new part).
+		local owner = Plots.ownerOf(part)
+		showSnackOrder(part, prompt, if owner then queues[owner] else nil)
+	end
 	prompt.ObjectText = if isTicket then "Ticket Booth" else "Snack Bar"
 	-- Popcorn is a short hold so scooping feels like work (D-018); tickets are a tap.
 	prompt.HoldDuration = if isTicket then 0 else Config.SNACK_HOLD_SECONDS
@@ -389,6 +481,13 @@ function BoxOffice.onWalkedOut(callback: (Player, { Guest }) -> ())
 	table.insert(walkedOutCallbacks, callback)
 end
 
+-- Runs `callback(player, guest, missed)` when a guest with a new ticket
+-- orders no snack and walks to their seat (D-032). `missed` is the food
+-- they wanted but the player doesn't sell (nil: they weren't hungry).
+function BoxOffice.onSkipped(callback: (Player, Guest, string?) -> ())
+	table.insert(skippedCallbacks, callback)
+end
+
 -- The cashier sells a ticket (Staff). True when it sold one: nobody in
 -- line, or SOLD OUT, and it waits.
 function BoxOffice.staffSellTicket(player: Player): boolean
@@ -400,7 +499,7 @@ function BoxOffice.staffSellTicket(player: Player): boolean
 	return sellTicket(player, state, part, true) == nil
 end
 
--- The snack worker serves popcorn (Staff). True when it served one.
+-- The snack worker serves the oldest order (Staff). True when it served one.
 function BoxOffice.staffServeSnack(player: Player): boolean
 	local state = queues[player]
 	local part = counterOf(player, SNACK_TAG)
@@ -434,7 +533,7 @@ function BoxOffice.init() end
 
 function BoxOffice.start()
 	watchTag(TICKET_TAG, "Sell ticket", onSellTicket)
-	watchTag(SNACK_TAG, "Serve popcorn", onServeSnack)
+	watchTag(SNACK_TAG, SNACK_IDLE_TEXT, onServeSnack)
 	Build.onChanged(fitLines)
 
 	PlayerData.onLoaded(function(player)

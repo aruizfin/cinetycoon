@@ -9,6 +9,10 @@
 --   lune run tools/economy-sim -- 360      -- same, 360 minutes
 --   lune run tools/economy-sim -- 120 log  -- also print every purchase
 --   lune run tools/economy-sim -- 120 casual  -- a player who works half the time
+--   lune run tools/economy-sim -- 120 nomenu  -- the plan before the snack menu (D-032):
+--                                             every guest buys popcorn, nothing else is sold
+--   lune run tools/economy-sim -- 120 eager   -- a player who adds each menu item the moment
+--                                             they can afford it (and buys as usual otherwise)
 --
 -- Pure Luau, no Roblox APIs. The numbers in PROPOSED are copied from
 -- docs/ECONOMY.md; when the team accepts them they move into Config.luau and
@@ -19,6 +23,17 @@ local process = require("@lune/process")
 -- PROPOSED NUMBERS ---------------------------------------------------------
 
 type Ladder = { number } -- price of the 1st, 2nd, 3rd ... purchase
+
+-- A snack on the menu. Popcorn has no unlock (it is always sold).
+type MenuItem = {
+	id: string,
+	weight: number, -- share of hungry guests who crave this food; 0 = the drink (an add-on)
+	unlock: number?, -- price of level 1 (puts it on the menu)
+	growth: number?, -- each level after costs this much more
+	levels: number?,
+	base: number?, -- sale price at level 1
+	perLevel: number?,
+}
 
 local PROPOSED = {
 	-- Sales (today's Config values, unchanged)
@@ -62,6 +77,27 @@ local PROPOSED = {
 	cashier = { hire = 750, base = 6, perLevel = 5 }, -- tickets per minute
 	snackWorker = { hire = 1000, base = 5, perLevel = 4 }, -- snacks per minute
 	cleaner = { hire = 400, base = 10, perLevel = 6 }, -- guests' trash per minute
+
+	-- The snack menu (D-032, docs/11-SNACK-MENU.md). Not every guest buys a
+	-- snack: some aren't hungry, and each hungry guest wants one food (their
+	-- craving). On your menu: they buy it. Not on it: some take popcorn
+	-- instead, the rest buy nothing. Soda is the drink: when you sell it, a
+	-- share of food orders add one (a combo).
+	menu = {
+		hungryShare = 0.75, -- the rest only came for the film
+		settleShare = 0.5, -- craving not on your menu: they take popcorn instead
+		drinkAddOn = 0.5, -- a food order adds a soda (when soda is on your menu)
+		-- Popcorn is the starter item; its price is snackBase + snackPerLevel x
+		-- level (the Popcorn Machine upgrade). The others are added with their
+		-- first level (`unlock`) and get pricier with each level after it.
+		items = {
+			{ id = "Popcorn", weight = 50 },
+			{ id = "Soda", weight = 0, unlock = 150, growth = 1.6, levels = 5, base = 4, perLevel = 1 },
+			{ id = "Hot dog", weight = 24, unlock = 500, growth = 1.6, levels = 5, base = 14, perLevel = 2 },
+			{ id = "Nachos", weight = 16, unlock = 3000, growth = 1.6, levels = 5, base = 20, perLevel = 3 },
+			{ id = "Wings", weight = 10, unlock = 25000, growth = 1.6, levels = 5, base = 32, perLevel = 5 },
+		} :: { MenuItem },
+	},
 }
 
 -- MODEL --------------------------------------------------------------------
@@ -78,10 +114,15 @@ type State = {
 	cashier: number, -- staff level, 0 = not hired
 	snackWorker: number,
 	cleaner: number,
+	menu: { [string]: number }, -- menu item id -> level (0 = not on the menu); Popcorn is snackLevel
 	log: { string },
 }
 
 local P = PROPOSED
+-- "nomenu": the plan before D-032 (every guest buys a popcorn, nothing else).
+local noMenu = false
+-- "eager": menu items are added as soon as they can be afforded.
+local eager = false
 
 local function newState(): State
 	return {
@@ -96,12 +137,14 @@ local function newState(): State
 		cashier = 0,
 		snackWorker = 0,
 		cleaner = 0,
+		menu = {},
 		log = {},
 	}
 end
 
 local function copy(s: State): State
 	local c = table.clone(s)
+	c.menu = table.clone(s.menu)
 	c.log = s.log
 	return c
 end
@@ -133,6 +176,53 @@ end
 
 local function staffCost(def: StaffDef, owned: number): number
 	return math.floor(def.hire * P.staffGrowth ^ owned + 0.5)
+end
+
+-- Sale price of a menu item at the levels in `s` (nil when not on the menu).
+local function menuPrice(s: State, item: MenuItem): number?
+	if item.id == "Popcorn" then
+		return P.snackBase + P.snackPerLevel * s.snackLevel
+	end
+	local level = s.menu[item.id] or 0
+	if level < 1 then
+		return nil
+	end
+	return (item.base :: number) + (item.perLevel :: number) * (level - 1)
+end
+
+-- Per guest with a ticket: how many snack orders (0 to 1) and how much cash
+-- they bring on average (D-032). With `noMenu`, every guest buys a popcorn.
+local function snackMix(s: State): (number, number)
+	local popcorn = P.snackBase + P.snackPerLevel * s.snackLevel
+	if noMenu then
+		return 1, popcorn
+	end
+	local m = P.menu
+	local total = 0
+	local soda: number? = nil
+	for _, item in m.items do
+		total += item.weight
+		if item.weight == 0 then
+			soda = menuPrice(s, item)
+		end
+	end
+	local addOn = if soda then m.drinkAddOn * soda else 0
+	local orders, value = 0, 0
+	for _, item in m.items do
+		if item.weight == 0 then
+			continue
+		end
+		local share = item.weight / total
+		local price = menuPrice(s, item)
+		if price then
+			orders += share
+			value += share * (price + addOn)
+		else
+			orders += share * m.settleShare
+			value += share * m.settleShare * (popcorn + addOn)
+		end
+	end
+	return orders * m.hungryShare, value * m.hungryShare
 end
 
 export type Rates = {
@@ -169,11 +259,15 @@ local function rates(s: State, active: boolean): Rates
 	handLeft = hand
 		- math.max(0, guests - cashierRate) * P.handTicketSeconds
 		- math.max(0, guests - cleanerRate) * P.handCleanSeconds
-	local snacks = math.min(guests, workerRate + math.max(0, handLeft) / P.handSnackSeconds)
+	-- Snack orders: one per guest who wants something (D-032), one hold of
+	-- E or one staff job each, however many things are in it.
+	local orderShare, valuePerGuest = snackMix(s)
+	local wanted = guests * orderShare
+	local snacks = math.min(wanted, workerRate + math.max(0, handLeft) / P.handSnackSeconds)
+	local orderValue = if orderShare > 0 then valuePerGuest / orderShare else 0
 
 	local ticketPrice = P.ticketBase + P.ticketPerLevel * s.ticketLevel
-	local snackPrice = P.snackBase + P.snackPerLevel * s.snackLevel
-	local income = (guests * ticketPrice + snacks * snackPrice) * P.rarityAverage
+	local income = (guests * ticketPrice + snacks * orderValue) * P.rarityAverage
 	return { guests = guests, snacks = snacks, income = income }
 end
 
@@ -204,6 +298,25 @@ local function options(s: State): { Option }
 				x.snackLevel += 1
 			end,
 		})
+	end
+	-- Snack menu (D-032): add an item, then raise its price level by level.
+	if not noMenu then
+		for _, item in P.menu.items do
+			local unlock = item.unlock
+			if unlock == nil then
+				continue -- popcorn: the Popcorn Machine above
+			end
+			local level = s.menu[item.id] or 0
+			if level < (item.levels :: number) then
+				table.insert(list, {
+					name = if level == 0 then `Add {item.id}` else `{item.id} price lv{level + 1}`,
+					cost = math.floor(unlock * (item.growth :: number) ^ level + 0.5),
+					apply = function(x)
+						x.menu[item.id] = (x.menu[item.id] or 0) + 1
+					end,
+				})
+			end
+		end
 	end
 	-- Seats in packs of 5 (or what is left of the room)
 	local freeSeats = seatCap(s) - s.seats
@@ -313,6 +426,8 @@ local showLog = table.find(args, "log") ~= nil
 if table.find(args, "casual") then
 	P.activeShare = 0.5
 end
+noMenu = table.find(args, "nomenu") ~= nil
+eager = table.find(args, "eager") ~= nil
 
 local s = newState()
 local checkpoints = { 1, 2, 5, 10, 15, 20, 30, 45, 60, 75, 90, 105, 120, 180, 240, 300, 360 }
@@ -322,16 +437,21 @@ local longestGap = { from = 0, to = 0 }
 local milestones: { [string]: number } = {}
 
 print(
-	"min | income/min | AFK/min | guests/min | seats | screens | land | ticket/snack lv | staff lv C/S/Cl | cash      | earned"
+	"min | income/min | AFK/min | guests/min | seats | screens | land | ticket/snack lv | staff lv C/S/Cl | menu S/H/N/W | snacks/guest | cash      | earned"
 )
-print(string.rep("-", 118))
+print(string.rep("-", 150))
 
 while s.t < minutes * 60 do
 	-- Buy: best payback first; save up for it instead of buying worse things.
+	-- An "eager" player adds any menu item they can afford first.
 	while true do
 		local best: Option? = nil
 		local bestPayback = math.huge
 		for _, o in options(s) do
+			if eager and string.match(o.name, "^Add ") and o.cost <= s.cash then
+				best, bestPayback = o, 0
+				break
+			end
 			local pb = payback(s, o)
 			if pb < bestPayback then
 				best, bestPayback = o, pb
@@ -351,6 +471,9 @@ while s.t < minutes * 60 do
 		if milestones[key] == nil then
 			milestones[key] = s.t
 		end
+		if string.match(best.name, "^Add ") then
+			milestones[best.name] = s.t
+		end
 		if string.match(best.name, "^Land tile 1[^%d]") or best.name == "Land tile 1" then
 			milestones["FirstLand"] = s.t
 		end
@@ -368,7 +491,7 @@ while s.t < minutes * 60 do
 		local afk = rates(s, false)
 		print(
 			string.format(
-				"%3d | %10s | %7s | %10.1f | %5d | %7d | %4d | %7d/%-7d | %4d/%d/%d       | %-9s | %s",
+				"%3d | %10s | %7s | %10.1f | %5d | %7d | %4d | %7d/%-7d | %4d/%d/%d       | %3d/%d/%d/%d      | %12.2f | %-9s | %s",
 				checkpoints[nextCheckpoint],
 				fmtMoney(r.income),
 				fmtMoney(afk.income),
@@ -381,6 +504,11 @@ while s.t < minutes * 60 do
 				s.cashier,
 				s.snackWorker,
 				s.cleaner,
+				s.menu["Soda"] or 0,
+				s.menu["Hot dog"] or 0,
+				s.menu["Nachos"] or 0,
+				s.menu["Wings"] or 0,
+				if r.guests > 0 then r.snacks / r.guests else 0,
 				fmtMoney(s.cash),
 				fmtMoney(s.earned)
 			)
@@ -398,6 +526,14 @@ print(
 for _, key in { "Ticket", "Popcorn", "Hire", "FirstLand", "Screen", "FullPlot" } do
 	local t = milestones[key]
 	print(string.format("  first %-10s %s", key, if t then fmtTime(t) else "  never"))
+end
+if not noMenu then
+	for _, item in P.menu.items do
+		if item.unlock then
+			local t = milestones[`Add {item.id}`]
+			print(string.format("  add %-12s %s", item.id, if t then fmtTime(t) else "  never"))
+		end
+	end
 end
 if showLog then
 	print("")
