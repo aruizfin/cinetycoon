@@ -76,15 +76,24 @@ local ProjectorController = {}
 local rigs: { [Model]: Rig } = {}
 local litCount = 0
 
--- A frame for a beam's attachment at `at`: X along `along` (the beam), and
--- the width axis along `across`.
-local function beamFrame(at: Vector3, along: Vector3, across: Vector3): CFrame
-	local width = (across - along * across:Dot(along)).Unit
-	local face = along:Cross(width).Unit
-	if BEAM_WIDTH_AXIS == "Y" then
-		return CFrame.fromMatrix(at, along, width, face)
+-- A frame for a beam's attachment at `at` whose width axis runs exactly
+-- along `width` (the picture's right or up), with X as near to `along` (the
+-- beam) as it can be while square to it. Both ends of a beam then lie in one
+-- plane, and its far edge sits flat on the picture even when the projector
+-- stands off to one side of the screen's middle line (Studio test on the
+-- island: squaring the width to the beam instead left the far edge 5 studs
+-- off the picture at each end, 15 degrees off the middle line).
+local function beamFrame(at: Vector3, along: Vector3, width: Vector3): CFrame
+	local square = along - width * along:Dot(width)
+	if square.Magnitude < 1e-4 then
+		return CFrame.new(at) -- the beam runs along the picture itself: nothing to light
 	end
-	return CFrame.fromMatrix(at, along, -face, width)
+	local x = square.Unit
+	local face = x:Cross(width).Unit
+	if BEAM_WIDTH_AXIS == "Y" then
+		return CFrame.fromMatrix(at, x, width, face)
+	end
+	return CFrame.fromMatrix(at, x, -face, width)
 end
 
 -- Half of how deep `part` is along `direction` (a unit vector).
