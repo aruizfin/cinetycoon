@@ -37,8 +37,8 @@ marquee bulbs, candy buttons, white letters with a plum outline.
 | `Colors.bulb` / `bulbRing` | `#FFF6C2`, ring `#FFB01F` | Marquee bulbs |
 | `Buttons.go` | `#9BF77A` to `#2FBF4A`, lip `#1B7F30` | BUY, PLACE, HIRE, prices |
 | `Buttons.gold` | `#FFEB7A` to `#FFB01F`, lip `#B86F00` | DONE, the picked tab, the open rail button, a toggle that is on (LINE ON) |
-| `Buttons.stop` | `#FF8A8A` to `#E5334B`, lip `#93152F` | X, SELL, CANCEL, a price you can't afford |
-| `Buttons.plain` | `#A88BFF` to `#6A47E6`, lip `#3D2594` | Everything else |
+| `Buttons.stop` | `#FF8A8A` to `#E5334B`, lip `#93152F` | X, SELL, a price you can't afford |
+| `Buttons.plain` | `#A88BFF` to `#6A47E6`, lip `#3D2594` | Everything else, CANCEL and BACK included |
 | `Buttons.disabled` | `#B2ABC2` to `#77708A`, lip `#4C4659` | Can't use it now (still says why when tapped), UNDO with nothing to take back |
 | `Buttons.dark` | `#4E2A96` to `#2E1660`, gold text | MAX, land price tags |
 | `LIP` | 14% of a button's height | The darker 3D edge under a candy button |
