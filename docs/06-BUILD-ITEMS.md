@@ -52,6 +52,14 @@ ends, at most 1 stud thick, so the opening is at least 6 studs wide (guests
 are up to 4.7 studs across with their arms), and at least 8 studs tall so
 the Legendary fits. A curtain doorway's curtains hug the posts.
 
+**Walls under a floor** (D-037, docs/16-FLOORS.md slice F3): the 8
+full-height wall pieces (Wall, Short Wall, Pillar, the three doorways,
+Window Wall, Glass Wall: `toCeiling` in the catalog) are drawn up to a floor
+bought over them, 14 studs tall (15.8 in the basement). The code does that
+for the walls it builds from parts, which are their final art (D-030); art
+placed in `ReplicatedStorage > BuildItems` keeps its own height and would
+leave a gap under the ceiling, so leave these items to the code.
+
 **Paint** (D-030): mark the parts that make the item's look (cushions,
 backs, wall panels, frames, a floor's top, a pot) with `Paint = true`. Leave
 glass, neon, a screen's picture, legs, posts and small trim unmarked: they
@@ -99,6 +107,7 @@ reels stay.
 | `window_wall` | Window Wall | Walls | $25 | 4 x 1 | 8 x 2 | 10 | The glass stays as drawn |
 | `glass_wall` | Glass Wall | Walls | $30 | 4 x 1 | 8 x 2 | 10 | Glass from floor to top; the frame takes paint |
 | `rope_barrier` | Velvet Rope | Walls | $20 | 4 x 1 | 8 x 2 | 3 | Posts and a sagging rope; it blocks like a wall |
+| `stairs` | Stairs | Walls | $250 | 3 x 8 | 6 x 16 | 16 | Up to 8. Climbs from its back to its front (-Z), onto the floor above (docs/16-FLOORS.md). Players and guests walk on one smooth ramp part marked **`Walkable = true`** (a Boolean attribute: it keeps the default collision group, so guests stand on it); the steps are looks only, with collisions off. Its top face runs from the floor at the back edge to 16 studs up at the front edge. A brass rail runs 3 studs over that line on each side, on three posts: the rail collides (players stay on the stairs), the posts don't |
 | `carpet` | Carpet | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile: other items stand on it. Red, any colour with paint |
 | `floor_wood` | Wood Floor | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile |
 | `floor_tiles` | Tile Floor | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile |

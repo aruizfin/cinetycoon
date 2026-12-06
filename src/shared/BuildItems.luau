@@ -31,11 +31,20 @@ local BuildItems = {}
 -- Placed items pass through guests until guests can path around them
 -- (GuestNpcs sets the rule); players still bump into walls.
 BuildItems.COLLISION_GROUP = "Layout"
+-- A part with this attribute is walked on (a stair's ramp): it stays in the
+-- default collision group, which guests and staff stand on too
+-- (docs/16-FLOORS.md). Art for the stairs marks its ramp the same way.
+BuildItems.WALKABLE = "Walkable"
+-- On a wall that reaches the ceiling (`toCeiling`): the height it was asked
+-- to reach, a floor being over it (nil: it stands in the open). Build draws
+-- it again when that changes (docs/16-FLOORS.md, slice F3).
+BuildItems.CEILING = "Ceiling"
 local ART_FOLDER_NAME = "BuildItems"
 local CELL = BuildCatalog.settings.cellSize
 local SEAT_TOP = BuildCatalog.settings.seatTop
 local DOOR_POST = 1 -- studs: a doorway post's width
 local ARM_TOP = 2 -- studs: armrests stop here, under a seated guest's hands
+local RAIL_HEIGHT = 3 -- studs: a stair's rail over the ramp's line
 local NO_SEATS: { BuildCatalog.SeatPoint } = {}
 
 local COLORS = {
@@ -185,13 +194,13 @@ local function floorTile(model: Model, def: ItemDef, color: Color3, material: En
 	tile.CanCollide = false
 end
 
-local function wallPiece(model: Model, def: ItemDef)
+local function wallPiece(model: Model, def: ItemDef, height: number)
 	paintable(
 		part(
 			model,
 			"Wall",
-			Vector3.new(def.width * CELL, def.height, 1),
-			Vector3.new(0, def.height / 2, 0),
+			Vector3.new(def.width * CELL, height, 1),
+			Vector3.new(0, height / 2, 0),
 			COLORS.wall
 		)
 	)
@@ -199,9 +208,11 @@ end
 
 -- Thin posts at the ends and a beam on top leave the middle open: guests
 -- walk its middle (GuestPath) and are up to 4.7 studs across with their arms.
-local function doorFrame(model: Model, def: ItemDef)
+-- Drawn taller (`height`, up to a ceiling), the opening stays as high and
+-- the wall over it grows.
+local function doorFrame(model: Model, def: ItemDef, height: number)
 	local width = def.width * CELL
-	local height = def.height
+	local opening = def.height - 2 -- under the beam
 	for _, x in { -width / 2 + DOOR_POST / 2, width / 2 - DOOR_POST / 2 } do
 		paintable(
 			part(model, "Side", Vector3.new(DOOR_POST, height, 1), Vector3.new(x, height / 2, 0), COLORS.wall)
@@ -211,14 +222,16 @@ local function doorFrame(model: Model, def: ItemDef)
 		part(
 			model,
 			"Top",
-			Vector3.new(width - 2 * DOOR_POST, 2, 1),
-			Vector3.new(0, height - 1, 0),
+			Vector3.new(width - 2 * DOOR_POST, height - opening, 1),
+			Vector3.new(0, (opening + height) / 2, 0),
 			COLORS.wall
 		)
 	)
 end
 
-local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
+-- Each builder draws an item at rotation 0, `height` studs tall: its own
+-- height, or up to a ceiling for a wall that reaches it (`toCeiling`).
+local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 	ticket_booth = function(model)
 		counter(model, COLORS.ticket, "TICKETS")
 	end,
@@ -348,8 +361,7 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 	wall = wallPiece,
 	wall_short = wallPiece,
 	wall_half = wallPiece,
-	pillar = function(model, def)
-		local height = def.height
+	pillar = function(model, _def, height)
 		paintable(
 			part(
 				model,
@@ -364,14 +376,13 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 	end,
 	doorway = doorFrame,
 	doorway_wide = doorFrame,
-	curtain_doorway = function(model, def)
-		doorFrame(model, def)
+	curtain_doorway = function(model, def, height)
+		doorFrame(model, def, height)
 		-- Velvet curtains tied back against the posts, and a valance under
 		-- the beam: the opening between them stays more than 6 studs wide.
 		-- They stay velvet red; paint goes on the frame, to match the walls.
 		local width = def.width * CELL
-		local height = def.height
-		local hang = height - 2 -- under the beam
+		local hang = def.height - 2 -- under the beam
 		part(
 			model,
 			"Valance",
@@ -388,24 +399,32 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 				Enum.Material.Metal
 		end
 	end,
-	window_wall = function(model, def)
+	window_wall = function(model, def, height)
+		-- The window stays where it is on a taller wall; the wall over it grows.
 		local width = def.width * CELL
-		local height = def.height
+		local over = def.height - 2 -- the window's top
 		paintable(part(model, "Bottom", Vector3.new(width, 3, 1), Vector3.new(0, 1.5, 0), COLORS.wall))
-		paintable(part(model, "Top", Vector3.new(width, 2, 1), Vector3.new(0, height - 1, 0), COLORS.wall))
+		paintable(
+			part(
+				model,
+				"Top",
+				Vector3.new(width, height - over, 1),
+				Vector3.new(0, (over + height) / 2, 0),
+				COLORS.wall
+			)
+		)
 		local glass = part(
 			model,
 			"Glass",
-			Vector3.new(width, height - 5, 0.3),
-			Vector3.new(0, 3 + (height - 5) / 2, 0),
+			Vector3.new(width, over - 3, 0.3),
+			Vector3.new(0, (3 + over) / 2, 0),
 			COLORS.glass
 		)
 		glass.Material = Enum.Material.Glass
 		glass.Transparency = 0.6
 	end,
-	glass_wall = function(model, def)
+	glass_wall = function(model, def, height)
 		local width = def.width * CELL
-		local height = def.height
 		paintable(part(model, "Bottom", Vector3.new(width, 0.6, 1), Vector3.new(0, 0.3, 0), COLORS.frame))
 		paintable(
 			part(model, "Top", Vector3.new(width, 0.6, 1), Vector3.new(0, height - 0.3, 0), COLORS.frame)
@@ -430,6 +449,59 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 		)
 		glass.Material = Enum.Material.Glass
 		glass.Transparency = 0.55
+	end,
+	stairs = function(model, def)
+		-- One smooth ramp is what everyone walks on, so no Humanoid catches a
+		-- step (docs/16-FLOORS.md): it climbs from the back (+Z) to the front
+		-- (-Z), where the stair arrives on the floor above. A plank with its
+		-- top face on that line; under the floor and the slab at its ends.
+		local width, length, rise = def.width * CELL, def.depth * CELL, def.height
+		local slope = math.atan2(rise, length)
+		local along = math.sqrt(rise * rise + length * length)
+		local tilt = CFrame.new(0, rise / 2, 0) * CFrame.Angles(slope, 0, 0)
+		local ramp = part(model, "Ramp", Vector3.new(width, 1, along), Vector3.zero, COLORS.wood)
+		ramp.CFrame = tilt * CFrame.new(0, -0.5, 0)
+		ramp.Transparency = 1
+		ramp:SetAttribute(BuildItems.WALKABLE, true)
+		-- The steps you see sit on the ramp's line, half above it and half
+		-- under, and nothing bumps into them.
+		local count = def.depth
+		local riser = rise / count
+		for index = 1, count do
+			local top = (index - 0.5) * riser
+			local z = length / 2 - (index - 0.5) * CELL
+			local step = part(
+				model,
+				"Step",
+				Vector3.new(width - 0.8, top, CELL),
+				Vector3.new(0, top / 2, z),
+				COLORS.wood
+			)
+			step.CanCollide = false
+		end
+		-- A board up each side, a little above the ramp, and a brass rail
+		-- over it on three posts (docs/16-FLOORS.md, slice F3). The rail
+		-- keeps players on the stairs; the posts bump no one.
+		for _, side in { -1, 1 } do
+			local x = side * (width / 2 - 0.2)
+			local board = part(model, "Side", Vector3.new(0.4, 1.6, along), Vector3.zero, COLORS.frame)
+			board.CFrame = tilt * CFrame.new(x, 0, 0)
+			local rail = part(model, "Rail", Vector3.new(0.3, 0.3, along), Vector3.zero, COLORS.brass)
+			rail.CFrame = CFrame.new(x, rise / 2 + RAIL_HEIGHT, 0) * CFrame.Angles(slope, 0, 0)
+			rail.Material = Enum.Material.Metal
+			for _, z in { length / 2 - 1, 0, 1 - length / 2 } do
+				local foot = rise / 2 - z * rise / length -- the ramp's line under the post
+				local post = part(
+					model,
+					"Post",
+					Vector3.new(0.3, RAIL_HEIGHT, 0.3),
+					Vector3.new(x, foot + RAIL_HEIGHT / 2, z),
+					COLORS.brass
+				)
+				post.Material = Enum.Material.Metal
+				post.CanCollide = false
+			end
+		end
 	end,
 	rope_barrier = function(model, def)
 		local width = def.width * CELL
@@ -549,19 +621,19 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 	end,
 }
 
-local function greybox(def: ItemDef): Model
+local function greybox(def: ItemDef, height: number): Model
 	local model = Instance.new("Model")
 	local build = BUILDERS[def.id]
 	if build then
-		build(model, def)
+		build(model, def, height)
 	else
 		-- A new catalog item without a builder yet: a plain box.
 		paintable(
 			part(
 				model,
 				"Box",
-				Vector3.new(def.width * CELL, def.height, def.depth * CELL),
-				Vector3.new(0, def.height / 2, 0),
+				Vector3.new(def.width * CELL, height, def.depth * CELL),
+				Vector3.new(0, height / 2, 0),
 				COLORS.wall
 			)
 		)
@@ -616,19 +688,36 @@ end
 -- `preview`: a build-mode ghost on one player's screen. It is the same model,
 -- but nothing touches, collides with or hits it, and it has no hitbox, no
 -- tags and nothing from PREVIEW_DROPS.
-function BuildItems.create(def: ItemDef, color: string?, finish: string?, preview: boolean?): Model
-	local model = artFor(def) or greybox(def)
+-- `ceiling`: for a wall that reaches the ceiling (`toCeiling`) with a floor
+-- over it, the room's height (BuildCatalog.roomHeight): it is drawn that
+-- tall (docs/16-FLOORS.md, slice F3). Art keeps its own height.
+function BuildItems.create(
+	def: ItemDef,
+	color: string?,
+	finish: string?,
+	preview: boolean?,
+	ceiling: number?
+): Model
+	local art = artFor(def)
+	local height = if art == nil and def.toCeiling and ceiling then ceiling else def.height
+	local model = art or greybox(def, height)
+	if def.toCeiling then
+		model:SetAttribute(BuildItems.CEILING, ceiling)
+	end
 	local pivot = model:GetPivot()
 	model.PrimaryPart = nil
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = true
 			descendant.CanTouch = false
-			if preview then
+			local walkable = descendant:GetAttribute(BuildItems.WALKABLE) == true
+			if preview and walkable then
+				descendant:Destroy() -- an unseen ramp: a ghost's tint would show it
+			elseif preview then
 				descendant.CanCollide = false
 				descendant.CanQuery = false
 				descendant.CastShadow = false
-			else
+			elseif not walkable then
 				descendant.CollisionGroup = BuildItems.COLLISION_GROUP
 			end
 		elseif preview and dropsFromPreview(descendant) then
@@ -645,12 +734,12 @@ function BuildItems.create(def: ItemDef, color: string?, finish: string?, previe
 		return model
 	end
 
-	local height = math.max(def.height, 0.2)
+	local boxHeight = math.max(height, 0.2)
 	local hitbox = Instance.new("Part")
 	hitbox.Name = "Hitbox"
-	hitbox.Size = Vector3.new(def.width * CELL, height, def.depth * CELL)
-	hitbox.CFrame = pivot * CFrame.new(0, height / 2, 0)
-	hitbox.PivotOffset = CFrame.new(0, -height / 2, 0)
+	hitbox.Size = Vector3.new(def.width * CELL, boxHeight, def.depth * CELL)
+	hitbox.CFrame = pivot * CFrame.new(0, boxHeight / 2, 0)
+	hitbox.PivotOffset = CFrame.new(0, -boxHeight / 2, 0)
 	hitbox.Transparency = 1
 	hitbox.Anchored = true
 	hitbox.CanCollide = false

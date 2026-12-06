@@ -10,18 +10,22 @@
 -- per screen (the most a cinema can have, D-022), each with 24 seats (a
 -- screen's audience), so all 96 seats can fill (left and right as you face
 -- the cinema from the street):
---   Red Room (back right): 4 rows of 6
+--   Red Room (back right): 2 rows of 6, and 2 more on its balcony
 --   VIP Lounge (back left): 8 leather sofas, two to a row
 --   Love Room (front right, turned): 12 love seats
 --   Blue Room (front left, turned): 4 rows of 6
--- 159 things out of the 200 a cinema can hold, so there is room left to try
+-- The Red Room's balcony is Floor 2 over the back half of the room (two
+-- land tiles, D-037): stairs inside the room's door climb to it, its two
+-- rows look over the edge at the screen, and the walls under it reach its
+-- floor (docs/16-FLOORS.md, slice F3).
+-- 162 things out of the 200 a cinema can hold, so there is room left to try
 -- building on it.
 --
 -- Pure data: cells on the 64 x 64 cell plot (2 studs a cell; x across the
 -- plot, 0 on your right as you face the cinema from the street; z from the
 -- street side), each item at its lowest corner cell, in
 -- quarter turns (0 faces the street, 1 faces -x, 2 faces the back, 3 faces
--- +x). tests/ShowcaseCinema.spec.luau checks that every item fits the same
+-- +x), on the ground unless it says a level (1 = Floor 2). tests/ShowcaseCinema.spec.luau checks that every item fits the same
 -- rules the server uses and that guests can walk to every seat, both lines
 -- and the exit.
 
@@ -32,6 +36,7 @@ export type Entry = {
 	rotation: number,
 	color: string?,
 	finish: string?,
+	level: number?, -- nil: the ground; 1: Floor 2 (docs/16-FLOORS.md)
 }
 
 local WALL = "purple"
@@ -43,7 +48,15 @@ local TRIM_FINISH = "marble"
 
 local layout: { Entry } = {}
 
-local function add(itemId: string, x: number, z: number, rotation: number, color: string?, finish: string?)
+local function add(
+	itemId: string,
+	x: number,
+	z: number,
+	rotation: number,
+	color: string?,
+	finish: string?,
+	level: number?
+)
 	table.insert(layout, {
 		itemId = itemId,
 		x = x,
@@ -51,8 +64,13 @@ local function add(itemId: string, x: number, z: number, rotation: number, color
 		rotation = rotation,
 		color = color,
 		finish = finish,
+		level = level,
 	})
 end
+
+-- The balcony's floor: Floor 2 over land tiles 1,3 and 2,3 (cells x 0 to
+-- 31, z 32 to 47), the back half of the Red Room.
+local BALCONY = 1
 
 -- COUNTERS: where the starter cinema has them, lines toward the back.
 add("ticket_booth", 23, 5, 2, "wine", "wood")
@@ -67,9 +85,15 @@ add("screen", 63, 6, 1) -- Blue Room
 -- SEATS: 24 per room, rows facing the screen, a free row behind each row
 -- for guests to get in (they sit down from behind, Build.SEAT_APPROACH_STUDS).
 for _, z in { 50, 47, 44, 41 } do
-	add("seat_row_6", 9, z, 2, "red", "leather")
+	if z >= 47 then
+		add("seat_row_6", 9, z, 2, "red", "leather") -- the Red Room's front rows
+	end
 	add("sofa", 43, z, 2, "wine", "leather")
 	add("sofa", 49, z, 2, "wine", "leather")
+end
+-- The Red Room's balcony: its front row at the edge, over the ground's rows.
+for _, z in { 45, 42 } do
+	add("seat_row_6", 9, z, 2, "red", "leather", BALCONY)
 end
 for _, x in { 6, 9 } do
 	for _, z in { 4, 8, 12, 17, 21, 25 } do
@@ -81,6 +105,11 @@ for _, x in { 55, 52 } do
 		add("seat_row_6", x, z, 3, "blue", "leather")
 	end
 end
+
+-- STAIRS to the balcony, inside the Red Room's door: they climb toward the
+-- street, from z 41 up to Floor 2 at z 34, where guests step off by the
+-- room's front wall.
+add("stairs", 26, 34, 0)
 
 -- PROJECTORS: one per room, looks only (D-033).
 add("projector", 14, 34, 2) -- in line with the Red Room screen
@@ -177,11 +206,16 @@ add("bin", 43, 17, 0)
 for _, x in { 1, 61 } do
 	add("plant", x, 60, 0)
 end
+-- Lamps at the back of the balcony.
+add("lamp", 1, 33, 0, nil, nil, BALCONY)
+add("lamp", 24, 33, 0, nil, nil, BALCONY)
 
 table.freeze(layout)
 
 return {
 	layout = layout,
+	-- Floor tiles ("col,row,level", LandGrid.floorKey): the balcony.
+	floors = table.freeze({ `1,3,{BALCONY}`, `2,3,{BALCONY}` }),
 	-- Every land tile ("col,row", 1-based, row 1 on the street side).
 	land = (function(): { string }
 		local keys: { string } = {}

@@ -21,12 +21,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local IslandLayout = require(Logic:WaitForChild("IslandLayout"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 
 local IslandGreybox = require(script.Parent:WaitForChild("IslandGreybox"))
 
 local Greybox = {}
+
+-- Studs: the plot's base, as thick as a land tile (Land), lying on the
+-- island's grass (IslandGreybox's LAND, 0); its top is the ground floor.
+local PLOT_FLOOR_THICKNESS = BuildCatalog.settings.groundThickness
 
 local function part(
 	parent: Instance,
@@ -103,7 +108,7 @@ end
 -- at z = -20). Nothing may be built within a cell of those three spots
 -- (BuildCatalog.settings.clearMarkers). The Land system lays the tiles on
 -- top of "Base"; Build draws the cinema.
-local function buildPlot(parent: Instance, index: number, centre: CFrame, p: IslandLayout.Params)
+local function buildPlot(parent: Instance, index: number, centre: CFrame, p: IslandLayout.Params): BasePart
 	local plot = Instance.new("Model")
 	plot.Name = `Plot{index}`
 	plot:SetAttribute("PlotIndex", index)
@@ -116,8 +121,14 @@ local function buildPlot(parent: Instance, index: number, centre: CFrame, p: Isl
 	-- local space (docs/04-BUILDING-A-PLOT.md). The ground is the land tiles.
 	local width = Config.Land.cols * Config.Land.tileSize
 	local depth = Config.Land.rows * Config.Land.tileSize
-	local base =
-		part(plot, "Base", Vector3.new(width, 0.2, depth), at(0, 0.1, 0), Color3.fromRGB(91, 93, 105), false)
+	local base = part(
+		plot,
+		"Base",
+		Vector3.new(width, PLOT_FLOOR_THICKNESS, depth),
+		at(0, PLOT_FLOOR_THICKNESS / 2, 0),
+		Color3.fromRGB(91, 93, 105),
+		false
+	)
 	base.Transparency = 1
 	base.CanQuery = false
 	base.CanTouch = false
@@ -178,6 +189,7 @@ local function buildPlot(parent: Instance, index: number, centre: CFrame, p: Isl
 
 	plot:AddTag("Plot")
 	plot.Parent = parent
+	return base
 end
 
 -- The island's numbers: IslandLayout's, with this server's plot count.
@@ -202,11 +214,35 @@ function Greybox.buildIsland(parent: Instance, tidy: boolean): Folder
 	map.Parent = parent
 
 	local depth = Config.Land.rows * Config.Land.tileSize
+	local floorTops: { CFrame } = {} -- each plot's ground floor: its base's top
 	for _, lot in IslandLayout.lots(params) do
 		local centre = IslandLayout.plotCentre(lot, depth)
-		buildPlot(plots, lot.index, CFrame.new(centre.x, 0, centre.z) * CFrame.Angles(0, lot.yaw, 0), params)
+		local base = buildPlot(
+			plots,
+			lot.index,
+			CFrame.new(centre.x, 0, centre.z) * CFrame.Angles(0, lot.yaw, 0),
+			params
+		)
+		table.insert(floorTops, base.CFrame * CFrame.new(0, base.Size.Y / 2, 0))
 	end
-	IslandGreybox.build(map, params, tidy)
+	-- With the basement open, a pit is dug under every plot (slice F4). The
+	-- base lies on the island's grass, so the grass is its thickness down.
+	local settings = BuildCatalog.settings
+	local basements: IslandGreybox.Basements? = if settings.bottomLevel < 0
+		then {
+			plots = floorTops,
+			sizes = {
+				width = Config.Land.cols * Config.Land.tileSize,
+				depth = depth,
+				tileSize = Config.Land.tileSize,
+				levelHeight = settings.levelHeight,
+				slabThickness = settings.slabThickness,
+				tileThickness = PLOT_FLOOR_THICKNESS,
+				islandTop = -PLOT_FLOOR_THICKNESS,
+			},
+		}
+		else nil
+	IslandGreybox.build(map, params, tidy, basements)
 	local parts = 0
 	for _, descendant in map:GetDescendants() do
 		if descendant:IsA("BasePart") then

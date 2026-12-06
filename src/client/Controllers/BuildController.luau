@@ -43,6 +43,11 @@
 --   them, paying only the difference. UNDO (top right) or Ctrl+Z takes back
 --   your last build actions, newest first (the server keeps 20, for 2
 --   minutes each).
+--   Floors (D-037, docs/16-FLOORS.md): ▲ ▼ on the left (or Page Up / Page
+--   Down) pick the floor you build on: the basement, the ground or Floor 2
+--   to 4. Everything above it hides on this screen, the camera rises (or
+--   sinks) with it, and tags on the tiles there build a floor up ("$1,000,
+--   TAP TO BUILD") or dig one down ("$1,500, TAP TO DIG").
 --
 -- The preview runs the same rules as the server (BuildGrid) to tint the
 -- ghost green or red and say why. That is only a hint: every change is a
@@ -79,6 +84,7 @@ local ToastController = require(script.Parent:WaitForChild("ToastController"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local ActionBar = require(Ui:WaitForChild("ActionBar"))
 local CatalogDrawer = require(Ui:WaitForChild("CatalogDrawer"))
+local FloorSwitch = require(Ui:WaitForChild("FloorSwitch"))
 local Kit = require(Ui:WaitForChild("Kit"))
 local PaintPalette = require(Ui:WaitForChild("PaintPalette"))
 local Theme = require(Ui:WaitForChild("Theme"))
@@ -196,6 +202,11 @@ local REASON_TEXT: { [string]: string } = {
 	-- Undo (D-031).
 	NothingToUndo = "Nothing to undo.",
 	CantUndo = "That can't be undone any more.",
+	-- Floors (D-037).
+	NeedsFloor = "Build this floor first: tap a price tag on its tiles.",
+	GroundOnly = "Counters stay on the ground floor, where guests come in.",
+	BlocksStairs = "Keep the stairs, their landings and the opening over them clear.",
+	NoFloorAbove = "Stairs need the floor above built where they arrive.",
 }
 
 local player = Players.LocalPlayer
@@ -331,7 +342,28 @@ local Copy = {} :: { -- COPY: more of a placed item, turned and painted like it 
 	start: () -> (),
 	press: () -> (),
 }
+local Floors = {} :: { -- the floor you build on (D-037, docs/16-FLOORS.md)
+	level: number, -- 0 the ground, 1 to 3 Floor 2 to 4, -1 the basement
+	bought: { [string]: boolean }, -- floor tiles bought, "col,row,level" (LandGrid.floorKey), as last read
+	switch: FloorSwitch.Switch?, -- ▲ the floor's name ▼, on the left
+	hidden: { [Instance]: boolean }, -- models, slabs and land hidden on this screen: above the level built on
+	paused: { [Instance]: boolean }, -- their lights, signs and effects turned off meanwhile
+	lift: (level: number?) -> number,
+	name: (level: number) -> string,
+	range: () -> (number, number),
+	read: (folder: Instance?) -> { [string]: boolean },
+	price: (current: View) -> number,
+	go: (delta: number) -> (),
+	refresh: () -> (),
+	hide: () -> (),
+	fade: (instance: Instance, hidden: boolean) -> (),
+	showAll: () -> (),
+}
 Drags.room = false
+Floors.level = 0
+Floors.bought = {}
+Floors.hidden = {}
+Floors.paused = {}
 
 -- READING THE PLOT -------------------------------------------------------------
 
@@ -375,6 +407,7 @@ local function readLayout(folder: Instance?): { Placement }
 			and type(turn) == "number"
 		then
 			local paint = paintOf(child)
+			local level = child:GetAttribute("Level") -- nil on the ground (D-037)
 			table.insert(layout, {
 				placedId = placedId,
 				itemId = itemId,
@@ -383,6 +416,7 @@ local function readLayout(folder: Instance?): { Placement }
 				rotation = turn,
 				color = paint.color,
 				finish = paint.finish,
+				level = if type(level) == "number" and level ~= 0 then level else nil,
 			})
 		end
 	end
@@ -404,6 +438,28 @@ local function readOwned(folder: Instance?): ({ [string]: boolean }, number)
 		end
 	end
 	return owned, count
+end
+
+-- The floor tiles bought over and under each land tile, from its "TopFloor"
+-- and "BottomFloor" attributes (Land.luau): "col,row,level" keys.
+function Floors.read(folder: Instance?): { [string]: boolean }
+	local bought: { [string]: boolean } = {}
+	if folder == nil then
+		return bought
+	end
+	for _, tile in folder:GetChildren() do
+		local col, row = tile:GetAttribute("Col"), tile:GetAttribute("Row")
+		local top, bottom = tile:GetAttribute("TopFloor"), tile:GetAttribute("BottomFloor")
+		if type(col) == "number" and type(row) == "number" then
+			for level = 1, if type(top) == "number" then math.min(top, settings.topLevel) else 0 do
+				bought[LandGrid.floorKey(col, row, level)] = true
+			end
+			for level = -1, if type(bottom) == "number" then math.max(bottom, settings.bottomLevel) else 0, -1 do
+				bought[LandGrid.floorKey(col, row, level)] = true
+			end
+		end
+	end
+	return bought
 end
 
 -- Cells kept clear around the plot's markers (the same rule as Build.luau).
@@ -433,6 +489,7 @@ local function getView(): View?
 	end
 	local layout = readLayout(plotModel:FindFirstChild("Layout"))
 	local owned, ownedTiles = readOwned(plotModel:FindFirstChild("Land"))
+	Floors.bought = Floors.read(plotModel:FindFirstChild("Land"))
 	local fresh: View = {
 		layout = layout,
 		ownedTiles = ownedTiles,
@@ -440,11 +497,22 @@ local function getView(): View?
 			owned = owned,
 			occupancy = BuildGrid.occupancy(params, catalog, layout),
 			reserved = readReserved(plotModel, basePart),
+			upper = { land = Floors.bought, top = settings.topLevel, bottom = settings.bottomLevel },
+			level = if Floors.level ~= 0 then Floors.level else nil, -- drags build on it
 		},
 		madeAt = now,
 	}
 	view = fresh
 	return fresh
+end
+
+-- How tall a wall is drawn where it would stand: up to the floor over it,
+-- as the server draws it (BuildItems.create, docs/16-FLOORS.md slice F3).
+local function ceilingOf(current: View, def: BuildCatalog.ItemDef, placement: Placement): number?
+	if def.toCeiling and BuildGrid.isUnderFloor(params, current.grid.upper, def, placement) then
+		return BuildCatalog.roomHeight(BuildGrid.levelOf(placement))
+	end
+	return nil
 end
 
 local function cash(): number
@@ -491,7 +559,7 @@ local function evaluate(current: View, placement: Placement, movingId: number?):
 	end
 	local fits, reason = BuildGrid.check(params, catalog, current.grid, placement, movingId)
 	if not fits then
-		if reason == "Overlap" and not def.floor then
+		if reason == "Overlap" and not def.floor and BuildGrid.levelOf(placement) == 0 then
 			local rect = BuildGrid.footprint(def, placement)
 			for z = rect.z0, rect.z1 - 1 do
 				for x = rect.x0, rect.x1 - 1 do
@@ -711,7 +779,10 @@ local function ghostPlacement(current: View): (Placement?, number?)
 		return nil, nil
 	end
 	local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
-	return { placedId = movingId or 0, itemId = def.id, x = x, z = z, rotation = rotation }, movingId
+	-- On the floor you build on: an item being moved goes there too (D-037).
+	local level = if Floors.level ~= 0 then Floors.level else nil
+	return { placedId = movingId or 0, itemId = def.id, x = x, z = z, rotation = rotation, level = level },
+		movingId
 end
 
 -- With a wall piece picked, the wall piece of the same size it aims at, if
@@ -758,6 +829,7 @@ local function drawGhost()
 			x = swapping.x,
 			z = swapping.z,
 			rotation = swapping.rotation,
+			level = swapping.level,
 		}
 		placement = snapped
 	end
@@ -784,8 +856,9 @@ local function drawGhost()
 		refreshActions() -- PLACE turns on or off with the tint
 	end
 	local cx, cz = BuildGrid.centreStuds(params, def, placement)
+	local up = Floors.lift(placement.level)
 	local floor = basePart.CFrame
-		* CFrame.new(cx, basePart.Size.Y / 2, cz)
+		* CFrame.new(cx, basePart.Size.Y / 2 + up, cz)
 		* CFrame.Angles(0, placement.rotation * math.pi / 2, 0)
 	local now = os.clock()
 	if now < shakeUntil then -- the server said no: a quick shake side to side
@@ -811,13 +884,14 @@ local function drawGhost()
 			finish = g.paint.finish,
 			cframe = floor,
 			tint = if waiting then "wait" elseif not ok then "bad" elseif swapping then "swap" else "ok",
+			ceiling = ceilingOf(current, def, placement),
 		},
 	})
 	g.front.Size = Vector3.new(width, 0.3, 0.6)
 	g.front.CFrame = floor * CFrame.new(0, 0.15, -depth / 2 - 0.3)
 	local lane = BuildGrid.laneRect(def, placement)
 	if lane then
-		onCells(g.lane, basePart, lane, 0.1, 0.2)
+		onCells(g.lane, basePart, lane, up + 0.1, 0.2)
 		g.lane.Transparency = 0.7
 	else
 		g.lane.Transparency = 1
@@ -847,7 +921,9 @@ end
 
 -- While building, every counter's line space shows as a yellow strip and the
 -- cells kept clear around the entrance, exit and spawn as white squares, so a
--- red ghost always has something visible to point at. Client only.
+-- red ghost always has something visible to point at. Client only. Those are
+-- on the ground; on every floor, the landings at each end of the stairs
+-- there show as white squares too (D-037).
 local function clearGuides()
 	if guides then
 		guides:Destroy()
@@ -865,17 +941,30 @@ local function drawGuides()
 	end
 	-- The counter being moved shows its lane on the ghost instead.
 	local movingId = if mode == "Move" then selectedId else nil
+	local level = Floors.level
+	local up = Floors.lift(level)
 	local lanes: { { placement: Placement, shape: BuildGrid.ItemShape } } = {}
+	local landings: { BuildGrid.Rect } = {}
 	local keys: { string } = {}
 	for _, placed in current.layout do
 		local shape = catalog[placed.itemId]
-		if shape and shape.lane and placed.placedId ~= movingId then
+		local at = BuildGrid.levelOf(placed)
+		if shape and shape.lane and placed.placedId ~= movingId and level == 0 then
 			table.insert(lanes, { placement = placed, shape = shape })
 			table.insert(keys, `{placed.placedId}:{placed.x},{placed.z},{placed.rotation}`)
 		end
+		-- Stairs: their landing on this level, the low one or the high one.
+		local low: BuildGrid.Rect?, high: BuildGrid.Rect? = nil, nil
+		if shape then
+			low, high = BuildGrid.landingRects(shape, placed)
+		end
+		if low and high and (at == level or at + 1 == level) and placed.placedId ~= movingId then
+			table.insert(landings, if at == level then low else high)
+			table.insert(keys, `{placed.placedId}:{placed.x},{placed.z},{placed.rotation},{at}`)
+		end
 	end
 	table.sort(keys)
-	local key = table.concat(keys, ";")
+	local key = `{level}|{table.concat(keys, ";")}`
 	if guides and key == guidesKey then
 		return
 	end
@@ -888,10 +977,15 @@ local function drawGuides()
 			onCells(ghostPart(folder, "Lane", COLORS.lane, 0.75), basePart, rect, 0.15, 0.05)
 		end
 	end
-	for cell in current.grid.reserved do
-		local x, z = cell % params.cols, cell // params.cols
-		local square = { x0 = x, z0 = z, x1 = x + 1, z1 = z + 1 }
-		onCells(ghostPart(folder, "KeepClear", COLORS.front, 0.7), basePart, square, 0.15, 0.05)
+	if level == 0 then
+		for cell in current.grid.reserved do
+			local x, z = cell % params.cols, cell // params.cols
+			local square = { x0 = x, z0 = z, x1 = x + 1, z1 = z + 1 }
+			onCells(ghostPart(folder, "KeepClear", COLORS.front, 0.7), basePart, square, 0.15, 0.05)
+		end
+	end
+	for _, rect in landings do
+		onCells(ghostPart(folder, "Landing", COLORS.front, 0.7), basePart, rect, up + 0.15, 0.05)
 	end
 	folder.Parent = Workspace
 	guides = folder
@@ -900,15 +994,15 @@ end
 
 -- POINTER ----------------------------------------------------------------------
 
--- Where a screen ray meets the plot's floor, in the plot's own space (a
--- flat plane, so items and guests in the way do not matter).
+-- Where a screen ray meets the floor you build on, in the plot's own space
+-- (a flat plane, so items and guests in the way do not matter).
 local function floorSpot(ray: Ray): Vector3?
 	local basePart = base
 	if basePart == nil then
 		return nil
 	end
 	local up = basePart.CFrame.UpVector
-	local floorPoint = basePart.Position + up * (basePart.Size.Y / 2)
+	local floorPoint = basePart.Position + up * (basePart.Size.Y / 2 + Floors.lift(Floors.level))
 	local facing = ray.Direction:Dot(up)
 	if math.abs(facing) < 1e-4 then
 		return nil
@@ -930,12 +1024,16 @@ local function cellOnFloor(ray: Ray): (number?, number?)
 	return BuildGrid.cellAt(params, spot.X, spot.Z)
 end
 
--- The land tile for sale where a screen ray meets the floor, if any (5.6).
+-- The land tile for sale where a screen ray meets the floor, if any (5.6);
+-- on another floor, a tile you can build up (or dig down) there (D-037).
 local function tileForSale(ray: Ray): BuildLand.Tile?
 	local spot = floorSpot(ray)
 	local current = getView()
 	if spot == nil or current == nil then
 		return nil
+	end
+	if Floors.level ~= 0 then
+		return BuildLand.floorForSaleAt(current.grid.owned, Floors.bought, Floors.level, spot.X, spot.Z)
 	end
 	return BuildLand.forSaleAt(current.grid.owned, spot.X, spot.Z)
 end
@@ -957,15 +1055,24 @@ local function mouseRay(): Ray?
 	return camera:ViewportPointToRay(position.X, position.Y)
 end
 
--- The placed item under a screen ray, if it is on your plot.
+-- The placed item under a screen ray, if it is on your plot and on the
+-- floor you build on (D-037: the floors above are hidden, the ones below
+-- are not yours to pick from here).
 local function itemUnder(ray: Ray): Model?
 	local folder = plot and plot:FindFirstChild("Layout")
 	if folder == nil then
 		return nil
 	end
+	local onLevel: { Instance } = {}
+	for _, child in folder:GetChildren() do
+		local level = child:GetAttribute("Level")
+		if (if type(level) == "number" then level else 0) == Floors.level then
+			table.insert(onLevel, child)
+		end
+	end
 	local rayParams = RaycastParams.new()
 	rayParams.FilterType = Enum.RaycastFilterType.Include
-	rayParams.FilterDescendantsInstances = { folder }
+	rayParams.FilterDescendantsInstances = onLevel
 	local result = Workspace:Raycast(ray.Origin, ray.Direction * RAY_LENGTH, rayParams)
 	local current: Instance? = if result then result.Instance else nil
 	while current and current.Parent ~= folder do
@@ -992,7 +1099,7 @@ local function drawLand()
 		BuildLand.clear()
 		return
 	end
-	local price = BuildLand.nextPrice(current.ownedTiles)
+	local price = Floors.price(current)
 	-- Where build mode's UI would hide a tag or take its tap. GUI positions
 	-- are counted from under Roblox's top bar; the tags' screen pixels from
 	-- the window's top, so the inset is added.
@@ -1009,19 +1116,31 @@ local function drawLand()
 		-- The catalog, open or down to its tabs, from its top edge down.
 		{ x0 = -huge, y0 = drawer.frame.AbsolutePosition.Y + inset.Y, x1 = huge, y1 = huge },
 	}
+	-- The action bar, and the floor switch on the left (D-037).
+	local boxes: { Rect } = {}
 	local actions = bar.bounds()
 	if actions then
+		table.insert(boxes, actions)
+	end
+	local switch = Floors.switch
+	local switchBox = if switch then switch.bounds() else nil
+	if switchBox then
+		table.insert(boxes, switchBox)
+	end
+	for _, box in boxes do
 		table.insert(keepOut, {
-			x0 = actions.Min.X + inset.X,
-			y0 = actions.Min.Y + inset.Y,
-			x1 = actions.Max.X + inset.X,
-			y1 = actions.Max.Y + inset.Y,
+			x0 = box.Min.X + inset.X,
+			y0 = box.Min.Y + inset.Y,
+			x1 = box.Max.X + inset.X,
+			y1 = box.Max.Y + inset.Y,
 		})
 	end
 	BuildLand.update({
 		base = basePart,
 		land = plotModel:FindFirstChild("Land"),
 		owned = current.grid.owned,
+		level = Floors.level,
+		floors = Floors.bought,
 		price = price,
 		canAfford = cash() >= price,
 		touch = touchOnly(),
@@ -1611,7 +1730,8 @@ end
 function Drags.boxes(d: Drag): { DragPreview.Box }
 	local boxes: { DragPreview.Box } = {}
 	local basePart = base
-	if basePart == nil then
+	local current = getView()
+	if basePart == nil or current == nil then
 		return boxes
 	end
 	local paint = Copy.paintFor(d.itemId)
@@ -1624,9 +1744,10 @@ function Drags.boxes(d: Drag): { DragPreview.Box }
 				color = paint.color,
 				finish = paint.finish,
 				cframe = basePart.CFrame
-					* CFrame.new(cx, basePart.Size.Y / 2, cz)
+					* CFrame.new(cx, basePart.Size.Y / 2 + Floors.lift(entry.level), cz)
 					* CFrame.Angles(0, entry.rotation * math.pi / 2, 0),
 				tint = if d.fit.reasons[index] then "bad" else "ok",
+				ceiling = ceilingOf(current, def, entry),
 			}
 			table.insert(boxes, box)
 		end
@@ -1715,10 +1836,11 @@ function Drags.begin(input: InputObject?): boolean
 		return false
 	end
 	local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
+	local level = if Floors.level ~= 0 then Floors.level else nil
 	local fresh: Drag = {
 		itemId = itemId,
 		kind = kind,
-		start = { placedId = 0, itemId = itemId, x = x, z = z, rotation = rotation },
+		start = { placedId = 0, itemId = itemId, x = x, z = z, rotation = rotation, level = level },
 		pressX = aimX,
 		pressZ = aimZ,
 		toX = aimX,
@@ -1762,7 +1884,7 @@ function Drags.turn()
 		return
 	end
 	local x, z = BuildGrid.anchorAt(def, rotation, d.pressX, d.pressZ)
-	d.start = { placedId = 0, itemId = d.itemId, x = x, z = z, rotation = rotation }
+	d.start = { placedId = 0, itemId = d.itemId, x = x, z = z, rotation = rotation, level = d.start.level }
 	d.key = "" -- work it out again
 	Drags.refresh()
 end
@@ -1780,9 +1902,15 @@ function Drags.send()
 		refreshActions()
 		return
 	end
-	local entries: { { itemId: string, x: number, z: number, rotation: number } } = {}
+	local entries: { { itemId: string, x: number, z: number, rotation: number, level: number? } } = {}
 	for _, entry in d.fit.ok do
-		table.insert(entries, { itemId = entry.itemId, x = entry.x, z = entry.z, rotation = entry.rotation })
+		table.insert(entries, {
+			itemId = entry.itemId,
+			x = entry.x,
+			z = entry.z,
+			rotation = entry.rotation,
+			level = entry.level,
+		})
 	end
 	-- They come in the paint you last used on the picked kind (D-030), or
 	-- the copied one's (COPY).
@@ -1939,7 +2067,8 @@ local function rotate()
 					placed.placedId,
 					turned.x,
 					turned.z,
-					turned.rotation
+					turned.rotation,
+					turned.level -- where it stands (nil: the ground would move it down there)
 				)
 			else
 				status(REASON_TEXT.NoRoomToTurn, COLORS.bad)
@@ -1984,6 +2113,7 @@ local function confirm()
 			x = target.x,
 			z = target.z,
 			rotation = target.rotation,
+			level = target.level,
 		}, "RequestSwap", target.placedId, placement.itemId)
 		return
 	end
@@ -2001,7 +2131,8 @@ local function confirm()
 			movingId,
 			placement.x,
 			placement.z,
-			placement.rotation
+			placement.rotation,
+			placement.level
 		)
 	else
 		-- It comes in the paint you last used on its kind (D-030), or the
@@ -2017,7 +2148,8 @@ local function confirm()
 			placement.z,
 			placement.rotation,
 			paint.color,
-			paint.finish
+			paint.finish,
+			placement.level
 		)
 	end
 end
@@ -2082,7 +2214,8 @@ local function stopLandAsk()
 end
 
 -- A tap on a tile for sale or its price tag: asks first, like SELL. The
--- tile turns gold and the bar shows CANCEL and BUY $750.
+-- tile turns gold and the bar shows CANCEL and BUY $750 (on another floor,
+-- BUILD $1,000 or DIG $1,500: D-037).
 local function askLand(tile: BuildLand.Tile)
 	local current = getView()
 	if mode == "Off" or pending ~= nil or current == nil then
@@ -2090,30 +2223,42 @@ local function askLand(tile: BuildLand.Tile)
 	end
 	selectItem(nil)
 	landAsk = tile
-	local price = BuildLand.nextPrice(current.ownedTiles)
+	local price = Floors.price(current)
 	local short = price - cash()
 	landAfford = short <= 0
 	setMode("Land")
+	local level = Floors.level
+	local what = if level == 0 then "This land" elseif level < 0 then "Digging here" else "This floor"
 	if short > 0 then
-		status(`This land costs {money(price)}. You need {money(short)} more.`, COLORS.bad, true)
-	else
+		status(`{what} costs {money(price)}. You need {money(short)} more.`, COLORS.bad, true)
+	elseif level == 0 then
 		status(`Buy this land for {money(price)}?`, nil, true)
+	elseif level < 0 then
+		status(`Dig a basement here for {money(price)}?`, nil, true)
+	else
+		status(`Build {Floors.name(level)} here for {money(price)}?`, nil, true)
 	end
 end
 
 -- BUY: the server checks it all again (Systems/Land, the same rules as the
--- FOR SALE signs) and answers with a note: "Land bought!" or why not.
+-- FOR SALE signs) and answers with a note: "Land bought!" or why not. On
+-- another floor it builds that floor's tile (RequestBuyFloor).
 local function buyLand()
 	local tile = landAsk
 	if tile == nil then
 		return
 	end
-	local remote = remotes:FindFirstChild("RequestBuyLand")
+	local level = Floors.level
+	local remote = remotes:FindFirstChild(if level == 0 then "RequestBuyLand" else "RequestBuyFloor")
 	if remote == nil or not remote:IsA("RemoteEvent") then
 		ToastController.show("Could not reach the server, try again.", "error")
 		return
 	end
-	remote:FireServer(tile.col, tile.row)
+	if level == 0 then
+		remote:FireServer(tile.col, tile.row)
+	else
+		remote:FireServer(tile.col, tile.row, level)
+	end
 	setMode("Browse")
 end
 
@@ -2310,12 +2455,13 @@ refreshActions = function()
 		})
 	elseif mode == "Land" then
 		local current = getView()
-		local price = if current then BuildLand.nextPrice(current.ownedTiles) else 0
+		local price = if current then Floors.price(current) else 0
+		local verb = if Floors.level == 0 then "BUY" elseif Floors.level < 0 then "DIG" else "BUILD"
 		bar.set({
 			{ id = "cancel", text = "CANCEL", style = "plain", enabled = true, onPress = whenFree(back) },
 			{
 				id = "buy",
-				text = `BUY {money(price)}`,
+				text = `{verb} {money(price)}`,
 				style = "go",
 				enabled = landAfford == true,
 				onPress = whenFree(buyLand),
@@ -2326,7 +2472,10 @@ refreshActions = function()
 						askLand(tile) -- the cash came in meanwhile: BUY lights up
 						return
 					end
-					ToastController.show(`You need {money(short)} more for this land.`, "error")
+					ToastController.show(
+						`You need {money(short)} more for {if Floors.level == 0 then "this land" else "this"}.`,
+						"error"
+					)
 					for _, listener in tooExpensiveListeners do
 						task.spawn(listener)
 					end
@@ -2571,18 +2720,239 @@ local function lift(model: Model?)
 	end
 	lifted = model
 	if was then
+		-- Hidden still if it is above the floor you build on (D-037).
+		local restore = if Floors.hidden[was] then 1 else 0
 		for _, part in was:GetDescendants() do
 			if part:IsA("BasePart") then
-				part.LocalTransparencyModifier = 0
+				part.LocalTransparencyModifier = restore
 			end
 		end
 	end
-	if model then
+	if model and not Floors.hidden[model] then
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
 				part.LocalTransparencyModifier = LIFTED_FADE
 			end
 		end
+	end
+end
+
+-- FLOORS (D-037, docs/16-FLOORS.md) ------------------------------------------------
+
+-- Studs from the ground's floor up to `level`'s (nil: the ground).
+function Floors.lift(level: number?): number
+	return (level or 0) * settings.levelHeight
+end
+
+-- What players call a level: "Floor 2" is level 1.
+function Floors.name(level: number): string
+	if level == 0 then
+		return "the ground floor"
+	elseif level < 0 then
+		return "the basement"
+	end
+	return `Floor {level + 1}`
+end
+
+-- The levels you can go to now: down to settings.bottomLevel (the basement), and
+-- up to one floor over the highest one built, so its tiles can be bought.
+function Floors.range(): (number, number)
+	local highest = 0
+	for key in Floors.bought do
+		local _, _, level = LandGrid.parseFloorKey(key)
+		if level and level > highest then
+			highest = level
+		end
+	end
+	return settings.bottomLevel, math.min(settings.topLevel, highest + 1)
+end
+
+-- What a tile costs on the floor you build on: the next land tile on the
+-- ground, that floor's tile elsewhere.
+function Floors.price(current: View): number
+	if Floors.level == 0 then
+		return BuildLand.nextPrice(current.ownedTiles)
+	end
+	return LandGrid.floorCost(settings.floorPrices, Floors.level) or 0
+end
+
+-- The switch shows the floor and where you can go; it sits on the left,
+-- under the top bar and Roblox's chat, over the catalog.
+function Floors.refresh()
+	local switch = Floors.switch
+	if switch == nil then
+		return
+	end
+	local building = mode ~= "Off"
+	switch.frame.Visible = building
+	if not building then
+		return
+	end
+	local low, high = Floors.range()
+	local level = Floors.level
+	local name = if level == 0 then "GROUND" else string.upper(Floors.name(level))
+	switch.set(string.gsub(name, "^THE ", ""), level < high, level > low)
+	local origin = gui.AbsolutePosition.Y
+	switch.place(
+		topBar.AbsolutePosition.Y + topBar.AbsoluteSize.Y - origin + Theme.PADDING,
+		drawer.frame.AbsolutePosition.Y - origin - Theme.PADDING
+	)
+end
+
+-- Hides `instance` (an item, a slab, a land tile, a guest) on this screen,
+-- or brings it back: its parts and decals fade out, and its lights, signs
+-- and effects go off and come back on with it. The item being moved comes
+-- back faded (lift).
+function Floors.fade(instance: Instance, hidden: boolean)
+	local parts = instance:GetDescendants()
+	table.insert(parts, instance)
+	local fadeTo = if hidden then 1 elseif instance == lifted then LIFTED_FADE else 0
+	for _, part in parts do
+		if part:IsA("BasePart") or part:IsA("Decal") then
+			local surface = part :: any -- a part or a decal: both fade the same way
+			surface.LocalTransparencyModifier = fadeTo
+		elseif
+			part:IsA("LayerCollector")
+			or part:IsA("Light")
+			or part:IsA("ParticleEmitter")
+			or part:IsA("Beam")
+			or part:IsA("Trail")
+			or part:IsA("Fire")
+			or part:IsA("Smoke")
+			or part:IsA("Sparkles")
+		then
+			local effect = part :: any
+			if hidden and effect.Enabled then
+				effect.Enabled = false
+				Floors.paused[part] = true
+			elseif not hidden and Floors.paused[part] then
+				effect.Enabled = true
+				Floors.paused[part] = nil
+			end
+		end
+	end
+end
+
+-- Hides what stands above the floor you build on, on this screen only, so
+-- you see what you build: the items and floors up there, the guests and
+-- staff up there, and in the basement the ground over it. Brings back
+-- what is no longer above. Runs on a floor change and twice a second.
+function Floors.hide()
+	local plotModel, basePart = plot, base
+	local wanted: { [Instance]: boolean } = {}
+	if mode ~= "Off" and plotModel and basePart then
+		local level = Floors.level
+		for _, name in { "Layout", "Floors" } do
+			local folder = plotModel:FindFirstChild(name)
+			for _, thing in (if folder then folder:GetChildren() else {}) :: { Instance } do
+				local at = thing:GetAttribute("Level") -- nil on the ground
+				if (if type(at) == "number" then at else 0) > level then
+					wanted[thing] = true
+				end
+			end
+		end
+		if level < 0 then
+			local land = plotModel:FindFirstChild("Land")
+			for _, tile in (if land then land:GetChildren() else {}) :: { Instance } do
+				wanted[tile] = true
+			end
+			wanted[basePart] = true
+		end
+		local floorTop = basePart.Size.Y / 2
+		for _, name in { "Guests", "Staff" } do
+			local folder = plotModel:FindFirstChild(name)
+			for _, person in (if folder then folder:GetChildren() else {}) :: { Instance } do
+				if person:IsA("Model") then
+					local height = basePart.CFrame:PointToObjectSpace(person:GetPivot().Position).Y - floorTop
+					if (height - 1) // settings.levelHeight > level then
+						wanted[person] = true
+					end
+				end
+			end
+		end
+	end
+	for thing in Floors.hidden do
+		if not wanted[thing] or thing.Parent == nil then
+			Floors.hidden[thing] = nil
+			Floors.fade(thing, false)
+		end
+	end
+	for thing in wanted do
+		if not Floors.hidden[thing] then
+			Floors.hidden[thing] = true
+			Floors.fade(thing, true)
+		end
+	end
+end
+
+-- Leaving build mode: everything shows again.
+function Floors.showAll()
+	for thing in Floors.hidden do
+		Floors.fade(thing, false)
+	end
+	table.clear(Floors.hidden)
+	table.clear(Floors.paused)
+end
+
+-- ▲ (1) or ▼ (-1), or Page Up / Page Down: build on the floor above or
+-- below. A floor nobody built yet can be gone to (its tiles are for sale
+-- there), but not the one over it.
+function Floors.go(delta: number)
+	if mode == "Off" then
+		return
+	end
+	if pending then
+		status("Waiting for the server...")
+		return
+	end
+	local low, high = Floors.range()
+	local level = Floors.level + delta
+	if level > high then
+		status(
+			if Floors.level >= settings.topLevel
+				then `{Floors.name(Floors.level)} is the top floor.`
+				else `Build {Floors.name(Floors.level)} first: tap a price tag on it.`,
+			COLORS.bad
+		)
+		return
+	elseif level < low then
+		status(
+			if settings.bottomLevel < 0
+				then "The basement is the lowest floor."
+				else "Basements are coming soon.",
+			COLORS.bad
+		)
+		return
+	end
+	Floors.level = level
+	view = nil -- the rules read the level: drags build on it
+	Drags.clear()
+	if mode == "Land" or mode == "Selected" then
+		selectItem(nil) -- a question or a pick on the floor you left ends
+		setMode("Browse")
+	end
+	BuildCamera.setLift(Floors.lift(level))
+	Floors.hide()
+	Floors.refresh()
+	drawGhost()
+	drawGuides()
+	drawLand()
+	refreshActions()
+	if mode == "Browse" then
+		local current = getView()
+		local built = false
+		for key in Floors.bought do
+			local _, _, at = LandGrid.parseFloorKey(key)
+			built = built or at == level
+		end
+		local name = Floors.name(level)
+		local text = `Building on {name}.`
+		if current and level ~= 0 and not built then
+			text = if level < 0
+				then `The basement: tap a price tag to dig it out ({money(Floors.price(current))} a tile).`
+				else `{name}: tap a price tag to build it ({money(Floors.price(current))} a tile).`
+		end
+		status(string.upper(string.sub(text, 1, 1)) .. string.sub(text, 2))
 	end
 end
 
@@ -2648,7 +3018,10 @@ setMode = function(newMode: Mode)
 	if newMode == "Off" then
 		selectItem(nil)
 		view = nil
+		Floors.level = 0 -- build mode opens on the ground (D-037)
+		Floors.showAll()
 	end
+	Floors.refresh()
 	refreshActions()
 	if building then
 		refreshCatalog()
@@ -2713,13 +3086,18 @@ local function open()
 	end
 	plot, base = plotModel, basePart
 	view = nil
+	Floors.level = 0
+	BuildCamera.setLift(0)
 	clearGuides() -- a fresh plot (or a new one after a rejoin): draw them again
 	currentTab = BuildCatalog.categories[1]
 	refreshTabs()
 	buildItemButtons()
 	setMode("Browse")
 	enterCamera(plotModel, basePart)
-	status(`Pick something to build, or {if touchOnly() then "tap" else "click"} something you built.`)
+	-- The floor switch's arrows are named too: floors are easy to miss.
+	status(
+		`Pick something to build or {if touchOnly() then "tap" else "click"} what you built. ▲ ▼ change floors.`
+	)
 end
 
 local function toggle()
@@ -2790,6 +3168,7 @@ local function landedModel(itemId: string, target: Placement): Model?
 			and child:GetAttribute("GridX") == target.x
 			and child:GetAttribute("GridZ") == target.z
 			and child:GetAttribute("Rotation") == target.rotation
+			and child:GetAttribute("Level") == target.level -- nil on the ground (D-037)
 			and (target.placedId == 0 or child:GetAttribute("PlacedId") == target.placedId)
 		then
 			return child
@@ -2809,7 +3188,7 @@ local function popLanded(itemId: string, target: Placement)
 	end
 	local cx, cz = BuildGrid.centreStuds(params, def, target)
 	local floor = basePart.CFrame
-		* CFrame.new(cx, basePart.Size.Y / 2, cz)
+		* CFrame.new(cx, basePart.Size.Y / 2 + Floors.lift(target.level), cz)
 		* CFrame.Angles(0, target.rotation * math.pi / 2, 0)
 	BuildFx.spread(floor, def.width * params.cellSize, def.depth * params.cellSize)
 	task.spawn(function()
@@ -2850,7 +3229,7 @@ function Drags.pop(batch: { Placement }?)
 	local cx = ((x0 + x1) / 2 - params.cols / 2) * params.cellSize
 	local cz = ((z0 + z1) / 2 - params.rows / 2) * params.cellSize
 	BuildFx.spread(
-		basePart.CFrame * CFrame.new(cx, basePart.Size.Y / 2, cz),
+		basePart.CFrame * CFrame.new(cx, basePart.Size.Y / 2 + Floors.lift(batch[1].level), cz),
 		(x1 - x0) * params.cellSize,
 		(z1 - z0) * params.cellSize
 	)
@@ -3005,6 +3384,7 @@ local function buildGui()
 	paintPalette = PaintPalette.mount(drawer.body, { onColor = pickColor, onFinish = pickFinish })
 
 	bar = ActionBar.mount(gui, drawer.frame)
+	Floors.switch = FloorSwitch.mount(gui, Floors.go) -- ▲ the floor ▼ (D-037)
 
 	buildTopBar()
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -3085,6 +3465,10 @@ function BuildController.start()
 			end
 		elseif input.KeyCode == Enum.KeyCode.C then
 			Copy.press() -- COPY a selected item (slice 2)
+		elseif input.KeyCode == Enum.KeyCode.PageUp then
+			Floors.go(1) -- the floor above (D-037)
+		elseif input.KeyCode == Enum.KeyCode.PageDown then
+			Floors.go(-1)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			local ray = mouseRay()
 			if ray == nil then
@@ -3229,6 +3613,8 @@ function BuildController.start()
 		if sinceCatalog >= 0.5 then
 			sinceCatalog = 0
 			Undo.refresh() -- UNDO dims when the last action is 2 minutes old
+			Floors.hide() -- new items, slabs and people above the floor you build on
+			Floors.refresh() -- the switch follows the catalog and the chat
 			refreshCatalog() -- prices turn green as cash comes in
 			updateWarning() -- the server marks what guests can't reach after each change
 			if mode == "Paint" then
@@ -3248,7 +3634,7 @@ function BuildController.start()
 			local tile = landAsk
 			local current = getView()
 			if mode == "Land" and tile and current then
-				local afford = cash() >= BuildLand.nextPrice(current.ownedTiles)
+				local afford = cash() >= Floors.price(current)
 				if afford ~= landAfford then
 					askLand(tile) -- BUY lights up (or dims) as the cash changes
 				end
