@@ -24,3 +24,6 @@ desktop.ini
 
 # The icon tools' font (download it, see art/icons/README.md)
 art/icons/tools/fonts/
+
+# Python caches (art/icons/tools)
+__pycache__/
