@@ -50,6 +50,10 @@ local COLORS = {
 
 local Land = {}
 
+-- Studs: the land tiles' thickness. They lie on the island's grass, and
+-- the basement's pit (Build, docs/16-FLOORS.md slice F4) reaches up under them.
+Land.TILE_HEIGHT = TILE_HEIGHT
+
 local params: LandGrid.Params = Config.Land
 local TOP_LEVEL = BuildCatalog.settings.topLevel
 local BOTTOM_LEVEL = BuildCatalog.settings.bottomLevel

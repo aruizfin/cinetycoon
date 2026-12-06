@@ -153,6 +153,9 @@ end
 
 export type Floors = { [string]: boolean } -- "col,row,level" -> true
 
+-- Whole tiles: columns col0 to col1 - 1, rows row0 to row1 - 1.
+export type TileRect = { col0: number, row0: number, col1: number, row1: number }
+
 function LandGrid.floorKey(col: number, row: number, level: number): string
 	return `{col},{row},{level}`
 end
@@ -317,6 +320,57 @@ function LandGrid.floorReach(
 		down -= 1
 	end
 	return up, down
+end
+
+-- The tiles not dug on `level` (the basement: -1), as few rectangles of
+-- whole tiles as rows allow: the earth left under the plot (BasementPit).
+-- Each covers columns col0 to col1 - 1 and rows row0 to row1 - 1; a plot
+-- with nothing dug is one rectangle.
+function LandGrid.earthRects(params: Params, floors: Floors, level: number): { TileRect }
+	local rects: { TileRect } = {}
+	local open: { [string]: TileRect } = {} -- "col0:col1" -> the rect growing down from the row above
+	for row = 1, params.rows do
+		local runs: { [string]: TileRect } = {}
+		local order: { string } = {}
+		local col = 1
+		while col <= params.cols do
+			if floors[LandGrid.floorKey(col, row, level)] then
+				col += 1
+			else
+				local start = col
+				while col <= params.cols and not floors[LandGrid.floorKey(col, row, level)] do
+					col += 1
+				end
+				local run = `{start}:{col}`
+				local above = open[run]
+				if above then
+					above.row1 = row + 1 -- the same columns go on: the rect grows down
+					runs[run] = above
+					open[run] = nil
+				else
+					runs[run] = { col0 = start, row0 = row, col1 = col, row1 = row + 1 }
+				end
+				table.insert(order, run)
+			end
+		end
+		for _, rect in open do
+			table.insert(rects, rect) -- stopped at this row
+		end
+		open = {}
+		for _, run in order do
+			open[run] = runs[run]
+		end
+	end
+	for _, rect in open do
+		table.insert(rects, rect)
+	end
+	table.sort(rects, function(a: TileRect, b: TileRect): boolean
+		if a.row0 ~= b.row0 then
+			return a.row0 < b.row0
+		end
+		return a.col0 < b.col0
+	end)
+	return rects
 end
 
 return LandGrid

@@ -90,16 +90,31 @@ build stand out on the island.
   falls. Slabs don't cast shadows, so the floor below stays bright: check
   that in Studio. Each land tile's `TopFloor` and `BottomFloor` attributes
   tell build mode how high it is built up and how deep it is dug.
-- **The basement (slice F4).** The island's flat top is one cylinder part
-  (y -4 to 0) over sand terrain (about -24 to -2). Under each plot's 128 x
-  128 studs the cylinder is cut (GeometryService:SubtractAsync, once, when
-  the map is built), the terrain cleared down to about -18, and the pit
-  gets walls and a solid bottom; each land tile's earth is a block that
-  goes when its basement tile is bought, so the pit only opens where you
-  dug. The ground over basement stairs is cut the same way as a slab
-  around a stairwell (the plot's base and the tile under it become pieces).
-  Part budget: the map uses 1,329 of 1,500 parts (docs/15-PERFORMANCE.md),
-  so the pit stays at about 25 parts per plot.
+- **The basement (slice F4, written).** The island's flat top is one
+  cylinder part (y -4 to 0) over sand terrain (-23 to -2). Sizes are in
+  `Logic/BasementPit` (tested), plot-local from the ground floor's top:
+  - **The map** (IslandGreybox, when the greybox island is built with the
+    basement open): the sand under each plot and a 4-stud ring round it is
+    cleared from -24 up to the grass (`Terrain:FillBlock` with Air), and the
+    island's top is cut open over each plot, 0.2 studs wider, in one
+    `GeometryService:SubtractAsync` (precise collision) that runs just
+    after the map is up. If the cut fails the top stays whole and a warning
+    says so: basements still work, with 4 studs less room under their
+    ceiling. **A real map built in Studio needs the same holes.**
+  - **The pit** (Build, while the plot has an owner): a concrete floor
+    under the plot and its ring (-20 to -18) and four walls in the ring,
+    from -20 to just under the grass, so no sand or island edge shows.
+  - **The earth:** every tile not dug is earth from the pit floor to the
+    land tile's underside, drawn as few blocks as the undug tiles allow
+    (`LandGrid.earthRects`: one block for a plot with nothing dug). Digging
+    a tile takes its earth away; the basement's slab (level -1) is its floor.
+  - **The ground over basement stairs:** the land tile they come up into
+    hides (no collision) and its pieces round the hole are drawn like a
+    slab around a stairwell, a tile thick (`BuildGrid.groundPieces`).
+  - **Light:** a land tile over a dug basement casts no shadow, like a slab,
+    so the basement isn't black (check in Studio).
+  - **Parts:** 5 for the pit and 1 to 8 earth blocks per owned plot, next
+    to the map's 1,329 of 1,500 (docs/15-PERFORMANCE.md).
 - **Build mode.** The grid plane, the ghost, drags and taps use the picked
   level's height. Levels above it fade with `LocalTransparencyModifier` on
   this client only (as a lifted item does today); on the basement the
@@ -114,7 +129,7 @@ build stand out on the island.
 | F1 | [MVP] | Levels in the rules and the save (v6), buying floor tiles, Stairs, the server's checks, drawing floors and slabs, ▲ ▼ and the fade in build mode | 1 PR, the biggest |
 | F2 | [MVP] | Guests and staff take the stairs: GuestPath over levels, `Build.route`, reachability | Its logic is written and tested; ships with F1 |
 | F3 | [MVP] | Walls reach the ceiling, stair rails, the showcase cinema gets a Floor 2 (a VIP balcony), the guide mentions floors | 1 PR |
-| F4 | [MVP] | The basement: a pit under each plot, earth that goes when you dig a tile, the ground opened over basement stairs, the ground hidden in build mode on the basement; `bottomLevel` -1 | 1 PR |
+| F4 | [MVP] | The basement: a pit under each plot, earth that goes when you dig a tile, the ground opened over basement stairs, the ground hidden in build mode on the basement; `bottomLevel` -1 | Written, with F1 and F2 |
 | Later | [Release] | Roofs, railings, supports, a snack bar on another floor | |
 
 Each slice gets a Studio test log and a score (D-026).
@@ -127,5 +142,5 @@ Each slice gets a Studio test log and a score (D-026).
 | Lag from more parts | Floors are a few big parts per tile; the item cap stays 200 until measured. Re-measure the server's frame on build actions (25 to 38 ms on the showcase before floors) |
 | A dark floor under slabs, a dark basement | Slabs cast no shadow; the lamps help; the basement may need its own light (check in Studio) |
 | Stairs sold while guests are upstairs or downstairs | A guest with no way back walks straight to the exit (moved there if the walk fails), as walled-in guests walk through walls today |
-| Cutting the island under 6 plots at start-up | SubtractAsync once per plot when the map is built, measured in Studio; if it is slow, the pits are built into the map in Studio instead |
+| Cutting the island under 6 plots at start-up | One SubtractAsync for all 6 plots, just after the map is built, timed in the output ("cut the island over 6 basements in ... s"); if it is slow, the pits are built into the map in Studio instead. A CSG part draws a cylinder's round edge with straight segments: check the island's rim in Studio |
 | Build mode on phones: one more control | ▲ ▼ are two buttons in the left rail's slot; nothing changes for players who never build up or down |

@@ -36,6 +36,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local BasementPit = require(Logic:WaitForChild("BasementPit"))
 local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
 local BuildPaint = require(Logic:WaitForChild("BuildPaint"))
 local GuestPath = require(Logic:WaitForChild("GuestPath"))
@@ -57,8 +58,10 @@ type Profile = ProfileSchema.Profile
 
 local FOLDER_NAME = "Layout" -- reserved: the code owns this folder inside each plot
 local FLOORS_FOLDER_NAME = "Floors" -- reserved too: the slabs of the floors bought above the ground
-local SLAB_THICKNESS = 2 -- studs: the bottom of a level's 16 (docs/16-FLOORS.md)
+local SLAB_THICKNESS = BuildCatalog.settings.slabThickness -- studs: the bottom of a level's 16 (docs/16-FLOORS.md)
 local SLAB_COLOR = Color3.fromRGB(91, 93, 105) -- the colour of owned land (Land)
+local BASEMENT_FOLDER_NAME = "Basement" -- reserved too: the pit under the plot (slice F4)
+local PIT_COLOR = Color3.fromRGB(128, 122, 116) -- bare concrete: the pit's walls and floor, and earth not dug
 -- A point up to this far under a level's floor still counts as on that level.
 local LEVEL_SLACK = 2
 local REQUEST_COOLDOWN_SECONDS = 0.1
@@ -78,6 +81,18 @@ local function cleanPaint(color: unknown, finish: unknown): (string?, string?)
 end
 local params =
 	BuildGrid.paramsFor(Config.Land.cols, Config.Land.rows, Config.Land.tileSize, settings.cellSize)
+-- The pit a basement is dug in (docs/16-FLOORS.md slice F4). The land
+-- tiles lie on the island's grass, so the grass is a tile's thickness
+-- under the ground floor.
+local PIT: BasementPit.Sizes = {
+	width = Config.Land.cols * Config.Land.tileSize,
+	depth = Config.Land.rows * Config.Land.tileSize,
+	tileSize = Config.Land.tileSize,
+	levelHeight = settings.levelHeight,
+	slabThickness = SLAB_THICKNESS,
+	tileThickness = Land.TILE_HEIGHT,
+	islandTop = -Land.TILE_HEIGHT,
+}
 
 -- BuildGrid only needs the shape of each item: list the catalog in its type.
 local catalog: BuildGrid.Catalog = {}
@@ -120,7 +135,9 @@ type PlotState = {
 	floors: GuestPath.Floors, -- each level's cells guests walk around, and the stairs between them (Build.route)
 	stairs: { LevelRect }, -- each stair's cells: a guest there is on its ramp
 	slabFolder: Folder,
-	slabs: { [string]: BasePart }, -- slab key ("level:x0:z0:x1:z1") -> its part
+	slabs: { [string]: BasePart }, -- slab key ("level:x0:z0:x1:z1") -> its part (level 0: the ground round a hole)
+	pit: Folder?, -- the basement's pit, while the basement is open (slice F4)
+	earth: { [string]: BasePart }, -- earth not dug, "col0:row0:col1:row1" -> its block
 	unreachable: number, -- seats, line starts and the exit guests cannot walk to
 }
 
@@ -319,6 +336,36 @@ end
 -- BuildGrid.slabRects (a tile, or the pieces of one around a stairwell).
 -- Parts that stay the same are kept, so nobody standing on a floor drops
 -- through it while the rest is redrawn.
+-- Shows a land tile, or hides it where basement stairs open the ground
+-- (its pieces round the hole are slabs then). A tile over a dug basement
+-- casts no shadow, so the basement stays light, as under a slab.
+local function setTile(tile: BasePart, open: boolean, dugUnder: boolean)
+	local transparency = if open then 1 else 0
+	if tile.Transparency ~= transparency then
+		tile.Transparency = transparency
+	end
+	tile.CanCollide = not open
+	tile.CanQuery = not open
+	tile.CastShadow = not open and not dugUnder
+end
+
+-- Every land tile as the ground floor needs it: whole, or open over
+-- basement stairs (`opened`, by tile key). Empty `opened` and no `upper`
+-- put every tile back as Land drew it (the plot is let go).
+local function setGround(plot: Model, opened: { [string]: { BuildGrid.Rect } }, upper: BuildGrid.Upper?)
+	local land = plot:FindFirstChild("Land")
+	if land == nil then
+		return -- Land lays the tiles; this runs again on its next change
+	end
+	for _, tile in land:GetChildren() do
+		local col, row = tile:GetAttribute("Col"), tile:GetAttribute("Row")
+		if tile:IsA("BasePart") and type(col) == "number" and type(row) == "number" then
+			local dug = upper ~= nil and upper.land[LandGrid.floorKey(col, row, -1)] == true
+			setTile(tile, opened[LandGrid.key(col, row)] ~= nil, dug)
+		end
+	end
+end
+
 local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 	local wanted: { [string]: LevelRect } = {}
 	for _, level in LandGrid.floorLevels(state.upper.top, state.upper.bottom) do
@@ -326,6 +373,15 @@ local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 			wanted[`{level}:{rect.x0}:{rect.z0}:{rect.x1}:{rect.z1}`] = { level = level, rect = rect }
 		end
 	end
+	-- The ground over basement stairs (slice F4): the land tile gives way to
+	-- pieces round the hole, a tile thick.
+	local opened = BuildGrid.groundPieces(params, occupancy)
+	for _, pieces in opened do
+		for _, rect in pieces do
+			wanted[`0:{rect.x0}:{rect.z0}:{rect.x1}:{rect.z1}`] = { level = 0, rect = rect }
+		end
+	end
+	setGround(state.plot, opened, state.upper)
 	for key, slab in state.slabs do
 		if wanted[key] == nil then
 			slab:Destroy()
@@ -339,13 +395,18 @@ local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 		end
 		local rect = piece.rect
 		local slab = Instance.new("Part")
-		-- Level 1 is "Floor 2" to players, level -1 the basement.
-		slab.Name = if piece.level < 0 then "Basement" else `Floor{piece.level + 1}`
-		slab.Size = Vector3.new((rect.x1 - rect.x0) * size, SLAB_THICKNESS, (rect.z1 - rect.z0) * size)
+		-- Level 1 is "Floor 2" to players, level -1 the basement, level 0 the
+		-- ground round basement stairs (as thin as the land tile it stands for).
+		slab.Name = if piece.level < 0
+			then "Basement"
+			elseif piece.level == 0 then "Ground"
+			else `Floor{piece.level + 1}`
+		local thickness = if piece.level == 0 then Land.TILE_HEIGHT else SLAB_THICKNESS
+		slab.Size = Vector3.new((rect.x1 - rect.x0) * size, thickness, (rect.z1 - rect.z0) * size)
 		-- Its top is the level's floor (plot-local studs from the plot's centre).
 		local x = ((rect.x0 + rect.x1) / 2 - params.cols / 2) * size
 		local z = ((rect.z0 + rect.z1) / 2 - params.rows / 2) * size
-		slab.CFrame = onFloor(state, x, lift(piece.level) - SLAB_THICKNESS / 2, z)
+		slab.CFrame = onFloor(state, x, lift(piece.level) - thickness / 2, z)
 		slab.Anchored = true
 		slab.CanTouch = false
 		slab.CastShadow = false -- the floor below stays light
@@ -357,6 +418,49 @@ local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 		slab:SetAttribute("Level", piece.level)
 		slab.Parent = state.slabFolder
 		state.slabs[key] = slab
+	end
+end
+
+-- One part of the basement's pit (slice F4), in bare concrete.
+local function pitPart(state: PlotState, folder: Folder, piece: BasementPit.Box): BasePart
+	local part = Instance.new("Part")
+	part.Name = piece.name
+	part.Size = Vector3.new(piece.sx, piece.sy, piece.sz)
+	part.CFrame = onFloor(state, piece.x, piece.y, piece.z)
+	part.Anchored = true
+	part.CanTouch = false
+	part.Material = Enum.Material.Concrete
+	part.Color = PIT_COLOR
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = folder
+	return part
+end
+
+-- The earth left under the plot: a block over every rectangle of tiles not
+-- dug in the basement, up to the land tiles' underside. Blocks that stay
+-- the same are kept; digging a tile takes its earth away.
+local function drawEarth(state: PlotState)
+	local folder = state.pit
+	if folder == nil then
+		return
+	end
+	local wanted: { [string]: BasementPit.Box } = {}
+	local rects = LandGrid.earthRects(Config.Land, state.upper.land, -1)
+	for index, piece in BasementPit.earth(PIT, rects) do
+		local r = rects[index]
+		wanted[`{r.col0}:{r.row0}:{r.col1}:{r.row1}`] = piece
+	end
+	for key, block in state.earth do
+		if wanted[key] == nil then
+			block:Destroy()
+			state.earth[key] = nil
+		end
+	end
+	for key, piece in wanted do
+		if not state.earth[key] then
+			state.earth[key] = pitPart(state, folder, piece)
+		end
 	end
 end
 
@@ -450,6 +554,7 @@ local function recompute(state: PlotState, layout: { Placement })
 	state.floors = GuestPath.floorsOf(grids, BuildGrid.stairsOf(catalog, layout))
 	state.stairs = stairs
 	drawSlabs(state, context.occupancy)
+	drawEarth(state)
 end
 
 local function changed(player: Player)
@@ -1111,11 +1216,15 @@ local function clear(player: Player)
 	markUnreachable(state, nil) -- the plot goes to someone else
 	state.folder:Destroy()
 	state.slabFolder:Destroy()
+	if state.pit then
+		state.pit:Destroy()
+	end
+	setGround(state.plot, {}, nil) -- holes over basement stairs close again
 end
 
 local function removeLeftovers(plot: Instance)
 	-- A plot copied out of a Play session still holds the items drawn then.
-	for _, name in { FOLDER_NAME, FLOORS_FOLDER_NAME } do
+	for _, name in { FOLDER_NAME, FLOORS_FOLDER_NAME, BASEMENT_FOLDER_NAME } do
 		local leftover = plot:FindFirstChild(name)
 		if leftover then
 			leftover:Destroy()
@@ -1171,8 +1280,22 @@ local function onAssigned(player: Player, plot: Model)
 		stairs = {},
 		slabFolder = slabFolder,
 		slabs = {},
+		pit = nil,
+		earth = {},
 		unreachable = 0,
 	}
+	if settings.bottomLevel < 0 then
+		-- The basement's pit: its floor and walls stay while the plot is
+		-- yours; the earth comes and goes with what you dig (drawEarth).
+		local state = states[player]
+		local pit = Instance.new("Folder")
+		pit.Name = BASEMENT_FOLDER_NAME
+		for _, piece in BasementPit.shell(PIT) do
+			pitPart(state, pit, piece)
+		end
+		pit.Parent = plot
+		state.pit = pit
+	end
 	Build.refresh(player)
 end
 

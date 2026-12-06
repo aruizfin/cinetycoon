@@ -128,8 +128,9 @@ return function(t: TestKit.Kit)
 			expect(def.stairs).toBe(true)
 			expect(BuildCatalog.settings.levelHeight).toBe(16)
 			expect(BuildCatalog.settings.topLevel).toBe(3) -- Floor 4 (D-037)
-			-- The basement opens with the pits under the plots (slice F4).
-			expect(BuildCatalog.settings.bottomLevel).toBe(0)
+			-- The basement is open: a pit is dug under every plot (slice F4).
+			expect(BuildCatalog.settings.bottomLevel).toBe(-1)
+			expect(BuildCatalog.settings.slabThickness).toBe(2)
 		end)
 
 		it("steps on behind the back end and off past the front end, at every turn", function()
@@ -650,6 +651,96 @@ return function(t: TestKit.Kit)
 			expect(BuildGrid.slabRects(params, dug, occupancy, -1)).toEqual({
 				{ x0 = 0, z0 = 16, x1 = 16, z1 = 32 },
 			})
+		end)
+
+		it("opens the ground tile over basement stairs into pieces round the hole", function()
+			local occupancy = BuildGrid.occupancy(params, catalog, { basementStairs() }) -- x 4-6, z 20-27
+			local opened = BuildGrid.groundPieces(params, occupancy)
+			local keys = {}
+			for key in opened do
+				table.insert(keys, key)
+			end
+			expect(keys).toEqual({ "1,2" }) -- only the tile the stairs come up into
+			local covered: { [number]: number } = {}
+			for _, r in opened["1,2"] do
+				for z = r.z0, r.z1 - 1 do
+					for x = r.x0, r.x1 - 1 do
+						local index = BuildGrid.cellIndex(params, x, z)
+						covered[index] = (covered[index] or 0) + 1
+					end
+				end
+			end
+			local count = 0
+			for z = 16, 31 do
+				for x = 0, 15 do
+					local inHole = x >= 4 and x <= 6 and z >= 20 and z <= 27
+					expect(covered[BuildGrid.cellIndex(params, x, z)]).toBe(if inHole then nil else 1)
+					count += if inHole then 0 else 1
+				end
+			end
+			expect(count).toBe(256 - 24)
+			expect(#opened["1,2"] <= 4).toBe(true)
+		end)
+
+		it("leaves the ground whole without basement stairs", function()
+			expect(BuildGrid.groundPieces(params, BuildGrid.emptyOccupancy())).toEqual({})
+			-- Stairs on the ground open Floor 2, not the ground.
+			local occupancy = BuildGrid.occupancy(params, catalog, { groundStairs() })
+			expect(BuildGrid.groundPieces(params, occupancy)).toEqual({})
+		end)
+
+		it("leaves earth under every tile not dug, in few blocks", function()
+			local land: LandGrid.Params =
+				{ cols = 4, rows = 4, tileSize = 32, startTiles = {}, baseCost = 0, costGrowth = 1 }
+			expect(LandGrid.earthRects(land, {}, -1)).toEqual({ { col0 = 1, row0 = 1, col1 = 5, row1 = 5 } })
+			-- Floors up don't take earth away.
+			expect(LandGrid.earthRects(land, { ["2,2,1"] = true }, -1)).toEqual({
+				{ col0 = 1, row0 = 1, col1 = 5, row1 = 5 },
+			})
+			-- Digging tile (2, 2) leaves four blocks round it.
+			expect(LandGrid.earthRects(land, { ["2,2,-1"] = true }, -1)).toEqual({
+				{ col0 = 1, row0 = 1, col1 = 5, row1 = 2 },
+				{ col0 = 1, row0 = 2, col1 = 2, row1 = 3 },
+				{ col0 = 3, row0 = 2, col1 = 5, row1 = 3 },
+				{ col0 = 1, row0 = 3, col1 = 5, row1 = 5 },
+			})
+			-- A dug column: the earth either side grows down as one block each.
+			expect(LandGrid.earthRects(land, { ["1,1,-1"] = true, ["1,2,-1"] = true }, -1)).toEqual({
+				{ col0 = 2, row0 = 1, col1 = 5, row1 = 3 },
+				{ col0 = 1, row0 = 3, col1 = 5, row1 = 5 },
+			})
+			local all: LandGrid.Floors = {}
+			for row = 1, 4 do
+				for col = 1, 4 do
+					all[LandGrid.floorKey(col, row, -1)] = true
+				end
+			end
+			expect(LandGrid.earthRects(land, all, -1)).toEqual({})
+		end)
+
+		it("covers every tile not dug exactly once with earth", function()
+			local land: LandGrid.Params =
+				{ cols = 4, rows = 4, tileSize = 32, startTiles = {}, baseCost = 0, costGrowth = 1 }
+			local dug = { "1,1", "3,1", "2,2", "4,3", "1,4", "2,4" }
+			local floors: LandGrid.Floors = {}
+			for _, key in dug do
+				floors[`{key},-1`] = true
+			end
+			local times: { [string]: number } = {}
+			for _, r in LandGrid.earthRects(land, floors, -1) do
+				for row = r.row0, r.row1 - 1 do
+					for col = r.col0, r.col1 - 1 do
+						local key = LandGrid.key(col, row)
+						times[key] = (times[key] or 0) + 1
+					end
+				end
+			end
+			for row = 1, 4 do
+				for col = 1, 4 do
+					local key = LandGrid.key(col, row)
+					expect(times[key]).toBe(if floors[`{key},-1`] then nil else 1)
+				end
+			end
 		end)
 
 		it("climbs to Floor 4 from Floor 3, and no higher", function()

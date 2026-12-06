@@ -86,6 +86,7 @@ export type Settings = {
 	topLevel: number, -- the highest floor anything stands on: 0 = the ground only, 3 = Floor 4 (docs/16-FLOORS.md)
 	bottomLevel: number, -- the lowest: 0 = no basement, -1 = the basement
 	levelHeight: number, -- studs from one floor's top to the next one's: 14 of room, 2 of floor
+	slabThickness: number, -- studs: a floor's slab, the bottom of its level's height
 	floorPrices: { [number]: number }, -- what a floor tile costs, by level: 1, 2, 3 up, -1 the basement (each over a land tile)
 }
 
@@ -101,11 +102,12 @@ local settings: Settings = {
 	-- Guests walk in and out here and the owner spawns here: never wall them in.
 	clearMarkers = { "GuestEntrance", "GuestExit", "OwnerSpawn" },
 	-- Floors (docs/16-FLOORS.md, D-037): first guesses, tune after a playtest.
-	-- The basement (level -1) opens when each plot has a pit dug under it
-	-- (slice F4): until then nothing is built below the ground.
+	-- The basement (level -1) is dug in a pit under each plot (slice F4:
+	-- Build's pit, the island cut over it by IslandGreybox).
 	topLevel = 3,
-	bottomLevel = 0,
+	bottomLevel = -1,
 	levelHeight = 16,
+	slabThickness = 2,
 	floorPrices = { [-1] = 1500, [1] = 1000, [2] = 2000, [3] = 4000 },
 }
 

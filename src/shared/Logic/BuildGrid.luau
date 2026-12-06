@@ -374,10 +374,15 @@ function BuildGrid.stairsOf(catalog: Catalog, layout: { Placement }): { GuestSta
 	return stairs
 end
 
--- The floor's slab parts on `level` (not the ground): every floor tile
--- bought there, less the stairwells, as few rectangles as rows of cells
--- allow (a tile with no stairwell is one rectangle). Cells.
-function BuildGrid.slabRects(params: Params, upper: Upper, occupancy: Occupancy, level: number): { Rect }
+-- The floor on `level` over the land tiles `has` says have one, less the
+-- stairwells, as few rectangles as rows of cells allow, each on one tile (a
+-- tile with no stairwell is one rectangle). Cells.
+local function floorPieces(
+	params: Params,
+	occupancy: Occupancy,
+	level: number,
+	has: (col: number, row: number) -> boolean
+): { Rect }
 	local per = params.cellsPerTile
 	-- Each row's runs of floor, as "x0:x1" text, so equal rows can merge.
 	local rects: { Rect } = {}
@@ -388,14 +393,13 @@ function BuildGrid.slabRects(params: Params, upper: Upper, occupancy: Occupancy,
 		local x = 0
 		while x < params.cols do
 			local col, row = BuildGrid.tileOf(params, x, z)
-			local solid = upper.land[BuildGrid.upperKey(col, row, level)] == true
-				and occupancy.wells[BuildGrid.cellIndex(params, x, z, level)] == nil
+			local solid = has(col, row) and occupancy.wells[BuildGrid.cellIndex(params, x, z, level)] == nil
 			if solid then
 				local start = x
 				while x < params.cols do
 					local c, r = BuildGrid.tileOf(params, x, z)
 					if
-						upper.land[BuildGrid.upperKey(c, r, level)] ~= true
+						not has(c, r)
 						or occupancy.wells[BuildGrid.cellIndex(params, x, z, level)] ~= nil
 						-- Runs stop at tile edges, so each part stays on one tile.
 						or (x > start and x % per == 0)
@@ -439,6 +443,44 @@ function BuildGrid.slabRects(params: Params, upper: Upper, occupancy: Occupancy,
 		return a.x0 < b.x0
 	end)
 	return rects
+end
+
+-- The floor's slab parts on `level` (not the ground): every floor tile
+-- bought there, less the stairwells. Cells.
+function BuildGrid.slabRects(params: Params, upper: Upper, occupancy: Occupancy, level: number): { Rect }
+	return floorPieces(params, occupancy, level, function(col: number, row: number): boolean
+		return upper.land[BuildGrid.upperKey(col, row, level)] == true
+	end)
+end
+
+-- The ground's land tiles that basement stairs open (docs/16-FLOORS.md
+-- slice F4), by tile key ("col,row", LandGrid.key): the pieces of each round
+-- its hole, in cells (none if the hole takes it all). Tiles with no hole
+-- stay whole and are left out.
+function BuildGrid.groundPieces(params: Params, occupancy: Occupancy): { [string]: { Rect } }
+	local ground = params.cols * params.rows -- the ground's cell numbers: 0 to this - 1
+	local holes: { [string]: boolean } = {}
+	for index in occupancy.wells do
+		if index >= 0 and index < ground then
+			local col, row = BuildGrid.tileOf(params, index % params.cols, index // params.cols)
+			holes[`{col},{row}`] = true
+		end
+	end
+	local pieces: { [string]: { Rect } } = {}
+	if next(holes) == nil then
+		return pieces
+	end
+	for key in holes do
+		pieces[key] = {}
+	end
+	local cut = floorPieces(params, occupancy, 0, function(col: number, row: number): boolean
+		return holes[`{col},{row}`] == true
+	end)
+	for _, rect in cut do
+		local col, row = BuildGrid.tileOf(params, rect.x0, rect.z0)
+		table.insert(pieces[`{col},{row}`], rect)
+	end
+	return pieces
 end
 
 -- Records one placement in an occupancy map.
