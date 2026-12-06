@@ -164,7 +164,15 @@ local function drawDashes(folder: Folder, base: BasePart, tile: Tile, up: number
 	local length = stretch * DASH_SHARE
 	local width = DASH_STUDS
 	local function dash(xa: number, za: number, xb: number, zb: number)
-		lay(flatPart(folder, "ForSaleEdge", Theme.Colors.gold, 0.15), base, xa, za, xb, zb, up + LINE_LIFT * 2)
+		lay(
+			flatPart(folder, "ForSaleEdge", Theme.Colors.gold, 0.15),
+			base,
+			xa,
+			za,
+			xb,
+			zb,
+			up + LINE_LIFT * 2
+		)
 	end
 	for i = 0, DASHES - 1 do
 		local from = i * stretch + (stretch - length) / 2
