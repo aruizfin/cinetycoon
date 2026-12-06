@@ -281,7 +281,6 @@ Theme.ItemIcons = table.freeze({
 	lamp = "💡",
 	now_showing = "🎦",
 	giant_popcorn = "🍿",
-	room = "🏠", -- not an item: the Room card that walls a rectangle (D-031 slice 2)
 } :: { [string]: string })
 
 -- The emoji Kit.icon shows for each IconAtlas icon until its picture is

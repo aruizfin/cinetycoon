@@ -13,6 +13,8 @@ local CatalogCards = {}
 -- "expensive": red price, dimmer picture, a tap says how much is missing.
 -- "land": dimmed with a "N tiles" badge, a tap says how much land it needs.
 -- "limit": dimmed with a "1/1" (or "FULL") badge, a tap says why.
+-- At the cinema's cap a wall piece that can swap into a wall stays "buy",
+-- with a "SWAP" badge and no price (D-031): a swap keeps the count.
 export type Kind = "buy" | "expensive" | "land" | "limit"
 
 export type Facts = {
@@ -22,6 +24,9 @@ export type Facts = {
 	landNeeded: number?, -- land tiles the next one needs (BuildCatalog landNeeded)
 	price: number?, -- the next one's price (BuildGrid.priceFor); nil when none is left
 	cash: number,
+	-- The cinema holds as many things as it can, but this one can still go
+	-- in place of a wall piece (BuildCatalog.tools.swap, D-031).
+	swapOnly: boolean?,
 }
 
 export type Card = {
@@ -29,6 +34,7 @@ export type Card = {
 	price: number?, -- shown on the card (nil: no price, the badge says why)
 	badge: string?, -- "1/1", "4/4", "FULL", "6 tiles"
 	short: number?, -- "expensive": the cash still missing
+	swapOnly: boolean?, -- "buy" only to swap into a wall: the cinema is full
 }
 
 function CatalogCards.card(facts: Facts): Card
@@ -40,6 +46,10 @@ function CatalogCards.card(facts: Facts): Card
 			price = facts.price,
 			badge = if tiles then `{tiles} tiles` else nil,
 		}
+	elseif reason == "LimitReached" and facts.swapOnly then
+		-- Full, but a swap keeps the count: the price depends on the wall it
+		-- swaps with, so the ghost shows it.
+		return { kind = "buy", price = nil, badge = "SWAP", swapOnly = true }
 	elseif reason ~= nil then
 		-- LimitReached (or anything else the server would refuse): no more.
 		local max = facts.maxCount

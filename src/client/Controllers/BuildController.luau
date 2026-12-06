@@ -516,7 +516,9 @@ local function explain(reason: string?, itemId: string?): string
 	local def = if itemId then BuildCatalog.byId[itemId] else nil
 	local current = getView()
 	if reason == "LimitReached" and current and #current.layout >= settings.maxItems then
-		return `Your cinema holds at most {settings.maxItems} things.`
+		local full = `Your cinema holds at most {settings.maxItems} things.`
+		-- A wall piece can still take a wall's place (D-031): say how.
+		return if itemId and tools.swap[itemId] then `{full} Aim at a wall to swap this in.` else full
 	end
 	if def and current then
 		local count = BuildGrid.count(current.layout, def.id)
@@ -2347,21 +2349,30 @@ end
 -- CATALOG (docs/05-UI.md 5.3, 5.4) ------------------------------------------------
 
 -- What the card for `def` says now (Logic/CatalogCards), from the same rules
--- the server checks.
-local function cardFor(def: ItemDef): CatalogCards.Card
+-- the server checks. At the cinema's cap a wall piece can still be swapped
+-- into a wall (the server allows it: a swap keeps the count), unless the
+-- card is the Room card's (`noSwap`), which only builds new walls.
+local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 	local current = getView()
 	local layout: { Placement } = if current then current.layout else {}
 	local ownedTiles = if current then current.ownedTiles else 0
 	local count = BuildGrid.count(layout, def.id)
 	local _, reason = BuildGrid.canAdd(catalog, layout, def.id, ownedTiles, settings.maxItems)
 	local landNeeded = def.landNeeded
+	local price = BuildGrid.priceFor(def, count)
+	local max = def.maxCount
 	return CatalogCards.card({
 		count = count,
-		maxCount = def.maxCount,
+		maxCount = max,
 		addReason = reason,
 		landNeeded = if landNeeded then landNeeded[count + 1] else nil,
-		price = BuildGrid.priceFor(def, count),
+		price = price,
 		cash = cash(),
+		swapOnly = noSwap ~= true
+			and #layout >= settings.maxItems
+			and tools.swap[def.id] == true
+			and (max == nil or count < max)
+			and price ~= nil,
 	})
 end
 
@@ -2395,7 +2406,7 @@ refreshCatalog = function()
 	if roomWall and roomWall.category == currentTab then
 		-- The Room card (slice 2): its walls' card, but no price, since
 		-- that depends on the room's size (the drag's label says it).
-		local card = cardFor(roomWall)
+		local card = cardFor(roomWall, true)
 		drawer.update(ROOM_CARD, {
 			kind = card.kind,
 			price = nil,
@@ -2418,7 +2429,7 @@ buildItemButtons = function()
 	local items: { CatalogDrawer.Item } = {}
 	local roomWall = BuildCatalog.byId[tools.room]
 	if roomWall and roomWall.category == currentTab then
-		table.insert(items, { id = ROOM_CARD, name = "Room", icon = "" }) -- Theme.ItemIcons.room
+		table.insert(items, { id = ROOM_CARD, name = "Room", icon = "" }) -- its picture: IconAtlas "room"
 	end
 	for _, def in BuildCatalog.items do
 		if def.category == currentTab then
@@ -2438,13 +2449,15 @@ local function onCard(cardId: string)
 	if def == nil or pending ~= nil then
 		return -- taps wait while the server answers (5.5)
 	end
-	local card = cardFor(def)
+	local card = cardFor(def, room)
 	if card.kind == "buy" then
 		pick(itemId)
 		if room then
 			Drags.room = true
 			status(placeHint(), nil, true)
 			refreshActions()
+		elseif card.swapOnly then
+			status(explain("LimitReached", itemId), nil, true) -- full: only a swap works
 		end
 		refreshCatalog()
 	elseif card.kind == "expensive" then
