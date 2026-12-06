@@ -408,7 +408,7 @@ return function(t: TestKit.Kit)
 			expect(#LandGrid.buyableFloors(LAND, owned, floors, 1, 2)).toBe(4) -- 5 owned tiles, 1 bought
 			expect(LandGrid.buyableFloors(LAND, owned, floors, 2, 2)).toEqual({ { col = 2, row = 1 } })
 			expect(#LandGrid.buyableFloors(LAND, owned, floors, -1, 3, -1)).toBe(4) -- 5 owned tiles, 1 dug
-			expect(#LandGrid.buyableFloors(LAND, owned, floors, -1, 3)).toBe(0) -- the basement is closed
+			expect(#LandGrid.buyableFloors(LAND, owned, floors, -1, 3)).toBe(0) -- no bottom given: the basement is closed
 		end)
 
 		it("cleans a save: junk, repeats, past the top, and floors with nothing under them", function()

@@ -44,10 +44,10 @@
 --   your last build actions, newest first (the server keeps 20, for 2
 --   minutes each).
 --   Floors (D-037, docs/16-FLOORS.md): ▲ ▼ on the left (or Page Up / Page
---   Down) pick the floor you build on: the ground, Floor 2 to 4 (and the
---   basement once it opens). Everything above it hides on this screen, the
---   camera rises with it, and tags on the tiles there build a floor up
---   ("$1,000, TAP TO BUILD") or dig one down.
+--   Down) pick the floor you build on: the basement, the ground or Floor 2
+--   to 4. Everything above it hides on this screen, the camera rises (or
+--   sinks) with it, and tags on the tiles there build a floor up ("$1,000,
+--   TAP TO BUILD") or dig one down ("$1,500, TAP TO DIG").
 --
 -- The preview runs the same rules as the server (BuildGrid) to tint the
 -- ghost green or red and say why. That is only a hint: every change is a
@@ -2742,7 +2742,7 @@ function Floors.name(level: number): string
 	return `Floor {level + 1}`
 end
 
--- The levels you can go to now: down to the basement (once it opens), and
+-- The levels you can go to now: down to settings.bottomLevel (the basement), and
 -- up to one floor over the highest one built, so its tiles can be bought.
 function Floors.range(): (number, number)
 	local highest = 0
