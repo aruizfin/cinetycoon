@@ -49,7 +49,7 @@ return function(t: TestKit.Kit)
 			expect(ok).toBe(true)
 			expect(result).toEqual({ version = 3, cash = 20, settings = { music = true } })
 		end)
-		it("v1 -> v4 gives old players no purchased land and an empty layout", function()
+		it("v1 -> v5 gives old players no purchased land and an empty layout", function()
 			local v1 = {
 				version = 1,
 				cash = 250,
@@ -59,7 +59,7 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(v1)
 			expect(ok).toBe(true)
 			expect(result).toEqual({
-				version = 4,
+				version = 5,
 				cash = 250,
 				upgrades = { TicketBooth = 2 },
 				land = {},
@@ -68,7 +68,7 @@ return function(t: TestKit.Kit)
 				stats = { ticketsSold = 10, snacksSold = 4 },
 			})
 		end)
-		it("v2 -> v4 keeps bought land and adds an empty layout", function()
+		it("v2 -> v5 keeps bought land and adds an empty layout", function()
 			local v2 = {
 				version = 2,
 				cash = 346,
@@ -79,7 +79,7 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(v2)
 			expect(ok).toBe(true)
 			expect(result).toEqual({
-				version = 4,
+				version = 5,
 				cash = 346,
 				upgrades = {},
 				land = { "1,1", "4,2" },
@@ -136,7 +136,7 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(v3)
 				expect(ok).toBe(true)
 				expect(result).toEqual({
-					version = 4,
+					version = 5,
 					cash = 50,
 					upgrades = {},
 					land = {},
@@ -171,6 +171,35 @@ return function(t: TestKit.Kit)
 				expect(blue.b).toBe(160)
 			end
 		)
+		it("v4 -> v5 changes nothing: it only stops older servers dropping projectors (D-033)", function()
+			local v4 = {
+				version = 4,
+				cash = 8807,
+				upgrades = { TicketBooth = 1 },
+				land = { "4,1" },
+				layout = {
+					{ placedId = 1, itemId = "ticket_booth", x = 23, z = 5, rotation = 2 },
+					{
+						placedId = 9,
+						itemId = "carpet",
+						x = 20,
+						z = 10,
+						rotation = 0,
+						color = "blue",
+						finish = "wood",
+					},
+				},
+				nextPlacedId = 10,
+				stats = { ticketsSold = 40, snacksSold = 12 },
+			}
+			local ok, result = ProfileSchema.migrate(table.clone(v4))
+			expect(ok).toBe(true)
+			local expected = table.clone(v4)
+			expected.version = 5
+			expect(result).toEqual(expected)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(5)
+			expect(BuildCatalog.byId.projector ~= nil).toBe(true)
+		end)
 		it("fails loudly when a migration step is missing", function()
 			local ok = ProfileSchema.migrateWith({ version = 1 }, {}, 2)
 			expect(ok).toBe(false)

@@ -79,6 +79,14 @@ export type Config = {
 	LATE_SEATING_SECONDS: number, -- nobody sits down in a film's last seconds: they wait by the seat for the next show
 	CLEAN_HOLD_SECONDS: number, -- hold E this long on a seat with trash to clean it
 	FILM_TITLES: { string }, -- fictional films (D-002): each show plays the next one
+
+	-- Films on the screens and projectors (D-033; docs/12-PROJECTOR-AND-FILMS.md)
+	FILM_FPS: number, -- frames a second of a moving film: a flip-book look, and cheap
+	FILM_ANIMATED_SCREENS: number, -- films move on at most this many screens per player (the nearest in view)
+	FILM_DRAW_DISTANCE: number, -- studs: nearer screens show the film (moving or a still), farther ones the title card
+	PROJECTOR_THROW: number, -- studs: the farthest screen a projector lights
+	PROJECTOR_SPIN_DISTANCE: number, -- studs: projectors farther from the camera keep their reels still
+
 	GUEST_WALK_SPEED: number,
 	STAFF_WALK_SPEED: number, -- the cleaner hurries from seat to seat
 	MAX_GUEST_NPCS_PER_PLOT: number, -- visual cap for phones; the economy keeps counting
@@ -247,6 +255,13 @@ local Config: Config = {
 	LATE_SEATING_SECONDS = 10, -- a playtest knob: so a seat cleaned as a film ends stays clean for the next show
 	CLEAN_HOLD_SECONDS = 0.4, -- a playtest knob: long enough to feel like a job, short enough for 24 seats
 	FILM_TITLES = FILM_TITLES,
+
+	FILM_FPS = 15,
+	FILM_ANIMATED_SCREENS = 2, -- 6 plots x 4 screens could otherwise be 24 films at once
+	FILM_DRAW_DISTANCE = 220,
+	PROJECTOR_THROW = 140,
+	PROJECTOR_SPIN_DISTANCE = 120,
+
 	GUEST_WALK_SPEED = 10,
 	STAFF_WALK_SPEED = 16,
 	MAX_GUEST_NPCS_PER_PLOT = 20,

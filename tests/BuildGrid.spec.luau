@@ -653,16 +653,16 @@ return function(t: TestKit.Kit)
 				end
 			end
 		end)
-		it("has the D-030 catalog: 33 items, 8 seats, 10 wall pieces, 6 floors, 6 decor", function()
+		it("has the D-030 catalog plus the D-033 projector: 34 items, 2 in Screens", function()
 			local perTab: { [string]: number } = {}
 			for _, def in BuildCatalog.items do
 				perTab[def.category] = (perTab[def.category] or 0) + 1
 			end
-			expect(#BuildCatalog.items).toBe(33)
+			expect(#BuildCatalog.items).toBe(34)
 			expect(perTab).toEqual({
 				Counters = 2,
 				Seating = 8,
-				Screens = 1,
+				Screens = 2,
 				Walls = 10,
 				Floors = 6,
 				Decor = 6,

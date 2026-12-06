@@ -24,7 +24,10 @@ with the economy plan.
    tickets, get popcorn, walk up behind their seat and sit. The first sale
    still comes in the first seconds: the doors are open when you join.
 2. At 0:00 the film starts: **NOW SHOWING · The Popcorn Heist · 0:40**, and the
-   screen lights up with a title card (no real films, D-002).
+   screen lights up with a title card (no real films, D-002). D-033
+   (PROPOSED, [12-PROJECTOR-AND-FILMS.md](12-PROJECTOR-AND-FILMS.md)): a short
+   cartoon plays on the picture instead, with these facts in a strip under it,
+   and a projector item throws its light onto the screen.
 3. The booth keeps selling during the film. A guest whose seat is empty slips
    in late, but not in the film's last 10 seconds: then they wait for the
    next show. When every seat is taken, the ticket is for the next show and
@@ -235,7 +238,7 @@ and looks great (a sweep, a sparkle, a rising note per seat in a row).
 | Tips on seats: some guests leave coins on their seat, and you get them when you clean it (a Legendary always does) | [Release] | Makes cleaning pay, as tips do in Restaurant Tycoon 3. The economy sim must move part of the ticket price into tips so income stays on plan |
 | Ciak Ciak Pellicano snaps up the trash on its row as it leaves ("CIAK!") | [Release] | A creature quirk that helps you ("Creature chaos") |
 | Cleanliness counts in the star rating | [Release] | The star rating is [Release] in the Vision |
-| Posters and a trailer reel on the screen before the film | [Release] | Makes the doors-open time look alive |
+| Posters and a trailer reel on the screen before the film | [Release] | Makes the doors-open time look alive. The film itself is D-033 (docs/12-PROJECTOR-AND-FILMS.md) |
 | Spills on the floor, not only on seats | [Release] | Only if seat cleaning tests well |
 | Stand-ins past the 20-NPC cap, so a full screen looks full | [Release] | A 24-seat screen cannot be drawn full today; the Studio test says whether it matters |
 | Longer films as the cinema grows | [Release] | Changes the 75 s cycle (D-021): only with the economy sim |
