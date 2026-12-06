@@ -76,9 +76,19 @@ export type SoldOut = "noSeats" | "trash" | "full"
 
 -- A seat or a screen on the floor (any units, the same for both): where it
 -- is and the way it faces, a seat toward where its guest looks and a screen
--- out of its picture. A screen also has room for `room` seats.
-export type SeatSpot = { id: string, x: number, z: number, dx: number, dz: number }
-export type ScreenSpot = { id: number, x: number, z: number, dx: number, dz: number, room: number }
+-- out of its picture. A screen also has room for `room` seats. `level` is
+-- the floor it stands on (D-037: -1 the basement, 0 the ground, 1 to 3 the
+-- floors up; nil = the ground).
+export type SeatSpot = { id: string, x: number, z: number, dx: number, dz: number, level: number? }
+export type ScreenSpot = {
+	id: number,
+	x: number,
+	z: number,
+	dx: number,
+	dz: number,
+	room: number,
+	level: number?,
+}
 
 function Showtimes.new(openedAt: number): State
 	return {
@@ -153,30 +163,54 @@ end
 
 -- SEATS AND SCREENS ---------------------------------------------------------
 
+-- How a seat sees a screen, best first (assignScreens): in front of it on
+-- its own floor, in front of it on a floor below (a balcony looks down over
+-- its edge), or not at all (behind it, or on a floor above: the floor in
+-- between hides it). The basement has the ground over all of it, so only a
+-- seat down there sees a screen down there. Of the screens it can't see, one
+-- on its own floor comes first, as in a cinema of one floor.
+local VIEW_SAME_FLOOR = 0
+local VIEW_FLOOR_BELOW = 1
+local VIEW_NONE_SAME_FLOOR = 2
+local VIEW_NONE = 3
+
 -- Gives each seat its screen (rule 3): the nearest screen in front of it
--- (ahead of the seat, with the seat on its picture side) that still has
--- room, else the nearest screen with room. The nearest pairs are matched
--- first, so a screen's room goes to the seats closest to it; ties go to
--- the seat listed first. A seat past every screen's room gets none.
+-- (ahead of the seat, with the seat on its picture side) on its own floor
+-- that still has room, else the nearest in front of it on a floor below
+-- (not the basement: the ground covers it), else the nearest screen with
+-- room on its own floor, else the nearest with room on any floor (so the
+-- seat still has a show). The nearest pairs are matched first,
+-- so a screen's room goes to the seats closest to it; ties go to the seat
+-- listed first. A seat past every screen's room gets none.
 function Showtimes.assignScreens(seats: { SeatSpot }, screens: { ScreenSpot }): { [string]: number }
-	type Pair = { seat: number, screen: number, distance: number, inFront: boolean }
+	type Pair = { seat: number, screen: number, distance: number, view: number }
 	local candidates: { Pair } = {}
 	for seatIndex, seat in seats do
+		local seatLevel = seat.level or 0
 		for screenIndex, screen in screens do
 			local ox, oz = screen.x - seat.x, screen.z - seat.z
 			local ahead = ox * seat.dx + oz * seat.dz > 0
 			local facing = ox * screen.dx + oz * screen.dz < 0 -- the seat is on the picture side
+			local screenLevel = screen.level or 0
+			local view = VIEW_NONE
+			if ahead and facing and screenLevel == seatLevel then
+				view = VIEW_SAME_FLOOR
+			elseif ahead and facing and screenLevel < seatLevel and screenLevel >= 0 then
+				view = VIEW_FLOOR_BELOW
+			elseif screenLevel == seatLevel then
+				view = VIEW_NONE_SAME_FLOOR
+			end
 			table.insert(candidates, {
 				seat = seatIndex,
 				screen = screenIndex,
 				distance = ox * ox + oz * oz,
-				inFront = ahead and facing,
+				view = view,
 			})
 		end
 	end
 	table.sort(candidates, function(a: Pair, b: Pair): boolean
-		if a.inFront ~= b.inFront then
-			return a.inFront
+		if a.view ~= b.view then
+			return a.view < b.view
 		end
 		if a.distance ~= b.distance then
 			return a.distance < b.distance

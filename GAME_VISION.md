@@ -88,6 +88,7 @@ effect, so nobody sees a sale that did not happen.
 | Films on the screens and a projector item | [MVP] | DECIDED (D-033, [docs/12-PROJECTOR-AND-FILMS.md](docs/12-PROJECTOR-AND-FILMS.md)) and in code (PR #28): during each film a short original cartoon drawn in code plays on the picture (7 films, one per title), with the sign's facts in a strip under it; a Projector item ($150, looks only, one in the starter cinema) throws a beam onto the screen it faces. Films move on the 2 nearest screens in view, 15 frames a second. Real video films (VideoFrame) are a [Release] candidate |
 | Cleaning trash between showings | [MVP] | DECIDED (D-028): the audience leaves together and leaves trash on its seats; nobody sits on trash; hold E to clean a seat, the cleaner cleans seats with a waiting guest first. Hold-E cleaning built on branch `feature/showtimes`; the cleaner comes with staff |
 | Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); rules DECIDED and in code (D-027): the server checks every placement, the layout saves (save v3). Placeholder controls until the build mode UI (D-020) |
+| Floors: build up to 3 floors over the ground and 1 basement under it, joined by stairs | [MVP] | DECIDED (D-037, [docs/16-FLOORS.md](docs/16-FLOORS.md)): bought tile by tile over land you own (Floor 2 $1,000, Floor 3 $2,000, Floor 4 $4,000, basement $1,500), 16 studs a level, Stairs $250; guests and staff take the stairs, the counters stay on the ground. Built in slices F1 to F4 (the basement last: it needs a pit under each plot) |
 | Land you can expand: start on 2 x 2 tiles, buy up to 4 x 4 with cash | [MVP] | DECIDED (D-016); in code (FOR SALE signs, prices $500 x 1.5 per tile, saved; D-019) |
 | Starter cinema for new players, rearranged freely | [MVP] | In code (D-027): ticket booth, snack bar, screen and 12 seats (D-022) on the start tiles; rearrange it in build mode |
 | Guests find their way through your layout (pathfinding) | [MVP] | In code: guests walk around what you build and through doorways (grid pathfinding, unit tested), and turn when you build in their way. If a seat, a line or the exit is walled off, they walk through and the owner gets a message. Building into a line sends the guests past its new end away (D-027) |
@@ -135,7 +136,8 @@ What the best build-your-own tycoons do, and what we take:
 | Plot size | 4 x 4 land tiles, each 32 x 32 studs (128 x 128 studs in all), at the front of a 192 x 192-stud lot on the island; the lot's outer 20 tiles open at [Release] (D-034) |
 | Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 12 seats (D-022) and a projector (D-033). Rearrange it freely |
 | Expansion | Buy a tile next to land you own, with cash. Each tile costs more than the last |
-| Placement | 2-stud grid, rotate in 90 degree steps, one floor. Place, move, rotate, sell (half the price back) |
+| Placement | 2-stud grid, rotate in 90 degree steps. Place, move, rotate, sell (half the price back) |
+| Floors | **DECIDED (D-037, [docs/16-FLOORS.md](docs/16-FLOORS.md)):** the ground, up to 3 floors over it (Floor 2, 3, 4) and 1 basement under it, each 16 studs high on the same grid. Buy a floor tile over land you own like land: Floor 2 $1,000, Floor 3 $2,000 (over Floor 2), Floor 4 $4,000 (over Floor 3), a basement tile $1,500 (under land you own). Stairs ($250, up to 8) join a level to the next; the floor above is open over them. ▲ ▼ in build mode pick the floor you build on. Counters stay on the ground. Floors don't count toward the 200-item cap |
 | Easier building | **DECIDED (D-031, [docs/10-EASIER-BUILDING.md](docs/10-EASIER-BUILDING.md)):** drag from the ghost to lay a whole line of walls, seats, ropes or decor, or to cover an area with floor; a Doorway, Window Wall, Glass Wall or Half Wall swaps into a Wall in place for the difference in price (and back); UNDO and Ctrl+Z take back the last 20 build actions (2 minutes each) with the money back. Slice 2 [MVP]: the real item as the ghost, a room tool, copy |
 | Catalog | 34 items (D-030, [docs/09-BUILD-CATALOG.md](docs/09-BUILD-CATALOG.md), and D-033's projector): ticket booth, snack bar, screen, projector; 8 seat kinds (single, rows of 2, 4 and 6, love seat, sofa, recliner, beanbag) at $50 a seat, looks only until Atmosphere; 10 wall pieces (wall, short and half walls, pillar, 3 doorways, window and glass walls, velvet rope); 6 floors (carpet, wood, tiles, small and big); 6 decor |
 | Paint | **DECIDED (D-030):** 16 colours x 9 materials (Smooth, Plaster, Brick, Wood, Marble, Concrete, Tiles, Carpet, Leather) on every item but the screen, free. A Paint tab in build mode: pick, tap what to paint, APPLY. New items come in the paint last used on their kind |
@@ -144,15 +146,16 @@ What the best build-your-own tycoons do, and what we take:
 | Lines | The ticket line holds as many guests as there are clear spots in front of the booth, up to 12 (at least 6: the lane is always clear). Lines fold back beside their counter like a queue maze (D-027) |
 | Guests | Walk through your layout with pathfinding, through doorways. If they cannot reach a counter or a seat, you get a warning instead of a stuck cinema (they walk through the wall) (D-027) |
 | Safety | The server checks every placement: your plot, land you own, enough cash, no overlap, lanes kept clear. The client only shows a preview |
-| Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; paint: v4, D-030; the projector: v5, D-033; old saves upgrade automatically) |
+| Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; paint: v4, D-030; the projector: v5, D-033; floors: v6, D-037; old saves upgrade automatically) |
 
 Not in the MVP: an inventory, terrain, items unlocked by cinema level,
 Atmosphere (decor raising a rating) and Comfort seats that pay more are
-[Release]. Paint and materials moved into the MVP with D-030, and the copy
-tool with D-031 (slice 2). Free-form building like Bloxburg's (thin walls at
-any angle, several floors, stairs, roofs) is [Post-release] (D-031: it
-contradicts D-017's one floor on a grid, and guests walk on the grid,
-D-027). Layout templates and sharing layouts are [Post-release].
+[Release]. Paint and materials moved into the MVP with D-030, the copy
+tool with D-031 (slice 2), and floors and stairs with D-037. Free-form
+building like Bloxburg's (thin walls at any angle, roofs) is [Post-release]
+(D-031: guests walk on the grid, D-027). Lifts, escalators and more than 4
+floors are [Post-release] too. Layout templates and sharing layouts are
+[Post-release].
 
 ## 5. Non-goals (we are NOT doing these)
 

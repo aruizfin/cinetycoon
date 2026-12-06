@@ -26,6 +26,7 @@ local REMOTE_NAMES = {
 	"RequestUndo", -- client -> server: (requestId: number), takes back the newest build action (D-031)
 	"BuildResult", -- server -> one client: (requestId: number, ok: boolean, reason: string?, info: { kind: string, count: number, cash: number }?), info = what an undo took back
 	"RequestBuyLand", -- client -> server: (col: number, row: number), same rules as the FOR SALE signs
+	"RequestBuyFloor", -- client -> server: (col: number, row: number, level: number), a floor tile over land (docs/16-FLOORS.md)
 	"CleanFx", -- server -> all clients: { position: Vector3, actorUserId: number (0 = the hired cleaner) }, a seat just cleaned (Cleaning). Never listened to.
 }
 

@@ -686,7 +686,9 @@ local function goToSeat(entry: PlotNpcs, npc: Npc, seatId: string, status: strin
 	end
 	npc.phase = "Seat"
 	local approach = seat.Position - seat.LookVector * Build.SEAT_APPROACH_STUDS
-	local spot = Vector3.new(approach.X, y, approach.Z)
+	-- On the seat's floor (docs/16-FLOORS.md): the entrance's height, a floor up per level.
+	local up = Build.levelAt(entry.owner, seat.Position) * Build.LEVEL_HEIGHT
+	local spot = Vector3.new(approach.X, y + up, approach.Z)
 	local target = npc.target
 	if same and target ~= nil and (target - spot).Magnitude < 0.5 then
 		if not npc.walking and status == "Seated" then

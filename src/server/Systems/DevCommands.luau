@@ -6,8 +6,8 @@
 -- lets them go), "/menu 2" (every snack on the menu at level 2; 0 takes
 -- them off and leaves popcorn, D-032), "/tutorial" (the new-player guide
 -- again, on any save), "/showcase" (a finished 4-screen cinema on all 16
--- land tiles, to test building on; "/showcase off" puts your own cinema
--- back, until you leave), "/resetdata". They save hours of grinding when
+-- land tiles, with a balcony on Floor 2, to test building on; "/showcase
+-- off" puts your own cinema and floors back, until you leave), "/resetdata". They save hours of grinding when
 -- testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
@@ -55,7 +55,7 @@ type Handler = (player: Player, args: { string }) -> ()
 -- What "/showcase" replaced, so "/showcase off" can put it back. Kept in
 -- this server only: once the player leaves, the showcase is their saved
 -- cinema (back up a save you care about first).
-type Backup = { land: { string }, layout: { { [string]: any } }, nextPlacedId: number }
+type Backup = { land: { string }, floors: { string }, layout: { { [string]: any } }, nextPlacedId: number }
 local showcaseBackups: { [Player]: Backup } = {}
 
 local function copyLayout(layout: { any }): { { [string]: any } }
@@ -85,6 +85,7 @@ local function showcase(player: Player, args: { string })
 		end
 		showcaseBackups[player] = nil
 		profile.land = backup.land
+		profile.floors = backup.floors
 		profile.layout = backup.layout :: any
 		profile.nextPlacedId = backup.nextPlacedId
 		Land.refresh(player)
@@ -95,11 +96,13 @@ local function showcase(player: Player, args: { string })
 	if showcaseBackups[player] == nil then
 		showcaseBackups[player] = {
 			land = table.clone(profile.land),
+			floors = table.clone(profile.floors),
 			layout = copyLayout(profile.layout),
 			nextPlacedId = profile.nextPlacedId,
 		}
 	end
 	profile.land = table.clone(ShowcaseCinema.land) -- Land.refresh leaves out the start tiles
+	profile.floors = table.clone(ShowcaseCinema.floors) -- the Red Room's balcony
 	local layout: { any } = {}
 	for index, entry in ShowcaseCinema.layout do
 		table.insert(layout, {
@@ -110,6 +113,7 @@ local function showcase(player: Player, args: { string })
 			rotation = entry.rotation,
 			color = entry.color,
 			finish = entry.finish,
+			level = entry.level,
 		})
 	end
 	profile.layout = layout

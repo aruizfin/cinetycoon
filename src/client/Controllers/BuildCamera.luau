@@ -14,7 +14,8 @@
 --   * zoom: the mouse wheel, I / O, or a pinch, from 30 to 140 studs;
 --   * turn: Q / E or the turn buttons (BuildController), 90 degrees a step;
 --   * a right click that does not drag calls the onRightClick listeners
---     (BuildController: cancel, or go back one step).
+--     (BuildController: cancel, or go back one step);
+--   * setLift raises the view to the floor being built on (docs/16-FLOORS.md).
 -- leave() flies back (0.3 s) and gives back the camera, the controls, the
 -- character's walk and jump, the touch buttons and the prompts as they were.
 --
@@ -100,6 +101,8 @@ local limits = BuildView.limits(0, 0)
 local target: BuildView.View? = nil -- where the camera is going
 -- What the camera shows now, easing towards `target`.
 local shownX, shownZ, shownAngle, shownDistance = 0, 0, 0, 0
+-- How high over the plot's floor the view looks (the floor being built on).
+local liftTo, shownLift = 0, 0
 local snapPan = false -- a finger or mouse drag moves the camera at once (no lag)
 local flyFrom: CFrame? = nil
 local flyStart = 0
@@ -203,9 +206,10 @@ local function ease(t: number): number
 	return 1 - (1 - t) ^ 3
 end
 
--- The plot's floor: the top of its Base part, in the plot's own rotation.
+-- The floor the view looks at: the top of the plot's Base part, raised to
+-- the floor being built on, in the plot's own rotation.
 local function floorOf(part: BasePart): CFrame
-	return part.CFrame * CFrame.new(0, part.Size.Y / 2, 0)
+	return part.CFrame * CFrame.new(0, part.Size.Y / 2 + shownLift, 0)
 end
 
 -- The camera's CFrame for what it shows now, and the focus point.
@@ -228,6 +232,7 @@ local function finish()
 	saved = nil
 	target = nil
 	base = nil
+	liftTo, shownLift = 0, 0
 	flyFrom = nil
 	rightDrag = nil
 	table.clear(touches)
@@ -287,6 +292,7 @@ local function step(dt: number)
 	end
 	shownAngle += (BuildView.angle(view.turns) - shownAngle) * catchUp
 	shownDistance += (view.distance - shownDistance) * catchUp
+	shownLift += (liftTo - shownLift) * catchUp
 
 	-- Roblox's camera scripts stop while it is Scriptable, but a respawn or
 	-- shift lock can still change it: keep it ours, with a free mouse.
@@ -496,6 +502,12 @@ end
 
 function BuildCamera.isOn(): boolean
 	return state == "On"
+end
+
+-- Looks at the floor `studs` over the plot's ground (docs/16-FLOORS.md:
+-- 16 a floor), easing there like a turn.
+function BuildCamera.setLift(studs: number)
+	liftTo = studs
 end
 
 -- Quarter turns: 1 turns right, -1 left.

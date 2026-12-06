@@ -143,4 +143,234 @@ function LandGrid.tileAt(params: Params, x: number, z: number): (number?, number
 	return col, row
 end
 
+-- FLOORS (docs/16-FLOORS.md, D-037) ---------------------------------------------
+--
+-- A floor tile is bought over a land tile on a level other than the ground:
+-- on level 1 (Floor 2) over land you own, higher up over the floor tile
+-- right below; on level -1 (the basement) under land you own, deeper down
+-- under the basement tile right above. The save keeps them as
+-- "col,row,level" keys (BuildGrid.upperKey), and each level has one price.
+
+export type Floors = { [string]: boolean } -- "col,row,level" -> true
+
+-- Whole tiles: columns col0 to col1 - 1, rows row0 to row1 - 1.
+export type TileRect = { col0: number, row0: number, col1: number, row1: number }
+
+function LandGrid.floorKey(col: number, row: number, level: number): string
+	return `{col},{row},{level}`
+end
+
+-- "3,2,1" -> 3, 2, 1 and "3,2,-1" -> 3, 2, -1. Nil for anything that is
+-- not three whole numbers.
+function LandGrid.parseFloorKey(key: string): (number?, number?, number?)
+	local colText, rowText, levelText = string.match(key, "^(%d+),(%d+),(%-?%d+)$")
+	if colText == nil or rowText == nil or levelText == nil then
+		return nil, nil, nil
+	end
+	return tonumber(colText), tonumber(rowText), tonumber(levelText)
+end
+
+-- Can the floor tile over (col, row) on `level` be bought now, with floors
+-- from `bottom` (nil: 0, no basement) up to `top`? Returns (true, nil) or
+-- (false, reason).
+function LandGrid.canBuyFloor(
+	params: Params,
+	owned: Owned,
+	floors: Floors,
+	col: number,
+	row: number,
+	level: number,
+	top: number,
+	bottom: number?
+): (boolean, string?)
+	if
+		not LandGrid.isInside(params, col, row)
+		or level % 1 ~= 0
+		or level == 0
+		or level < (bottom or 0)
+		or level > top
+	then
+		return false, "outside"
+	end
+	if floors[LandGrid.floorKey(col, row, level)] then
+		return false, "owned"
+	end
+	-- Next to the ground it hangs on land you own; further out, on the
+	-- floor tile one level nearer the ground.
+	local nearer = if level > 0 then level - 1 else level + 1
+	local held = if nearer == 0
+		then owned[LandGrid.key(col, row)] == true
+		else floors[LandGrid.floorKey(col, row, nearer)] == true
+	if not held then
+		return false, if level > 0 then "nothing under it" else "nothing over it"
+	end
+	return true, nil
+end
+
+-- What a floor tile on `level` costs (`prices[level]`), nil for a level
+-- with no price.
+function LandGrid.floorCost(prices: { [number]: number }, level: number): number?
+	return prices[level]
+end
+
+-- The levels floors are bought on, nearest the ground first (each one
+-- hangs on the one before it): 1, 2, .. top, then -1, -2, .. bottom.
+function LandGrid.floorLevels(top: number, bottom: number?): { number }
+	local levels: { number } = {}
+	for level = 1, top do
+		table.insert(levels, level)
+	end
+	for level = -1, bottom or 0, -1 do
+		table.insert(levels, level)
+	end
+	return levels
+end
+
+-- Cleans floor keys loaded from a save: drops junk, duplicates, tiles
+-- outside the grid or past `top` / `bottom`, and any tile with nothing
+-- holding it (a floor over land no longer owned, or over a floor dropped
+-- below it).
+function LandGrid.sanitizeFloors(
+	params: Params,
+	saved: { any },
+	owned: Owned,
+	top: number,
+	bottom: number?
+): { string }
+	local low = bottom or 0
+	local byLevel: { [number]: { string } } = {}
+	for _, value in saved do
+		if type(value) == "string" then
+			local col, row, level = LandGrid.parseFloorKey(value)
+			if
+				col
+				and row
+				and level
+				and level ~= 0
+				and level >= low
+				and level <= top
+				and LandGrid.isInside(params, col, row)
+			then
+				local list = byLevel[level] or {}
+				byLevel[level] = list
+				table.insert(list, LandGrid.floorKey(col, row, level))
+			end
+		end
+	end
+	local kept: Floors = {}
+	local clean: { string } = {}
+	local none: { string } = {}
+	for _, level in LandGrid.floorLevels(top, low) do
+		for _, key in byLevel[level] or none do
+			local col, row = LandGrid.parseFloorKey(key)
+			if col and row and LandGrid.canBuyFloor(params, owned, kept, col, row, level, top, low) then
+				kept[key] = true
+				table.insert(clean, key)
+			end
+		end
+	end
+	return clean
+end
+
+-- The bought floor keys as a set.
+function LandGrid.floorSet(floors: { string }): Floors
+	local set: Floors = {}
+	for _, key in floors do
+		set[key] = true
+	end
+	return set
+end
+
+-- Every floor tile that can be bought now on `level`, in a stable order.
+function LandGrid.buyableFloors(
+	params: Params,
+	owned: Owned,
+	floors: Floors,
+	level: number,
+	top: number,
+	bottom: number?
+): { Tile }
+	local tiles: { Tile } = {}
+	for row = 1, params.rows do
+		for col = 1, params.cols do
+			if LandGrid.canBuyFloor(params, owned, floors, col, row, level, top, bottom) then
+				table.insert(tiles, { col = col, row = row })
+			end
+		end
+	end
+	return tiles
+end
+
+-- How far a land tile is built up and dug down: the highest level bought
+-- over it in an unbroken stack (0: none) and the deepest one under it (0:
+-- none). Build mode reads them from the tile ("TopFloor", "BottomFloor").
+function LandGrid.floorReach(
+	floors: Floors,
+	col: number,
+	row: number,
+	top: number,
+	bottom: number?
+): (number, number)
+	local up = 0
+	while up < top and floors[LandGrid.floorKey(col, row, up + 1)] do
+		up += 1
+	end
+	local down = 0
+	while down > (bottom or 0) and floors[LandGrid.floorKey(col, row, down - 1)] do
+		down -= 1
+	end
+	return up, down
+end
+
+-- The tiles not dug on `level` (the basement: -1), as few rectangles of
+-- whole tiles as rows allow: the earth left under the plot (BasementPit).
+-- Each covers columns col0 to col1 - 1 and rows row0 to row1 - 1; a plot
+-- with nothing dug is one rectangle.
+function LandGrid.earthRects(params: Params, floors: Floors, level: number): { TileRect }
+	local rects: { TileRect } = {}
+	local open: { [string]: TileRect } = {} -- "col0:col1" -> the rect growing down from the row above
+	for row = 1, params.rows do
+		local runs: { [string]: TileRect } = {}
+		local order: { string } = {}
+		local col = 1
+		while col <= params.cols do
+			if floors[LandGrid.floorKey(col, row, level)] then
+				col += 1
+			else
+				local start = col
+				while col <= params.cols and not floors[LandGrid.floorKey(col, row, level)] do
+					col += 1
+				end
+				local run = `{start}:{col}`
+				local above = open[run]
+				if above then
+					above.row1 = row + 1 -- the same columns go on: the rect grows down
+					runs[run] = above
+					open[run] = nil
+				else
+					runs[run] = { col0 = start, row0 = row, col1 = col, row1 = row + 1 }
+				end
+				table.insert(order, run)
+			end
+		end
+		for _, rect in open do
+			table.insert(rects, rect) -- stopped at this row
+		end
+		open = {}
+		for _, run in order do
+			open[run] = runs[run]
+		end
+	end
+	for _, rect in open do
+		table.insert(rects, rect)
+	end
+	table.sort(rects, function(a: TileRect, b: TileRect): boolean
+		if a.row0 ~= b.row0 then
+			return a.row0 < b.row0
+		end
+		return a.col0 < b.col0
+	end)
+	return rects
+end
+
 return LandGrid
