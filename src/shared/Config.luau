@@ -9,11 +9,15 @@ export type UpgradeDef = {
 	baseCost: number,
 	costGrowth: number, -- cost multiplier per level already owned
 	maxLevel: number,
-	order: number, -- where its button goes (HUD), left to right
+	order: number, -- where its row goes in its section of the Upgrades panel
 	-- Staff (D-022, docs/ECONOMY.md section 5): level 1 hires them, levels 2
 	-- to 10 train them. They work at rateBase jobs a minute, plus
 	-- ratePerLevel for each level past the first. No wages.
-	category: ("Counter" | "Staff")?,
+	-- Menu (D-032, docs/11-SNACK-MENU.md): level 1 puts the snack on the
+	-- menu, each level after it raises its price (SnackMenu below). Popcorn
+	-- (the Popcorn Machine) is on the menu from the start: its levels only
+	-- raise its price.
+	category: ("Counter" | "Menu" | "Staff")?,
 	rateBase: number?,
 	ratePerLevel: number?,
 }
@@ -55,12 +59,31 @@ export type ServiceSounds = {
 	cleanSeat: string,
 }
 
+-- One snack on the menu (D-032). Same shape as SnackOrders.Item
+-- (shared/Logic/SnackOrders.luau), which does the math.
+export type SnackItem = {
+	id: string,
+	name: string, -- one of them: "Hot Dog"
+	plural: string, -- "hot dogs" (toasts and the Upgrades panel)
+	upgrade: string, -- its Upgrades id: its level is how it sells
+	craving: number, -- weight among the foods hungry guests want most; 0 = the drink (a food order adds one)
+	basePrice: number, -- price at its first level on the menu
+	pricePerLevel: number, -- added for each level after the first
+	starter: boolean?, -- on the menu from the start: level 0 sells at basePrice (popcorn)
+}
+
+export type SnackMenu = {
+	hungryShare: number, -- guests who buy a ticket and want a snack at all
+	settleShare: number, -- a craving you don't sell: they take the starter item instead
+	drinkAddOn: number, -- a food order adds the drink, when the drink is on your menu
+	items: { SnackItem },
+}
+
 export type Config = {
 	-- Economy
 	TICKET_BASE_PRICE: number,
 	TICKET_PRICE_PER_LEVEL: number,
-	SNACK_BASE_PRICE: number,
-	SNACK_PRICE_PER_LEVEL: number,
+	SnackMenu: SnackMenu, -- what the snack bar sells and who buys it (D-032)
 
 	-- Service feel (D-018)
 	SNACK_HOLD_SECONDS: number, -- hold E this long to scoop popcorn; 0 = tap
@@ -111,14 +134,52 @@ local Upgrades: { [string]: UpgradeDef } = {
 		order = 1,
 		category = "Counter",
 	},
+	-- The snack menu (D-032, docs/11-SNACK-MENU.md): what each item sells
+	-- for is in SnackMenu below.
 	PopcornMachine = {
 		id = "PopcornMachine",
-		displayName = "Popcorn Machine",
+		displayName = "Popcorn",
 		baseCost = 40,
 		costGrowth = 1.5,
 		maxLevel = 10,
+		order = 1,
+		category = "Menu",
+	},
+	Soda = {
+		id = "Soda",
+		displayName = "Soda",
+		baseCost = 150, -- puts it on the menu
+		costGrowth = 1.6,
+		maxLevel = 5,
 		order = 2,
-		category = "Counter",
+		category = "Menu",
+	},
+	HotDog = {
+		id = "HotDog",
+		displayName = "Hot Dog",
+		baseCost = 500,
+		costGrowth = 1.6,
+		maxLevel = 5,
+		order = 3,
+		category = "Menu",
+	},
+	Nachos = {
+		id = "Nachos",
+		displayName = "Nachos",
+		baseCost = 3000,
+		costGrowth = 1.6,
+		maxLevel = 5,
+		order = 4,
+		category = "Menu",
+	},
+	Wings = {
+		id = "Wings",
+		displayName = "Wings",
+		baseCost = 25000,
+		costGrowth = 1.6,
+		maxLevel = 5,
+		order = 5,
+		category = "Menu",
 	},
 	-- Staff (D-022): docs/ECONOMY.md section 4 has the numbers and why.
 	Cashier = {
@@ -156,6 +217,67 @@ local Upgrades: { [string]: UpgradeDef } = {
 	},
 	-- "Bigger Lobby" is gone (D-027): the ticket line is as long as the lobby
 	-- you leave free in build mode. Save v3 refunded its levels (ProfileSchema).
+}
+
+-- The snack menu (D-032, docs/11-SNACK-MENU.md; numbers from
+-- tools/economy-sim.luau). A guest who buys a ticket is hungry or not; a
+-- hungry guest craves one food (by weight) and orders it if you sell it,
+-- else takes popcorn (settleShare) or nothing; a food order adds a soda
+-- (drinkAddOn) once soda is on the menu. The roll is Logic/SnackOrders.
+local SnackItems: { SnackItem } = {
+	{
+		id = "Popcorn",
+		name = "Popcorn",
+		plural = "popcorn",
+		upgrade = "PopcornMachine",
+		craving = 50,
+		basePrice = 3, -- $3 + $1 a Popcorn Machine level, as before the menu
+		pricePerLevel = 1,
+		starter = true,
+	},
+	{
+		id = "Soda",
+		name = "Soda",
+		plural = "sodas",
+		upgrade = "Soda",
+		craving = 0, -- the drink: half of food orders add one
+		basePrice = 4,
+		pricePerLevel = 1,
+	},
+	{
+		id = "HotDog",
+		name = "Hot Dog",
+		plural = "hot dogs",
+		upgrade = "HotDog",
+		craving = 24,
+		basePrice = 14,
+		pricePerLevel = 2,
+	},
+	{
+		id = "Nachos",
+		name = "Nachos",
+		plural = "nachos",
+		upgrade = "Nachos",
+		craving = 16,
+		basePrice = 20,
+		pricePerLevel = 3,
+	},
+	{
+		id = "Wings",
+		name = "Wings",
+		plural = "wings",
+		upgrade = "Wings",
+		craving = 10, -- the premium item
+		basePrice = 32,
+		pricePerLevel = 5,
+	},
+}
+
+local SnackMenu: SnackMenu = {
+	hungryShare = 0.75,
+	settleShare = 0.5,
+	drinkAddOn = 0.5,
+	items = SnackItems,
 }
 
 -- Decision D-010. MVP: only Common and Legendary are on. At [Release] the
@@ -231,8 +353,7 @@ local FILM_TITLES: { string } = {
 local Config: Config = {
 	TICKET_BASE_PRICE = 5,
 	TICKET_PRICE_PER_LEVEL = 2,
-	SNACK_BASE_PRICE = 3,
-	SNACK_PRICE_PER_LEVEL = 1,
+	SnackMenu = SnackMenu,
 
 	SNACK_HOLD_SECONDS = 0.5,
 	ServiceSounds = ServiceSounds,
@@ -268,6 +389,11 @@ local Config: Config = {
 }
 
 table.freeze(Upgrades)
+for _, item in SnackItems do
+	table.freeze(item)
+end
+table.freeze(SnackItems)
+table.freeze(SnackMenu)
 for _, tier in RarityTiers do
 	table.freeze(tier)
 end

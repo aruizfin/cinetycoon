@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.13 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.14 DRAFT, 2026-12-06.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -62,7 +62,7 @@ job, not clicking a menu (pillar "Busy hands").
 | Moment | What you see and hear | Tag |
 | --- | --- | --- |
 | Sell a ticket (tap E) | Your character hands it over, a ticket flies to the guest, "+$5" floats up, cash sound | [MVP] |
-| Serve popcorn (hold E, about half a second) | The machine pops, a bucket slides to the guest, who carries it to their seat and holds it during the film; "+$3", pop sound | [MVP] |
+| Serve an order (hold E, about half a second) | Bits of the food pop out of the counter (kernels for popcorn), each item slides to the guest, who carries it to their seat and holds it during the film (two items: one in each hand); "+$3", pop sound. The prompt names the order ("Serve hot dog + soda") and the guests in the snack line show theirs over their heads (D-032) | [MVP] |
 | Legendary payout | Gold coin burst, "x15" over the counter, fanfare | [MVP] |
 | A guest gives up on their snack | Grumpy icon over their head on the way to their seat | [MVP] |
 | Our own animations | Made in Studio's Animation Editor: scoop, hand over, eat in the seat, angry stomp. The MVP uses Roblox's built-in emotes | [Release] |
@@ -77,7 +77,7 @@ effect, so nobody sees a sale that did not happen.
 | --- | --- | --- |
 | Player plots: each player owns a cinema on a shared server (6 plots) | [MVP] | In code (greybox plots); plot count PROPOSED (D-015) |
 | Box office: sell tickets by hand | [MVP] | In code; the ticket booth is an item you place in build mode (D-027) |
-| Snack bar: popcorn by hand | [MVP] | In code; the snack bar is an item you place in build mode (D-027) |
+| Snack bar: a small menu served by hand (popcorn, soda, hot dogs, nachos, wings) | [MVP] | DECIDED (D-032, [docs/11-SNACK-MENU.md](docs/11-SNACK-MENU.md)): 1 guest in 4 buys no snack; each hungry guest wants one food and buys it if you sell it; half of food orders add a soda. You add each item in the Upgrades panel ($150 soda to $25,000 wings), then raise its price in 4 levels; its machine appears on your snack bar. Built on branch `claude/project-thread-caesqi`. The snack bar is an item you place in build mode (D-027) |
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes, and sounds from the Creator Store's partner libraries: a cash register, a cork pop and a Legendary fanfare; the Pellicano honks when it arrives and claps "CIAK!" |
 | Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices, up to 4 screens) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md). Seats bringing guests and screens 2 to 4 are in code with build mode; the Bigger Lobby upgrade is gone, you build a bigger lobby instead (D-027). Staff built on branch `feature/staff` |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
@@ -97,10 +97,11 @@ effect, so nobody sees a sale that did not happen.
 | Rare and Epic tiers, more species with preferences | [Release] | |
 | Visiting other cinemas, likes, featured board | [Release] | |
 | Offline earnings | [Release] | DECIDED (D-023): 20% of staff income, 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) |
+| Popcorn and soda sizes, with an upsell the player chooses | [Release] | D-032: sizes the guest picks give the player no choice, so they wait for an upsell mechanic. Snack machines you place yourself in build mode: also [Release] |
 | Weekly update rhythm and short-form video | [Release] | |
 | Creature Guestbook: collect every species you have served, reward per tier | [Release] | PROPOSED (D-013) |
 | Premiere nights | [Post-release] | |
-| Skill trees, film licensing, premium formats | [Post-release] | |
+| Skill trees, film licensing, premium formats | [Post-release] | A premium cinema with its own menu (Andres's "wings in a premium cinema") belongs here (D-032); wings are on the MVP menu instead |
 | Co-op ownership, roleplay as staff | [Post-release] | |
 | Franchises | [Post-release] | |
 

@@ -78,12 +78,19 @@ Theme.Icons = table.freeze({
 	-- picture when the item has none below.
 	pin = "📍",
 	item = "📦",
-	-- Upgrade rows, by Config.Upgrades id.
+	-- Upgrade rows, by Config.Upgrades id. The menu's (D-032) also go over
+	-- guests' heads (SnackBubbleController) and on flying snacks.
 	TicketBooth = "🎟",
 	PopcornMachine = "🍿",
+	Soda = "🥤",
+	HotDog = "🌭",
+	Nachos = "🧀",
+	Wings = "🍗",
 	Cashier = "💵",
-	SnackWorker = "🥤",
+	SnackWorker = "🍴",
 	Cleaner = "🧹",
+	-- Over a guest who wanted a food you don't sell: "🌭?" (D-032).
+	missing = "?",
 } :: { [string]: string })
 
 -- Catalog card pictures in build mode, by BuildCatalog item id, until the

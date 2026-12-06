@@ -29,6 +29,10 @@ local ordered: { { name: string, controller: Controller } } = {
 		controller = require(Controllers:WaitForChild("CounterBubbleController")) :: Controller,
 	},
 	{
+		name = "SnackBubbleController",
+		controller = require(Controllers:WaitForChild("SnackBubbleController")) :: Controller,
+	},
+	{
 		name = "ServiceFxController",
 		controller = require(Controllers:WaitForChild("ServiceFxController")) :: Controller,
 	},
