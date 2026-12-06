@@ -13,7 +13,8 @@ numbers every frame on the client and the server (`Stats`), profiled every
 script with `ScriptProfilerService`, and turned groups of things off on my
 client one after another to see what costs what. The numbers, the budget and
 how to check are in [docs/15-PERFORMANCE.md](../15-PERFORMANCE.md);
-`tools/perf-probe.luau` repeats the measurements in one run.
+`tools/perf-probe.luau` repeats the measurements in one run (every API it uses
+was tried in Studio, but the script itself has not run in one go yet).
 
 ## Checks
 

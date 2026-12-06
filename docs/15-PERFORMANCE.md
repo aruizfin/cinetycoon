@@ -71,9 +71,12 @@ test log, with numbers from `tools/perf-probe.luau` (section 4).
 | Map scenery (the island) | under 1,500 parts, merged meshes over many small parts, CastShadow off on small props, no more than a few lights | Greybox: about 130 parts |
 | Effects | bursts of 40 particles or fewer; lights only on Rare and better guests | the same |
 
-Phones are the real limit (the UI plan is mobile-first, D-020). The first phone
-test will set a phone row in this table; until then, treat triangles and
-guests as the numbers to watch.
+Phones are the real limit (the UI plan is mobile-first, D-020). The art plan's
+phone target (30 fps with 40 guests on screen) and its per-model budgets
+(creature under 5,000 triangles, props under 1,500, textures 1024 max) are in
+[docs/03-ART-PIPELINE.md](03-ART-PIPELINE.md); this table adds the numbers for
+the whole scene. The first phone test will set a phone row in this table; until
+then, treat triangles and guests as the numbers to watch.
 
 ## 4. How to check
 
@@ -101,7 +104,9 @@ guests as the numbers to watch.
   once with `datamodel_type` Client and once Server. It prints the numbers in
   the baseline table (frame times, render CPU, physics, triangles, our script
   time against everyone else's, guests drawn) and changes nothing. About 15 fps
-  on the client means Studio was in the background: run it again.
+  on the client means Studio was in the background: run it again. Every API it
+  uses was tried in Studio on 2026-12-06, but the script itself has not run in
+  one go yet: check its first run against the baseline table.
 - Readable from `execute_luau`: `Stats.HeartbeatTimeMs`, `PhysicsStepTimeMs`,
   `RenderCPUFrameTime` (seconds), `SceneTriangleCount`, `SceneDrawcallCount`,
   `UI2DDrawcallCount`, `MovingPrimitivesCount`, `InstanceCount`.
