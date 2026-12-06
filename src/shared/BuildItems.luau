@@ -8,9 +8,14 @@
 -- art (D-030: with paint, Roblox's materials make the variety).
 --
 -- Every model is built with its pivot at the middle of its footprint on the
--- floor, its front facing -Z. It always gets an invisible "Hitbox" part the
--- size of its footprint (taps in build mode hit that, never thin legs).
+-- floor, its front facing -Z. A placed item gets an invisible "Hitbox" part
+-- the size of its footprint (taps in build mode hit that, never thin legs).
 -- Parts that take the player's paint carry the attribute `Paint` (PaintLook).
+--
+-- Shared, so build mode's ghost can be the real item (D-031 slice 2): the
+-- server builds the placed models, and the client builds the same model as
+-- a see-through preview (`preview`: no tags, so no controller mistakes a
+-- ghost for a real counter or projector, and no light).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -580,9 +585,38 @@ local function artFor(def: ItemDef): Model?
 	return nil
 end
 
+-- What a ghost leaves out of the model: anything that lights, sounds, moves,
+-- runs code or takes clicks (art may hold any of these). Looks stay.
+local PREVIEW_DROPS = {
+	"Light",
+	"Sound",
+	"LuaSourceContainer",
+	"ParticleEmitter",
+	"Fire",
+	"Smoke",
+	"Sparkles",
+	"Beam",
+	"Trail",
+	"ProximityPrompt",
+	"ClickDetector",
+	"DragDetector",
+}
+
+local function dropsFromPreview(instance: Instance): boolean
+	for _, className in PREVIEW_DROPS do
+		if instance:IsA(className) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Builds the model for `def`, pivot on the floor at the footprint's middle,
 -- in the paint `color` and `finish` (ids; nil = its own look, D-030).
-function BuildItems.create(def: ItemDef, color: string?, finish: string?): Model
+-- `preview`: a build-mode ghost on one player's screen. It is the same model,
+-- but nothing touches, collides with or hits it, and it has no hitbox, no
+-- tags and nothing from PREVIEW_DROPS.
+function BuildItems.create(def: ItemDef, color: string?, finish: string?, preview: boolean?): Model
 	local model = artFor(def) or greybox(def)
 	local pivot = model:GetPivot()
 	model.PrimaryPart = nil
@@ -590,12 +624,25 @@ function BuildItems.create(def: ItemDef, color: string?, finish: string?): Model
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = true
 			descendant.CanTouch = false
-			descendant.CollisionGroup = BuildItems.COLLISION_GROUP
+			if preview then
+				descendant.CanCollide = false
+				descendant.CanQuery = false
+				descendant.CastShadow = false
+			else
+				descendant.CollisionGroup = BuildItems.COLLISION_GROUP
+			end
+		elseif preview and dropsFromPreview(descendant) then
+			descendant:Destroy()
 		end
 	end
 	PaintLook.remember(model) -- before any paint: "Original" goes back to this
 	if def.paintable then
 		PaintLook.apply(model, color, finish)
+	end
+	if preview then
+		-- No hitbox: an invisible part could still show a Highlight's tint.
+		model.WorldPivot = pivot
+		return model
 	end
 
 	local height = math.max(def.height, 0.2)

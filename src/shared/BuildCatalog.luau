@@ -69,6 +69,7 @@ export type Tools = {
 	lineFill: { [string]: { string } },
 	area: { [string]: FloorPair },
 	swap: { [string]: boolean },
+	room: string,
 }
 
 export type Settings = {
@@ -616,6 +617,9 @@ local tools: Tools = {
 		glass_wall = true,
 		doorway = true,
 	},
+	-- The room tool (slice 2): drag a rectangle and it is walled all round
+	-- with this piece (and its lineFill), like four drawn lines.
+	room = "wall",
 }
 
 -- Reasons a build request can fail (docs/05-UI.md section 9). The UI turns

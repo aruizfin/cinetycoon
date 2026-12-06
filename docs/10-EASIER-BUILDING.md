@@ -106,6 +106,30 @@ D-017's "copy tool [Release]".
 - **No save change.** Lines, areas, swaps and undo only place, move, sell or
   paint ordinary items, so the save stays v4.
 
+### Slice 2: the real item, rooms and COPY
+
+- **The real item as the ghost.** `BuildItems` (the models placed items
+  are built from) moves from the server to `ReplicatedStorage.Shared`, so
+  the client builds the same model as a preview: `BuildItems.create(def,
+  color, finish, true)` leaves out the tags (no controller mistakes a ghost
+  for a real counter or projector), the collisions, the queries (taps and
+  aim pass through it) and the lights. `Controllers/BuildPreview` keeps one
+  model per item shown, built again only when its item or paint changes,
+  makes it see-through and tints it with one Highlight per tint (Roblox
+  draws at most 31 at once). The ghost and the drag preview both use it.
+- **Room.** `BuildGrid.roomOf` lays four wall lines (`lineOf` with
+  `tools.room`, the Wall) round the rectangle, from the corner where the
+  drag began: along X, the far side along Z without its corners, back
+  along X, and home along Z. Every cell of the ring is laid once, taken
+  cells are skipped and gaps closed as in a drawn line, and it is one
+  `RequestPlaceMany` like any drag, so the server needs nothing new.
+  Short of cash it is built from the start corner on (`fitMany`'s rule).
+- **COPY.** Client only: COPY picks the selected item's kind as its card
+  would, turned like the one copied, and the new ones come in its paint
+  (the `color` and `finish` a placement or drag already sends). It is
+  dimmed exactly when the item's card couldn't be bought.
+- Still no save change.
+
 DECISION:
 > D-031: Building gets easier on the same 2-stud grid: drag a line of items,
 > drag a floor area, doors and windows into walls, and undo (20 actions, 2
