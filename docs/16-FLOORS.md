@@ -1,17 +1,16 @@
-# Floors: building up (and later down)
+# Floors: building up, and down
 
-**PROPOSED, waiting for Andres's decision card** ("Build floors above ground
-and underground in the first version?"). Claude recommends upper floors
-[MVP] and basements [Release]; this plan is that option. Nothing here is on
-main until the card is answered.
+**DECIDED (D-037), 2026-12-06.** Andres: "underground or above ground be
+built", then "maximum one underground and 3 upstairs ... but yes". Sizes,
+prices and the technical design are Claude's. Prices are first guesses, to
+tune after a playtest.
 
-Andres (2026-12-06): "underground or above ground be built". Restaurant
-Tycoon 3 has several floors, and a tall cinema is what makes a build stand
-out on the island.
+Restaurant Tycoon 3 has several floors, and a tall cinema is what makes a
+build stand out on the island.
 
 ## What changes from earlier decisions
 
-- **D-017** said one floor for the MVP. This replaces that line.
+- **D-017** said one floor for the MVP. D-037 replaces that line.
 - **D-031** put "more floors, stairs, roofs" in [Post-release], with
   free-form walls, because it priced them as one rebuild of guest walking,
   the save and the camera ("weeks, not days"). Floors alone are much
@@ -24,77 +23,99 @@ out on the island.
 
 | Thing | Tag | How it works | Why |
 | --- | --- | --- | --- |
-| **Floor 2 and Floor 3** | [MVP] | In build mode, ▲ and ▼ next to the turn buttons (and Page Up / Page Down) pick the floor you build on. Floors above it fade out, so you always see what you are building | Bloxburg and RT3 builders expect it; tall cinemas show off |
-| **Build up, tile by tile** | [MVP] | You buy a floor over a land tile you own, like land: signs on the tiles say "Build up $1,000" (Floor 3: $2,000, over a Floor 2 tile). A bought tile is a solid floor; carpets, walls, seats and the rest go on it as on the ground | Players already know how to buy land. Floors are not items, so they don't use up the 200-item cap |
-| **Stairs** | [MVP] | A Stairs item (3 x 8 cells: 6 studs wide, 16 long, $250) in a new tab. It stands on one floor and arrives on the floor above, which must be bought over its top end. The floor above opens over the stairs, and the cells at its top stay clear | How guests, staff and you go up |
-| **Guests and staff use the stairs** | [MVP] | Seats, screens, projectors and decor can go on any floor. Guests walk up to their seats and down to the exit; the cleaner follows the litter. A seat no stairs reach gets the "guests can't reach" warning and no guest, like a walled-in seat today | A floor nobody visits is a dead end |
-| **Counters stay downstairs** | [MVP] | The ticket booth and the snack bar stay on the ground floor | Guests arrive from the street, and the lines stay simple. A snack bar upstairs is [Release] |
-| **Walls reach the ceiling** | [MVP] | A wall under a bought floor grows from 10 to 14 studs so it meets it | Otherwise every room has a gap under its ceiling |
-| Basement | [Release] | Floor -1 under the ground, reached by stairs down. Needs a hole in the island under each lot (the map thread) and the camera under the ground | Reuses all of the above; the map work is the cost |
+| **Floor 2, 3 and 4** | [MVP] | In build mode, ▲ and ▼ (and Page Up / Page Down) pick the floor you build on. Floors above it fade out, so you always see what you are building | Bloxburg and RT3 builders expect it; tall cinemas show off |
+| **Build up, tile by tile** | [MVP] | You buy a floor over a land tile you own, like land: tags on the tiles say "$1,000, TAP TO BUILD" (Floor 3: $2,000 over a Floor 2 tile; Floor 4: $4,000 over a Floor 3 tile). A bought tile is a solid floor; carpets, walls, seats and the rest go on it as on the ground | Players already know how to buy land. Floors are not items, so they don't use up the 200-item cap |
+| **The basement** | [MVP], slice F4 | One level under the ground. Under a land tile you own, a tag says "$1,500, TAP TO DIG": the earth under that tile is dug out and it gets a floor. Stairs go down to it from the ground; the ground opens over them. In build mode on the basement, the ground over it hides on your screen so you can see down | A hidden screening room or an arcade under the lobby is a build players show off; it reuses everything floors up need, plus a pit under each plot |
+| **Stairs** | [MVP] | A Stairs item (3 x 8 cells: 6 studs wide, 16 long, $250, up to 8) in the Walls tab. It stands on one floor and arrives on the floor above, which must be bought over its top end (basement stairs arrive on the ground). The floor above opens over the stairs, and the cells at each end stay clear | How guests, staff and you go up and down |
+| **Guests and staff use the stairs** | [MVP] | Seats, screens, projectors and decor can go on any floor. Guests walk up (or down) to their seats and back to the exit; the cleaner follows the litter. A seat no stairs reach gets the "guests can't reach" warning and no guest, like a walled-in seat today | A floor nobody visits is a dead end |
+| **Counters stay on the ground** | [MVP] | The ticket booth and the snack bar stay on the ground floor | Guests arrive from the street, and the lines stay simple. A snack bar on another floor is [Release] |
+| **Walls reach the ceiling** | [MVP], slice F3 | A wall under a bought floor grows from 10 to 14 studs so it meets it | Otherwise every room has a gap under its ceiling |
 | Roofs, balcony railings, supports | [Release] | A roof piece, railings that snap to floor edges, a rule that floors need a wall or pillar below | Polish once floors are played |
-| Lifts, escalators, more than 3 floors | [Post-release] | | |
+| Lifts, escalators, more than 4 floors, a second basement | [Post-release] | | |
 
 ## Numbers (first guesses, tune after a playtest)
 
 | | Value | Why |
 | --- | --- | --- |
 | Floor height | 16 studs: 14 of room, 2 of floor | The screen (14 studs) and the projector (11) fit under a floor, so no item needs a special rule |
-| Floors | Ground, Floor 2, Floor 3 | "Up to 3 floors", as on the card; 48 studs of building stays under the island's 64-stud town |
+| Levels | Basement (-1), ground (0), Floor 2 (1), Floor 3 (2), Floor 4 (3) | Andres: "maximum one underground and 3 upstairs". The tallest cinema is about 62 studs (3 floors up plus a room), level with the island's 64-stud town |
 | Floor 2 tile | $1,000 each | A land tile's worth of room for a bit less than the 3rd land tile ($1,125), but up the stairs. Seats stay capped by screens (24 each), and screens count only ground tiles (`landNeeded`), so floors add room and looks, not income |
 | Floor 3 tile | $2,000 each | |
+| Floor 4 tile | $4,000 each | The top floor is a goal for late game cash |
+| Basement tile | $1,500 each | Digging costs more than building the first floor up; it is the cool hidden room |
 | Stairs | $250, up to 8 per cinema | |
-| Item cap | 200 per cinema, then measure | Floors aren't items. If a full 3-floor cinema hits the cap, raise it only after a performance probe (docs/15-PERFORMANCE.md) |
+| Item cap | 200 per cinema, then measure | Floors aren't items. If a full 5-level cinema hits the cap, raise it only after a performance probe (docs/15-PERFORMANCE.md) |
 
 ## How it works (technical, Claude)
 
 - **Save v6.** A placed item gets an optional `level` (missing = 0, the
-  ground). The profile gets `floors`: the bought tiles as `"col,row,level"`
-  keys, like `land`. The v5 to v6 migration changes nothing; an older
-  server refuses a v6 save, as with every version.
-- **Rules (BuildGrid, tested).** Each level has its own occupancy. On
-  level 0 the rules are today's. On a higher level, an item's cells must be
-  on bought tiles of that level instead of owned land, and off any
-  stairwell. Stairs on level L need the tiles above their top end bought on
-  L + 1; their cells on L + 1 become the stairwell, and a 3 x 2 landing past
-  the top is kept clear like a counter's lane. Counters only on level 0.
+  ground; -1 = the basement). The profile gets `floors`: the bought tiles
+  as `"col,row,level"` keys (`"3,2,-1"` for a basement tile), like `land`.
+  The v5 to v6 migration changes nothing; an older server refuses a v6
+  save, as with every version.
+- **Rules (BuildGrid, LandGrid, tested).** Each level has its own
+  occupancy (`cellIndex` puts each level's cells after the ones below; the
+  basement's are negative). On the ground the rules are today's. On another
+  level, an item's cells must be on tiles bought on that level instead of
+  owned land, and off any stairwell. Stairs on level L need the tiles over
+  their top end bought on L + 1; their cells on L + 1 become the stairwell
+  (on the ground, over basement stairs, that is a hole: no item, carpet,
+  counter lane or kept-clear cell, and a counter's line stops before it),
+  and a 3 x 2 landing past each end is kept clear like a counter's lane.
+  Counters only on the ground. A floor tile up hangs on the one under it
+  (Floor 2 on owned land); a basement tile hangs under owned land.
+  `settings.topLevel = 3`, `settings.bottomLevel = -1` (0 until slice F4
+  digs the pits), `settings.floorPrices` by level.
 - **Guest walks (GuestPath, tested).** One grid per level plus the stairs
   as links (bottom cell on L, top cell on L + 1). A walk between levels is
-  the cheapest chain of plain walks joined by stairs, at most 2 stairs with
-  3 floors. The chain is picked by straight-line distances between the
-  stair ends (only ends that join up on their floor count): working out
-  the real walking distance from every stair end cost up to 90 ms a build
-  change with 8 stairs. The walk itself still goes around everything
-  (`corners` on each floor). `Build.route` returns the corners with each
-  stair's two ends in between; a Humanoid walks up a ramp by itself, so
-  GuestNpcs and Staff need no new movement code, only the floor of the
-  spot by a seat (`Build.levelAt`). Reachability (the walled-in warning)
-  and "is the rest of this walk still clear?" (`stillClearOver`: a stair
-  that was sold or moved is not) run over the levels. A guest on a ramp
-  finishes the climb before planning a new walk. The cleaner finishes the
-  seats on its own floor first.
+  the cheapest chain of plain walks joined by stairs. The chain is picked
+  by straight-line distances between the stair ends (only ends that join
+  up on their floor count): working out the real walking distance from
+  every stair end cost up to 90 ms a build change with 8 stairs. The walk
+  itself still goes around everything (`corners` on each floor).
+  `Build.route` returns the corners with each stair's two ends in between;
+  a Humanoid walks up or down a ramp by itself, so GuestNpcs and Staff need
+  no new movement code, only the floor of the spot by a seat
+  (`Build.levelAt`). Reachability (the walled-in warning) and "is the rest
+  of this walk still clear?" (`stillClearOver`: a stair that was sold or
+  moved is not) run over the levels. A guest on a ramp finishes the climb
+  before planning a new walk. The cleaner finishes the seats on its own
+  floor first.
 - **The world.** Level L stands `16 * L` studs above the plot's base. Each
   bought tile is one 2-stud slab part (split around a stairwell) in the
   plot's `Floors` folder, in the default collision group so guests and
   players stand on it (placed items stay in the `Layout` group that guests
   pass through, except a stair's ramp, marked `Walkable`). Slabs that stay
   the same are kept when the floors are redrawn, so nobody standing on one
-  falls. Slabs don't cast shadows, so the ground floor stays bright: check
-  that in Studio. Each land tile's `TopFloor` attribute tells build mode
-  how high it is built up.
+  falls. Slabs don't cast shadows, so the floor below stays bright: check
+  that in Studio. Each land tile's `TopFloor` and `BottomFloor` attributes
+  tell build mode how high it is built up and how deep it is dug.
+- **The basement (slice F4).** The island's flat top is one cylinder part
+  (y -4 to 0) over sand terrain (about -24 to -2). Under each plot's 128 x
+  128 studs the cylinder is cut (GeometryService:SubtractAsync, once, when
+  the map is built), the terrain cleared down to about -18, and the pit
+  gets walls and a solid bottom; each land tile's earth is a block that
+  goes when its basement tile is bought, so the pit only opens where you
+  dug. The ground over basement stairs is cut the same way as a slab
+  around a stairwell (the plot's base and the tile under it become pieces).
+  Part budget: the map uses 1,329 of 1,500 parts (docs/15-PERFORMANCE.md),
+  so the pit stays at about 25 parts per plot.
 - **Build mode.** The grid plane, the ghost, drags and taps use the picked
   level's height. Levels above it fade with `LocalTransparencyModifier` on
-  this client only (as a lifted item does today); the camera's focus rises
-  16 studs a floor. ▲ ▼ sit in the top bar: the UI restyle thread gets a
-  heads-up first.
+  this client only (as a lifted item does today); on the basement the
+  ground over the dug tiles fades too. The camera's focus moves 16 studs a
+  floor. ▲ ▼ sit in the left rail's slot (the rail hides in build mode),
+  with the floor's name between them.
 
 ## Slices
 
 | Slice | Tag | What | Size |
 | --- | --- | --- | --- |
-| F1 | [MVP] | Levels in the rules and the save (v6), buying floor tiles, Stairs, the server's checks, drawing floors and slabs, ▲ ▼ and the fade in build mode. Seats upstairs show the warning until F2 | 1 PR, the biggest |
-| F2 | [MVP] | Guests and staff take the stairs: GuestPath over levels, `Build.route`, reachability | 1 PR, the riskiest: its logic is written and tested first |
+| F1 | [MVP] | Levels in the rules and the save (v6), buying floor tiles, Stairs, the server's checks, drawing floors and slabs, ▲ ▼ and the fade in build mode | 1 PR, the biggest |
+| F2 | [MVP] | Guests and staff take the stairs: GuestPath over levels, `Build.route`, reachability | Its logic is written and tested; ships with F1 |
 | F3 | [MVP] | Walls reach the ceiling, stair rails, the showcase cinema gets a Floor 2 (a VIP balcony), the guide mentions floors | 1 PR |
-| F4 | [Release] | Basement (with the map thread), roofs, snack bar upstairs, supports | 2 PRs |
+| F4 | [MVP] | The basement: a pit under each plot, earth that goes when you dig a tile, the ground opened over basement stairs, the ground hidden in build mode on the basement; `bottomLevel` -1 | 1 PR |
+| Later | [Release] | Roofs, railings, supports, a snack bar on another floor | |
 
 Each slice gets a Studio test log and a score (D-026).
 
@@ -103,7 +124,8 @@ Each slice gets a Studio test log and a score (D-026).
 | Risk | What we do |
 | --- | --- |
 | Guests stuck on stairs (Humanoids catching a step) | Stairs are one smooth ramp part under the steps you see; the steps are looks only. Studio test: 20 guests up and down |
-| Lag from more parts | Floors are a few big parts per tile; the item cap stays 200 until measured |
-| A dark ground floor under slabs | Slabs cast no shadow; the lamps help |
-| Stairs sold while guests are upstairs | A guest with no way down walks straight to the exit (moved there if the walk fails), as walled-in guests walk through walls today |
-| Build mode on phones: one more control | ▲ ▼ are two small buttons in the top bar; nothing changes for players who never build up |
+| Lag from more parts | Floors are a few big parts per tile; the item cap stays 200 until measured. Re-measure the server's frame on build actions (25 to 38 ms on the showcase before floors) |
+| A dark floor under slabs, a dark basement | Slabs cast no shadow; the lamps help; the basement may need its own light (check in Studio) |
+| Stairs sold while guests are upstairs or downstairs | A guest with no way back walks straight to the exit (moved there if the walk fails), as walled-in guests walk through walls today |
+| Cutting the island under 6 plots at start-up | SubtractAsync once per plot when the map is built, measured in Studio; if it is slow, the pits are built into the map in Studio instead |
+| Build mode on phones: one more control | ▲ ▼ are two buttons in the left rail's slot; nothing changes for players who never build up or down |
