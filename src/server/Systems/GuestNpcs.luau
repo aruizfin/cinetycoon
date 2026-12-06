@@ -30,8 +30,16 @@
 -- a line, the guests past its new end leave it (BoxOffice).
 --
 -- Service feel (D-018): a served guest waves (a placeholder Rare or Epic
--- cheers, the Pellicano snaps "CIAK!") and carries a popcorn bucket to their
--- seat; a guest who gives up looks grumpy.
+-- cheers, the Pellicano snaps "CIAK!") and carries what they ordered to
+-- their seat (D-032: popcorn, soda, hot dog, nachos or wings, two at most,
+-- one in each hand); a guest who gives up looks grumpy.
+--
+-- The snack menu (D-032): a guest in the snack line shows their order over
+-- their head, and a guest who wanted a food you don't sell shows it with a
+-- "?" on the way to their seat. This module only sets the model's
+-- SnackOrder / SnackMissed attributes and the "SnackBubble" tag; each client
+-- draws the bubble (SnackBubbleController), so icons stay in one place
+-- (Ui/Theme).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -67,6 +75,9 @@ local LEAVE_TIMEOUT = 20
 local PERSON_REACH = 0.75
 local BUCKET_WHITE = Color3.fromRGB(245, 242, 232)
 local BUCKET_RED = Color3.fromRGB(200, 30, 40)
+local HELD_NAME = "HeldSnack" -- what a served guest carries (one per item)
+local BUBBLE_TAG = "SnackBubble" -- each client draws this guest's SnackOrder / SnackMissed
+local MISSED_SECONDS = 3 -- how long "🌭?" stays over a guest who wanted what you don't sell
 
 -- Roblox's default R15 animations, usable in any game.
 local ANIMATION_IDS = {
@@ -192,6 +203,7 @@ local function decorate(model: Model, rarity: string)
 	local head = model:FindFirstChild("Head")
 	if head and head:IsA("BasePart") then
 		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "RarityTag" -- the order bubble sits over it (SnackBubbleController)
 		billboard.Size = UDim2.fromOffset(180, 40)
 		billboard.StudsOffset = Vector3.new(0, 2.5, 0)
 		billboard.AlwaysOnTop = true
@@ -410,10 +422,11 @@ end
 
 local function leave(entry: PlotNpcs, npc: Npc)
 	if npc.phase == "Seat" and npc.root.Anchored then
-		-- Their film ended: the empty bucket stays on the seat as trash (Cleaning).
-		local bucket = npc.model:FindFirstChild("PopcornBucket")
-		if bucket then
-			bucket:Destroy()
+		-- Their film ended: what they ate stays on the seat as trash (Cleaning).
+		for _, child in npc.model:GetChildren() do
+			if child.Name == HELD_NAME then
+				child:Destroy()
+			end
 		end
 	end
 	npc.phase = "Leaving"
@@ -703,6 +716,24 @@ local function goToSeat(entry: PlotNpcs, npc: Npc, seatId: string, status: strin
 	end)
 end
 
+-- What the snack bubble over a guest shows (D-032): their order while they
+-- wait in the snack line ("HotDog,Soda"), or the food they wanted and you
+-- don't sell, for MISSED_SECONDS after their ticket. Nil clears it.
+local function setSnackBubble(npc: Npc, attribute: "SnackOrder" | "SnackMissed", value: string?)
+	local model = npc.model
+	if model:GetAttribute(attribute) ~= value then
+		model:SetAttribute(attribute, value)
+	end
+	local show = model:GetAttribute("SnackOrder") ~= nil or model:GetAttribute("SnackMissed") ~= nil
+	if show ~= CollectionService:HasTag(model, BUBBLE_TAG) then
+		if show then
+			CollectionService:AddTag(model, BUBBLE_TAG)
+		else
+			CollectionService:RemoveTag(model, BUBBLE_TAG)
+		end
+	end
+end
+
 -- Makes the NPCs match the economy state for one owner.
 refresh = function(owner: Player)
 	local entry = byOwner[owner]
@@ -730,6 +761,17 @@ refresh = function(owner: Player)
 	end
 	placeLine(state.waiting, ticketLine, "Line")
 	placeLine(state.snackOrders, snackLine, "Snack")
+	-- Orders over the heads of the snack line, and nowhere else.
+	local ordering: { [number]: string } = {}
+	for _, guest in state.snackOrders do
+		local order = guest.order
+		if order and #order > 0 then
+			ordering[guest.id] = table.concat(order, ",")
+		end
+	end
+	for guestId, npc in entry.npcs do
+		setSnackBubble(npc, "SnackOrder", ordering[guestId])
+	end
 	-- Anyone who left both lines got their snack (or gave up): film time,
 	-- at the seat on their ticket. No ticket (any more): their film ended,
 	-- or their seat went with none left for them, so they go home.
@@ -775,57 +817,143 @@ local function setCosmeticFlags(part: BasePart)
 	part.CollisionGroup = GUEST_GROUP
 end
 
--- A red bucket topped with popcorn, held in the right hand until the guest leaves.
-local function attachPopcorn(npc: Npc)
-	if npc.model:FindFirstChild("PopcornBucket") then
+-- What served guests carry (D-032), built from parts like the rest of the
+-- greybox, each `scale` times its size. The first part is what the hand
+-- holds; the rest are welded to it.
+type SnackBuilder = (scale: number) -> BasePart
+
+local function cosmetic(name: string, size: Vector3, color: Color3, scale: number): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Size = size * scale
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	setCosmeticFlags(part)
+	return part
+end
+
+-- Puts `part` at `offset` (studs, before scaling) from `base` and welds it there.
+local function weldOn(base: BasePart, part: BasePart, offset: CFrame, scale: number)
+	part.CFrame = base.CFrame * (offset - offset.Position + offset.Position * scale)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = base
+	weld.Part1 = part
+	weld.Parent = part
+	part.Parent = base
+end
+
+local SNACK_BUILDERS: { [string]: SnackBuilder } = {
+	-- White with red bands, so it shows against the red seats; popcorn on top.
+	Popcorn = function(scale)
+		local bucket = cosmetic(HELD_NAME, Vector3.new(0.8, 1, 0.8), BUCKET_WHITE, scale)
+		for _, y in { 0.3, -0.3 } do
+			weldOn(
+				bucket,
+				cosmetic("Band", Vector3.new(0.84, 0.18, 0.84), BUCKET_RED, scale),
+				CFrame.new(0, y, 0),
+				scale
+			)
+		end
+		local popcorn =
+			cosmetic("Popcorn", Vector3.new(0.85, 0.85, 0.85), Color3.fromRGB(255, 236, 170), scale)
+		popcorn.Shape = Enum.PartType.Ball
+		weldOn(bucket, popcorn, CFrame.new(0, 0.5, 0), scale)
+		return bucket
+	end,
+	-- A red cup with a white lid and a straw.
+	Soda = function(scale)
+		local cup = cosmetic(HELD_NAME, Vector3.new(1, 0.62, 0.62), Color3.fromRGB(215, 45, 55), scale)
+		cup.Shape = Enum.PartType.Cylinder -- along its X axis: stood up below
+		local lid = cosmetic("Lid", Vector3.new(0.1, 0.68, 0.68), BUCKET_WHITE, scale)
+		lid.Shape = Enum.PartType.Cylinder
+		weldOn(cup, lid, CFrame.new(0.52, 0, 0), scale)
+		weldOn(
+			cup,
+			cosmetic("Straw", Vector3.new(0.55, 0.08, 0.08), BUCKET_WHITE, scale),
+			CFrame.new(0.75, 0.1, 0),
+			scale
+		)
+		return cup
+	end,
+	-- A bun, the sausage and a line of mustard.
+	HotDog = function(scale)
+		local bun = cosmetic(HELD_NAME, Vector3.new(0.45, 0.32, 1.15), Color3.fromRGB(222, 170, 98), scale)
+		local sausage = cosmetic("Sausage", Vector3.new(1.35, 0.26, 0.26), Color3.fromRGB(170, 60, 40), scale)
+		sausage.Shape = Enum.PartType.Cylinder
+		weldOn(bun, sausage, CFrame.new(0, 0.2, 0) * CFrame.Angles(0, math.rad(90), 0), scale)
+		weldOn(
+			bun,
+			cosmetic("Mustard", Vector3.new(0.07, 0.05, 1), Color3.fromRGB(250, 205, 30), scale),
+			CFrame.new(0, 0.34, 0),
+			scale
+		)
+		return bun
+	end,
+	-- A tray of chips under orange cheese.
+	Nachos = function(scale)
+		local tray = cosmetic(HELD_NAME, Vector3.new(0.95, 0.14, 0.75), Color3.fromRGB(40, 40, 46), scale)
+		local chips = cosmetic("Chips", Vector3.new(0.85, 0.36, 0.65), Color3.fromRGB(245, 200, 70), scale)
+		chips.Shape = Enum.PartType.Ball
+		weldOn(tray, chips, CFrame.new(0, 0.16, 0), scale)
+		local cheese = cosmetic("Cheese", Vector3.new(0.4, 0.22, 0.4), Color3.fromRGB(255, 140, 20), scale)
+		cheese.Shape = Enum.PartType.Ball
+		weldOn(tray, cheese, CFrame.new(0, 0.32, 0), scale)
+		return tray
+	end,
+	-- A red-and-white box with two drumsticks.
+	Wings = function(scale)
+		local box = cosmetic(HELD_NAME, Vector3.new(0.85, 0.55, 0.65), Color3.fromRGB(200, 35, 40), scale)
+		weldOn(
+			box,
+			cosmetic("Stripe", Vector3.new(0.87, 0.16, 0.67), BUCKET_WHITE, scale),
+			CFrame.new(0, 0.05, 0),
+			scale
+		)
+		for _, x in { -0.18, 0.18 } do
+			local meat = cosmetic("Wing", Vector3.new(0.34, 0.34, 0.34), Color3.fromRGB(150, 80, 30), scale)
+			meat.Shape = Enum.PartType.Ball
+			weldOn(box, meat, CFrame.new(x, 0.35, 0), scale)
+			weldOn(
+				box,
+				cosmetic("Bone", Vector3.new(0.08, 0.3, 0.08), BUCKET_WHITE, scale),
+				CFrame.new(x, 0.58, 0),
+				scale
+			)
+		end
+		return box
+	end,
+}
+
+-- How each snack sits in the hand (before scaling): a cup stands up.
+local HOLD_TURNS: { [string]: CFrame } = {
+	Soda = CFrame.Angles(0, 0, math.rad(90)),
+}
+
+-- Puts the order in the guest's hands until they leave: the first item in
+-- the right hand, the second in the left (the Pellicano: its wing tips).
+local function attachSnacks(npc: Npc, items: { string })
+	if npc.model:FindFirstChild(HELD_NAME) then
 		return
 	end
-	local hand = npc.model:FindFirstChild("RightHand")
-	local holder = if hand and hand:IsA("BasePart") then hand else npc.root
 	local scale = npc.model:GetScale()
-
-	-- White with red bands, so it shows against the red seats.
-	local bucket = Instance.new("Part")
-	bucket.Name = "PopcornBucket"
-	bucket.Size = Vector3.new(0.8, 1, 0.8) * scale
-	bucket.Color = BUCKET_WHITE
-	bucket.Material = Enum.Material.SmoothPlastic
-	setCosmeticFlags(bucket)
-	bucket.CFrame = holder.CFrame * CFrame.new(0, -0.3 * scale, -0.45 * scale)
-	for _, y in { 0.3, -0.3 } do
-		local band = Instance.new("Part")
-		band.Name = "Band"
-		band.Size = Vector3.new(0.84, 0.18, 0.84) * scale
-		band.Color = BUCKET_RED
-		band.Material = Enum.Material.SmoothPlastic
-		setCosmeticFlags(band)
-		band.CFrame = bucket.CFrame * CFrame.new(0, y * scale, 0)
-		local bandWeld = Instance.new("WeldConstraint")
-		bandWeld.Part0 = bucket
-		bandWeld.Part1 = band
-		bandWeld.Parent = band
-		band.Parent = bucket
+	for index = 1, math.min(#items, 2) do -- two hands
+		local id = items[index]
+		local build = SNACK_BUILDERS[id] or SNACK_BUILDERS.Popcorn
+		local hand = npc.model:FindFirstChild(if index == 1 then "RightHand" else "LeftHand")
+		local holder = if hand and hand:IsA("BasePart") then hand else npc.root
+		-- A model without that hand holds it in front of its middle.
+		local side = if holder == npc.root then (index - 1.5) * 0.9 * scale else 0
+		local snack = build(scale)
+		snack.CFrame = holder.CFrame
+			* CFrame.new(side, -0.3 * scale, -0.45 * scale)
+			* (HOLD_TURNS[id] or CFrame.identity)
+		snack:SetAttribute("SnackItem", id)
+		local handWeld = Instance.new("WeldConstraint")
+		handWeld.Part0 = holder
+		handWeld.Part1 = snack
+		handWeld.Parent = snack
+		snack.Parent = npc.model
 	end
-
-	local popcorn = Instance.new("Part")
-	popcorn.Name = "Popcorn"
-	popcorn.Shape = Enum.PartType.Ball
-	popcorn.Size = Vector3.new(0.85, 0.85, 0.85) * scale
-	popcorn.Color = Color3.fromRGB(255, 236, 170)
-	popcorn.Material = Enum.Material.SmoothPlastic
-	setCosmeticFlags(popcorn)
-	popcorn.CFrame = bucket.CFrame * CFrame.new(0, 0.5 * scale, 0)
-	popcorn.Parent = bucket
-
-	local topWeld = Instance.new("WeldConstraint")
-	topWeld.Part0 = bucket
-	topWeld.Part1 = popcorn
-	topWeld.Parent = bucket
-	local handWeld = Instance.new("WeldConstraint")
-	handWeld.Part0 = holder
-	handWeld.Part1 = bucket
-	handWeld.Parent = bucket
-	bucket.Parent = npc.model
 end
 
 local function showGrumpy(npc: Npc)
@@ -859,12 +987,28 @@ local function onSale(owner: Player, sale: BoxOffice.Sale)
 	if npc == nil then
 		return -- not drawn (cap reached) or still loading
 	end
-	attachPopcorn(npc)
+	attachSnacks(npc, if #sale.items > 0 then sale.items else { "Popcorn" })
 	if Creatures.isCreature(npc.model) then
 		Creatures.playAction(npc.model, "Snap") -- "CIAK!": every client plays it
 	else
 		playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
 	end
+end
+
+-- A guest who wanted a food you don't sell walks to their seat with it
+-- over their head (D-032), for a few seconds.
+local function onSkipped(owner: Player, guest: GuestQueue.Guest, missed: string?)
+	local entry = byOwner[owner]
+	local npc = entry and entry.npcs[guest.id]
+	if npc == nil or missed == nil then
+		return -- not drawn, or just not hungry
+	end
+	setSnackBubble(npc, "SnackMissed", missed)
+	task.delay(MISSED_SECONDS, function()
+		if npc.model.Parent and npc.model:GetAttribute("SnackMissed") == missed then
+			setSnackBubble(npc, "SnackMissed", nil)
+		end
+	end)
 end
 
 local function onGaveUp(owner: Player, guests: { GuestQueue.Guest })
@@ -994,6 +1138,7 @@ function GuestNpcs.start()
 	BoxOffice.onSale(onSale)
 	BoxOffice.onGaveUp(onGaveUp)
 	BoxOffice.onWalkedOut(onWalkedOut)
+	BoxOffice.onSkipped(onSkipped)
 	Build.onChanged(function(owner)
 		local entry = byOwner[owner]
 		if entry then

@@ -3,9 +3,10 @@
 -- "/setcash 100" (exactly $100: tests what you can't afford), "/guests 10",
 -- "/legendary", "/skip" (to the next film's end; "/skip 30" = 30 seconds
 -- ahead), "/staff 3" (every staff member hired and trained to level 3; 0
--- lets them go), "/tutorial" (the new-player guide again, on any save),
--- "/resetdata". They save hours of grinding when testing
--- late-game states and rare guests.
+-- lets them go), "/menu 2" (every snack on the menu at level 2; 0 takes
+-- them off and leaves popcorn, D-032), "/tutorial" (the new-player guide
+-- again, on any save), "/resetdata". They save hours of grinding when
+-- testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
 -- The check runs on the SERVER inside every command. Hiding a button on the
@@ -75,6 +76,20 @@ local COMMANDS: { [string]: Handler } = {
 		for id, def in Config.Upgrades do
 			if def.category == "Staff" then
 				profile.upgrades[id] = math.min(level, def.maxLevel)
+			end
+		end
+		Upgrades.publish(player)
+	end,
+	menu = function(player, args)
+		local profile = PlayerData.get(player)
+		if profile == nil then
+			return
+		end
+		local level = math.clamp(math.floor(tonumber(args[1]) or 1), 0, 10)
+		for _, item in Config.SnackMenu.items do
+			local def = Config.Upgrades[item.upgrade]
+			if def and not item.starter then
+				profile.upgrades[item.upgrade] = math.min(level, def.maxLevel)
 			end
 		end
 		Upgrades.publish(player)

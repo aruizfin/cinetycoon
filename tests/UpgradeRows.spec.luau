@@ -13,7 +13,8 @@ type TestDef = {
 	costGrowth: number,
 	maxLevel: number,
 	order: number,
-	staff: boolean,
+	section: UpgradeRows.Section,
+	starter: boolean?,
 	rateBase: number?,
 	ratePerLevel: number?,
 }
@@ -26,16 +27,35 @@ local DEFS: { [string]: TestDef } = {
 		costGrowth = 1.6,
 		maxLevel = 10,
 		order = 1,
-		staff = false,
+		section = "Counters",
 	},
 	PopcornMachine = {
 		id = "PopcornMachine",
-		displayName = "Popcorn Machine",
+		displayName = "Popcorn",
 		baseCost = 40,
 		costGrowth = 1.5,
 		maxLevel = 10,
+		order = 1,
+		section = "Menu",
+		starter = true,
+	},
+	Soda = {
+		id = "Soda",
+		displayName = "Soda",
+		baseCost = 150,
+		costGrowth = 1.6,
+		maxLevel = 5,
 		order = 2,
-		staff = false,
+		section = "Menu",
+	},
+	HotDog = {
+		id = "HotDog",
+		displayName = "Hot Dog",
+		baseCost = 500,
+		costGrowth = 1.6,
+		maxLevel = 5,
+		order = 3,
+		section = "Menu",
 	},
 	Cashier = {
 		id = "Cashier",
@@ -44,7 +64,7 @@ local DEFS: { [string]: TestDef } = {
 		costGrowth = 1.45,
 		maxLevel = 10,
 		order = 3,
-		staff = true,
+		section = "Staff",
 		rateBase = 6,
 		ratePerLevel = 5,
 	},
@@ -55,7 +75,7 @@ local DEFS: { [string]: TestDef } = {
 		costGrowth = 1.45,
 		maxLevel = 10,
 		order = 4,
-		staff = true,
+		section = "Staff",
 		rateBase = 5,
 		ratePerLevel = 4,
 	},
@@ -66,7 +86,7 @@ local DEFS: { [string]: TestDef } = {
 		costGrowth = 1.45,
 		maxLevel = 10,
 		order = 5,
-		staff = true,
+		section = "Staff",
 		rateBase = 10,
 		ratePerLevel = 6,
 	},
@@ -74,7 +94,13 @@ local DEFS: { [string]: TestDef } = {
 
 local LIST: { UpgradeRows.Def } = {}
 for _, def in DEFS do
-	table.insert(LIST, { id = def.id, displayName = def.displayName, order = def.order, staff = def.staff })
+	table.insert(LIST, {
+		id = def.id,
+		displayName = def.displayName,
+		order = def.order,
+		section = def.section,
+		starter = def.starter,
+	})
 end
 
 local DEPS: UpgradeRows.Deps = {
@@ -89,10 +115,17 @@ local DEPS: UpgradeRows.Deps = {
 			return Economy.salePrice(level, { basePrice = 5, pricePerLevel = 2 })
 		elseif id == "PopcornMachine" then
 			return Economy.salePrice(level, { basePrice = 3, pricePerLevel = 1 })
+		elseif id == "HotDog" then
+			return if level >= 1 then 14 + 2 * (level - 1) else nil
+		elseif id == "Soda" then
+			return if level >= 1 then 4 + (level - 1) else nil
 		end
 		return nil
 	end,
 	money = Format.price,
+	pitch = function(id: string): string?
+		return if id == "HotDog" then "$14 each, 18% want one" else nil
+	end,
 }
 
 local function ids(rows: { UpgradeRows.Row }): string
@@ -116,25 +149,25 @@ return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
 
 	describe("build", function()
-		it("puts counters first, then staff, each cheapest first", function()
+		it("puts counters first, then the menu, then staff, each cheapest first", function()
 			local rows = UpgradeRows.build(LIST, {}, 0, DEPS)
-			expect(ids(rows)).toBe("PopcornMachine,TicketBooth,Cleaner,Cashier,SnackWorker")
+			expect(ids(rows)).toBe("TicketBooth,PopcornMachine,Soda,HotDog,Cleaner,Cashier,SnackWorker")
 			expect(rows[1].section).toBe("Counters")
-			expect(rows[3].section).toBe("Staff")
+			expect(rows[2].section).toBe("Menu")
+			expect(rows[5].section).toBe("Staff")
 		end)
 		it("re-sorts as levels make things dearer", function()
-			-- Next levels: Ticket Booth at Lv 3 costs $205; Popcorn Machine
-			-- at Lv 4 costs $203, at Lv 5 $304.
-			local rows = UpgradeRows.build(LIST, { TicketBooth = 3, PopcornMachine = 4 }, 0, DEPS)
-			expect(find(rows, "TicketBooth").price).toBe(205)
+			-- Next levels: Popcorn at Lv 2 costs $90, at Lv 4 $203; adding Soda $150.
+			local rows = UpgradeRows.build(LIST, { PopcornMachine = 2 }, 0, DEPS)
+			expect(find(rows, "PopcornMachine").price).toBe(90)
+			expect(ids(rows)).toBe("TicketBooth,PopcornMachine,Soda,HotDog,Cleaner,Cashier,SnackWorker")
+			rows = UpgradeRows.build(LIST, { PopcornMachine = 4 }, 0, DEPS)
 			expect(find(rows, "PopcornMachine").price).toBe(203)
-			expect(ids(rows)).toBe("PopcornMachine,TicketBooth,Cleaner,Cashier,SnackWorker")
-			rows = UpgradeRows.build(LIST, { TicketBooth = 3, PopcornMachine = 5 }, 0, DEPS)
-			expect(ids(rows)).toBe("TicketBooth,PopcornMachine,Cleaner,Cashier,SnackWorker")
+			expect(ids(rows)).toBe("TicketBooth,Soda,PopcornMachine,HotDog,Cleaner,Cashier,SnackWorker")
 		end)
 		it("puts maxed rows last in their section, with MAX and no price", function()
 			local rows = UpgradeRows.build(LIST, { PopcornMachine = 10, Cleaner = 10 }, 1e9, DEPS)
-			expect(ids(rows)).toBe("TicketBooth,PopcornMachine,Cashier,SnackWorker,Cleaner")
+			expect(ids(rows)).toBe("TicketBooth,Soda,HotDog,PopcornMachine,Cashier,SnackWorker,Cleaner")
 			local popcorn = find(rows, "PopcornMachine")
 			expect(popcorn.verb).toBe("MAX")
 			expect(popcorn.price).toBe(nil)
@@ -147,6 +180,27 @@ return function(t: TestKit.Kit)
 			expect(find(rows, "Cleaner").verb).toBe("HIRE")
 			expect(find(rows, "Cashier").verb).toBe("TRAIN")
 		end)
+		it("says ADD for a snack not on the menu, BUY once it is, and BUY for popcorn (D-032)", function()
+			local rows = UpgradeRows.build(LIST, { Soda = 1 }, 0, DEPS)
+			expect(find(rows, "HotDog").verb).toBe("ADD")
+			expect(find(rows, "HotDog").levelText).toBe("Not on menu")
+			expect(find(rows, "HotDog").price).toBe(500)
+			expect(find(rows, "HotDog").detail).toBe("$14 each, 18% want one")
+			expect(find(rows, "Soda").verb).toBe("BUY")
+			expect(find(rows, "Soda").levelText).toBe("Lv 1")
+			expect(find(rows, "Soda").detail).toBe("$4 a soda, next $5")
+			expect(find(rows, "PopcornMachine").verb).toBe("BUY")
+			expect(find(rows, "PopcornMachine").levelText).toBe("Lv 0")
+		end)
+		it("prices a menu item's levels from its own cost (x1.6 a level)", function()
+			local rows = UpgradeRows.build(LIST, { HotDog = 3 }, 0, DEPS)
+			-- 500 x 1.6^3 = 2,048.
+			expect(find(rows, "HotDog").price).toBe(2048)
+			expect(find(rows, "HotDog").detail).toBe("$18 a hot dog, next $20")
+			rows = UpgradeRows.build(LIST, { HotDog = 5 }, 1e9, DEPS)
+			expect(find(rows, "HotDog").verb).toBe("MAX")
+			expect(find(rows, "HotDog").detail).toBe("$22 a hot dog")
+		end)
 		it("explains what the next level gives", function()
 			local rows = UpgradeRows.build(LIST, { TicketBooth = 3, Cashier = 2 }, 0, DEPS)
 			expect(find(rows, "TicketBooth").detail).toBe("$11 a ticket, next $13")
@@ -156,7 +210,7 @@ return function(t: TestKit.Kit)
 			expect(find(rows, "Cashier").levelText).toBe("Lv 2")
 			expect(find(rows, "Cleaner").detail).toBe("Cleans 10 seats a minute")
 			expect(find(rows, "Cleaner").levelText).toBe("Not hired")
-			expect(find(rows, "SnackWorker").detail).toBe("Serves 5 popcorn a minute")
+			expect(find(rows, "SnackWorker").detail).toBe("Serves 5 orders a minute")
 		end)
 		it("shows the top level's numbers without a next", function()
 			local rows = UpgradeRows.build(LIST, { Cashier = 10, TicketBooth = 10 }, 0, DEPS)
@@ -186,6 +240,8 @@ return function(t: TestKit.Kit)
 			local maxed = {
 				TicketBooth = 10,
 				PopcornMachine = 10,
+				Soda = 5,
+				HotDog = 5,
 				Cashier = 10,
 				SnackWorker = 10,
 				Cleaner = 10,

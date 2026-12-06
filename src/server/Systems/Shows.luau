@@ -166,8 +166,9 @@ function Shows.book(owner: Player, guestId: number): string?
 	return seat
 end
 
--- The guest got popcorn, or gave up on it: they head for their seat now.
--- (BoxOffice's own change makes GuestNpcs walk them there.)
+-- The guest got their snacks, gave up on them, or ordered none (D-032):
+-- they head for their seat now. (BoxOffice's own change makes GuestNpcs
+-- walk them there.)
 function Shows.toSeat(owner: Player, guestId: number)
 	local state = cinemas[owner]
 	if state then
