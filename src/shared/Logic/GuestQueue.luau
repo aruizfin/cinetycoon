@@ -4,8 +4,10 @@
 -- only draw it, so visuals can change without touching money.
 --
 -- Flow: guest arrives (with a rarity) -> waits in the ticket line ->
--- ticket sold -> orders a snack -> snack served, or gives up after
--- `snackPatience` seconds -> goes to watch the film (handled by the NPCs).
+-- ticket sold -> orders a snack, or not (D-032: the server rolls the order,
+-- Logic/SnackOrders; no order = straight to the film) -> snack served, or
+-- gives up after `snackPatience` seconds -> goes to watch the film (handled
+-- by the NPCs).
 -- A line only holds the guests that fit in front of its counter: when the
 -- player builds into it, the ones past its new end leave it (trimWaiting,
 -- trimSnackOrders).
@@ -16,6 +18,7 @@ export type Guest = {
 	id: number, -- unique within this cinema
 	rarity: string, -- a RarityTier id, e.g. "Common" or "Legendary"
 	orderedAt: number?, -- state clock when the snack was ordered
+	order: { string }?, -- the snack order (SnackMenu item ids); nil until the ticket, empty = no snack
 }
 
 export type State = {
@@ -91,15 +94,19 @@ function GuestQueue.tick(state: State, dt: number, params: TickParams): TickResu
 	return result
 end
 
--- Sells a ticket to the guest at the front of the line, who then orders a
--- snack. Returns that guest, or nil if nobody is waiting.
-function GuestQueue.sellTicket(state: State): Guest?
+-- Sells a ticket to the guest at the front of the line. With items in
+-- `order` they join the snack orders with it; with none they skip the
+-- snack bar. Returns that guest, or nil if nobody is waiting.
+function GuestQueue.sellTicket(state: State, order: { string }): Guest?
 	local guest = table.remove(state.waiting, 1)
 	if guest == nil then
 		return nil
 	end
-	guest.orderedAt = state.clock
-	table.insert(state.snackOrders, guest)
+	guest.order = order
+	if #order > 0 then
+		guest.orderedAt = state.clock
+		table.insert(state.snackOrders, guest)
+	end
 	return guest
 end
 

@@ -40,12 +40,20 @@ income per minute = guests per minute x (ticket + popcorn) x rarity bonus
 guests per minute = the smallest of: seats, ticket speed, cleaning speed
 ```
 
+**Snack menu (D-032, [11-SNACK-MENU.md](11-SNACK-MENU.md)):** "+ popcorn" is
+now "+ the snack order, for the guests who order one": 1 guest in 4 buys no
+snack, and an order is popcorn, a hot dog, nachos or wings, half the time
+with a soda, depending on what you sell (56% of guests order at the start,
+75% with every food on the menu). The tables below are the plan from before
+D-032; 11-SNACK-MENU.md section 5 runs the same simulation with the menu:
+the first 30 minutes stay within 3% and every target below still holds.
+
 | Link | What sets it | How you grow it | Tag |
 | --- | --- | --- | --- |
 | **Seats bring guests** | Each seat brings one guest per show cycle (75 s: the film plus getting in and out). 12 seats = 9.6 guests a minute | Place more seats; seats need room (land) and a screen (24 seats each) | [MVP] |
 | **Your hands** | Selling a ticket takes about 2 s, a popcorn 3 s (walk + hold), picking up one guest's trash 1 s. You work about 80% of each minute | Hire staff so your hands are free for the rest | [MVP] |
-| **Staff** | Cashier sells tickets, snack worker serves popcorn, cleaner picks up trash, each at a set rate per minute | Train them (levels 1 to 10) | [MVP] |
-| **Prices** | Ticket $5 + $2 a level, popcorn $3 + $1 a level (today's Config) | Ticket Booth and Popcorn Machine upgrades | [MVP] |
+| **Staff** | Cashier sells tickets, snack worker serves snack orders, cleaner picks up trash, each at a set rate per minute | Train them (levels 1 to 10) | [MVP] |
+| **Prices** | Ticket $5 + $2 a level, popcorn $3 + $1 a level (today's Config); since D-032 also soda $4 + $1, hot dog $14 + $2, nachos $20 + $3, wings $32 + $5 | Ticket Booth and Popcorn upgrades; each other menu item is added once, then raised in 4 levels | [MVP] |
 | **Rarity bonus** | Common x1 at 99.5%, Legendary x15 at 0.5% = x1.07 on average | Fixed in the MVP. Rare and Epic at [Release] make it x1.32 | [MVP] |
 
 Two things fall out of this on purpose:
@@ -95,8 +103,10 @@ Pacing against the targets we took from Restaurant Tycoon 3 and idle tycoons:
 **Honest limit:** after about 3 hours of active play the curve flattens
 ($2.5k a minute) and by about 3.5 hours there is nothing left to buy except the
 last show-off land tiles. That is enough for an MVP playtest. [Release]
-content (cinema level, star rating, more snacks, Rare and Epic guests,
-items unlocked by level) is what extends it, not bigger MVP numbers.
+content (cinema level, star rating, snack sizes, Rare and Epic guests,
+items unlocked by level) is what extends it, not bigger MVP numbers. (A
+small snack menu came into the MVP with D-032: wings at $25,000 add about
+$395k of late goals.)
 
 ## 4. What to buy, and in what order [MVP]
 
@@ -128,7 +138,8 @@ buys, which is the order the shop should **sort and highlight** things in.
 | Screen | 1st free (starter), 2nd $2,500, 3rd $12,000, 4th $40,000 | Up to 24 seats each | 2nd needs 6 land tiles owned, 3rd 10, 4th 14 |
 | Ticket booth, snack bar | Starter only | | Exactly one each (D-017) |
 | Cashier | Hire $750, then x1.45 per level | 6 tickets/min, +5 per level (51 at level 10) | One per role in the MVP |
-| Snack worker | Hire $1,000, then x1.45 per level | 5 popcorn/min, +4 per level (41 at level 10) | |
+| Snack worker | Hire $1,000, then x1.45 per level | 5 orders/min, +4 per level (41 at level 10) | |
+| Snack menu (D-032) | Soda $150, hot dog $500, nachos $3,000, wings $25,000 to add; then x1.6 per level, 5 levels | One more thing guests buy | See [11-SNACK-MENU.md](11-SNACK-MENU.md) |
 | Cleaner | Hire $400, then x1.45 per level | 10 guests' trash/min, +6 per level (64 at level 10) | |
 | Land tile | $500 x 1.5 per tile bought (today's Config) | Room for about 8 more seats | Must touch land you own |
 | Decor (walls, doors, windows, floor, plants, posters, lights, bins, neon signs) | $5 to $400 | Looks only in the MVP; adds to the star rating at [Release] | |
@@ -192,7 +203,7 @@ staff (own PR) and show timers (showtimes PR; plan and simulation in
 | Config key | Today | New | Note |
 | --- | --- | --- | --- |
 | `TICKET_BASE_PRICE`, `TICKET_PRICE_PER_LEVEL` | 5, 2 | 5, 2 | Keep |
-| `SNACK_BASE_PRICE`, `SNACK_PRICE_PER_LEVEL` | 3, 1 | 3, 1 | Keep |
+| `SNACK_BASE_PRICE`, `SNACK_PRICE_PER_LEVEL` | 3, 1 | 3, 1 | Keep. Since D-032 they live in `Config.SnackMenu` (popcorn's `basePrice` and `pricePerLevel`, next to the other menu items) |
 | `Upgrades.TicketBooth` | 50, x1.6, 10 levels | Keep | |
 | `Upgrades.PopcornMachine` | 40, x1.5, 10 levels | Keep | |
 | `Upgrades.Lobby` | 120, x1.8, 5 levels | **Remove once build mode ships** | The line's length comes from the lobby you build |
@@ -249,7 +260,7 @@ barely noticed, 4 to 6 needed or nice, 7 to 8 a reason to stay or come back,
 
 Biggest risk: after about 3 hours the curve flattens and the MVP runs out
 of goals at about 3.5 hours. That is fine for playtests. At launch, [Release]
-content (cinema level, star rating, more snacks, Rare and Epic guests) has to
+content (cinema level, star rating, snack sizes, Rare and Epic guests) has to
 extend it.
 
 DECISION (D-021, DECIDED): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.

@@ -1,8 +1,9 @@
 --!strict
 -- UpgradesPanel: the rows of the Upgrades panel (docs/05-UI.md section 6):
--- Counters (ticket and popcorn prices), then Staff (hire, then train),
--- cheapest first. What each row says comes from Logic/UpgradeRows (unit
--- tested); this file only draws it.
+-- Counters (the ticket price), Menu (the snacks: add one, then raise its
+-- price, D-032), then Staff (hire, then train), cheapest first. What each
+-- row says comes from Logic/UpgradeRows (unit tested); this file only draws
+-- it. The Menu header says how many guests buy a snack with your menu.
 --
 -- A tap sends RequestUpgrade(id), the same request the old bottom buttons
 -- sent: the server checks the price and the cash and decides. The button
@@ -17,6 +18,7 @@ local Logic = Shared:WaitForChild("Logic")
 local Economy = require(Logic:WaitForChild("Economy"))
 local Format = require(Logic:WaitForChild("Format"))
 local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
+local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
 local StaffWork = require(Logic:WaitForChild("StaffWork"))
 local UpgradeRows = require(Logic:WaitForChild("UpgradeRows"))
 
@@ -31,6 +33,7 @@ local UpgradesPanel = {}
 local WAIT_SECONDS = 3
 local PRICE_RED = "#FF8A8A" -- a price you can't afford yet, on the grey button
 local LEVEL_HEX = "#FFD23F" -- "LV 2" after the name (Theme.Colors.heading)
+local DIM_HEX = "#D4C6FF" -- the Menu header's "56% of guests..." (Theme.Colors.textDim)
 
 export type Options = {
 	panel: Kit.Panel,
@@ -48,14 +51,31 @@ type RowUi = {
 	button: TextButton,
 }
 
+-- The menu item an upgrade puts on the menu (D-032), by upgrade id.
+local SNACKS: { [string]: SnackOrders.Item } = {}
+for _, item in Config.SnackMenu.items do
+	SNACKS[item.upgrade] = item
+end
+
 local DEFS: { UpgradeRows.Def } = {}
 for id, def in Config.Upgrades do
+	local section: UpgradeRows.Section = if def.category == "Staff"
+		then "Staff"
+		elseif def.category == "Menu" then "Menu"
+		else "Counters"
+	local snack = SNACKS[id]
 	table.insert(DEFS, {
 		id = id,
 		displayName = def.displayName,
 		order = def.order,
-		staff = def.category == "Staff",
+		section = section,
+		starter = snack ~= nil and snack.starter == true,
 	})
+end
+
+-- "18%": a share of guests, rounded.
+local function percent(share: number): string
+	return `{math.floor(share * 100 + 0.5)}%`
 end
 
 local DEPS: UpgradeRows.Deps = {
@@ -73,15 +93,25 @@ local DEPS: UpgradeRows.Deps = {
 				basePrice = Config.TICKET_BASE_PRICE,
 				pricePerLevel = Config.TICKET_PRICE_PER_LEVEL,
 			})
-		elseif id == "PopcornMachine" then
-			return Economy.salePrice(level, {
-				basePrice = Config.SNACK_BASE_PRICE,
-				pricePerLevel = Config.SNACK_PRICE_PER_LEVEL,
-			})
 		end
-		return nil
+		local snack = SNACKS[id]
+		return if snack then SnackOrders.price(snack, level) else nil
 	end,
 	money = Format.price,
+	-- What adding a snack brings: its price, and how many guests want it.
+	pitch = function(id: string): string?
+		local snack = SNACKS[id]
+		if snack == nil then
+			return nil
+		end
+		local price = Format.price(SnackOrders.price(snack, SnackOrders.firstLevel(snack)) or snack.basePrice)
+		local menu = Config.SnackMenu
+		if snack.craving <= 0 then
+			return `{price} each, {percent(menu.drinkAddOn)} of orders add one`
+		end
+		local share = SnackOrders.cravingShare(menu, snack) * menu.hungryShare
+		return `{price} each, {percent(share)} of guests want one`
+	end,
 }
 
 local function getCash(): number
@@ -112,7 +142,7 @@ function UpgradesPanel.mount(options: Options): () -> ()
 	local headerHeight = 26
 	local lastAffordable: boolean? = nil
 
-	for index, section in { "Counters", "Staff" } do
+	for index, section in { "Counters", "Menu", "Staff" } do
 		headers[section] = Kit.label(body, {
 			name = `{section}Header`,
 			text = string.upper(section),
@@ -123,6 +153,7 @@ function UpgradesPanel.mount(options: Options): () -> ()
 			maxText = 24,
 			stroke = true,
 			font = "title",
+			rich = true,
 		})
 	end
 
@@ -241,8 +272,13 @@ function UpgradesPanel.mount(options: Options): () -> ()
 	end
 
 	refresh = function()
-		local rows = UpgradeRows.build(DEFS, levels(), getCash(), DEPS)
-		local position: { [string]: number } = { Counters = 100, Staff = 200 }
+		local owned = levels()
+		local rows = UpgradeRows.build(DEFS, owned, getCash(), DEPS)
+		local share = percent(SnackOrders.buyShare(Config.SnackMenu, owned))
+		-- The sentence in Fredoka (Luckiest Guy's small letters look odd).
+		headers.Menu.Text =
+			`MENU  <font face="{Theme.FONT_NAME}" color="{DIM_HEX}">{share} of guests buy a snack</font>`
+		local position: { [string]: number } = { Counters = 100, Menu = 200, Staff = 300 }
 		for _, row in rows do
 			local ui = rowUis[row.id]
 			if ui == nil then
@@ -284,8 +320,11 @@ function UpgradesPanel.mount(options: Options): () -> ()
 			Kit.pop(ui.button, 1.15)
 			local level = player:GetAttribute(attribute)
 			local def = Config.Upgrades[id]
+			local snack = SNACKS[id]
 			if def.category == "Staff" and level == 1 then
 				options.toast(`{def.displayName} hired!`, "success")
+			elseif snack and not snack.starter and level == 1 then
+				options.toast(`{snack.name} added to the menu!`, "success")
 			end
 		end
 		refresh()
