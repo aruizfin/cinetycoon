@@ -99,10 +99,22 @@ local gaveUpCallbacks: { (Player, { Guest }) -> () } = {}
 local walkedOutCallbacks: { (Player, { Guest }) -> () } = {}
 local skippedCallbacks: { (Player, Guest, string?) -> () } = {}
 
-local function rollRarity(): string
-	return Rarity.roll(Config.RarityTiers, function()
-		return random:NextNumber()
-	end)
+local streaks: { [Player]: Rarity.Streak } = {}
+
+local function nextNumber(): number
+	return random:NextNumber()
+end
+
+-- The rarity of the next guest for this player: the weighted roll, plus the
+-- luck rules (Config.LegendaryLuck) that need the player's session streak.
+local function rollRarity(player: Player): string
+	local streak = streaks[player]
+	if streak == nil then
+		return Rarity.roll(Config.RarityTiers, nextNumber)
+	end
+	local profile = PlayerData.get(player)
+	local ticketsSold = if profile then profile.stats.ticketsSold else math.huge
+	return Rarity.rollWithLuck(Config.RarityTiers, nextNumber, Config.LegendaryLuck, streak, ticketsSold)
 end
 
 local function publish(player: Player, state: GuestQueue.State)
@@ -523,7 +535,7 @@ function BoxOffice.addGuestsForTesting(player: Player, count: number, rarity: st
 	end
 	local added: { Guest } = {}
 	for _ = 1, math.clamp(count, 0, 50) do
-		table.insert(added, GuestQueue.addGuest(state, rarity or rollRarity()))
+		table.insert(added, GuestQueue.addGuest(state, rarity or rollRarity(player)))
 	end
 	announceArrivals(player, added)
 	changed(player)
@@ -538,10 +550,12 @@ function BoxOffice.start()
 
 	PlayerData.onLoaded(function(player)
 		queues[player] = GuestQueue.new()
+		streaks[player] = Rarity.newStreak()
 		changed(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		queues[player] = nil
+		streaks[player] = nil
 		limiter:forget(player)
 		soldOutNotice:forget(player)
 	end)
@@ -562,7 +576,9 @@ function BoxOffice.start()
 				arrivalSeconds = arrivalSeconds(player),
 				maxWaiting = maxWaiting(player),
 				snackPatience = Config.SNACK_PATIENCE_SECONDS,
-				rollRarity = rollRarity,
+				rollRarity = function()
+					return rollRarity(player)
+				end,
 			})
 			if #result.gaveUp > 0 then
 				for _, guest in result.gaveUp do

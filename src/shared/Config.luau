@@ -79,6 +79,17 @@ export type SnackMenu = {
 	items: { SnackItem },
 }
 
+-- Logic/Rarity LuckRules: an early first Legendary for new saves and a
+-- bad-luck cap (D-039). Not frozen, so a Studio test can lower the numbers
+-- from the command bar.
+export type LegendaryLuck = {
+	tier: string,
+	newSaveTickets: number,
+	firstFrom: number,
+	firstBy: number,
+	cap: number,
+}
+
 export type Config = {
 	-- Economy
 	TICKET_BASE_PRICE: number,
@@ -115,6 +126,7 @@ export type Config = {
 	MAX_GUEST_NPCS_PER_PLOT: number, -- visual cap for phones; the economy keeps counting
 	LEGENDARY_SCALE: number, -- only for the avatar stand-in if a Legendary creature fails to build
 	RarityTiers: { RarityTier },
+	LegendaryLuck: LegendaryLuck,
 	GuestOutfits: GuestOutfits,
 
 	-- Plots (each player owns one cinema on a shared server)
@@ -388,6 +400,11 @@ local Config: Config = {
 	MAX_GUEST_NPCS_PER_PLOT = 20,
 	LEGENDARY_SCALE = 1.5,
 	RarityTiers = RarityTiers,
+	-- With Legendary at 0.5%, 62% of new players would see none in their first
+	-- 10 minutes. New saves get their first between tickets 30 and 60 (about
+	-- minutes 3 to 6 in the starter cinema); nobody waits more than 400
+	-- guests (the average gap is 200).
+	LegendaryLuck = { tier = "Legendary", newSaveTickets = 100, firstFrom = 30, firstBy = 60, cap = 400 },
 	GuestOutfits = GuestOutfits,
 
 	PLOT_COUNT = 6, -- on the island map, each on a 192 x 192 lot (D-034, Logic/IslandLayout)
