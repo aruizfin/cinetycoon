@@ -27,7 +27,7 @@ page and guides (December 2026):
 | Walls, doors, windows | Basic Wall $4, Custom Height Wall $5, Glass Panel Wall $200; 28 doors, 24 windows | Wall pieces in a few shapes, made different by **paint** |
 | Floors | 12 kinds, each "further customised by painting, and changing the material" | Floors by material, in two sizes |
 | **Paint** tool | "Changes the color and material of most placeable objects" | The heart of this plan [MVP] |
-| Pick, Store, Grid, Dig tools | Copy an item, put it away, finer grid, terrain | Pick and Store [Release]; finer grid [Post-release]; no terrain |
+| Pick, Store, Grid, Dig tools | Copy an item, put it away, finer grid, terrain | Pick (copy) [MVP] slice 2 (D-031); Store [Release]; finer grid [Post-release]; no terrain |
 | Atmosphere | Decor raises the restaurant's rating, which brings more customers | The reason decor matters for money [Release] |
 
 **The lesson:** RT3's variety is catalog size **times** paint. A team of
@@ -45,7 +45,7 @@ and counter.
 | Card pictures for all 33 items | [MVP] | Already planned (05-UI.md 5.4) | Team: about 1 to 2 hours of screenshots, Andres uploads |
 | **Atmosphere**: decor and paint raise a cinema rating that brings more guests | [Release] | Makes building pay, not only look good (RT3) | Economy change: needs the simulation re-run |
 | **Comfort seats**: recliners and sofas cost more and guests tip after the film | [Release] | Gives the fancy seats a reason (RT3's $1,950 chairs) | Economy change, with Atmosphere |
-| Pick (copy an item with its paint), Store (inventory), drag a line of walls or a block of floor, paint all of one kind, a second paint slot (trim) | [Release] | RT3's quality-of-life tools | Each a small slice |
+| Store (inventory), paint all of one kind, a second paint slot (trim) | [Release] | RT3's quality-of-life tools | Each a small slice. Drag a line or a block of floor moved into the MVP (slice 1) and Pick (copy) into slice 2 with D-031 ([10-EASIER-BUILDING.md](10-EASIER-BUILDING.md)) |
 | Big Screen (shows to 36 seats, needs more land), more decor (arcade, film standee, spotlight), items unlocked by cinema level | [Release] | Long-term goals | Economy and art |
 | Premium finishes gamepass (Neon, Gold, Chrome, Galaxy) | [Post-release] | Looks-only money maker, never pay-to-win | Small code, needs D-005 |
 | Themed sets (retro, sci-fi, spooky) as events; balconies and stairs; finer grid; share or visit layouts | [Post-release] | Content for updates | Big |

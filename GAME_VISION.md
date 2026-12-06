@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.13 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.14 DRAFT, 2026-12-06.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -132,6 +132,7 @@ What the best build-your-own tycoons do, and what we take:
 | Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 12 seats (D-022). Rearrange it freely |
 | Expansion | Buy a tile next to land you own, with cash. Each tile costs more than the last |
 | Placement | 2-stud grid, rotate in 90 degree steps, one floor. Place, move, rotate, sell (half the price back) |
+| Easier building | **DECIDED (D-031, [docs/10-EASIER-BUILDING.md](docs/10-EASIER-BUILDING.md)):** drag from the ghost to lay a whole line of walls, seats, ropes or decor, or to cover an area with floor; a Doorway, Window Wall, Glass Wall or Half Wall swaps into a Wall in place for the difference in price (and back); UNDO and Ctrl+Z take back the last 20 build actions (2 minutes each) with the money back. Slice 2 [MVP]: the real item as the ghost, a room tool, copy |
 | Catalog | 33 items (D-030, [docs/09-BUILD-CATALOG.md](docs/09-BUILD-CATALOG.md)): ticket booth, snack bar, screen; 8 seat kinds (single, rows of 2, 4 and 6, love seat, sofa, recliner, beanbag) at $50 a seat, looks only until Atmosphere; 10 wall pieces (wall, short and half walls, pillar, 3 doorways, window and glass walls, velvet rope); 6 floors (carpet, wood, tiles, small and big); 6 decor |
 | Paint | **DECIDED (D-030):** 16 colours x 9 materials (Smooth, Plaster, Brick, Wood, Marble, Concrete, Tiles, Carpet, Leather) on every item but the screen, free. A Paint tab in build mode: pick, tap what to paint, APPLY. New items come in the paint last used on their kind |
 | Counters | Exactly 1 ticket booth and 1 snack bar in the MVP. They can be moved but not sold, so no layout can break the money loop. Each keeps a clear lane in front for its line |
@@ -141,11 +142,13 @@ What the best build-your-own tycoons do, and what we take:
 | Safety | The server checks every placement: your plot, land you own, enough cash, no overlap, lanes kept clear. The client only shows a preview |
 | Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; paint: v4, D-030; old saves upgrade automatically) |
 
-Not in the MVP: several floors and stairs, an inventory, the copy tool,
-terrain, items unlocked by cinema level, Atmosphere (decor raising a
-rating) and Comfort seats that pay more are [Release]. Paint and materials
-moved into the MVP with D-030.
-Layout templates and sharing layouts are [Post-release].
+Not in the MVP: an inventory, terrain, items unlocked by cinema level,
+Atmosphere (decor raising a rating) and Comfort seats that pay more are
+[Release]. Paint and materials moved into the MVP with D-030, and the copy
+tool with D-031 (slice 2). Free-form building like Bloxburg's (thin walls at
+any angle, several floors, stairs, roofs) is [Post-release] (D-031: it
+contradicts D-017's one floor on a grid, and guests walk on the grid,
+D-027). Layout templates and sharing layouts are [Post-release].
 
 ## 5. Non-goals (we are NOT doing these)
 

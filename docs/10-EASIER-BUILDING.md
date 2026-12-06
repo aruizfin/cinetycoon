@@ -1,4 +1,8 @@
-# Easier building (D-031, PROPOSED)
+# Easier building (D-031, DECIDED)
+
+**DECIDED 2026-12-06** by Andres's decision card ("Drag, undo, doors
+first"). Slice 1 is built on branch `claude/project-thread-eqk21w`; how it
+looks and feels in build mode is [05-UI.md](05-UI.md) section 5.9.
 
 Andres, after playing the build catalog (2026-12-06): "building more well
 done like building like bloxburg being a possibility or building more
@@ -66,28 +70,43 @@ D-017's "copy tool [Release]".
 
 ## How it works (technical, Claude)
 
-- **One request per line or area.** `RequestPlaceMany(requestId, itemId,
-  cells, rotation, color, finish)`: up to 64 items of one kind, turned and
-  painted the same. The server checks every spot against the layout plus
-  the items before it in the same request, the 200-item cap, seats per
-  screen and the total price, then builds all of them or none. The client
-  works out the same line (`Logic/BuildDrag`, shared, tested in Lune) to
-  draw it, but the server never trusts the client's cells beyond checking
-  them like single placements.
-- **Swaps.** `RequestSwap(requestId, placedId, itemId)`: only a Wall into a
-  same-size wall piece (4 x 1 cells), same corner and turn, same paint; the
-  price is the new item's price minus the wall's full price (never below
-  zero). Guests' paths are recomputed as after any change.
+- **One request per line or area.** `RequestPlaceMany(requestId, entries,
+  color, finish)`: up to 64 `{ itemId, x, z, rotation }`, each an item a
+  drag may hold (`BuildCatalog.tools`: the line items, what closes a wall
+  line, the floors), painted the same. The server checks every entry like
+  a single placement, against the layout plus the entries before it in
+  the same request (`BuildGrid.fitMany`: the 200-item cap, seats per
+  screen, the spot, the running total against the cash), then builds all of
+  them or none, for one payment. The client works out the same line with
+  the same shared code (`BuildGrid.lineOf` / `areaOf`, tested in Lune) to
+  draw it, and sends only the green ones; the server never trusts the
+  client's cells beyond checking them like single placements.
+- **Swaps.** `RequestSwap(requestId, placedId, itemId)`: a Wall, Half
+  Wall, Window Wall, Glass Wall or Doorway into another of them (all 4 x 1
+  cells), same corner, turn and paint. The price is the new piece's price
+  minus the old one's full price; below zero, the difference comes back,
+  so a Doorway can be swapped back into a Wall for $15. (The plan said
+  "only into a Wall, never below zero"; both ways is fairer and can't make
+  money: every swap and its undo cancel out.) Guests' paths are worked out
+  again as after any change.
 - **Undo.** The server keeps each player's last 20 build actions for 2
-  minutes, in memory only (gone on rejoin or server restart), and undoes the
-  newest with `RequestUndo(requestId)`. It re-checks everything before
-  undoing: an item placed back must still fit, a refund comes only for what
-  was paid, a sale can only be bought back with the cash it gave. If the
-  newest action can't be undone any more, it says why and drops it.
+  minutes, in memory only (gone on rejoin or server restart;
+  `Logic/BuildJournal`), and undoes the newest with
+  `RequestUndo(requestId)`. It checks the undo against the cinema as it is
+  now (`BuildGrid.undoPlan`): an item placed back must still fit, a refund
+  is exactly what was paid, a sale is bought back for exactly what it gave.
+  Undo goes newest first, so every action is taken back from the cinema it
+  left, and the money always adds up (a unit test builds, swaps, paints,
+  moves and sells, then undoes it all back to the starting cash, screens at
+  rising prices included). Without the cash to buy a sale back, the action
+  waits (`TooExpensive`). An action that doesn't add up any more
+  (`CantUndo`) is forgotten **with all the older ones**: skipping one could
+  let a later undo refund the wrong price. An item that comes back gets a
+  new placed id (D-027: ids are never reused), and older actions follow it.
 - **No save change.** Lines, areas, swaps and undo only place, move, sell or
   paint ordinary items, so the save stays v4.
 
-DECISION (proposed):
+DECISION:
 > D-031: Building gets easier on the same 2-stud grid: drag a line of items,
 > drag a floor area, doors and windows into walls, and undo (20 actions, 2
 > minutes) are [MVP] slice 1; the real item as the ghost, a room tool and
