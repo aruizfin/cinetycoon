@@ -351,6 +351,8 @@ Theme.Emoji = table.freeze({
 	wings = "🍗",
 	cutlery = "🍴",
 	question = "❓",
+	room = "🏠",
+	stairs = "📶", -- no stairs emoji, and 🪜 is too new for some fonts
 } :: { [string]: string })
 
 -- How long each kind of toast stays, in seconds (section 4.3). "rarity" is

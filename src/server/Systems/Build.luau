@@ -44,7 +44,7 @@ local Cash = require(Systems:WaitForChild("Cash"))
 local Plots = require(Systems:WaitForChild("Plots"))
 local Land = require(Systems:WaitForChild("Land"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
-local BuildItems = require(Systems:WaitForChild("BuildItems"))
+local BuildItems = require(Shared:WaitForChild("BuildItems"))
 
 type Placement = BuildGrid.Placement
 type Profile = ProfileSchema.Profile

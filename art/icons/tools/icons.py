@@ -1052,6 +1052,75 @@ def projector():
     ]
 
 
+
+# ---------------------------------------------------------------- room tool
+@icon("room")
+def room():
+    # The Room card (D-031 slice 2): four walls and a door, seen from above.
+    walls = (
+        "M 48 120 L 8 120 L 8 8 L 120 8 L 120 120 L 80 120 L 80 102 "
+        "L 102 102 L 102 26 L 26 26 L 26 102 L 48 102 Z"
+    )
+    shapes = [
+        # The floor, wood planks, running out through the door gap.
+        S("rect", x=26, y=26, width=76, height=94, fill="#D88E4E"),
+        SH("rect", "#C27A3C", x=45, y=26, width=19, height=94),
+        SH("rect", "#C27A3C", x=83, y=26, width=19, height=94),
+        # The walls' shadow on the floor (top and left).
+        SH("rect", "#9E5F2A", opacity=0.55, x=26, y=26, width=76, height=7),
+        SH("rect", "#9E5F2A", opacity=0.55, x=26, y=26, width=7, height=76),
+        S("path", d=walls, fill="#E85A35"),
+        # Darker walls on the right and bottom, as on every icon.
+        SH("path", "#B8482A", d="M 102 26 L 120 8 L 120 120 L 80 120 L 80 102 L 102 102 Z"),
+    ]
+    # Block joints along each wall.
+    for x in (36, 64, 92):
+        shapes.append(S("line", sil=False, x1=x, y1=10, x2=x, y2=24, stroke=OUT, stroke_width=3, opacity=0.35))
+    for y in (36, 64, 92):
+        shapes.append(S("line", sil=False, x1=10, y1=y, x2=24, y2=y, stroke=OUT, stroke_width=3, opacity=0.35))
+        shapes.append(S("line", sil=False, x1=104, y1=y, x2=118, y2=y, stroke=OUT, stroke_width=3, opacity=0.35))
+    shapes += [
+        S("line", sil=False, x1=28, y1=104, x2=28, y2=118, stroke=OUT, stroke_width=3, opacity=0.35),
+        S("line", sil=False, x1=100, y1=104, x2=100, y2=118, stroke=OUT, stroke_width=3, opacity=0.35),
+        # The walls' outline again, over the shade.
+        S("path", sil=False, d=walls, fill="none"),
+        # The door: a gold leaf swung into the room, and its swing.
+        S("path", sil=False, fill="none", stroke="#FFF6C2", stroke_width=3, stroke_dasharray="5 5",
+          d="M 78 101 A 30 30 0 0 0 52 72"),
+        S("rect", sil=False, x=47, y=70, width=8, height=32, rx=3, fill="#FFD23F", line=3.5),
+        HL("line", opacity=0.7, x1=14, y1=14, x2=60, y2=14, stroke="#FFFFFF", stroke_width=4),
+        HL("line", opacity=0.7, x1=14, y1=14, x2=14, y2=60, stroke="#FFFFFF", stroke_width=4),
+    ]
+    return shapes
+
+
+# ---------------------------------------------------------------- stairs
+@icon("stairs")
+def stairs():
+    # The Stairs build item (floors): five wooden steps up to the right and a
+    # gold handrail.
+    body = "M 10 116 L 10 99 L 30 99 L 30 82 L 50 82 L 50 65 L 70 65 L 70 48 L 90 48 L 90 31 L 118 31 L 118 116 Z"
+    shapes = [
+        # The handrail's posts and rail, behind the steps' outline.
+        S("line", x1=20, y1=69, x2=20, y2=99, stroke="#FFD23F", stroke_width=6),
+        S("line", x1=52, y1=41, x2=52, y2=65, stroke="#FFD23F", stroke_width=6),
+        S("line", x1=80, y1=18, x2=80, y2=48, stroke="#FFD23F", stroke_width=6),
+        S("path", d=body, fill="#C27A3C"),
+        SH("path", "#9E5F2A", d="M 10 104 L 118 104 L 118 116 L 10 116 Z"),
+        SH("path", "#9E5F2A", d="M 104 31 L 118 31 L 118 116 L 104 116 Z"),
+    ]
+    # Each step's tread: a lighter board with a shine.
+    for x0, x1, y in ((10, 30, 99), (30, 50, 82), (50, 70, 65), (70, 90, 48), (90, 118, 31)):
+        shapes.append(S("rect", sil=False, x=x0, y=y, width=x1 - x0, height=8, fill="#F0A960", line=3))
+        shapes.append(HL("line", opacity=0.6, x1=x0 + 4, y1=y + 3, x2=x1 - 6, y2=y + 3, stroke="#FFFFFF", stroke_width=2.5))
+    shapes += [
+        S("path", sil=False, d=body, fill="none"),
+        # The rail, on top.
+        S("line", x1=14, y1=74, x2=86, y2=13, stroke="#FFD23F", stroke_width=8),
+    ]
+    return shapes
+
+
 if __name__ == "__main__":
     outdir = sys.argv[1] if len(sys.argv) > 1 else "icons"
     names = render_all(outdir)

@@ -1,76 +1,66 @@
 --!strict
 -- DragPreview: what a drag in build mode is about to build (D-031,
--- docs/10-EASIER-BUILDING.md): one see-through box per item, green where
--- it can go and red where it can't, and one label with the count and the
--- total price. On your screen only, like the ghost; BuildController says
--- what to show and the server decides what is built.
+-- docs/10-EASIER-BUILDING.md): every item it lays, as the real item tinted
+-- (BuildPreview), green where it can go and red where it can't, and
+-- one label over the last with the count and the total price. On your
+-- screen only, like the ghost; BuildController says what to show and the
+-- server decides what is built.
 --
--- Boxes are kept in a pool and reused while you drag, so moving the pointer
--- along a long line makes no new parts.
+-- The models are kept and reused while you drag, so moving the pointer
+-- along a long line only moves them.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local BuildCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BuildCatalog"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
+local BuildPreview = require(script.Parent:WaitForChild("BuildPreview"))
 
-local TRANSPARENCY = 0.55
-local FRONT_TRANSPARENCY = 0.2
-
-export type Box = {
-	cframe: CFrame, -- the middle of its footprint on the floor, turned like the item
-	width: number, -- studs
-	depth: number,
-	height: number,
-	color: Color3, -- green where it can go, red where it can't
-}
-
-type Piece = { body: Part, front: Part }
+export type Box = BuildPreview.Item
 
 local DragPreview = {}
 
-local folder: Folder? = nil
-local pieces: { Piece } = {}
+local set: BuildPreview.Set? = nil
 local label: TextLabel? = nil
 local billboard: BillboardGui? = nil
+local anchor: Part? = nil -- invisible, over the last item: the label hangs on it
+local tintColors: { [BuildPreview.Tint]: Color3 } = {
+	ok = Color3.fromRGB(80, 220, 120),
+	bad = Color3.fromRGB(235, 70, 70),
+	swap = Color3.fromRGB(255, 200, 60),
+	wait = Color3.new(1, 1, 1),
+}
 
-local function boxPart(parent: Instance, name: string, transparency: number): Part
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Material = Enum.Material.SmoothPlastic
-	part.Transparency = transparency
-	part.Size = Vector3.one
-	part.Parent = parent
-	return part
+-- The tints' colours, from build mode's own (BuildController calls this
+-- once, before the first drag).
+function DragPreview.setColors(colors: { [BuildPreview.Tint]: Color3 })
+	tintColors = colors
+	local existing = set
+	if existing then
+		existing.destroy()
+		set = nil
+	end
 end
 
-local function ensureFolder(): Folder
-	local existing = folder
-	if existing and existing.Parent then
-		return existing
+local function ensureLabel(): (BillboardGui, TextLabel, Part)
+	local gui, text, spot = billboard, label, anchor
+	if gui and text and spot and spot.Parent then
+		return gui, text, spot
 	end
-	local made = Instance.new("Folder")
-	made.Name = "BuildDragPreview"
-	made.Parent = Workspace -- made on the client, so only this player sees it
-	folder = made
-	pieces = {}
-	label = nil
-	billboard = nil
-	return made
-end
-
-local function ensureLabel(parent: Folder): (BillboardGui, TextLabel)
-	local gui, text = billboard, label
-	if gui and text then
-		return gui, text
-	end
+	local madeSpot = Instance.new("Part")
+	madeSpot.Name = "BuildDragTotal"
+	madeSpot.Anchored = true
+	madeSpot.CanCollide = false
+	madeSpot.CanQuery = false
+	madeSpot.CanTouch = false
+	madeSpot.CastShadow = false
+	madeSpot.Transparency = 1
+	madeSpot.Size = Vector3.one
+	madeSpot.Parent = Workspace -- made on the client, so only this player sees it
 	local made = Instance.new("BillboardGui")
-	made.Name = "Total"
+	made.Name = "BuildDragTotal"
 	made.Size = UDim2.fromOffset(320, 56)
 	made.StudsOffset = Vector3.new(0, 4, 0)
 	made.AlwaysOnTop = true
@@ -81,60 +71,40 @@ local function ensureLabel(parent: Folder): (BillboardGui, TextLabel)
 	madeText.TextScaled = true
 	Kit.outline(madeText, 40) -- the plum outline, like the ghost's label (D-035)
 	madeText.Parent = made
-	made.Parent = parent
-	billboard, label = made, madeText
-	return made, madeText
+	made.Adornee = madeSpot
+	made.Parent = madeSpot
+	billboard, label, anchor = made, madeText, madeSpot
+	return made, madeText, madeSpot
 end
 
 -- Shows `boxes` (and hides any left from a longer drag), with `text` over
 -- the last one in `textColor`.
 function DragPreview.show(boxes: { Box }, text: string, textColor: Color3)
-	local parent = ensureFolder()
-	for index, box in boxes do
-		local piece = pieces[index]
-		if piece == nil then
-			piece = {
-				body = boxPart(parent, "Body", TRANSPARENCY),
-				front = boxPart(parent, "Front", FRONT_TRANSPARENCY),
-			}
-			pieces[index] = piece
-		end
-		local height = math.max(box.height, 0.4)
-		piece.body.Size = Vector3.new(box.width, height, box.depth)
-		piece.body.CFrame = box.cframe * CFrame.new(0, height / 2, 0)
-		piece.body.Color = box.color
-		piece.body.Transparency = TRANSPARENCY
-		-- Which way it faces, like the ghost's white strip.
-		piece.front.Size = Vector3.new(box.width, 0.3, 0.6)
-		piece.front.CFrame = box.cframe * CFrame.new(0, 0.15, -box.depth / 2 - 0.3)
-		piece.front.Color = Color3.new(1, 1, 1)
-		piece.front.Transparency = FRONT_TRANSPARENCY
+	local preview = set or BuildPreview.new("BuildDragPreview", tintColors)
+	set = preview
+	preview.show(boxes)
+	local gui, textLabel, spot = ensureLabel()
+	local last = boxes[#boxes]
+	local def = if last then BuildCatalog.byId[last.itemId] else nil
+	if last and def then
+		spot.CFrame = last.cframe * CFrame.new(0, math.max(def.height, 0.4) / 2, 0)
 	end
-	for index = #boxes + 1, #pieces do
-		local piece = pieces[index]
-		piece.body.Transparency = 1
-		piece.front.Transparency = 1
-	end
-	local gui, textLabel = ensureLabel(parent)
-	local last = pieces[#boxes]
-	if last then
-		gui.Adornee = last.body
-	end
-	gui.Enabled = last ~= nil
+	gui.Enabled = def ~= nil
 	textLabel.Text = text
 	textLabel.TextColor3 = textColor
 end
 
--- Gone: the drag ended, was cancelled, or build mode closed.
+-- Gone: the drag ended, was cancelled, or build mode closed. The models
+-- are kept for the next drag.
 function DragPreview.hide()
-	local existing = folder
+	local existing = set
 	if existing then
-		existing:Destroy()
+		existing.hide()
 	end
-	folder = nil
-	pieces = {}
-	label = nil
-	billboard = nil
+	local gui = billboard
+	if gui then
+		gui.Enabled = false
+	end
 end
 
 return DragPreview
