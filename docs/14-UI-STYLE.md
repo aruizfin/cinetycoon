@@ -90,7 +90,7 @@ panels when they are built.
 
 ## Icons
 
-62 original icons (no emoji, no other game's art), drawn in code in one
+64 original icons (no emoji, no other game's art), drawn in code in one
 style and packed into 4 atlas pictures: see [art/icons](../art/icons/README.md).
 `Shared/Logic/IconAtlas` maps names to cells, catalog items, tabs, upgrades
 and the snack menu to icons, and holds the 4 uploaded image ids. Until a

@@ -45,7 +45,7 @@ the floors").
 | **Drag a floor area** | [MVP] slice 1 | With a floor picked, drag a rectangle: it fills with big 8 x 8 tiles where they fit and small tiles at the edges (the same price per square), skipping cells that are taken and land you don't own | A floor in one drag |
 | **Doors and windows into walls** | [MVP] slice 1 | With a Doorway, Window Wall, Glass Wall or Half Wall picked, aim at a Wall: it swaps in place, keeps the wall's paint, and you pay only the difference (the wall counts at its full price) | Rooms need doors; today a door costs you half a wall |
 | **Undo** | [MVP] slice 1 | An UNDO button and Ctrl+Z take back your last build actions, newest first: a place (or a whole line) gives a full refund, a move or turn goes back, a sale buys the item back at what you got for it, paint goes back | Mistakes stop costing money. Limits: the last 20 actions, each from the last 2 minutes, so nobody "rents" seats for free |
-| **The real item as the ghost** | [MVP] slice 2 | The ghost is the item itself, see-through, tinted green or red, in the paint it comes in | "More well done": you see what you get before you pay |
+| **The real item as the ghost** | [MVP] slice 2 | The ghost is the item itself, tinted green or red, in the paint it comes in | "More well done": you see what you get before you pay |
 | **Room tool** | [MVP] slice 2 | Drag a rectangle: walls on all four sides | Rooms in one drag (Sims and Bloxburg) |
 | **Copy** | [MVP] slice 2 | A selected item gets COPY: place more of it, turned the same way, in the same paint | RT3's Pick |
 | Select many, move or sell a group, save a room and paste it | [Release] | Box select; templates | Bigger cinemas need it; each is a slice |
@@ -105,6 +105,39 @@ D-017's "copy tool [Release]".
   new placed id (D-027: ids are never reused), and older actions follow it.
 - **No save change.** Lines, areas, swaps and undo only place, move, sell or
   paint ordinary items, so the save stays v4.
+
+### Slice 2: the real item, rooms and COPY
+
+- **The real item as the ghost.** `BuildItems` (the models placed items
+  are built from) moves from the server to `ReplicatedStorage.Shared`, so
+  the client builds the same model as a preview: `BuildItems.create(def,
+  color, finish, true)` leaves out the tags (no controller mistakes a ghost
+  for a real counter or projector), the collisions, the queries (taps and
+  aim pass through it) and the lights. `Controllers/BuildPreview` keeps one
+  model per item shown, built again only when its item or paint changes,
+  and tints it with one Highlight per tint (Roblox draws at most 31 at
+  once). The models stay solid: Roblox draws no Highlight on a part that is
+  even slightly see-through, so a see-through ghost showed no tint (PR #31
+  Studio test). The ghost and the drag preview both use it.
+- **Room.** `BuildGrid.roomOf` lays four wall lines (`lineOf` with
+  `tools.room`, the Wall) round the rectangle, from the corner where the
+  drag began: along X, the far side along Z without its corners, back
+  along X, and home along Z. Every cell of the ring is laid once, taken
+  cells are skipped and gaps closed as in a drawn line, and it is one
+  `RequestPlaceMany` like any drag, so the server needs nothing new.
+  Short of cash it is built from the start corner on (`fitMany`'s rule).
+- **COPY.** Client only: COPY picks the selected item's kind as its card
+  would, turned like the one copied, and the new ones come in its paint
+  (the `color` and `finish` a placement or drag already sends). It is
+  dimmed exactly when the item's card couldn't be bought.
+- **Swaps at the cap.** A swap keeps the number of things, so the server
+  allows it at the 200-item cap; slice 1's cards said FULL there, so a
+  door couldn't be picked to swap into a wall (PR #30 showcase test,
+  finding 1). At the cap the swap pieces' cards say SWAP and stay
+  pickable (`CatalogCards` fact `swapOnly`): the ghost is gold on a wall
+  it can swap with and red elsewhere ("Aim at a wall to swap this in").
+  The Room card stays FULL: it only builds new walls.
+- Still no save change.
 
 DECISION:
 > D-031: Building gets easier on the same 2-stud grid: drag a line of items,

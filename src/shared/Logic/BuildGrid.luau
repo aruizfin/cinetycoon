@@ -809,6 +809,7 @@ export type DragTools = {
 	lineFill: { [string]: { string } },
 	area: { [string]: { big: string, small: string } },
 	swap: { [string]: boolean },
+	room: string, -- the wall piece the room tool builds with (slice 2)
 }
 
 export type Axis = "x" | "z"
@@ -1049,6 +1050,61 @@ function BuildGrid.areaOf(
 			x += sw
 		end
 		z += sd
+	end
+	return out
+end
+
+-- What the room tool lays (D-031 slice 2): walls all round the rectangle
+-- from cell (fromX, fromZ), where the drag began, to (toX, toZ), both
+-- corners inside it. Each side is a wall line like a drawn one (`lineOf`
+-- with `itemId`): taken cells are skipped, so a room drawn against a wall
+-- uses it, and gaps close with a Short Wall, then a Pillar. The sides run
+-- round from the corner where the drag began, so a room short on cash is
+-- built from there with no hole. The two sides along X hold the corners,
+-- so no cell is laid twice. A rectangle one cell thin is just a line. At
+-- most `tools.batchMax` pieces.
+function BuildGrid.roomOf(
+	params: Params,
+	catalog: Catalog,
+	tools: DragTools,
+	context: Context,
+	itemId: string,
+	rotation: number,
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number
+): { Placement }
+	if tools.line[itemId] ~= "follow" then
+		return {}
+	end
+	if fromX == toX or fromZ == toZ then
+		return BuildGrid.lineOf(params, catalog, tools, context, itemId, rotation, fromX, fromZ, toX, toZ)
+	end
+	local stepZ = if toZ > fromZ then 1 else -1
+	-- Round from the corner where the drag began: along X, then the far
+	-- side along Z (corners left out), back along X, and home along Z.
+	local sides: { { number } } = {
+		{ fromX, fromZ, toX, fromZ },
+		{ toX, fromZ + stepZ, toX, toZ - stepZ },
+		{ toX, toZ, fromX, toZ },
+		{ fromX, toZ - stepZ, fromX, fromZ + stepZ },
+	}
+	local out: { Placement } = {}
+	for index, side in sides do
+		local x0, z0, x1, z1 = side[1], side[2], side[3], side[4]
+		-- A room two cells deep has nothing left between its corners.
+		local empty = (index == 2 or index == 4) and (toZ - fromZ) * stepZ < 2
+		if not empty then
+			-- Walls face the same way whichever way the room was drawn.
+			local turn = if index == 2 or index == 4 then 1 else 0
+			for _, piece in BuildGrid.lineOf(params, catalog, tools, context, itemId, turn, x0, z0, x1, z1) do
+				if #out >= tools.batchMax then
+					return out
+				end
+				table.insert(out, piece)
+			end
+		end
 	end
 	return out
 end

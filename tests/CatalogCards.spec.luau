@@ -98,5 +98,42 @@ return function(t: TestKit.Kit)
 			expect(none.kind).toBe("limit")
 			expect(none.badge).toBe("FULL")
 		end)
+
+		it("keeps a wall piece pickable at the cinema's cap, to swap into a wall (D-031)", function()
+			-- 200 things: a new wall can't go in, but a doorway can take a
+			-- wall's place, so its card says SWAP instead of FULL.
+			local layout = starter()
+			for index = #layout + 1, BuildCatalog.settings.maxItems do
+				table.insert(layout, { placedId = 100 + index, itemId = "plant", x = 0, z = 0, rotation = 0 })
+			end
+			local facts = factsFor(layout, "doorway", 4, 1e9)
+			expect(facts.addReason).toBe("LimitReached")
+			local full = CatalogCards.card(facts)
+			expect(full.kind).toBe("limit")
+			expect(full.badge).toBe("FULL")
+			facts.swapOnly = true
+			local swap = CatalogCards.card(facts)
+			expect(swap.kind).toBe("buy")
+			expect(swap.badge).toBe("SWAP")
+			expect(swap.price).toBeNil()
+			expect(swap.swapOnly).toBe(true)
+		end)
+
+		it("only lets a swap past the cap, not past land or cash", function()
+			local land = CatalogCards.card({
+				count = 0,
+				addReason = "NeedsMoreLand",
+				landNeeded = 6,
+				price = 100,
+				cash = 1e9,
+				swapOnly = true,
+			})
+			expect(land.kind).toBe("land")
+			local open =
+				CatalogCards.card({ count = 0, addReason = nil, price = 100, cash = 1e9, swapOnly = true })
+			expect(open.kind).toBe("buy")
+			expect(open.price).toBe(100)
+			expect(open.swapOnly).toBeNil()
+		end)
 	end)
 end

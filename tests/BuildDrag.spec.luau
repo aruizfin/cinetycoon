@@ -130,6 +130,7 @@ return function(t: TestKit.Suite)
 				lineFill = TOOLS.lineFill,
 				area = TOOLS.area,
 				swap = TOOLS.swap,
+				room = TOOLS.room,
 			}
 			expect(#line({}, "wall", 0, 0, 20, 63, 20, small)).toBe(5)
 			expect(#line({}, "pillar", 0, 0, 20, 63, 20, small)).toBe(5)
