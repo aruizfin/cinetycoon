@@ -18,7 +18,8 @@
 -- allow (LandGrid.earthRects). The walls stand in a MARGIN-wide ring round
 -- the plot, from the pit floor's bottom up to just under the island's grass,
 -- so the map's ground (sand terrain in 4-stud voxels, the island part)
--- never shows inside a dug basement.
+-- never shows inside a dug basement; a thin lip on them closes the slot the
+-- island's cut leaves round the plot.
 
 local BasementPit = {}
 
@@ -63,10 +64,16 @@ function BasementPit.floorTop(s: Sizes): number
 end
 
 -- The parts that stay while the plot has an owner: the pit floor, under
--- the whole plot and the walls, and the four walls round it. The walls
--- along x are the long ones and cover the corners.
+-- the whole plot and the walls, the four walls round it, and a lip on each
+-- wall. The island is cut a hair wider than the plot (cut), and the walls
+-- stop under the grass, so without the lips the sky showed through that
+-- slot as a line along the basement's ceiling (Studio test, PR 34). Each
+-- lip fills the slot from the wall's top up to the ground floor, against
+-- the land tiles' edge. The walls and lips along x are the long ones and
+-- cover the corners.
 function BasementPit.shell(s: Sizes): { Box }
 	local m = BasementPit.MARGIN
+	local slack = BasementPit.CUT_SLACK
 	local bottom = BasementPit.floorTop(s) - BasementPit.FLOOR_THICKNESS
 	local top = s.islandTop - BasementPit.WALL_TOP_GAP
 	local w, d = s.width, s.depth
@@ -76,6 +83,10 @@ function BasementPit.shell(s: Sizes): { Box }
 		box("PitWall", 0, bottom, top, (d + m) / 2, w + 2 * m, m),
 		box("PitWall", -(w + m) / 2, bottom, top, 0, m, d),
 		box("PitWall", (w + m) / 2, bottom, top, 0, m, d),
+		box("PitLip", 0, top, 0, -(d + slack) / 2, w + 2 * slack, slack),
+		box("PitLip", 0, top, 0, (d + slack) / 2, w + 2 * slack, slack),
+		box("PitLip", -(w + slack) / 2, top, 0, 0, slack, d),
+		box("PitLip", (w + slack) / 2, top, 0, 0, slack, d),
 	}
 end
 

@@ -113,7 +113,10 @@ build stand out on the island.
     ceiling. **A real map built in Studio needs the same holes.**
   - **The pit** (Build, while the plot has an owner): a concrete floor
     under the plot and its ring (-20 to -18) and four walls in the ring,
-    from -20 to just under the grass, so no sand or island edge shows.
+    from -20 to just under the grass, so no sand or island edge shows. A
+    0.2-stud lip on each wall fills the slot the island's cut leaves round
+    the plot, up to the ground floor: without it the sky showed as a dotted
+    line along the basement's ceiling (Studio test).
   - **The earth:** every tile not dug is earth from the pit floor to the
     land tile's underside, drawn as few blocks as the undug tiles allow
     (`LandGrid.earthRects`: one block for a plot with nothing dug). Digging
@@ -123,7 +126,7 @@ build stand out on the island.
     slab around a stairwell, a tile thick (`BuildGrid.groundPieces`).
   - **Light:** a land tile over a dug basement casts no shadow, like a slab,
     so the basement isn't black (check in Studio).
-  - **Parts:** 5 for the pit and 1 to 8 earth blocks per owned plot, next
+  - **Parts:** 9 for the pit and 1 to 8 earth blocks per owned plot, next
     to the map's 1,329 of 1,500 (docs/15-PERFORMANCE.md).
 - **Build mode.** The grid plane, the ghost, drags and taps use the picked
   level's height. Levels above it fade with `LocalTransparencyModifier` on

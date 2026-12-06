@@ -44,7 +44,7 @@ return function(t: TestKit.Kit)
 
 		it("rings the plot with walls from the pit floor's bottom to just under the grass", function()
 			local walls = BasementPit.shell(SIZES)
-			expect(#walls).toBe(5)
+			expect(#walls).toBe(9)
 			local m = BasementPit.MARGIN
 			for index = 2, 5 do
 				local wall = walls[index]
@@ -63,6 +63,33 @@ return function(t: TestKit.Kit)
 			expect(walls[2].z + walls[2].sz / 2).toBe(-64)
 			expect(walls[5].x - walls[5].sx / 2).toBe(64)
 		end)
+
+		it(
+			"closes the island cut's slot round the plot with a lip on each wall, up to the ground floor",
+			function()
+				local shell = BasementPit.shell(SIZES)
+				local cut = BasementPit.cut(SIZES, 4)
+				local slack = BasementPit.CUT_SLACK
+				for index = 6, 9 do
+					local lip = shell[index]
+					expect(lip.name).toBe("PitLip")
+					local bottom, top = span(lip)
+					expect(near(bottom, -0.2 - BasementPit.WALL_TOP_GAP)).toBe(true) -- on the wall's top
+					expect(near(top, 0)).toBe(true) -- the ground floor, level with the land tiles' top
+				end
+				-- From the plot's edge out to the cut's edge, all the way round.
+				local south, north, west, east = shell[6], shell[7], shell[8], shell[9]
+				expect(near(south.z + south.sz / 2, -64)).toBe(true)
+				expect(near(south.z - south.sz / 2, -cut.sz / 2)).toBe(true)
+				expect(near(north.z - north.sz / 2, 64)).toBe(true)
+				expect(near(south.sx, cut.sx)).toBe(true) -- the long ones cover the corners
+				expect(near(east.x - east.sx / 2, 64)).toBe(true)
+				expect(near(east.x + east.sx / 2, cut.sx / 2)).toBe(true)
+				expect(near(west.x + west.sx / 2, -64)).toBe(true)
+				expect(west.sz).toBe(128) -- between the long ones
+				expect(near(east.sx, slack)).toBe(true)
+			end
+		)
 	end)
 
 	describe("the earth", function()
