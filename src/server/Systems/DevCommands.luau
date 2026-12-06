@@ -5,7 +5,9 @@
 -- ahead), "/staff 3" (every staff member hired and trained to level 3; 0
 -- lets them go), "/menu 2" (every snack on the menu at level 2; 0 takes
 -- them off and leaves popcorn, D-032), "/tutorial" (the new-player guide
--- again, on any save), "/resetdata". They save hours of grinding when
+-- again, on any save), "/showcase" (a finished 4-screen cinema on all 16
+-- land tiles, to test building on; "/showcase off" puts your own cinema
+-- back, until you leave), "/resetdata". They save hours of grinding when
 -- testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
@@ -19,7 +21,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local ShowcaseCinema = require(Shared:WaitForChild("ShowcaseCinema"))
 
 local Systems = script.Parent
 local PlayerData = require(Systems:WaitForChild("PlayerData"))
@@ -30,6 +34,7 @@ local Land = require(Systems:WaitForChild("Land"))
 local Build = require(Systems:WaitForChild("Build"))
 local Shows = require(Systems:WaitForChild("Shows"))
 local Onboarding = require(Systems:WaitForChild("Onboarding"))
+local Remotes = require(Systems:WaitForChild("Remotes"))
 
 -- TODO(team): add each teammate's Roblox UserId (profile URL number).
 local DEV_USER_IDS: { [number]: true } = {
@@ -46,6 +51,77 @@ local function isAuthorized(player: Player): boolean
 end
 
 type Handler = (player: Player, args: { string }) -> ()
+
+-- What "/showcase" replaced, so "/showcase off" can put it back. Kept in
+-- this server only: once the player leaves, the showcase is their saved
+-- cinema (back up a save you care about first).
+type Backup = { land: { string }, layout: { { [string]: any } }, nextPlacedId: number }
+local showcaseBackups: { [Player]: Backup } = {}
+
+local function copyLayout(layout: { any }): { { [string]: any } }
+	local copy: { { [string]: any } } = {}
+	for _, entry in layout do
+		table.insert(copy, table.clone(entry))
+	end
+	return copy
+end
+
+local function announce(player: Player, text: string, kind: string)
+	Remotes.get("Announce"):FireClient(player, text, kind)
+end
+
+-- "/showcase": the showcase cinema (ShowcaseCinema) on every land tile;
+-- "/showcase off": the land and cinema you had before.
+local function showcase(player: Player, args: { string })
+	local profile = PlayerData.get(player)
+	if profile == nil then
+		return
+	end
+	if args[1] == "off" then
+		local backup = showcaseBackups[player]
+		if backup == nil then
+			announce(player, "Nothing to put back: load the showcase first, in this session.", "warning")
+			return
+		end
+		showcaseBackups[player] = nil
+		profile.land = backup.land
+		profile.layout = backup.layout :: any
+		profile.nextPlacedId = backup.nextPlacedId
+		Land.refresh(player)
+		Build.refresh(player)
+		announce(player, "Your own cinema is back.", "success")
+		return
+	end
+	if showcaseBackups[player] == nil then
+		showcaseBackups[player] = {
+			land = table.clone(profile.land),
+			layout = copyLayout(profile.layout),
+			nextPlacedId = profile.nextPlacedId,
+		}
+	end
+	profile.land = table.clone(ShowcaseCinema.land) -- Land.refresh leaves out the start tiles
+	local layout: { any } = {}
+	for index, entry in ShowcaseCinema.layout do
+		table.insert(layout, {
+			placedId = index,
+			itemId = entry.itemId,
+			x = entry.x,
+			z = entry.z,
+			rotation = entry.rotation,
+			color = entry.color,
+			finish = entry.finish,
+		})
+	end
+	profile.layout = layout
+	profile.nextPlacedId = #layout + 1
+	Land.refresh(player)
+	Build.refresh(player)
+	announce(
+		player,
+		"The showcase cinema is here. Type /showcase off to get yours back before you leave.",
+		"success"
+	)
+end
 
 local COMMANDS: { [string]: Handler } = {
 	cash = function(player, args)
@@ -100,6 +176,7 @@ local COMMANDS: { [string]: Handler } = {
 	tutorial = function(player)
 		Onboarding.restart(player)
 	end,
+	showcase = showcase,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then
 			Cash.refresh(player)
@@ -132,6 +209,9 @@ function DevCommands.start()
 	for name, handler in COMMANDS do
 		register(name, handler)
 	end
+	Players.PlayerRemoving:Connect(function(player)
+		showcaseBackups[player] = nil
+	end)
 end
 
 return DevCommands

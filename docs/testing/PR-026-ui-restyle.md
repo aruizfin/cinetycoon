@@ -88,10 +88,11 @@ Notes, not bugs:
 2. Step 7's text said CANCEL is red. CANCEL is purple ("plain"), like BACK
    and KEEP: red is kept for X, SELL and a price you can't afford. The PR
    body and docs/14-UI-STYLE.md now say so.
-3. `tools/perf-probe.luau` still looks for guests in `workspace.Plots`,
-   which moved to `workspace.Map.Plots` with the island map (#25), so it
-   printed "no guests or staff drawn". The frame and script numbers above
-   are not affected. A fix for the probe belongs to its own PR.
+3. `tools/perf-probe.luau` looked for guests in `workspace.Plots`, which
+   moved to `workspace.Map.Plots` with the island map (#25), so it printed
+   "no guests or staff drawn". The frame and script numbers above are not
+   affected. PR #30 has since fixed the probe (it finds `Plots` anywhere
+   under the workspace).
 4. The world's own text (FOR SALE and plot signs, staff and guest labels,
    the "+$" pop-ups) keeps the old font: other PRs change those, and a world
    sign pass is [Release].
