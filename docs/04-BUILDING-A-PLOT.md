@@ -9,8 +9,10 @@
 > [06-BUILD-ITEMS.md](06-BUILD-ITEMS.md).
 
 Every player who joins a server owns one cinema plot, like the restaurants in
-Restaurant Tycoon. Until you build real plots, the code builds 6 grey
-placeholder plots (`Greybox`) so the game is always playable.
+Restaurant Tycoon. Until you build real plots, the code builds a greybox
+**city island** (D-034, [13-CITY-ISLAND-MAP.md](13-CITY-ISLAND-MAP.md)): 6
+placeholder plots around a plaza, with roads, a town, a beach and the sea
+(`Greybox` and `IslandGreybox`), so the game is always playable.
 
 This page is the **contract** between the map and the code: name and tag
 things as below and the code finds them. Nothing else about the building
@@ -20,6 +22,13 @@ matters to the code, so make the street and the outside look however you like.
 
 - Each server has 6 plots (`Config.PLOT_COUNT`). A joining player gets the
   first free one, and it frees up when they leave.
+- Each plot sits on its own **lot of 192 x 192 studs** facing the plaza
+  (D-034). Today a plot is 128 x 128 studs at the middle of its lot's front
+  edge; at [Release] plots grow to fill the lot (6 x 6 tiles). **Keep every
+  lot empty** apart from the plot: no buildings, trees or props on it.
+- A plot can face any direction. Every system (land, build mode, guests)
+  works in the plot's own space, measured from `Base`. Plot 1 on the island
+  is turned on purpose, so a solo test always checks a turned plot.
 - The moment the place contains **one** Model tagged `Plot`, the greybox stops
   building placeholders. So build all 6 plots before you test with friends.
 - **Set the server size to the number of plots**, or a 7th player gets no
@@ -31,7 +40,7 @@ matters to the code, so make the street and the outside look however you like.
 | Thing | How the code finds it | Notes |
 | --- | --- | --- |
 | The plot | A **Model** in Workspace with the tag `Plot` | Optional number attribute `PlotIndex` (1 to 6) sets the order plots are given out |
-| `Base` | A Part named `Base`, set as the plot Model's **PrimaryPart** | Flat, 128 x 128 studs (4 x 4 land tiles of 32), 0.2 thick, at ground level, centred on the plot. Its **Front face points at the street**. Make it invisible with CanCollide off: the code lays the land tiles on top of it, and they are the ground. Build mode's grid (2-stud cells) is measured from it too |
+| `Base` | A Part named `Base`, set as the plot Model's **PrimaryPart** | Flat, 128 x 128 studs (4 x 4 land tiles of 32), 0.2 thick, its bottom on the ground (y = 0 on the island), centred on the plot. Its **Front face points at the street** (on the island: at the plaza). Make it invisible with CanCollide off: the code lays the land tiles on top of it, and they are the ground. Build mode's grid (2-stud cells) is measured from it too |
 | Sign (optional) | A Part named `Sign` with a SurfaceGui and a TextLabel inside | The code writes "Andres's Cinema" or "Free plot" on it |
 | Markers | A Folder named `Markers` directly inside the plot | Holds the invisible marker parts below |
 | `OwnerSpawn` | Marker | Where the owner appears. Its front face points where they look |
@@ -72,20 +81,33 @@ go around anything built in their way. Building into a line shortens it:
 the guests past its new end leave. Guests never bump into anything;
 players do bump into walls.
 
-## 3. Fastest way: start from the greybox plot
+## 3. Fastest way: start from the greybox island
 
-1. Press **Play**. Six grey plots appear.
-2. Explorer: **Workspace > Plots > Plot1**, right-click, **Copy**.
-3. Press **Stop**, then right-click **Workspace**, **Paste Into**. (Anything
-   you change during Play is thrown away; copy and paste is how you keep it.)
-4. In the pasted plot, delete the `Guests`, `Land` and `Layout` folders (the
-   code makes them again; keep the invisible `Base` part).
-5. Build the street and the outside around the plot; move the three markers
-   if you need to, keep their names, and keep them on the start tiles.
-6. When one plot is done, duplicate it 5 times (Ctrl+D) and move each copy.
-   Give each one a different `PlotIndex` (1 to 6) in the Attributes panel.
-7. Press Play: you should spawn at your own plot, with your name on the sign
+1. In Studio, **Edit** mode (not Play), open **View > Command Bar** and run:
+
+   ```lua
+   require(game.ServerScriptService.Server.Systems.Greybox).buildIsland(workspace, false)
+   ```
+
+   It builds **Workspace > Map**: `Plots` (Plot1 to Plot6, tagged `Plot`,
+   each with its `PlotIndex`, `Base`, `Sign` and `Markers`), and the scenery
+   (`Island`, `Plaza`, `Roads`, `LotEdges`, `Town`, `Beach`). It also fills
+   the beach and the sea with terrain if the place has no terrain yet.
+2. Delete the template **Baseplate** (it covers the sea) and move the
+   **SpawnLocation** onto the plaza, near the tower.
+3. Save. From now on the place has plots tagged `Plot`, so the code stops
+   building the greybox: what you see is what players get.
+4. Make it beautiful: replace the town boxes with real buildings, add street
+   furniture, light it. Keep the plots where they are, keep the three
+   markers on the start tiles, and keep every lot empty (section 1).
+5. Press Play: you should spawn at your own plot, with your name on the sign
    and the starter cinema in front of you.
+
+**Terrain warning.** Terrain snaps to 4-stud blocks, and terrain grass grows
+blades through thin parts. Keep terrain at least 2 studs under anything
+players stand on (plots, roads, plaza) and use parts for flat ground there,
+as the greybox does: its grass is one flat part at y = 0
+([13-CITY-ISLAND-MAP.md](13-CITY-ISLAND-MAP.md), section 6).
 
 Tags: select a part, then **Properties > Tags > +**, or use **View > Tag Editor**.
 
@@ -113,3 +135,4 @@ Play, then check and report anything that fails:
 - [ ] After a ticket sale the guest walks to the snack line
 - [ ] After popcorn the guest sits in a seat facing the screen, then leaves through the exit
 - [ ] No guest floats above or sinks into a seat (if they do, say "floating" or "sinking" and by roughly how much)
+- [ ] You can walk from your cinema to the plaza, along a town street and down to the beach and back without getting stuck

@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.13 DRAFT, 2026-12-05.** This file is the design source of truth.
+**Version 0.14 DRAFT, 2026-12-06.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -75,7 +75,8 @@ effect, so nobody sees a sale that did not happen.
 
 | Feature | Tag | Status |
 | --- | --- | --- |
-| Player plots: each player owns a cinema on a shared server (6 plots) | [MVP] | In code (greybox plots); plot count PROPOSED (D-015) |
+| Player plots: each player owns a cinema on a shared server (6 plots) | [MVP] | In code; plot count PROPOSED (D-015) |
+| City island map: 6 lots of 192 x 192 studs around a plaza, a ring road, town streets with shops, a beach and the sea | [MVP] | DECIDED (D-034, [docs/13-CITY-ISLAND-MAP.md](docs/13-CITY-ISLAND-MAP.md)). A greybox island is in code (776 parts); the team builds the real map over it |
 | Box office: sell tickets by hand | [MVP] | In code; the ticket booth is an item you place in build mode (D-027) |
 | Snack bar: popcorn by hand | [MVP] | In code; the snack bar is an item you place in build mode (D-027) |
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes, and sounds from the Creator Store's partner libraries: a cash register, a cork pop and a Legendary fanfare; the Pellicano honks when it arrives and claps "CIAK!" |
@@ -93,6 +94,7 @@ effect, so nobody sees a sale that did not happen.
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | DECIDED (D-029, [docs/08-ONBOARDING.md](docs/08-ONBOARDING.md)): a 5-step guide for saves that never sold a ticket (sell, serve, upgrade, clean, build), built on branch `feature/onboarding`. Naming your cinema waits for the next save change |
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |
 | Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one. UI plan (HUD, build mode, shop, settings) DECIDED (D-020): [docs/05-UI.md](docs/05-UI.md). HUD (cash pill, left rail, toasts, Legendary banner, Upgrades panel, counter bubbles) built on branch `feature/hud`; build mode UI built in slices on branch `feature/build-ui` (slice 1: entering, leaving and the build camera; slice 2: the catalog drawer and cards; slice 3: placing, the ghost controls and the action bar; slice 4a: the grid and buying land from build mode; slice 4b: warnings that stay while guests can't reach a seat), tested in Studio 6/10 per test with every fix re-checked; left: its sounds and card pictures, and the phone check; Shop and Settings not started |
+| Bigger cinemas: each plot grows to its whole lot (6 x 6 tiles), with screens 5 and 6 and more staff capacity, sold together so the land earns | [Release] | DECIDED (D-034): needs a save migration and a Release economy pass |
 | Star rating and cinema level unlocks | [Release] | |
 | Rare and Epic tiers, more species with preferences | [Release] | |
 | Visiting other cinemas, likes, featured board | [Release] | |
@@ -128,7 +130,7 @@ What the best build-your-own tycoons do, and what we take:
 
 | Rule | MVP value |
 | --- | --- |
-| Plot size | 4 x 4 land tiles, each 32 x 32 studs (128 x 128 studs in all) |
+| Plot size | 4 x 4 land tiles, each 32 x 32 studs (128 x 128 studs in all), at the front of a 192 x 192-stud lot on the island; the lot's outer 20 tiles open at [Release] (D-034) |
 | Start | 2 x 2 tiles (64 x 64 studs) with a working starter cinema: ticket booth, snack bar, screen, 12 seats (D-022). Rearrange it freely |
 | Expansion | Buy a tile next to land you own, with cash. Each tile costs more than the last |
 | Placement | 2-stud grid, rotate in 90 degree steps, one floor. Place, move, rotate, sell (half the price back) |

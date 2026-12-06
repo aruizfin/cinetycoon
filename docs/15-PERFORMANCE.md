@@ -68,7 +68,7 @@ test log, with numbers from `tools/perf-probe.luau` (section 4).
 | Guests drawn per plot | 20 (`Config.MAX_GUEST_NPCS_PER_PLOT`); raise it only with a cheaper guest (section 5) | 20 |
 | Triangles in view, one full cinema | under 200k | 135k |
 | Triangles in view, the busiest view of the map | under 350k | 265k with six busy plots |
-| Map scenery (the island) | under 1,500 parts, merged meshes over many small parts, CastShadow off on small props, no more than a few lights | Greybox: about 130 parts |
+| Map scenery (the island) | under 1,500 parts, merged meshes over many small parts, CastShadow off on small props, no more than a few lights | Greybox island: 776 parts, at most +12k triangles and +26 draw calls in view ([13-CITY-ISLAND-MAP.md](13-CITY-ISLAND-MAP.md), measured 2026-12-06) |
 | Effects | bursts of 40 particles or fewer; lights only on Rare and better guests | the same |
 
 Phones are the real limit (the UI plan is mobile-first, D-020). The art plan's
