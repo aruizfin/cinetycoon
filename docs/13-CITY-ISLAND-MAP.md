@@ -3,7 +3,8 @@
 > **Status:** D-034 **DECIDED** (Andres, decision card, 2026-12-06 00:28
 > UTC). The greybox island is in code (`Greybox`, `IslandGreybox`,
 > `Logic/IslandLayout`); the team builds the real map over it. Bigger
-> cinemas are [Release].
+> cinemas are [Release]. Round 2 (more detail, light, the lot signs) is
+> section 10.
 
 ## 1. What Andres asked
 
@@ -138,12 +139,12 @@ props.
 | --- | --- | --- |
 | Greybox island: layout, plots on their lots, roads, town boxes, beach, sea | Claude (this PR) | [MVP] |
 | The real map over the greybox: shop fronts, street furniture, the landmark, the beach | The team in Studio and Blender, with the greybox as the guide | [MVP], before the playtest |
-| Lighting and Atmosphere for the island | The team | [MVP] |
+| Lighting and Atmosphere for the island | Claude (round 2, section 10); the team tunes it | [MVP] |
 | Max Players = 6 in Game Settings (Andres's place says 60) | Andres, 1 minute (D-015) | [MVP] |
 | Something alive in town: cars on the ring road, people on the sidewalks | Later, if the budget allows | [Release] |
 | Visiting other cinemas (likes, featured board) | Already planned | [Release] |
 | Bigger cinemas: outer 20 tiles, screens 5 and 6, more staff (section 8) | Claude + Andres's numbers | [Release] |
-| Floors | | [Post-release] |
+| Floors and a basement | The building thread's choice for Andres (it changes D-031); the map side is in section 10 | Andres decides |
 
 **Starting the real map from the greybox.** In Studio, Edit mode, run this
 once in the command bar:
@@ -186,3 +187,36 @@ the team decorates the real thing: [docs/04-BUILDING-A-PLOT.md](04-BUILDING-A-PL
 - [docs/04-BUILDING-A-PLOT.md](04-BUILDING-A-PLOT.md) now describes plots on
   the island (under `Workspace > Map > Plots`, each turned to face the
   plaza).
+
+## 10. Round 2: more detail and beauty (2026-12-06)
+
+After PR 25, Andres asked for more work "on the map" and "on the plots".
+This round makes the greybox look like a sunny cartoon city, still built
+from plain parts. It will not look like Restaurant Tycoon 3's map: that
+takes modelled buildings and props from Blender (the row at the end).
+
+| Change | Tag | Parts | Why |
+| --- | --- | --- | --- |
+| **Light and air:** a sunny afternoon (14:30), haze down from 0.3 to 0.22, clouds, soft bloom so neon glows, a little more colour. Only while the greybox runs | [MVP] | 0 | The cheapest big change. The far side of the island stops looking grey |
+| **Town buildings:** windows on every upper storey, split by two columns, a light cornice, a door, a water tank or fan box on big roofs | [MVP] | about +230 | Boxes start to read as shops, flats and offices |
+| **A billboard for each of our films** on the 7 big buildings nearest the plaza, in the film's own colours and lettering (FilmReels), facing the plaza | [MVP] | +21 | Ties the town to what the cinemas show |
+| **Street life:** 4 lamps and 3 parked cars on each town street | [MVP] | +66 | A city, not a test level |
+| **Plaza:** a Ciak Ciak Pellicano statue (the real guest model, 3x size, on a marble plinth with a plaque), 5 flower beds, a fountain that sprays | [MVP] | about +55 | The Legendary is the game's face, and Andres likes it |
+| **Lot signs:** the owner's sign moves onto a marquee pylon on the sidewalk at the lot's front corner, readable from the plaza on both faces | [MVP] | +24 | The PR 25 test found the old sign blocked the view of the cinema |
+| **Beach:** umbrella groups with towels, 3 boats by the pier, rocks at the water's edge, a lifeguard tower | [MVP] | about +55 | The beach had palms only |
+| **Total** | | **about 1,230** (budget 1,500) | Measured in Studio: section 6 |
+| Modelled buildings and props from Blender (6 to 8 building kits, 10 props), replacing most parts | [Release] | fewer parts | The only way to look like RT3; art the team makes (docs/03-ART-PIPELINE.md) |
+| Day and night with lit windows and street lamps | [Release] | lights cost | Pretty, but the lights need a performance check on phones |
+| Cars driving, people walking in town | [Post-release] | like guests | Costs about what guests cost (docs/15) |
+
+**Floors and a basement.** Andres also asked to build "underground or
+above ground". That changes D-031, which put more floors at
+[Post-release], so the building thread (which owns build mode) put the
+choice to him. The map side is small and waits for his answer: if a
+basement is in, each lot gets its own ground piece, named per plot, that
+build mode can hide while you edit the basement, and the terrain under
+each 192 x 192 lot is cleared down to y -16 (one level: walls are 10
+studs and a screen 14). Upper floors need nothing from the map: nothing
+stands on a lot, the town is at most 64 studs tall and the CINE tower
+about 85.
+

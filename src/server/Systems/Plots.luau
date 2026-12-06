@@ -28,12 +28,16 @@ local function plotIndexOf(plot: Model): number
 	return if type(index) == "number" then index else math.huge
 end
 
+-- Every label on the sign: a sign can say it on both faces.
 local function setSign(plot: Model, text: string)
 	local sign = plot:FindFirstChild("Sign")
-	local gui = sign and sign:FindFirstChildWhichIsA("SurfaceGui")
-	local label = gui and gui:FindFirstChildWhichIsA("TextLabel")
-	if label then
-		label.Text = text
+	if sign == nil then
+		return
+	end
+	for _, item in sign:GetDescendants() do
+		if item:IsA("TextLabel") then
+			item.Text = text
+		end
 	end
 end
 
