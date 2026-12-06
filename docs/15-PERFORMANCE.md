@@ -104,9 +104,11 @@ then, treat triangles and guests as the numbers to watch.
   once with `datamodel_type` Client and once Server. It prints the numbers in
   the baseline table (frame times, render CPU, physics, triangles, our script
   time against everyone else's, guests drawn) and changes nothing. About 15 fps
-  on the client means Studio was in the background: run it again. Every API it
-  uses was tried in Studio on 2026-12-06, but the script itself has not run in
-  one go yet: check its first run against the baseline table.
+  on the client means Studio was in the background: run it again. A full
+  cinema on 2026-12-06 gave: client 60 fps, our scripts 0.027 ms a frame
+  against 0.29 ms for Roblox's and Studio's; server 60 Hz, heartbeat 0.28 ms,
+  our scripts 0.017 ms. It lists when each slow frame happened, so a hitch can
+  be matched to what the game did at that moment.
 - Readable from `execute_luau`: `Stats.HeartbeatTimeMs`, `PhysicsStepTimeMs`,
   `RenderCPUFrameTime` (seconds), `SceneTriangleCount`, `SceneDrawcallCount`,
   `UI2DDrawcallCount`, `MovingPrimitivesCount`, `InstanceCount`.
@@ -116,7 +118,11 @@ then, treat triangles and guests as the numbers to watch.
   player is required), `ClientStop(player)`, `ClientRequestData(player)`; on the
   server `ServerStart(1000)`, `ServerStop()`, `ServerRequestData()`. The data
   arrives on `OnNewData(player, json)`; `DeserializeJSON` turns it into tables
-  with durations in seconds.
+  with durations in seconds: `Categories` (`Name`, `NodeId`), `Nodes`
+  (`TotalDuration`, `Duration` = the node's own time, `Children` =
+  `{ [functionId] = nodeId }`) and `Functions` (`Name`, `Source`, `Line`,
+  `TotalDuration`). The raw JSON is different (microseconds, parallel
+  `FunctionIds` and `NodeIds` lists): read the deserialized tables.
 - To see what a group of things costs to draw, set `LocalTransparencyModifier`
   to 1 on its parts on the client, measure, and set it back.
 
