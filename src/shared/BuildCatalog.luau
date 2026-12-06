@@ -291,6 +291,19 @@ local items: { ItemDef } = {
 		audience = 24, -- seats per screen
 		paintable = false, -- each client draws the show on its picture (ShowController)
 	}),
+	-- Looks only (D-033): during its screen's film it lights up and throws a
+	-- beam onto the screen it faces (ProjectorController). Films play
+	-- without one too.
+	item({
+		id = "projector",
+		name = "Projector",
+		category = "Screens",
+		price = 150, -- a first guess, like the decor prices
+		width = 2,
+		depth = 2,
+		height = 11,
+		maxCount = 4, -- one per screen
+	}),
 	-- WALLS: 10 studs tall unless it says otherwise. Guests walk round them,
 	-- and through a doorway's opening (`walkway`).
 	item({ id = "wall", name = "Wall", category = "Walls", price = 15, width = 4, depth = 1, height = 10 }),
@@ -527,7 +540,8 @@ end
 -- The starter cinema: every new player gets this, then rearranges it freely.
 -- It sits on the 2 x 2 start tiles (cells 16 to 47 across, 0 to 31 deep on
 -- the 64 x 64 cell plot), with guests entering at the left and leaving at
--- the right. Counters where the old greybox had them; 12 seats (D-022).
+-- the right. Counters where the old greybox had them; 12 seats (D-022); a
+-- projector in the lobby, in line with the screen (D-033).
 local starter: { StarterItem } = {
 	{ itemId = "ticket_booth", x = 23, z = 5, rotation = 2 }, -- customers on the +Z side
 	{ itemId = "snack_bar", x = 37, z = 5, rotation = 2 },
@@ -535,6 +549,9 @@ local starter: { StarterItem } = {
 	{ itemId = "seat_row", x = 28, z = 20, rotation = 2 }, -- seats face the screen (+Z)
 	{ itemId = "seat_row", x = 28, z = 23, rotation = 2 },
 	{ itemId = "seat_row", x = 28, z = 26, rotation = 2 },
+	-- The projector (D-033) faces the screen from the lobby: clear of both lines, and of the cells in
+	-- front of the seats where a doorway would go if the seats get walled in (tests/GuestPath.spec.luau).
+	{ itemId = "projector", x = 31, z = 10, rotation = 2 },
 	{ itemId = "plant", x = 18, z = 2, rotation = 0 },
 	{ itemId = "plant", x = 45, z = 2, rotation = 0 },
 }
