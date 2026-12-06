@@ -88,7 +88,6 @@ export type Config = {
 
 	-- Plots (each player owns one cinema on a shared server)
 	PLOT_COUNT: number, -- greybox plots to build; set the server's max players to the same number
-	PLOT_SPACING: number, -- studs between greybox plot centres (plots are Land.cols * tileSize wide)
 	Land: LandParams, -- land you can expand (D-016, D-017)
 
 	-- Interaction
@@ -255,8 +254,7 @@ local Config: Config = {
 	RarityTiers = RarityTiers,
 	GuestOutfits = GuestOutfits,
 
-	PLOT_COUNT = 6,
-	PLOT_SPACING = 160,
+	PLOT_COUNT = 6, -- on the island map, each on a 192 x 192 lot (D-034, Logic/IslandLayout)
 	Land = Land,
 
 	INTERACT_COOLDOWN_SECONDS = 0.35,
