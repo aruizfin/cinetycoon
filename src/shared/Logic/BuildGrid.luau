@@ -816,6 +816,7 @@ export type Axis = "x" | "z"
 -- What a batch of new items comes to (`fitMany`).
 export type Fit = {
 	ok: { Placement }, -- what can be built, in the order asked
+	prices: { number }, -- what each of `ok` costs (an undo gives back exactly that)
 	reasons: { [number]: string }, -- index in the request -> why that one can't
 	total: number, -- what the ok ones cost together
 }
@@ -1073,7 +1074,7 @@ function BuildGrid.fitMany(
 		floors = table.clone(context.occupancy.floors),
 	}
 	local scratch: Context = { owned = context.owned, occupancy = occupancy, reserved = context.reserved }
-	local fit: Fit = { ok = {}, reasons = {}, total = 0 }
+	local fit: Fit = { ok = {}, prices = {}, reasons = {}, total = 0 }
 	for index, entry in entries do
 		local item = catalog[entry.itemId]
 		local reason: string? = nil
@@ -1098,6 +1099,7 @@ function BuildGrid.fitMany(
 						table.insert(working, entry)
 						BuildGrid.occupy(params, catalog, occupancy, entry)
 						table.insert(fit.ok, entry)
+						table.insert(fit.prices, price)
 					end
 				end
 			end
@@ -1167,6 +1169,189 @@ function BuildGrid.swapTargetAt(
 		return placed
 	end
 	return nil
+end
+
+-- UNDO (D-031, docs/10-EASIER-BUILDING.md) ----------------------------------
+--
+-- The server remembers each player's last build actions (BuildJournal) and
+-- takes back the newest when they press UNDO. Taking one back is checked like
+-- any request, against the cinema as it is now: `undoPlan` says what it
+-- changes, or why it can't. Money always goes back exactly: a place gives
+-- back what it cost, a sale is bought back for what it gave.
+
+-- One build action, as the journal keeps it. Items are copies, named by
+-- placedId; one that comes back (a sale or a swap taken back) gets a new id
+-- (D-027) and the journal follows it (BuildJournal.remap).
+export type UndoStep = {
+	kind: string, -- "place" (one item or a whole drag), "move", "sell", "paint" or "swap"
+	before: { Placement }, -- move: where it was; sell: what was sold; paint: each one's paint before; swap: the piece taken out
+	after: { Placement }, -- place: what was placed; move: where it went; swap: the piece put in
+	paid: { number }, -- place: what each item in `after` cost
+	cash: number, -- sell: what the sale gave; swap: what it cost (below 0: money came back)
+}
+
+-- What taking one back changes, applied by the server in this order: the
+-- cash, then `remove`, `restore` (items that stay, moved or painted back) and
+-- `add` (items that come back, each with a new id; `placedId` here is the old
+-- one, so the journal can follow it).
+export type UndoPlan = {
+	cash: number, -- what the player gets back; below 0: what it costs them
+	remove: { number },
+	restore: { Placement },
+	add: { Placement },
+	count: number, -- items it takes back (for the message)
+}
+
+local function copyPlacement(placement: Placement): Placement
+	return {
+		placedId = placement.placedId,
+		itemId = placement.itemId,
+		x = placement.x,
+		z = placement.z,
+		rotation = placement.rotation,
+		color = placement.color,
+		finish = placement.finish,
+	}
+end
+
+-- The item the journal names, if it is still in the cinema as the same item.
+local function stillThere(layout: { Placement }, recorded: Placement): Placement?
+	local current = BuildGrid.find(layout, recorded.placedId)
+	if current and current.itemId == recorded.itemId then
+		return current
+	end
+	return nil
+end
+
+-- What undoing `step` changes in the cinema as it is now (`context` and
+-- `layout`), or nil and a reason code: "CantUndo" when it doesn't add up any
+-- more (an item is gone or its spot is taken). The cash is the caller's to
+-- check: an undo that costs money (buying a sale back) needs `-plan.cash`.
+function BuildGrid.undoPlan(
+	params: Params,
+	catalog: Catalog,
+	context: Context,
+	layout: { Placement },
+	step: UndoStep,
+	maxItems: number
+): (UndoPlan?, string?)
+	local plan: UndoPlan = { cash = 0, remove = {}, restore = {}, add = {}, count = 0 }
+	if step.kind == "place" then
+		-- Sell them all back at full price (the last of a counter or screen stays).
+		local working = table.clone(layout)
+		for index, recorded in step.after do
+			local current = stillThere(working, recorded)
+			if current == nil or step.paid[index] == nil then
+				return nil, "CantUndo"
+			end
+			local canSell = BuildGrid.canSell(catalog, working, current.itemId)
+			if not canSell then
+				return nil, "CantUndo"
+			end
+			local _, at = BuildGrid.find(working, current.placedId)
+			if at then
+				table.remove(working, at)
+			end
+			table.insert(plan.remove, current.placedId)
+			plan.cash += step.paid[index]
+		end
+		plan.count = #plan.remove
+	elseif step.kind == "move" then
+		local before = step.before[1]
+		local current = if before then stillThere(layout, before) else nil
+		if before == nil or current == nil then
+			return nil, "CantUndo"
+		end
+		local back = copyPlacement(current)
+		back.x, back.z, back.rotation = before.x, before.z, before.rotation
+		if not BuildGrid.check(params, catalog, context, back, current.placedId) then
+			return nil, "CantUndo"
+		end
+		table.insert(plan.restore, back)
+		plan.count = 1
+	elseif step.kind == "sell" then
+		-- Buy it back where it was, for what the sale gave.
+		local sold = step.before[1]
+		local item = if sold then catalog[sold.itemId] else nil
+		if sold == nil or item == nil or BuildGrid.find(layout, sold.placedId) ~= nil then
+			return nil, "CantUndo"
+		end
+		local count = BuildGrid.count(layout, sold.itemId)
+		if #layout >= maxItems or (item.maxCount ~= nil and count >= item.maxCount) then
+			return nil, "CantUndo"
+		end
+		if not BuildGrid.check(params, catalog, context, sold, nil) then
+			return nil, "CantUndo"
+		end
+		table.insert(plan.add, copyPlacement(sold))
+		plan.cash = -step.cash
+		plan.count = 1
+	elseif step.kind == "paint" then
+		for _, before in step.before do
+			local current = stillThere(layout, before)
+			if current then
+				local back = copyPlacement(current)
+				back.color, back.finish = before.color, before.finish
+				table.insert(plan.restore, back)
+			end
+		end
+		if #plan.restore == 0 then
+			return nil, "CantUndo"
+		end
+		plan.count = #plan.restore
+	elseif step.kind == "swap" then
+		-- Put the old piece back where the new one stands, and the money back.
+		local out = step.before[1]
+		local put = step.after[1]
+		local current = if put then stillThere(layout, put) else nil
+		if out == nil or current == nil or catalog[out.itemId] == nil then
+			return nil, "CantUndo"
+		end
+		local back = copyPlacement(out)
+		back.x, back.z, back.rotation = current.x, current.z, current.rotation
+		if not BuildGrid.check(params, catalog, context, back, current.placedId) then
+			return nil, "CantUndo"
+		end
+		table.insert(plan.remove, current.placedId)
+		table.insert(plan.add, back)
+		plan.cash = step.cash
+		plan.count = 1
+	else
+		return nil, "CantUndo"
+	end
+	return plan, nil
+end
+
+-- Makes `plan` happen to `layout` (not to the cash or the models): removes,
+-- puts back, then adds the items that come back with new ids from
+-- `nextPlacedId`. Returns the next free id and the items added, in the order
+-- of `plan.add`.
+function BuildGrid.applyUndo(
+	layout: { Placement },
+	plan: UndoPlan,
+	nextPlacedId: number
+): (number, { Placement })
+	for _, placedId in plan.remove do
+		local _, index = BuildGrid.find(layout, placedId)
+		if index then
+			table.remove(layout, index)
+		end
+	end
+	for _, back in plan.restore do
+		local _, index = BuildGrid.find(layout, back.placedId)
+		if index then
+			layout[index] = copyPlacement(back)
+		end
+	end
+	local added: { Placement } = {}
+	for _, back in plan.add do
+		local placement = copyPlacement(back)
+		placement.placedId = nextPlacedId
+		nextPlacedId += 1
+		table.insert(layout, placement)
+		table.insert(added, placement)
+	end
+	return nextPlacedId, added
 end
 
 return BuildGrid
