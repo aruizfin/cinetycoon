@@ -30,8 +30,9 @@ Records we keep up to date:
 
 ## What is in the code right now
 
-A working first loop on an empty Baseplate: 6 greybox cinema plots appear and
-each player gets their own, with a starter cinema. Guests (Roblox-avatar
+A working first loop on an empty Baseplate: a greybox city island appears
+(6 cinema plots around a plaza, town streets, a beach and the sea; D-034) and
+each player gets their own plot, with a starter cinema. Guests (Roblox-avatar
 people) walk into the ticket line, you press **E** to sell tickets and serve
 popcorn, they sit and watch the film, then leave. Each guest has a rarity
 rolled by the server; a Legendary pays x15 and is announced to the whole
@@ -63,6 +64,7 @@ src/
 │       ├── BuildView.luau        build mode's maths: camera, grabbing and dragging the ghost, the land grid
 │       ├── CatalogCards.luau     what each build catalog card says: price, badge, why not
 │       ├── GuestPath.luau        how guests find their way around what players build
+│       ├── IslandLayout.luau     where everything on the island map goes: lots, roads, town (D-034)
 │       ├── Showtimes.luau        shows, seats, tickets and trash for each screen (D-028)
 │       ├── StaffWork.luau        how fast hired staff work (D-022)
 │       ├── CreatureSpec.luau     the shared creature skeleton + species sheet rules
@@ -77,7 +79,8 @@ src/
 │       ├── Cash.luau             the ONLY way money changes
 │       ├── Remotes.luau          every RemoteEvent, in one list
 │       ├── Upgrades.luau         buy upgrades and hire or train staff (secure remote example)
-│       ├── Greybox.luau          placeholder plots for an empty place
+│       ├── Greybox.luau          the greybox island for an empty place: 6 plots on their lots
+│       ├── IslandGreybox.luau    the island's scenery: grass, plaza, roads, town, beach, sea
 │       ├── Plots.luau            gives each player a cinema plot
 │       ├── Land.luau             land tiles and FOR SALE signs on each plot
 │       ├── Build.luau            build mode: place, move, sell; saves and draws the cinema

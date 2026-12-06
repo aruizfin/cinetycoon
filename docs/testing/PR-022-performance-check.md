@@ -13,8 +13,8 @@ numbers every frame on the client and the server (`Stats`), profiled every
 script with `ScriptProfilerService`, and turned groups of things off on my
 client one after another to see what costs what. The numbers, the budget and
 how to check are in [docs/15-PERFORMANCE.md](../15-PERFORMANCE.md);
-`tools/perf-probe.luau` repeats the measurements in one run (every API it uses
-was tried in Studio, but the script itself has not run in one go yet).
+`tools/perf-probe.luau` repeats the measurements in one run (see the
+follow-up below).
 
 ## Checks
 
@@ -50,6 +50,27 @@ was tried in Studio, but the script itself has not run in one go yet).
    before raising the 20-guest cap (levers in section 5 of the doc).
 4. **Not measured yet:** a phone, a real 6-player server, and the GPU (Studio
    reports 0 for GPU time).
+5. **The measuring script had not run in one go** when this PR merged.
+
+   Follow-up (2026-12-06, 00:59 to 01:04 UTC, main @ `fe5704b`, Andres's save,
+   full cinema of 20 guests and 3 staff): its first whole run printed every
+   number but said the profiler's call tree was not readable, so the line
+   "ours against Roblox's and Studio's" was missing. `DeserializeJSON` gives
+   each node `Duration` and `Children = { [functionId] = nodeId }`, while the
+   script read the raw JSON's `FunctionIds` and `NodeIds`. Fixed in
+   [#27](https://github.com/aruizfin/cinetycoon/pull/27) (`f8b3bd0`); anonymous functions now
+   print as "(anonymous)" instead of "nil", and slow frames come with the
+   second they happened. Re-run of the fixed script:
+
+   | Side | Result |
+   | --- | --- |
+   | Client | 60 fps, frame p99 19.5 ms, max 20.5 ms, none over 25 ms; render CPU 11.4 ms avg; 137k triangles, 80 draw calls; **our scripts 0.027 ms a frame, Roblox's and Studio's 0.29 ms** (busiest: the controllers' own loops, the show screens, the creature poses) |
+   | Server | 60 Hz, frame max 21.0 ms, none over 25 ms; heartbeat 0.28 ms avg, physics 0.61 ms; **our scripts 0.017 ms a frame, Roblox's and Studio's 0.096 ms** (busiest: the staff tick, guest routes) |
+
+   Both agree with checks 2, 4 and 5. The first whole run also had 3 frames
+   over 25 ms (2 over 50 ms, render CPU up to 78 ms) on the client; they did
+   not come back in the next 67 seconds of client frames (five runs, with and
+   without the profiler), so their cause is unknown.
 
 ## Score
 
