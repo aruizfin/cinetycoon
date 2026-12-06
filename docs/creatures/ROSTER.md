@@ -28,7 +28,8 @@ checked: [ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
 4. **One cheap MVP change is worth a yes or no:** with one Legendary at 0.5%,
    62% of new players see no Legendary in their first 10 minutes. Making the
    first Legendary arrive early for new saves, plus a bad-luck cap, costs no
-   art and no save change ([section 7](#7-the-mvp-question)).
+   art and no save change ([section 7](#7-the-mvp-question)). Andres picked
+   it: D-039, built and merged in PR #36.
 
 ## 1. Rules every creature follows
 
@@ -269,9 +270,14 @@ moment, and most first sessions never see it.
 
 | Option | What it costs | What it does |
 | --- | --- | --- |
-| **Early Legendary for new players (recommended)** | A pure function in `Rarity` + 5 lines in BoxOffice + tests; no art, no save change | Saves under 60 tickets sold get one Legendary between ticket 30 and 60 if none came yet; and never more than 400 guests between Legendaries (the average gap is 200). Every new player meets the Pellicano by about their 6th minute |
+| **Early Legendary for new players (picked: D-039)** | A pure function in `Rarity` + 5 lines in BoxOffice + tests; no art, no save change | Saves under 100 tickets sold get one Legendary between ticket 30 and 60 if none came yet this session; and never more than 400 guests between Legendaries (the average gap is 200). Every new player meets the Pellicano by about their 6th minute |
 | Two Rare creatures now | 1 to 2 days: the species pick, per-species texts and actions, seat heights, tests, a Studio test | More variety, but breaks D-010's MVP scope and the scope rule |
 | No change until Release | nothing | Most first sessions never see a creature |
+
+**DECIDED (D-039, 2026-12-06):** Andres picked the early Legendary. It is
+built and merged (PR #36): the Studio test met the Pellicano at the 53rd
+ticket of a brand-new save, 5½ minutes in
+([log](../testing/PR-036-early-legendary.md)).
 
 DECISION (PROPOSED, D-038): Replace the Vision's starter roster (all five clash
 with existing brainrots) with wave 1: Occhio Occhio Tarsio, Ronf Ronf Bradipo,

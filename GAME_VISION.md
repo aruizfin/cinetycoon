@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.20 DRAFT, 2026-12-06.** This file is the design source of truth.
+**Version 0.21 DRAFT, 2026-12-06.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -191,6 +191,12 @@ Rules that keep it healthy:
 - **The server rolls rarity**, never the client. Odds can be raised by in-game
   upgrades (for example a "Red Carpet" lobby upgrade), never by Robux at launch.
   Selling luck edges toward pay-to-win (see section 8).
+- **Early first Legendary [MVP] (DECIDED, D-039):** a new save meets its first
+  Legendary between its 30th and 60th ticket (about minutes 3 to 6 in the
+  starter cinema), and nobody sees more than 400 guests in a row without one
+  (the average gap is 200). Without it, 62% of new players would see no
+  Legendary in their first 10 minutes. A server rule per session
+  (`Config.LegendaryLuck`), so the save format does not change.
 - Rare guests are more demanding (shorter patience, want a better seat or
   snack), so serving them well is a skill, not just luck.
 - [Release] (PROPOSED, D-013): a "Creature Guestbook" collection of every

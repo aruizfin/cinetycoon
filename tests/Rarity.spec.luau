@@ -76,6 +76,91 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("rollWithLuck", function()
+		local RULES: Rarity.LuckRules =
+			{ tier = "Legendary", newSaveTickets = 100, firstFrom = 30, firstBy = 60, cap = 400 }
+		local MVP: { Rarity.Tier } = {
+			{ id = "Common", weight = 995, payMultiplier = 1, announce = false },
+			{ id = "Legendary", weight = 5, payMultiplier = 15, announce = true },
+		}
+
+		it("rolls normally for an old save with no bad luck", function()
+			local streak = Rarity.newStreak()
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 5000)).toBe("Common")
+			expect(Rarity.rollWithLuck(MVP, fixed(0.99999), RULES, streak, 5000)).toBe("Legendary")
+		end)
+		it("counts guests since the last one and resets on one", function()
+			local streak = Rarity.newStreak()
+			for _ = 1, 3 do
+				Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 5000)
+			end
+			expect(streak.since).toBe(3)
+			Rarity.rollWithLuck(MVP, fixed(0.99999), RULES, streak, 5000)
+			expect(streak.since).toBe(0)
+			expect(streak.seen).toBe(1)
+		end)
+		it("forces one after `cap` guests without one", function()
+			local streak = Rarity.newStreak()
+			streak.since = 399
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 5000)).toBe("Common")
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 5000)).toBe("Legendary")
+			expect(streak.since).toBe(0)
+		end)
+		it("gives a new save its first one at a ticket count between firstFrom and firstBy", function()
+			local streak = Rarity.newStreak()
+			-- rng 0: the first one is due at ticket 30 exactly.
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 29)).toBe("Common")
+			expect(streak.firstAt).toBe(30)
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 30)).toBe("Legendary")
+			-- Only one: after it, rolls are normal again.
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 31)).toBe("Common")
+			for _, value in { 0.5, 0.99999 } do
+				local other = Rarity.newStreak()
+				Rarity.rollWithLuck(MVP, fixed(value), RULES, other, 0)
+				local due = other.firstAt :: number
+				expect(due >= 30 and due <= 60).toBeTruthy()
+			end
+		end)
+		it("does not force a first one when one already came this session", function()
+			local streak = Rarity.newStreak()
+			expect(Rarity.rollWithLuck(MVP, fixed(0.99999), RULES, streak, 10)).toBe("Legendary")
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 45)).toBe("Common")
+		end)
+		it("leaves saves past newSaveTickets alone", function()
+			local streak = Rarity.newStreak()
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 100)).toBe("Common")
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, math.huge)).toBe("Common")
+		end)
+		it("never forces a tier that is switched off", function()
+			local off: { Rarity.Tier } = {
+				{ id = "Common", weight = 1000, payMultiplier = 1, announce = false },
+				{ id = "Legendary", weight = 0, payMultiplier = 15, announce = true },
+			}
+			local streak = Rarity.newStreak()
+			streak.since = 10000
+			expect(Rarity.rollWithLuck(off, fixed(0), RULES, streak, 40)).toBe("Common")
+		end)
+		it("keeps every gap within the cap and the share near the weight over many rolls", function()
+			local streak = Rarity.newStreak()
+			local rng = seeded(11)
+			local rolls, count, gap, longest = 200000, 0, 0, 0
+			for _ = 1, rolls do
+				if Rarity.rollWithLuck(MVP, rng, RULES, streak, 5000) == "Legendary" then
+					count += 1
+					gap = 0
+				else
+					gap += 1
+					longest = math.max(longest, gap)
+				end
+			end
+			expect(longest <= RULES.cap).toBeTruthy() -- at most `cap` other guests in a row
+			-- The cap only trims the longest gaps: the share stays near 0.5%
+			-- (this generator gives about 0.4% without the cap, 0.47% with it).
+			local share = count / rolls
+			expect(share > 0.003 and share < 0.0065).toBeTruthy()
+		end)
+	end)
+
 	describe("multiplier", function()
 		it("returns the tier's multiplier", function()
 			expect(Rarity.multiplier(TIERS, "Legendary")).toBe(15)
