@@ -330,6 +330,11 @@ return function(t: TestKit.Kit)
 			expect(FilmReel.aim(projector, { above }, 140, 0.5)).toBeNil()
 			local onGround = { id = 1, x = 0, z = -40, dx = 0, dz = 1 }
 			expect(FilmReel.aim(onGround, { same, above }, 140, 0.5)).toBeNil()
+			local basement = { id = 9, x = 0, z = -10, dx = 0, dz = -1, level = -1 }
+			expect(FilmReel.aim(onGround, { basement }, 140, 0.5)).toBeNil()
+			expect(
+				FilmReel.aim({ id = 1, x = 0, z = -40, dx = 0, dz = 1, level = -1 }, { basement }, 140, 0.5)
+			).toBe(9)
 		end)
 
 		it("in the starter cinema, the projector lights the screen (D-033)", function()

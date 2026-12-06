@@ -170,6 +170,20 @@ return function(t: TestKit.Kit)
 			expect(Showtimes.assignScreens(balcony, { below, ahead }).b).toBe(3)
 		end)
 
+		it("never shows a ground seat the basement's screen: the ground covers it", function()
+			local screens: { Showtimes.ScreenSpot } = {
+				{ id = 1, x = 0, z = 40, dx = 0, dz = -1, room = 24, level = -1 }, -- in front of both rows, down there
+				{ id = 2, x = 0, z = -10, dx = 0, dz = 1, room = 24 }, -- the ground's, behind the ground row but nearer
+			}
+			local seats: { Showtimes.SeatSpot } = {
+				{ id = "ground", x = 0, z = 0, dx = 0, dz = 1 },
+				{ id = "down", x = 0, z = 20, dx = 0, dz = 1, level = -1 },
+			}
+			-- The ground seat sees neither screen, so it gets the nearest with
+			-- room, as on one floor; not the basement's, as a balcony would.
+			expect(Showtimes.assignScreens(seats, screens)).toEqual({ ground = 2, down = 1 })
+		end)
+
 		it("still gives a seat that sees no screen the nearest one with room", function()
 			local screens: { Showtimes.ScreenSpot } = {
 				{ id = 1, x = 0, z = 30, dx = 0, dz = -1, room = 24, level = 1 },

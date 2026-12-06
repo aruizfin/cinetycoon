@@ -181,8 +181,9 @@ end
 -- its lens (within `minCos`, the cosine of the widest angle off its aim)
 -- with its picture facing the projector, no farther than `maxThrow`, on the
 -- projector's own floor, else on a floor below it (a booth over a balcony);
--- never on a floor above, which the floor in between hides (D-037). Ties
--- go to the lower id. Nil: none.
+-- never on a floor above, which the floor in between hides, nor down in the
+-- basement from over it, where the ground hides it (D-037). Ties go to the
+-- lower id. Nil: none.
 function FilmReel.aim(projector: Spot, screens: { Spot }, maxThrow: number, minCos: number): number?
 	local best: number? = nil
 	local bestBelow = true -- whether the best so far is on a floor below
@@ -192,7 +193,8 @@ function FilmReel.aim(projector: Spot, screens: { Spot }, maxThrow: number, minC
 		local screenLevel = screen.level or 0
 		local ox, oz = screen.x - projector.x, screen.z - projector.z
 		local distance = math.sqrt(ox * ox + oz * oz)
-		if screenLevel <= level and distance > 0 and distance <= maxThrow then
+		local seen = screenLevel == level or (screenLevel < level and screenLevel >= 0)
+		if seen and distance > 0 and distance <= maxThrow then
 			local below = screenLevel < level
 			local towards = (ox * projector.dx + oz * projector.dz) / distance
 			local facing = ox * screen.dx + oz * screen.dz < 0 -- the projector is on the picture side

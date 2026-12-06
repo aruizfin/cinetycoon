@@ -86,8 +86,10 @@ build stand out on the island.
   nearest in front of it on a floor below (a balcony looks down over its
   edge), else, as on one floor, the nearest screen with room. A floor hides
   the screens above it, so a screen on Floor 2 never takes the seats under
-  it. A projector lights a screen on its own floor first, else one on a
-  floor below (a booth over a balcony), never one above (`FilmReel.aim`).
+  it, and the ground covers the whole basement, so only a basement seat
+  sees a basement screen. A projector lights a screen on its own floor
+  first, else one on a floor below (a booth over a balcony), never one
+  above or down in the basement (`FilmReel.aim`).
 - **The world.** Level L stands `16 * L` studs above the plot's base. Each
   bought tile is one 2-stud slab part (split around a stairwell) in the
   plot's `Floors` folder, in the default collision group so guests and
