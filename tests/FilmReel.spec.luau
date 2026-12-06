@@ -320,6 +320,18 @@ return function(t: TestKit.Kit)
 			expect(FilmReel.aim(projector, { twinA, twinB }, 140, 0.5)).toBe(3)
 		end)
 
+		it("lights a screen on its own floor first, one below next, never one above (D-037)", function()
+			local projector = { id = 1, x = 0, z = -40, dx = 0, dz = 1, level = 1 }
+			local below = { id = 4, x = 0, z = -10, dx = 0, dz = -1 } -- the ground, nearer
+			local same = { id = 6, x = 0, z = 0, dx = 0, dz = -1, level = 1 }
+			local above = { id = 8, x = 0, z = -20, dx = 0, dz = -1, level = 2 }
+			expect(FilmReel.aim(projector, { below, same, above }, 140, 0.5)).toBe(6)
+			expect(FilmReel.aim(projector, { above, below }, 140, 0.5)).toBe(4)
+			expect(FilmReel.aim(projector, { above }, 140, 0.5)).toBeNil()
+			local onGround = { id = 1, x = 0, z = -40, dx = 0, dz = 1 }
+			expect(FilmReel.aim(onGround, { same, above }, 140, 0.5)).toBeNil()
+		end)
+
 		it("in the starter cinema, the projector lights the screen (D-033)", function()
 			-- Where each item faces, as ProjectorController and Shows read it: -Z
 			-- at rotation 0, turned like CFrame.Angles(0, rotation * pi / 2, 0).

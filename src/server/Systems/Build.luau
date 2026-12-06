@@ -110,12 +110,13 @@ end
 
 -- A seat in the world, by an id that stays the same when its item moves
 -- ("placedId:n", the n-th seat of the item): on the cushion, facing the
--- way a guest sits.
-export type SeatPlace = { id: string, cframe: CFrame }
+-- way a guest sits, on its floor (`level`, 0 = the ground).
+export type SeatPlace = { id: string, cframe: CFrame, level: number }
 
 -- A screen in the world, by its placed id: in the middle of its floor,
--- facing out of its picture, with the seats it shows a film to.
-export type ScreenPlace = { id: number, cframe: CFrame, audience: number }
+-- facing out of its picture, with the seats it shows a film to, on its
+-- floor (`level`, 0 = the ground).
+export type ScreenPlace = { id: number, cframe: CFrame, audience: number, level: number }
 
 type PlotState = {
 	owner: Player,
@@ -557,15 +558,17 @@ local function recompute(state: PlotState, layout: { Placement })
 			local cframe = onFloor(state, seat.x, up + settings.seatTop, seat.z) * turn(seat.rotation)
 			local id = `{placement.placedId}:{index}`
 			table.insert(seats, cframe)
-			table.insert(seatPlaces, { id = id, cframe = cframe })
+			table.insert(seatPlaces, { id = id, cframe = cframe, level = BuildGrid.levelOf(placement) })
 			seatById[id] = cframe
 		end
 		local audience = def.audience
 		if audience then
-			table.insert(
-				screens,
-				{ id = placement.placedId, cframe = itemCFrame(state, def, placement), audience = audience }
-			)
+			table.insert(screens, {
+				id = placement.placedId,
+				cframe = itemCFrame(state, def, placement),
+				audience = audience,
+				level = BuildGrid.levelOf(placement),
+			})
 		end
 	end
 	table.sort(screens, function(a: ScreenPlace, b: ScreenPlace): boolean

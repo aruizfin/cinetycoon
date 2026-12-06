@@ -56,7 +56,7 @@ its rarest guest on every screen.
 | Limit | Up to 4 a cinema (one per screen) |
 | Paint | The stand and the housing take paint (D-030); the lens and reels stay |
 | Starter cinema | One in the lobby, in line with the screen and facing it (cells 31, 10), clear of both lines and of the cells in front of the seats where a doorway goes when players wall the seats in (the guests' path tests check it). Saves from before it have none: buy one in the Screens tab |
-| What it aims at | The nearest screen in front of it (within 60 degrees of where it faces, with its picture towards the projector), up to 140 studs away. Turn it like a seat |
+| What it aims at | The nearest screen in front of it (within 60 degrees of where it faces, with its picture towards the projector), up to 140 studs away. Turn it like a seat. With floors (D-037): a screen on its own floor first, else one on a floor below (a booth over a balcony), never one above |
 
 **Looks only.** A screen plays its film with or without a projector; the
 projector adds the beam, the lit lens and the spinning reels. Making the

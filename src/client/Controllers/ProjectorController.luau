@@ -148,8 +148,15 @@ local function aimBeams(rig: Rig, picture: BasePart)
 	rig.beams[2].Width1 = picture.Size.Y
 end
 
+-- The floor a placed item stands on (Build sets "Level"; none = the ground).
+local function levelOf(item: Instance): number
+	local level = item:GetAttribute("Level")
+	return if type(level) == "number" then level else 0
+end
+
 -- The screen this projector lights, if any: the nearest one of its cinema
--- in front of its lens with its picture towards it (FilmReel.aim).
+-- in front of its lens with its picture towards it, on its floor or one
+-- below (FilmReel.aim).
 local function aimedPicture(rig: Rig, screens: { Instance }): (BasePart?, number?)
 	local spots: { FilmReel.Spot } = {}
 	local pictures: { BasePart } = {}
@@ -163,7 +170,17 @@ local function aimedPicture(rig: Rig, screens: { Instance }): (BasePart?, number
 		if picture and picture:IsA("BasePart") and type(epoch) == "number" then
 			local frame = picture.CFrame
 			local look = frame.LookVector
-			table.insert(spots, { id = #spots + 1, x = frame.X, z = frame.Z, dx = look.X, dz = look.Z })
+			table.insert(
+				spots,
+				{
+					id = #spots + 1,
+					x = frame.X,
+					z = frame.Z,
+					dx = look.X,
+					dz = look.Z,
+					level = levelOf(screen),
+				}
+			)
 			table.insert(pictures, picture)
 			table.insert(epochs, epoch)
 		end
@@ -174,7 +191,7 @@ local function aimedPicture(rig: Rig, screens: { Instance }): (BasePart?, number
 	local pivot = rig.model:GetPivot()
 	local look = pivot.LookVector
 	local id = FilmReel.aim(
-		{ id = 0, x = pivot.X, z = pivot.Z, dx = look.X, dz = look.Z },
+		{ id = 0, x = pivot.X, z = pivot.Z, dx = look.X, dz = look.Z, level = levelOf(rig.model) },
 		spots,
 		Config.PROJECTOR_THROW,
 		AIM_COS

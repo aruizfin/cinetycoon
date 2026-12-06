@@ -27,8 +27,9 @@ export type Key = { t: number, x: number, y: number, s: number?, r: number?, a: 
 
 -- A screen or a projector on the floor (studs): where it is and the way it
 -- faces, as a unit vector: a screen out of its picture, a projector out of
--- its lens.
-export type Spot = { id: number, x: number, z: number, dx: number, dz: number }
+-- its lens. `level` is the floor it stands on (D-037: -1 the basement, 0
+-- the ground, 1 to 3 the floors up; nil = the ground).
+export type Spot = { id: number, x: number, z: number, dx: number, dz: number, level: number? }
 
 -- Shares of a film for its fixed parts; the scenes share the rest equally.
 FilmReel.LEADER_SHARE = 0.06 -- 2.4 s of a 40 s film
@@ -178,25 +179,35 @@ end
 
 -- The screen a projector throws its light on: the nearest one in front of
 -- its lens (within `minCos`, the cosine of the widest angle off its aim)
--- with its picture facing the projector, no farther than `maxThrow`. Ties
+-- with its picture facing the projector, no farther than `maxThrow`, on the
+-- projector's own floor, else on a floor below it (a booth over a balcony);
+-- never on a floor above, which the floor in between hides (D-037). Ties
 -- go to the lower id. Nil: none.
 function FilmReel.aim(projector: Spot, screens: { Spot }, maxThrow: number, minCos: number): number?
 	local best: number? = nil
+	local bestBelow = true -- whether the best so far is on a floor below
 	local bestDistance = math.huge
+	local level = projector.level or 0
 	for _, screen in screens do
+		local screenLevel = screen.level or 0
 		local ox, oz = screen.x - projector.x, screen.z - projector.z
 		local distance = math.sqrt(ox * ox + oz * oz)
-		if distance > 0 and distance <= maxThrow then
+		if screenLevel <= level and distance > 0 and distance <= maxThrow then
+			local below = screenLevel < level
 			local towards = (ox * projector.dx + oz * projector.dz) / distance
 			local facing = ox * screen.dx + oz * screen.dz < 0 -- the projector is on the picture side
-			if
-				towards >= minCos
-				and facing
-				and (
-					distance < bestDistance or (distance == bestDistance and best ~= nil and screen.id < best)
+			local better = best == nil
+				or (bestBelow and not below)
+				or (
+					below == bestBelow
+					and (
+						distance < bestDistance
+						or (distance == bestDistance and best ~= nil and screen.id < best)
+					)
 				)
-			then
+			if towards >= minCos and facing and better then
 				best = screen.id
+				bestBelow = below
 				bestDistance = distance
 			end
 		end

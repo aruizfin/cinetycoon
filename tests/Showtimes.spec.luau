@@ -142,6 +142,40 @@ return function(t: TestKit.Kit)
 			end
 			expect(count).toBe(2)
 		end)
+
+		it("hides a screen on a floor above: the seat watches the one on its own floor (D-037)", function()
+			local screens: { Showtimes.ScreenSpot } = {
+				{ id = 1, x = 0, z = 60, dx = 0, dz = -1, room = 24 }, -- the ground's screen, far
+				{ id = 2, x = 0, z = 30, dx = 0, dz = -1, room = 24, level = 1 }, -- Floor 2's, right over the seats
+				{ id = 3, x = 0, z = 50, dx = 0, dz = -1, room = 24, level = -1 }, -- the basement's
+			}
+			local seats: { Showtimes.SeatSpot } = {
+				{ id = "ground", x = 0, z = 20, dx = 0, dz = 1 },
+				{ id = "up", x = 0, z = 20, dx = 0, dz = 1, level = 1 },
+				{ id = "down", x = 0, z = 20, dx = 0, dz = 1, level = -1 },
+			}
+			local assigned = Showtimes.assignScreens(seats, screens)
+			expect(assigned).toEqual({ ground = 1, up = 2, down = 3 })
+		end)
+
+		it("gives a balcony seat the screen below it, unless its own floor has one in front", function()
+			local below: Showtimes.ScreenSpot = { id = 1, x = 0, z = 20, dx = 0, dz = -1, room = 24 }
+			local behind: Showtimes.ScreenSpot =
+				{ id = 2, x = 0, z = 5, dx = 0, dz = 1, room = 24, level = 1 }
+			local balcony: { Showtimes.SeatSpot } = { { id = "b", x = 0, z = 10, dx = 0, dz = 1, level = 1 } }
+			-- Down over the edge beats a nearer screen on its floor that it has its back to.
+			expect(Showtimes.assignScreens(balcony, { below, behind }).b).toBe(1)
+			local ahead: Showtimes.ScreenSpot =
+				{ id = 3, x = 0, z = 50, dx = 0, dz = -1, room = 24, level = 1 }
+			expect(Showtimes.assignScreens(balcony, { below, ahead }).b).toBe(3)
+		end)
+
+		it("still gives a seat that sees no screen the nearest one with room", function()
+			local screens: { Showtimes.ScreenSpot } = {
+				{ id = 1, x = 0, z = 30, dx = 0, dz = -1, room = 24, level = 1 },
+			}
+			expect(Showtimes.assignScreens(row("s", 20, 1, 1), screens).s1).toBe(1)
+		end)
 	end)
 
 	describe("tickets (rule 4)", function()
