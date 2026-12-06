@@ -73,6 +73,7 @@ local PaintLook = require(Shared:WaitForChild("PaintLook"))
 local BuildCamera = require(script.Parent:WaitForChild("BuildCamera"))
 local BuildFx = require(script.Parent:WaitForChild("BuildFx"))
 local BuildLand = require(script.Parent:WaitForChild("BuildLand"))
+local BuildPreview = require(script.Parent:WaitForChild("BuildPreview"))
 local DragPreview = require(script.Parent:WaitForChild("DragPreview"))
 local ToastController = require(script.Parent:WaitForChild("ToastController"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
@@ -105,16 +106,19 @@ type View = {
 
 type Ghost = {
 	model: Model,
-	body: Part,
+	body: Part, -- invisible, the item's box: the label hangs on it
 	front: Part,
 	lane: Part,
 	label: TextLabel,
+	items: BuildPreview.Set, -- the real item, tinted (D-031 slice 2)
+	paintKey: string, -- what `paint` was worked out for
+	paint: BuildPaint.Paint, -- the paint it comes in
 }
 
 -- A drag from the ghost (D-031): a line of items or a floor area.
 type Drag = {
 	itemId: string,
-	kind: "line" | "area",
+	kind: "line" | "area" | "room",
 	start: Placement, -- the ghost when the drag began: always its first item
 	pressX: number, -- the cell the drag began on
 	pressZ: number,
@@ -132,6 +136,7 @@ type Drag = {
 }
 
 local PLOT_TAG = "Plot"
+local ROOM_CARD = "room" -- the Room card's id in the Walls tab (D-031 slice 2)
 local OWNER_ATTRIBUTE = "OwnerUserId"
 local REPLY_TIMEOUT_SECONDS = 3
 local AWAY_STUDS = 24 -- how far past your plot's edge build mode still opens (section 4.2)
@@ -145,8 +150,6 @@ local GRAB_PIXELS = 48 -- a finger this near the ghost's middle on screen grabs 
 local GRAB_STUDS = 0.5 -- ...as does one on the ghost's box, this much bigger all round
 local SHAKE_SECONDS = 0.3 -- the ghost shakes when the server says no
 local SHAKE_STUDS = 0.35
-local GHOST_TRANSPARENCY = 0.55
-local WAITING_TRANSPARENCY = 0.8 -- white and see-through while the server answers
 local WARNING_ID = "BuildUnreachable" -- the sticky toast's id (5.7)
 local FLASHES = 3 -- a tap on the warning flashes what guests can't reach this many times
 local FLASH_SECONDS = 0.25 -- on, then off, each this long
@@ -289,12 +292,13 @@ local refreshActions: () -> ()
 local refreshCatalog: () -> ()
 local buildItemButtons: () -> ()
 
--- Easier building (D-031) keeps its functions in these three tables, filled
--- in further down, instead of a local each: Luau allows 200 locals in one
+-- Easier building (D-031) keeps its functions in these tables, filled in
+-- further down, instead of a local each: Luau allows 200 locals in one
 -- function, this file's main chunk included, and it is close to that
 -- (tests/Compile.spec.luau compiles every file to catch it).
-local Drags = {} :: { -- a line or a floor area, dragged from the ghost
-	kindOf: (itemId: string?) -> ("line" | "area")?,
+local Drags = {} :: { -- a line, a floor area or a room, dragged from the ghost
+	room: boolean, -- the Room card is picked: a drag walls a rectangle (slice 2)
+	kindOf: (itemId: string?) -> ("line" | "area" | "room")?,
 	reach: (to: number, low: number, high: number, forward: boolean) -> (number, number),
 	entries: (current: View, d: Drag) -> { Placement },
 	boxes: (d: Drag) -> { DragPreview.Box },
@@ -318,6 +322,16 @@ local Undo = {} :: { -- UNDO and Ctrl+Z
 	text: (info: unknown) -> string,
 	run: () -> (),
 }
+local Copy = {} :: { -- COPY: more of a placed item, turned and painted like it (slice 2)
+	itemId: string?, -- what is being copied (nil: placing from the catalog)
+	paint: BuildPaint.Paint?, -- ...in the paint of the one copied
+	paintFor: (itemId: string) -> BuildPaint.Paint,
+	can: (itemId: string) -> boolean,
+	why: (itemId: string) -> (),
+	start: () -> (),
+	press: () -> (),
+}
+Drags.room = false
 
 -- READING THE PLOT -------------------------------------------------------------
 
@@ -502,7 +516,9 @@ local function explain(reason: string?, itemId: string?): string
 	local def = if itemId then BuildCatalog.byId[itemId] else nil
 	local current = getView()
 	if reason == "LimitReached" and current and #current.layout >= settings.maxItems then
-		return `Your cinema holds at most {settings.maxItems} things.`
+		local full = `Your cinema holds at most {settings.maxItems} things.`
+		-- A wall piece can still take a wall's place (D-031): say how.
+		return if itemId and tools.swap[itemId] then `{full} Aim at a wall to swap this in.` else full
 	end
 	if def and current then
 		local count = BuildGrid.count(current.layout, def.id)
@@ -562,7 +578,39 @@ local function stopAsking()
 	end
 end
 
--- GHOST (the preview box) -------------------------------------------------------
+-- The layout as BuildPaint reads it, made once for a whole tab of cards.
+local function paintedItems(): { BuildPaint.PaintedItem }
+	local items: { BuildPaint.PaintedItem } = {}
+	local current = getView()
+	if current then
+		for _, placed in current.layout do
+			table.insert(items, placed)
+		end
+	end
+	return items
+end
+
+-- The paint a new `itemId` comes in (section 4, step 6): what you last
+-- painted its kind with, else the newest one's, else its own look.
+local function paintForNew(itemId: string, items: { BuildPaint.PaintedItem }): BuildPaint.Paint
+	local def = BuildCatalog.byId[itemId]
+	if def == nil or not def.paintable then
+		return { color = nil, finish = nil }
+	end
+	return BuildPaint.forNew(itemId, rememberedPaint, items)
+end
+
+-- The paint a new `itemId` comes in now: the copied one's while copying it
+-- (COPY, slice 2), else as above.
+function Copy.paintFor(itemId: string): BuildPaint.Paint
+	local copied = Copy.paint
+	if copied and Copy.itemId == itemId then
+		return copied
+	end
+	return paintForNew(itemId, paintedItems())
+end
+
+-- GHOST (the real item, tinted: D-031 slice 2) -----------------------------------
 
 local function ghostPart(parent: Instance, name: string, color: Color3, transparency: number): Part
 	local part = Instance.new("Part")
@@ -599,7 +647,7 @@ end
 local function makeGhost(): Ghost
 	local model = Instance.new("Model")
 	model.Name = "BuildGhost"
-	local body = ghostPart(model, "Body", COLORS.ok, GHOST_TRANSPARENCY)
+	local body = ghostPart(model, "Body", COLORS.ok, 1) -- the real item shows instead
 	local front = ghostPart(model, "Front", COLORS.front, 0.2) -- shows which way it faces
 	local lane = ghostPart(model, "Lane", COLORS.lane, 0.7) -- a counter's line space
 	local billboard = Instance.new("BillboardGui")
@@ -615,11 +663,27 @@ local function makeGhost(): Ghost
 	label.Parent = billboard
 	billboard.Parent = body
 	model.Parent = Workspace -- made on the client, so only this player sees it
-	return { model = model, body = body, front = front, lane = lane, label = label }
+	local items = BuildPreview.new("BuildGhostItem", {
+		ok = COLORS.ok,
+		bad = COLORS.bad,
+		swap = COLORS.swap,
+		wait = COLORS.front,
+	})
+	return {
+		model = model,
+		body = body,
+		front = front,
+		lane = lane,
+		label = label,
+		items = items,
+		paintKey = "",
+		paint = { color = nil, finish = nil },
+	}
 end
 
 local function hideGhost()
 	if ghost then
+		ghost.items.destroy()
 		ghost.model:Destroy()
 		ghost = nil
 	end
@@ -731,12 +795,24 @@ local function drawGhost()
 	local height = math.max(def.height, 0.4)
 	g.body.Size = Vector3.new(width, height, depth)
 	g.body.CFrame = floor * CFrame.new(0, height / 2, 0)
-	g.body.Color = if waiting
-		then COLORS.front
-		elseif not ok then COLORS.bad
-		elseif swapping then COLORS.swap
-		else COLORS.ok
-	g.body.Transparency = if waiting then WAITING_TRANSPARENCY else GHOST_TRANSPARENCY
+	-- The item itself, in the paint it will come in (the one it has when
+	-- moving it, the wall's when swapping into it), tinted like the label.
+	local keeps = movingId or (if swapping then swapping.placedId else nil)
+	local paintKey = `{def.id}|{keeps or 0}|{current.madeAt}|{Copy.itemId or ""}`
+	if paintKey ~= g.paintKey then
+		g.paintKey = paintKey
+		local model = if keeps then modelOf(keeps) else nil
+		g.paint = if model then paintOf(model) else Copy.paintFor(def.id)
+	end
+	g.items.show({
+		{
+			itemId = def.id,
+			color = g.paint.color,
+			finish = g.paint.finish,
+			cframe = floor,
+			tint = if waiting then "wait" elseif not ok then "bad" elseif swapping then "swap" else "ok",
+		},
+	})
 	g.front.Size = Vector3.new(width, 0.3, 0.6)
 	g.front.CFrame = floor * CFrame.new(0, 0.15, -depth / 2 - 0.3)
 	local lane = BuildGrid.laneRect(def, placement)
@@ -1186,8 +1262,10 @@ local function claimTouch(input: InputObject): boolean
 	if x == nil or z == nil then
 		return false
 	end
-	-- LINE (or AREA) on: the finger draws from the ghost instead (D-031).
-	if mode == "Place" and lineMode and Drags.kindOf(pickedId) ~= nil then
+	-- LINE (or AREA) on, or the Room card: the finger draws from the ghost
+	-- instead (D-031).
+	local drawKind = if mode == "Place" then Drags.kindOf(pickedId) else nil
+	if drawKind == "room" or (lineMode and drawKind ~= nil) then
 		Drags.clear()
 		if Drags.begin(input) then
 			local fingerDrag = drag
@@ -1437,34 +1515,16 @@ local function paintApplied(): number
 	return #ids
 end
 
--- The layout as BuildPaint reads it, made once for a whole tab of cards.
-local function paintedItems(): { BuildPaint.PaintedItem }
-	local items: { BuildPaint.PaintedItem } = {}
-	local current = getView()
-	if current then
-		for _, placed in current.layout do
-			table.insert(items, placed)
-		end
-	end
-	return items
-end
-
--- The paint a new `itemId` comes in (section 4, step 6): what you last
--- painted its kind with, else the newest one's, else its own look.
-local function paintForNew(itemId: string, items: { BuildPaint.PaintedItem }): BuildPaint.Paint
-	local def = BuildCatalog.byId[itemId]
-	if def == nil or not def.paintable then
-		return { color = nil, finish = nil }
-	end
-	return BuildPaint.forNew(itemId, rememberedPaint, items)
-end
-
 -- DRAGS: A LINE OR A FLOOR AREA AT ONCE (D-031) ---------------------------------
 
--- How a drag lays `itemId`: "line", "area" (floors), or nil (one at a time).
-function Drags.kindOf(itemId: string?): ("line" | "area")?
+-- How a drag lays `itemId`: "line", "area" (floors), "room" (the Room
+-- card's walls), or nil (one at a time).
+function Drags.kindOf(itemId: string?): ("line" | "area" | "room")?
 	if itemId == nil then
 		return nil
+	end
+	if Drags.room and itemId == tools.room then
+		return "room"
 	end
 	return BuildGrid.dragKind(tools, itemId)
 end
@@ -1484,6 +1544,21 @@ function Drags.entries(current: View, d: Drag): { Placement }
 	local def = BuildCatalog.byId[d.itemId]
 	if def == nil then
 		return {}
+	end
+	if d.kind == "room" then
+		-- Walls all round, from the cell where the drag began to the pointer.
+		return BuildGrid.roomOf(
+			params,
+			catalog,
+			tools,
+			current.grid,
+			d.itemId,
+			d.start.rotation,
+			d.pressX,
+			d.pressZ,
+			d.toX,
+			d.toZ
+		)
 	end
 	local rect = BuildGrid.footprint(def, d.start)
 	local towardX = d.toX >= d.pressX
@@ -1531,26 +1606,29 @@ function Drags.entries(current: View, d: Drag): { Placement }
 	return BuildGrid.lineOf(params, catalog, tools, current.grid, d.itemId, turn, x, fromZ, x, toZ)
 end
 
--- One box per item the drag lays: green where it can go, red where not.
+-- Each item the drag lays, as the real item in the paint the drag builds
+-- it in (slice 2): green where it can go, red where not.
 function Drags.boxes(d: Drag): { DragPreview.Box }
 	local boxes: { DragPreview.Box } = {}
 	local basePart = base
 	if basePart == nil then
 		return boxes
 	end
+	local paint = Copy.paintFor(d.itemId)
 	for index, entry in d.entries do
 		local def = BuildCatalog.byId[entry.itemId]
 		if def then
 			local cx, cz = BuildGrid.centreStuds(params, def, entry)
-			table.insert(boxes, {
+			local box: DragPreview.Box = {
+				itemId = entry.itemId,
+				color = paint.color,
+				finish = paint.finish,
 				cframe = basePart.CFrame
 					* CFrame.new(cx, basePart.Size.Y / 2, cz)
 					* CFrame.Angles(0, entry.rotation * math.pi / 2, 0),
-				width = def.width * params.cellSize,
-				depth = def.depth * params.cellSize,
-				height = def.height,
-				color = if d.fit.reasons[index] then COLORS.bad else COLORS.ok,
-			})
+				tint = if d.fit.reasons[index] then "bad" else "ok",
+			}
+			table.insert(boxes, box)
 		end
 	end
 	return boxes
@@ -1574,7 +1652,9 @@ function Drags.label(d: Drag): (string, Color3)
 		return explain(Drags.reason(d), d.itemId), COLORS.bad
 	end
 	local def = BuildCatalog.byId[d.itemId]
-	local text = `{if def then def.name else "Item"} x{count}: {money(d.fit.total)}`
+	local text = if d.kind == "room"
+		then `Room, {count} walls: {money(d.fit.total)}`
+		else `{if def then def.name else "Item"} x{count}: {money(d.fit.total)}`
 	local left = #d.entries - count
 	if left > 0 then
 		text ..= `, {left} can't go`
@@ -1626,7 +1706,7 @@ end
 function Drags.begin(input: InputObject?): boolean
 	local current = getView()
 	local itemId = pickedId
-	local kind: ("line" | "area")? = Drags.kindOf(itemId)
+	local kind: ("line" | "area" | "room")? = Drags.kindOf(itemId)
 	if mode ~= "Place" or current == nil or itemId == nil or kind == nil or not hasAim or pending ~= nil then
 		return false
 	end
@@ -1704,8 +1784,9 @@ function Drags.send()
 	for _, entry in d.fit.ok do
 		table.insert(entries, { itemId = entry.itemId, x = entry.x, z = entry.z, rotation = entry.rotation })
 	end
-	-- They come in the paint you last used on the picked kind (D-030).
-	local paint = paintForNew(d.itemId, paintedItems())
+	-- They come in the paint you last used on the picked kind (D-030), or
+	-- the copied one's (COPY).
+	local paint = Copy.paintFor(d.itemId)
 	d.waiting = true
 	send("many", d.itemId, nil, "RequestPlaceMany", entries, paint.color, paint.finish)
 	local waiting = pending
@@ -1789,15 +1870,25 @@ end
 -- What to do with the ghost, for this device.
 local function placeHint(): string
 	local kind = if mode == "Place" then Drags.kindOf(pickedId) else nil
+	-- Full: nothing new goes in, but a wall piece can still swap into a wall
+	-- (D-031). Said here too, so it stays after a swap (PR #31 Studio test).
+	local current = getView()
+	if mode == "Place" and current and #current.layout >= settings.maxItems then
+		return explain("LimitReached", pickedId)
+	end
 	if touchOnly() then
-		if kind and lineMode then
+		if kind == "room" then
+			return "Tap a corner, drag from the ghost to the far corner, then press PLACE."
+		elseif kind and lineMode then
 			return if kind == "area"
 				then "Drag from the ghost to cover an area, then press PLACE."
 				else "Drag from the ghost to draw a line, then press PLACE."
 		end
 		return "Drag it, or tap where it goes, then press PLACE."
 	end
-	if kind == "area" then
+	if kind == "room" then
+		return "Click and drag from one corner to the other: walls go all round."
+	elseif kind == "area" then
 		return "Click to place, or click and drag to cover an area. R turns it."
 	elseif kind == "line" then
 		return "Click to place, or click and drag for a whole line. R turns it."
@@ -1814,6 +1905,8 @@ end
 
 local function pick(itemId: string)
 	Drags.clear()
+	Drags.room = false -- the Room card sets it again after picking its wall
+	Copy.itemId, Copy.paint = nil, nil -- COPY sets them again after picking
 	pickedId = itemId
 	rotation = lastRotation[itemId] or defaultRotation(itemId)
 	hasAim = false
@@ -1911,9 +2004,9 @@ local function confirm()
 			placement.rotation
 		)
 	else
-		-- It comes in the paint you last used on its kind (D-030); the
-		-- server drops ids it doesn't know.
-		local paint = paintForNew(placement.itemId, paintedItems())
+		-- It comes in the paint you last used on its kind (D-030), or the
+		-- copied one's (COPY); the server drops ids it doesn't know.
+		local paint = Copy.paintFor(placement.itemId)
 		send(
 			"place",
 			placement.itemId,
@@ -2112,8 +2205,9 @@ refreshActions = function()
 			{ id = "cancel", text = "CANCEL", style = "plain", enabled = true, onPress = whenFree(back) }
 		local actions: { ActionBar.Action } = { cancel }
 		-- Phones: LINE (or AREA) makes a finger on the ghost draw (D-031).
+		-- The Room card always draws: it has nothing else to do.
 		local kind = if mode == "Place" then Drags.kindOf(pickedId) else nil
-		if kind and touchOnly() then
+		if kind and kind ~= "room" and touchOnly() then
 			local lineToggle: ActionBar.Action = {
 				id = "line",
 				text = `{if kind == "area" then "AREA" else "LINE"} {if lineMode then "ON" else "OFF"}`,
@@ -2175,9 +2269,20 @@ refreshActions = function()
 			return
 		end
 		local sellText = if canSell then `SELL +{money(refund)}` else "SELL"
+		local copyId = if def then def.id else ""
 		bar.set({
-			-- BACK, not DONE: DONE (top right) leaves build mode.
-			{ id = "back", text = "BACK", style = "plain", enabled = true, onPress = whenFree(back) },
+			-- COPY where BACK was (slice 2): a tap on empty floor, or a right
+			-- click, goes back; DONE (top right) leaves build mode.
+			{
+				id = "copy",
+				text = `COPY{keyHint("C")}`,
+				style = "plain",
+				enabled = def ~= nil and Copy.can(copyId),
+				onPress = whenFree(Copy.start),
+				onBlocked = function()
+					Copy.why(copyId)
+				end,
+			},
 			{
 				id = "sell",
 				text = sellText,
@@ -2250,21 +2355,30 @@ end
 -- CATALOG (docs/05-UI.md 5.3, 5.4) ------------------------------------------------
 
 -- What the card for `def` says now (Logic/CatalogCards), from the same rules
--- the server checks.
-local function cardFor(def: ItemDef): CatalogCards.Card
+-- the server checks. At the cinema's cap a wall piece can still be swapped
+-- into a wall (the server allows it: a swap keeps the count), unless the
+-- card is the Room card's (`noSwap`), which only builds new walls.
+local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 	local current = getView()
 	local layout: { Placement } = if current then current.layout else {}
 	local ownedTiles = if current then current.ownedTiles else 0
 	local count = BuildGrid.count(layout, def.id)
 	local _, reason = BuildGrid.canAdd(catalog, layout, def.id, ownedTiles, settings.maxItems)
 	local landNeeded = def.landNeeded
+	local price = BuildGrid.priceFor(def, count)
+	local max = def.maxCount
 	return CatalogCards.card({
 		count = count,
-		maxCount = def.maxCount,
+		maxCount = max,
 		addReason = reason,
 		landNeeded = if landNeeded then landNeeded[count + 1] else nil,
-		price = BuildGrid.priceFor(def, count),
+		price = price,
 		cash = cash(),
+		swapOnly = noSwap ~= true
+			and #layout >= settings.maxItems
+			and tools.swap[def.id] == true
+			and (max == nil or count < max)
+			and price ~= nil,
 	})
 end
 
@@ -2294,17 +2408,35 @@ refreshCatalog = function()
 		return -- the palette, no cards
 	end
 	local items = paintedItems()
+	local roomWall = BuildCatalog.byId[tools.room]
+	if roomWall and roomWall.category == currentTab then
+		-- The Room card (slice 2): its walls' card, but no price, since
+		-- that depends on the room's size (the drag's label says it).
+		local card = cardFor(roomWall, true)
+		drawer.update(ROOM_CARD, {
+			kind = card.kind,
+			price = nil,
+			badge = card.badge,
+			short = card.short,
+		}, mode == "Place" and Drags.room)
+		drawer.setDot(ROOM_CARD, PaintLook.color(paintForNew(roomWall.id, items).color))
+	end
 	for _, def in BuildCatalog.items do
 		if def.category == currentTab then
-			drawer.update(def.id, cardFor(def), pickedId == def.id)
+			drawer.update(def.id, cardFor(def), pickedId == def.id and not Drags.room)
 			drawer.setDot(def.id, PaintLook.color(paintForNew(def.id, items).color))
 		end
 	end
 end
 
--- The cards of the open tab, in catalog order.
+-- The cards of the open tab, in catalog order. The Walls tab starts with
+-- the Room card (slice 2).
 buildItemButtons = function()
 	local items: { CatalogDrawer.Item } = {}
+	local roomWall = BuildCatalog.byId[tools.room]
+	if roomWall and roomWall.category == currentTab then
+		table.insert(items, { id = ROOM_CARD, name = "Room", icon = "" }) -- its picture: IconAtlas "room"
+	end
 	for _, def in BuildCatalog.items do
 		if def.category == currentTab then
 			table.insert(items, { id = def.id, name = def.name, icon = def.icon })
@@ -2314,15 +2446,25 @@ buildItemButtons = function()
 	refreshCatalog()
 end
 
--- A tap on a card (5.4): start placing it, or say why not.
-local function onCard(itemId: string)
+-- A tap on a card (5.4): start placing it, or say why not. The Room card
+-- picks its wall with the room tool on.
+local function onCard(cardId: string)
+	local room = cardId == ROOM_CARD
+	local itemId = if room then tools.room else cardId
 	local def = BuildCatalog.byId[itemId]
 	if def == nil or pending ~= nil then
 		return -- taps wait while the server answers (5.5)
 	end
-	local card = cardFor(def)
+	local card = cardFor(def, room)
 	if card.kind == "buy" then
 		pick(itemId)
+		if room then
+			Drags.room = true
+			status(placeHint(), nil, true)
+			refreshActions()
+		elseif card.swapOnly then
+			status(explain("LimitReached", itemId), nil, true) -- full: only a swap works
+		end
 		refreshCatalog()
 	elseif card.kind == "expensive" then
 		ToastController.show(`{def.name}: you need {Format.price(card.short or 0)} more.`, "error")
@@ -2334,6 +2476,48 @@ local function onCard(itemId: string)
 	else
 		ToastController.show(limitText(def), "info")
 	end
+end
+
+-- COPY (slice 2, RT3's Pick): place more of the selected item, turned the
+-- same way and in the same paint, as from its card. C does it too.
+function Copy.can(itemId: string): boolean
+	local def = BuildCatalog.byId[itemId]
+	return def ~= nil and cardFor(def).kind == "buy"
+end
+
+-- Why COPY can't now: the same note as a tap on its card.
+function Copy.why(itemId: string)
+	if BuildCatalog.byId[itemId] and not Copy.can(itemId) then
+		onCard(itemId)
+	end
+end
+
+function Copy.start()
+	local current = getView()
+	local placed = if current and selectedId then placementOf(current, selectedId) else nil
+	local def = if placed then BuildCatalog.byId[placed.itemId] else nil
+	if placed == nil or def == nil or pending ~= nil then
+		return
+	end
+	if not Copy.can(def.id) then
+		Copy.why(def.id)
+		return
+	end
+	local model = modelOf(placed.placedId)
+	pick(def.id)
+	Copy.itemId = def.id
+	Copy.paint = if model then paintOf(model) else nil
+	rotation = placed.rotation
+	status(`Copy of the {string.lower(def.name)}. {placeHint()}`, nil, true)
+	refreshCatalog()
+end
+
+-- C, or COPY while it can't: copy, or say why not.
+function Copy.press()
+	if mode ~= "Selected" or pending ~= nil then
+		return
+	end
+	Copy.start()
 end
 
 -- The Paint tab (D-030): the palette shows where the cards were. Something
@@ -2861,6 +3045,7 @@ function BuildController.init() end
 
 function BuildController.start()
 	remotes = ReplicatedStorage:WaitForChild("Remotes") :: Folder
+	DragPreview.setColors({ ok = COLORS.ok, bad = COLORS.bad, swap = COLORS.swap, wait = COLORS.front })
 	buildGui()
 	started = true
 	local result = remotes:WaitForChild("BuildResult") :: RemoteEvent
@@ -2898,6 +3083,8 @@ function BuildController.start()
 			if pending == nil then
 				rotate()
 			end
+		elseif input.KeyCode == Enum.KeyCode.C then
+			Copy.press() -- COPY a selected item (slice 2)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			local ray = mouseRay()
 			if ray == nil then
