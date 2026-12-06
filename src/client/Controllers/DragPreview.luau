@@ -1,7 +1,7 @@
 --!strict
 -- DragPreview: what a drag in build mode is about to build (D-031,
--- docs/10-EASIER-BUILDING.md): every item it lays, as the real item seen
--- through (BuildPreview), green where it can go and red where it can't, and
+-- docs/10-EASIER-BUILDING.md): every item it lays, as the real item tinted
+-- (BuildPreview), green where it can go and red where it can't, and
 -- one label over the last with the count and the total price. On your
 -- screen only, like the ghost; BuildController says what to show and the
 -- server decides what is built.

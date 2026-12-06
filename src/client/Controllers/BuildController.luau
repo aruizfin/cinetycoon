@@ -110,7 +110,7 @@ type Ghost = {
 	front: Part,
 	lane: Part,
 	label: TextLabel,
-	items: BuildPreview.Set, -- the real item, seen through (D-031 slice 2)
+	items: BuildPreview.Set, -- the real item, tinted (D-031 slice 2)
 	paintKey: string, -- what `paint` was worked out for
 	paint: BuildPaint.Paint, -- the paint it comes in
 }
@@ -610,7 +610,7 @@ function Copy.paintFor(itemId: string): BuildPaint.Paint
 	return paintForNew(itemId, paintedItems())
 end
 
--- GHOST (the real item, seen through: D-031 slice 2) ------------------------------
+-- GHOST (the real item, tinted: D-031 slice 2) -----------------------------------
 
 local function ghostPart(parent: Instance, name: string, color: Color3, transparency: number): Part
 	local part = Instance.new("Part")
@@ -1870,6 +1870,12 @@ end
 -- What to do with the ghost, for this device.
 local function placeHint(): string
 	local kind = if mode == "Place" then Drags.kindOf(pickedId) else nil
+	-- Full: nothing new goes in, but a wall piece can still swap into a wall
+	-- (D-031). Said here too, so it stays after a swap (PR #31 Studio test).
+	local current = getView()
+	if mode == "Place" and current and #current.layout >= settings.maxItems then
+		return explain("LimitReached", pickedId)
+	end
 	if touchOnly() then
 		if kind == "room" then
 			return "Tap a corner, drag from the ghost to the far corner, then press PLACE."

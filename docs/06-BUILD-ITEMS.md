@@ -17,7 +17,7 @@ one. This page is how to replace those grey models with real art.
 If something is wrong with the model (for example a counter without a part
 named `Counter`), the Output says so and the grey model is used instead.
 
-Build mode's ghost is the same model, seen through and tinted green or red
+Build mode's ghost is the same model, tinted green or red
 (D-031 slice 2), so players see your art before they place it. The ghost
 leaves out lights, sounds, effects, prompts and scripts, and nothing
 collides with it.

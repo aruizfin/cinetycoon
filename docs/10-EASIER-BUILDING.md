@@ -45,7 +45,7 @@ the floors").
 | **Drag a floor area** | [MVP] slice 1 | With a floor picked, drag a rectangle: it fills with big 8 x 8 tiles where they fit and small tiles at the edges (the same price per square), skipping cells that are taken and land you don't own | A floor in one drag |
 | **Doors and windows into walls** | [MVP] slice 1 | With a Doorway, Window Wall, Glass Wall or Half Wall picked, aim at a Wall: it swaps in place, keeps the wall's paint, and you pay only the difference (the wall counts at its full price) | Rooms need doors; today a door costs you half a wall |
 | **Undo** | [MVP] slice 1 | An UNDO button and Ctrl+Z take back your last build actions, newest first: a place (or a whole line) gives a full refund, a move or turn goes back, a sale buys the item back at what you got for it, paint goes back | Mistakes stop costing money. Limits: the last 20 actions, each from the last 2 minutes, so nobody "rents" seats for free |
-| **The real item as the ghost** | [MVP] slice 2 | The ghost is the item itself, see-through, tinted green or red, in the paint it comes in | "More well done": you see what you get before you pay |
+| **The real item as the ghost** | [MVP] slice 2 | The ghost is the item itself, tinted green or red, in the paint it comes in | "More well done": you see what you get before you pay |
 | **Room tool** | [MVP] slice 2 | Drag a rectangle: walls on all four sides | Rooms in one drag (Sims and Bloxburg) |
 | **Copy** | [MVP] slice 2 | A selected item gets COPY: place more of it, turned the same way, in the same paint | RT3's Pick |
 | Select many, move or sell a group, save a room and paste it | [Release] | Box select; templates | Bigger cinemas need it; each is a slice |
@@ -115,8 +115,10 @@ D-017's "copy tool [Release]".
   for a real counter or projector), the collisions, the queries (taps and
   aim pass through it) and the lights. `Controllers/BuildPreview` keeps one
   model per item shown, built again only when its item or paint changes,
-  makes it see-through and tints it with one Highlight per tint (Roblox
-  draws at most 31 at once). The ghost and the drag preview both use it.
+  and tints it with one Highlight per tint (Roblox draws at most 31 at
+  once). The models stay solid: Roblox draws no Highlight on a part that is
+  even slightly see-through, so a see-through ghost showed no tint (PR #31
+  Studio test). The ghost and the drag preview both use it.
 - **Room.** `BuildGrid.roomOf` lays four wall lines (`lineOf` with
   `tools.room`, the Wall) round the rectangle, from the corner where the
   drag began: along X, the far side along Z without its corners, back

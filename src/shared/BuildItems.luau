@@ -14,7 +14,7 @@
 --
 -- Shared, so build mode's ghost can be the real item (D-031 slice 2): the
 -- server builds the placed models, and the client builds the same model as
--- a see-through preview (`preview`: no tags, so no controller mistakes a
+-- a tinted preview (`preview`: no tags, so no controller mistakes a
 -- ghost for a real counter or projector, and no light).
 
 local CollectionService = game:GetService("CollectionService")

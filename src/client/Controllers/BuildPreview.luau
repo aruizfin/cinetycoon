@@ -1,10 +1,14 @@
 --!strict
--- BuildPreview: build mode's see-through items (D-031 slice 2,
+-- BuildPreview: build mode's preview items (D-031 slice 2,
 -- docs/10-EASIER-BUILDING.md). The ghost you are about to place and every
 -- item a drag is about to lay are the real item (BuildItems, the same model
--- the server builds) in the paint it will come in, see-through and tinted:
--- green where it can go, red where it can't, gold for a swap, white while
--- the server answers. On your screen only: the server decides what is built.
+-- the server builds) in the paint it will come in, tinted: green where it
+-- can go, red where it can't, gold for a swap, white while the server
+-- answers. On your screen only: the server decides what is built.
+--
+-- The models stay solid. Roblox draws a Highlight only on parts that are
+-- not see-through at all, so a see-through ghost showed no tint (Studio
+-- test of PR #31). A strong fill with a solid outline says "preview" instead.
 --
 -- A set keeps its models and reuses them while the pointer moves: a model is
 -- only built again when its item or paint changes. Each tint is one
@@ -19,9 +23,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local BuildItems = require(Shared:WaitForChild("BuildItems"))
 
-local SEE_THROUGH = 0.5 -- how much of a solid part still shows (0 = gone, 1 = solid)
-local FILL = 0.7 -- the tint's fill transparency
-local OUTLINE = 0.15 -- the tint's outline transparency
+local FILL = 0.55 -- the tint's fill transparency: the item's own look shows under it
+local OUTLINE = 0 -- the tint's outline transparency: a solid edge
 
 export type Tint = "ok" | "bad" | "swap" | "wait"
 
@@ -55,16 +58,6 @@ export type Set = {
 local TINTS: { Tint } = { "ok", "bad", "swap", "wait" }
 
 local BuildPreview = {}
-
--- Makes a built model see-through. Parts already invisible stay invisible.
-local function seeThrough(model: Model)
-	for _, descendant in model:GetDescendants() do
-		if descendant:IsA("BasePart") or descendant:IsA("Decal") then
-			local seen = descendant :: any -- both have Transparency
-			seen.Transparency = 1 - (1 - seen.Transparency) * SEE_THROUGH
-		end
-	end
-end
 
 -- A new set of previews named `name`, tinted with `colors`.
 function BuildPreview.new(name: string, colors: { [Tint]: Color3 }): Set
@@ -113,7 +106,6 @@ function BuildPreview.new(name: string, colors: { [Tint]: Color3 }): Set
 					end
 					local model = BuildItems.create(def, item.color, item.finish, true)
 					model.Name = item.itemId
-					seeThrough(model)
 					slot = { key = key, model = model }
 					slots[index] = slot
 				end
