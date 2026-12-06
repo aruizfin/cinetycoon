@@ -35,6 +35,12 @@ BuildItems.COLLISION_GROUP = "Layout"
 -- default collision group, which guests and staff stand on too
 -- (docs/16-FLOORS.md). Art for the stairs marks its ramp the same way.
 BuildItems.WALKABLE = "Walkable"
+-- A part with this attribute is an unseen wall up a stair's side, from the
+-- floor to over a player's head at its top: the rail alone is low enough to
+-- step over (Studio test, PR #34). Players bump into it and guests pass
+-- through, like the rest of the item; a ghost drops it, as it drops the
+-- ramp.
+BuildItems.GUARD = "Guard"
 -- On a wall that reaches the ceiling (`toCeiling`): the height it was asked
 -- to reach, a floor being over it (nil: it stands in the open). Build draws
 -- it again when that changes (docs/16-FLOORS.md, slice F3).
@@ -45,6 +51,7 @@ local SEAT_TOP = BuildCatalog.settings.seatTop
 local DOOR_POST = 1 -- studs: a doorway post's width
 local ARM_TOP = 2 -- studs: armrests stop here, under a seated guest's hands
 local RAIL_HEIGHT = 3 -- studs: a stair's rail over the ramp's line
+local GUARD_OVER = 8 -- studs: a stair's guards reach this far over its top (over a jump)
 local NO_SEATS: { BuildCatalog.SeatPoint } = {}
 
 local COLORS = {
@@ -480,8 +487,9 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 			step.CanCollide = false
 		end
 		-- A board up each side, a little above the ramp, and a brass rail
-		-- over it on three posts (docs/16-FLOORS.md, slice F3). The rail
-		-- keeps players on the stairs; the posts bump no one.
+		-- over it on three posts (docs/16-FLOORS.md, slice F3); the posts
+		-- bump no one. An unseen guard in the rail's line keeps players on
+		-- the stairs (BuildItems.GUARD).
 		for _, side in { -1, 1 } do
 			local x = side * (width / 2 - 0.2)
 			local board = part(model, "Side", Vector3.new(0.4, 1.6, along), Vector3.zero, COLORS.frame)
@@ -501,6 +509,17 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 				post.Material = Enum.Material.Metal
 				post.CanCollide = false
 			end
+			local guardHeight = rise + GUARD_OVER
+			local guard = part(
+				model,
+				"Guard",
+				Vector3.new(0.2, guardHeight, length),
+				Vector3.new(x, guardHeight / 2, 0),
+				COLORS.frame
+			)
+			guard.Transparency = 1
+			guard.CastShadow = false
+			guard:SetAttribute(BuildItems.GUARD, true)
 		end
 	end,
 	rope_barrier = function(model, def)
@@ -711,8 +730,9 @@ function BuildItems.create(
 			descendant.Anchored = true
 			descendant.CanTouch = false
 			local walkable = descendant:GetAttribute(BuildItems.WALKABLE) == true
-			if preview and walkable then
-				descendant:Destroy() -- an unseen ramp: a ghost's tint would show it
+			local unseen = walkable or descendant:GetAttribute(BuildItems.GUARD) == true
+			if preview and unseen then
+				descendant:Destroy() -- an unseen ramp or guard: a ghost's tint would show it
 			elseif preview then
 				descendant.CanCollide = false
 				descendant.CanQuery = false

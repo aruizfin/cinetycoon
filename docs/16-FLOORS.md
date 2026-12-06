@@ -144,8 +144,11 @@ build stand out on the island.
     moved). Build mode's previews pass the same height. Art in
     `ReplicatedStorage > BuildItems` keeps its own height.
   - **Stair rails:** a brass rail 3 studs over the ramp's line on each
-    side, on three posts. The rail stops players stepping off the side;
-    the posts don't collide.
+    side, on three posts that don't collide. A player can step over a rail
+    that low (found in the Studio test), so an unseen guard stands in its
+    line, from the floor to 8 studs over the stair's top (over a jump):
+    players stay on the stairs, guests pass through it (the `Layout`
+    group), and ghosts leave it out (`BuildItems.GUARD`).
   - **The showcase's balcony:** `/showcase` buys Floor 2 over land tiles
     1,3 and 2,3, the back half of the Red Room. Two of its four rows move
     up there (12 seats, still 96 in all), stairs climb to it inside the

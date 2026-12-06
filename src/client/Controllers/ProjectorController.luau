@@ -170,17 +170,14 @@ local function aimedPicture(rig: Rig, screens: { Instance }): (BasePart?, number
 		if picture and picture:IsA("BasePart") and type(epoch) == "number" then
 			local frame = picture.CFrame
 			local look = frame.LookVector
-			table.insert(
-				spots,
-				{
-					id = #spots + 1,
-					x = frame.X,
-					z = frame.Z,
-					dx = look.X,
-					dz = look.Z,
-					level = levelOf(screen),
-				}
-			)
+			table.insert(spots, {
+				id = #spots + 1,
+				x = frame.X,
+				z = frame.Z,
+				dx = look.X,
+				dz = look.Z,
+				level = levelOf(screen),
+			})
 			table.insert(pictures, picture)
 			table.insert(epochs, epoch)
 		end
