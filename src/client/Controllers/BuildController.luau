@@ -288,9 +288,36 @@ local setMode: (newMode: Mode) -> ()
 local refreshActions: () -> ()
 local refreshCatalog: () -> ()
 local buildItemButtons: () -> ()
-local dragKindOf: (itemId: string?) -> ("line" | "area")?
-local beginDrag: (input: InputObject?) -> boolean
-local clearDrag: () -> ()
+
+-- Easier building (D-031) keeps its functions in these three tables, filled
+-- in further down, instead of a local each: Luau allows 200 locals in one
+-- function, this file's main chunk included, and it is close to that
+-- (tests/Compile.spec.luau compiles every file to catch it).
+local Drags = {} :: { -- a line or a floor area, dragged from the ghost
+	kindOf: (itemId: string?) -> ("line" | "area")?,
+	reach: (to: number, low: number, high: number, forward: boolean) -> (number, number),
+	entries: (current: View, d: Drag) -> { Placement },
+	boxes: (d: Drag) -> { DragPreview.Box },
+	reason: (d: Drag) -> string?,
+	label: (d: Drag) -> (string, Color3),
+	refresh: () -> (),
+	clear: () -> (),
+	begin: (input: InputObject?) -> boolean,
+	moveTo: (x: number, z: number) -> (),
+	turn: () -> (),
+	send: () -> (),
+	pop: (batch: { Placement }?) -> (),
+}
+local Swaps = {} :: { -- a wall piece swapped in for the one it aims at
+	target: (current: View) -> Placement?,
+	evaluate: (current: View, target: Placement, itemId: string) -> (boolean, string?, number?),
+}
+local Undo = {} :: { -- UNDO and Ctrl+Z
+	can: () -> boolean,
+	refresh: () -> (),
+	text: (info: unknown) -> string,
+	run: () -> (),
+}
 
 -- READING THE PLOT -------------------------------------------------------------
 
@@ -625,7 +652,7 @@ end
 
 -- With a wall piece picked, the wall piece of the same size it aims at, if
 -- any (D-031): placing the ghost there swaps them.
-local function swapTarget(current: View): Placement?
+function Swaps.target(current: View): Placement?
 	local itemId = pickedId
 	if mode ~= "Place" or itemId == nil or not hasAim then
 		return nil
@@ -634,7 +661,7 @@ local function swapTarget(current: View): Placement?
 end
 
 -- Whether a swap onto `target` can happen now, as the server will check it.
-local function evaluateSwap(current: View, target: Placement, itemId: string): (boolean, string?, number?)
+function Swaps.evaluate(current: View, target: Placement, itemId: string): (boolean, string?, number?)
 	local price = BuildGrid.swapPrice(catalog, current.layout, target, itemId)
 	if price == nil then
 		return false, "LimitReached", nil
@@ -659,7 +686,7 @@ local function drawGhost()
 	end
 	local placement, movingId = ghostPlacement(current)
 	-- Aimed at a wall piece it can swap with: it snaps onto it (D-031).
-	local swapping = if placement and movingId == nil then swapTarget(current) else nil
+	local swapping = if placement and movingId == nil then Swaps.target(current) else nil
 	if placement and swapping then
 		local snapped: Placement = {
 			placedId = 0,
@@ -684,7 +711,7 @@ local function drawGhost()
 	local ok, reason = evaluate(current, placement, movingId)
 	local swapPrice: number? = nil
 	if swapping then
-		ok, reason, swapPrice = evaluateSwap(current, swapping, placement.itemId)
+		ok, reason, swapPrice = Swaps.evaluate(current, swapping, placement.itemId)
 	end
 	local waiting = pending ~= nil
 		and (pending.kind == "place" or pending.kind == "move" or pending.kind == "swap")
@@ -1160,9 +1187,9 @@ local function claimTouch(input: InputObject): boolean
 		return false
 	end
 	-- LINE (or AREA) on: the finger draws from the ghost instead (D-031).
-	if mode == "Place" and lineMode and dragKindOf(pickedId) ~= nil then
-		clearDrag()
-		if beginDrag(input) then
+	if mode == "Place" and lineMode and Drags.kindOf(pickedId) ~= nil then
+		Drags.clear()
+		if Drags.begin(input) then
 			local fingerDrag = drag
 			if fingerDrag then
 				-- The finger may be off the ghost's middle: the line grows
@@ -1435,7 +1462,7 @@ end
 -- DRAGS: A LINE OR A FLOOR AREA AT ONCE (D-031) ---------------------------------
 
 -- How a drag lays `itemId`: "line", "area" (floors), or nil (one at a time).
-dragKindOf = function(itemId: string?): ("line" | "area")?
+function Drags.kindOf(itemId: string?): ("line" | "area")?
 	if itemId == nil then
 		return nil
 	end
@@ -1444,7 +1471,7 @@ end
 
 -- From `low`..`high` (the ghost's cells along one side) toward `to`: where a
 -- drag starts and ends, so the ghost is always its first item.
-local function reach(to: number, low: number, high: number, forward: boolean): (number, number)
+function Drags.reach(to: number, low: number, high: number, forward: boolean): (number, number)
 	if forward then
 		return low, math.max(to, high)
 	end
@@ -1453,7 +1480,7 @@ end
 
 -- What the drag lays now (BuildGrid.lineOf / areaOf), from the ghost it
 -- began on toward the pointer.
-local function dragEntries(current: View, d: Drag): { Placement }
+function Drags.entries(current: View, d: Drag): { Placement }
 	local def = BuildCatalog.byId[d.itemId]
 	if def == nil then
 		return {}
@@ -1462,8 +1489,8 @@ local function dragEntries(current: View, d: Drag): { Placement }
 	local towardX = d.toX >= d.pressX
 	local towardZ = d.toZ >= d.pressZ
 	if d.kind == "area" then
-		local fromX, toX = reach(d.toX, rect.x0, rect.x1 - 1, towardX)
-		local fromZ, toZ = reach(d.toZ, rect.z0, rect.z1 - 1, towardZ)
+		local fromX, toX = Drags.reach(d.toX, rect.x0, rect.x1 - 1, towardX)
+		local fromZ, toZ = Drags.reach(d.toZ, rect.z0, rect.z1 - 1, towardZ)
 		return BuildGrid.areaOf(params, catalog, tools, current.grid, d.itemId, fromX, fromZ, toX, toZ)
 	end
 	local axis = BuildGrid.dragAxis(d.pressX, d.pressZ, d.toX, d.toZ)
@@ -1492,20 +1519,20 @@ local function dragEntries(current: View, d: Drag): { Placement }
 		local z = if alongX then rect.z0 else d.pressZ
 		local fromX, toX = d.pressX, d.toX
 		if alongX then
-			fromX, toX = reach(d.toX, rect.x0, rect.x1 - 1, towardX)
+			fromX, toX = Drags.reach(d.toX, rect.x0, rect.x1 - 1, towardX)
 		end
 		return BuildGrid.lineOf(params, catalog, tools, current.grid, d.itemId, turn, fromX, z, toX, z)
 	end
 	local x = if alongX then d.pressX else rect.x0
 	local fromZ, toZ = d.pressZ, d.toZ
 	if not alongX then
-		fromZ, toZ = reach(d.toZ, rect.z0, rect.z1 - 1, towardZ)
+		fromZ, toZ = Drags.reach(d.toZ, rect.z0, rect.z1 - 1, towardZ)
 	end
 	return BuildGrid.lineOf(params, catalog, tools, current.grid, d.itemId, turn, x, fromZ, x, toZ)
 end
 
 -- One box per item the drag lays: green where it can go, red where not.
-local function dragBoxes(d: Drag): { DragPreview.Box }
+function Drags.boxes(d: Drag): { DragPreview.Box }
 	local boxes: { DragPreview.Box } = {}
 	local basePart = base
 	if basePart == nil then
@@ -1530,7 +1557,7 @@ local function dragBoxes(d: Drag): { DragPreview.Box }
 end
 
 -- The first reason one of the drag's items can't go, if any.
-local function dragReason(d: Drag): string?
+function Drags.reason(d: Drag): string?
 	for index = 1, #d.entries do
 		local reason = d.fit.reasons[index]
 		if reason then
@@ -1541,10 +1568,10 @@ local function dragReason(d: Drag): string?
 end
 
 -- "Wall x6: $90", over the last box.
-local function dragLabel(d: Drag): (string, Color3)
+function Drags.label(d: Drag): (string, Color3)
 	local count = #d.fit.ok
 	if count == 0 then
-		return explain(dragReason(d), d.itemId), COLORS.bad
+		return explain(Drags.reason(d), d.itemId), COLORS.bad
 	end
 	local def = BuildCatalog.byId[d.itemId]
 	local text = `{if def then def.name else "Item"} x{count}: {money(d.fit.total)}`
@@ -1557,7 +1584,7 @@ end
 
 -- Works the drag out again when the pointer reached another cell, the cash
 -- changed or the plot was read again, and shows it.
-local function refreshDrag()
+function Drags.refresh()
 	local d = drag
 	local current = getView()
 	if d == nil or current == nil or not d.moved or d.waiting then
@@ -1569,7 +1596,7 @@ local function refreshDrag()
 		return
 	end
 	d.key = key
-	d.entries = dragEntries(current, d)
+	d.entries = Drags.entries(current, d)
 	d.fit = BuildGrid.fitMany(
 		params,
 		catalog,
@@ -1580,14 +1607,14 @@ local function refreshDrag()
 		settings.maxItems,
 		funds
 	)
-	local text, color = dragLabel(d)
-	DragPreview.show(dragBoxes(d), text, color)
+	local text, color = Drags.label(d)
+	DragPreview.show(Drags.boxes(d), text, color)
 	if d.done then
 		refreshActions() -- PLACE says how many it builds now
 	end
 end
 
-clearDrag = function()
+function Drags.clear()
 	if drag then
 		drag = nil
 		DragPreview.hide()
@@ -1596,10 +1623,10 @@ end
 
 -- Starts a drag from the ghost (the mouse went down, or a finger landed on
 -- the ghost with LINE on). Returns whether it started.
-beginDrag = function(input: InputObject?): boolean
+function Drags.begin(input: InputObject?): boolean
 	local current = getView()
 	local itemId = pickedId
-	local kind: ("line" | "area")? = dragKindOf(itemId)
+	local kind: ("line" | "area")? = Drags.kindOf(itemId)
 	if mode ~= "Place" or current == nil or itemId == nil or kind == nil or not hasAim or pending ~= nil then
 		return false
 	end
@@ -1632,7 +1659,7 @@ end
 
 -- The pointer (or finger) is over cell (x, z): the drag reaches there
 -- (from where it began, as far as the pointer moved).
-local function dragTo(x: number, z: number)
+function Drags.moveTo(x: number, z: number)
 	local d = drag
 	if d == nil or d.done or d.waiting then
 		return
@@ -1644,11 +1671,11 @@ local function dragTo(x: number, z: number)
 			d.moved = true
 		end
 	end
-	refreshDrag()
+	Drags.refresh()
 end
 
 -- R / ROTATE while dragging turns what the drag lays (seats face the new way).
-local function turnDrag()
+function Drags.turn()
 	local d = drag
 	local def = if d then BuildCatalog.byId[d.itemId] else nil
 	if d == nil or def == nil or d.waiting then
@@ -1657,19 +1684,19 @@ local function turnDrag()
 	local x, z = BuildGrid.anchorAt(def, rotation, d.pressX, d.pressZ)
 	d.start = { placedId = 0, itemId = d.itemId, x = x, z = z, rotation = rotation }
 	d.key = "" -- work it out again
-	refreshDrag()
+	Drags.refresh()
 end
 
 -- Builds what the drag shows in green, in one request (all or none).
-local function sendDrag()
+function Drags.send()
 	local d = drag
 	if d == nil or d.waiting then
 		return
 	end
 	local count = #d.fit.ok
 	if count == 0 then
-		status(explain(dragReason(d), d.itemId), COLORS.bad)
-		clearDrag()
+		status(explain(Drags.reason(d), d.itemId), COLORS.bad)
+		Drags.clear()
 		refreshActions()
 		return
 	end
@@ -1685,30 +1712,30 @@ local function sendDrag()
 	if waiting and waiting.kind == "many" then
 		waiting.batch = table.clone(d.fit.ok)
 	else
-		clearDrag() -- not sent (another request was still waiting)
+		Drags.clear() -- not sent (another request was still waiting)
 	end
 end
 
 -- UNDO (D-031) --------------------------------------------------------------------
 
 -- Until when the server can take something back (server time; 0: nothing).
-local function canUndo(): boolean
+function Undo.can(): boolean
 	local untilTime = player:GetAttribute("UndoUntil")
 	return type(untilTime) == "number" and Workspace:GetServerTimeNow() < untilTime
 end
 
-local function refreshUndo()
+function Undo.refresh()
 	local button = undoButton
 	if button == nil then
 		return
 	end
-	local on = canUndo() and pending == nil
+	local on = Undo.can() and pending == nil
 	button.BackgroundTransparency = if on then 0 else 0.45
 	button.TextTransparency = if on then 0 else 0.45
 end
 
 -- What an undo took back, in words: "Took back 6 things +$90".
-local function undoneText(info: unknown): string
+function Undo.text(info: unknown): string
 	if type(info) ~= "table" then
 		return "Undone!"
 	end
@@ -1762,7 +1789,7 @@ end
 
 -- What to do with the ghost, for this device.
 local function placeHint(): string
-	local kind = if mode == "Place" then dragKindOf(pickedId) else nil
+	local kind = if mode == "Place" then Drags.kindOf(pickedId) else nil
 	if touchOnly() then
 		if kind and lineMode then
 			return if kind == "area"
@@ -1787,7 +1814,7 @@ hintFor = function(): string?
 end
 
 local function pick(itemId: string)
-	clearDrag()
+	Drags.clear()
 	pickedId = itemId
 	rotation = lastRotation[itemId] or defaultRotation(itemId)
 	hasAim = false
@@ -1832,7 +1859,7 @@ local function rotate()
 	if mode == "Place" and pickedId then
 		lastRotation[pickedId] = rotation
 	end
-	turnDrag()
+	Drags.turn()
 	drawGhost()
 end
 
@@ -1843,7 +1870,7 @@ local function confirm()
 	end
 	local dragging = drag
 	if dragging and dragging.done then
-		sendDrag() -- PLACE on a phone builds the line drawn (D-031)
+		Drags.send() -- PLACE on a phone builds the line drawn (D-031)
 		return
 	end
 	local placement, movingId = ghostPlacement(current)
@@ -1852,9 +1879,9 @@ local function confirm()
 		return
 	end
 	-- Aimed at a wall piece it swaps with (D-031): swap them in place.
-	local target = if movingId == nil then swapTarget(current) else nil
+	local target = if movingId == nil then Swaps.target(current) else nil
 	if target then
-		local swapOk, swapReason = evaluateSwap(current, target, placement.itemId)
+		local swapOk, swapReason = Swaps.evaluate(current, target, placement.itemId)
 		if not swapOk then
 			status(explain(swapReason, placement.itemId), COLORS.bad)
 			return
@@ -2000,7 +2027,7 @@ end
 
 local function back()
 	if drag then
-		clearDrag() -- one step back from a line or area: the ghost again
+		Drags.clear() -- one step back from a line or area: the ghost again
 		refreshActions()
 		return
 	end
@@ -2024,7 +2051,7 @@ local function back()
 end
 
 -- UNDO / Ctrl+Z (D-031): the server takes back your newest build action.
-local function undo()
+function Undo.run()
 	if mode == "Off" then
 		return
 	end
@@ -2032,11 +2059,11 @@ local function undo()
 		status("Waiting for the server...")
 		return
 	end
-	if not canUndo() then
+	if not Undo.can() then
 		status(REASON_TEXT.NothingToUndo)
 		return
 	end
-	clearDrag()
+	Drags.clear()
 	if mode == "Paint" then
 		clearMarks(true) -- the paint previews would cover what comes back
 		refreshActions()
@@ -2044,7 +2071,7 @@ local function undo()
 		setMode("Selected") -- the item may move back or go
 	end
 	send("undo", "", nil, "RequestUndo")
-	refreshUndo()
+	Undo.refresh()
 end
 
 -- MOVE on a selected item: the ghost starts exactly where it stands.
@@ -2086,7 +2113,7 @@ refreshActions = function()
 			{ id = "cancel", text = "CANCEL", style = "plain", enabled = true, onPress = whenFree(back) }
 		local actions: { ActionBar.Action } = { cancel }
 		-- Phones: LINE (or AREA) makes a finger on the ghost draw (D-031).
-		local kind = if mode == "Place" then dragKindOf(pickedId) else nil
+		local kind = if mode == "Place" then Drags.kindOf(pickedId) else nil
 		if kind and touchOnly() then
 			local lineToggle: ActionBar.Action = {
 				id = "line",
@@ -2095,7 +2122,7 @@ refreshActions = function()
 				enabled = true,
 				onPress = whenFree(function()
 					lineMode = not lineMode
-					clearDrag()
+					Drags.clear()
 					refreshActions()
 					status(placeHint(), nil, true)
 				end),
@@ -2432,7 +2459,7 @@ setMode = function(newMode: Mode)
 		forgetRest()
 	end
 	if newMode ~= "Place" then
-		clearDrag()
+		Drags.clear()
 	end
 	lift(if newMode == "Move" and selectedId then modelOf(selectedId) else nil)
 	if newMode == "Off" then
@@ -2536,7 +2563,7 @@ local function pointAt(ray: Ray, isTap: boolean)
 			return -- the ghost waits for the server's answer (5.5)
 		end
 		if drag then
-			clearDrag() -- a tap elsewhere drops the line drawn (D-031)
+			Drags.clear() -- a tap elsewhere drops the line drawn (D-031)
 			refreshActions()
 		end
 		aimWith(ray)
@@ -2615,7 +2642,7 @@ local function popLanded(itemId: string, target: Placement)
 end
 
 -- A drag's items landed (D-031): one gold square spreads from under all of them.
-local function popBatch(batch: { Placement }?)
+function Drags.pop(batch: { Placement }?)
 	local basePart = base
 	if batch == nil or basePart == nil or #batch == 0 then
 		return
@@ -2654,9 +2681,9 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown, info: 
 	pending = nil
 	view = nil -- the plot changed (or we were wrong about it): read it again
 	if waiting.kind == "many" then
-		clearDrag() -- built (or not): the models (or the ghost) show again
+		Drags.clear() -- built (or not): the models (or the ghost) show again
 	end
-	refreshUndo()
+	Undo.refresh()
 	local def = BuildCatalog.byId[waiting.itemId]
 	local name = if def then def.name else "Item"
 	if ok ~= true then
@@ -2680,12 +2707,12 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown, info: 
 	if waiting.kind == "many" then
 		local batch = waiting.batch
 		local count = if batch then #batch else 0
-		popBatch(batch)
+		Drags.pop(batch)
 		status(if count == 1 then `{name} placed!` else `{count} things placed!`, COLORS.ok)
 	elseif waiting.kind == "swap" then
 		status(`{name} swapped in!`, COLORS.ok)
 	elseif waiting.kind == "undo" then
-		status(undoneText(info), COLORS.ok)
+		status(Undo.text(info), COLORS.ok)
 	elseif waiting.kind == "place" then
 		status(`{name} placed!`, COLORS.ok)
 		-- Seats, walls, floors and decor stay picked, turned the same way, so
@@ -2752,7 +2779,7 @@ local function buildTopBar()
 	local undoNow = Kit.button(topBar, { name = "Undo", text = "UNDO", order = 0 })
 	square(undoNow, 2)
 	undoNow.Activated:Connect(function()
-		undo()
+		Undo.run()
 	end)
 	undoButton = undoNow
 	local turnLeft = Kit.button(topBar, { name = "TurnLeft", text = "<", order = 1, maxText = 40 })
@@ -2866,7 +2893,7 @@ function BuildController.start()
 				or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
 			)
 		then
-			undo() -- Ctrl+Z (D-031)
+			Undo.run() -- Ctrl+Z (D-031)
 		elseif input.KeyCode == Enum.KeyCode.R then
 			if pending == nil then
 				rotate()
@@ -2878,9 +2905,9 @@ function BuildController.start()
 			end
 			-- A wall piece, seat, rope, decor or floor: the click places on
 			-- release, and a drag before that lays a line or area (D-031).
-			if mode == "Place" and pending == nil and drag == nil and dragKindOf(pickedId) ~= nil then
+			if mode == "Place" and pending == nil and drag == nil and Drags.kindOf(pickedId) ~= nil then
 				aimWith(ray)
-				if beginDrag(nil) then
+				if Drags.begin(nil) then
 					return
 				end
 			end
@@ -2899,7 +2926,7 @@ function BuildController.start()
 			-- A finger drawing a line or area from the ghost (D-031).
 			local x, z = cellOnFloor(camera:ScreenPointToRay(input.Position.X, input.Position.Y))
 			if x and z then
-				dragTo(x, z)
+				Drags.moveTo(x, z)
 			end
 		elseif ghostDrag ~= nil then
 			dragGhost(input)
@@ -2916,9 +2943,9 @@ function BuildController.start()
 			-- The mouse let go: a drag builds what it shows; a click places
 			-- the ghost (or swaps it in) as before (D-031).
 			if drawing.moved then
-				sendDrag()
+				Drags.send()
 			else
-				clearDrag()
+				Drags.clear()
 				confirm()
 			end
 			return
@@ -2935,7 +2962,7 @@ function BuildController.start()
 				if drawing.moved then
 					drawing.done = true -- PLACE builds it (D-031)
 				else
-					clearDrag()
+					Drags.clear()
 				end
 				refreshActions()
 			end
@@ -2971,13 +2998,13 @@ function BuildController.start()
 			if ray then
 				local x, z = cellOnFloor(ray)
 				if x and z then
-					dragTo(x, z)
+					Drags.moveTo(x, z)
 				end
 			end
 		elseif drawing then
-			refreshDrag() -- a finger's line: the cash or the plot may change
+			Drags.refresh() -- a finger's line: the cash or the plot may change
 			if drawing.waiting and pending == nil then
-				clearDrag() -- the answer never came (send's time-out)
+				Drags.clear() -- the answer never came (send's time-out)
 			end
 		elseif (mode == "Place" or mode == "Move") and pending == nil and followsMouse() then
 			-- The ghost follows the mouse once it moves from where placing
@@ -3014,7 +3041,7 @@ function BuildController.start()
 		sinceCatalog += dt
 		if sinceCatalog >= 0.5 then
 			sinceCatalog = 0
-			refreshUndo() -- UNDO dims when the last action is 2 minutes old
+			Undo.refresh() -- UNDO dims when the last action is 2 minutes old
 			refreshCatalog() -- prices turn green as cash comes in
 			updateWarning() -- the server marks what guests can't reach after each change
 			if mode == "Paint" then
