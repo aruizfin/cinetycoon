@@ -545,17 +545,21 @@ local function spray(folder: Folder)
 		local attachment = Instance.new("Attachment")
 		attachment.Position = Vector3.new(math.sin(angle) * 11, 0, math.cos(angle) * 11)
 		attachment.Parent = holder
-		-- Soft white puffs (the engine's own smoke texture) that rise about 7
+		-- Soft white puffs (the engine's own smoke texture) that rise about 8
 		-- studs and fall back: small sparkles were hard to see.
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		emitter.Color = ColorSequence.new(Color3.fromRGB(225, 246, 255))
-		emitter.LightEmission = 0.4
-		emitter.Size = NumberSequence.new(1, 1.8)
-		emitter.Transparency = NumberSequence.new(0.25, 1)
-		emitter.Lifetime = NumberRange.new(1.2, 1.5)
-		emitter.Rate = 40
-		emitter.Speed = NumberRange.new(19, 23)
+		emitter.Color = ColorSequence.new(Color3.fromRGB(235, 248, 255))
+		emitter.LightEmission = 0.15
+		emitter.Size = NumberSequence.new(1.4, 2.6)
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.6, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		emitter.Lifetime = NumberRange.new(1.3, 1.6)
+		emitter.Rate = 60
+		emitter.Speed = NumberRange.new(20, 24)
 		emitter.SpreadAngle = Vector2.new(4, 4)
 		emitter.Acceleration = Vector3.new(0, -30, 0)
 		emitter.EmissionDirection = Enum.NormalId.Top
