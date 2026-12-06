@@ -10,14 +10,24 @@
 -- it (Greybox.buildIsland). Positions come from Logic/IslandLayout (unit
 -- tested); this module only turns them into parts.
 --
+-- Round 2 (docs/13 section 10): a sunny afternoon light, town buildings
+-- with window columns, doors and roof boxes, a billboard for each of our
+-- films, parked cars and street lamps, a Ciak Ciak Pellicano statue and
+-- flower beds on the plaza, a fountain that sprays, and umbrellas, boats,
+-- rocks and a lifeguard tower on the beach.
+--
 -- Budget (from the lag thread's measurements, docs/15-PERFORMANCE.md):
 -- under 1,500 parts for the whole island, few big parts rather than many
 -- small ones, and no shadows from small props. Guests cost far more.
 
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local IslandLayout =
-	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("IslandLayout"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local IslandLayout = require(Shared:WaitForChild("Logic"):WaitForChild("IslandLayout"))
+local FilmReels = require(Shared:WaitForChild("FilmReels"))
+local Creatures = require(Shared:WaitForChild("Creatures"))
 
 type Params = IslandLayout.Params
 type Lot = IslandLayout.Lot
@@ -105,6 +115,38 @@ local BIG_SHOPS = { "HOTEL", "APARTMENTS", "OFFICES", "BANK", "GYM", "MARKET" }
 
 -- Original street names, one per town street.
 local STREETS = { "Popcorn St", "Reel Rd", "Ticket Ln", "Matinee Way", "Encore Ave", "Usher St" }
+
+local CAR_COLORS = {
+	Color3.fromRGB(214, 58, 58),
+	Color3.fromRGB(52, 108, 196),
+	Color3.fromRGB(245, 200, 60),
+	Color3.fromRGB(236, 236, 230),
+	Color3.fromRGB(64, 170, 150),
+	Color3.fromRGB(240, 130, 50),
+	Color3.fromRGB(150, 90, 200),
+}
+
+local FLOWER_COLORS = {
+	Color3.fromRGB(240, 90, 140),
+	Color3.fromRGB(250, 210, 60),
+	Color3.fromRGB(230, 60, 60),
+	Color3.fromRGB(170, 110, 230),
+	Color3.fromRGB(255, 150, 60),
+	Color3.fromRGB(245, 245, 245),
+}
+
+-- A film's colours and lettering come as text (FilmReels): read them safely.
+local function colorOf(hex: string, fallback: Color3): Color3
+	local ok, color = pcall(Color3.fromHex, hex)
+	return if ok then color else fallback
+end
+
+local function fontOf(name: string): Enum.Font
+	local ok, font = pcall(function(): any
+		return (Enum.Font :: any)[name]
+	end)
+	return if ok and typeof(font) == "EnumItem" then font :: Enum.Font else Enum.Font.FredokaOne
+end
 
 -- PARTS ----------------------------------------------------------------------
 
@@ -280,6 +322,61 @@ local function onCircle(angle: number, radius: number): (number, number)
 	return math.sin(angle) * radius, math.cos(angle) * radius
 end
 
+-- LIGHT AND AIR --------------------------------------------------------------
+
+-- A sunny afternoon: warm sun, light haze (the far side of the island stays
+-- in view), clouds, a little bloom so the neon glows, a touch more colour.
+-- Only while the greybox runs: a hand-built map brings its own light. The
+-- place's own Atmosphere, Bloom and SunRays are tuned, not doubled.
+local function lighting()
+	Lighting.ClockTime = 14.5
+	Lighting.Brightness = 2.2
+	Lighting.Ambient = Color3.fromRGB(78, 74, 92)
+	Lighting.OutdoorAmbient = Color3.fromRGB(146, 140, 160)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 236, 214)
+	Lighting.GlobalShadows = true
+
+	local atmosphere: Atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atmosphere.Density = 0.22
+	atmosphere.Offset = 0.25
+	atmosphere.Color = Color3.fromRGB(200, 216, 236)
+	atmosphere.Decay = Color3.fromRGB(104, 118, 150)
+	atmosphere.Glare = 0.1
+	atmosphere.Haze = 1.2
+	atmosphere.Parent = Lighting
+
+	local bloom: BloomEffect = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect")
+	bloom.Enabled = true
+	bloom.Intensity = 0.7
+	bloom.Size = 24
+	bloom.Threshold = 1.5
+	bloom.Parent = Lighting
+
+	local rays: SunRaysEffect = Lighting:FindFirstChildOfClass("SunRaysEffect")
+		or Instance.new("SunRaysEffect")
+	rays.Enabled = true
+	rays.Intensity = 0.04
+	rays.Spread = 0.5
+	rays.Parent = Lighting
+
+	-- Our own, by name: other code may keep a colour correction of its own.
+	local existing = Lighting:FindFirstChild("IslandColor")
+	local color: ColorCorrectionEffect = if existing and existing:IsA("ColorCorrectionEffect")
+		then existing
+		else Instance.new("ColorCorrectionEffect")
+	color.Name = "IslandColor"
+	color.Saturation = 0.12
+	color.Contrast = 0.06
+	color.TintColor = Color3.fromRGB(255, 251, 244)
+	color.Parent = Lighting
+
+	local clouds: Clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = 0.55
+	clouds.Density = 0.5
+	clouds.Color = Color3.fromRGB(255, 255, 255)
+	clouds.Parent = workspace.Terrain
+end
+
 -- GROUND AND TERRAIN ---------------------------------------------------------
 
 -- The island's grass: one flat part, its top at LAND, level with the plots
@@ -366,6 +463,110 @@ local function landmark(folder: Folder, facing: number)
 	end
 end
 
+-- The Legendary guest, Ciak Ciak Pellicano (D-024), three times life size
+-- on a marble plinth: the same model as in the cinemas, frozen and still.
+local function statue(folder: Folder, at: CFrame)
+	local ok, built = pcall(Creatures.build, "CiakCiakPellicano")
+	local model = if ok then built else nil
+	if model == nil then
+		warn("[IslandGreybox] no Pellicano statue: the creature did not build")
+		return
+	end
+	CollectionService:RemoveTag(model, Creatures.TAG) -- not a guest: nothing animates it
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:Destroy()
+	end
+	model.Name = "PellicanoStatue"
+	model:ScaleTo(3)
+	part(folder, "Plinth", Vector3.new(11, 3, 11), at * CFrame.new(0, 1.5, 0), COLORS.marble, {
+		material = Enum.Material.Marble,
+		shadow = true,
+	})
+	part(folder, "PlinthTop", Vector3.new(12, 0.6, 12), at * CFrame.new(0, 3.3, 0), COLORS.gold, {
+		material = Enum.Material.Metal,
+	})
+	local plaque = part(
+		folder,
+		"Plaque",
+		Vector3.new(8, 1.8, 0.3),
+		at * CFrame.new(0, 1.6, -5.6),
+		COLORS.gold,
+		{ material = Enum.Material.Metal, collide = false, query = false }
+	)
+	label(plaque, Enum.NormalId.Front, "CIAK CIAK PELLICANO\nLEGENDARY GUEST", COLORS.dark)
+	-- Stand it on the plinth: its lowest point on the gold top.
+	model:PivotTo(at)
+	local box, size = model:GetBoundingBox()
+	local lift = (at.Y + 3.6) - (box.Position.Y - size.Y / 2)
+	model:PivotTo(at + Vector3.new(0, lift, 0))
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Anchored = true
+			item.CanCollide = false
+			item.CanQuery = false
+			item.CanTouch = false
+			item.CastShadow = item.Size.Magnitude > 4
+		elseif item:IsA("JointInstance") then
+			item:Destroy() -- anchored parts need no joints
+		end
+	end
+	model.Parent = folder
+end
+
+-- A flower bed: a wooden box and three round bushes of flowers.
+local function flowerBed(folder: Folder, at: CFrame, random: Random)
+	part(folder, "FlowerBed", Vector3.new(10, 1.2, 4), at * CFrame.new(0, 0.6, 0), COLORS.wood, {
+		material = Enum.Material.Wood,
+	})
+	for index = -1, 1 do
+		local size = 2.6 + random:NextNumber() * 0.8
+		part(
+			folder,
+			"Flowers",
+			Vector3.new(size, size * 0.8, size),
+			at * CFrame.new(index * 3, 1.4, 0),
+			FLOWER_COLORS[random:NextInteger(1, #FLOWER_COLORS)],
+			{ shape = Enum.PartType.Ball, material = Enum.Material.Grass, collide = false, query = false }
+		)
+	end
+end
+
+-- Water that jumps up round the tower's foot and falls back in.
+local function spray(folder: Folder)
+	local holder =
+		part(folder, "Spray", Vector3.new(1, 1, 1), CFrame.new(0, GROUND + 2, 0), COLORS.fountain, {
+			transparency = 1,
+			collide = false,
+			query = false,
+		})
+	for index = 0, 3 do
+		local angle = index * math.pi / 2 + math.pi / 4
+		local attachment = Instance.new("Attachment")
+		attachment.Position = Vector3.new(math.sin(angle) * 11, 0, math.cos(angle) * 11)
+		attachment.Parent = holder
+		-- Soft white puffs (the engine's own smoke texture) that rise about 8
+		-- studs and fall back: small sparkles were hard to see.
+		local emitter = Instance.new("ParticleEmitter")
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		emitter.Color = ColorSequence.new(Color3.fromRGB(235, 248, 255))
+		emitter.LightEmission = 0.15
+		emitter.Size = NumberSequence.new(1.4, 2.6)
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.6, 0.2),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		emitter.Lifetime = NumberRange.new(1.3, 1.6)
+		emitter.Rate = 60
+		emitter.Speed = NumberRange.new(20, 24)
+		emitter.SpreadAngle = Vector2.new(4, 4)
+		emitter.Acceleration = Vector3.new(0, -30, 0)
+		emitter.EmissionDirection = Enum.NormalId.Top
+		emitter.Parent = attachment
+	end
+end
+
 local function plaza(folder: Folder, p: Params, lots: { Lot })
 	local radius = IslandLayout.plazaRadius(p)
 	local middle = 58
@@ -431,6 +632,22 @@ local function plaza(folder: Folder, p: Params, lots: { Lot })
 		bench(folder, CFrame.new(bx, GROUND, bz) * CFrame.Angles(0, angle, 0))
 	end
 	landmark(folder, lots[1].yaw)
+	spray(folder)
+	-- On the square, between each lot's path and the next street's: the
+	-- statue by the first lot's path (the spawn's side), flower beds by the
+	-- others, every one facing out.
+	local random = Random.new(SEED + 4)
+	local step = math.pi / p.plotCount
+	for index = 0, 2 * p.plotCount - 1, 2 do
+		local angle = lots[1].yaw + (index + 0.5) * step
+		local x, z = onCircle(angle, 44)
+		local at = CFrame.lookAt(Vector3.new(x, GROUND, z), Vector3.new(x * 2, GROUND, z * 2))
+		if index == 0 then
+			statue(folder, at)
+		else
+			flowerBed(folder, at, random)
+		end
+	end
 end
 
 -- ROADS ----------------------------------------------------------------------
@@ -524,6 +741,57 @@ end
 
 -- A low hedge along the back and the sides of every lot (open near the
 -- street), lamps at its front corners, and trees in the yard behind it.
+-- A parked car, long side along `cframe`'s Z: a body, a cabin, two axles.
+local function car(parent: Instance, cframe: CFrame, color: Color3)
+	part(parent, "Car", Vector3.new(4.6, 1.8, 10), cframe * CFrame.new(0, 1.9, 0), color, {
+		material = Enum.Material.SmoothPlastic,
+		query = false,
+	})
+	part(parent, "CarCabin", Vector3.new(4.2, 1.7, 5.2), cframe * CFrame.new(0, 3.65, 0.6), COLORS.glass, {
+		material = Enum.Material.Glass,
+		query = false,
+	})
+	for _, along in { -3.2, 3.2 } do
+		part(
+			parent,
+			"Wheels",
+			Vector3.new(5, 2.2, 2.2),
+			cframe * CFrame.new(0, 1.1, along),
+			COLORS.dark,
+			{ shape = Enum.PartType.Cylinder, query = false }
+		)
+	end
+end
+
+-- Lamps along both sides of each town street, and a few cars parked at
+-- the kerb, never in front of the street's first stretch by the ring road.
+local function streetLife(folder: Folder, p: Params, streetWidth: number)
+	local random = Random.new(SEED + 3)
+	for wedge = 1, p.plotCount do
+		local street = IslandLayout.townStreet(p, wedge, streetWidth)
+		local along = Vector3.new(math.sin(street.yaw), 0, math.cos(street.yaw))
+		local across = Vector3.new(math.cos(street.yaw), 0, -math.sin(street.yaw))
+		local centre = Vector3.new(street.x, 0, street.z)
+		local length = street.depth
+		for _, side in { -1, 1 } do
+			for _, fraction in { 0.38, 0.72 } do
+				local at = centre
+					+ along * (length * (fraction - 0.5))
+					+ across * side * (streetWidth / 2 + 1)
+				lamp(folder, at.X, at.Z, CURB)
+			end
+		end
+		for index, fraction in { 0.3, 0.55, 0.85 } do
+			local side = if (wedge + index) % 2 == 0 then 1 else -1
+			local at = centre + along * (length * (fraction - 0.5)) + across * side * (streetWidth / 2 - 3)
+			local turn = if random:NextNumber() < 0.5 then 0 else math.pi
+			local frame = CFrame.lookAt(at, at + along) * CFrame.Angles(0, turn, 0)
+				+ Vector3.new(0, GROUND, 0)
+			car(folder, frame, CAR_COLORS[random:NextInteger(1, #CAR_COLORS)])
+		end
+	end
+end
+
 local function lotEdges(folder: Folder, p: Params, lots: { Lot }, spots: { IslandLayout.TownSpot })
 	local size = p.lotSize
 	local open = 24 -- studs of each side left open by the sidewalk
@@ -555,13 +823,21 @@ end
 
 -- TOWN -----------------------------------------------------------------------
 
-local function townBuilding(folder: Folder, spot: IslandLayout.TownSpot, random: Random, shopIndex: number)
+local function townBuilding(
+	folder: Folder,
+	spot: IslandLayout.TownSpot,
+	random: Random,
+	detail: Random,
+	shopIndex: number,
+	roofProp: boolean
+): number
 	local big = spot.width >= 36
 	local storeys = if big then random:NextInteger(3, 6) else random:NextInteger(1, 3)
 	local height = storeys * FLOOR_HEIGHT + 4
 	local frame = CFrame.new(spot.x, LAND, spot.z) * CFrame.Angles(0, spot.yaw, 0)
 	local wall = WALL_COLORS[random:NextInteger(1, #WALL_COLORS)]
 	local material = if random:NextNumber() < 0.5 then Enum.Material.Plaster else Enum.Material.Concrete
+	local trim = wall:Lerp(Color3.new(1, 1, 1), 0.45)
 	local body = part(
 		folder,
 		"Building",
@@ -574,6 +850,15 @@ local function townBuilding(folder: Folder, spot: IslandLayout.TownSpot, random:
 		}
 	)
 	body.CanQuery = false
+	-- A light ledge under the roof's dark edge.
+	part(
+		folder,
+		"Cornice",
+		Vector3.new(spot.width + 0.6, 1.2, spot.depth + 0.6),
+		frame * CFrame.new(0, height - 0.6, 0),
+		trim,
+		{ material = Enum.Material.Concrete, query = false }
+	)
 	part(
 		folder,
 		"Roof",
@@ -584,7 +869,8 @@ local function townBuilding(folder: Folder, spot: IslandLayout.TownSpot, random:
 			material = Enum.Material.Slate,
 		}
 	)
-	-- The front (local -Z) faces the street: a shop window, an awning, a sign.
+	-- The front (local -Z) faces the street: a shop window, a door, an
+	-- awning, a sign.
 	local front = -spot.depth / 2
 	part(
 		folder,
@@ -597,6 +883,14 @@ local function townBuilding(folder: Folder, spot: IslandLayout.TownSpot, random:
 			collide = false,
 			query = false,
 		}
+	)
+	part(
+		folder,
+		"Door",
+		Vector3.new(4, 6.6, 0.3),
+		frame * CFrame.new(0, 3.3, front - 0.4),
+		COLORS.wood,
+		{ material = Enum.Material.Wood, collide = false, query = false }
 	)
 	part(
 		folder,
@@ -616,34 +910,159 @@ local function townBuilding(folder: Folder, spot: IslandLayout.TownSpot, random:
 		{ collide = false, query = false }
 	)
 	label(sign, Enum.NormalId.Front, names[(shopIndex - 1) % #names + 1], COLORS.glow)
-	-- A band of windows on every upper storey, up to three.
-	for storey = 1, math.min(storeys - 1, 3) do
-		local y = FLOOR_HEIGHT * storey + 6
-		part(
-			folder,
-			"Windows",
-			Vector3.new(spot.width - 6, 3.4, 0.4),
-			frame * CFrame.new(0, y, front - 0.1),
-			COLORS.glass,
-			{
-				material = Enum.Material.Glass,
-				collide = false,
-				query = false,
-			}
-		)
+	-- A band of windows on every upper storey, split into three by two
+	-- columns that run up the front.
+	if storeys >= 2 then
+		local band = spot.width - 6
+		for storey = 1, storeys - 1 do
+			part(
+				folder,
+				"Windows",
+				Vector3.new(band, 3.4, 0.4),
+				frame * CFrame.new(0, FLOOR_HEIGHT * storey + 6, front - 0.1),
+				COLORS.glass,
+				{
+					material = Enum.Material.Glass,
+					collide = false,
+					query = false,
+				}
+			)
+		end
+		local bottom = FLOOR_HEIGHT + 3
+		local top = FLOOR_HEIGHT * (storeys - 1) + 9
+		for _, side in { -1, 1 } do
+			part(
+				folder,
+				"WindowColumn",
+				Vector3.new(1.4, top - bottom, 0.8),
+				frame * CFrame.new(side * band / 6, (bottom + top) / 2, front - 0.3),
+				wall,
+				{ material = material, collide = false, query = false }
+			)
+		end
 	end
+	-- Something on the roof of each big building: a water tank or a fan box
+	-- (not under a billboard). The dice roll either way, so the other roofs
+	-- keep theirs.
+	if big then
+		local at = frame
+			* CFrame.new(
+				detail:NextNumber(-spot.width / 4, spot.width / 4),
+				height + 1,
+				detail:NextNumber(0, spot.depth / 4)
+			)
+		local tank = detail:NextNumber() < 0.5
+		if roofProp and tank then
+			column(folder, "WaterTank", at.X, at.Z, LAND + height + 1, 5, 6, COLORS.wood, {
+				material = Enum.Material.WoodPlanks,
+				query = false,
+			})
+		elseif roofProp then
+			part(folder, "FanBox", Vector3.new(6, 3, 4), at * CFrame.new(0, 1.5, 0), COLORS.sidewalk, {
+				material = Enum.Material.DiamondPlate,
+				query = false,
+			})
+		end
+	end
+	return height
+end
+
+-- A rooftop billboard for one of our films, in the film's own colours and
+-- lettering (FilmReels), facing the plaza.
+local function billboard(folder: Folder, spot: IslandLayout.TownSpot, roof: number, film: FilmReels.Film)
+	local width, tall, lift = 24, 13, 5
+	local position = Vector3.new(spot.x, LAND + roof + 1 + lift + tall / 2, spot.z)
+	local facing = CFrame.lookAt(position, Vector3.new(0, position.Y, 0))
+	for _, side in { -1, 1 } do
+		local leg = facing * CFrame.new(side * width / 3, -(tall + lift) / 2, 0.6)
+		part(folder, "BillboardLeg", Vector3.new(0.8, lift + 1, 0.8), leg, COLORS.dark, { query = false })
+	end
+	local board = part(folder, "Billboard", Vector3.new(width, tall, 0.8), facing, COLORS.dark, {
+		query = false,
+		shadow = true,
+	})
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 20
+	gui.LightInfluence = 0
+	local paper = Instance.new("Frame")
+	paper.Size = UDim2.fromScale(1, 1)
+	paper.BackgroundColor3 = Color3.new(1, 1, 1)
+	paper.BorderSizePixel = 0
+	local gradient = Instance.new("UIGradient")
+	local top = colorOf(film.paper[1] or "", COLORS.dark)
+	local bottom = colorOf(film.paper[#film.paper] or "", top)
+	gradient.Color = ColorSequence.new(top, bottom)
+	gradient.Rotation = 90
+	gradient.Parent = paper
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = COLORS.gold
+	stroke.Thickness = 10
+	stroke.Parent = paper
+	local function line(text: string, y: number, h: number, font: Enum.Font, color: Color3)
+		local textLabel = Instance.new("TextLabel")
+		textLabel.BackgroundTransparency = 1
+		textLabel.Position = UDim2.fromScale(0.06, y)
+		textLabel.Size = UDim2.fromScale(0.88, h)
+		textLabel.TextScaled = true
+		textLabel.Font = font
+		textLabel.TextColor3 = color
+		textLabel.Text = text
+		textLabel.Parent = paper
+	end
+	line("NOW SHOWING", 0.07, 0.14, Enum.Font.FredokaOne, COLORS.glow)
+	line(film.title, 0.25, 0.42, fontOf(film.font), colorOf(film.ink, COLORS.white))
+	line(film.tagline, 0.72, 0.14, Enum.Font.FredokaOne, COLORS.white)
+	paper.Parent = gui
+	gui.Parent = board
+end
+
+-- The films' billboards: on the big building nearest the plaza on one side
+-- of every town street, then on the other sides, so each street shows the
+-- plaza a film. Spots come nearest-first along each side of each street.
+local function billboardFilms(spots: { IslandLayout.TownSpot }): { [IslandLayout.TownSpot]: FilmReels.Film }
+	local firsts: { IslandLayout.TownSpot } = {}
+	local taken: { [number]: boolean } = {}
+	for _, spot in spots do
+		local key = spot.wedge * 2 + (if spot.side < 0 then 0 else 1)
+		if spot.width >= 36 and not taken[key] then
+			taken[key] = true
+			table.insert(firsts, spot)
+		end
+	end
+	table.sort(firsts, function(a: IslandLayout.TownSpot, b: IslandLayout.TownSpot): boolean
+		if a.side ~= b.side then
+			return a.side < b.side
+		end
+		return a.wedge < b.wedge
+	end)
+	local films: { [IslandLayout.TownSpot]: FilmReels.Film } = {}
+	for index, film in FilmReels.films do
+		local spot = firsts[index]
+		if spot then
+			films[spot] = film
+		end
+	end
+	return films
 end
 
 local function town(folder: Folder, spots: { IslandLayout.TownSpot })
 	local random = Random.new(SEED)
+	local detail = Random.new(SEED + 2) -- its own dice, so the buildings keep their colours
+	local films = billboardFilms(spots)
 	local small, big = 0, 0
 	for _, spot in spots do
+		local film = films[spot]
 		if spot.width >= 36 then
 			big += 1
-			townBuilding(folder, spot, random, big)
+			local roof = townBuilding(folder, spot, random, detail, big, film == nil)
+			if film then
+				billboard(folder, spot, roof, film)
+			end
 		else
 			small += 1
-			townBuilding(folder, spot, random, small)
+			townBuilding(folder, spot, random, detail, small, true)
 		end
 	end
 end
@@ -711,6 +1130,127 @@ local function beach(folder: Folder, p: Params, lots: { Lot })
 	end
 end
 
+-- A beach umbrella with a towel in its shade. The canopy is a squashed
+-- ball (a sphere mesh stretches to its part's size): a flat disc looked like
+-- a plank from the sand.
+local function umbrella(parent: Instance, at: CFrame, color: Color3, towel: Color3)
+	column(parent, "UmbrellaPole", at.X, at.Z, at.Y, 7.5, 0.35, COLORS.white, { query = false })
+	local canopy = part(
+		parent,
+		"Umbrella",
+		Vector3.new(9, 2.6, 9),
+		at * CFrame.new(0, 7.4, 0) * CFrame.Angles(math.rad(10), 0, 0),
+		color,
+		{
+			material = Enum.Material.Fabric,
+			collide = false,
+			query = false,
+		}
+	)
+	local dome = Instance.new("SpecialMesh")
+	dome.MeshType = Enum.MeshType.Sphere
+	dome.Parent = canopy
+	part(parent, "Towel", Vector3.new(3.2, 0.15, 6.4), at * CFrame.new(2.6, 0.08, 1), towel, {
+		material = Enum.Material.Fabric,
+		collide = false,
+		query = false,
+	})
+end
+
+-- A small boat on the water, its long side along `at`'s Z.
+local function boat(parent: Instance, at: CFrame, color: Color3)
+	part(parent, "Hull", Vector3.new(5.5, 2.4, 14), at * CFrame.new(0, 0.6, 0), color, {
+		material = Enum.Material.SmoothPlastic,
+		shadow = true,
+		query = false,
+	})
+	part(parent, "HullStripe", Vector3.new(5.7, 0.5, 14.2), at * CFrame.new(0, 1.3, 0), COLORS.white, {
+		query = false,
+	})
+	part(parent, "BoatCabin", Vector3.new(4, 2.6, 4.5), at * CFrame.new(0, 3.1, 1.6), COLORS.white, {
+		query = false,
+	})
+end
+
+-- People things on the sand: umbrellas, boats tied up by the pier, rocks
+-- at the water's edge, and a lifeguard tower facing the sea.
+local function beachLife(folder: Folder, p: Params, lots: { Lot })
+	local island = IslandLayout.islandRadius(p)
+	local random = Random.new(SEED + 5)
+	local pierAngle = IslandLayout.wedgeAngle(p, 1)
+	local function awayFromPier(angle: number): boolean
+		return math.abs(math.atan2(math.sin(angle - pierAngle), math.cos(angle - pierAngle))) > 0.1
+	end
+	-- Umbrellas in little groups, between the palms and the water, on the
+	-- flat dry sand (it starts to slope about 40 studs out from the grass).
+	for cluster = 1, 6 do
+		local middle = lots[1].yaw + (cluster - 0.25) * math.pi / 3
+		for member = -1, 1 do
+			local angle = middle + member * 0.018
+			if awayFromPier(angle) then
+				local x, z = onCircle(angle, island + 28 + random:NextNumber() * 6)
+				local at = CFrame.new(x, BEACH, z) * CFrame.Angles(0, angle + random:NextNumber() * 0.6, 0)
+				umbrella(
+					folder,
+					at,
+					AWNING_COLORS[random:NextInteger(1, #AWNING_COLORS)],
+					FLOWER_COLORS[random:NextInteger(1, #FLOWER_COLORS)]
+				)
+			end
+		end
+	end
+	-- Boats moored along the pier's side, bows out to sea.
+	local along = Vector3.new(math.sin(pierAngle), 0, math.cos(pierAngle))
+	local across = Vector3.new(along.Z, 0, -along.X)
+	for index, distance in { 70, 92, 114 } do
+		local side = if index % 2 == 0 then -1 else 1
+		local at = along * (island + distance) + across * side * 12 + Vector3.new(0, -4, 0)
+		boat(folder, CFrame.lookAt(at, at + along), CAR_COLORS[(index * 2) % #CAR_COLORS + 1])
+	end
+	-- Rocks where the sand meets the sea.
+	for index = 1, 10 do
+		local angle = lots[1].yaw + (index + random:NextNumber()) * 2 * math.pi / 10
+		if awayFromPier(angle) then
+			local x, z = onCircle(angle, island + 52 + random:NextNumber() * 10)
+			local size = 4 + random:NextNumber() * 5
+			local turn =
+				CFrame.Angles(random:NextNumber() * 6, random:NextNumber() * 6, random:NextNumber() * 6)
+			part(
+				folder,
+				"Rock",
+				Vector3.new(size, size * 0.7, size * 0.9),
+				CFrame.new(x, -3, z) * turn,
+				COLORS.sidewalk,
+				{
+					material = Enum.Material.Slate,
+					query = false,
+				}
+			)
+		end
+	end
+	-- The lifeguard tower, across the island from the pier.
+	local towerAngle = pierAngle + math.pi
+	local tx, tz = onCircle(towerAngle, island + 30)
+	local look = CFrame.lookAt(Vector3.new(tx, BEACH, tz), Vector3.new(tx * 2, BEACH, tz * 2))
+	for _, corner in
+		{ Vector3.new(-2, 0, -2), Vector3.new(2, 0, -2), Vector3.new(-2, 0, 2), Vector3.new(2, 0, 2) }
+	do
+		local leg = look * CFrame.new(corner)
+		column(folder, "TowerLeg", leg.X, leg.Z, BEACH, 7, 0.6, COLORS.white, { query = false })
+	end
+	part(folder, "TowerDeck", Vector3.new(6, 0.6, 6), look * CFrame.new(0, 7.3, 0), COLORS.wood, {
+		material = Enum.Material.WoodPlanks,
+		query = false,
+	})
+	part(folder, "TowerHut", Vector3.new(5, 4, 4.5), look * CFrame.new(0, 9.6, 0.4), COLORS.red, {
+		query = false,
+		shadow = true,
+	})
+	part(folder, "TowerRoof", Vector3.new(6.4, 0.5, 6), look * CFrame.new(0, 11.85, 0.2), COLORS.white, {
+		query = false,
+	})
+end
+
 -- TEMPLATE -------------------------------------------------------------------
 
 -- A new place comes with Roblox's grey Baseplate over where the sea goes,
@@ -726,6 +1266,15 @@ local function tidyTemplate(lots: { Lot })
 		local angle = lots[1].yaw
 		local x, z = onCircle(angle, 42)
 		spawn.CFrame = CFrame.new(x, GROUND + spawn.Size.Y / 2, z) * CFrame.Angles(0, angle, 0)
+		-- Players still appear here, but the template's grey pad and black
+		-- decal no longer sit on the square next to the statue.
+		spawn.Transparency = 1
+		spawn.CanCollide = false
+		for _, child in spawn:GetChildren() do
+			if child:IsA("Decal") then
+				child.Transparency = 1
+			end
+		end
 	end
 end
 
@@ -741,6 +1290,7 @@ function IslandGreybox.build(map: Instance, p: Params, tidy: boolean)
 		tidyTemplate(lots)
 	end
 	fillTerrain(p)
+	lighting()
 	group(map, "Island", function(folder)
 		islandGround(folder, p)
 	end)
@@ -756,8 +1306,14 @@ function IslandGreybox.build(map: Instance, p: Params, tidy: boolean)
 	group(map, "Town", function(folder)
 		town(folder, spots)
 	end)
+	group(map, "StreetLife", function(folder)
+		streetLife(folder, p, townOptions.streetWidth)
+	end)
 	group(map, "Beach", function(folder)
 		beach(folder, p, lots)
+	end)
+	group(map, "BeachLife", function(folder)
+		beachLife(folder, p, lots)
 	end)
 end
 

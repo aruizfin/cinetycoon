@@ -103,7 +103,7 @@ end
 -- at z = -20). Nothing may be built within a cell of those three spots
 -- (BuildCatalog.settings.clearMarkers). The Land system lays the tiles on
 -- top of "Base"; Build draws the cinema.
-local function buildPlot(parent: Instance, index: number, centre: CFrame)
+local function buildPlot(parent: Instance, index: number, centre: CFrame, p: IslandLayout.Params)
 	local plot = Instance.new("Model")
 	plot.Name = `Plot{index}`
 	plot:SetAttribute("PlotIndex", index)
@@ -126,10 +126,46 @@ local function buildPlot(parent: Instance, index: number, centre: CFrame)
 	local left, right, front = startArea()
 	local middle = (left + right) / 2
 
-	-- Faces the street so people walking past can read whose cinema it is.
-	local sign =
-		part(plot, "Sign", Vector3.new(30, 6, 1), at(middle, 9, front + 1), Color3.fromRGB(20, 20, 30), true)
-	textOn(sign, Enum.NormalId.Front, "Free plot", Color3.fromRGB(255, 220, 120))
+	-- Whose cinema it is, on a marquee pylon at the lot's front corner: on
+	-- the sidewalk, so it is never in front of the cinema or on land the
+	-- plot may grow into (the lot is the biggest a plot gets, D-034). It
+	-- faces the plaza; the back says the same to the lot. Plots.setSign
+	-- writes every label in "Sign".
+	local signX = -(p.lotSize / 2 - 14)
+	local signZ = -depth / 2 - p.sidewalk / 2
+	local curb = 0.45 -- the sidewalk's top (IslandGreybox's CURB)
+	local pole = 15
+	local dark = Color3.fromRGB(30, 14, 46)
+	local gold = Color3.fromRGB(255, 214, 120)
+	local foot = part(plot, "SignFoot", Vector3.new(3.4, 1.2, 3.4), at(signX, curb + 0.6, signZ), dark, true)
+	local stand =
+		part(plot, "SignPole", Vector3.new(1.4, pole, 1.4), at(signX, curb + pole / 2, signZ), dark, true)
+	local sign = part(
+		plot,
+		"Sign",
+		Vector3.new(20, 7, 1.2),
+		at(signX, curb + pole + 3.5, signZ),
+		Color3.fromRGB(150, 28, 44),
+		true
+	)
+	sign.Material = Enum.Material.Fabric
+	for _, y in { -3.75, 3.75 } do
+		local bulbs = part(
+			plot,
+			"SignBulbs",
+			Vector3.new(20.6, 0.6, 1.5),
+			at(signX, curb + pole + 3.5 + y, signZ),
+			gold,
+			false
+		)
+		bulbs.Material = Enum.Material.Neon
+		bulbs.CanQuery = false
+	end
+	for _, piece in { foot, stand } do
+		piece.CanQuery = false
+	end
+	textOn(sign, Enum.NormalId.Front, "Free plot", gold)
+	textOn(sign, Enum.NormalId.Back, "Free plot", gold)
 
 	local markers = Instance.new("Folder")
 	markers.Name = "Markers"
@@ -168,7 +204,7 @@ function Greybox.buildIsland(parent: Instance, tidy: boolean): Folder
 	local depth = Config.Land.rows * Config.Land.tileSize
 	for _, lot in IslandLayout.lots(params) do
 		local centre = IslandLayout.plotCentre(lot, depth)
-		buildPlot(plots, lot.index, CFrame.new(centre.x, 0, centre.z) * CFrame.Angles(0, lot.yaw, 0))
+		buildPlot(plots, lot.index, CFrame.new(centre.x, 0, centre.z) * CFrame.Angles(0, lot.yaw, 0), params)
 	end
 	IslandGreybox.build(map, params, tidy)
 	local parts = 0
