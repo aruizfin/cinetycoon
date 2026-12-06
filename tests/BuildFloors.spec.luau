@@ -1,0 +1,384 @@
+--!strict
+-- Build rules on floors above the ground (BuildGrid with levels,
+-- docs/16-FLOORS.md slice F1), and guests walking them (GuestPath).
+local TestKit = require("./TestKit")
+local BuildGrid = require("../src/shared/Logic/BuildGrid")
+local GuestPath = require("../src/shared/Logic/GuestPath")
+local BuildCatalog = require("../src/shared/BuildCatalog")
+
+type Placement = BuildGrid.Placement
+type Context = BuildGrid.Context
+
+local params = BuildGrid.paramsFor(4, 4, 32, 2) -- 64 x 64 cells, 16 to a land tile
+local catalog: BuildGrid.Catalog = {}
+for _, def in BuildCatalog.items do
+	catalog[def.id] = def
+end
+local TOOLS: BuildGrid.DragTools = BuildCatalog.tools
+
+local function allLand(): { [string]: boolean }
+	local owned: { [string]: boolean } = {}
+	for row = 1, 4 do
+		for col = 1, 4 do
+			owned[`{col},{row}`] = true
+		end
+	end
+	return owned
+end
+
+-- Floor tiles bought: a list of { col, row, level }.
+local function upperOf(tiles: { { number } }, top: number?): BuildGrid.Upper
+	local land: { [string]: boolean } = {}
+	for _, tile in tiles do
+		land[BuildGrid.upperKey(tile[1], tile[2], tile[3])] = true
+	end
+	return { land = land, top = top or 2 }
+end
+
+local function contextFor(layout: { Placement }, upper: BuildGrid.Upper?, level: number?): Context
+	return {
+		owned = allLand(),
+		occupancy = BuildGrid.occupancy(params, catalog, layout),
+		reserved = {},
+		upper = upper,
+		level = level,
+	}
+end
+
+local nextId = 100
+local function placed(itemId: string, x: number, z: number, rotation: number?, level: number?): Placement
+	nextId += 1
+	return { placedId = nextId, itemId = itemId, x = x, z = z, rotation = rotation or 0, level = level }
+end
+
+-- Stairs on the ground at x 4-6, z 20-27, climbing toward -Z: a guest steps
+-- on at z 28 (land tile 1,2) and off upstairs at z 19 (tile 1,2 on level 1).
+local function groundStairs(): Placement
+	return placed("stairs", 4, 20, 0, nil)
+end
+
+-- What `check` says about `placement` in `layout`.
+local function verdict(layout: { Placement }, upper: BuildGrid.Upper?, placement: Placement): string
+	local ok, reason = BuildGrid.check(params, catalog, contextFor(layout, upper), placement, nil)
+	return if ok then "ok" else reason or "?"
+end
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("levels on the grid", function()
+		it("keeps the ground's cell numbers and puts each level after the ones below", function()
+			expect(BuildGrid.cellIndex(params, 3, 2)).toBe(2 * 64 + 3)
+			expect(BuildGrid.cellIndex(params, 3, 2, 0)).toBe(2 * 64 + 3)
+			expect(BuildGrid.cellIndex(params, 3, 2, 1)).toBe(64 * 64 + 2 * 64 + 3)
+			expect(BuildGrid.levelOf(placed("seat", 0, 0))).toBe(0)
+			expect(BuildGrid.levelOf(placed("seat", 0, 0, 0, 2))).toBe(2)
+		end)
+
+		it("refuses any level above the ground while floors are off", function()
+			expect(verdict({}, nil, placed("seat", 10, 10, 0, 1))).toBe("Invalid")
+			expect(verdict({}, upperOf({ { 1, 1, 1 } }, 0), placed("seat", 10, 10, 0, 1))).toBe("Invalid")
+			expect(verdict({}, upperOf({}), placed("seat", 10, 10, 0, 3))).toBe("Invalid") -- past the top
+			expect(verdict({}, upperOf({}), placed("seat", 10, 10, 0, -1))).toBe("Invalid") -- no basement yet
+			expect(verdict({}, nil, placed("seat", 10, 10, 0, 0))).toBe("ok")
+		end)
+
+		it("builds upstairs only on floor tiles bought there", function()
+			local upper = upperOf({ { 1, 1, 1 } })
+			expect(verdict({}, upper, placed("seat", 10, 10, 0, 1))).toBe("ok") -- tile 1,1
+			expect(verdict({}, upper, placed("seat", 20, 10, 0, 1))).toBe("NeedsFloor") -- tile 2,1
+			expect(verdict({}, upper, placed("seat", 15, 10, 0, 1))).toBe("NeedsFloor") -- across into 2,1
+			expect(verdict({}, upper, placed("seat", 10, 10, 0, 2))).toBe("NeedsFloor") -- nothing on level 2
+			expect(verdict({}, upper, placed("carpet", 10, 10, 0, 1))).toBe("ok")
+		end)
+
+		it("keeps the counters on the ground", function()
+			local upper = upperOf({ { 1, 1, 1 }, { 2, 1, 1 }, { 1, 2, 1 }, { 2, 2, 1 } })
+			expect(verdict({}, upper, placed("ticket_booth", 10, 10, 0, 1))).toBe("GroundOnly")
+			expect(verdict({}, upper, placed("snack_bar", 10, 10, 0, 1))).toBe("GroundOnly")
+			expect(verdict({}, upper, placed("screen", 2, 2, 0, 1))).toBe("ok")
+		end)
+
+		it("lets items stand over each other on different levels", function()
+			local upper = upperOf({ { 1, 1, 1 } })
+			local below = placed("seat_row", 6, 6)
+			expect(verdict({ below }, upper, placed("seat_row", 6, 6, 0, 1))).toBe("ok")
+			expect(verdict({ below }, upper, placed("seat_row", 6, 6, 0, 0))).toBe("Overlap")
+		end)
+
+		it("keeps a level's things in its own cells of the occupancy maps", function()
+			local seat = placed("seat", 10, 10, 0, 1)
+			local occupancy = BuildGrid.occupancy(params, catalog, { seat })
+			expect(occupancy.items[BuildGrid.cellIndex(params, 10, 10, 1)]).toBe(seat.placedId)
+			expect(occupancy.items[BuildGrid.cellIndex(params, 10, 10)]).toBeNil()
+		end)
+	end)
+
+	describe("stairs", function()
+		it("has the stairs in the Walls tab: 3 x 8 cells, $250, up to 8", function()
+			local def = BuildCatalog.byId.stairs
+			expect(def.category).toBe("Walls")
+			expect(def.width).toBe(3)
+			expect(def.depth).toBe(8)
+			expect(def.price).toBe(250)
+			expect(def.maxCount).toBe(8)
+			expect(def.stairs).toBe(true)
+			expect(BuildCatalog.settings.levelHeight).toBe(16)
+			expect(BuildCatalog.settings.topLevel).toBe(2)
+		end)
+
+		it("steps on behind the back end and off past the front end, at every turn", function()
+			local def = catalog.stairs
+			for rotation = 0, 3 do
+				local stairs = placed("stairs", 20, 20, rotation)
+				local rect = BuildGrid.footprint(def, stairs)
+				local low, high = BuildGrid.stairEnds(def, stairs)
+				local lowRect, highRect = BuildGrid.landingRects(def, stairs)
+				assert(lowRect and highRect, "stairs have landings")
+				local function inRect(p: BuildGrid.Point, r: BuildGrid.Rect): boolean
+					return p.x >= r.x0 and p.x < r.x1 and p.z >= r.z0 and p.z < r.z1
+				end
+				expect(inRect(low, rect)).toBe(false)
+				expect(inRect(high, rect)).toBe(false)
+				expect(inRect(low, lowRect)).toBe(true)
+				expect(inRect(high, highRect)).toBe(true)
+				-- Each landing is 3 x 2 and touches the stair's end.
+				for _, r in { lowRect, highRect } do
+					local w, d = r.x1 - r.x0, r.z1 - r.z0
+					expect(w * d).toBe(6)
+				end
+				-- The two ends sit on the stair's middle line, 9 cells apart.
+				expect(math.abs(low.x - high.x) + math.abs(low.z - high.z)).toBe(9)
+			end
+			-- At rotation 0 it climbs toward -Z (the street side).
+			local low, high = BuildGrid.stairEnds(def, placed("stairs", 4, 20, 0))
+			expect(low).toEqual({ x = 5, z = 28 })
+			expect(high).toEqual({ x = 5, z = 19 })
+		end)
+
+		it("needs the floor above bought where it arrives", function()
+			expect(verdict({}, upperOf({ { 1, 1, 1 } }), groundStairs())).toBe("NoFloorAbove") -- tile 1,2 up there
+			expect(verdict({}, nil, groundStairs())).toBe("NoFloorAbove") -- floors off
+			expect(verdict({}, upperOf({ { 1, 2, 1 } }), groundStairs())).toBe("ok")
+			-- From Floor 2 up to Floor 3, but none from the top floor: there is
+			-- nothing above it.
+			local top = upperOf({ { 1, 2, 1 }, { 1, 2, 2 } })
+			expect(verdict({}, top, placed("stairs", 4, 20, 0, 1))).toBe("ok")
+			expect(verdict({}, top, placed("stairs", 4, 20, 0, 2))).toBe("NoFloorAbove")
+			-- ...even with a stray floor tile past the top in the save.
+			local stray = upperOf({ { 1, 2, 1 }, { 1, 2, 2 }, { 1, 2, 3 } })
+			expect(verdict({}, stray, placed("stairs", 4, 20, 0, 2))).toBe("NoFloorAbove")
+		end)
+
+		it("keeps the floor above open over it: nothing is built in the stairwell", function()
+			local upper = upperOf({ { 1, 2, 1 } })
+			local layout = { groundStairs() }
+			expect(verdict(layout, upper, placed("seat", 5, 22, 0, 1))).toBe("BlocksStairs")
+			expect(verdict(layout, upper, placed("carpet", 4, 22, 0, 1))).toBe("BlocksStairs")
+			expect(verdict(layout, upper, placed("seat", 8, 22, 0, 1))).toBe("ok") -- beside it
+		end)
+
+		it("keeps both landings clear, though floor tiles can go on them", function()
+			local upper = upperOf({ { 1, 2, 1 } })
+			local layout = { groundStairs() }
+			expect(verdict(layout, upper, placed("seat", 5, 28))).toBe("BlocksStairs") -- bottom landing
+			expect(verdict(layout, upper, placed("seat", 5, 18, 0, 1))).toBe("BlocksStairs") -- top landing
+			expect(verdict(layout, upper, placed("carpet", 4, 28))).toBe("ok")
+			expect(verdict(layout, upper, placed("carpet", 4, 18, 0, 1))).toBe("ok")
+			-- A wall line drawn across the bottom landing skips it.
+			local context = contextFor(layout, upper)
+			local line = BuildGrid.lineOf(params, catalog, TOOLS, context, "wall", 0, 0, 28, 12, 28)
+			for _, piece in line do
+				local rect = BuildGrid.footprint(catalog[piece.itemId], piece)
+				expect(rect.x1 <= 4 or rect.x0 >= 7).toBe(true)
+			end
+		end)
+
+		it("can't go where its stairwell or landings are taken", function()
+			local upper = upperOf({ { 1, 2, 1 } })
+			expect(verdict({ placed("seat", 5, 24, 0, 1) }, upper, groundStairs())).toBe("BlocksStairs") -- over it
+			expect(verdict({ placed("seat", 5, 18, 0, 1) }, upper, groundStairs())).toBe("BlocksStairs") -- top landing
+			expect(verdict({ placed("seat", 5, 29) }, upper, groundStairs())).toBe("BlocksStairs") -- bottom landing
+			expect(verdict({ placed("carpet", 4, 28) }, upper, groundStairs())).toBe("ok")
+		end)
+
+		it("can't stand in another stair's stairwell", function()
+			local upper = upperOf({ { 1, 1, 1 }, { 1, 2, 1 }, { 1, 1, 2 }, { 1, 2, 2 } })
+			local layout = { groundStairs() }
+			expect(verdict(layout, upper, placed("stairs", 4, 20, 0, 1))).toBe("BlocksStairs")
+			expect(verdict(layout, upper, placed("stairs", 8, 20, 0, 1))).toBe("ok")
+		end)
+
+		it("lists the stairs as guests walk them", function()
+			local stairs = BuildGrid.stairsOf(catalog, { groundStairs(), placed("seat", 0, 0) })
+			expect(stairs).toEqual({
+				{ level = 0, low = { x = 5, z = 28 }, high = { x = 5, z = 19 }, length = 9 },
+			})
+		end)
+
+		it("stops a counter's line before a landing", function()
+			-- The line runs out to z 30 in the lane (x 4-5), then folds back up
+			-- at x 6. Stairs turned to climb toward +X have their bottom landing
+			-- on x 6-7, z 31-33: across the fold.
+			local booth = placed("ticket_booth", 3, 40, 0)
+			local stairsInLine = placed("stairs", 8, 31, 3)
+			local upper = upperOf({ { 1, 2, 1 }, { 2, 2, 1 } })
+			local context = contextFor({ booth, stairsInLine }, upper)
+			local spots = BuildGrid.lineSpots(params, catalog.ticket_booth, booth, 24, 3.5, 2)
+			local room = BuildGrid.lineRoom(params, context, spots, booth.placedId)
+			local free = BuildGrid.lineRoom(params, contextFor({ booth }, upper), spots, booth.placedId)
+			expect(room).toBe(7) -- the 8th spot, (6, 32), is on the landing
+			expect(free > 7).toBe(true)
+		end)
+	end)
+
+	describe("guests' grids per level", function()
+		it("blocks what stands on that level, the stairwell, and every drop", function()
+			local upper = upperOf({ { 1, 2, 1 }, { 2, 2, 1 } })
+			local layout = { groundStairs(), placed("seat", 20, 20, 0, 1), placed("seat", 30, 30) }
+			local occupancy = BuildGrid.occupancy(params, catalog, layout)
+			local ground = BuildGrid.blockedForGuests(params, catalog, layout, occupancy)
+			local up = BuildGrid.blockedForGuests(params, catalog, layout, occupancy, 1, upper)
+			local function at(x: number, z: number): number
+				return BuildGrid.cellIndex(params, x, z)
+			end
+			expect(ground[at(5, 24)]).toBe(true) -- the stairs themselves
+			expect(ground[at(30, 30)]).toBe(true)
+			expect(ground[at(20, 20)]).toBeNil() -- the seat upstairs is not in the way down here
+			expect(ground[at(50, 50)]).toBeNil()
+			expect(up[at(5, 24)]).toBe(true) -- the stairwell
+			expect(up[at(20, 20)]).toBe(true)
+			expect(up[at(30, 30)]).toBeNil() -- tile 2,2 is bought up there and the seat is downstairs
+			expect(up[at(5, 19)]).toBeNil() -- the top landing
+			expect(up[at(50, 50)]).toBe(true) -- no floor bought over tile 4,4: a drop
+			expect(up[at(5, 5)]).toBe(true) -- nor over tile 1,1
+		end)
+
+		it("walks guests up the stairs to a seat on Floor 2, and nowhere without them", function()
+			local upper = upperOf({ { 1, 2, 1 }, { 2, 2, 1 } })
+			local seat = placed("seat", 24, 24, 0, 1)
+			local function floorsFor(layout: { Placement }): GuestPath.Floors
+				local occupancy = BuildGrid.occupancy(params, catalog, layout)
+				local grids: { [number]: GuestPath.Grid } = {}
+				for level = 0, 1 do
+					grids[level] = {
+						cols = params.cols,
+						rows = params.rows,
+						blocked = BuildGrid.blockedForGuests(
+							params,
+							catalog,
+							layout,
+							occupancy,
+							level,
+							upper
+						),
+					}
+				end
+				return GuestPath.floorsOf(grids, BuildGrid.stairsOf(catalog, layout))
+			end
+			local entrance: GuestPath.Spot = { level = 0, x = 32, z = 2 }
+			local seatSpot: GuestPath.Spot = { level = 1, x = 24, z = 24 }
+
+			local withStairs = floorsFor({ groundStairs(), seat })
+			local reach = GuestPath.reachableOver(withStairs, entrance)
+			expect(GuestPath.canReachOver(withStairs, reach, seatSpot)).toBe(true)
+			local walk = GuestPath.cornersOver(withStairs, entrance, seatSpot)
+			local climbs = 0
+			for index = 2, #walk do
+				if walk[index].level ~= walk[index - 1].level then
+					climbs += 1
+					expect(walk[index - 1]).toEqual({ level = 0, x = 5, z = 28 })
+					expect(walk[index]).toEqual({ level = 1, x = 5, z = 19 })
+				end
+			end
+			expect(climbs).toBe(1)
+
+			local without = floorsFor({ seat })
+			local noReach = GuestPath.reachableOver(without, entrance)
+			expect(GuestPath.canReachOver(without, noReach, seatSpot)).toBe(false)
+		end)
+	end)
+
+	describe("everything else keeps the level", function()
+		it("cleans a save's levels: keeps them with floors on, drops them without or when broken", function()
+			local upper = upperOf({ { 1, 1, 1 } })
+			local saved = {
+				{ placedId = 1, itemId = "seat", x = 10, z = 10, rotation = 0, level = 1 },
+				{ placedId = 2, itemId = "seat", x = 12, z = 10, rotation = 0, level = 0 },
+				{ placedId = 3, itemId = "seat", x = 14, z = 10, rotation = 0, level = 1.5 },
+				{ placedId = 4, itemId = "seat", x = 14, z = 12, rotation = 0, level = "up" },
+				{ placedId = 5, itemId = "seat", x = 10, z = 12, rotation = 0, level = 2 },
+			}
+			local clean = BuildGrid.sanitize(params, catalog, saved, allLand(), {}, 200, nil, upper)
+			expect(#clean).toBe(2)
+			expect(clean[1].level).toBe(1)
+			expect(clean[2].level).toBeNil() -- the ground is saved as no level
+			local flat = BuildGrid.sanitize(params, catalog, saved, allLand(), {}, 200, nil, nil)
+			expect(#flat).toBe(1)
+			expect(flat[1].placedId).toBe(2)
+		end)
+
+		it("lays drags on the level being built", function()
+			local upper = upperOf({ { 1, 1, 1 } })
+			local context = contextFor({ placed("wall", 4, 4, 0, 0) }, upper, 1)
+			local line = BuildGrid.lineOf(params, catalog, TOOLS, context, "wall", 0, 0, 4, 11, 4)
+			expect(#line > 0).toBe(true)
+			local covered = 0
+			for _, piece in line do
+				expect(piece.level).toBe(1)
+				covered += catalog[piece.itemId].width
+			end
+			expect(covered).toBe(12) -- the wall downstairs doesn't make a gap up here
+			local area = BuildGrid.areaOf(params, catalog, TOOLS, context, "carpet", 0, 0, 3, 3)
+			expect(#area > 0).toBe(true)
+			for _, tile in area do
+				expect(tile.level).toBe(1)
+			end
+			-- Past the floor bought up there, the tiles can't go.
+			local far = BuildGrid.areaOf(params, catalog, TOOLS, context, "carpet", 20, 0, 23, 3)
+			expect(#far).toBe(0)
+		end)
+
+		it("checks a batch upstairs against the floor bought there", function()
+			local upper = upperOf({ { 1, 1, 1 } })
+			local context = contextFor({}, upper, 1)
+			local entries = BuildGrid.lineOf(params, catalog, TOOLS, context, "wall", 0, 10, 4, 21, 4)
+			local fit = BuildGrid.fitMany(params, catalog, context, {}, entries, 16, 200, 10000)
+			local reasons: { [string]: boolean } = {}
+			for _, reason in fit.reasons do
+				reasons[reason] = true
+			end
+			expect(#fit.ok > 0).toBe(true)
+			expect(reasons.NeedsFloor).toBe(true) -- the part over tile 2,1
+		end)
+
+		it("turns and undoes an item where it stands", function()
+			local seat = placed("sofa", 10, 10, 0, 1)
+			expect(BuildGrid.rotatedInPlace(catalog.sofa, seat).level).toBe(1)
+			local upper = upperOf({ { 1, 1, 1 } })
+			local plan = BuildGrid.undoPlan(
+				params,
+				catalog,
+				contextFor({}, upper),
+				{},
+				{ kind = "sell", before = { seat }, after = {}, paid = {}, cash = 50 },
+				200
+			)
+			assert(plan, "the sale can be taken back")
+			expect(plan.add[1].level).toBe(1)
+			local _, added = BuildGrid.applyUndo({}, plan, 500)
+			expect(added[1].level).toBe(1)
+		end)
+
+		it("swaps a wall upstairs for a doorway where it stands", function()
+			local upper = upperOf({ { 1, 1, 1 } })
+			local wall = placed("wall", 4, 4, 0, 1)
+			local context = contextFor({ wall }, upper, 1)
+			expect(BuildGrid.swapTargetAt(params, catalog, TOOLS, context, { wall }, "doorway", 5, 4)).toBe(
+				wall
+			)
+			local ground = contextFor({ wall }, upper, 0)
+			expect(BuildGrid.swapTargetAt(params, catalog, TOOLS, ground, { wall }, "doorway", 5, 4)).toBeNil()
+		end)
+	end)
+end

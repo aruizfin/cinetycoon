@@ -40,6 +40,7 @@ export type ItemDef = {
 	seats: { SeatPoint }?, -- where guests sit, facing the item's front
 	audience: number?, -- seats this item shows a film to (a screen: 24). Seats past the total cannot be placed
 	paintable: boolean?, -- takes paint (D-030): its parts marked `Paint` get the colour and finish (PaintLook). Always set; optional like BuildGrid.ItemShape's
+	stairs: boolean?, -- stairs: climbs from its back end to its front end, onto the floor above (docs/16-FLOORS.md)
 	icon: string, -- picture for the catalog card ("rbxassetid://..."), "" until the art exists
 }
 
@@ -82,6 +83,9 @@ export type Settings = {
 	seatTop: number, -- studs from the floor to the top of a seat cushion
 	keepClear: number, -- cells kept free around each of `clearMarkers` (in every direction)
 	clearMarkers: { string }, -- plot markers nothing may be built on (docs/04-BUILDING-A-PLOT.md)
+	topLevel: number, -- the highest floor anything stands on: 0 = the ground only, 2 = Floor 3 (docs/16-FLOORS.md)
+	levelHeight: number, -- studs from one floor's top to the next one's: 14 of room, 2 of floor
+	upperPrices: { number }, -- what a floor tile costs on level 1, 2, ... (over a land tile)
 }
 
 local settings: Settings = {
@@ -95,6 +99,10 @@ local settings: Settings = {
 	keepClear = 1,
 	-- Guests walk in and out here and the owner spawns here: never wall them in.
 	clearMarkers = { "GuestEntrance", "GuestExit", "OwnerSpawn" },
+	-- Floors (docs/16-FLOORS.md): first guesses, tune after a playtest.
+	topLevel = 2,
+	levelHeight = 16,
+	upperPrices = { 1000, 2000 },
 }
 
 -- Tabs in build mode, in order (docs/05-UI.md).
@@ -120,6 +128,7 @@ local function item(
 		seats: { SeatPoint }?,
 		audience: number?,
 		paintable: boolean?, -- default true
+		stairs: boolean?,
 	}
 ): ItemDef
 	local required = def.required == true
@@ -143,6 +152,7 @@ local function item(
 		seats = def.seats,
 		audience = def.audience,
 		paintable = def.paintable ~= false,
+		stairs = def.stairs,
 		icon = "",
 	}
 end
@@ -392,6 +402,20 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 3,
 	}),
+	-- Up to the next floor (docs/16-FLOORS.md): 6 studs wide, 16 long, up
+	-- the 16 studs of one floor, from its back end to its front end. A
+	-- landing at each end is kept clear, and the floor above is open over it.
+	item({
+		id = "stairs",
+		name = "Stairs",
+		category = "Walls",
+		price = 250, -- a first guess
+		width = 3,
+		depth = 8,
+		height = 16,
+		maxCount = 8,
+		stairs = true,
+	}),
 	-- FLOORS: tiles other items stand on. Each comes in a big size too: a
 	-- cinema holds at most settings.maxItems things, and small tiles alone
 	-- could not cover it. Big ones cost the same per square.
@@ -638,6 +662,10 @@ local Reasons = {
 	Invalid = "Invalid",
 	NothingToUndo = "NothingToUndo", -- D-031: no build action left to take back
 	CantUndo = "CantUndo", -- D-031: the newest one can't be taken back any more (it is dropped)
+	NeedsFloor = "NeedsFloor", -- floors: no floor bought here on this level yet
+	GroundOnly = "GroundOnly", -- floors: the counters stay on the ground floor
+	BlocksStairs = "BlocksStairs", -- floors: over a stairwell, or on a stair's landing
+	NoFloorAbove = "NoFloorAbove", -- floors: stairs need the floor above bought where they arrive
 }
 
 table.freeze(settings.clearMarkers)
@@ -655,6 +683,7 @@ local BuildCatalog = {
 	Reasons = table.freeze(Reasons),
 }
 
+table.freeze(settings.upperPrices)
 for _, def in items do
 	if def.lane then
 		table.freeze(def.lane)
