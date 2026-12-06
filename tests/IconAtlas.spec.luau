@@ -65,7 +65,7 @@ return function(t: TestKit.Kit)
 					error(`{name} is in IconAtlas but not in the art`)
 				end
 			end
-			expect(count).toBe(60)
+			expect(count).toBe(61)
 		end)
 	end)
 

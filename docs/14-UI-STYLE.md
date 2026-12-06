@@ -87,7 +87,7 @@ panels when they are built.
 
 ## Icons
 
-60 original icons (no emoji, no other game's art), drawn in code in one
+61 original icons (no emoji, no other game's art), drawn in code in one
 style and packed into 4 atlas pictures: see [art/icons](../art/icons/README.md).
 `Shared/Logic/IconAtlas` maps names to cells, catalog items, tabs, upgrades
 and the snack menu to icons, and holds the 4 uploaded image ids. Until a
@@ -128,6 +128,6 @@ Panels and toasts keep the one `CanvasGroup` each they already had.
 > candy 3D buttons (gradient face, darker lip, plum `#1E0B33` outline),
 > white text with a plum outline. Fonts: Luckiest Guy in capitals for titles,
 > buttons, tabs and the cash; Fredoka One for text, names and prices. Icons
-> are our own 60-icon set in 4 atlas pictures, with emoji stand-ins until
+> are our own set (61 icons) in 4 atlas pictures, with emoji stand-ins until
 > they are uploaded. Rejected: B Popcorn Party (cream), C Blockbuster Blue
 > (simulator blue).

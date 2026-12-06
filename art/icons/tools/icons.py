@@ -539,6 +539,19 @@ def turn_right():
     return _turn(False)
 
 
+# ---------------------------------------------------------------- undo
+@icon("undo")
+def undo():
+    # A hook arrow back to the left, in the turn arrows' white (build mode's
+    # UNDO, D-031).
+    tail = "M 46 48 H 78 A 26 26 0 0 1 78 100 H 58"
+    return [
+        S("path", fill="none", stroke_width=14, sil=True, d=tail),
+        S("path", fill="none", stroke="#FFFFFF", stroke_width=12, sil=False, d=tail),
+        S("path", d="M 14 48 L 50 20 L 50 76 Z", fill="#FFFFFF"),
+    ]
+
+
 # ---------------------------------------------------------------- check
 @icon("check")
 def check():

@@ -15,7 +15,7 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local SLOTS = 4 -- the most buttons at once (Selected: BACK, SELL, ROTATE, MOVE)
 local WIDTH = 2.4 -- a button's width, per pixel of its height
 
-export type Style = "go" | "plain" | "danger"
+export type Style = "go" | "plain" | "danger" | "on" -- "on": a toggle that is on
 
 export type Action = {
 	id: string,
@@ -45,6 +45,7 @@ local STYLES: { [Style]: Theme.ButtonStyle } = {
 	go = "go",
 	plain = "plain",
 	danger = "stop",
+	on = "gold", -- like the picked tab
 }
 
 local ActionBar = {}
