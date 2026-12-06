@@ -54,3 +54,9 @@ The pages are uploaded with Studio's MCP (`open_cloud_invoke`, `POST
 /assets/v1/assets`, assetType `Image`, creator = the game's group). Studio
 only uploads files from a folder approved in Assistant Settings > MCP
 Permissions. The ids go in `IconAtlas.PAGES`.
+
+The 4 pages were uploaded on 2026-12-06 as the group's Images
+`cinetycoon-icons-1` to `-4` (all 4 passed moderation the same day). Page 4
+went up with its last 2 cells already drawn (the room and stairs icons, for
+the Room card and the Stairs item); `atlas/` and `IconAtlas.CELLS` get those 2
+cells with the Room card's pull request.
