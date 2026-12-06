@@ -21,7 +21,10 @@ local REMOTE_NAMES = {
 	"RequestMove", -- client -> server: (requestId: number, placedId: number, x: number, z: number, rotation: number)
 	"RequestSell", -- client -> server: (requestId: number, placedId: number)
 	"RequestPaint", -- client -> server: (requestId: number, placedIds: { number }, color: string, finish: string), each "" (keep), "original" or an id (D-030, BuildPaint)
-	"BuildResult", -- server -> one client: (requestId: number, ok: boolean, reason: string?)
+	"RequestPlaceMany", -- client -> server: (requestId: number, entries: { { itemId: string, x: number, z: number, rotation: number } }, color: string?, finish: string?), a whole line or floor area, all or nothing (D-031)
+	"RequestSwap", -- client -> server: (requestId: number, placedId: number, itemId: string), a wall piece into another in place (D-031)
+	"RequestUndo", -- client -> server: (requestId: number), takes back the newest build action (D-031)
+	"BuildResult", -- server -> one client: (requestId: number, ok: boolean, reason: string?, info: { kind: string, count: number, cash: number }?), info = what an undo took back
 	"RequestBuyLand", -- client -> server: (col: number, row: number), same rules as the FOR SALE signs
 	"CleanFx", -- server -> all clients: { position: Vector3, actorUserId: number (0 = the hired cleaner) }, a seat just cleaned (Cleaning). Never listened to.
 }

@@ -1,7 +1,8 @@
 --!strict
 -- Build: build mode on the server (Decisions D-016, D-017, D-022, D-027,
--- D-030). Players place, move, paint and sell the items in BuildCatalog on
--- land they own.
+-- D-030, D-031). Players place, move, paint and sell the items in
+-- BuildCatalog on land they own, lay a whole line or floor area in one go,
+-- swap wall pieces (a Doorway into a Wall) and undo their last actions.
 -- The cinema they build is saved (profile.layout, save format v3) and drawn
 -- in the plot's "Layout" folder (models from BuildItems). A new player gets
 -- the starter cinema; the counters and screens can be moved, never sold.
@@ -33,6 +34,7 @@ local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
 local BuildPaint = require(Logic:WaitForChild("BuildPaint"))
 local GuestPath = require(Logic:WaitForChild("GuestPath"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
+local BuildJournal = require(Logic:WaitForChild("BuildJournal"))
 local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 
@@ -53,6 +55,7 @@ local MAX_PLACED_ID = 1e6 -- placed ids only grow; a save past this is broken
 local COUNTER_TAGS = { "TicketCounter", "SnackCounter" }
 
 local settings = BuildCatalog.settings
+local tools = BuildCatalog.tools -- drags, swaps and undo (D-031)
 local Reasons = BuildCatalog.Reasons
 -- Every colour and finish there is (D-030): paint ids are checked against these.
 local palette: BuildPaint.Palette = { colors = BuildCatalog.colorById, finishes = BuildCatalog.finishById }
@@ -121,6 +124,7 @@ Build.COLLISION_GROUP = BuildItems.COLLISION_GROUP
 Build.SEAT_APPROACH_STUDS = 2.5
 
 local states: { [Player]: PlotState } = {}
+local journals: { [Player]: BuildJournal.Journal } = {} -- build actions UNDO can take back (D-031), in memory only
 local limiter = RateLimiter.new(REQUEST_COOLDOWN_SECONDS)
 local changedCallbacks: { (Player) -> () } = {}
 local NO_SPOTS: { Vector3 } = {} -- never written to
@@ -402,8 +406,11 @@ end
 
 -- REQUESTS -------------------------------------------------------------------
 
-local function reply(player: Player, requestId: number, ok: boolean, reason: string?)
-	Remotes.get("BuildResult"):FireClient(player, requestId, ok, reason)
+-- What an undo took back, for build mode's message (D-031).
+type UndoInfo = { kind: string, count: number, cash: number }
+
+local function reply(player: Player, requestId: number, ok: boolean, reason: string?, info: UndoInfo?)
+	Remotes.get("BuildResult"):FireClient(player, requestId, ok, reason, info)
 end
 
 -- Checks every request shares: an id we can answer, the rate, and a loaded
@@ -426,11 +433,64 @@ local function begin(player: Player, requestId: unknown): Request?
 end
 
 -- Finishes a request that changed the layout.
-local function commit(player: Player, request: Request)
+local function commit(player: Player, request: Request, info: UndoInfo?)
 	recompute(request.state, request.profile.layout)
-	reply(player, request.id, true, nil)
+	reply(player, request.id, true, nil, info)
 	checkReach(request.state)
 	changed(player)
+end
+
+-- UNDO (D-031) ----------------------------------------------------------------
+
+local function serverNow(): number
+	return workspace:GetServerTimeNow()
+end
+
+-- Tells build mode until when UNDO works (server time; 0 = nothing to undo).
+local function publishUndo(player: Player)
+	local journal = journals[player]
+	player:SetAttribute("UndoUntil", if journal then BuildJournal.expiresAt(journal) else 0)
+end
+
+-- Remembers a build action that went through, so UNDO can take it back.
+local function record(
+	player: Player,
+	kind: string,
+	before: { Placement },
+	after: { Placement },
+	paid: { number },
+	cash: number
+)
+	local journal = journals[player]
+	if journal == nil then
+		journal = BuildJournal.new(tools.undoMax, tools.undoSeconds)
+		journals[player] = journal
+	end
+	local copiedBefore: { Placement } = {}
+	for _, placement in before do
+		table.insert(copiedBefore, BuildJournal.copy(placement))
+	end
+	local copiedAfter: { Placement } = {}
+	for _, placement in after do
+		table.insert(copiedAfter, BuildJournal.copy(placement))
+	end
+	BuildJournal.push(journal, {
+		kind = kind,
+		at = serverNow(),
+		before = copiedBefore,
+		after = copiedAfter,
+		paid = table.clone(paid),
+		cash = cash,
+	})
+	publishUndo(player)
+end
+
+local function forgetUndo(player: Player)
+	local journal = journals[player]
+	if journal then
+		BuildJournal.clear(journal)
+	end
+	publishUndo(player)
 end
 
 local function onRequestPlace(
@@ -498,6 +558,7 @@ local function onRequestPlace(
 	table.insert(profile.layout, placement)
 	profile.nextPlacedId += 1
 	addModel(request.state, placement)
+	record(player, "place", {}, { placement }, { price }, 0)
 	commit(player, request)
 end
 
@@ -545,6 +606,7 @@ local function onRequestMove(
 	end
 	profile.layout[index] = moved
 	moveModel(request.state, moved)
+	record(player, "move", { current }, { moved }, {}, 0)
 	commit(player, request)
 end
 
@@ -571,12 +633,14 @@ local function onRequestPaint(
 		return
 	end
 	local painted = 0
+	local before: { Placement } = {}
 	for _, placedId in ids do
 		local current = BuildGrid.find(request.profile.layout, placedId)
 		local def = if current then BuildCatalog.byId[current.itemId] else nil
 		if current == nil or def == nil or not def.paintable then
 			continue
 		end
+		table.insert(before, BuildJournal.copy(current))
 		local paint = BuildPaint.apply({ color = current.color, finish = current.finish }, brush)
 		current.color = paint.color
 		current.finish = paint.finish
@@ -586,6 +650,9 @@ local function onRequestPaint(
 			setAttributes(model, current)
 		end
 		painted += 1
+	end
+	if painted > 0 then
+		record(player, "paint", before, {}, {}, 0)
 	end
 	reply(player, request.id, painted > 0, if painted > 0 then nil else Reasons.Invalid)
 end
@@ -619,12 +686,251 @@ local function onRequestSell(player: Player, requestId: unknown, placedId: unkno
 		Cash.add(player, refund, `sell:{def.id}`)
 	end
 	removeModel(request.state, current.placedId)
+	record(player, "sell", { current }, {}, {}, refund)
 	commit(player, request)
+end
+
+-- The items a drag lays (D-031): a plain list of 1 to tools.batchMax
+-- { itemId, x, z, rotation } of items a drag may hold, or nil. The spots,
+-- limits and cash are checked after (BuildGrid.fitMany).
+local function readEntries(value: unknown): { Placement }?
+	if type(value) ~= "table" then
+		return nil
+	end
+	local list = value :: { [any]: any }
+	local count = #list
+	if count < 1 or count > tools.batchMax then
+		return nil
+	end
+	local entries: { Placement } = {}
+	local keys = 0
+	for key, entry in list do
+		keys += 1
+		if keys > count or type(key) ~= "number" or type(entry) ~= "table" then
+			return nil -- holes or extra keys: not a plain list
+		end
+		local itemId, x, z, rotation = entry.itemId, entry.x, entry.z, entry.rotation
+		if
+			type(itemId) ~= "string"
+			or type(x) ~= "number"
+			or type(z) ~= "number"
+			or type(rotation) ~= "number"
+		then
+			return nil
+		end
+		if not BuildGrid.dragsAllow(tools, itemId) then
+			return nil -- counters, screens and doorways go one at a time
+		end
+		table.insert(entries, { placedId = 0, itemId = itemId, x = x, z = z, rotation = rotation })
+	end
+	if keys ~= count then
+		return nil
+	end
+	return entries
+end
+
+-- A whole line or floor area at once (D-031): every item is checked like a
+-- single placement, against the cinema plus the items before it in the same
+-- request, and the total against the cash. All of them are built, or none.
+local function onRequestPlaceMany(
+	player: Player,
+	requestId: unknown,
+	entries: unknown,
+	color: unknown,
+	finish: unknown
+)
+	local request = begin(player, requestId)
+	if request == nil then
+		return
+	end
+	local wanted = readEntries(entries)
+	if wanted == nil then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local profile = request.profile
+	local owned = Land.ownedTiles(player)
+	local fit = BuildGrid.fitMany(
+		params,
+		catalog,
+		contextFor(request.state, profile.layout, owned),
+		profile.layout,
+		wanted,
+		ownedTileCount(owned),
+		settings.maxItems,
+		Cash.get(player)
+	)
+	if #fit.ok < #wanted then
+		-- The first one that can't go says why (the client draws the same line).
+		local firstReason: string? = nil
+		for index = 1, #wanted do
+			if fit.reasons[index] then
+				firstReason = fit.reasons[index]
+				break
+			end
+		end
+		reply(player, request.id, false, firstReason or Reasons.Invalid)
+		return
+	end
+	if not Cash.trySpend(player, fit.total, "build:many") then
+		reply(player, request.id, false, Reasons.TooExpensive)
+		return
+	end
+	-- The paint they come in (D-030), on the items that take paint.
+	local brush = BuildPaint.clean(palette, color, finish)
+	local built: { Placement } = {}
+	for _, entry in fit.ok do
+		local def = BuildCatalog.byId[entry.itemId]
+		local paintable = def ~= nil and def.paintable == true
+		local placement: Placement = {
+			placedId = profile.nextPlacedId,
+			itemId = entry.itemId,
+			x = entry.x,
+			z = entry.z,
+			rotation = entry.rotation,
+			color = if paintable then brush.color else nil,
+			finish = if paintable then brush.finish else nil,
+		}
+		profile.nextPlacedId += 1
+		table.insert(profile.layout, placement)
+		addModel(request.state, placement)
+		table.insert(built, placement)
+	end
+	record(player, "place", {}, built, fit.prices, 0)
+	commit(player, request)
+end
+
+-- A wall piece into another of the same size, in place (D-031): a Doorway,
+-- Window Wall, Glass Wall or Half Wall into a Wall, or back. It keeps the
+-- spot, the turn and the paint; the player pays the difference, or gets it
+-- back, both pieces at full price (BuildGrid.swapPrice).
+local function onRequestSwap(player: Player, requestId: unknown, placedId: unknown, itemId: unknown)
+	local request = begin(player, requestId)
+	if request == nil then
+		return
+	end
+	if type(placedId) ~= "number" or type(itemId) ~= "string" then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local profile = request.profile
+	local current, index = BuildGrid.find(profile.layout, placedId)
+	local def = BuildCatalog.byId[itemId]
+	if
+		current == nil
+		or index == nil
+		or def == nil
+		or not BuildGrid.canSwap(catalog, tools, current, itemId)
+	then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	if def.maxCount ~= nil and BuildGrid.count(profile.layout, itemId) >= def.maxCount then
+		reply(player, request.id, false, Reasons.LimitReached)
+		return
+	end
+	local price = BuildGrid.swapPrice(catalog, profile.layout, current, itemId)
+	if price == nil then
+		reply(player, request.id, false, Reasons.LimitReached)
+		return
+	end
+	local swapped: Placement = {
+		placedId = profile.nextPlacedId,
+		itemId = def.id,
+		x = current.x,
+		z = current.z,
+		rotation = current.rotation,
+		color = if def.paintable then current.color else nil,
+		finish = if def.paintable then current.finish else nil,
+	}
+	local context = contextFor(request.state, profile.layout, Land.ownedTiles(player))
+	local fits, reason = BuildGrid.check(params, catalog, context, swapped, current.placedId)
+	if not fits then
+		reply(player, request.id, false, reason)
+		return
+	end
+	if price > 0 then
+		if not Cash.trySpend(player, price, `swap:{def.id}`) then
+			reply(player, request.id, false, Reasons.TooExpensive)
+			return
+		end
+	elseif price < 0 then
+		Cash.add(player, -price, `swap:{def.id}`)
+	end
+	profile.nextPlacedId += 1
+	profile.layout[index] = swapped
+	removeModel(request.state, current.placedId)
+	addModel(request.state, swapped)
+	record(player, "swap", { current }, { swapped }, {}, price)
+	commit(player, request)
+end
+
+-- Puts an item that stays back as it was: its spot, turn and paint.
+local function restoreModel(state: PlotState, placement: Placement)
+	local model = state.models[placement.placedId]
+	local def = BuildCatalog.byId[placement.itemId]
+	if model and def then
+		BuildItems.paint(model, def, placement.color, placement.finish)
+	end
+	moveModel(state, placement)
+end
+
+-- Takes back the player's newest build action (D-031), checked against the
+-- cinema as it is now (BuildGrid.undoPlan). Buying a sale back needs the
+-- cash it gave: without it the action waits (TooExpensive). One that doesn't
+-- add up any more (CantUndo) is forgotten with all the older ones.
+local function onRequestUndo(player: Player, requestId: unknown)
+	local request = begin(player, requestId)
+	if request == nil then
+		return
+	end
+	local journal = journals[player]
+	local now = serverNow()
+	local newest = if journal then BuildJournal.peek(journal, now) else nil
+	if journal == nil or newest == nil then
+		publishUndo(player)
+		reply(player, request.id, false, Reasons.NothingToUndo)
+		return
+	end
+	local profile = request.profile
+	local context = contextFor(request.state, profile.layout, Land.ownedTiles(player))
+	local plan, reason =
+		BuildGrid.undoPlan(params, catalog, context, profile.layout, newest, settings.maxItems)
+	if plan == nil then
+		forgetUndo(player)
+		reply(player, request.id, false, reason or Reasons.CantUndo)
+		return
+	end
+	if plan.cash < 0 then
+		if not Cash.trySpend(player, -plan.cash, `undo:{newest.kind}`) then
+			reply(player, request.id, false, Reasons.TooExpensive)
+			return
+		end
+	elseif plan.cash > 0 then
+		Cash.add(player, plan.cash, `undo:{newest.kind}`)
+	end
+	BuildJournal.pop(journal, now)
+	for _, placedId in plan.remove do
+		removeModel(request.state, placedId)
+	end
+	local nextId, added = BuildGrid.applyUndo(profile.layout, plan, profile.nextPlacedId)
+	profile.nextPlacedId = nextId
+	for _, placement in plan.restore do
+		restoreModel(request.state, placement)
+	end
+	for index, placement in added do
+		addModel(request.state, placement)
+		-- Older actions that name it follow its new id (D-027: ids are never reused).
+		BuildJournal.remap(journal, plan.add[index].placedId, placement.placedId)
+	end
+	publishUndo(player)
+	commit(player, request, { kind = newest.kind, count = plan.count, cash = plan.cash })
 end
 
 -- PLOTS ----------------------------------------------------------------------
 
 local function clear(player: Player)
+	journals[player] = nil -- what UNDO could take back was on this plot
 	local state = states[player]
 	if state == nil then
 		return
@@ -697,6 +1003,7 @@ function Build.refresh(player: Player)
 	if state == nil then
 		return
 	end
+	forgetUndo(player) -- the cinema is drawn again from the save
 	clearModels(state)
 	local profile = PlayerData.get(player)
 	if profile == nil then
@@ -869,8 +1176,12 @@ function Build.start()
 	Remotes.get("RequestMove").OnServerEvent:Connect(onRequestMove)
 	Remotes.get("RequestSell").OnServerEvent:Connect(onRequestSell)
 	Remotes.get("RequestPaint").OnServerEvent:Connect(onRequestPaint)
+	Remotes.get("RequestPlaceMany").OnServerEvent:Connect(onRequestPlaceMany)
+	Remotes.get("RequestSwap").OnServerEvent:Connect(onRequestSwap)
+	Remotes.get("RequestUndo").OnServerEvent:Connect(onRequestUndo)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)
+		journals[player] = nil
 	end)
 end
 
