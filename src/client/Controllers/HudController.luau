@@ -46,7 +46,7 @@ local HudController = {}
 local cashPill: Frame? = nil
 local railButtons: { [string]: Kit.IconButton } = {} -- by caption: "Build", "Upgrades", "Shop"
 local affordable = false -- something in the Upgrades panel costs no more than your cash
-local pointer: TextLabel? = nil
+local pointer: GuiObject? = nil
 local pointedAt: string? = nil
 
 -- "Can't afford": the pill shakes and flashes red (docs/05-UI.md 4.1).
@@ -81,15 +81,15 @@ function HudController.point(name: string?)
 	if target == nil then
 		return
 	end
-	local hand = Kit.label(target.button, {
+	-- The gold arrow (it points down; turned a quarter it points left).
+	local hand = Kit.icon(target.button, "arrow", {
 		name = "Pointer",
-		text = Theme.Icons.pointLeft,
-		size = UDim2.fromScale(0.7, 0.7),
+		size = UDim2.fromScale(0.8, 0.8),
 		position = UDim2.new(1, 8, 0.5, 0),
 		anchor = Vector2.new(0, 0.5),
-		maxText = 48,
+		rotation = 90,
 	})
-	hand.ZIndex = 3
+	hand.ZIndex = 5
 	pointer = hand
 	if not GuiService.ReducedMotionEnabled then
 		Kit.tween(hand, "bob", Theme.Tweens.bob, { Position = UDim2.new(1, 20, 0.5, 0) })
@@ -102,41 +102,39 @@ local function buildCashPill(): (Frame, TextLabel)
 	-- TopbarSafeInsets: the strip of Roblox's top bar between its own
 	-- buttons, so the pill costs no height on a phone.
 	local gui = Kit.screenGui("HudTop", 1, Enum.ScreenInsets.TopbarSafeInsets)
+	-- A dark purple pill with a gold ring, a big coin over its left end and
+	-- the amount in Luckiest Guy (no "$": the coin says it).
 	local pill = Instance.new("Frame")
 	pill.Name = "Cash"
 	pill.AnchorPoint = Vector2.new(0.5, 0.5)
 	pill.Position = UDim2.fromScale(0.5, 0.5)
 	pill.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	pill.Size = UDim2.fromScale(4.2, 0.8)
-	pill.BackgroundColor3 = Theme.Colors.panel
-	pill.BackgroundTransparency = Theme.Colors.panelTransparency
-	Kit.corner(pill, UDim.new(0.5, 0))
+	pill.Size = UDim2.fromScale(4.2, 0.78)
+	local ring = Kit.surface(pill, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 3)
+	ring.Color = Theme.Colors.gold
 	local limits = Instance.new("UISizeConstraint")
 	limits.MinSize = Vector2.new(130, 30)
 	limits.MaxSize = Vector2.new(320, 64)
 	limits.Parent = pill
 
-	local coin = Instance.new("TextLabel")
-	coin.Name = "Coin"
-	coin.AnchorPoint = Vector2.new(0, 0.5)
-	coin.Position = UDim2.new(0, 5, 0.5, 0)
+	local coin = Kit.icon(pill, "coin", {
+		name = "Coin",
+		position = UDim2.fromScale(0, 0.5),
+		size = UDim2.fromScale(1.25, 1.25),
+		anchor = Vector2.new(0.3, 0.5),
+	})
 	coin.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	coin.Size = UDim2.fromScale(0.8, 0.8)
-	coin.BackgroundColor3 = Theme.Colors.gold
-	coin.Font = Theme.FONT
-	coin.Text = Theme.Icons.cash
-	coin.TextColor3 = Theme.Colors.textOnGold
-	coin.TextScaled = true
-	coin.Parent = pill
-	Kit.corner(coin, UDim.new(0.5, 0))
+	coin.ZIndex = 2
 
 	local amount = Kit.label(pill, {
 		name = "Amount",
 		text = "0",
-		size = UDim2.fromScale(0.7, 0.74),
-		position = UDim2.fromScale(0.58, 0.5),
+		size = UDim2.fromScale(0.74, 0.72),
+		position = UDim2.fromScale(0.57, 0.52),
 		anchor = Vector2.new(0.5, 0.5),
 		maxText = Theme.CASH_TEXT_MAX,
+		stroke = true,
+		font = "title",
 	})
 
 	pill.Parent = gui
@@ -231,11 +229,12 @@ local function buildRail(gui: ScreenGui): Rail
 
 	local buttons: Rail = {
 		frame = rail,
-		build = Kit.iconButton(rail, Theme.Icons.build, "Build", 1),
-		upgrades = Kit.iconButton(rail, Theme.Icons.upgrades, "Upgrades", 2),
-		shop = Kit.iconButton(rail, Theme.Icons.shop, "Shop", 3),
+		build = Kit.iconButton(rail, "hammer", "Build", 1),
+		upgrades = Kit.iconButton(rail, "star", "Upgrades", 2),
+		shop = Kit.iconButton(rail, "shop", "Shop", 3),
 	}
 	buttons.shop.setEnabled(false)
+	buttons.shop.setLocked(true)
 	railButtons.Build = buttons.build
 	railButtons.Upgrades = buttons.upgrades
 	railButtons.Shop = buttons.shop

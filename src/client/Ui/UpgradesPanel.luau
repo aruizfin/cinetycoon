@@ -16,6 +16,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local Economy = require(Logic:WaitForChild("Economy"))
 local Format = require(Logic:WaitForChild("Format"))
+local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
 local StaffWork = require(Logic:WaitForChild("StaffWork"))
 local UpgradeRows = require(Logic:WaitForChild("UpgradeRows"))
 
@@ -28,8 +29,8 @@ local player = Players.LocalPlayer
 local UpgradesPanel = {}
 
 local WAIT_SECONDS = 3
-local PRICE_RED = "#FF7070"
-local DIM_HEX = "#B0B6D2"
+local PRICE_RED = "#FF8A8A" -- a price you can't afford yet, on the grey button
+local LEVEL_HEX = "#FFD23F" -- "LV 2" after the name (Theme.Colors.heading)
 
 export type Options = {
 	panel: Kit.Panel,
@@ -41,7 +42,7 @@ export type Options = {
 
 type RowUi = {
 	frame: Frame,
-	icon: TextLabel,
+	tile: Frame, -- the light square the icon sits on
 	name: TextLabel,
 	detail: TextLabel,
 	button: TextButton,
@@ -116,10 +117,12 @@ function UpgradesPanel.mount(options: Options): () -> ()
 			name = `{section}Header`,
 			text = string.upper(section),
 			size = UDim2.new(1, 0, 0, headerHeight),
-			color = Theme.Colors.gold,
+			color = Theme.Colors.heading,
 			align = Enum.TextXAlignment.Left,
 			order = index * 100,
-			maxText = 22,
+			maxText = 24,
+			stroke = true,
+			font = "title",
 		})
 	end
 
@@ -151,20 +154,25 @@ function UpgradesPanel.mount(options: Options): () -> ()
 	local function makeRow(id: string): RowUi
 		local frame = Instance.new("Frame")
 		frame.Name = id
-		frame.BackgroundColor3 = Theme.Colors.row
+		Kit.surface(frame, Theme.Colors.rowTop, Theme.Colors.rowBottom, UDim.new(0, 12))
 		frame.Parent = body
-		Kit.corner(frame, UDim.new(0.15, 0))
-		local icon = Kit.label(frame, {
-			name = "Icon",
-			text = Theme.Icons[id] or "",
-			anchor = Vector2.new(0, 0.5),
-			maxText = 40,
+		-- The row's icon on a light rounded tile.
+		local tile = Instance.new("Frame")
+		tile.Name = "Tile"
+		tile.AnchorPoint = Vector2.new(0, 0.5)
+		Kit.surface(tile, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.24, 0))
+		tile.Parent = frame
+		Kit.icon(tile, IconAtlas.UPGRADES[id] or IconAtlas.FALLBACK, {
+			size = UDim2.fromScale(0.84, 0.84),
+			position = UDim2.fromScale(0.5, 0.5),
+			anchor = Vector2.new(0.5, 0.5),
 		})
 		local name = Kit.label(frame, {
 			name = "Name",
 			align = Enum.TextXAlignment.Left,
 			rich = true,
 			maxText = 24,
+			stroke = true,
 		})
 		local detail = Kit.label(frame, {
 			name = "Detail",
@@ -174,6 +182,7 @@ function UpgradesPanel.mount(options: Options): () -> ()
 		})
 		local button = Kit.button(frame, {
 			name = "Buy",
+			style = "go",
 			anchor = Vector2.new(1, 0.5),
 			rich = true,
 			maxText = 22,
@@ -181,49 +190,53 @@ function UpgradesPanel.mount(options: Options): () -> ()
 		button.Activated:Connect(function()
 			onPressed(id)
 		end)
-		return { frame = frame, icon = icon, name = name, detail = detail, button = button }
+		return { frame = frame, tile = tile, name = name, detail = detail, button = button }
 	end
 
 	-- Sizes in px from the row height (which follows the screen's height).
 	local function place(ui: RowUi)
 		local h = rowHeight
-		local iconSize = math.floor(h * 0.7)
+		local tileSize = math.floor(h * 0.74)
 		local buttonWidth = math.max(Theme.MIN_TAP * 2, math.floor(h * 1.7))
-		local textLeft = 10 + iconSize + 8
+		local textLeft = 8 + tileSize + 10
 		local textWidth = UDim.new(1, -(textLeft + buttonWidth + 16))
 		ui.frame.Size = UDim2.new(1, 0, 0, h)
-		ui.icon.Position = UDim2.new(0, 10, 0.5, 0)
-		ui.icon.Size = UDim2.fromOffset(iconSize, iconSize)
-		ui.name.Position = UDim2.new(0, textLeft, 0.08, 0)
-		ui.name.Size = UDim2.new(textWidth, UDim.new(0.44, 0))
-		ui.detail.Position = UDim2.new(0, textLeft, 0.54, 0)
-		ui.detail.Size = UDim2.new(textWidth, UDim.new(0.36, 0))
+		ui.tile.Position = UDim2.new(0, 8, 0.5, 0)
+		ui.tile.Size = UDim2.fromOffset(tileSize, tileSize)
+		ui.name.Position = UDim2.new(0, textLeft, 0.1, 0)
+		ui.name.Size = UDim2.new(textWidth, UDim.new(0.42, 0))
+		ui.detail.Position = UDim2.new(0, textLeft, 0.56, 0)
+		ui.detail.Size = UDim2.new(textWidth, UDim.new(0.32, 0))
 		ui.button.Position = UDim2.new(1, -8, 0.5, 0)
-		ui.button.Size = UDim2.fromOffset(buttonWidth, math.max(Theme.MIN_TAP, math.floor(h * 0.8)))
+		ui.button.Size = UDim2.fromOffset(buttonWidth, math.max(Theme.MIN_TAP, math.floor(h * 0.82)))
+	end
+
+	-- The price goes in Theme.FONT inside the button's Luckiest Guy (its $
+	-- reads badly).
+	local function priceText(price: number, color: string?): string
+		local colour = if color then ` color="{color}"` else ""
+		return `<font face="{Theme.FONT_NAME}"{colour}>{Format.price(price)}</font>`
 	end
 
 	local function draw(ui: RowUi, row: UpgradeRows.Row)
-		local levelText = if row.verb == "MAX" then `{row.levelText} · MAX` else row.levelText
-		ui.name.Text = `{row.name}  <font color="{DIM_HEX}">{levelText}</font>`
+		local levelText = string.upper(if row.verb == "MAX" then `{row.levelText} (MAX)` else row.levelText)
+		ui.name.Text =
+			`{row.name}  <font face="{Theme.TITLE_FONT_NAME}" color="{LEVEL_HEX}">{levelText}</font>`
 		ui.detail.Text = row.detail
 		local button = ui.button
 		local price = row.price
 		if row.verb == "MAX" or price == nil then
+			Kit.styleButton(button, "dark")
 			button.Text = "MAX"
-			button.BackgroundColor3 = Theme.Colors.row
-			button.TextColor3 = Theme.Colors.gold
 		elseif waiting[row.id] then
+			Kit.styleButton(button, "disabled")
 			button.Text = "..."
-			button.BackgroundColor3 = Theme.Colors.disabled
-			button.TextColor3 = Theme.Colors.text
 		elseif row.affordable then
-			button.Text = `{row.verb}\n{Format.price(price)}`
-			button.BackgroundColor3 = Theme.Colors.go
-			button.TextColor3 = Theme.Colors.text
+			Kit.styleButton(button, "go")
+			button.Text = `{row.verb}\n{priceText(price)}`
 		else
-			button.Text = `{row.verb}\n<font color="{PRICE_RED}">{Format.price(price)}</font>`
-			button.BackgroundColor3 = Theme.Colors.disabled
-			button.TextColor3 = Theme.Colors.text
+			Kit.styleButton(button, "disabled")
+			button.Text = `{row.verb}\n{priceText(price, PRICE_RED)}`
 		end
 	end
 

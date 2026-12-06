@@ -25,6 +25,7 @@ type Spec = {
 	tag: string,
 	count: string, -- the Player attribute with the number
 	staff: string, -- the Player attribute that says staff work here
+	icon: string, -- an IconAtlas name, on the bubble's left
 	one: string,
 	many: string,
 	height: number, -- studs over the counter's top
@@ -36,6 +37,7 @@ local SPECS: { Spec } = {
 		tag = "TicketCounter",
 		count = "GuestsWaiting",
 		staff = "Upgrade_Cashier",
+		icon = "ticket",
 		one = "waiting",
 		many = "waiting",
 		height = 10,
@@ -45,6 +47,7 @@ local SPECS: { Spec } = {
 		tag = "SnackCounter",
 		count = "SnackOrders",
 		staff = "Upgrade_SnackWorker",
+		icon = "popcorn",
 		one = "order",
 		many = "orders",
 		height = 7.5,
@@ -79,28 +82,45 @@ local function numberAttribute(name: string): number
 	return if type(value) == "number" then value else 0
 end
 
+-- "17 waiting": the number in Luckiest Guy, the word in Fredoka One.
+local function bubbleText(count: number, word: string): string
+	return `<font face="{Theme.TITLE_FONT_NAME}">{count}</font> {word}`
+end
+
 local function makeBubble(counter: BasePart, spec: Spec): Bubble
 	local gui = Instance.new("BillboardGui")
 	gui.Name = `{spec.tag}Bubble`
-	gui.Size = UDim2.fromScale(4.6, 1.6) -- studs: it shrinks with distance, like a sign
+	gui.Size = UDim2.fromScale(5.4, 1.6) -- studs: it shrinks with distance, like a sign
 	gui.StudsOffset = Vector3.new(0, counter.Size.Y / 2 + spec.height, 0)
 	gui.MaxDistance = MAX_DISTANCE
 	gui.LightInfluence = 0
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Enabled = false
+	-- A dark purple pill with a gold ring and the counter's icon over its
+	-- left end (D-035). Inset a little so the ring and the icon fit.
 	local frame = Instance.new("Frame")
-	frame.Size = UDim2.fromScale(1, 1)
-	frame.BackgroundColor3 = Theme.Colors.panel
-	frame.BackgroundTransparency = 0.1
+	frame.AnchorPoint = Vector2.new(1, 0.5)
+	frame.Position = UDim2.fromScale(0.97, 0.5)
+	frame.Size = UDim2.fromScale(0.8, 0.8)
+	local ring = Kit.surface(frame, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 2)
+	ring.Color = Theme.Colors.gold
 	frame.Parent = gui
-	Kit.corner(frame, UDim.new(0.5, 0))
-	Kit.stroke(frame, Theme.Colors.gold, 2)
+	local icon = Kit.icon(gui, spec.icon, {
+		size = UDim2.fromScale(1, 1),
+		position = UDim2.fromScale(0, 0.5),
+		anchor = Vector2.new(0, 0.5),
+	})
+	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	icon.ZIndex = 2
 	local label = Kit.label(frame, {
 		name = "Count",
-		size = UDim2.fromScale(0.86, 0.72),
-		position = UDim2.fromScale(0.5, 0.5),
+		size = UDim2.fromScale(0.72, 0.74),
+		position = UDim2.fromScale(0.6, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
 		minText = 8,
 		maxText = 40,
+		rich = true,
+		stroke = true,
 	})
 	gui.Parent = counter -- on this client only; it goes when the counter goes
 	return { gui = gui, label = label }
@@ -110,7 +130,7 @@ local function update()
 	for _, spec in SPECS do
 		local count = numberAttribute(spec.count)
 		local staffed = numberAttribute(spec.staff) >= 1
-		local text = `{count} {if count == 1 then spec.one else spec.many}`
+		local text = bubbleText(count, if count == 1 then spec.one else spec.many)
 		for _, instance in CollectionService:GetTagged(spec.tag) do
 			if not instance:IsA("BasePart") then
 				continue

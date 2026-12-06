@@ -33,7 +33,7 @@ export type Palette = {
 
 type Chip = {
 	button: TextButton,
-	stroke: UIStroke,
+	tick: GuiObject?, -- a colour chip's check mark, shown while it is picked
 	word: boolean, -- a chip with a word on it (Original, a material), not a colour
 }
 
@@ -61,12 +61,6 @@ local function row(parent: Instance, name: string, order: number): ScrollingFram
 	return frame
 end
 
--- White on dark colours, dark on light ones (for the tick on a picked colour).
-local function inkOn(color: Color3): Color3
-	local light = 0.299 * color.R + 0.587 * color.G + 0.114 * color.B
-	return if light > 0.6 then Theme.Colors.textOnGold else Theme.Colors.text
-end
-
 local function wordChip(parent: Instance, name: string, text: string, order: number): Chip
 	local button = Kit.button(parent, {
 		name = name,
@@ -76,32 +70,39 @@ local function wordChip(parent: Instance, name: string, text: string, order: num
 	})
 	button.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	button.Size = UDim2.fromScale(WORD_WIDTH, 1)
-	local stroke = Kit.stroke(button, Theme.Colors.gold, 3)
-	stroke.Enabled = false
-	return { button = button, stroke = stroke, word = true }
+	return { button = button, word = true }
 end
 
+-- A round candy chip in the colour, with a check mark while picked.
 local function colorChip(parent: Instance, name: string, color: Color3, order: number): Chip
 	local button = Kit.button(parent, { name = name, text = "", color = color, order = order, maxText = 22 })
 	button.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	button.Size = UDim2.fromScale(1, 1)
-	button.TextColor3 = inkOn(color)
 	local corner = button:FindFirstChildOfClass("UICorner") -- Kit.button's: make it a circle
 	if corner then
 		corner.CornerRadius = UDim.new(0.5, 0)
 	end
-	local stroke = Kit.stroke(button, Theme.Colors.gold, 3)
-	stroke.Enabled = false
-	return { button = button, stroke = stroke, word = false }
+	local tick = Kit.icon(button, "check", {
+		name = "Tick",
+		size = UDim2.fromScale(0.62, 0.62),
+		position = UDim2.fromScale(0.5, 0.45),
+		anchor = Vector2.new(0.5, 0.5),
+	})
+	tick.ZIndex = 3
+	tick.Visible = false
+	return { button = button, tick = tick, word = false }
 end
 
+-- Picked: a gold outline, and a word chip turns gold or a colour chip gets
+-- its check mark.
 local function show(chip: Chip, picked: boolean)
-	chip.stroke.Enabled = picked
+	Kit.highlight(chip.button, picked)
 	if chip.word then
-		chip.button.BackgroundColor3 = if picked then Theme.Colors.gold else Theme.Colors.button
-		chip.button.TextColor3 = if picked then Theme.Colors.textOnGold else Theme.Colors.text
-	else
-		chip.button.Text = if picked then "✓" else ""
+		Kit.styleButton(chip.button, if picked then "gold" else "plain")
+	end
+	local tick = chip.tick
+	if tick then
+		tick.Visible = picked
 	end
 end
 

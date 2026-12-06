@@ -16,7 +16,7 @@ local player = Players.LocalPlayer
 
 local Panels = {}
 
-local SCRIM_TRANSPARENCY = 0.55
+local SCRIM_TRANSPARENCY = 0.5
 
 local gui: ScreenGui? = nil
 local scrim: TextButton? = nil
@@ -36,7 +36,7 @@ local function screen(): (ScreenGui, TextButton)
 	newScrim.Name = "Scrim"
 	newScrim.AutoButtonColor = false
 	newScrim.Text = ""
-	newScrim.BackgroundColor3 = Color3.new(0, 0, 0)
+	newScrim.BackgroundColor3 = Theme.Colors.ink -- a night-purple dim, not grey
 	newScrim.BackgroundTransparency = 1
 	newScrim.Size = UDim2.fromScale(1, 1)
 	newScrim.Visible = false

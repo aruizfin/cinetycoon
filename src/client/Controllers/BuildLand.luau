@@ -163,37 +163,37 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 	-- Without Active a click goes through the tag to the floor: it would
 	-- place the ghost instead of asking about the land (placing test, C3).
 	billboard.Active = true
-	local button = Kit.button(billboard, { name = "Buy", color = Theme.Colors.panel })
-	button.BackgroundTransparency = Theme.Colors.panelTransparency
+	billboard.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	-- A dark candy tag (D-035), gold while its tile is the one asked about.
 	local asked = state.asked
-	Kit.stroke(
-		button,
-		if asked
-				and asked.col == tile.col
-				and asked.row == tile.row
-			then Theme.Colors.gold
-			else Theme.Colors.text,
-		2
-	)
-	local price = Instance.new("TextLabel")
-	price.Name = "Price"
-	price.BackgroundTransparency = 1
-	price.Size = UDim2.fromScale(1, 0.62)
-	price.Font = Theme.FONT
-	price.TextScaled = true
-	price.Text = `${PayoutText.withCommas(state.price)}`
-	price.TextColor3 = if state.canAfford then Theme.Colors.gold else Theme.Colors.error
-	price.Parent = button
-	local hint = Instance.new("TextLabel")
-	hint.Name = "Hint"
-	hint.BackgroundTransparency = 1
-	hint.Position = UDim2.fromScale(0, 0.62)
-	hint.Size = UDim2.fromScale(1, 0.38)
-	hint.Font = Theme.FONT
-	hint.TextScaled = true
-	hint.Text = if state.touch then "TAP TO BUY" else "CLICK TO BUY"
-	hint.TextColor3 = Theme.Colors.text
-	hint.Parent = button
+	local isAsked = asked ~= nil and asked.col == tile.col and asked.row == tile.row
+	local button = Kit.button(billboard, { name = "Buy", style = if isAsked then "gold" else "dark" })
+	local price = Kit.label(button, {
+		name = "Price",
+		text = `${PayoutText.withCommas(state.price)}`,
+		position = UDim2.fromScale(0.5, 0.06),
+		anchor = Vector2.new(0.5, 0),
+		size = UDim2.fromScale(0.9, 0.46),
+		color = if isAsked
+			then Theme.Colors.text
+			elseif state.canAfford then Theme.Colors.heading
+			else Theme.Colors.error,
+		maxText = 40,
+		stroke = true,
+	})
+	price.ZIndex = 4
+	local hint = Kit.label(button, {
+		name = "Hint",
+		text = if state.touch then "TAP TO BUY" else "CLICK TO BUY",
+		position = UDim2.fromScale(0.5, 0.52),
+		anchor = Vector2.new(0.5, 0),
+		size = UDim2.fromScale(0.9, 0.3),
+		minText = 8,
+		maxText = 24,
+		stroke = true,
+		font = "title",
+	})
+	hint.ZIndex = 4
 	button.Activated:Connect(function()
 		onTag(tile)
 	end)

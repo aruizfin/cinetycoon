@@ -3,10 +3,11 @@
 -- 4.3) and the Legendary banner (section 4.4). It replaces the placeholder
 -- AnnouncementController.
 --
---   * Toasts: info (dark blue, 3 s), success (green, 3 s), warning (amber,
+--   * Toasts: info (purple, 3 s), success (green, 3 s), warning (amber,
 --     5 s), error (red, 4 s) and rarity (gold text, 5 s: a Legendary guest
---     in someone else's cinema). At most 3 show; a 4th pushes the oldest
---     out. The same text twice in a row becomes one toast with "x2".
+--     in someone else's cinema), each with its icon on the left (D-035).
+--     At most 3 show; a 4th pushes the oldest out. The same text twice in a
+--     row becomes one toast with "x2".
 --   * Banner: a Legendary guest in YOUR line. It slides down with a bounce,
 --     a shine sweeps across, it stays 4 s; a second one waits its turn.
 --   * Legendary and rarity messages also go in the chat, in gold.
@@ -34,7 +35,8 @@ local ToastController = {}
 local MAX_TOASTS = 3
 local MAX_TEXT = 200 -- characters; the server's messages are far shorter
 local BANNER_SECONDS = 4
-local BANNER_TITLE = "⭐ LEGENDARY GUEST! ⭐"
+local BANNER_TITLE = "LEGENDARY GUEST!"
+local ICON_SHARE = 1.7 -- a toast's icon, per px of its text size
 local GOLD_HEX = "#FFC828"
 local KINDS: { [string]: true } = {
 	info = true,
@@ -47,6 +49,8 @@ local KINDS: { [string]: true } = {
 
 type Toast = {
 	frame: CanvasGroup,
+	card: Frame,
+	icon: GuiObject,
 	label: TextLabel,
 	text: string,
 	kind: string,
@@ -57,6 +61,7 @@ type Toast = {
 
 type Sticky = {
 	button: TextButton,
+	icon: GuiObject,
 	label: TextLabel,
 	onTap: (() -> ())?,
 }
@@ -83,17 +88,59 @@ local BANNER_HIDDEN = UDim2.fromScale(0.5, -0.4)
 
 -- TOASTS -------------------------------------------------------------------------
 
-local function background(kind: string): Color3
-	if kind == "success" then
-		return Theme.Colors.success
-	elseif kind == "warning" then
-		return Theme.Colors.warning
-	elseif kind == "error" then
-		return Theme.Colors.error
-	elseif kind == "rarity" then
-		return Theme.Colors.panel
+-- A toast's face, top and bottom colours, by kind.
+local function faceOf(kind: string): (Color3, Color3)
+	local colors = Theme.Toasts[kind] or Theme.Toasts.info
+	return colors[1], colors[2]
+end
+
+-- Fills a toast's card (or a sticky's button): its kind's icon on the left
+-- and its outlined text after it. The card grows with the text.
+local function fill(card: GuiObject, kind: string, text: string): (GuiObject, TextLabel)
+	local top, bottom = faceOf(kind)
+	Kit.gradient(card, top, bottom)
+	local iconSize = math.floor(textSize * ICON_SHARE)
+	local padding = Instance.new("UIPadding")
+	padding.Name = "Padding"
+	padding.PaddingTop = UDim.new(0, 7)
+	padding.PaddingBottom = UDim.new(0, 7)
+	padding.PaddingLeft = UDim.new(0, iconSize + 16)
+	padding.PaddingRight = UDim.new(0, 12)
+	padding.Parent = card
+	-- In the padding on the left (a negative offset from the text's side).
+	local icon = Kit.icon(card, Theme.ToastIcons[kind] or "sparkle", {
+		name = "Icon",
+		size = UDim2.fromOffset(iconSize, iconSize),
+		position = UDim2.new(0, -(iconSize + 8), 0.5, 0),
+		anchor = Vector2.new(0, 0.5),
+	})
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 0)
+	label.AutomaticSize = Enum.AutomaticSize.Y
+	label.Font = Theme.FONT
+	label.TextSize = textSize
+	label.TextWrapped = true
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextColor3 = if kind == "rarity" then Theme.Colors.heading else Theme.Colors.text
+	label.Text = text
+	Kit.outline(label, Theme.TEXT_MAX)
+	label.Parent = card
+	return icon, label
+end
+
+-- After the screen's height changes: the text size, and the icon and the
+-- room for it.
+local function resizeCard(card: GuiObject, icon: GuiObject, label: TextLabel)
+	label.TextSize = textSize
+	local iconSize = math.floor(textSize * ICON_SHARE)
+	icon.Size = UDim2.fromOffset(iconSize, iconSize)
+	icon.Position = UDim2.new(0, -(iconSize + 8), 0.5, 0)
+	local padding = card:FindFirstChild("Padding")
+	if padding and padding:IsA("UIPadding") then
+		padding.PaddingLeft = UDim.new(0, iconSize + 16)
 	end
-	return Theme.Colors.info
 end
 
 local function ensureStack(): Frame
@@ -117,10 +164,10 @@ local function ensureStack(): Frame
 	Kit.onHeight(gui, function(height: number)
 		textSize = Theme.textSize(height, 0.05, 14, 24)
 		for _, toast in toasts do
-			toast.label.TextSize = textSize
+			resizeCard(toast.card, toast.icon, toast.label)
 		end
 		for _, sticky in stickies do
-			sticky.label.TextSize = textSize
+			resizeCard(sticky.button, sticky.icon, sticky.label)
 		end
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -177,32 +224,23 @@ function ToastController.show(text: string, kind: string?)
 	end
 
 	nextOrder += 1
+	-- A CanvasGroup, so the toast fades as one; it clips, so the card sits
+	-- 3 px inside it, where its outline still shows.
 	local frame = Instance.new("CanvasGroup")
 	frame.Name = "Toast"
 	frame.LayoutOrder = nextOrder
 	frame.Size = UDim2.fromScale(1, 0)
 	frame.AutomaticSize = Enum.AutomaticSize.Y
-	frame.BackgroundColor3 = background(k)
-	frame.BackgroundTransparency = 0.06
+	frame.BackgroundTransparency = 1
 	frame.GroupTransparency = 1
-	Kit.corner(frame, UDim.new(0, 10))
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 7)
-	padding.PaddingBottom = UDim.new(0, 7)
-	padding.PaddingLeft = UDim.new(0, 12)
-	padding.PaddingRight = UDim.new(0, 12)
-	padding.Parent = frame
-	local label = Instance.new("TextLabel")
-	label.Name = "Text"
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 0)
-	label.AutomaticSize = Enum.AutomaticSize.Y
-	label.Font = Theme.FONT
-	label.TextSize = textSize
-	label.TextWrapped = true
-	label.TextColor3 = if k == "rarity" then Theme.Colors.gold else Theme.Colors.text
-	label.Text = text
-	label.Parent = frame
+	Kit.padding(frame, 3)
+	local card = Instance.new("Frame")
+	card.Name = "Card"
+	card.Size = UDim2.fromScale(1, 0)
+	card.AutomaticSize = Enum.AutomaticSize.Y
+	Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0, 12))
+	card.Parent = frame
+	local icon, label = fill(card, k, text)
 	local scale = Instance.new("UIScale")
 	scale.Name = "KitScale" -- Kit.pop reuses it
 	scale.Scale = if GuiService.ReducedMotionEnabled then 1 else 0.9
@@ -213,6 +251,8 @@ function ToastController.show(text: string, kind: string?)
 	Kit.tween(scale, "scale", Theme.Tweens.slide, { Scale = 1 })
 	local toast: Toast = {
 		frame = frame,
+		card = card,
+		icon = icon,
 		label = label,
 		text = text,
 		kind = k,
@@ -247,39 +287,24 @@ function ToastController.stick(id: string, text: string, kind: string?, onTap: (
 	local existing = stickies[id]
 	if existing then
 		existing.label.Text = text
-		existing.button.BackgroundColor3 = background(k)
+		local top, bottom = faceOf(k)
+		Kit.gradient(existing.button, top, bottom)
+		Kit.setIcon(existing.icon, Theme.ToastIcons[k] or "sparkle")
 		existing.onTap = onTap
 		return
 	end
+	-- Like a toast, with a gold outline: it can be tapped.
 	local button = Instance.new("TextButton")
 	button.Name = `Sticky_{id}`
 	button.LayoutOrder = -1 -- above the passing toasts (theirs count up from 1)
 	button.Size = UDim2.fromScale(1, 0)
 	button.AutomaticSize = Enum.AutomaticSize.Y
-	button.BackgroundColor3 = background(k)
-	button.BackgroundTransparency = 0.06
 	button.AutoButtonColor = false
 	button.Text = ""
-	Kit.corner(button, UDim.new(0, 10))
-	Kit.stroke(button, Theme.Colors.text, 2)
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, 7)
-	padding.PaddingBottom = UDim.new(0, 7)
-	padding.PaddingLeft = UDim.new(0, 12)
-	padding.PaddingRight = UDim.new(0, 12)
-	padding.Parent = button
-	local label = Instance.new("TextLabel")
-	label.Name = "Text"
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 0)
-	label.AutomaticSize = Enum.AutomaticSize.Y
-	label.Font = Theme.FONT
-	label.TextSize = textSize
-	label.TextWrapped = true
-	label.TextColor3 = Theme.Colors.text
-	label.Text = text
-	label.Parent = button
-	local sticky: Sticky = { button = button, label = label, onTap = onTap }
+	local outline = Kit.surface(button, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0, 12), 3)
+	outline.Color = Theme.Colors.gold
+	local icon, label = fill(button, k, text)
+	local sticky: Sticky = { button = button, icon = icon, label = label, onTap = onTap }
 	button.Activated:Connect(function()
 		Kit.press(button)
 		local tap = sticky.onTap
@@ -311,43 +336,57 @@ local function ensureBanner(): Banner
 		return existing
 	end
 	local gui = Kit.screenGui("Banner", 6)
+	-- A CanvasGroup, so the banner and its shine fade as one; the card sits
+	-- 4 px inside it, where its outline still shows.
 	local root = Instance.new("CanvasGroup")
 	root.Name = "Legendary"
 	root.AnchorPoint = Vector2.new(0.5, 0)
 	root.Position = BANNER_HIDDEN
-	root.Size = UDim2.fromScale(0.6, 0.24)
-	root.BackgroundColor3 = Theme.Colors.panel
-	root.BackgroundTransparency = 0.04
+	root.Size = UDim2.fromScale(0.6, 0.26)
+	root.BackgroundTransparency = 1
 	root.Visible = false
-	Kit.corner(root, UDim.new(0.18, 0))
 	local limits = Instance.new("UISizeConstraint")
-	limits.MaxSize = Vector2.new(760, 200)
+	limits.MaxSize = Vector2.new(760, 210)
 	limits.Parent = root
 
-	-- A gold band along the top, the banner's colour.
-	local band = Instance.new("Frame")
-	band.Name = "Band"
-	band.BackgroundColor3 = Theme.Colors.gold
-	band.BorderSizePixel = 0
-	band.Size = UDim2.fromScale(1, 0.08)
-	band.Parent = root
+	-- A night-purple card with a gold ring and marquee bulbs top and bottom.
+	local card = Instance.new("Frame")
+	card.Name = "Card"
+	card.Position = UDim2.fromOffset(4, 4)
+	card.Size = UDim2.new(1, -8, 1, -8)
+	local ring = Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0.2, 0), 4)
+	ring.Color = Theme.Colors.gold
+	card.Parent = root
+	Kit.bulbs(card, { count = 17, y = 0.09, size = 0.07, from = 0.06, to = 0.94, watch = root })
+	Kit.bulbs(card, { count = 17, y = 0.91, size = 0.07, from = 0.06, to = 0.94, watch = root })
 
-	Kit.label(root, {
+	Kit.label(card, {
 		name = "Title",
 		text = BANNER_TITLE,
-		size = UDim2.fromScale(0.92, 0.4),
-		position = UDim2.fromScale(0.5, 0.12),
+		size = UDim2.fromScale(0.66, 0.36),
+		position = UDim2.fromScale(0.5, 0.17),
 		anchor = Vector2.new(0.5, 0),
-		color = Theme.Colors.gold,
+		color = Theme.Colors.heading,
 		maxText = 44,
 		stroke = true,
+		font = "title",
 	})
-	local body = Kit.label(root, {
+	for _, x in { 0.1, 0.9 } do
+		local star = Kit.icon(card, "star", {
+			name = "Star",
+			size = UDim2.fromScale(0.36, 0.36),
+			position = UDim2.fromScale(x, 0.35),
+			anchor = Vector2.new(0.5, 0.5),
+		})
+		star.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	end
+	local body = Kit.label(card, {
 		name = "Body",
-		size = UDim2.fromScale(0.92, 0.36),
+		size = UDim2.fromScale(0.86, 0.3),
 		position = UDim2.fromScale(0.5, 0.56),
 		anchor = Vector2.new(0.5, 0),
 		maxText = 28,
+		stroke = true,
 	})
 
 	-- The shine: a white stripe that a UIGradient slides across once.
@@ -357,7 +396,8 @@ local function ensureBanner(): Banner
 	shineFrame.BorderSizePixel = 0
 	shineFrame.Size = UDim2.fromScale(1, 1)
 	shineFrame.ZIndex = 3
-	shineFrame.Parent = root
+	shineFrame.Parent = card
+	Kit.corner(shineFrame, UDim.new(0.2, 0))
 	local shine = Instance.new("UIGradient")
 	shine.Rotation = 20
 	shine.Transparency = NumberSequence.new({
