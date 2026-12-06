@@ -17,7 +17,8 @@ for _, def in BuildCatalog.items do
 end
 
 -- The plot's markers in plot-local studs (Systems/Greybox.buildPlot: owner
--- spawn at the front middle, guests in on the left and out on the right).
+-- spawn at the front middle, guests in at x = -30 and out at x = 30, on your
+-- right and left as you face the cinema from the street).
 local MARKERS = {
 	OwnerSpawn = { x = 0, z = -58 },
 	GuestEntrance = { x = -30, z = -20 },

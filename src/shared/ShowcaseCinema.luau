@@ -8,16 +8,18 @@
 -- What it holds: a lobby with a glass front, both counters and a popcorn
 -- corner; a corridor where guests come in and leave; four auditoriums, one
 -- per screen (the most a cinema can have, D-022), each with 24 seats (a
--- screen's audience), so all 96 seats can fill:
---   Red Room (back left): 4 rows of 6
---   VIP Lounge (back right): 8 leather sofas, two to a row
---   Love Room (front left, turned): 12 love seats
---   Blue Room (front right, turned): 4 rows of 6
+-- screen's audience), so all 96 seats can fill (left and right as you face
+-- the cinema from the street):
+--   Red Room (back right): 4 rows of 6
+--   VIP Lounge (back left): 8 leather sofas, two to a row
+--   Love Room (front right, turned): 12 love seats
+--   Blue Room (front left, turned): 4 rows of 6
 -- 159 things out of the 200 a cinema can hold, so there is room left to try
 -- building on it.
 --
--- Pure data: cells on the 64 x 64 cell plot (2 studs a cell; x across from
--- the left, z from the street side), each item at its lowest corner cell, in
+-- Pure data: cells on the 64 x 64 cell plot (2 studs a cell; x across the
+-- plot, 0 on your right as you face the cinema from the street; z from the
+-- street side), each item at its lowest corner cell, in
 -- quarter turns (0 faces the street, 1 faces -x, 2 faces the back, 3 faces
 -- +x). tests/ShowcaseCinema.spec.luau checks that every item fits the same
 -- rules the server uses and that guests can walk to every seat, both lines
