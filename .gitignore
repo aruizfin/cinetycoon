@@ -21,3 +21,6 @@ desktop.ini
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# The icon tools' font (download it, see art/icons/README.md)
+art/icons/tools/fonts/
