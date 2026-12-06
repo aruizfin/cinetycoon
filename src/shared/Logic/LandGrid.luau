@@ -143,4 +143,122 @@ function LandGrid.tileAt(params: Params, x: number, z: number): (number?, number
 	return col, row
 end
 
+-- FLOORS (docs/16-FLOORS.md) -----------------------------------------------------
+--
+-- A floor tile is bought over a land tile on a level above the ground: on
+-- level 1 over land you own, higher up over the floor tile right below. The
+-- save keeps them as "col,row,level" keys (BuildGrid.upperKey), and each
+-- level has one price.
+
+export type Floors = { [string]: boolean } -- "col,row,level" -> true
+
+function LandGrid.floorKey(col: number, row: number, level: number): string
+	return `{col},{row},{level}`
+end
+
+-- "3,2,1" -> 3, 2, 1. Nil for anything that is not three whole numbers.
+function LandGrid.parseFloorKey(key: string): (number?, number?, number?)
+	local colText, rowText, levelText = string.match(key, "^(%d+),(%d+),(%d+)$")
+	if colText == nil or rowText == nil or levelText == nil then
+		return nil, nil, nil
+	end
+	return tonumber(colText), tonumber(rowText), tonumber(levelText)
+end
+
+-- Can the floor tile over (col, row) on `level` be bought now, with floors
+-- up to `top`? Returns (true, nil) or (false, reason).
+function LandGrid.canBuyFloor(
+	params: Params,
+	owned: Owned,
+	floors: Floors,
+	col: number,
+	row: number,
+	level: number,
+	top: number
+): (boolean, string?)
+	if not LandGrid.isInside(params, col, row) or level % 1 ~= 0 or level < 1 or level > top then
+		return false, "outside"
+	end
+	if floors[LandGrid.floorKey(col, row, level)] then
+		return false, "owned"
+	end
+	local under = if level == 1
+		then owned[LandGrid.key(col, row)] == true
+		else floors[LandGrid.floorKey(col, row, level - 1)] == true
+	if not under then
+		return false, "nothing under it"
+	end
+	return true, nil
+end
+
+-- What a floor tile on `level` costs (`prices[level]`), nil past the last.
+function LandGrid.floorCost(prices: { number }, level: number): number?
+	return prices[level]
+end
+
+-- Cleans floor keys loaded from a save: drops junk, duplicates, tiles
+-- outside the grid or past `top`, and any tile with nothing under it (a
+-- floor over land no longer owned, or over a floor dropped below it).
+function LandGrid.sanitizeFloors(params: Params, saved: { any }, owned: Owned, top: number): { string }
+	local byLevel: { [number]: { string } } = {}
+	for _, value in saved do
+		if type(value) == "string" then
+			local col, row, level = LandGrid.parseFloorKey(value)
+			if
+				col
+				and row
+				and level
+				and level >= 1
+				and level <= top
+				and LandGrid.isInside(params, col, row)
+			then
+				local list = byLevel[level] or {}
+				byLevel[level] = list
+				table.insert(list, LandGrid.floorKey(col, row, level))
+			end
+		end
+	end
+	local kept: Floors = {}
+	local clean: { string } = {}
+	local none: { string } = {}
+	for level = 1, top do
+		for _, key in byLevel[level] or none do
+			local col, row = LandGrid.parseFloorKey(key)
+			if col and row and LandGrid.canBuyFloor(params, owned, kept, col, row, level, top) then
+				kept[key] = true
+				table.insert(clean, key)
+			end
+		end
+	end
+	return clean
+end
+
+-- The bought floor keys as a set.
+function LandGrid.floorSet(floors: { string }): Floors
+	local set: Floors = {}
+	for _, key in floors do
+		set[key] = true
+	end
+	return set
+end
+
+-- Every floor tile that can be bought now on `level`, in a stable order.
+function LandGrid.buyableFloors(
+	params: Params,
+	owned: Owned,
+	floors: Floors,
+	level: number,
+	top: number
+): { Tile }
+	local tiles: { Tile } = {}
+	for row = 1, params.rows do
+		for col = 1, params.cols do
+			if LandGrid.canBuyFloor(params, owned, floors, col, row, level, top) then
+				table.insert(tiles, { col = col, row = row })
+			end
+		end
+	end
+	return tiles
+end
+
 return LandGrid

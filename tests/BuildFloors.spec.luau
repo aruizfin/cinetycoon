@@ -4,6 +4,7 @@
 local TestKit = require("./TestKit")
 local BuildGrid = require("../src/shared/Logic/BuildGrid")
 local GuestPath = require("../src/shared/Logic/GuestPath")
+local LandGrid = require("../src/shared/Logic/LandGrid")
 local BuildCatalog = require("../src/shared/BuildCatalog")
 
 type Placement = BuildGrid.Placement
@@ -296,6 +297,109 @@ return function(t: TestKit.Kit)
 			local without = floorsFor({ seat })
 			local noReach = GuestPath.reachableOver(without, entrance)
 			expect(GuestPath.canReachOver(without, noReach, seatSpot)).toBe(false)
+		end)
+	end)
+
+	describe("buying floor tiles (LandGrid)", function()
+		local LAND: LandGrid.Params = {
+			cols = 4,
+			rows = 4,
+			tileSize = 32,
+			startTiles = {
+				{ col = 2, row = 1 },
+				{ col = 3, row = 1 },
+				{ col = 2, row = 2 },
+				{ col = 3, row = 2 },
+			},
+			baseCost = 500,
+			costGrowth = 1.5,
+		}
+		local owned = LandGrid.owned(LAND, { "1,1" })
+
+		it("round-trips a floor key, the same one BuildGrid reads", function()
+			expect(LandGrid.floorKey(3, 2, 1)).toBe(BuildGrid.upperKey(3, 2, 1))
+			local col, row, level = LandGrid.parseFloorKey("3,2,1")
+			expect(col).toBe(3)
+			expect(row).toBe(2)
+			expect(level).toBe(1)
+			expect((LandGrid.parseFloorKey("3,2"))).toBeNil()
+			expect((LandGrid.parseFloorKey("3,2,-1"))).toBeNil()
+		end)
+
+		it("sells Floor 2 over land you own, and Floor 3 over Floor 2", function()
+			local floors = LandGrid.floorSet({ "2,1,1" })
+			expect(LandGrid.canBuyFloor(LAND, owned, floors, 3, 1, 1, 2)).toBe(true)
+			expect(LandGrid.canBuyFloor(LAND, owned, floors, 1, 1, 1, 2)).toBe(true) -- bought land counts
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, floors, 4, 4, 1, 2))).toBe("nothing under it")
+			expect(LandGrid.canBuyFloor(LAND, owned, floors, 2, 1, 2, 2)).toBe(true)
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, floors, 3, 1, 2, 2))).toBe("nothing under it")
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, floors, 2, 1, 1, 2))).toBe("owned")
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, floors, 2, 1, 3, 2))).toBe("outside") -- past the top
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, floors, 2, 1, 0, 2))).toBe("outside")
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, floors, 5, 1, 1, 2))).toBe("outside")
+		end)
+
+		it("prices each level", function()
+			local prices = BuildCatalog.settings.upperPrices
+			expect(LandGrid.floorCost(prices, 1)).toBe(1000)
+			expect(LandGrid.floorCost(prices, 2)).toBe(2000)
+			expect(LandGrid.floorCost(prices, 3)).toBeNil()
+		end)
+
+		it("lists what can be bought on a level", function()
+			local floors = LandGrid.floorSet({ "2,1,1" })
+			expect(#LandGrid.buyableFloors(LAND, owned, floors, 1, 2)).toBe(4) -- 5 owned tiles, 1 bought
+			expect(LandGrid.buyableFloors(LAND, owned, floors, 2, 2)).toEqual({ { col = 2, row = 1 } })
+		end)
+
+		it("cleans a save: junk, repeats, past the top, and floors with nothing under them", function()
+			local saved = { "2,2,2", "2,2,1", "2,2,1", "4,4,1", "x", 7, "3,1,3", "9,9,1", "3,1,1" }
+			local clean = LandGrid.sanitizeFloors(LAND, saved, owned, 2)
+			-- Level 2 over 2,2 stays: its Floor 2 tile comes later in the save.
+			expect(clean).toEqual({ "2,2,1", "3,1,1", "2,2,2" })
+		end)
+	end)
+
+	describe("floor slabs", function()
+		it("is one slab per bought tile without a stairwell", function()
+			local upper = upperOf({ { 1, 1, 1 }, { 2, 1, 1 } })
+			local rects = BuildGrid.slabRects(params, upper, BuildGrid.emptyOccupancy(), 1)
+			expect(rects).toEqual({
+				{ x0 = 0, z0 = 0, x1 = 16, z1 = 16 },
+				{ x0 = 16, z0 = 0, x1 = 32, z1 = 16 },
+			})
+			expect(BuildGrid.slabRects(params, upper, BuildGrid.emptyOccupancy(), 2)).toEqual({})
+		end)
+
+		it("leaves the stairwell open and covers every other cell once", function()
+			local upper = upperOf({ { 1, 2, 1 } })
+			local stairs = groundStairs() -- x 4-6, z 20-27: the well on level 1
+			local occupancy = BuildGrid.occupancy(params, catalog, { stairs })
+			local rects = BuildGrid.slabRects(params, upper, occupancy, 1)
+			expect(#rects <= 4).toBe(true)
+			local covered: { [number]: number } = {}
+			for _, r in rects do
+				for z = r.z0, r.z1 - 1 do
+					for x = r.x0, r.x1 - 1 do
+						local index = BuildGrid.cellIndex(params, x, z)
+						covered[index] = (covered[index] or 0) + 1
+					end
+				end
+			end
+			local count = 0
+			for z = 16, 31 do
+				for x = 0, 15 do
+					local inWell = x >= 4 and x <= 6 and z >= 20 and z <= 27
+					local times = covered[BuildGrid.cellIndex(params, x, z)]
+					expect(times).toBe(if inWell then nil else 1)
+					count += if inWell then 0 else 1
+				end
+			end
+			expect(count).toBe(256 - 24)
+			for index in covered do
+				local x, z = index % 64, index // 64
+				expect(x < 16 and z >= 16 and z < 32).toBe(true) -- nothing off the bought tile
+			end
 		end)
 	end)
 

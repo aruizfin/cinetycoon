@@ -369,6 +369,73 @@ function BuildGrid.stairsOf(catalog: Catalog, layout: { Placement }): { GuestSta
 	return stairs
 end
 
+-- The floor's slab parts on `level` (above the ground): every floor tile
+-- bought there, less the stairwells, as few rectangles as rows of cells
+-- allow (a tile with no stairwell is one rectangle). Cells.
+function BuildGrid.slabRects(params: Params, upper: Upper, occupancy: Occupancy, level: number): { Rect }
+	local per = params.cellsPerTile
+	-- Each row's runs of floor, as "x0:x1" text, so equal rows can merge.
+	local rects: { Rect } = {}
+	local open: { [string]: Rect } = {} -- run -> the rect it is growing, from the row above
+	for z = 0, params.rows - 1 do
+		local runs: { [string]: boolean } = {}
+		local order: { string } = {}
+		local x = 0
+		while x < params.cols do
+			local col, row = BuildGrid.tileOf(params, x, z)
+			local solid = upper.land[BuildGrid.upperKey(col, row, level)] == true
+				and occupancy.wells[BuildGrid.cellIndex(params, x, z, level)] == nil
+			if solid then
+				local start = x
+				while x < params.cols do
+					local c, r = BuildGrid.tileOf(params, x, z)
+					if
+						upper.land[BuildGrid.upperKey(c, r, level)] ~= true
+						or occupancy.wells[BuildGrid.cellIndex(params, x, z, level)] ~= nil
+						-- Runs stop at tile edges, so each part stays on one tile.
+						or (x > start and x % per == 0)
+					then
+						break
+					end
+					x += 1
+				end
+				local run = `{start}:{x}`
+				runs[run] = true
+				table.insert(order, run)
+			else
+				x += 1
+			end
+		end
+		-- Runs that went on from the row above grow down; the rest close.
+		local next: { [string]: Rect } = {}
+		for run, rect in open do
+			if runs[run] and rect.z1 == z and z % per ~= 0 then
+				rect.z1 = z + 1
+				next[run] = rect
+			else
+				table.insert(rects, rect)
+			end
+		end
+		for _, run in order do
+			if next[run] == nil then
+				local x0, x1 = string.match(run, "^(%d+):(%d+)$")
+				next[run] = { x0 = tonumber(x0) :: number, z0 = z, x1 = tonumber(x1) :: number, z1 = z + 1 }
+			end
+		end
+		open = next
+	end
+	for _, rect in open do
+		table.insert(rects, rect)
+	end
+	table.sort(rects, function(a: Rect, b: Rect): boolean
+		if a.z0 ~= b.z0 then
+			return a.z0 < b.z0
+		end
+		return a.x0 < b.x0
+	end)
+	return rects
+end
+
 -- Records one placement in an occupancy map.
 function BuildGrid.occupy(params: Params, catalog: Catalog, occupancy: Occupancy, placement: Placement)
 	local item = catalog[placement.itemId]
