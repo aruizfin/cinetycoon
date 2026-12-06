@@ -545,16 +545,19 @@ local function spray(folder: Folder)
 		local attachment = Instance.new("Attachment")
 		attachment.Position = Vector3.new(math.sin(angle) * 11, 0, math.cos(angle) * 11)
 		attachment.Parent = holder
+		-- Soft white puffs (the engine's own smoke texture) that rise about 7
+		-- studs and fall back: small sparkles were hard to see.
 		local emitter = Instance.new("ParticleEmitter")
-		emitter.Color = ColorSequence.new(Color3.fromRGB(210, 240, 255))
-		emitter.LightEmission = 0.3
-		emitter.Size = NumberSequence.new(0.7, 0.3)
-		emitter.Transparency = NumberSequence.new(0.2, 1)
-		emitter.Lifetime = NumberRange.new(1, 1.3)
-		emitter.Rate = 24
-		emitter.Speed = NumberRange.new(14, 17)
-		emitter.SpreadAngle = Vector2.new(5, 5)
-		emitter.Acceleration = Vector3.new(0, -26, 0)
+		emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		emitter.Color = ColorSequence.new(Color3.fromRGB(225, 246, 255))
+		emitter.LightEmission = 0.4
+		emitter.Size = NumberSequence.new(1, 1.8)
+		emitter.Transparency = NumberSequence.new(0.25, 1)
+		emitter.Lifetime = NumberRange.new(1.2, 1.5)
+		emitter.Rate = 40
+		emitter.Speed = NumberRange.new(19, 23)
+		emitter.SpreadAngle = Vector2.new(4, 4)
+		emitter.Acceleration = Vector3.new(0, -30, 0)
 		emitter.EmissionDirection = Enum.NormalId.Top
 		emitter.Parent = attachment
 	end
@@ -821,7 +824,8 @@ local function townBuilding(
 	spot: IslandLayout.TownSpot,
 	random: Random,
 	detail: Random,
-	shopIndex: number
+	shopIndex: number,
+	roofProp: boolean
 ): number
 	local big = spot.width >= 36
 	local storeys = if big then random:NextInteger(3, 6) else random:NextInteger(1, 3)
@@ -933,7 +937,9 @@ local function townBuilding(
 			)
 		end
 	end
-	-- Something on the roof of each big building: a water tank or a fan box.
+	-- Something on the roof of each big building: a water tank or a fan box
+	-- (not under a billboard). The dice roll either way, so the other roofs
+	-- keep theirs.
 	if big then
 		local at = frame
 			* CFrame.new(
@@ -941,12 +947,13 @@ local function townBuilding(
 				height + 1,
 				detail:NextNumber(0, spot.depth / 4)
 			)
-		if detail:NextNumber() < 0.5 then
+		local tank = detail:NextNumber() < 0.5
+		if roofProp and tank then
 			column(folder, "WaterTank", at.X, at.Z, LAND + height + 1, 5, 6, COLORS.wood, {
 				material = Enum.Material.WoodPlanks,
 				query = false,
 			})
-		else
+		elseif roofProp then
 			part(folder, "FanBox", Vector3.new(6, 3, 4), at * CFrame.new(0, 1.5, 0), COLORS.sidewalk, {
 				material = Enum.Material.DiamondPlate,
 				query = false,
@@ -1007,32 +1014,51 @@ local function billboard(folder: Folder, spot: IslandLayout.TownSpot, roof: numb
 	gui.Parent = board
 end
 
+-- The films' billboards: on the big building nearest the plaza on one side
+-- of every town street, then on the other sides, so each street shows the
+-- plaza a film. Spots come nearest-first along each side of each street.
+local function billboardFilms(spots: { IslandLayout.TownSpot }): { [IslandLayout.TownSpot]: FilmReels.Film }
+	local firsts: { IslandLayout.TownSpot } = {}
+	local taken: { [number]: boolean } = {}
+	for _, spot in spots do
+		local key = spot.wedge * 2 + (if spot.side < 0 then 0 else 1)
+		if spot.width >= 36 and not taken[key] then
+			taken[key] = true
+			table.insert(firsts, spot)
+		end
+	end
+	table.sort(firsts, function(a: IslandLayout.TownSpot, b: IslandLayout.TownSpot): boolean
+		if a.side ~= b.side then
+			return a.side < b.side
+		end
+		return a.wedge < b.wedge
+	end)
+	local films: { [IslandLayout.TownSpot]: FilmReels.Film } = {}
+	for index, film in FilmReels.films do
+		local spot = firsts[index]
+		if spot then
+			films[spot] = film
+		end
+	end
+	return films
+end
+
 local function town(folder: Folder, spots: { IslandLayout.TownSpot })
 	local random = Random.new(SEED)
 	local detail = Random.new(SEED + 2) -- its own dice, so the buildings keep their colours
+	local films = billboardFilms(spots)
 	local small, big = 0, 0
-	local roofs: { [IslandLayout.TownSpot]: number } = {}
 	for _, spot in spots do
+		local film = films[spot]
 		if spot.width >= 36 then
 			big += 1
-			roofs[spot] = townBuilding(folder, spot, random, detail, big)
+			local roof = townBuilding(folder, spot, random, detail, big, film == nil)
+			if film then
+				billboard(folder, spot, roof, film)
+			end
 		else
 			small += 1
-			townBuilding(folder, spot, random, detail, small)
-		end
-	end
-	-- The films' billboards go on the big buildings nearest the plaza.
-	local nearest: { IslandLayout.TownSpot } = {}
-	for spot in roofs do
-		table.insert(nearest, spot)
-	end
-	table.sort(nearest, function(a: IslandLayout.TownSpot, b: IslandLayout.TownSpot): boolean
-		return a.x * a.x + a.z * a.z < b.x * b.x + b.z * b.z
-	end)
-	for index, film in FilmReels.films do
-		local spot = nearest[index]
-		if spot then
-			billboard(folder, spot, roofs[spot], film)
+			townBuilding(folder, spot, random, detail, small, true)
 		end
 	end
 end
@@ -1100,16 +1126,26 @@ local function beach(folder: Folder, p: Params, lots: { Lot })
 	end
 end
 
--- A beach umbrella with a towel in its shade.
+-- A beach umbrella with a towel in its shade. The canopy is a squashed
+-- ball (a sphere mesh stretches to its part's size): a flat disc looked like
+-- a plank from the sand.
 local function umbrella(parent: Instance, at: CFrame, color: Color3, towel: Color3)
 	column(parent, "UmbrellaPole", at.X, at.Z, at.Y, 7.5, 0.35, COLORS.white, { query = false })
-	local canopy = at * CFrame.new(0, 7.3, 0) * CFrame.Angles(math.rad(10), 0, math.rad(90))
-	part(parent, "Umbrella", Vector3.new(0.6, 9, 9), canopy, color, {
-		shape = Enum.PartType.Cylinder,
-		material = Enum.Material.Fabric,
-		collide = false,
-		query = false,
-	})
+	local canopy = part(
+		parent,
+		"Umbrella",
+		Vector3.new(9, 2.6, 9),
+		at * CFrame.new(0, 7.4, 0) * CFrame.Angles(math.rad(10), 0, 0),
+		color,
+		{
+			material = Enum.Material.Fabric,
+			collide = false,
+			query = false,
+		}
+	)
+	local dome = Instance.new("SpecialMesh")
+	dome.MeshType = Enum.MeshType.Sphere
+	dome.Parent = canopy
 	part(parent, "Towel", Vector3.new(3.2, 0.15, 6.4), at * CFrame.new(2.6, 0.08, 1), towel, {
 		material = Enum.Material.Fabric,
 		collide = false,
@@ -1225,6 +1261,15 @@ local function tidyTemplate(lots: { Lot })
 		local angle = lots[1].yaw
 		local x, z = onCircle(angle, 42)
 		spawn.CFrame = CFrame.new(x, GROUND + spawn.Size.Y / 2, z) * CFrame.Angles(0, angle, 0)
+		-- Players still appear here, but the template's grey pad and black
+		-- decal no longer sit on the square next to the statue.
+		spawn.Transparency = 1
+		spawn.CanCollide = false
+		for _, child in spawn:GetChildren() do
+			if child:IsA("Decal") then
+				child.Transparency = 1
+			end
+		end
 	end
 end
 
