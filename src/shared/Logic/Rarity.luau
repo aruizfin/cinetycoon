@@ -47,6 +47,61 @@ function Rarity.find(tiers: { Tier }, id: string): Tier?
 	return nil
 end
 
+-- Luck rules for one tier (the Legendary), so every new player meets one
+-- early and nobody waits forever. The state is per session (the server keeps
+-- a Streak per player), so the save format does not change.
+export type LuckRules = {
+	tier: string, -- the tier these rules can force, e.g. "Legendary"
+	newSaveTickets: number, -- the first-one rule only applies below this many tickets sold
+	firstFrom: number, -- the first one comes at a random ticketsSold from here...
+	firstBy: number, -- ...to here (keep it below newSaveTickets)
+	cap: number, -- never more guests than this in a row without one
+}
+
+export type Streak = {
+	since: number, -- guests rolled since the last one (or since the session began)
+	seen: number, -- how many came this session
+	firstAt: number?, -- the ticketsSold at which the first one is forced, once rolled
+}
+
+function Rarity.newStreak(): Streak
+	return { since = 0, seen = 0, firstAt = nil }
+end
+
+-- Like roll(), but forces `rules.tier` when the luck rules say so, and
+-- updates `streak`. `ticketsSold` is the save's lifetime count (math.huge
+-- if unknown, which turns the first-one rule off). A tier with weight 0
+-- is never forced.
+function Rarity.rollWithLuck(
+	tiers: { Tier },
+	rng: () -> number,
+	rules: LuckRules,
+	streak: Streak,
+	ticketsSold: number
+): string
+	local forced = false
+	local tier = Rarity.find(tiers, rules.tier)
+	if tier and tier.weight > 0 then
+		if streak.since >= rules.cap then
+			forced = true
+		elseif streak.seen == 0 and ticketsSold < rules.newSaveTickets then
+			-- Rolled once per session: when the first one is due.
+			local firstAt: number = streak.firstAt
+				or rules.firstFrom + math.floor(rng() * (rules.firstBy - rules.firstFrom + 1))
+			streak.firstAt = firstAt
+			forced = ticketsSold >= firstAt
+		end
+	end
+	local id = if forced then rules.tier else Rarity.roll(tiers, rng)
+	if id == rules.tier then
+		streak.since = 0
+		streak.seen += 1
+	else
+		streak.since += 1
+	end
+	return id
+end
+
 -- Price multiplier for a tier id; unknown ids pay like Common (x1).
 function Rarity.multiplier(tiers: { Tier }, id: string): number
 	local tier = Rarity.find(tiers, id)

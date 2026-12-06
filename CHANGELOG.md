@@ -54,6 +54,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guide for builders: docs/04-BUILDING-A-PLOT.md.
 
 ### Changed
+- New players meet their first Legendary guest early: a new cinema gets its first Ciak Ciak Pellicano between its 30th and 60th ticket, and nobody waits more than 400 guests for one (D-039).
 - Red Carpet and Blue Carpet are now one Carpet you can paint any color; carpets already placed keep their color (save format v4; older servers refuse a v4 save rather than lose anything).
 - The placeholder HUD is gone: the upgrade buttons along the bottom moved into the Upgrades panel, and the "Guests in line" and "Snack orders" counts in the corner became bubbles over your counters. Build mode opens from the Build button on the left (it reads Done while you build), and its hints show just above the catalog.
 - Legendary guests are now Ciak Ciak Pellicano instead of a big golden avatar (D-024): it arrives under a gold spotlight, queues, snaps "CIAK!" when served instead of cheering, sits in your seats and leaves. A gold outline and the LEGENDARY nametag still mark it. In a line it stands back by its beak length, so the beak never pokes into the counter or the guest ahead.
