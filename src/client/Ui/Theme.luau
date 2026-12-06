@@ -216,7 +216,7 @@ Theme.Icons = table.freeze({
 	build = "🔨",
 	upgrades = "⭐",
 	shop = "🛒",
-	close = "✕",
+	close = "X",
 	cash = "$",
 	plus = "+",
 	lock = "🔒",
@@ -285,13 +285,15 @@ Theme.ItemIcons = table.freeze({
 
 -- The emoji Kit.icon shows for each IconAtlas icon until its picture is
 -- uploaded. Emoji from before 2020 only (🪟 and 🪴 are too new for some
--- phones' fonts).
+-- phones' fonts), and only symbols Roblox can draw in Fredoka One: it draws
+-- nothing for ✕ ↺ ↻ (checked in Studio), so close is the letter X and the
+-- turn arrows are ⬅ ➡.
 Theme.Emoji = table.freeze({
 	hammer = "🔨",
 	star = "⭐",
 	shop = "🛒",
 	coin = "💰",
-	close = "✕",
+	close = "X",
 	lock = "🔒",
 	check = "✔",
 	arrow = "⬇",
@@ -301,8 +303,8 @@ Theme.Emoji = table.freeze({
 	soda = "🥤",
 	broom = "🧹",
 	sparkle = "✨",
-	turnLeft = "↺",
-	turnRight = "↻",
+	turnLeft = "⬅",
+	turnRight = "➡",
 	undo = "↩",
 	projector = "📽",
 	bell = "🛎",
