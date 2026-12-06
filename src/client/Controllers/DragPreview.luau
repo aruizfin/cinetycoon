@@ -11,6 +11,7 @@
 local Workspace = game:GetService("Workspace")
 
 local Ui = script.Parent.Parent:WaitForChild("Ui")
+local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
 local TRANSPARENCY = 0.55
@@ -78,7 +79,7 @@ local function ensureLabel(parent: Folder): (BillboardGui, TextLabel)
 	madeText.BackgroundTransparency = 1
 	madeText.Font = Theme.FONT
 	madeText.TextScaled = true
-	madeText.TextStrokeTransparency = 0.2
+	Kit.outline(madeText, 40) -- the plum outline, like the ghost's label (D-035)
 	madeText.Parent = made
 	made.Parent = parent
 	billboard, label = made, madeText

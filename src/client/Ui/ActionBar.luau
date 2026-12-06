@@ -14,9 +14,8 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local SLOTS = 4 -- the most buttons at once (Selected: BACK, SELL, ROTATE, MOVE)
 local WIDTH = 2.4 -- a button's width, per pixel of its height
-local DISABLED = 0.45 -- transparency of a button you can't use now
 
-export type Style = "go" | "plain" | "danger"
+export type Style = "go" | "plain" | "danger" | "on" -- "on": a toggle that is on
 
 export type Action = {
 	id: string,
@@ -40,10 +39,13 @@ type Slot = {
 	action: Action,
 }
 
-local COLORS: { [Style]: Color3 } = {
-	go = Theme.Colors.go,
-	plain = Theme.Colors.button,
-	danger = Theme.Colors.stop,
+-- Candy colours (Theme.Buttons) for each style; a button you can't use now
+-- is grey ("disabled") and still says why when tapped.
+local STYLES: { [Style]: Theme.ButtonStyle } = {
+	go = "go",
+	plain = "plain",
+	danger = "stop",
+	on = "gold", -- like the picked tab
 }
 
 local ActionBar = {}
@@ -85,9 +87,7 @@ function ActionBar.mount(gui: ScreenGui, parent: GuiObject): Bar
 		local action = slot.action
 		local button = slot.button
 		button.Text = action.text
-		button.BackgroundColor3 = COLORS[action.style]
-		button.BackgroundTransparency = if action.enabled then 0 else DISABLED
-		button.TextTransparency = if action.enabled then 0 else DISABLED
+		Kit.styleButton(button, if action.enabled then STYLES[action.style] else "disabled")
 	end
 
 	local bar = {} :: Bar

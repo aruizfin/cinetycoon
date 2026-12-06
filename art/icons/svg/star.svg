@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128"><defs><clipPath id="starshade"><rect x="60" y="62" width="70" height="70"/></clipPath></defs><g class="sil"><polygon points="60.0,10.0 74.7,41.8 109.5,45.9 83.8,69.7 90.6,104.1 60.0,87.0 29.4,104.1 36.2,69.7 10.5,45.9 45.3,41.8" fill="#1E0B33" stroke="#1E0B33" stroke-width="13.0" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="98" cy="98" r="22" fill="#1E0B33" stroke="#1E0B33" stroke-width="13.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="#1E0B33" d="M 98 82 L 111 97 L 103 97 L 103 112 L 93 112 L 93 97 L 85 97 Z" stroke="#1E0B33" stroke-width="13.0" stroke-linejoin="round" stroke-linecap="round"/></g><g class="col"><polygon points="60.0,10.0 74.7,41.8 109.5,45.9 83.8,69.7 90.6,104.1 60.0,87.0 29.4,104.1 36.2,69.7 10.5,45.9 45.3,41.8" fill="#FFD23F" stroke="#1E0B33" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="60.0,10.0 74.7,41.8 109.5,45.9 83.8,69.7 90.6,104.1 60.0,87.0 29.4,104.1 36.2,69.7 10.5,45.9 45.3,41.8" clip-path="url(#starshade)" fill="#F5A500"/>
+<polygon points="52.0,34.0 57.3,46.7 71.0,47.8 60.6,56.8 63.8,70.2 52.0,63.0 40.2,70.2 43.4,56.8 33.0,47.8 46.7,46.7" fill="#FFFFFF" opacity="0.6"/>
+<circle cx="98" cy="98" r="22" fill="#3DDC5A" stroke="#1E0B33" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 117 90 A 20 20 0 0 1 90 117 A 22 22 0 0 0 117 90 Z" fill="#25B048"/>
+<path fill="#FFFFFF" d="M 98 82 L 111 97 L 103 97 L 103 112 L 93 112 L 93 97 L 85 97 Z" stroke="#1E0B33" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></g></svg>

@@ -166,28 +166,26 @@ local function buildCard(): Card
 	local gui = Kit.screenGui("Tutorial", 4)
 	-- Bottom centre, between a phone's thumbstick and jump button. Only Skip
 	-- takes taps: the card itself is not Active, so a thumb landing on it
-	-- still moves the character.
+	-- still moves the character. A cream card with plum text (D-035), and
+	-- "STEP 1 OF 5" on a purple tab over its top edge.
 	local frame = Instance.new("Frame")
 	frame.Name = "Card"
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Position = UDim2.new(0.5, 0, 1, -6)
-	frame.Size = UDim2.fromScale(0.44, 0.16)
-	frame.BackgroundColor3 = Theme.Colors.panel
-	frame.BackgroundTransparency = Theme.Colors.panelTransparency
+	frame.Size = UDim2.fromScale(0.44, 0.15)
 	frame.Visible = false
+	Kit.surface(frame, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0, 14), 3)
 	frame.Parent = gui
-	Kit.corner(frame)
-	Kit.stroke(frame, Theme.Colors.gold, 2)
-	Kit.padding(frame, 6)
+	Kit.padding(frame, 8)
 	local limits = Instance.new("UISizeConstraint")
 	limits.MinSize = Vector2.new(300, 56)
-	limits.MaxSize = Vector2.new(560, 110)
+	limits.MaxSize = Vector2.new(560, 104)
 	limits.Parent = frame
 
 	-- Skip: a square as tall as the card, so it is a full tap target.
 	local skip = Kit.button(frame, {
 		name = "Skip",
-		text = "Skip",
+		text = "SKIP",
 		size = UDim2.fromScale(1, 1),
 		position = UDim2.fromScale(1, 0.5),
 		anchor = Vector2.new(1, 0.5),
@@ -198,6 +196,31 @@ local function buildCard(): Card
 	skipLimits.MinSize = Vector2.new(Theme.MIN_TAP, Theme.MIN_TAP)
 	skipLimits.MaxSize = Vector2.new(72, 72)
 	skipLimits.Parent = skip
+
+	local tab = Instance.new("Frame")
+	tab.Name = "StepTab"
+	tab.AnchorPoint = Vector2.new(0, 0.5)
+	tab.Position = UDim2.fromOffset(4, -8) -- over the card's top edge (8 px of padding above)
+	tab.Size = UDim2.new(0.3, 0, 0, 24)
+	tab.ZIndex = 2
+	local plain = Theme.Buttons.plain
+	Kit.surface(tab, plain.top, plain.bottom, UDim.new(0.4, 0))
+	local tabLimits = Instance.new("UISizeConstraint")
+	tabLimits.MinSize = Vector2.new(96, 0)
+	tabLimits.MaxSize = Vector2.new(150, math.huge)
+	tabLimits.Parent = tab
+	tab.Parent = frame
+	local step = Kit.label(tab, {
+		name = "Step",
+		size = UDim2.fromScale(0.86, 0.72),
+		position = UDim2.fromScale(0.5, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+		minText = 9,
+		maxText = 15,
+		stroke = true,
+		font = "title",
+	})
+	step.ZIndex = 3
 
 	local text = Instance.new("Frame")
 	text.Name = "Text"
@@ -210,22 +233,15 @@ local function buildCard(): Card
 	skip:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitText)
 	fitText()
 
-	local step = Kit.label(text, {
-		name = "Step",
-		size = UDim2.fromScale(1, 0.32),
-		color = Theme.Colors.gold,
-		align = Enum.TextXAlignment.Left,
-		minText = 10,
-		maxText = 16,
-	})
 	local hint = Kit.label(text, {
 		name = "Hint",
-		size = UDim2.fromScale(1, 0.66),
-		position = UDim2.fromScale(0, 0.34),
+		size = UDim2.new(1, 0, 1, -6),
+		position = UDim2.fromOffset(0, 6), -- under the tab
 		align = Enum.TextXAlignment.Left,
+		color = Theme.Colors.ink,
 		maxText = 22,
 	})
-	hint.TextYAlignment = Enum.TextYAlignment.Top
+	hint.TextYAlignment = Enum.TextYAlignment.Center
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return { frame = frame, step = step, hint = hint, skip = skip }
@@ -310,7 +326,7 @@ local function getPointer(): Pointer
 	hand.Size = UDim2.fromOffset(56, 56) -- pixels: as easy to see far away as near
 	hand.Enabled = false
 	hand.Adornee = handAt
-	Kit.label(hand, { name = "Icon", text = Theme.Icons.pointDown, maxText = 56 })
+	Kit.icon(hand, "arrow") -- the gold arrow, pointing down
 	hand.Parent = handAt
 
 	local line = Instance.new("Beam")

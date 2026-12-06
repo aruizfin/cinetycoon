@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128"><defs></defs><g class="sil"><path fill="none" stroke-width="22.0" d="M 44 50 L 44 38 Q 44 18 64 18 Q 84 18 84 38 L 84 50" stroke="#1E0B33" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 26 44 L 102 44 L 108 112 Q 108 118 102 118 L 26 118 Q 20 118 20 112 Z" fill="#1E0B33" stroke="#1E0B33" stroke-width="13.0" stroke-linejoin="round" stroke-linecap="round"/>
+<polygon points="62.0,63.0 67.0,75.1 80.1,76.1 70.1,84.6 73.2,97.4 62.0,90.5 50.8,97.4 53.9,84.6 43.9,76.1 57.0,75.1" fill="#1E0B33" stroke="#1E0B33" stroke-width="13.0" stroke-linejoin="round" stroke-linecap="round"/></g><g class="col"><path fill="none" stroke-width="4.5" d="M 44 50 L 44 38 Q 44 18 64 18 Q 84 18 84 38 L 84 50" stroke="#1E0B33" stroke-linejoin="round" stroke-linecap="round"/>
+<path fill="none" stroke="#FFC23A" stroke-width="4" d="M 44 50 L 44 38 Q 44 18 64 18 Q 84 18 84 38 L 84 50" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 26 44 L 102 44 L 108 112 Q 108 118 102 118 L 26 118 Q 20 118 20 112 Z" fill="#8A5CFF" stroke="#1E0B33" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 84 44 L 102 44 L 108 112 Q 108 118 102 118 L 88 118 Z" fill="#6A3FE0"/>
+<rect x="24" y="44" width="80" height="9" fill="#6A3FE0"/>
+<polygon points="62.0,63.0 67.0,75.1 80.1,76.1 70.1,84.6 73.2,97.4 62.0,90.5 50.8,97.4 53.9,84.6 43.9,76.1 57.0,75.1" fill="#FFD23F" stroke="#1E0B33" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="31" y1="62" x2="31" y2="100" stroke="#FFFFFF" stroke-width="5" fill="#FFFFFF" opacity="0.6" stroke-linejoin="round" stroke-linecap="round"/></g></svg>

@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.17 DRAFT, 2026-12-06.** This file is the design source of truth.
+**Version 0.18 DRAFT, 2026-12-06.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -94,7 +94,7 @@ effect, so nobody sees a sale that did not happen.
 | 3 staff types: cashier, snack worker, cleaner | [MVP] | Built on branch `feature/staff` (on top of showtimes), PR after the showtimes PR: hired and trained as upgrades with D-022's numbers, in uniforms; the cleaner cleans seats with a waiting guest first (one you can see), otherwise the nearest. Studio test 7/10 (all 7 steps pass; re-checks pass). Hired in the Upgrades panel (D-020), built on branch `feature/hud` |
 | Onboarding: name your cinema, first sale within 30 s | [MVP] | DECIDED (D-029, [docs/08-ONBOARDING.md](docs/08-ONBOARDING.md)): a 5-step guide for saves that never sold a ticket (sell, serve, upgrade, clean, build), built on branch `feature/onboarding`. Naming your cinema waits for the next save change |
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |
-| Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one. UI plan (HUD, build mode, shop, settings) DECIDED (D-020): [docs/05-UI.md](docs/05-UI.md). HUD (cash pill, left rail, toasts, Legendary banner, Upgrades panel, counter bubbles) built on branch `feature/hud`; build mode UI built in slices on branch `feature/build-ui` (slice 1: entering, leaving and the build camera; slice 2: the catalog drawer and cards; slice 3: placing, the ghost controls and the action bar; slice 4a: the grid and buying land from build mode; slice 4b: warnings that stay while guests can't reach a seat), tested in Studio 6/10 per test with every fix re-checked; left: its sounds and card pictures, and the phone check; Shop and Settings not started |
+| Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one. UI plan (HUD, build mode, shop, settings) DECIDED (D-020): [docs/05-UI.md](docs/05-UI.md). HUD (cash pill, left rail, toasts, Legendary banner, Upgrades panel, counter bubbles) built on branch `feature/hud`; build mode UI built in slices on branch `feature/build-ui` (slice 1: entering, leaving and the build camera; slice 2: the catalog drawer and cards; slice 3: placing, the ghost controls and the action bar; slice 4a: the grid and buying land from build mode; slice 4b: warnings that stay while guests can't reach a seat), tested in Studio 6/10 per test with every fix re-checked; left: its sounds and card pictures, and the phone check; Shop and Settings not started. Look DECIDED (D-035): "Marquee Night" ([docs/14-UI-STYLE.md](docs/14-UI-STYLE.md)): candy buttons, purple boards with a velvet plate and marquee bulbs, Luckiest Guy and Fredoka One, our own icon set (62 icons); built into Theme and Kit and every screen |
 | Bigger cinemas: each plot grows to its whole lot (6 x 6 tiles), with screens 5 and 6 and more staff capacity, sold together so the land earns | [Release] | DECIDED (D-034): needs a save migration and a Release economy pass |
 | Star rating and cinema level unlocks | [Release] | |
 | Rare and Epic tiers, more species with preferences | [Release] | |
@@ -256,6 +256,12 @@ screen.
 
 Cool graphics on Roblox come from art direction and lighting, not polygon
 count. Our budget and recipe are in [docs/03-ART-PIPELINE.md](docs/03-ART-PIPELINE.md).
+
+**DECIDED (D-035):** the menus match the theme: "Marquee Night", dark
+purple boards, a red velvet title plate with gold marquee bulbs, candy
+buttons with a plum outline, Luckiest Guy for titles and buttons, Fredoka One
+for text and prices, and our own icon set (no emoji). Rules and tokens:
+[docs/14-UI-STYLE.md](docs/14-UI-STYLE.md).
 
 ## 8. Monetization (launch)
 

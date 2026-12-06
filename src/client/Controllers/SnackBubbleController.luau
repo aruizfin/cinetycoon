@@ -1,14 +1,16 @@
 --!strict
 -- SnackBubbleController: what a guest orders, over their head (D-032,
 -- docs/11-SNACK-MENU.md section 3). A guest in the snack line shows their
--- order ("🌭🥤"). A guest who wanted a food you don't sell shows it with a
--- "?" ("🌭?") for a few seconds on the way to their seat, so you see why
--- they skipped the snack bar and what to add to the menu.
+-- order (hot dog and soda icons). A guest who wanted a food you don't sell
+-- shows it with a "?" icon, in a red ring, for a few seconds on the way to
+-- their seat, so you see why they skipped the snack bar and what to add to
+-- the menu.
 --
 -- Display only: the server (GuestNpcs) tags those guests "SnackBubble" and
 -- sets SnackOrder ("HotDog,Soda") or SnackMissed ("HotDog") on the model.
--- Icons come from Ui/Theme by each item's upgrade (Config.SnackMenu), the
--- same ones as the Upgrades panel's Menu rows.
+-- Icons come from Shared/Logic/IconAtlas (SNACKS, by snack id), the same as
+-- the Upgrades panel's Menu rows; the bubble is the Marquee Night pill
+-- (D-035, docs/14-UI-STYLE.md) with a gold ring.
 --
 -- Bubbles are sized in studs, like signs: a line of guests keeps its bubbles
 -- apart at any distance. Over a Rare or better guest the bubble sits above
@@ -19,8 +21,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
-local SnackOrders = require(Shared:WaitForChild("Logic"):WaitForChild("SnackOrders"))
+local IconAtlas = require(Shared:WaitForChild("Logic"):WaitForChild("IconAtlas"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
@@ -40,9 +41,9 @@ type Bubble = {
 	gui: BillboardGui,
 	frame: Frame,
 	stroke: UIStroke,
-	label: TextLabel,
+	icons: Frame,
 	head: BasePart,
-	text: string,
+	shown: string, -- the icons shown, as one key ("hotdog,soda"); "" when hidden
 	connections: { RBXScriptConnection },
 }
 
@@ -51,8 +52,7 @@ local SnackBubbleController = {}
 local bubbles: { [Instance]: Bubble } = {}
 
 local function iconOf(itemId: string): string
-	local item = SnackOrders.find(Config.SnackMenu, itemId)
-	return (if item then Theme.Icons[item.upgrade] else nil) or Theme.Icons.item
+	return IconAtlas.SNACKS[itemId] or IconAtlas.FALLBACK
 end
 
 local function stringAttribute(model: Instance, name: string): string?
@@ -60,12 +60,12 @@ local function stringAttribute(model: Instance, name: string): string?
 	return if type(value) == "string" and value ~= "" then value else nil
 end
 
--- What the bubble says, how many icons wide it is, and whether it is a
--- "you don't sell that" bubble. Nil: nothing to show.
-local function contentOf(model: Instance): (string?, number, boolean)
+-- The icons the bubble shows, and whether it is a "you don't sell that"
+-- bubble. Empty: nothing to show.
+local function contentOf(model: Instance): ({ string }, boolean)
 	local missed = stringAttribute(model, "SnackMissed")
 	if missed then
-		return iconOf(missed) .. Theme.Icons.missing, 2, true
+		return { iconOf(missed), IconAtlas.SNACKS.missing }, true
 	end
 	local order = stringAttribute(model, "SnackOrder")
 	if order then
@@ -73,9 +73,9 @@ local function contentOf(model: Instance): (string?, number, boolean)
 		for _, id in string.split(order, ",") do
 			table.insert(icons, iconOf(id))
 		end
-		return table.concat(icons), #icons, false
+		return icons, false
 	end
-	return nil, 0, false
+	return {}, false
 end
 
 local function makeBubble(head: BasePart): Bubble
@@ -83,32 +83,54 @@ local function makeBubble(head: BasePart): Bubble
 	gui.Name = BUBBLE_NAME
 	gui.MaxDistance = MAX_DISTANCE
 	gui.LightInfluence = 0
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Enabled = false
+	-- A dark purple pill with a gold ring (red for "you don't sell that").
 	local frame = Instance.new("Frame")
 	frame.Name = "Bubble"
-	frame.BackgroundColor3 = Theme.Colors.panel
-	frame.BackgroundTransparency = 0.1
 	frame.Parent = gui
-	Kit.corner(frame, UDim.new(0.5, 0))
-	local stroke = Kit.stroke(frame, Theme.Colors.gold, 2)
-	local label = Kit.label(frame, {
-		name = "Icons",
-		size = UDim2.fromScale(0.84, 0.8),
-		position = UDim2.fromScale(0.5, 0.5),
-		anchor = Vector2.new(0.5, 0.5),
-		minText = 8,
-		maxText = 48,
-	})
+	local stroke = Kit.surface(frame, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 2)
+	stroke.Color = Theme.Colors.gold
+	-- The icons side by side in the middle, one square each.
+	local icons = Instance.new("Frame")
+	icons.Name = "Icons"
+	icons.BackgroundTransparency = 1
+	icons.AnchorPoint = Vector2.new(0.5, 0.5)
+	icons.Position = UDim2.fromScale(0.5, 0.5)
+	icons.Size = UDim2.fromScale(0.84, 0.84)
+	icons.Parent = frame
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = icons
 	gui.Parent = head -- on this client only; it goes when the guest goes
 	return {
 		gui = gui,
 		frame = frame,
 		stroke = stroke,
-		label = label,
+		icons = icons,
 		head = head,
-		text = "",
+		shown = "",
 		connections = {},
 	}
+end
+
+-- Puts `names` in the bubble, left to right.
+local function showIcons(bubble: Bubble, names: { string })
+	for _, child in bubble.icons:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for index, name in names do
+		Kit.icon(bubble.icons, name, {
+			name = `Icon{index}`,
+			size = UDim2.fromScale(1 / #names, 1),
+			order = index,
+		})
+	end
 end
 
 -- Sizes and lifts the bubble for `icons` icons, over the head or over the
@@ -135,17 +157,18 @@ local function update(model: Instance)
 	if bubble == nil then
 		return
 	end
-	local text, icons, missed = contentOf(model)
-	if text == nil then
+	local names, missed = contentOf(model)
+	if #names == 0 then
 		bubble.gui.Enabled = false
-		bubble.text = ""
+		bubble.shown = ""
 		return
 	end
-	if text ~= bubble.text then
-		bubble.text = text
-		bubble.label.Text = text
+	local key = table.concat(names, ",")
+	if key ~= bubble.shown then
+		bubble.shown = key
+		showIcons(bubble, names)
 		bubble.stroke.Color = if missed then Theme.Colors.stop else Theme.Colors.gold
-		place(bubble, icons)
+		place(bubble, #names)
 		bubble.gui.Enabled = true
 		Kit.pop(bubble.frame, 1.2)
 	end

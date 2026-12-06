@@ -609,9 +609,9 @@ local function makeGhost(): Ghost
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
+	label.Font = Theme.FONT
 	label.TextScaled = true
-	label.TextStrokeTransparency = 0.2
+	Kit.outline(label, 40)
 	label.Parent = billboard
 	billboard.Parent = body
 	model.Parent = Workspace -- made on the client, so only this player sees it
@@ -1730,8 +1730,7 @@ function Undo.refresh()
 		return
 	end
 	local on = Undo.can() and pending == nil
-	button.BackgroundTransparency = if on then 0 else 0.45
-	button.TextTransparency = if on then 0 else 0.45
+	Kit.styleButton(button, if on then "plain" else "disabled") -- grey: nothing to take back (D-035)
 end
 
 -- What an undo took back, in words: "Took back 6 things +$90".
@@ -2118,7 +2117,7 @@ refreshActions = function()
 			local lineToggle: ActionBar.Action = {
 				id = "line",
 				text = `{if kind == "area" then "AREA" else "LINE"} {if lineMode then "ON" else "OFF"}`,
-				style = "plain",
+				style = if lineMode then "on" else "plain", -- gold while on (D-035)
 				enabled = true,
 				onPress = whenFree(function()
 					lineMode = not lineMode
@@ -2775,25 +2774,25 @@ local function buildTopBar()
 		limits.MaxSize = Vector2.new(Theme.MAX_TAP * wide, Theme.MAX_TAP)
 		limits.Parent = button
 	end
-	-- UNDO (D-031): dimmed while there is nothing the server can take back.
-	local undoNow = Kit.button(topBar, { name = "Undo", text = "UNDO", order = 0 })
+	-- UNDO (D-031): greyed out while there is nothing the server can take back.
+	local undoNow = Kit.button(topBar, { name = "Undo", text = "UNDO", icon = "undo", order = 0 })
 	square(undoNow, 2)
 	undoNow.Activated:Connect(function()
 		Undo.run()
 	end)
 	undoButton = undoNow
-	local turnLeft = Kit.button(topBar, { name = "TurnLeft", text = "<", order = 1, maxText = 40 })
+	local turnLeft = Kit.button(topBar, { name = "TurnLeft", icon = "turnLeft", order = 1 })
 	square(turnLeft, 1)
 	turnLeft.Activated:Connect(function()
 		BuildCamera.turn(-1)
 	end)
-	local turnRight = Kit.button(topBar, { name = "TurnRight", text = ">", order = 2, maxText = 40 })
+	local turnRight = Kit.button(topBar, { name = "TurnRight", icon = "turnRight", order = 2 })
 	square(turnRight, 1)
 	turnRight.Activated:Connect(function()
 		BuildCamera.turn(1)
 	end)
-	local done = Kit.button(topBar, { name = "Done", text = "DONE", color = Theme.Colors.gold, order = 3 })
-	done.TextColor3 = Theme.Colors.textOnGold
+	local done =
+		Kit.button(topBar, { name = "Done", text = "DONE", style = "gold", icon = "check", order = 3 })
 	square(done, 2)
 	done.Activated:Connect(function()
 		if mode ~= "Off" then
@@ -2805,6 +2804,7 @@ end
 local function buildGui()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "BuildMode"
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- Kit's candy buttons stack their parts by sibling order
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 2 -- over the HUD, under panels and toasts (docs/05-UI.md section 3)
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets

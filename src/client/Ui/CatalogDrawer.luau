@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
 local CatalogCards = require(Logic:WaitForChild("CatalogCards"))
 local Format = require(Logic:WaitForChild("Format"))
+local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
 
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -33,11 +34,13 @@ local INSET = 6 -- px inside the drawer
 local DIM = 0.5 -- transparency of a card you can't place now (land, limit)
 local DOT = 0.17 -- the paint dot's size, per pixel of the card's height
 local DOT_TOP = 0.25 -- where it starts, per pixel of the card's height: under the badge's ribbon
+local COMPACT_TAB = 2.6 -- a tab narrower than this many times its height shows only its icon
+local BULBS = 0.045 -- the marquee bulbs on the drawer's top edge, per pixel of its height
 
 export type Item = {
 	id: string,
 	name: string,
-	icon: string, -- "rbxassetid://..." picture, or "" for the Theme emoji
+	icon: string, -- "rbxassetid://..." picture, or "" for the item's IconAtlas icon
 }
 
 -- "open": tabs and cards. "tabs": only the tab strip shows (placing,
@@ -71,9 +74,11 @@ type CardView = {
 	button: TextButton,
 	picture: GuiObject,
 	name: TextLabel,
+	pill: Frame, -- the green price pill (red when you can't afford it)
 	price: TextLabel,
-	badge: TextLabel,
-	stroke: UIStroke,
+	badge: Frame, -- the ribbon across the top: "1/1", "FULL", a pin and "6 tiles"
+	badgeText: TextLabel,
+	pin: GuiObject,
 	dot: Frame,
 }
 
@@ -88,17 +93,15 @@ local function setPictureTransparency(picture: GuiObject, value: number)
 end
 
 local function makeCard(parent: Instance, item: Item, order: number, onCard: (id: string) -> ()): CardView
+	-- A light card with a plum outline (gold while picked, Kit.highlight).
 	local button = Instance.new("TextButton")
 	button.Name = item.id
 	button.AutoButtonColor = false
 	button.Text = ""
-	button.BackgroundColor3 = Theme.Colors.row
 	button.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	button.Size = UDim2.fromScale(CARD_WIDTH, 1)
 	button.LayoutOrder = order
-	Kit.corner(button, UDim.new(0.12, 0))
-	local stroke = Kit.stroke(button, Theme.Colors.gold, 3)
-	stroke.Enabled = false
+	Kit.surface(button, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.12, 0))
 
 	local picture: GuiObject
 	if item.icon ~= "" then
@@ -107,53 +110,72 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 		image.BackgroundTransparency = 1
 		image.Image = item.icon
 		image.ScaleType = Enum.ScaleType.Fit
-		image.AnchorPoint = Vector2.new(0.5, 0)
-		image.Position = UDim2.fromScale(0.5, 0.06)
-		image.Size = UDim2.fromScale(0.8, 0.46)
 		image.Parent = button
 		picture = image
 	else
-		picture = Kit.label(button, {
-			name = "Picture",
-			text = Theme.ItemIcons[item.id] or Theme.Icons.item,
-			anchor = Vector2.new(0.5, 0),
-			position = UDim2.fromScale(0.5, 0.06),
-			size = UDim2.fromScale(0.8, 0.46),
-			maxText = 64,
-		})
+		picture = Kit.icon(button, IconAtlas.forItem(item.id), { name = "Picture" })
 	end
+	picture.AnchorPoint = Vector2.new(0.5, 0)
+	picture.Position = UDim2.fromScale(0.5, 0.06)
+	picture.Size = UDim2.fromScale(0.74, 0.46)
 	local name = Kit.label(button, {
 		name = "ItemName",
 		text = item.name,
 		anchor = Vector2.new(0.5, 0),
-		position = UDim2.fromScale(0.5, 0.54),
-		size = UDim2.fromScale(0.94, 0.2),
+		position = UDim2.fromScale(0.5, 0.53),
+		size = UDim2.fromScale(0.94, 0.18),
+		color = Theme.Colors.ink,
 		minText = 9,
 		maxText = 18,
 	})
-	local price = Kit.label(button, {
+	-- The price on a green pill along the bottom.
+	local pill = Instance.new("Frame")
+	pill.Name = "PricePill"
+	pill.AnchorPoint = Vector2.new(0.5, 1)
+	pill.Position = UDim2.fromScale(0.5, 0.95)
+	pill.Size = UDim2.fromScale(0.8, 0.22)
+	local go = Theme.Buttons.go
+	Kit.surface(pill, go.top, go.bottom, UDim.new(0.5, 0), 2)
+	pill.Parent = button
+	local price = Kit.label(pill, {
 		name = "Price",
-		anchor = Vector2.new(0.5, 0),
-		position = UDim2.fromScale(0.5, 0.76),
-		size = UDim2.fromScale(0.94, 0.2),
+		anchor = Vector2.new(0.5, 0.5),
+		position = UDim2.fromScale(0.5, 0.5),
+		size = UDim2.fromScale(0.9, 0.8),
 		minText = 10,
 		maxText = 20,
+		stroke = true,
 	})
-	-- A ribbon across the top: "1/1", "4/4", "FULL", "📍 6 tiles". Inset a
-	-- little so it stays inside the card's rounded corners.
-	local badge = Kit.label(button, {
-		name = "Badge",
-		anchor = Vector2.new(0.5, 0),
-		position = UDim2.new(0.5, 0, 0, 3),
-		size = UDim2.new(1, -6, 0.2, 0),
-		minText = 9,
-		maxText = 16,
-	})
-	badge.BackgroundTransparency = 0.15
-	badge.BackgroundColor3 = Theme.Colors.panel
+	-- A ribbon across the top: "1/1", "4/4", "FULL", or a pin and "6 tiles".
+	-- Inset a little so it stays inside the card's rounded corners.
+	local badge = Instance.new("Frame")
+	badge.Name = "Badge"
+	badge.AnchorPoint = Vector2.new(0.5, 0)
+	badge.Position = UDim2.new(0.5, 0, 0, 3)
+	badge.Size = UDim2.new(1, -6, 0.2, 0)
 	badge.ZIndex = 2
 	badge.Visible = false
-	Kit.corner(badge, UDim.new(0.3, 0))
+	Kit.surface(badge, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.3, 0), 1.5)
+	badge.Parent = button
+	local pin = Kit.icon(badge, "pin", {
+		name = "Pin",
+		size = UDim2.fromScale(0.9, 0.9),
+		position = UDim2.fromScale(0.03, 0.5),
+		anchor = Vector2.new(0, 0.5),
+	})
+	pin.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	pin.ZIndex = 3
+	pin.Visible = false
+	local badgeText = Kit.label(badge, {
+		name = "Text",
+		anchor = Vector2.new(0.5, 0.5),
+		position = UDim2.fromScale(0.5, 0.5),
+		size = UDim2.fromScale(0.92, 0.84),
+		minText = 9,
+		maxText = 16,
+		stroke = true,
+	})
+	badgeText.ZIndex = 3
 	-- The paint a new one comes in (D-030): a round dot at the picture's top
 	-- right, under the ribbon, so it never covers "FULL" or "1/1".
 	local dot = Instance.new("Frame")
@@ -166,7 +188,7 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 	dot.Visible = false
 	dot.Parent = button
 	Kit.corner(dot, UDim.new(0.5, 0))
-	Kit.stroke(dot, Theme.Colors.text, 1.5)
+	Kit.stroke(dot, Theme.Colors.ink, 2)
 
 	button.Activated:Connect(function()
 		Kit.press(button)
@@ -177,9 +199,11 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 		button = button,
 		picture = picture,
 		name = name,
+		pill = pill,
 		price = price,
 		badge = badge,
-		stroke = stroke,
+		badgeText = badgeText,
+		pin = pin,
 		dot = dot,
 	}
 end
@@ -191,10 +215,10 @@ function CatalogDrawer.mount(options: Options): Drawer
 	frame.Active = true -- a tap on the drawer never reaches the floor behind it
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Size = UDim2.new(1, -2 * Theme.PADDING, DRAWER_HEIGHT, 0)
-	frame.BackgroundColor3 = Theme.Colors.panel
-	frame.BackgroundTransparency = Theme.Colors.panelTransparency
 	frame.Visible = false
-	Kit.corner(frame, UDim.new(0, 14))
+	Kit.surface(frame, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0, 14), 3)
+	-- Marquee bulbs along the top edge (they chase while the drawer shows).
+	Kit.bulbs(frame, { count = 32, y = 0, size = BULBS, from = 0.02, to = 0.98 })
 	local limits = Instance.new("UISizeConstraint")
 	limits.MinSize = Vector2.new(0, MIN_HEIGHT) -- CONTENT_MIN_HEIGHT while `body` shows
 	limits.MaxSize = Vector2.new(math.huge, MAX_HEIGHT)
@@ -230,6 +254,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 		local tab = Kit.button(tabs, {
 			name = category,
 			text = category,
+			icon = IconAtlas.TABS[category] or IconAtlas.FALLBACK,
 			order = index,
 			size = UDim2.new(1 / count, -INSET * (count - 1) / count, 1, 0),
 			maxText = 18,
@@ -239,6 +264,18 @@ function CatalogDrawer.mount(options: Options): Drawer
 		end)
 		tabButtons[category] = tab
 	end
+	-- On a narrow screen (a phone) the tabs show only their icons.
+	local function fitTabs()
+		for category, tab in tabButtons do
+			local size = tab.AbsoluteSize
+			local compact = size.Y > 0 and size.X < size.Y * COMPACT_TAB
+			local text = if compact then "" else category
+			if tab.Text ~= text then
+				tab.Text = text
+			end
+		end
+	end
+	tabs:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitTabs)
 
 	local cards = Instance.new("ScrollingFrame")
 	cards.Name = "Cards"
@@ -322,9 +359,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 
 	function drawer.setTab(category: string)
 		for name, tab in tabButtons do
-			local active = name == category
-			tab.BackgroundColor3 = if active then Theme.Colors.gold else Theme.Colors.button
-			tab.TextColor3 = if active then Theme.Colors.textOnGold else Theme.Colors.text
+			Kit.styleButton(tab, if name == category then "gold" else "plain")
 		end
 	end
 
@@ -349,23 +384,28 @@ function CatalogDrawer.mount(options: Options): Drawer
 		local kind = card.kind
 		local price = card.price
 		view.price.Text = if price == nil then "" elseif price == 0 then "FREE" else Format.price(price)
-		view.price.TextColor3 = if kind == "expensive" then Theme.Colors.stop else Theme.Colors.text
+		view.pill.Visible = price ~= nil
+		-- Green, or red when you can't afford it.
+		local pill = if kind == "expensive" then Theme.Buttons.stop else Theme.Buttons.go
+		Kit.gradient(view.pill, pill.top, pill.bottom)
 		local badge = card.badge
 		-- With a ribbon, the picture moves down under it, a little smaller, so
 		-- the ribbon never hides its top (catalog test note 2).
 		view.picture.Position = if badge then UDim2.fromScale(0.5, 0.25) else UDim2.fromScale(0.5, 0.06)
-		view.picture.Size = if badge then UDim2.fromScale(0.8, 0.28) else UDim2.fromScale(0.8, 0.46)
+		view.picture.Size = if badge then UDim2.fromScale(0.74, 0.28) else UDim2.fromScale(0.74, 0.46)
 		view.badge.Visible = badge ~= nil
-		view.badge.Text = if badge == nil
-			then ""
-			elseif kind == "land" then `{Theme.Icons.pin} {badge}`
-			else badge
+		view.badgeText.Text = badge or ""
+		local land = kind == "land"
+		view.pin.Visible = land
+		-- With the pin, the text moves right of it.
+		view.badgeText.Position = if land then UDim2.fromScale(0.58, 0.5) else UDim2.fromScale(0.5, 0.5)
+		view.badgeText.Size = if land then UDim2.fromScale(0.76, 0.84) else UDim2.fromScale(0.92, 0.84)
 		local dim = kind == "land" or kind == "limit"
 		view.button.BackgroundTransparency = if dim then DIM else 0
 		setPictureTransparency(view.picture, if dim then DIM elseif kind == "expensive" then 0.4 else 0)
 		view.name.TextTransparency = if dim then 0.35 else 0
 		view.price.TextTransparency = if dim then 0.35 else 0
-		view.stroke.Enabled = picked
+		Kit.highlight(view.button, picked)
 	end
 
 	function drawer.setDot(id: string, color: Color3?)
