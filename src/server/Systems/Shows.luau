@@ -121,7 +121,7 @@ local function relayout(owner: Player)
 	for _, spot in seatSpots do
 		local screen = assigned[spot.id]
 		if screen then
-			table.insert(seats, { id = spot.id, screen = screen })
+			table.insert(seats, { id = spot.id, screen = screen, level = spot.level })
 		end
 	end
 	-- Guests whose seat went with nothing left to give them lose their
