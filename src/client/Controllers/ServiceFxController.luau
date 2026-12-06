@@ -1,7 +1,8 @@
 --!strict
 -- ServiceFxController: the "juice" on every sale (Decision D-018).
 --   Ticket  -> your character hands it over, a ticket flies to the guest.
---   Popcorn -> kernels pop while you hold E, then a bucket slides to the guest.
+--   Snacks  -> bits of the food pop while you hold E (kernels for popcorn),
+--              then each item of the order slides to the guest (D-032).
 --   Every sale -> "+$5" floats up (gold "+$75 (x15)" for a Legendary), sound.
 --   Legendary -> a burst of gold coins.
 --   A seat cleaned -> a sparkle and a scrub on the seat (D-028, Cleaning).
@@ -33,6 +34,45 @@ local GREEN = Color3.fromRGB(90, 230, 110)
 local GOLD = Color3.fromRGB(255, 200, 40)
 local KERNEL_COLORS =
 	{ Color3.fromRGB(255, 250, 230), Color3.fromRGB(255, 236, 170), Color3.fromRGB(255, 214, 120) }
+local ORDER_ATTRIBUTE = "SnackOrder" -- on the snack bar: the order it would serve now (BoxOffice)
+local MAX_ITEMS = 4 -- a longer list in a payload is not ours
+
+-- What flies to the guest for each menu item (Config.SnackMenu ids), in the
+-- colours of what guests then hold (GuestNpcs), and the bits that pop out
+-- of the counter for it.
+type SnackLook = {
+	size: Vector3,
+	color: Color3,
+	crumbs: { Color3 },
+}
+
+local SNACK_LOOKS: { [string]: SnackLook } = {
+	Popcorn = {
+		size = Vector3.new(0.8, 1, 0.8),
+		color = Color3.fromRGB(245, 242, 232),
+		crumbs = KERNEL_COLORS,
+	},
+	Soda = {
+		size = Vector3.new(0.62, 1, 0.62),
+		color = Color3.fromRGB(215, 45, 55),
+		crumbs = { Color3.fromRGB(225, 245, 255), Color3.fromRGB(170, 215, 255) }, -- ice
+	},
+	HotDog = {
+		size = Vector3.new(0.45, 0.32, 1.15),
+		color = Color3.fromRGB(222, 170, 98),
+		crumbs = { Color3.fromRGB(222, 170, 98), Color3.fromRGB(170, 60, 40), Color3.fromRGB(250, 205, 30) },
+	},
+	Nachos = {
+		size = Vector3.new(0.95, 0.3, 0.75),
+		color = Color3.fromRGB(245, 200, 70),
+		crumbs = { Color3.fromRGB(245, 200, 70), Color3.fromRGB(255, 140, 20) },
+	},
+	Wings = {
+		size = Vector3.new(0.85, 0.55, 0.65),
+		color = Color3.fromRGB(200, 35, 40),
+		crumbs = { Color3.fromRGB(150, 80, 30), Color3.fromRGB(190, 105, 45) },
+	},
+}
 
 local player = Players.LocalPlayer
 local random = Random.new()
@@ -44,6 +84,7 @@ type FxEvent = {
 	multiplier: number,
 	guestId: number,
 	actorUserId: number,
+	items: { string }, -- a snack sale's order (D-032); empty for a ticket
 }
 
 type CleanEvent = {
@@ -55,6 +96,29 @@ local ServiceFxController = {}
 
 local handOverTrack: AnimationTrack? = nil
 local holdingPrompt: ProximityPrompt? = nil
+
+-- A snack sale's order: a short list of item ids, or nothing.
+local function parseItems(value: unknown): { string }?
+	if value == nil then
+		return {} -- an older server: no list
+	end
+	if type(value) ~= "table" then
+		return nil
+	end
+	local list = value :: { [unknown]: unknown }
+	local items: { string } = {}
+	for index = 1, MAX_ITEMS + 1 do
+		local item = list[index]
+		if item == nil then
+			break
+		end
+		if type(item) ~= "string" or index > MAX_ITEMS then
+			return nil
+		end
+		table.insert(items, item)
+	end
+	return items
+end
 
 -- The server sends a plain table; check every field before trusting its shape.
 local function parse(payload: unknown): FxEvent?
@@ -68,6 +132,7 @@ local function parse(payload: unknown): FxEvent?
 	local multiplier = data.multiplier
 	local guestId = data.guestId
 	local actorUserId = data.actorUserId
+	local items = parseItems(data.items)
 	if
 		(kind ~= "ticket" and kind ~= "snack")
 		or typeof(counter) ~= "Instance"
@@ -76,6 +141,7 @@ local function parse(payload: unknown): FxEvent?
 		or type(multiplier) ~= "number"
 		or type(guestId) ~= "number"
 		or type(actorUserId) ~= "number"
+		or items == nil
 	then
 		return nil -- e.g. the counter has not streamed in on this client
 	end
@@ -86,6 +152,7 @@ local function parse(payload: unknown): FxEvent?
 		multiplier = multiplier :: number,
 		guestId = guestId :: number,
 		actorUserId = actorUserId :: number,
+		items = items :: { string },
 	}
 end
 
@@ -100,6 +167,17 @@ local function parseClean(payload: unknown): CleanEvent?
 		return nil
 	end
 	return { position = position :: Vector3, actorUserId = actorUserId :: number }
+end
+
+local function lookOf(itemId: string): SnackLook
+	return SNACK_LOOKS[itemId] or SNACK_LOOKS.Popcorn
+end
+
+-- The bits the snack bar pops while you hold E: of the order's first food.
+local function holdCrumbs(counter: BasePart): { Color3 }
+	local order = counter:GetAttribute(ORDER_ATTRIBUTE)
+	local first = if type(order) == "string" then string.split(order, ",")[1] else nil
+	return lookOf(first or "Popcorn").crumbs
 end
 
 local function isNearCamera(position: Vector3): boolean
@@ -260,10 +338,15 @@ local function onServiceFx(event: FxEvent)
 		fly(ticket, targetPosition, 0.35)
 		playSound(Config.ServiceSounds.ticketSale, counter)
 	else
-		burst(top, 10, KERNEL_COLORS, 0.35)
-		local bucket =
-			effectPart("FxBucket", Vector3.new(0.8, 1, 0.8), Color3.fromRGB(245, 242, 232), CFrame.new(top)) -- the white bucket guests hold (GuestNpcs)
-		fly(bucket, targetPosition, 0.4)
+		local items: { string } = if #event.items > 0 then event.items else { "Popcorn" }
+		burst(top, 10, lookOf(items[1]).crumbs, 0.35)
+		-- Each item slides over, side by side, one just after the other.
+		for index, id in items do
+			local look = lookOf(id)
+			local side = Vector3.new((index - (#items + 1) / 2) * 0.9, 0, 0)
+			local snack = effectPart(`Fx{id}`, look.size, look.color, CFrame.new(top + side))
+			task.delay((index - 1) * 0.08, fly, snack, targetPosition + side * 0.5, 0.4)
+		end
 		playSound(Config.ServiceSounds.snackServe, counter)
 	end
 
@@ -310,17 +393,19 @@ local function onCleanFx(event: CleanEvent)
 	end)
 end
 
--- Kernels pop out of the machine while you hold E on your snack counter.
+-- Bits of the order pop out of the counter while you hold E on your snack
+-- bar: kernels for popcorn, bun and mustard for a hot dog (D-032).
 local function popWhileHolding(prompt: ProximityPrompt)
 	local counter = prompt.Parent
 	if counter == nil or not counter:IsA("BasePart") or not CollectionService:HasTag(counter, SNACK_TAG) then
 		return
 	end
 	holdingPrompt = prompt
+	local crumbs = holdCrumbs(counter)
 	local stopAt = os.clock() + Config.SNACK_HOLD_SECONDS + 0.5
 	task.spawn(function()
 		while holdingPrompt == prompt and os.clock() < stopAt and counter.Parent ~= nil do
-			burst(counterTop(counter), 2, KERNEL_COLORS, 0.3)
+			burst(counterTop(counter), 2, crumbs, 0.3)
 			task.wait(0.1)
 		end
 	end)
