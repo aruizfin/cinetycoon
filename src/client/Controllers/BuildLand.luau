@@ -44,7 +44,7 @@ export type State = {
 	base: BasePart, -- the plot's base part: its top is the floor
 	land: Instance?, -- the plot's Land folder (Tile_col_row parts, from Systems/Land)
 	owned: { [string]: boolean }, -- LandGrid keys of the tiles you own
-	level: number, -- the floor being built on: 0 the ground, 1 Floor 2 (docs/16-FLOORS.md)
+	level: number, -- the floor being built on: 0 the ground, 1 to 3 Floor 2 to 4, -1 the basement (docs/16-FLOORS.md)
 	floors: { [string]: boolean }, -- floor tiles bought, "col,row,level" (LandGrid.floorKey)
 	price: number, -- what the next tile costs (on a floor up: a floor tile there)
 	canAfford: boolean,
