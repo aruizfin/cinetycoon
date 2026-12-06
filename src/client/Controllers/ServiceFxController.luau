@@ -24,6 +24,7 @@ local PayoutText = require(Shared:WaitForChild("Logic"):WaitForChild("PayoutText
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
 local MAX_FX_DISTANCE = 150 -- skip effects on cinemas too far away to see
+local SEAT_PROBE_RADIUS = 0.5 -- around a seat's cushion top (Build.seatCFrame)
 local HAND_OVER_ANIMATION = "rbxassetid://507770453" -- Roblox's built-in "point" emote, until our own [Release]
 local HAND_OVER_SECONDS = 0.7
 local CLEAN_SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds" -- built into Roblox
@@ -183,6 +184,19 @@ end
 local function isNearCamera(position: Vector3): boolean
 	local camera = Workspace.CurrentCamera
 	return camera ~= nil and (camera.CFrame.Position - position).Magnitude <= MAX_FX_DISTANCE
+end
+
+-- Build mode hides the floors above the one you build on, on this screen only
+-- (docs/16-FLOORS.md). A seat up there is hidden when everything at its
+-- cushion (the seat, its trash, the floor) is faded out.
+local function isHiddenSeat(position: Vector3): boolean
+	local parts = Workspace:GetPartBoundsInRadius(position, SEAT_PROBE_RADIUS)
+	for _, part in parts do
+		if part.LocalTransparencyModifier < 1 then
+			return false
+		end
+	end
+	return #parts > 0
 end
 
 local function counterTop(counter: BasePart): Vector3
@@ -392,21 +406,25 @@ local function onCleanFx(event: CleanEvent)
 		CFrame.new(event.position + Vector3.new(0, 0.8, 0))
 	)
 	spot.Transparency = 1
-	local sparkle = Instance.new("ParticleEmitter")
-	sparkle.Texture = CLEAN_SPARKLE_TEXTURE
-	sparkle.Color = ColorSequence.new(Color3.new(1, 1, 1), GOLD)
-	sparkle.LightEmission = 1
-	sparkle.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.9),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	sparkle.Lifetime = NumberRange.new(0.4, 0.8)
-	sparkle.Speed = NumberRange.new(3, 7)
-	sparkle.SpreadAngle = Vector2.new(180, 180)
-	sparkle.Rotation = NumberRange.new(0, 360)
-	sparkle.Rate = 0 -- only the burst below
-	sparkle.Parent = spot
-	sparkle:Emit(16)
+	-- A seat on a floor build mode hides still sounds clean, but sparkles
+	-- nothing over the floor you build on.
+	if not isHiddenSeat(event.position) then
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Texture = CLEAN_SPARKLE_TEXTURE
+		sparkle.Color = ColorSequence.new(Color3.new(1, 1, 1), GOLD)
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.9),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparkle.Lifetime = NumberRange.new(0.4, 0.8)
+		sparkle.Speed = NumberRange.new(3, 7)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Rotation = NumberRange.new(0, 360)
+		sparkle.Rate = 0 -- only the burst below
+		sparkle.Parent = spot
+		sparkle:Emit(16)
+	end
 	playSound(Config.ServiceSounds.cleanSeat, spot)
 	task.delay(2, function()
 		spot:Destroy()
