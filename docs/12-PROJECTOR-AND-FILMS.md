@@ -1,8 +1,10 @@
 # Projector and films
 
-**Status: PROPOSED (D-033), 2026-12-06.** Built on the branch
-`claude/project-thread-gd1ylm`; its Studio test log and score come with its
-PR (D-026). Merging it is Andres's call.
+**Status: PROPOSED (D-033), 2026-12-06.** Built in
+[PR #28](https://github.com/aruizfin/cinetycoon/pull/28) (branch
+`claude/project-thread-gd1ylm`). Studio test passed after two fixes, score
+**7/10** ([test log](testing/PR-028-projector-films.md)). Merging it is
+Andres's call.
 
 Andres, after playing on 2026-12-05: "there is not a projector, the movie
 doesn't show anything, just what movie title is showing". Today the screen
