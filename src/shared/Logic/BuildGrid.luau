@@ -1056,6 +1056,8 @@ end
 -- Can the cinema take `entries` (new items, placedId 0), one after another?
 -- The same checks as one placement, in the same order (the cinema's limits,
 -- the spot, the cash), each against the layout plus the ones before it.
+-- Once the cash runs out, every entry after that is out too, even a cheaper
+-- one: a line is built from its start, never with a hole in the middle.
 -- The server builds a request only when every entry is ok.
 function BuildGrid.fitMany(
 	params: Params,
@@ -1075,6 +1077,7 @@ function BuildGrid.fitMany(
 	}
 	local scratch: Context = { owned = context.owned, occupancy = occupancy, reserved = context.reserved }
 	local fit: Fit = { ok = {}, prices = {}, reasons = {}, total = 0 }
+	local broke = false -- the cash ran out at an earlier entry
 	for index, entry in entries do
 		local item = catalog[entry.itemId]
 		local reason: string? = nil
@@ -1092,7 +1095,8 @@ function BuildGrid.fitMany(
 					local price = BuildGrid.priceFor(item, BuildGrid.count(working, entry.itemId))
 					if price == nil then
 						reason = "LimitReached"
-					elseif fit.total + price > cash then
+					elseif broke or fit.total + price > cash then
+						broke = true
 						reason = "TooExpensive"
 					else
 						fit.total += price
