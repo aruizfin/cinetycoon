@@ -316,13 +316,20 @@ local function update()
 			picture, epoch = aimedPicture(rig, screens)
 		end
 		local lit = false
-		if picture and epoch then
+		-- Build mode hides a projector on a floor over the one you build on
+		-- (D-037): it stays dark until it shows again.
+		if picture and epoch and rig.lens.LocalTransparencyModifier < 1 then
 			lit = (Showtimes.signAt(PARAMS, epoch, t))
 			if lit then
 				aimBeams(rig, picture)
 			end
 		end
 		setLit(rig, lit)
+		for _, beam in rig.beams do
+			if beam.Enabled ~= lit then
+				beam.Enabled = lit -- build mode's hiding turns beams off and on too
+			end
+		end
 		rig.epoch = if lit then epoch else nil
 		rig.spinning = lit and distance <= Config.PROJECTOR_SPIN_DISTANCE
 	end

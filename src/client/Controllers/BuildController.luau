@@ -2834,8 +2834,8 @@ function Floors.fade(instance: Instance, hidden: boolean)
 end
 
 -- Hides what stands above the floor you build on, on this screen only, so
--- you see what you build: the items and floors up there, the guests and
--- staff up there, and in the basement the ground over it. Brings back
+-- you see what you build: the items and floors up there, the guests, staff
+-- and trash up there, and in the basement the ground over it. Brings back
 -- what is no longer above. Runs on a floor change and twice a second.
 function Floors.hide()
 	local plotModel, basePart = plot, base
@@ -2859,7 +2859,7 @@ function Floors.hide()
 			wanted[basePart] = true
 		end
 		local floorTop = basePart.Size.Y / 2
-		for _, name in { "Guests", "Staff" } do
+		for _, name in { "Guests", "Staff", "Trash" } do
 			local folder = plotModel:FindFirstChild(name)
 			for _, person in (if folder then folder:GetChildren() else {}) :: { Instance } do
 				if person:IsA("Model") then
