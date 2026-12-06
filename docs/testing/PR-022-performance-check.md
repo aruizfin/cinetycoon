@@ -57,8 +57,8 @@ follow-up below).
    number but said the profiler's call tree was not readable, so the line
    "ours against Roblox's and Studio's" was missing. `DeserializeJSON` gives
    each node `Duration` and `Children = { [functionId] = nodeId }`, while the
-   script read the raw JSON's `FunctionIds` and `NodeIds`. Fixed on branch
-   `claude/project-thread-vnnz6f` (the PR after #22); anonymous functions now
+   script read the raw JSON's `FunctionIds` and `NodeIds`. Fixed in
+   [#27](https://github.com/aruizfin/cinetycoon/pull/27) (`f8b3bd0`); anonymous functions now
    print as "(anonymous)" instead of "nil", and slow frames come with the
    second they happened. Re-run of the fixed script:
 
