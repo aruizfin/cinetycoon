@@ -1,12 +1,13 @@
-# Creature glow-up: concept pass 2
+# Creature glow-up: concept pass 3
 
 **Status:** PROPOSED. Concept art only: nothing here is in game code.
-Made 2026-12-06 with headless Blender 5.3 scripts on Andres's PC (Cycles, GPU).
+Made 2026-12-06 with headless Blender 5.3 scripts on Andres's PC (Cycles, GPU),
+in three passes.
 **Tags:** the 7 new species are [Release] content (D-010: Rare and Epic come
 at Release; D-012: MVP creature work = 1 Legendary). The Pellicano changes are
 optional tweaks to an approved design (D-024): keep or drop them.
 
-![Before and after: the PR #35 blocky sheets on top, glow-up pass 2 below](img/glowup/BEFORE_AFTER_LINEUP_p2.jpg)
+![Before and after: the PR #35 blocky sheets on top, glow-up pass 3 below](img/glowup/BEFORE_AFTER_LINEUP_p3.jpg)
 
 ## 1. Scores (D-026 scale: how much this helps the game be good and popular)
 
@@ -15,7 +16,8 @@ The score is for the designs as shown, if they were built at budget.
 | Pass | Score | Why | What would raise it |
 | --- | --- | --- | --- |
 | 1 | **6/10** | Rounder, brighter, bigger eyes, but 3 creatures broke the size rules (Falena 7.0 wide, Stellina 6.0 wide, Pecorcorn 3.55 tall) and 4 gags did not read (Bradipo looked angry, Lucciola's flash hid behind it, Stellina's boa read as a tutu, Tarsio's springs were invisible) | Fixed in pass 2 |
-| 2 | **7/10** | Every creature has its own colour family, a readable silhouette and one gag you get in a second. All 8 pass the size rules. The cards show what a rarity reveal could feel like. Creatures you want to collect are a real reason to play (Guestbook, D-013) | Held back by: (1) concept meshes are 12k to 32k triangles against a 5,000 cap, so none is game-ready; (2) static poses: springs, curtains, flash and screens only pay off when animated; (3) not yet seen in Roblox lighting on a phone; (4) small reads still weak (see section 3). **To reach 8:** build one creature at budget in Studio with its gag animation and look at it on a phone |
+| 2 | **7/10** | Every creature has its own colour family, a readable silhouette and one gag you get in a second. All 8 pass the size rules. The cards show what a rarity reveal could feel like. Creatures you want to collect are a real reason to play (Guestbook, D-013) | Held back by: (1) concept meshes far over the 5,000-triangle cap, so none is game-ready; (2) static poses: springs, curtains, flash and screens only pay off when animated; (3) not yet seen in Roblox lighting on a phone; (4) weak reads: Lucciola's flash looked like a head lamp, Stellina's boa like a balloon tube, Pecorcorn's face was plain, Falena was pale, Pellicano's body a white block |
+| 3 | **7/10** (a stronger 7) | Fixed the weak reads with props you see from the front: a press camera for Lucciola, a striped popcorn bucket hat for Pecorcorn, a top hat and warmer fluff for Falena, a soft feather boa for Stellina, black-tipped stepped wing feathers for Pellicano. Still all inside the size rules | Same blockers (1) to (3), and the new props add triangles (now 12k to 34k). **To reach 8:** build one creature at budget in Studio with its gag animation and look at it on a phone |
 
 ## 2. What makes creatures appealing (ideas adopted, nothing copied)
 
@@ -41,18 +43,18 @@ to 7.5, Legendary 6.5 to 8.5, at most 5.2 wide (seats are 4 apart, doors 6).
 
 | Creature | Tier | Tall x wide | Concept triangles | Glow-up | Still weak |
 | --- | --- | --- | --- | --- | --- |
-| Ciak Ciak Pellicano | Legendary | 8.3 x 4.1 | 28,088 | Same approved director pelican: head and beak 14% bigger, big eyes with catchlights under the grumpy brows, popcorn stuck in the beak | Body is still a plain white block. 0.35 taller than the blocky one (7.95), so the `AboveHead` point moves up |
+| Ciak Ciak Pellicano | Legendary | 8.3 x 4.1 | 28,840 | Same approved director pelican: head and beak 14% bigger, big eyes with catchlights under the grumpy brows, popcorn stuck in the beak. Pass 3: three stepped, black-tipped wing feathers (as the Blender brief asks) and a warm cream-to-white body | The wing is still a big white panel. 0.35 taller than the blocky one (7.95), so the `AboveHead` point moves up |
 | Occhio Occhio Tarsio | Rare | 5.4 x 3.1 | 12,152 | Its 3D glasses ARE its eyes, cross-eyed. Served: they spring out on coils, and behind them sit two tiny beady eyes. Leaf-shaped ears | The gag needs a side view: from the front the springs vanish |
 | Ronf Ronf Bradipo | Rare | 5.6 x 3.4 | 13,204 | Mossy-mint sloth (real sloths grow algae), droopy film-strip eye patches, striped nightcap, hugs its own seat pillow (F7) | Best read of the set. At phone distance the patches may read as sunglasses |
-| Clic Clic Lucciola | Rare | 5.6 x 2.6 | 13,080 | Navy firefly paparazzo: its glowing tail arcs over its shoulder into an old press-camera flash; winks, aims, CLIC! PRESS badge | From the front the flash reads as a head lamp; it needs a 3/4 view or a bigger arc |
-| Bè Bè Pecorcorn | Rare | 4.3 x 3.9 | 31,876 | Wool of buttered popcorn, toffee face, sideways sheep ears; scaled up 1.25x to reach Rare height | 220 popcorn pieces: the heaviest model by far. Face is a bit plain |
-| Tada Tada Falena | Epic | 6.5 x 4.9 | 23,824 | Fluffy cream moth showman; its wings are red velvet curtains with gold fringe. Served: TADÀ! and the curtains sweep open | Curtains narrowed to fit 5.2 wide; the moth body is pale next to the red |
+| Clic Clic Lucciola | Rare | 5.6 x 2.6 | 14,376 | Navy firefly paparazzo: its glowing tail arcs over its shoulder into a press-camera flash; winks, aims, CLIC! Pass 3: an old press camera on a blue strap with a PRESS card, held up in both hands when served | The flash still sits over its head; the camera now tells you what it is |
+| Bè Bè Pecorcorn | Rare | 5.4 x 3.9 | 34,208 | Wool of buttered popcorn, toffee face, sideways sheep ears; scaled up 1.25x to reach Rare height. Pass 3: a red-and-white striped popcorn bucket for a hat, overflowing, and bigger eyes | About 200 popcorn pieces: one of the two heaviest models |
+| Tada Tada Falena | Epic | 6.5 x 4.9 | 24,708 | Fluffy moth showman; its wings are red velvet curtains with gold fringe. Served: TADÀ! and the curtains sweep open. Pass 3: warmer apricot fluff and a black top hat with a red band | Small in its card because the open curtains are so wide |
 | Hop Hop Scoiattolo | Epic | 5.5 x 4.3 | 14,792 | Stunt flying squirrel: its gliding skin is two pull-down cinema screens with posters; sky-blue scarf, one cocky brow | Standing still, the screens read as signs; they need the glide animation |
-| Muah Muah Stellina | Legendary | 7.8 x 5.1 | 18,560 | Gold movie-star starfish: ruby heart shades, red lips, violet feather-boa sash, red-heart air kisses. Never pink | The boa reads as a balloon tube; the face is small for the star |
+| Muah Muah Stellina | Legendary | 7.8 x 5.1 | 33,488 | Gold movie-star starfish: ruby heart shades, red lips, red-heart air kisses. Never pink. Pass 3: the boa is now soft lilac and violet feathers all round, not a tube | About 450 feather pieces: at budget the boa must become a textured tube with feather cards. The face is small for the star |
 
-Each creature also has a big reveal card: `img/glowup/cards/<Id>_card_p2.jpg`.
+Each creature also has a big reveal card: `img/glowup/cards/<Id>_card_p3.jpg`.
 
-![Lineup to scale](img/glowup/LINEUP_p2_labeled.jpg)
+![Lineup to scale](img/glowup/LINEUP_p3_labeled.jpg)
 
 ## 4. Originality check (D-011)
 
@@ -69,8 +71,8 @@ Each creature also has a big reveal card: `img/glowup/cards/<Id>_card_p2.jpg`.
 | Path | Tag | What it takes |
 | --- | --- | --- |
 | Blocky species sheets (what the game builds today, D-025) | [Release] | Copy the cheap wins into each sheet: palette, bigger eyes with a white catchlight Part, blush Parts, a bigger head inside the size rules, the one gag prop. About 1 to 2 hours per species |
-| Blender models (per [PELLICANO-BLENDER-BRIEF.md](PELLICANO-BLENDER-BRIEF.md)) | [Release] | The concept `.blend` files are 40 to 220 separate primitives at 12k to 32k triangles. They are look targets, not exports: each must be rebuilt as one mesh under budget (Legendary under 5,000; Rare under 2,000 and Epic under 3,000 per the roster), textured, and weighted to the shared skeleton. The pivots already follow the shared skeleton, so the poses carry over |
-| Pecorcorn at budget | [Release] | The popcorn wool must become a few big lumpy blobs with a popcorn texture, not 220 pieces |
+| Blender models (per [PELLICANO-BLENDER-BRIEF.md](PELLICANO-BLENDER-BRIEF.md)) | [Release] | The concept `.blend` files are about 50 to 550 separate primitives at 12k to 34k triangles. They are look targets, not exports: each must be rebuilt as one mesh under budget (Legendary under 5,000; Rare under 2,000 and Epic under 3,000 per the roster), textured, and weighted to the shared skeleton. The pivots already follow the shared skeleton, so the poses carry over |
+| Pecorcorn and Stellina at budget | [Release] | The popcorn wool must become a few big lumpy blobs with a popcorn texture, not about 200 pieces; Stellina's boa a tube with a feather texture and a few feather cards, not about 450 feathers |
 
 ## 6. The egg-hatch idea, our way: "Premiere Reels"
 
@@ -106,10 +108,10 @@ collection.
 
 | What | Where |
 | --- | --- |
-| Reveal cards (8) | `docs/creatures/img/glowup/cards/<Id>_card_p2.jpg` |
+| Reveal cards (8) | `docs/creatures/img/glowup/cards/<Id>_card_p3.jpg` |
 | Lineup to scale, and before/after | `docs/creatures/img/glowup/` |
 | Render and card scripts | `tools/creature-glowup/` (see its README) |
-| `.blend` files, one per creature plus the lineup | Not in Git (docs/03-ART-PIPELINE.md): art drive, and on Andres's PC in `Documentos/cinematycoondev/creature-glowup/blend/p2/`. New files only; no existing `.blend` was touched |
+| `.blend` files, one per creature plus the lineup | Not in Git (docs/03-ART-PIPELINE.md): art drive, and on Andres's PC in `Documentos/cinematycoondev/creature-glowup/blend/p3/` (pass 2 in `blend/p2/`). New files only; no existing `.blend` was touched |
 
 ## 8. Decisions to make
 

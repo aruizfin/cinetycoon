@@ -7,7 +7,7 @@ checked: [ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
 
 ![The MVP Legendary and the 7 wave-1 concepts next to a 5-stud avatar](img/roster/LINEUP.jpg)
 
-Concept art pass 2, the glow-up (rounder, brighter, one readable gag each; PROPOSED): [GLOWUP.md](GLOWUP.md).
+Concept art pass 3, the glow-up (rounder, brighter, one readable gag each; PROPOSED): [GLOWUP.md](GLOWUP.md).
 
 ## In one minute
 

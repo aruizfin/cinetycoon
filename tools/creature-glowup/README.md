@@ -22,11 +22,11 @@ pass settings in `job.json` instead.
 
 ```powershell
 $w = "C:\path\to\creature-glowup"   # folder with scripts\, renders\, blend\, before\
-$job = @{ mode = "cards"; tag = "p3"; res = 1200; samples = 128; out = "$w\renders\p3"; blend = "$w\blend\p3" } | ConvertTo-Json -Compress
+$job = @{ mode = "cards"; tag = "p4"; res = 1200; samples = 128; out = "$w\renders\p4"; blend = "$w\blend\p4" } | ConvertTo-Json -Compress
 & "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job -TimeoutSec 600
-$job = @{ mode = "lineup"; tag = "p3"; res_x = 3600; res_y = 1000; samples = 128; exposure = 0.55; out = "$w\renders\p3"; blend = "$w\blend\p3" } | ConvertTo-Json -Compress
+$job = @{ mode = "lineup"; tag = "p4"; res_x = 3600; res_y = 1000; samples = 128; exposure = 0.55; out = "$w\renders\p4"; blend = "$w\blend\p4" } | ConvertTo-Json -Compress
 & "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job -TimeoutSec 600
-& "$w\scripts\compose.ps1" -Tag p3 -PassLabel "glow-up pass 3" -Root $w
+& "$w\scripts\compose.ps1" -Tag p4 -PassLabel "glow-up pass 4" -Root $w
 ```
 
 - Use a new `tag` for every pass so nothing is overwritten.

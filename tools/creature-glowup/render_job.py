@@ -15,6 +15,8 @@ importlib.reload(glowup)
 from bpy_extras.object_utils import world_to_camera_view
 
 JOB = json.load(open(os.path.join(HERE, "job.json"), encoding="utf-8-sig"))
+for _d in (JOB["out"], JOB.get("blend") or JOB["out"]):
+    os.makedirs(_d, exist_ok=True)
 LOG = open(os.path.join(JOB["out"], "_log_%s_%s.txt" % (JOB["mode"], JOB["tag"])), "w", buffering=1, encoding="utf-8")
 
 

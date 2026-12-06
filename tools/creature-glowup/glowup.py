@@ -59,10 +59,11 @@ def mat(hexc, rough=0.55, metal=0.0, emit=0.0, emit_hex=None, coat=0.0, sheen=0.
     return m
 
 
-def ramp_mat(name, stops, coord="OBJ", axis=(0.0, 1.0, 1.0), freq=6.0, mode="STRIPES", rough=0.5, emit=0.0):
+def ramp_mat(name, stops, coord="OBJ", axis=(0.0, 1.0, 1.0), freq=6.0, mode="STRIPES", rough=0.5, emit=0.0,
+             offset=0.0, sheen=0.0):
     """Procedural two-or-more colour material.
     mode STRIPES: sin(freq * dot(axis, objcoord)) -> hard bands (stops = [hexA, hexB]).
-    mode GRADIENT: dot(axis, objcoord) remapped 0..1 -> smooth ramp (stops = [(pos, hex), ...])."""
+    mode GRADIENT: dot(axis, objcoord) + offset -> smooth ramp (stops = [(pos, hex), ...])."""
     if name in _MATS and _MATS[name].name in bpy.data.materials:
         return _MATS[name]
     m = bpy.data.materials.new(name)
@@ -111,7 +112,14 @@ def ramp_mat(name, stops, coord="OBJ", axis=(0.0, 1.0, 1.0), freq=6.0, mode="STR
         cr.elements[1].position = 0.5
         cr.elements[1].color = hexcol(stops[1])
     else:
-        links.new(acc.outputs[0], ramp.inputs["Fac"])
+        src = acc
+        if offset:
+            ad = nodes.new("ShaderNodeMath")
+            ad.operation = "ADD"
+            links.new(acc.outputs[0], ad.inputs[0])
+            ad.inputs[1].default_value = offset
+            src = ad
+        links.new(src.outputs[0], ramp.inputs["Fac"])
         cr.interpolation = "LINEAR"
         cr.elements[0].position = stops[0][0]
         cr.elements[0].color = hexcol(stops[0][1])
@@ -124,6 +132,49 @@ def ramp_mat(name, stops, coord="OBJ", axis=(0.0, 1.0, 1.0), freq=6.0, mode="STR
     if emit > 0:
         links.new(ramp.outputs["Color"], bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = emit
+    if sheen > 0:
+        bsdf.inputs["Sheen Weight"].default_value = sheen
+        bsdf.inputs["Sheen Roughness"].default_value = 0.4
+    _MATS[name] = m
+    return m
+
+
+def radial_stripes_mat(name, hex_a, hex_b, n=8, rough=0.4, coat=0.4):
+    """Stripes that run round the object's local Z axis (a striped popcorn bucket): n stripe pairs."""
+    if name in _MATS and _MATS[name].name in bpy.data.materials:
+        return _MATS[name]
+    m = bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    bsdf = nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = rough
+    if coat > 0:
+        bsdf.inputs["Coat Weight"].default_value = coat
+        bsdf.inputs["Coat Roughness"].default_value = 0.08
+    tc = nodes.new("ShaderNodeTexCoord")
+    gt = nodes.new("ShaderNodeTexGradient")
+    gt.gradient_type = "RADIAL"
+    links.new(tc.outputs["Object"], gt.inputs["Vector"])
+    mm = nodes.new("ShaderNodeMath")
+    mm.operation = "MULTIPLY"
+    mm.inputs[1].default_value = float(n)
+    links.new(gt.outputs["Fac"], mm.inputs[0])
+    fr = nodes.new("ShaderNodeMath")
+    fr.operation = "FRACT"
+    links.new(mm.outputs[0], fr.inputs[0])
+    ramp = nodes.new("ShaderNodeValToRGB")
+    cr = ramp.color_ramp
+    cr.interpolation = "CONSTANT"
+    cr.elements[0].position = 0.0
+    cr.elements[0].color = hexcol(hex_a)
+    cr.elements[1].position = 0.5
+    cr.elements[1].color = hexcol(hex_b)
+    links.new(fr.outputs[0], ramp.inputs["Fac"])
+    links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    m.diffuse_color = hexcol(hex_a)
     _MATS[name] = m
     return m
 
@@ -439,6 +490,34 @@ class Creature:
             pts.append((x * s / 16.0, z * s / 16.0))
         return self.prism(name, pts, depth, center, material, parent, rot=rot, bevel=bevel)
 
+    def feathers(self, name, pts, parent, mats, rng, step=0.11, per=7, core_r=0.16, core_mat=None,
+                 length=(0.17, 0.27), thick=0.045, flat=0.7):
+        """A fluffy feather boa along a polyline: a thin core plus thin feathers sticking out all round."""
+        P = [Vector(p) for p in pts]
+        samples = []
+        for i in range(len(P) - 1):
+            a, b = P[i], P[i + 1]
+            n = max(1, int((b - a).length / step))
+            for j in range(n):
+                samples.append((a.lerp(b, j / n), (b - a).normalized()))
+        samples.append((P[-1], (P[-1] - P[-2]).normalized()))
+        k = 0
+        for si, (p, t) in enumerate(samples):
+            if core_mat is not None:
+                self.ball("%s_core%d" % (name, si), core_r, tuple(p), core_mat, parent, seg=10, rings=6)
+            u = t.orthogonal().normalized()
+            v = t.cross(u).normalized()
+            for f in range(per):
+                a = 2 * math.pi * (f + rng.uniform(-0.3, 0.3)) / per + si * 0.7
+                d = (u * math.cos(a) + v * math.sin(a) + t * rng.uniform(-0.15, 0.45)).normalized()
+                L = rng.uniform(*length)
+                q = d.to_track_quat("Z", "Y").to_matrix().to_4x4()
+                W = Matrix.Translation(p + d * (core_r * 0.6 + L * 0.55)) @ q
+                roll = Matrix.Rotation(rng.uniform(0, math.pi), 4, "Z")
+                self.ball("%s_f%d" % (name, k), (thick, thick * flat, L * 0.55), None, rng.choice(mats), parent,
+                          W=W @ roll, seg=6, rings=4)
+                k += 1
+
     # -- poses
     def pose(self, name, rx=0.0, ry=0.0, rz=0.0):
         self.piv[name].rotation_euler = Euler((rx * D2R, ry * D2R, rz * D2R))
@@ -496,6 +575,14 @@ def build_pellicano(c, hero=False):
     GOLD = mat("#FFC828", rough=0.28, metal=1.0)
     CHALK = mat("#F2F2F2", rough=0.9, emit=0.15)
     STRIPE = ramp_mat("pell_clapper", ["#1C1C21", "#F2F2F2"], axis=(0.0, 1.0, 1.0), freq=7.5, rough=0.45)
+    # glow-up pass 3: soft shading so the body is not a flat white block (warm cream belly -> white top,
+    # grey-blue lower wing -> white), and black-tipped stepped primaries as in the Blender brief
+    BODYG = ramp_mat("pell_body", [(0.0, "#FFDCA8"), (0.42, "#FFF0D6"), (1.0, "#F9F7F1")], axis=(0.0, 0.0, 0.4),
+                     mode="GRADIENT", offset=0.5, rough=0.6, sheen=0.25)
+    WINGG = ramp_mat("pell_wing", [(0.0, "#BFC9DB"), (0.55, "#E8EBF1"), (1.0, "#F7F6F2")], axis=(0.0, 0.0, 0.42),
+                     mode="GRADIENT", offset=0.5, rough=0.6, sheen=0.25)
+    PRIM = ramp_mat("pell_primary", [(0.0, "#1C1C21"), (0.40, "#1C1C21"), (0.52, "#CDD4E1"), (1.0, "#E8EBF1")],
+                    axis=(0.0, 0.0, 0.9), mode="GRADIENT", offset=0.5, rough=0.55, sheen=0.2)
 
     # legs + webbed feet
     for s, n in ((1, "L"), (-1, "R")):
@@ -504,7 +591,7 @@ def build_pellicano(c, hero=False):
         for k in (-1, 0, 1):
             c.ball("toe%s%d" % (n, k + 1), (0.2, 0.26, 0.15), (0.78 * s + k * 0.36, -1.0, 0.16), ORANGE, "leg" + n, seg=12, rings=8)
     # pear body
-    c.box("belly", (3.15, 2.95, 2.45), (0, 0.1, 3.0), FEATHER, "hips", bevel=1.05, segs=4)
+    c.box("belly", (3.15, 2.95, 2.45), (0, 0.1, 3.0), BODYG, "hips", bevel=1.05, segs=4)
     c.box("chest", (2.55, 2.4, 1.65), (0, -0.05, 4.4), FEATHER, "spine", bevel=0.78, segs=4)
     c.ball("bellyplate", (1.05, 0.22, 1.1), (0, -1.3, 3.25), CHEST, "hips", seg=28, rings=14)
     # tail feathers
@@ -512,8 +599,9 @@ def build_pellicano(c, hero=False):
     c.box("tail2", (1.3, 0.9, 0.32), (0, 2.25, 3.95), BLACK, "tail", rot=(-35, 0, 0), bevel=0.14)
     # wings (arms)
     for s, n in ((1, "L"), (-1, "R")):
-        c.box("wing" + n, (0.5, 2.3, 2.35), (1.72 * s, 0.2, 3.85), WING, "arm" + n, rot=(0, -6 * s, 0), bevel=0.22)
-        c.box("wingtip" + n, (0.46, 1.1, 0.75), (1.78 * s, 0.85, 2.85), BLACK, "arm" + n, rot=(0, -6 * s, 0), bevel=0.18)
+        c.box("wing" + n, (0.5, 2.3, 2.35), (1.72 * s, 0.2, 3.85), WINGG, "arm" + n, rot=(0, -6 * s, 0), bevel=0.22)
+        for k, (fy, fz, frx) in enumerate(((0.05, 2.75, 6), (0.55, 2.62, 14), (1.05, 2.5, 22))):
+            c.box("prim%s%d" % (n, k), (0.44, 0.6, 1.1), (1.79 * s, fy, fz), PRIM, "arm" + n, rot=(frx, -6 * s, 0), bevel=0.2)
         c.ball("hand" + n, 0.01, (1.8 * s, -0.6, 2.9), WING, "arm" + n)  # RightHand/LeftHand mount point
     # neck + big head
     c.box("neck", (1.25, 1.25, 1.4), (0, -0.55, 5.25), FEATHER, "neck", bevel=0.45)
@@ -749,11 +837,18 @@ def build_lucciola(c, hero=False):
     c.smile("smile", (0, -0.97, 3.05), 0.38, 0.1, 0.035, M_MOUTH())
     if hero:
         c.ball("tongue", (0.09, 0.05, 0.12), (0.12, -0.98, 2.93), M_TONGUE(), "head", seg=12, rings=8)
-    # PRESS pass on a blue lanyard
-    c.tube("lanyard", [(0.45, -0.3, 2.62), (0.3, -0.72, 2.45), (0.0, -0.78, 2.2), (-0.3, -0.72, 2.45), (-0.45, -0.3, 2.62)], 0.035, LANYARD, "spine")
-    c.box("pass", (0.62, 0.05, 0.46), (0, -0.7, 1.98), CARD, "spine", bevel=0.04)
-    c.box("passband", (0.62, 0.055, 0.12), (0, -0.705, 2.15), LANYARD, "spine", bevel=0.02)
-    c.text("press", "PRESS", (0, -0.74, 1.93), 0.15, INK, "spine", extrude=0.004)
+    # glow-up pass 3: an old press camera on a blue strap (it IS a paparazzo), PRESS card tucked in the top
+    CAMBODY = mat("#2B2B33", rough=0.55)
+    GLASS = mat("#2F6BFF", rough=0.05, coat=1.0, name="luc_lens")
+    c.tube("lanyard", [(0.45, -0.3, 2.62), (0.42, -0.75, 2.5), (0.0, -1.0, 2.42), (-0.42, -0.75, 2.5), (-0.45, -0.3, 2.62)], 0.035, LANYARD, "spine")
+    c.box("cam", (0.95, 0.55, 0.66), (0, -1.0, 2.02), CAMBODY, "spine", bevel=0.08)
+    c.box("camtop", (0.98, 0.58, 0.07), (0, -1.0, 2.37), SILVER, "spine", bevel=0.02)
+    c.cyl("lensbarrel", 0.25, 0.3, (0, -1.42, 1.98), CAMBODY, "spine", rot=(90, 0, 0), bevel=0.03)
+    c.torus("lensring", 0.22, 0.045, (0, -1.58, 1.98), SILVER, "spine", rot=(90, 0, 0), seg=24, rseg=8)
+    c.ball("lensglass", (0.18, 0.05, 0.18), (0, -1.575, 1.98), GLASS, "spine", seg=20, rings=10)
+    c.ball("lensshine", (0.06, 0.02, 0.04), (-0.07, -1.63, 2.05), M_SHINE(), "spine", seg=8, rings=6)
+    c.box("presscard", (0.56, 0.03, 0.27), (0.08, -1.12, 2.52), CARD, "spine", rot=(0, -8, 0), bevel=0.02)
+    c.text("press", "PRESS", (0.08, -1.14, 2.52), 0.14, INK, "spine", rot=(90, -8, 0), extrude=0.004)
     # glowing tail = old press-camera flash, curled over the head
     # the tail arcs up past its right shoulder so the flash reads as part of the body, not a head lamp
     fx = 0.55
@@ -765,12 +860,12 @@ def build_lucciola(c, hero=False):
     c.cyl("flashneck", 0.14, 0.4, (fx, -0.45, 4.98), SILVER, "tail", rot=(90, 0, 0), bevel=0.02)
     c.cyl("dish", 0.62, 0.38, (fx, -0.85, 4.98), SILVER, "tail", rot=(-90, 0, 0), r2=0.16, seg=28, bevel=0.03)
     c.ball("bulb", 0.26, (fx, -0.98, 4.98), GLOW, "tail", seg=20, rings=12)
-    if hero:  # "CLIC!": both hands up like holding a camera, the flash goes off
+    if hero:  # "CLIC!": both hands grip the camera, the tail flash goes off
         flash = mat("#FFFFFF", rough=0.3, emit=12.0, name="flashstar")
         c.sparkle("star1", (fx, -1.4, 4.98), 0.9, flash, "tail")
         c.sparkle("star2", (fx, -1.3, 4.98), 0.6, flash, "tail", rot=(0, 45, 0))
-        c.pose("armL", rx=-60, ry=-20)
-        c.pose("armR", rx=-60, ry=20)
+        c.pose("armL", rx=-60, ry=20, rz=-25)
+        c.pose("armR", rx=-60, ry=-20, rz=25)
     for s, n in ((1, "L"), (-1, "R")):
         c.cyl("arm" + n, 0.12, 0.95, (0.8 * s, -0.15, 1.95), NAVYD, "arm" + n, rot=(0, 15 * s, 0))
         c.ball("hand" + n, 0.17, (0.92 * s, -0.2, 1.45), NAVYD, "arm" + n, seg=14, rings=8)
@@ -817,9 +912,17 @@ def build_pecorcorn(c, hero=False):
         c.ball("earin%d" % (s + 1), (0.36, 0.08, 0.12), (0.9 * s, -1.5, 2.74), mat("#FFB3A8", rough=0.6), "head", rot=(0, -12 * s, 0), seg=14, rings=8)
         c.ball("cheek%d" % (s + 1), (0.16, 0.06, 0.1), (0.48 * s, -2.06, 2.22), M_BLUSH(), "head", seg=12, rings=8)
     for s, n in ((1, "L"), (-1, "R")):
-        c.eye("eye" + n, (0.34 * s, -2.02, 2.62), 0.26, "head", look=(0.1 * s, 0.1), lash="#3A2414")
-    for i, p in enumerate([(0, -1.4, 3.05), (0.3, -1.3, 2.98), (-0.28, -1.45, 2.95), (0.05, -1.2, 3.25)]):
-        c.popcorn("tuft%d" % i, p, 0.27, "head", rng)
+        c.eye("eye" + n, (0.36 * s, -2.02, 2.62), 0.29, "head", look=(0.1 * s, 0.1), lash="#3A2414")
+    # glow-up pass 3: a red-and-white striped popcorn bucket worn as a hat, tipped back, overflowing
+    BUCKET = radial_stripes_mat("pec_bucket", "#E8213C", "#FFF8EE", n=8)
+    RIM = mat("#FFF8EE", rough=0.45, coat=0.3)
+    HAT = Matrix.Translation(Vector((0.05, -1.4, 3.02))) @ Euler((-8 * D2R, 12 * D2R, 0)).to_matrix().to_4x4()
+    c.cyl("bucket", 0.4, 0.72, None, BUCKET, "head", r2=0.54, seg=32, bevel=0.03,
+          W=HAT @ Matrix.Translation(Vector((0, 0, 0.36))))
+    c.torus("bucketrim", 0.54, 0.05, None, RIM, "head", seg=32, rseg=8, W=HAT @ Matrix.Translation(Vector((0, 0, 0.72))))
+    for i, p in enumerate([(0, 0, 0.82), (0.3, 0.1, 0.78), (-0.3, -0.05, 0.8), (0.1, -0.32, 0.79), (-0.12, 0.32, 0.8),
+                           (0.05, 0.05, 1.05), (0.28, -0.2, 0.98)]):
+        c.popcorn("hatcorn%d" % i, tuple(HAT @ Vector(p)), 0.27, "head", rng)
     # glow-up: 25 % bigger so it clears the 4-stud Rare minimum
     c.scale_pivot("root", 1.25)
     if hero:  # "BÈÈ!": bleats, shakes kernels loose, one lands on its nose
@@ -844,7 +947,7 @@ def build_pecorcorn(c, hero=False):
 def build_falena(c, hero=False):
     skeleton(c, hips=(0, 0, 1.6), spine=(0, 0, 2.4), neck=(0, -0.05, 3.45), head=(0, -0.1, 3.7),
              mouth=(0, -0.95, 4.0), arm=(0.85, 0.35, 3.75), leg=(0.38, 0.0, 1.45), tail=(0, 0.6, 1.8))
-    FLUFF = mat("#FFF0B8", rough=0.85, sheen=0.8)
+    FLUFF = mat("#FFDDA0", rough=0.85, sheen=0.8)   # pass 3: warmer apricot fluff (was a pale butter)
     RUFF = mat("#FFFDF4", rough=0.9, sheen=0.8)
     LEG = mat("#6B4632", rough=0.5)
     EYE = mat("#22163A", rough=0.08, coat=1.0, name="falena_eye")
@@ -882,8 +985,15 @@ def build_falena(c, hero=False):
             for side in (1, -1):
                 q = p + Vector((side * 0.16 * s, 0.0, 0.14 + side * -0.05))
                 c.tube("barb%s%d%d" % (n, k, side + 1), [tuple(p), tuple(q)], 0.025, GOLD, "head", order=2)
-    for i, p in enumerate([(0, -0.2, 5.5), (0.28, -0.1, 5.45), (-0.28, -0.15, 5.42)]):
-        c.ball("tuft%d" % i, 0.24, p, RUFF, "head", seg=12, rings=8)
+    # glow-up pass 3: a tiny showman's top hat between the antennae, fluff peeking out under it
+    HATB = mat("#1C1C21", rough=0.35, coat=0.6)
+    # set back on the head and tipped back, so the antennae rise in front of the crown
+    HT = Matrix.Translation(Vector((0.0, 0.08, 5.47))) @ Euler((-10 * D2R, 7 * D2R, 0)).to_matrix().to_4x4()
+    c.cyl("hatbrim", 0.58, 0.08, None, HATB, "head", seg=32, bevel=0.02, W=HT @ Matrix.Translation(Vector((0, 0, 0.04))))
+    c.cyl("hatcrown", 0.37, 0.72, None, HATB, "head", r2=0.41, seg=32, bevel=0.03, W=HT @ Matrix.Translation(Vector((0, 0, 0.44))))
+    c.cyl("hatband", 0.385, 0.15, None, VELVET, "head", seg=32, bevel=0.0, W=HT @ Matrix.Translation(Vector((0, 0, 0.17))))
+    for i, p in enumerate([(-0.55, -0.3, 5.38), (0.55, -0.3, 5.38), (0.0, -0.62, 5.33)]):
+        c.ball("tuft%d" % i, 0.2, p, RUFF, "head", seg=12, rings=8)
     c.smile("smile", (0, -1.07, 4.02), 0.36, 0.1, 0.035, M_MOUTH())
     # tiny arms
     for s, n in ((1, "L"), (-1, "R")):
@@ -1047,28 +1157,23 @@ def build_stellina(c, hero=False):
         c.ball("lipTop", (0.28, 0.1, 0.09), (0, -0.98, 4.44), LIPS, "head", seg=16, rings=8)
         c.ball("lipBot", (0.24, 0.1, 0.1), (0, -0.98, 4.3), LIPS, "head", seg=16, rings=8)
     c.ball("mole", 0.05, (0.42, -0.97, 4.6), MOLE, "head", seg=8, rings=6)
-    # pearl necklace + pink feather boa
+    # pearl necklace + violet feather boa
     for k in range(13):
         t = -1 + 2 * k / 12
         c.ball("pearl%d" % k, 0.1, (t * 0.75, -0.93 + 0.12 * abs(t), 4.02 - 0.28 * (1 - t * t)), PEARL, "spine", seg=12, rings=8)
-    # feather boa worn as a diagonal sash: over the left arm, across the chest, round the right hip
-    boa_pts = [Vector((1.75, -0.55, 4.95)), Vector((1.2, -0.95, 4.45)), Vector((0.2, -1.05, 3.55)),
-               Vector((-0.8, -0.98, 2.85)), Vector((-1.35, -0.4, 2.6)), Vector((-1.2, 0.5, 2.75))]
-    k = 0
+    # feather boa worn as a diagonal sash: over the left arm, across the chest, round the right hip.
+    # glow-up pass 3: hundreds of thin feathers sticking out all round, so it reads fluffy, not as a balloon tube
+    BOA2 = mat("#C7A8FF", rough=0.95, sheen=1.0)
+    BOA3 = mat("#8455F0", rough=0.95, sheen=1.0)
+    BOACORE = mat("#7A4FE6", rough=0.95, sheen=0.8)
+    boa_pts = [(1.75, -0.55, 4.95), (1.2, -0.95, 4.45), (0.2, -1.05, 3.55), (-0.8, -0.98, 2.85), (-1.35, -0.4, 2.6),
+               (-1.2, 0.5, 2.75)]
     frng = random.Random(5)
-    for i in range(len(boa_pts) - 1):
-        a, b = boa_pts[i], boa_pts[i + 1]
-        steps = max(2, int((b - a).length / 0.3))
-        for j in range(steps):
-            p = a.lerp(b, j / steps)
-            c.ball("boa%d" % k, 0.25 + 0.05 * ((k * 7) % 3), tuple(p), BOA, "spine", seg=12, rings=8)
-            for f in range(2):  # loose feathers make it fluffy instead of a bead string
-                q = p + Vector((frng.uniform(-0.22, 0.22), frng.uniform(-0.2, 0.05), frng.uniform(-0.22, 0.22)))
-                c.ball("boaf%d_%d" % (k, f), (0.17, 0.1, 0.13), tuple(q), BOA, "spine",
-                       rot=(frng.uniform(0, 90), frng.uniform(0, 90), frng.uniform(0, 90)), seg=10, rings=6)
-            k += 1
-    for j, z in enumerate((4.68, 4.38, 4.08)):  # the loose end hanging off the arm
-        c.ball("boaend%d" % j, 0.24, (1.6 + 0.04 * j, -0.5, z), BOA, "armL", seg=12, rings=8)
+    soft = dict(per=8, thick=0.075, flat=0.45, length=(0.18, 0.3))   # wide, flat, soft feathers (not bristles)
+    c.feathers("boa", boa_pts, "spine", (BOA, BOA2, BOA2, BOA3), frng, core_mat=BOACORE, **soft)
+    # the loose end hanging off the arm
+    c.feathers("boaend", [(1.62, -0.5, 4.75), (1.66, -0.5, 4.3), (1.7, -0.48, 3.95)], "armL", (BOA, BOA2, BOA3), frng,
+               core_mat=BOACORE, **soft)
     if hero:  # "MUAH!": blows a kiss, a red heart floats away (red, never pink)
         heart = mat("#E8213C", rough=0.2, coat=1.0, emit=0.5, name="kiss_heart")
         c.heart("kiss", (-1.45, -1.9, 5.7), 0.42, 0.25, heart, "root", rot=(0, 15, 0))

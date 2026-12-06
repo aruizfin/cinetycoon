@@ -1,7 +1,7 @@
 {
   "CiakCiakPellicano": {
     "name": "Ciak Ciak Pellicano", "rarity": "LEGENDARY", "gag": "CIAK!", "bubble": "right",
-    "line": "Same approved director pelican, glowed up: a 14% bigger head and beak, big googly eyes under grumpy brows, popcorn stuck in the beak.",
+    "line": "The approved director pelican, glowed up: bigger head and beak, big eyes under grumpy brows, black-tipped wing feathers.",
     "before": "pellicano-hero.png"
   },
   "OcchioOcchioTarsio": {
@@ -16,17 +16,17 @@
   },
   "ClicClicLucciola": {
     "name": "Clic Clic Lucciola", "rarity": "RARE", "gag": "CLIC!", "bubble": "left",
-    "line": "Firefly paparazzo: its glowing tail arcs over its shoulder into an old press-camera flash. Winks, aims, CLIC!",
+    "line": "Firefly paparazzo with an old press camera on a strap; its glowing tail arcs over its shoulder into the flash. Winks, aims, CLIC!",
     "before": "ClicClicLucciola.jpg"
   },
   "BeBePecorcorn": {
     "name": "Bè Bè Pecorcorn", "rarity": "RARE", "gag": "BÈÈ!", "bubble": "right",
-    "line": "Wool made of buttered popcorn, a toffee face (no black face), sideways sheep ears. Bleats kernels everywhere.",
+    "line": "Wool made of buttered popcorn, a toffee face and a striped popcorn bucket for a hat. Bleats kernels everywhere.",
     "before": "BeBePecorcorn.jpg"
   },
   "TadaTadaFalena": {
     "name": "Tada Tada Falena", "rarity": "EPIC", "gag": "TADÀ!", "bubble": "right",
-    "line": "A fluffy moth showman whose wings are red velvet curtains with gold fringe. Served: TADÀ! and the curtains sweep open.",
+    "line": "A fluffy moth showman in a tiny top hat; its wings are red velvet curtains with gold fringe. Served: TADÀ! and they sweep open.",
     "before": "TadaTadaFalena.jpg"
   },
   "HopHopScoiattolo": {
@@ -36,7 +36,7 @@
   },
   "MuahMuahStellina": {
     "name": "Muah Muah Stellina", "rarity": "LEGENDARY", "gag": "MUAH!", "bubble": "right",
-    "line": "Gold movie-star starfish: ruby heart shades, red lips, a violet feather-boa sash, red-heart air kisses. Never pink.",
+    "line": "Gold movie-star starfish: ruby heart shades, red lips, a fluffy violet feather boa, red-heart air kisses. Never pink.",
     "before": "MuahMuahStellina.jpg"
   }
 }
