@@ -1,0 +1,280 @@
+# Creature roster: wave 1 (PROPOSED, D-038)
+
+**Status: PROPOSED, 2026-12-06, waiting for the team.** Nothing here is in the
+game. The only creature in the game is the MVP Legendary, Ciak Ciak Pellicano
+(DECIDED, D-024). Research behind this page, including every name and idea
+checked: [ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
+
+![The MVP Legendary and the 7 wave-1 concepts next to a 5-stud avatar](img/roster/LINEUP.jpg)
+
+## In one minute
+
+1. **The starter roster in the Game Vision (section 6) has to go.** All five
+   of its creatures echo something that already exists in Steal a Brainrot,
+   Plants vs Brainrots or the Italian brainrot lists (a soda frog, a dinosaur,
+   a spider, an owl with a TV-like face, a giraffe). D-011 says original only,
+   so they are retired. That includes **Il Grande Popcornasso**, which D-024
+   kept as a [Release] Legendary candidate: that note of D-024 is replaced,
+   the rest of D-024 (the Pellicano) stands.
+2. **Wave 1 is 7 new creatures**: 4 Rare, 2 Epic and a second Legendary, all
+   built on the Pellicano's formula: **an animal whose body part IS a cinema
+   object**. Each one is already a working species sheet in the Pellicano's
+   format (`tools/creature-render/concepts/`), passes every check a game
+   creature must pass, and has a concept sheet in `img/roster/`.
+3. **All of wave 1 is [Release].** D-010 says the MVP is Common guests plus
+   one Legendary, and the scope rule (Vision section 4) says nothing [Release]
+   gets built before the MVP is done and playtested. A second creature in game
+   code does not fit the MVP.
+4. **One cheap MVP change is worth a yes or no:** with one Legendary at 0.5%,
+   62% of new players see no Legendary in their first 10 minutes. Making the
+   first Legendary arrive early for new saves, plus a bad-luck cap, costs no
+   art and no save change ([section 7](#7-the-mvp-question)).
+
+## 1. Rules every creature follows
+
+| Rule | Where it comes from |
+| --- | --- |
+| Rare pays x2, Epic x5, Legendary x15; the server rolls rarity | D-010 |
+| Original only: check the idea, not just the name | D-011 |
+| Commons are avatar people, so creatures start at Rare | D-012 |
+| One shared skeleton (Hips, Spine, Neck, Head, Mouth, arms, legs, Tail); blocky Part stand-in until a Blender model exists | D-024, D-025 |
+| **Formula:** a body part IS a cinema object (the Pellicano's beak is a clapperboard) | this page |
+| **Name:** an Italian comic sound twice + the Italian animal; the sound is the creature's gag ("Ciak Ciak Pellicano") | this page |
+| Size: Rare 4 to 6.5 studs tall, Epic 5 to 7.5, Legendary 6.5 to 8.5 (an avatar is about 5); at most 5.2 wide, because seats are 4 studs apart and doorways 6 | checked by `export.luau` |
+| Blocky stand-in: at most 80 Parts (about 12 triangles a block) | checked by `export.luau` |
+| Blender model, if any: Rare under 2,000 triangles, Epic under 3,000, Legendary under 5,000, one material, texture 1024 or less | Pellicano brief, scaled by how many can be on screen |
+
+**What each tier is for.** At the [Release] weights (Rare 11%, Epic 3.5%,
+Legendary 0.5%), a busy cinema of 38 guests a minute sees about 4 Rares a
+minute, 1 Epic and a Legendary every 5 minutes. So:
+
+| Tier | Its job | Gag length | Sound | Effect |
+| --- | --- | --- | --- | --- |
+| Rare | Variety in the crowd | under 1 second | short and quiet | small, on the creature only |
+| Epic | A little moment | 1 to 2 seconds | its own sound | sparkle, a small burst |
+| Legendary | An event players film | 2 to 3 seconds, plus the arrival | fanfare | spotlight, server-wide message, the crowd reacts |
+
+## 2. Wave 1 at a glance
+
+| Creature | Tier | The cinema object | Served gag | Seated | Favourite film / snack | Size (studs), Parts |
+| --- | --- | --- | --- | --- | --- | --- |
+| [Occhio Occhio Tarsio](#occhio-occhio-tarsio-rare) | Rare | its huge eyes are 3D glasses | "OCCHIO!": the glasses pop out at you | ducks what flies out of the screen | Popcorn Planet 3 / Soda | 6.3 x 3.1, 32 |
+| [Ronf Ronf Bradipo](#ronf-ronf-bradipo-rare) | Rare | its eye stripes are strips of film | a huge yawn, "RONF..." | asleep before the film starts | Love in Row F / Popcorn | 5.8 x 3.5, 44 |
+| [Clic Clic Lucciola](#clic-clic-lucciola-rare) | Rare | its glowing tail is a camera flash | "CLIC!": the flash goes off | snaps the screen | whatever a star is in / Soda | 6.5 x 2.4, 33 |
+| [Bè Bè Pecorcorn](#bè-bè-pecorcorn-rare) | Rare | its wool is popcorn | "BÈÈ!": shakes a few kernels loose | snacks on its own wool | Revenge of the Nachos / Nachos | 6.2 x 3.4, 41 |
+| [Tada Tada Falena](#tada-tada-falena-epic) | Epic | its wings are red velvet theatre curtains | "TADÀ!": the curtains swing open | turns to the projector's light | Night of the Sticky Floor / Wings | 7.5 x 3.1, 34 |
+| [Hop Hop Scoiattolo](#hop-hop-scoiattolo-epic) | Epic | its gliding skin is a pull-down cinema screen | "HOP!": a backflip | front row, always | The Popcorn Heist / Hot Dog | 6.9 x 4.3, 35 |
+| [Muah Muah Stellina](#muah-muah-stellina-legendary) | Legendary | it is a movie STAR (a starfish) | "MUAH!": an air kiss | the middle seat, sunglasses on | Love in Row F / Soda | 7.9 x 5.1, 45 |
+| Ciak Ciak Pellicano (in game) | Legendary | its beak is a clapperboard | "CIAK!": the beak snaps | munches popcorn | Action / Nachos (docs/03) | 8.0 x 4.0, 44 |
+
+Films are the game's own (`FilmReels`); snacks are the D-032 menu. Sizes and
+part counts are measured from the sheets by `tools/creature-render/export.luau`.
+
+## 3. Design cards
+
+Each card: the look, what it does, and why it is safe. "Release quirk" is the
+one small rule that makes it play differently once favourites and the
+Guestbook (D-013) exist. Sounds are search terms for the Creator Store, picked
+the way the Pellicano's were.
+
+### Occhio Occhio Tarsio (Rare)
+
+![Occhio Occhio Tarsio concept sheet](img/roster/OcchioOcchioTarsio.jpg)
+
+- **Look:** a tiny tarsier, mostly head. Its huge eyes ARE a pair of white
+  cardboard 3D glasses, red lens on the left, cyan on the right, a little
+  cross-eyed. Big ears, long feet, a thin tail with a tuft. Brown, cream, pink.
+- **Arrival:** blinks the lenses (a quick pop of the glasses).
+- **Served:** "OCCHIO!" (Italian for "watch out!"): the glasses jump out
+  toward the camera like a 3D effect, then snap back. The glasses are the
+  `Mouth` bone, so this is one action like the Pellicano's Snap.
+- **Seated:** ducks and covers its head when the film gets loud.
+- **Release quirk:** tips 10% more when its favourite film is on its screen
+  (the shared favourite-film rule, section 5).
+- **Guestbook line:** "Saw Popcorn Planet 3 in 3D eleven times. Still ducks."
+- **Sounds:** a cartoon "pop", a short boing.
+- **Why it is safe:** no tarsier and no 3D-glasses creature in the lists we
+  checked; 3D glasses are cinema-only.
+
+### Ronf Ronf Bradipo (Rare)
+
+![Ronf Ronf Bradipo concept sheet](img/roster/RonfRonfBradipo.jpg)
+
+- **Look:** a round, shaggy sloth with a pale face. Its dark eye stripes ARE
+  two strips of film, sprocket holes and all, with sleepy half-closed eyes in
+  the middle. Long arms, three big claws on each hand. No clothes.
+- **Arrival:** shuffles in, slowly.
+- **Served:** a huge yawn, "RONF...", arms out in a stretch. The jaw is the
+  `Mouth` bone.
+- **Seated:** asleep before the film starts, head tipped over; "Z" bubbles.
+- **Release quirk:** the one Rare that is **patient**: it waits twice as long
+  in line. This is a deliberate exception to the Vision's "Rares are more
+  demanding" rule (section 6); one exception makes it memorable.
+- **Guestbook line:** "Bought a ticket for the 7:00 show. Arrived for the
+  9:00. Slept through both."
+- **Sounds:** a yawn, a soft snore.
+- **Why it is safe:** no sloth in the lists. Kept naked and round so it never
+  reads as the famous film sloth who works at a counter in a shirt and tie.
+
+### Clic Clic Lucciola (Rare)
+
+![Clic Clic Lucciola concept sheet](img/roster/ClicClicLucciola.jpg)
+
+- **Look:** a firefly paparazzo: dark body, orange thorax, red wing covers,
+  big white eyes, a PRESS pass on a blue lanyard. Its glowing tail IS an old
+  press-camera flash: it curls up over its head and ends in a silver
+  reflector dish and a bulb.
+- **Arrival:** the bulb blinks twice.
+- **Served:** "CLIC!": arms up like holding a camera, the flash goes off
+  (a white flash on the creature only; Rares stay small).
+- **Seated:** snaps the screen now and then.
+- **Release quirk:** when a Legendary arrives, **every Lucciola in the cinema
+  turns and flashes it**: a free red-carpet moment that makes Legendaries
+  bigger without new art.
+- **Guestbook line:** "Has 4,000 photos of the Pellicano. None in focus."
+- **Sounds:** a camera shutter, a flash charge whine.
+- **Why it is safe:** the camera is a flash on a firefly's tail, not a camera
+  for a head (the TV and camera heads in the lists are what to avoid).
+
+### Bè Bè Pecorcorn (Rare)
+
+![Bè Bè Pecorcorn concept sheet](img/roster/BeBePecorcorn.jpg)
+
+- **Look:** a black-faced sheep whose wool IS popcorn, plain and buttered,
+  floppy ears, dark legs, hooves.
+- **Arrival:** a little hop that shakes the wool.
+- **Served:** "BÈÈ!": shakes a few kernels loose (3 small Parts that fall and
+  vanish after 3 seconds; they are not mess for the cleaner).
+- **Seated:** turns and nibbles its own wool.
+- **Release quirk:** never orders popcorn ("it's family"): it always orders
+  Nachos, so it pushes players to run the nacho counter.
+- **Guestbook line:** "Will not eat popcorn. It's family."
+- **Sounds:** a sheep "baa", popcorn popping.
+- **Why it is safe:** no sheep in the lists, and no bucket or red and white
+  stripes: a popcorn-bucket body is the idea that already exists.
+
+### Tada Tada Falena (Epic)
+
+![Tada Tada Falena concept sheet](img/roster/TadaTadaFalena.jpg)
+
+- **Look:** a fluffy cream moth with big dark eyes, pink cheeks and feathery
+  gold antennae. Its wings ARE red velvet theatre curtains with gold fringe
+  and tie-back knobs, hanging from a velvet valance that says "TADÀ!". Closed,
+  they hang in front of it like a stage before the show.
+- **Arrival:** a deep stage bow, curtains swept wide.
+- **Served:** "TADÀ!": the curtains swing open (the arms roll out). The gold
+  knob on the right curtain holds the snack.
+- **Seated:** like any moth it turns toward the projector's light (D-033's
+  beam) instead of the screen.
+- **Release quirk:** while it is seated, the films in its auditorium earn 10%
+  more ("the show must go on"). An Epic that is worth seating.
+- **Guestbook line:** "Takes a bow before the film, after the film, and
+  during the film."
+- **Sounds:** a short "ta-da" fanfare, a curtain swish.
+- **Why it is safe:** no moth in the lists; velvet curtains are theatre-only.
+
+### Hop Hop Scoiattolo (Epic)
+
+![Hop Hop Scoiattolo concept sheet](img/roster/HopHopScoiattolo.jpg)
+
+- **Look:** a flying squirrel stunt double with huge night eyes and buck
+  teeth. Its gliding skin IS a pull-down cinema screen on each side: white
+  with a black border, a roller bar on top and a pull tab below. A tall bushy
+  tail rises behind its back.
+- **Arrival:** glides in with the screens open.
+- **Served:** "HOP!": a backflip on the spot.
+- **Seated:** always takes the front row.
+- **Release quirk:** its screens show a tiny poster of the film it came for
+  (one SurfaceGui, the same posters as D-033).
+- **Guestbook line:** "Does its own stunts. And everyone else's."
+- **Sounds:** a whoosh, a cartoon swish.
+- **Why it is safe:** the kangaroo stunt double we first wanted already exists
+  (Cangurato Gelato), so this is a flying squirrel. No helmet, goggles or
+  headband: those belong to famous stunt heroes.
+
+### Muah Muah Stellina (Legendary)
+
+![Muah Muah Stellina concept sheet](img/roster/MuahMuahStellina.jpg)
+
+- **Look:** a gold starfish who is a movie STAR ("stella" = star): pink
+  sunglasses, red lips, a beauty mark, a pearl necklace, a pink feather boa,
+  white gloves and red wedge heels.
+- **Arrival:** the red-carpet moment: stops at the door, a hand-on-hip pose
+  under the spotlight, every Lucciola flashes, server message
+  "MUAH MUAH STELLINA has arrived!".
+- **Served:** "MUAH!": an air kiss with a little heart effect.
+- **Seated:** takes the middle seat of the row; keeps its sunglasses on.
+- **Release quirk:** signs an autograph for the nearest Common guest (a
+  speech bubble), and that guest pays its ticket again as a tip.
+- **Guestbook line:** "Signs autographs for anyone who asks. And for those
+  who don't."
+- **Sounds:** a kiss, a burst of camera clicks.
+- **Why it is safe:** gold, not pink, and no shorts, so it never reads as the
+  famous cartoon starfish; its star is a starfish, not the Walk of Fame's.
+  Name and look checked against the lists.
+
+## 4. Bench (wave 2 ideas, names not searched yet)
+
+| Idea | Tier | The cinema object | Note |
+| --- | --- | --- | --- |
+| Bu Bu Opossum | Rare | a horror fan that faints ("plays dead") at scary films, X eyes | strong gag, cheap |
+| Ladybug with a marquee shell | Rare | its shell is a red marquee sign with gold bulbs | very readable |
+| Scorpion with a boom-mic tail | Epic | its tail is a boom microphone; shushes the row | 8 legs do not fit the skeleton: walks on 2, arms as claws |
+| Film-critic fox | Epic | holds up star-rating cards | ties into a [Release] film rating |
+| Anteater with a red-carpet tongue | Legendary | its tongue unrolls as a red carpet | the arrival IS the gag |
+| Gecko in a rubber monster suit | Legendary | unzips its monster suit to wave | for Revenge of the Nachos |
+
+Dropped on the way: silent-film walrus (too close to Chaplin's look), stunt
+kangaroo (taken), chameleon, peacock, crab, parrot, hamster, armadillo and
+hot-dog dog (all taken). Full list: ROSTER-RESEARCH.md, section 3.
+
+## 5. What wave 1 needs in code ([Release])
+
+| Change | Size |
+| --- | --- |
+| Move each concept sheet from `tools/creature-render/concepts/` into `src/shared/Creatures/` and list it in `init.luau` (`SPECIES`, `BY_RARITY`) | minutes each |
+| Pick the species when the server rolls the guest (BoxOffice), so the arrival message names it: `Creatures.nameFor` returns nil once a tier has 2 species | small |
+| Per-species texts and effects in the sheet (`served = { text = "OCCHIO!", ... }`): `CreatureController` hard-codes "CIAK!", the chalk puff and the gold spotlight today | medium |
+| Per-species actions in `CreaturePose`: turn Snap and Honk into "served" and "arrival" with a curve per species; the numbers in `tools/creature-render/poses.luau` are the peaks | medium |
+| Per-species seat height: `GuestNpcs` uses the Pellicano's 1.6 for every creature; each sheet already has `seatHeight` | small |
+| `ServiceFxController` treats any multiplier above 1 as Legendary (gold coins): give Rare and Epic their own smaller effect | small |
+| The shared favourite-film rule: a creature tips 10% more when its favourite film plays on its screen | small, needs D-033's films |
+| Turn on the weights in `Config.RarityTiers`: Rare 110, Epic 35 (Common 850, Legendary 5) | one line |
+
+**Art cost.** Rares and Epics can ship as their blocky stand-ins: they match
+the game's blocky look, cost no Blender time and stay under 50 Parts. Spend
+Blender time on Legendaries only (the Vision's art rule): Muah Muah Stellina
+is the next Blender job after the Pellicano.
+
+**Collection pace (for the Guestbook, D-013).** A starter cinema (about 9.6
+guests a minute) meets all 4 Rares in about 8 minutes on average, both Epics
+in about 9, and both Legendaries in about an hour; a 38-guest cinema needs a
+quarter of that. Wave 2 can add more Legendaries when the hour gets too short.
+
+## 6. How to see and change them
+
+Everything on this page was built and checked with
+[`tools/creature-render`](../../tools/creature-render/README.md): the sheets are
+real species sheets, the poses come from the game's `CreaturePose`, and the
+renderer joins the parts the way Roblox's Motor6Ds do. Change a number in a
+concept sheet, run the two commands in the README, and the pictures update.
+
+## 7. The MVP question
+
+The roster above is all [Release]. The question for the MVP is only this:
+with one Legendary at 0.5%, a starter cinema (9.6 guests a minute) gives
+**62% of new players no Legendary in their first 10 minutes**, and 29% still
+none after 250 guests (20 to 25 minutes). The Pellicano is the game's best
+moment, and most first sessions never see it.
+
+| Option | What it costs | What it does |
+| --- | --- | --- |
+| **Early Legendary for new players (recommended)** | A pure function in `Rarity` + 5 lines in BoxOffice + tests; no art, no save change | Saves under 60 tickets sold get one Legendary between ticket 30 and 60 if none came yet; and never more than 400 guests between Legendaries (the average gap is 200). Every new player meets the Pellicano by about their 6th minute |
+| Two Rare creatures now | 1 to 2 days: the species pick, per-species texts and actions, seat heights, tests, a Studio test | More variety, but breaks D-010's MVP scope and the scope rule |
+| No change until Release | nothing | Most first sessions never see a creature |
+
+DECISION (PROPOSED, D-038): Replace the Vision's starter roster (all five clash
+with existing brainrots) with wave 1: Occhio Occhio Tarsio, Ronf Ronf Bradipo,
+Clic Clic Lucciola and Bè Bè Pecorcorn (Rare), Tada Tada Falena and Hop Hop
+Scoiattolo (Epic), Muah Muah Stellina (Legendary), all [Release]; the MVP keeps
+only the Pellicano.

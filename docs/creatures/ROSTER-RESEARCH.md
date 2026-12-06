@@ -1,9 +1,10 @@
-# Creature roster: research notes (work in progress)
+# Creature roster: research notes
 
-**Status: WORK IN PROGRESS, 2026-12-06 07:45 UTC.** Notes from the thread
-"Design more original creature guests", saved before a pause. The finished
-roster will be `docs/creatures/ROSTER.md`; these notes become its research
-appendix.
+Research appendix to [ROSTER.md](ROSTER.md) (wave 1, PROPOSED D-038), from
+the thread "Design more original creature guests", 2026-12-06. Section 4 is
+the shortlist as it stood before the design work; ROSTER.md has the result
+(the walrus and the kangaroo were dropped, the sloth and the flying squirrel
+came in).
 
 ## 1. What the rules already say
 
@@ -101,7 +102,7 @@ Italian brainrot lists.
 
 At the start a cinema gets about 9.6 guests a minute. With Legendary at 0.5%,
 62% of players see no Legendary in their first 10 minutes (0.995^96) and 29%
-see none in their first 20 (about 250 guests). Candidate MVP fix, no art and
+see none in their first 250 guests (0.995^250, about 20 to 25 minutes). Candidate MVP fix, no art and
 no save change: the first Legendary arrives early for new saves (a window on
 `stats.ticketsSold`) and a bad-luck cap (for example, never more than 400
 guests between Legendaries; the average gap is 200). To put to Andres on a

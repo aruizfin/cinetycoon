@@ -115,7 +115,8 @@ animation **to the group**, otherwise it will not play in the group's game.
 ## Creature species sheet (Andres keeps this current)
 
 Commons are Roblox avatars, so this sheet starts at Rare. Full roster ideas
-are in GAME_VISION.md section 6.
+are in GAME_VISION.md section 6; the proposed wave 1 (D-038), with design
+cards and concept sheets, is in [creatures/ROSTER.md](creatures/ROSTER.md).
 
 | Species | Tier | Look | Favourite genre | Favourite snack | Quirk | Tag |
 | --- | --- | --- | --- | --- | --- | --- |
