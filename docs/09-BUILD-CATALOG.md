@@ -127,6 +127,10 @@ width x depth.
 | **`giant_popcorn`** | Giant Popcorn | 2 x 2 | $75 | A striped bucket taller than a guest |
 | `ticket_booth`, `snack_bar`, `screen` | | | | Unchanged; the counters can be painted, the screen can't |
 
+D-033 (PROPOSED, [12-PROJECTOR-AND-FILMS.md](12-PROJECTOR-AND-FILMS.md))
+adds a 34th item to the Screens tab: the **Projector** (`projector`, 2 x 2
+cells, $150, up to 4, looks only), and one to the starter cinema.
+
 ## 4. Paint [MVP]
 
 ### What the player does
