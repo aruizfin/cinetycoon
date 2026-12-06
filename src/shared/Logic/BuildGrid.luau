@@ -795,4 +795,378 @@ function BuildGrid.ensureRequired(
 	return layout, nextId
 end
 
+-- DRAGS: EASIER BUILDING (D-031, docs/10-EASIER-BUILDING.md) ------------------
+--
+-- A drag lays many items at once: a line of walls or seats, or an area of
+-- floor. These work out what a drag lays; the client draws it and the server
+-- checks the request with `fitMany`, item after item, exactly like single
+-- placements. Nothing here is trusted: it only proposes.
+
+-- The parts of BuildCatalog.tools the drags use.
+export type DragTools = {
+	batchMax: number,
+	line: { [string]: "follow" | "copy" },
+	lineFill: { [string]: { string } },
+	area: { [string]: { big: string, small: string } },
+	swap: { [string]: boolean },
+}
+
+export type Axis = "x" | "z"
+
+-- What a batch of new items comes to (`fitMany`).
+export type Fit = {
+	ok: { Placement }, -- what can be built, in the order asked
+	reasons: { [number]: string }, -- index in the request -> why that one can't
+	total: number, -- what the ok ones cost together
+}
+
+-- A drag from one cell to another runs along X when it went at least as far
+-- across as front to back, else along Z.
+function BuildGrid.dragAxis(fromX: number, fromZ: number, toX: number, toZ: number): Axis
+	return if math.abs(toX - fromX) >= math.abs(toZ - fromZ) then "x" else "z"
+end
+
+-- How a drag lays `itemId`: "line", "area" (floors), or nil (one at a time).
+function BuildGrid.dragKind(tools: DragTools, itemId: string): ("line" | "area")?
+	if tools.area[itemId] ~= nil then
+		return "area"
+	end
+	if tools.line[itemId] ~= nil then
+		return "line"
+	end
+	return nil
+end
+
+-- May a drag's request hold `itemId`? Line items, what closes a wall line,
+-- and floor tiles; never counters or screens.
+function BuildGrid.dragsAllow(tools: DragTools, itemId: string): boolean
+	if tools.line[itemId] ~= nil or tools.area[itemId] ~= nil then
+		return true
+	end
+	for _, fillers in tools.lineFill do
+		if table.find(fillers, itemId) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Free for a wall line: on the plot, with no item, line space or kept-clear
+-- cell on it. Floor tiles don't count: walls stand on them.
+local function freeForLine(params: Params, context: Context, x: number, z: number): boolean
+	if x < 0 or z < 0 or x >= params.cols or z >= params.rows then
+		return false
+	end
+	local index = BuildGrid.cellIndex(params, x, z)
+	local occupancy = context.occupancy
+	return occupancy.items[index] == nil and occupancy.lanes[index] == nil and context.reserved[index] == nil
+end
+
+-- What a drag lays in a line, first item first, at most `tools.batchMax`.
+-- (fromX, fromZ) is the cell where the drag began, (toX, toZ) the one under
+-- the pointer now.
+-- "follow" items (wall pieces) run from the first cell to the pointer,
+-- turned along the line (`rotation` is kept when it already runs that way).
+-- Taken cells are skipped, so drawing over a wall only fills its gaps, and
+-- each free stretch is closed with `tools.lineFill` (a Short Wall, then a
+-- Pillar), so a drawn room has no holes.
+-- "copy" items (seats, decor) are laid side by side from the ghost's spot,
+-- turned the way `rotation` says, as many as reach the pointer.
+function BuildGrid.lineOf(
+	params: Params,
+	catalog: Catalog,
+	tools: DragTools,
+	context: Context,
+	itemId: string,
+	rotation: number,
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number
+): { Placement }
+	local out: { Placement } = {}
+	local item = catalog[itemId]
+	local kind = tools.line[itemId]
+	if item == nil or kind == nil or not BuildGrid.isRotation(rotation) then
+		return out
+	end
+	local axis = BuildGrid.dragAxis(fromX, fromZ, toX, toZ)
+	local first = if axis == "x" then fromX else fromZ
+	local last = if axis == "x" then toX else toZ
+	local step = if last >= first then 1 else -1
+	if kind == "copy" then
+		local w, d = BuildGrid.size(item, rotation)
+		local ax, az = BuildGrid.anchorAt(item, rotation, fromX, fromZ)
+		local size = if axis == "x" then w else d
+		local count = math.min(math.abs(last - first) // size + 1, tools.batchMax)
+		for k = 0, count - 1 do
+			local offset = k * size * step
+			table.insert(out, {
+				placedId = 0,
+				itemId = itemId,
+				x = if axis == "x" then ax + offset else ax,
+				z = if axis == "z" then az + offset else az,
+				rotation = rotation,
+			})
+		end
+		return out
+	end
+	local turn = if axis == "x"
+		then (if rotation % 2 == 0 then rotation else 0)
+		else (if rotation % 2 == 1 then rotation else 1)
+	local pieces: { string } = { itemId }
+	local fills: { string } = tools.lineFill[itemId] or {}
+	for _, fillId in fills do
+		if catalog[fillId] ~= nil then
+			table.insert(pieces, fillId)
+		end
+	end
+	local fixed = if axis == "x" then fromZ else fromX
+	local function free(along: number): boolean
+		if axis == "x" then
+			return freeForLine(params, context, along, fixed)
+		end
+		return freeForLine(params, context, fixed, along)
+	end
+	local function within(along: number): boolean
+		return if step > 0 then along <= last else along >= last
+	end
+	local cell = first
+	while within(cell) do
+		if not free(cell) then
+			cell += step
+			continue
+		end
+		-- A free stretch starts here: how far does it reach (up to the pointer)?
+		local length = 0
+		local probe = cell
+		while within(probe) and free(probe) do
+			length += 1
+			probe += step
+		end
+		-- The biggest piece that fits, again and again, then the fillers.
+		local laid = 0
+		for _, pieceId in pieces do
+			local size = catalog[pieceId].width -- along the line once turned
+			while length - laid >= size do
+				if #out >= tools.batchMax then
+					return out
+				end
+				local start = cell + laid * step -- this piece's first cell, in drag order
+				local low = if step > 0 then start else start - size + 1
+				table.insert(out, {
+					placedId = 0,
+					itemId = pieceId,
+					x = if axis == "x" then low else fixed,
+					z = if axis == "z" then low else fixed,
+					rotation = turn,
+				})
+				laid += size
+			end
+		end
+		cell = probe
+	end
+	return out
+end
+
+-- What a drag lays as an area of floor, at most `tools.batchMax` tiles: the
+-- whole small tiles (on the plot's 2-cell grid) from the one under the cell
+-- where the drag began to the one under the pointer, with a big tile
+-- wherever a whole one fits on free floor and small tiles round them. Cells
+-- that already have floor are left as they are.
+function BuildGrid.areaOf(
+	params: Params,
+	catalog: Catalog,
+	tools: DragTools,
+	context: Context,
+	itemId: string,
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number
+): { Placement }
+	local out: { Placement } = {}
+	local pair = tools.area[itemId]
+	local big = if pair then catalog[pair.big] else nil
+	local small = if pair then catalog[pair.small] else nil
+	if pair == nil or big == nil or small == nil then
+		return out
+	end
+	local sw, sd = small.width, small.depth
+	local lowX, highX = math.min(fromX, toX), math.max(fromX, toX)
+	local lowZ, highZ = math.min(fromZ, toZ), math.max(fromZ, toZ)
+	local x0 = math.max(lowX - lowX % sw, 0)
+	local x1 = math.min(highX - highX % sw + sw, params.cols)
+	local z0 = math.max(lowZ - lowZ % sd, 0)
+	local z1 = math.min(highZ - highZ % sd + sd, params.rows)
+	local covered: { [number]: boolean } = {}
+	local function add(candidate: Placement, rect: Rect): boolean
+		if #out >= tools.batchMax then
+			return false
+		end
+		if not BuildGrid.check(params, catalog, context, candidate, nil) then
+			return true -- taken or not yours: try the next one
+		end
+		table.insert(out, candidate)
+		for z = rect.z0, rect.z1 - 1 do
+			for x = rect.x0, rect.x1 - 1 do
+				covered[BuildGrid.cellIndex(params, x, z)] = true
+			end
+		end
+		return true
+	end
+	local bw, bd = big.width, big.depth
+	local z = z0
+	while z + bd <= z1 do
+		local x = x0
+		while x + bw <= x1 do
+			local candidate: Placement = { placedId = 0, itemId = pair.big, x = x, z = z, rotation = 0 }
+			if not add(candidate, BuildGrid.footprint(big, candidate)) then
+				return out
+			end
+			x += bw
+		end
+		z += bd
+	end
+	z = z0
+	while z + sd <= z1 do
+		local x = x0
+		while x + sw <= x1 do
+			local candidate: Placement = { placedId = 0, itemId = pair.small, x = x, z = z, rotation = 0 }
+			local rect = BuildGrid.footprint(small, candidate)
+			local free = true
+			for cz = rect.z0, rect.z1 - 1 do
+				for cx = rect.x0, rect.x1 - 1 do
+					if covered[BuildGrid.cellIndex(params, cx, cz)] then
+						free = false
+					end
+				end
+			end
+			if free and not add(candidate, rect) then
+				return out
+			end
+			x += sw
+		end
+		z += sd
+	end
+	return out
+end
+
+-- Can the cinema take `entries` (new items, placedId 0), one after another?
+-- The same checks as one placement, in the same order (the cinema's limits,
+-- the spot, the cash), each against the layout plus the ones before it.
+-- The server builds a request only when every entry is ok.
+function BuildGrid.fitMany(
+	params: Params,
+	catalog: Catalog,
+	context: Context,
+	layout: { Placement },
+	entries: { Placement },
+	ownedTiles: number,
+	maxItems: number,
+	cash: number
+): Fit
+	local working = table.clone(layout)
+	local occupancy: Occupancy = {
+		items = table.clone(context.occupancy.items),
+		lanes = table.clone(context.occupancy.lanes),
+		floors = table.clone(context.occupancy.floors),
+	}
+	local scratch: Context = { owned = context.owned, occupancy = occupancy, reserved = context.reserved }
+	local fit: Fit = { ok = {}, reasons = {}, total = 0 }
+	for index, entry in entries do
+		local item = catalog[entry.itemId]
+		local reason: string? = nil
+		if item == nil then
+			reason = "Invalid"
+		else
+			local canAdd, addReason = BuildGrid.canAdd(catalog, working, entry.itemId, ownedTiles, maxItems)
+			if not canAdd then
+				reason = addReason
+			else
+				local fits, spotReason = BuildGrid.check(params, catalog, scratch, entry, nil)
+				if not fits then
+					reason = spotReason
+				else
+					local price = BuildGrid.priceFor(item, BuildGrid.count(working, entry.itemId))
+					if price == nil then
+						reason = "LimitReached"
+					elseif fit.total + price > cash then
+						reason = "TooExpensive"
+					else
+						fit.total += price
+						table.insert(working, entry)
+						BuildGrid.occupy(params, catalog, occupancy, entry)
+						table.insert(fit.ok, entry)
+					end
+				end
+			end
+		end
+		if reason then
+			fit.reasons[index] = reason
+		end
+	end
+	return fit
+end
+
+-- Can `itemId` take the place of `placed` (D-031)? Two wall pieces that swap
+-- (tools.swap) and are the same size: a Doorway into a Wall, say.
+function BuildGrid.canSwap(catalog: Catalog, tools: DragTools, placed: Placement, itemId: string): boolean
+	local from = catalog[placed.itemId]
+	local to = catalog[itemId]
+	return from ~= nil
+		and to ~= nil
+		and placed.itemId ~= itemId
+		and tools.swap[placed.itemId] == true
+		and tools.swap[itemId] == true
+		and from.width == to.width
+		and from.depth == to.depth
+end
+
+-- What a swap costs: the new piece's price less the old one's full price
+-- (below zero: money back). nil when there is no next one of `itemId`.
+function BuildGrid.swapPrice(
+	catalog: Catalog,
+	layout: { Placement },
+	placed: Placement,
+	itemId: string
+): number?
+	local from = catalog[placed.itemId]
+	local to = catalog[itemId]
+	if from == nil or to == nil then
+		return nil
+	end
+	local newPrice = BuildGrid.priceFor(to, BuildGrid.count(layout, itemId))
+	if newPrice == nil then
+		return nil
+	end
+	local oldPrice = BuildGrid.priceFor(from, math.max(BuildGrid.count(layout, placed.itemId) - 1, 0))
+	return newPrice - (oldPrice or from.price)
+end
+
+-- The placed wall piece on cell (x, z) that `itemId` can swap into, if any.
+function BuildGrid.swapTargetAt(
+	params: Params,
+	catalog: Catalog,
+	tools: DragTools,
+	context: Context,
+	layout: { Placement },
+	itemId: string,
+	x: number,
+	z: number
+): Placement?
+	if tools.swap[itemId] ~= true or x < 0 or z < 0 or x >= params.cols or z >= params.rows then
+		return nil
+	end
+	local owner = context.occupancy.items[BuildGrid.cellIndex(params, x, z)]
+	if owner == nil then
+		return nil
+	end
+	local placed = BuildGrid.find(layout, owner)
+	if placed and BuildGrid.canSwap(catalog, tools, placed, itemId) then
+		return placed
+	end
+	return nil
+end
+
 return BuildGrid
