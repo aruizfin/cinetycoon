@@ -74,10 +74,13 @@ local function isOurs(source: string): boolean
 		or string.find(source, "ServerScriptService.Server", 1, true) ~= nil
 end
 
--- Profiler data (ScriptProfilerService JSON, durations in seconds) to the
--- seconds spent in our functions and in everyone else's (Roblox's own
+-- Profiler data (ScriptProfilerService:DeserializeJSON, durations in seconds)
+-- to the seconds spent in our functions and in everyone else's (Roblox's own
 -- scripts, Studio plugins), each function counted without what it called,
--- plus our busiest functions with what they called.
+-- plus our busiest functions with what they called. Each node of the call
+-- tree has its own time (Duration), its time with its calls (TotalDuration)
+-- and its calls (Children = { [functionId] = nodeId }); a category (Heartbeat,
+-- delayedThreads, ...) points at the node its calls start from.
 type Split = { ours: number?, others: number?, top: { string } } -- nil: the call tree was not readable
 local function split(data: any): Split?
 	local functions = data and data.Functions
@@ -95,19 +98,19 @@ local function split(data: any): Split?
 			return
 		end
 		visited[nodeId] = true
-		local own = node.TotalDuration or 0
-		local childFunctions = node.FunctionIds or {}
-		local childNodes = node.NodeIds or {}
-		if #childNodes > 0 then
+		local children = if type(node.Children) == "table" then node.Children else {}
+		local childTime = 0
+		for childFunction, childNode in children do
 			sawCalls = true
-		end
-		for index, childNode in childNodes do
 			local child = nodes[childNode]
 			if type(child) == "table" then
-				own -= child.TotalDuration or 0
+				childTime += child.TotalDuration or 0
 			end
-			walk(childNode, childFunctions[index])
+			walk(childNode, childFunction)
 		end
+		local own = if type(node.Duration) == "number"
+			then node.Duration
+			else (node.TotalDuration or 0) - childTime
 		local fn = if functionId then functions[functionId] else nil
 		local source = if type(fn) == "table" then tostring(fn.Source) else ""
 		if isOurs(source) then
@@ -143,7 +146,7 @@ local function split(data: any): Split?
 			string.format(
 				"%.3f s  %s (%s:%s)",
 				fn.TotalDuration or 0,
-				tostring(fn.Name),
+				if fn.Name then tostring(fn.Name) else "(anonymous)",
 				where,
 				tostring(fn.Line)
 			)
@@ -170,11 +173,14 @@ end
 
 -- Collect one sample a frame while the profiler runs.
 local frameMs: { number } = {}
+local frameAt: { number } = {}
 local heartbeatMs: { number } = {}
 local physicsMs: { number } = {}
 local renderMs: { number } = {}
+local sampleStart = os.clock()
 local sampler = RunService.Heartbeat:Connect(function(dt: number)
 	table.insert(frameMs, dt * 1000)
+	table.insert(frameAt, os.clock() - sampleStart)
 	table.insert(heartbeatMs, stat("HeartbeatTimeMs"))
 	table.insert(physicsMs, stat("PhysicsStepTimeMs"))
 	if isClient then
@@ -234,15 +240,22 @@ if isClient and fps < 20 then
 end
 say(describe("frame ms", frameMs))
 local over25, over50 = 0, 0
-for _, ms in frameMs do
+local slowAt: { string } = {}
+for index, ms in frameMs do
 	if ms > 25 then
 		over25 += 1
+		if #slowAt < 8 then
+			table.insert(slowAt, string.format("%.1f s", frameAt[index]))
+		end
 	end
 	if ms > 50 then
 		over50 += 1
 	end
 end
-say(string.format("frames over 25 ms: %d, over 50 ms: %d", over25, over50))
+say(
+	string.format("frames over 25 ms: %d, over 50 ms: %d", over25, over50)
+		.. if #slowAt > 0 then ` (at {table.concat(slowAt, ", ")} into the run)` else ""
+)
 say(describe("heartbeat ms", heartbeatMs))
 say(describe("physics ms", physicsMs))
 if isClient then
