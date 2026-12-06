@@ -14,12 +14,14 @@
 --
 -- Positions in studs are LOCAL to the plot: (0, 0) is the plot's centre.
 --
--- Floors (docs/16-FLOORS.md): a placement can stand on a level above the
--- ground (`level`, nil or 0 = the ground). Each level is the same grid; an
--- upper level's land is the floor tiles bought there (`Upper`). Stairs
--- stand on one level and arrive on the next: the floor above them is open
--- (a stairwell) and a landing at each end is kept clear. Occupancy maps
--- hold every level, by `cellIndex` with the level.
+-- Floors (docs/16-FLOORS.md, D-037): a placement can stand on a level
+-- above the ground or in the basement under it (`level`, nil or 0 = the
+-- ground, -1 = the basement). Each level is the same grid; another level's
+-- land is the floor tiles bought there (`Upper`). Stairs stand on one level
+-- and arrive on the next one up: the floor above them is open (a
+-- stairwell; the ground itself over basement stairs) and a landing at each
+-- end is kept clear. Occupancy maps hold every level, by `cellIndex` with
+-- the level.
 
 local BuildGrid = {}
 
@@ -62,7 +64,7 @@ export type Placement = {
 	rotation: number,
 	color: string?, -- paint (D-030, BuildPaint): a colour id, nil = the item's own
 	finish: string?, -- a finish id, nil = the item's own
-	level: number?, -- the floor it stands on: nil or 0 = the ground, 1 = Floor 2 (docs/16-FLOORS.md)
+	level: number?, -- the floor it stands on: nil or 0 = the ground, 1 = Floor 2, -1 = the basement (docs/16-FLOORS.md)
 }
 
 -- Cleans a saved item's paint (Build passes BuildPaint.clean with the
@@ -79,10 +81,11 @@ export type Occupancy = {
 	landings: { [number]: number }, -- kept clear at each end of a stair
 }
 
--- The levels above the ground (docs/16-FLOORS.md).
+-- The levels other than the ground (docs/16-FLOORS.md).
 export type Upper = {
 	land: { [string]: boolean }, -- floor tiles bought: "col,row,level"
 	top: number, -- the highest level anything may stand on (0: the ground only)
+	bottom: number?, -- the lowest (nil or 0: no basement, -1: the basement)
 }
 
 export type Context = {
@@ -208,7 +211,7 @@ function BuildGrid.walkways(catalog: Catalog, layout: { Placement }, level: numb
 end
 
 -- A cell's index in occupancy maps; on a level above the ground, past every
--- cell of the levels below it.
+-- cell of the levels below it (negative in the basement).
 function BuildGrid.cellIndex(params: Params, x: number, z: number, level: number?): number
 	return ((level or 0) * params.rows + z) * params.cols + x
 end
@@ -246,7 +249,7 @@ local function isOnOwnedLand(params: Params, owned: { [string]: boolean }, rect:
 end
 
 -- Is all of `rect` on `level`'s land: owned land on the ground, floor tiles
--- bought on a level above it?
+-- bought on any other level?
 local function isOnLevelLand(params: Params, context: Context, rect: Rect, level: number): boolean
 	if level == 0 then
 		return isOnOwnedLand(params, context.owned, rect)
@@ -371,7 +374,7 @@ function BuildGrid.stairsOf(catalog: Catalog, layout: { Placement }): { GuestSta
 	return stairs
 end
 
--- The floor's slab parts on `level` (above the ground): every floor tile
+-- The floor's slab parts on `level` (not the ground): every floor tile
 -- bought there, less the stairwells, as few rectangles as rows of cells
 -- allow (a tile with no stairwell is one rectangle). Cells.
 function BuildGrid.slabRects(params: Params, upper: Upper, occupancy: Occupancy, level: number): { Rect }
@@ -474,8 +477,8 @@ end
 -- Cells guests walk around (GuestPath) on `level` (nil = the ground), by
 -- cell index on that level alone: under every built item except floor
 -- tiles and a doorway's opening, and over a stair (its stairwell). On a
--- level above the ground, every cell off the floor tiles bought there (in
--- `upper`) is a drop, so it is blocked too. Lanes, landings and kept-clear
+-- level other than the ground, every cell off the floor tiles bought there
+-- (in `upper`) is a drop or solid earth, so it is blocked too. Lanes, landings and kept-clear
 -- cells stay open.
 function BuildGrid.blockedForGuests(
 	params: Params,
@@ -543,7 +546,9 @@ function BuildGrid.check(
 	end
 	local level = BuildGrid.levelOf(placement)
 	local upper = context.upper
-	if not isWhole(level) or level < 0 or level > (if upper then upper.top else 0) then
+	local top = if upper then upper.top else 0
+	local bottom = if upper then upper.bottom or 0 else 0
+	if not isWhole(level) or level < bottom or level > top then
 		return false, "Invalid"
 	end
 	local rect = BuildGrid.footprint(item, placement)
@@ -553,7 +558,7 @@ function BuildGrid.check(
 	if not isOnLevelLand(params, context, rect, level) then
 		return false, if level == 0 then "LandNotOwned" else "NeedsFloor"
 	end
-	if level > 0 and item.lane then
+	if level ~= 0 and item.lane then
 		return false, "GroundOnly" -- the counters stay where guests come in
 	end
 	local occupancy = context.occupancy
@@ -590,6 +595,7 @@ function BuildGrid.check(
 			hits(params, occupancy.items, lane, movingId)
 			or hits(params, occupancy.lanes, lane, movingId)
 			or hits(params, occupancy.landings, lane, movingId)
+			or hits(params, occupancy.wells, lane, movingId)
 			or hits(params, context.reserved, lane, nil)
 		then
 			return false, "BlocksLane"
@@ -601,11 +607,18 @@ function BuildGrid.check(
 			return false, "NoFloorAbove"
 		end
 		local above = level + 1
-		-- Nothing built over it on the level above: that is its stairwell.
-		for _, map in { occupancy.items, occupancy.floors, occupancy.wells, occupancy.landings } do
+		-- Nothing built over it on the level above: that is its stairwell
+		-- (on the ground, over basement stairs, no line or kept-clear cell
+		-- either).
+		for _, map in
+			{ occupancy.items, occupancy.floors, occupancy.wells, occupancy.landings, occupancy.lanes }
+		do
 			if hits(params, map, rect, movingId, above) then
 				return false, "BlocksStairs"
 			end
+		end
+		if above == 0 and hits(params, context.reserved, rect, nil) then
+			return false, "BlocksStairs"
 		end
 		-- Room to step on and off: each landing inside the plot, on its
 		-- level's land, and clear.
@@ -614,7 +627,11 @@ function BuildGrid.check(
 				return false, "OutOfBounds"
 			end
 			if not isOnLevelLand(params, context, side.rect, side.level) then
-				return false, if side.level == above then "NoFloorAbove" else "LandNotOwned"
+				return false,
+					if side.level == 0
+						then "LandNotOwned"
+						elseif side.level == above then "NoFloorAbove"
+						else "NeedsFloor"
 			end
 			if
 				hits(params, occupancy.items, side.rect, movingId, side.level)
@@ -882,6 +899,7 @@ function BuildGrid.lineRoom(params: Params, context: Context, spots: { Point }, 
 		if
 			context.occupancy.items[cell] ~= nil
 			or context.occupancy.landings[cell] ~= nil
+			or context.occupancy.wells[cell] ~= nil
 			or context.reserved[cell]
 			or (laneOwner ~= nil and laneOwner ~= ownerId)
 		then

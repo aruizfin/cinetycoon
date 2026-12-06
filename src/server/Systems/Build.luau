@@ -16,10 +16,11 @@
 -- in that order, before anything changes. The answer goes back on
 -- BuildResult with one reason code (BuildCatalog.Reasons).
 --
--- Floors (docs/16-FLOORS.md): an item can stand on a level above the
--- ground, on the floor tiles the player bought there (Land). Each level is
--- drawn `settings.levelHeight` studs over the one below; its floor is slab
--- parts in the plot's "Floors" folder, open over each stair.
+-- Floors (docs/16-FLOORS.md, D-037): an item can stand on a level above
+-- the ground or in the basement, on the floor tiles the player bought there
+-- (Land). Each level is drawn `settings.levelHeight` studs over the one
+-- below; its floor is slab parts in the plot's "Floors" folder, open over
+-- each stair.
 --
 -- Other systems read the result through the API at the bottom:
 -- BoxOffice (seats bring guests, how long the line can be), Shows (each
@@ -180,7 +181,11 @@ end
 -- The level a world position is on, from its height over the ground floor.
 local function levelAt(state: PlotState, position: Vector3): number
 	local height = state.base.CFrame:PointToObjectSpace(position).Y - state.base.Size.Y / 2
-	return math.clamp((height + LEVEL_SLACK) // settings.levelHeight, 0, state.upper.top)
+	return math.clamp(
+		(height + LEVEL_SLACK) // settings.levelHeight,
+		state.upper.bottom or 0,
+		state.upper.top
+	)
 end
 
 -- The level and cell of a world position, for guests' walks (GuestPath).
@@ -235,21 +240,24 @@ local function contextFor(state: PlotState, layout: { Placement }, owned: LandGr
 	}
 end
 
--- The floor tiles a player bought above the ground, as the rules read them.
+-- The floor tiles a player bought over and under the ground, as the rules
+-- read them.
 local function upperFor(player: Player): BuildGrid.Upper
-	return { land = Land.floorTiles(player), top = settings.topLevel }
+	return { land = Land.floorTiles(player), top = settings.topLevel, bottom = settings.bottomLevel }
 end
 
--- The highest level with a floor tile bought on it (0: the ground only).
-local function highestFloor(upper: BuildGrid.Upper): number
-	local highest = 0
+-- The highest and lowest levels with a floor tile bought on them (0, 0: the
+-- ground only).
+local function floorSpan(upper: BuildGrid.Upper): (number, number)
+	local highest, lowest = 0, 0
 	for key in upper.land do
 		local _, _, level = LandGrid.parseFloorKey(key)
-		if level and level > highest then
-			highest = level
+		if level then
+			highest = math.max(highest, level)
+			lowest = math.min(lowest, level)
 		end
 	end
-	return math.min(highest, upper.top)
+	return math.min(highest, upper.top), math.max(lowest, upper.bottom or 0)
 end
 
 -- MODELS ---------------------------------------------------------------------
@@ -313,7 +321,7 @@ end
 -- through it while the rest is redrawn.
 local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 	local wanted: { [string]: LevelRect } = {}
-	for level = 1, state.upper.top do
+	for _, level in LandGrid.floorLevels(state.upper.top, state.upper.bottom) do
 		for _, rect in BuildGrid.slabRects(params, state.upper, occupancy, level) do
 			wanted[`{level}:{rect.x0}:{rect.z0}:{rect.x1}:{rect.z1}`] = { level = level, rect = rect }
 		end
@@ -331,7 +339,8 @@ local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 		end
 		local rect = piece.rect
 		local slab = Instance.new("Part")
-		slab.Name = `Floor{piece.level + 1}` -- level 1 is "Floor 2" to players
+		-- Level 1 is "Floor 2" to players, level -1 the basement.
+		slab.Name = if piece.level < 0 then "Basement" else `Floor{piece.level + 1}`
 		slab.Size = Vector3.new((rect.x1 - rect.x0) * size, SLAB_THICKNESS, (rect.z1 - rect.z0) * size)
 		-- Its top is the level's floor (plot-local studs from the plot's centre).
 		local x = ((rect.x0 + rect.x1) / 2 - params.cols / 2) * size
@@ -363,9 +372,11 @@ local function recompute(state: PlotState, layout: { Placement })
 	local seatById: { [string]: CFrame } = {}
 	local screens: { ScreenPlace } = {}
 	local stairs: { LevelRect } = {}
-	-- A walk grid for each level up to the highest floor bought (GuestPath).
+	-- A walk grid for each level from the lowest floor bought to the highest
+	-- (GuestPath).
 	local grids: { [number]: GuestPath.Grid } = {}
-	for level = 0, highestFloor(state.upper) do
+	local highest, lowest = floorSpan(state.upper)
+	for level = lowest, highest do
 		grids[level] = {
 			cols = params.cols,
 			rows = params.rows,
@@ -454,7 +465,7 @@ end
 -- "Guests").
 type Unreachable = {
 	seats: number,
-	upstairs: number, -- of those seats, how many are on a floor above the ground
+	upstairs: number, -- of those seats, how many are on a floor above or under the ground
 	lines: number,
 	exit: boolean,
 	items: { [number]: boolean }, -- placed ids: a seat or row with a seat, a counter
@@ -488,7 +499,7 @@ local function findUnreachable(state: PlotState): Unreachable
 		local cframe = seat.cframe
 		if not reached(cframe.Position - cframe.LookVector * Build.SEAT_APPROACH_STUDS) then
 			found.seats += 1
-			if levelAt(state, cframe.Position) > 0 then
+			if levelAt(state, cframe.Position) ~= 0 then
 				found.upstairs += 1
 			end
 			local placedId = tonumber(string.match(seat.id, "^(%d+):"))
@@ -523,9 +534,10 @@ local function checkReach(state: PlotState)
 	markUnreachable(state, found)
 	if state.unreachable > before then
 		local count = state.unreachable
-		-- Seats upstairs with no way up need stairs, not a door (docs/16-FLOORS.md).
+		-- Seats on another floor with no way there need stairs, not a door
+		-- (docs/16-FLOORS.md).
 		local fix = if found.upstairs > 0
-			then "Build Stairs up to them"
+			then "Build Stairs to them"
 			else "Leave a way in, or build a Doorway"
 		Remotes.get("Announce"):FireClient(
 			state.owner,
@@ -1154,7 +1166,7 @@ local function onAssigned(player: Player, plot: Model)
 		seatPlaces = {},
 		seatById = {},
 		screens = {},
-		upper = { land = {}, top = settings.topLevel },
+		upper = { land = {}, top = settings.topLevel, bottom = settings.bottomLevel },
 		floors = GuestPath.floorsOf({ [0] = ground }, {}),
 		stairs = {},
 		slabFolder = slabFolder,
@@ -1331,8 +1343,8 @@ function Build.routeIsClear(player: Player, from: Vector3, points: { Vector3 }):
 	return GuestPath.stillClearOver(state.floors, start, spots)
 end
 
--- The level a world position on this player's plot is on (0 = the ground;
--- docs/16-FLOORS.md): guests and staff walk to a spot by a seat on the
+-- The level a world position on this player's plot is on (0 = the ground,
+-- -1 the basement; docs/16-FLOORS.md): guests and staff walk to a spot by a seat on the
 -- floor the seat is on.
 function Build.levelAt(player: Player, position: Vector3): number
 	local state = states[player]

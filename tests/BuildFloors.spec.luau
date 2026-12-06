@@ -1,6 +1,6 @@
 --!strict
--- Build rules on floors above the ground (BuildGrid with levels,
--- docs/16-FLOORS.md slice F1), and guests walking them (GuestPath).
+-- Build rules on floors over and under the ground (BuildGrid with levels,
+-- docs/16-FLOORS.md slice F1, D-037), and guests walking them (GuestPath).
 local TestKit = require("./TestKit")
 local BuildGrid = require("../src/shared/Logic/BuildGrid")
 local GuestPath = require("../src/shared/Logic/GuestPath")
@@ -28,13 +28,14 @@ local function allLand(): { [string]: boolean }
 	return owned
 end
 
--- Floor tiles bought: a list of { col, row, level }.
-local function upperOf(tiles: { { number } }, top: number?): BuildGrid.Upper
+-- Floor tiles bought: a list of { col, row, level }; floors up to `top`
+-- (default 2) and down to `bottom` (default none).
+local function upperOf(tiles: { { number } }, top: number?, bottom: number?): BuildGrid.Upper
 	local land: { [string]: boolean } = {}
 	for _, tile in tiles do
 		land[BuildGrid.upperKey(tile[1], tile[2], tile[3])] = true
 	end
-	return { land = land, top = top or 2 }
+	return { land = land, top = top or 2, bottom = bottom }
 end
 
 local function contextFor(layout: { Placement }, upper: BuildGrid.Upper?, level: number?): Context
@@ -126,7 +127,9 @@ return function(t: TestKit.Kit)
 			expect(def.maxCount).toBe(8)
 			expect(def.stairs).toBe(true)
 			expect(BuildCatalog.settings.levelHeight).toBe(16)
-			expect(BuildCatalog.settings.topLevel).toBe(2)
+			expect(BuildCatalog.settings.topLevel).toBe(3) -- Floor 4 (D-037)
+			-- The basement opens with the pits under the plots (slice F4).
+			expect(BuildCatalog.settings.bottomLevel).toBe(0)
 		end)
 
 		it("steps on behind the back end and off past the front end, at every turn", function()
@@ -324,7 +327,13 @@ return function(t: TestKit.Kit)
 			expect(row).toBe(2)
 			expect(level).toBe(1)
 			expect((LandGrid.parseFloorKey("3,2"))).toBeNil()
-			expect((LandGrid.parseFloorKey("3,2,-1"))).toBeNil()
+			expect((LandGrid.parseFloorKey("3,2,1.5"))).toBeNil()
+			expect((LandGrid.parseFloorKey("3,-2,1"))).toBeNil()
+			expect((LandGrid.parseFloorKey("3,2,--1"))).toBeNil()
+			-- The basement is level -1.
+			local _, _, down = LandGrid.parseFloorKey("3,2,-1")
+			expect(down).toBe(-1)
+			expect(LandGrid.floorKey(3, 2, -1)).toBe("3,2,-1")
 		end)
 
 		it("sells Floor 2 over land you own, and Floor 3 over Floor 2", function()
@@ -340,17 +349,65 @@ return function(t: TestKit.Kit)
 			expect(select(2, LandGrid.canBuyFloor(LAND, owned, floors, 5, 1, 1, 2))).toBe("outside")
 		end)
 
-		it("prices each level", function()
-			local prices = BuildCatalog.settings.upperPrices
+		it("prices each level: Floor 2, 3 and 4 going up, the basement on its own", function()
+			local prices = BuildCatalog.settings.floorPrices
 			expect(LandGrid.floorCost(prices, 1)).toBe(1000)
 			expect(LandGrid.floorCost(prices, 2)).toBe(2000)
-			expect(LandGrid.floorCost(prices, 3)).toBeNil()
+			expect(LandGrid.floorCost(prices, 3)).toBe(4000)
+			expect(LandGrid.floorCost(prices, -1)).toBe(1500)
+			expect(LandGrid.floorCost(prices, 0)).toBeNil()
+			expect(LandGrid.floorCost(prices, 4)).toBeNil()
+			expect(LandGrid.floorCost(prices, -2)).toBeNil()
+		end)
+
+		it("sells Floor 4 over Floor 3, only with floors up to it", function()
+			local floors = LandGrid.floorSet({ "2,1,1", "2,1,2", "3,1,1" })
+			expect(LandGrid.canBuyFloor(LAND, owned, floors, 2, 1, 3, 3)).toBe(true)
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, floors, 3, 1, 3, 3))).toBe("nothing under it")
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, floors, 2, 1, 3, 2))).toBe("outside")
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, floors, 2, 1, 4, 3))).toBe("outside")
+		end)
+
+		it("digs a basement tile under land you own, once the basement is open", function()
+			local none = LandGrid.floorSet({})
+			expect(LandGrid.canBuyFloor(LAND, owned, none, 2, 1, -1, 3, -1)).toBe(true) -- a start tile
+			expect(LandGrid.canBuyFloor(LAND, owned, none, 1, 1, -1, 3, -1)).toBe(true) -- bought land
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, none, 4, 4, -1, 3, -1))).toBe(
+				"nothing over it"
+			)
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, none, 2, 1, -1, 3))).toBe("outside") -- closed
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, none, 2, 1, -1, 3, 0))).toBe("outside")
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, none, 2, 1, -2, 3, -1))).toBe("outside") -- one deep
+			local dug = LandGrid.floorSet({ "2,1,-1" })
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, dug, 2, 1, -1, 3, -1))).toBe("owned")
+			-- Floors above don't matter down here, nor the basement up there.
+			expect(LandGrid.canBuyFloor(LAND, owned, dug, 2, 1, 1, 3, -1)).toBe(true)
+			-- Deeper levels (not in the game) would hang under the one above.
+			expect(LandGrid.canBuyFloor(LAND, owned, dug, 2, 1, -2, 3, -2)).toBe(true)
+			expect(select(2, LandGrid.canBuyFloor(LAND, owned, dug, 3, 1, -2, 3, -2))).toBe("nothing over it")
+		end)
+
+		it("lists the levels nearest the ground first", function()
+			expect(LandGrid.floorLevels(3, -1)).toEqual({ 1, 2, 3, -1 })
+			expect(LandGrid.floorLevels(2)).toEqual({ 1, 2 })
+			expect(LandGrid.floorLevels(0, -1)).toEqual({ -1 })
+			expect(LandGrid.floorLevels(0)).toEqual({})
+		end)
+
+		it("tells how far a tile is built up and dug down", function()
+			local floors = LandGrid.floorSet({ "2,1,1", "2,1,2", "2,1,-1", "3,1,2" })
+			expect({ LandGrid.floorReach(floors, 2, 1, 3, -1) }).toEqual({ 2, -1 })
+			expect({ LandGrid.floorReach(floors, 2, 1, 1, 0) }).toEqual({ 1, 0 }) -- capped by the range
+			expect({ LandGrid.floorReach(floors, 3, 1, 3, -1) }).toEqual({ 0, 0 }) -- a stray tile with a gap under it
+			expect({ LandGrid.floorReach(floors, 4, 4, 3, -1) }).toEqual({ 0, 0 })
 		end)
 
 		it("lists what can be bought on a level", function()
-			local floors = LandGrid.floorSet({ "2,1,1" })
+			local floors = LandGrid.floorSet({ "2,1,1", "3,2,-1" })
 			expect(#LandGrid.buyableFloors(LAND, owned, floors, 1, 2)).toBe(4) -- 5 owned tiles, 1 bought
 			expect(LandGrid.buyableFloors(LAND, owned, floors, 2, 2)).toEqual({ { col = 2, row = 1 } })
+			expect(#LandGrid.buyableFloors(LAND, owned, floors, -1, 3, -1)).toBe(4) -- 5 owned tiles, 1 dug
+			expect(#LandGrid.buyableFloors(LAND, owned, floors, -1, 3)).toBe(0) -- the basement is closed
 		end)
 
 		it("cleans a save: junk, repeats, past the top, and floors with nothing under them", function()
@@ -358,6 +415,21 @@ return function(t: TestKit.Kit)
 			local clean = LandGrid.sanitizeFloors(LAND, saved, owned, 2)
 			-- Level 2 over 2,2 stays: its Floor 2 tile comes later in the save.
 			expect(clean).toEqual({ "2,2,1", "3,1,1", "2,2,2" })
+		end)
+
+		it("cleans a save's basement and Floor 4 tiles", function()
+			local saved =
+				{ "2,1,-1", "4,4,-1", "1,1,-1", "2,1,-2", "2,1,3", "2,1,1", "2,1,2", "2,1,0", "3,1,3" }
+			-- Nearest the ground first; under land you own; one level deep.
+			expect(LandGrid.sanitizeFloors(LAND, saved, owned, 3, -1)).toEqual({
+				"2,1,1",
+				"2,1,2",
+				"2,1,3",
+				"2,1,-1",
+				"1,1,-1",
+			})
+			-- With the basement closed, its tiles go.
+			expect(LandGrid.sanitizeFloors(LAND, saved, owned, 3)).toEqual({ "2,1,1", "2,1,2", "2,1,3" })
 		end)
 	end)
 
@@ -401,6 +473,204 @@ return function(t: TestKit.Kit)
 				local x, z = index % 64, index // 64
 				expect(x < 16 and z >= 16 and z < 32).toBe(true) -- nothing off the bought tile
 			end
+		end)
+	end)
+
+	describe("the basement and Floor 4 (D-037)", function()
+		-- Floors up to Floor 4 (level 3) and the basement (level -1) open.
+		local function deep(tiles: { { number } }): BuildGrid.Upper
+			return upperOf(tiles, 3, -1)
+		end
+		-- Stairs in the basement at x 4-6, z 20-27, climbing toward -Z: a
+		-- guest steps on at z 28 down there (tile 1,2 dug) and off at z 19 on
+		-- the ground.
+		local function basementStairs(): Placement
+			return placed("stairs", 4, 20, 0, -1)
+		end
+
+		it("numbers basement cells apart from the ground's", function()
+			local below = BuildGrid.cellIndex(params, 3, 2, -1)
+			expect(below).toBe(-64 * 64 + 2 * 64 + 3)
+			expect(below < BuildGrid.cellIndex(params, 0, 0)).toBe(true)
+			local seat = placed("seat", 10, 10, 0, -1)
+			local occupancy = BuildGrid.occupancy(params, catalog, { seat })
+			expect(occupancy.items[BuildGrid.cellIndex(params, 10, 10, -1)]).toBe(seat.placedId)
+			expect(occupancy.items[BuildGrid.cellIndex(params, 10, 10)]).toBeNil()
+		end)
+
+		it("builds in the basement only on tiles dug there, once it is open", function()
+			local upper = deep({ { 1, 1, -1 } })
+			expect(verdict({}, upper, placed("seat", 10, 10, 0, -1))).toBe("ok")
+			expect(verdict({}, upper, placed("carpet", 10, 10, 0, -1))).toBe("ok")
+			expect(verdict({}, upper, placed("seat", 20, 10, 0, -1))).toBe("NeedsFloor") -- tile 2,1 not dug
+			expect(verdict({}, upper, placed("seat", 10, 10, 0, -2))).toBe("Invalid") -- one level deep
+			expect(verdict({}, upperOf({ { 1, 1, -1 } }, 3), placed("seat", 10, 10, 0, -1))).toBe("Invalid")
+			-- Under a seat on the ground is another level.
+			expect(verdict({ placed("seat", 10, 10) }, upper, placed("seat", 10, 10, 0, -1))).toBe("ok")
+		end)
+
+		it("keeps the counters on the ground, not in the basement", function()
+			local upper = deep({ { 1, 1, -1 }, { 2, 1, -1 }, { 1, 2, -1 }, { 2, 2, -1 } })
+			expect(verdict({}, upper, placed("ticket_booth", 10, 10, 0, -1))).toBe("GroundOnly")
+			expect(verdict({}, upper, placed("snack_bar", 10, 10, 0, -1))).toBe("GroundOnly")
+			expect(verdict({}, upper, placed("screen", 2, 2, 0, -1))).toBe("ok")
+		end)
+
+		it("takes basement stairs up to the ground and opens the ground over them", function()
+			local upper = deep({ { 1, 2, -1 } })
+			expect(verdict({}, upper, basementStairs())).toBe("ok")
+			local layout = { basementStairs() }
+			expect(verdict(layout, upper, placed("seat", 5, 22))).toBe("BlocksStairs") -- the hole
+			expect(verdict(layout, upper, placed("carpet", 4, 22))).toBe("BlocksStairs")
+			expect(verdict(layout, upper, placed("seat", 5, 18))).toBe("BlocksStairs") -- the top landing
+			expect(verdict(layout, upper, placed("seat", 5, 28, 0, -1))).toBe("BlocksStairs") -- the bottom one
+			expect(verdict(layout, upper, placed("seat", 8, 22))).toBe("ok") -- beside it
+			expect(verdict(layout, upper, placed("carpet", 4, 18))).toBe("ok") -- a carpet on a landing
+		end)
+
+		it("can't dig stairs under something on the ground", function()
+			local upper = deep({ { 1, 2, -1 } })
+			expect(verdict({ placed("seat", 5, 24) }, upper, basementStairs())).toBe("BlocksStairs")
+			expect(verdict({ placed("carpet", 4, 24) }, upper, basementStairs())).toBe("BlocksStairs")
+			expect(verdict({ placed("seat", 5, 18) }, upper, basementStairs())).toBe("BlocksStairs")
+			-- Nor past the tiles dug: the bottom landing would be in the earth.
+			expect(verdict({}, upper, placed("stairs", 4, 24, 0, -1))).toBe("NeedsFloor")
+		end)
+
+		it("keeps basement stairs off the ground's kept-clear cells and out of counter lines", function()
+			local upper = deep({ { 1, 2, -1 }, { 1, 3, -1 } })
+			local context = contextFor({}, upper)
+			context.reserved[BuildGrid.cellIndex(params, 5, 22)] = true
+			local ok, reason = BuildGrid.check(params, catalog, context, basementStairs(), nil)
+			expect(ok).toBe(false)
+			expect(reason).toBe("BlocksStairs")
+			-- The ticket booth at (3, 40) keeps a lane at x 4-5, z 30-39.
+			local booth = placed("ticket_booth", 3, 40, 0)
+			local underLane = placed("stairs", 4, 30, 0, -1)
+			expect(verdict({ booth }, upper, underLane)).toBe("BlocksStairs")
+			expect(verdict({ underLane }, upper, booth)).toBe("BlocksLane")
+		end)
+
+		it("stops a counter's line at a hole in the ground", function()
+			-- The line folds out to x 8 (spots 13-18, z 39 up to 30): basement
+			-- stairs at x 8-10, z 30-37 open the ground under spot 14.
+			local booth = placed("ticket_booth", 3, 40, 0)
+			local upper = deep({ { 1, 2, -1 }, { 1, 3, -1 } })
+			local spots = BuildGrid.lineSpots(params, catalog.ticket_booth, booth, 24, 3.5, 2)
+			local holed = contextFor({ booth, placed("stairs", 8, 30, 0, -1) }, upper)
+			expect(BuildGrid.lineRoom(params, holed, spots, booth.placedId)).toBe(13)
+			expect(BuildGrid.lineRoom(params, contextFor({ booth }, upper), spots, booth.placedId) > 13).toBe(
+				true
+			)
+		end)
+
+		it("blocks the hole for guests on the ground, and the earth not dug in the basement", function()
+			local upper = deep({ { 1, 2, -1 } })
+			local layout = { basementStairs() }
+			local occupancy = BuildGrid.occupancy(params, catalog, layout)
+			local ground = BuildGrid.blockedForGuests(params, catalog, layout, occupancy, 0, upper)
+			local down = BuildGrid.blockedForGuests(params, catalog, layout, occupancy, -1, upper)
+			local function at(x: number, z: number): number
+				return BuildGrid.cellIndex(params, x, z)
+			end
+			expect(ground[at(5, 24)]).toBe(true) -- the hole
+			expect(ground[at(5, 19)]).toBeNil() -- the top landing
+			expect(ground[at(30, 30)]).toBeNil()
+			expect(down[at(5, 24)]).toBe(true) -- the stairs themselves
+			expect(down[at(5, 28)]).toBeNil() -- the bottom landing
+			expect(down[at(10, 20)]).toBeNil() -- dug
+			expect(down[at(5, 5)]).toBe(true) -- tile 1,1 is not dug
+			expect(down[at(30, 30)]).toBe(true)
+		end)
+
+		it("walks guests down to a basement seat and back up", function()
+			local upper = deep({ { 1, 2, -1 } })
+			local seat = placed("seat", 12, 24, 0, -1)
+			local function floorsFor(layout: { Placement }): GuestPath.Floors
+				local occupancy = BuildGrid.occupancy(params, catalog, layout)
+				local grids: { [number]: GuestPath.Grid } = {}
+				for level = -1, 0 do
+					grids[level] = {
+						cols = params.cols,
+						rows = params.rows,
+						blocked = BuildGrid.blockedForGuests(
+							params,
+							catalog,
+							layout,
+							occupancy,
+							level,
+							upper
+						),
+					}
+				end
+				return GuestPath.floorsOf(grids, BuildGrid.stairsOf(catalog, layout))
+			end
+			local entrance: GuestPath.Spot = { level = 0, x = 32, z = 2 }
+			local seatSpot: GuestPath.Spot = { level = -1, x = 12, z = 27 }
+
+			local withStairs = floorsFor({ basementStairs(), seat })
+			local reach = GuestPath.reachableOver(withStairs, entrance)
+			expect(GuestPath.canReachOver(withStairs, reach, seatSpot)).toBe(true)
+			local walk = GuestPath.cornersOver(withStairs, entrance, seatSpot)
+			local steps = 0
+			for index = 2, #walk do
+				if walk[index].level ~= walk[index - 1].level then
+					steps += 1
+					expect(walk[index - 1]).toEqual({ level = 0, x = 5, z = 19 })
+					expect(walk[index]).toEqual({ level = -1, x = 5, z = 28 })
+				end
+			end
+			expect(steps).toBe(1)
+			-- And back up to the street.
+			local back = GuestPath.cornersOver(withStairs, seatSpot, entrance)
+			local up = 0
+			for index = 2, #back do
+				if back[index].level ~= back[index - 1].level then
+					up += 1
+					expect(back[index - 1]).toEqual({ level = -1, x = 5, z = 28 })
+					expect(back[index]).toEqual({ level = 0, x = 5, z = 19 })
+				end
+			end
+			expect(up).toBe(1)
+
+			local without = floorsFor({ seat })
+			local noReach = GuestPath.reachableOver(without, entrance)
+			expect(GuestPath.canReachOver(without, noReach, seatSpot)).toBe(false)
+		end)
+
+		it("draws the basement's floor on the tiles dug", function()
+			local upper = deep({ { 1, 1, -1 }, { 1, 1, 1 } })
+			expect(BuildGrid.slabRects(params, upper, BuildGrid.emptyOccupancy(), -1)).toEqual({
+				{ x0 = 0, z0 = 0, x1 = 16, z1 = 16 },
+			})
+			-- Basement stairs leave the basement's floor whole: their hole is in
+			-- the ground.
+			local dug = deep({ { 1, 2, -1 } })
+			local occupancy = BuildGrid.occupancy(params, catalog, { basementStairs() })
+			expect(BuildGrid.slabRects(params, dug, occupancy, -1)).toEqual({
+				{ x0 = 0, z0 = 16, x1 = 16, z1 = 32 },
+			})
+		end)
+
+		it("climbs to Floor 4 from Floor 3, and no higher", function()
+			local upper = deep({ { 1, 2, 1 }, { 1, 2, 2 }, { 1, 2, 3 } })
+			expect(verdict({}, upper, placed("stairs", 4, 20, 0, 2))).toBe("ok")
+			expect(verdict({}, upper, placed("stairs", 4, 20, 0, 3))).toBe("NoFloorAbove")
+			expect(verdict({}, upper, placed("seat", 10, 24, 0, 3))).toBe("ok")
+			expect(verdict({}, upper, placed("seat", 10, 24, 0, 4))).toBe("Invalid")
+		end)
+
+		it("keeps a basement item's level through a save", function()
+			local upper = deep({ { 1, 1, -1 } })
+			local saved = {
+				{ placedId = 1, itemId = "seat", x = 10, z = 10, rotation = 0, level = -1 },
+				{ placedId = 2, itemId = "seat", x = 20, z = 10, rotation = 0, level = -1 }, -- not dug
+			}
+			local clean = BuildGrid.sanitize(params, catalog, saved, allLand(), {}, 200, nil, upper)
+			expect(#clean).toBe(1)
+			expect(clean[1].level).toBe(-1)
+			local closed = BuildGrid.sanitize(params, catalog, saved, allLand(), {}, 200, nil, upperOf({}, 3))
+			expect(#closed).toBe(0)
 		end)
 	end)
 

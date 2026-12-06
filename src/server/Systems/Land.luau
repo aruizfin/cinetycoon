@@ -11,10 +11,11 @@
 -- on the server and we re-check owner, cooldown, distance, adjacency and cash.
 -- Build mode only lets players place things on land they own.
 --
--- Floors (docs/16-FLOORS.md): over a land tile you own you can buy a floor
--- tile on Floor 2, and over that one on Floor 3, from build mode
--- (RequestBuyFloor). Each level has one price. Purchases save
--- (profile.floors, save format v6); Build draws them as floors.
+-- Floors (docs/16-FLOORS.md, D-037): over a land tile you own you can buy a
+-- floor tile on Floor 2, over that one on Floor 3, then Floor 4, and under
+-- it a basement tile, from build mode (RequestBuyFloor). Each level has one
+-- price. Purchases save (profile.floors, save format v6); Build draws them
+-- as floors.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -51,8 +52,8 @@ local Land = {}
 
 local params: LandGrid.Params = Config.Land
 local TOP_LEVEL = BuildCatalog.settings.topLevel
-local FLOOR_PRICES = BuildCatalog.settings.upperPrices
-local FLOOR_NAMES = { "Floor 2", "Floor 3" } -- what players call level 1, 2
+local BOTTOM_LEVEL = BuildCatalog.settings.bottomLevel
+local FLOOR_PRICES = BuildCatalog.settings.floorPrices
 local limiter = RateLimiter.new(0.5)
 local changedCallbacks: { (Player) -> () } = {}
 
@@ -184,14 +185,16 @@ local function floorsOf(profile: ProfileSchema.Profile): { string }
 		params,
 		if type(stored) == "table" then stored else {},
 		LandGrid.owned(params, profile.land),
-		TOP_LEVEL
+		TOP_LEVEL,
+		BOTTOM_LEVEL
 	)
 end
 
 -- Colours every tile and puts signs on the ones you can buy.
 -- `purchased` = nil draws a free plot: start tiles as floor, no signs.
--- `floors`: the floor tiles bought above them (build mode reads each
--- tile's "TopFloor": the highest level bought over it, 0 for none).
+-- `floors`: the floor tiles bought over and under them (build mode reads
+-- each tile's "TopFloor", the highest level bought over it, and
+-- "BottomFloor", the deepest under it; 0 for none).
 local function paint(plot: Model, purchased: { string }?, floors: { string }?)
 	local folder = ensureTiles(plot)
 	if folder == nil then
@@ -212,11 +215,9 @@ local function paint(plot: Model, purchased: { string }?, floors: { string }?)
 			end
 			-- Build mode reads this to show where you can build (cosmetic; the server re-checks).
 			tile:SetAttribute("Owned", owned[LandGrid.key(col, row)] == true)
-			local top = 0
-			while top < TOP_LEVEL and bought[LandGrid.floorKey(col, row, top + 1)] do
-				top += 1
-			end
+			local top, bottom = LandGrid.floorReach(bought, col, row, TOP_LEVEL, BOTTOM_LEVEL)
 			tile:SetAttribute("TopFloor", top)
+			tile:SetAttribute("BottomFloor", bottom)
 			if owned[LandGrid.key(col, row)] then
 				tile.Color = COLORS.owned
 				tile.Material = Enum.Material.SmoothPlastic
@@ -274,7 +275,20 @@ local function tryBuyFloor(player: Player, col: number, row: number, level: numb
 	end
 	local floors = floorsOf(profile)
 	local owned = LandGrid.owned(params, profile.land)
-	if not (LandGrid.canBuyFloor(params, owned, LandGrid.floorSet(floors), col, row, level, TOP_LEVEL)) then
+	if
+		not (
+			LandGrid.canBuyFloor(
+				params,
+				owned,
+				LandGrid.floorSet(floors),
+				col,
+				row,
+				level,
+				TOP_LEVEL,
+				BOTTOM_LEVEL
+			)
+		)
+	then
 		return
 	end
 	local cost = LandGrid.floorCost(FLOOR_PRICES, level)
@@ -282,7 +296,8 @@ local function tryBuyFloor(player: Player, col: number, row: number, level: numb
 		return
 	end
 	if not Cash.trySpend(player, cost, "floor") then
-		notify(player, `You need ${PayoutText.withCommas(cost)} to build up here.`, "error")
+		local doing = if level < 0 then "dig down" else "build up"
+		notify(player, `You need ${PayoutText.withCommas(cost)} to {doing} here.`, "error")
 		return
 	end
 	table.insert(floors, LandGrid.floorKey(col, row, level))
@@ -290,7 +305,9 @@ local function tryBuyFloor(player: Player, col: number, row: number, level: numb
 	Land.refresh(player)
 	notify(
 		player,
-		`{FLOOR_NAMES[level] or "Floor"} built! Put stairs up to it so guests can come.`,
+		if level < 0
+			then "Basement dug! Put stairs down to it so guests can come."
+			else `Floor {level + 1} built! Put stairs up to it so guests can come.`,
 		"success"
 	)
 	for _, callback in changedCallbacks do

@@ -13,9 +13,10 @@
 -- read or clicked: under the top bars, Roblox's chat window, the catalog or
 -- the action bar, or behind a nearer tag (placing test, finding 2).
 --
--- Floors (docs/16-FLOORS.md): building on Floor 2 or 3, the same things
--- show a floor up: the grid on the floor tiles bought there, and a price
--- tag on each tile you can build up next ("$1,000, TAP TO BUILD").
+-- Floors (docs/16-FLOORS.md, D-037): building on Floor 2, 3 or 4 (or in
+-- the basement), the same things show on that floor: the grid on the floor
+-- tiles bought there, and a price tag on each tile you can build up (or dig)
+-- next ("$1,000, TAP TO BUILD"; "$1,500, TAP TO DIG").
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -67,6 +68,7 @@ local params = Config.Land
 local cellStuds = BuildCatalog.settings.cellSize -- the grid you build on (2 studs)
 local levelHeight = BuildCatalog.settings.levelHeight
 local topLevel = BuildCatalog.settings.topLevel
+local bottomLevel = BuildCatalog.settings.bottomLevel
 local cellsPerTile = params.tileSize // cellStuds
 local player = Players.LocalPlayer
 
@@ -116,7 +118,7 @@ local function tileCorner(col: number, row: number): (number, number)
 end
 
 -- The tiles you can build on, on the floor shown: land you own on the
--- ground, the floor tiles bought up there on Floor 2 and 3. LandGrid keys.
+-- ground, the floor tiles bought on any other floor. LandGrid keys.
 local function builtOn(state: State): { [string]: boolean }
 	if state.level == 0 then
 		return state.owned
@@ -152,7 +154,7 @@ local function forSale(state: State): { Tile }
 	if state.level == 0 then
 		return LandGrid.buyable(params, state.owned)
 	end
-	return LandGrid.buyableFloors(params, state.owned, state.floors, state.level, topLevel)
+	return LandGrid.buyableFloors(params, state.owned, state.floors, state.level, topLevel, bottomLevel)
 end
 
 -- A dashed outline just inside a tile for sale: DASHES dashes on each
@@ -194,7 +196,7 @@ end
 local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: State)
 	local height = tagHeight()
 	local width = math.floor(height * 2.2)
-	local up = state.level * levelHeight -- a floor up, the tag floats over that floor
+	local up = state.level * levelHeight -- on another floor, the tag floats over that floor
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = `Tag_{tile.col}_{tile.row}`
 	billboard.Adornee = adornee
@@ -225,7 +227,7 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 		stroke = true,
 	})
 	price.ZIndex = 4
-	local verb = if state.level == 0 then "BUY" else "BUILD"
+	local verb = if state.level == 0 then "BUY" elseif state.level < 0 then "DIG" else "BUILD"
 	local hint = Kit.label(button, {
 		name = "Hint",
 		text = if state.touch then `TAP TO {verb}` else `CLICK TO {verb}`,
@@ -316,11 +318,8 @@ local function keyOf(state: State): string
 	local bits: { string } = {}
 	for row = 1, params.rows do
 		for col = 1, params.cols do
-			local up = 0
-			while up < topLevel and state.floors[LandGrid.floorKey(col, row, up + 1)] do
-				up += 1
-			end
-			table.insert(bits, if state.owned[LandGrid.key(col, row)] then `{up}` else "-")
+			local up, down = LandGrid.floorReach(state.floors, col, row, topLevel, bottomLevel)
+			table.insert(bits, if state.owned[LandGrid.key(col, row)] then `{up}{down}` else "-")
 		end
 	end
 	local asked = state.asked
@@ -424,8 +423,8 @@ function BuildLand.forSaleAt(owned: { [string]: boolean }, x: number, z: number)
 	return { col = col, row = row }
 end
 
--- The same on `level` above the ground: a floor tile you can build up next
--- under local point (x, z), else nil (docs/16-FLOORS.md).
+-- The same on another `level`: a floor tile you can build up (or dig down)
+-- next under local point (x, z), else nil (docs/16-FLOORS.md).
 function BuildLand.floorForSaleAt(
 	owned: { [string]: boolean },
 	floors: { [string]: boolean },
@@ -437,7 +436,7 @@ function BuildLand.floorForSaleAt(
 	if col == nil or row == nil then
 		return nil
 	end
-	if not (LandGrid.canBuyFloor(params, owned, floors, col, row, level, topLevel)) then
+	if not (LandGrid.canBuyFloor(params, owned, floors, col, row, level, topLevel, bottomLevel)) then
 		return nil
 	end
 	return { col = col, row = row }

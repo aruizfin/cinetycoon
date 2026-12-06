@@ -83,9 +83,10 @@ export type Settings = {
 	seatTop: number, -- studs from the floor to the top of a seat cushion
 	keepClear: number, -- cells kept free around each of `clearMarkers` (in every direction)
 	clearMarkers: { string }, -- plot markers nothing may be built on (docs/04-BUILDING-A-PLOT.md)
-	topLevel: number, -- the highest floor anything stands on: 0 = the ground only, 2 = Floor 3 (docs/16-FLOORS.md)
+	topLevel: number, -- the highest floor anything stands on: 0 = the ground only, 3 = Floor 4 (docs/16-FLOORS.md)
+	bottomLevel: number, -- the lowest: 0 = no basement, -1 = the basement
 	levelHeight: number, -- studs from one floor's top to the next one's: 14 of room, 2 of floor
-	upperPrices: { number }, -- what a floor tile costs on level 1, 2, ... (over a land tile)
+	floorPrices: { [number]: number }, -- what a floor tile costs, by level: 1, 2, 3 up, -1 the basement (each over a land tile)
 }
 
 local settings: Settings = {
@@ -99,10 +100,13 @@ local settings: Settings = {
 	keepClear = 1,
 	-- Guests walk in and out here and the owner spawns here: never wall them in.
 	clearMarkers = { "GuestEntrance", "GuestExit", "OwnerSpawn" },
-	-- Floors (docs/16-FLOORS.md): first guesses, tune after a playtest.
-	topLevel = 2,
+	-- Floors (docs/16-FLOORS.md, D-037): first guesses, tune after a playtest.
+	-- The basement (level -1) opens when each plot has a pit dug under it
+	-- (slice F4): until then nothing is built below the ground.
+	topLevel = 3,
+	bottomLevel = 0,
 	levelHeight = 16,
-	upperPrices = { 1000, 2000 },
+	floorPrices = { [-1] = 1500, [1] = 1000, [2] = 2000, [3] = 4000 },
 }
 
 -- Tabs in build mode, in order (docs/05-UI.md).
@@ -683,7 +687,7 @@ local BuildCatalog = {
 	Reasons = table.freeze(Reasons),
 }
 
-table.freeze(settings.upperPrices)
+table.freeze(settings.floorPrices)
 for _, def in items do
 	if def.lane then
 		table.freeze(def.lane)
