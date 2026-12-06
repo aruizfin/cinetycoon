@@ -714,7 +714,6 @@ export type Floors = {
 	-- Worked out once per layout by floorsOf:
 	parts: { [number]: { [number]: number } }, -- level -> cell index -> part: open cells that join up share one
 	ends: { StairEnd },
-	fields: { { [number]: number } }, -- per stair end: cell index -> cells walked from that end
 }
 
 -- What reachableOver found: level -> part -> true.
@@ -766,46 +765,6 @@ local function partsOf(grid: Grid): { [number]: number }
 	return parts
 end
 
--- How far every cell a guest can get to on `grid` is from the open cell
--- `from`, in cells walked by the moves `find` makes: cell index -> cells.
--- Empty when `from` is not open.
-function GuestPath.field(grid: Grid, from: Cell): { [number]: number }
-	local distance: { [number]: number } = {}
-	if not GuestPath.isOpen(grid, from.x, from.z) then
-		return distance
-	end
-	local cols = grid.cols
-	local start = from.z * cols + from.x
-	distance[start] = 0
-	local done: { [number]: boolean } = {}
-	local open: Heap = { items = {}, scores = {} }
-	push(open, start, 0)
-	while true do
-		local current = pop(open)
-		if current == nil then
-			break
-		end
-		if not done[current] then
-			done[current] = true
-			local cx, cz = current % cols, current // cols
-			local here = distance[current]
-			for _, direction in DIRECTIONS do
-				local dx, dz = direction[1], direction[2]
-				if canStep(grid, cx, cz, dx, dz) then
-					local neighbour = (cz + dz) * cols + (cx + dx)
-					local cost = here + (if dx ~= 0 and dz ~= 0 then SQRT2 else 1)
-					local known = distance[neighbour]
-					if not done[neighbour] and (known == nil or cost < known) then
-						distance[neighbour] = cost
-						push(open, neighbour, cost)
-					end
-				end
-			end
-		end
-	end
-	return distance
-end
-
 -- The open cell a walk on `grid` starts or ends at for `cell` (itself, or the
 -- nearest open one), as a cell index; nil when nothing near it is open.
 local function openIndex(grid: Grid, cell: Cell, toward: Cell): number?
@@ -813,16 +772,15 @@ local function openIndex(grid: Grid, cell: Cell, toward: Cell): number?
 	return if open then open.z * grid.cols + open.x else nil
 end
 
--- Everything walks over these levels need, worked out once per layout:
--- which open cells join up on each level, and how far every cell is from
--- each end of each stair (a stair to a level with no grid leads nowhere).
+-- What walks over these levels need, worked out once per layout: which
+-- open cells join up on each level, and where each end of each stair
+-- starts (a stair to a level with no grid leads nowhere).
 function GuestPath.floorsOf(grids: { [number]: Grid }, stairs: { Stair }): Floors
 	local parts: { [number]: { [number]: number } } = {}
 	for level, grid in grids do
 		parts[level] = partsOf(grid)
 	end
 	local ends: { StairEnd } = {}
-	local fields: { { [number]: number } } = {}
 	for index, stair in stairs do
 		for _, low in { true, false } do
 			local level = if low then stair.level else stair.level + 1
@@ -830,14 +788,24 @@ function GuestPath.floorsOf(grids: { [number]: Grid }, stairs: { Stair }): Floor
 			local grid = grids[level]
 			local at = if grid then openIndex(grid, cell, cell) else nil
 			table.insert(ends, { stair = index, low = low, level = level, index = at })
-			local field: { [number]: number } = {}
-			if grid and at then
-				field = GuestPath.field(grid, { x = at % grid.cols, z = at // grid.cols })
-			end
-			table.insert(fields, field)
 		end
 	end
-	return { grids = grids, stairs = stairs, parts = parts, ends = ends, fields = fields }
+	return { grids = grids, stairs = stairs, parts = parts, ends = ends }
+end
+
+-- About how many cells a walk between two open cells of one part takes:
+-- the straight line (a diagonal step about 1.41). The real walk bends
+-- around what is built; working it out for every stair end took tens of
+-- milliseconds a change (docs/16-FLOORS.md), and this only picks stairs.
+local function estimate(cols: number, a: number, b: number): number
+	return octile(a % cols, a // cols, b % cols, b // cols)
+end
+
+-- The part (GuestPath.floorsOf) a stair end starts in; nil: nothing open there.
+local function partOfEnd(floors: Floors, stairEnd: StairEnd): number?
+	local at = stairEnd.index
+	local parts = floors.parts[stairEnd.level]
+	return if at and parts then parts[at] else nil
 end
 
 -- The stairs a walk from `from` to `to` takes, in order: none when the two
@@ -861,14 +829,17 @@ function GuestPath.stairsBetween(floors: Floors, from: Spot, to: Spot): { StairS
 	-- Shortest ways over the stair ends (a handful): from the start to each
 	-- end on its level, end to end on one level or across a stair, and from
 	-- an end on the goal's level to the goal.
-	local ends, fields, stairs = floors.ends, floors.fields, floors.stairs
+	local ends, stairs = floors.ends, floors.stairs
+	local fromCols, toCols = fromGrid.cols, toGrid.cols
+	local startPart = floors.parts[from.level][start]
+	local goalPart = floors.parts[to.level][goal]
 	local best: { [number]: number } = {}
 	local previous: { [number]: number } = {} -- end -> the end before it; 0: the start
 	local done: { [number]: boolean } = {}
 	for node, stairEnd in ends do
-		local walked = if stairEnd.level == from.level then fields[node][start] else nil
-		if walked then
-			best[node] = walked
+		local at = stairEnd.index
+		if at and stairEnd.level == from.level and partOfEnd(floors, stairEnd) == startPart then
+			best[node] = estimate(fromCols, start, at)
 			previous[node] = 0
 		end
 	end
@@ -886,32 +857,39 @@ function GuestPath.stairsBetween(floors: Floors, from: Spot, to: Spot): { StairS
 		local current: number = node
 		done[current] = true
 		local here = ends[current]
-		local field = fields[current]
+		local hereAt = here.index
+		local herePart = partOfEnd(floors, here)
+		local grid = floors.grids[here.level]
+		if hereAt == nil or herePart == nil or grid == nil then
+			continue -- nothing open at this end: no walk goes on from it
+		end
+		local at: number = hereAt
+		local cols = grid.cols
 		local function reach(other: number, total: number)
 			if not done[other] and total < (best[other] or math.huge) then
 				best[other] = total
 				previous[other] = current
 			end
 		end
-		if here.level == to.level then
-			local walked = field[goal]
-			if walked and cost + walked < goalCost then
-				goalCost, last = cost + walked, current
+		if here.level == to.level and herePart == goalPart then
+			local walked = cost + estimate(toCols, at, goal)
+			if walked < goalCost then
+				goalCost, last = walked, current
 			end
 		end
-		if here.index then
-			local other = if here.low then current + 1 else current - 1
-			if ends[other].index then
-				reach(other, cost + stairs[here.stair].length)
-			end
+		local across = if here.low then current + 1 else current - 1
+		if ends[across].index then
+			reach(across, cost + stairs[here.stair].length)
 		end
 		for other, otherEnd in ends do
-			local at = otherEnd.index
-			if other ~= current and otherEnd.level == here.level and at then
-				local walked = field[at]
-				if walked then
-					reach(other, cost + walked)
-				end
+			local otherAt = otherEnd.index
+			if
+				other ~= current
+				and otherAt
+				and otherEnd.level == here.level
+				and partOfEnd(floors, otherEnd) == herePart
+			then
+				reach(other, cost + estimate(cols, at, otherAt))
 			end
 		end
 	end
@@ -974,6 +952,62 @@ function GuestPath.cornersOver(floors: Floors, from: Spot, to: Spot): { Spot }
 	end
 	walkTo({ x = to.x, z = to.z })
 	return result
+end
+
+-- Does a stair still arrive at `point` for a guest coming from `fromLevel`
+-- (up onto its high end, or down onto its low end)?
+local function stairArrives(floors: Floors, fromLevel: number, point: Spot): boolean
+	for _, stair in floors.stairs do
+		local up = fromLevel == stair.level
+			and point.level == stair.level + 1
+			and point.x == stair.high.x
+			and point.z == stair.high.z
+		local down = fromLevel == stair.level + 1
+			and point.level == stair.level
+			and point.x == stair.low.x
+			and point.z == stair.low.z
+		if up or down then
+			return true
+		end
+	end
+	return false
+end
+
+-- `stillClear` over several levels (Build.routeIsClear): `points` are the
+-- spots still ahead of a guest at `from` (cornersOver's, then where they
+-- are going). A step to another level must still be a stair arriving
+-- where the walk planned; the legs on each level are checked as
+-- `stillClear` checks them, the walk's last spot included.
+function GuestPath.stillClearOver(floors: Floors, from: Spot, points: { Spot }): boolean
+	local count = #points
+	local previous = from
+	local index = 1
+	while index <= count do
+		local point = points[index]
+		if point.level ~= previous.level then
+			if not stairArrives(floors, previous.level, point) then
+				return false -- the stair was sold or moved
+			end
+			previous = point
+			index += 1
+		else
+			local grid = floors.grids[previous.level]
+			if grid == nil then
+				return false
+			end
+			-- The run of spots on this level, walked from `previous`.
+			local run: { Cell } = {}
+			while index <= count and points[index].level == previous.level do
+				table.insert(run, { x = points[index].x, z = points[index].z })
+				index += 1
+			end
+			if not GuestPath.stillClear(grid, { x = previous.x, z = previous.z }, run) then
+				return false
+			end
+			previous = points[index - 1]
+		end
+	end
+	return true
 end
 
 -- Every part of every level guests can get to from `from` (the entrance):

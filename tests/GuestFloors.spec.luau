@@ -98,26 +98,6 @@ end
 return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
 
-	describe("GuestPath.field", function()
-		it("counts cells walked, a diagonal step as about 1.41", function()
-			local grid = draw({ ".....", ".....", ".....", ".....", "....." })
-			local field = GuestPath.field(grid, { x = 0, z = 0 })
-			expect(field[0]).toBe(0)
-			expect(field[4]).toBe(4) -- (4, 0)
-			expect(math.abs(field[4 * 5 + 4] - 4 * math.sqrt(2)) < 1e-9).toBe(true) -- (4, 4)
-		end)
-
-		it("leaves out blocked cells and never cuts a corner", function()
-			local grid = draw({ ".#.", "#..", "..." })
-			local field = GuestPath.field(grid, { x = 0, z = 0 })
-			expect(field[1]).toBeNil() -- blocked
-			-- (1, 1) is diagonal from (0, 0) but both side cells are blocked:
-			-- there is no way there at all.
-			expect(field[1 * 3 + 1]).toBeNil()
-			expect(GuestPath.field(grid, { x = 1, z = 0 })[0]).toBeNil() -- from a blocked cell: nothing
-		end)
-	end)
-
 	describe("GuestPath.stairsBetween", function()
 		it("takes no stairs on one floor where the walk joins up", function()
 			local floors = twoFloors()
@@ -253,6 +233,63 @@ return function(t: TestKit.Kit)
 			)
 			local walk = GuestPath.cornersOver(floors, spot(0, 0, 7), spot(1, 8, 7))
 			expect(find(walk, spot(1, 4, 1)) ~= nil).toBe(true)
+		end)
+	end)
+
+	describe("GuestPath.stillClearOver", function()
+		-- The spots a guest still has ahead: the corners, then where they go.
+		local function ahead(walk: { Spot }, to: Spot): { Spot }
+			local points = table.clone(walk)
+			table.insert(points, to)
+			return points
+		end
+
+		it("is clear for a walk just planned, up the stair and on", function()
+			local floors = twoFloors()
+			local from, to = spot(0, 0, 7), spot(1, 9, 0)
+			local points = ahead(GuestPath.cornersOver(floors, from, to), to)
+			expect(GuestPath.stillClearOver(floors, from, points)).toBe(true)
+		end)
+
+		it("isn't once the stair is sold", function()
+			local floors = twoFloors()
+			local from, to = spot(0, 0, 7), spot(1, 9, 0)
+			local points = ahead(GuestPath.cornersOver(floors, from, to), to)
+			local sold = GuestPath.floorsOf(floors.grids, {})
+			expect(GuestPath.stillClearOver(sold, from, points)).toBe(false)
+		end)
+
+		it("isn't once the stair is moved, coming down either", function()
+			local floors = twoFloors()
+			local from, to = spot(1, 9, 7), spot(0, 0, 0)
+			local points = ahead(GuestPath.cornersOver(floors, from, to), to)
+			expect(GuestPath.stillClearOver(floors, from, points)).toBe(true)
+			local moved = GuestPath.floorsOf(floors.grids, { stair(0, 8, 6, 8, 1) })
+			expect(GuestPath.stillClearOver(moved, from, points)).toBe(false)
+		end)
+
+		it("isn't when something is built across a leg upstairs", function()
+			local floors = twoFloors()
+			local from, to = spot(0, 0, 7), spot(1, 9, 0)
+			local points = ahead(GuestPath.cornersOver(floors, from, to), to)
+			local walled = table.clone(UPSTAIRS)
+			for z = 1, #walled do
+				walled[z] = string.sub(walled[z], 1, 7) .. "#" .. string.sub(walled[z], 9)
+			end
+			local after = GuestPath.floorsOf({ [0] = draw(GROUND), [1] = draw(walled) }, floors.stairs)
+			expect(GuestPath.stillClearOver(after, from, points)).toBe(false)
+		end)
+
+		it("checks a walk on one floor as stillClear does", function()
+			local floors = twoFloors()
+			local grid = floors.grids[0]
+			local wall = { level = 0, x = 4, z = 4 } -- inside the stair's cells
+			expect(GuestPath.stillClearOver(floors, spot(0, 0, 0), { spot(0, 9, 7) })).toBe(
+				GuestPath.stillClear(grid, { x = 0, z = 0 }, { { x = 9, z = 7 } })
+			)
+			expect(GuestPath.stillClearOver(floors, spot(0, 4, 0), { spot(0, 4, 7) })).toBe(false)
+			-- Ending on a blocked cell (a seat) counts from the open cell nearest it.
+			expect(GuestPath.stillClearOver(floors, spot(0, 9, 4), { wall })).toBe(true)
 		end)
 	end)
 

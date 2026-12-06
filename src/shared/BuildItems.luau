@@ -31,6 +31,10 @@ local BuildItems = {}
 -- Placed items pass through guests until guests can path around them
 -- (GuestNpcs sets the rule); players still bump into walls.
 BuildItems.COLLISION_GROUP = "Layout"
+-- A part with this attribute is walked on (a stair's ramp): it stays in the
+-- default collision group, which guests and staff stand on too
+-- (docs/16-FLOORS.md). Art for the stairs marks its ramp the same way.
+BuildItems.WALKABLE = "Walkable"
 local ART_FOLDER_NAME = "BuildItems"
 local CELL = BuildCatalog.settings.cellSize
 local SEAT_TOP = BuildCatalog.settings.seatTop
@@ -431,6 +435,41 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 		glass.Material = Enum.Material.Glass
 		glass.Transparency = 0.55
 	end,
+	stairs = function(model, def)
+		-- One smooth ramp is what everyone walks on, so no Humanoid catches a
+		-- step (docs/16-FLOORS.md): it climbs from the back (+Z) to the front
+		-- (-Z), where the stair arrives on the floor above. A plank with its
+		-- top face on that line; under the floor and the slab at its ends.
+		local width, length, rise = def.width * CELL, def.depth * CELL, def.height
+		local slope = math.atan2(rise, length)
+		local along = math.sqrt(rise * rise + length * length)
+		local tilt = CFrame.new(0, rise / 2, 0) * CFrame.Angles(slope, 0, 0)
+		local ramp = part(model, "Ramp", Vector3.new(width, 1, along), Vector3.zero, COLORS.wood)
+		ramp.CFrame = tilt * CFrame.new(0, -0.5, 0)
+		ramp.Transparency = 1
+		ramp:SetAttribute(BuildItems.WALKABLE, true)
+		-- The steps you see sit on the ramp's line, half above it and half
+		-- under, and nothing bumps into them.
+		local count = def.depth
+		local riser = rise / count
+		for index = 1, count do
+			local top = (index - 0.5) * riser
+			local z = length / 2 - (index - 0.5) * CELL
+			local step = part(
+				model,
+				"Step",
+				Vector3.new(width - 0.8, top, CELL),
+				Vector3.new(0, top / 2, z),
+				COLORS.wood
+			)
+			step.CanCollide = false
+		end
+		-- A board up each side, a little above the ramp.
+		for _, side in { -1, 1 } do
+			local board = part(model, "Side", Vector3.new(0.4, 1.6, along), Vector3.zero, COLORS.frame)
+			board.CFrame = tilt * CFrame.new(side * (width / 2 - 0.2), 0, 0)
+		end
+	end,
 	rope_barrier = function(model, def)
 		local width = def.width * CELL
 		local postX = width / 2 - 0.5
@@ -624,11 +663,14 @@ function BuildItems.create(def: ItemDef, color: string?, finish: string?, previe
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = true
 			descendant.CanTouch = false
-			if preview then
+			local walkable = descendant:GetAttribute(BuildItems.WALKABLE) == true
+			if preview and walkable then
+				descendant:Destroy() -- an unseen ramp: a ghost's tint would show it
+			elseif preview then
 				descendant.CanCollide = false
 				descendant.CanQuery = false
 				descendant.CastShadow = false
-			else
+			elseif not walkable then
 				descendant.CollisionGroup = BuildItems.COLLISION_GROUP
 			end
 		elseif preview and dropsFromPreview(descendant) then

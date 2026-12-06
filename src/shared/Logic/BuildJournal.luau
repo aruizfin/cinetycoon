@@ -57,6 +57,7 @@ function BuildJournal.copy(placement: Placement): Placement
 		rotation = placement.rotation,
 		color = placement.color,
 		finish = placement.finish,
+		level = placement.level,
 	}
 end
 

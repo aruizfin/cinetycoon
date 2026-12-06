@@ -6,6 +6,7 @@ local BuildGrid = require("../src/shared/Logic/BuildGrid")
 local GuestPath = require("../src/shared/Logic/GuestPath")
 local LandGrid = require("../src/shared/Logic/LandGrid")
 local BuildCatalog = require("../src/shared/BuildCatalog")
+local BuildJournal = require("../src/shared/Logic/BuildJournal")
 
 type Placement = BuildGrid.Placement
 type Context = BuildGrid.Context
@@ -472,6 +473,25 @@ return function(t: TestKit.Kit)
 			expect(plan.add[1].level).toBe(1)
 			local _, added = BuildGrid.applyUndo({}, plan, 500)
 			expect(added[1].level).toBe(1)
+		end)
+
+		it("remembers the level for UNDO", function()
+			local copy = BuildJournal.copy(placed("seat", 10, 10, 0, 1))
+			expect(copy.level).toBe(1)
+			expect(BuildJournal.copy(placed("seat", 10, 10)).level).toBeNil()
+		end)
+
+		it("gives each level's walk grid only that level's doorways", function()
+			local up = placed("doorway", 4, 4, 0, 1)
+			local down = placed("doorway", 20, 4, 0, nil)
+			local layout = { up, down }
+			local upstairs = BuildGrid.walkways(catalog, layout, 1)
+			expect(#upstairs).toBe(1)
+			expect(upstairs[1]).toEqual(BuildGrid.walkwayRect(catalog.doorway, up))
+			local ground = BuildGrid.walkways(catalog, layout, 0)
+			expect(#ground).toBe(1)
+			expect(ground[1]).toEqual(BuildGrid.walkwayRect(catalog.doorway, down))
+			expect(#BuildGrid.walkways(catalog, layout)).toBe(2) -- every level
 		end)
 
 		it("swaps a wall upstairs for a doorway where it stands", function()

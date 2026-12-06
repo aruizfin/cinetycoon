@@ -60,15 +60,27 @@ out on the island.
 - **Guest walks (GuestPath, tested).** One grid per level plus the stairs
   as links (bottom cell on L, top cell on L + 1). A walk between levels is
   the cheapest chain of plain walks joined by stairs, at most 2 stairs with
-  3 floors. `Build.route` returns the corners with each stair's two ends in
-  between; a Humanoid walks up a ramp by itself, so GuestNpcs and Staff need
-  no new movement code. Reachability (the walled-in warning) runs over the
-  levels.
+  3 floors. The chain is picked by straight-line distances between the
+  stair ends (only ends that join up on their floor count): working out
+  the real walking distance from every stair end cost up to 90 ms a build
+  change with 8 stairs. The walk itself still goes around everything
+  (`corners` on each floor). `Build.route` returns the corners with each
+  stair's two ends in between; a Humanoid walks up a ramp by itself, so
+  GuestNpcs and Staff need no new movement code, only the floor of the
+  spot by a seat (`Build.levelAt`). Reachability (the walled-in warning)
+  and "is the rest of this walk still clear?" (`stillClearOver`: a stair
+  that was sold or moved is not) run over the levels. A guest on a ramp
+  finishes the climb before planning a new walk. The cleaner finishes the
+  seats on its own floor first.
 - **The world.** Level L stands `16 * L` studs above the plot's base. Each
-  bought tile is one 2-stud slab part (split around a stairwell), in the
-  default collision group so guests and players stand on it (placed items
-  stay in the `Layout` group that guests pass through). Slabs don't cast
-  shadows, so the ground floor stays bright: check that in Studio.
+  bought tile is one 2-stud slab part (split around a stairwell) in the
+  plot's `Floors` folder, in the default collision group so guests and
+  players stand on it (placed items stay in the `Layout` group that guests
+  pass through, except a stair's ramp, marked `Walkable`). Slabs that stay
+  the same are kept when the floors are redrawn, so nobody standing on one
+  falls. Slabs don't cast shadows, so the ground floor stays bright: check
+  that in Studio. Each land tile's `TopFloor` attribute tells build mode
+  how high it is built up.
 - **Build mode.** The grid plane, the ghost, drags and taps use the picked
   level's height. Levels above it fade with `LocalTransparencyModifier` on
   this client only (as a lifted item does today); the camera's focus rises

@@ -192,12 +192,14 @@ function BuildGrid.walkwayRect(item: ItemShape, placement: Placement): Rect?
 end
 
 -- Every doorway's opening in the layout, so guests can walk through its
--- middle (GuestPath).
-function BuildGrid.walkways(catalog: Catalog, layout: { Placement }): { Rect }
+-- middle (GuestPath): on `level` only (a level's own walk grid), or on
+-- every level when it is nil.
+function BuildGrid.walkways(catalog: Catalog, layout: { Placement }, level: number?): { Rect }
 	local rects: { Rect } = {}
 	for _, placement in layout do
 		local item = catalog[placement.itemId]
-		local rect = if item then BuildGrid.walkwayRect(item, placement) else nil
+		local onLevel = level == nil or BuildGrid.levelOf(placement) == level
+		local rect = if item and onLevel then BuildGrid.walkwayRect(item, placement) else nil
 		if rect then
 			table.insert(rects, rect)
 		end

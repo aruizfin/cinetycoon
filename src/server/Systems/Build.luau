@@ -16,6 +16,11 @@
 -- in that order, before anything changes. The answer goes back on
 -- BuildResult with one reason code (BuildCatalog.Reasons).
 --
+-- Floors (docs/16-FLOORS.md): an item can stand on a level above the
+-- ground, on the floor tiles the player bought there (Land). Each level is
+-- drawn `settings.levelHeight` studs over the one below; its floor is slab
+-- parts in the plot's "Floors" folder, open over each stair.
+--
 -- Other systems read the result through the API at the bottom:
 -- BoxOffice (seats bring guests, how long the line can be), Shows (each
 -- seat and screen, by id), GuestNpcs (where each line stands, where each
@@ -50,6 +55,11 @@ type Placement = BuildGrid.Placement
 type Profile = ProfileSchema.Profile
 
 local FOLDER_NAME = "Layout" -- reserved: the code owns this folder inside each plot
+local FLOORS_FOLDER_NAME = "Floors" -- reserved too: the slabs of the floors bought above the ground
+local SLAB_THICKNESS = 2 -- studs: the bottom of a level's 16 (docs/16-FLOORS.md)
+local SLAB_COLOR = Color3.fromRGB(91, 93, 105) -- the colour of owned land (Land)
+-- A point up to this far under a level's floor still counts as on that level.
+local LEVEL_SLACK = 2
 local REQUEST_COOLDOWN_SECONDS = 0.1
 local MAX_PLACED_ID = 1e6 -- placed ids only grow; a save past this is broken
 local COUNTER_TAGS = { "TicketCounter", "SnackCounter" }
@@ -105,9 +115,16 @@ type PlotState = {
 	seatPlaces: { SeatPlace }, -- the same seats with their ids, in layout order
 	seatById: { [string]: CFrame },
 	screens: { ScreenPlace }, -- in the order they were placed
-	walk: GuestPath.Grid, -- cells guests walk around (Build.route)
+	upper: BuildGrid.Upper, -- the floor tiles bought above the ground (Land)
+	floors: GuestPath.Floors, -- each level's cells guests walk around, and the stairs between them (Build.route)
+	stairs: { LevelRect }, -- each stair's cells: a guest there is on its ramp
+	slabFolder: Folder,
+	slabs: { [string]: BasePart }, -- slab key ("level:x0:z0:x1:z1") -> its part
 	unreachable: number, -- seats, line starts and the exit guests cannot walk to
 }
+
+-- Cells on one level: a stair's (on the level it stands on), a slab's.
+type LevelRect = { level: number, rect: BuildGrid.Rect }
 
 -- A request that passed the checks every request shares.
 type Request = {
@@ -122,6 +139,8 @@ local Build = {}
 Build.COLLISION_GROUP = BuildItems.COLLISION_GROUP
 -- A guest walks to this far behind a seat, then sits down (GuestNpcs).
 Build.SEAT_APPROACH_STUDS = 2.5
+-- Studs from one floor to the next (docs/16-FLOORS.md; Build.levelAt).
+Build.LEVEL_HEIGHT = BuildCatalog.settings.levelHeight
 
 local states: { [Player]: PlotState } = {}
 local journals: { [Player]: BuildJournal.Journal } = {} -- build actions UNDO can take back (D-031), in memory only
@@ -153,6 +172,23 @@ local function cellOf(state: PlotState, position: Vector3): GuestPath.Cell
 	return { x = x, z = z }
 end
 
+-- How far a level's floor is over the ground's, in studs (docs/16-FLOORS.md).
+local function lift(level: number): number
+	return level * settings.levelHeight
+end
+
+-- The level a world position is on, from its height over the ground floor.
+local function levelAt(state: PlotState, position: Vector3): number
+	local height = state.base.CFrame:PointToObjectSpace(position).Y - state.base.Size.Y / 2
+	return math.clamp((height + LEVEL_SLACK) // settings.levelHeight, 0, state.upper.top)
+end
+
+-- The level and cell of a world position, for guests' walks (GuestPath).
+local function spotOf(state: PlotState, position: Vector3): GuestPath.Spot
+	local cell = cellOf(state, position)
+	return { level = levelAt(state, position), x = cell.x, z = cell.z }
+end
+
 -- The same quarter turns as BuildGrid.rotate.
 local function turn(rotation: number): CFrame
 	return CFrame.Angles(0, rotation * math.pi / 2, 0)
@@ -160,7 +196,7 @@ end
 
 local function itemCFrame(state: PlotState, def: BuildCatalog.ItemDef, placement: Placement): CFrame
 	local x, z = BuildGrid.centreStuds(params, def, placement)
-	return onFloor(state, x, 0, z) * turn(placement.rotation)
+	return onFloor(state, x, lift(BuildGrid.levelOf(placement)), z) * turn(placement.rotation)
 end
 
 -- Cells kept clear around the guest entrance, guest exit and owner spawn.
@@ -195,7 +231,25 @@ local function contextFor(state: PlotState, layout: { Placement }, owned: LandGr
 		owned = owned,
 		occupancy = BuildGrid.occupancy(params, catalog, layout),
 		reserved = state.reserved,
+		upper = state.upper,
 	}
+end
+
+-- The floor tiles a player bought above the ground, as the rules read them.
+local function upperFor(player: Player): BuildGrid.Upper
+	return { land = Land.floorTiles(player), top = settings.topLevel }
+end
+
+-- The highest level with a floor tile bought on it (0: the ground only).
+local function highestFloor(upper: BuildGrid.Upper): number
+	local highest = 0
+	for key in upper.land do
+		local _, _, level = LandGrid.parseFloorKey(key)
+		if level and level > highest then
+			highest = level
+		end
+	end
+	return math.min(highest, upper.top)
 end
 
 -- MODELS ---------------------------------------------------------------------
@@ -206,6 +260,7 @@ local function setAttributes(model: Model, placement: Placement)
 	model:SetAttribute("GridX", placement.x)
 	model:SetAttribute("GridZ", placement.z)
 	model:SetAttribute("Rotation", placement.rotation)
+	model:SetAttribute("Level", placement.level) -- nil on the ground (docs/16-FLOORS.md)
 	-- Its paint (D-030), for build mode's Paint tab; nil = its own look.
 	model:SetAttribute("Color", placement.color)
 	model:SetAttribute("Finish", placement.finish)
@@ -250,6 +305,52 @@ local function clearModels(state: PlotState)
 	table.clear(state.models)
 end
 
+-- FLOORS (docs/16-FLOORS.md) ----------------------------------------------------
+
+-- Draws the floors bought above the ground: one slab part per rectangle of
+-- BuildGrid.slabRects (a tile, or the pieces of one around a stairwell).
+-- Parts that stay the same are kept, so nobody standing on a floor drops
+-- through it while the rest is redrawn.
+local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
+	local wanted: { [string]: LevelRect } = {}
+	for level = 1, state.upper.top do
+		for _, rect in BuildGrid.slabRects(params, state.upper, occupancy, level) do
+			wanted[`{level}:{rect.x0}:{rect.z0}:{rect.x1}:{rect.z1}`] = { level = level, rect = rect }
+		end
+	end
+	for key, slab in state.slabs do
+		if wanted[key] == nil then
+			slab:Destroy()
+			state.slabs[key] = nil
+		end
+	end
+	local size = params.cellSize
+	for key, piece in wanted do
+		if state.slabs[key] then
+			continue
+		end
+		local rect = piece.rect
+		local slab = Instance.new("Part")
+		slab.Name = `Floor{piece.level + 1}` -- level 1 is "Floor 2" to players
+		slab.Size = Vector3.new((rect.x1 - rect.x0) * size, SLAB_THICKNESS, (rect.z1 - rect.z0) * size)
+		-- Its top is the level's floor (plot-local studs from the plot's centre).
+		local x = ((rect.x0 + rect.x1) / 2 - params.cols / 2) * size
+		local z = ((rect.z0 + rect.z1) / 2 - params.rows / 2) * size
+		slab.CFrame = onFloor(state, x, lift(piece.level) - SLAB_THICKNESS / 2, z)
+		slab.Anchored = true
+		slab.CanTouch = false
+		slab.CastShadow = false -- the floor below stays light
+		slab.Material = Enum.Material.SmoothPlastic
+		slab.Color = SLAB_COLOR
+		slab.TopSurface = Enum.SurfaceType.Smooth
+		slab.BottomSurface = Enum.SurfaceType.Smooth
+		-- The default collision group: guests, staff and players all stand on it.
+		slab:SetAttribute("Level", piece.level)
+		slab.Parent = state.slabFolder
+		state.slabs[key] = slab
+	end
+end
+
 -- Works out the lines and seats other systems read. Run after every change
 -- to the layout or the land (the line stops where your land ends).
 local function recompute(state: PlotState, layout: { Placement })
@@ -261,16 +362,35 @@ local function recompute(state: PlotState, layout: { Placement })
 	local seatPlaces: { SeatPlace } = {}
 	local seatById: { [string]: CFrame } = {}
 	local screens: { ScreenPlace } = {}
-	local walk: GuestPath.Grid = {
-		cols = params.cols,
-		rows = params.rows,
-		blocked = BuildGrid.blockedForGuests(params, catalog, layout, context.occupancy),
-		doors = BuildGrid.walkways(catalog, layout),
-	}
+	local stairs: { LevelRect } = {}
+	-- A walk grid for each level up to the highest floor bought (GuestPath).
+	local grids: { [number]: GuestPath.Grid } = {}
+	for level = 0, highestFloor(state.upper) do
+		grids[level] = {
+			cols = params.cols,
+			rows = params.rows,
+			blocked = BuildGrid.blockedForGuests(
+				params,
+				catalog,
+				layout,
+				context.occupancy,
+				level,
+				state.upper
+			),
+			doors = BuildGrid.walkways(catalog, layout, level),
+		}
+	end
 	for _, placement in layout do
 		local def = BuildCatalog.byId[placement.itemId]
 		if def == nil then
 			continue
+		end
+		local up = lift(BuildGrid.levelOf(placement))
+		if def.stairs then
+			table.insert(
+				stairs,
+				{ level = BuildGrid.levelOf(placement), rect = BuildGrid.footprint(def, placement) }
+			)
 		end
 		local tag = def.counterTag
 		if tag and def.lane then
@@ -284,14 +404,14 @@ local function recompute(state: PlotState, layout: { Placement })
 			)
 			local world: { Vector3 } = {}
 			for _, spot in spots do
-				table.insert(world, onFloor(state, spot.x, 0, spot.z).Position)
+				table.insert(world, onFloor(state, spot.x, up, spot.z).Position)
 			end
 			lines[tag] = world
 			lineItems[tag] = placement.placedId
 			lineRoom[tag] = BuildGrid.lineRoom(params, context, spots, placement.placedId)
 		end
 		for index, seat in BuildGrid.seatSpots(params, def, placement) do
-			local cframe = onFloor(state, seat.x, settings.seatTop, seat.z) * turn(seat.rotation)
+			local cframe = onFloor(state, seat.x, up + settings.seatTop, seat.z) * turn(seat.rotation)
 			local id = `{placement.placedId}:{index}`
 			table.insert(seats, cframe)
 			table.insert(seatPlaces, { id = id, cframe = cframe })
@@ -316,7 +436,9 @@ local function recompute(state: PlotState, layout: { Placement })
 	state.seatPlaces = seatPlaces
 	state.seatById = seatById
 	state.screens = screens
-	state.walk = walk
+	state.floors = GuestPath.floorsOf(grids, BuildGrid.stairsOf(catalog, layout))
+	state.stairs = stairs
+	drawSlabs(state, context.occupancy)
 end
 
 local function changed(player: Player)
@@ -332,20 +454,22 @@ end
 -- "Guests").
 type Unreachable = {
 	seats: number,
+	upstairs: number, -- of those seats, how many are on a floor above the ground
 	lines: number,
 	exit: boolean,
 	items: { [number]: boolean }, -- placed ids: a seat or row with a seat, a counter
 }
 
 local function findUnreachable(state: PlotState): Unreachable
-	local found: Unreachable = { seats = 0, lines = 0, exit = false, items = {} }
+	local found: Unreachable = { seats = 0, upstairs = 0, lines = 0, exit = false, items = {} }
 	local entrance = Plots.marker(state.plot, "GuestEntrance")
 	if entrance == nil then
 		return found
 	end
-	local reach = GuestPath.reachable(state.walk, cellOf(state, entrance.Position))
+	-- Over every level: a seat upstairs counts when a stair leads to it.
+	local reach = GuestPath.reachableOver(state.floors, spotOf(state, entrance.Position))
 	local function reached(position: Vector3): boolean
-		return GuestPath.canReach(state.walk, reach, cellOf(state, position))
+		return GuestPath.canReachOver(state.floors, reach, spotOf(state, position))
 	end
 	local exit = Plots.marker(state.plot, "GuestExit")
 	if exit and not reached(exit.Position) then
@@ -364,6 +488,9 @@ local function findUnreachable(state: PlotState): Unreachable
 		local cframe = seat.cframe
 		if not reached(cframe.Position - cframe.LookVector * Build.SEAT_APPROACH_STUDS) then
 			found.seats += 1
+			if levelAt(state, cframe.Position) > 0 then
+				found.upstairs += 1
+			end
 			local placedId = tonumber(string.match(seat.id, "^(%d+):"))
 			if placedId then
 				found.items[placedId] = true
@@ -396,9 +523,13 @@ local function checkReach(state: PlotState)
 	markUnreachable(state, found)
 	if state.unreachable > before then
 		local count = state.unreachable
+		-- Seats upstairs with no way up need stairs, not a door (docs/16-FLOORS.md).
+		local fix = if found.upstairs > 0
+			then "Build Stairs up to them"
+			else "Leave a way in, or build a Doorway"
 		Remotes.get("Announce"):FireClient(
 			state.owner,
-			`Guests can't walk to {count} {if count == 1 then "place" else "places"} in your cinema. Leave a way in, or build a Doorway.`,
+			`Guests can't walk to {count} {if count == 1 then "place" else "places"} in your cinema. {fix}.`,
 			"warning"
 		)
 	end
@@ -493,6 +624,20 @@ local function forgetUndo(player: Player)
 	publishUndo(player)
 end
 
+-- The level a request builds on (docs/16-FLOORS.md): nil or 0 is the
+-- ground (what a client from before floors sends). Any other number is
+-- kept for BuildGrid.check, which takes whole levels up to the top floor
+-- only. False when it is not a number at all.
+local function readLevel(value: unknown): (boolean, number?)
+	if value == nil or value == 0 then
+		return true, nil
+	end
+	if type(value) ~= "number" then
+		return false, nil
+	end
+	return true, value
+end
+
 local function onRequestPlace(
 	player: Player,
 	requestId: unknown,
@@ -501,17 +646,20 @@ local function onRequestPlace(
 	z: unknown,
 	rotation: unknown,
 	color: unknown,
-	finish: unknown
+	finish: unknown,
+	level: unknown
 )
 	local request = begin(player, requestId)
 	if request == nil then
 		return
 	end
+	local levelOk, onLevel = readLevel(level)
 	if
 		type(itemId) ~= "string"
 		or type(x) ~= "number"
 		or type(z) ~= "number"
 		or type(rotation) ~= "number"
+		or not levelOk
 	then
 		reply(player, request.id, false, Reasons.Invalid)
 		return
@@ -542,6 +690,7 @@ local function onRequestPlace(
 		rotation = rotation,
 		color = paint.color,
 		finish = paint.finish,
+		level = onLevel,
 	}
 	local fits, spotReason =
 		BuildGrid.check(params, catalog, contextFor(request.state, profile.layout, owned), placement, nil)
@@ -568,17 +717,20 @@ local function onRequestMove(
 	placedId: unknown,
 	x: unknown,
 	z: unknown,
-	rotation: unknown
+	rotation: unknown,
+	level: unknown
 )
 	local request = begin(player, requestId)
 	if request == nil then
 		return
 	end
+	local levelOk, onLevel = readLevel(level)
 	if
 		type(placedId) ~= "number"
 		or type(x) ~= "number"
 		or type(z) ~= "number"
 		or type(rotation) ~= "number"
+		or not levelOk
 	then
 		reply(player, request.id, false, Reasons.Invalid)
 		return
@@ -597,6 +749,7 @@ local function onRequestMove(
 		rotation = rotation,
 		color = current.color,
 		finish = current.finish,
+		level = onLevel, -- the level the player is building on, maybe another one
 	}
 	local context = contextFor(request.state, profile.layout, Land.ownedTiles(player))
 	local fits, reason = BuildGrid.check(params, catalog, context, moved, current.placedId)
@@ -691,8 +844,8 @@ local function onRequestSell(player: Player, requestId: unknown, placedId: unkno
 end
 
 -- The items a drag lays (D-031): a plain list of 1 to tools.batchMax
--- { itemId, x, z, rotation } of items a drag may hold, or nil. The spots,
--- limits and cash are checked after (BuildGrid.fitMany).
+-- { itemId, x, z, rotation, level? } of items a drag may hold, or nil. The
+-- spots, limits and cash are checked after (BuildGrid.fitMany).
 local function readEntries(value: unknown): { Placement }?
 	if type(value) ~= "table" then
 		return nil
@@ -710,18 +863,23 @@ local function readEntries(value: unknown): { Placement }?
 			return nil -- holes or extra keys: not a plain list
 		end
 		local itemId, x, z, rotation = entry.itemId, entry.x, entry.z, entry.rotation
+		local levelOk, level = readLevel(entry.level)
 		if
 			type(itemId) ~= "string"
 			or type(x) ~= "number"
 			or type(z) ~= "number"
 			or type(rotation) ~= "number"
+			or not levelOk
 		then
 			return nil
 		end
 		if not BuildGrid.dragsAllow(tools, itemId) then
 			return nil -- counters, screens and doorways go one at a time
 		end
-		table.insert(entries, { placedId = 0, itemId = itemId, x = x, z = z, rotation = rotation })
+		table.insert(
+			entries,
+			{ placedId = 0, itemId = itemId, x = x, z = z, rotation = rotation, level = level }
+		)
 	end
 	if keys ~= count then
 		return nil
@@ -790,6 +948,7 @@ local function onRequestPlaceMany(
 			rotation = entry.rotation,
 			color = if paintable then brush.color else nil,
 			finish = if paintable then brush.finish else nil,
+			level = entry.level,
 		}
 		profile.nextPlacedId += 1
 		table.insert(profile.layout, placement)
@@ -842,6 +1001,7 @@ local function onRequestSwap(player: Player, requestId: unknown, placedId: unkno
 		rotation = current.rotation,
 		color = if def.paintable then current.color else nil,
 		finish = if def.paintable then current.finish else nil,
+		level = current.level,
 	}
 	local context = contextFor(request.state, profile.layout, Land.ownedTiles(player))
 	local fits, reason = BuildGrid.check(params, catalog, context, swapped, current.placedId)
@@ -938,13 +1098,16 @@ local function clear(player: Player)
 	states[player] = nil
 	markUnreachable(state, nil) -- the plot goes to someone else
 	state.folder:Destroy()
+	state.slabFolder:Destroy()
 end
 
 local function removeLeftovers(plot: Instance)
 	-- A plot copied out of a Play session still holds the items drawn then.
-	local leftover = plot:FindFirstChild(FOLDER_NAME)
-	if leftover then
-		leftover:Destroy()
+	for _, name in { FOLDER_NAME, FLOORS_FOLDER_NAME } do
+		local leftover = plot:FindFirstChild(name)
+		if leftover then
+			leftover:Destroy()
+		end
 	end
 end
 
@@ -973,6 +1136,10 @@ local function onAssigned(player: Player, plot: Model)
 	local folder = Instance.new("Folder")
 	folder.Name = FOLDER_NAME
 	folder.Parent = plot
+	local slabFolder = Instance.new("Folder")
+	slabFolder.Name = FLOORS_FOLDER_NAME
+	slabFolder.Parent = plot
+	local ground: GuestPath.Grid = { cols = params.cols, rows = params.rows, blocked = {} }
 	states[player] = {
 		owner = player,
 		plot = plot,
@@ -987,7 +1154,11 @@ local function onAssigned(player: Player, plot: Model)
 		seatPlaces = {},
 		seatById = {},
 		screens = {},
-		walk = { cols = params.cols, rows = params.rows, blocked = {} },
+		upper = { land = {}, top = settings.topLevel },
+		floors = GuestPath.floorsOf({ [0] = ground }, {}),
+		stairs = {},
+		slabFolder = slabFolder,
+		slabs = {},
 		unreachable = 0,
 	}
 	Build.refresh(player)
@@ -1012,9 +1183,18 @@ function Build.refresh(player: Player)
 		return
 	end
 	local owned = Land.ownedTiles(player)
+	state.upper = upperFor(player) -- before the layout: items upstairs need their floor
 	local stored: any = profile.layout
-	local layout, nextId =
-		BuildGrid.sanitize(params, catalog, stored, owned, state.reserved, settings.maxItems, cleanPaint)
+	local layout, nextId = BuildGrid.sanitize(
+		params,
+		catalog,
+		stored,
+		owned,
+		state.reserved,
+		settings.maxItems,
+		cleanPaint,
+		state.upper
+	)
 	if #layout == 0 then
 		-- A new player (or a reset): the starter cinema (D-017, D-022).
 		local starter = BuildGrid.fromStarter(BuildCatalog.starter, nextId)
@@ -1108,15 +1288,19 @@ end
 -- player built (GuestPath). Just { to } when the way is clear, and also when
 -- there is no way around: guests pass through built items (they are in a
 -- collision group that does not collide) rather than get stuck.
+-- Between floors (docs/16-FLOORS.md) the walk goes to a stair, then to its
+-- other end: a Humanoid walks up or down the ramp by itself. Each corner is
+-- as high over its own floor as `to` is over its floor.
 function Build.route(player: Player, from: Vector3, to: Vector3): { Vector3 }
 	local state = states[player]
 	local route: { Vector3 } = {}
 	if state then
-		for _, cell in GuestPath.corners(state.walk, cellOf(state, from), cellOf(state, to)) do
-			local x = (cell.x + 0.5 - params.cols / 2) * params.cellSize
-			local z = (cell.z + 0.5 - params.rows / 2) * params.cellSize
+		local goal = spotOf(state, to)
+		for _, spot in GuestPath.cornersOver(state.floors, spotOf(state, from), goal) do
+			local x = (spot.x + 0.5 - params.cols / 2) * params.cellSize
+			local z = (spot.z + 0.5 - params.rows / 2) * params.cellSize
 			local corner = onFloor(state, x, 0, z).Position
-			table.insert(route, Vector3.new(corner.X, to.Y, corner.Z))
+			table.insert(route, Vector3.new(corner.X, to.Y + lift(spot.level - goal.level), corner.Z))
 		end
 	end
 	table.insert(route, to)
@@ -1132,11 +1316,27 @@ function Build.routeIsClear(player: Player, from: Vector3, points: { Vector3 }):
 	if state == nil then
 		return true
 	end
-	local cells: { GuestPath.Cell } = {}
-	for _, point in points do
-		table.insert(cells, cellOf(state, point))
+	local start = spotOf(state, from)
+	for _, stair in state.stairs do
+		local rect = stair.rect
+		local onIt = start.x >= rect.x0 and start.x < rect.x1 and start.z >= rect.z0 and start.z < rect.z1
+		if onIt and (start.level == stair.level or start.level == stair.level + 1) then
+			return true -- on a ramp: they finish the climb first (a new walk from here could cut across a floor's edge)
+		end
 	end
-	return GuestPath.stillClear(state.walk, cellOf(state, from), cells)
+	local spots: { GuestPath.Spot } = {}
+	for _, point in points do
+		table.insert(spots, spotOf(state, point))
+	end
+	return GuestPath.stillClearOver(state.floors, start, spots)
+end
+
+-- The level a world position on this player's plot is on (0 = the ground;
+-- docs/16-FLOORS.md): guests and staff walk to a spot by a seat on the
+-- floor the seat is on.
+function Build.levelAt(player: Player, position: Vector3): number
+	local state = states[player]
+	return if state then levelAt(state, position) else 0
 end
 
 -- Runs `callback(player)` after the player's cinema changes (built, moved,
@@ -1167,6 +1367,7 @@ function Build.start()
 		local state = states[player]
 		local profile = PlayerData.get(player)
 		if state and profile then
+			state.upper = upperFor(player) -- land or a floor tile: both can change the rules
 			recompute(state, profile.layout)
 			checkReach(state)
 			changed(player)
