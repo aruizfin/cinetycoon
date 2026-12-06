@@ -41,7 +41,7 @@ matters to the code, so make the street and the outside look however you like.
 | --- | --- | --- |
 | The plot | A **Model** in Workspace with the tag `Plot` | Optional number attribute `PlotIndex` (1 to 6) sets the order plots are given out |
 | `Base` | A Part named `Base`, set as the plot Model's **PrimaryPart** | Flat, 128 x 128 studs (4 x 4 land tiles of 32), 0.2 thick, its bottom on the ground (y = 0 on the island), centred on the plot. Its **Front face points at the street** (on the island: at the plaza). Make it invisible with CanCollide off: the code lays the land tiles on top of it, and they are the ground. Build mode's grid (2-stud cells) is measured from it too |
-| Sign (optional) | A Part named `Sign` with a SurfaceGui and a TextLabel inside | The code writes "Andres's Cinema" or "Free plot" on it |
+| Sign (optional) | A Part named `Sign` with a SurfaceGui and a TextLabel inside, one per face if you like. Keep it off the land the plot may grow into: the greybox puts it on a pylon on the sidewalk at the lot's front corner | The code writes "Andres's Cinema" or "Free plot" on every label in it |
 | Markers | A Folder named `Markers` directly inside the plot | Holds the invisible marker parts below |
 | `OwnerSpawn` | Marker | Where the owner appears. Its front face points where they look |
 | `GuestEntrance` | Marker, on the floor | Guests appear here. Its height is the floor height for walking |
