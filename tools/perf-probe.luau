@@ -156,7 +156,7 @@ local function split(data: any): Split?
 end
 
 local function guestsDrawn(): string
-	local plots = workspace:FindFirstChild("Plots")
+	local plots = workspace:FindFirstChild("Plots", true) -- under Map since the island map (#25)
 	local parts: { string } = {}
 	local list: { Instance } = if plots then plots:GetChildren() else {}
 	for _, plot in list do
