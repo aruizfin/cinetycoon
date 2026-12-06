@@ -331,28 +331,48 @@ local function onServiceFx(event: FxEvent)
 	local targetPosition = if target
 		then target.Position + Vector3.new(0, 1, 0)
 		else top + Vector3.new(0, 0, 4)
+	-- Build mode hides the counters while you build in the basement under
+	-- them (docs/16-FLOORS.md): the sale still rings, but nothing flies out
+	-- of a counter you can't see.
+	local seen = counter.LocalTransparencyModifier < 1
 
 	if event.kind == "ticket" then
-		local ticket =
-			effectPart("FxTicket", Vector3.new(1, 0.1, 0.55), Color3.fromRGB(250, 240, 220), CFrame.new(top))
-		fly(ticket, targetPosition, 0.35)
+		if seen then
+			local ticket = effectPart(
+				"FxTicket",
+				Vector3.new(1, 0.1, 0.55),
+				Color3.fromRGB(250, 240, 220),
+				CFrame.new(top)
+			)
+			fly(ticket, targetPosition, 0.35)
+		end
 		playSound(Config.ServiceSounds.ticketSale, counter)
 	else
 		local items: { string } = if #event.items > 0 then event.items else { "Popcorn" }
-		burst(top, 10, lookOf(items[1]).crumbs, 0.35)
-		-- Each item slides over, side by side, one just after the other.
-		for index, id in items do
-			local look = lookOf(id)
-			local side = Vector3.new((index - (#items + 1) / 2) * 0.9, 0, 0)
-			local snack = effectPart(`Fx{id}`, look.size, look.color, CFrame.new(top + side))
-			task.delay((index - 1) * 0.08, fly, snack, targetPosition + side * 0.5, 0.4)
+		if seen then
+			burst(top, 10, lookOf(items[1]).crumbs, 0.35)
+			-- Each item slides over, side by side, one just after the other.
+			for index, id in items do
+				local look = lookOf(id)
+				local side = Vector3.new((index - (#items + 1) / 2) * 0.9, 0, 0)
+				local snack = effectPart(`Fx{id}`, look.size, look.color, CFrame.new(top + side))
+				task.delay((index - 1) * 0.08, fly, snack, targetPosition + side * 0.5, 0.4)
+			end
 		end
 		playSound(Config.ServiceSounds.snackServe, counter)
 	end
 
-	floatText(counter, PayoutText.format(event.amount, event.multiplier), if isLegendary then GOLD else GREEN)
+	if seen then
+		floatText(
+			counter,
+			PayoutText.format(event.amount, event.multiplier),
+			if isLegendary then GOLD else GREEN
+		)
+	end
 	if isLegendary then
-		burst(top, 24, { GOLD, Color3.fromRGB(255, 230, 120) }, 0.5)
+		if seen then
+			burst(top, 24, { GOLD, Color3.fromRGB(255, 230, 120) }, 0.5)
+		end
 		playSound(Config.ServiceSounds.legendary, counter, { volume = LEGENDARY_VOLUME })
 	end
 	if event.actorUserId == player.UserId then

@@ -2840,6 +2840,7 @@ end
 function Floors.hide()
 	local plotModel, basePart = plot, base
 	local wanted: { [Instance]: boolean } = {}
+	local people: { [Instance]: boolean } = {} -- guests, staff and trash: they change while hidden
 	if mode ~= "Off" and plotModel and basePart then
 		local level = Floors.level
 		for _, name in { "Layout", "Floors" } do
@@ -2866,6 +2867,7 @@ function Floors.hide()
 					local height = basePart.CFrame:PointToObjectSpace(person:GetPivot().Position).Y - floorTop
 					if (height - 1) // settings.levelHeight > level then
 						wanted[person] = true
+						people[person] = true
 					end
 				end
 			end
@@ -2880,6 +2882,10 @@ function Floors.hide()
 	for thing in wanted do
 		if not Floors.hidden[thing] then
 			Floors.hidden[thing] = true
+			Floors.fade(thing, true)
+		elseif people[thing] then
+			-- A guest picks up a snack or pulls a face after it was hidden:
+			-- hide that too (fading twice changes nothing else).
 			Floors.fade(thing, true)
 		end
 	end
