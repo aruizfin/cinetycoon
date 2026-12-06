@@ -198,13 +198,13 @@ takes modelled buildings and props from Blender (the row at the end).
 | Change | Tag | Parts | Why |
 | --- | --- | --- | --- |
 | **Light and air:** a sunny afternoon (14:30), haze down from 0.3 to 0.22, clouds, soft bloom so neon glows, a little more colour. Only while the greybox runs | [MVP] | 0 | The cheapest big change. The far side of the island stops looking grey |
-| **Town buildings:** windows on every upper storey, split by two columns, a light cornice, a door, a water tank or fan box on big roofs | [MVP] | about +230 | Boxes start to read as shops, flats and offices |
-| **A billboard for each of our films** on the 7 big buildings nearest the plaza, in the film's own colours and lettering (FilmReels), facing the plaza | [MVP] | +21 | Ties the town to what the cinemas show |
+| **Town buildings:** windows on every upper storey, split by two columns, a light cornice, a door, a water tank or fan box on big roofs (not under a billboard) | [MVP] | about +230 | Boxes start to read as shops, flats and offices |
+| **A billboard for each of our films** on the big building nearest the plaza on one side of every town street (the 7th film on the other side of the first street), in the film's own colours and lettering (FilmReels), facing the plaza | [MVP] | +21 | Ties the town to what the cinemas show; every street shows the plaza a film |
 | **Street life:** 4 lamps and 3 parked cars on each town street | [MVP] | +66 | A city, not a test level |
-| **Plaza:** a Ciak Ciak Pellicano statue (the real guest model, 3x size, on a marble plinth with a plaque), 5 flower beds, a fountain that sprays | [MVP] | about +55 | The Legendary is the game's face, and Andres likes it |
+| **Plaza:** a Ciak Ciak Pellicano statue (the real guest model, 3x size, on a marble plinth with a plaque), 5 flower beds, a fountain with 4 jets of soft white puffs. The template's spawn pad turns invisible (players still appear there) | [MVP] | about +55 | The Legendary is the game's face, and Andres likes it |
 | **Lot signs:** the owner's sign moves onto a marquee pylon on the sidewalk at the lot's front corner, readable from the plaza on both faces | [MVP] | +24 | The PR 25 test found the old sign blocked the view of the cinema |
-| **Beach:** umbrella groups with towels, 3 boats by the pier, rocks at the water's edge, a lifeguard tower | [MVP] | about +55 | The beach had palms only |
-| **Total** | | **about 1,230** (budget 1,500) | Measured in Studio: section 6 |
+| **Beach:** umbrella groups with towels on the flat dry sand (domed canopies), 3 boats by the pier, rocks at the water's edge, a lifeguard tower | [MVP] | about +55 | The beach had palms only |
+| **Total** | | **about 1,230** (budget 1,500) | Measured in Studio (PR 29 test): 1,329 parts; round 2 adds at most 7.6k triangles and 12 draw calls in a view, frame time unchanged |
 | Modelled buildings and props from Blender (6 to 8 building kits, 10 props), replacing most parts | [Release] | fewer parts | The only way to look like RT3; art the team makes (docs/03-ART-PIPELINE.md) |
 | Day and night with lit windows and street lamps | [Release] | lights cost | Pretty, but the lights need a performance check on phones |
 | Cars driving, people walking in town | [Post-release] | like guests | Costs about what guests cost (docs/15) |
