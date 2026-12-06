@@ -184,6 +184,19 @@ return function(t: TestKit.Kit)
 			expect(Showtimes.assignScreens(seats, screens)).toEqual({ ground = 2, down = 1 })
 		end)
 
+		it("gives a seat that sees no screen one on its own floor before a nearer one off it", function()
+			local screens: { Showtimes.ScreenSpot } = {
+				{ id = 1, x = 0, z = -40, dx = 0, dz = 1, room = 24 }, -- the ground's, far behind the seat
+				{ id = 2, x = 0, z = -5, dx = 0, dz = 1, room = 24, level = -1 }, -- the basement's, right under it
+				{ id = 3, x = 0, z = -5, dx = 0, dz = 1, room = 24, level = 1 }, -- Floor 2's, right over it
+			}
+			local seats: { Showtimes.SeatSpot } = { { id = "s", x = 0, z = 0, dx = 0, dz = 1 } }
+			expect(Showtimes.assignScreens(seats, screens).s).toBe(1)
+			-- With the ground's full, the nearest off its floor.
+			screens[1].room = 0
+			expect(Showtimes.assignScreens(seats, screens).s).toBe(2)
+		end)
+
 		it("still gives a seat that sees no screen the nearest one with room", function()
 			local screens: { Showtimes.ScreenSpot } = {
 				{ id = 1, x = 0, z = 30, dx = 0, dz = -1, room = 24, level = 1 },

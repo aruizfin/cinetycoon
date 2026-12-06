@@ -84,7 +84,8 @@ build stand out on the island.
 - **Which screen a seat watches (Showtimes.assignScreens, tested).** A
   seat takes the nearest screen in front of it on its own floor, else the
   nearest in front of it on a floor below (a balcony looks down over its
-  edge), else, as on one floor, the nearest screen with room. A floor hides
+  edge), else the nearest screen with room on its own floor (as on one
+  floor), else the nearest with room on any floor. A floor hides
   the screens above it, so a screen on Floor 2 never takes the seats under
   it, and the ground covers the whole basement, so only a basement seat
   sees a basement screen. A projector lights a screen on its own floor

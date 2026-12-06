@@ -167,16 +167,19 @@ end
 -- its own floor, in front of it on a floor below (a balcony looks down over
 -- its edge), or not at all (behind it, or on a floor above: the floor in
 -- between hides it). The basement has the ground over all of it, so only a
--- seat down there sees a screen down there.
+-- seat down there sees a screen down there. Of the screens it can't see, one
+-- on its own floor comes first, as in a cinema of one floor.
 local VIEW_SAME_FLOOR = 0
 local VIEW_FLOOR_BELOW = 1
-local VIEW_NONE = 2
+local VIEW_NONE_SAME_FLOOR = 2
+local VIEW_NONE = 3
 
 -- Gives each seat its screen (rule 3): the nearest screen in front of it
 -- (ahead of the seat, with the seat on its picture side) on its own floor
 -- that still has room, else the nearest in front of it on a floor below
 -- (not the basement: the ground covers it), else the nearest screen with
--- room. The nearest pairs are matched first,
+-- room on its own floor, else the nearest with room on any floor (so the
+-- seat still has a show). The nearest pairs are matched first,
 -- so a screen's room goes to the seats closest to it; ties go to the seat
 -- listed first. A seat past every screen's room gets none.
 function Showtimes.assignScreens(seats: { SeatSpot }, screens: { ScreenSpot }): { [string]: number }
@@ -194,6 +197,8 @@ function Showtimes.assignScreens(seats: { SeatSpot }, screens: { ScreenSpot }): 
 				view = VIEW_SAME_FLOOR
 			elseif ahead and facing and screenLevel < seatLevel and screenLevel >= 0 then
 				view = VIEW_FLOOR_BELOW
+			elseif screenLevel == seatLevel then
+				view = VIEW_NONE_SAME_FLOOR
 			end
 			table.insert(candidates, {
 				seat = seatIndex,
