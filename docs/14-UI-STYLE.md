@@ -36,10 +36,10 @@ marquee bulbs, candy buttons, white letters with a plum outline.
 | `Colors.heading` | `#FFD23F` | Section headers, "LV 2", MAX |
 | `Colors.bulb` / `bulbRing` | `#FFF6C2`, ring `#FFB01F` | Marquee bulbs |
 | `Buttons.go` | `#9BF77A` to `#2FBF4A`, lip `#1B7F30` | BUY, PLACE, HIRE, prices |
-| `Buttons.gold` | `#FFEB7A` to `#FFB01F`, lip `#B86F00` | DONE, the picked tab, the open rail button |
+| `Buttons.gold` | `#FFEB7A` to `#FFB01F`, lip `#B86F00` | DONE, the picked tab, the open rail button, a toggle that is on (LINE ON) |
 | `Buttons.stop` | `#FF8A8A` to `#E5334B`, lip `#93152F` | X, SELL, CANCEL, a price you can't afford |
 | `Buttons.plain` | `#A88BFF` to `#6A47E6`, lip `#3D2594` | Everything else |
-| `Buttons.disabled` | `#B2ABC2` to `#77708A`, lip `#4C4659` | Can't use it now (still says why when tapped) |
+| `Buttons.disabled` | `#B2ABC2` to `#77708A`, lip `#4C4659` | Can't use it now (still says why when tapped), UNDO with nothing to take back |
 | `Buttons.dark` | `#4E2A96` to `#2E1660`, gold text | MAX, land price tags |
 | `LIP` | 14% of a button's height | The darker 3D edge under a candy button |
 | `OUTLINE` / `BOARD_OUTLINE` | 2.5 px / 4 px | Outlines round buttons and cards / panels and plates |
@@ -74,10 +74,13 @@ can't afford it, MAX on a dark button), toasts (gradient by kind with an icon:
 check, close, pin, sparkle, star), sticky warnings (gold outline: tap me), the
 Legendary banner (bulbs, gold ring, stars), the new-player guide (cream card,
 purple STEP tab, gold arrow over the world and next to the rail), counter
-bubbles (ticket and popcorn icons), build mode's top bar (turn icons, gold
-DONE with a check), the catalog drawer (bulbs on its edge, icon tabs that
+bubbles (ticket and popcorn icons), the snack order bubbles (a pill with the
+food icons), build mode's top bar (UNDO with its icon, grey when there is
+nothing to take back, turn icons, gold DONE with a check), the catalog drawer (bulbs on its edge, icon tabs that
 show only their icon on a phone, light cards with a green price pill and a
-dark ribbon), the action bar, the paint chips and the land price tags.
+dark ribbon), the action bar (LINE ON and AREA ON in gold), the drag total
+over a line or area ("Wall x6: $90", with the plum outline), the paint chips
+and the land price tags.
 
 Not in this pass: text the server puts in the world (FOR SALE signs, plot
 signs, staff and guest labels, counter signs) and the "+$" pop-ups, which
