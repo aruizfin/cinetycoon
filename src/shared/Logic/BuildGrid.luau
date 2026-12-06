@@ -270,6 +270,31 @@ local function isOnLevelLand(params: Params, context: Context, rect: Rect, level
 	return true
 end
 
+-- Does a floor cover any cell of what `placement` stands on? Over the
+-- basement the ground always does (a basement tile is dug under land you
+-- own); over any other level, a floor tile bought on the level above. A wall
+-- under one is drawn up to it (docs/16-FLOORS.md, slice F3).
+function BuildGrid.isUnderFloor(params: Params, upper: Upper?, item: ItemShape, placement: Placement): boolean
+	local level = BuildGrid.levelOf(placement)
+	if level < 0 then
+		return true
+	end
+	if upper == nil or level >= upper.top then
+		return false
+	end
+	local rect = BuildGrid.footprint(item, placement)
+	local col0, row0 = BuildGrid.tileOf(params, rect.x0, rect.z0)
+	local col1, row1 = BuildGrid.tileOf(params, rect.x1 - 1, rect.z1 - 1)
+	for row = row0, row1 do
+		for col = col0, col1 do
+			if upper.land[BuildGrid.upperKey(col, row, level + 1)] then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Is any cell of `rect` on `level` taken in `map` by something other than
 -- `ignore`?
 local function hits(params: Params, map: { [any]: any }, rect: Rect, ignore: number?, level: number?): boolean

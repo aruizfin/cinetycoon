@@ -29,7 +29,7 @@ build stand out on the island.
 | **Stairs** | [MVP] | A Stairs item (3 x 8 cells: 6 studs wide, 16 long, $250, up to 8) in the Walls tab. It stands on one floor and arrives on the floor above, which must be bought over its top end (basement stairs arrive on the ground). The floor above opens over the stairs, and the cells at each end stay clear | How guests, staff and you go up and down |
 | **Guests and staff use the stairs** | [MVP] | Seats, screens, projectors and decor can go on any floor. Guests walk up (or down) to their seats and back to the exit; the cleaner follows the litter. A seat no stairs reach gets the "guests can't reach" warning and no guest, like a walled-in seat today | A floor nobody visits is a dead end |
 | **Counters stay on the ground** | [MVP] | The ticket booth and the snack bar stay on the ground floor | Guests arrive from the street, and the lines stay simple. A snack bar on another floor is [Release] |
-| **Walls reach the ceiling** | [MVP], slice F3 | A wall under a bought floor grows from 10 to 14 studs so it meets it | Otherwise every room has a gap under its ceiling |
+| **Walls reach the ceiling** | [MVP], slice F3 | A wall under a bought floor grows from 10 to 14 studs so it meets it (15.8 in the basement, up to the ground), and so does its preview. A doorway's opening and a window stay as they are; the wall over them grows | Otherwise every room has a gap under its ceiling |
 | Roofs, balcony railings, supports | [Release] | A roof piece, railings that snap to floor edges, a rule that floors need a wall or pillar below | Polish once floors are played |
 | Lifts, escalators, more than 4 floors, a second basement | [Post-release] | | |
 
@@ -120,7 +120,31 @@ build stand out on the island.
   this client only (as a lifted item does today); on the basement the
   ground over the dug tiles fades too. The camera's focus moves 16 studs a
   floor. ▲ ▼ sit in the left rail's slot (the rail hides in build mode),
-  with the floor's name between them.
+  with the floor's name between them. Build mode opens saying "Pick
+  something to build or click what you built. ▲ ▼ change floors." (tap
+  on a phone), so nobody misses them.
+- **Looks (slice F3, written).**
+  - **Walls reach the ceiling.** The 8 full-height wall pieces carry
+    `toCeiling` in the catalog (Wall, Short Wall, Pillar, the three
+    doorways, Window Wall, Glass Wall; not the Half Wall or the rope).
+    Where a floor is over any of their cells (`BuildGrid.isUnderFloor`:
+    a floor tile bought on the level above; the ground over the basement),
+    they are drawn `BuildCatalog.roomHeight(level)` tall: 14 studs up to a
+    slab, 15.8 in the basement up to the land tile (`groundThickness`, 0.2,
+    the one number Land and Greybox use too). `BuildItems.create` takes the
+    height; the model keeps it in its `Ceiling` attribute, and `Build`
+    draws a wall again when it changes (a floor bought over it, or the wall
+    moved). Build mode's previews pass the same height. Art in
+    `ReplicatedStorage > BuildItems` keeps its own height.
+  - **Stair rails:** a brass rail 3 studs over the ramp's line on each
+    side, on three posts. The rail stops players stepping off the side;
+    the posts don't collide.
+  - **The showcase's balcony:** `/showcase` buys Floor 2 over land tiles
+    1,3 and 2,3, the back half of the Red Room. Two of its four rows move
+    up there (12 seats, still 96 in all), stairs climb to it inside the
+    room's door, and two lamps light it. Its front row looks over the edge
+    at the whole screen; the row behind sees all but its bottom edge. The room's front
+    wall and door and the side wall under it reach its floor. 162 things.
 
 ## Slices
 
@@ -128,7 +152,7 @@ build stand out on the island.
 | --- | --- | --- | --- |
 | F1 | [MVP] | Levels in the rules and the save (v6), buying floor tiles, Stairs, the server's checks, drawing floors and slabs, ▲ ▼ and the fade in build mode | 1 PR, the biggest |
 | F2 | [MVP] | Guests and staff take the stairs: GuestPath over levels, `Build.route`, reachability | Its logic is written and tested; ships with F1 |
-| F3 | [MVP] | Walls reach the ceiling, stair rails, the showcase cinema gets a Floor 2 (a VIP balcony), the guide mentions floors | 1 PR |
+| F3 | [MVP] | Walls reach the ceiling, stair rails, the showcase cinema gets a Floor 2 (a VIP balcony), build mode's opening hint names ▲ ▼ | Written, with F1, F2 and F4 |
 | F4 | [MVP] | The basement: a pit under each plot, earth that goes when you dig a tile, the ground opened over basement stairs, the ground hidden in build mode on the basement; `bottomLevel` -1 | Written, with F1 and F2 |
 | Later | [Release] | Roofs, railings, supports, a snack bar on another floor | |
 

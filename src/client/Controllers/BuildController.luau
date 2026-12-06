@@ -506,6 +506,15 @@ local function getView(): View?
 	return fresh
 end
 
+-- How tall a wall is drawn where it would stand: up to the floor over it,
+-- as the server draws it (BuildItems.create, docs/16-FLOORS.md slice F3).
+local function ceilingOf(current: View, def: BuildCatalog.ItemDef, placement: Placement): number?
+	if def.toCeiling and BuildGrid.isUnderFloor(params, current.grid.upper, def, placement) then
+		return BuildCatalog.roomHeight(BuildGrid.levelOf(placement))
+	end
+	return nil
+end
+
 local function cash(): number
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local value = leaderstats and leaderstats:FindFirstChild("Cash")
@@ -875,6 +884,7 @@ local function drawGhost()
 			finish = g.paint.finish,
 			cframe = floor,
 			tint = if waiting then "wait" elseif not ok then "bad" elseif swapping then "swap" else "ok",
+			ceiling = ceilingOf(current, def, placement),
 		},
 	})
 	g.front.Size = Vector3.new(width, 0.3, 0.6)
@@ -1720,7 +1730,8 @@ end
 function Drags.boxes(d: Drag): { DragPreview.Box }
 	local boxes: { DragPreview.Box } = {}
 	local basePart = base
-	if basePart == nil then
+	local current = getView()
+	if basePart == nil or current == nil then
 		return boxes
 	end
 	local paint = Copy.paintFor(d.itemId)
@@ -1736,6 +1747,7 @@ function Drags.boxes(d: Drag): { DragPreview.Box }
 					* CFrame.new(cx, basePart.Size.Y / 2 + Floors.lift(entry.level), cz)
 					* CFrame.Angles(0, entry.rotation * math.pi / 2, 0),
 				tint = if d.fit.reasons[index] then "bad" else "ok",
+				ceiling = ceilingOf(current, def, entry),
 			}
 			table.insert(boxes, box)
 		end
@@ -3082,7 +3094,10 @@ local function open()
 	buildItemButtons()
 	setMode("Browse")
 	enterCamera(plotModel, basePart)
-	status(`Pick something to build, or {if touchOnly() then "tap" else "click"} something you built.`)
+	-- The floor switch's arrows are named too: floors are easy to miss.
+	status(
+		`Pick something to build or {if touchOnly() then "tap" else "click"} what you built. ▲ ▼ change floors.`
+	)
 end
 
 local function toggle()

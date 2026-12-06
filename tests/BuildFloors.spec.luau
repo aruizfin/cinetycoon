@@ -866,4 +866,62 @@ return function(t: TestKit.Kit)
 			expect(BuildGrid.swapTargetAt(params, catalog, TOOLS, ground, { wall }, "doorway", 5, 4)).toBeNil()
 		end)
 	end)
+
+	describe("walls reach the ceiling (slice F3)", function()
+		it("marks the full-height walls, not the half wall, the rope or the stairs", function()
+			local tall: { string } = {}
+			for _, def in BuildCatalog.items do
+				if def.toCeiling then
+					table.insert(tall, def.id)
+					expect(def.category).toBe("Walls")
+					expect(def.height).toBe(10)
+				end
+			end
+			expect(tall).toEqual({
+				"wall",
+				"wall_short",
+				"pillar",
+				"doorway",
+				"doorway_wide",
+				"curtain_doorway",
+				"window_wall",
+				"glass_wall",
+			})
+		end)
+
+		it("is as tall as the room: up to a slab, or up to the ground over the basement", function()
+			expect(BuildCatalog.roomHeight(0)).toBe(14)
+			expect(BuildCatalog.roomHeight(2)).toBe(14)
+			expect(math.abs(BuildCatalog.roomHeight(-1) - 15.8) < 1e-9).toBe(true)
+		end)
+
+		it("sees a floor over any land tile the wall stands on", function()
+			local upper = upperOf({ { 2, 1, 1 } }, 3, -1)
+			-- Cells 14 to 17 are on tiles 1,1 and 2,1; Floor 2 is over 2,1 only.
+			expect(BuildGrid.isUnderFloor(params, upper, catalog.wall, placed("wall", 14, 4))).toBe(true)
+			expect(BuildGrid.isUnderFloor(params, upper, catalog.wall, placed("wall", 4, 4))).toBe(false)
+			-- Turned along z on tile 2,1 under Floor 2.
+			expect(BuildGrid.isUnderFloor(params, upper, catalog.wall, placed("wall", 20, 4, 1))).toBe(true)
+			-- On Floor 2 nothing is over it yet.
+			expect(BuildGrid.isUnderFloor(params, upper, catalog.wall, placed("wall", 20, 4, 0, 1))).toBe(
+				false
+			)
+			-- The ground is always over the basement.
+			expect(BuildGrid.isUnderFloor(params, upper, catalog.wall, placed("wall", 4, 4, 0, -1))).toBe(
+				true
+			)
+			-- No floors at all.
+			expect(BuildGrid.isUnderFloor(params, nil, catalog.wall, placed("wall", 14, 4))).toBe(false)
+		end)
+
+		it("has nothing over the top floor", function()
+			local upper = upperOf({ { 1, 1, 1 }, { 1, 1, 2 } }, 2)
+			expect(BuildGrid.isUnderFloor(params, upper, catalog.pillar, placed("pillar", 4, 4, 0, 1))).toBe(
+				true
+			)
+			expect(BuildGrid.isUnderFloor(params, upper, catalog.pillar, placed("pillar", 4, 4, 0, 2))).toBe(
+				false
+			)
+		end)
+	end)
 end

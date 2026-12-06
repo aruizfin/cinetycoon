@@ -38,7 +38,7 @@ local Remotes = require(Systems:WaitForChild("Remotes"))
 
 local FOLDER_NAME = "Land" -- reserved: the code owns this folder inside each plot
 local FOR_SALE_TAG = "LandForSale" -- the client shows these prompts only on your own plot
-local TILE_HEIGHT = 0.2
+local TILE_HEIGHT = BuildCatalog.settings.groundThickness
 local BUY_HOLD_SECONDS = 0.5 -- a short hold, so nobody buys land by accident
 local BUY_MAX_DISTANCE = 16
 
@@ -50,8 +50,9 @@ local COLORS = {
 
 local Land = {}
 
--- Studs: the land tiles' thickness. They lie on the island's grass, and
--- the basement's pit (Build, docs/16-FLOORS.md slice F4) reaches up under them.
+-- Studs: the land tiles' thickness (BuildCatalog's groundThickness). They
+-- lie on the island's grass, and the basement's pit (Build,
+-- docs/16-FLOORS.md slice F4) reaches up under them: they are its ceiling.
 Land.TILE_HEIGHT = TILE_HEIGHT
 
 local params: LandGrid.Params = Config.Land

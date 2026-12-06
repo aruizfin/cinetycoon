@@ -291,12 +291,22 @@ local function setAttributes(model: Model, placement: Placement)
 	model:SetAttribute("Finish", placement.finish)
 end
 
+-- How tall a wall that reaches the ceiling is drawn where it stands: the
+-- room's height where a floor is over it, nil in the open (slice F3).
+local function ceilingFor(state: PlotState, def: BuildCatalog.ItemDef, placement: Placement): number?
+	if def.toCeiling and BuildGrid.isUnderFloor(params, state.upper, def, placement) then
+		return BuildCatalog.roomHeight(BuildGrid.levelOf(placement))
+	end
+	return nil
+end
+
 local function addModel(state: PlotState, placement: Placement)
 	local def = BuildCatalog.byId[placement.itemId]
 	if def == nil then
 		return
 	end
-	local model = BuildItems.create(def, placement.color, placement.finish)
+	local model =
+		BuildItems.create(def, placement.color, placement.finish, false, ceilingFor(state, def, placement))
 	model.Name = `{def.id}_{placement.placedId}`
 	setAttributes(model, placement)
 	model:PivotTo(itemCFrame(state, def, placement))
@@ -320,6 +330,24 @@ local function removeModel(state: PlotState, placedId: number)
 	if model then
 		model:Destroy()
 		state.models[placedId] = nil
+	end
+end
+
+-- Draws again each wall whose ceiling changed: a floor bought over it, or
+-- the wall moved under one or out from under one (slice F3).
+local function fitWalls(state: PlotState, layout: { Placement })
+	for _, placement in layout do
+		local def = BuildCatalog.byId[placement.itemId]
+		local model = state.models[placement.placedId]
+		if
+			def
+			and def.toCeiling
+			and model
+			and model:GetAttribute(BuildItems.CEILING) ~= ceilingFor(state, def, placement)
+		then
+			removeModel(state, placement.placedId)
+			addModel(state, placement)
+		end
 	end
 end
 
@@ -553,6 +581,7 @@ local function recompute(state: PlotState, layout: { Placement })
 	state.screens = screens
 	state.floors = GuestPath.floorsOf(grids, BuildGrid.stairsOf(catalog, layout))
 	state.stairs = stairs
+	fitWalls(state, layout)
 	drawSlabs(state, context.occupancy)
 	drawEarth(state)
 end

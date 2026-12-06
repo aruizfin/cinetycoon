@@ -31,7 +31,7 @@ local Greybox = {}
 
 -- Studs: the plot's base, as thick as a land tile (Land), lying on the
 -- island's grass (IslandGreybox's LAND, 0); its top is the ground floor.
-local PLOT_FLOOR_THICKNESS = 0.2
+local PLOT_FLOOR_THICKNESS = BuildCatalog.settings.groundThickness
 
 local function part(
 	parent: Instance,

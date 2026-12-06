@@ -41,6 +41,7 @@ export type ItemDef = {
 	audience: number?, -- seats this item shows a film to (a screen: 24). Seats past the total cannot be placed
 	paintable: boolean?, -- takes paint (D-030): its parts marked `Paint` get the colour and finish (PaintLook). Always set; optional like BuildGrid.ItemShape's
 	stairs: boolean?, -- stairs: climbs from its back end to its front end, onto the floor above (docs/16-FLOORS.md)
+	toCeiling: boolean?, -- a wall: drawn up to the floor over it, where it stands under one (BuildCatalog.roomHeight)
 	icon: string, -- picture for the catalog card ("rbxassetid://..."), "" until the art exists
 }
 
@@ -87,6 +88,7 @@ export type Settings = {
 	bottomLevel: number, -- the lowest: 0 = no basement, -1 = the basement
 	levelHeight: number, -- studs from one floor's top to the next one's: 14 of room, 2 of floor
 	slabThickness: number, -- studs: a floor's slab, the bottom of its level's height
+	groundThickness: number, -- studs: a land tile (Land), the ground floor; it is the basement's ceiling
 	floorPrices: { [number]: number }, -- what a floor tile costs, by level: 1, 2, 3 up, -1 the basement (each over a land tile)
 }
 
@@ -108,6 +110,7 @@ local settings: Settings = {
 	bottomLevel = -1,
 	levelHeight = 16,
 	slabThickness = 2,
+	groundThickness = 0.2,
 	floorPrices = { [-1] = 1500, [1] = 1000, [2] = 2000, [3] = 4000 },
 }
 
@@ -135,6 +138,7 @@ local function item(
 		audience: number?,
 		paintable: boolean?, -- default true
 		stairs: boolean?,
+		toCeiling: boolean?,
 	}
 ): ItemDef
 	local required = def.required == true
@@ -159,6 +163,7 @@ local function item(
 		audience = def.audience,
 		paintable = def.paintable ~= false,
 		stairs = def.stairs,
+		toCeiling = def.toCeiling,
 		icon = "",
 	}
 end
@@ -322,8 +327,18 @@ local items: { ItemDef } = {
 		maxCount = 4, -- one per screen
 	}),
 	-- WALLS: 10 studs tall unless it says otherwise. Guests walk round them,
-	-- and through a doorway's opening (`walkway`).
-	item({ id = "wall", name = "Wall", category = "Walls", price = 15, width = 4, depth = 1, height = 10 }),
+	-- and through a doorway's opening (`walkway`). Under a floor, the full
+	-- height ones (`toCeiling`) are drawn up to it (docs/16-FLOORS.md, F3).
+	item({
+		id = "wall",
+		name = "Wall",
+		category = "Walls",
+		price = 15,
+		width = 4,
+		depth = 1,
+		height = 10,
+		toCeiling = true,
+	}),
 	item({
 		id = "wall_short",
 		name = "Short Wall",
@@ -332,6 +347,7 @@ local items: { ItemDef } = {
 		width = 2,
 		depth = 1,
 		height = 10,
+		toCeiling = true,
 	}),
 	item({
 		id = "wall_half",
@@ -350,6 +366,7 @@ local items: { ItemDef } = {
 		width = 1,
 		depth = 1,
 		height = 10,
+		toCeiling = true,
 	}),
 	item({
 		id = "doorway",
@@ -360,6 +377,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		walkway = 2, -- the opening between its two posts (BuildItems)
+		toCeiling = true,
 	}),
 	item({
 		id = "doorway_wide",
@@ -370,6 +388,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		walkway = 4,
+		toCeiling = true,
 	}),
 	item({
 		id = "curtain_doorway",
@@ -380,6 +399,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		walkway = 4, -- the curtains hang beside the opening, never in it
+		toCeiling = true,
 	}),
 	item({
 		id = "window_wall",
@@ -389,6 +409,7 @@ local items: { ItemDef } = {
 		width = 4,
 		depth = 1,
 		height = 10,
+		toCeiling = true,
 	}),
 	item({
 		id = "glass_wall",
@@ -398,6 +419,7 @@ local items: { ItemDef } = {
 		width = 4,
 		depth = 1,
 		height = 10,
+		toCeiling = true,
 	}),
 	item({
 		id = "rope_barrier",
@@ -675,6 +697,15 @@ local Reasons = {
 }
 
 table.freeze(settings.clearMarkers)
+-- How tall the room on `level` is under the floor over it: up to the
+-- slab's underside (14 studs), or in the basement up to the ground's
+-- underside. A wall that reaches the ceiling (`toCeiling`) is drawn this
+-- tall where a floor is over it (docs/16-FLOORS.md, slice F3).
+local function roomHeight(level: number): number
+	local ceiling = if level < 0 then settings.groundThickness else settings.slabThickness
+	return settings.levelHeight - ceiling
+end
+
 local BuildCatalog = {
 	settings = table.freeze(settings),
 	categories = table.freeze(categories),
@@ -687,6 +718,7 @@ local BuildCatalog = {
 	starter = starter,
 	tools = tools,
 	Reasons = table.freeze(Reasons),
+	roomHeight = roomHeight,
 }
 
 table.freeze(settings.floorPrices)
