@@ -2,9 +2,9 @@
 
 The game's own icon set, drawn for Cinema Tycoon in the Marquee Night style
 ([docs/14-UI-STYLE.md](../../docs/14-UI-STYLE.md)): thick plum outline, two
-flat colours per part, a white shine top left. 61 icons, all original.
+flat colours per part, a white shine top left. 62 icons, all original.
 
-![All 61 icons](preview.jpg)
+![All 62 icons](preview.jpg)
 
 | Folder | What |
 | --- | --- |
@@ -28,7 +28,7 @@ from `Theme.Emoji` instead, so the game never breaks before the art is in.
    the helpers there (`S` = a part with an outline, `SH` = a flat shade,
    `HL` = a white shine).
 2. Give it a free cell in `atlas/index.json` and in `IconAtlas.CELLS`
-   (page 4, row 4 has 3 free cells).
+   (page 4, row 4 has 2 free cells).
 3. From the repo root (Python 3 with Pillow, Node with Playwright, and the
    free Luckiest Guy font from Google Fonts saved as
    `art/icons/tools/fonts/LuckiestGuy-Regular.ttf`):

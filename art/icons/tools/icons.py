@@ -1020,6 +1020,38 @@ def giant_popcorn():
     return popcorn() + _badge("XL", 106, 106, 19)
 
 
+def _reel(cx, cy, r):
+    """A silver film reel with three holes and a gold hub."""
+    out = [
+        S("circle", cx=cx, cy=cy, r=r, fill="#C7CEE3"),
+        SH(
+            "path",
+            "#9AA3C2",
+            d=f"M {cx + r * 0.7:.1f} {cy - r * 0.7:.1f} A {r} {r} 0 0 1 {cx - r * 0.7:.1f} {cy + r * 0.7:.1f} L {cx} {cy} Z",
+        ),
+    ]
+    for dx, dy in ((0, -0.5), (0.43, 0.25), (-0.43, 0.25)):
+        out.append(S("circle", sil=False, cx=cx + dx * r, cy=cy + dy * r, r=r * 0.2, fill=OUT, line=0))
+    out.append(S("circle", sil=False, cx=cx, cy=cy, r=r * 0.17, fill="#FFD23F", line=3))
+    return out
+
+
+@icon("projector")
+def projector():
+    # The Projector build item (D-033): two reels on a slate body, a gold lens.
+    return _reel(34, 38, 21) + _reel(76, 32, 23) + [
+        S("rect", x=20, y=100, width=52, height=16, rx=5, fill="#2B2F45"),
+        S("rect", x=8, y=56, width=82, height=48, rx=11, fill="#46507A"),
+        SH("rect", "#343C5E", x=64, y=58, width=24, height=44, rx=9),
+        SH("rect", "#343C5E", x=18, y=76, width=30, height=5, rx=2.5),
+        SH("rect", "#343C5E", x=18, y=86, width=30, height=5, rx=2.5),
+        HL("rect", opacity=0.45, x=14, y=61, width=40, height=6, rx=3),
+        S("rect", x=86, y=66, width=18, height=30, rx=6, fill="#2B2F45"),
+        S("circle", cx=106, cy=81, r=14, fill="#FFD23F"),
+        S("circle", sil=False, cx=106, cy=81, r=7, fill="#FFF6C2", line=3),
+    ]
+
+
 if __name__ == "__main__":
     outdir = sys.argv[1] if len(sys.argv) > 1 else "icons"
     names = render_all(outdir)

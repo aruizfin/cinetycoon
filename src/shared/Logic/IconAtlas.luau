@@ -1,5 +1,5 @@
 --!strict
--- IconAtlas: the game's own icon set (D-035, docs/14-UI-STYLE.md). 61 icons
+-- IconAtlas: the game's own icon set (D-035, docs/14-UI-STYLE.md). 62 icons
 -- drawn for this game (art/icons/), packed into 4 pictures ("pages") of
 -- 4 x 4 cells, 256 px each; an icon fills the middle 240 px of its cell. The
 -- UI shows one with an ImageLabel's ImageRectOffset and ImageRectSize
@@ -84,7 +84,8 @@ IconAtlas.CELLS = table.freeze({
 	carpet_big = cell(3, 1, 3),
 	floor_wood = cell(3, 2, 3),
 	floor_wood_big = cell(3, 3, 3),
-	-- Page 4: the last floors, the decor, the snack menu and undo. Row 4 has 3 free cells.
+	-- Page 4: the last floors, the decor, the snack menu, undo and the projector.
+	-- Row 4 has 2 free cells.
 	floor_tiles = cell(4, 0, 0),
 	floor_tiles_big = cell(4, 1, 0),
 	poster = cell(4, 2, 0),
@@ -98,6 +99,7 @@ IconAtlas.CELLS = table.freeze({
 	cutlery = cell(4, 2, 2), -- the snack worker
 	question = cell(4, 3, 2), -- an order the snack bar can't make
 	undo = cell(4, 0, 3), -- build mode's UNDO (D-031)
+	projector = cell(4, 1, 3), -- the Projector build item (D-033, PR #28)
 } :: { [string]: Cell })
 
 -- What shows on a catalog card, by BuildCatalog item id. Most items have an

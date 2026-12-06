@@ -296,6 +296,7 @@ Theme.Emoji = table.freeze({
 	turnLeft = "↺",
 	turnRight = "↻",
 	undo = "↩",
+	projector = "📽",
 	bell = "🛎",
 	seat = "💺",
 	screen = "🎬",
