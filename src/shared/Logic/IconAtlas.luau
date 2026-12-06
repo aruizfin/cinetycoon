@@ -122,6 +122,11 @@ IconAtlas.TABS = table.freeze({
 IconAtlas.UPGRADES = table.freeze({
 	TicketBooth = "ticket",
 	PopcornMachine = "popcorn",
+	-- The snack menu's items (PR #23, D-032) are upgrades too.
+	Soda = "soda",
+	HotDog = "hotdog",
+	Nachos = "nachos",
+	Wings = "wings",
 	Cashier = "register",
 	SnackWorker = "cutlery",
 	Cleaner = "broom",

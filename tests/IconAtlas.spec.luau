@@ -135,7 +135,8 @@ return function(t: TestKit.Kit)
 
 		it("has an icon for every upgrade in Config", function()
 			local ids = upgradeIds()
-			expect(#ids).toBe(5)
+			-- 5 today; the snack menu (PR #23) adds Soda, HotDog, Nachos, Wings.
+			expect(#ids >= 5).toBe(true)
 			for _, id in ids do
 				local name = IconAtlas.UPGRADES[id]
 				if name == nil or IconAtlas.CELLS[name] == nil then
