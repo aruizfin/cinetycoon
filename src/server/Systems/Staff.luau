@@ -40,6 +40,7 @@ local GUEST_GROUP = "Guests" -- staff walk like guests: through players, guests 
 local TICK_SECONDS = 0.25
 local BEHIND_COUNTER = 2.9 -- studs behind a counter part's middle where its worker stands
 local CLEANER_REACH = 2 -- flat studs from the spot behind a seat at which the cleaner cleans it
+local OTHER_FLOOR_STUDS = 200 -- a seat a floor away counts as this much further (wider than a plot)
 local WALK_SLACK = 3 -- seconds past the time a walk should take; a cleaner still on the way then steps there
 local RETRY_SECONDS = 30 -- after a worker failed to load
 
@@ -302,7 +303,9 @@ local function cleanSpot(owner: Player, seatId: string, y: number): Vector3?
 		return nil
 	end
 	local behind = seat.Position - seat.LookVector * Build.SEAT_APPROACH_STUDS
-	return Vector3.new(behind.X, y, behind.Z)
+	-- On the seat's floor (docs/16-FLOORS.md): `y` is the ground's height.
+	local up = Build.levelAt(owner, seat.Position) * Build.LEVEL_HEIGHT
+	return Vector3.new(behind.X, y + up, behind.Z)
 end
 
 local function flatDistance(a: Vector3, b: Vector3): number
@@ -358,9 +361,17 @@ local function pickSeat(entry: PlotStaff): string?
 		-- a row, the next seat is the neighbour (Studio test of the staff
 		-- branch: in build order the cleaner crossed the room between rows).
 		local from = worker.root.Position
+		local fromLevel = Build.levelAt(owner, from)
 		distance = function(seatId: string): number
 			local spot = cleanSpot(owner, seatId, from.Y)
-			return if spot then flatDistance(from, spot) else math.huge
+			local seat = Build.seatCFrame(owner, seatId)
+			if spot == nil or seat == nil then
+				return math.huge
+			end
+			-- A seat on another floor is a walk to the stairs and back: the
+			-- cleaner finishes this floor first (docs/16-FLOORS.md).
+			local floorsAway = math.abs(Build.levelAt(owner, seat.Position) - fromLevel)
+			return flatDistance(from, spot) + floorsAway * OTHER_FLOOR_STUDS
 		end
 	end
 	-- A waiting guest the cap on drawn guests hides is no reason to cross
@@ -392,7 +403,10 @@ local function workCleaner(entry: PlotStaff)
 	local entrance = Plots.marker(entry.plot, "GuestEntrance")
 	local spot = if entrance then cleanSpot(owner, seatId, entrance.Position.Y) else nil
 	if worker ~= nil and spot ~= nil then
-		if flatDistance(worker.root.Position, spot) > CLEANER_REACH then
+		local standing = worker.root.Position
+		-- Right under the seat, a floor down, is not there (docs/16-FLOORS.md).
+		local sameFloor = Build.levelAt(owner, standing) == Build.levelAt(owner, spot)
+		if flatDistance(standing, spot) > CLEANER_REACH or not sameFloor then
 			if os.clock() < entry.cleanDeadline then
 				entry.progress.Cleaner = StaffWork.idle(progress) -- still on the way
 				return

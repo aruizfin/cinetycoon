@@ -40,6 +40,8 @@ export type ItemDef = {
 	seats: { SeatPoint }?, -- where guests sit, facing the item's front
 	audience: number?, -- seats this item shows a film to (a screen: 24). Seats past the total cannot be placed
 	paintable: boolean?, -- takes paint (D-030): its parts marked `Paint` get the colour and finish (PaintLook). Always set; optional like BuildGrid.ItemShape's
+	stairs: boolean?, -- stairs: climbs from its back end to its front end, onto the floor above (docs/16-FLOORS.md)
+	toCeiling: boolean?, -- a wall: drawn up to the floor over it, where it stands under one (BuildCatalog.roomHeight)
 	icon: string, -- picture for the catalog card ("rbxassetid://..."), "" until the art exists
 }
 
@@ -82,6 +84,12 @@ export type Settings = {
 	seatTop: number, -- studs from the floor to the top of a seat cushion
 	keepClear: number, -- cells kept free around each of `clearMarkers` (in every direction)
 	clearMarkers: { string }, -- plot markers nothing may be built on (docs/04-BUILDING-A-PLOT.md)
+	topLevel: number, -- the highest floor anything stands on: 0 = the ground only, 3 = Floor 4 (docs/16-FLOORS.md)
+	bottomLevel: number, -- the lowest: 0 = no basement, -1 = the basement
+	levelHeight: number, -- studs from one floor's top to the next one's: 14 of room, 2 of floor
+	slabThickness: number, -- studs: a floor's slab, the bottom of its level's height
+	groundThickness: number, -- studs: a land tile (Land), the ground floor; it is the basement's ceiling
+	floorPrices: { [number]: number }, -- what a floor tile costs, by level: 1, 2, 3 up, -1 the basement (each over a land tile)
 }
 
 local settings: Settings = {
@@ -95,6 +103,15 @@ local settings: Settings = {
 	keepClear = 1,
 	-- Guests walk in and out here and the owner spawns here: never wall them in.
 	clearMarkers = { "GuestEntrance", "GuestExit", "OwnerSpawn" },
+	-- Floors (docs/16-FLOORS.md, D-037): first guesses, tune after a playtest.
+	-- The basement (level -1) is dug in a pit under each plot (slice F4:
+	-- Build's pit, the island cut over it by IslandGreybox).
+	topLevel = 3,
+	bottomLevel = -1,
+	levelHeight = 16,
+	slabThickness = 2,
+	groundThickness = 0.2,
+	floorPrices = { [-1] = 1500, [1] = 1000, [2] = 2000, [3] = 4000 },
 }
 
 -- Tabs in build mode, in order (docs/05-UI.md).
@@ -120,6 +137,8 @@ local function item(
 		seats: { SeatPoint }?,
 		audience: number?,
 		paintable: boolean?, -- default true
+		stairs: boolean?,
+		toCeiling: boolean?,
 	}
 ): ItemDef
 	local required = def.required == true
@@ -143,6 +162,8 @@ local function item(
 		seats = def.seats,
 		audience = def.audience,
 		paintable = def.paintable ~= false,
+		stairs = def.stairs,
+		toCeiling = def.toCeiling,
 		icon = "",
 	}
 end
@@ -306,8 +327,18 @@ local items: { ItemDef } = {
 		maxCount = 4, -- one per screen
 	}),
 	-- WALLS: 10 studs tall unless it says otherwise. Guests walk round them,
-	-- and through a doorway's opening (`walkway`).
-	item({ id = "wall", name = "Wall", category = "Walls", price = 15, width = 4, depth = 1, height = 10 }),
+	-- and through a doorway's opening (`walkway`). Under a floor, the full
+	-- height ones (`toCeiling`) are drawn up to it (docs/16-FLOORS.md, F3).
+	item({
+		id = "wall",
+		name = "Wall",
+		category = "Walls",
+		price = 15,
+		width = 4,
+		depth = 1,
+		height = 10,
+		toCeiling = true,
+	}),
 	item({
 		id = "wall_short",
 		name = "Short Wall",
@@ -316,6 +347,7 @@ local items: { ItemDef } = {
 		width = 2,
 		depth = 1,
 		height = 10,
+		toCeiling = true,
 	}),
 	item({
 		id = "wall_half",
@@ -334,6 +366,7 @@ local items: { ItemDef } = {
 		width = 1,
 		depth = 1,
 		height = 10,
+		toCeiling = true,
 	}),
 	item({
 		id = "doorway",
@@ -344,6 +377,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		walkway = 2, -- the opening between its two posts (BuildItems)
+		toCeiling = true,
 	}),
 	item({
 		id = "doorway_wide",
@@ -354,6 +388,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		walkway = 4,
+		toCeiling = true,
 	}),
 	item({
 		id = "curtain_doorway",
@@ -364,6 +399,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		walkway = 4, -- the curtains hang beside the opening, never in it
+		toCeiling = true,
 	}),
 	item({
 		id = "window_wall",
@@ -373,6 +409,7 @@ local items: { ItemDef } = {
 		width = 4,
 		depth = 1,
 		height = 10,
+		toCeiling = true,
 	}),
 	item({
 		id = "glass_wall",
@@ -382,6 +419,7 @@ local items: { ItemDef } = {
 		width = 4,
 		depth = 1,
 		height = 10,
+		toCeiling = true,
 	}),
 	item({
 		id = "rope_barrier",
@@ -391,6 +429,20 @@ local items: { ItemDef } = {
 		width = 4,
 		depth = 1,
 		height = 3,
+	}),
+	-- Up to the next floor (docs/16-FLOORS.md): 6 studs wide, 16 long, up
+	-- the 16 studs of one floor, from its back end to its front end. A
+	-- landing at each end is kept clear, and the floor above is open over it.
+	item({
+		id = "stairs",
+		name = "Stairs",
+		category = "Walls",
+		price = 250, -- a first guess
+		width = 3,
+		depth = 8,
+		height = 16,
+		maxCount = 8,
+		stairs = true,
 	}),
 	-- FLOORS: tiles other items stand on. Each comes in a big size too: a
 	-- cinema holds at most settings.maxItems things, and small tiles alone
@@ -638,9 +690,22 @@ local Reasons = {
 	Invalid = "Invalid",
 	NothingToUndo = "NothingToUndo", -- D-031: no build action left to take back
 	CantUndo = "CantUndo", -- D-031: the newest one can't be taken back any more (it is dropped)
+	NeedsFloor = "NeedsFloor", -- floors: no floor bought here on this level yet
+	GroundOnly = "GroundOnly", -- floors: the counters stay on the ground floor
+	BlocksStairs = "BlocksStairs", -- floors: over a stairwell, or on a stair's landing
+	NoFloorAbove = "NoFloorAbove", -- floors: stairs need the floor above bought where they arrive
 }
 
 table.freeze(settings.clearMarkers)
+-- How tall the room on `level` is under the floor over it: up to the
+-- slab's underside (14 studs), or in the basement up to the ground's
+-- underside. A wall that reaches the ceiling (`toCeiling`) is drawn this
+-- tall where a floor is over it (docs/16-FLOORS.md, slice F3).
+local function roomHeight(level: number): number
+	local ceiling = if level < 0 then settings.groundThickness else settings.slabThickness
+	return settings.levelHeight - ceiling
+end
+
 local BuildCatalog = {
 	settings = table.freeze(settings),
 	categories = table.freeze(categories),
@@ -653,8 +718,10 @@ local BuildCatalog = {
 	starter = starter,
 	tools = tools,
 	Reasons = table.freeze(Reasons),
+	roomHeight = roomHeight,
 }
 
+table.freeze(settings.floorPrices)
 for _, def in items do
 	if def.lane then
 		table.freeze(def.lane)

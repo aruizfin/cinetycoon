@@ -9,7 +9,13 @@
 -- Rules live in shared/Logic/LandGrid (unit tested); this module draws the
 -- tiles and handles the buy prompts. SERVER-AUTHORITATIVE: the prompt fires
 -- on the server and we re-check owner, cooldown, distance, adjacency and cash.
--- Build mode (next) will only let players place things on land they own.
+-- Build mode only lets players place things on land they own.
+--
+-- Floors (docs/16-FLOORS.md, D-037): over a land tile you own you can buy a
+-- floor tile on Floor 2, over that one on Floor 3, then Floor 4, and under
+-- it a basement tile, from build mode (RequestBuyFloor). Each level has one
+-- price. Purchases save (profile.floors, save format v6); Build draws them
+-- as floors.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,8 +24,10 @@ local CollectionService = game:GetService("CollectionService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
+local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 
 local Systems = script.Parent
@@ -30,7 +38,7 @@ local Remotes = require(Systems:WaitForChild("Remotes"))
 
 local FOLDER_NAME = "Land" -- reserved: the code owns this folder inside each plot
 local FOR_SALE_TAG = "LandForSale" -- the client shows these prompts only on your own plot
-local TILE_HEIGHT = 0.2
+local TILE_HEIGHT = BuildCatalog.settings.groundThickness
 local BUY_HOLD_SECONDS = 0.5 -- a short hold, so nobody buys land by accident
 local BUY_MAX_DISTANCE = 16
 
@@ -42,7 +50,15 @@ local COLORS = {
 
 local Land = {}
 
+-- Studs: the land tiles' thickness (BuildCatalog's groundThickness). They
+-- lie on the island's grass, and the basement's pit (Build,
+-- docs/16-FLOORS.md slice F4) reaches up under them: they are its ceiling.
+Land.TILE_HEIGHT = TILE_HEIGHT
+
 local params: LandGrid.Params = Config.Land
+local TOP_LEVEL = BuildCatalog.settings.topLevel
+local BOTTOM_LEVEL = BuildCatalog.settings.bottomLevel
+local FLOOR_PRICES = BuildCatalog.settings.floorPrices
 local limiter = RateLimiter.new(0.5)
 local changedCallbacks: { (Player) -> () } = {}
 
@@ -166,15 +182,32 @@ local function makeSign(tile: BasePart, col: number, row: number, cost: number):
 	return board
 end
 
+-- The floor tiles bought, cleaned (saves come from outside the code): only
+-- tiles with land or a floor under them count.
+local function floorsOf(profile: ProfileSchema.Profile): { string }
+	local stored: any = profile.floors
+	return LandGrid.sanitizeFloors(
+		params,
+		if type(stored) == "table" then stored else {},
+		LandGrid.owned(params, profile.land),
+		TOP_LEVEL,
+		BOTTOM_LEVEL
+	)
+end
+
 -- Colours every tile and puts signs on the ones you can buy.
 -- `purchased` = nil draws a free plot: start tiles as floor, no signs.
-local function paint(plot: Model, purchased: { string }?)
+-- `floors`: the floor tiles bought over and under them (build mode reads
+-- each tile's "TopFloor", the highest level bought over it, and
+-- "BottomFloor", the deepest under it; 0 for none).
+local function paint(plot: Model, purchased: { string }?, floors: { string }?)
 	local folder = ensureTiles(plot)
 	if folder == nil then
 		return
 	end
 	local owned = LandGrid.owned(params, purchased or {})
 	local cost = LandGrid.nextCost(params, if purchased then #purchased else 0)
+	local bought = LandGrid.floorSet(floors or {})
 	for row = 1, params.rows do
 		for col = 1, params.cols do
 			local tile = folder:FindFirstChild(tileName(col, row))
@@ -187,6 +220,9 @@ local function paint(plot: Model, purchased: { string }?)
 			end
 			-- Build mode reads this to show where you can build (cosmetic; the server re-checks).
 			tile:SetAttribute("Owned", owned[LandGrid.key(col, row)] == true)
+			local top, bottom = LandGrid.floorReach(bought, col, row, TOP_LEVEL, BOTTOM_LEVEL)
+			tile:SetAttribute("TopFloor", top)
+			tile:SetAttribute("BottomFloor", bottom)
 			if owned[LandGrid.key(col, row)] then
 				tile.Color = COLORS.owned
 				tile.Material = Enum.Material.SmoothPlastic
@@ -235,6 +271,55 @@ local function tryBuy(player: Player, col: number, row: number)
 	end
 end
 
+-- Buys the floor tile over (col, row) on `level` for the player if every
+-- rule allows it (LandGrid.canBuyFloor): from build mode only.
+local function tryBuyFloor(player: Player, col: number, row: number, level: number)
+	local profile = PlayerData.get(player)
+	if profile == nil or Plots.getPlot(player) == nil then
+		return
+	end
+	local floors = floorsOf(profile)
+	local owned = LandGrid.owned(params, profile.land)
+	if
+		not (
+			LandGrid.canBuyFloor(
+				params,
+				owned,
+				LandGrid.floorSet(floors),
+				col,
+				row,
+				level,
+				TOP_LEVEL,
+				BOTTOM_LEVEL
+			)
+		)
+	then
+		return
+	end
+	local cost = LandGrid.floorCost(FLOOR_PRICES, level)
+	if cost == nil then
+		return
+	end
+	if not Cash.trySpend(player, cost, "floor") then
+		local doing = if level < 0 then "dig down" else "build up"
+		notify(player, `You need ${PayoutText.withCommas(cost)} to {doing} here.`, "error")
+		return
+	end
+	table.insert(floors, LandGrid.floorKey(col, row, level))
+	profile.floors = floors
+	Land.refresh(player)
+	notify(
+		player,
+		if level < 0
+			then "Basement dug! Put stairs down to it so guests can come."
+			else `Floor {level + 1} built! Put stairs up to it so guests can come.`,
+		"success"
+	)
+	for _, callback in changedCallbacks do
+		task.spawn(callback, player)
+	end
+end
+
 onBuy = function(player: Player, board: BasePart)
 	if Plots.ownerOf(board) ~= player then
 		return -- someone else's land
@@ -260,6 +345,25 @@ local function onRequestBuyLand(player: Player, col: unknown, row: unknown)
 	tryBuy(player, col, row)
 end
 
+-- Build mode builds up a floor (docs/16-FLOORS.md). The tile and level come
+-- from the client: three whole numbers, checked again by the rules.
+local function onRequestBuyFloor(player: Player, col: unknown, row: unknown, level: unknown)
+	if
+		type(col) ~= "number"
+		or type(row) ~= "number"
+		or type(level) ~= "number"
+		or col % 1 ~= 0
+		or row % 1 ~= 0
+		or level % 1 ~= 0
+	then
+		return
+	end
+	if not limiter:allow(player, os.clock()) then
+		return
+	end
+	tryBuyFloor(player, col, row, level)
+end
+
 -- PUBLIC API ---------------------------------------------------------------
 
 -- Redraws a player's land from their save (also after /resetdata).
@@ -276,7 +380,8 @@ function Land.refresh(player: Player)
 	-- Saves come from outside the code: clean them before trusting them.
 	local stored: any = profile.land
 	profile.land = LandGrid.sanitize(params, if type(stored) == "table" then stored else {})
-	paint(plot, profile.land)
+	profile.floors = floorsOf(profile) -- after the land: a floor needs land under it
+	paint(plot, profile.land, profile.floors)
 end
 
 -- Every tile the player owns (start tiles included), keyed "col,row".
@@ -285,7 +390,14 @@ function Land.ownedTiles(player: Player): LandGrid.Owned
 	return LandGrid.owned(params, if profile then profile.land else {})
 end
 
--- Runs `callback(player)` after the player buys land.
+-- Every floor tile the player bought above the ground, keyed
+-- "col,row,level" (LandGrid.Floors; docs/16-FLOORS.md).
+function Land.floorTiles(player: Player): LandGrid.Floors
+	local profile = PlayerData.get(player)
+	return LandGrid.floorSet(if profile then floorsOf(profile) else {})
+end
+
+-- Runs `callback(player)` after the player buys land or a floor tile.
 function Land.onChanged(callback: (Player) -> ())
 	table.insert(changedCallbacks, callback)
 end
@@ -315,6 +427,7 @@ function Land.start()
 		Land.refresh(player)
 	end)
 	Remotes.get("RequestBuyLand").OnServerEvent:Connect(onRequestBuyLand)
+	Remotes.get("RequestBuyFloor").OnServerEvent:Connect(onRequestBuyFloor)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)
 	end)

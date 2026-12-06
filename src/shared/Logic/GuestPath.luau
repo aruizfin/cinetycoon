@@ -19,6 +19,11 @@
 --   stillClear  after the player builds: does a walk already under way now
 --               run into something, so the guest plans a new one?
 --
+-- Floors (docs/16-FLOORS.md): each level is a grid of its own, joined by
+-- stairs. `floorsOf` works out once per layout what every walk needs;
+-- `cornersOver` is `corners` over several levels, and `reachableOver` /
+-- `canReachOver` are `reachable` / `canReach` over them.
+--
 -- Pure maths, unit tested (tests/GuestPath.spec.luau). Build turns cells
 -- into world positions; GuestNpcs walks them. No PathfindingService: the
 -- layout is a grid we already know, and this way the routes are tested.
@@ -428,9 +433,9 @@ end
 -- Can a guest get to `cell`, given `reachable` from GuestPath.reachable? A
 -- blocked cell (a seat, a line spot past a wall) counts when an open cell
 -- among the nearest open ones around it can be reached.
-function GuestPath.canReach(grid: Grid, reachable: { [number]: boolean }, cell: Cell): boolean
+local function reachesNear(grid: Grid, cell: Cell, isReached: (index: number) -> boolean): boolean
 	if GuestPath.isOpen(grid, cell.x, cell.z) then
-		return reachable[cell.z * grid.cols + cell.x] == true
+		return isReached(cell.z * grid.cols + cell.x)
 	end
 	for ring = 1, GuestPath.SEARCH_RADIUS do
 		local anyOpen = false
@@ -440,7 +445,7 @@ function GuestPath.canReach(grid: Grid, reachable: { [number]: boolean }, cell: 
 					local x, z = cell.x + dx, cell.z + dz
 					if GuestPath.isOpen(grid, x, z) then
 						anyOpen = true
-						if reachable[z * grid.cols + x] then
+						if isReached(z * grid.cols + x) then
 							return true
 						end
 					end
@@ -452,6 +457,12 @@ function GuestPath.canReach(grid: Grid, reachable: { [number]: boolean }, cell: 
 		end
 	end
 	return false
+end
+
+function GuestPath.canReach(grid: Grid, reachable: { [number]: boolean }, cell: Cell): boolean
+	return reachesNear(grid, cell, function(index: number): boolean
+		return reachable[index] == true
+	end)
 end
 
 -- How far in front of a doorway's opening, and past it, a walk follows the
@@ -665,6 +676,386 @@ function GuestPath.stillClear(grid: Grid, from: Cell, points: { Cell }): boolean
 		previous = point
 	end
 	return true
+end
+
+-- FLOORS (docs/16-FLOORS.md, slice F2) ---------------------------------------
+--
+-- Each floor (level 0 is the ground) is a Grid of its own. A stair joins an
+-- open cell on its level, in front of its low end, to an open cell on the
+-- level above, past its high end: a guest walks straight from one to the
+-- other, up or down its ramp. A walk between levels is the cheapest chain of
+-- plain walks joined by stairs.
+
+-- A cell on one level.
+export type Spot = { level: number, x: number, z: number }
+
+export type Stair = {
+	level: number, -- the level it stands on: it arrives on level + 1
+	low: Cell, -- the open cell in front of its low end, on `level`
+	high: Cell, -- the open cell past its high end, on `level + 1`
+	length: number, -- cells walked on it, from `low` to `high`
+}
+
+-- One stair a walk takes: its index in Floors.stairs, and which way.
+export type StairStep = { stair: number, up: boolean }
+
+-- One end of a stair, as walks use it: end 2i - 1 is stair i's low end, 2i
+-- its high end.
+type StairEnd = {
+	stair: number,
+	low: boolean,
+	level: number,
+	index: number?, -- the open cell it starts from (cell index); nil: nothing open near it
+}
+
+export type Floors = {
+	grids: { [number]: Grid }, -- by level
+	stairs: { Stair },
+	-- Worked out once per layout by floorsOf:
+	parts: { [number]: { [number]: number } }, -- level -> cell index -> part: open cells that join up share one
+	ends: { StairEnd },
+}
+
+-- What reachableOver found: level -> part -> true.
+export type Reach = { [number]: { [number]: boolean } }
+
+-- Can a guest step from cell (cx, cz) by (dx, dz)? The moves `find` makes:
+-- onto an open cell, and diagonally only with both side cells open.
+local function canStep(grid: Grid, cx: number, cz: number, dx: number, dz: number): boolean
+	return GuestPath.isOpen(grid, cx + dx, cz + dz)
+		and (
+			dx == 0
+			or dz == 0
+			or (GuestPath.isOpen(grid, cx + dx, cz) and GuestPath.isOpen(grid, cx, cz + dz))
+		)
+end
+
+-- Numbers the parts of a grid: open cells a guest can walk between share a
+-- number. Cell index -> part.
+local function partsOf(grid: Grid): { [number]: number }
+	local parts: { [number]: number } = {}
+	local cols = grid.cols
+	local count = 0
+	for z = 0, grid.rows - 1 do
+		for x = 0, cols - 1 do
+			local index = z * cols + x
+			if parts[index] == nil and GuestPath.isOpen(grid, x, z) then
+				count += 1
+				parts[index] = count
+				local queue: { number } = { index }
+				local head = 1
+				while head <= #queue do
+					local current = queue[head]
+					head += 1
+					local cx, cz = current % cols, current // cols
+					for _, direction in DIRECTIONS do
+						local dx, dz = direction[1], direction[2]
+						if canStep(grid, cx, cz, dx, dz) then
+							local neighbour = (cz + dz) * cols + (cx + dx)
+							if parts[neighbour] == nil then
+								parts[neighbour] = count
+								table.insert(queue, neighbour)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return parts
+end
+
+-- The open cell a walk on `grid` starts or ends at for `cell` (itself, or the
+-- nearest open one), as a cell index; nil when nothing near it is open.
+local function openIndex(grid: Grid, cell: Cell, toward: Cell): number?
+	local open = GuestPath.nearestOpen(grid, cell, GuestPath.SEARCH_RADIUS, toward)
+	return if open then open.z * grid.cols + open.x else nil
+end
+
+-- What walks over these levels need, worked out once per layout: which
+-- open cells join up on each level, and where each end of each stair
+-- starts (a stair to a level with no grid leads nowhere).
+function GuestPath.floorsOf(grids: { [number]: Grid }, stairs: { Stair }): Floors
+	local parts: { [number]: { [number]: number } } = {}
+	for level, grid in grids do
+		parts[level] = partsOf(grid)
+	end
+	local ends: { StairEnd } = {}
+	for index, stair in stairs do
+		for _, low in { true, false } do
+			local level = if low then stair.level else stair.level + 1
+			local cell = if low then stair.low else stair.high
+			local grid = grids[level]
+			local at = if grid then openIndex(grid, cell, cell) else nil
+			table.insert(ends, { stair = index, low = low, level = level, index = at })
+		end
+	end
+	return { grids = grids, stairs = stairs, parts = parts, ends = ends }
+end
+
+-- About how many cells a walk between two open cells of one part takes:
+-- the straight line (a diagonal step about 1.41). The real walk bends
+-- around what is built; working it out for every stair end took tens of
+-- milliseconds a change (docs/16-FLOORS.md), and this only picks stairs.
+local function estimate(cols: number, a: number, b: number): number
+	return octile(a % cols, a // cols, b % cols, b // cols)
+end
+
+-- The part (GuestPath.floorsOf) a stair end starts in; nil: nothing open there.
+local function partOfEnd(floors: Floors, stairEnd: StairEnd): number?
+	local at = stairEnd.index
+	local parts = floors.parts[stairEnd.level]
+	return if at and parts then parts[at] else nil
+end
+
+-- The stairs a walk from `from` to `to` takes, in order: none when the two
+-- join up on one level (a plain walk), else the cheapest chain (cells
+-- walked, a stair counting its length). Nil when there is no way.
+function GuestPath.stairsBetween(floors: Floors, from: Spot, to: Spot): { StairStep }?
+	local fromGrid, toGrid = floors.grids[from.level], floors.grids[to.level]
+	if fromGrid == nil or toGrid == nil then
+		return nil
+	end
+	local fromCell: Cell = { x = from.x, z = from.z }
+	local toCell: Cell = { x = to.x, z = to.z }
+	local start = openIndex(fromGrid, fromCell, toCell)
+	local goal = openIndex(toGrid, toCell, fromCell)
+	if start == nil or goal == nil then
+		return nil
+	end
+	if from.level == to.level and floors.parts[from.level][start] == floors.parts[to.level][goal] then
+		return {}
+	end
+	-- Shortest ways over the stair ends (a handful): from the start to each
+	-- end on its level, end to end on one level or across a stair, and from
+	-- an end on the goal's level to the goal.
+	local ends, stairs = floors.ends, floors.stairs
+	local fromCols, toCols = fromGrid.cols, toGrid.cols
+	local startPart = floors.parts[from.level][start]
+	local goalPart = floors.parts[to.level][goal]
+	local best: { [number]: number } = {}
+	local previous: { [number]: number } = {} -- end -> the end before it; 0: the start
+	local done: { [number]: boolean } = {}
+	for node, stairEnd in ends do
+		local at = stairEnd.index
+		if at and stairEnd.level == from.level and partOfEnd(floors, stairEnd) == startPart then
+			best[node] = estimate(fromCols, start, at)
+			previous[node] = 0
+		end
+	end
+	local goalCost, last = math.huge, nil :: number?
+	while true do
+		local node, cost = nil :: number?, math.huge
+		for candidate, candidateCost in best do
+			if not done[candidate] and candidateCost < cost then
+				node, cost = candidate, candidateCost
+			end
+		end
+		if node == nil or cost >= goalCost then
+			break
+		end
+		local current: number = node
+		done[current] = true
+		local here = ends[current]
+		local hereAt = here.index
+		local herePart = partOfEnd(floors, here)
+		local grid = floors.grids[here.level]
+		if hereAt == nil or herePart == nil or grid == nil then
+			continue -- nothing open at this end: no walk goes on from it
+		end
+		local at: number = hereAt
+		local cols = grid.cols
+		local function reach(other: number, total: number)
+			if not done[other] and total < (best[other] or math.huge) then
+				best[other] = total
+				previous[other] = current
+			end
+		end
+		if here.level == to.level and herePart == goalPart then
+			local walked = cost + estimate(toCols, at, goal)
+			if walked < goalCost then
+				goalCost, last = walked, current
+			end
+		end
+		local across = if here.low then current + 1 else current - 1
+		if ends[across].index then
+			reach(across, cost + stairs[here.stair].length)
+		end
+		for other, otherEnd in ends do
+			local otherAt = otherEnd.index
+			if
+				other ~= current
+				and otherAt
+				and otherEnd.level == here.level
+				and partOfEnd(floors, otherEnd) == herePart
+			then
+				reach(other, cost + estimate(cols, at, otherAt))
+			end
+		end
+	end
+	if last == nil then
+		return nil
+	end
+	local chain: { number } = {}
+	local node = last
+	while node ~= 0 do
+		table.insert(chain, 1, node)
+		node = previous[node]
+	end
+	local steps: { StairStep } = {}
+	for index = 1, #chain - 1 do
+		local a, b = ends[chain[index]], ends[chain[index + 1]]
+		if a.stair == b.stair then
+			table.insert(steps, { stair = a.stair, up = a.low })
+		end
+	end
+	return steps
+end
+
+-- `corners` over several levels: the turns a guest walks through from
+-- `from` to `to`, as spots, with each stair's two ends between the levels.
+-- `to` itself is not in it, as with `corners`. Empty when there is no way
+-- between levels: then the guest heads straight for `to`.
+function GuestPath.cornersOver(floors: Floors, from: Spot, to: Spot): { Spot }
+	local result: { Spot } = {}
+	local steps = GuestPath.stairsBetween(floors, from, to)
+	if steps == nil then
+		if from.level == to.level then
+			local grid = floors.grids[from.level]
+			if grid then
+				for _, corner in GuestPath.corners(grid, { x = from.x, z = from.z }, { x = to.x, z = to.z }) do
+					table.insert(result, { level = from.level, x = corner.x, z = corner.z })
+				end
+			end
+		end
+		return result
+	end
+	local level = from.level
+	local at: Cell = { x = from.x, z = from.z }
+	local function walkTo(cell: Cell)
+		local grid = floors.grids[level]
+		if grid then
+			for _, corner in GuestPath.corners(grid, at, cell) do
+				table.insert(result, { level = level, x = corner.x, z = corner.z })
+			end
+		end
+	end
+	for _, step in steps do
+		local stair = floors.stairs[step.stair]
+		local on = if step.up then stair.low else stair.high
+		local off = if step.up then stair.high else stair.low
+		walkTo(on)
+		table.insert(result, { level = level, x = on.x, z = on.z })
+		level = if step.up then stair.level + 1 else stair.level
+		table.insert(result, { level = level, x = off.x, z = off.z })
+		at = off
+	end
+	walkTo({ x = to.x, z = to.z })
+	return result
+end
+
+-- Does a stair still arrive at `point` for a guest coming from `fromLevel`
+-- (up onto its high end, or down onto its low end)?
+local function stairArrives(floors: Floors, fromLevel: number, point: Spot): boolean
+	for _, stair in floors.stairs do
+		local up = fromLevel == stair.level
+			and point.level == stair.level + 1
+			and point.x == stair.high.x
+			and point.z == stair.high.z
+		local down = fromLevel == stair.level + 1
+			and point.level == stair.level
+			and point.x == stair.low.x
+			and point.z == stair.low.z
+		if up or down then
+			return true
+		end
+	end
+	return false
+end
+
+-- `stillClear` over several levels (Build.routeIsClear): `points` are the
+-- spots still ahead of a guest at `from` (cornersOver's, then where they
+-- are going). A step to another level must still be a stair arriving
+-- where the walk planned; the legs on each level are checked as
+-- `stillClear` checks them, the walk's last spot included.
+function GuestPath.stillClearOver(floors: Floors, from: Spot, points: { Spot }): boolean
+	local count = #points
+	local previous = from
+	local index = 1
+	while index <= count do
+		local point = points[index]
+		if point.level ~= previous.level then
+			if not stairArrives(floors, previous.level, point) then
+				return false -- the stair was sold or moved
+			end
+			previous = point
+			index += 1
+		else
+			local grid = floors.grids[previous.level]
+			if grid == nil then
+				return false
+			end
+			-- The run of spots on this level, walked from `previous`.
+			local run: { Cell } = {}
+			while index <= count and points[index].level == previous.level do
+				table.insert(run, { x = points[index].x, z = points[index].z })
+				index += 1
+			end
+			if not GuestPath.stillClear(grid, { x = previous.x, z = previous.z }, run) then
+				return false
+			end
+			previous = points[index - 1]
+		end
+	end
+	return true
+end
+
+-- Every part of every level guests can get to from `from` (the entrance):
+-- its own part, and each part a stair joins to a part already reached.
+function GuestPath.reachableOver(floors: Floors, from: Spot): Reach
+	local reach: Reach = {}
+	for level in floors.grids do
+		reach[level] = {}
+	end
+	local grid = floors.grids[from.level]
+	local cell: Cell = { x = from.x, z = from.z }
+	local start = if grid then openIndex(grid, cell, cell) else nil
+	if start == nil then
+		return reach
+	end
+	reach[from.level][floors.parts[from.level][start]] = true
+	local changed = true
+	while changed do
+		changed = false
+		for node, lowEnd in floors.ends do
+			local highEnd = floors.ends[node + 1]
+			if lowEnd.low and lowEnd.index and highEnd and highEnd.index then
+				local lowPart = floors.parts[lowEnd.level][lowEnd.index]
+				local highPart = floors.parts[highEnd.level][highEnd.index]
+				local lowIn = reach[lowEnd.level][lowPart] == true
+				local highIn = reach[highEnd.level][highPart] == true
+				if lowIn ~= highIn then
+					reach[lowEnd.level][lowPart] = true
+					reach[highEnd.level][highPart] = true
+					changed = true
+				end
+			end
+		end
+	end
+	return reach
+end
+
+-- Can a guest get to `spot`, given `reach` from reachableOver? A blocked
+-- cell counts as `canReach` counts it.
+function GuestPath.canReachOver(floors: Floors, reach: Reach, spot: Spot): boolean
+	local grid, parts, reached = floors.grids[spot.level], floors.parts[spot.level], reach[spot.level]
+	if grid == nil or parts == nil or reached == nil then
+		return false
+	end
+	return reachesNear(grid, { x = spot.x, z = spot.z }, function(index: number): boolean
+		local part = parts[index]
+		return part ~= nil and reached[part] == true
+	end)
 end
 
 return GuestPath

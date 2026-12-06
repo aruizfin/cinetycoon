@@ -12,6 +12,11 @@
 -- build flashes gold (BuildFx). Every frame it hides the tags that can't be
 -- read or clicked: under the top bars, Roblox's chat window, the catalog or
 -- the action bar, or behind a nearer tag (placing test, finding 2).
+--
+-- Floors (docs/16-FLOORS.md, D-037): building on Floor 2, 3 or 4 (or in
+-- the basement), the same things show on that floor: the grid on the floor
+-- tiles bought there, and a price tag on each tile you can build up (or dig)
+-- next ("$1,000, TAP TO BUILD"; "$1,500, TAP TO DIG").
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -39,7 +44,9 @@ export type State = {
 	base: BasePart, -- the plot's base part: its top is the floor
 	land: Instance?, -- the plot's Land folder (Tile_col_row parts, from Systems/Land)
 	owned: { [string]: boolean }, -- LandGrid keys of the tiles you own
-	price: number, -- what the next tile costs
+	level: number, -- the floor being built on: 0 the ground, 1 to 3 Floor 2 to 4, -1 the basement (docs/16-FLOORS.md)
+	floors: { [string]: boolean }, -- floor tiles bought, "col,row,level" (LandGrid.floorKey)
+	price: number, -- what the next tile costs (on a floor up: a floor tile there)
 	canAfford: boolean,
 	touch: boolean, -- "TAP TO BUY" instead of "CLICK TO BUY"
 	asked: Tile?, -- the tile whose question is open
@@ -59,6 +66,9 @@ local CHAT_CHECK_SECONDS = 0.5
 
 local params = Config.Land
 local cellStuds = BuildCatalog.settings.cellSize -- the grid you build on (2 studs)
+local levelHeight = BuildCatalog.settings.levelHeight
+local topLevel = BuildCatalog.settings.topLevel
+local bottomLevel = BuildCatalog.settings.bottomLevel
 local cellsPerTile = params.tileSize // cellStuds
 local player = Players.LocalPlayer
 
@@ -68,7 +78,8 @@ local onTag: (tile: Tile) -> () = function(_tile: Tile) end
 local floor: Folder? = nil -- the grid, the dashes and the wash (Workspace)
 local tags: Folder? = nil -- the price tags (PlayerGui, so they can be tapped)
 local drawnKey: string? = nil
-local seenOwned: { [string]: boolean }? = nil -- what you owned when last drawn; nil when not building
+-- What you had on the floor shown when it was last drawn; nil when not building.
+local seen: { level: number, built: { [string]: boolean } }? = nil
 
 -- The tags on screen now: where each floats (world) and its size (px).
 type ShownTag = { gui: BillboardGui, anchor: Vector3, width: number, height: number }
@@ -106,31 +117,64 @@ local function tileCorner(col: number, row: number): (number, number)
 	return x - params.tileSize / 2, z - params.tileSize / 2
 end
 
-local function drawGrid(folder: Folder, base: BasePart, owned: { [string]: boolean })
+-- The tiles you can build on, on the floor shown: land you own on the
+-- ground, the floor tiles bought on any other floor. LandGrid keys.
+local function builtOn(state: State): { [string]: boolean }
+	if state.level == 0 then
+		return state.owned
+	end
+	local built: { [string]: boolean } = {}
+	for row = 1, params.rows do
+		for col = 1, params.cols do
+			if state.floors[LandGrid.floorKey(col, row, state.level)] then
+				built[LandGrid.key(col, row)] = true
+			end
+		end
+	end
+	return built
+end
+
+local function drawGrid(folder: Folder, base: BasePart, built: { [string]: boolean }, up: number)
 	local halfWidth = params.cols * params.tileSize / 2
 	local halfDepth = params.rows * params.tileSize / 2
 	local half = LINE_STUDS / 2
 	local lines = BuildView.gridLines(function(col: number, row: number): boolean
-		return owned[LandGrid.key(col, row)] == true
+		return built[LandGrid.key(col, row)] == true
 	end, params.cols, params.rows, cellsPerTile)
 	for _, line in lines do
 		local x0, z0 = -halfWidth + line.x0 * cellStuds, -halfDepth + line.z0 * cellStuds
 		local x1, z1 = -halfWidth + line.x1 * cellStuds, -halfDepth + line.z1 * cellStuds
 		local part = flatPart(folder, "GridLine", Theme.Colors.text, LINE_TRANSPARENCY)
-		lay(part, base, x0 - half, z0 - half, x1 + half, z1 + half, LINE_LIFT)
+		lay(part, base, x0 - half, z0 - half, x1 + half, z1 + half, up + LINE_LIFT)
 	end
+end
+
+-- The tiles you can buy next on the floor shown.
+local function forSale(state: State): { Tile }
+	if state.level == 0 then
+		return LandGrid.buyable(params, state.owned)
+	end
+	return LandGrid.buyableFloors(params, state.owned, state.floors, state.level, topLevel, bottomLevel)
 end
 
 -- A dashed outline just inside a tile for sale: DASHES dashes on each
 -- edge, each in the middle of its stretch, so the corners show as gaps.
-local function drawDashes(folder: Folder, base: BasePart, tile: Tile)
+local function drawDashes(folder: Folder, base: BasePart, tile: Tile, up: number)
 	local x0, z0 = tileCorner(tile.col, tile.row)
 	local size = params.tileSize
 	local stretch = size / DASHES
 	local length = stretch * DASH_SHARE
 	local width = DASH_STUDS
 	local function dash(xa: number, za: number, xb: number, zb: number)
-		lay(flatPart(folder, "ForSaleEdge", Theme.Colors.gold, 0.15), base, xa, za, xb, zb, LINE_LIFT * 2)
+		lay(
+			flatPart(folder, "ForSaleEdge", Theme.Colors.gold, 0.15),
+			base,
+			xa,
+			za,
+			xb,
+			zb,
+			up + LINE_LIFT * 2
+		)
 	end
 	for i = 0, DASHES - 1 do
 		local from = i * stretch + (stretch - length) / 2
@@ -152,11 +196,12 @@ end
 local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: State)
 	local height = tagHeight()
 	local width = math.floor(height * 2.2)
+	local up = state.level * levelHeight -- on another floor, the tag floats over that floor
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = `Tag_{tile.col}_{tile.row}`
 	billboard.Adornee = adornee
 	billboard.Size = UDim2.fromOffset(width, height)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, TAG_LIFT, 0)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, up + TAG_LIFT, 0)
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
 	billboard.ResetOnSpawn = false
@@ -182,9 +227,10 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 		stroke = true,
 	})
 	price.ZIndex = 4
+	local verb = if state.level == 0 then "BUY" elseif state.level < 0 then "DIG" else "BUILD"
 	local hint = Kit.label(button, {
 		name = "Hint",
-		text = if state.touch then "TAP TO BUY" else "CLICK TO BUY",
+		text = if state.touch then `TAP TO {verb}` else `CLICK TO {verb}`,
 		position = UDim2.fromScale(0.5, 0.52),
 		anchor = Vector2.new(0.5, 0),
 		size = UDim2.fromScale(0.9, 0.3),
@@ -200,7 +246,7 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 	billboard.Parent = folder
 	table.insert(shownTags, {
 		gui = billboard,
-		anchor = adornee.Position + Vector3.new(0, TAG_LIFT, 0),
+		anchor = adornee.Position + Vector3.new(0, up + TAG_LIFT, 0),
 		width = width,
 		height = height,
 	})
@@ -272,12 +318,13 @@ local function keyOf(state: State): string
 	local bits: { string } = {}
 	for row = 1, params.rows do
 		for col = 1, params.cols do
-			table.insert(bits, if state.owned[LandGrid.key(col, row)] then "1" else "0")
+			local up, down = LandGrid.floorReach(state.floors, col, row, topLevel, bottomLevel)
+			table.insert(bits, if state.owned[LandGrid.key(col, row)] then `{up}{down}` else "-")
 		end
 	end
 	local asked = state.asked
 	local askedKey = if asked then `{asked.col},{asked.row}` else "-"
-	return `{table.concat(bits)}|{state.price}|{state.canAfford}|{state.touch}|{askedKey}|{tagHeight()}`
+	return `{state.level}|{table.concat(bits)}|{state.price}|{state.canAfford}|{state.touch}|{askedKey}|{tagHeight()}`
 end
 
 local function removeDrawn()
@@ -296,25 +343,27 @@ end
 -- Takes the land off the screen (leaving build mode).
 function BuildLand.clear()
 	removeDrawn()
-	seenOwned = nil
+	seen = nil
 end
 
--- Tiles that became yours since the last drawing flash gold (5.6, "pop").
--- The first drawing after entering build mode flashes nothing.
-local function flashNewTiles(state: State)
-	local before = seenOwned
-	seenOwned = table.clone(state.owned)
-	if before == nil then
+-- Tiles that became yours since the last drawing flash gold (5.6, "pop"),
+-- a floor tile too. The first drawing after entering build mode, or after
+-- going to another floor, flashes nothing.
+local function flashNewTiles(state: State, built: { [string]: boolean })
+	local before = seen
+	seen = { level = state.level, built = table.clone(built) }
+	if before == nil or before.level ~= state.level then
 		return
 	end
 	local base = state.base
 	local half = params.tileSize / 2
+	local up = state.level * levelHeight
 	for row = 1, params.rows do
 		for col = 1, params.cols do
 			local key = LandGrid.key(col, row)
-			if state.owned[key] and not before[key] then
+			if built[key] and not before.built[key] then
 				local x0, z0 = tileCorner(col, row)
-				local middle = base.CFrame * CFrame.new(x0 + half, base.Size.Y / 2, z0 + half)
+				local middle = base.CFrame * CFrame.new(x0 + half, base.Size.Y / 2 + up, z0 + half)
 				BuildFx.landBought(middle, params.tileSize)
 			end
 		end
@@ -333,17 +382,19 @@ function BuildLand.update(state: State)
 		placeTags(state.keepOut)
 		return
 	end
-	flashNewTiles(state)
+	local built = builtOn(state)
+	local up = state.level * levelHeight
+	flashNewTiles(state, built)
 	removeDrawn()
 	local base = state.base
 	local newFloor = Instance.new("Folder")
 	newFloor.Name = "BuildLand"
-	drawGrid(newFloor, base, state.owned)
+	drawGrid(newFloor, base, built, up)
 	local newTags = Instance.new("Folder")
 	newTags.Name = "BuildLandTags"
 	local land = state.land
-	for _, tile in LandGrid.buyable(params, state.owned) do
-		drawDashes(newFloor, base, tile)
+	for _, tile in forSale(state) do
+		drawDashes(newFloor, base, tile, up)
 		local part = land and land:FindFirstChild(`Tile_{tile.col}_{tile.row}`)
 		if part and part:IsA("BasePart") then
 			makeTag(newTags, part, tile, state)
@@ -353,7 +404,7 @@ function BuildLand.update(state: State)
 	if asked then
 		local x0, z0 = tileCorner(asked.col, asked.row)
 		local wash = flatPart(newFloor, "Asked", Theme.Colors.gold, WASH_TRANSPARENCY)
-		lay(wash, base, x0, z0, x0 + params.tileSize, z0 + params.tileSize, LINE_LIFT)
+		lay(wash, base, x0, z0, x0 + params.tileSize, z0 + params.tileSize, up + LINE_LIFT)
 	end
 	newFloor.Parent = Workspace
 	newTags.Parent = playerGui
@@ -367,6 +418,25 @@ end
 function BuildLand.forSaleAt(owned: { [string]: boolean }, x: number, z: number): Tile?
 	local col, row = LandGrid.tileAt(params, x, z)
 	if col == nil or row == nil or not (LandGrid.canBuy(params, owned, col, row)) then
+		return nil
+	end
+	return { col = col, row = row }
+end
+
+-- The same on another `level`: a floor tile you can build up (or dig down)
+-- next under local point (x, z), else nil (docs/16-FLOORS.md).
+function BuildLand.floorForSaleAt(
+	owned: { [string]: boolean },
+	floors: { [string]: boolean },
+	level: number,
+	x: number,
+	z: number
+): Tile?
+	local col, row = LandGrid.tileAt(params, x, z)
+	if col == nil or row == nil then
+		return nil
+	end
+	if not (LandGrid.canBuyFloor(params, owned, floors, col, row, level, topLevel, bottomLevel)) then
 		return nil
 	end
 	return { col = col, row = row }

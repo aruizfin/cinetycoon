@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 5
+ProfileSchema.CURRENT_VERSION = 6
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -20,6 +20,7 @@ export type LayoutEntry = {
 	rotation: number, -- 0 to 3 quarter turns
 	color: string?, -- v4: paint colour id (BuildCatalog.colors); nil = the item's own look
 	finish: string?, -- v4: paint finish id (BuildCatalog.finishes); nil = the item's own
+	level: number?, -- v6: the floor it stands on; nil = the ground, 1-3 up, -1 the basement (docs/16-FLOORS.md)
 }
 
 export type Profile = {
@@ -27,6 +28,7 @@ export type Profile = {
 	cash: number,
 	upgrades: { [string]: number }, -- upgrade id -> level owned
 	land: { string }, -- v2: PURCHASED land tile keys ("col,row"); start tiles are not saved (LandGrid)
+	floors: { string }, -- v6: floor tiles bought over or under the ground, "col,row,level" (docs/16-FLOORS.md)
 	layout: { LayoutEntry }, -- v3: the cinema the player built; empty = give the starter cinema (Build). v4: with paint. v5: may hold projectors
 	nextPlacedId: number, -- v3: id for the next placed item
 	stats: {
@@ -43,6 +45,7 @@ function ProfileSchema.new(): Profile
 		cash = 0,
 		upgrades = {},
 		land = {},
+		floors = {},
 		layout = {},
 		nextPlacedId = 1,
 		stats = {
@@ -110,6 +113,13 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- makes a server that does not know projectors refuse the save instead
 	-- of dropping them (docs/06-BUILD-ITEMS.md section 4).
 	[4] = function(data)
+		return data
+	end,
+	-- v5 -> v6 (docs/16-FLOORS.md, D-037): floors over and under the ground.
+	-- Nobody has bought one yet, and every placed item stands on the ground
+	-- (no `level`).
+	[5] = function(data)
+		data.floors = {}
 		return data
 	end,
 }

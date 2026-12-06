@@ -96,7 +96,10 @@ local function relayout(owner: Player)
 	local seatSpots: { Showtimes.SeatSpot } = {}
 	for _, seat in Build.seatPlaces(owner) do
 		local position, look = seat.cframe.Position, seat.cframe.LookVector
-		table.insert(seatSpots, { id = seat.id, x = position.X, z = position.Z, dx = look.X, dz = look.Z })
+		table.insert(
+			seatSpots,
+			{ id = seat.id, x = position.X, z = position.Z, dx = look.X, dz = look.Z, level = seat.level }
+		)
 	end
 	local screenSpots: { Showtimes.ScreenSpot } = {}
 	local screenIds: { number } = {}
@@ -109,6 +112,7 @@ local function relayout(owner: Player)
 			dx = look.X,
 			dz = look.Z,
 			room = screen.audience,
+			level = screen.level,
 		})
 		table.insert(screenIds, screen.id)
 	end
