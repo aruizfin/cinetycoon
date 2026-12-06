@@ -1181,13 +1181,14 @@ local function beachLife(folder: Folder, p: Params, lots: { Lot })
 	local function awayFromPier(angle: number): boolean
 		return math.abs(math.atan2(math.sin(angle - pierAngle), math.cos(angle - pierAngle))) > 0.1
 	end
-	-- Umbrellas in little groups, between the palms and the water.
+	-- Umbrellas in little groups, between the palms and the water, on the
+	-- flat dry sand (it starts to slope about 40 studs out from the grass).
 	for cluster = 1, 6 do
 		local middle = lots[1].yaw + (cluster - 0.25) * math.pi / 3
 		for member = -1, 1 do
 			local angle = middle + member * 0.018
 			if awayFromPier(angle) then
-				local x, z = onCircle(angle, island + 38 + random:NextNumber() * 8)
+				local x, z = onCircle(angle, island + 28 + random:NextNumber() * 6)
 				local at = CFrame.new(x, BEACH, z) * CFrame.Angles(0, angle + random:NextNumber() * 0.6, 0)
 				umbrella(
 					folder,
