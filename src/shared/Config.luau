@@ -80,8 +80,9 @@ export type SnackMenu = {
 }
 
 -- Logic/Rarity LuckRules: an early first Legendary for new saves and a
--- bad-luck cap (D-039). Not frozen, so a Studio test can lower the numbers
--- from the command bar.
+-- bad-luck cap (D-039). To test other numbers in Studio, edit this file's
+-- line between plays: a require from the command bar gets its own copy of
+-- Config, not the running game's.
 export type LegendaryLuck = {
 	tier: string,
 	newSaveTickets: number,
@@ -428,6 +429,7 @@ for _, tier in RarityTiers do
 	table.freeze(tier)
 end
 table.freeze(RarityTiers)
+table.freeze(Config.LegendaryLuck)
 table.freeze(GuestOutfits.shirts)
 table.freeze(GuestOutfits.pants)
 table.freeze(GuestOutfits.faces)
