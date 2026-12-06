@@ -1,0 +1,188 @@
+# The city island map and bigger cinemas (D-034)
+
+> **Status:** D-034 **DECIDED** (Andres, decision card, 2026-12-06 00:28
+> UTC). The greybox island is in code (`Greybox`, `IslandGreybox`,
+> `Logic/IslandLayout`); the team builds the real map over it. Bigger
+> cinemas are [Release].
+
+## 1. What Andres asked
+
+After playing (2026-12-06), two of his notes were about size and the map:
+
+- "how possible is to make more big cinemas, like more big big"
+- "the map that is more beautiful, like a city island with the cinema slots
+  and towns"
+
+Until now the greybox put 6 grey plots in a row on Roblox's Baseplate.
+
+## 2. How big is a cinema now, and how big is big
+
+| | Plot | Notes |
+| --- | --- | --- |
+| Our MVP (D-016, D-022) | 4 x 4 land tiles of 32 studs = **128 x 128 studs**. Start on 2 x 2 | One floor, 2-stud grid, up to 4 screens of 24 seats |
+| Restaurant Tycoon 3 ([wiki](https://rt3.fandom.com/wiki/Restaurant)) | One floor is 32 x 32 cells of 4 studs = **128 x 128 studs** with every expansion bought | 6 plots per server, and several floors |
+
+So our full plot is already as big as Restaurant Tycoon 3's biggest floor.
+What makes a restaurant there feel big is not more ground: it is floors,
+a room full of people, and lots of decor.
+
+## 3. What makes a cinema feel big, and what each costs
+
+| Lever | Today | Bigger | Cost and catch | Tag |
+| --- | --- | --- | --- | --- |
+| Land | 16 tiles | 36 tiles (6 x 6) | Land alone earns nothing (below). Needs a save migration | [Release] |
+| Screens | Up to 4 | 5 and 6 | Only pays with more staff and guests | [Release] |
+| Staff capacity | 1 cashier, 1 snack worker, 1 cleaner, max level 10 | More staff per role, or a 2nd ticket booth | Today they cap guests at about 75 a minute | [Release] |
+| Guests you can see | 20 drawn per plot | More, or cheaper guests | Each guest is about 5k triangles (docs/15-PERFORMANCE.md). A 6-screen cinema looks as full as a 4-screen one until seated guests get a cheap stand-in | [Release] |
+| Floors | 1 | 2 or more | Stairs, guest paths across floors, a build camera per floor: the biggest job here | [Post-release] |
+
+Why land alone is not enough: in the economy sim (`tools/economy-sim.luau`)
+income flattens at about $2,500 a minute after about 3.5 hours. Fully trained
+staff sell 51 tickets a minute; with your own hands, guests top out near 75 a
+minute. A 6-screen variant of the sim (32 tiles, screens 5 and 6) earned only
+about 5% more. A bigger cinema has to come as one package: land, screens 5
+and 6, and more staff capacity together.
+
+## 4. Options and the decision
+
+| Option | What it means | Verdict |
+| --- | --- | --- |
+| Keep 4 x 4 lots | The map is built tight around today's plots | Cheapest now, but the map has to be rebuilt when cinemas grow |
+| **6 x 6 lots, extra land at Release** | Every plot gets a 192 x 192-stud lot. The MVP still sells 4 x 4; the outer 20 tiles open at [Release] with screens 5 and 6 and more staff | **Chosen.** The map is ready for bigger cinemas, the MVP economy and saves don't change |
+| All 36 tiles in the MVP | Sell 6 x 6 now | Needs save v5 now and the extra land earns nothing yet |
+| 8 x 8 lots | 256 x 256 studs | Longer walks between cinemas, more empty map, no economy reason |
+
+DECISION (D-034, DECIDED): plots sit on 192 x 192-stud lots (room for 6 x 6
+tiles) on a round city island: 6 lots around a central plaza, town streets
+between them, a beach and the sea. The MVP keeps selling today's 4 x 4 (16
+tiles, D-022 unchanged); the outer 20 tiles open at [Release] with screens 5
+and 6 and more staff, so the new land earns.
+
+## 5. The island
+
+```
+                 beach and sea
+           .-------------------------.
+          /  lot 4    town    lot 3   \
+         /      \    street    /        \
+        | town   \            /   town   |
+        | street  [ plaza and ]  street  |
+        | lot 5   [  landmark ]   lot 2  |
+        | town    /            \  town   |
+         \       /    town      \       /
+          \  lot 6    street    lot 1  /
+           '-------------------------'
+```
+
+Six square lots face a round plaza across a ring road, like a hexagon. A town
+street runs out to the beach in each gap between two lots, with shops on
+both sides. Grass behind the lots, then the beach, then the sea. All
+positions come from `Logic/IslandLayout.luau` (pure maths, 17 unit tests);
+`Systems/IslandGreybox.luau` turns them into parts.
+
+| Thing | Size |
+| --- | --- |
+| Lot | 192 x 192 studs, its front 214 studs from the centre |
+| Gap between two lots' front corners | 48 studs |
+| Plaza | A circle of radius 166 studs: the spawn, a fountain, the CINE tower with a gold film reel, 12 paths, trees, lamps, benches |
+| Ring road | 28 studs wide, a 10-stud sidewalk each side, a zebra crossing in front of every cinema |
+| Town streets | 6, 20 studs wide, 246 long, named (Popcorn St, Reel Rd, Ticket Ln, Matinee Way, Encore Ave, Usher St) |
+| Town | 48 buildings, 8 per street, 1 to 6 storeys, made-up shops (no brands) |
+| Grass | to 465 studs from the centre: one flat part, its top at y = 0 |
+| Beach | dry sand from 465 to about 515 studs, 2 studs below the grass, then shallow water; 22 palms, a pier with a lighthouse at the end of Popcorn St |
+| Sea | terrain water to 1,150 studs, an invisible wall at 645 |
+| Whole island | about 1,030 studs across to the water's edge |
+
+Walking at 16 studs a second: from your cinema to the plaza's centre about
+13 s, to the next cinema about 13 s (214 studs), to the one opposite about
+27 s (429 studs).
+
+**A plot on its lot.** The plot sits in the middle of its lot's front edge:
+a 4 x 4 plot covers the front 128 x 128 studs, leaving 32 studs each side
+and 64 behind for [Release] land. The sign, spawn, guest entrance and exit
+are where they were (they sit on the start tiles).
+
+**Lot 1 is turned on purpose.** Plots are handed out 1 to 6, and lot 1 faces
+the plaza at 210 degrees, not along X or Z. A solo test always plays on a
+turned plot, so anything that breaks on a turned plot shows up at once. The
+Studio test confirmed the cinema, guests, land and build mode all work on it.
+
+## 6. Performance
+
+Budget from [docs/15-PERFORMANCE.md](15-PERFORMANCE.md): the island's scenery
+stays under 1,500 parts, big parts over many small ones, no shadows from small
+props.
+
+| Measured in Studio, 2026-12-06 | Result |
+| --- | --- |
+| Parts | 776 for the whole map (scenery 746, 6 empty plots 30) |
+| Build time on the server | 0.08 s |
+| Cost of the scenery in view (4 views, scenery shown vs hidden) | at most +12k triangles and +26 draw calls; guests stay the big cost |
+
+- **Streaming.** The place streams (target radius 1,024 studs). From any
+  cinema the whole island is closer than that, so all of it streams in.
+  Roblox's automatic graphics quality hides far parts, which is normal.
+- **Haze.** The place's Atmosphere (Density 0.3, Roblox's default) hides the
+  far side of the island. A lower density (about 0.2) would show more of the
+  town: the team's call when lighting the real map [MVP].
+- **Terrain snaps to 4-stud blocks.** Measured: a sand fill whose top is
+  anywhere from -7.5 to -3.5 comes out at -2, and one from -3.5 to 0 comes out
+  at +2, over the roads and the land tiles. Terrain grass also grows blades
+  through thin parts. So the island's flat top is one part at y = 0, and
+  terrain only makes the beach (-2) and the sea (-4). Rule for the real map:
+  no terrain within 2 studs under anything players stand on; use parts there.
+
+## 7. Who builds what
+
+| Work | Who | Tag |
+| --- | --- | --- |
+| Greybox island: layout, plots on their lots, roads, town boxes, beach, sea | Claude (this PR) | [MVP] |
+| The real map over the greybox: shop fronts, street furniture, the landmark, the beach | The team in Studio and Blender, with the greybox as the guide | [MVP], before the playtest |
+| Lighting and Atmosphere for the island | The team | [MVP] |
+| Max Players = 6 in Game Settings (Andres's place says 60) | Andres, 1 minute (D-015) | [MVP] |
+| Something alive in town: cars on the ring road, people on the sidewalks | Later, if the budget allows | [Release] |
+| Visiting other cinemas (likes, featured board) | Already planned | [Release] |
+| Bigger cinemas: outer 20 tiles, screens 5 and 6, more staff (section 8) | Claude + Andres's numbers | [Release] |
+| Floors | | [Post-release] |
+
+**Starting the real map from the greybox.** In Studio, Edit mode, run this
+once in the command bar:
+
+```lua
+require(game.ServerScriptService.Server.Systems.Greybox).buildIsland(workspace, false)
+```
+
+It builds `Workspace > Map` (the plots, the scenery) and fills the beach and
+sea (only if the place has no terrain yet). Then delete the template
+Baseplate, move the SpawnLocation to the plaza, and save. From then on the
+place has plots tagged `Plot`, so the code stops building the greybox, and
+the team decorates the real thing: [docs/04-BUILDING-A-PLOT.md](04-BUILDING-A-PLOT.md).
+
+## 8. The [Release] plan for bigger cinemas
+
+1. **Land.** `Config.Land` grows from 4 x 4 to 6 x 6 and the plot's `Base`
+   grows to 192 x 192 with its front edge where it is (its centre moves 32
+   studs back). The start tiles become columns 3 and 4. A save migration
+   (save v5) moves every saved land key one column right and every placed
+   item 16 grid cells (32 studs) right; rows stay. The map doesn't move.
+2. **Prices.** Today's curve ($500, x1.5 a tile) would put tile 36 in the
+   millions. The sim used flat steps after the 16th tile ($45k, then $5k
+   more each) as a placeholder; the real numbers come from a Release
+   economy pass.
+3. **Screens 5 and 6** with their own land needs, and **more staff
+   capacity** (more staff per role or a 2nd ticket booth), so guests a minute
+   can pass about 75.
+4. **A cheap seated guest**, so a 6-screen cinema can look full without
+   slowing phones (docs/15-PERFORMANCE.md).
+
+## 9. What this changes
+
+- **Nothing in the MVP economy or saves:** D-016, D-017, D-022 stand; plots
+  are still 4 x 4 tiles.
+- **D-015 (6 plots, server size 6)** stands: the island has 6 lots. Andres's
+  place still has Max Players 60, which breaks D-015 (a 7th player gets no
+  cinema).
+- `Config.PLOT_SPACING` is gone: the island decides where plots go.
+- [docs/04-BUILDING-A-PLOT.md](04-BUILDING-A-PLOT.md) now describes plots on
+  the island (under `Workspace > Map > Plots`, each turned to face the
+  plaza).
