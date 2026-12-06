@@ -1,238 +1,542 @@
-# 17. Launch and phones (DRAFT: research notes, work paused)
+# 17. Launch and phones: how players find the game, and how it runs on their phones
 
-**Status: DRAFT, research notes only.** Paused 2026-12-06 07:45 UTC because
-Andres asked every thread to save and stop. Research is done for discovery,
-ads, Kids and Select, packaging, social tools, benchmarks and phone
-performance; the repo comparison is half done. Next session: turn these notes
-into the final doc (outline in section 9), then open the docs PR. Nothing in
-the game code changed. Plans get no test log or score (D-026); scores below
-are expected scores, like docs/ECONOMY.md section 9.
+**Status: research and recommendations, PROPOSED (2026-12-06).** Nothing here
+is decided until Andres says yes: section 13 lists the questions and section 14
+the decisions to log. Researched by Claude from Roblox's own documentation,
+announcements and shareholder letter (read on 2026-12-05 and 2026-12-06), plus
+a few outside sources, which are marked as such. Documents only: no game code
+changed. Plans get no test log and no score on the scoreboard (D-026); the
+scores in section 11 are expected scores, on the scoreboard's scale (1 to 3
+barely noticed, 4 to 6 needed or nice, 7 to 8 a reason to stay or come back,
+9 to 10 a hook people share).
 
-## 1. Discovery on Roblox, December 2026 (official sources)
+## 1. Summary: the five things that matter most
 
-- Recommended For You (RFY) ranks on signals from users who arrived from RFY
-  only, averaged per user (small games are not disadvantaged). Most important:
-  play-through rate; first-play bounce rate (under 60 s and 61 to 180 s);
-  play days per user (day 1, days 2 to 7, days 8 to 28); playtime per user
-  (same windows, capped at 60 minutes per user per day). Important:
-  intentional co-play days, qualified play sessions, spend days, Robux per
-  user. Source: [Discovery](https://create.roblox.com/docs/en-us/discovery.md),
-  [Discovery FAQ](https://create.roblox.com/docs/en-us/discovery-faq).
-- June 2026: RFY moved from a 7-day to a 28-day view
-  ([Roblox newsroom, 2026-06-15](https://about.roblox.com/newsroom/2026/06/optimizing-discovery-great-games-reach-millions-players-roblox)).
-  March 2026: new signals "deep play through rate" and "7-day qualified play
-  sessions per user"; Today's Picks became **Standout Games** (novel games,
-  nomination form); video previews autoplay in RFY since 2026-07-29 ("up to
-  +39% playtime from RFY" for games with a video); ads spread through RFY
-  ([How we are improving Home this year](https://devforum.roblox.com/t/how-we-are-improving-home-this-year/4502571)).
-- No lasting penalty for a weak start: signals use a moving window and Roblox
-  keeps testing a game with small cohorts ("explore and expand"). Early
-  signals start in the first session (FAQ).
-- A custom thumbnail is required for Home; default thumbnails are not
-  eligible. Reduced exposure for: titles that lead with giveaways/Robux,
-  mismatched or misleading metadata, games that look like copies (title or
-  visuals). Banner in the Creator Dashboard; appeal via Support.
-- Q3 2026 shareholder letter: about 40% of the weekly RFY top 100 games (by
-  impressions) were created in the last three months; RFY now uses age-cohort
-  data; DAU 138M; age-checked DAU mix 34% under 13, 37% 13-17, 29% 18+; 64% of
-  DAU age-checked ([Q3 2026 letter](https://s27.q4cdn.com/984876518/files/content_files/Q3-2026-Earnings-Shareholder-Letter.pdf)).
-- Standout Games criteria: novelty (genre mash-ups, deep mechanics, visual
-  style); "a copy or reskin of a popular Roblox game is a hard sell"; mobile
-  optimisation, R15, events recommended; nominate with gameplay footage and a
-  trailer ([Standout Games](https://create.roblox.com/docs/creator-programs/standout-games)).
-  Older Today's Picks post: D1/D7 and growth matter, monthly updates,
-  "three in four featured games were small or mid-size"
-  ([Curation post, 2025-10-13](https://devforum.roblox.com/t/roblox-curation-how-do-we-consider-games-for-today%E2%80%99s-picks/4005089)).
-- Roblox's own strategy page: minor updates every 1 to 2 weeks, major every
-  2 to 3 months; stage playtests (invite-only, short public test, group beta,
-  open beta); early KPIs D1 and playtime; favour repeatable purchases and a
-  starter pack; make moments shareable; if you run ads, spend earned Robux
-  ([Recommended strategies](https://create.roblox.com/docs/get-started/strategies)).
+1. **Until it passes Roblox's Kids and Select evaluation, a new game is shown
+   only to age-checked players aged 16 and over** (since June 2026). Tycoon
+   players skew young, so this gate decides whether most of our audience can
+   see the game at all. Passing costs some paperwork from the group owner, a
+   refundable 1,000 Robux fee (or two months of Roblox Plus), and 100 plays
+   from "highly engaged" players who are 16 or older. [MVP] (section 3)
+2. **Home recommendations judge the first three minutes and the next four
+   weeks, per player.** Leaving within 60 seconds, or within 61 to 180 seconds,
+   counts against a game; days played and minutes played (up to 60 a day) in
+   days 1, 2 to 7 and 8 to 28 count for it. Our 30-second first sale (D-029) is
+   the right target. What we lack is a reason to come back on day 2. (section 2)
+3. **The launch package belongs in the MVP.** A game without its own thumbnail
+   is never recommended on Home, 2 to 5 thumbnails get matched to each player
+   (+8.5% plays on average), and gameplay videos now play by themselves on Home
+   (up to +39% playtime from Home for games with one). This changes the Game
+   Vision's "short-form video [Release]" row (section 12). (section 4)
+4. **Nobody has played the game on a phone yet.** About 65% of a typical
+   game's players are on Android, and most of those phones have 2 to 4 GB of
+   memory. The test logs of 14 merged PRs list a phone check as not run. A
+   real-phone test is the most valuable hour of testing left before launch.
+   [MVP] (section 7)
+5. **Two things would spoil a public test today:** the place lets 60 players
+   into a server that has 6 cinemas (the 7th player gets no cinema, only a
+   warning in the server log), and our working name, "Cinema Tycoon", is
+   already the name of another Roblox game. [MVP] (sections 4 and 6)
 
-## 2. The new gate: Roblox Kids (5-8) and Select (9-15), since June 2026
+## 2. How Roblox picks games (December 2026)
 
-Most important launch fact. Source: [Kids and Select docs](https://create.roblox.com/docs/en-us/production/publishing/kids-and-select.md)
-(read 2026-12-06), [newsroom 2026-04-13](https://about.roblox.com/newsroom/2026/04/introducing-roblox-kids-and-select-accounts).
+"Most users come from Home"
+([Roblox, Recommended strategies](https://create.roblox.com/docs/get-started/strategies)).
+Where players find games, and what each place means for us:
 
-- Kids accounts see Minimal/Mild games; Select see up to Moderate; users who
-  have not age-checked are treated as Select (self-declared 9+) or Kids.
-  A new game is first shown only to **age-checked users 16+** (trial phase).
-- To reach under-16s the creator (the **group owner** for a group game) needs:
-  good standing; ID verification (government ID if 18+, facial age estimation
-  if under 18); 2-step verification; the Content Ratings Questionnaire
-  (Minimal, Mild or Moderate); and either an active Roblox Plus or Premium
-  subscription for 2 consecutive months **or** a one-time refundable fee of
-  1,000 Robux per game (refunded 90 days after eligibility; quoted from the
-  May 2026 announcement). Expedited review: 50,000 Robux, refundable.
-- Evaluation: **100 unique plays by highly engaged, age-checked users within
-  60 days** (was 500, then 250; 100 since November 2026). Highly engaged =
-  account tenure + playtime in the game + a purchase anywhere on Roblox in the
-  last 60 days. Progress: Creator Hub > game > Publish Settings > Manage
-  Audience. Social hangouts, free-form drawing and sensitive themes are
-  excluded by default.
-- Ads Manager has an objective **"Qualify for Kids and Select"** that buys
-  highly engaged players and stops at the threshold
-  ([Ads Manager](https://create.roblox.com/docs/production/promotion/ads-manager)).
-- Roblox Plus ($4.99/month, launched 2026-04-30) replaced new Premium sign-ups;
-  100,000 existing creators got 6 months of free Plus in April 2026 (check
-  Andres's account) ([Plus](https://about.roblox.com/newsroom/2026/04/introducing-roblox-plus-subscription)).
-- For us: free text players type (the planned "name your cinema", D-029) must
-  be filtered with TextService before others see it.
-
-## 3. Packaging (official)
-
-- Thumbnails 16:9, ideally 1920 x 1080, up to 10 images or videos; keep key
-  elements off the bottom (player counts cover it). Thumbnail personalization:
-  2 to 5 active thumbnails, average +8.5% qualified play-through rate (some
-  +50%); keep several active; test new ones with big updates. Video: 3 uploads
-  a month, no voice-over, no music with lyrics, no misleading footage; shift+P
-  free camera in a solo playtest
-  ([Thumbnails](https://create.roblox.com/docs/production/promotion/thumbnails)).
-- Description: the first ~160 characters are the hook (title, genre, unique
-  feature); no hashtags or tags; don't list controls
-  ([Descriptions](https://create.roblox.com/docs/production/publishing/descriptions)).
-- Experience Betas (Dec 2025): test with a select audience before launch; not
-  shown on Home ([weekly recap](https://devforum.roblox.com/t/weekly-recap-december-8-december-12-2025/4147197)).
-
-## 4. Ads (official + third-party)
-
-- Ads Manager: objectives Plays, Earnings (limited), Qualify for Kids and
-  Select; auto-bid only; cost per play (CPP) reported; daily or lifetime
-  budget; Home + Search placements; audiences New/Recent (needs 10k recent
-  players)/Lapsed (20k); targeting by location, age, gender, genre, device;
-  group games pay with ad credits; campaigns reviewed within 24 h.
-- Ad users are excluded from RFY signals and ads never downrank a game (FAQ);
-  RFY impressions can drop after a campaign because those players count as
-  acquired.
-- Third-party claims (unverified, low quality, use only as a rough warning):
-  RoWatcher says about 5,000 R$/day for 7 days is a floor and to wait for D1
-  above 30% ([link](https://rowatcher.com/news/roblox-ads-in-2026-the-minimum-budget-that-actually-works)).
-  Deconstructor of Fun interview (Apr 2026): ads "cost less than a penny per
-  user", use them to bootstrap, not as the growth engine
-  ([link](https://www.deconstructoroffun.com/blog/how-to-build-a-real-business-on-roblox-in-2026)).
-
-## 5. Social and retention tools (official)
-
-| Tool | Facts | Source |
+| Where | How a game gets there | For us |
 | --- | --- | --- |
-| Experience notifications | 13+ opted-in users; `ExperienceNotificationService:PromptOptIn()` (standard text, once per 30 days); 1 per user per day; needs 100 visits; can't gate gameplay on opting in; strings 99 chars | [docs](https://create.roblox.com/docs/production/promotion/experience-notifications) |
-| Friend invite rewards | `Player:GetJoinData().ReferredByPlayerId`; banner set in Creator Hub > Engagement > Referral Rewards; game live 1+ day | [docs](https://create.roblox.com/docs/production/promotion/referral-system) |
-| Share links | per-campaign links with launchData; daily analytics per channel | [docs](https://create.roblox.com/docs/en-us/production/promotion/share-links) |
-| CaptureService | `PromptShareCapture(content, launchData, ...)` shares a screenshot/clip with an invite link; video max 30 s | [docs](https://create.roblox.com/docs/reference/engine/classes/CaptureService.md) |
-| Events + update announcements | max 10 events; updates 60 chars, once every 3 days; Trending Events needs 1,000 RSVPs | [docs](https://create.roblox.com/docs/production/promotion/experience-events) |
-| Moments | clip feed, one tap to join; Moments tab live across most of the US (Q3 2026); 16+ age-checked | [newsroom 2026-07-28](https://about.roblox.com/newsroom/2026/07/moments-new-homepage-unlocks-gaming-for-all) |
-| Group prompt | `GroupService:PromptJoinAsync(groupId)` (client) | [docs](https://create.roblox.com/docs/en-us/reference/engine/classes/GroupService) |
-| Off-platform links | only through the Social Links feature, for age-checked 16+; no URLs in game | [Community Standards](https://about.roblox.com/en-au/community-standards) |
-| Private servers | free or paid; Plus subscribers get paid ones free and the creator earns up to 100 R$ per subscriber a month | [docs](https://create.roblox.com/docs/production/monetization/private-servers.md) |
-| Funnels | `AnalyticsService:LogOnboardingFunnelStepEvent(player, step, name)` from the server, published games; up to 10 funnels | [docs](https://create.roblox.com/docs/production/analytics/funnel-events) |
+| Recommended For You, on Home | An algorithm picks candidates from engagement, retention and spending (from any source), then ranks them only on how players who came from Home behave. A custom thumbnail is required. Videos play by themselves on the tile (since 2026-07-29). Sponsored tiles are mixed into the row | Our main channel: sections 2.1 and 4 |
+| Continue | Games a player already played | Retention brings players back here |
+| Search | Natural-language search ("food games"); title and description; search ads | Use the words players type: cinema, movie, theater, tycoon, popcorn |
+| Sponsored | Ads Manager, on Home and in Search | Section 9 |
+| Standout Games (was Today's Picks) | Picked by Roblox's curators from nominations; "novel" games; mostly shown as video | Nominate after launch with a trailer (section 8) |
+| Charts (Top Trending, Up-and-Coming, Trending Events) | Recent growth and player counts | Follows traction; can't be aimed at |
+| Moments (a clip feed: one tap on a clip joins the game) | Clips players record; the tab is live across most of the US for age-checked players 16+ (Q3 2026) | Make the Legendary moment worth clipping |
+| Notifications, events, invites | Our own opt-ins, event pages and invite prompts | Section 8 |
 
-## 6. Benchmarks (GameAnalytics 2026 report, 500+ games, Aug 2025-Jul 2026)
+Sources: [Discovery](https://create.roblox.com/docs/en-us/discovery.md),
+[How we are improving Home this year](https://devforum.roblox.com/t/how-we-are-improving-home-this-year/4502571)
+(March to July 2026),
+[Moments and the new app home](https://about.roblox.com/newsroom/2026/07/moments-new-homepage-unlocks-gaming-for-all),
+[Q3 2026 shareholder letter](https://s27.q4cdn.com/984876518/files/content_files/Q3-2026-Earnings-Shareholder-Letter.pdf).
 
-D1 median 10.3% (p99 22.2%); D7 1.6% (p99 9.1%); D30 0.5%; session per game
-median 9.8 min, p75 12.0, p90 14.7; daily playtime per player median 22.4 min;
-payer conversion 3.8%. Devices (share of players): mobile + PC 44%, PC only
-40.8%, mobile only 11.6%, any console 3.7%
-([report](https://www.gameanalytics.com/reports/2026-roblox-report)).
+### 2.1 The signals that rank a game on Home
 
-## 7. Phones (official)
+Every signal comes from players who found the game on Home, and is an
+**average per player**, not a total
+([Discovery](https://create.roblox.com/docs/en-us/discovery.md),
+[Discovery FAQ](https://create.roblox.com/docs/en-us/discovery-faq),
+[March 2026 additions](https://devforum.roblox.com/t/how-we-are-improving-home-this-year/4502571)):
 
-- [Test on hardware](https://create.roblox.com/docs/en-us/performance-optimization/test-on-hardware):
-  Android is about 65% of a typical game's players; about 60% of them have
-  2-4 GB RAM; over half of Roblox players use devices scoring 10k-20k on
-  Passmark. Example low-end test phones: Infinix Smart 9, Moto G05, Oppo A18,
-  Fire HD 10 (2023). Run 10-15 min of play to see thermal throttling. Tools:
-  F9 Developer Console (Memory tab), Ctrl+Alt+F6 MicroProfiler dumps on the
-  device, Performance Stats overlay; Device Simulator does not simulate CPU,
-  GPU or memory.
-- [Improve performance](https://create.roblox.com/docs/performance-optimization/improve):
-  shadows are off below quality level 4; most textures 512 or less (1024 is 4x
-  the memory of 512); avoid stacked partial transparency; CastShadow off on
-  small/moving parts; CanCollide/CanTouch/CanQuery off where unneeded; Box
-  collision for small parts; humanoids: disable unused states, static NPCs use
-  an AnimationController, play NPC animations on the client, pool NPC models,
-  spawn NPCs only near players; tween and make effects on the client.
-- [Design for performance](https://create.roblox.com/docs/performance-optimization/design):
-  draw distance at least 500 studs even at the lowest quality; don't change
-  visuals from SavedQualityLevel; keep ReplicatedStorage lean.
-- [Performance dashboard](https://create.roblox.com/docs/en-us/production/analytics/performance.md)
-  (needs 100 DAU): client fps, crash rate, out-of-memory exits, memory as % of
-  device memory, by platform and place version.
-- `Lighting.Technology` is superseded by `Lighting.LightingStyle` (Soft =
-  stylized, Realistic) and `PrioritizeLightingQuality`
-  ([Lighting](https://create.roblox.com/docs/reference/engine/classes/Lighting.md)).
-  docs/03's "Technology = Future" is out of date (and explains why
-  `Lighting.Technology` reads as unreadable in Studio, see docs/15).
-- SLIM (cloud LOD): `Workspace.EnableSLIMAvatars`, `Model.LevelOfDetail = SLIM`
-  for static models in a published, streaming, Team Create place; not for
-  NPCs, Humanoids or runtime-built models
-  ([SLIM](https://create.roblox.com/docs/en-us/workspace/streaming/slim)). So it
-  does not help our guests or our code-built island/cinemas.
-- Input: `UserInputService.PreferredInput` (Touch, KeyboardAndMouse, Gamepad)
-  is the current way to pick controls
-  ([enum](https://create.roblox.com/docs/reference/engine/enums/PreferredInput.md)).
-  HapticEffect works on most iPhone, Pixel and Galaxy phones
-  ([HapticEffect](https://create.roblox.com/docs/en-us/reference/engine/classes/HapticEffect.md)).
-- Restaurant Tycoon 3's 2025 fixes: shadows off on hundreds of small items,
-  collisions off on small decor, lag from currency particles when many sales
-  happen in a row, many mobile build-mode tap bugs
-  ([RT3 update history](https://rt3.fandom.com/wiki/Update_History)).
+| Signal | Weight | Our lever |
+| --- | --- | --- |
+| Play-through rate: how often players who see the tile start playing | Most important | Thumbnail, icon, title, video (section 4) |
+| First-play bounce: leaving within 60 s, and within 61 to 180 s | Most important (counts against) | The guide (D-029): first sale within 30 s; something to buy every 1 to 3 minutes ([ECONOMY.md](ECONOMY.md) section 3) |
+| Play days per player in day 1, days 2 to 7 and days 8 to 28 | Most important | A reason to come back tomorrow: offline earnings (D-023), notifications, weekly updates |
+| Playtime per player in the same windows, counted up to 60 minutes a day | Most important | Sessions of 15 to 60 minutes; anything past 60 minutes a day counts for nothing here |
+| Deep play-through rate (new in March 2026): from the first click to real play | Important | The guide's five steps |
+| Qualified play sessions per player over 7 days (new in March 2026) | Important | Several real sessions a week |
+| Intentional co-play days: playing with friends (joining them, invites, private servers) | Important | 6 cinemas per server, invites, private servers |
+| Spend days and Robux per player | Important | Gamepasses; a repeatable purchase later (section 13) |
 
-## 8. What the repo comparison found so far
+The rules around them:
 
-- **No phone has been measured.** docs/15 measured only Studio on Andres's
-  laptop. The phone step is still open on PRs #18, #19, #20 (3 slices), #21,
-  #24, #26 and #28 (all "needs Andres").
-- **Place Max Players is 60** (memory, city-island-map.md) while the game has
-  6 plots (D-015 PROPOSED, Config.PLOT_COUNT = 6). Must be 6 before any public
-  test. Check what a 7th player gets (src/server/Systems/Plots.luau) next.
-- **Guests** are server-simulated R15 Humanoids (GuestNpcs.luau: network owner
-  server, a few states disabled, anchored when seated, hair as the only
-  accessory, Highlight only on rare guests), about 5k triangles and 186
-  instances each; animations switch on the server. The biggest phone lever
-  if the phone test fails: client-drawn guests [Release].
-- **Lighting**: docs/03 recipe uses `Technology = Future` (superseded); docs/15
-  says DepthOfField + SunRays are on (two of three post effects).
-- **Input**: BuildController.luau:907 detects touch as `TouchEnabled and not
-  MouseEnabled`; PreferredInput is the modern way.
-- **Effects**: ServiceFxController skips effects farther than 150 studs, but
-  has no cap on how many "+$" pops play per second when staff sell fast (RT3's
-  particle lag).
-- **Streaming**: on, target radius 1,024 studs, which covers the whole island,
-  so phones hold all 6 plots; "Other cinemas: Hide" (docs/05 section 8) is
-  planned but Settings is not built.
-- **Docs**: Game Vision section 4 has "Weekly update rhythm and short-form
-  video" as [Release]; the research says a gameplay video and 2-5 thumbnails
-  belong in the launch package ([MVP]): flag as a change for Andres.
-- Not checked yet: CastShadow/CanTouch/CanQuery on build item parts
-  (BuildItems.luau), CanvasGroup use in Kit, Plots.luau with a 7th player.
+- **Small games are not at a disadvantage**: averages per player, not totals.
+  A game strong only in retention, or only in spending, still gets shown;
+  strong in both, it gets shown more widely.
+- **A weak start does not stick.** "There is no penalty for games that did not
+  perform well at first": the signals use a moving window, and Roblox keeps
+  testing a game on small groups of new players every day. Early signals start
+  in the first session. So a rough first public build won't doom the game, but
+  every Home impression spent on a game that bounces players is wasted: fix
+  the first three minutes before chasing players.
+- **Players from ads don't count** in these signals, and ads never push a game
+  down. After a campaign, Home impressions can fall because those players
+  count as already reached (FAQ).
+- **Roblox shows less of** titles that lead with giveaways or Robux,
+  thumbnails or titles that don't match the game, and games whose title or
+  look copies an existing game. A banner in the Creator Dashboard says when
+  this happens, and support can review it.
+- **New games break through**: at the end of Q3 2026 about 40% of the weekly
+  top 100 games on Home (by impressions) were less than three months old
+  ([Q3 2026 letter](https://s27.q4cdn.com/984876518/files/content_files/Q3-2026-Earnings-Shareholder-Letter.pdf)).
+- **Since June 2026 the window is 28 days, not 7**, so games that keep players
+  for weeks beat games with an exciting thumbnail and nothing after it
+  ([Roblox newsroom, 2026-06-15](https://about.roblox.com/newsroom/2026/06/optimizing-discovery-great-games-reach-millions-players-roblox)).
 
-## 9. Plan for the final doc (next session)
+**What this means for us, honestly.** Our first three minutes look strong on
+paper (first purchase at 0:42, 11 purchases by 14:23, a guide that ends on a
+real sale) but no stranger has played them yet. Our day-2 reason to return is
+weak: offline earnings are [Release] (D-023), and there are no notifications,
+events or daily goals. The MVP economy runs out after about 3.5 hours of active
+play (ECONOMY.md section 3), which is 4 to 7 days for someone who plays 30 to
+60 minutes a day; days 8 to 28 then depend on [Release] content. After the
+phone, that is the biggest risk the 28-day window exposes. This doc does not
+change the MVP scope for it; it recommends that offline earnings and the
+notification that goes with it be the first [Release] work (section 11).
 
-Outline: 1 summary (top 5); 2 how discovery works and what it means for us;
-3 Kids and Select gate and our plan; 4 packaging (title, icon, 5 thumbnails,
-trailer, description); 5 launch phases with exit criteria (friends test,
-Experience Beta, public launch + Kids/Select qualification, live updates);
-6 social/retention tools tagged; 7 ads rule (no Plays ads before D1 >= 15% in
-beta; first spend = Qualify for Kids and Select if friends can't reach 100);
-8 phones: device mix, gaps, levers table; 9 mobile gameplay UX; 10 KPI targets
-table (D1 >= 15%, D7 >= 4%, session >= 14 min, funnel steps); 11 changes to
-earlier docs/decisions (flag explicitly); 12 prioritized action table with
-tag, owner, effort, expected score; 13 questions for Andres; PROPOSED
-decision block (D-number left to the logger: floors takes D-037).
+## 3. The Kids and Select gate (since June 2026)
 
-Draft priorities (expected 1-10 score for "makes the game popular"):
+Source: [Roblox Kids and Select](https://create.roblox.com/docs/en-us/production/publishing/kids-and-select.md)
+(read 2026-12-06),
+[introducing the accounts](https://about.roblox.com/newsroom/2026/04/introducing-roblox-kids-and-select-accounts).
 
-| # | Action | Tag | Score |
+| Account | Who | Which games they see |
+| --- | --- | --- |
+| Roblox Kids | 5 to 8 | Games rated Minimal or Mild that passed evaluation |
+| Roblox Select | 9 to 15, and anyone 9 or older who has not done an age check | Minimal, Mild or Moderate games that passed evaluation |
+| Roblox | Age-checked 16 and older | Every rated game except Restricted (18+) |
+
+A new game starts in a trial phase, **shown only to age-checked players 16 and
+older**. In Q3 2026, 64% of daily players had done an age check; of those, 34%
+were under 13, 37% were 13 to 17 and 29% were 18 or older
+([Q3 2026 letter](https://s27.q4cdn.com/984876518/files/content_files/Q3-2026-Earnings-Shareholder-Letter.pdf)).
+My estimate from those numbers: before it passes, our game can reach about a
+quarter of Roblox's daily players at most.
+
+**What the group owner needs** (the owner of the game's group, 3472801):
+
+| Requirement | Detail |
+| --- | --- |
+| Account in good standing | |
+| Verified account | A government ID if 18 or older; facial age estimation if under 18 |
+| 2-Step Verification | On the owner's account |
+| Content Ratings Questionnaire | Must give Minimal, Mild or Moderate. We should be Minimal or Mild: cartoon films, no violence, no chat features of our own. Skipping the questionnaire gives "Content May Vary", which stays 16+ only |
+| A fee or a subscription | Either a one-time **1,000 Robux** fee per game, refunded automatically 90 days after the game becomes eligible (or 90 days after paying if it never does), or an active Roblox Plus or Premium subscription for **2 months in a row** when publishing. In April 2026, 100,000 existing creators got 6 months of Plus free: worth checking the owner's account. The 1,000 Robux figure is from Roblox's May 2026 announcement, quoted on the [DevForum](https://devforum.roblox.com/t/alternate-publishing-requirements-for-roblox-kids-and-select/4630944) |
+| Evaluation | **100 unique plays by highly engaged, age-checked players within 60 days** (it was 500, then 250; 100 since November 2026). Highly engaged = account age, playtime in our game, and a purchase anywhere on Roblox in the last 60 days (not in our game). Checked every hour. Progress: Creator Hub > the game > Publish Settings > Manage Audience |
+
+Games that are social hangouts, free-form drawing or "sensitive" themes are
+left out by default; we are none of those. **Text that players type must be
+filtered** before anyone else sees it: the cinema name planned in D-029 shows
+on the plot's sign, so it goes through `TextService:FilterStringAsync` when it
+ships.
+
+Ways to get the 100 qualifying plays:
+
+| Way | Cost | Notes |
+| --- | --- | --- |
+| Team, family and friends who are 16+, age-checked and bought something on Roblox in the last 60 days | Free | Each needs real playtime in the game; Roblox doesn't publish how much |
+| Ads Manager's "Qualify for Kids and Select" objective | An ad budget | It buys highly engaged players and stops by itself at the threshold ([Ads Manager](https://create.roblox.com/docs/production/promotion/ads-manager)) |
+| Expedited review | 50,000 Robux, refundable | Not worth it for us |
+
+**Recommendation [MVP]:** the owner verifies, turns on 2-Step Verification and
+fills in the questionnaire now (free, about half an hour); at publish, pays the
+refundable fee unless Plus is already two months old; and we plan the 100
+plays: a launch-week list of 16+ friends, then, if we are short after a week, a
+small "Qualify for Kids and Select" campaign. Expected score **9**: without it
+most of our audience can't see the game.
+
+## 4. The launch package: name, icon, thumbnails, video, description
+
+Roblox's rules ([Thumbnails](https://create.roblox.com/docs/production/promotion/thumbnails),
+[Descriptions](https://create.roblox.com/docs/production/publishing/descriptions),
+[Discovery](https://create.roblox.com/docs/en-us/discovery.md)):
+
+- Thumbnails are 16:9, ideally 1920 x 1080; up to 10 images or videos.
+  Nothing important at the bottom (the player count covers it); little text.
+- **Thumbnail personalization**: keep 2 to 5 thumbnails active and Roblox
+  shows each player the one that works for players like them. Average +8.5% in
+  qualified play-through rate, some games +50%. Keep several active, add a new
+  one with each big update.
+- **Video**: 3 uploads a month; real gameplay only; no voice-over, no music
+  with lyrics, no misleading footage. Shift+P toggles a free camera in a solo
+  playtest. A video plays by itself on the Home tile; Standout Games is mostly
+  shown as video.
+- **Description**: the first ~160 characters are the hook (title, genre, the
+  unique feature). No hashtags or tags (unused by ranking), no list of
+  controls, all ages.
+- **Title**: don't lead with money ("Robux! Play now!"); don't copy another
+  game's name or look.
+
+Our plan:
+
+| Piece | Recommendation | Tag |
+| --- | --- | --- |
+| Name | "Cinema Tycoon" is already a Roblox game ([codes page, December 2026](https://robloxden.com/game-codes/cinema-tycoon)), and so is "Helios Cinema Tycoon". Pick a name that keeps a search word ("Cinema" or "Movie") and "Tycoon" and adds our hook, then search Roblox for it before deciding. To check: "Creature Cinema Tycoon", "Monster Movie Theater Tycoon" (the Vision's "Monster Cinema Tycoon" idea). Andres's call | [MVP] |
+| Icon (512 x 512) | One subject that reads at thumb size: the Pellicano's clapperboard beak over a popcorn bucket, thick outline, Marquee Night colours | [MVP] |
+| Thumbnails (3 to 5, real gameplay) | 1) the Pellicano in a busy lobby with the gold burst and "x15"; 2) a big built multiplex seen from the build camera (the `/showcase` cinema); 3) a full auditorium during a film, projector beam on; 4) build mode with the catalog and paint open; 5) the island at its best, after the art pass | [MVP] |
+| Video (30 to 60 s) | The first-minute loop, a Legendary arriving and paying x15, a time-lapse build, a film playing, guests rushing out to their trash. Catalog music | [MVP] |
+| Description hook | For example: "Build your own cinema, sell tickets and popcorn, and catch Legendary creature guests that pay x15! A cinema tycoon on a city island." | [MVP] |
+| Game page | Link the group; events and passes appear there; a Discord link only through Roblox's Social Links (shown to age-checked 16+), never as a URL inside the game ([Community Standards](https://about.roblox.com/en-au/community-standards)) | [MVP] |
+
+Expected score **8**: this is the difference between being clicked and being
+scrolled past, and Roblox shows nothing on Home without it.
+
+## 5. Launch plan for a team of two
+
+Roblox's own advice: test in stages (invite-only, a short public test, a group
+beta, an open beta); small updates every 1 to 2 weeks and big ones every 2 to 3
+months; watch D1 and playtime first
+([Recommended strategies](https://create.roblox.com/docs/get-started/strategies)).
+Experience Betas (December 2025) test with a chosen audience and are not shown
+on Home
+([weekly recap](https://devforum.roblox.com/t/weekly-recap-december-8-december-12-2025/4147197)).
+
+| Phase | Who plays | Ends when | Tag |
 | --- | --- | --- | --- |
-| 1 | Kids and Select readiness: owner ID + 2FA, questionnaire, Plus 2 months or the 1,000 R$ refundable fee, plan 100 highly engaged plays | [MVP] | 9 |
-| 2 | Launch package: unique title, icon, 3-5 thumbnails (personalization), 30-60 s gameplay video, 160-char hook | [MVP] | 8 |
-| 3 | Real phone test on a 2-4 GB Android + Andres's phone, 15 min, busy plots; clear the open phone steps; add a phone row to docs/15 | [MVP] | 7 |
-| 4 | Onboarding funnel analytics (guide's 5 steps, first land, first hire) | [MVP] | 6 |
-| 5 | Max Players 6 (D-015) | [MVP] | 5 |
-| 6 | Cheap phone levers: Other cinemas Hide, DepthOfField off, LightingStyle in docs/03, PreferredInput, sale-effect rate cap, CastShadow/collision off on small parts | [MVP]/[Release] | 5 |
-| 7 | Friend invite rewards, share links per channel, share a Legendary capture | [Release] | 7 |
-| 8 | Notifications with offline earnings (D-023), events and update posts, weekly small updates | [Release] | 6 |
-| 9 | Standout Games nomination with the trailer | [Release] | 5 |
-| 10 | Client-drawn or cheaper guests if the phone test fails | [Release] | 6 |
-| 11 | Ads: Plays tests only after D1 >= 15% | [Release] | 5 |
-| 12 | Haptics, localization check (Spanish, Portuguese), private servers, AFK screen without 3D rendering, a repeatable non-pay-to-win purchase (needs Andres) | [Release]/[Post-release] | 3-5 |
+| 1. Friends test (now, until the MVP is done) | 5 to 10 people who have never seen the game, fresh saves, at least half on phones. Watch; don't explain | 9 in 10 sell a ticket within 30 s without help; nobody gets stuck; the phone test passes (section 7) | [MVP] |
+| 2. Closed beta, 1 to 2 weeks | 50 to 200 players through an Experience Beta or a group-only beta, with the funnel analytics on (section 8) | D1 at least 15%, median session at least 12 minutes, at least 70% finish the guide, no S1 or S2 bugs | [MVP] |
+| 3. Public launch | Everyone 16+ at first, then Kids and Select | Questionnaire done, fee paid, package live, the 100 qualifying plays reached, Standout Games nomination sent | Launch |
+| 4. Live | Everyone | A small update every 1 to 2 weeks with an update post, a bigger one every 2 to 3 months, events | [Release] |
+
+**When to launch:** on a Thursday or Friday, so the weekend (Saturday is Home's
+busiest day) brings the first wave while both of you can fix things for three
+days. Don't push a half-tested build into the winter holidays just to catch
+them.
+
+**Targets for the beta.** Benchmarks are from GameAnalytics' 2026 Roblox report
+(500+ games with over a million monthly players each, August 2025 to July 2026;
+[report](https://www.gameanalytics.com/reports/2026-roblox-report)). Big games
+set the median, so ours will likely start lower; the targets are ambitions,
+not promises.
+
+| Metric | Median game | Top games | Our beta target | Where to read it |
+| --- | --- | --- | --- | --- |
+| Day-1 retention | 10.3% | 22.2% (top 1%) | 15% or more before any "Plays" ads | Creator Analytics > Retention |
+| Day-7 retention | 1.6% | 9.1% (top 1%) | 4% or more | Same |
+| Day-30 retention | 0.5% | 4.7% (top 1%) | 1.5% or more | Same |
+| Session length (per game) | 9.8 min | 14.7 min (top 10%) | 14 minutes or more | Creator Analytics > Engagement |
+| Bounce in the first 60 s | Not published | | Better than our benchmark games | Analytics > Acquisition > Home Recommendations |
+| Guide funnel: sell, serve, upgrade, clean, build | | | 90% or more do step 1, 70% or more step 5 | Analytics > Funnels (section 8) |
+| Players who buy anything | 3.8% (average) | | Track it; no target until the passes exist | Creator Analytics > Monetization |
+
+## 6. Settings and small fixes before anyone outside the team plays [MVP]
+
+| Fix | Why | Who | Time |
+| --- | --- | --- | --- |
+| **Max Players = 6** (Studio: File > Game Settings > Places, or Creator Hub > the game > Places) | The place allows 60, but there are 6 cinemas: `Plots.luau` gives a 7th player no plot and only warns "no free plot ... set max players to 6". That player bounces, which counts against us on Home. This makes D-015 (6 plots per server, PROPOSED) real; it is a place setting, not code | Andres | 1 minute |
+| Content Ratings Questionnaire | Needed for Kids and Select, and for CaptureService uploads (section 8) | Group owner | 15 minutes |
+| Owner verification and 2-Step Verification | Kids and Select | Group owner | 15 minutes |
+| A unique name | Section 4 | Andres | |
+| Onboarding funnel events | So we see where strangers quit (section 8) | Claude (a small PR) | |
+
+## 7. Phones
+
+### 7.1 Who plays on what
+
+- Roblox: Android is about **65%** of a typical game's players; about **60%**
+  of those phones have **2 to 4 GB** of memory and 35% have 4 to 8 GB. More
+  than half of Roblox players use a device that scores 10,000 to 20,000 on
+  Passmark (a budget phone). Roblox's example low-end test devices: Infinix
+  Smart 9, Moto G05, Oppo A18, Fire HD 10 (2023)
+  ([Test on hardware](https://create.roblox.com/docs/en-us/performance-optimization/test-on-hardware)).
+- GameAnalytics 2026: 44% of players use both mobile and PC, 41% PC only, 12%
+  mobile only, about 4% ever use a console.
+- Phones usually run at a low graphics quality, picked automatically. Below
+  quality level 4 there are **no shadows at all**
+  ([Improve performance](https://create.roblox.com/docs/performance-optimization/improve));
+  the draw distance stays at least 500 studs; and a **CanvasGroup's picture
+  quality is limited by the quality level, and it draws blank when it runs out
+  of memory** ([CanvasGroup](https://create.roblox.com/docs/reference/engine/classes/CanvasGroup.md)).
+- Roblox advises against changing what the game shows based on the player's
+  quality setting (`SavedQualityLevel`): it fights the automatic scaling
+  ([Design for performance](https://create.roblox.com/docs/performance-optimization/design)).
+
+### 7.2 What we know about our game on phones
+
+| Area | Today | Risk on a phone |
+| --- | --- | --- |
+| Measured so far | Only Studio on Andres's laptop: 60 fps, a full cinema 135k triangles, six busy plots 265k, our scripts about 0.1 ms a frame ([15-PERFORMANCE.md](15-PERFORMANCE.md)) | Says nothing about a phone. The test logs of 14 merged PRs list a phone check as not run or not tried: #9, #16, #18 to #26, #28, #29 and #31 |
+| Guests | Full R15 avatars of about 5,000 triangles and 186 instances each, moved and animated by the server; 20 drawn per plot, so up to 120 on a full server, all streamed to every phone (the streaming radius of 1,024 studs covers the whole island) | The biggest cost, as on the laptop |
+| Menus | `Kit.panel` (the Upgrades panel, later Shop and Settings), the toasts and the Legendary banner are CanvasGroups, so each fades as one | Blurry at low quality; blank if memory runs out. The Upgrades panel is the most used screen |
+| Build mode | 180 UI draw calls with the catalog open (PR #26 test) | Unknown on a phone |
+| Lighting | Atmosphere, Bloom, SunRays, ColorCorrection, clouds and GlobalShadows (`IslandGreybox` lighting); DepthOfField is in the place too (docs/15 section 5) | Post effects cost a phone's GPU; DepthOfField does little for a tycoon camera |
+| Light settings in docs/03 | "Lighting > Technology: Future" | Out of date: `Technology` is superseded by `Lighting.LightingStyle` (Soft, the stylised look, or Realistic) and `Lighting.PrioritizeLightingQuality` (shadows and shading first, or view distance first) ([Lighting](https://create.roblox.com/docs/reference/engine/classes/Lighting.md)). This is also why `Lighting.Technology` couldn't be read in Studio (docs/15) |
+| Input | Build mode treats a device as a phone when `TouchEnabled and not MouseEnabled` (`BuildController.luau`) | A phone with a controller, or a touch laptop, can get the wrong controls. Roblox's current way is `UserInputService.PreferredInput` (Touch, KeyboardAndMouse, Gamepad) ([PreferredInput](https://create.roblox.com/docs/reference/engine/enums/PreferredInput.md)) |
+| Sale effects | Skipped beyond 150 studs (`ServiceFxController`); no cap on how many play per second | Restaurant Tycoon 3 had to fix lag from coin particles when many sales came in a row ([RT3 update history](https://rt3.fandom.com/wiki/Update_History)). Busy staff sell fast |
+| Item parts | Anchored, CanTouch off; the selection box casts no shadow, the item's own parts do | Restaurant Tycoon 3 removed shadows from hundreds of small items and turned off collisions on small decor for speed. On phones below quality 4 shadows are off anyway |
+| SLIM (Roblox's automatic far-away models) | Not usable today | SLIM skips NPCs, Humanoids and models built while the game runs; our island and cinemas are built in code ([SLIM](https://create.roblox.com/docs/en-us/workspace/streaming/slim)) |
+
+### 7.3 The phone test [MVP]
+
+For Andres (no code), about an hour:
+
+1. Once Studio holds the current `main`, publish it to the DEV place (File >
+   Publish to Roblox), keep the game private, and join it from the Roblox app
+   on the phone. For the fresh-save part, use a second account that can join
+   the private game; never `/resetdata` the main test save.
+2. Phones: yours, plus a cheap Android with 2 to 4 GB if anyone in the family
+   has one. Leave Graphics Quality on automatic and note where the slider sits.
+3. Fresh save: play the guide from the first second. Note anything you can't
+   tap, anything under the notch, the thumbstick or the jump button, and any
+   text too small to read (docs/05 section 11's checklist).
+4. Busy cinema, 15 minutes: `/showcase` (or a cinema filled with `/guests`),
+   with a second player on another plot if possible. Turn on Performance
+   Stats in the Roblox menu's Settings (an overlay of FPS, memory and ping)
+   and write down FPS and memory every 5 minutes, through at least one film
+   ending. Note any crash, and how warm the phone gets (a slow
+   fall in FPS over 10 to 15 minutes is the phone overheating).
+5. Open every screen and take a screenshot: HUD, Upgrades panel, a toast, the
+   Legendary banner (`/legendary` if available, or wait), build mode with the
+   catalog, paint and land tags.
+6. Optional: open the Developer Console (Roblox menu > Settings > Developer
+   Console > Open, or type `/console` in the chat) and screenshot its Memory
+   tab at the end of the busy part.
+
+The Game Vision's MVP rule "Mobile-first UI, tested on a phone weekly" (section
+4) has not been kept so far: this test restarts it, and after it a 10-minute
+phone check each week keeps it.
+
+**Pass bar (proposed):** 30 fps or more during a film's end on the cheap phone
+(docs/03's own target), no crash in 15 minutes, no blurry or blank panel,
+every button tappable. Claude then adds a phone row to docs/15's budget from
+the numbers. Expected score **7**: it protects the first impression for the
+majority of players, and every open phone step closes with it.
+
+### 7.4 Levers if the phone test fails, cheapest first
+
+This extends [15-PERFORMANCE.md](15-PERFORMANCE.md) section 5.
+
+| # | Lever | Cost | Tag |
+| --- | --- | --- | --- |
+| 1 | **"Other cinemas: Hide"** in Settings (planned in docs/05 section 8): other plots' guests are not drawn | Build the Settings panel (planned anyway) | [MVP] |
+| 2 | **DepthOfField off** in the place's Lighting | 1 minute in Studio | [MVP] |
+| 3 | **Panels without a CanvasGroup while open**: keep the CanvasGroup for the 0.25 s open and 0.15 s close fades only, or fade each piece instead | A small change in `Kit.panel` and `ToastController` | [MVP] if the test shows blur |
+| 4 | **A cap on sale effects**: at most a few "+$" pops per counter per second; when staff sell faster, merge them into one bigger pop | Small, client only | [Release] |
+| 5 | **CastShadow off on small item parts** (seats, decor), the same rule the island already uses (`Size.Magnitude > 4` casts) | Small | [Release] |
+| 6 | **Fewer guests drawn per plot** (`Config.MAX_GUEST_NPCS_PER_PLOT`) for everyone; the economy keeps counting the rest | One number | [Release] |
+| 7 | **A smaller streaming radius**, so far plots leave a phone's memory (pop-in when crossing the island) | A place setting and a test | [Release] |
+| 8 | **Guests drawn by each client**: the server keeps guests as data and positions; each phone builds and animates only the guests near it, with seated guests as still models. Roblox's own advice for many NPCs: animate on the client, spawn them only near players, use an AnimationController for static ones, pool the models | The biggest win and the biggest job (guests, creatures and staff) | [Release], only if 1 to 7 aren't enough |
+
+### 7.5 Playing a tycoon on a phone
+
+| Topic | Today | Recommendation | Tag |
+| --- | --- | --- | --- |
+| Which controls to show | `TouchEnabled and not MouseEnabled` | Switch build mode to `PreferredInput` | [MVP], small |
+| Serving on a phone | "Hold E" is a press-and-hold on the prompt's button; the guide's hints name the prompt, not a key (D-029) | Check in the phone test that prompt buttons never sit under the jump button | [MVP] check |
+| Walking between booth, snack bar and seats | Thumbstick only | The most tiring part on a phone (Restaurant Tycoon 2 added a "mobile sprint"). Watch for it in the friends test; only if testers complain: a sprint button, a longer prompt range, or tap a counter's bubble to walk there | [Release] if needed |
+| Haptics | None | A light tap on each sale, a bigger one on a Legendary; `HapticEffect` works on most iPhone, Pixel and Galaxy phones ([HapticEffect](https://create.roblox.com/docs/en-us/reference/engine/classes/HapticEffect.md)) | [Release], tiny |
+| Screen orientation | Landscape (D-020) | Keep it; portrait isn't worth a second layout | |
+| Short sessions | The median player's session is about 7 minutes (GameAnalytics); our first purchase comes at 0:42 and a goal every 1 to 3 minutes | Good as is; offline earnings bring phone players back | [Release] |
+| Leaving the game running | Tycoon players leave their staff working | An "away screen" that turns off 3D drawing (`RunService:Set3dRenderingEnabled(false)`) and shows the cash climbing saves battery and heat. Playtime past 60 minutes a day doesn't help on Home anyway | [Post-release] |
+
+## 8. Roblox's tools for retention, friends and sharing
+
+| Tool | What it does | How we'd use it | Tag |
+| --- | --- | --- | --- |
+| Funnel analytics ([docs](https://create.roblox.com/docs/production/analytics/funnel-events)) | `AnalyticsService:LogOnboardingFunnelStepEvent(player, step, name)` from the server, in published games; up to 10 funnels | One onboarding funnel: the guide's 5 steps, then first land tile, first hire, second screen. Shows where strangers quit | [MVP] |
+| Friend invite rewards ([docs](https://create.roblox.com/docs/production/promotion/referral-system)) | `Player:GetJoinData().ReferredByPlayerId` says who invited a player; a reward banner set in the Creator Hub; the game must be live a day | A one-time cosmetic for both (a poster, a gold seat) | [Release] |
+| Share links ([docs](https://create.roblox.com/docs/en-us/production/promotion/share-links)) | A link per campaign with launch data; daily numbers per link | One link per channel (TikTok, YouTube, Discord) to see which brings players who stay; a small welcome gift from the launch data | [Release] |
+| CaptureService ([docs](https://create.roblox.com/docs/reference/engine/classes/CaptureService.md)) | `PromptShareCapture` shares a screenshot or a clip (up to 30 s) with an invite link and launch data through the phone's share sheet | After a Legendary sale, offer "Share" | [Release] |
+| Experience notifications ([docs](https://create.roblox.com/docs/production/promotion/experience-notifications)) | For opted-in players 13+; `ExperienceNotificationService:PromptOptIn()` (Roblox's own wording, at most once in 30 days); one per player per day; the game needs 100 visits; it may not make progress depend on opting in | Ask after a good moment (the first hire), never on join. "Your cinema earned $X while you were away" goes with offline earnings (D-023) | [Release] |
+| Events and update posts ([docs](https://create.roblox.com/docs/production/promotion/experience-events)) | Up to 10 events on the game page with "Notify me"; update posts of 60 characters, one every 3 days; Trending Events needs 1,000 sign-ups | A post with each weekly update; an event for each big update | [Release] |
+| Standout Games ([docs](https://create.roblox.com/docs/creator-programs/standout-games)) | Curators pick novel games from nominations; "a copy or reskin of a popular Roblox game is a hard sell"; three in four games featured in 2025 were small or mid-size ([curation post](https://devforum.roblox.com/t/roblox-curation-how-do-we-consider-games-for-today%E2%80%99s-picks/4005089)) | Nominate with the trailer, leading with what's new: films drawn in code that play in every cinema, creature guests, building your own multiplex. An honest long shot: we are a Restaurant Tycoon-style game | [Release] |
+| The group | `GroupService:PromptJoinAsync(groupId)` asks a player to join from inside the game | A small cosmetic for members | [Release] |
+| Private servers ([docs](https://create.roblox.com/docs/production/monetization/private-servers.md)) | Free or paid; Roblox Plus subscribers get paid ones free and the creator earns up to 100 Robux a month per subscriber who uses them | Turn on (free or cheap) for friends playing together, which is a Home signal | [Release] |
+| Translation ([docs](https://create.roblox.com/docs/production/localization)) | Roblox translates names, descriptions and in-game text for players who turn it on; our own translations win | Andres checks the key Spanish strings; then Portuguese | [Release] |
+
+Don'ts: no rewards that require turning on notifications; no links or URLs
+inside the game; don't reward likes (Roblox can't tell us who liked anyway).
+
+## 9. Ads: when to spend
+
+What Roblox says ([Ads Manager](https://create.roblox.com/docs/production/promotion/ads-manager),
+[Discovery FAQ](https://create.roblox.com/docs/en-us/discovery-faq)):
+three goals (Plays, Earnings, Qualify for Kids and Select); Roblox sets the bid
+from our budget; we see cost per play; ads appear on Home and in Search; a
+group's game pays with ad credits; players from ads don't count in Home's
+signals and ads never hurt them. Roblox also says to spend earned Robux on ads
+where possible, because buying Robux to spend on ads costs more.
+
+Outside sources, unverified: a Roblox studio interviewed in April 2026 says
+ads cost "less than a penny per user" and are for starting the flywheel, not
+for growth ([Deconstructor of Fun](https://www.deconstructoroffun.com/blog/how-to-build-a-real-business-on-roblox-in-2026));
+a news site claims a floor of about 5,000 Robux a day for a week, and no ads
+before D1 is above 30% ([RoWatcher](https://rowatcher.com/news/roblox-ads-in-2026-the-minimum-budget-that-actually-works),
+no sources given).
+
+**Our rule (proposed):**
+
+1. No "Plays" ads until the beta shows D1 of 15% or more. Ads can't fix
+   retention, and those players don't help on Home anyway.
+2. The first spend, if friends can't reach the 100 qualifying plays: "Qualify
+   for Kids and Select", which stops by itself.
+3. Then one small "Plays" test for a week, with a budget Andres picks, to read
+   the cost per play and whether ad players stay as well as Home players. Go on
+   only if they do.
+
+## 10. Short videos (TikTok, YouTube Shorts) for two people
+
+- Roblox's advice is to make shareable moments and a game that is fun to
+  stream. Restaurant Tycoon's studio posts at least two short videos a week
+  (our first research report). Moments now puts clips inside the Roblox app.
+- Plan: start four weeks before launch with two vertical clips a week, 15 to
+  30 seconds each: the Pellicano arriving and snapping "CIAK!"; a cinema build
+  time-lapse; "the film ends, can I clean every seat in time?"; guests walking
+  past with "🌭?"; a "two of us are making a cinema tycoon" devlog. A share link
+  per channel shows which works. The first clips double as trailer footage.
+- Influencers find games that already have traction: offer early access and
+  passes once the launch numbers look good, not before.
+- Honest note: clips are a lottery and Home is the real channel. Clip-making
+  must not eat build time before the MVP is fun. [Release] for the weekly
+  rhythm; the trailer footage is [MVP] (section 4).
+
+## 11. What to do, in order
+
+| # | Action | Tag | Who | Effort | Expected score | Why |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Kids and Select readiness: owner verification, 2-Step Verification, questionnaire; the fee or Plus at publish; plan the 100 qualifying plays | [MVP] | Group owner | 30 min now, then launch week | **9** | Without it most of our audience never sees the game |
+| 2 | Launch package: a unique name, icon, 3 to 5 thumbnails with personalization, a 30 to 60 s gameplay video, the description hook | [MVP] | Team (Claude drafts the text and shot list) | 1 to 2 days | **8** | Decides whether anyone clicks; no custom thumbnail, no Home |
+| 3 | Real-phone test (section 7.3); close the open phone steps; a phone row in docs/15 | [MVP] | Andres, then Claude | 1 hour | **7** | Most players are on phones and nobody has checked |
+| 4 | Max Players = 6 | [MVP] | Andres | 1 minute | **5** | A 7th player gets no cinema and leaves |
+| 5 | Onboarding funnel events | [MVP] | Claude | Small PR | **6** | Shows where strangers quit, so we fix the right minute |
+| 6 | Cheap phone fixes: Settings with "Other cinemas: Hide", DepthOfField off, `PreferredInput`, panels without a CanvasGroup while open (if blurry), docs/03 lighting updated to `LightingStyle` | [MVP] | Claude; Andres for the place settings | Small PRs | **5** | Each is small; together they make phones safer |
+| 7 | Friends test, then a closed beta with the section 5 targets | [MVP] | Team | 2 to 3 weeks | **7** | The only honest measure of whether the loop is fun |
+| 8 | Offline earnings (D-023) with the "while you were away" notification | [Release], first | Claude | Medium | **7** | The day-2 reason to return that the 28-day window rewards |
+| 9 | Friend invites, share links per channel, "Share" after a Legendary | [Release] | Claude | Small to medium | **7** | Co-play is a Home signal; the Legendary is our shareable moment |
+| 10 | A small update every 1 to 2 weeks with an update post; events | [Release] | Team | Ongoing | **6** | Reasons to come back; Roblox's curators look for it |
+| 11 | Standout Games nomination | [Release] | Andres | 1 hour | **5** | Free, but curators want novelty |
+| 12 | Ads by the section 9 rule | [Release] | Andres | Budget | **5** | Speeds up what already works; fixes nothing |
+| 13 | Guests drawn by each client, if the phone test fails | [Release] | Claude | Large | **6** | Lets phones show a full cinema |
+| 14 | Haptics; Spanish and Portuguese check; private servers; the sale-effect cap; shadows off on small items | [Release] | Claude, Andres | Small each | **3 to 5** | Polish that adds up |
+| 15 | The away screen without 3D drawing; a repeatable purchase (section 13) | [Post-release] | | | **3 to 4** | Later, if the numbers ask for them |
+
+## 12. Changes to earlier docs and decisions
+
+Flagged here because they touch what is already written:
+
+- **Game Vision section 4, "Weekly update rhythm and short-form video
+  [Release]":** proposed split. The launch package (name, icon, thumbnails,
+  trailer video, description) becomes [MVP]; weekly updates and the clip
+  rhythm stay [Release]. Reason: Home shows nothing without a custom
+  thumbnail, plays videos on its tiles, and Standout Games asks for a trailer.
+- **D-015 (6 plots per server, PROPOSED):** the place allows 60 players.
+  Setting it to 6 makes D-015 real; if Andres wants a different number, the
+  plot count in `Config.PLOT_COUNT` and the map change with it.
+- **docs/03, lighting recipe:** "Technology: Future" is out of date; the
+  recipe should name `LightingStyle` (Soft suits "toy cinema at night") and
+  `PrioritizeLightingQuality` (try both on a phone). Art direction is still
+  PROPOSED, so no decision changes.
+- **docs/03, textures:** Roblox now advises 512 or less for most textures and
+  256 for small ones; keep 1024 only for the Legendary creature.
+- **docs/05 section 8, Settings:** "Effects: Low on phones with under 3 GB of
+  memory, if detectable": Roblox advises against switching visuals by the
+  player's quality setting. Keep "Low" as the player's own choice.
+- **docs/15 section 3:** add a phone row after the phone test.
+- **Game Vision section 4, "Mobile-first UI, tested on a phone weekly"
+  [MVP]:** a rule from day one that hasn't been kept: no phone test has run
+  yet (section 7.3). No change to the rule; the phone test restarts it.
+- **Game Vision section 6:** the Legendary's "server-wide chat message" won't
+  reach Roblox Kids accounts (chat is off by default for them); the gold banner
+  and toast still carry the moment, so nothing to change.
+- **D-029, naming your cinema:** the name shows on the plot's sign to other
+  players, so it must pass `TextService` filtering when it ships.
+- **Game Vision section 8, monetization:** "spend days" is a Home signal and
+  one-time passes give few of them. No change proposed now; see question 6.
+
+## 13. Questions for Andres
+
+| # | Question | Recommendation |
+| --- | --- | --- |
+| 1 | For under-16 players: the refundable 1,000 Robux fee, or two months of Roblox Plus? | The fee, unless the owner's account already has Plus (check for the free 6 months from April 2026) |
+| 2 | Which account owns the game's group (3472801)? | That account does the verification and 2-Step Verification |
+| 3 | The game's name, now that "Cinema Tycoon" is taken | Section 4's way of choosing |
+| 4 | Which phones can we test on? | Yours plus any 2 to 4 GB Android in the family |
+| 5 | Is there an ad budget for the Kids and Select push, if friends can't reach 100 plays? | Only if needed, after a week of trying for free |
+| 6 | [Release] A repeatable purchase that isn't pay-to-win (for example a cosmetic premiere-night pack), since spend days count on Home? | Decide after the beta's numbers |
+
+## 14. Decisions to log if Andres agrees
+
+**DECISION (PROPOSED; the D-number is given when logged, D-037 goes to
+floors):** Public launch only after a real-phone test passes, the Kids and
+Select requirements are met, and a closed beta reaches D1 of 15% or more; no
+"Plays" ads before that.
+
+**DECISION (PROPOSED):** The launch package (a unique name, icon, 3 to 5
+thumbnails with personalization, a 30 to 60 s gameplay video and a
+160-character hook) is [MVP]; weekly updates and short social clips stay
+[Release].
+
+## Sources
+
+Roblox (official):
+[Discovery](https://create.roblox.com/docs/en-us/discovery.md),
+[Discovery FAQ](https://create.roblox.com/docs/en-us/discovery-faq),
+[How we are improving Home this year (2026)](https://devforum.roblox.com/t/how-we-are-improving-home-this-year/4502571),
+[Optimizing discovery (2026-06-15)](https://about.roblox.com/newsroom/2026/06/optimizing-discovery-great-games-reach-millions-players-roblox),
+[Q3 2026 shareholder letter](https://s27.q4cdn.com/984876518/files/content_files/Q3-2026-Earnings-Shareholder-Letter.pdf),
+[Roblox Kids and Select](https://create.roblox.com/docs/en-us/production/publishing/kids-and-select.md),
+[Kids and Select accounts (2026-04-13)](https://about.roblox.com/newsroom/2026/04/introducing-roblox-kids-and-select-accounts),
+[Roblox Plus (2026-04)](https://about.roblox.com/newsroom/2026/04/introducing-roblox-plus-subscription),
+[Alternate publishing requirements](https://devforum.roblox.com/t/alternate-publishing-requirements-for-roblox-kids-and-select/4630944),
+[Thumbnails](https://create.roblox.com/docs/production/promotion/thumbnails),
+[Descriptions](https://create.roblox.com/docs/production/publishing/descriptions),
+[Standout Games](https://create.roblox.com/docs/creator-programs/standout-games),
+[Today's Picks curation (2025-10-13)](https://devforum.roblox.com/t/roblox-curation-how-do-we-consider-games-for-today%E2%80%99s-picks/4005089),
+[Recommended strategies](https://create.roblox.com/docs/get-started/strategies),
+[Ads Manager](https://create.roblox.com/docs/production/promotion/ads-manager),
+[Advertising for creators](https://create.roblox.com/docs/en-us/production/promotion/advertise),
+[Experience notifications](https://create.roblox.com/docs/production/promotion/experience-notifications),
+[Friend invite rewards](https://create.roblox.com/docs/production/promotion/referral-system),
+[Share links](https://create.roblox.com/docs/en-us/production/promotion/share-links),
+[CaptureService](https://create.roblox.com/docs/reference/engine/classes/CaptureService.md),
+[Experience events](https://create.roblox.com/docs/production/promotion/experience-events),
+[Private servers](https://create.roblox.com/docs/production/monetization/private-servers.md),
+[Funnel events](https://create.roblox.com/docs/production/analytics/funnel-events),
+[Localization](https://create.roblox.com/docs/production/localization),
+[Community Standards](https://about.roblox.com/en-au/community-standards),
+[Moments and the new app home (2026-07-28)](https://about.roblox.com/newsroom/2026/07/moments-new-homepage-unlocks-gaming-for-all),
+[Roblox Moments (2025)](https://about.roblox.com/newsroom/2025/09/roblox-moments-user-generated-discovery),
+[Experience Betas, weekly recap (December 2025)](https://devforum.roblox.com/t/weekly-recap-december-8-december-12-2025/4147197),
+[Test on hardware](https://create.roblox.com/docs/en-us/performance-optimization/test-on-hardware),
+[Developer Console](https://create.roblox.com/docs/en-us/studio/developer-console),
+[Design for performance](https://create.roblox.com/docs/performance-optimization/design),
+[Improve performance](https://create.roblox.com/docs/performance-optimization/improve),
+[Performance dashboard](https://create.roblox.com/docs/en-us/production/analytics/performance.md),
+[Device Simulator](https://create.roblox.com/docs/en-us/studio/device-simulator),
+[SLIM](https://create.roblox.com/docs/en-us/workspace/streaming/slim),
+[Lighting](https://create.roblox.com/docs/reference/engine/classes/Lighting.md),
+[CanvasGroup](https://create.roblox.com/docs/reference/engine/classes/CanvasGroup.md),
+[PreferredInput](https://create.roblox.com/docs/reference/engine/enums/PreferredInput.md),
+[HapticEffect](https://create.roblox.com/docs/en-us/reference/engine/classes/HapticEffect.md),
+[Mobile input](https://create.roblox.com/docs/en-us/input/mobile),
+[GroupService](https://create.roblox.com/docs/en-us/reference/engine/classes/GroupService).
+
+Others (marked where used):
+[GameAnalytics 2026 Roblox report](https://www.gameanalytics.com/reports/2026-roblox-report),
+[Deconstructor of Fun (2026-04)](https://www.deconstructoroffun.com/blog/how-to-build-a-real-business-on-roblox-in-2026),
+[RoWatcher on ad budgets](https://rowatcher.com/news/roblox-ads-in-2026-the-minimum-budget-that-actually-works),
+[Restaurant Tycoon 3 update history](https://rt3.fandom.com/wiki/Update_History),
+[Cinema Tycoon codes page](https://robloxden.com/game-codes/cinema-tycoon),
+[RoStats, November 2026 charts](https://rostats.io/charts/2026-11).
