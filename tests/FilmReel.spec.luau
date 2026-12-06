@@ -264,6 +264,29 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("stripes", function()
+		-- Roblox refuses a ColorSequence that does not run from 0 to exactly 1
+		-- or has more than 20 stops: the popcorn bucket and the pelican's beak
+		-- failed to draw in the Studio test before this rule.
+		it("runs from 0 to exactly 1 in at most 20 stops, colours in turn", function()
+			for count = 0, 14 do
+				local stops = FilmReel.stripeStops(count)
+				local stripes = math.clamp(count, 1, 10)
+				expect(#stops).toBe(stripes * 2)
+				expect(#stops <= 20).toBe(true)
+				expect(stops[1].t).toBe(0)
+				expect(stops[#stops].t).toBe(1)
+				for index = 2, #stops do
+					expect(stops[index].t > stops[index - 1].t).toBe(true)
+				end
+				for index, stop in stops do
+					local stripe = (index - 1) // 2
+					expect(stop.second).toBe(stripe % 2 == 1)
+				end
+			end
+		end)
+	end)
+
 	describe("projectors", function()
 		-- A screen at the origin with its picture facing -Z (towards z < 0).
 		local screen = { id = 7, x = 0, z = 0, dx = 0, dz = -1 }

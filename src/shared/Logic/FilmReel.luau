@@ -154,6 +154,26 @@ function FilmReel.frameAt(filmTime: number, fps: number): number
 	return math.floor(filmTime * fps)
 end
 
+-- A stop of a gradient: where it is (0 to 1) and whether it has the second
+-- colour.
+export type Stop = { t: number, second: boolean }
+
+-- Hard-edged stripes as gradient stops (Ui/FilmPlayer): `count` stripes of
+-- two colours in turn, the first colour first. They run from 0 to exactly 1
+-- because a ColorSequence must (found in the Studio test), and there are at
+-- most 10 stripes because it takes at most 20 stops.
+function FilmReel.stripeStops(count: number): { Stop }
+	local stripes = math.clamp(math.floor(count), 1, 10)
+	local stops: { Stop } = {}
+	for index = 0, stripes - 1 do
+		local second = index % 2 == 1
+		table.insert(stops, { t = index / stripes, second = second })
+		local last = index == stripes - 1
+		table.insert(stops, { t = if last then 1 else (index + 1) / stripes - 0.001, second = second })
+	end
+	return stops
+end
+
 -- PROJECTORS ---------------------------------------------------------------
 
 -- The screen a projector throws its light on: the nearest one in front of

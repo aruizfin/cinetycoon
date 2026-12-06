@@ -102,6 +102,10 @@ local ShowController = {}
 
 local signs: { [Model]: Sign } = {}
 local movingCount = 0 -- signs whose film moves now
+-- Films that failed to draw (a bug): they show their title card instead,
+-- so one bad film never stops the signs (Studio test: an error in a film
+-- used to end the signs' loop and freeze every countdown).
+local brokenFilms: { [string]: boolean } = {}
 
 local function label(parent: Instance, name: string, y: number, height: number, color: Color3): TextLabel
 	local newLabel = Instance.new("TextLabel")
@@ -261,6 +265,20 @@ local function setMode(sign: Sign, mode: Mode)
 	end
 end
 
+-- Draws the film on the sign's picture; false (and the film marked broken,
+-- with a warning once) if it fails.
+local function playFilm(sign: Sign, reel: FilmReels.Film, filmTime: number, moving: boolean): boolean
+	local show = sign.player.show :: (FilmReels.Film, number, boolean) -> any -- for pcall's message
+	local ok, problem = pcall(show, reel, filmTime, moving)
+	if not ok and not brokenFilms[reel.title] then
+		brokenFilms[reel.title] = true
+		warn(
+			`[ShowController] the film "{reel.title}" failed to draw, its title card shows instead: {problem}`
+		)
+	end
+	return ok
+end
+
 local function setLit(sign: Sign, lit: boolean)
 	if sign.lit ~= lit then
 		sign.lit = lit
@@ -281,7 +299,7 @@ local function updateSign(sign: Sign, t: number, near: boolean)
 	local show = Showtimes.showAt(PARAMS, epoch, t)
 	local title = Showtimes.filmTitle(Config.FILM_TITLES, show, if type(slot) == "number" then slot else 1)
 	local count = if type(toClean) == "number" then toClean else 0
-	local reel = if filmOn and near then FilmReels.byTitle[title] else nil
+	local reel = if filmOn and near and not brokenFilms[title] then FilmReels.byTitle[title] else nil
 	if reel then
 		setMode(sign, "film")
 		sign.reel = reel
@@ -289,10 +307,10 @@ local function updateSign(sign: Sign, t: number, near: boolean)
 		setText(sign.stripFacts, `<font color="#FFCD46">NOW SHOWING</font>   {escape(title)}`)
 		setText(sign.stripTrash, trashText(count))
 		setText(sign.stripTime, clock(left))
-		if not sign.moving then
-			sign.player.show(reel, Config.FILM_SECONDS - left, false) -- redrawn only when the scene changes
+		-- A still is redrawn only when the scene changes.
+		if sign.moving or playFilm(sign, reel, Config.FILM_SECONDS - left, false) then
+			return
 		end
-		return
 	end
 	setMode(sign, "sign")
 	setLit(sign, filmOn)
@@ -371,7 +389,9 @@ local function stepFilms()
 				local frame = FilmReel.frameAt(Config.FILM_SECONDS - left, Config.FILM_FPS)
 				if frame ~= sign.frame then
 					sign.frame = frame
-					sign.player.show(reel, frame / Config.FILM_FPS, true)
+					if not playFilm(sign, reel, frame / Config.FILM_FPS, true) then
+						sign.reel = nil -- the sign takes over on its next update
+					end
 				end
 			end
 		end

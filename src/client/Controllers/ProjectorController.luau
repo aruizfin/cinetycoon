@@ -351,10 +351,16 @@ function ProjectorController.start()
 		watchProjector(instance)
 	end
 	RunService.Heartbeat:Connect(step)
+	local warned = false
 	while true do
 		debug.profilebegin(PROFILE_LABEL)
-		update()
+		-- A bug here must not stop the loop for good (looks only).
+		local ok, problem = pcall(update :: () -> any)
 		debug.profileend()
+		if not ok and not warned then
+			warned = true
+			warn(`[ProjectorController] update failed: {problem}`)
+		end
 		task.wait(UPDATE_SECONDS)
 	end
 end

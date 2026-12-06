@@ -201,11 +201,8 @@ end
 -- Hard-edged stripes along a shape (a clapperboard, a popcorn bucket).
 local function stripes(target: GuiObject, a: Color3, b: Color3, count: number, turn: number)
 	local points: { ColorSequenceKeypoint } = {}
-	for index = 0, count - 1 do
-		local from, to = index / count, (index + 1) / count
-		local color = if index % 2 == 0 then a else b
-		table.insert(points, ColorSequenceKeypoint.new(from, color))
-		table.insert(points, ColorSequenceKeypoint.new(math.max(from, to - 0.001), color))
+	for _, stop in FilmReel.stripeStops(count) do
+		table.insert(points, ColorSequenceKeypoint.new(stop.t, if stop.second then b else a))
 	end
 	local gradient = Instance.new("UIGradient")
 	gradient.Color = ColorSequence.new(points)
