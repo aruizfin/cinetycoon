@@ -1,0 +1,256 @@
+--!strict
+-- Exports creature species sheets as JSON for the concept renderer
+-- (render.js), after the same checks tests/CreatureSpec.spec.luau runs on the
+-- Pellicano. Each creature is posed with Logic/CreaturePose (idle, walk, sit,
+-- Snap, Honk) and with render-only poses for gags that have no code yet
+-- (poses.luau).
+--
+-- Usage, from the repo root:
+--   lune run tools/creature-render/export -- /tmp/creatures.json
+-- Then: node tools/creature-render/render.js /tmp/creatures.json docs/creatures/img/roster
+--
+-- Concept sheets live in tools/creature-render/concepts/. They use the exact
+-- format of src/shared/Creatures/<Species>.luau, so a concept becomes a game
+-- creature by moving its file into src and adding it to Creatures/init.luau.
+
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local serde = require("@lune/serde")
+
+local CreatureSpec = require("../../src/shared/Logic/CreatureSpec")
+local CreaturePose = require("../../src/shared/Logic/CreaturePose")
+local RenderPoses = require("./poses")
+
+type Species = CreatureSpec.Species
+type Pose = CreaturePose.Pose
+
+-- Every sheet to export, in roster order. `status` is shown on the renders.
+local SHEETS: { { path: string, status: string } } = {
+	{ path = "../../src/shared/Creatures/CiakCiakPellicano", status = "MVP, in game" },
+	{ path = "./concepts/OcchioOcchioTarsio", status = "concept" },
+	{ path = "./concepts/RonfRonfBradipo", status = "concept" },
+	{ path = "./concepts/ClicClicLucciola", status = "concept" },
+	{ path = "./concepts/BeBePecorcorn", status = "concept" },
+	{ path = "./concepts/TadaTadaFalena", status = "concept" },
+	{ path = "./concepts/HopHopScoiattolo", status = "concept" },
+	{ path = "./concepts/MuahMuahStellina", status = "concept" },
+}
+
+-- Height range per tier, in studs (an avatar is about 5; doorways are 8+).
+local HEIGHTS: { [string]: { number } } = {
+	Rare = { 4, 6.5 },
+	Epic = { 5, 7.5 },
+	Legendary = { 6.5, 8.5 },
+}
+local MAX_WIDTH = 5.2 -- seats are 4 studs apart; a doorway opening is 6
+local MAX_PARTS = 80
+
+-- Rotates v like CFrame.Angles(rx, ry, rz) (degrees): Rx * Ry * Rz.
+local function rotate(v: { number }, rotation: { number }?): { number }
+	if rotation == nil then
+		return v
+	end
+	local rx, ry, rz = math.rad(rotation[1]), math.rad(rotation[2]), math.rad(rotation[3])
+	local x, y, z = v[1], v[2], v[3]
+	x, y = x * math.cos(rz) - y * math.sin(rz), x * math.sin(rz) + y * math.cos(rz)
+	x, z = x * math.cos(ry) + z * math.sin(ry), -x * math.sin(ry) + z * math.cos(ry)
+	y, z = y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)
+	return { x, y, z }
+end
+
+-- The box of the whole creature in the rest pose: min and max on each axis.
+local function bounds(species: Species): ({ number }, { number })
+	local low, high = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	for _, part in species.parts do
+		for _, sx in { -0.5, 0.5 } do
+			for _, sy in { -0.5, 0.5 } do
+				for _, sz in { -0.5, 0.5 } do
+					local corner =
+						rotate({ part.size[1] * sx, part.size[2] * sy, part.size[3] * sz }, part.rotation)
+					for axis = 1, 3 do
+						local value = part.position[axis] + corner[axis]
+						low[axis] = math.min(low[axis], value)
+						high[axis] = math.max(high[axis], value)
+					end
+				end
+			end
+		end
+	end
+	return low, high
+end
+
+local function isInside(point: { number }, part: CreatureSpec.PartSpec, margin: number): boolean
+	local local3 = { point[1] - part.position[1], point[2] - part.position[2], point[3] - part.position[3] }
+	-- Undo the part's rotation (transpose of Rx * Ry * Rz = Rz' * Ry' * Rx').
+	local rotation = part.rotation
+	if rotation then
+		local rx, ry, rz = -math.rad(rotation[1]), -math.rad(rotation[2]), -math.rad(rotation[3])
+		local x, y, z = local3[1], local3[2], local3[3]
+		y, z = y * math.cos(rx) - z * math.sin(rx), y * math.sin(rx) + z * math.cos(rx)
+		x, z = x * math.cos(ry) + z * math.sin(ry), -x * math.sin(ry) + z * math.cos(ry)
+		x, y = x * math.cos(rz) - y * math.sin(rz), x * math.sin(rz) + y * math.cos(rz)
+		local3 = { x, y, z }
+	end
+	for axis = 1, 3 do
+		if math.abs(local3[axis]) > part.size[axis] / 2 + margin then
+			return false
+		end
+	end
+	return true
+end
+
+type Check = { name: string, ok: boolean, detail: string }
+
+local function check(species: Species): { Check }
+	local checks: { Check } = {}
+	local function add(name: string, ok: boolean, detail: string)
+		table.insert(checks, { name = name, ok = ok, detail = detail })
+	end
+
+	local problems = CreatureSpec.validate(species)
+	add("sheet rules (CreatureSpec.validate)", #problems == 0, table.concat(problems, "; "))
+	if #problems > 0 then
+		return checks
+	end
+
+	local low, high = CreatureSpec.height(species)
+	add("stands on the floor", math.abs(low) < 0.01, string.format("lowest point %.2f", low))
+	local range = HEIGHTS[species.rarity] or { 0, 99 }
+	local height = high - low
+	add(
+		`{species.rarity}-sized ({range[1]} to {range[2]} studs)`,
+		height >= range[1] and height <= range[2],
+		string.format("%.2f studs tall", height)
+	)
+	local boxLow, boxHigh = bounds(species)
+	local width = boxHigh[1] - boxLow[1]
+	add(
+		`fits a seat and a doorway (at most {MAX_WIDTH} wide)`,
+		width <= MAX_WIDTH,
+		string.format("%.2f studs wide", width)
+	)
+	add(`phone-friendly (at most {MAX_PARTS} parts)`, #species.parts <= MAX_PARTS, `{#species.parts} parts`)
+
+	local hips = CreatureSpec.findPart(species, "Hips")
+	if hips then
+		local seatedBottom = hips.position[2] - hips.size[2] / 2 - species.sitDrop
+		local cushion = CreatureSpec.rootCentreY(species) - species.seatHeight
+		add(
+			"sits on the cushion",
+			math.abs(seatedBottom - cushion) <= 0.05,
+			string.format("seated body bottom %.2f, cushion %.2f", seatedBottom, cushion)
+		)
+	end
+
+	local badHinges: { string } = {}
+	for _, joint in species.joints do
+		local child = CreatureSpec.findPart(species, joint.bone)
+		local touchesChild = child ~= nil and isInside(joint.pivot, child, 0.35)
+		local touchesParent = joint.parent == CreatureSpec.ROOT
+		if not touchesParent then
+			local parent = CreatureSpec.findPart(species, joint.parent)
+			touchesParent = parent ~= nil and isInside(joint.pivot, parent, 0.35)
+		end
+		if not (touchesChild and touchesParent) then
+			table.insert(badHinges, joint.bone)
+		end
+	end
+	add("every hinge sits where its two parts meet", #badHinges == 0, table.concat(badHinges, ", "))
+
+	local hand = CreatureSpec.findPart(species, "RightHand")
+	add(
+		"holds snacks in RightHand, which moves with RightArm",
+		hand ~= nil and CreatureSpec.boneOf(species, "RightHand") == "RightArm",
+		""
+	)
+	return checks
+end
+
+local function copyPose(pose: Pose): { [string]: { [string]: number } }
+	local out = {}
+	for joint, value in pose do
+		out[joint] = {
+			pitch = value.pitch,
+			yaw = value.yaw,
+			roll = value.roll,
+			x = value.x,
+			y = value.y,
+			z = value.z,
+		}
+	end
+	return out
+end
+
+type PoseOut = { name: string, seated: boolean, joints: { [string]: { [string]: number } } }
+
+local function poses(species: Species): { PoseOut }
+	local body = CreatureSpec.body(species)
+	local list: { PoseOut } = {}
+	local function base(state: CreaturePose.State, time: number, walk: number): Pose
+		return CreaturePose.base(CreaturePose.newPose(), state, time, walk, body)
+	end
+	local function add(name: string, seated: boolean, pose: Pose)
+		table.insert(list, { name = name, seated = seated, joints = copyPose(pose) })
+	end
+
+	add("Idle", false, base("Walk", 1.2, 0))
+	-- A full stride: sin(time * 2 pi * 1.7) = 1.
+	local walk = base("Walk", 0.147, 1)
+	CreaturePose.liftFeet(walk, body)
+	add("Walk", false, walk)
+	add("Seated", true, base("Sit", 3, 0))
+
+	local custom = RenderPoses[species.id]
+	if custom then
+		for _, entry in custom do
+			local pose = base(entry.state, entry.time, 0)
+			entry.edit(pose)
+			if not entry.seated then
+				CreaturePose.liftFeet(pose, body)
+			end
+			add(entry.name, entry.seated, pose)
+		end
+	else
+		-- The MVP Legendary's own actions, straight from CreaturePose.
+		local honk = CreaturePose.overlay(CreaturePose.newPose(), base("Walk", 1.2, 0), "Honk", 0.6)
+		add("Arrival: honk", false, honk)
+		local snap = CreaturePose.overlay(CreaturePose.newPose(), base("Walk", 1.2, 0), "Snap", 0.25)
+		add('Served: "CIAK!"', false, snap)
+	end
+	return list
+end
+
+local outPath = "/tmp/creatures.json"
+for _, arg in process.args do
+	if arg ~= "--" then
+		outPath = arg
+		break
+	end
+end
+local exported = {}
+local failed = false
+for _, entry in SHEETS do
+	local species: Species = (require :: any)(entry.path)
+	local checks = check(species)
+	print(`{species.displayName} ({species.rarity}, {entry.status})`)
+	for _, item in checks do
+		print(
+			`  {if item.ok then "ok  " else "FAIL"} {item.name}{if item.detail ~= ""
+				then ": " .. item.detail
+				else ""}`
+		)
+		failed = failed or not item.ok
+	end
+	table.insert(exported, {
+		species = species,
+		status = entry.status,
+		rootCentreY = CreatureSpec.rootCentreY(species),
+		checks = checks,
+		poses = if checks[1].ok then poses(species) else {},
+	})
+end
+fs.writeFile(outPath, serde.encode("json", exported, true))
+print(`Wrote {outPath}`)
+if failed then
+	process.exit(1)
+end

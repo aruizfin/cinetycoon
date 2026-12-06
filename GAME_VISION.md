@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.18 DRAFT, 2026-12-06.** This file is the design source of truth.
+**Version 0.20 DRAFT, 2026-12-06.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -220,23 +220,33 @@ sounds) and make our own, themed on cinema. Research: section "Legendary
 creature guests: research check" in the
 [research report](https://claude.ai/artifact/EQ671sUACTDCt2CCkXsHK2).
 
-Starter roster (original, cinema-themed; the team renames freely). Commons are
-people, so the roster starts at Rare:
+**Roster (PROPOSED, D-038, [docs/creatures/ROSTER.md](docs/creatures/ROSTER.md)):**
+the first starter roster (Sodalino Fizzarello, Nachosauro, Bobina Ragnatela,
+Gufo Proiettore, Il Grande Popcornasso) is retired: a check on 2026-12-06
+found that all five echo creatures that already exist (soda frogs, dinosaurs,
+spiders, owls and TV heads, giraffes; details in
+[docs/creatures/ROSTER-RESEARCH.md](docs/creatures/ROSTER-RESEARCH.md)).
+Wave 1 uses one formula: **an animal whose body part IS a cinema object**.
+Commons are people, so the roster starts at Rare. Concept sheets:
+`docs/creatures/img/roster/`.
 
-| Tier | Name | What it is |
-| --- | --- | --- |
-| Rare | Sodalino Fizzarello | Frog living in a giant soda cup, burps bubbles |
-| Rare | Nachosauro | Small dinosaur made of nacho chips |
-| Epic | Bobina Ragnatela | Film-reel spider that spins film strips |
-| Epic | Gufo Proiettore | Owl with a projector for eyes, beams on the walls |
-| Legendary | Ciak Ciak Pellicano | Pelican whose beak is a clapperboard; snaps "CIAK!" and scoops up dropped snacks. **The MVP Legendary** (DECIDED, D-024): [design sheet](docs/creatures/PELLICANO-DESIGN.md) |
-| Legendary | Il Grande Popcornasso | Giraffe with a popcorn-bucket body; its long neck blocks the screen for the row behind. [Release] candidate: the neck gag needs a sightline system, and Steal a Brainrot already has a giraffe |
+| Tier | Name | What it is | Tag |
+| --- | --- | --- | --- |
+| Rare | Occhio Occhio Tarsio | Tarsier whose huge eyes are 3D glasses; "OCCHIO!" and the glasses pop out at you | [Release] |
+| Rare | Ronf Ronf Bradipo | Sloth whose eye stripes are strips of film; yawns when served, asleep before the film starts | [Release] |
+| Rare | Clic Clic Lucciola | Firefly paparazzo whose glowing tail is a camera flash; "CLIC!", and it flashes every Legendary that walks in | [Release] |
+| Rare | Bè Bè Pecorcorn | Sheep whose wool is popcorn; "BÈÈ!", and it never orders popcorn | [Release] |
+| Epic | Tada Tada Falena | Moth whose wings are red velvet theatre curtains; "TADÀ!" and the curtains open | [Release] |
+| Epic | Hop Hop Scoiattolo | Flying squirrel stunt double whose gliding skin is a pull-down cinema screen; "HOP!" and a backflip | [Release] |
+| Legendary | Ciak Ciak Pellicano | Pelican whose beak is a clapperboard; snaps "CIAK!" and scoops up dropped snacks. **The MVP Legendary** (DECIDED, D-024): [design sheet](docs/creatures/PELLICANO-DESIGN.md) | [MVP] |
+| Legendary | Muah Muah Stellina | Gold starfish movie star: pink sunglasses, pearls, a feather boa; "MUAH!", an air kiss. The next Blender model after the Pellicano | [Release] |
 
 Before adding any creature, search its name and look on Roblox and TikTok. If
 it already exists, rename or redesign it. Check the idea, not just the name:
 don't pair an animal with the gimmick a famous character already uses
 (crocodile + machine, octopus + food, shark + sneakers). That is why the
-Legendaries are a pelican and a giraffe.
+Legendaries are a pelican and a starfish, and the starfish is gold with no
+shorts: a pink starfish in shorts is a famous cartoon.
 
 ### Art rule that keeps this affordable
 
@@ -246,7 +256,8 @@ mesh and texture, not new animation work. Commons need no Blender work at all;
 spend the art time on Legendaries, because they are the ones players film.
 
 Species depth comes later, with no new loop: each species has a favourite
-genre, a favourite snack, a patience level and a quirk. That is [Release] content.
+genre, a favourite snack, a patience level and a quirk. That is [Release]
+content; wave 1's are in [docs/creatures/ROSTER.md](docs/creatures/ROSTER.md).
 
 ## 7. Art direction ("cool graphics" that run on phones)
 

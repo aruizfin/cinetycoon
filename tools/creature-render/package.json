@@ -1,0 +1,12 @@
+{
+	"name": "creature-render",
+	"private": true,
+	"description": "Concept sheets for creature guests: renders the species sheets with three.js in headless Chromium.",
+	"scripts": {
+		"render": "lune run export -- ../../build/creatures.json && node render.js ../../build/creatures.json ../../docs/creatures/img/roster"
+	},
+	"dependencies": {
+		"playwright": "^1.49.0",
+		"three": "0.170.0"
+	}
+}
