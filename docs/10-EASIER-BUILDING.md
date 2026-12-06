@@ -128,6 +128,13 @@ D-017's "copy tool [Release]".
   would, turned like the one copied, and the new ones come in its paint
   (the `color` and `finish` a placement or drag already sends). It is
   dimmed exactly when the item's card couldn't be bought.
+- **Swaps at the cap.** A swap keeps the number of things, so the server
+  allows it at the 200-item cap; slice 1's cards said FULL there, so a
+  door couldn't be picked to swap into a wall (PR #30 showcase test,
+  finding 1). At the cap the swap pieces' cards say SWAP and stay
+  pickable (`CatalogCards` fact `swapOnly`): the ghost is gold on a wall
+  it can swap with and red elsewhere ("Aim at a wall to swap this in").
+  The Room card stays FULL: it only builds new walls.
 - Still no save change.
 
 DECISION:
