@@ -57,6 +57,13 @@ local COLORS = {
 	popcorn = Color3.fromRGB(250, 236, 190),
 	white = Color3.fromRGB(245, 245, 240),
 	screen = Color3.fromRGB(15, 15, 20),
+	projector = Color3.fromRGB(58, 60, 70),
+	reel = Color3.fromRGB(176, 182, 194),
+}
+
+-- Items whose whole model carries a tag a client controller looks for.
+local MODEL_TAGS: { [string]: string } = {
+	projector = "CinemaProjector", -- its light during a film (ProjectorController, D-033)
 }
 
 local function part(model: Model, name: string, size: Vector3, position: Vector3, color: Color3): Part
@@ -305,6 +312,32 @@ local BUILDERS: { [string]: (Model, ItemDef) -> () } = {
 		part(model, "Screen", Vector3.new(width, 12, 0.6), Vector3.new(0, 8, 0), COLORS.screen)
 		for _, x in { -width / 2 + 1, width / 2 - 1 } do
 			part(model, "Leg", Vector3.new(0.6, 2, 0.6), Vector3.new(x, 1, 0), COLORS.frame)
+		end
+	end,
+	-- The projector (D-033): a stand, a housing with the lens at its front
+	-- (-Z) and two reels on top. Each client lights the lens, turns the
+	-- reels' spokes and draws the beam during a film (ProjectorController:
+	-- the parts named Lens, Reel1, Reel1Spoke, Reel2 and Reel2Spoke). The
+	-- stand and the housing take paint.
+	projector = function(model)
+		paintable(part(model, "Foot", Vector3.new(3.2, 0.4, 3.2), Vector3.new(0, 0.2, 0), COLORS.projector))
+		paintable(part(model, "Stand", Vector3.new(1.2, 5, 1.2), Vector3.new(0, 2.9, 0), COLORS.projector))
+		paintable(
+			part(model, "Housing", Vector3.new(2.4, 2.6, 2.8), Vector3.new(0, 6.7, 0), COLORS.projector)
+		)
+		local lens = part(model, "Lens", Vector3.new(0.6, 1.4, 1.4), Vector3.new(0, 6.7, -1.7), COLORS.glass)
+		lens.Shape = Enum.PartType.Cylinder
+		lens.CFrame = CFrame.new(0, 6.7, -1.7) * CFrame.Angles(0, math.pi / 2, 0) -- its round face forward
+		lens.Material = Enum.Material.Glass
+		lens.Transparency = 0.2
+		for index, z in { -0.95, 0.95 } do
+			local at = CFrame.new(0, 9.2, z)
+			part(model, "ReelArm", Vector3.new(0.3, 1.2, 0.3), Vector3.new(0, 8.5, z), COLORS.frame)
+			local reel = part(model, `Reel{index}`, Vector3.new(0.35, 2, 2), at.Position, COLORS.reel)
+			reel.Shape = Enum.PartType.Cylinder -- lies along X: its round faces to the sides
+			reel.Material = Enum.Material.Metal
+			-- A bar across the reel, out of both faces: it shows the reel turning.
+			part(model, `Reel{index}Spoke`, Vector3.new(0.45, 1.7, 0.24), at.Position, COLORS.frame)
 		end
 	end,
 	wall = wallPiece,
@@ -585,6 +618,12 @@ function BuildItems.create(def: ItemDef, color: string?, finish: string?): Model
 		if counterPart and counterPart:IsA("BasePart") then
 			CollectionService:AddTag(counterPart, def.counterTag)
 		end
+	end
+	local tag = MODEL_TAGS[def.id]
+	if tag then
+		-- Its controller needs all its parts at once: stream it in whole.
+		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		CollectionService:AddTag(model, tag)
 	end
 	return model
 end

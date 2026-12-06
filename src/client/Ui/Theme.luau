@@ -108,6 +108,7 @@ Theme.ItemIcons = table.freeze({
 	recliner = "👑", -- the premium seat
 	beanbag = "🟤",
 	screen = "🎬",
+	projector = "📽",
 	wall = "🧱",
 	wall_short = "🧱",
 	wall_half = "🧱",

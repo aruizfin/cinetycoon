@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 4
+ProfileSchema.CURRENT_VERSION = 5
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -27,7 +27,7 @@ export type Profile = {
 	cash: number,
 	upgrades: { [string]: number }, -- upgrade id -> level owned
 	land: { string }, -- v2: PURCHASED land tile keys ("col,row"); start tiles are not saved (LandGrid)
-	layout: { LayoutEntry }, -- v3: the cinema the player built; empty = give the starter cinema (Build). v4: with paint
+	layout: { LayoutEntry }, -- v3: the cinema the player built; empty = give the starter cinema (Build). v4: with paint. v5: may hold projectors
 	nextPlacedId: number, -- v3: id for the next placed item
 	stats: {
 		ticketsSold: number,
@@ -104,6 +104,12 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 				end
 			end
 		end
+		return data
+	end,
+	-- v4 -> v5 (D-033): the Projector item. Nothing to change: the bump only
+	-- makes a server that does not know projectors refuse the save instead
+	-- of dropping them (docs/06-BUILD-ITEMS.md section 4).
+	[4] = function(data)
 		return data
 	end,
 }

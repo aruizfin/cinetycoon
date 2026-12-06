@@ -55,9 +55,18 @@ own colour and material, so **Original** always goes back to your art. A
 model with no marked part simply can't be painted.
 
 **Screen**: one part named **`Screen`**, the picture, on the front face, at
-least 12 studs tall. Each client draws the show on it (the film's title card,
-the countdown and the seats to clean; `ShowController`, D-028), so leave its
-front face plain.
+least 12 studs tall. Each client draws the show on it (the countdown, the
+film itself with a strip of facts under it, and the seats to clean;
+`ShowController`, D-028 and D-033), so leave its front face plain.
+
+**Projector** (D-033): parts named **`Lens`** (at the front, about 7 studs
+up so the light passes over seated guests), **`Reel1`** and **`Reel2`** (the
+reels, round faces to the sides: a Roblox cylinder lying along X), and
+**`Reel1Spoke`** and **`Reel2Spoke`** (a bar across each reel; each client
+turns it about its reel's X axis during a film). The lens glows and the beam
+starts at its front during a film (`ProjectorController`), so keep the space
+in front of it open. The stand and the housing take paint; the lens and the
+reels stay.
 
 ## 3. The items
 
@@ -74,6 +83,7 @@ front face plain.
 | `recliner` | Recliner | Seating | $50 | 2 x 3 | 4 x 6 | 4 | One seat at z = 1 (towards the back: the footrest is in front) |
 | `beanbag` | Beanbag | Seating | $50 | 2 x 2 | 4 x 4 | 2.6 | One seat at the middle |
 | `screen` | Cinema Screen | Screens | 1st free, then $2,500, $12,000, $40,000 | 20 x 1 | 40 x 2 | 14 | Up to 4; each shows the film to 24 seats; the 2nd, 3rd and 4th need 6, 10 and 14 land tiles (D-022). Sell any but the last one (half back); the last one can only be moved. **Can't be painted** |
+| `projector` | Projector | Screens | $150 | 2 x 2 | 4 x 4 | 11 | Up to 4. Looks only: lights the screen it faces during its film (D-033; see Projector above). One comes with the starter cinema |
 | `wall` | Wall | Walls | $15 | 4 x 1 | 8 x 2 | 10 | |
 | `wall_short` | Short Wall | Walls | $8 | 2 x 1 | 4 x 2 | 10 | Fills the gaps a 4-cell wall can't |
 | `wall_half` | Half Wall | Walls | $10 | 4 x 1 | 8 x 2 | 4 | Players see over it |
