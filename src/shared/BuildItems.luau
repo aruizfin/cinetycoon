@@ -959,13 +959,14 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 	-- A tall speaker cabinet: one big cone, a mid cone, a tweeter.
 	speaker = function(model, def)
 		local width = def.width * CELL
+		-- The cabinet sits back a little, so the cones on its face stay inside the footprint.
 		paintable(
-			part(model, "Cabinet", Vector3.new(width - 0.4, 7.6, 1.8), Vector3.new(0, 3.8, 0), COLORS.frame)
+			part(model, "Cabinet", Vector3.new(width - 0.4, 7.6, 1.8), Vector3.new(0, 3.8, 0.1), COLORS.frame)
 		)
 		for _, cone in { { 2.0, 2.6 }, { 4.6, 1.6 }, { 6.4, 0.8 } } do
-			metal(facing(model, "Cone", 0.2, cone[2], Vector3.new(0, cone[1], -0.92), COLORS.cone))
+			metal(facing(model, "Cone", 0.2, cone[2], Vector3.new(0, cone[1], -0.85), COLORS.cone))
 		end
-		metal(facing(model, "Dust", 0.3, 0.9, Vector3.new(0, 2.0, -0.95), COLORS.reel))
+		metal(facing(model, "Dust", 0.2, 0.9, Vector3.new(0, 2.0, -0.88), COLORS.reel))
 	end,
 	-- Wood panels to waist height under a rail, plain wall over them. The
 	-- wall over grows up to a ceiling; the panels stay as they are.
@@ -1064,7 +1065,8 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 	-- Brass posts with a handrail and a lower rail.
 	railing_brass = function(model, def)
 		local width = def.width * CELL
-		for _, x in { -width / 2 + 0.3, 0, width / 2 - 0.3 } do
+		-- The end feet stop at the footprint's edge, so railings in a line never overlap.
+		for _, x in { -width / 2 + 0.4, 0, width / 2 - 0.4 } do
 			metal(paintable(upright(model, "Post", 3.3, 0.3, Vector3.new(x, 1.75, 0), COLORS.brass)))
 			metal(paintable(upright(model, "Foot", 0.2, 0.8, Vector3.new(x, 0.1, 0), COLORS.brass)))
 		end
@@ -1211,11 +1213,12 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 	palm = function(model)
 		paintable(upright(model, "Pot", 1.3, 1.6, Vector3.new(0, 0.65, 0), COLORS.terracotta))
 		upright(model, "Trunk", 4, 0.4, Vector3.new(0, 3.3, 0), COLORS.trunk).Material = Enum.Material.Wood
+		-- Fronds reach a little past the pot's cell, as leaves do, never into the next item's.
 		for index = 0, 4 do
-			local frond = part(model, "Frond", Vector3.new(0.7, 0.15, 2), Vector3.zero, COLORS.leaves)
+			local frond = part(model, "Frond", Vector3.new(0.6, 0.15, 1.5), Vector3.zero, COLORS.leaves)
 			frond.CFrame = CFrame.new(0, 5.3, 0)
 				* CFrame.Angles(0, math.rad(index * 72), 0)
-				* CFrame.new(0, 0, -0.9)
+				* CFrame.new(0, 0, -0.65)
 				* CFrame.Angles(math.rad(-28), 0, 0)
 			frond.Material = Enum.Material.Grass
 		end
