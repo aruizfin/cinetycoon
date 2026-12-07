@@ -1,17 +1,19 @@
 --!strict
 -- StarArrivalController: the red carpet for a star guest (D-045).
 -- When the server rolls a Legendary or a Mythic for any cinema, every client
--- rolls a carpet out of that cinema's door toward the street, pops camera
--- flashes beside it and sweeps searchlights into the sky above it, tall
--- enough to see from the other plots, while the star walks in. A Mythic gets
--- a gold carpet, four gold searchlights and a confetti burst.
+-- rolls a carpet out of that cinema's door to the kerb, pops camera flashes
+-- beside it and sweeps searchlights into the sky above it, tall enough to
+-- see from the other plots, while the star walks in from the street. A
+-- Mythic gets a gold carpet, four gold searchlights and a confetti burst.
 --
 -- COSMETIC ONLY. The server decides who is a star and when; this reads the
 -- StarArrival remote's { cframe, rarity, ownerUserId } and draws effects that
 -- only this client sees. Camera flashes stay under three a second and are
 -- skipped when the player turned on Reduced Motion.
 
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -50,7 +52,8 @@ local STYLES: { [string]: Style } = {
 	},
 }
 
-local CARPET_LENGTH = 22 -- studs, from the door toward the street
+local CARPET_LENGTH = 11 -- studs: from the door (a stud in from the plot's edge) over the 10-stud sidewalk to the kerb
+local MAX_LIFT = 2 -- studs the carpet may rise to lie on the sidewalk: a kerb, never a wall or a car roof
 local CARPET_WIDTH = 6 -- doorways are 6 wide
 local CARPET_THICKNESS = 0.12
 local TRIM_WIDTH = 0.35
@@ -126,6 +129,40 @@ local function effectPart(name: string, size: Vector3, color: Color3, material: 
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	return part
+end
+
+-- How far to lift the carpet so it lies on top of what is in front of the
+-- door: the island's sidewalk stands 0.25 studs above a cinema's floor, and
+-- a carpet at floor height would vanish under it. Only the map counts: the
+-- plots (what players built, and the guests), characters and these effects
+-- are left out, and so is anything a ray passes through.
+local function groundLift(origin: CFrame): number
+	local exclude: { Instance } = { folder() }
+	for _, plot in CollectionService:GetTagged("Plot") do
+		table.insert(exclude, plot)
+	end
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		if character then
+			table.insert(exclude, character)
+		end
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = exclude
+	params.RespectCanCollide = true
+	local lift = 0
+	for _, along in { CARPET_LENGTH / 2, CARPET_LENGTH - 1 } do
+		local spot = (origin * CFrame.new(0, 0, -along)).Position
+		local hit = Workspace:Raycast(spot + Vector3.new(0, 4, 0), Vector3.new(0, -8, 0), params)
+		if hit then
+			local up = hit.Position.Y - origin.Position.Y
+			if up > lift and up <= MAX_LIFT then
+				lift = up
+			end
+		end
+	end
+	return lift
 end
 
 -- Where a strip lies when `length` of it is rolled out: from the door
@@ -274,8 +311,9 @@ local function onStarArrival(payload: unknown)
 	if typeof(data.cframe) ~= "CFrame" or type(data.rarity) ~= "string" then
 		return
 	end
-	local origin = data.cframe :: CFrame
 	local rarity = data.rarity :: string
+	local door = data.cframe :: CFrame
+	local origin = door + Vector3.new(0, groundLift(door), 0)
 	local style = STYLES[rarity] or STYLES.Legendary
 	if #visits >= MAX_VISITS then
 		finish(visits[1])

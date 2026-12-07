@@ -80,28 +80,35 @@ and toasts, then fires `StarArrival` to every client with the cinema's
 | | Legendary | Mythic |
 | --- | --- | --- |
 | Carpet | Red with gold edges | Gold with cream edges |
-| Size | 22 studs toward the street, 6 wide; rolls out in 0.8 s | Same |
+| Size | 11 studs, from the door over the sidewalk to the kerb, 6 wide; rolls out in 0.8 s | Same |
 | Stays | 14 s, then rolls up | 20 s |
 | Searchlights | 2, 380 studs tall, swinging 24 degrees each way | 4, gold |
 | Camera flashes | One every 0.35 to 0.7 s | One every 0.34 to 0.5 s |
 | Confetti | None | 90 pieces |
 
+- It lies on whatever is in front of the door: the island's sidewalk stands
+  0.25 studs above a cinema's floor, so each client lifts the carpet onto it
+  (a ray down that ignores the plots, characters and effects, at most 2
+  studs). Guests walking along the sidewalk cross it near the door, and
+  the star walks onto it and in.
 - The carpet, flashes and confetti show only within 300 studs; the
   searchlights show from anywhere, so a player across the island sees where a
   star is going. At most 4 carpets at once (the oldest goes first).
 - Flashes stay under three a second; flashes and confetti are off when the
   player turned on Reduced Motion.
-- Street arrivals: when guests walk in from the street (the walk speed and
-  arrivals work moves `GuestEntrance` to the plot's front edge), the carpet
-  runs out along their path with no change here, and the walk-in becomes the
-  star's entrance.
+- Street arrivals: once guests walk in from the street (D-042 moves
+  `GuestEntrance` to the plot's front edge), the carpet covers the sidewalk
+  in front of the door, where every way in ends, and the star's walk in is
+  its entrance. Before that (the entrance inside the start tiles), it lies
+  on the cinema floor in front of the entrance.
 - Testing: `/legendary` and `/mythic` (Studio and team only) call one.
 
 ## 6. Studio test
 
 1. `/legendary`: the banner says "Ciak Ciak Pellicano is arriving! It pays
-   x15."; a red carpet rolls from the door toward the street with two
-   searchlights and flashes, and rolls up after 14 s. No errors in Output.
+   x15."; a red carpet rolls from the door to the kerb, lying on the
+   sidewalk, with two searchlights and flashes, and rolls up after 14 s. No
+   errors in Output.
 2. `/mythic`: a gold Pellicano with a rainbow MYTHIC tag, sparkles and glow;
    "MYTHIC GUEST!" banner; gold carpet, four searchlights, confetti. Serve it:
    x50 and a big coin burst.
