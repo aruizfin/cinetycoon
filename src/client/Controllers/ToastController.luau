@@ -8,9 +8,11 @@
 --     in someone else's cinema), each with its icon on the left (D-035).
 --     At most 3 show; a 4th pushes the oldest out. The same text twice in a
 --     row becomes one toast with "x2".
---   * Banner: a Legendary guest in YOUR line. It slides down with a bounce,
---     a shine sweeps across, it stays 4 s; a second one waits its turn.
---   * Legendary and rarity messages also go in the chat, in gold.
+--   * Banner: a star guest arriving at YOUR cinema ("LEGENDARY GUEST!"), or a
+--     Mythic arriving anywhere on the server ("MYTHIC GUEST!", D-045). It
+--     slides down with a bounce, a shine sweeps across, it stays 4 s; a
+--     second one waits its turn.
+--   * Legendary, Mythic and rarity messages also go in the chat, in gold.
 --   * Sticky toasts stay until taken back (stick / unstick): build mode's
 --     warnings that stay (section 5.7). They sit above the passing toasts,
 --     and a tap on one calls back.
@@ -36,6 +38,7 @@ local MAX_TOASTS = 3
 local MAX_TEXT = 200 -- characters; the server's messages are far shorter
 local BANNER_SECONDS = 4
 local BANNER_TITLE = "LEGENDARY GUEST!"
+local MYTHIC_TITLE = "MYTHIC GUEST!"
 local ICON_SHARE = 1.7 -- a toast's icon, per px of its text size
 local GOLD_HEX = "#FFC828"
 local KINDS: { [string]: true } = {
@@ -45,6 +48,7 @@ local KINDS: { [string]: true } = {
 	error = true,
 	rarity = true,
 	legendary = true,
+	mythic = true,
 }
 
 type Toast = {
@@ -75,12 +79,15 @@ local textSize = 16
 
 type Banner = {
 	root: CanvasGroup,
+	title: TextLabel,
 	body: TextLabel,
 	shine: UIGradient,
 }
 
+type BannerEntry = { title: string, text: string }
+
 local banner: Banner? = nil
-local bannerQueue: { string } = {}
+local bannerQueue: { BannerEntry } = {}
 local bannerBusy = false
 
 local BANNER_SHOWN = UDim2.fromScale(0.5, 0.03)
@@ -360,7 +367,7 @@ local function ensureBanner(): Banner
 	Kit.bulbs(card, { count = 17, y = 0.09, size = 0.07, from = 0.06, to = 0.94, watch = root })
 	Kit.bulbs(card, { count = 17, y = 0.91, size = 0.07, from = 0.06, to = 0.94, watch = root })
 
-	Kit.label(card, {
+	local title = Kit.label(card, {
 		name = "Title",
 		text = BANNER_TITLE,
 		size = UDim2.fromScale(0.66, 0.36),
@@ -412,7 +419,7 @@ local function ensureBanner(): Banner
 
 	root.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
-	local made: Banner = { root = root, body = body, shine = shine }
+	local made: Banner = { root = root, title = title, body = body, shine = shine }
 	banner = made
 	return made
 end
@@ -421,13 +428,14 @@ local function showNextBanner()
 	if bannerBusy then
 		return
 	end
-	local text = table.remove(bannerQueue, 1)
-	if text == nil then
+	local entry = table.remove(bannerQueue, 1)
+	if entry == nil then
 		return
 	end
 	bannerBusy = true
 	local b = ensureBanner()
-	b.body.Text = text
+	b.title.Text = entry.title
+	b.body.Text = entry.text
 	b.root.Visible = true
 	b.root.GroupTransparency = 0
 	if GuiService.ReducedMotionEnabled then
@@ -449,9 +457,10 @@ local function showNextBanner()
 	end)
 end
 
--- Shows the Legendary banner (after any banner already showing).
-function ToastController.banner(text: string)
-	table.insert(bannerQueue, text)
+-- Shows the star banner (after any banner already showing), titled
+-- "LEGENDARY GUEST!" unless another title is given.
+function ToastController.banner(text: string, title: string?)
+	table.insert(bannerQueue, { title = title or BANNER_TITLE, text = text })
 	showNextBanner()
 end
 
@@ -484,6 +493,9 @@ function ToastController.start()
 		if k == "legendary" then
 			showInChat(message)
 			ToastController.banner(message)
+		elseif k == "mythic" then
+			showInChat(message)
+			ToastController.banner(message, MYTHIC_TITLE)
 		elseif k == "rarity" then
 			showInChat(message)
 			ToastController.show(message, "rarity")

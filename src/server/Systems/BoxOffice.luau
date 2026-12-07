@@ -180,22 +180,51 @@ local function changed(player: Player)
 	end
 end
 
--- A guest whose tier announces (Legendary): the owner gets the big banner,
--- everyone else a gold toast; both see it in the chat (docs/05-UI.md 4.4).
+-- Every client rolls a red carpet out of this cinema's door, toward the
+-- street, while the star walks in (StarArrivalController, D-045). Cosmetic:
+-- the payload only says where and which tier.
+local function rollOutCarpet(player: Player, rarity: string)
+	local plot = Plots.getPlot(player)
+	local entrance = if plot then Plots.marker(plot, "GuestEntrance") else nil
+	local base = if plot then plot.PrimaryPart else nil
+	if entrance == nil or base == nil then
+		return
+	end
+	-- The plot Base's front face points at the street (docs/04-BUILDING-A-PLOT.md).
+	local out = base.CFrame.LookVector * Vector3.new(1, 0, 1)
+	if out.Magnitude < 0.01 then
+		return
+	end
+	local at = entrance.Position
+	Remotes.get("StarArrival"):FireAllClients({
+		cframe = CFrame.lookAt(at, at + out.Unit),
+		rarity = rarity,
+		ownerUserId = player.UserId,
+	})
+end
+
+-- A star guest (a tier that announces: Legendary, Mythic) is on its way. The
+-- owner gets the big banner; everyone else a gold toast, or the banner too
+-- for a Mythic; all see it in the chat (docs/05-UI.md 4.4). Then the carpet.
 local function announceArrivals(player: Player, guests: { Guest })
 	local announce = Remotes.get("Announce")
 	for _, guest in guests do
 		local tier = Rarity.find(Config.RarityTiers, guest.rarity)
 		if tier and tier.announce then
-			local name = Creatures.nameFor(guest.rarity) or `A {string.upper(guest.rarity)} guest`
-			announce:FireClient(player, `{name} is in your line! It pays x{tier.payMultiplier}.`, "legendary")
-			local text =
-				`A {string.upper(guest.rarity)} guest just joined the line at {player.DisplayName}'s cinema!`
+			local mythic = Rarity.atLeast(Config.RarityTiers, guest.rarity, "Mythic")
+			local upper = string.upper(guest.rarity)
+			local name = Creatures.nameFor(guest.rarity)
+			local ownerText = `{name or `A {upper} guest`} is arriving! It pays x{tier.payMultiplier}.`
+			announce:FireClient(player, ownerText, if mythic then "mythic" else "legendary")
+			local text = if name
+				then `{upper}! {name} is arriving at {player.DisplayName}'s cinema!`
+				else `A {upper} guest is arriving at {player.DisplayName}'s cinema!`
 			for _, other in Players:GetPlayers() do
 				if other ~= player then
-					announce:FireClient(other, text, "rarity")
+					announce:FireClient(other, text, if mythic then "mythic" else "rarity")
 				end
 			end
+			rollOutCarpet(player, guest.rarity)
 		end
 	end
 end

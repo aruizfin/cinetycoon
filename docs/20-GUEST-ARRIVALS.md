@@ -87,7 +87,7 @@ street (`Logic/GuestDrawing`, unit tested):
 | --- | --- |
 | Drawn as they arrive | A guest is drawn at the start of a way in, as they arrive. At the limit, the guest who set off home first fades out on the street to make room, and the newcomer shows a moment later, still at the start of the way |
 | Missed it: unseen | A guest still not drawn when their walk in is over stays unseen for that whole visit: they queue, buy, watch and leave like everyone else, you just don't see them. Nobody fades in at the door or inside the cinema |
-| Stars always show | A guest whose tier announces (the Legendary) is drawn as it arrives even at the limit, up to 2 past it, and someone on the way home fades out if anyone is |
+| Stars always show | A guest whose tier announces (the Legendary and the Mythic) is drawn as it arrives even at the limit, up to 2 past it, and someone on the way home fades out if anyone is |
 | Lines close up | The guests you see in a line stand from its front with no gaps where unseen guests are |
 | Lines keep moving | When an unseen guest buys a ticket, the first person you see in the ticket line who looks the same (the same tier) walks off as the buyer (the ticket flies to them), and the unseen guest stays in the line in their place. At the snack bar, only someone waiting for the same order stands in, so nobody walks off with food their bubble didn't ask for. Every sale you see moves the line, like a real one |
 | Dev commands | A guest `/guests` or `/legendary` adds is already in, so they still step in at the door when there is room |

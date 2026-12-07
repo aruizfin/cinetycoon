@@ -47,11 +47,31 @@ function Rarity.find(tiers: { Tier }, id: string): Tier?
 	return nil
 end
 
+-- Where a tier sits in the list (1 = the most common), or nil if unknown.
+-- Config lists the tiers from the most common to the rarest.
+function Rarity.rank(tiers: { Tier }, id: string): number?
+	for index, tier in tiers do
+		if tier.id == id then
+			return index
+		end
+	end
+	return nil
+end
+
+-- True when `id` is the tier `floorId` or a rarer one (later in the list),
+-- e.g. a Mythic is at least a Legendary. Unknown ids are never at least anything.
+function Rarity.atLeast(tiers: { Tier }, id: string, floorId: string): boolean
+	local rank = Rarity.rank(tiers, id)
+	local floor = Rarity.rank(tiers, floorId)
+	return rank ~= nil and floor ~= nil and rank >= floor
+end
+
 -- Luck rules for one tier (the Legendary), so every new player meets one
--- early and nobody waits forever. The state is per session (the server keeps
--- a Streak per player), so the save format does not change.
+-- early and nobody waits forever. A rarer tier (a Mythic) counts as meeting
+-- one. The state is per session (the server keeps a Streak per player), so
+-- the save format does not change.
 export type LuckRules = {
-	tier: string, -- the tier these rules can force, e.g. "Legendary"
+	tier: string, -- the tier these rules can force, e.g. "Legendary"; it or a rarer one resets the streak
 	newSaveTickets: number, -- the first-one rule only applies below this many tickets sold
 	firstFrom: number, -- the first one comes at a random ticketsSold from here...
 	firstBy: number, -- ...to here (keep it below newSaveTickets)
@@ -59,8 +79,8 @@ export type LuckRules = {
 }
 
 export type Streak = {
-	since: number, -- guests rolled since the last one (or since the session began)
-	seen: number, -- how many came this session
+	since: number, -- guests rolled since the last one, or a rarer tier (or since the session began)
+	seen: number, -- how many came this session, rarer tiers included
 	firstAt: number?, -- the ticketsSold at which the first one is forced, once rolled
 }
 
@@ -93,7 +113,8 @@ function Rarity.rollWithLuck(
 		end
 	end
 	local id = if forced then rules.tier else Rarity.roll(tiers, rng)
-	if id == rules.tier then
+	-- Someone who just met a Mythic needs no forced Legendary.
+	if Rarity.atLeast(tiers, id, rules.tier) then
 		streak.since = 0
 		streak.seen += 1
 	else

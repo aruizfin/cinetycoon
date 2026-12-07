@@ -65,6 +65,10 @@ slate below, striped clapper stick on top, orange hook at the tip).
 | Beret | `C81E2D` | Director red |
 | Medallion and chain | `FFC828` | Legendary gold, same as the nametag |
 
+The **Golden Pellicano**, the Mythic (D-045), is this sheet in gold foil with
+a glowing medallion; the black, chalk, eyes and beret stay. Its colours and
+effects: [STAR-GUESTS.md](STAR-GUESTS.md) section 4.
+
 ## 5. Sounds
 
 Sound IDs go in `src/shared/Creatures/CiakCiakPellicano.luau` (`sounds`). Empty
@@ -100,7 +104,9 @@ LEGENDARY nametag. New in `CreatureController`, for players within 150 studs:
 4. **Honk pose** (1.4 s): head up, beak open and fluttering, wings spread wide.
 5. The arrival sound.
 
-[Release] ideas: a red carpet that rolls out from the entrance; a small camera
+The red carpet that rolls out from the entrance came with D-045: a carpet,
+camera flashes and searchlights for every star
+([STAR-GUESTS.md](STAR-GUESTS.md) section 5). [Release] idea: a small camera
 nudge for the cinema's owner.
 
 ## 7. Served effects: "CIAK!" [MVP]
@@ -183,6 +189,7 @@ To add a species later: add its sheet to `SPECIES` and its rarity to
 4. Switch back to **Client** to watch. In 25 seconds the pelican arrives on
    the floor 14 studs in front of you (spotlight, sparkles, honk), waddles, snaps "CIAK!" twice, sits
    on a test seat, snaps again, then leaves and cleans up.
+   `preview("GoldenPellicano")` does the same with the Mythic.
 
 ### Studio test checklist
 
