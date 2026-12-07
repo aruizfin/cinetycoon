@@ -601,6 +601,18 @@ function BuildGrid.dropsFloor(
 			end
 		end
 	end
+	-- Only levels with floor laid on the one above them: none, and nothing
+	-- needs working out (a cinema built on the ground alone).
+	local size = params.cols * params.rows
+	local laidOn: { [number]: boolean } = {}
+	for cell in laid do
+		laidOn[cell // size] = true
+	end
+	for i = #levels, 1, -1 do
+		if not laidOn[levels[i] + 1] then
+			table.remove(levels, i)
+		end
+	end
 	if #levels == 0 then
 		return false
 	end

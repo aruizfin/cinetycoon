@@ -383,6 +383,27 @@ return function(t: TestKit.Kit)
 			).toBe(false)
 		end)
 
+		it("works nothing out with no floor laid on the level above", function()
+			local pillar = placed("pillar", 5, 5)
+			local floor3Only = upperWith({ { level = 2, rect = rect(0, 0, 16, 16) } })
+			local function noFlood(): { [number]: boolean }
+				error("no support needs working out")
+			end
+			for _, upper in { floor3Only, upperWith({}) } do
+				expect(
+					BuildGrid.dropsFloor(
+						params,
+						catalog,
+						upper,
+						{ pillar },
+						{ [pillar.placedId] = true },
+						nil,
+						noFlood
+					)
+				).toBe(false)
+			end
+		end)
+
 		it("only minds walls, pillars and stairs", function()
 			local seat, half = placed("seat", 10, 10), placed("wall_half", 12, 12)
 			local upper = upperWith({ { level = 1, rect = rect(0, 0, 32, 32) } })
