@@ -31,6 +31,7 @@ local REMOTE_NAMES = {
 	"RequestBuyLand", -- client -> server: (col: number, row: number), same rules as the FOR SALE signs
 	"RequestBuyFloor", -- client -> server: (col: number, row: number, level: number), a floor tile over land (docs/16-FLOORS.md)
 	"CleanFx", -- server -> all clients: { position: Vector3, actorUserId: number (0 = the hired cleaner) }, a seat just cleaned (Cleaning). Never listened to.
+	"RequestSetting", -- client -> server: (key: string, value: number | string), one of the player's settings (Settings, SettingsRules; docs/05-UI.md section 8)
 }
 
 function Remotes.get(name: string): RemoteEvent

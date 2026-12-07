@@ -1,7 +1,7 @@
 --!strict
--- Panels: the centred panels (Upgrades and Staff now, D-041; Shop and
--- Settings later), one open at a time (docs/05-UI.md section 2). Opening one
--- closes the other; tapping the dark area around it, or its X, closes it.
+-- Panels: the centred panels (Upgrades and Staff, D-041; Settings; the Shop
+-- later), one open at a time (docs/05-UI.md section 2). Opening one closes
+-- the other; tapping the dark area around it, or its X, closes it.
 --
 -- Panels live in their own ScreenGui ("Panels", DisplayOrder 3): over build
 -- mode, under toasts and the rarity banner. The HUD's rail and cash pill

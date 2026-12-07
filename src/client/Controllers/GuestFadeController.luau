@@ -11,16 +11,30 @@
 -- rarity outline (Highlight) draws only on solid parts, so it is gone while
 -- the guest fades and back once they are solid.
 --
+-- Settings, Other cinemas: Hide (docs/05-UI.md section 8): the guests of
+-- every cinema but your own are left out of this screen, with no fade: their
+-- parts and face unseen (so their outline goes too), the bubbles and tags
+-- over them hidden (PlayerToHideFrom), their lights and sparkles off
+-- (ScreenOff, reason "hidden"). Show brings them back as they are.
+--
 -- COSMETIC ONLY.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+
+local Client = script.Parent.Parent
+local PlayerSettings = require(Client:WaitForChild("PlayerSettings"))
+local ScreenOff = require(Client:WaitForChild("ScreenOff"))
 
 local TAG = "CinemaGuest" -- GuestNpcs' GUEST_TAG
 local VANISHING = "Vanishing" -- GuestNpcs' VANISHING
 local FADE_SECONDS = 0.6 -- GuestNpcs' FADE_SECONDS: it removes a vanishing guest after this
 local FRESH_SECONDS = 1 -- a guest older than this when first seen streamed in: no fade in
+local HIDDEN = "hidden" -- ScreenOff's reason
+
+local player = Players.LocalPlayer
 
 type Fade = {
 	from: number, -- LocalTransparencyModifier at the start: 1 = unseen
@@ -35,6 +49,7 @@ local GuestFadeController = {}
 
 local fades: { [Model]: Fade } = {}
 local watched: { [Model]: RBXScriptConnection } = {}
+local hidden: { [Model]: RBXScriptConnection } = {} -- left out (Other cinemas: Hide); watches what is added to them
 
 local function apply(fade: Fade, value: number)
 	for _, part in fade.parts do
@@ -65,6 +80,9 @@ end
 
 local function startFade(model: Model, from: number, to: number)
 	stopFade(model)
+	if hidden[model] then
+		return -- unseen anyway
+	end
 	local parts: { BasePart } = {}
 	local decals: { Decal } = {}
 	local function take(descendant: Instance)
@@ -99,11 +117,67 @@ local function step()
 	end
 end
 
+-- One thing on a guest, left out of this screen or brought back. Parts and
+-- decals come back at `seen` (0, or 1 for a guest on its way out).
+local function setHidden(thing: Instance, hide: boolean, seen: number)
+	if thing:IsA("BasePart") or thing:IsA("Decal") then
+		(thing :: any).LocalTransparencyModifier = if hide then 1 else seen
+	elseif thing:IsA("BillboardGui") then
+		if hide then
+			thing.PlayerToHideFrom = player
+		elseif thing.PlayerToHideFrom == player then
+			(thing :: any).PlayerToHideFrom = nil
+		end
+	elseif ScreenOff.handles(thing) then
+		ScreenOff.set(thing, HIDDEN, hide)
+	end
+end
+
+local function hide(model: Model)
+	if hidden[model] then
+		return
+	end
+	stopFade(model)
+	hidden[model] = model.DescendantAdded:Connect(function(descendant)
+		setHidden(descendant, true, 1)
+	end)
+	for _, descendant in model:GetDescendants() do
+		setHidden(descendant, true, 1)
+	end
+end
+
+local function show(model: Model)
+	local connection = hidden[model]
+	if not connection then
+		return
+	end
+	connection:Disconnect()
+	hidden[model] = nil
+	local seen = if model:GetAttribute(VANISHING) == true then 1 else 0
+	for _, descendant in model:GetDescendants() do
+		setHidden(descendant, false, seen)
+	end
+end
+
+-- Hides or shows a guest for the Other cinemas setting.
+local function update(model: Model)
+	if PlayerSettings.hidden(model) then
+		hide(model)
+	else
+		show(model)
+	end
+end
+
 local function remove(instance: Instance)
 	if not instance:IsA("Model") then
 		return
 	end
 	stopFade(instance)
+	local hiding = hidden[instance]
+	if hiding then
+		hiding:Disconnect()
+		hidden[instance] = nil
+	end
 	local connection = watched[instance]
 	if connection then
 		connection:Disconnect()
@@ -122,6 +196,7 @@ local function add(instance: Instance)
 		end
 	end
 	watched[model] = model:GetAttributeChangedSignal(VANISHING):Connect(vanish)
+	update(model)
 	local spawnedAt = model:GetAttribute("SpawnedAt")
 	if type(spawnedAt) == "number" and Workspace:GetServerTimeNow() - spawnedAt < FRESH_SECONDS then
 		startFade(model, 1, 0)
@@ -138,6 +213,13 @@ function GuestFadeController.start()
 		add(instance)
 	end
 	RunService.RenderStepped:Connect(step)
+	PlayerSettings.onChanged(function(key: string)
+		if key == "otherCinemas" then
+			for model in watched do
+				update(model)
+			end
+		end
+	end)
 end
 
 return GuestFadeController

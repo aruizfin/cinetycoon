@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 10
+ProfileSchema.CURRENT_VERSION = 11
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -45,6 +45,7 @@ export type Profile = {
 		ticketsSold: number,
 		snacksSold: number,
 	},
+	settings: { [string]: number | string }, -- v11: the settings the player changed (SettingsRules); the rest are defaults
 }
 
 function ProfileSchema.new(): Profile
@@ -63,6 +64,7 @@ function ProfileSchema.new(): Profile
 			ticketsSold = 0,
 			snacksSold = 0,
 		},
+		settings = {},
 	}
 end
 
@@ -191,6 +193,14 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- server refuse the save instead of putting every raised item back
 	-- down.
 	[9] = function(data)
+		return data
+	end,
+	-- v10 -> v11 (docs/05-UI.md section 8): settings (sounds, effects, other
+	-- cinemas). Nobody has changed one yet, so everyone gets the defaults.
+	-- The settings are kept by name, so a new one later needs no migration
+	-- (SettingsRules.clean).
+	[10] = function(data)
+		data.settings = {}
 		return data
 	end,
 }
