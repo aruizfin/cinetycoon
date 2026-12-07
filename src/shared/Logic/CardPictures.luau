@@ -18,14 +18,15 @@ CardPictures.CELL = 256 -- px per cell
 CardPictures.GRID = 4 -- cells per side of a page
 
 -- The 5 pages, Image assets of the game's group ("rbxassetid://<id>"),
--- from art/cards/atlas/cinetycoon-cards-N.png. "" = not uploaded yet: the
--- cards show their icons. A changed page is a new upload with a new id here.
+-- from art/cards/atlas/cinetycoon-cards-N.png, each recorded in
+-- art/cards/atlas/uploaded.json. "" = not uploaded yet: the cards show their
+-- icons. A changed page is a new upload with a new id here.
 CardPictures.PAGES = table.freeze({
-	"",
-	"",
-	"",
-	"",
-	"",
+	"rbxassetid://74402625767104",
+	"rbxassetid://79247574074359",
+	"rbxassetid://76875575117598",
+	"rbxassetid://71943700636817",
+	"rbxassetid://90758678336197",
 } :: { string })
 
 export type Cell = {

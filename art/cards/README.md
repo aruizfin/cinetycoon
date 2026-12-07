@@ -48,12 +48,17 @@ are in.
    (the same way as the icons, see [art/icons](../icons/README.md#uploading)),
    put its id in `CardPictures.PAGES` and record the upload in
    `atlas/uploaded.json` (`{"5": {"id": "rbxassetid://...", "sha256": "..."}}`,
-   the SHA-256 of the file uploaded). `lune run tests/run` checks the cells
+   the SHA-256 of the repo's page, `atlas/cinetycoon-cards-5.png`). Hash the
+   repo's file, not the copy you uploaded: a copy that went through the
+   project's file share or another PC can carry extra metadata (C2PA), so it
+   has the same pixels but other bytes. Check the pixels match before you
+   upload. `lune run tests/run` checks the cells
    match the art, that every catalog item has a picture, and that no page
    keeps an id after it is drawn again: until the new page is up, set its id
    back to `""` (its cards show their icons).
 
 ## Status
 
-The 5 pages of wave 1 (65 items) are drawn but not uploaded yet: the cards
-show their icons until they are.
+The 5 pages of wave 1 (65 items) were uploaded on 2026-12-07 and passed
+Roblox's moderation; their ids are in `CardPictures.PAGES` and
+`atlas/uploaded.json`.
