@@ -85,6 +85,9 @@ export type Drawer = {
 	-- The open tab's chips (`groups`, after ALL) with `picked` gold (nil:
 	-- ALL), or none (nil groups): the row goes and the drawer shrinks back.
 	setChips: (groups: { string }?, picked: string?) -> (),
+	-- Its top edge's GUI pixel row when open, wherever it is now (sliding,
+	-- down to its tabs): the floor switch keeps above it without moving.
+	openTop: () -> number,
 }
 
 type CardView = {
@@ -518,6 +521,11 @@ function CatalogDrawer.mount(options: Options): Drawer
 			local on = if picked == nil then group == ALL_CHIP else group == picked
 			Kit.styleButton(chip, if on then "gold" else "plain")
 		end
+	end
+
+	function drawer.openTop(): number
+		local height = heights()
+		return gui.AbsoluteSize.Y - Theme.PADDING - height
 	end
 
 	-- Cards or other content under the tabs. Takes effect at once.

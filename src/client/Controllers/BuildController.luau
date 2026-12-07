@@ -2658,6 +2658,7 @@ buildItemButtons = function()
 	drawer.setChips(groups, chip)
 	drawer.setItems(items)
 	refreshCatalog()
+	Floors.refresh() -- the chip row moves the catalog's top edge: the switch stays above it
 end
 
 -- A chip (D-043): show that group's cards (nil: ALL). The tab remembers it.
@@ -2851,7 +2852,8 @@ function Floors.price(current: View): number
 end
 
 -- The switch shows the floor and where you can go; it sits on the left,
--- under the top bar and Roblox's chat, over the catalog.
+-- under the top bar and Roblox's chat, over the open catalog (it stays put
+-- while the catalog slides down to its tabs and back).
 function Floors.refresh()
 	local switch = Floors.switch
 	if switch == nil then
@@ -2869,7 +2871,7 @@ function Floors.refresh()
 	local origin = gui.AbsolutePosition.Y
 	switch.place(
 		topBar.AbsolutePosition.Y + topBar.AbsoluteSize.Y - origin + Theme.PADDING,
-		drawer.frame.AbsolutePosition.Y - origin - Theme.PADDING
+		drawer.openTop() - Theme.PADDING
 	)
 end
 
