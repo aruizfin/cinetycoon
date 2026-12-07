@@ -239,49 +239,46 @@ local function rootPoint(rig: Rig, name: string, position: Vector3): Attachment
 end
 
 -- A Legendary arrives under its projector light (D-047): a sky-blue pillar
--- opens over it like a shutter and follows it as it walks in, while its star
--- sparkles gush; then the pillar closes and they calm down.
+-- glows round it and follows it as it walks in, while its star sparkles
+-- gush; then the pillar fades and they calm down.
 local function projectorArrival(rig: Rig, look: StarLook.Projector)
 	local pillar = look.pillar
-	local floor = floorOffset(rig)
-	local bottom = rootPoint(rig, "PillarBottom", Vector3.new(0, floor, 0))
-	local top = rootPoint(rig, "PillarTop", Vector3.new(0, floor + pillar.height, 0))
-	local beam = Instance.new("Beam")
-	beam.Name = "ProjectorPillar"
-	beam.Attachment0 = bottom
-	beam.Attachment1 = top
-	beam.FaceCamera = true -- a flat strip that always faces you reads as a column
-	beam.Color = ColorSequence.new(Color3.fromHex(pillar.color))
-	beam.LightEmission = 1
-	beam.LightInfluence = 0
-	beam.Brightness = pillar.brightness
-	beam.Transparency = NumberSequence.new(pillar.transparency0, pillar.transparency1)
-	beam.Width0 = 0
-	beam.Width1 = 0
-	beam.Parent = bottom
-	TweenService:Create(
-		beam,
-		TweenInfo.new(pillar.openSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Width0 = pillar.width0, Width1 = pillar.width1 }
-	):Play()
+	local tube = Instance.new("Part")
+	tube.Name = "ProjectorPillar"
+	tube.Shape = Enum.PartType.Cylinder -- along its X axis: turned upright below
+	tube.Material = Enum.Material.Neon
+	tube.Color = Color3.fromHex(pillar.color)
+	tube.Transparency = 1
+	tube.Size = Vector3.new(pillar.height, pillar.diameter, pillar.diameter)
+	tube.CanCollide = false
+	tube.CanQuery = false
+	tube.CanTouch = false
+	tube.CastShadow = false
+	tube.Massless = true
+	tube.CFrame = rig.root.CFrame
+		* CFrame.new(0, floorOffset(rig) + pillar.height / 2, 0)
+		* CFrame.Angles(0, 0, math.pi / 2)
+	tube.Parent = rig.model -- goes with the model if it leaves early
+	local weld = Instance.new("WeldConstraint") -- follows it as it walks
+	weld.Part0 = rig.root
+	weld.Part1 = tube
+	weld.Parent = tube
+	TweenService:Create(tube, TweenInfo.new(pillar.openSeconds), { Transparency = pillar.transparency })
+		:Play()
 
 	local sparkles = rig.sparkles
 	if sparkles then
+		sparkles:Emit(look.sparkles.burst)
 		sparkles.Rate = look.sparkles.arrivalRate
 	end
 	task.delay(pillar.seconds, function()
-		TweenService:Create(
-			beam,
-			TweenInfo.new(pillar.closeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-			{ Width0 = 0, Width1 = 0 }
-		):Play()
+		TweenService:Create(tube, TweenInfo.new(pillar.closeSeconds), { Transparency = 1 }):Play()
 		if sparkles then
 			sparkles.Rate = look.sparkles.rate
 		end
 	end)
 	task.delay(pillar.seconds + pillar.closeSeconds + 0.1, function()
-		bottom:Destroy()
-		top:Destroy()
+		tube:Destroy()
 	end)
 end
 

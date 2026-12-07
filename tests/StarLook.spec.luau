@@ -147,13 +147,12 @@ return function(t: TestKit.Kit)
 			expect(stars.speed.min > 0 and stars.speed.min <= stars.speed.max).toBe(true)
 			expect(stars.rate > 0 and stars.arrivalRate >= stars.rate).toBe(true)
 			expect(stars.size > 0 and stars.ring > 0 and stars.spin >= 0).toBe(true)
+			expect(stars.burst >= 0 and stars.burst == math.floor(stars.burst)).toBe(true) -- Emit takes a count
 		end)
 		it("the pillar", function()
 			local pillar = look.pillar
-			for _, value in { pillar.transparency0, pillar.transparency1 } do
-				expect(value >= 0 and value <= 1).toBe(true)
-			end
-			expect(pillar.width0 > 0 and pillar.width1 > 0 and pillar.brightness > 0).toBe(true)
+			expect(pillar.transparency > 0 and pillar.transparency < 1).toBe(true) -- seen, but see-through
+			expect(pillar.diameter > 0 and pillar.height > 0).toBe(true)
 			expect(pillar.openSeconds > 0 and pillar.seconds > pillar.openSeconds).toBe(true)
 			expect(pillar.closeSeconds > 0).toBe(true)
 		end)
@@ -164,12 +163,73 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
-	describe("the sheet's budget", function()
-		it("about 40 sparkles alive while the pillar is up, about 16 the rest of the visit", function()
+	describe("its budget", function()
+		it("about 70 sparkles alive as it arrives, about 20 the rest of the visit", function()
 			local stars = look.sparkles
 			local life = (stars.lifetime.min + stars.lifetime.max) / 2
-			expect(stars.arrivalRate * life <= 40).toBe(true)
-			expect(stars.rate * life <= 16).toBe(true)
+			expect(stars.burst + stars.arrivalRate * life <= 70).toBe(true)
+			expect(stars.rate * life <= 20).toBe(true)
+		end)
+	end)
+
+	describe("the sparkles rise where you can see them", function()
+		-- How far a part reaches from the root's upright axis: its farthest
+		-- corner, turned like CFrame.Angles (as CreatureSpec.verticalExtent).
+		local function reach(part: CreatureSpec.PartSpec): number
+			local rotation = part.rotation or { 0, 0, 0 }
+			local rx, ry, rz = math.rad(rotation[1]), math.rad(rotation[2]), math.rad(rotation[3])
+			local sx, cx = math.sin(rx), math.cos(rx)
+			local sy, cy = math.sin(ry), math.cos(ry)
+			local sz, cz = math.sin(rz), math.cos(rz)
+			-- First and third rows of Rx * Ry * Rz: the sideways and forward axes.
+			local rowX = { cy * cz, -cy * sz, sy }
+			local rowZ = { -cx * sy * cz + sx * sz, cx * sy * sz + sx * cz, cx * cy }
+			local farthest = 0
+			for _, a in { -1, 1 } do
+				for _, b in { -1, 1 } do
+					for _, c in { -1, 1 } do
+						local corner = { a * part.size[1] / 2, b * part.size[2] / 2, c * part.size[3] / 2 }
+						local x = part.position[1]
+							+ rowX[1] * corner[1]
+							+ rowX[2] * corner[2]
+							+ rowX[3] * corner[3]
+						local z = part.position[3]
+							+ rowZ[1] * corner[1]
+							+ rowZ[2] * corner[2]
+							+ rowZ[3] * corner[3]
+						farthest = math.max(farthest, math.sqrt(x * x + z * z))
+					end
+				end
+			end
+			return farthest
+		end
+
+		-- The body they rise past: its trunk and wings. The beak, slate and
+		-- tail stick out in front and behind, so some sparkles pass them.
+		local BODY = {
+			"Hips",
+			"Spine",
+			"Belly",
+			"Chest",
+			"LeftArm",
+			"RightArm",
+			"LeftHand",
+			"RightHand",
+			"LeftWingtip",
+			"RightWingtip",
+		}
+
+		it("from a ring wider than the Pellicano's body, not inside it", function()
+			local body = 0
+			for _, name in BODY do
+				local part = CreatureSpec.findPart(Pellicano, name)
+				assert(part, `{name} not found on the Pellicano's sheet`)
+				body = math.max(body, reach(part))
+			end
+			local inner = look.sparkles.ring / 2 * look.sparkles.partial
+			expect(body > 2).toBe(true) -- the sheet as measured in the Studio test (2.56)
+			expect(inner >= body).toBe(true)
+			expect(look.sparkles.ring / 2 <= body + 1).toBe(true) -- and still close round it
 		end)
 	end)
 end

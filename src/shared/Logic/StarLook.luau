@@ -2,8 +2,8 @@
 -- StarLook: how a Legendary guest shines, its "projector light" (D-047,
 -- docs/creatures/PELLICANO-AURA.md). The whole visit: a warm white spotlight
 -- from above, a sky-blue rim light behind its head and star sparkles rising
--- from a ring round its feet. On arrival: a sky-blue light pillar that opens
--- over it and follows it for a moment, while the sparkles pour out. The same
+-- from a ring round its feet. On arrival: a sky-blue light pillar that glows
+-- round it and follows it for a moment, while the sparkles pour out. The same
 -- warm white and sky blue as its searchlights (StarArrivalController).
 --
 -- Its thin gold outline and gold LEGENDARY tag stay as its rarity marker
@@ -52,19 +52,23 @@ export type Sparkles = {
 	spin: number, -- degrees a second, either way
 	rate: number, -- a second, the whole visit
 	arrivalRate: number, -- a second, while the pillar is up
+	-- Sparkles thrown out at once as it arrives. Roblox thins a ParticleEmitter's
+	-- Rate on low graphics quality (phones, a busy PC) but not ParticleEmitter:Emit,
+	-- so the arrival shows on every device.
+	burst: number,
 }
 
+-- A glowing sky-blue tube round the creature (a Neon cylinder, like the
+-- Mythic's gold one). The Studio test tried a Beam first: a flat strip with
+-- hard edges reads as a white panel, not light.
 export type Pillar = {
 	color: string,
 	height: number, -- studs from the floor
-	width0: number, -- studs, at the floor
-	width1: number, -- studs, at the top
-	transparency0: number, -- at the floor
-	transparency1: number, -- at the top: it fades upward
-	brightness: number,
-	openSeconds: number, -- the shutter opening (its width grows from 0)
-	seconds: number, -- from the start until it begins to close
-	closeSeconds: number, -- the shutter closing
+	diameter: number, -- studs
+	transparency: number, -- when fully open
+	openSeconds: number, -- fading in
+	seconds: number, -- from the start until it begins to fade out
+	closeSeconds: number, -- fading out
 }
 
 export type Projector = {
@@ -75,13 +79,15 @@ export type Projector = {
 	pillar: Pillar,
 }
 
--- Starting values from the aura sheet (PELLICANO-AURA.md); tune them in a
--- Studio test.
+-- The aura sheet's values (PELLICANO-AURA.md), tuned in the Studio test of
+-- PR 45 (docs/testing/PR-045-legendary-aura.md) on the island's sunny
+-- afternoon, where the sheet's lights did not show at all.
 StarLook.PROJECTOR = table.freeze({
 	text = StarLook.WARM,
 	spot = table.freeze({
 		color = StarLook.WARM,
-		brightness = 3,
+		-- The sheet's 3 is lost in daylight; 10 is a faint pool, 20 a bright one.
+		brightness = 16,
 		range = 18,
 		angle = 50,
 		height = 11,
@@ -89,7 +95,7 @@ StarLook.PROJECTOR = table.freeze({
 	}),
 	rim = table.freeze({
 		color = StarLook.SKY,
-		brightness = 1.5,
+		brightness = 4, -- the sheet's 1.5 did not show
 		range = 10,
 		above = 1,
 		behind = 1.5,
@@ -97,25 +103,25 @@ StarLook.PROJECTOR = table.freeze({
 	sparkles = table.freeze({
 		from = StarLook.WARM,
 		to = StarLook.SKY,
-		ring = 4,
-		partial = 0.7,
-		size = 0.35,
+		-- Wider than the creature: from the sheet's 4-stud ring they rose
+		-- inside the Pellicano's body and never showed.
+		ring = 6.6,
+		partial = 0.8,
+		size = 0.5,
 		lifetime = table.freeze({ min = 1.5, max = 2.5 }),
 		speed = table.freeze({ min = 2.5, max = 4 }),
 		spin = 90,
 		-- The sheet's 20 a second is for the arrival. The whole visit it
-		-- glitters at the Mythic's rate, in its own colours, from its feet.
-		rate = 8,
+		-- glitters calmly, in its own colours, from round its feet.
+		rate = 10,
 		arrivalRate = 20,
+		burst = 30,
 	}),
 	pillar = table.freeze({
 		color = StarLook.SKY,
 		height = 12,
-		width0 = 6.5,
-		width1 = 5,
-		transparency0 = 0.35,
-		transparency1 = 1,
-		brightness = 1,
+		diameter = 6.5,
+		transparency = 0.78, -- like the Mythic's gold pillar
 		openSeconds = 0.3,
 		seconds = 2.2, -- like the gold pillar it replaces
 		closeSeconds = 1,
