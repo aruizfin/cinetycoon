@@ -94,6 +94,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Game Vision v0.2: creatures are the guests ("cinema for monsters"), decision D-007.
 
 ### Fixed
+- Build mode's rows of cards now scroll to the end. When a tab had more cards than fit on the screen (the Walls tab has 18), the cards past the edge couldn't be reached. The same went for the chips and the paint chips on a small screen such as a phone.
 - Progress could be lost when a server shut down while a player's last save was still running, and that player's next server then refused to load them for a few minutes. The server now waits for every save (and every save still loading) before it closes.
 
 ## [0.0.1] - 2026-12-05
