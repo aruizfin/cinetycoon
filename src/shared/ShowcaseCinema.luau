@@ -18,7 +18,7 @@
 -- land tiles, D-037): stairs inside the room's door climb to it, its two
 -- rows look over the edge at the screen, and the walls under it reach its
 -- floor (docs/16-FLOORS.md, slice F3).
--- 162 things out of the 200 a cinema can hold, so there is room left to try
+-- 161 things out of the 200 a cinema can hold, so there is room left to try
 -- building on it.
 --
 -- Pure data: cells on the 64 x 64 cell plot (2 studs a cell; x across the
@@ -144,23 +144,26 @@ for _, side in { { x = 15, turn = 1 }, { x = 49, turn = 3 } } do
 	add("doorway", side.x, 24, side.turn, TRIM, TRIM_FINISH)
 	add("wall", side.x, 28, side.turn, WALL, WALL_FINISH)
 end
--- The street front: brick for the front rooms, glass for the lobby, and a
--- wide doorway in the middle where the owner comes out.
+-- The street front: brick for the front rooms, glass for the lobby, a wide
+-- doorway in the middle where the owner comes out, and an opening at each
+-- end of the lobby where guests come in from the street and go out to it
+-- (the plot's GuestEntrance and GuestExit, kept clear: docs/20-GUEST-ARRIVALS.md).
 for _, x in { 0, 4, 8 } do
 	add("wall", x, 0, 0, FRONT, FRONT_FINISH)
 end
 add("wall_short", 12, 0, 0, FRONT, FRONT_FINISH)
 add("pillar", 14, 0, 0, TRIM, TRIM_FINISH)
-for _, x in { 16, 20, 24 } do
+add("pillar", 19, 0, 0, TRIM, TRIM_FINISH) -- the way in: cells 16 to 18
+for _, x in { 20, 24 } do
 	add("glass_wall", x, 0, 0)
 end
 add("pillar", 28, 0, 0, TRIM, TRIM_FINISH)
 add("doorway_wide", 29, 0, 0, TRIM, TRIM_FINISH)
 add("pillar", 35, 0, 0, TRIM, TRIM_FINISH)
-for _, x in { 36, 40, 44 } do
+for _, x in { 36, 40 } do
 	add("glass_wall", x, 0, 0)
 end
-add("pillar", 48, 0, 0, TRIM, TRIM_FINISH)
+add("pillar", 44, 0, 0, TRIM, TRIM_FINISH) -- the way out: cells 45 to 48
 for _, x in { 50, 54, 58 } do
 	add("wall", x, 0, 0, FRONT, FRONT_FINISH)
 end
@@ -186,8 +189,8 @@ for _, z in { 0, 8, 16, 24 } do
 end
 
 -- DECOR.
-add("plant", 17, 1, 0)
-add("plant", 47, 1, 0)
+add("plant", 19, 1, 0) -- behind the pillars by the ways in and out
+add("plant", 44, 1, 0)
 add("giant_popcorn", 42, 4, 2)
 add("now_showing", 18, 31, 0) -- by the Red Room door
 add("now_showing", 44, 31, 0) -- by the VIP door

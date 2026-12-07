@@ -1,6 +1,20 @@
 --!strict
 local TestKit = require("./TestKit")
+local fs = require("@lune/fs")
 local IslandLayout = require("../src/shared/Logic/IslandLayout")
+
+-- Config uses Roblox types (Color3), so read its numbers from the text.
+local function configNumber(name: string): number
+	local source = fs.readFile("src/shared/Config.luau")
+	local value = tonumber(string.match(source, `\n\t{name} = ([%d%.]+),`))
+	assert(value, `Config.{name} not found`)
+	return value
+end
+
+local Config = {
+	GUEST_WALK_SPEED = configNumber("GUEST_WALK_SPEED"),
+	GUEST_WALK_IN_SECONDS = configNumber("GUEST_WALK_IN_SECONDS"),
+}
 
 local P = IslandLayout.defaults()
 local TOWN = IslandLayout.defaultTown()
@@ -193,6 +207,147 @@ return function(t: TestKit.Kit)
 				local facing = lookX * acrossX + lookZ * acrossZ
 				expect(side * facing > 0).toBe(true)
 			end
+		end)
+	end)
+
+	describe("guests on the street", function()
+		-- Greybox.buildPlot's doors, in the lot's frame: on the plot's front
+		-- row of cells, guests in at x = -30 and out at x = 30.
+		local ENTRANCE = { x = -30, z = 1 }
+		local EXIT = { x = 30, z = 1 }
+		local ZEBRA_HALF = 6 -- IslandGreybox draws the crossing 12 studs wide
+		local BODY = 1 -- studs: half a guest's root, across the way they walk
+		local SIGN_FOOT = 1.7 -- half the sign pylon's 3.4-stud foot (Greybox)
+		local LAMP = 0.3 -- a lamp post's radius (IslandGreybox)
+		local options = IslandLayout.defaultWalks()
+		local walks = IslandLayout.guestWalks(P, ENTRANCE.x, EXIT.x, options)
+		local function all(): { { IslandLayout.Point } }
+			local list: { { IslandLayout.Point } } = {}
+			for _, way in walks.ins do
+				table.insert(list, way)
+			end
+			for _, way in walks.outs do
+				table.insert(list, way)
+			end
+			return list
+		end
+		-- How near the segment a-b comes to point c.
+		local function segmentDistance(
+			a: IslandLayout.Point,
+			b: IslandLayout.Point,
+			c: IslandLayout.Point
+		): number
+			local dx, dz = b.x - a.x, b.z - a.z
+			local length2 = dx * dx + dz * dz
+			local t = if length2 > 0
+				then math.clamp(((c.x - a.x) * dx + (c.z - a.z) * dz) / length2, 0, 1)
+				else 0
+			return distance(a.x + dx * t - c.x, a.z + dz * t - c.z)
+		end
+		local function length(way: { IslandLayout.Point }): number
+			local total = 0
+			for index = 2, #way do
+				total += distance(way[index].x - way[index - 1].x, way[index].z - way[index - 1].z)
+			end
+			return total
+		end
+
+		it("has two ways in and two ways out, each ending or starting at its door", function()
+			expect(#walks.ins).toBe(2)
+			expect(#walks.outs).toBe(2)
+			for _, way in walks.ins do
+				local last = way[#way]
+				expect(near(last.x, ENTRANCE.x)).toBe(true)
+				expect(near(last.z, -options.lane)).toBe(true)
+			end
+			for _, way in walks.outs do
+				expect(near(way[1].x, EXIT.x)).toBe(true)
+				expect(near(way[1].z, -options.lane)).toBe(true)
+			end
+		end)
+
+		it("keeps every point on a sidewalk, off the plot and in front of its own lot", function()
+			local plazaFar = -(2 * P.sidewalk + P.roadWidth)
+			local plazaNear = -(P.sidewalk + P.roadWidth)
+			for _, way in all() do
+				for _, point in way do
+					local onLotWalk = point.z <= 0 and point.z >= -P.sidewalk
+					local onPlazaWalk = point.z <= plazaNear and point.z >= plazaFar
+					expect(onLotWalk or onPlazaWalk).toBe(true)
+					expect(math.abs(point.x) <= P.lotSize / 2 - 8).toBe(true)
+				end
+			end
+		end)
+
+		it("crosses the road only on the zebra crossing", function()
+			for _, way in all() do
+				for index = 2, #way do
+					local a, b = way[index - 1], way[index]
+					local crosses = math.min(a.z, b.z) < -P.sidewalk
+						and math.max(a.z, b.z) > -P.sidewalk - P.roadWidth
+					if crosses then
+						expect(math.abs(a.x) <= ZEBRA_HALF - BODY).toBe(true)
+						expect(math.abs(b.x) <= ZEBRA_HALF - BODY).toBe(true)
+					end
+				end
+			end
+		end)
+
+		it("keeps guests clear of the sign pylon and the corner lamps", function()
+			local sign = IslandLayout.signSpot(P)
+			for _, way in all() do
+				for index = 2, #way do
+					local a, b = way[index - 1], way[index]
+					-- the foot is a square: its corner is the nearest it reaches
+					expect(segmentDistance(a, b, sign) > SIGN_FOOT * math.sqrt(2) + BODY).toBe(true)
+					for _, lamp in IslandLayout.cornerLamps(P) do
+						expect(segmentDistance(a, b, lamp) > LAMP + BODY).toBe(true)
+					end
+				end
+			end
+		end)
+
+		it("lets guests appear and go well away from the doors", function()
+			for _, way in walks.ins do
+				expect(distance(way[1].x - ENTRANCE.x, way[1].z - ENTRANCE.z) >= 40).toBe(true)
+			end
+			for _, way in walks.outs do
+				local last = way[#way]
+				expect(distance(last.x - EXIT.x, last.z - EXIT.z) >= 40).toBe(true)
+			end
+		end)
+
+		it("keeps every leg short enough for one MoveTo (8 s)", function()
+			for _, way in all() do
+				for index = 2, #way do
+					local leg = distance(way[index].x - way[index - 1].x, way[index].z - way[index - 1].z)
+					expect(leg < 8 * Config.GUEST_WALK_SPEED * 0.9).toBe(true)
+				end
+			end
+		end)
+
+		it("sells a guest a ticket about when they walk in the door (GUEST_WALK_IN_SECONDS)", function()
+			local shortest, longest = math.huge, 0
+			for _, way in walks.ins do
+				-- the way, then the step onto the plot to the entrance marker
+				local seconds = (length(way) + (ENTRANCE.z + options.lane)) / Config.GUEST_WALK_SPEED
+				shortest = math.min(shortest, seconds)
+				longest = math.max(longest, seconds)
+			end
+			expect(longest <= 8).toBe(true)
+			expect(Config.GUEST_WALK_IN_SECONDS >= shortest - 0.5).toBe(true)
+			expect(Config.GUEST_WALK_IN_SECONDS <= longest + 0.5).toBe(true)
+		end)
+
+		it("comes from beyond the door's side of the plot, either side", function()
+			-- the side way in starts farther out than the entrance, the side way out ends farther out than the exit
+			expect(walks.ins[1][1].x < ENTRANCE.x).toBe(true)
+			expect(walks.outs[1][#walks.outs[1]].x > EXIT.x).toBe(true)
+			local mirrored = IslandLayout.guestWalks(P, 30, -30, options)
+			expect(mirrored.ins[1][1].x > 30).toBe(true)
+			expect(mirrored.outs[1][#mirrored.outs[1]].x < -30).toBe(true)
+			-- in on the entrance's half of the crossing, out on the exit's, so the two never meet
+			expect(walks.ins[2][1].x < 0 and walks.outs[2][#walks.outs[2]].x > 0).toBe(true)
 		end)
 	end)
 

@@ -902,7 +902,9 @@ local function lotEdges(folder: Folder, p: Params, lots: { Lot }, spots: { Islan
 		for _, side in { -1, 1 } do
 			local hedge = IslandLayout.lotBox(lot, side * (size / 2 + 1), (size + open) / 2, 2, size - open)
 			slab(folder, "Hedge", hedge, LAND + 3, 3, COLORS.hedge, Enum.Material.Grass)
-			local corner = IslandLayout.toWorld(lot, side * (size / 2 - 6), -p.sidewalk / 2)
+		end
+		for _, spot in IslandLayout.cornerLamps(p) do
+			local corner = IslandLayout.toWorld(lot, spot.x, spot.z)
 			lamp(folder, corner.x, corner.z, CURB)
 		end
 		local yard = size + p.backYard / 2
