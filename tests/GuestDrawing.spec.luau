@@ -70,6 +70,29 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("standIn", function()
+		local function stand(id: number, standing: boolean, look: string): GuestDrawing.Stand
+			return { id = id, standing = standing, look = look }
+		end
+		it("picks the first person you see in the line who looks the same", function()
+			local line = { stand(4, false, "Common"), stand(5, true, "Common"), stand(6, true, "Common") }
+			expect(GuestDrawing.standIn(line, "Common")).toBe(5)
+		end)
+		it("skips the unseen, those still walking in, and other tiers", function()
+			local line = { stand(4, false, "Common"), stand(5, true, "Legendary"), stand(6, true, "Common") }
+			expect(GuestDrawing.standIn(line, "Common")).toBe(6)
+		end)
+		it("in the snack line, only someone waiting for the same order", function()
+			local line = { stand(7, true, "Common|HotDog"), stand(8, true, "Common|Popcorn,Soda") }
+			expect(GuestDrawing.standIn(line, "Common|Popcorn,Soda")).toBe(8)
+			expect(GuestDrawing.standIn(line, "Common|Nachos")).toBeNil()
+		end)
+		it("finds nobody in an empty or unseen line", function()
+			expect(GuestDrawing.standIn({}, "Common")).toBeNil()
+			expect(GuestDrawing.standIn({ stand(1, false, "Common") }, "Common")).toBeNil()
+		end)
+	end)
+
 	describe("linePlaces", function()
 		it("puts a line of people on spots 1, 2, 3", function()
 			expect(GuestDrawing.linePlaces({ person(), person(), person() }, 3.5)).toEqual({ 1, 2, 3 })

@@ -1167,14 +1167,61 @@ local function showGrumpy(npc: Npc)
 	end)
 end
 
+-- How a guest shows at a counter: their tier, and in the snack line their
+-- order too, so a stand-in never walks off with food their bubble didn't ask for.
+local function lookOf(guest: GuestQueue.Guest, kind: "ticket" | "snack"): string
+	if kind == "snack" then
+		return `{guest.rarity}|{table.concat(guest.order or {}, ",")}`
+	end
+	return guest.rarity
+end
+
+-- A sale to a guest you can't see (the plot's limit) goes to the first person
+-- you can see standing in that line who looks the same (Logic/GuestDrawing
+-- standIn): they walk off as the buyer, and the unseen guest stays in the line
+-- as them. Looks only: who bought what, and where they sit, stay the economy's.
+-- Returns that person, or nil.
+local function handOver(entry: PlotNpcs, sale: BoxOffice.Sale): Npc?
+	local state = BoxOffice.getQueue(entry.owner)
+	if state == nil then
+		return nil
+	end
+	local line: { GuestQueue.Guest } = if sale.kind == "snack" then state.snackOrders else state.waiting
+	local stands: { GuestDrawing.Stand } = {}
+	for _, guest in line do
+		local npc = entry.npcs[guest.id]
+		table.insert(stands, {
+			id = guest.id,
+			standing = npc ~= nil and not npc.arriving and not npc.vanishing and npc.phase ~= "Leaving",
+			look = lookOf(guest, sale.kind),
+		})
+	end
+	local id = GuestDrawing.standIn(stands, lookOf(sale.guest, sale.kind))
+	local npc = if id then entry.npcs[id] else nil
+	if id == nil or npc == nil then
+		return nil
+	end
+	entry.npcs[id] = nil
+	entry.npcs[sale.guest.id] = npc
+	npc.guestId = sale.guest.id
+	npc.model.Name = `Guest{sale.guest.id}` -- the sale's ticket or snacks fly to this name (ServiceFxController)
+	return npc
+end
+
 local function onSale(owner: Player, sale: BoxOffice.Sale)
+	local entry = byOwner[owner]
+	if entry == nil then
+		return
+	end
+	local npc: Npc? = entry.npcs[sale.guest.id]
+	if npc == nil and not entry.spawning[sale.guest.id] then
+		npc = handOver(entry, sale) -- so the line you see moves with every sale
+	end
 	if sale.kind ~= "snack" then
 		return -- after a ticket the guest just walks to the snack line
 	end
-	local entry = byOwner[owner]
-	local npc = entry and entry.npcs[sale.guest.id]
 	if npc == nil then
-		return -- not drawn (cap reached) or still loading
+		return -- not drawn (the plot's limit) and nobody to stand in, or still loading
 	end
 	attachSnacks(npc, if #sale.items > 0 then sale.items else { "Popcorn" })
 	if Creatures.isCreature(npc.model) then

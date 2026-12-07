@@ -301,8 +301,14 @@ local function rollOrder(player: Player, guest: Guest): (SnackOrders.Order, stri
 	end, alwaysOrders(player, guest))
 end
 
--- Runs after the money moved: effects for everyone, then server listeners.
+-- Runs after the money moved: server listeners, then effects for everyone.
+-- Listeners go first: when the buyer is a guest you can't see, GuestNpcs
+-- hands the sale to a stand-in you can (docs/20, "Busy cinemas"), and the
+-- effect flies the ticket or snacks to the guest model named for `guestId`.
 local function announceSale(player: Player, sale: Sale)
+	for _, callback in saleCallbacks do
+		task.spawn(callback, player, sale)
+	end
 	Remotes.get("ServiceFx"):FireAllClients({
 		kind = sale.kind,
 		counter = sale.counter,
@@ -313,9 +319,6 @@ local function announceSale(player: Player, sale: Sale)
 		actorUserId = if sale.byStaff then 0 else player.UserId, -- 0: nobody's hands, no hand-over
 		items = sale.items,
 	})
-	for _, callback in saleCallbacks do
-		task.spawn(callback, player, sale)
-	end
 end
 
 -- Sells the next guest in line a ticket and its seat (the owner at the
@@ -479,7 +482,8 @@ function BoxOffice.onChanged(callback: (Player) -> ())
 	table.insert(changedCallbacks, callback)
 end
 
--- Runs `callback(player, sale)` after every paid ticket or snack.
+-- Runs `callback(player, sale)` after every paid ticket or snack, before its
+-- effect goes to the clients (GuestNpcs may rename the guest it flies to).
 function BoxOffice.onSale(callback: (Player, Sale) -> ())
 	table.insert(saleCallbacks, callback)
 end

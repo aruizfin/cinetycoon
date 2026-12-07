@@ -89,15 +89,15 @@ street (`Logic/GuestDrawing`, unit tested):
 | Missed it: unseen | A guest still not drawn when their walk in is over stays unseen for that whole visit: they queue, buy, watch and leave like everyone else, you just don't see them. Nobody fades in at the door or inside the cinema |
 | Stars always show | A guest whose tier announces (the Legendary) is drawn as it arrives even at the limit, up to 2 past it, and someone on the way home fades out if anyone is |
 | Lines close up | The guests you see in a line stand from its front with no gaps where unseen guests are |
+| Lines keep moving | When an unseen guest buys a ticket, the first person you see in the ticket line who looks the same (the same tier) walks off as the buyer (the ticket flies to them), and the unseen guest stays in the line in their place. At the snack bar, only someone waiting for the same order stands in, so nobody walks off with food their bubble didn't ask for. Every sale you see moves the line, like a real one |
 | Dev commands | A guest `/guests` or `/legendary` adds is already in, so they still step in at the door when there is room |
 
-What it costs: in a busy cinema some guests are never seen. A few sold
-seats look empty during a film (that was already so at the limit), and
-when the booth sells to an unseen guest, the line you see doesn't move for
-that sale (new: before, the unseen ones were at the back of the line). We
-judge both less noticeable than people appearing at the door; the Studio
-test checks it. Money and timing don't change: this is looks only
-(`GuestNpcs`). [Release]: a cheaper way to draw seated guests far from the
+What it costs: in a busy cinema some guests are never seen, so a few sold
+seats look empty during a film (that was already so at the limit). The
+snack line you see can still wait for a sale when nobody in it ordered the
+same as the unseen buyer. Money and timing don't change: this is looks
+only (`GuestNpcs`); a stand-in only changes which person on screen plays
+which guest. [Release]: a cheaper way to draw seated guests far from the
 camera would let the limit rise.
 
 ## 3. The map and plot contract
@@ -185,7 +185,9 @@ Studio steps (the PR lists the files to copy):
 5. A busy cinema (`/showcase`, `/guests 20`): at the 20-guest limit, people
    leaving down the street fade out early and new arrivals show. Arrivals
    only ever appear at the start of a way in, never at the door; a guest
-   who missed their walk in stays unseen; the lines you see have no gaps.
+   who missed their walk in stays unseen; the lines you see have no gaps,
+   and the front person you see walks off at every ticket sale, with the
+   ticket flying to them.
 6. A Legendary (dev command): it walks in from the street, honks, sits.
 7. Building: the cells at both doors stay clear; a wall built in front of
    the door gets the "guests can't reach" warning.

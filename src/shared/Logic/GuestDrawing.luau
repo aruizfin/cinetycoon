@@ -19,6 +19,9 @@
 --      door when there is room, as before.
 --   5. The drawn guests in a line stand closed up from its front, so an
 --      unseen guest leaves no gap.
+--   6. When an unseen guest buys, the first person you see in that line who
+--      looks the same walks off as the buyer, so the line you see moves with
+--      every sale (standIn).
 
 local GuestDrawing = {}
 
@@ -54,6 +57,26 @@ function GuestDrawing.decide(candidate: Candidate, drawn: number, cap: number): 
 		return { draw = false, makeRoom = false } -- missed their walk in: unseen this visit
 	end
 	return { draw = not full, makeRoom = full }
+end
+
+export type Stand = {
+	id: number,
+	standing: boolean, -- drawn and standing in the line (not unseen, not still walking in)
+	look: string, -- what shows of them: their tier, and in the snack line their order too
+}
+
+-- When a guest you can't see buys at a counter, the person you see who takes
+-- their place: the first one standing in that line who looks the same
+-- (`look`). They walk off as the buyer and the unseen guest stays in the line
+-- as them, so the line you see moves with every sale, like a real one. Nil:
+-- nobody there looks the same, and the line you see waits for that sale.
+function GuestDrawing.standIn(line: { Stand }, look: string): number?
+	for _, guest in line do
+		if guest.standing and guest.look == look then
+			return guest.id
+		end
+	end
+	return nil
 end
 
 export type InLine = {
