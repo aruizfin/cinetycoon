@@ -96,12 +96,14 @@ positions come from `Logic/IslandLayout.luau` (pure maths, 17 unit tests);
 
 Walking at 16 studs a second: from your cinema to the plaza's centre about
 13 s, to the next cinema about 13 s (214 studs), to the one opposite about
-27 s (429 studs).
+27 s (429 studs). Players walk at 24 now (D-042): two thirds of those times.
 
 **A plot on its lot.** The plot sits in the middle of its lot's front edge:
 a 4 x 4 plot covers the front 128 x 128 studs, leaving 32 studs each side
-and 64 behind for [Release] land. The sign, spawn, guest entrance and exit
-are where they were (they sit on the start tiles).
+and 64 behind for [Release] land. The sign and the spawn are where they
+were. The guest entrance and exit sit on the plot's street edge (D-042), and
+guests walk to them along the lot's sidewalk or over its zebra crossing from
+the plaza, and away the same way ([docs/20-GUEST-ARRIVALS.md](20-GUEST-ARRIVALS.md)).
 
 **Lot 1 is turned on purpose.** Plots are handed out 1 to 6, and lot 1 faces
 the plaza at 210 degrees, not along X or Z. A solo test always plays on a
