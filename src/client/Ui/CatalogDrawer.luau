@@ -16,11 +16,15 @@
 -- cards (D-043, docs/21 section 6): ALL, then the tab's groups (ROWS,
 -- COMFY, FUN...). The picked chip is gold. The drawer grows by the row, so
 -- the cards keep their size.
+--
+-- A card shows its item's picture (Logic/CardPictures, D-043) once that
+-- page is uploaded, and the item's icon (Logic/IconAtlas) until then.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
+local CardPictures = require(Logic:WaitForChild("CardPictures"))
 local CatalogCards = require(Logic:WaitForChild("CatalogCards"))
 local Format = require(Logic:WaitForChild("Format"))
 local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
@@ -117,11 +121,18 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 	Kit.surface(button, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.12, 0))
 
 	local picture: GuiObject
-	if item.icon ~= "" then
+	local page, x, y = CardPictures.find(item.id)
+	if item.icon ~= "" or page ~= nil then
 		local image = Instance.new("ImageLabel")
 		image.Name = "Picture"
 		image.BackgroundTransparency = 1
-		image.Image = item.icon
+		if item.icon ~= "" then
+			image.Image = item.icon
+		elseif page ~= nil then
+			image.Image = page
+			image.ImageRectOffset = Vector2.new(x, y)
+			image.ImageRectSize = Vector2.new(CardPictures.CELL, CardPictures.CELL)
+		end
 		image.ScaleType = Enum.ScaleType.Fit
 		image.Parent = button
 		picture = image
