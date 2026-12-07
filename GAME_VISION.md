@@ -97,7 +97,7 @@ effect, so nobody sees a sale that did not happen.
 | 2 to 3 convenience gamepasses (2x Cash, Auto Collect) | [MVP] | Not started |
 | Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one. UI plan (HUD, build mode, shop, settings) DECIDED (D-020): [docs/05-UI.md](docs/05-UI.md). HUD (cash pill, left rail, toasts, Legendary banner, Upgrades panel, counter bubbles) built on branch `feature/hud`; build mode UI built in slices on branch `feature/build-ui` (slice 1: entering, leaving and the build camera; slice 2: the catalog drawer and cards; slice 3: placing, the ghost controls and the action bar; slice 4a: the grid and buying land from build mode; slice 4b: warnings that stay while guests can't reach a seat), tested in Studio 6/10 per test with every fix re-checked; left: its sounds and card pictures, and the phone check; Shop and Settings not started. Look DECIDED (D-035): "Marquee Night" ([docs/14-UI-STYLE.md](docs/14-UI-STYLE.md)): candy buttons, purple boards with a velvet plate and marquee bulbs, Luckiest Guy and Fredoka One, our own icon set (62 icons); built into Theme and Kit and every screen |
 | Bigger cinemas: each plot grows to its whole lot (6 x 6 tiles), with screens 5 and 6 and more staff capacity, sold together so the land earns | [Release] | DECIDED (D-034): needs a save migration and a Release economy pass |
-| Layout slots: save designs of your cinema in slots and switch between them (BUILD IT), design a slot while your cinema keeps running (plan mode), a Store for items you put away, more slots for Robux | [Release] | PROPOSED (D-040, [docs/18-LAYOUT-SLOTS.md](docs/18-LAYOUT-SLOTS.md)): Andres's Clash of Clans idea. Only one cinema ever runs; a slot is a design. 3 slots free, 5 more in one pass. BUILD IT reuses the items you own, buys only what's missing and puts the leftovers in storage. Built in slices L1 (Store, save and switch), L2 (plan mode), L3 (the pass) |
+| Layout slots: save designs of your cinema in slots and switch between them (BUILD IT), design a slot while your cinema keeps running (plan mode), a Store for items you put away, more slots for Robux | [Release] | DECIDED (D-040, [docs/18-LAYOUT-SLOTS.md](docs/18-LAYOUT-SLOTS.md)): Andres's Clash of Clans idea, built after the MVP playtest. Only one cinema ever runs; a slot is a design. 3 slots free, 5 more in one pass. BUILD IT reuses the items you own, buys only what's missing and puts the leftovers in storage. Built in slices L1 (Store, save and switch), L2 (plan mode), L3 (the pass) |
 | Star rating and cinema level unlocks | [Release] | |
 | Rare and Epic tiers, more species with preferences | [Release] | |
 | Visiting other cinemas, likes, featured board | [Release] | |
@@ -156,7 +156,7 @@ tool with D-031 (slice 2), and floors and stairs with D-037. Free-form
 building like Bloxburg's (thin walls at any angle, roofs) is [Post-release]
 (D-031: guests walk on the grid, D-027). Lifts, escalators and more than 4
 floors are [Post-release] too. Saving your own designs in layout slots,
-with a Store for items you put away, is [Release] (PROPOSED, D-040,
+with a Store for items you put away, is [Release] (DECIDED, D-040,
 [docs/18-LAYOUT-SLOTS.md](docs/18-LAYOUT-SLOTS.md)); templates from other
 players and sharing layouts stay [Post-release].
 
@@ -284,7 +284,7 @@ VIP Lounge decor pack). The full game is playable free.
 ever sell land, it is only land beyond the free maximum, never land needed to
 finish the game.
 
-[Release] candidate (PROPOSED, D-040): a layout pack, 5 more layout slots
+[Release] (DECIDED, D-040): a layout pack, 5 more layout slots
 for one pass (first guess 99 Robux). Slots hold designs and never run or
 earn, so the pack buys no income. Free players keep 3 slots.
 

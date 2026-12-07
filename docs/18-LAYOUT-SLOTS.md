@@ -1,8 +1,9 @@
 # Layout slots: save cinema designs and switch between them
 
-**PROPOSED (D-040), 2026-12-07.** Andres's idea from his playtest.
-Recommended tag: **[Release]**. Nothing here is built: this is the plan,
-the numbers and the time, for when the team says go.
+**DECIDED (D-040), 2026-12-07.** Andres's idea from his playtest. On the
+decision card he picked **[Release]** ("After the MVP, merge plan PR 38"):
+slots are built after the MVP playtest. Nothing here is built yet: this is
+the plan, with first-guess numbers to tune then.
 
 > "like a clash of clans ... you can build in a custom build mode your
 > cinema and save it and work on it but the one you have working it keeps
@@ -23,12 +24,11 @@ the numbers and the time, for when the team says go.
 
 - **The Vision tags "layout templates and sharing layouts" [Post-release]**
   (section 4, after the build mode table). Your own layout slots are close
-  to that line. This proposal moves *saving your own designs* to [Release]
+  to that line. D-040 moves *saving your own designs* to [Release]
   and keeps templates from other players and sharing at [Post-release].
 - **The scope rule** (Vision section 4): nothing [Release] is built before
-  every [MVP] row is done and a playtest says the loop is fun. Building
-  slots now breaks that rule unless Andres re-tags them [MVP], as he did
-  for floors (D-037).
+  every [MVP] row is done and a playtest says the loop is fun. Andres kept
+  slots at [Release] (2026-12-07), so they wait for that playtest.
 - **Store (an inventory)** is [Release] in
   [10-EASIER-BUILDING.md](10-EASIER-BUILDING.md),
   [09-BUILD-CATALOG.md](09-BUILD-CATALOG.md) and D-017 (PROPOSED). Slots
@@ -268,7 +268,7 @@ and the plan is there; BUILD IT from it.
 
 ## 11. Decision
 
-DECISION (D-040, PROPOSED): Layout slots are [Release]: 3 free slots and 5
+DECISION (D-040, DECIDED 2026-12-07 on Andres's card): Layout slots are [Release]: 3 free slots and 5
 more in one Robux pass. A slot saves a design, never a second running
 cinema. BUILD IT reuses the items you own, buys only what's missing and
 puts the leftovers in a Store (RT3's inventory, which comes with it); plan
