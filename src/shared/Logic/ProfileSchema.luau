@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 6
+ProfileSchema.CURRENT_VERSION = 7
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -23,12 +23,21 @@ export type LayoutEntry = {
 	level: number?, -- v6: the floor it stands on; nil = the ground, 1-3 up, -1 the basement (docs/16-FLOORS.md)
 }
 
+-- An area of floor laid upstairs (FloorAreas.Saved, D-044).
+export type FloorArea = {
+	level: number, -- the level it is the floor of: 1 = Floor 2, up to 3
+	cells: { number }, -- its rectangles of cells, four numbers each: x0, z0, x1, z1 ([x0, x1) x [z0, z1))
+	color: string?, -- paint colour id (BuildCatalog.colors); nil = the floor's own look
+	finish: string?, -- paint finish id (BuildCatalog.finishes)
+}
+
 export type Profile = {
 	version: number,
 	cash: number,
 	upgrades: { [string]: number }, -- upgrade id -> level owned
 	land: { string }, -- v2: PURCHASED land tile keys ("col,row"); start tiles are not saved (LandGrid)
-	floors: { string }, -- v6: floor tiles bought over or under the ground, "col,row,level" (docs/16-FLOORS.md)
+	floors: { string }, -- v6: floor tiles bought over or under the ground, "col,row,level" (docs/16-FLOORS.md). v7: above the ground they only unlock the tile
+	floorAreas: { FloorArea }, -- v7 (D-044): the floor laid upstairs, in areas (FloorAreas)
 	layout: { LayoutEntry }, -- v3: the cinema the player built; empty = give the starter cinema (Build). v4: with paint. v5: may hold projectors
 	nextPlacedId: number, -- v3: id for the next placed item
 	stats: {
@@ -46,6 +55,7 @@ function ProfileSchema.new(): Profile
 		upgrades = {},
 		land = {},
 		floors = {},
+		floorAreas = {},
 		layout = {},
 		nextPlacedId = 1,
 		stats = {
@@ -60,6 +70,10 @@ end
 local LOBBY_BASE_COST = 120
 local LOBBY_COST_GROWTH = 1.8
 local LOBBY_MAX_LEVEL = 5
+
+-- Cells along a land tile's side in save v7 (32-stud tiles, 2-stud cells).
+-- Frozen here on purpose too.
+local CELLS_PER_TILE_V7 = 16
 
 -- MIGRATIONS[n] turns version n data into version n + 1 data.
 local MIGRATIONS: { [number]: (any) -> any } = {
@@ -120,6 +134,42 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- (no `level`).
 	[5] = function(data)
 		data.floors = {}
+		return data
+	end,
+	-- v6 -> v7 (D-044): floors you lay. A floor tile bought above the ground
+	-- was a solid floor; now it only unlocks the tile, and the floor is laid
+	-- in areas. So nothing already built changes, each level's bought tiles
+	-- become one area laid over all of them. The basement is dug, not laid.
+	-- Junk keys are skipped; Build cleans the areas (FloorAreas.clean).
+	[6] = function(data)
+		local cellsByLevel: { [number]: { number } } = {}
+		local levels: { number } = {}
+		if type(data.floors) == "table" then
+			for _, key in data.floors do
+				if type(key) == "string" then
+					local col, row, level = string.match(key, "^(%d+),(%d+),(%-?%d+)$")
+					local c, r, l = tonumber(col), tonumber(row), tonumber(level)
+					if c and r and l and c >= 1 and r >= 1 and l >= 1 then
+						local cells = cellsByLevel[l]
+						if cells == nil then
+							cells = {}
+							cellsByLevel[l] = cells
+							table.insert(levels, l)
+						end
+						local per = CELLS_PER_TILE_V7
+						table.insert(cells, (c - 1) * per)
+						table.insert(cells, (r - 1) * per)
+						table.insert(cells, c * per)
+						table.insert(cells, r * per)
+					end
+				end
+			end
+		end
+		table.sort(levels)
+		data.floorAreas = {}
+		for _, level in levels do
+			table.insert(data.floorAreas, { level = level, cells = cellsByLevel[level] })
+		end
 		return data
 	end,
 }
