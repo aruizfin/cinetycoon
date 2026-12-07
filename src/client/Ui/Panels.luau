@@ -1,10 +1,12 @@
 --!strict
--- Panels: the centred panels (Upgrades now; Shop and Settings later), one
--- open at a time (docs/05-UI.md section 2). Opening one closes the other;
--- tapping the dark area around it, or its X, closes it.
+-- Panels: the centred panels (Upgrades and Staff now, D-041; Shop and
+-- Settings later), one open at a time (docs/05-UI.md section 2). Opening one
+-- closes the other; tapping the dark area around it, or its X, closes it.
 --
--- Panels live in their own ScreenGui ("Panels", DisplayOrder 3): over the
--- HUD and build mode, under toasts and the rarity banner.
+-- Panels live in their own ScreenGui ("Panels", DisplayOrder 3): over build
+-- mode, under toasts and the rarity banner. The HUD's rail and cash pill
+-- draw over the dark area (DisplayOrder 4), so a rail button switches
+-- panels in one tap.
 
 local Players = game:GetService("Players")
 

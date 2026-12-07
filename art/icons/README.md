@@ -2,20 +2,20 @@
 
 The game's own icon set, drawn for Cinema Tycoon in the Marquee Night style
 ([docs/14-UI-STYLE.md](../../docs/14-UI-STYLE.md)): thick plum outline, two
-flat colours per part, a white shine top left. 64 icons, all original.
+flat colours per part, a white shine top left. 65 icons, all original.
 
-![All 64 icons](preview.jpg)
+![All 65 icons](preview.jpg)
 
 | Folder | What |
 | --- | --- |
 | `svg/` | One SVG per icon (128 x 128 grid). Made by the tools, don't edit by hand |
-| `atlas/` | The 4 pictures the game uploads (1024 x 1024, 4 x 4 cells of 256 px, each icon 240 px in the middle of its cell) and `index.json` (name: page, column, row) |
+| `atlas/` | The 5 pictures the game uploads (1024 x 1024, 4 x 4 cells of 256 px, each icon 240 px in the middle of its cell) and `index.json` (name: page, column, row) |
 | `tools/` | `icons.py` and `food_icons.py` draw the SVGs, `export.js` turns them into PNGs, `pack.py` builds the atlas pages, `preview.py` draws `preview.jpg` |
 
 ## How the game shows them
 
 `src/shared/Logic/IconAtlas.luau` lists every icon's cell (unit tested
-against `index.json`) and the 4 pages' image ids. `Kit.icon(parent, "coin")`
+against `index.json`) and the pages' image ids. `Kit.icon(parent, "coin")`
 makes an ImageLabel that shows only that cell (`ImageRectOffset`,
 `ImageRectSize`). 4 uploads instead of 60, and 4 textures to load instead of 60.
 
@@ -28,8 +28,10 @@ from `Theme.Emoji` instead, so the game never breaks before the art is in.
    the helpers there (`S` = a part with an outline, `SH` = a flat shade,
    `HL` = a white shine).
 2. Give it a free cell in `atlas/index.json` and in `IconAtlas.CELLS`.
-   The 4 pages are full, so the next icon starts page 5: `pack.py` makes
-   `cinetycoon-icons-5.png`, and `IconAtlas.PAGES` gets a 5th id.
+   Pages 1 to 4 are full; page 5 has the Staff icon and room from column 1,
+   row 0. Only re-pack and re-upload the page you changed: `pack.py` writes
+   every page, so run it into a scratch folder and copy that page back (the
+   other pages' uploaded pictures must not change).
 3. From the repo root (Python 3 with Pillow, Node with Playwright, and the
    free Luckiest Guy font from Google Fonts saved as
    `art/icons/tools/fonts/LuckiestGuy-Regular.ttf`):
@@ -61,3 +63,7 @@ The 4 pages were uploaded on 2026-12-06 as the group's Images
 went up with its last 2 cells already drawn (the room and stairs icons, for
 the Room card and the Stairs item); `atlas/` and `IconAtlas.CELLS` get those 2
 cells with the Room card's pull request.
+
+Page 5 (`cinetycoon-icons-5.png`, the Staff icon, D-041) was uploaded on
+2026-12-07 as the group's Image `cinetycoon-icons-5` (passed moderation the
+same minute), with PR #41's Studio test.
