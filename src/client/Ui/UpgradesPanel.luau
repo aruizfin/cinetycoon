@@ -8,6 +8,9 @@
 --     its price, D-032). On a narrow screen one grid, the ticket card first.
 --   * STAFF: YOUR TEAM, a card per staff member (hire, then train, D-022),
 --     each with a live line about where they work ("Booth: 7 waiting").
+--   * On a short screen (a phone held sideways) both menus show rows
+--     instead of cards, so every row's button is in view (PR 41's Studio
+--     test: a 168 px card under the header left the buttons below the fold).
 --
 -- Cards keep their place (no re-sorting when you buy). What a card says
 -- comes from Logic/UpgradeRows and where it goes from Logic/MenuLayout
@@ -305,7 +308,7 @@ function UpgradesPanel.mount(options: Options): () -> ()
 	local counts: { [string]: number } = {} -- the staff cards' live numbers
 	local lastUpgrades: boolean? = nil
 	local lastStaff: boolean? = nil
-	local mode: "hero" | "flat" = "hero"
+	local mode: MenuLayout.UpgradesMode = "hero"
 
 	local upgradesContent = makeContent(options.upgrades)
 	local staffContent = makeContent(options.staff)
@@ -390,11 +393,12 @@ function UpgradesPanel.mount(options: Options): () -> ()
 			placeHeader(ticketsHeader, tickets)
 		end
 		placeHeader(snacksHeader, layout.snacksHeader)
+		local kind: UpgradeCards.Kind = if layout.mode == "rows" then "row" else "small"
 		if HERO_ID then
-			cards[HERO_ID].place(layout.ticket, if layout.mode == "hero" then "hero" else "small")
+			cards[HERO_ID].place(layout.ticket, if layout.mode == "hero" then "hero" else kind)
 		end
 		for index, id in GRID_IDS do
-			cards[id].place(layout.snacks[index], "small")
+			cards[id].place(layout.snacks[index], kind)
 		end
 		upgradesContent.Size = UDim2.new(1, 0, 0, layout.height)
 		refresh()
@@ -402,10 +406,12 @@ function UpgradesPanel.mount(options: Options): () -> ()
 	onBodySize(options.staff, function(width: number, height: number)
 		local layout = MenuLayout.staff(width, height, #STAFF_IDS)
 		placeHeader(teamHeader, layout.header)
+		local kind: UpgradeCards.Kind = if layout.mode == "rows" then "staffRow" else "staff"
 		for index, id in STAFF_IDS do
-			cards[id].place(layout.cards[index], "staff")
+			cards[id].place(layout.cards[index], kind)
 		end
 		staffContent.Size = UDim2.new(1, 0, 0, layout.height)
+		refresh() -- a row and a card word the numbers differently
 	end)
 
 	-- The staff cards' live lines. True if a number changed.

@@ -7,6 +7,11 @@
 -- over the card's top instead of the level ("NOT ON MENU", "NOT HIRED").
 -- Staff cards also show a live line: what waits where they work.
 --
+-- On a short screen (a phone held sideways) a card is a row instead, with
+-- the same parts: the icon on the left, the name, the level (or the
+-- ribbon's words on a dark pill) and the numbers in the middle, the button
+-- on the right; a staff row's live line sits at the end of its name line.
+--
 -- The button: green when you can afford it; grey when you can't, with a
 -- green fill that shows how much of the price you have; "..." while the
 -- server answers; dark MAX at the top level.
@@ -28,9 +33,10 @@ local Theme = require(Ui:WaitForChild("Theme"))
 
 local UpgradeCards = {}
 
--- "small": a snack card (and the ticket card on a phone); "hero": the tall
--- ticket card on a wide screen; "staff": a staff card with its live line.
-export type Kind = "small" | "hero" | "staff"
+-- "small": a snack card (and the ticket card on a narrow screen); "hero":
+-- the tall ticket card on a wide screen; "staff": a staff card with its live
+-- line; "row" and "staffRow": the same on a short screen (MenuLayout's rows).
+export type Kind = "small" | "hero" | "staff" | "row" | "staffRow"
 
 export type Look = {
 	waiting: boolean, -- a request is out: the button shows "..."
@@ -49,6 +55,7 @@ local CORNER = 12 -- px: the card's round corners
 local GAP = 3 -- px between lines
 local PIP_GAP = 2 -- px between level pips
 local NEXT_HEX = Theme.Cards.nextValue:ToHex()
+local DIM_HEX = Theme.Cards.dim:ToHex()
 
 -- A height in px: `share` of the card's height, within min and max.
 type Size = { share: number, min: number, max: number }
@@ -64,6 +71,7 @@ type Sizes = {
 	status: Size?,
 }
 
+-- The card kinds' sizes (rows lay out on their own, in layoutRow).
 local SIZES: { [Kind]: Sizes } = {
 	small = {
 		pad = 0.06,
@@ -96,6 +104,10 @@ local SIZES: { [Kind]: Sizes } = {
 
 local function px(spec: Size, height: number): number
 	return math.floor(math.clamp(height * spec.share, spec.min, spec.max))
+end
+
+local function isRow(kind: Kind): boolean
+	return kind == "row" or kind == "staffRow"
 end
 
 -- Sets a label's text only when it changes (cash changes redraw every card).
@@ -235,14 +247,15 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 	local placedKind: Kind = "small"
 	local hasRibbon = false
 
-	-- "LV 5" and the pips, centred in `width` x `height` px.
-	local function layoutLevel(width: number, height: number)
+	-- "LV 5" and the pips in `width` x `height` px: centred on a card, from
+	-- the left on a row.
+	local function layoutLevel(width: number, height: number, centred: boolean)
 		local textWidth = math.floor(height * 2.4)
 		local count = #pips
 		local room = width - textWidth - 4 - (count - 1) * PIP_GAP
 		local pip = math.clamp(math.floor(room / math.max(count, 1)), 3, height)
 		local total = textWidth + 4 + count * pip + (count - 1) * PIP_GAP
-		local x = math.max(0, math.floor((width - total) / 2))
+		local x = if centred then math.max(0, math.floor((width - total) / 2)) else 0
 		levelText.Position = UDim2.fromOffset(x, 0)
 		levelText.Size = UDim2.fromOffset(textWidth, height)
 		x += textWidth + 4
@@ -254,17 +267,77 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		end
 	end
 
+	-- A row: the icon on the left, three lines in the middle (the name, the
+	-- level or the ribbon's words, the numbers with the note after them) and
+	-- the button on the right, all centred on the row's height.
+	local function layoutRow(rect: MenuLayout.Rect)
+		local w, h = rect.w, rect.h
+		local pad = math.clamp(math.floor(h * 0.12), 6, 10)
+		local buttonHeight = math.clamp(h - 2 * pad, Theme.MIN_TAP, 56)
+		local buttonWidth = math.clamp(math.floor(w * 0.28), 104, 168)
+		button.Position = UDim2.fromOffset(w - pad - buttonWidth, math.floor((h - buttonHeight) / 2))
+		button.Size = UDim2.fromOffset(buttonWidth, buttonHeight)
+		fillCorner.CornerRadius = UDim.new(0, math.floor(Theme.CORNER.Scale * buttonHeight))
+
+		local side = math.min(h - 2 * pad, 64)
+		icon.Position = UDim2.fromOffset(pad + 2, math.floor((h - side) / 2))
+		icon.Size = UDim2.fromOffset(side, side)
+
+		local x = pad + 2 + side + 10
+		local textWidth = math.max(0, w - x - buttonWidth - pad - 10)
+		local nameHeight = math.clamp(math.floor(h * 0.28), 14, 22)
+		local levelHeight = math.clamp(math.floor(h * 0.2), 10, 15)
+		local effectHeight = math.clamp(math.floor(h * 0.24), 12, 18)
+		local y = math.floor((h - nameHeight - levelHeight - effectHeight - 2 * GAP) / 2)
+
+		local nameWidth = textWidth
+		if placedKind == "staffRow" then
+			-- The live line on its pill at the end of the name line.
+			nameWidth = math.floor(textWidth * 0.44)
+			status.Position = UDim2.fromOffset(x + nameWidth + 6, y)
+			status.Size = UDim2.fromOffset(math.max(0, textWidth - nameWidth - 6), nameHeight)
+		end
+		name.Position = UDim2.fromOffset(x, y)
+		name.Size = UDim2.fromOffset(nameWidth, nameHeight)
+		y += nameHeight + GAP
+
+		level.Position = UDim2.fromOffset(x, y)
+		level.Size = UDim2.fromOffset(textWidth, levelHeight)
+		layoutLevel(textWidth, levelHeight, false)
+		-- The ribbon's words go on a dark pill where the level would be.
+		local ribbonHeight = levelHeight + 4
+		ribbon.Position = UDim2.fromOffset(x, y - 2)
+		ribbon.Size = UDim2.fromOffset(math.min(textWidth, ribbonHeight * 7), ribbonHeight)
+		ribbonText.Size = UDim2.fromScale(0.92, 0.84) -- the pill is short: its words fill it
+		ribbonText.Position = UDim2.fromScale(0.5, 0.5)
+		y += levelHeight + GAP
+
+		effect.Position = UDim2.fromOffset(x, y)
+		effect.Size = UDim2.fromOffset(textWidth, effectHeight)
+	end
+
 	-- Lays the card out in its rect: the button at the bottom, the lines
 	-- above it from the bottom up, and the icon as big as the rest allows.
+	-- A row has its own layout (layoutRow).
 	local function layout()
 		local rect = placedRect
 		if rect == nil then
 			return
 		end
+		local row = isRow(placedKind)
+		local align = if row then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+		name.TextXAlignment = align
+		effect.TextXAlignment = align
+		square.Visible = not row -- a card's ribbon is a band, square at the bottom; a row's is a pill
+		frame.Position = UDim2.fromOffset(rect.x, rect.y)
+		frame.Size = UDim2.fromOffset(rect.w, rect.h)
+		if row then
+			note.Visible = false -- a row puts the note after the numbers
+			layoutRow(rect)
+			return
+		end
 		local sizes = SIZES[placedKind]
 		local w, h = rect.w, rect.h
-		frame.Position = UDim2.fromOffset(rect.x, rect.y)
-		frame.Size = UDim2.fromOffset(w, h)
 		local pad = math.max(6, math.floor(w * sizes.pad))
 		local inner = w - 2 * pad
 
@@ -302,11 +375,14 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		if not hasRibbon then
 			put(level, levelHeight)
 		end
-		layoutLevel(inner, levelHeight)
+		layoutLevel(inner, levelHeight, true)
 		put(name, px(sizes.name, h))
 
 		local ribbonHeight = px(sizes.ribbon, h)
+		ribbon.Position = UDim2.fromOffset(0, 0)
 		ribbon.Size = UDim2.fromOffset(w, ribbonHeight)
+		ribbonText.Size = UDim2.fromScale(0.9, 0.68)
+		ribbonText.Position = UDim2.fromScale(0.5, 0.54)
 		local top = if hasRibbon then ribbonHeight + 4 else pad
 		local room = y + GAP - 2 - top
 		local side = math.max(0, math.min(inner, room))
@@ -339,11 +415,16 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 				pip.BackgroundColor3 = color
 			end
 		end
-		setText(effect, effectText(row.effect))
-		setText(note, row.effect.note or look.note or "")
+		local noteText = row.effect.note or look.note or ""
+		local effectLine = effectText(row.effect)
+		if isRow(placedKind) and noteText ~= "" then
+			effectLine ..= `  <font color="#{DIM_HEX}">· {noteText}</font>`
+		end
+		setText(effect, effectLine)
+		setText(note, noteText)
 
 		local live = look.status
-		status.Visible = live ~= nil and placedKind == "staff"
+		status.Visible = live ~= nil and (placedKind == "staff" or placedKind == "staffRow")
 		if live then
 			setText(statusText, live.text)
 			setColor(statusText, if live.busy then Theme.Cards.busy else Theme.Cards.dim)

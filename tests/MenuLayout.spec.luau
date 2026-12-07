@@ -8,7 +8,7 @@ local function overlaps(a: Rect, b: Rect): boolean
 	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 end
 
--- Every card fits the body's width, keeps the smallest size, and no two touch.
+-- Every card (or row) fits the body's width, keeps the smallest size, and no two touch.
 local function checkCards(cards: { Rect }, width: number, minWidth: number, minHeight: number)
 	for index, card in cards do
 		if card.x < 0 or card.x + card.w > width then
@@ -55,17 +55,53 @@ return function(t: TestKit.Kit)
 			local layout = MenuLayout.upgrades(692, 452, 5)
 			expect(layout.ticket.w > layout.snacks[1].w).toBe(true)
 		end)
-		it("goes flat on a phone: the ticket card first, then the snacks, 3 across", function()
-			-- iPhone SE sideways: the body is 439 x 202 px.
-			local layout = MenuLayout.upgrades(439, 202, 5)
-			expect(layout.mode).toBe("flat")
-			expect(layout.ticketsHeader).toBe(nil)
-			expect(layout.ticket.x).toBe(0)
-			expect(layout.ticket.y).toBe(38)
-			expect(layout.ticket.w).toBe(139)
-			expect(layout.snacks[1].x).toBe(149)
-			expect(layout.snacks[3].y).toBe(38 + 168 + 10) -- the 4th card starts row 2
-			expect(layout.height).toBe(38 + 168 * 2 + 10) -- scrolls a little
+		it("stays hero in a short PC window (Studio's 607 px tall one)", function()
+			local layout = MenuLayout.upgrades(692, 347, 5)
+			expect(layout.mode).toBe("hero")
+		end)
+		it(
+			"goes flat on a narrow, tall enough body: the ticket card first, then the snacks, 3 across",
+			function()
+				local layout = MenuLayout.upgrades(439, 260, 5)
+				expect(layout.mode).toBe("flat")
+				expect(layout.ticketsHeader).toBe(nil)
+				expect(layout.ticket.x).toBe(0)
+				expect(layout.ticket.y).toBe(38)
+				expect(layout.ticket.w).toBe(139)
+				expect(layout.snacks[1].x).toBe(149)
+				expect(layout.snacks[3].y).toBe(38 + 168 + 10) -- the 4th card starts row 2
+				expect(layout.height).toBe(38 + 168 * 2 + 10) -- scrolls a little
+			end
+		)
+		it("turns into rows on a phone held sideways, two whole rows in view", function()
+			-- iPhone SE sideways: the body is 439 x 173 to 202 px (PR 41's
+			-- Studio test measured 173), too short for a 168 px card under
+			-- the header.
+			for _, height in { 173, 202 } do
+				local layout = MenuLayout.upgrades(439, height, 5)
+				expect(layout.mode).toBe("rows")
+				expect(layout.ticketsHeader).toBe(nil)
+				local h = layout.ticket.h
+				expect(layout.ticket.x).toBe(0)
+				expect(layout.ticket.y).toBe(38)
+				expect(layout.ticket.w).toBe(439)
+				expect(layout.snacks[1].y).toBe(38 + h + MenuLayout.ROW_GAP)
+				expect(38 + 2 * h + MenuLayout.ROW_GAP <= height).toBe(true) -- 2 whole rows show
+				expect(layout.height).toBe(38 + 6 * h + 5 * MenuLayout.ROW_GAP)
+			end
+			expect(MenuLayout.upgrades(439, 173, 5).ticket.h).toBe(63)
+			expect(MenuLayout.upgrades(439, 202, 5).ticket.h).toBe(MenuLayout.ROW_MAX_HEIGHT)
+		end)
+		it("keeps one column of rows on a wide, short body (a short PC window)", function()
+			local layout = MenuLayout.upgrades(692, 190, 5)
+			expect(layout.mode).toBe("rows")
+			expect(layout.ticket.w).toBe(692)
+			expect(layout.snacks[1].x).toBe(0)
+			expect(layout.snacks[1].y).toBe(38 + 72 + MenuLayout.ROW_GAP)
+		end)
+		it("uses cards as soon as one fits under the header", function()
+			expect(MenuLayout.upgrades(439, 206, 5).mode).toBe("flat") -- 206 - 38 = 168
+			expect(MenuLayout.upgrades(439, 205, 5).mode).toBe("rows")
 		end)
 		it("drops to 2 columns, then 1, before a card gets too narrow to read", function()
 			local two = MenuLayout.upgrades(250, 300, 5)
@@ -87,7 +123,9 @@ return function(t: TestKit.Kit)
 							upgradeCards(layout),
 							width,
 							MenuLayout.MIN_CARD_WIDTH,
-							MenuLayout.MIN_CARD_HEIGHT
+							if layout.mode == "rows"
+								then MenuLayout.ROW_MIN_HEIGHT
+								else MenuLayout.MIN_CARD_HEIGHT
 						)
 						local bottom = 0
 						for _, card in upgradeCards(layout) do
@@ -113,11 +151,25 @@ return function(t: TestKit.Kit)
 			expect(layout.cards[1].h).toBe(math.floor(224 * MenuLayout.MAX_STAFF_ASPECT))
 			expect(layout.header.h).toBe(54)
 		end)
-		it("keeps 3 across on a phone, tall enough for the button", function()
-			local layout = MenuLayout.staff(439, 202, 3)
+		it("keeps 3 across on a narrow body with room for a staff card", function()
+			local layout = MenuLayout.staff(439, 260, 3)
+			expect(layout.mode).toBe("cards")
 			expect(layout.cards[1].w).toBe(139)
 			expect(layout.cards[1].h).toBe(MenuLayout.MIN_STAFF_HEIGHT)
 			expect(layout.height).toBe(38 + MenuLayout.MIN_STAFF_HEIGHT)
+		end)
+		it("turns into rows on a phone held sideways, like Upgrades", function()
+			local layout = MenuLayout.staff(439, 202, 3)
+			expect(layout.mode).toBe("rows")
+			expect(layout.cards[1].w).toBe(439)
+			expect(layout.cards[1].h).toBe(MenuLayout.ROW_MAX_HEIGHT)
+			expect(layout.cards[3].y).toBe(38 + 2 * (76 + MenuLayout.ROW_GAP))
+			expect(layout.height).toBe(38 + 3 * 76 + 2 * MenuLayout.ROW_GAP)
+			local short = MenuLayout.staff(439, 173, 3)
+			expect(38 + 2 * short.cards[1].h + MenuLayout.ROW_GAP <= 173).toBe(true)
+		end)
+		it("keeps cards in a short PC window", function()
+			expect(MenuLayout.staff(692, 347, 3).mode).toBe("cards")
 		end)
 		it("wraps to a second row when 3 don't fit", function()
 			local layout = MenuLayout.staff(250, 300, 3)
@@ -129,7 +181,15 @@ return function(t: TestKit.Kit)
 			for width = 160, 1000, 41 do
 				for height = 140, 640, 59 do
 					local layout = MenuLayout.staff(width, height, 3)
-					checkCards(layout.cards, width, MenuLayout.MIN_CARD_WIDTH, MenuLayout.MIN_STAFF_HEIGHT)
+					local minHeight = if layout.mode == "rows"
+						then MenuLayout.ROW_MIN_HEIGHT
+						else MenuLayout.MIN_STAFF_HEIGHT
+					checkCards(layout.cards, width, MenuLayout.MIN_CARD_WIDTH, minHeight)
+					local bottom = 0
+					for _, card in layout.cards do
+						bottom = math.max(bottom, card.y + card.h)
+					end
+					expect(layout.height).toBe(bottom)
 				end
 			end
 		end)

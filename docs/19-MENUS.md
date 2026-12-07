@@ -54,8 +54,15 @@ an open chat they shrink until they fit, never under 44 px.
 * **TICKETS**, "What every guest pays": the ticket booth as one tall card.
 * **SNACK MENU**, "56% of your guests buy a snack": popcorn, soda, hot dog,
   nachos and wings, 3 columns.
-* On a narrow phone: one grid, the ticket card first, under "TICKETS AND
+* On a narrow screen: one grid, the ticket card first, under "TICKETS AND
   SNACKS"; the menu scrolls a little.
+* On a phone held sideways the body is too short for a card under the
+  header (PR 41's Studio test: 173 px, so most buttons sat below the fold).
+  Both menus then show **rows**: the icon on the left; the name, the level
+  (or NOT ON MENU / NOT HIRED on a dark pill) and the numbers with the note
+  after them in the middle; the button on the right. Two whole rows are in
+  view at once and the menu scrolls; a staff row's live line sits at the end
+  of its name line.
 
 **Staff** (who works for you): **YOUR TEAM**, "Staff work your counters for
 you · 2 of 3 hired", a card per staff member: cashier, snack worker,
@@ -90,10 +97,12 @@ Rules:
 | --- | --- | --- | --- |
 | 1080p monitor | 692 x 452 px | Hero: ticket card 191 px wide, snack cards 157 x 194 px; no scrolling | 3 cards of 224 x 313 px |
 | PC window 1278 x 607 | 692 x 346 px | Hero: snack cards 157 x 168 px; scrolls 41 px | 3 cards |
-| iPhone SE sideways | 439 x 202 px | Flat: 3 columns of 139 x 168 px; scrolls one row | 3 cards of 139 x 210 px; scrolls 46 px |
+| iPhone SE sideways (Studio measured 173 px; 202 with a thinner top bar) | 439 x 173-202 px | Rows: 439 x 63-76 px, 2 in view, scrolls 4 rows | Rows: 3 of 439 x 63-76 px, 2 in view |
+| Narrow but taller body | 439 x 260 px | Flat: 3 columns of 139 x 168 px; scrolls one row | 3 cards of 139 x 210 px |
 
 Cards are never under 120 x 168 px (staff 210 tall), so the 44 px button,
-the icon and the text always fit.
+the icon and the text always fit. Rows are never under 56 px, for the same
+44 px button. Cards whenever one fits under the header; rows otherwise.
 
 ## 4. Next slices
 
@@ -117,7 +126,7 @@ cheapest-first sorting (cards jumped under your finger).
 | File | Does |
 | --- | --- |
 | `src/shared/Logic/UpgradeRows.luau` | What each card says: fixed order, BUY/ADD/HIRE/TRAIN/MAX, effect parts, the fill, ribbons, red dots per menu, the live line's words |
-| `src/shared/Logic/MenuLayout.luau` | Where the cards go in px (hero or flat), the staff row, the rail's button size |
+| `src/shared/Logic/MenuLayout.luau` | Where the cards go in px (hero, flat or rows), the staff cards or rows, the rail's button size |
 | `src/client/Ui/UpgradeCards.luau` | Draws one card |
 | `src/client/Ui/UpgradesPanel.luau` | Both menus: rows, layout, requests, live lines, toasts |
 | `src/client/Controllers/HudController.luau` | The rail's 4 buttons, red dots, fitting under the chat, over the backdrop |
