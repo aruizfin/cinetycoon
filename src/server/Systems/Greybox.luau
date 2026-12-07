@@ -55,7 +55,8 @@ local function part(
 	return newPart
 end
 
--- Invisible point that code reads by name (owner spawn, guest entrance and exit).
+-- Invisible point that code reads by name (owner spawn, guest entrance and
+-- exit, the street's ways in and out).
 local function marker(folder: Folder, name: string, cframe: CFrame)
 	local newMarker = Instance.new("Part")
 	newMarker.Name = name
@@ -100,12 +101,37 @@ local function startArea(): (number, number, number)
 	return left, right, front
 end
 
+-- The street's ways in and out (IslandLayout.guestWalks, in the lot's
+-- frame) as markers: a folder per way, holding parts "1", "2", ... in the
+-- order guests walk them, on the sidewalk's top (docs/04-BUILDING-A-PLOT.md).
+local function streetWays(
+	markers: Folder,
+	name: string,
+	ways: { { IslandLayout.Point } },
+	at: (number, number, number) -> CFrame,
+	front: number,
+	top: number
+)
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	for index, way in ways do
+		local path = Instance.new("Folder")
+		path.Name = `Way{index}`
+		for step, point in way do
+			marker(path, tostring(step), at(point.x, top, front + point.z))
+		end
+		path.Parent = folder
+	end
+	folder.Parent = markers
+end
+
 -- Builds one plot centred on `centre`, a CFrame whose -Z points at the
 -- street. Layout in plot-local studs; the plot is Config.Land.cols x rows
 -- tiles. The markers sit on the START tiles, so they are on land the player
--- owns, at the same spots as before the island (4 x 4 plot: spawn at
--- z = -58 facing the cinema, guests in at x = -30 and out at x = 30, both
--- at z = -20). Nothing may be built within a cell of those three spots
+-- owns (4 x 4 plot: spawn at z = -58 facing the cinema; guests in at
+-- x = -30 and out at x = 30, on the front row of cells, z = -63, where they
+-- step on and off the plot from the street, docs/20-GUEST-ARRIVALS.md).
+-- Nothing may be built within a cell of those three spots
 -- (BuildCatalog.settings.clearMarkers). The Land system lays the tiles on
 -- top of "Base"; Build draws the cinema.
 local function buildPlot(parent: Instance, index: number, centre: CFrame, p: IslandLayout.Params): BasePart
@@ -142,8 +168,9 @@ local function buildPlot(parent: Instance, index: number, centre: CFrame, p: Isl
 	-- plot may grow into (the lot is the biggest a plot gets, D-034). It
 	-- faces the plaza; the back says the same to the lot. Plots.setSign
 	-- writes every label in "Sign".
-	local signX = -(p.lotSize / 2 - 14)
-	local signZ = -depth / 2 - p.sidewalk / 2
+	local signSpot = IslandLayout.signSpot(p)
+	local signX = signSpot.x
+	local signZ = -depth / 2 + signSpot.z
 	local curb = 0.45 -- the sidewalk's top (IslandGreybox's CURB)
 	local pole = 15
 	local dark = Color3.fromRGB(30, 14, 46)
@@ -184,8 +211,16 @@ local function buildPlot(parent: Instance, index: number, centre: CFrame, p: Isl
 
 	-- The owner faces the cinema (+Z) when they spawn.
 	marker(markers, "OwnerSpawn", at(middle, 0.2, front + 6) * CFrame.Angles(0, math.pi, 0))
-	marker(markers, "GuestEntrance", at(left + 2, 0.2, front + 44))
-	marker(markers, "GuestExit", at(right - 2, 0.2, front + 44))
+	-- Guests step onto the plot from the sidewalk at its front-left and off
+	-- it at its front-right (the starter cinema's ticket booth is on the
+	-- left, its snack bar on the right), walking the street's ways in and
+	-- out to get there and away.
+	local entranceX, exitX = left + 2, right - 2
+	marker(markers, "GuestEntrance", at(entranceX, 0.2, front + 1))
+	marker(markers, "GuestExit", at(exitX, 0.2, front + 1))
+	local walks = IslandLayout.guestWalks(p, entranceX, exitX, IslandLayout.defaultWalks())
+	streetWays(markers, "StreetIn", walks.ins, at, -depth / 2, curb)
+	streetWays(markers, "StreetOut", walks.outs, at, -depth / 2, curb)
 
 	plot:AddTag("Plot")
 	plot.Parent = parent

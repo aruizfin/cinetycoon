@@ -1,6 +1,7 @@
 --!strict
 -- BoxOffice: the core loop on each player's own plot.
---   Guests arrive with a rarity -> player sells a ticket at the counter ->
+--   Guests arrive with a rarity -> walk in from the street (they can't buy
+--   before Config.GUEST_WALK_IN_SECONDS) -> player sells a ticket at the counter ->
 --   the guest orders snacks from the menu, or not (D-032) -> player serves
 --   the order (or the guest gives up) -> cash, multiplied by the guest's
 --   rarity (Decision D-010).
@@ -117,8 +118,11 @@ local function rollRarity(player: Player): string
 	return Rarity.rollWithLuck(Config.RarityTiers, nextNumber, Config.LegendaryLuck, streak, ticketsSold)
 end
 
+-- GuestsWaiting counts the guests at the booth who can buy now; the ones
+-- still walking in from the street (docs/20-GUEST-ARRIVALS.md) join it as
+-- they arrive.
 local function publish(player: Player, state: GuestQueue.State)
-	player:SetAttribute("GuestsWaiting", #state.waiting)
+	player:SetAttribute("GuestsWaiting", GuestQueue.readyCount(state))
 	player:SetAttribute("SnackOrders", #state.snackOrders)
 end
 
@@ -347,8 +351,8 @@ end
 -- booth, or the cashier). Returns nil when it sold one, else why not:
 -- "empty" (nobody in line) or why the booth is SOLD OUT (Shows.soldOut).
 local function sellTicket(player: Player, state: GuestQueue.State, part: BasePart, byStaff: boolean): string?
-	if #state.waiting == 0 then
-		return "empty"
+	if GuestQueue.readyCount(state) == 0 then
+		return "empty" -- nobody here yet (or still walking in from the street)
 	end
 	local soldOut = Shows.soldOut(player)
 	if soldOut then
@@ -601,8 +605,10 @@ function BoxOffice.start()
 			if Plots.getPlot(player) == nil then
 				continue -- no plot, no guests
 			end
+			local readyBefore = GuestQueue.readyCount(state)
 			local result = GuestQueue.tick(state, step, {
 				arrivalSeconds = arrivalSeconds(player),
+				walkInSeconds = Config.GUEST_WALK_IN_SECONDS,
 				maxWaiting = maxWaiting(player),
 				snackPatience = Config.SNACK_PATIENCE_SECONDS,
 				rollRarity = function()
@@ -620,6 +626,8 @@ function BoxOffice.start()
 			if #result.arrived > 0 or #result.gaveUp > 0 then
 				announceArrivals(player, result.arrived)
 				changed(player)
+			elseif GuestQueue.readyCount(state) ~= readyBefore then
+				changed(player) -- a guest walked in from the street: the booth can sell to them
 			end
 		end
 	end)

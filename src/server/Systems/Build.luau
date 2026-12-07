@@ -672,8 +672,12 @@ local function checkReach(state: PlotState)
 	if state.unreachable > before then
 		local count = state.unreachable
 		-- Seats on another floor with no way there need stairs, not a door
-		-- (docs/16-FLOORS.md).
-		local fix = if found.upstairs > 0
+		-- (docs/16-FLOORS.md). A counter's line or the exit out of reach
+		-- means the ground floor is shut, often the way in from the street
+		-- (docs/20-GUEST-ARRIVALS.md): that comes first, as nothing upstairs
+		-- can be reached through it either.
+		local groundShut = found.lines > 0 or found.exit
+		local fix = if found.upstairs > 0 and not groundShut
 			then "Build Stairs to them"
 			else "Leave a way in, or build a Doorway"
 		Remotes.get("Announce"):FireClient(
@@ -1362,6 +1366,13 @@ function Build.refresh(player: Player)
 		cleanPaint,
 		state.upper
 	)
+	-- A saved item the rules no longer allow is left out (for one, on the
+	-- cells kept clear round the guest entrance and exit, which moved to the
+	-- street edge: docs/20-GUEST-ARRIVALS.md). Say so, so a test notices.
+	local left = (if type(stored) == "table" then #stored else 0) - #layout
+	if left > 0 then
+		warn(`[Build] {left} saved item(s) no longer fit and were left out of {player.Name}'s cinema`)
+	end
 	if #layout == 0 then
 		-- A new player (or a reset): the starter cinema (D-017, D-022).
 		local starter = BuildGrid.fromStarter(BuildCatalog.starter, nextId)

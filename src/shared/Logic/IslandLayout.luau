@@ -231,6 +231,79 @@ function IslandLayout.townStreet(p: Params, wedge: number, streetWidth: number):
 	return { x = middle.x * half, z = middle.z * half, width = streetWidth, depth = to - from, yaw = angle }
 end
 
+-- STREET PROPS ---------------------------------------------------------------
+
+-- On every lot's sidewalk, in the lot's own frame: the owner's sign on its
+-- pylon by the front corner (Greybox) and a street lamp at each front corner
+-- (IslandGreybox). Guests walking the sidewalk keep clear of them.
+function IslandLayout.signSpot(p: Params): Point
+	return { x = -(p.lotSize / 2 - 14), z = -p.sidewalk / 2 }
+end
+
+function IslandLayout.cornerLamps(p: Params): { Point }
+	return {
+		{ x = -(p.lotSize / 2 - 6), z = -p.sidewalk / 2 },
+		{ x = p.lotSize / 2 - 6, z = -p.sidewalk / 2 },
+	}
+end
+
+-- GUESTS ON THE STREET -------------------------------------------------------
+
+-- Where guests walk outside a plot (docs/20-GUEST-ARRIVALS.md), in the lot's
+-- own frame: x along its front, z out through it, 0 at the middle of its
+-- front edge, so the street is z < 0. A guest appears at the first point of
+-- a way in, walks it, and steps onto the plot at its entrance; a guest who
+-- leaves walks out of the exit, along a way out, and is gone at its end
+-- (GuestNpcs). Two ways each: along the sidewalk from beyond the door's side
+-- of the plot, and from the plaza over the zebra crossing. Every point is on
+-- a sidewalk (Greybox puts them at the kerb's height).
+export type GuestWalks = {
+	ins: { { Point } }, -- each ends on the sidewalk in front of the entrance
+	outs: { { Point } }, -- each starts on the sidewalk in front of the exit
+}
+
+export type WalkOptions = {
+	lane: number, -- studs out from the lot's front edge where guests walk along its sidewalk
+	sideRun: number, -- studs along the sidewalk from where a guest appears to the entrance, and from the exit to where one goes
+	crossingLane: number, -- studs from the crossing's middle: in on the entrance's side of it, out on the exit's
+}
+
+-- Clear of the lamps and the sign in the sidewalk's middle (5 studs out),
+-- and the sign is never passed: it stands farther out than sideRun reaches.
+function IslandLayout.defaultWalks(): WalkOptions
+	return { lane = 2.5, sideRun = 44, crossingLane = 3 }
+end
+
+-- The ways in and out for a plot whose entrance and exit are at `entranceX`
+-- and `exitX` along its front edge (the lot's frame).
+function IslandLayout.guestWalks(
+	p: Params,
+	entranceX: number,
+	exitX: number,
+	options: WalkOptions
+): GuestWalks
+	local lane = -options.lane
+	local byKerb = -p.sidewalk + 2 -- the lot's sidewalk, by the kerb, where the crossing lands
+	local plazaWalk = -(1.5 * p.sidewalk + p.roadWidth) -- the middle of the plaza's sidewalk
+	-- Guests come from beyond the entrance's side of the plot and leave beyond the exit's.
+	local inSide = if entranceX > 0 then 1 else -1
+	local outSide = if exitX < 0 then -1 else 1
+	local inCrossing = inSide * options.crossingLane
+	local outCrossing = outSide * options.crossingLane
+	local atEntrance: Point = { x = entranceX, z = lane }
+	local atExit: Point = { x = exitX, z = lane }
+	return {
+		ins = {
+			{ { x = entranceX + inSide * options.sideRun, z = lane }, atEntrance },
+			{ { x = inCrossing, z = plazaWalk }, { x = inCrossing, z = byKerb }, atEntrance },
+		},
+		outs = {
+			{ atExit, { x = exitX + outSide * options.sideRun, z = lane } },
+			{ atExit, { x = outCrossing, z = byKerb }, { x = outCrossing, z = plazaWalk } },
+		},
+	}
+end
+
 -- GEOMETRY -------------------------------------------------------------------
 
 -- The four corners of a box, going round.
