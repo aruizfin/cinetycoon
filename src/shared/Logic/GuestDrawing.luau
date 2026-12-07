@@ -22,12 +22,21 @@
 --   6. When an unseen guest buys, the first person you see in that line who
 --      looks the same walks off as the buyer, so the line you see moves with
 --      every sale (standIn).
+--   7. A guest who comes to a full line and walks away again (GuestQueue
+--      turnedAway: not in the economy) is drawn walking up to the door and
+--      back only while the plot has PASSERBY_ROOM places to spare, one at a
+--      time, and never makes anyone fade out (drawPasserby).
 
 local GuestDrawing = {}
 
 -- How many stars may be drawn past the limit at once. Stars are rare (one
 -- guest in hundreds), so this only matters when a dev command adds many.
 GuestDrawing.STAR_EXTRA = 2
+
+-- Places a guest who walks away from a full line leaves free for guests who
+-- come in, and how many such walkers show at once.
+GuestDrawing.PASSERBY_ROOM = 3
+GuestDrawing.PASSERBY_MAX = 1
 
 export type Arrival = "street" | "door"
 
@@ -57,6 +66,13 @@ function GuestDrawing.decide(candidate: Candidate, drawn: number, cap: number): 
 		return { draw = false, makeRoom = false } -- missed their walk in: unseen this visit
 	end
 	return { draw = not full, makeRoom = full }
+end
+
+-- Whether a guest who found the line full is drawn walking up to the door
+-- and away again (rule 7). `drawn`: the plot's drawn guests, those loading
+-- included; `passersby`: how many of them are such walkers.
+function GuestDrawing.drawPasserby(drawn: number, passersby: number, cap: number): boolean
+	return passersby < GuestDrawing.PASSERBY_MAX and drawn + GuestDrawing.PASSERBY_ROOM < cap
 end
 
 export type Stand = {

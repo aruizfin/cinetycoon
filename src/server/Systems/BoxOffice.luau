@@ -50,6 +50,7 @@ local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 local Rarity = require(Logic:WaitForChild("Rarity"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
+local TurnedAway = require(Logic:WaitForChild("TurnedAway"))
 
 local Systems = script.Parent
 local PlayerData = require(Systems:WaitForChild("PlayerData"))
@@ -99,6 +100,8 @@ local saleCallbacks: { (Player, Sale) -> () } = {}
 local gaveUpCallbacks: { (Player, { Guest }) -> () } = {}
 local walkedOutCallbacks: { (Player, { Guest }) -> () } = {}
 local skippedCallbacks: { (Player, Guest, string?) -> () } = {}
+local turnedAwayCallbacks: { (Player, number) -> () } = {}
+local awayTallies: { [Player]: TurnedAway.Tally } = {}
 
 local streaks: { [Player]: Rarity.Streak } = {}
 
@@ -206,6 +209,30 @@ end
 -- The ticket line is as long as the lobby you leave free (D-027), up to a cap.
 local function maxWaiting(player: Player): number
 	return math.min(Config.GUEST_QUEUE_MAX, Build.lineRoom(player, TICKET_TAG))
+end
+
+-- `count` guests came to a full ticket line and walked away (GuestQueue
+-- turnedAway): the street shows one now and then (GuestNpcs), and the owner
+-- hears what would keep them, when anything would (Logic/TurnedAway).
+local function turnedAway(player: Player, count: number)
+	for _, callback in turnedAwayCallbacks do
+		task.spawn(callback, player, count)
+	end
+	local tally = awayTallies[player]
+	if tally == nil then
+		return
+	end
+	local advice = TurnedAway.advice({
+		soldOut = Shows.soldOut(player),
+		lineMax = maxWaiting(player),
+		queueMax = Config.GUEST_QUEUE_MAX,
+		cashierLevel = Upgrades.level(player, "Cashier"),
+		cashierMaxLevel = Config.Upgrades.Cashier.maxLevel,
+	})
+	local text = TurnedAway.count(tally, count, os.clock(), advice)
+	if text then
+		Remotes.get("Announce"):FireClient(player, text, "warning")
+	end
 end
 
 -- The player built, moved or sold something: a line now holds only the
@@ -494,6 +521,12 @@ function BoxOffice.onGaveUp(callback: (Player, { Guest }) -> ())
 	table.insert(gaveUpCallbacks, callback)
 end
 
+-- Runs `callback(player, count)` when `count` guests come to a full ticket
+-- line and walk away. They are in no line and pay nothing: looks only.
+function BoxOffice.onTurnedAway(callback: (Player, number) -> ())
+	table.insert(turnedAwayCallbacks, callback)
+end
+
 -- Runs `callback(player, guests)` when guests leave the ticket line without
 -- buying, because the player built into it. Runs before the change that
 -- takes them off the line.
@@ -559,11 +592,13 @@ function BoxOffice.start()
 	PlayerData.onLoaded(function(player)
 		queues[player] = GuestQueue.new()
 		streaks[player] = Rarity.newStreak()
+		awayTallies[player] = TurnedAway.newTally()
 		changed(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		queues[player] = nil
 		streaks[player] = nil
+		awayTallies[player] = nil
 		limiter:forget(player)
 		soldOutNotice:forget(player)
 	end)
@@ -597,6 +632,9 @@ function BoxOffice.start()
 				for _, callback in gaveUpCallbacks do
 					task.spawn(callback, player, result.gaveUp)
 				end
+			end
+			if result.turnedAway > 0 then
+				turnedAway(player, result.turnedAway)
 			end
 			if #result.arrived > 0 or #result.gaveUp > 0 then
 				announceArrivals(player, result.arrived)

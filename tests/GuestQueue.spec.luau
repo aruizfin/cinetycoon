@@ -67,6 +67,53 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("tick: a full line", function()
+		it("counts the guests who come to it at the same pace, and adds none", function()
+			local state = GuestQueue.new()
+			GuestQueue.tick(state, 8, params({ maxWaiting = 2 }))
+			expect(#state.waiting).toBe(2)
+			expect(GuestQueue.tick(state, 3.9, params({ maxWaiting = 2 })).turnedAway).toBe(0)
+			expect(GuestQueue.tick(state, 0.1, params({ maxWaiting = 2 })).turnedAway).toBe(1)
+			expect(GuestQueue.tick(state, 12, params({ maxWaiting = 2 })).turnedAway).toBe(3)
+			expect(#state.waiting).toBe(2)
+			expect(state.nextId).toBe(3) -- nobody new: they never join
+		end)
+		it("rolls no rarity for them", function()
+			local state = GuestQueue.new()
+			local rolls = 0
+			local counting = params({
+				maxWaiting = 1,
+				rollRarity = function()
+					rolls += 1
+					return "Common"
+				end,
+			})
+			GuestQueue.tick(state, 4, counting)
+			expect(GuestQueue.tick(state, 40, counting).turnedAway).toBe(10)
+			expect(rolls).toBe(1)
+		end)
+		it("counts afresh each time the line fills", function()
+			local state = GuestQueue.new()
+			GuestQueue.tick(state, 4, params({ maxWaiting = 1 }))
+			expect(GuestQueue.tick(state, 3, params({ maxWaiting = 1 })).turnedAway).toBe(0)
+			GuestQueue.sellTicket(state, POPCORN)
+			-- room again: the next guest joins 4 s on, then the count restarts
+			expect(#GuestQueue.tick(state, 4, params({ maxWaiting = 1 })).arrived).toBe(1)
+			expect(GuestQueue.tick(state, 3, params({ maxWaiting = 1 })).turnedAway).toBe(0)
+			expect(GuestQueue.tick(state, 1, params({ maxWaiting = 1 })).turnedAway).toBe(1)
+		end)
+		it("counts every guest who comes when the line has no room at all", function()
+			local state = GuestQueue.new()
+			local result = GuestQueue.tick(state, 8, params({ maxWaiting = 0 }))
+			expect(#result.arrived).toBe(0)
+			expect(result.turnedAway).toBe(2)
+		end)
+		it("counts nobody while the line has room", function()
+			local state = GuestQueue.new()
+			expect(GuestQueue.tick(state, 12, params()).turnedAway).toBe(0)
+		end)
+	end)
+
 	describe("walking in from the street", function()
 		it("can't sell a ticket to a guest still walking in", function()
 			local state = GuestQueue.new()

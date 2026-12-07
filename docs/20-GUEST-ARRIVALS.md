@@ -100,6 +100,37 @@ only (`GuestNpcs`); a stand-in only changes which person on screen plays
 which guest. [Release]: a cheaper way to draw seated guests far from the
 camera would let the limit rise.
 
+### A full line: guests walk away [MVP]
+
+The ticket line holds up to 12 guests, fewer in a cramped lobby (D-027).
+While it is full, no guest joins it: that was already the rule, but the
+guests who would have come just never existed, so a player had no way to
+see they were losing them. Now they still come, at the same pace, and walk
+away, and the player sees it (`GuestQueue` counts them as `turnedAway`;
+`Logic/TurnedAway` picks the notice; both unit tested):
+
+| Rule | Detail |
+| --- | --- |
+| Counted, not served | A guest who comes while the line is full is counted and gone: no rarity is rolled for them, they join nothing and pay nothing. Money, arrivals and the Legendary luck don't change |
+| Seen on the street | One of them at a time walks up a way in to the sidewalk by the door, frowns (😠), stands a moment and walks back the way they came. Only while the plot has 3 drawn places to spare, so they never cost a guest who comes in a place, and nobody fades out for them |
+| The owner is told | An amber notice, once 3 have walked away since the last one, at most every 2 minutes, saying what would keep them (below). Only the owner sees it |
+| Only with something to do | A full house with a full-length line, or a top-level Cashier who can't keep up, is a busy cinema, not a mistake: no notice, only the walkers |
+
+| Why the line is full | The notice |
+| --- | --- |
+| No seats to sell | "Your line is full, so guests walk away. Build seats in front of a screen." |
+| No room for a line at all | "Guests walk away: there's no room for a line in front of your ticket booth." |
+| Every seat taken, lobby cramped | "Your line is full, so guests walk away. Leave more room in front of the booth." (a longer line holds more of the next film's audience) |
+| Seats free, no Cashier | "Your line is full, so guests walk away. Sell tickets, or hire a Cashier." |
+| Seats free, Cashier below level 10 | "Your line is full, so guests walk away. Train your Cashier to sell faster." |
+
+Why: a full line is how a cinema shows it has outgrown its booth, and the
+showtimes simulation (docs/07) already loses guests there in big cinemas,
+because of how fast the counters work. Until now nothing showed it. The
+notice names the button that fixes it (Sell ticket, HIRE, TRAIN), which
+ties the street to the core loop: more guests come than you serve, so you
+hire and train.
+
 ## 3. The map and plot contract
 
 The greybox (`Systems/Greybox`) puts two marker folders in each plot's
@@ -193,6 +224,11 @@ Studio steps (the PR lists the files to copy):
    the door gets the "guests can't reach" warning.
 8. Andres's avatar: its height next to a guest and a wall, before and after
    the 5 to 6 stud rule.
+9. A full line (no Cashier, nobody selling): once it holds 12, one guest at
+   a time walks up to the door, frowns and walks back; after about 3 of
+   them the notice says "Sell tickets, or hire a Cashier", and not again
+   for 2 minutes. With a Cashier hired it says to train them; with seats
+   all taken and a full-length line, no notice.
 
 DECISION: Players walk at 24 studs/s. Guests fade in on the street (sidewalk or zebra crossing), walk in through a door on the plot's front edge, can't buy for 6 s while they do, and leave down the street (D-042, docs/20).
 DECISION: Every avatar is scaled into 5 to 6 studs, applied by the server as each character spawns (AvatarRules, Config.AVATAR_HEIGHT_MIN/MAX), so the cinema keeps its sizes (Andres's card, 2026-12-07).

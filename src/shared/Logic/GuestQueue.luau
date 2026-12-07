@@ -11,7 +11,8 @@
 -- by the NPCs).
 -- A line only holds the guests that fit in front of its counter: when the
 -- player builds into it, the ones past its new end leave it (trimWaiting,
--- trimSnackOrders).
+-- trimSnackOrders). While the ticket line is full, guests still come at the
+-- same pace and walk away (`turnedAway`): only counted, never served.
 
 local GuestQueue = {}
 
@@ -27,6 +28,7 @@ export type State = {
 	waiting: { Guest }, -- ticket line, front first
 	snackOrders: { Guest }, -- ticket holders waiting for a snack, oldest first
 	arrivalTimer: number, -- seconds accumulated toward the next arrival
+	awayTimer: number, -- the same while the line is full: toward the next guest who finds it full
 	clock: number, -- seconds this cinema has been open
 	nextId: number,
 }
@@ -42,6 +44,7 @@ export type TickParams = {
 export type TickResult = {
 	arrived: { Guest },
 	gaveUp: { Guest }, -- snack orders that waited too long
+	turnedAway: number, -- guests who came while the line was full and walked away (no rarity, no money)
 }
 
 function GuestQueue.new(): State
@@ -49,6 +52,7 @@ function GuestQueue.new(): State
 		waiting = {},
 		snackOrders = {},
 		arrivalTimer = 0,
+		awayTimer = 0,
 		clock = 0,
 		nextId = 1,
 	}
@@ -61,16 +65,25 @@ local function newGuest(state: State, rarity: string): Guest
 end
 
 -- Advances time by `dt` seconds: new guests arrive every `arrivalSeconds`
--- (never more than `maxWaiting` in line), and snack orders older than
--- `snackPatience` seconds are dropped.
+-- (never more than `maxWaiting` in line; while it is full, the ones who come
+-- walk away), and snack orders older than `snackPatience` seconds are dropped.
 function GuestQueue.tick(state: State, dt: number, params: TickParams): TickResult
 	assert(params.arrivalSeconds > 0, "arrivalSeconds must be > 0")
-	local result: TickResult = { arrived = {}, gaveUp = {} }
+	local result: TickResult = { arrived = {}, gaveUp = {}, turnedAway = 0 }
 	state.clock += dt
 
 	if #state.waiting >= params.maxWaiting then
 		state.arrivalTimer = 0
+		-- They still come at the same pace, find the line full and leave.
+		-- Counted for the street and the owner's notice, nothing else: no
+		-- rarity is rolled and nobody joins (docs/20, "Busy cinemas").
+		state.awayTimer += dt
+		while state.awayTimer >= params.arrivalSeconds do
+			state.awayTimer -= params.arrivalSeconds
+			result.turnedAway += 1
+		end
 	else
+		state.awayTimer = 0
 		state.arrivalTimer += dt
 		while state.arrivalTimer >= params.arrivalSeconds and #state.waiting < params.maxWaiting do
 			state.arrivalTimer -= params.arrivalSeconds

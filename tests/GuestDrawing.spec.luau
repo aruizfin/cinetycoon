@@ -70,6 +70,21 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("drawPasserby", function()
+		local ROOM = GuestDrawing.PASSERBY_ROOM
+		it("draws one while the plot has places to spare", function()
+			expect(GuestDrawing.drawPasserby(0, 0, 20)).toBe(true)
+			expect(GuestDrawing.drawPasserby(20 - ROOM - 1, 0, 20)).toBe(true)
+		end)
+		it("leaves the last places for guests who come in", function()
+			expect(GuestDrawing.drawPasserby(20 - ROOM, 0, 20)).toBe(false)
+			expect(GuestDrawing.drawPasserby(20, 0, 20)).toBe(false)
+		end)
+		it("shows only so many at once", function()
+			expect(GuestDrawing.drawPasserby(5, GuestDrawing.PASSERBY_MAX, 20)).toBe(false)
+		end)
+	end)
+
 	describe("standIn", function()
 		local function stand(id: number, standing: boolean, look: string): GuestDrawing.Stand
 			return { id = id, standing = standing, look = look }
