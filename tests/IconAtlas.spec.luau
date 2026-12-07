@@ -21,7 +21,7 @@ return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
 
 	describe("cells", function()
-		it("are inside a 4 x 4 page, on one of the 4 pages", function()
+		it("are inside a 4 x 4 page, on one of the pages", function()
 			for name, cell in IconAtlas.CELLS do
 				local inside = cell.page >= 1
 					and cell.page <= #IconAtlas.PAGES
@@ -65,7 +65,7 @@ return function(t: TestKit.Kit)
 					error(`{name} is in IconAtlas but not in the art`)
 				end
 			end
-			expect(count).toBe(64)
+			expect(count).toBe(65)
 		end)
 	end)
 
@@ -141,6 +141,14 @@ return function(t: TestKit.Kit)
 				local name = IconAtlas.UPGRADES[id]
 				if name == nil or IconAtlas.CELLS[name] == nil then
 					error(`upgrade {id} has no icon`)
+				end
+			end
+		end)
+
+		it("has an icon for every rail button, Staff included (D-041)", function()
+			for _, name in { "hammer", "star", "staff", "shop" } do
+				if IconAtlas.CELLS[name] == nil then
+					error(`rail icon {name} is missing`)
 				end
 			end
 		end)

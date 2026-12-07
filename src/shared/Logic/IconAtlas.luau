@@ -1,6 +1,6 @@
 --!strict
--- IconAtlas: the game's own icon set (D-035, docs/14-UI-STYLE.md). 64 icons
--- drawn for this game (art/icons/), packed into 4 pictures ("pages") of
+-- IconAtlas: the game's own icon set (D-035, docs/14-UI-STYLE.md). 65 icons
+-- drawn for this game (art/icons/), packed into 5 pictures ("pages") of
 -- 4 x 4 cells, 256 px each; an icon fills the middle 240 px of its cell. The
 -- UI shows one with an ImageLabel's ImageRectOffset and ImageRectSize
 -- (Ui/Kit.icon).
@@ -17,19 +17,21 @@ local IconAtlas = {}
 IconAtlas.CELL = 256 -- px per cell
 IconAtlas.GRID = 4 -- cells per side of a page
 
--- The 4 pages, Image assets of the game's group ("rbxassetid://<id>"),
--- uploaded 2026-12-06 from art/icons/atlas/ (page 4 already holds the room and
--- stairs icons). An id of "" would mean "not uploaded": the UI then shows the
--- emoji stand-ins. A changed page is a new upload with a new id here.
+-- The pages, Image assets of the game's group ("rbxassetid://<id>"):
+-- pages 1 to 4 uploaded 2026-12-06 from art/icons/atlas/ (page 4 already
+-- holds the room and stairs icons), page 5 (the Staff menu's icon) on
+-- 2026-12-07. An id of "" means "not uploaded": the UI then shows the emoji
+-- stand-ins. A changed page is a new upload with a new id here.
 IconAtlas.PAGES = table.freeze({
 	"rbxassetid://73811305154984",
 	"rbxassetid://78340610534625",
 	"rbxassetid://118153399763363",
 	"rbxassetid://119080016196005",
+	"rbxassetid://111898596834134",
 } :: { string })
 
 export type Cell = {
-	page: number, -- 1 to 4, an index into PAGES
+	page: number, -- 1 to 5, an index into PAGES
 	col: number, -- 0 to 3, from the left
 	row: number, -- 0 to 3, from the top
 }
@@ -92,8 +94,7 @@ IconAtlas.CELLS = table.freeze({
 	floor_wood = cell(3, 2, 3),
 	floor_wood_big = cell(3, 3, 3),
 	-- Page 4: the last floors, the decor, the snack menu, undo, the projector,
-	-- the room tool and the stairs. The 4 pages are full: the next icon starts
-	-- page 5 (and PAGES gets a 5th id).
+	-- the room tool and the stairs.
 	floor_tiles = cell(4, 0, 0),
 	floor_tiles_big = cell(4, 1, 0),
 	poster = cell(4, 2, 0),
@@ -110,14 +111,49 @@ IconAtlas.CELLS = table.freeze({
 	projector = cell(4, 1, 3), -- the Projector build item (D-033, PR #28)
 	room = cell(4, 2, 3), -- the Room card: four walls and a door (D-031 slice 2)
 	stairs = cell(4, 3, 3), -- the Stairs build item (floors)
+	-- Page 5: the Staff menu's rail button (D-041). Free from column 1, row 0.
+	staff = cell(5, 0, 0),
 } :: { [string]: Cell })
 
 -- What shows on a catalog card, by BuildCatalog item id. Most items have an
--- icon of the same name; these share one or have another name.
+-- icon of the same name; these share one or have another name. The
+-- catalog's waves (D-043) borrow the nearest icon until their card
+-- pictures are up (Logic/CardPictures).
 local ITEM_ALIASES: { [string]: string } = {
 	wall = "bricks",
 	curtain_doorway = "curtain",
 	rope_barrier = "rope",
+	-- Wave 1 (D-043)
+	ticket_retro = "ticket_booth",
+	ticket_glass = "ticket_booth",
+	snack_candy = "snack_bar",
+	snack_diner = "snack_bar",
+	seat_row_8 = "seat_row_6",
+	seat_classic = "seat",
+	seat_classic_row = "seat_row",
+	seat_stadium = "seat",
+	seat_stadium_row = "seat_row",
+	love_pod = "loveseat",
+	speaker = "screen",
+	wall_panel = "bricks",
+	door_exit = "doorway",
+	door_sliding = "doorway_wide",
+	railing_glass = "rope",
+	railing_brass = "rope",
+	column_round = "pillar",
+	runner_red = "carpet",
+	floor_marble = "floor_tiles",
+	floor_marble_big = "floor_tiles_big",
+	marquee_post = "lamp",
+	spotlight = "lamp",
+	string_lights = "lamp",
+	wall_sconce = "lamp",
+	palm = "plant",
+	cafe_table = "cutlery",
+	coffee_table = "cutlery",
+	side_table = "cutlery",
+	film_reel = "projector",
+	wet_floor = "broom",
 }
 
 -- Build mode's tabs, by BuildCatalog category (and the Paint tab).
@@ -127,6 +163,7 @@ IconAtlas.TABS = table.freeze({
 	Screens = "screen",
 	Walls = "bricks",
 	Floors = "tiles",
+	Lights = "lamp", -- D-043
 	Decor = "plant",
 	Paint = "palette",
 } :: { [string]: string })

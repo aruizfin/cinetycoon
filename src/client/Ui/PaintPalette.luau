@@ -47,10 +47,10 @@ local function row(parent: Instance, name: string, order: number): ScrollingFram
 	frame.BorderSizePixel = 0
 	frame.Size = UDim2.new(1, 0, 0.5, -GAP / 2)
 	frame.ScrollingDirection = Enum.ScrollingDirection.X
-	frame.AutomaticCanvasSize = Enum.AutomaticSize.X
-	frame.CanvasSize = UDim2.new()
 	frame.ScrollBarThickness = 3
-	frame.HorizontalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	-- Over the chips, not under them: a bar that took room would shrink the
+	-- chips, and so the canvas, and could take itself away again.
+	frame.HorizontalScrollBarInset = Enum.ScrollBarInset.None
 	frame.Parent = parent
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -58,6 +58,15 @@ local function row(parent: Instance, name: string, order: number): ScrollingFram
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, GAP)
 	layout.Parent = frame
+	-- The chips are as wide as the row is tall (a scale), which
+	-- AutomaticCanvasSize doesn't count: the canvas follows the layout, or
+	-- the chips past a phone's edge would be out of reach (catalog test of
+	-- D-043, the same as the catalog's cards).
+	local function fit()
+		frame.CanvasSize = UDim2.fromOffset(math.ceil(layout.AbsoluteContentSize.X), 0)
+	end
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+	fit()
 	return frame
 end
 

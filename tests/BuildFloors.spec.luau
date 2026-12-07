@@ -880,12 +880,16 @@ return function(t: TestKit.Kit)
 			expect(tall).toEqual({
 				"wall",
 				"wall_short",
-				"pillar",
+				"wall_panel",
 				"doorway",
 				"doorway_wide",
 				"curtain_doorway",
+				"door_exit",
+				"door_sliding",
 				"window_wall",
 				"glass_wall",
+				"pillar",
+				"column_round",
 			})
 		end)
 

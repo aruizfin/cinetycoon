@@ -1,9 +1,9 @@
 --!strict
 -- FloorSwitch: build mode's floor picker (docs/16-FLOORS.md, D-037). ▲ over
--- the floor's name over ▼, at the left edge where the HUD's rail stands
--- outside build mode (the rail hides while you build). Page Up and Page
--- Down do the same (BuildController). A button that can't be used now is
--- grey and still says why when tapped.
+-- the floor's name over ▼ (in a row where the screen is too short), at the
+-- left edge where the HUD's rail stands outside build mode (the rail hides
+-- while you build). Page Up and Page Down do the same (BuildController). A
+-- button that can't be used now is grey and still says why when tapped.
 --
 -- It only draws. BuildController owns the level, says what to show (`set`)
 -- and where it may go (`place`), and gets the taps back.
@@ -23,8 +23,10 @@ export type Switch = {
 	-- Shows the floor's name, and whether ▲ and ▼ can be used now.
 	set: (name: string, canUp: boolean, canDown: boolean) -> (),
 	-- Keeps it between GUI pixel rows `top` and `bottom` (under the top bar,
-	-- over the catalog) and under Roblox's chat window: in the middle of
-	-- that band when it fits, else at its top.
+	-- over the catalog) and under Roblox's chat window, in the middle of
+	-- that band. Where it doesn't fit standing up, its buttons get smaller,
+	-- down to the smallest tap size, and under that it lies down in a row
+	-- (a phone with the catalog open). Where nothing fits, at the band's top.
 	place: (top: number, bottom: number) -> (),
 	-- The box round it in GUI pixels (as AbsolutePosition), nil while hidden.
 	bounds: () -> Rect?,
@@ -100,16 +102,73 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> ()): Switc
 		onStep(-1)
 	end)
 
-	-- Sizes from the screen's height, like the top bar's buttons.
-	local tap = Theme.MIN_TAP
+	-- Its buttons' side in px, and whether it lies down in a row. `full` is
+	-- the side the screen's height asks for, like the top bar's buttons;
+	-- `place` makes them smaller where the band is short (D-043's chip row
+	-- makes the open catalog 56 px taller).
+	local full = Theme.MIN_TAP
+	local side, lying = 0, false
+	local placed, bandTop, bandBottom = false, 0, 0 -- the last `place`'s band
+
+	local function nameHeight(size: number): number
+		return math.floor(size * NAME_SHARE)
+	end
+
+	-- How tall it is standing up, with buttons `size` px high.
+	local function standing(size: number): number
+		return 2 * size + nameHeight(size) + 2 * Theme.PADDING
+	end
+
+	local function resize(size: number, row: boolean)
+		if size == side and row == lying then
+			return
+		end
+		side, lying = size, row
+		local width = math.floor(size * NAME_WIDTH)
+		up.Size = UDim2.fromOffset(size, size)
+		down.Size = UDim2.fromOffset(size, size)
+		pill.Size = UDim2.fromOffset(width, nameHeight(size))
+		if row then
+			layout.FillDirection = Enum.FillDirection.Horizontal
+			layout.VerticalAlignment = Enum.VerticalAlignment.Center
+			frame.Size = UDim2.fromOffset(2 * size + width + 2 * Theme.PADDING, size)
+		else
+			layout.FillDirection = Enum.FillDirection.Vertical
+			layout.VerticalAlignment = Enum.VerticalAlignment.Top
+			frame.Size = UDim2.fromOffset(width, standing(size))
+		end
+	end
+
+	local function place(top: number, bottom: number)
+		placed, bandTop, bandBottom = true, top, bottom
+		local below = chatBottom(gui)
+		local from = if below then math.max(top, below + CHAT_GAP) else top
+		local room = bottom - from
+		-- The biggest buttons that fit standing up, down to the smallest tap
+		-- size; else lying down, as tall as the band (at least that size).
+		local size = full
+		while size > Theme.MIN_TAP and standing(size) > room do
+			size -= 1
+		end
+		if standing(size) <= room then
+			resize(size, false)
+		else
+			resize(math.clamp(room, Theme.MIN_TAP, full), true)
+		end
+		local height = frame.Size.Y.Offset
+		local y = if room > height then from + math.floor((room - height) / 2) else from
+		if frame.Position.Y.Offset ~= y then
+			frame.Position = UDim2.fromOffset(Theme.PADDING, y)
+		end
+	end
+
 	Kit.onHeight(gui, function(height: number)
-		tap = Theme.tapSize(height)
-		local width = math.floor(tap * NAME_WIDTH)
-		local nameHeight = math.floor(tap * NAME_SHARE)
-		up.Size = UDim2.fromOffset(tap, tap)
-		down.Size = UDim2.fromOffset(tap, tap)
-		pill.Size = UDim2.fromOffset(width, nameHeight)
-		frame.Size = UDim2.fromOffset(width, 2 * tap + nameHeight + 2 * Theme.PADDING)
+		full = Theme.tapSize(height)
+		if placed then
+			place(bandTop, bandBottom)
+		else
+			resize(full, false)
+		end
 	end)
 
 	local switch: Switch = {
@@ -128,15 +187,7 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> ()): Switc
 				Kit.styleButton(down, if canDown then "plain" else "disabled")
 			end
 		end,
-		place = function(top: number, bottom: number)
-			local below = chatBottom(gui)
-			local from = if below then math.max(top, below + CHAT_GAP) else top
-			local height = frame.AbsoluteSize.Y
-			local y = if bottom - from > height then from + math.floor((bottom - from - height) / 2) else from
-			if frame.Position.Y.Offset ~= y then
-				frame.Position = UDim2.fromOffset(Theme.PADDING, y)
-			end
-		end,
+		place = place,
 		bounds = function(): Rect?
 			if not frame.Visible then
 				return nil
