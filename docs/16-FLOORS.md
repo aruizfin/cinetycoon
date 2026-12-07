@@ -294,7 +294,7 @@ Technical:
 | F2 | [MVP] | Guests and staff take the stairs: GuestPath over levels, `Build.route`, reachability | Its logic is written and tested; ships with F1 |
 | F3 | [MVP] | Walls reach the ceiling, stair rails, the showcase cinema gets a Floor 2 (a VIP balcony), build mode's opening hint names ▲ ▼ | Written, with F1, F2 and F4 |
 | F4 | [MVP] | The basement: a pit under each plot, earth that goes when you dig a tile, the ground opened over basement stairs, the ground hidden in build mode on the basement; `bottomLevel` -1 | Written, with F1 and F2 |
-| F5 | [MVP] | Floors you lay (D-044): unlock tiles, the FLOOR tool (rooms, drags, ERASE, + WALLS), what holds a floor up, UP, the walls below shown upstairs, save v7 | 1 PR, after PR #37 |
+| F5 | [MVP] | Floors you lay (D-044): unlock tiles, the FLOOR tool (rooms, drags, ERASE, + WALLS), what holds a floor up, UP, the walls below shown upstairs, save v7 | PR #43, Studio-tested 2026-12-07: pass after 2 fixes, 7/10 ([log](testing/PR-043-floors-you-lay.md)) |
 | Later | [Release] | Roofs, railings, painting laid floors, a snack bar on another floor | |
 
 Each slice gets a Studio test log and a score (D-026).
