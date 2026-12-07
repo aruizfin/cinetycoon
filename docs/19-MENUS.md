@@ -110,9 +110,9 @@ the icon and the text always fit. Rows are never under 56 px, for the same
 | --- | --- | --- |
 | Upload icon page 5 (the Staff icon) | [MVP] | Done 2026-12-07 with PR #41's Studio test: `IconAtlas.PAGES[5]` holds its id, so the Staff button shows the usher instead of the 🤵 stand-in |
 | Settings gear: music, sounds, low graphics | [MVP] | Already planned in docs/05-UI.md section 8; needs a save field, so it waits for the next save change (v8: coordinate with the catalog and slots threads) |
-| Tap a counter's "7 waiting" bubble to open Staff | [Release] | Leads players from the problem to the fix |
+| Tap a counter's "7 waiting" bubble to open Staff | [Release], built early (slice 2) | Leads players from the problem to the fix. A tap on the bubble over the booth opens Staff at the cashier, over the snack bar at the snack worker; the card gets a gold ring that pulses 3 times (about 2 s; steady with reduced motion) and a row on a phone scrolls into view. The bubble keeps 24 px of clear tap room round it; in build mode it lets clicks through to what you build |
 | Button tap sound | [Release] | With the build sounds (Config.UiSounds) |
-| Hold BUY to buy several levels | [Release] | Restaurant Tycoon 3 players ask for it late game |
+| Hold BUY to buy several levels | [Release], built early (slice 2) | Restaurant Tycoon 3 players ask for it late game. Held 0.45 s, a button buys a level, waits for the server's answer, then buys again 0.4, 0.35, 0.3 and then every 0.28 s (`Logic/HoldToBuy`; the server allows one request per 0.25 s), until you let go, can't afford the next level, reach MAX or close the menu. A tap stays one buy, a finger that slides more than 12 px is scrolling, and the release of a hold is not a tap. No "..." between a hold's buys: each level pops |
 | PC keys: B build, U upgrades, T staff | [Release] | Speed for PC players |
 | A CINEMA card with stats (money a minute, guests, best film) | [Release] | Depth for players who like numbers (Retail Tycoon 2 keeps stats in Settings) |
 | Milestones / objectives bar | [Release] | Restaurant Tycoon 3's long-term goals; its own design |
@@ -127,9 +127,11 @@ cheapest-first sorting (cards jumped under your finger).
 | --- | --- |
 | `src/shared/Logic/UpgradeRows.luau` | What each card says: fixed order, BUY/ADD/HIRE/TRAIN/MAX, effect parts, the fill, ribbons, red dots per menu, the live line's words |
 | `src/shared/Logic/MenuLayout.luau` | Where the cards go in px (hero, flat or rows), the staff cards or rows, the rail's button size |
-| `src/client/Ui/UpgradeCards.luau` | Draws one card |
-| `src/client/Ui/UpgradesPanel.luau` | Both menus: rows, layout, requests, live lines, toasts |
-| `src/client/Controllers/HudController.luau` | The rail's 4 buttons, red dots, fitting under the chat, over the backdrop |
+| `src/shared/Logic/HoldToBuy.luau` | Hold to buy (slice 2): the wait before the first buy and between buys, when a hold stops, how far a finger may slide |
+| `src/client/Ui/UpgradeCards.luau` | Draws one card; its gold spotlight ring |
+| `src/client/Ui/UpgradesPanel.luau` | Both menus: rows, layout, requests, holds, live lines, toasts; `focus(id)` scrolls a card into view and lights it up |
+| `src/client/Controllers/HudController.luau` | The rail's 4 buttons, red dots, fitting under the chat, over the backdrop; `openStaff(id)` |
+| `src/client/Controllers/CounterBubbleController.luau` | The "7 waiting" bubbles over your counters; a tap opens Staff (slice 2) |
 | `src/client/Ui/Theme.luau` | `Theme.Cards` (the cards' colours), the Staff emoji |
 | `art/icons/` | The `staff` icon, atlas page 5 |
 

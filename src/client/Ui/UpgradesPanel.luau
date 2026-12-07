@@ -18,17 +18,25 @@
 --
 -- A press sends RequestUpgrade(id), the same request as before: the server
 -- checks the price and the cash and decides. The button shows "..." for up
--- to 3 s while it waits, and pops when the level goes up.
+-- to 3 s while it waits, and pops when the level goes up. Holding the
+-- button buys level after level (Logic/HoldToBuy: each next request waits
+-- for the server's answer to the last), until you let go, can't afford the
+-- next one or reach MAX. The release of a hold that bought is not a tap.
+--
+-- `focus(id)` scrolls a card into view and lights it up in gold: a
+-- counter's "7 waiting" bubble opens Staff that way (HudController).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local Economy = require(Logic:WaitForChild("Economy"))
 local Format = require(Logic:WaitForChild("Format"))
+local HoldToBuy = require(Logic:WaitForChild("HoldToBuy"))
 local MenuLayout = require(Logic:WaitForChild("MenuLayout"))
 local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
 local StaffWork = require(Logic:WaitForChild("StaffWork"))
@@ -44,6 +52,7 @@ local player = Players.LocalPlayer
 local UpgradesPanel = {}
 
 local WAIT_SECONDS = 3
+local RELEASE_SECONDS = 0.5 -- a hold's release and its button's tap come this close together
 local STATUS_SECONDS = 0.5 -- how often an open Staff menu reads its live lines
 local TICKET_NOTE = "Every guest pays"
 local SCREEN_TAG = "CinemaScreen"
@@ -57,6 +66,29 @@ export type Options = {
 	onTooExpensive: () -> (), -- shakes the cash pill
 	onAffordable: (upgrades: boolean, staff: boolean) -> (), -- the red dots on the rail
 }
+
+-- What mount gives back.
+export type Menus = {
+	refresh: () -> (), -- redraws the open menu's cards
+	focus: (id: string) -> (), -- scrolls a card into view and lights it up
+}
+
+-- A card's button being held: the press that holds it, and how many
+-- requests the hold has sent.
+type Hold = { input: InputObject, from: Vector3, sent: number }
+
+-- Whether the press is still down: the mouse button, or the finger still on
+-- the screen (a touch's state moves to End or Cancel when it lifts) and
+-- close to where it pressed (one that slides is scrolling the menu).
+local function stillHeld(hold: Hold): boolean
+	local input = hold.input
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+	end
+	local state = input.UserInputState
+	local down = state == Enum.UserInputState.Begin or state == Enum.UserInputState.Change
+	return down and (input.Position - hold.from).Magnitude <= HoldToBuy.SLOP
+end
 
 -- The menu item an upgrade puts on the menu (D-032), by upgrade id.
 local SNACKS: { [string]: SnackOrders.Item } = {}
@@ -298,13 +330,16 @@ local function onBodySize(panel: Kit.Panel, layout: (width: number, height: numb
 	check()
 end
 
--- Builds both menus and keeps them current. Returns `refresh`.
-function UpgradesPanel.mount(options: Options): () -> ()
+-- Builds both menus and keeps them current.
+function UpgradesPanel.mount(options: Options): Menus
 	local requestUpgrade =
 		ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RequestUpgrade") :: RemoteEvent
 	local cards: { [string]: UpgradeCards.Card } = {}
 	local current: { [string]: UpgradeRows.Row } = {}
 	local waiting: { [string]: number } = {} -- id -> when the request went out
+	local holds: { [string]: Hold } = {} -- buttons held down now
+	local released: { [string]: number } = {} -- id -> when a hold that sent something let go
+	local placed: { [string]: MenuLayout.Rect } = {} -- where each card is, in its menu's content
 	local counts: { [string]: number } = {} -- the staff cards' live numbers
 	local lastUpgrades: boolean? = nil
 	local lastStaff: boolean? = nil
@@ -342,11 +377,121 @@ function UpgradesPanel.mount(options: Options): () -> ()
 		end)
 	end
 
+	local function menuOf(id: string): Kit.Panel
+		local def = Config.Upgrades[id]
+		return if def and def.category == "Staff" then options.staff else options.upgrades
+	end
+
+	-- A tap on a card's button, unless it is the release of a hold that bought.
+	local function onTapped(id: string)
+		local hold = holds[id]
+		if hold and hold.sent > 0 then
+			holds[id] = nil
+			return
+		end
+		local letGo = released[id]
+		released[id] = nil
+		if letGo and os.clock() - letGo < RELEASE_SECONDS then
+			return
+		end
+		onPressed(id)
+	end
+
+	-- A hold ends: the button's next tap is its release, not a new buy.
+	local function endHold(id: string, hold: Hold)
+		if holds[id] == hold then
+			holds[id] = nil
+			if hold.sent > 0 then
+				released[id] = os.clock()
+			end
+		end
+	end
+
+	-- Held for HoldToBuy.FIRST_DELAY: buy, wait for the answer and the gap,
+	-- buy again, while the button is held and the next level can be bought.
+	local function startHold(id: string, input: InputObject)
+		local hold: Hold = { input = input, from = input.Position, sent = 0 }
+		holds[id] = hold
+		task.delay(HoldToBuy.FIRST_DELAY, function()
+			while holds[id] == hold do
+				if not stillHeld(hold) then
+					endHold(id, hold) -- let go, and no InputEnded reached us
+					return
+				end
+				local row = current[id]
+				if
+					row == nil
+					or not HoldToBuy.canRepeat(row.affordable, row.verb == "MAX", menuOf(id).root.Visible)
+				then
+					-- Nothing more to buy: wait for the release, so it isn't a tap.
+					while holds[id] == hold and stillHeld(hold) do
+						task.wait(0.1)
+					end
+					endHold(id, hold)
+					return
+				end
+				if waiting[id] == nil then
+					hold.sent += 1
+					onPressed(id)
+				end
+				local asked = os.clock()
+				while waiting[id] ~= nil and holds[id] == hold and os.clock() - asked < WAIT_SECONDS do
+					task.wait()
+				end
+				task.wait(HoldToBuy.gap(math.max(hold.sent, 1)))
+			end
+		end)
+	end
+
+	-- A press ends (wherever the pointer is by then): its hold ends.
+	UserInputService.InputEnded:Connect(function(input: InputObject)
+		local mouse = input.UserInputType == Enum.UserInputType.MouseButton1
+		for id, hold in holds do
+			if
+				hold.input == input or (mouse and hold.input.UserInputType == Enum.UserInputType.MouseButton1)
+			then
+				endHold(id, hold)
+			end
+		end
+	end)
+
 	for _, def in DEFS do
 		local content = if def.section == "Staff" then staffContent else upgradesContent
-		cards[def.id] = UpgradeCards.new(content, def.id, def.maxLevel, function()
-			onPressed(def.id)
+		local card = UpgradeCards.new(content, def.id, def.maxLevel, function()
+			onTapped(def.id)
 		end)
+		card.button.InputBegan:Connect(function(input: InputObject)
+			local kind = input.UserInputType
+			if kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch then
+				startHold(def.id, input)
+			end
+		end)
+		cards[def.id] = card
+	end
+
+	-- Scrolls `id`'s card into view in its menu (a row on a phone can sit
+	-- below the fold) and lights it up.
+	local function focus(id: string)
+		local card = cards[id]
+		if card == nil then
+			return
+		end
+		local rect = placed[id]
+		if rect then
+			local panel = menuOf(id)
+			local body = panel.body
+			local scale = panel.root:FindFirstChildOfClass("UIScale")
+			local factor = if scale and scale.Scale > 0 then scale.Scale else 1
+			local padding = body:FindFirstChildOfClass("UIPadding")
+			local top = rect.y + (if padding then padding.PaddingTop.Offset else 0)
+			local window = body.AbsoluteWindowSize.Y / factor
+			local most = math.max(0, body.AbsoluteCanvasSize.Y / factor - window)
+			local view = body.CanvasPosition.Y
+			if top < view or top + rect.h > view + window then
+				body.CanvasPosition = Vector2.new(0, math.clamp(top - MenuLayout.ROW_GAP, 0, most))
+			end
+		end
+		card.spotlight()
 	end
 
 	-- Draws every card of a menu that is open, the headers and the red dots.
@@ -360,8 +505,10 @@ function UpgradesPanel.mount(options: Options): () -> ()
 			local card = cards[row.id]
 			local staff = row.section == "Staff"
 			if card and (if staff then staffOpen else upgradesOpen) then
+				local hold = holds[row.id]
 				card.draw(row, {
-					waiting = waiting[row.id] ~= nil,
+					-- A hold's own requests don't flash "...": each level pops instead.
+					waiting = waiting[row.id] ~= nil and not (hold ~= nil and hold.sent > 0),
 					note = if row.section == "Counters" then TICKET_NOTE else nil,
 					status = if staff then UpgradeRows.staffStatus(row.id, counts[row.id] or 0) else nil,
 				})
@@ -396,9 +543,11 @@ function UpgradesPanel.mount(options: Options): () -> ()
 		local kind: UpgradeCards.Kind = if layout.mode == "rows" then "row" else "small"
 		if HERO_ID then
 			cards[HERO_ID].place(layout.ticket, if layout.mode == "hero" then "hero" else kind)
+			placed[HERO_ID] = layout.ticket
 		end
 		for index, id in GRID_IDS do
 			cards[id].place(layout.snacks[index], kind)
+			placed[id] = layout.snacks[index]
 		end
 		upgradesContent.Size = UDim2.new(1, 0, 0, layout.height)
 		refresh()
@@ -409,6 +558,7 @@ function UpgradesPanel.mount(options: Options): () -> ()
 		local kind: UpgradeCards.Kind = if layout.mode == "rows" then "staffRow" else "staff"
 		for index, id in STAFF_IDS do
 			cards[id].place(layout.cards[index], kind)
+			placed[id] = layout.cards[index]
 		end
 		staffContent.Size = UDim2.new(1, 0, 0, layout.height)
 		refresh() -- a row and a card word the numbers differently
@@ -488,7 +638,7 @@ function UpgradesPanel.mount(options: Options): () -> ()
 	end)
 
 	refresh()
-	return refresh
+	return { refresh = refresh, focus = focus }
 end
 
 return UpgradesPanel

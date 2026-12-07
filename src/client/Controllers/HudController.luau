@@ -58,6 +58,7 @@ local railButtons: { [string]: Kit.IconButton } = {} -- by caption: "Build", "Up
 local affordable = false -- something in the Upgrades menu costs no more than your cash
 local pointer: GuiObject? = nil
 local pointedAt: string? = nil
+local openStaffMenu: ((focusId: string?) -> ())? = nil -- set once the menus exist
 
 -- "Can't afford": the pill shakes and flashes red (docs/05-UI.md 4.1).
 function HudController.shakeCash()
@@ -72,6 +73,16 @@ end
 -- guide's "buy an upgrade" step waits for it; Staff has its own dot.
 function HudController.canAffordUpgrade(): boolean
 	return affordable
+end
+
+-- Opens the Staff menu at `focusId`'s card ("Cashier"), lit up in gold, or
+-- just opens it (nil). A counter's "7 waiting" bubble calls it: from the
+-- problem straight to who fixes it. Nothing happens in build mode.
+function HudController.openStaff(focusId: string?)
+	local open = openStaffMenu
+	if open then
+		open(focusId)
+	end
 end
 
 -- A hand bobbing next to a rail button ("Build", "Upgrades"); nil takes it
@@ -289,7 +300,7 @@ function HudController.start()
 	local rail = buildRail(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	UpgradesPanel.mount({
+	local menus = UpgradesPanel.mount({
 		upgrades = Panels.add(UPGRADES, "UPGRADES"),
 		staff = Panels.add(STAFF, "STAFF"),
 		toast = ToastController.show,
@@ -334,6 +345,15 @@ function HudController.start()
 	rail.shop.button.Activated:Connect(function()
 		ToastController.show("The shop opens soon!", "info")
 	end)
+	openStaffMenu = function(focusId: string?)
+		if BuildController.isOpen() then
+			return -- one thing at a time: build mode has the screen
+		end
+		Panels.open(STAFF) -- stays open if it already is
+		if focusId then
+			menus.focus(focusId)
+		end
+	end
 
 	-- A build card you can't afford shakes the cash, like the menus' cards.
 	BuildController.onTooExpensive(HudController.shakeCash)
