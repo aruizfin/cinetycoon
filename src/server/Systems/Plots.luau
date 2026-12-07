@@ -9,8 +9,11 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterPlayer = game:GetService("StarterPlayer")
 
-local Slots = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("Slots"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Slots = require(Shared:WaitForChild("Logic"):WaitForChild("Slots"))
 
 local PLOT_TAG = "Plot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
@@ -38,6 +41,17 @@ local function setSign(plot: Model, text: string)
 		if item:IsA("TextLabel") then
 			item.Text = text
 		end
+	end
+end
+
+-- Every character walks at Config.PLAYER_WALK_SPEED. StarterPlayer gives it
+-- to characters that spawn from now on; one that spawned before this server
+-- started (a Studio test) gets it here. Build mode stops the walk on the
+-- client and gives back whatever it was (BuildCamera).
+local function setWalkSpeed(character: Model)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.WalkSpeed = Config.PLAYER_WALK_SPEED
 	end
 end
 
@@ -162,6 +176,34 @@ function Plots.markerSeries(plot: Model, prefix: string): { BasePart }
 	return series
 end
 
+-- The ways guests walk on the street (docs/04-BUILDING-A-PLOT.md): the
+-- folder `name` ("StreetIn" or "StreetOut") in "Markers" holds a folder per
+-- way, each with marker parts named 1, 2, ... in walking order. Returns each
+-- way's positions; ways with no "1" are left out. Empty when the plot has
+-- none (guests then appear at the entrance and vanish at the exit).
+function Plots.markerWays(plot: Model, name: string): { { Vector3 } }
+	local ways: { { Vector3 } } = {}
+	local markers = plot:FindFirstChild("Markers")
+	local folder = markers and markers:FindFirstChild(name)
+	if folder == nil then
+		return ways
+	end
+	for _, path in folder:GetChildren() do
+		local points: { Vector3 } = {}
+		while true do
+			local point = path:FindFirstChild(tostring(#points + 1))
+			if point == nil or not point:IsA("BasePart") then
+				break
+			end
+			table.insert(points, point.Position)
+		end
+		if #points > 0 then
+			table.insert(ways, points)
+		end
+	end
+	return ways
+end
+
 function Plots.onAssigned(callback: (Player, Model) -> ())
 	table.insert(assignedCallbacks, callback)
 	for player, plot in plotByPlayer do
@@ -173,7 +215,9 @@ function Plots.onReleased(callback: (Player, Model) -> ())
 	table.insert(releasedCallbacks, callback)
 end
 
-function Plots.init() end
+function Plots.init()
+	StarterPlayer.CharacterWalkSpeed = Config.PLAYER_WALK_SPEED
+end
 
 function Plots.start()
 	CollectionService:GetInstanceAddedSignal(PLOT_TAG):Connect(addPlot)
@@ -183,9 +227,13 @@ function Plots.start()
 
 	local function onPlayerAdded(player: Player)
 		player.CharacterAdded:Connect(function(character)
+			setWalkSpeed(character)
 			-- Wait one frame so the default spawn finishes, then move to the plot.
 			task.defer(moveCharacterToPlot, player, character)
 		end)
+		if player.Character then
+			setWalkSpeed(player.Character)
+		end
 		assign(player)
 	end
 	Players.PlayerAdded:Connect(onPlayerAdded)

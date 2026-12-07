@@ -34,6 +34,10 @@ matters to the code, so make the street and the outside look however you like.
 - **Set the server size to the number of plots**, or a 7th player gets no
   cinema: Studio, **Home > Game Settings > Places**, the **⋯** next to the
   place, **Edit**, Max Players = **6**.
+- **Scale every avatar into 5 to 6 studs** (D-042), so the cinema and the
+  guests look the right size next to players: Studio, **File > Avatar
+  Settings**, **Body** tab, **Scale** = **Custom Scale**, Minimum **5**,
+  Maximum **6**. Like Max Players, it is a place setting, not code.
 
 ## 2. The contract (what the code looks for)
 
@@ -44,13 +48,18 @@ matters to the code, so make the street and the outside look however you like.
 | Sign (optional) | A Part named `Sign` with a SurfaceGui and a TextLabel inside, one per face if you like. Keep it off the land the plot may grow into: the greybox puts it on a pylon on the sidewalk at the lot's front corner | The code writes "Andres's Cinema" or "Free plot" on every label in it |
 | Markers | A Folder named `Markers` directly inside the plot | Holds the invisible marker parts below |
 | `OwnerSpawn` | Marker | Where the owner appears. Its front face points where they look |
-| `GuestEntrance` | Marker, on the floor | Guests appear here. Its height is the floor height for walking |
-| `GuestExit` | Marker, on the floor | Guests walk here after the film and disappear |
+| `GuestEntrance` | Marker, on the floor, on the plot's front edge | The cinema's way in: guests step in here from the street. Its height is the floor height for walking. The greybox puts it 30 studs left of the middle, 1 stud in from the street edge (build cell 17, 0) |
+| `GuestExit` | Marker, on the floor, on the plot's front edge | The way out: guests walk here after the film, then out down the street. The greybox puts it 30 studs right of the middle (cell 47, 0) |
+| `StreetIn` (optional) | A Folder in `Markers` with one Folder per way in (`Way1`, `Way2`, ...), each holding marker parts named `1`, `2`, ... in walking order | Guests fade in at a way's part `1` and walk its parts in straight lines, then to `GuestEntrance`. End each way on the sidewalk in front of the entrance. Keep everything solid off them (D-042, [docs/20-GUEST-ARRIVALS.md](20-GUEST-ARRIVALS.md)) |
+| `StreetOut` (optional) | The same, for the ways out | Starts on the sidewalk in front of `GuestExit`; guests fade out at the last part. Without `StreetIn` and `StreetOut`, guests appear at the entrance and vanish at the exit |
 
 Rules for every marker part: Anchored on, CanCollide off, CanQuery off,
-CanTouch off, Transparency 1. Put all three on the **start tiles** (below).
-Nobody can build within one grid cell (2 studs) of a marker, so a player can
-never wall in the entrance, the exit or their own spawn
+CanTouch off, Transparency 1. Put `OwnerSpawn`, `GuestEntrance` and
+`GuestExit` on the **start tiles** (below), the entrance and exit on their
+street edge. The street ways' parts stand outside the plot, on the sidewalk
+and the plaza. Nobody can build within one grid cell (2 studs) of the
+spawn, the entrance or the exit, so a player can never wall in their own
+spawn, and the front wall of every cinema keeps two doors
 (`BuildCatalog.settings.clearMarkers`).
 
 **Gone with build mode:** the `TicketCounter` and `SnackCounter` parts and

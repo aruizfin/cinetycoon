@@ -3,7 +3,8 @@
 -- The economy runs on this state. The NPCs you see (server/Systems/GuestNpcs)
 -- only draw it, so visuals can change without touching money.
 --
--- Flow: guest arrives (with a rarity) -> waits in the ticket line ->
+-- Flow: guest arrives (with a rarity) -> walks in from the street for
+-- `walkInSeconds` (docs/20-GUEST-ARRIVALS.md) -> waits in the ticket line ->
 -- ticket sold -> orders a snack, or not (D-032: the server rolls the order,
 -- Logic/SnackOrders; no order = straight to the film) -> snack served, or
 -- gives up after `snackPatience` seconds -> goes to watch the film (handled
@@ -19,6 +20,7 @@ export type Guest = {
 	rarity: string, -- a RarityTier id, e.g. "Common" or "Legendary"
 	orderedAt: number?, -- state clock when the snack was ordered
 	order: { string }?, -- the snack order (SnackMenu item ids); nil until the ticket, empty = no snack
+	readyAt: number?, -- state clock when they have walked in from the street and can buy; nil = already in
 }
 
 export type State = {
@@ -31,6 +33,7 @@ export type State = {
 
 export type TickParams = {
 	arrivalSeconds: number,
+	walkInSeconds: number?, -- a new guest walks in from the street this long before they can buy (nil or 0: at once)
 	maxWaiting: number,
 	snackPatience: number,
 	rollRarity: () -> string,
@@ -72,6 +75,11 @@ function GuestQueue.tick(state: State, dt: number, params: TickParams): TickResu
 		while state.arrivalTimer >= params.arrivalSeconds and #state.waiting < params.maxWaiting do
 			state.arrivalTimer -= params.arrivalSeconds
 			local guest = newGuest(state, params.rollRarity())
+			local walkIn = params.walkInSeconds or 0
+			if walkIn > 0 then
+				-- arrivalTimer is now how long ago they arrived, within this step.
+				guest.readyAt = state.clock - state.arrivalTimer + walkIn
+			end
 			table.insert(state.waiting, guest)
 			table.insert(result.arrived, guest)
 		end
@@ -94,14 +102,36 @@ function GuestQueue.tick(state: State, dt: number, params: TickParams): TickResu
 	return result
 end
 
+-- Has this guest walked in from the street yet (can they buy a ticket)?
+function GuestQueue.isReady(state: State, guest: Guest): boolean
+	local readyAt = guest.readyAt
+	return readyAt == nil or readyAt <= state.clock
+end
+
+-- How many guests at the front of the ticket line have walked in: the ones
+-- the booth can sell to, in order (behind them, the rest are still on the
+-- street).
+function GuestQueue.readyCount(state: State): number
+	local count = 0
+	for _, guest in state.waiting do
+		if not GuestQueue.isReady(state, guest) then
+			break
+		end
+		count += 1
+	end
+	return count
+end
+
 -- Sells a ticket to the guest at the front of the line. With items in
 -- `order` they join the snack orders with it; with none they skip the
--- snack bar. Returns that guest, or nil if nobody is waiting.
+-- snack bar. Returns that guest, or nil if nobody is waiting, or the guest
+-- at the front is still walking in.
 function GuestQueue.sellTicket(state: State, order: { string }): Guest?
-	local guest = table.remove(state.waiting, 1)
-	if guest == nil then
+	local guest = state.waiting[1]
+	if guest == nil or not GuestQueue.isReady(state, guest) then
 		return nil
 	end
+	table.remove(state.waiting, 1)
 	guest.order = order
 	if #order > 0 then
 		guest.orderedAt = state.clock

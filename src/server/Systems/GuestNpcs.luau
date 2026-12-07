@@ -13,8 +13,17 @@
 -- just reads that state and moves people to match it. If an NPC fails to load,
 -- or the per-plot cap is reached, the game still works: you see fewer people.
 --
--- Lifecycle: entrance -> ticket line -> snack line -> seat -> exit. The
--- entrance and exit are plot markers (docs/04-BUILDING-A-PLOT.md); the lines
+-- Lifecycle: street -> entrance -> ticket line -> snack line -> seat ->
+-- exit -> street. The entrance and exit are plot markers on the plot's front
+-- edge, and the street's ways in and out are markers too
+-- (docs/04-BUILDING-A-PLOT.md, docs/20-GUEST-ARRIVALS.md): a guest fades in
+-- where a way in starts (along the sidewalk, or over the zebra crossing from
+-- the plaza), walks it to the entrance, and only then goes to the line, so
+-- nobody pops up inside a cinema. BoxOffice sells them a ticket only after
+-- Config.GUEST_WALK_IN_SECONDS, about that walk. A guest who leaves walks out
+-- of the exit and along a way out, and fades out at its end (each client
+-- fades, GuestFadeController). A plot without street ways falls back to
+-- appearing at the entrance and vanishing at the exit. The lines
 -- and seats are wherever the player built them (Build). Which seat each
 -- guest has, and when they sit and go home, is Shows' (showtimes, D-028
 -- PROPOSED): a guest walks up behind their seat and waits there, facing the
@@ -45,6 +54,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
@@ -68,7 +78,10 @@ local SNACK_TAG = "SnackCounter"
 local SIT_HEIGHT = 1.6 -- studs from the top of a seat cushion to a seated guest's root; tweak if guests float or sink
 local MOVE_TIMEOUT = 8 -- seconds per MoveTo attempt
 local MOVE_ATTEMPTS = 3
-local LEAVE_TIMEOUT = 20
+local LEAVE_TIMEOUT = 45 -- seconds: a guest still not gone after this (stuck on the way out) is removed
+local GUEST_TAG = "CinemaGuest" -- each client fades these in and out (GuestFadeController)
+local VANISHING = "Vanishing" -- set on a guest about to be removed: clients fade it out
+local FADE_SECONDS = 0.6 -- how long that fade takes (GuestFadeController's too)
 -- How far a person sticks out in front of their root, and behind it. A guest
 -- that sticks out further (the Pellicano's beak) gets the difference as extra
 -- room in a line, so it never pokes into the counter or the guest ahead.
@@ -116,6 +129,11 @@ type Npc = {
 	walking: boolean, -- on the way to `target`
 	seatId: string?, -- the seat (Shows' ticket) this guest is walking to, waiting by or sitting on
 	seat: CFrame?, -- where that seat was when they set off for it
+	arriving: boolean, -- still walking in from the street: nothing sends them anywhere until the entrance
+	street: { Vector3 }, -- the street walk under way: where they appeared (or the exit) first
+	streetLeg: number, -- index in `street` of the point being walked to now
+	outbound: number?, -- os.clock() when they set off down the street to go home; nil before
+	vanishing: boolean, -- fading out: removed in FADE_SECONDS
 	token: number, -- bumped on every new order, so stale walks stop
 	animator: Animator,
 	idleTrack: AnimationTrack?,
@@ -132,6 +150,8 @@ type PlotNpcs = {
 	spawning: { [number]: boolean },
 	walkedOut: { [number]: boolean }, -- left the line while still being spawned
 	stamp: number, -- counts the player's build changes, so routes planned since are not checked again
+	streetIn: { { Vector3 } }, -- the plot's ways in from the street (Plots.markerWays), each ending by the entrance
+	streetOut: { { Vector3 } }, -- its ways out, each starting by the exit
 }
 
 local GuestNpcs = {}
@@ -381,6 +401,39 @@ local function walkTo(entry: PlotNpcs, npc: Npc, position: Vector3, onArrive: ((
 	end)
 end
 
+-- Walks `street[from]` to its end in straight lines (the street is open:
+-- nothing the player builds is out there), then runs `done`. A newer walk or
+-- order stops it, like walkTo.
+local function walkStreet(npc: Npc, street: { Vector3 }, from: number, done: () -> ())
+	npc.token += 1
+	local myToken = npc.token
+	npc.street = street
+	npc.streetLeg = from
+	npc.target = nil
+	npc.route = {} -- reroute leaves a street walk alone
+	npc.walking = true
+	if npc.root.Anchored then
+		npc.root.Anchored = false
+		pcall(function()
+			npc.root:SetNetworkOwner(nil)
+		end)
+	end
+	task.spawn(function()
+		for index = from, #street do
+			if npc.token ~= myToken or not npc.model.Parent then
+				return
+			end
+			npc.streetLeg = index
+			npc.humanoid:MoveTo(street[index])
+			waitForMove(npc.humanoid, MOVE_TIMEOUT) -- one try each: a bumped guest just heads for the next one
+		end
+		if npc.token == myToken and npc.model.Parent then
+			npc.walking = false
+			done()
+		end
+	end)
+end
+
 -- The player built something: a guest on the way somewhere whose walk now
 -- runs into it plans a new one from where they are. Walks planned since the
 -- change already go around it.
@@ -420,6 +473,36 @@ local function destroyNpc(entry: PlotNpcs, npc: Npc)
 	task.defer(refresh, entry.owner)
 end
 
+-- Every client fades the guest out (GuestFadeController), then they are
+-- removed: at the end of a way out, or of a walk back.
+local function vanish(entry: PlotNpcs, npc: Npc)
+	if entry.npcs[npc.guestId] ~= npc or npc.vanishing then
+		return
+	end
+	npc.vanishing = true
+	npc.model:SetAttribute(VANISHING, true)
+	task.delay(FADE_SECONDS, destroyNpc, entry, npc)
+end
+
+-- At the cap, the guest who set off down the street first fades out early,
+-- so a guest who has just come is drawn: who is in the cinema matters more
+-- than who is walking away from it. One at a time: its removal redraws.
+local function makeRoom(entry: PlotNpcs)
+	local first: Npc? = nil
+	for _, npc in entry.npcs do
+		if npc.vanishing then
+			return -- a place is already on its way
+		end
+		local since = npc.outbound
+		if since and (first == nil or since < (first.outbound or math.huge)) then
+			first = npc
+		end
+	end
+	if first then
+		vanish(entry, first)
+	end
+end
+
 local function leave(entry: PlotNpcs, npc: Npc)
 	if npc.phase == "Seat" and npc.root.Anchored then
 		-- Their film ended: what they ate stays on the seat as trash (Cleaning).
@@ -431,16 +514,44 @@ local function leave(entry: PlotNpcs, npc: Npc)
 	end
 	npc.phase = "Leaving"
 	freeSeat(npc)
+	task.delay(LEAVE_TIMEOUT, destroyNpc, entry, npc)
+	if npc.arriving then
+		-- Still walking in (the line no longer has room for them): back
+		-- the way they came, and gone where they appeared.
+		npc.arriving = false
+		local back: { Vector3 } = {}
+		for index = npc.streetLeg - 1, 1, -1 do
+			table.insert(back, npc.street[index])
+		end
+		if #back == 0 then
+			vanish(entry, npc)
+			return
+		end
+		npc.outbound = os.clock()
+		walkStreet(npc, back, 1, function()
+			vanish(entry, npc)
+		end)
+		return
+	end
 	local exit = Plots.marker(entry.plot, "GuestExit")
 	if exit == nil then
-		destroyNpc(entry, npc)
+		vanish(entry, npc)
 		return
 	end
 	play(npc, "walk")
 	walkTo(entry, npc, exit.Position, function()
-		destroyNpc(entry, npc)
+		-- Out of the door, and away down the street (a plot without a
+		-- street: gone at the exit).
+		local ways = entry.streetOut
+		if #ways == 0 then
+			vanish(entry, npc)
+			return
+		end
+		npc.outbound = os.clock()
+		walkStreet(npc, ways[random:NextInteger(1, #ways)], 1, function()
+			vanish(entry, npc)
+		end)
 	end)
-	task.delay(LEAVE_TIMEOUT, destroyNpc, entry, npc)
 end
 
 local function sit(npc: Npc, seat: CFrame)
@@ -530,7 +641,11 @@ local function setCollisionGroup(model: Model, group: string)
 end
 
 local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
-	if entry.spawning[guest.id] or npcCount(entry) >= Config.MAX_GUEST_NPCS_PER_PLOT then
+	if entry.spawning[guest.id] then
+		return
+	end
+	if npcCount(entry) >= Config.MAX_GUEST_NPCS_PER_PLOT then
+		makeRoom(entry)
 		return
 	end
 	local entrance = Plots.marker(entry.plot, "GuestEntrance")
@@ -575,8 +690,36 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 		end
 		setCollisionGroup(model, GUEST_GROUP)
 
+		-- They appear where one of the street's ways in starts, facing along
+		-- it, and walk it to the entrance (docs/20-GUEST-ARRIVALS.md). A guest
+		-- drawn late (the cap was full until now), who should be inside by
+		-- now, steps in from the sidewalk in front of the door instead. A
+		-- plot with no street: they appear at the entrance.
+		local street: { Vector3 } = {}
+		local ways = entry.streetIn
+		if #ways > 0 then
+			local way = ways[random:NextInteger(1, #ways)]
+			local state = BoxOffice.getQueue(entry.owner)
+			if state ~= nil and GuestQueue.isReady(state, guest) then
+				street = { way[#way] }
+			else
+				street = table.clone(way)
+			end
+			table.insert(street, entrance.Position)
+		end
+		local start = street[1] or entrance.Position
+		local up = Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+		local ahead = street[2]
 		model.PrimaryPart = root -- so PivotTo moves the guest by its root
-		model:PivotTo(CFrame.new(entrance.Position + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)))
+		model:PivotTo(
+			if ahead
+				then CFrame.lookAt(start + up, Vector3.new(ahead.X, start.Y, ahead.Z) + up)
+				else CFrame.new(start + up)
+		)
+		-- Clients fade a fresh guest in (GuestFadeController); a creature's
+		-- arrival show reads the same time (CreatureController).
+		model:SetAttribute("SpawnedAt", Workspace:GetServerTimeNow())
+		CollectionService:AddTag(model, GUEST_TAG)
 		model.Parent = entry.folder
 		pcall(function()
 			root:SetNetworkOwner(nil) -- the server moves guests, not a nearby player
@@ -606,6 +749,11 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 			walking = false,
 			seatId = nil,
 			seat = nil,
+			arriving = false,
+			street = street,
+			streetLeg = 1,
+			outbound = nil,
+			vanishing = false,
 			token = 0,
 			animator = rig,
 			idleTrack = if avatar
@@ -627,6 +775,13 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 		end)
 		play(npc, "idle")
 		entry.npcs[guest.id] = npc
+		if #street > 1 then
+			npc.arriving = true
+			walkStreet(npc, street, 2, function()
+				npc.arriving = false
+				refresh(entry.owner) -- in the door: now to the line, or wherever they are due by now
+			end)
+		end
 		refresh(entry.owner)
 	end)
 end
@@ -653,8 +808,8 @@ local function place(
 		spawnNpc(entry, guest)
 		return
 	end
-	if position == nil then
-		return
+	if position == nil or npc.arriving then
+		return -- still walking in from the street: sent on from the entrance
 	end
 	if npc.phase == phase and npc.target ~= nil and (npc.target - position).Magnitude < 0.5 then
 		return -- already going there
@@ -674,6 +829,9 @@ end
 -- it has trash, and onto it once Shows says they sit (it is clean and
 -- empty). A guest whose seat moved stands up and walks to where it is now.
 local function goToSeat(entry: PlotNpcs, npc: Npc, seatId: string, status: string)
+	if npc.arriving then
+		return -- still walking in from the street: sent on from the entrance
+	end
 	local seat = Build.seatCFrame(entry.owner, seatId)
 	local y = floorY(entry)
 	if seat == nil or y == nil then
@@ -1078,6 +1236,8 @@ local function onAssigned(owner: Player, plot: Model)
 		spawning = {},
 		walkedOut = {},
 		stamp = 0,
+		streetIn = Plots.markerWays(plot, "StreetIn"),
+		streetOut = Plots.markerWays(plot, "StreetOut"),
 	}
 	refresh(owner)
 end
