@@ -29,9 +29,10 @@ local ARRIVAL_WINDOW = 4 -- seconds: a creature older than this streamed in, it 
 local POSE_SMOOTHING = 10 -- higher = snappier when it sits down or stands up
 local BLEND_SECONDS = 0.4 -- how long that blend lasts
 local TELEPORT_SPEED = 60 -- studs/s; faster than this is a snap into place, not walking
--- A creature arrives at the guest entrance, 45 to 61 studs from the counters,
--- so its arrival honk stays at full volume farther out than other sounds.
-local HONK_FULL_VOLUME_STUDS = 40
+-- A creature appears on the street in front of the cinema, about 55 to 60
+-- studs from the counters (docs/20-GUEST-ARRIVALS.md), so its arrival honk
+-- stays at full volume farther out than other sounds.
+local HONK_FULL_VOLUME_STUDS = 60
 local MAX_SHORTFALL = 0.5 -- studs; a root lower than this below standing is not standing up
 
 local GOLD = Color3.fromRGB(255, 200, 40)
