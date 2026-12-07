@@ -51,7 +51,7 @@ Tutorial.WAITING_HINTS = table.freeze({
 -- The longest hint the card fits on the smallest phone (two lines).
 Tutorial.MAX_HINT_LENGTH = 70
 
-Tutorial.DONE_TEXT = "You're running a cinema! Hire staff in Upgrades to make it run itself."
+Tutorial.DONE_TEXT = "You're running a cinema! Hire help in Staff to make it run itself."
 
 function Tutorial.new(): State
 	return { done = {}, skipped = false }

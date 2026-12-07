@@ -3,7 +3,7 @@
 **Status: wave 1 built (D-043), 2026-12-07.** The counters' styles are
 DECIDED (Andres's card, option A, 2026-12-07 04:50 UTC); the item list stays
 PROPOSED until Andres has played with it. Wave 1 (30 items, the Lights tab,
-chips, counter styles, card pictures, save v7) is
+chips, counter styles, card pictures, save v8) is
 [PR #42](https://github.com/aruizfin/cinetycoon/pull/42). From Andres's playtest on
 2026-12-07: "I can only put 1 counter and there is only one type of them. We
 need even more types of everything: seats, counters, lamps, tables, floors
@@ -14,7 +14,8 @@ it, what to do about the one counter, and the order we build it in.
 It builds on [09-BUILD-CATALOG.md](09-BUILD-CATALOG.md) (D-030: paint and
 the 33-item MVP catalog) and follows the art contract in
 [06-BUILD-ITEMS.md](06-BUILD-ITEMS.md). Numbering agreed with the other
-threads on 2026-12-07: D-043, this page (docs/21) and save v7.
+threads on 2026-12-07: D-043, this page (docs/21) and save v7, which
+became v8 when the floors PR (#43, D-044) merged first and took v7.
 
 ## 1. What the big building tycoons do
 
@@ -58,7 +59,7 @@ Sources: [RT3 wiki, Build Mode](https://rt3.fandom.com/wiki/Build_Mode),
 | **A card picture for every item** | Section 6 |
 | **Seats stay $50 a seat** and bring guests the same way | D-022 and D-030: fancy seats are looks only until Comfort seats [Release] |
 | **Phone budget**: decor under about 15 parts, no textures, at most one light each; neon parts instead of extra lights | docs/15-PERFORMANCE.md and the art pipeline's phone targets |
-| **Each wave bumps the save version** (W1 = v7) | An older server refuses a newer save instead of dropping items it does not know (06-BUILD-ITEMS.md section 4) |
+| **Each wave bumps the save version** (W1 = v8) | An older server refuses a newer save instead of dropping items it does not know (06-BUILD-ITEMS.md section 4) |
 
 **Honest flag: the 200-item cap.** More kinds of decor fill a cinema's 200
 items faster (the showcase cinema already uses 162). The cap stays for now.

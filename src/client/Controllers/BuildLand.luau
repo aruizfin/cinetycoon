@@ -15,8 +15,9 @@
 --
 -- Floors (docs/16-FLOORS.md, D-037): building on Floor 2, 3 or 4 (or in
 -- the basement), the same things show on that floor: the grid on the floor
--- tiles bought there, and a price tag on each tile you can build up (or dig)
--- next ("$1,000, TAP TO BUILD"; "$1,500, TAP TO DIG").
+-- tiles bought there, and a price tag on each tile you can unlock up there
+-- (or dig) next ("$1,000, TAP TO UNLOCK"; "$1,500, TAP TO DIG"). Up there,
+-- unlocking lays no floor: the floor tool does (D-044).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -227,7 +228,8 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 		stroke = true,
 	})
 	price.ZIndex = 4
-	local verb = if state.level == 0 then "BUY" elseif state.level < 0 then "DIG" else "BUILD"
+	-- Up there a tile is unlocked: you lay its floor yourself (D-044).
+	local verb = if state.level == 0 then "BUY" elseif state.level < 0 then "DIG" else "UNLOCK"
 	local hint = Kit.label(button, {
 		name = "Hint",
 		text = if state.touch then `TAP TO {verb}` else `CLICK TO {verb}`,

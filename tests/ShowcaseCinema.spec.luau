@@ -8,6 +8,8 @@ local BuildGrid = require("../src/shared/Logic/BuildGrid")
 local GuestPath = require("../src/shared/Logic/GuestPath")
 local BuildCatalog = require("../src/shared/BuildCatalog")
 local ShowcaseCinema = require("../src/shared/ShowcaseCinema")
+local FloorAreas = require("../src/shared/Logic/FloorAreas")
+local FloorSupport = require("../src/shared/Logic/FloorSupport")
 
 local PARAMS = BuildGrid.paramsFor(4, 4, 32, 2)
 local SETTINGS = BuildCatalog.settings
@@ -42,13 +44,30 @@ local function owned(): { [string]: boolean }
 	return keys
 end
 
--- The floor tiles the showcase buys (its balcony), as the rules read them.
+-- The floor tiles the showcase buys (its balcony) and the floor it lays
+-- there (D-044), as the server cleans and reads them.
+local function balcony(land: { [string]: boolean }): { FloorAreas.Area }
+	return FloorAreas.clean(
+		ShowcaseCinema.floorAreas,
+		PARAMS,
+		SETTINGS.topLevel,
+		function(col: number, row: number, level: number): boolean
+			return land[BuildGrid.upperKey(col, row, level)] == true
+		end
+	)
+end
+
 local function upper(): BuildGrid.Upper
 	local land: { [string]: boolean } = {}
 	for _, key in ShowcaseCinema.floors do
 		land[key] = true
 	end
-	return { land = land, top = SETTINGS.topLevel, bottom = SETTINGS.bottomLevel }
+	return {
+		land = land,
+		top = SETTINGS.topLevel,
+		bottom = SETTINGS.bottomLevel,
+		laid = BuildGrid.laidCells(PARAMS, balcony(land)),
+	}
 end
 
 local function reserved(): { [number]: boolean }
@@ -152,9 +171,48 @@ return function(t: TestKit.Suite)
 			end
 		end)
 
-		it("leaves room to build: at most 165 of the 200 things a cinema holds", function()
-			expect(#ShowcaseCinema.layout <= 165).toBe(true)
+		it("leaves room to build: at most 170 of the 200 things a cinema holds", function()
+			expect(#ShowcaseCinema.layout <= 170).toBe(true)
 			expect(SETTINGS.maxItems).toBe(200)
+		end)
+		it("lays its balcony where it holds: on walls, the stairs and five pillars (D-044)", function()
+			local layout = loaded()
+			local areas = balcony(upper().land)
+			expect(#areas).toBe(1)
+			local held = FloorSupport.held(
+				PARAMS.cols,
+				PARAMS.rows,
+				BuildGrid.holdingCells(PARAMS, CATALOG, layout, 0)
+			)
+			local context: BuildGrid.Context = {
+				owned = owned(),
+				occupancy = BuildGrid.occupancy(PARAMS, CATALOG, layout),
+				reserved = reserved(),
+				upper = {
+					land = upper().land,
+					top = SETTINGS.topLevel,
+					bottom = SETTINGS.bottomLevel,
+					laid = {},
+				},
+			}
+			local ok, reason = BuildGrid.checkLay(PARAMS, context, 1, areas[1].rects, held)
+			expect(reason).toBeNil()
+			expect(ok).toBe(true)
+			-- Without the pillars the middle of it would not hold.
+			local bare: { BuildGrid.Placement } = {}
+			for _, placement in layout do
+				if placement.itemId ~= "pillar" or placement.z < 36 or placement.z > 46 then
+					table.insert(bare, placement)
+				end
+			end
+			local _, without = BuildGrid.checkLay(
+				PARAMS,
+				context,
+				1,
+				areas[1].rects,
+				FloorSupport.held(PARAMS.cols, PARAMS.rows, BuildGrid.holdingCells(PARAMS, CATALOG, bare, 0))
+			)
+			expect(without).toBe("NeedsSupport")
 		end)
 
 		it("has 4 screens and 96 seats, so every seat can fill", function()
@@ -192,8 +250,9 @@ return function(t: TestKit.Suite)
 				expect(#ShowcaseCinema.floors).toBe(2)
 				expect(BuildGrid.count(layout, "stairs")).toBe(1)
 				expect(upstairs).toBe(12)
-				-- The Red Room's front wall and door, and the side wall under the balcony.
-				expect(tall).toBe(12)
+				-- Under the balcony's floor: the Red Room's front wall from x 8 and
+				-- its door, the side wall, and the five pillars (D-044).
+				expect(tall).toBe(15)
 				expect(open > 0).toBe(true)
 			end
 		)

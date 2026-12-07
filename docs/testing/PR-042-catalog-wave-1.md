@@ -21,7 +21,7 @@ How it was checked:
 
 | # | Step | Result |
 | --- | --- | --- |
-| 1 | **New save** on the test store | **Pass.** A v7 profile and the starter cinema, with no errors in Output |
+| 1 | **New save** on the test store | **Pass.** A v7 profile and the starter cinema, with no errors in Output. (The floors PR #43 merged first and took v7, so this PR's save is v8 on main: the same no-op migration, numbered after the floors one.) |
 | 2 | **Tabs and chips** | **Pass on PC, with finding 1 (fixed).** There are 8 tabs, and the Lamp is in Lights. Chips show on Seating, Walls, Floors and Decor only. A chip filters the cards, and it stays picked when you switch tabs and back. The device emulator was not driven (note 6) |
 | 3 | **Counter styles** | **Pass, with findings 2 and 3 (fixed).** Retro Kiosk swapped into the Ticket Booth in place for $750. A hand sale still paid $5, and a level-3 cashier served from the kiosk. Candy Stand on the snack bar kept its popcorn machine, and after `/menu` the snack machines stood on the counter's top (3.50). UNDO right away gave back the old style and the $750. Glass Booth over the kiosk cost the difference, $1,750, and its label said so. Diner Counter cost $2,500, with its machines at 3.50. Swapping each back to the Ticket Booth and the Snack Bar refunded $2,500. The styles came back after a rejoin |
 | 4 | **Every other new item once** (26) | **Pass.** All 26 were placed and look like their card pictures. Guests sat in all 6 new seat types: Row of 8 Seats, Classic Seat, Classic Row, Stadium Seat, Stadium Row and Love Pod. Guests walked through the Exit Door set in a wall line at z = 20 (note 4). Drags worked: Glass Railing (2), String Lights (2) and a Marble area (9) |

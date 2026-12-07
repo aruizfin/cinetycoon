@@ -1146,10 +1146,15 @@ local Reasons = {
 	Invalid = "Invalid",
 	NothingToUndo = "NothingToUndo", -- D-031: no build action left to take back
 	CantUndo = "CantUndo", -- D-031: the newest one can't be taken back any more (it is dropped)
-	NeedsFloor = "NeedsFloor", -- floors: no floor bought here on this level yet
+	NeedsFloor = "NeedsFloor", -- floors: this floor's tile is not bought (unlocked) here yet
 	GroundOnly = "GroundOnly", -- floors: the counters stay on the ground floor
 	BlocksStairs = "BlocksStairs", -- floors: over a stairwell, or on a stair's landing
-	NoFloorAbove = "NoFloorAbove", -- floors: stairs need the floor above bought where they arrive
+	NoFloorAbove = "NoFloorAbove", -- floors: stairs need floor laid above where they arrive
+	FloorNotLaid = "FloorNotLaid", -- D-044: the tile is unlocked but no floor is laid here yet
+	NeedsSupport = "NeedsSupport", -- D-044: no wall, pillar, stair or walled room below holds this floor
+	FloorInUse = "FloorInUse", -- D-044: something stands on the floor you are taking up
+	NotARoom = "NotARoom", -- D-044: the floor tool's tap is not inside a room walled all round
+	HoldsFloor = "HoldsFloor", -- D-044: selling, moving or swapping it would leave floor upstairs with nothing to hold it up
 }
 
 table.freeze(settings.clearMarkers)
