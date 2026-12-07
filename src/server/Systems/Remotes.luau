@@ -24,7 +24,10 @@ local REMOTE_NAMES = {
 	"RequestPlaceMany", -- client -> server: (requestId: number, entries: { { itemId: string, x: number, z: number, rotation: number } }, color: string?, finish: string?), a whole line or floor area, all or nothing (D-031)
 	"RequestSwap", -- client -> server: (requestId: number, placedId: number, itemId: string), a wall piece into another in place (D-031)
 	"RequestUndo", -- client -> server: (requestId: number), takes back the newest build action (D-031)
-	"BuildResult", -- server -> one client: (requestId: number, ok: boolean, reason: string?, info: { kind: string, count: number, cash: number }?), info = what an undo took back
+	"RequestFloor", -- client -> server: (requestId: number, action: "lay" | "erase", level: number, x0: number, z0: number, x1: number, z1: number), the floor over cells [x0, x1) x [z0, z1) upstairs (D-044)
+	"RequestFloorRoom", -- client -> server: (requestId: number, level: number, x: number, z: number, withWalls: boolean?), a floor on `level` over the room round cell (x, z) below, its walls copied up too (D-044)
+	"RequestFloorPaint", -- client -> server: (requestId: number, level: number, x: number, z: number, color: string, finish: string), paints the area of floor holding that cell (D-044, BuildPaint)
+	"BuildResult", -- server -> one client: (requestId: number, ok: boolean, reason: string?, info: { kind: string, count: number, cash: number }?), info = what an undo took back, or what a room fill copied up (kind "room": walls placed, cash spent as a negative)
 	"RequestBuyLand", -- client -> server: (col: number, row: number), same rules as the FOR SALE signs
 	"RequestBuyFloor", -- client -> server: (col: number, row: number, level: number), a floor tile over land (docs/16-FLOORS.md)
 	"CleanFx", -- server -> all clients: { position: Vector3, actorUserId: number (0 = the hired cleaner) }, a seat just cleaned (Cleaning). Never listened to.

@@ -697,6 +697,7 @@ local Reasons = {
 	FloorNotLaid = "FloorNotLaid", -- D-044: the tile is unlocked but no floor is laid here yet
 	NeedsSupport = "NeedsSupport", -- D-044: no wall, pillar, stair or walled room below holds this floor
 	FloorInUse = "FloorInUse", -- D-044: something stands on the floor you are taking up
+	NotARoom = "NotARoom", -- D-044: the floor tool's tap is not inside a room walled all round
 }
 
 table.freeze(settings.clearMarkers)

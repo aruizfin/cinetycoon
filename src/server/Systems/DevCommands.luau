@@ -55,7 +55,13 @@ type Handler = (player: Player, args: { string }) -> ()
 -- What "/showcase" replaced, so "/showcase off" can put it back. Kept in
 -- this server only: once the player leaves, the showcase is their saved
 -- cinema (back up a save you care about first).
-type Backup = { land: { string }, floors: { string }, layout: { { [string]: any } }, nextPlacedId: number }
+type Backup = {
+	land: { string },
+	floors: { string },
+	floorAreas: { { [string]: any } }, -- the floor laid upstairs (D-044)
+	layout: { { [string]: any } },
+	nextPlacedId: number,
+}
 local showcaseBackups: { [Player]: Backup } = {}
 
 local function copyLayout(layout: { any }): { { [string]: any } }
@@ -86,6 +92,7 @@ local function showcase(player: Player, args: { string })
 		showcaseBackups[player] = nil
 		profile.land = backup.land
 		profile.floors = backup.floors
+		profile.floorAreas = backup.floorAreas :: any
 		profile.layout = backup.layout :: any
 		profile.nextPlacedId = backup.nextPlacedId
 		Land.refresh(player)
@@ -97,12 +104,18 @@ local function showcase(player: Player, args: { string })
 		showcaseBackups[player] = {
 			land = table.clone(profile.land),
 			floors = table.clone(profile.floors),
+			floorAreas = copyLayout(profile.floorAreas),
 			layout = copyLayout(profile.layout),
 			nextPlacedId = profile.nextPlacedId,
 		}
 	end
 	profile.land = table.clone(ShowcaseCinema.land) -- Land.refresh leaves out the start tiles
 	profile.floors = table.clone(ShowcaseCinema.floors) -- the Red Room's balcony
+	local areas: { any } = {}
+	for _, area in ShowcaseCinema.floorAreas do
+		table.insert(areas, { level = area.level, cells = table.clone(area.cells) })
+	end
+	profile.floorAreas = areas -- its floor, laid (D-044)
 	local layout: { any } = {}
 	for index, entry in ShowcaseCinema.layout do
 		table.insert(layout, {

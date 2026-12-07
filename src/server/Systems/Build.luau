@@ -16,11 +16,14 @@
 -- in that order, before anything changes. The answer goes back on
 -- BuildResult with one reason code (BuildCatalog.Reasons).
 --
--- Floors (docs/16-FLOORS.md, D-037): an item can stand on a level above
--- the ground or in the basement, on the floor tiles the player bought there
--- (Land). Each level is drawn `settings.levelHeight` studs over the one
--- below; its floor is slab parts in the plot's "Floors" folder, open over
--- each stair.
+-- Floors (docs/16-FLOORS.md, D-037, D-044): an item can stand on a level
+-- above the ground or in the basement. In the basement that is on the tiles
+-- dug there (Land); above the ground, on the floor the player laid there
+-- (profile.floorAreas, FloorAreas), which needs the tile bought (unlocked)
+-- and something below to hold it (FloorSupport). Each level is drawn
+-- `settings.levelHeight` studs over the one below; its floor is slab parts
+-- in the plot's "Floors" folder, open over each stair, and the folder's
+-- "Areas" attribute tells clients where the floor is laid.
 --
 -- Other systems read the result through the API at the bottom:
 -- BoxOffice (seats bring guests, how long the line can be), Shows (each
@@ -39,6 +42,8 @@ local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local BasementPit = require(Logic:WaitForChild("BasementPit"))
 local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
 local BuildPaint = require(Logic:WaitForChild("BuildPaint"))
+local FloorAreas = require(Logic:WaitForChild("FloorAreas"))
+local FloorSupport = require(Logic:WaitForChild("FloorSupport"))
 local GuestPath = require(Logic:WaitForChild("GuestPath"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local BuildJournal = require(Logic:WaitForChild("BuildJournal"))
@@ -52,12 +57,13 @@ local Plots = require(Systems:WaitForChild("Plots"))
 local Land = require(Systems:WaitForChild("Land"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local BuildItems = require(Shared:WaitForChild("BuildItems"))
+local PaintLook = require(Shared:WaitForChild("PaintLook"))
 
 type Placement = BuildGrid.Placement
 type Profile = ProfileSchema.Profile
 
 local FOLDER_NAME = "Layout" -- reserved: the code owns this folder inside each plot
-local FLOORS_FOLDER_NAME = "Floors" -- reserved too: the slabs of the floors bought above the ground
+local FLOORS_FOLDER_NAME = "Floors" -- reserved too: the slabs of the floors laid above the ground
 local SLAB_THICKNESS = BuildCatalog.settings.slabThickness -- studs: the bottom of a level's 16 (docs/16-FLOORS.md)
 local SLAB_COLOR = Color3.fromRGB(91, 93, 105) -- the colour of owned land (Land)
 local BASEMENT_FOLDER_NAME = "Basement" -- reserved too: the pit under the plot (slice F4)
@@ -132,7 +138,8 @@ type PlotState = {
 	seatPlaces: { SeatPlace }, -- the same seats with their ids, in layout order
 	seatById: { [string]: CFrame },
 	screens: { ScreenPlace }, -- in the order they were placed
-	upper: BuildGrid.Upper, -- the floor tiles bought above the ground (Land)
+	upper: BuildGrid.Upper, -- the floor tiles bought over and under the ground (Land), and the floor laid upstairs
+	areas: { FloorAreas.Area }, -- the floor laid upstairs (D-044), saved as profile.floorAreas
 	floors: GuestPath.Floors, -- each level's cells guests walk around, and the stairs between them (Build.route)
 	stairs: { LevelRect }, -- each stair's cells: a guest there is on its ramp
 	slabFolder: Folder,
@@ -144,6 +151,9 @@ type PlotState = {
 
 -- Cells on one level: a stair's (on the level it stands on), a slab's.
 type LevelRect = { level: number, rect: BuildGrid.Rect }
+
+-- A slab part to draw: its cells, and upstairs the paint of its area.
+type SlabPiece = { level: number, rect: BuildGrid.Rect, color: string?, finish: string? }
 
 -- A request that passed the checks every request shares.
 type Request = {
@@ -258,10 +268,15 @@ local function contextFor(state: PlotState, layout: { Placement }, owned: LandGr
 	}
 end
 
--- The floor tiles a player bought over and under the ground, as the rules
--- read them.
-local function upperFor(player: Player): BuildGrid.Upper
-	return { land = Land.floorTiles(player), top = settings.topLevel, bottom = settings.bottomLevel }
+-- The floor tiles a player bought over and under the ground, and the
+-- floor laid upstairs (`areas`, D-044), as the rules read them.
+local function upperFor(player: Player, areas: { FloorAreas.Area }): BuildGrid.Upper
+	return {
+		land = Land.floorTiles(player),
+		top = settings.topLevel,
+		bottom = settings.bottomLevel,
+		laid = BuildGrid.laidCells(params, areas),
+	}
 end
 
 -- The highest and lowest levels with a floor tile bought on them (0, 0: the
@@ -361,8 +376,10 @@ end
 
 -- FLOORS (docs/16-FLOORS.md) ----------------------------------------------------
 
--- Draws the floors bought above the ground: one slab part per rectangle of
--- BuildGrid.slabRects (a tile, or the pieces of one around a stairwell).
+-- Draws the floors: upstairs, one slab part per piece of each rectangle of
+-- floor laid there, in its area's paint (D-044); in the basement, per
+-- rectangle of BuildGrid.slabRects (a tile, or its pieces round a
+-- stairwell).
 -- Parts that stay the same are kept, so nobody standing on a floor drops
 -- through it while the rest is redrawn.
 -- Shows a land tile, or hides it where basement stairs open the ground
@@ -396,10 +413,21 @@ local function setGround(plot: Model, opened: { [string]: { BuildGrid.Rect } }, 
 end
 
 local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
-	local wanted: { [string]: LevelRect } = {}
+	local wanted: { [string]: SlabPiece } = {}
 	for _, level in LandGrid.floorLevels(state.upper.top, state.upper.bottom) do
-		for _, rect in BuildGrid.slabRects(params, state.upper, occupancy, level) do
-			wanted[`{level}:{rect.x0}:{rect.z0}:{rect.x1}:{rect.z1}`] = { level = level, rect = rect }
+		if level < 0 then
+			for _, rect in BuildGrid.slabRects(params, state.upper, occupancy, level) do
+				wanted[`{level}:{rect.x0}:{rect.z0}:{rect.x1}:{rect.z1}`] = { level = level, rect = rect }
+			end
+		end
+	end
+	for _, area in state.areas do
+		local paint = `{area.color or ""}:{area.finish or ""}`
+		for _, laid in area.rects do
+			for _, rect in BuildGrid.slabPieces(params, laid, occupancy, area.level) do
+				wanted[`{area.level}:{rect.x0}:{rect.z0}:{rect.x1}:{rect.z1}:{paint}`] =
+					{ level = area.level, rect = rect, color = area.color, finish = area.finish }
+			end
 		end
 	end
 	-- The ground over basement stairs (slice F4): the land tile gives way to
@@ -439,8 +467,8 @@ local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 		slab.Anchored = true
 		slab.CanTouch = false
 		slab.CastShadow = false -- the floor below stays light
-		slab.Material = Enum.Material.SmoothPlastic
-		slab.Color = SLAB_COLOR
+		slab.Material = PaintLook.material(piece.finish) or Enum.Material.SmoothPlastic
+		slab.Color = PaintLook.color(piece.color) or SLAB_COLOR
 		slab.TopSurface = Enum.SurfaceType.Smooth
 		slab.BottomSurface = Enum.SurfaceType.Smooth
 		-- The default collision group: guests, staff and players all stand on it.
@@ -739,7 +767,8 @@ local function record(
 	before: { Placement },
 	after: { Placement },
 	paid: { number },
-	cash: number
+	cash: number,
+	floors: { FloorAreas.Area }? -- "floor": the floor laid upstairs before it (D-044)
 )
 	local journal = journals[player]
 	if journal == nil then
@@ -761,6 +790,7 @@ local function record(
 		after = copiedAfter,
 		paid = table.clone(paid),
 		cash = cash,
+		floors = floors,
 	})
 	publishUndo(player)
 end
@@ -1175,6 +1205,297 @@ local function onRequestSwap(player: Player, requestId: unknown, placedId: unkno
 end
 
 -- Puts an item that stays back as it was: its spot, turn and paint.
+-- FLOORS YOU LAY (D-044, docs/16-FLOORS.md) -----------------------------------------
+
+-- The floor laid upstairs is now `areas`: kept, saved, read by the rules,
+-- and shown to every client (the "Areas" attribute of the "Floors" folder).
+-- Lists of areas are never changed in place (FloorAreas returns new ones).
+local function setAreas(player: Player, state: PlotState, profile: Profile, areas: { FloorAreas.Area })
+	state.areas = areas
+	profile.floorAreas = FloorAreas.encode(areas)
+	state.upper = upperFor(player, areas)
+	state.slabFolder:SetAttribute("Areas", FloorAreas.toText(areas))
+end
+
+-- Where a floor laid on `level` holds over `layout` (FloorSupport), by cell
+-- number on the level.
+local function heldOn(layout: { Placement }, level: number): { [number]: boolean }
+	return FloorSupport.held(
+		params.cols,
+		params.rows,
+		BuildGrid.holdingCells(params, catalog, layout, level - 1)
+	)
+end
+
+-- A whole number a client may send for a cell or a level, or nil.
+local function wholeOrNil(value: unknown): number?
+	if type(value) == "number" and value == value and value % 1 == 0 and math.abs(value) <= 1e4 then
+		return value
+	end
+	return nil
+end
+
+-- Lays (`lay`) or takes up the floor over `rects` on `level`, after the
+-- same checks as BuildGrid gives the client's preview. Nothing is paid:
+-- the floor tile bought there was the price (Land). Returns the reason it
+-- can't, or nil when it is done (and on the undo list) or there was
+-- nothing to change. The caller answers and commits.
+local function changeFloor(
+	player: Player,
+	request: Request,
+	lay: boolean,
+	level: number,
+	rects: { BuildGrid.Rect }
+): (string?, boolean)
+	local state, profile = request.state, request.profile
+	local context = contextFor(state, profile.layout, Land.ownedTiles(player))
+	local ok, reason
+	if lay then
+		ok, reason = BuildGrid.checkLay(params, context, level, rects, heldOn(profile.layout, level))
+	else
+		ok, reason = BuildGrid.checkErase(params, context, level, rects)
+	end
+	if not ok then
+		return reason or Reasons.Invalid, false
+	end
+	local areas, count
+	if lay then
+		areas, count = FloorAreas.lay(state.areas, level, rects)
+	else
+		areas, count = FloorAreas.erase(state.areas, level, rects)
+	end
+	if count == 0 then
+		return nil, false -- laid (or bare) already
+	end
+	if #areas > FloorAreas.MAX_AREAS or FloorAreas.rectCount(areas) > FloorAreas.MAX_RECTS then
+		return Reasons.LimitReached, false
+	end
+	record(player, "floor", {}, {}, {}, 0, state.areas)
+	setAreas(player, state, profile, areas)
+	return nil, true
+end
+
+-- The floor tool's drag: lays ("lay") or takes up ("erase") the floor over
+-- cells [x0, x1) x [z0, z1) of `level`.
+local function onRequestFloor(
+	player: Player,
+	requestId: unknown,
+	action: unknown,
+	level: unknown,
+	x0: unknown,
+	z0: unknown,
+	x1: unknown,
+	z1: unknown
+)
+	local request = begin(player, requestId)
+	if request == nil then
+		return
+	end
+	local onLevel = wholeOrNil(level)
+	local left, front, right, back = wholeOrNil(x0), wholeOrNil(z0), wholeOrNil(x1), wholeOrNil(z1)
+	if
+		(action ~= "lay" and action ~= "erase")
+		or onLevel == nil
+		or left == nil
+		or front == nil
+		or right == nil
+		or back == nil
+	then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local rects = { { x0 = left, z0 = front, x1 = right, z1 = back } }
+	local reason, done = changeFloor(player, request, action == "lay", onLevel, rects)
+	if reason then
+		reply(player, request.id, false, reason)
+	elseif done then
+		commit(player, request)
+	else
+		reply(player, request.id, true)
+	end
+end
+
+-- The floor tool's tap: lays a floor on `level` over the room round cell
+-- (x, z) of the level below and its walls (FloorSupport.roomAt). With
+-- `withWalls`, the room's walls (doorways, windows and pillars too) are
+-- copied up onto it, paid like any item: as many as fit and the cash
+-- allows, in layout order. Undo takes the walls back first, then the floor.
+local function onRequestFloorRoom(
+	player: Player,
+	requestId: unknown,
+	level: unknown,
+	x: unknown,
+	z: unknown,
+	withWalls: unknown
+)
+	local request = begin(player, requestId)
+	if request == nil then
+		return
+	end
+	local onLevel, cellX, cellZ = wholeOrNil(level), wholeOrNil(x), wholeOrNil(z)
+	if onLevel == nil or cellX == nil or cellZ == nil or onLevel < 1 or onLevel > settings.topLevel then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local profile = request.profile
+	local holds = BuildGrid.holdingCells(params, catalog, profile.layout, onLevel - 1)
+	local room = FloorSupport.roomAt(params.cols, params.rows, holds, cellX, cellZ)
+	if room == nil then
+		reply(player, request.id, false, Reasons.NotARoom)
+		return
+	end
+	local reason, done =
+		changeFloor(player, request, true, onLevel, FloorAreas.rectsOf(params.cols, params.rows, room))
+	if reason then
+		reply(player, request.id, false, reason)
+		return
+	end
+	local copied, spent = 0, 0
+	if withWalls == true then
+		-- The room's walls, the same piece right on top of each.
+		local wanted: { Placement } = {}
+		for _, placement in profile.layout do
+			local def = BuildCatalog.byId[placement.itemId]
+			if def and def.toCeiling and BuildGrid.levelOf(placement) == onLevel - 1 then
+				local rect = BuildGrid.footprint(def, placement)
+				local inRoom = false
+				for cz = rect.z0, rect.z1 - 1 do
+					for cx = rect.x0, rect.x1 - 1 do
+						inRoom = inRoom or room[cz * params.cols + cx] == true
+					end
+				end
+				if inRoom and #wanted < tools.batchMax then
+					table.insert(wanted, {
+						placedId = 0,
+						itemId = placement.itemId,
+						x = placement.x,
+						z = placement.z,
+						rotation = placement.rotation,
+						color = placement.color,
+						finish = placement.finish,
+						level = onLevel,
+					})
+				end
+			end
+		end
+		local owned = Land.ownedTiles(player)
+		local fit = BuildGrid.fitMany(
+			params,
+			catalog,
+			contextFor(request.state, profile.layout, owned),
+			profile.layout,
+			wanted,
+			ownedTileCount(owned),
+			settings.maxItems,
+			Cash.get(player)
+		)
+		if #fit.ok > 0 and Cash.trySpend(player, fit.total, "build:walls-up") then
+			local built: { Placement } = {}
+			for _, entry in fit.ok do
+				local placement: Placement = table.clone(entry)
+				placement.placedId = profile.nextPlacedId
+				profile.nextPlacedId += 1
+				table.insert(profile.layout, placement)
+				addModel(request.state, placement)
+				table.insert(built, placement)
+			end
+			record(player, "place", {}, built, fit.prices, 0)
+			copied, spent = #built, fit.total
+			done = true
+		end
+	end
+	if done then
+		commit(player, request, { kind = "room", count = copied, cash = -spent })
+	else
+		reply(player, request.id, true)
+	end
+end
+
+-- Paints the area of floor laid on `level` that holds cell (x, z), all of
+-- it (one lay, one paint), like the Paint tab paints an item (D-030).
+local function onRequestFloorPaint(
+	player: Player,
+	requestId: unknown,
+	level: unknown,
+	x: unknown,
+	z: unknown,
+	color: unknown,
+	finish: unknown
+)
+	local request = begin(player, requestId)
+	if request == nil then
+		return
+	end
+	local onLevel, cellX, cellZ = wholeOrNil(level), wholeOrNil(x), wholeOrNil(z)
+	local brush = BuildPaint.brush(palette, color, finish)
+	if onLevel == nil or cellX == nil or cellZ == nil or brush == nil then
+		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	local state = request.state
+	local area = FloorAreas.find(state.areas, onLevel, cellX, cellZ)
+	if area == nil then
+		reply(player, request.id, false, Reasons.FloorNotLaid)
+		return
+	end
+	local paint = BuildPaint.apply({ color = area.color, finish = area.finish }, brush)
+	local areas, painted = FloorAreas.paint(state.areas, onLevel, cellX, cellZ, paint.color, paint.finish)
+	if not painted then
+		reply(player, request.id, true)
+		return
+	end
+	record(player, "floor", {}, {}, {}, 0, state.areas)
+	setAreas(player, state, request.profile, areas)
+	commit(player, request)
+end
+
+-- Undoes a floor action: the floor goes back to how it was, unless
+-- something now stands where it would come up.
+local function undoFloor(
+	player: Player,
+	request: Request,
+	journal: BuildJournal.Journal,
+	entry: BuildJournal.Entry,
+	now: number
+)
+	local before = (entry.floors or {}) :: { FloorAreas.Area }
+	local state = request.state
+	local context = contextFor(state, request.profile.layout, Land.ownedTiles(player))
+	for level = 1, settings.topLevel do
+		-- Cells laid now that were bare before come up.
+		local was: { [number]: boolean } = {}
+		for _, rect in FloorAreas.rectsOn(before, level) do
+			for z = rect.z0, rect.z1 - 1 do
+				for x = rect.x0, rect.x1 - 1 do
+					was[z * params.cols + x] = true
+				end
+			end
+		end
+		local up: { [number]: boolean } = {}
+		for _, rect in FloorAreas.rectsOn(state.areas, level) do
+			for z = rect.z0, rect.z1 - 1 do
+				for x = rect.x0, rect.x1 - 1 do
+					if not was[z * params.cols + x] then
+						up[z * params.cols + x] = true
+					end
+				end
+			end
+		end
+		if next(up) ~= nil then
+			local rects = FloorAreas.rectsOf(params.cols, params.rows, up)
+			if not BuildGrid.checkErase(params, context, level, rects) then
+				forgetUndo(player)
+				reply(player, request.id, false, Reasons.CantUndo)
+				return
+			end
+		end
+	end
+	BuildJournal.pop(journal, now)
+	setAreas(player, state, request.profile, before)
+	publishUndo(player)
+	commit(player, request, { kind = "floor", count = 1, cash = 0 })
+end
+
 local function restoreModel(state: PlotState, placement: Placement)
 	local model = state.models[placement.placedId]
 	local def = BuildCatalog.byId[placement.itemId]
@@ -1199,6 +1520,10 @@ local function onRequestUndo(player: Player, requestId: unknown)
 	if journal == nil or newest == nil then
 		publishUndo(player)
 		reply(player, request.id, false, Reasons.NothingToUndo)
+		return
+	end
+	if newest.kind == "floor" then
+		undoFloor(player, request, journal, newest, now)
 		return
 	end
 	local profile = request.profile
@@ -1307,7 +1632,8 @@ local function onAssigned(player: Player, plot: Model)
 		seatPlaces = {},
 		seatById = {},
 		screens = {},
-		upper = { land = {}, top = settings.topLevel, bottom = settings.bottomLevel },
+		upper = { land = {}, top = settings.topLevel, bottom = settings.bottomLevel, laid = {} },
+		areas = {},
 		floors = GuestPath.floorsOf({ [0] = ground }, {}),
 		stairs = {},
 		slabFolder = slabFolder,
@@ -1350,7 +1676,19 @@ function Build.refresh(player: Player)
 		return
 	end
 	local owned = Land.ownedTiles(player)
-	state.upper = upperFor(player) -- before the layout: items upstairs need their floor
+	-- The floor laid upstairs (D-044), kept to the tiles bought there. Before
+	-- the layout: items upstairs need their floor.
+	local tiles = Land.floorTiles(player)
+	local laid = FloorAreas.clean(
+		profile.floorAreas,
+		params,
+		settings.topLevel,
+		function(col: number, row: number, level: number): boolean
+			return tiles[LandGrid.floorKey(col, row, level)] == true
+		end,
+		cleanPaint
+	)
+	setAreas(player, state, profile, laid)
 	local stored: any = profile.layout
 	local layout, nextId = BuildGrid.sanitize(
 		params,
@@ -1534,7 +1872,7 @@ function Build.start()
 		local state = states[player]
 		local profile = PlayerData.get(player)
 		if state and profile then
-			state.upper = upperFor(player) -- land or a floor tile: both can change the rules
+			state.upper = upperFor(player, state.areas) -- land or a floor tile: both can change the rules
 			recompute(state, profile.layout)
 			checkReach(state)
 			changed(player)
@@ -1547,6 +1885,9 @@ function Build.start()
 	Remotes.get("RequestPlaceMany").OnServerEvent:Connect(onRequestPlaceMany)
 	Remotes.get("RequestSwap").OnServerEvent:Connect(onRequestSwap)
 	Remotes.get("RequestUndo").OnServerEvent:Connect(onRequestUndo)
+	Remotes.get("RequestFloor").OnServerEvent:Connect(onRequestFloor)
+	Remotes.get("RequestFloorRoom").OnServerEvent:Connect(onRequestFloorRoom)
+	Remotes.get("RequestFloorPaint").OnServerEvent:Connect(onRequestFloorPaint)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)
 		journals[player] = nil

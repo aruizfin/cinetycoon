@@ -93,9 +93,9 @@ export type Upper = {
 	laid: { [number]: boolean }?,
 }
 
--- The areas of floor laid upstairs as BuildGrid reads them (FloorAreas.Area
--- has these fields).
-export type LaidArea = { level: number, rects: { Rect } }
+-- An area of floor laid upstairs (the same shape as FloorAreas.Area; only
+-- its level and rectangles matter here).
+export type LaidArea = { level: number, rects: { Rect }, color: string?, finish: string? }
 
 export type Context = {
 	owned: { [string]: boolean }, -- land tile keys "col,row" (LandGrid.Owned)

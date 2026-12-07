@@ -308,6 +308,24 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("floors as text, for clients", function()
+		it("round-trips areas, rectangles and paint", function()
+			local areas = FloorAreas.lay({}, 1, { rect(0, 0, 16, 8), rect(20, 0, 22, 4) }, "blue", "wood")
+			areas = FloorAreas.lay(areas, 3, { rect(20, 20, 24, 30) })
+			local text = FloorAreas.toText(areas)
+			expect(text).toBe("1:blue:wood:0,0,16,8;20,0,22,4|3:::20,20,24,30")
+			expect(FloorAreas.fromText(text)).toEqual(areas)
+		end)
+
+		it("reads nothing from nothing, and skips what does not read", function()
+			expect(FloorAreas.fromText(nil)).toEqual({})
+			expect(FloorAreas.fromText("")).toEqual({})
+			expect(FloorAreas.fromText("x:::1,2,3,4|2:::|1:red::0,0,2,2")).toEqual({
+				{ level = 1, rects = { rect(0, 0, 2, 2) }, color = "red" },
+			})
+		end)
+	end)
+
 	describe("a long build session (random)", function()
 		it("never lays a cell twice and holds exactly the cells laid minus the ones erased", function()
 			local seed = 777

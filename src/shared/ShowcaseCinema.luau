@@ -15,10 +15,11 @@
 --   Love Room (front right, turned): 12 love seats
 --   Blue Room (front left, turned): 4 rows of 6
 -- The Red Room's balcony is Floor 2 over the back half of the room (two
--- land tiles, D-037): stairs inside the room's door climb to it, its two
--- rows look over the edge at the screen, and the walls under it reach its
--- floor (docs/16-FLOORS.md, slice F3).
--- 162 things out of the 200 a cinema can hold, so there is room left to try
+-- land tiles bought, D-037, and its floor laid there, D-044): stairs inside
+-- the room's door climb to it, its two rows look over the edge at the
+-- screen, five pillars hold up what its walls and the stairs can't reach,
+-- and the walls under it reach its floor (docs/16-FLOORS.md, slice F3).
+-- 167 things out of the 200 a cinema can hold, so there is room left to try
 -- building on it.
 --
 -- Pure data: cells on the 64 x 64 cell plot (2 studs a cell; x across the
@@ -68,8 +69,9 @@ local function add(
 	})
 end
 
--- The balcony's floor: Floor 2 over land tiles 1,3 and 2,3 (cells x 0 to
--- 31, z 32 to 47), the back half of the Red Room.
+-- The balcony's floor: Floor 2, unlocked over land tiles 1,3 and 2,3
+-- (cells x 0 to 31, z 32 to 47), laid over x 9 to 31, z 32 to 46: the back
+-- half of the Red Room, from the room's front wall to over its second row.
 local BALCONY = 1
 
 -- COUNTERS: where the starter cinema has them, lines toward the back.
@@ -110,6 +112,11 @@ end
 -- street, from z 41 up to Floor 2 at z 34, where guests step off by the
 -- room's front wall.
 add("stairs", 26, 34, 0)
+-- The balcony's pillars (D-044): a floor holds 3 cells round a wall, pillar
+-- or stair, so these hold the middle of the balcony and its front edge.
+for _, spot in { { 12, 39 }, { 19, 39 }, { 12, 44 }, { 19, 44 }, { 25, 44 } } do
+	add("pillar", spot[1], spot[2], 0, TRIM, TRIM_FINISH)
+end
 
 -- PROJECTORS: one per room, looks only (D-033).
 add("projector", 14, 34, 2) -- in line with the Red Room screen
@@ -207,15 +214,19 @@ for _, x in { 1, 61 } do
 	add("plant", x, 60, 0)
 end
 -- Lamps at the back of the balcony.
-add("lamp", 1, 33, 0, nil, nil, BALCONY)
+add("lamp", 10, 33, 0, nil, nil, BALCONY)
 add("lamp", 24, 33, 0, nil, nil, BALCONY)
 
 table.freeze(layout)
 
 return {
 	layout = layout,
-	-- Floor tiles ("col,row,level", LandGrid.floorKey): the balcony.
+	-- Floor tiles bought ("col,row,level", LandGrid.floorKey): the balcony's.
 	floors = table.freeze({ `1,3,{BALCONY}`, `2,3,{BALCONY}` }),
+	-- The floor laid on them (D-044), as a save keeps it (FloorAreas.Saved).
+	floorAreas = table.freeze({
+		table.freeze({ level = BALCONY, cells = table.freeze({ 9, 32, 32, 47 }) }),
+	}),
 	-- Every land tile ("col,row", 1-based, row 1 on the street side).
 	land = (function(): { string }
 		local keys: { string } = {}

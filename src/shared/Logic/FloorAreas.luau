@@ -309,6 +309,55 @@ function FloorAreas.rectsOf(cols: number, rows: number, cells: { [number]: boole
 	return rects
 end
 
+-- TEXT, for clients ----------------------------------------------------------
+
+-- The areas as one line of text, for an attribute every client reads
+-- (Build sets it on the plot's "Floors" folder): areas apart by "|", each
+-- "level:color:finish:" then its rectangles "x0,z0,x1,z1" apart by ";".
+function FloorAreas.toText(areas: { Area }): string
+	local parts: { string } = {}
+	for _, area in areas do
+		local rects: { string } = {}
+		for _, r in area.rects do
+			table.insert(rects, `{r.x0},{r.z0},{r.x1},{r.z1}`)
+		end
+		table.insert(parts, `{area.level}:{area.color or ""}:{area.finish or ""}:{table.concat(rects, ";")}`)
+	end
+	return table.concat(parts, "|")
+end
+
+-- The areas FloorAreas.toText wrote (anything that does not read is left out).
+function FloorAreas.fromText(text: unknown): { Area }
+	local areas: { Area } = {}
+	if type(text) ~= "string" then
+		return areas
+	end
+	for chunk in string.gmatch(text, "[^|]+") do
+		local level, color, finish, list = string.match(chunk, "^(%-?%d+):([%w_]*):([%w_]*):(.*)$")
+		local onLevel = tonumber(level)
+		if onLevel and list then
+			local rects: { Rect } = {}
+			for x0, z0, x1, z1 in string.gmatch(list, "(%d+),(%d+),(%d+),(%d+)") do
+				table.insert(rects, {
+					x0 = tonumber(x0) :: number,
+					z0 = tonumber(z0) :: number,
+					x1 = tonumber(x1) :: number,
+					z1 = tonumber(z1) :: number,
+				})
+			end
+			if #rects > 0 then
+				table.insert(areas, {
+					level = onLevel,
+					rects = rects,
+					color = if color ~= "" then color else nil,
+					finish = if finish ~= "" then finish else nil,
+				})
+			end
+		end
+	end
+	return areas
+end
+
 -- SAVES --------------------------------------------------------------------------
 
 -- The areas as the save keeps them (Saved).
