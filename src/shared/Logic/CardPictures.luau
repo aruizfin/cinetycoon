@@ -26,8 +26,8 @@ CardPictures.PAGES = table.freeze({
 	"rbxassetid://79247574074359",
 	"rbxassetid://76875575117598",
 	"rbxassetid://71943700636817",
-	"", -- drawn again for wave 2 (its cells 1 to 15): upload it again
-	"", -- wave 2 (D-043)
+	"rbxassetid://139016569939603", -- drawn again for wave 2 (its cells 1 to 15), uploaded again
+	"rbxassetid://107319373171044", -- wave 2 (D-043)
 } :: { string })
 
 export type Cell = {

@@ -352,8 +352,8 @@ problem players only meet after 2 hours or more.
   cards show the item's icon. Wave 1's 65 pictures are drawn on 5 pages
   ([art/cards](../art/cards/README.md), `Logic/CardPictures`), uploaded
   on 2026-12-07. Wave 2's 30 fill page 5's free cells and a 6th page, so page
-  5 is uploaded again with it (a unit test keeps a redrawn page from
-  keeping its old id). A card shows only the picture's own box, so a wide
+  5 was uploaded again with page 6, the same day (a unit test keeps a
+  redrawn page from keeping its old id). A card shows only the picture's own box, so a wide
   item (a row of seats, a floor) fills the card's width; a badge with no
   price (1/1, FULL) sits where the price goes, so it never shrinks the
   picture (wave 2, from note 3 of the wave 1 test).
