@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.26 DRAFT, 2026-12-07.** This file is the design source of truth.
+**Version 0.27 DRAFT, 2026-12-07.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -64,6 +64,7 @@ job, not clicking a menu (pillar "Busy hands").
 | Sell a ticket (tap E) | Your character hands it over, a ticket flies to the guest, "+$5" floats up, cash sound | [MVP] |
 | Serve an order (hold E, about half a second) | Bits of the food pop out of the counter (kernels for popcorn), each item slides to the guest, who carries it to their seat and holds it during the film (two items: one in each hand); "+$3", pop sound. The prompt names the order ("Serve hot dog + soda") and the guests in the snack line show theirs over their heads (D-032) | [MVP] |
 | Legendary payout | Gold coin burst, "x15" over the counter, fanfare | [MVP] |
+| Mythic payout (D-045) | A bigger gold coin burst, "x50" over the counter, fanfare | [MVP] |
 | A guest gives up on their snack | Grumpy icon over their head on the way to their seat | [MVP] |
 | Our own animations | Made in Studio's Animation Editor: scoop, hand over, eat in the seat, angry stomp. The MVP uses Roblox's built-in emotes | [Release] |
 | Carry the popcorn yourself | Walk it from the machine to the counter, Restaurant Tycoon style | [Release], only if playtests say serving feels too simple |
@@ -82,8 +83,8 @@ effect, so nobody sees a sale that did not happen.
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes, and sounds from the Creator Store's partner libraries: a cash register, a cork pop and a Legendary fanfare; the Pellicano honks when it arrives and claps "CIAK!" |
 | Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices, up to 4 screens) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md). Seats bringing guests and screens 2 to 4 are in code with build mode; the Bigger Lobby upgrade is gone, you build a bigger lobby instead (D-027). Staff built on branch `feature/staff` |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code |
-| Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species | [MVP] | In code: avatar guests come from the street (D-042), then walk line, snack line, seat, exit, and away down the street. Every Legendary guest is Ciak Ciak Pellicano (blocky, animated in code, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md)): it queues, snaps "CIAK!" when served, sits and leaves like everyone else. Outfit IDs not picked yet |
-| Rarity roll on the server (Common, Legendary) with payout multiplier | [MVP] | In code (x15 Legendary, server-wide announcement) |
+| Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species and its gold Mythic version | [MVP] | In code: avatar guests come from the street (D-042), then walk line, snack line, seat, exit, and away down the street. Every Legendary guest is Ciak Ciak Pellicano (blocky, animated in code, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md)): it queues, snaps "CIAK!" when served, sits and leaves like everyone else. Every Mythic is the Golden Pellicano: the same rig in gold foil, glittering the whole visit (D-045). Outfit IDs not picked yet |
+| Rarity roll on the server (Common, Legendary, Mythic) with payout multiplier | [MVP] | In code: x15 Legendary at 1 in 400 guests, x50 Mythic at 1 in 4,000 (D-045), server-wide announcement, and a red carpet with camera flashes and searchlights at the door while a star walks in ([docs/creatures/STAR-GUESTS.md](docs/creatures/STAR-GUESTS.md)) |
 | Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Screens are items you place, and the 2nd to 4th need more land (in code, D-022, D-027). Show timers DECIDED (D-028, option A): 75 s shows (35 s doors open, 40 s film) spread over the cycle; a ticket is a seat at the next show. Plan: [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md). Built on branch `feature/showtimes` (option A), PR after the team's yes |
 | Films on the screens and a projector item | [MVP] | DECIDED (D-033, [docs/12-PROJECTOR-AND-FILMS.md](docs/12-PROJECTOR-AND-FILMS.md)) and in code (PR #28): during each film a short original cartoon drawn in code plays on the picture (7 films, one per title), with the sign's facts in a strip under it; a Projector item ($150, looks only, one in the starter cinema) throws a beam onto the screen it faces. Films move on the 2 nearest screens in view, 15 frames a second. Real video films (VideoFrame) are a [Release] candidate |
 | Cleaning trash between showings | [MVP] | DECIDED (D-028): the audience leaves together and leaves trash on its seats; nobody sits on trash; hold E to clean a seat, the cleaner cleans seats with a waiting guest first. Hold-E cleaning built on branch `feature/showtimes`; the cleaner comes with staff |
@@ -184,11 +185,15 @@ bigger moment, and they stand out against a normal crowd.
 | Common | about 85% | x1 | A normal Roblox-avatar moviegoer | [MVP] |
 | Rare | about 11% | x2 | Coloured nametag | [Release] |
 | Epic | about 3.5% | x5 | Nametag + sparkle | [Release] |
-| Legendary | about 0.5% (roughly 1 per 10 minutes of play) | x15 | Spotlight, fanfare, server-wide chat message | [MVP] (1 species) |
+| Legendary | 1 in 400 (0.25%): about every 38 minutes with the starter 12 seats, every 10 with 48 | x15 | Red carpet out of your door, camera flashes, searchlights in the sky, banner, fanfare, server-wide chat message | [MVP] (1 species) |
+| Mythic (D-045) | 1 in 4,000: about every 7 hours with 12 seats, every 1 h 45 with 48, every 52 minutes with 96 | x50 | All of the Legendary's, in gold, plus confetti and its banner on every player's screen | [MVP] (the Golden Pellicano) |
 
-MVP ships two tiers: Common and one Legendary, which proves the system works
-and gives the first shareable moment. Rare and Epic come at [Release] as new
-species. Numbers live in `Config.luau` and will be tuned in playtests.
+MVP ships three tiers: Common, one Legendary and one Mythic, which prove the
+system works and give the first shareable moments. The Mythic is the
+Legendary in gold (same rig and gags, no new model), so it costs no art.
+Rare and Epic come at [Release] as new species (weights per 4,000 guests:
+Common 3,409, Rare 440, Epic 140, Legendary 10, Mythic 1). Numbers live in
+`Config.luau` and will be tuned in playtests.
 
 Rules that keep it healthy:
 
@@ -200,13 +205,26 @@ Rules that keep it healthy:
   starter cinema), and nobody sees more than 400 guests in a row without one
   (the average gap is 200). Without it, 62% of new players would see no
   Legendary in their first 10 minutes. A server rule per session
-  (`Config.LegendaryLuck`), so the save format does not change.
+  (`Config.LegendaryLuck`), so the save format does not change. D-045 keeps
+  the first one and moves the cap to 1,000 guests without a star (a Mythic
+  counts as one); the average gap is now about 340.
+- **Star arrivals [MVP] (DECIDED, D-045):** when a Legendary or Mythic is
+  rolled, every player sees a red carpet roll out of that cinema's door
+  toward the street, camera flashes pop beside it and searchlights sweep the
+  sky above it (tall enough to see from the other lots) while the star walks
+  in. A Mythic gets a gold carpet, four gold searchlights, confetti and its
+  "MYTHIC GUEST!" banner on everyone's screen. It is the show-off moment and
+  the warning that a star is coming. Flashes stay under three a second and
+  are off with Reduced Motion.
 - Rare guests are more demanding (shorter patience, want a better seat or
   snack), so serving them well is a skill, not just luck.
 - [Release] (PROPOSED, D-013): a "Creature Guestbook" collection of every
   species you have served, with a reward per tier. It gives rare guests a goal
   beyond cash; completing a collection is the reward loop that keeps creature
   games sticky, and it involves no gambling.
+- More star ideas, tagged and costed (a Star Wall and stars on the sidewalk,
+  films and decor that attract stars, Premiere Nights, a Star Buzz bar, a
+  Secret tier): [docs/creatures/STAR-GUESTS.md](docs/creatures/STAR-GUESTS.md).
 
 ### Common guests: Roblox-avatar people (D-012)
 

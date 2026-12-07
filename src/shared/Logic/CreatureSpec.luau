@@ -60,7 +60,7 @@ export type Sounds = {
 export type Species = {
 	id: string, -- also the Model's name, e.g. "CiakCiakPellicano"
 	displayName: string,
-	rarity: string, -- "Rare", "Epic" or "Legendary"
+	rarity: string, -- "Rare", "Epic", "Legendary" or "Mythic"
 	rootSize: Vec3,
 	hipHeight: number, -- floor to the bottom of HumanoidRootPart
 	seatHeight: number, -- seat cushion to the root's centre when seated (GuestNpcs SIT_HEIGHT)
@@ -344,6 +344,48 @@ function CreatureSpec.validate(species: Species): { string }
 		end
 	end
 	return problems
+end
+
+-- A recoloured copy of a species (D-045: the Mythic Golden Pellicano is the
+-- Pellicano in gold). `recolor` maps a colour of the base sheet (hex) to its
+-- new colour, and optionally a new material; parts and labels in any other
+-- colour keep theirs. Same parts, joints, points, sizes and sounds, so every
+-- rule the base passes still holds. Nothing in `base` changes.
+export type Recolor = { color: string, material: string? }
+export type Variant = {
+	id: string,
+	displayName: string,
+	rarity: string,
+	recolor: { [string]: Recolor }, -- base colour, upper case, e.g. "F5F3EC"
+}
+
+function CreatureSpec.variant(base: Species, variant: Variant): Species
+	local parts: { PartSpec } = {}
+	for _, part in base.parts do
+		local copy = table.clone(part)
+		local swap = variant.recolor[string.upper(part.color)]
+		if swap then
+			copy.color = swap.color
+			copy.material = swap.material or part.material
+		end
+		table.insert(parts, copy)
+	end
+	local labels: { LabelSpec } = {}
+	for _, label in base.labels do
+		local copy = table.clone(label)
+		local swap = variant.recolor[string.upper(label.color)]
+		if swap then
+			copy.color = swap.color
+		end
+		table.insert(labels, copy)
+	end
+	local species = table.clone(base)
+	species.id = variant.id
+	species.displayName = variant.displayName
+	species.rarity = variant.rarity
+	species.parts = parts
+	species.labels = labels
+	return species
 end
 
 return CreatureSpec
