@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 6
+ProfileSchema.CURRENT_VERSION = 7
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -120,6 +120,13 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- (no `level`).
 	[5] = function(data)
 		data.floors = {}
+		return data
+	end,
+	-- v6 -> v7 (D-043, docs/21-CATALOG-EXPANSION.md): the catalog's first
+	-- wave, 30 new items (counter styles among them). Nothing to change:
+	-- like v5, the bump makes an older server refuse the save instead of
+	-- dropping items it does not know.
+	[6] = function(data)
 		return data
 	end,
 }

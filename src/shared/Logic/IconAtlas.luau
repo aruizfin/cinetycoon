@@ -113,11 +113,44 @@ IconAtlas.CELLS = table.freeze({
 } :: { [string]: Cell })
 
 -- What shows on a catalog card, by BuildCatalog item id. Most items have an
--- icon of the same name; these share one or have another name.
+-- icon of the same name; these share one or have another name. The
+-- catalog's waves (D-043) borrow the nearest icon until their card
+-- pictures are up (Logic/CardPictures).
 local ITEM_ALIASES: { [string]: string } = {
 	wall = "bricks",
 	curtain_doorway = "curtain",
 	rope_barrier = "rope",
+	-- Wave 1 (D-043)
+	ticket_retro = "ticket_booth",
+	ticket_glass = "ticket_booth",
+	snack_candy = "snack_bar",
+	snack_diner = "snack_bar",
+	seat_row_8 = "seat_row_6",
+	seat_classic = "seat",
+	seat_classic_row = "seat_row",
+	seat_stadium = "seat",
+	seat_stadium_row = "seat_row",
+	love_pod = "loveseat",
+	speaker = "screen",
+	wall_panel = "bricks",
+	door_exit = "doorway",
+	door_sliding = "doorway_wide",
+	railing_glass = "rope",
+	railing_brass = "rope",
+	column_round = "pillar",
+	runner_red = "carpet",
+	floor_marble = "floor_tiles",
+	floor_marble_big = "floor_tiles_big",
+	marquee_post = "lamp",
+	spotlight = "lamp",
+	string_lights = "lamp",
+	wall_sconce = "lamp",
+	palm = "plant",
+	cafe_table = "cutlery",
+	coffee_table = "cutlery",
+	side_table = "cutlery",
+	film_reel = "projector",
+	wet_floor = "broom",
 }
 
 -- Build mode's tabs, by BuildCatalog category (and the Paint tab).
@@ -127,6 +160,7 @@ IconAtlas.TABS = table.freeze({
 	Screens = "screen",
 	Walls = "bricks",
 	Floors = "tiles",
+	Lights = "lamp", -- D-043
 	Decor = "plant",
 	Paint = "palette",
 } :: { [string]: string })

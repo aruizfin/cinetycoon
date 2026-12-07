@@ -323,10 +323,18 @@ local Drags = {} :: { -- a line, a floor area or a room, dragged from the ghost
 	send: () -> (),
 	pop: (batch: { Placement }?) -> (),
 }
-local Swaps = {} :: { -- a wall piece swapped in for the one it aims at
+local Swaps = {} :: { -- a wall piece, or a style (D-043), swapped in for the one it aims at
 	target: (current: View) -> Placement?,
 	evaluate: (current: View, target: Placement, itemId: string) -> (boolean, string?, number?),
+	kindName: (def: ItemDef) -> string,
+	styleCost: (layout: { Placement }, def: ItemDef) -> number?,
 }
+local Chips = {} :: { -- the chips under the tabs (D-043, docs/21 section 6)
+	byTab: { [string]: string? }, -- the picked chip of each tab: a group, or none for ALL
+	of: (category: string) -> { string }?,
+	pick: (group: string?) -> (),
+}
+Chips.byTab = {}
 local Undo = {} :: { -- UNDO and Ctrl+Z
 	can: () -> boolean,
 	refresh: () -> (),
@@ -572,7 +580,7 @@ local function evaluate(current: View, placement: Placement, movingId: number?):
 		return false, reason
 	end
 	if movingId == nil then
-		local price = BuildGrid.priceFor(def, BuildGrid.count(current.layout, def.id))
+		local price = BuildGrid.priceFor(def, BuildGrid.countKind(catalog, current.layout, def.id))
 		if price == nil or price > cash() then
 			return false, "TooExpensive"
 		end
@@ -580,16 +588,29 @@ local function evaluate(current: View, placement: Placement, movingId: number?):
 	return true, nil
 end
 
+-- What a style's kind is called (D-043): "ticket booth" for every style
+-- of the Ticket Booth.
+function Swaps.kindName(def: ItemDef): string
+	local plain = if def.styleOf then BuildCatalog.byId[def.styleOf] else nil
+	return string.lower(if plain then plain.name else def.name)
+end
+
 local function explain(reason: string?, itemId: string?): string
 	local def = if itemId then BuildCatalog.byId[itemId] else nil
 	local current = getView()
 	if reason == "LimitReached" and current and #current.layout >= settings.maxItems then
 		local full = `Your cinema holds at most {settings.maxItems} things.`
-		-- A wall piece can still take a wall's place (D-031): say how.
+		-- A wall piece or a style can still take another's place (D-031, D-043): say how.
+		if def and def.styleOf then
+			return `{full} Aim at your {Swaps.kindName(def)} to swap this in.`
+		end
 		return if itemId and tools.swap[itemId] then `{full} Aim at a wall to swap this in.` else full
 	end
+	if reason == "LimitReached" and def and def.styleOf then
+		return `Aim at your {Swaps.kindName(def)} to swap in the {def.name}.`
+	end
 	if def and current then
-		local count = BuildGrid.count(current.layout, def.id)
+		local count = BuildGrid.countKind(catalog, current.layout, def.id)
 		local landNeeded = def.landNeeded
 		local needed = if landNeeded then landNeeded[count + 1] else nil
 		if reason == "NeedsMoreLand" and needed then
@@ -907,7 +928,7 @@ local function drawGhost()
 			then `Swap in {def.name}: {money(swapPrice)}`
 			else `Swap in {def.name}: +{money(-swapPrice)} back`
 	else
-		local price = BuildGrid.priceFor(def, BuildGrid.count(current.layout, def.id)) or 0
+		local price = BuildGrid.priceFor(def, BuildGrid.countKind(catalog, current.layout, def.id)) or 0
 		g.label.Text = if price > 0 then `{def.name}: {money(price)}` else def.name
 	end
 	g.label.TextColor3 = if waiting
@@ -2156,7 +2177,7 @@ end
 
 -- Half back, as the server works it out (Build.luau).
 local function refundFor(current: View, def: ItemDef): number
-	local count = BuildGrid.count(current.layout, def.id)
+	local count = BuildGrid.countKind(catalog, current.layout, def.id)
 	local paid = BuildGrid.priceFor(def, math.max(count - 1, 0)) or def.price
 	return math.floor(paid * settings.sellRefund)
 end
@@ -2503,15 +2524,33 @@ end
 
 -- CATALOG (docs/05-UI.md 5.3, 5.4) ------------------------------------------------
 
+-- A style (D-043) with no room for one more of its kind swaps in for one
+-- instead: what that costs now (below 0: money back), against the first
+-- one of its kind in another style. nil when there is none (they are all
+-- this style) or `def` has no styles.
+function Swaps.styleCost(layout: { Placement }, def: ItemDef): number?
+	local kind = def.styleOf
+	if kind == nil then
+		return nil
+	end
+	for _, placement in layout do
+		if placement.itemId ~= def.id and BuildGrid.kindOf(catalog, placement.itemId) == kind then
+			return BuildGrid.swapPrice(catalog, layout, placement, def.id)
+		end
+	end
+	return nil
+end
+
 -- What the card for `def` says now (Logic/CatalogCards), from the same rules
 -- the server checks. At the cinema's cap a wall piece can still be swapped
 -- into a wall (the server allows it: a swap keeps the count), unless the
--- card is the Room card's (`noSwap`), which only builds new walls.
+-- card is the Room card's (`noSwap`), which only builds new walls. A style
+-- of a counter always swaps in for the counter (D-043).
 local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 	local current = getView()
 	local layout: { Placement } = if current then current.layout else {}
 	local ownedTiles = if current then current.ownedTiles else 0
-	local count = BuildGrid.count(layout, def.id)
+	local count = BuildGrid.countKind(catalog, layout, def.id)
 	local _, reason = BuildGrid.canAdd(catalog, layout, def.id, ownedTiles, settings.maxItems)
 	local landNeeded = def.landNeeded
 	local price = BuildGrid.priceFor(def, count)
@@ -2528,15 +2567,19 @@ local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 			and tools.swap[def.id] == true
 			and (max == nil or count < max)
 			and price ~= nil,
+		styleSwap = if reason == "LimitReached" then Swaps.styleCost(layout, def) else nil,
 	})
 end
 
 -- Why a card at its limit can't be added ("1/1", "4/4", "FULL").
 local function limitText(def: ItemDef): string
 	local current = getView()
-	local count = if current then BuildGrid.count(current.layout, def.id) else 0
+	local count = if current then BuildGrid.countKind(catalog, current.layout, def.id) else 0
 	local max = def.maxCount
 	if max and count >= max then
+		if max == 1 and def.styleOf then
+			return `You have the {def.name}. Tap another style to swap it in, or tap yours to move it.`
+		end
 		if max == 1 then
 			return `Your cinema has its {string.lower(def.name)}. Tap it to move it.`
 		end
@@ -2578,21 +2621,52 @@ refreshCatalog = function()
 	end
 end
 
--- The cards of the open tab, in catalog order. The Walls tab starts with
--- the Room card (slice 2).
+-- The chips of a tab (D-043, docs/21 section 6): its groups, when it has
+-- at least 8 cards in two groups or more; else none (all its cards show).
+function Chips.of(category: string): { string }?
+	local groups = BuildCatalog.groups[category]
+	if groups == nil or #groups < 2 then
+		return nil
+	end
+	local count = 0
+	for _, def in BuildCatalog.items do
+		if def.category == category then
+			count += 1
+		end
+	end
+	return if count >= 8 then groups else nil
+end
+
+-- The cards of the open tab, in catalog order: those of its picked chip
+-- (all of them on ALL). The Walls tab starts with the Room card (slice 2).
 buildItemButtons = function()
 	local items: { CatalogDrawer.Item } = {}
+	local groups = Chips.of(currentTab)
+	local chip = if groups then Chips.byTab[currentTab] else nil
+	local function shown(def: ItemDef): boolean
+		return def.category == currentTab and (chip == nil or def.group == chip)
+	end
 	local roomWall = BuildCatalog.byId[tools.room]
-	if roomWall and roomWall.category == currentTab then
+	if roomWall and shown(roomWall) then
 		table.insert(items, { id = ROOM_CARD, name = "Room", icon = "" }) -- its picture: IconAtlas "room"
 	end
 	for _, def in BuildCatalog.items do
-		if def.category == currentTab then
+		if shown(def) then
 			table.insert(items, { id = def.id, name = def.name, icon = def.icon })
 		end
 	end
+	drawer.setChips(groups, chip)
 	drawer.setItems(items)
 	refreshCatalog()
+end
+
+-- A chip (D-043): show that group's cards (nil: ALL). The tab remembers it.
+function Chips.pick(group: string?)
+	if currentTab == PAINT_TAB or Chips.of(currentTab) == nil then
+		return
+	end
+	Chips.byTab[currentTab] = group
+	buildItemButtons()
 end
 
 -- A tap on a card (5.4): start placing it, or say why not. The Room card
@@ -3386,6 +3460,7 @@ local function buildGui()
 		categories = tabs,
 		onTab = onTab,
 		onCard = onCard,
+		onChip = Chips.pick,
 	})
 	paintPalette = PaintPalette.mount(drawer.body, { onColor = pickColor, onFinish = pickFinish })
 

@@ -100,10 +100,11 @@ for _, def in BuildCatalog.items do
 	catalog[def.id] = def
 end
 
--- Items every cinema keeps (the counters and the first screen), in catalog order.
+-- Items every cinema keeps (the counters and the first screen), in catalog
+-- order: one of each kind, its plain style (D-043: any style counts).
 local REQUIRED_IDS: { string } = {}
 for _, def in BuildCatalog.items do
-	if def.required then
+	if def.required and (def.styleOf == nil or def.styleOf == def.id) then
 		table.insert(REQUIRED_IDS, def.id)
 	end
 end
@@ -848,7 +849,7 @@ local function onRequestPlace(
 		return
 	end
 	-- ...then the cash, at the price the SERVER works out.
-	local price = BuildGrid.priceFor(def, BuildGrid.count(profile.layout, def.id))
+	local price = BuildGrid.priceFor(def, BuildGrid.countKind(catalog, profile.layout, def.id))
 	if price == nil or not Cash.trySpend(player, price, `build:{def.id}`) then
 		reply(player, request.id, false, Reasons.TooExpensive)
 		return
@@ -982,7 +983,7 @@ local function onRequestSell(player: Player, requestId: unknown, placedId: unkno
 	end
 	table.remove(profile.layout, index)
 	-- Half of what the last one bought cost (the same price for most items).
-	local paid = BuildGrid.priceFor(def, BuildGrid.count(profile.layout, def.id)) or def.price
+	local paid = BuildGrid.priceFor(def, BuildGrid.countKind(catalog, profile.layout, def.id)) or def.price
 	local refund = math.floor(paid * settings.sellRefund)
 	if refund > 0 then
 		Cash.add(player, refund, `sell:{def.id}`)
@@ -1109,9 +1110,10 @@ local function onRequestPlaceMany(
 end
 
 -- A wall piece into another of the same size, in place (D-031): a Doorway,
--- Window Wall, Glass Wall or Half Wall into a Wall, or back. It keeps the
--- spot, the turn and the paint; the player pays the difference, or gets it
--- back, both pieces at full price (BuildGrid.swapPrice).
+-- Window Wall, Glass Wall or Half Wall into a Wall, or back. Or a style
+-- into another of its kind (D-043): a Glass Booth into the Ticket Booth.
+-- It keeps the spot, the turn and the paint; the player pays the
+-- difference, or gets it back, both pieces at full price (BuildGrid.swapPrice).
 local function onRequestSwap(player: Player, requestId: unknown, placedId: unknown, itemId: unknown)
 	local request = begin(player, requestId)
 	if request == nil then
@@ -1133,7 +1135,13 @@ local function onRequestSwap(player: Player, requestId: unknown, placedId: unkno
 		reply(player, request.id, false, Reasons.Invalid)
 		return
 	end
-	if def.maxCount ~= nil and BuildGrid.count(profile.layout, itemId) >= def.maxCount then
+	-- Another style of the same kind keeps the count (D-043); a new kind needs room for one more.
+	local sameKind = BuildGrid.kindOf(catalog, current.itemId) == BuildGrid.kindOf(catalog, itemId)
+	if
+		not sameKind
+		and def.maxCount ~= nil
+		and BuildGrid.countKind(catalog, profile.layout, itemId) >= def.maxCount
+	then
 		reply(player, request.id, false, Reasons.LimitReached)
 		return
 	end

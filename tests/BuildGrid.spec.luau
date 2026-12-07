@@ -612,18 +612,83 @@ return function(t: TestKit.Kit)
 			end
 		end)
 		it("makes counters required, unsellable, one each, with a line", function()
-			local counters = 0
+			local kinds: { [string]: boolean } = {}
 			for _, def in BuildCatalog.items do
 				-- Only an item a cinema keeps exactly one of can never be sold.
 				expect(def.sellable).toBe(not (def.required and def.maxCount == 1))
 				if def.counterTag then
-					counters += 1
 					expect(def.required).toBe(true)
 					expect(def.maxCount).toBe(1)
 					expect(def.lane ~= nil).toBe(true)
+					expect(def.styleOf ~= nil).toBe(true) -- every counter comes in styles (D-043)
+					kinds[def.styleOf :: string] = true
 				end
 			end
-			expect(counters).toBe(2)
+			expect(kinds).toEqual({ ticket_booth = true, snack_bar = true }) -- 2 counters (D-027)
+		end)
+		it("gives every style its base's size and rules, and a look of its own (D-043)", function()
+			local styles = 0
+			for _, def in BuildCatalog.items do
+				local baseId = def.styleOf
+				if baseId == nil then
+					continue
+				end
+				local base = BuildCatalog.byId[baseId]
+				expect(base ~= nil).toBe(true)
+				expect(base.styleOf).toBe(base.id) -- the plain one names itself
+				for _, field in
+					{
+						"category",
+						"group",
+						"width",
+						"depth",
+						"maxCount",
+						"required",
+						"sellable",
+						"floor",
+						"counterTag",
+						"walkway",
+						"audience",
+						"paintable",
+						"stairs",
+						"toCeiling",
+					}
+				do
+					expect((def :: any)[field]).toEqual((base :: any)[field])
+				end
+				expect(def.lane).toEqual(base.lane)
+				expect(def.seats).toEqual(base.seats)
+				expect(def.prices).toEqual(base.prices)
+				expect(def.landNeeded).toEqual(base.landNeeded)
+				if def.id ~= base.id then
+					styles += 1
+					expect(def.price > base.price).toBe(true) -- a style costs more than the plain one
+				end
+			end
+			expect(styles).toBe(4) -- wave 1: 2 ticket booths and 2 snack bars (docs/21)
+		end)
+		it("lists each tab's groups (its chips) in catalog order, every item in one", function()
+			for _, def in BuildCatalog.items do
+				expect(#def.group > 0 and #def.group <= 10).toBe(true) -- fits a chip
+				expect(table.find(BuildCatalog.groups[def.category], def.group) ~= nil).toBe(true)
+			end
+			for _, category in BuildCatalog.categories do
+				expect(#BuildCatalog.groups[category] >= 1).toBe(true)
+			end
+			expect(BuildCatalog.groups.Seating).toEqual({ "Rows", "Comfy", "Fun" })
+			-- A group's items sit together, so ALL shows them group by group.
+			local last: { [string]: string } = {}
+			local done: { [string]: boolean } = {}
+			for _, def in BuildCatalog.items do
+				local previous = last[def.category]
+				if previous ~= def.group then
+					expect(done[`{def.category}/{def.group}`]).toBeNil()
+					if previous then
+						done[`{def.category}/{previous}`] = true
+					end
+					last[def.category] = def.group
+				end
+			end
 		end)
 		it("sells screens on the economy plan's ladder (D-022)", function()
 			local screen = BuildCatalog.byId.screen
@@ -653,19 +718,29 @@ return function(t: TestKit.Kit)
 				end
 			end
 		end)
-		it("has the D-030 catalog plus the D-033 projector and the stairs: 35 items, 2 in Screens", function()
+		it("has the 35 items of D-030, D-033 and the stairs, plus wave 1's 30 (D-043): 65", function()
 			local perTab: { [string]: number } = {}
 			for _, def in BuildCatalog.items do
 				perTab[def.category] = (perTab[def.category] or 0) + 1
 			end
-			expect(#BuildCatalog.items).toBe(35)
+			expect(#BuildCatalog.items).toBe(65)
 			expect(perTab).toEqual({
-				Counters = 2,
-				Seating = 8,
-				Screens = 2,
-				Walls = 11,
-				Floors = 6,
-				Decor = 6,
+				Counters = 6,
+				Seating = 14,
+				Screens = 3,
+				Walls = 17,
+				Floors = 9,
+				Lights = 5,
+				Decor = 11,
+			})
+			expect(BuildCatalog.categories).toEqual({
+				"Counters",
+				"Seating",
+				"Screens",
+				"Walls",
+				"Floors",
+				"Lights",
+				"Decor",
 			})
 		end)
 		it("prices every seat at $50 a seat, whatever it looks like (D-022, D-030)", function()
@@ -695,11 +770,13 @@ return function(t: TestKit.Kit)
 				end
 			end
 		end)
-		it("prices big floor tiles the same per square as small ones, and they can floor the plot", function()
+		it("keeps floors cheap per square, and big tiles can floor the plot", function()
+			-- A big tile and its small one cost the same per square (BuildDrag.spec).
 			local biggest = 0
 			for _, def in BuildCatalog.items do
 				if def.floor then
-					expect(def.price / (def.width * def.depth)).toBe(5 / 4)
+					local perCell = def.price / (def.width * def.depth)
+					expect(perCell >= 1 and perCell <= 4).toBe(true)
 					biggest = math.max(biggest, def.width * def.depth)
 				end
 			end

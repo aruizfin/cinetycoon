@@ -11,6 +11,11 @@
 -- tabs it shows either the cards or other content (the Paint tab's palette,
 -- Ui/PaintPalette) in `body`; with content it is a little taller on a phone,
 -- so two rows of 44 px chips fit.
+--
+-- A tab with many cards gets a row of chips between the tabs and the
+-- cards (D-043, docs/21 section 6): ALL, then the tab's groups (ROWS,
+-- COMFY, FUN...). The picked chip is gold. The drawer grows by the row, so
+-- the cards keep their size.
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,6 +41,10 @@ local DOT = 0.17 -- the paint dot's size, per pixel of the card's height
 local DOT_TOP = 0.25 -- where it starts, per pixel of the card's height: under the badge's ribbon
 local COMPACT_TAB = 2.6 -- a tab narrower than this many times its height shows only its icon
 local BULBS = 0.045 -- the marquee bulbs on the drawer's top edge, per pixel of its height
+local CHIP_ROW = Theme.MIN_TAP + 2 * INSET -- px: the chip row, 44 px chips with a gap above and below
+local CHIP_LETTER = 0.34 -- a chip's width per letter of its name, per pixel of its height...
+local CHIP_ENDS = 0.8 -- ...plus this for its rounded ends
+local ALL_CHIP = "All"
 
 export type Item = {
 	id: string,
@@ -55,6 +64,7 @@ export type Options = {
 	categories: { string },
 	onTab: (category: string) -> (),
 	onCard: (id: string) -> (),
+	onChip: (group: string?) -> (), -- a chip: its group, or nil for ALL
 }
 
 export type Drawer = {
@@ -68,6 +78,9 @@ export type Drawer = {
 	setDot: (id: string, color: Color3?) -> (),
 	setState: (state: State) -> (),
 	setContent: (content: Content) -> (),
+	-- The open tab's chips (`groups`, after ALL) with `picked` gold (nil:
+	-- ALL), or none (nil groups): the row goes and the drawer shrinks back.
+	setChips: (groups: { string }?, picked: string?) -> (),
 }
 
 type CardView = {
@@ -277,6 +290,26 @@ function CatalogDrawer.mount(options: Options): Drawer
 	end
 	tabs:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitTabs)
 
+	-- The chip row (D-043): scrolls sideways when the chips don't fit.
+	local chipRow = Instance.new("ScrollingFrame")
+	chipRow.Name = "Chips"
+	chipRow.BackgroundTransparency = 1
+	chipRow.BorderSizePixel = 0
+	chipRow.ScrollingDirection = Enum.ScrollingDirection.X
+	chipRow.AutomaticCanvasSize = Enum.AutomaticSize.X
+	chipRow.CanvasSize = UDim2.new()
+	chipRow.ScrollBarThickness = 0
+	chipRow.Visible = false
+	chipRow.Parent = frame
+	local chipPadding = Kit.padding(chipRow, INSET)
+	chipPadding.PaddingTop = UDim.new(0, 0) -- the tab strip's own inset is above it
+	chipPadding.PaddingBottom = UDim.new(0, 2 * INSET)
+	local chipLayout = Instance.new("UIListLayout")
+	chipLayout.FillDirection = Enum.FillDirection.Horizontal
+	chipLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	chipLayout.Padding = UDim.new(0, INSET)
+	chipLayout.Parent = chipRow
+
 	local cards = Instance.new("ScrollingFrame")
 	cards.Name = "Cards"
 	cards.BackgroundTransparency = 1
@@ -303,6 +336,8 @@ function CatalogDrawer.mount(options: Options): Drawer
 	Kit.padding(body, INSET)
 
 	local views: { [string]: CardView } = {}
+	local chips: { [string]: TextButton } = {} -- by group ("All" for ALL)
+	local chipGroups: { string }? = nil -- the groups the chips show, nil: no chips
 	local state: State = "hidden"
 	local content: Content = "cards"
 	local sliding = false
@@ -310,6 +345,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 	-- The cards or the body, while the drawer is open (or sliding).
 	local function showContent(on: boolean)
 		cards.Visible = on and content == "cards"
+		chipRow.Visible = on and content == "cards" and chipGroups ~= nil
 		body.Visible = on and content == "body"
 	end
 
@@ -317,13 +353,18 @@ function CatalogDrawer.mount(options: Options): Drawer
 		return if content == "body" then CONTENT_MIN_HEIGHT else MIN_HEIGHT
 	end
 
+	-- The chip row's height while it shows (with the cards), else 0.
+	local function chipHeight(): number
+		return if chipGroups ~= nil and content == "cards" then CHIP_ROW else 0
+	end
+
 	-- The drawer's height and its tab strip's, in px, from the screen's
 	-- height (the size constraint's rule, worked out here so a slide's goal
-	-- never waits for a layout pass).
+	-- never waits for a layout pass). The chip row adds to it.
 	local function heights(): (number, number)
 		local height = math.clamp(gui.AbsoluteSize.Y * DRAWER_HEIGHT, minHeight(), MAX_HEIGHT)
 		local strip = math.floor(math.clamp(height * TABS_SHARE, Theme.MIN_TAP + 2 * INSET, TABS_MAX))
-		return height, strip
+		return height + chipHeight(), strip
 	end
 
 	-- Where the drawer's bottom edge goes for `wanted`: open, pushed down
@@ -338,11 +379,16 @@ function CatalogDrawer.mount(options: Options): Drawer
 	end
 
 	local function layout()
-		local _, strip = heights()
-		limits.MinSize = Vector2.new(0, minHeight())
+		local height, strip = heights()
+		local chipsTall = chipHeight()
+		limits.MinSize = Vector2.new(0, minHeight() + chipsTall)
+		limits.MaxSize = Vector2.new(math.huge, MAX_HEIGHT + chipsTall)
+		frame.Size = UDim2.new(1, -2 * Theme.PADDING, 0, height)
 		tabs.Size = UDim2.new(1, 0, 0, strip)
-		cards.Position = UDim2.fromOffset(0, strip)
-		cards.Size = UDim2.new(1, 0, 1, -strip)
+		chipRow.Position = UDim2.fromOffset(0, strip)
+		chipRow.Size = UDim2.new(1, 0, 0, chipsTall)
+		cards.Position = UDim2.fromOffset(0, strip + chipsTall)
+		cards.Size = UDim2.new(1, 0, 1, -(strip + chipsTall))
 		body.Position = UDim2.fromOffset(0, strip)
 		body.Size = UDim2.new(1, 0, 1, -strip)
 		if not sliding then
@@ -416,6 +462,50 @@ function CatalogDrawer.mount(options: Options): Drawer
 		view.dot.Visible = color ~= nil
 		if color then
 			view.dot.BackgroundColor3 = color
+		end
+	end
+
+	function drawer.setChips(groups: { string }?, picked: string?)
+		local same = groups ~= nil and chipGroups ~= nil and #groups == #chipGroups
+		if same and groups and chipGroups then
+			for index, group in groups do
+				if chipGroups[index] ~= group then
+					same = false
+					break
+				end
+			end
+		end
+		if not same then
+			for _, chip in chips do
+				chip:Destroy()
+			end
+			table.clear(chips)
+			chipGroups = if groups then table.clone(groups) else nil
+			if groups then
+				local all = { ALL_CHIP }
+				table.move(groups, 1, #groups, 2, all)
+				for index, group in all do
+					local chip = Kit.button(chipRow, {
+						name = group,
+						text = group,
+						order = index,
+						size = UDim2.fromScale(CHIP_ENDS + CHIP_LETTER * #group, 1),
+						maxText = 18,
+					})
+					chip.SizeConstraint = Enum.SizeConstraint.RelativeYY
+					chip.Activated:Connect(function()
+						options.onChip(if index == 1 then nil else group)
+					end)
+					chips[group] = chip
+				end
+				chipRow.CanvasPosition = Vector2.zero
+			end
+			layout()
+			showContent(state == "open")
+		end
+		for group, chip in chips do
+			local on = if picked == nil then group == ALL_CHIP else group == picked
+			Kit.styleButton(chip, if on then "gold" else "plain")
 		end
 	end
 
