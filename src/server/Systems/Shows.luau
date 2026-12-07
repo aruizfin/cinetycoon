@@ -121,7 +121,7 @@ local function relayout(owner: Player)
 	for _, spot in seatSpots do
 		local screen = assigned[spot.id]
 		if screen then
-			table.insert(seats, { id = spot.id, screen = screen })
+			table.insert(seats, { id = spot.id, screen = screen, level = spot.level })
 		end
 	end
 	-- Guests whose seat went with nothing left to give them lose their
@@ -243,8 +243,8 @@ function Shows.clean(owner: Player, seatId: string): boolean
 end
 
 -- The seat to clean first (the cleaner, with staff): one a guest stands by,
--- else one a guest holds, else any; among those, the smallest `distance`
--- (Showtimes.nextToClean). Nil when every seat is clean.
+-- else one a guest holds, else any; among those, the oldest trash, then the
+-- smallest `distance` (Showtimes.nextToClean). Nil when every seat is clean.
 function Shows.nextToClean(
 	owner: Player,
 	distance: ((seatId: string) -> number)?,

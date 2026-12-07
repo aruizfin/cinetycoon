@@ -79,8 +79,13 @@ build stand out on the island.
   (`Build.levelAt`). Reachability (the walled-in warning) and "is the rest
   of this walk still clear?" (`stillClearOver`: a stair that was sold or
   moved is not) run over the levels. A guest on a ramp finishes the climb
-  before planning a new walk. The cleaner finishes the seats on its own
-  floor first.
+  before planning a new walk. The cleaner cleans up after the films in
+  the order they ended, and of one film's seats it finishes those on its
+  own floor first, then climbs (Showtimes.nextToClean, tested). With the
+  nearest seat first alone, a floor away counting 200 studs more, it
+  never left a floor that still had trash: in the PR #37 Studio test the
+  showcase's four rooms always left some on the ground, and the
+  balcony's went from 2 to 6 of 12 seats over 3 shows.
 - **Which screen a seat watches (Showtimes.assignScreens, tested).** A
   seat takes the nearest screen in front of it on its own floor, else the
   nearest in front of it on a floor below (a balcony looks down over its
@@ -91,6 +96,18 @@ build stand out on the island.
   sees a basement screen. A projector lights a screen on its own floor
   first, else one on a floor below (a booth over a balcony), never one
   above or down in the basement (`FilmReel.aim`).
+- **Which seat a ticket gets (Showtimes.pickSeat, tested).** Of seats
+  alike (the same screen, all clean or all with trash), the one on the
+  floor of that screen least full for its size, counting seats with a
+  ticket holder or a viewer; on a tie, layout order. A screen with 12
+  seats under a balcony and 12 on it gets its guests half and half as
+  they come; with 16 and 8, two below for one above. Before this, layout
+  order alone filled the floor built first: in the PR #34 Studio test the
+  showcase's balcony stayed empty for 3 minutes, because the booth sells
+  about 20 tickets a show for 96 seats and the Red Room's ground rows,
+  placed first, took all of that room's. The spread changes which seat,
+  not how many tickets, so income stays the same; the cleaner climbs to
+  the balcony after each of its films.
 - **The world.** Level L stands `16 * L` studs above the plot's base. Each
   bought tile is one 2-stud slab part (split around a stairwell) in the
   plot's `Floors` folder, in the default collision group so guests and
