@@ -7,6 +7,11 @@ colors, like Restaurant Tycoon". This plan answers that, and he picked
 are built on the branch `claude/project-thread-eqk21w`; its Studio test log
 and score come with its PR (D-026).
 
+> **Next:** the catalog keeps growing in waves of about 30 items (D-043,
+> [21-CATALOG-EXPANSION.md](21-CATALOG-EXPANSION.md)): wave 1 brings it to 65
+> items, with a Lights tab, chips, counter styles and a picture on every
+> card.
+
 > **This changes earlier plans.** The Game Vision (section 4, "Not in the
 > MVP: ... paint and materials"), D-017 ("about 20 items ... paint ...
 > [Release]") and the UI plan (05-UI.md section 2, "paint ... [Release]")
