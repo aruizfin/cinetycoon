@@ -49,6 +49,16 @@ settings above live in `Shared/Logic/StarLook.luau`, with one change: the spotli
 room's 14-stud ceiling (the Pellicano is 7.95 tall). It is visual only and runs on the
 client; the server still only decides which guest is Legendary.
 
+Tuned in the Studio test ([PR #45's log](../testing/PR-045-legendary-aura.md)), because
+the island's sunny afternoon swallowed the values above: the spotlight is Brightness 16 and
+the rim light 4 (3 and 1.5 did not show); the sparkles rise from a 6.6-stud ring
+(ShapePartial 0.8), just outside the Pellicano's body, at Size 0.5, 10 a second the whole
+visit and 20 while the pillar is up, plus 30 thrown out at once on arrival (Roblox thins a
+steady rate on low graphics quality, but not a burst); and the pillar is a glowing sky-blue
+Neon tube, 0.78 transparent, outside the model so the gold outline leaves it alone (the
+untextured Beam read as a flat white panel). So the budget is 1 part for about 3 s instead
+of the Beam, and about 70 sparkles alive as it arrives, 20 after.
+
 ## Honest caveats
 
 - The mock-up gets part of its glow from Blender's bloom and soft area lights.
