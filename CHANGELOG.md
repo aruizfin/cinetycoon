@@ -68,7 +68,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - You walk faster: 24 studs a second instead of Roblox's 16 (D-042).
 - Avatars are scaled to between 5 and 6 studs tall (D-042), the size the seats, doors and guests are made for, so the cinema no longer looks small next to a tall avatar. The server does it as each character spawns (`Config.AVATAR_HEIGHT_MIN`/`MAX`), so nothing needs setting in Studio.
 - The `/showcase` cinema's street front was rebuilt round the two doors: 161 things instead of 162.
-- Save format v8 (D-043): saves that hold the new items can't be opened by an older server, which refuses them instead of dropping the items it doesn't know. Old saves upgrade by themselves.
+- Save format v8 (D-043), and v9 for the catalog's second wave: saves that hold the new items can't be opened by an older server, which refuses them instead of dropping the items it doesn't know. Old saves upgrade by themselves.
 - New players meet their first Legendary guest early: a new cinema gets its first Ciak Ciak Pellicano between its 30th and 60th ticket, and nobody waits more than 400 guests for one (D-039).
 - Red Carpet and Blue Carpet are now one Carpet you can paint any color; carpets already placed keep their color (save format v4; older servers refuse a v4 save rather than lose anything).
 - The placeholder HUD is gone: the upgrade buttons along the bottom moved into the Upgrades panel, and the "Guests in line" and "Snack orders" counts in the corner became bubbles over your counters. Build mode opens from the Build button on the left (it reads Done while you build), and its hints show just above the catalog.

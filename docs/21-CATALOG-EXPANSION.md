@@ -62,7 +62,7 @@ Sources: [RT3 wiki, Build Mode](https://rt3.fandom.com/wiki/Build_Mode),
 | **A card picture for every item** | Section 6 |
 | **Seats stay $50 a seat** and bring guests the same way | D-022 and D-030: fancy seats are looks only until Comfort seats [Release] |
 | **Phone budget**: decor under about 15 parts, no textures, at most one light each; neon parts instead of extra lights | docs/15-PERFORMANCE.md and the art pipeline's phone targets |
-| **Each wave bumps the save version** (W1 = v8) | An older server refuses a newer save instead of dropping items it does not know (06-BUILD-ITEMS.md section 4) |
+| **Each wave bumps the save version** (W1 = v8, W2 = v9) | An older server refuses a newer save instead of dropping items it does not know (06-BUILD-ITEMS.md section 4) |
 
 **Honest flag: the 200-item cap.** More kinds of decor fill a cinema's 200
 items faster (the showcase cinema already uses 162). The cap stays for now.

@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.30 DRAFT, 2026-12-07.** This file is the design source of truth.
+**Version 0.31 DRAFT, 2026-12-07.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -150,7 +150,7 @@ What the best build-your-own tycoons do, and what we take:
 | Lines | The ticket line holds as many guests as there are clear spots in front of the booth, up to 12 (at least 6: the lane is always clear). Lines fold back beside their counter like a queue maze (D-027) |
 | Guests | Walk through your layout with pathfinding, through doorways. If they cannot reach a counter or a seat, you get a warning instead of a stuck cinema (they walk through the wall) (D-027) |
 | Safety | The server checks every placement: your plot, land you own, enough cash, no overlap, lanes kept clear. The client only shows a preview |
-| Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; paint: v4, D-030; the projector: v5, D-033; floors: v6, D-037; laid floors: v7, D-044; catalog wave 1: v8, D-043; old saves upgrade automatically) |
+| Saving | Land and layout save with the rest of your progress (land: save format v2, D-019; layout: v3, D-027; paint: v4, D-030; the projector: v5, D-033; floors: v6, D-037; laid floors: v7, D-044; catalog wave 1: v8 and wave 2: v9, D-043; old saves upgrade automatically) |
 
 Not in the MVP: an inventory, terrain, items unlocked by cinema level,
 Atmosphere (decor raising a rating) and Comfort seats that pay more are
