@@ -71,6 +71,7 @@ return function(t: TestKit.Kit)
 	end)
 
 	describe("whoFades: making room at the limit", function()
+		local NOW = 1000 -- well after every `since` below: they have all sat a while
 		local function g(
 			id: number,
 			role: GuestDrawing.Role,
@@ -81,30 +82,30 @@ return function(t: TestKit.Kit)
 		end
 		it("picks the guest who set off home first, before anyone at a seat", function()
 			local drawn = { g(1, "seat", 1), g(2, "out", 30), g(3, "out", 20), g(4, "line") }
-			expect(GuestDrawing.whoFades(drawn)).toBe(3)
+			expect(GuestDrawing.whoFades(drawn, NOW)).toBe(3)
 		end)
 		it(
 			"with nobody going home, picks the first to their seat while more sit than stand in line",
 			function()
 				local drawn =
 					{ g(1, "seat", 50), g(2, "seat", 10), g(3, "seat", 30), g(4, "line"), g(5, "line") }
-				expect(GuestDrawing.whoFades(drawn)).toBe(2)
+				expect(GuestDrawing.whoFades(drawn, NOW)).toBe(2)
 			end
 		)
 		it("leaves the seats alone once the lines hold as many", function()
 			local drawn = { g(1, "seat", 10), g(2, "seat", 20), g(3, "line"), g(4, "line") }
-			expect(GuestDrawing.whoFades(drawn)).toBeNil()
+			expect(GuestDrawing.whoFades(drawn, NOW)).toBeNil()
 			table.insert(drawn, g(5, "line"))
-			expect(GuestDrawing.whoFades(drawn)).toBeNil()
+			expect(GuestDrawing.whoFades(drawn, NOW)).toBeNil()
 		end)
 		it("never fades a star, though it counts at the seats", function()
 			local drawn = { g(1, "seat", 5, true), g(2, "seat", 40), g(3, "line") }
-			expect(GuestDrawing.whoFades(drawn)).toBe(2)
-			expect(GuestDrawing.whoFades({ g(1, "seat", 5, true), g(3, "other") })).toBeNil()
+			expect(GuestDrawing.whoFades(drawn, NOW)).toBe(2)
+			expect(GuestDrawing.whoFades({ g(1, "seat", 5, true), g(3, "other") }, NOW)).toBeNil()
 		end)
 		it("never picks a guest still walking in, or on the way to the exit", function()
-			expect(GuestDrawing.whoFades({ g(1, "other", 1), g(2, "other", 2) })).toBeNil()
-			expect(GuestDrawing.whoFades({})).toBeNil()
+			expect(GuestDrawing.whoFades({ g(1, "other", 1), g(2, "other", 2) }, NOW)).toBeNil()
+			expect(GuestDrawing.whoFades({}, NOW)).toBeNil()
 		end)
 		it("a busy cinema evens out: the rooms give way until the lines hold as many", function()
 			-- 20 drawn: 12 at seats, 2 in the lines, 6 walking in. Each guest
@@ -122,7 +123,7 @@ return function(t: TestKit.Kit)
 			end
 			local faded = 0
 			while true do
-				local id = GuestDrawing.whoFades(drawn)
+				local id = GuestDrawing.whoFades(drawn, NOW)
 				if id == nil then
 					break
 				end
@@ -135,6 +136,51 @@ return function(t: TestKit.Kit)
 				end
 			end
 			expect(faded).toBe(5)
+		end)
+		it("lets a guest sit a while first: nobody fades from a seat sooner", function()
+			local wait = GuestDrawing.SEAT_MIN_SECONDS
+			local drawn = { g(1, "seat", 100), g(2, "seat", 105), g(3, "line") }
+			expect(GuestDrawing.whoFades(drawn, 100 + wait - 0.5)).toBeNil()
+			expect(GuestDrawing.whoFades(drawn, 100 + wait)).toBe(1)
+		end)
+		it("doesn't hold back a guest on the way home", function()
+			local drawn = { g(1, "seat", 100), g(2, "out", 109), g(3, "line") }
+			expect(GuestDrawing.whoFades(drawn, 110)).toBe(2)
+		end)
+		it("at a top Cashier's pace, every guest who fades from a seat had sat a while", function()
+			-- A guest comes every 1.2 s and needs a place. Each newcomer is in
+			-- the line for 4 s, then at their seat; 20 drawn, all seated at first.
+			local wait = GuestDrawing.SEAT_MIN_SECONDS
+			local drawn: { GuestDrawing.Drawn } = {}
+			local joined: { [number]: number } = {}
+			for id = 1, 20 do
+				table.insert(drawn, g(id, "seat", -id))
+			end
+			local nextId, now, shortest, faded, unseen = 21, 0, math.huge, 0, 0
+			for _ = 1, 500 do
+				now += 1.2
+				for _, guest in drawn do
+					if guest.role == "line" and now - joined[guest.id] >= 4 then
+						guest.role, guest.since = "seat", now
+					end
+				end
+				local id = GuestDrawing.whoFades(drawn, now)
+				if id == nil then
+					unseen += 1
+					continue
+				end
+				for _, guest in drawn do
+					if guest.id == id then
+						shortest = math.min(shortest, now - guest.since)
+						faded += 1
+						guest.id, guest.role, guest.since = nextId, "line", 0
+						joined[nextId] = now
+						nextId += 1
+					end
+				end
+			end
+			expect(shortest >= wait).toBe(true)
+			expect(faded > 0 and unseen > 0).toBe(true) -- some come in, some stay unseen
 		end)
 	end)
 

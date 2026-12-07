@@ -534,8 +534,9 @@ end
 -- (Logic/GuestDrawing whoFades): the guest who set off down the street
 -- first, as who is in the cinema matters more than who is walking away from
 -- it; with nobody on the way home, while more sit (or wait by their seats)
--- than stand in the lines, the one who went to their seat first, so a busy
--- cinema's lines look as full as they are. One at a time: its removal redraws.
+-- than stand in the lines, the one who went to their seat first (once they
+-- have sat a while), so a busy cinema's lines look as full as they are. One
+-- at a time: its removal redraws.
 local function makeRoom(entry: PlotNpcs)
 	local drawn: { GuestDrawing.Drawn } = {}
 	for _, npc in entry.npcs do
@@ -555,7 +556,7 @@ local function makeRoom(entry: PlotNpcs)
 		end
 		table.insert(drawn, { id = npc.guestId, role = role, since = since, star = npc.star })
 	end
-	local id = GuestDrawing.whoFades(drawn)
+	local id = GuestDrawing.whoFades(drawn, os.clock())
 	local chosen = if id then entry.npcs[id] else nil
 	if chosen then
 		vanish(entry, chosen)
