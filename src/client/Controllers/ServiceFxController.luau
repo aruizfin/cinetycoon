@@ -4,7 +4,7 @@
 --   Snacks  -> bits of the food pop while you hold E (kernels for popcorn),
 --              then each item of the order slides to the guest (D-032).
 --   Every sale -> "+$5" floats up (gold "+$75 (x15)" for a Legendary), sound.
---   Legendary -> a burst of gold coins.
+--   Legendary -> a burst of gold coins; more for a Mythic (x50, D-045).
 --   A seat cleaned -> a sparkle and a scrub on the seat (D-028, Cleaning).
 --
 -- COSMETIC ONLY. The server confirms the sale first and then fires the
@@ -385,7 +385,9 @@ local function onServiceFx(event: FxEvent)
 	end
 	if isLegendary then
 		if seen then
-			burst(top, 24, { GOLD, Color3.fromRGB(255, 230, 120) }, 0.5)
+			-- 24 coins for a Legendary (x15), 80 for a Mythic (x50).
+			local coins = math.clamp(math.floor(event.multiplier * 1.6), 24, 80)
+			burst(top, coins, { GOLD, Color3.fromRGB(255, 230, 120) }, 0.5)
 		end
 		playSound(Config.ServiceSounds.legendary, counter, { volume = LEGENDARY_VOLUME })
 	end

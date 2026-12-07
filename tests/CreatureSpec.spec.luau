@@ -3,6 +3,7 @@ local fs = require("@lune/fs")
 local TestKit = require("./TestKit")
 local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
 local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
+local GoldenPellicano = require("../src/shared/Creatures/GoldenPellicano")
 
 type Species = CreatureSpec.Species
 
@@ -240,6 +241,102 @@ return function(t: TestKit.Kit)
 			})
 			expect(near(low, 4.8, 1e-9)).toBe(true)
 			expect(near(high, 5.2, 1e-9)).toBe(true)
+		end)
+	end)
+
+	describe("Golden Pellicano, the Mythic (D-045)", function()
+		local golden = CreatureSpec.variant(species, GoldenPellicano)
+
+		local function partOf(sheet: Species, name: string): CreatureSpec.PartSpec
+			local part = CreatureSpec.findPart(sheet, name)
+			assert(part, `no part {name}`)
+			return part
+		end
+
+		it("passes every rule", function()
+			local problems = CreatureSpec.validate(golden)
+			if #problems > 0 then
+				error(table.concat(problems, "\n"))
+			end
+		end)
+
+		it("is a Mythic with its own id and name", function()
+			expect(golden.rarity).toBe("Mythic")
+			expect(golden.id).toBe("GoldenPellicano")
+			expect(golden.displayName).toBe("Golden Pellicano")
+		end)
+
+		it("is the Pellicano's rig: same parts, bones, points, seat and sounds", function()
+			expect(#golden.parts).toBe(#species.parts)
+			for index, part in species.parts do
+				local other = golden.parts[index]
+				expect(other.name).toBe(part.name)
+				expect(other.attachTo).toBe(part.attachTo)
+				expect(other.shape).toBe(part.shape)
+				for axis = 1, 3 do
+					expect(other.size[axis]).toBe(part.size[axis])
+					expect(other.position[axis]).toBe(part.position[axis])
+				end
+			end
+			expect(golden.joints).toBe(species.joints)
+			expect(golden.points).toBe(species.points)
+			expect(golden.seatHeight).toBe(species.seatHeight)
+			expect(golden.hipHeight).toBe(species.hipHeight)
+			expect(golden.sounds).toBe(species.sounds)
+		end)
+
+		it("turns the feathers, wings and legs to gold foil and lights the medallion", function()
+			for _, name in { "Hips", "Head", "LeftArm", "Belly", "RightLeg" } do
+				local part = partOf(golden, name)
+				expect(part.material).toBe("Foil")
+				expect(part.color == partOf(species, name).color).toBe(false)
+			end
+			expect(partOf(golden, "Medallion").material).toBe("Neon")
+		end)
+
+		it("keeps the beret, slate, flight feathers and eyes, so it still reads as the director", function()
+			for _, name in { "Beret", "Slate", "Mouth", "LeftWingtip", "RightEye", "RightPupil" } do
+				local part, base = partOf(golden, name), partOf(species, name)
+				expect(part.color).toBe(base.color)
+				expect(part.material).toBe(base.material)
+			end
+			for index, label in species.labels do
+				expect(golden.labels[index].color).toBe(label.color)
+				expect(golden.labels[index].title).toBe(label.title)
+			end
+		end)
+
+		it("recolours only colours the Pellicano has (a typo would change nothing)", function()
+			local used: { [string]: boolean } = {}
+			for _, part in species.parts do
+				used[string.upper(part.color)] = true
+			end
+			for _, label in species.labels do
+				used[string.upper(label.color)] = true
+			end
+			for color, swap in GoldenPellicano.recolor do
+				if not used[color] then
+					error(`recolor key {color} is not a colour of the Pellicano`)
+				end
+				expect(string.match(swap.color, "^%x%x%x%x%x%x$") ~= nil).toBe(true)
+			end
+		end)
+
+		it("leaves the Pellicano itself untouched", function()
+			expect(species.rarity).toBe("Legendary")
+			expect(species.id).toBe("CiakCiakPellicano")
+			local hips = partOf(species, "Hips")
+			expect(hips.color).toBe("F5F3EC")
+			expect(hips.material).toBeNil()
+			expect(partOf(species, "Medallion").material).toBe("Metal")
+		end)
+
+		it("is the species Creatures sends for a Mythic guest", function()
+			local source = fs.readFile("src/shared/Creatures/init.luau")
+			expect(string.find(source, 'Mythic = { "GoldenPellicano" }', 1, true) ~= nil).toBe(true)
+			expect(string.find(source, "CreatureSpec.variant(Pellicano, GoldenPellicano)", 1, true) ~= nil).toBe(
+				true
+			)
 		end)
 	end)
 end

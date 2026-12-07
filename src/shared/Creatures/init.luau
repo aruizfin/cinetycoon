@@ -1,6 +1,7 @@
 --!strict
 -- Creatures: builds creature guests (Rare and up) from their species sheets
--- (Decisions D-010 to D-012). MVP: one Legendary, Ciak Ciak Pellicano.
+-- (Decisions D-010 to D-012). MVP: one Legendary, Ciak Ciak Pellicano, and
+-- its gold version, the Golden Pellicano, as the Mythic (D-045).
 --
 -- Until each species has its Blender model, build() assembles a blocky
 -- stand-in from Parts with a Motor6D rig on the shared skeleton
@@ -37,16 +38,20 @@ local Creatures = {}
 
 Creatures.TAG = "Creature"
 
--- Every species, by id. The type annotation makes the checker compare each
--- sheet with CreatureSpec.Species.
+-- Every species, by id. The type annotations make the checker compare each
+-- sheet with CreatureSpec.Species (and a variant sheet with .Variant).
+local Pellicano: Species = require(script:WaitForChild("CiakCiakPellicano"))
+local GoldenPellicano: CreatureSpec.Variant = require(script:WaitForChild("GoldenPellicano"))
 local SPECIES: { [string]: Species } = {
-	CiakCiakPellicano = require(script:WaitForChild("CiakCiakPellicano")),
+	CiakCiakPellicano = Pellicano,
+	GoldenPellicano = CreatureSpec.variant(Pellicano, GoldenPellicano),
 }
 
--- Which species can walk in for each rarity. MVP: Legendary only (D-010).
--- [Release]: Rare = { "SodalinoFizzarello", "Nachosauro" }, and so on.
+-- Which species can walk in for each rarity. MVP: Legendary and Mythic
+-- (D-010, D-045). [Release]: the wave 1 Rares and Epics (D-038), and so on.
 local BY_RARITY: { [string]: { string } } = {
 	Legendary = { "CiakCiakPellicano" },
+	Mythic = { "GoldenPellicano" },
 }
 
 local MATERIALS: { [string]: Enum.Material } = {
