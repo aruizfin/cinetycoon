@@ -209,7 +209,10 @@ What players see, and the rules behind it. The UI is in
 
 - **Unlock, then lay.** Upstairs, a price tag unlocks a tile ("Unlock Floor
   2 over this tile for $1,000? Then lay its floor."). An unlocked tile with
-  no floor shows a faint white wash in build mode, and arriving on a floor
+  no floor shows a white wash in build mode: brighter where something below
+  holds a floor up (3 squares round a wall, pillar or stair, or a walled
+  room), so where FLOOR can lay shows before any drag, and faint on the
+  rest. Arriving on a floor
   with nothing laid says "Floor 2 is unlocked: press FLOOR to lay its
   floor." An item put where no floor is laid says "Lay a floor here first:
   press FLOOR."
@@ -234,7 +237,10 @@ What players see, and the rules behind it. The UI is in
   nothing holding it, the server refuses (`HoldsFloor`, "It holds up the
   floor above. Add a pillar near it first, or take that floor up."), and
   build mode greys out SELL and turns the moving ghost red first
-  (`BuildGrid.dropsFloor`, tested). Only squares held up now count, so the
+  (`BuildGrid.dropsFloor`, tested). A tap on that grey SELL (or a refused
+  move, turn or swap) also shows which squares it keeps up: red squares on
+  the floor above for 4 seconds, labelled "It holds up these 12 squares of
+  Floor 2" (`BuildGrid.droppedCells`, tested). Only squares held up now count, so the
   floor a v6 save gets laid over every tile it bought never blocks a sale.
   UNDO isn't checked: it only goes back to cinemas that stood. [MVP]
 - **Taking floor up:** never under something standing on it (`FloorInUse`)
@@ -295,6 +301,7 @@ Technical:
 | F3 | [MVP] | Walls reach the ceiling, stair rails, the showcase cinema gets a Floor 2 (a VIP balcony), build mode's opening hint names ▲ ▼ | Written, with F1, F2 and F4 |
 | F4 | [MVP] | The basement: a pit under each plot, earth that goes when you dig a tile, the ground opened over basement stairs, the ground hidden in build mode on the basement; `bottomLevel` -1 | Written, with F1 and F2 |
 | F5 | [MVP] | Floors you lay (D-044): unlock tiles, the FLOOR tool (rooms, drags, ERASE, + WALLS), what holds a floor up, UP, the walls below shown upstairs, save v7 | PR #43, Studio-tested 2026-12-07: pass after 2 fixes, 7/10 ([log](testing/PR-043-floors-you-lay.md)) |
+| F6 | [MVP] | See where a floor can go and what holds it: the brighter wash where LAY works, and the red squares a grey SELL (or a refused move, turn or swap) keeps up | Built after PR #43's test; its own PR once #43 merges, Studio test to come |
 | Later | [Release] | Roofs, railings, painting laid floors, a snack bar on another floor | |
 
 Each slice gets a Studio test log and a score (D-026).
