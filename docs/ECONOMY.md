@@ -54,7 +54,7 @@ the first 30 minutes stay within 3% and every target below still holds.
 | **Your hands** | Selling a ticket takes about 2 s, a popcorn 3 s (walk + hold), picking up one guest's trash 1 s. You work about 80% of each minute | Hire staff so your hands are free for the rest | [MVP] |
 | **Staff** | Cashier sells tickets, snack worker serves snack orders, cleaner picks up trash, each at a set rate per minute | Train them (levels 1 to 10) | [MVP] |
 | **Prices** | Ticket $5 + $2 a level, popcorn $3 + $1 a level (today's Config); since D-032 also soda $4 + $1, hot dog $14 + $2, nachos $20 + $3, wings $32 + $5 | Ticket Booth and Popcorn upgrades; each other menu item is added once, then raised in 4 levels | [MVP] |
-| **Rarity bonus** | Common x1 at 99.5%, Legendary x15 at 0.5% = x1.07 on average | Fixed in the MVP. Rare and Epic at [Release] make it x1.32 | [MVP] |
+| **Rarity bonus** | Common x1, Legendary x15 at about 1 in 372 (1 in 400 plus D-039's cap), Mythic x50 at 1 in 4,000 = x1.05 on average (D-045; it was x1.07 at 1 in 200, x1.08 with the cap) | Fixed in the MVP. Rare and Epic at [Release] (440 and 140 per 4,000) make it about x1.30 | [MVP] |
 
 Two things fall out of this on purpose:
 
@@ -62,15 +62,21 @@ Two things fall out of this on purpose:
   and you feel it: 12 seats bring more guests than one person can fully
   serve, so some leave without popcorn. The first hire frees your hands.
 - **Legendaries scale with your cinema.** Rarity is rolled per guest, so a
-  bigger cinema sees more of them: about 1 every 20 minutes at the start,
-  1 every 5 minutes with 48 seats. That matches the vision's "about 1 per
-  10 minutes" in the middle of a session, and it rewards building.
+  bigger cinema sees more of them. Since D-045 (1 in 400): about 1 every 38
+  minutes with the starter 12 seats, every 10 minutes with 48 seats and every
+  5 with 96, and a Mythic every 7 hours, 1 h 45 and 52 minutes. It rewards
+  building, and a star stays an event even in a big cinema.
 
 ## 3. Income over the first two hours
 
 From `lune run tools/economy-sim` (active player who always buys the thing
 that pays itself back fastest). "AFK" is what staff earn with you away from
 the counters, the base for offline earnings.
+
+D-045 made Legendaries rarer and added the Mythic: the sim now uses a rarity
+bonus of x1.05 instead of x1.07, and earns about 3% less by minute 120
+($138.9k instead of $143.9k with today's snack menu; the first second screen
+comes 45 seconds later). The table below was run before both D-032 and D-045.
 
 | Minute | Income / min | AFK / min | Guests / min | Seats | Screens | Land tiles | Earned so far |
 | --- | --- | --- | --- | --- | --- | --- | --- |

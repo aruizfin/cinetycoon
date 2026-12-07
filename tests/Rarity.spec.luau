@@ -1,6 +1,40 @@
 --!strict
+local fs = require("@lune/fs")
 local TestKit = require("./TestKit")
 local Rarity = require("../src/shared/Logic/Rarity")
+
+-- Config uses Roblox types (Color3), so read its rarity numbers from its text.
+local function configTiers(): { Rarity.Tier }
+	local source = fs.readFile("src/shared/Config.luau")
+	local block = string.match(source, "local RarityTiers: { RarityTier } = (%b{})")
+	assert(block, "RarityTiers not found in Config.luau")
+	local tiers: { Rarity.Tier } = {}
+	for entry in string.gmatch(string.sub(block, 2, -2), "%b{}") do
+		table.insert(tiers, {
+			id = string.match(entry, 'id = "(%w+)"') :: string,
+			weight = tonumber(string.match(entry, "weight = ([%d%.]+)")) :: number,
+			payMultiplier = tonumber(string.match(entry, "payMultiplier = ([%d%.]+)")) :: number,
+			announce = string.match(entry, "announce = (%a+)") == "true",
+		})
+	end
+	return tiers
+end
+
+local function configLuck(): Rarity.LuckRules
+	local source = fs.readFile("src/shared/Config.luau")
+	local line = string.match(source, "LegendaryLuck = ({ tier = [^}]*})") -- the value, not the type
+	assert(line, "LegendaryLuck not found in Config.luau")
+	local function number(key: string): number
+		return tonumber(string.match(line, `{key} = ([%d%.]+)`)) :: number
+	end
+	return {
+		tier = string.match(line, 'tier = "(%w+)"') :: string,
+		newSaveTickets = number("newSaveTickets"),
+		firstFrom = number("firstFrom"),
+		firstBy = number("firstBy"),
+		cap = number("cap"),
+	}
+end
 
 local TIERS: { Rarity.Tier } = {
 	{ id = "Common", weight = 850, payMultiplier = 1, announce = false },
@@ -167,7 +201,113 @@ return function(t: TestKit.Kit)
 			expect(Rarity.multiplier(TIERS, "Common")).toBe(1)
 		end)
 		it("pays like Common for an unknown id", function()
-			expect(Rarity.multiplier(TIERS, "Mythic")).toBe(1)
+			expect(Rarity.multiplier(TIERS, "Secret")).toBe(1)
+		end)
+	end)
+
+	describe("rank and atLeast", function()
+		local LADDER: { Rarity.Tier } = {
+			{ id = "Common", weight = 3989, payMultiplier = 1, announce = false },
+			{ id = "Legendary", weight = 10, payMultiplier = 15, announce = true },
+			{ id = "Mythic", weight = 1, payMultiplier = 50, announce = true },
+		}
+		it("ranks tiers in list order", function()
+			expect(Rarity.rank(LADDER, "Common")).toBe(1)
+			expect(Rarity.rank(LADDER, "Mythic")).toBe(3)
+			expect(Rarity.rank(LADDER, "Secret")).toBe(nil)
+		end)
+		it("counts a tier and every rarer one as at least it", function()
+			expect(Rarity.atLeast(LADDER, "Legendary", "Legendary")).toBe(true)
+			expect(Rarity.atLeast(LADDER, "Mythic", "Legendary")).toBe(true)
+			expect(Rarity.atLeast(LADDER, "Common", "Legendary")).toBe(false)
+			expect(Rarity.atLeast(LADDER, "Legendary", "Mythic")).toBe(false)
+		end)
+		it("never counts an unknown id", function()
+			expect(Rarity.atLeast(LADDER, "Secret", "Legendary")).toBe(false)
+			expect(Rarity.atLeast(LADDER, "Mythic", "Secret")).toBe(false)
+		end)
+	end)
+
+	describe("a Mythic and the luck rules (D-045)", function()
+		local RULES: Rarity.LuckRules =
+			{ tier = "Legendary", newSaveTickets = 100, firstFrom = 30, firstBy = 60, cap = 1000 }
+		local LADDER: { Rarity.Tier } = {
+			{ id = "Common", weight = 3989, payMultiplier = 1, announce = false },
+			{ id = "Legendary", weight = 10, payMultiplier = 15, announce = true },
+			{ id = "Mythic", weight = 1, payMultiplier = 50, announce = true },
+		}
+		it("resets the Legendary streak like a Legendary", function()
+			local streak = Rarity.newStreak()
+			streak.since = 500
+			expect(Rarity.rollWithLuck(LADDER, fixed(0.99999), RULES, streak, 5000)).toBe("Mythic")
+			expect(streak.since).toBe(0)
+			expect(streak.seen).toBe(1)
+		end)
+		it("counts as the new save's first star, so no Legendary is forced after it", function()
+			local streak = Rarity.newStreak()
+			expect(Rarity.rollWithLuck(LADDER, fixed(0.99999), RULES, streak, 10)).toBe("Mythic")
+			expect(Rarity.rollWithLuck(LADDER, fixed(0), RULES, streak, 45)).toBe("Common")
+		end)
+		it("is never forced: the cap forces a Legendary", function()
+			local streak = Rarity.newStreak()
+			streak.since = 1000
+			expect(Rarity.rollWithLuck(LADDER, fixed(0), RULES, streak, 5000)).toBe("Legendary")
+		end)
+	end)
+
+	describe("Config.RarityTiers (D-010, D-045)", function()
+		local tiers = configTiers()
+		local luck = configLuck()
+		local function weightOf(id: string): number
+			local tier = Rarity.find(tiers, id)
+			return if tier then tier.weight else 0
+		end
+		local total = 0
+		for _, tier in tiers do
+			total += tier.weight
+		end
+		it("lists the tiers from the most common to the rarest", function()
+			local order = { "Common", "Rare", "Epic", "Legendary", "Mythic" }
+			for index, id in order do
+				expect(Rarity.rank(tiers, id)).toBe(index)
+			end
+		end)
+		it("makes a Legendary 1 in 400 guests and a Mythic 1 in 4,000", function()
+			expect(math.abs(weightOf("Legendary") / total - 1 / 400) < 1e-9).toBeTruthy()
+			expect(math.abs(weightOf("Mythic") / total - 1 / 4000) < 1e-9).toBeTruthy()
+		end)
+		it("keeps Rare and Epic off in the MVP", function()
+			expect(weightOf("Rare")).toBe(0)
+			expect(weightOf("Epic")).toBe(0)
+		end)
+		it("pays x50 for a Mythic and announces both stars", function()
+			expect(Rarity.multiplier(tiers, "Mythic")).toBe(50)
+			local legendary = Rarity.find(tiers, "Legendary") :: Rarity.Tier
+			local mythic = Rarity.find(tiers, "Mythic") :: Rarity.Tier
+			expect(legendary.announce).toBe(true)
+			expect(mythic.announce).toBe(true)
+		end)
+		it("caps bad luck at 1,000 guests without a star", function()
+			expect(luck.cap).toBe(1000)
+			expect(luck.tier).toBe("Legendary")
+			expect(luck.firstFrom).toBe(30)
+			expect(luck.firstBy).toBe(60)
+		end)
+		it("gives about 1 Legendary in 372 guests and 1 Mythic in 4,000 with the luck rules", function()
+			local streak = Rarity.newStreak()
+			local rng = seeded(23)
+			local rolls = 400000
+			local counts: { [string]: number } = {}
+			for _ = 1, rolls do
+				local id = Rarity.rollWithLuck(tiers, rng, luck, streak, math.huge)
+				counts[id] = (counts[id] or 0) + 1
+			end
+			local legendary = (counts.Legendary or 0) / rolls
+			local mythic = (counts.Mythic or 0) / rolls
+			-- Exact: 1 in 372 and 1 in 4,001. This generator's low bits are
+			-- not perfect, so allow a wide band; the old 1 in 173 is far outside.
+			expect(legendary > 1 / 460 and legendary < 1 / 310).toBeTruthy()
+			expect(mythic > 1 / 6000 and mythic < 1 / 2800).toBeTruthy()
 		end)
 	end)
 end

@@ -4,10 +4,12 @@
 --   Legendary      -> Ciak Ciak Pellicano, built by Shared/Creatures and
 --                     animated on each client by CreatureController. It snaps
 --                     "CIAK!" when served instead of cheering.
+--   Mythic         -> the Golden Pellicano: the same creature in gold, with a
+--                     rainbow MYTHIC tag (D-045).
 --   Rare and Epic  -> placeholder: a glowing avatar with a rarity label, until
 --                     their creatures exist. A creature that fails to build
 --                     falls back to this placeholder too (a bigger one for a
---                     Legendary), so a guest is never lost.
+--                     Legendary or Mythic), so a guest is never lost.
 --
 -- VISUAL ONLY. Money and rules live in BoxOffice and GuestQueue; this module
 -- just reads that state and moves people to match it. If an NPC fails to load,
@@ -111,7 +113,17 @@ local RARITY_COLORS: { [string]: Color3 } = {
 	Rare = Color3.fromRGB(80, 160, 255),
 	Epic = Color3.fromRGB(180, 90, 255),
 	Legendary = Color3.fromRGB(255, 200, 40),
+	Mythic = Color3.fromRGB(255, 80, 200), -- a pink outline round the gold creature; the tag is a rainbow
 }
+
+-- The Mythic nametag's colours, left to right (D-045).
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
+	ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 200, 40)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 230, 120)),
+	ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 160, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 90, 255)),
+})
 
 type Phase = "Line" | "Snack" | "Seat" | "Leaving"
 
@@ -193,6 +205,16 @@ local function makeDescription(): HumanoidDescription
 	return description
 end
 
+-- A star (Legendary or Mythic): its tier announces it to the whole server.
+local function isStar(rarity: string): boolean
+	for _, tier in Config.RarityTiers do
+		if tier.id == rarity then
+			return tier.announce
+		end
+	end
+	return false
+end
+
 local function decorate(model: Model, rarity: string)
 	local color: Color3? = RARITY_COLORS[rarity]
 	if color == nil then
@@ -200,7 +222,7 @@ local function decorate(model: Model, rarity: string)
 	end
 	local creature = Creatures.isCreature(model)
 	-- A creature is built at its own size; only the avatar placeholder grows.
-	if rarity == "Legendary" and not creature then
+	if isStar(rarity) and not creature then
 		local humanoid = model:FindFirstChildOfClass("Humanoid")
 		local hipHeight = if humanoid then humanoid.HipHeight else 0
 		local scaled = pcall(function()
@@ -236,6 +258,12 @@ local function decorate(model: Model, rarity: string)
 		label.TextStrokeTransparency = 0
 		label.TextScaled = true
 		label.Font = Enum.Font.FredokaOne
+		if rarity == "Mythic" then
+			label.TextColor3 = Color3.new(1, 1, 1) -- the gradient colours white text
+			local gradient = Instance.new("UIGradient")
+			gradient.Color = RAINBOW
+			gradient.Parent = label
+		end
 		label.Parent = billboard
 		billboard.Parent = head
 
