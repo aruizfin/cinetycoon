@@ -40,8 +40,9 @@ export type Entry = {
 	after: { Placement },
 	paid: { number },
 	cash: number,
-	-- "floor" (D-044): the floor laid upstairs before it, all of it (lists
-	-- of areas are never changed in place, so this one stays as it was).
+	-- "floor", and "paint" that painted floor (D-044): the floor laid
+	-- upstairs before it, all of it (lists of areas are never changed in
+	-- place, so this one stays as it was).
 	floors: { FloorArea }?,
 }
 

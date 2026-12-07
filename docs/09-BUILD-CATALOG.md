@@ -148,7 +148,9 @@ cells, $150, up to 4, looks only), and one to the starter cinema.
    it: that part of the item stays as it is (pick only Brick to make walls
    brick and keep their colours).
 3. Tap the things to paint. Each one turns to the new look on your screen
-   at once, with a gold outline. Tap it again to leave it out.
+   at once, with a gold outline. Tap it again to leave it out. Upstairs,
+   tap the floor itself to paint it (D-044, [Release]): the room walled all
+   round on that floor, or else the floor laid there in one go.
 4. Press **APPLY**: the server paints them all. **BACK** leaves the tab and
    everything goes back to how it was. Nothing changes the world without
    APPLY (05-UI.md section 1, RT3 v0.0.89: "players painted objects by
@@ -172,6 +174,15 @@ Paint is **free**, so trying looks costs nothing; items are the cash sink.
   `BuildResult`. Items it can't paint are skipped; none at all is `Invalid`.
 * `RequestPlace` takes the new item's `color` and `finish` too; ids the
   server doesn't know are dropped (the item comes in its own look).
+* Floor laid upstairs (D-044, [Release]): `RequestPaint` takes a fifth
+  argument, `floors`, five whole numbers per rectangle (level, x0, z0, x1,
+  z1; at most `FloorAreas.PAINT_RECTS` 64, levels 1 to the top), and
+  `placedIds` may then be empty. The server paints the laid cells there
+  (`FloorAreas.repaint`: the brush applies to each area's own paint, the
+  rest of an area keeps its look) and leaves bare cells alone. Paint goes
+  on as a thin layer on the slab (0.04 studs, walked through), so the
+  ceiling under it keeps the slab's colour. What one request paints, items
+  and floor, is one UNDO.
 * Paint never changes where guests walk, lines or seats, so painting never
   re-runs those.
 

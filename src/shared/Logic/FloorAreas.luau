@@ -48,6 +48,7 @@ export type PaintCleaner = (color: unknown, finish: unknown) -> (string?, string
 -- a floor laid room by room needs a few rectangles a room.
 FloorAreas.MAX_AREAS = 200
 FloorAreas.MAX_RECTS = 800 -- over all the areas
+FloorAreas.PAINT_RECTS = 64 -- rectangles one paint request may name (the Paint tab)
 
 function FloorAreas.cellCount(rect: Rect): number
 	return math.max(rect.x1 - rect.x0, 0) * math.max(rect.z1 - rect.z0, 0)
@@ -95,6 +96,21 @@ local function cutAll(pieces: { Rect }, cut: { Rect }): { Rect }
 			end
 		end
 		pieces = left
+	end
+	return pieces
+end
+
+-- A request's rectangles with the cells they share counted once: each
+-- less the ones before it. Empty ones are dropped; the caller's are copied.
+local function disjoint(rects: { Rect }): { Rect }
+	local pieces: { Rect } = {}
+	for _, rect in rects do
+		if FloorAreas.cellCount(rect) > 0 then
+			local copy = { x0 = rect.x0, z0 = rect.z0, x1 = rect.x1, z1 = rect.z1 }
+			for _, part in cutAll({ copy }, pieces) do
+				table.insert(pieces, part)
+			end
+		end
 	end
 	return pieces
 end
@@ -180,18 +196,8 @@ function FloorAreas.lay(
 	color: string?,
 	finish: string?
 ): ({ Area }, number)
-	local pieces: { Rect } = {}
-	for _, rect in rects do
-		if FloorAreas.cellCount(rect) > 0 then
-			-- A copy (the caller keeps its own), less the request's other
-			-- rectangles: they may overlap each other too.
-			local copy = { x0 = rect.x0, z0 = rect.z0, x1 = rect.x1, z1 = rect.z1 }
-			for _, part in cutAll({ copy }, pieces) do
-				table.insert(pieces, part)
-			end
-		end
-	end
-	pieces = cutAll(pieces, FloorAreas.rectsOn(areas, level))
+	-- The request's rectangles may overlap each other too.
+	local pieces = cutAll(disjoint(rects), FloorAreas.rectsOn(areas, level))
 	local count = 0
 	for _, piece in pieces do
 		count += FloorAreas.cellCount(piece)
@@ -247,23 +253,72 @@ function FloorAreas.erase(areas: { Area }, level: number, rects: { Rect }): ({ A
 	return out, count
 end
 
--- Paints the area holding cell (x, z) of `level`. Returns the new list and
--- whether anything changed (false: no area there, or it already looks so).
-function FloorAreas.paint(
+-- Paints the floor laid over `rects` on `level` (the Paint tab, D-044). In
+-- each area there, those cells take the paint `paintOf` gives for the
+-- area's own (BuildPaint.apply with the brush, so a brush may change only
+-- the colour or only the material); the rest of the area keeps its paint.
+-- Cells with no floor are left alone, and cells painted the same new way
+-- become one area. Returns the new list (the old one is left as it was)
+-- and how many cells changed look (0: nothing did, the same list).
+function FloorAreas.repaint(
 	areas: { Area },
 	level: number,
-	x: number,
-	z: number,
-	color: string?,
-	finish: string?
-): ({ Area }, boolean)
-	local area, index = FloorAreas.find(areas, level, x, z)
-	if area == nil or index == nil or (area.color == color and area.finish == finish) then
-		return areas, false
+	rects: { Rect },
+	paintOf: (color: string?, finish: string?) -> (string?, string?)
+): ({ Area }, number)
+	local pieces = disjoint(rects)
+	local out: { Area } = {}
+	local fresh: { Area } = {} -- the cells painted, one area per new look
+	local count = 0
+	for _, area in areas do
+		local color, finish = paintOf(area.color, area.finish)
+		if area.level ~= level or (color == area.color and finish == area.finish) then
+			table.insert(out, area)
+			continue
+		end
+		local inside: { Rect } = {}
+		for _, own in area.rects do
+			for _, piece in pieces do
+				local x0, z0 = math.max(own.x0, piece.x0), math.max(own.z0, piece.z0)
+				local x1, z1 = math.min(own.x1, piece.x1), math.min(own.z1, piece.z1)
+				if x0 < x1 and z0 < z1 then
+					table.insert(inside, { x0 = x0, z0 = z0, x1 = x1, z1 = z1 })
+					count += (x1 - x0) * (z1 - z0)
+				end
+			end
+		end
+		if #inside == 0 then
+			table.insert(out, area)
+			continue
+		end
+		local rest = merged(cutAll(area.rects, pieces))
+		if #rest > 0 then
+			table.insert(out, { level = area.level, rects = rest, color = area.color, finish = area.finish })
+		end
+		local into: Area? = nil
+		for _, made in fresh do
+			if made.color == color and made.finish == finish then
+				into = made
+			end
+		end
+		if into then
+			for _, rect in inside do
+				table.insert(into.rects, rect)
+			end
+		else
+			table.insert(fresh, { level = level, rects = inside, color = color, finish = finish })
+		end
 	end
-	local out = table.clone(areas)
-	out[index] = { level = area.level, rects = area.rects, color = color, finish = finish }
-	return out, true
+	if count == 0 then
+		return areas, 0
+	end
+	for _, made in fresh do
+		table.insert(
+			out,
+			{ level = made.level, rects = merged(made.rects), color = made.color, finish = made.finish }
+		)
+	end
+	return out, count
 end
 
 -- The cells in `cells` (by number z * cols + x on one level) as rectangles:
@@ -406,6 +461,46 @@ end
 
 local function isWhole(value: unknown): boolean
 	return type(value) == "number" and value == value and value % 1 == 0
+end
+
+-- A rectangle of floor on one level, as a paint request names it.
+export type LevelRect = { level: number, rect: Rect }
+
+-- The floor rectangles of a paint request (the Paint tab, D-044), checked:
+-- a plain list of whole numbers, five to a rectangle (level, x0, z0, x1,
+-- z1), 1 to PAINT_RECTS of them, each inside the plot, not empty and on a
+-- level from 1 to `top`. Nil when it is anything else.
+function FloorAreas.readRects(value: unknown, plot: Plot, top: number): { LevelRect }?
+	if type(value) ~= "table" then
+		return nil
+	end
+	local list = value :: { [any]: any }
+	local count = #list
+	if count < 5 or count % 5 ~= 0 or count > 5 * FloorAreas.PAINT_RECTS then
+		return nil
+	end
+	local entries = 0
+	for key, number in list do
+		entries += 1
+		if type(key) ~= "number" or not isWhole(number) then
+			return nil
+		end
+	end
+	if entries ~= count then
+		return nil -- holes or extra keys: not a plain list
+	end
+	local out: { LevelRect } = {}
+	for i = 1, count, 5 do
+		local level, x0, z0, x1, z1 = list[i], list[i + 1], list[i + 2], list[i + 3], list[i + 4]
+		if level < 1 or level > top or x0 < 0 or z0 < 0 or x1 > plot.cols or z1 > plot.rows then
+			return nil
+		end
+		if x0 >= x1 or z0 >= z1 then
+			return nil
+		end
+		table.insert(out, { level = level, rect = { x0 = x0, z0 = z0, x1 = x1, z1 = z1 } })
+	end
+	return out
 end
 
 -- `rect` cut along land tile edges, keeping the parts on tiles `unlocked`

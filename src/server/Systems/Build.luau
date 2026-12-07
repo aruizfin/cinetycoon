@@ -66,6 +66,10 @@ local FOLDER_NAME = "Layout" -- reserved: the code owns this folder inside each 
 local FLOORS_FOLDER_NAME = "Floors" -- reserved too: the slabs of the floors laid above the ground
 local SLAB_THICKNESS = BuildCatalog.settings.slabThickness -- studs: the bottom of a level's 16 (docs/16-FLOORS.md)
 local SLAB_COLOR = Color3.fromRGB(91, 93, 105) -- the colour of owned land (Land)
+-- Paint on a laid floor (the Paint tab, D-044) is a thin layer on the
+-- slab's top, so the ceiling under it keeps the slab's own look. Walked
+-- through, not on: feet and items stand on the slab, under a carpet's 0.1.
+local PAINT_LAYER = 0.04
 local BASEMENT_FOLDER_NAME = "Basement" -- reserved too: the pit under the plot (slice F4)
 local PIT_COLOR = Color3.fromRGB(128, 122, 116) -- bare concrete: the pit's walls and floor, and earth not dug
 -- A point up to this far under a level's floor still counts as on that level.
@@ -154,7 +158,8 @@ type PlotState = {
 type LevelRect = { level: number, rect: BuildGrid.Rect }
 
 -- A slab part to draw: its cells, and upstairs the paint of its area.
-type SlabPiece = { level: number, rect: BuildGrid.Rect, color: string?, finish: string? }
+-- A part of the floors: a slab, or (`layer`) the paint on a laid one.
+type SlabPiece = { level: number, rect: BuildGrid.Rect, color: string?, finish: string?, layer: boolean? }
 
 -- A request that passed the checks every request shares.
 type Request = {
@@ -378,11 +383,12 @@ end
 -- FLOORS (docs/16-FLOORS.md) ----------------------------------------------------
 
 -- Draws the floors: upstairs, one slab part per piece of each rectangle of
--- floor laid there, in its area's paint (D-044); in the basement, per
--- rectangle of BuildGrid.slabRects (a tile, or its pieces round a
--- stairwell).
--- Parts that stay the same are kept, so nobody standing on a floor drops
--- through it while the rest is redrawn.
+-- floor laid there (D-044), with a thin layer of its area's paint on top
+-- when it has some; in the basement, per rectangle of BuildGrid.slabRects
+-- (a tile, or its pieces round a stairwell).
+-- Parts that stay the same are kept, and new ones are made before old ones
+-- go, so nobody standing on a floor drops through it while it is redrawn
+-- (paint changes only the layer).
 -- Shows a land tile, or hides it where basement stairs open the ground
 -- (its pieces round the hole are slabs then). A tile over a dug basement
 -- casts no shadow, so the basement stays light, as under a slab.
@@ -423,11 +429,20 @@ local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 		end
 	end
 	for _, area in state.areas do
-		local paint = `{area.color or ""}:{area.finish or ""}`
+		local painted = area.color ~= nil or area.finish ~= nil
 		for _, laid in area.rects do
 			for _, rect in BuildGrid.slabPieces(params, laid, occupancy, area.level) do
-				wanted[`{area.level}:{rect.x0}:{rect.z0}:{rect.x1}:{rect.z1}:{paint}`] =
-					{ level = area.level, rect = rect, color = area.color, finish = area.finish }
+				local at = `{area.level}:{rect.x0}:{rect.z0}:{rect.x1}:{rect.z1}`
+				wanted[at] = { level = area.level, rect = rect }
+				if painted then
+					wanted[`{at}:paint:{area.color or ""}:{area.finish or ""}`] = {
+						level = area.level,
+						rect = rect,
+						color = area.color,
+						finish = area.finish,
+						layer = true,
+					}
+				end
 			end
 		end
 	end
@@ -440,12 +455,6 @@ local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 		end
 	end
 	setGround(state.plot, opened, state.upper)
-	for key, slab in state.slabs do
-		if wanted[key] == nil then
-			slab:Destroy()
-			state.slabs[key] = nil
-		end
-	end
 	local size = params.cellSize
 	for key, piece in wanted do
 		if state.slabs[key] then
@@ -455,27 +464,45 @@ local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 		local slab = Instance.new("Part")
 		-- Level 1 is "Floor 2" to players, level -1 the basement, level 0 the
 		-- ground round basement stairs (as thin as the land tile it stands for).
-		slab.Name = if piece.level < 0
-			then "Basement"
+		slab.Name = if piece.layer
+			then "FloorPaint"
+			elseif piece.level < 0 then "Basement"
 			elseif piece.level == 0 then "Ground"
 			else `Floor{piece.level + 1}`
-		local thickness = if piece.level == 0 then Land.TILE_HEIGHT else SLAB_THICKNESS
+		local thickness = if piece.layer
+			then PAINT_LAYER
+			elseif piece.level == 0 then Land.TILE_HEIGHT
+			else SLAB_THICKNESS
 		slab.Size = Vector3.new((rect.x1 - rect.x0) * size, thickness, (rect.z1 - rect.z0) * size)
-		-- Its top is the level's floor (plot-local studs from the plot's centre).
+		-- A slab's top is the level's floor, and paint lies on it
+		-- (plot-local studs from the plot's centre).
 		local x = ((rect.x0 + rect.x1) / 2 - params.cols / 2) * size
 		local z = ((rect.z0 + rect.z1) / 2 - params.rows / 2) * size
-		slab.CFrame = onFloor(state, x, lift(piece.level) - thickness / 2, z)
+		local y = if piece.layer then lift(piece.level) + thickness / 2 else lift(piece.level) - thickness / 2
+		slab.CFrame = onFloor(state, x, y, z)
 		slab.Anchored = true
 		slab.CanTouch = false
 		slab.CastShadow = false -- the floor below stays light
-		slab.Material = PaintLook.material(piece.finish) or Enum.Material.SmoothPlastic
-		slab.Color = PaintLook.color(piece.color) or SLAB_COLOR
+		if piece.layer then
+			slab.CanCollide = false -- feet, items and guests stand on the slab
+			slab.Material = PaintLook.material(piece.finish) or Enum.Material.SmoothPlastic
+			slab.Color = PaintLook.color(piece.color) or SLAB_COLOR
+		else
+			slab.Material = Enum.Material.SmoothPlastic
+			slab.Color = SLAB_COLOR -- the ceiling under it too: paint is on top
+		end
 		slab.TopSurface = Enum.SurfaceType.Smooth
 		slab.BottomSurface = Enum.SurfaceType.Smooth
 		-- The default collision group: guests, staff and players all stand on it.
 		slab:SetAttribute("Level", piece.level)
 		slab.Parent = state.slabFolder
 		state.slabs[key] = slab
+	end
+	for key, slab in state.slabs do
+		if wanted[key] == nil then
+			slab:Destroy()
+			state.slabs[key] = nil
+		end
 	end
 end
 
@@ -755,6 +782,16 @@ local function commit(player: Player, request: Request, info: UndoInfo?)
 	changed(player)
 end
 
+-- The floor laid upstairs is now `areas`: kept, saved, read by the rules,
+-- and shown to every client (the "Areas" attribute of the "Floors" folder).
+-- Lists of areas are never changed in place (FloorAreas returns new ones).
+local function setAreas(player: Player, state: PlotState, profile: Profile, areas: { FloorAreas.Area })
+	state.areas = areas
+	profile.floorAreas = FloorAreas.encode(areas)
+	state.upper = upperFor(player, areas)
+	state.slabFolder:SetAttribute("Areas", FloorAreas.toText(areas))
+end
+
 -- Would taking item `goneId` away, and putting `instead` in (a move's or a
 -- swap's new placement), leave laid floor upstairs with nothing holding it
 -- (D-044)? Sales, moves and swaps ask; undo doesn't, as it only walks back
@@ -798,7 +835,7 @@ local function record(
 	after: { Placement },
 	paid: { number },
 	cash: number,
-	floors: { FloorAreas.Area }? -- "floor": the floor laid upstairs before it (D-044)
+	floors: { FloorAreas.Area }? -- "floor", or "paint" that painted floor: the floor laid upstairs before it (D-044)
 )
 	local journal = journals[player]
 	if journal == nil then
@@ -976,26 +1013,63 @@ local function onRequestMove(
 	commit(player, request)
 end
 
--- Paints placed items (D-030, docs/09-BUILD-CATALOG.md section 4). `color`
--- and `finish` are each BuildPaint.KEEP (""), BuildPaint.ORIGINAL or an id.
--- Paint is free and changes nothing guests do, so there is nothing to
--- recompute. Ids that are gone (sold) or can't take paint are skipped; none
--- painted at all is Invalid.
+-- Paints placed items (D-030, docs/09-BUILD-CATALOG.md section 4) and the
+-- floor laid upstairs (D-044, the Paint tab). `color` and `finish` are each
+-- BuildPaint.KEEP (""), BuildPaint.ORIGINAL or an id. `floors`, when sent,
+-- names rectangles of floor (FloorAreas.readRects; cells with no floor are
+-- left alone), and `placedIds` may then be empty. Paint is free and changes
+-- nothing guests do: only the floor's paint layer is drawn again. Ids that
+-- are gone (sold) or can't take paint are skipped; nothing painted at all is
+-- Invalid. What one request paints is one UNDO.
 local function onRequestPaint(
 	player: Player,
 	requestId: unknown,
 	placedIds: unknown,
 	color: unknown,
-	finish: unknown
+	finish: unknown,
+	floors: unknown
 )
 	local request = begin(player, requestId)
 	if request == nil then
 		return
 	end
-	local ids = BuildPaint.idList(placedIds, settings.maxItems)
 	local brush = BuildPaint.brush(palette, color, finish)
-	if ids == nil or brush == nil then
+	local rects: { FloorAreas.LevelRect }? = if floors == nil
+		then {}
+		else FloorAreas.readRects(floors, params, settings.topLevel)
+	local floorsOnly = rects ~= nil
+		and #rects > 0
+		and type(placedIds) == "table"
+		and next(placedIds :: any) == nil
+	local ids: { number }? = if floorsOnly then {} else BuildPaint.idList(placedIds, settings.maxItems)
+	if ids == nil or brush == nil or rects == nil then
 		reply(player, request.id, false, Reasons.Invalid)
+		return
+	end
+	-- The floor first, level by level, so paint past the limits changes nothing.
+	local state = request.state
+	local byLevel: { [number]: { BuildGrid.Rect } } = {}
+	for _, entry in rects do
+		local list = byLevel[entry.level] or {}
+		table.insert(list, entry.rect)
+		byLevel[entry.level] = list
+	end
+	local areas, cells = state.areas, 0
+	for level = 1, settings.topLevel do
+		local list = byLevel[level]
+		if list then
+			local repainted
+			areas, repainted = FloorAreas.repaint(areas, level, list, function(oldColor, oldFinish)
+				local paint = BuildPaint.apply({ color = oldColor, finish = oldFinish }, brush)
+				return paint.color, paint.finish
+			end)
+			cells += repainted
+		end
+	end
+	if
+		cells > 0 and (#areas > FloorAreas.MAX_AREAS or FloorAreas.rectCount(areas) > FloorAreas.MAX_RECTS)
+	then
+		reply(player, request.id, false, Reasons.LimitReached)
 		return
 	end
 	local painted = 0
@@ -1010,17 +1084,24 @@ local function onRequestPaint(
 		local paint = BuildPaint.apply({ color = current.color, finish = current.finish }, brush)
 		current.color = paint.color
 		current.finish = paint.finish
-		local model = request.state.models[current.placedId]
+		local model = state.models[current.placedId]
 		if model then
 			BuildItems.paint(model, def, paint.color, paint.finish)
 			setAttributes(model, current)
 		end
 		painted += 1
 	end
-	if painted > 0 then
+	if painted == 0 and cells == 0 then
+		-- Floor already painted so is no mistake; anything else is.
+		reply(player, request.id, floorsOnly, if floorsOnly then nil else Reasons.Invalid)
+	elseif cells > 0 then
+		record(player, "paint", before, {}, {}, 0, state.areas) -- UNDO puts the floor back too
+		setAreas(player, state, request.profile, areas)
+		commit(player, request) -- draws the floor's new paint
+	else
 		record(player, "paint", before, {}, {}, 0)
+		reply(player, request.id, true)
 	end
-	reply(player, request.id, painted > 0, if painted > 0 then nil else Reasons.Invalid)
 end
 
 local function onRequestSell(player: Player, requestId: unknown, placedId: unknown)
@@ -1254,16 +1335,6 @@ local function onRequestSwap(player: Player, requestId: unknown, placedId: unkno
 end
 
 -- FLOORS YOU LAY (D-044, docs/16-FLOORS.md) ----------------------------------
-
--- The floor laid upstairs is now `areas`: kept, saved, read by the rules,
--- and shown to every client (the "Areas" attribute of the "Floors" folder).
--- Lists of areas are never changed in place (FloorAreas returns new ones).
-local function setAreas(player: Player, state: PlotState, profile: Profile, areas: { FloorAreas.Area })
-	state.areas = areas
-	profile.floorAreas = FloorAreas.encode(areas)
-	state.upper = upperFor(player, areas)
-	state.slabFolder:SetAttribute("Areas", FloorAreas.toText(areas))
-end
 
 -- Where a floor laid on `level` holds over `layout` (FloorSupport), by cell
 -- number on the level.
@@ -1515,6 +1586,36 @@ end
 -- cinema as it is now (BuildGrid.undoPlan). Buying a sale back needs the
 -- cash it gave: without it the action waits (TooExpensive). One that doesn't
 -- add up any more (CantUndo) is forgotten with all the older ones.
+-- Undoes a paint that painted floor upstairs (D-044): the items still there
+-- get their paint back, and the floor all of its paint (nothing done since
+-- is left to undo first, so the floor laid is the same).
+local function undoPaint(
+	player: Player,
+	request: Request,
+	journal: BuildJournal.Journal,
+	entry: BuildJournal.Entry,
+	now: number
+)
+	local state, profile = request.state, request.profile
+	local count = 1 -- the floor
+	if #entry.before > 0 then
+		local context = contextFor(state, profile.layout, Land.ownedTiles(player))
+		local plan = BuildGrid.undoPlan(params, catalog, context, profile.layout, entry, settings.maxItems)
+		if plan then -- nil: none of the items is still there
+			BuildGrid.applyUndo(profile.layout, plan, profile.nextPlacedId)
+			for _, placement in plan.restore do
+				restoreModel(state, placement)
+			end
+			count += plan.count
+		end
+	end
+	BuildJournal.pop(journal, now)
+	setAreas(player, state, profile, (entry.floors or state.areas) :: { FloorAreas.Area })
+	publishUndo(player)
+	local info: UndoInfo = { kind = "paint", count = count, cash = 0 }
+	commit(player, request, info)
+end
+
 local function onRequestUndo(player: Player, requestId: unknown)
 	local request = begin(player, requestId)
 	if request == nil then
@@ -1530,6 +1631,11 @@ local function onRequestUndo(player: Player, requestId: unknown)
 	end
 	if newest.kind == "floor" then
 		undoFloor(player, request, journal, newest, now)
+		return
+	end
+	local paintedFloor = newest.floors ~= nil -- a "paint" that painted floor too
+	if paintedFloor then
+		undoPaint(player, request, journal, newest, now)
 		return
 	end
 	local profile = request.profile

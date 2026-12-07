@@ -48,7 +48,8 @@ build stand out on the island.
 | **Guests and staff use the stairs** | [MVP] | Seats, screens, projectors and decor can go on any floor. Guests walk up (or down) to their seats and back to the exit; the cleaner follows the litter. A seat no stairs reach gets the "guests can't reach" warning and no guest, like a walled-in seat today | A floor nobody visits is a dead end |
 | **Counters stay on the ground** | [MVP] | The ticket booth and the snack bar stay on the ground floor | Guests arrive from the street, and the lines stay simple. A snack bar on another floor is [Release] |
 | **Walls reach the ceiling** | [MVP], slice F3 | A wall under a bought floor grows from 10 to 14 studs so it meets it (15.8 in the basement, up to the ground), and so does its preview. A doorway's opening and a window stay as they are; the wall over them grows | Otherwise every room has a gap under its ceiling |
-| Roofs, balcony railings, floor paint | [Release] | A roof piece, railings that snap to floor edges, and painting a laid floor from the Paint tab (meanwhile carpets and tiles go on it) | Polish once floors are played |
+| Roofs, balcony railings | [Release] | A roof piece, railings that snap to floor edges | Polish once floors are played |
+| Floor paint | [Release], built early | In the Paint tab upstairs, tap a floor: the room walled round on that floor (or what was laid in one go) takes the brush. A thin layer on the slab, so the ceiling below keeps its look; one UNDO with the items painted | Bloxburg paints floors room by room; carpets and tiles still work |
 | Lifts, escalators, more than 4 floors, a second basement | [Post-release] | | |
 
 ## Numbers (first guesses, tune after a playtest)
@@ -265,10 +266,13 @@ Technical:
   end not included). `floors` keeps the unlocked tiles. The v6 to v7
   migration lays one area over each level's bought tiles, so nothing
   already built changes.
-- **Areas** (`Logic/FloorAreas`, tested): one lay is one area (one paint
-  later); areas never overlap (laying over one takes those squares from
-  it); `lay`, `erase`, `find`, `rectsOn`, `cellsOf`, `without`, `clean`
-  (drops junk, squares off the plot and squares not unlocked). Clients read
+- **Areas** (`Logic/FloorAreas`, tested): one lay is one area, in one
+  paint; areas never overlap (laying over one takes those squares from
+  it); `lay`, `erase`, `repaint` (the Paint tab: the squares painted
+  become an area of their own, the rest keeps its paint), `find`,
+  `rectsOn`, `cellsOf`, `without`, `readRects` (a paint request's floor
+  rectangles), `clean` (drops junk, squares off the plot and squares not
+  unlocked). Clients read
   the areas from the `Areas` text attribute on the plot's `Floors` folder
   (`toText`, `fromText`). `MAX_AREAS` 200, `MAX_RECTS` 800.
 - **Rules** (`BuildGrid`, tested): `Upper.laid` holds the laid squares;
@@ -302,7 +306,8 @@ Technical:
 | F4 | [MVP] | The basement: a pit under each plot, earth that goes when you dig a tile, the ground opened over basement stairs, the ground hidden in build mode on the basement; `bottomLevel` -1 | Written, with F1 and F2 |
 | F5 | [MVP] | Floors you lay (D-044): unlock tiles, the FLOOR tool (rooms, drags, ERASE, + WALLS), what holds a floor up, UP, the walls below shown upstairs, save v7 | PR #43, Studio-tested 2026-12-07: pass after 2 fixes, 7/10 ([log](testing/PR-043-floors-you-lay.md)) |
 | F6 | [MVP] | See where a floor can go and what holds it: the brighter wash where LAY works, and the red squares a grey SELL (or a refused move, turn or swap) keeps up | PR #46, Studio-tested 2026-12-07: pass, no fixes, 7/10 ([log](testing/PR-046-floors-polish.md)) |
-| Later | [Release] | Roofs, railings, painting laid floors, a snack bar on another floor | |
+| F7 | [Release] | Painting laid floors from the Paint tab (`RequestPaint`'s `floors`, `FloorAreas.repaint`, a paint layer on the slab) | Built early; its own PR after PR #46, Studio test to come |
+| Later | [Release] | Roofs, railings, a snack bar on another floor | |
 
 Each slice gets a Studio test log and a score (D-026).
 

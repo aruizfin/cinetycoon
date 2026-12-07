@@ -112,6 +112,14 @@ type Mark = {
 	box: SelectionBox,
 }
 
+-- A floor picked to paint upstairs (D-044): a room, or what was laid in one
+-- go; its parts show the brush's look over it, outlined in gold.
+type FloorPaintMark = {
+	level: number,
+	rects: { BuildGrid.Rect },
+	parts: { BasePart },
+}
+
 -- What the client knows about its plot, read from the world (all replicated).
 type View = {
 	layout: { Placement },
@@ -431,6 +439,8 @@ local FloorTool = {} :: { -- FLOOR upstairs: floors you lay (D-044, docs/16-FLOO
 	dropped: { key: string, drops: boolean }?, -- the last answer of `drops`
 	keeps: number?, -- the red squares showKeeps shows, while they show (its token)
 	flashes: number, -- how many times showKeeps has shown them (the next token)
+	paints: { [string]: FloorPaintMark }, -- floors picked in the Paint tab, by their cells
+	paintFolder: Folder?,
 	start: () -> (),
 	toggle: () -> (),
 	support: (current: View) -> ({ [number]: boolean }, { [number]: boolean }),
@@ -453,6 +463,13 @@ local FloorTool = {} :: { -- FLOOR upstairs: floors you lay (D-044, docs/16-FLOO
 	unlaid: (current: View, level: number) -> { [number]: boolean },
 	drops: (current: View, goneId: number, instead: Placement?) -> boolean,
 	showKeeps: (goneId: number, instead: Placement?) -> (),
+	paintTarget: (current: View, x: number, z: number) -> { BuildGrid.Rect }?,
+	paintTap: (ray: Ray) -> (),
+	showPaint: () -> (),
+	clearPaint: () -> (),
+	paintCount: () -> number,
+	paintList: () -> { number },
+	paintDone: () -> number,
 }
 local Warning = {} :: { -- the warning that stays while guests can't reach something (5.7)
 	list: (plotModel: Model) -> string?,
@@ -478,6 +495,7 @@ FloorTool.erase = false
 FloorTool.walls = false
 FloorTool.waiting = false
 FloorTool.flashes = 0
+FloorTool.paints = {}
 
 -- READING THE PLOT -------------------------------------------------------------
 
@@ -1694,7 +1712,7 @@ local function unpreview(model: Model)
 end
 
 local function markCount(): number
-	local count = 0
+	local count = FloorTool.paintCount() -- floors picked upstairs (D-044)
 	for _ in marks do
 		count += 1
 	end
@@ -1718,19 +1736,22 @@ local function clearMarks(restore: boolean)
 	for placedId in marks do
 		unmark(placedId, restore)
 	end
+	FloorTool.clearPaint()
 end
 
 -- What to do now in the Paint tab.
 local function paintHintText(): string
 	local count = markCount()
 	local verb = if touchOnly() then "tap" else "click"
+	-- Upstairs, the floor you laid takes paint too (D-044).
+	local what = if Floors.level >= 1 then "what to paint, or a floor" else "what to paint"
 	if not brushSet() then
 		return if count == 0
-			then `Pick a color or a material, then {verb} what to paint.`
+			then `Pick a color or a material, then {verb} {what}.`
 			else "Pick a color or a material for what you picked."
 	end
 	if count == 0 then
-		return `{brushName()}: now {verb} what to paint.`
+		return `{brushName()}: now {verb} {what}.`
 	end
 	return `{brushName()}: {verb} more, or press APPLY.`
 end
@@ -1777,6 +1798,7 @@ local function afterBrush()
 			preview(mark.model)
 		end
 	end
+	FloorTool.showPaint()
 	refreshActions()
 	showPaintHint()
 end
@@ -1812,12 +1834,26 @@ local function applyPaint()
 			table.insert(ids, placedId)
 		end
 	end
-	if #ids == 0 then
+	local floors = FloorTool.paintList() -- level, x0, z0, x1, z1 for each (D-044)
+	if #ids == 0 and #floors == 0 then
 		status(`{if touchOnly() then "Tap" else "Click"} what to paint first.`, COLORS.bad)
 		return
 	end
+	if #floors > 5 * FloorAreas.PAINT_RECTS then
+		status("That's a lot of floor at once: leave a room out, APPLY, then paint it.", COLORS.bad)
+		return
+	end
 	table.sort(ids)
-	send("paint", "", nil, "RequestPaint", ids, brush.color, brush.finish)
+	send(
+		"paint",
+		"",
+		nil,
+		"RequestPaint",
+		ids,
+		brush.color,
+		brush.finish,
+		if #floors > 0 then floors else nil
+	)
 end
 
 -- The server painted them: each kind of item remembers its new paint (the
@@ -1838,8 +1874,9 @@ local function paintApplied(): number
 			BuildFx.flash(mark.model)
 		end
 	end
+	local floors = FloorTool.paintDone() -- the floors' new paint is drawn by the server
 	clearMarks(false) -- they show the new look already, as the server does now
-	return #ids
+	return #ids + floors
 end
 
 -- DRAGS: A LINE OR A FLOOR AREA AT ONCE (D-031) ---------------------------------
@@ -3274,6 +3311,7 @@ function Floors.go(delta: number)
 	view = nil -- the rules read the level: drags build on it
 	Drags.clear()
 	FloorTool.drag = nil
+	FloorTool.clearPaint() -- floors picked to paint were on the floor you left
 	if mode == "Land" or mode == "Selected" or (mode == "Floor" and level < 1) then
 		selectItem(nil) -- a question or a pick on the floor you left ends
 		setMode("Browse")
@@ -3434,6 +3472,202 @@ function FloorTool.showKeeps(goneId: number, instead: Placement?)
 			end
 		end
 	end)
+end
+
+-- PAINTING A LAID FLOOR (the Paint tab, D-044) ---------------------------------
+
+-- What a tap on the floor picks to paint: on floor laid upstairs, the room
+-- walled all round on that floor (with the floor under its walls), else
+-- what was laid there in one go. Nil off laid floor.
+function FloorTool.paintTarget(current: View, x: number, z: number): { BuildGrid.Rect }?
+	local level = Floors.level
+	if level < 1 or not Floors.laid[BuildGrid.cellIndex(params, x, z, level)] then
+		return nil
+	end
+	local holds = BuildGrid.holdingCells(params, catalog, current.layout, level)
+	local room = FloorSupport.roomAt(params.cols, params.rows, holds, x, z)
+	if room then
+		local cells: { [number]: boolean } = {}
+		for cell in room do
+			if Floors.laid[BuildGrid.cellIndex(params, cell % params.cols, cell // params.cols, level)] then
+				cells[cell] = true
+			end
+		end
+		return FloorAreas.rectsOf(params.cols, params.rows, cells)
+	end
+	local area = FloorAreas.find(Floors.areas, level, x, z)
+	return if area then area.rects else nil
+end
+
+-- A tap in the Paint tab that hit no item: picks the floor there, or leaves
+-- it out again. A pick that covers floor picked before replaces it.
+function FloorTool.paintTap(ray: Ray)
+	local current = getView()
+	local x, z = cellOnFloor(ray)
+	if current == nil or x == nil or z == nil then
+		return
+	end
+	local rects = FloorTool.paintTarget(current, x, z)
+	if rects == nil or #rects == 0 then
+		return
+	end
+	local parts: { string } = {}
+	for _, rect in rects do
+		table.insert(parts, `{rect.x0},{rect.z0},{rect.x1},{rect.z1}`)
+	end
+	table.sort(parts)
+	local key = `{Floors.level}:` .. table.concat(parts, ";")
+	local picked = FloorTool.paints[key] == nil
+	for other, mark in FloorTool.paints do
+		local overlaps = other == key
+		for _, a in mark.rects do
+			for _, b in rects do
+				overlaps = overlaps or FloorAreas.overlaps(a, b)
+			end
+		end
+		if overlaps then
+			for _, part in mark.parts do
+				part:Destroy()
+			end
+			FloorTool.paints[other] = nil
+		end
+	end
+	if picked then
+		FloorTool.paints[key] = { level = Floors.level, rects = rects, parts = {} }
+	end
+	FloorTool.showPaint()
+	refreshActions()
+	showPaintHint()
+end
+
+-- Draws the floors picked to paint in the brush's look, each piece from its
+-- own paint (a brush may change only the colour or only the material), on
+-- this screen only: just over the floor's paint, under a carpet's top.
+function FloorTool.showPaint()
+	for _, mark in FloorTool.paints do
+		for _, part in mark.parts do
+			part:Destroy()
+		end
+		mark.parts = {}
+	end
+	local basePart = base
+	if basePart == nil or next(FloorTool.paints) == nil then
+		return
+	end
+	local folder = FloorTool.paintFolder
+	if folder == nil or folder.Parent == nil then
+		local made = Instance.new("Folder")
+		made.Name = "BuildFloorPaint"
+		made.Parent = Workspace -- made on the client, so only this player sees it
+		folder = made
+		FloorTool.paintFolder = made
+	end
+	local size = params.cellSize
+	for _, mark in FloorTool.paints do
+		local top = basePart.Size.Y / 2 + Floors.lift(mark.level)
+		for _, area in Floors.areas do
+			if area.level ~= mark.level then
+				continue
+			end
+			local look = BuildPaint.apply({ color = area.color, finish = area.finish }, brush)
+			for _, own in area.rects do
+				for _, rect in mark.rects do
+					local x0, z0 = math.max(own.x0, rect.x0), math.max(own.z0, rect.z0)
+					local x1, z1 = math.min(own.x1, rect.x1), math.min(own.z1, rect.z1)
+					if x0 < x1 and z0 < z1 then
+						local part = Instance.new("Part")
+						part.Name = "PaintPreview"
+						part.Anchored = true
+						part.CanCollide = false
+						part.CanQuery = false
+						part.CanTouch = false
+						part.CastShadow = false
+						part.Size = Vector3.new((x1 - x0) * size, 0.07, (z1 - z0) * size)
+						part.CFrame = basePart.CFrame
+							* CFrame.new(
+								((x0 + x1) / 2 - params.cols / 2) * size,
+								top + 0.035,
+								((z0 + z1) / 2 - params.rows / 2) * size
+							)
+						part.Material = PaintLook.material(look.finish) or Enum.Material.SmoothPlastic
+						-- The slab's own colour (Build.luau's SLAB_COLOR) when it has none.
+						part.Color = PaintLook.color(look.color) or Color3.fromRGB(91, 93, 105)
+						part.TopSurface = Enum.SurfaceType.Smooth
+						local box = Instance.new("SelectionBox")
+						box.Color3 = Theme.Colors.gold
+						box.LineThickness = 0.08
+						box.Adornee = part
+						box.Parent = part
+						part.Parent = folder
+						table.insert(mark.parts, part)
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Leaves out every floor picked to paint.
+function FloorTool.clearPaint()
+	for _, mark in FloorTool.paints do
+		for _, part in mark.parts do
+			part:Destroy()
+		end
+	end
+	FloorTool.paints = {}
+end
+
+function FloorTool.paintCount(): number
+	local count = 0
+	for _ in FloorTool.paints do
+		count += 1
+	end
+	return count
+end
+
+-- The floors picked, as RequestPaint names them: level, x0, z0, x1, z1 for
+-- each rectangle.
+function FloorTool.paintList(): { number }
+	local list: { number } = {}
+	for _, mark in FloorTool.paints do
+		for _, rect in mark.rects do
+			for _, n in { mark.level, rect.x0, rect.z0, rect.x1, rect.z1 } do
+				table.insert(list, n)
+			end
+		end
+	end
+	return list
+end
+
+-- The server painted the floors picked: the build effect plays over each
+-- (clearMarks takes the marks away). Returns how many there were.
+function FloorTool.paintDone(): number
+	local basePart = base
+	local size = params.cellSize
+	local count = 0
+	for _, mark in FloorTool.paints do
+		count += 1
+		local x0, z0, x1, z1 = math.huge, math.huge, -math.huge, -math.huge
+		for _, rect in mark.rects do
+			x0 = math.min(x0, rect.x0)
+			z0 = math.min(z0, rect.z0)
+			x1 = math.max(x1, rect.x1)
+			z1 = math.max(z1, rect.z1)
+		end
+		if basePart then
+			BuildFx.spread(
+				basePart.CFrame
+					* CFrame.new(
+						((x0 + x1) / 2 - params.cols / 2) * size,
+						basePart.Size.Y / 2 + Floors.lift(mark.level),
+						((z0 + z1) / 2 - params.rows / 2) * size
+					),
+				(x1 - x0) * size,
+				(z1 - z0) * size
+			)
+		end
+	end
+	return count
 end
 
 -- The cells a drag covers now, from the cell it began on to the one it
@@ -4241,10 +4475,13 @@ local function pointAt(ray: Ray, isTap: boolean)
 		return
 	end
 	if mode == "Paint" then
-		-- Pick or unpick what to paint (D-030); the world only changes on APPLY.
+		-- Pick or unpick what to paint (D-030), or upstairs the floor under it
+		-- (D-044); the world only changes on APPLY.
 		local model = if pending == nil then itemUnder(ray) else nil
 		if model then
 			toggleMark(model)
+		elseif pending == nil then
+			FloorTool.paintTap(ray)
 		end
 		return
 	end

@@ -1,6 +1,6 @@
 --!strict
 -- The areas of floor players lay upstairs (FloorAreas, D-044,
--- docs/16-FLOORS.md): laying, erasing, painting, and saving them.
+-- docs/16-FLOORS.md): laying, erasing, painting (the Paint tab), and saving them.
 local TestKit = require("./TestKit")
 local FloorAreas = require("../src/shared/Logic/FloorAreas")
 
@@ -168,25 +168,152 @@ return function(t: TestKit.Kit)
 	end)
 
 	describe("painting a floor", function()
-		it("paints the whole area under the cell, one lay at a time", function()
-			local areas = FloorAreas.lay({}, 1, { rect(0, 0, 4, 4) })
-			areas = FloorAreas.lay(areas, 1, { rect(4, 0, 8, 4) })
-			local painted, changed = FloorAreas.paint(areas, 1, 6, 2, "gold", "marble")
-			expect(changed).toBe(true)
-			expect(painted[1].color).toBeNil()
-			expect(painted[2].color).toBe("gold")
-			expect(painted[2].finish).toBe("marble")
-			expect(areas[2].color).toBeNil() -- the old list is left as it was
+		-- A brush: a colour and a material, KEEP ("") leaves one as it is.
+		local function brush(color: string, finish: string): (string?, string?) -> (string?, string?)
+			return function(oldColor: string?, oldFinish: string?): (string?, string?)
+				return if color == "" then oldColor else color, if finish == "" then oldFinish else finish
+			end
+		end
+		local function paintOn(areas: { Area }, level: number, x: number, z: number): (string?, string?)
+			local area = FloorAreas.find(areas, level, x, z)
+			assert(area, `floor at {x}, {z}`)
+			return area.color, area.finish
+		end
+
+		it("paints only the cells asked for, the rest keeps its paint", function()
+			local areas = FloorAreas.lay({}, 1, { rect(0, 0, 8, 4) }, "red", nil)
+			local painted, changed =
+				FloorAreas.repaint(areas, 1, { rect(4, 0, 8, 4) }, brush("gold", "marble"))
+			expect(changed).toBe(16)
+			expect(select(1, paintOn(painted, 1, 2, 2))).toBe("red")
+			local color, finish = paintOn(painted, 1, 6, 2)
+			expect(color).toBe("gold")
+			expect(finish).toBe("marble")
+			expect(areas[1].color).toBe("red") -- the old list is left as it was
+			expect(count(cellsOn(painted, 1))).toBe(32)
+			expect(everyCellOnce(cellsOn(painted, 1))).toBe(true)
 		end)
 
-		it("changes nothing with no floor there, or the same paint", function()
+		it("keeps what the brush keeps, area by area", function()
+			local areas = FloorAreas.lay({}, 1, { rect(0, 0, 4, 4) }, "red", "wood")
+			areas = FloorAreas.lay(areas, 1, { rect(4, 0, 8, 4) }, "blue", "marble")
+			local painted, changed = FloorAreas.repaint(areas, 1, { rect(0, 0, 8, 4) }, brush("", "carpet"))
+			expect(changed).toBe(32)
+			local c1, f1 = paintOn(painted, 1, 1, 1)
+			local c2, f2 = paintOn(painted, 1, 5, 1)
+			expect(c1).toBe("red")
+			expect(f1).toBe("carpet")
+			expect(c2).toBe("blue")
+			expect(f2).toBe("carpet")
+			-- One colour over both: one area again, in one rectangle.
+			local same = FloorAreas.repaint(painted, 1, { rect(0, 0, 8, 4) }, brush("gold", ""))
+			expect(#same).toBe(1)
+			expect(#same[1].rects).toBe(1)
+		end)
+
+		it("leaves cells with no floor, other levels and the same look alone", function()
 			local areas = FloorAreas.lay({}, 1, { rect(0, 0, 4, 4) }, "gold", nil)
-			local _, missed = FloorAreas.paint(areas, 1, 9, 9, "red", nil)
-			local _, same = FloorAreas.paint(areas, 1, 1, 1, "gold", nil)
-			local _, otherLevel = FloorAreas.paint(areas, 2, 1, 1, "red", nil)
-			expect(missed).toBe(false)
-			expect(same).toBe(false)
-			expect(otherLevel).toBe(false)
+			areas = FloorAreas.lay(areas, 2, { rect(0, 0, 4, 4) })
+			local same, none = FloorAreas.repaint(areas, 1, { rect(0, 0, 4, 4) }, brush("gold", ""))
+			expect(none).toBe(0)
+			expect(same).toBe(areas)
+			local _, missed = FloorAreas.repaint(areas, 1, { rect(10, 10, 20, 20) }, brush("red", ""))
+			expect(missed).toBe(0)
+			local painted, half = FloorAreas.repaint(areas, 1, { rect(2, 0, 10, 4) }, brush("red", ""))
+			expect(half).toBe(8) -- only the laid half
+			expect(count(cellsOn(painted, 1))).toBe(16)
+			expect(select(1, paintOn(painted, 2, 1, 1))).toBeNil() -- Floor 3 untouched
+		end)
+
+		it("counts a request's overlapping rectangles once", function()
+			local areas = FloorAreas.lay({}, 1, { rect(0, 0, 8, 8) })
+			local painted, changed =
+				FloorAreas.repaint(areas, 1, { rect(0, 0, 6, 6), rect(2, 2, 8, 8) }, brush("red", ""))
+			expect(changed).toBe(36 + 36 - 16)
+			expect(everyCellOnce(cellsOn(painted, 1))).toBe(true)
+			expect(count(cellsOn(painted, 1))).toBe(64)
+		end)
+
+		it("goes back to the floor's own look with ORIGINAL (no paint)", function()
+			local areas = FloorAreas.lay({}, 1, { rect(0, 0, 4, 4) }, "red", "wood")
+			local plain = FloorAreas.repaint(areas, 1, { rect(0, 0, 4, 4) }, function()
+				return nil, nil
+			end)
+			local color, finish = paintOn(plain, 1, 1, 1)
+			expect(color).toBeNil()
+			expect(finish).toBeNil()
+		end)
+
+		it("holds every cell exactly once whatever is painted (random)", function()
+			local seed = 7
+			local function roll(n: number): number
+				seed = (seed * 1103515245 + 12345) % 2147483648
+				return seed % n
+			end
+			local areas: { Area } = {}
+			local laid: { [string]: boolean } = {}
+			local colors = { "red", "blue", "gold" }
+			for _ = 1, 120 do
+				local x0, z0 = roll(30), roll(30)
+				local r = rect(x0, z0, x0 + 1 + roll(10), z0 + 1 + roll(10))
+				local action = roll(3)
+				if action == 0 then
+					areas = FloorAreas.lay(areas, 1, { r })
+					for z = r.z0, r.z1 - 1 do
+						for x = r.x0, r.x1 - 1 do
+							laid[`{x},{z}`] = true
+						end
+					end
+				elseif action == 1 then
+					areas = FloorAreas.erase(areas, 1, { r })
+					for z = r.z0, r.z1 - 1 do
+						for x = r.x0, r.x1 - 1 do
+							laid[`{x},{z}`] = nil
+						end
+					end
+				else
+					areas = FloorAreas.repaint(areas, 1, { r }, brush(colors[roll(3) + 1], ""))
+				end
+				local cells = cellsOn(areas, 1)
+				assert(everyCellOnce(cells), "a cell held twice")
+				assert(count(cells) == count(laid :: any), "cells lost or made")
+			end
+			expect(everyCellOnce(cellsOn(areas, 1))).toBe(true)
+		end)
+	end)
+
+	describe("a paint request's floor rectangles", function()
+		it("reads level and rectangle, five numbers each", function()
+			local read = FloorAreas.readRects({ 1, 0, 0, 4, 4, 3, 10, 10, 64, 64 }, PLOT, 3)
+			assert(read, "read")
+			expect(#read).toBe(2)
+			expect(read[1].level).toBe(1)
+			expect(read[2].rect.x1).toBe(64)
+		end)
+
+		it("refuses anything else", function()
+			local function bad(value: unknown): boolean
+				return FloorAreas.readRects(value, PLOT, 3) == nil
+			end
+			expect(bad(nil)).toBe(true)
+			expect(bad({})).toBe(true)
+			expect(bad({ 1, 0, 0, 4 })).toBe(true) -- four numbers
+			expect(bad({ 0, 0, 0, 4, 4 })).toBe(true) -- the ground
+			expect(bad({ 4, 0, 0, 4, 4 })).toBe(true) -- over the top
+			expect(bad({ 1, -1, 0, 4, 4 })).toBe(true)
+			expect(bad({ 1, 0, 0, 65, 4 })).toBe(true) -- off the plot
+			expect(bad({ 1, 4, 0, 4, 4 })).toBe(true) -- empty
+			expect(bad({ 1, 0, 0, 4.5, 4 })).toBe(true)
+			expect(bad({ 1, 0, 0, 0 / 0, 4 })).toBe(true)
+			expect(bad({ 1, 0, 0, "4", 4 })).toBe(true)
+			expect(bad({ 1, 0, 0, 4, 4, extra = 1 })).toBe(true)
+			local many: { number } = {}
+			for _ = 1, FloorAreas.PAINT_RECTS + 1 do
+				for _, n in { 1, 0, 0, 1, 1 } do
+					table.insert(many, n)
+				end
+			end
+			expect(bad(many)).toBe(true)
 		end)
 	end)
 

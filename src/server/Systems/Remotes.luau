@@ -21,7 +21,7 @@ local REMOTE_NAMES = {
 	"RequestPlace", -- client -> server: (requestId: number, itemId: string, x: number, z: number, rotation: number, color: string?, finish: string?), the paint it comes in (D-030)
 	"RequestMove", -- client -> server: (requestId: number, placedId: number, x: number, z: number, rotation: number)
 	"RequestSell", -- client -> server: (requestId: number, placedId: number)
-	"RequestPaint", -- client -> server: (requestId: number, placedIds: { number }, color: string, finish: string), each "" (keep), "original" or an id (D-030, BuildPaint)
+	"RequestPaint", -- client -> server: (requestId: number, placedIds: { number }, color: string, finish: string, floors: { number }?), color and finish each "" (keep), "original" or an id (D-030, BuildPaint); floors: level, x0, z0, x1, z1 per rectangle of floor laid upstairs (D-044, FloorAreas.readRects)
 	"RequestPlaceMany", -- client -> server: (requestId: number, entries: { { itemId: string, x: number, z: number, rotation: number } }, color: string?, finish: string?), a whole line or floor area, all or nothing (D-031)
 	"RequestSwap", -- client -> server: (requestId: number, placedId: number, itemId: string), a wall piece into another in place (D-031)
 	"RequestUndo", -- client -> server: (requestId: number), takes back the newest build action (D-031)
