@@ -366,7 +366,7 @@ part-built items already work, and every mesh costs phone memory.
 
 | Wave | What | Tag | Claude's time | Andres's time |
 | --- | --- | --- | --- | --- |
-| W1 | 30 items (counter styles, seats, lights, tables, floors, railings, doors), the Lights tab, chips, counter swaps, card pictures for all 65 items, save v7 | [MVP] | About 2 days | One OK for the picture upload; a Studio test (about 45 min, or Claude drives it when Studio is free) |
+| W1 | 30 items (counter styles, seats, lights, tables, floors, railings, doors), the Lights tab, chips, counter swaps, card pictures for all 65 items, save v8 | [MVP] | About 2 days | One OK for the picture upload; a Studio test (about 45 min, or Claude drives it when Studio is free) |
 | W2 | 30 items (more counter styles, Curtain Screen, cinema props, signs, doors, windows, floors) | [MVP] | About 1 day | Studio test, about 30 min |
 | W3 | About 45 looks-only items (outdoor and drive-in set, showpieces, more styles) | [Release] | About 2 days | Studio test |
 | Systems | Self-serve counters, ceiling lights (with roofs), Big Screen, menu board, poster box, standees | [Release] | About 3 to 4 days | Decisions on each |
