@@ -5,6 +5,17 @@ built", then "maximum one underground and 3 upstairs ... but yes". Sizes,
 prices and the technical design are Claude's. Prices are first guesses, to
 tune after a playtest.
 
+**D-044 (DECIDED 2026-12-07, Andres's card "A: Floors you build"): floors
+you lay.** His playtest: "if i want to build up i buy a 2nd floor extension
+but you built a floor right away i dont love that", "i cant find how to put
+a wall above another wall", "it is just like build a 2nd floor and you put
+floor floating". He wants building "easy ... and likeable but also if you
+want to get deep in it you can". So a tile bought upstairs only unlocks it;
+you lay its floor with a free FLOOR tool, a floor rests on the walls,
+pillars or stairs below it, and walls go up with UP or + WALLS. The section
+[Floors you lay (D-044)](#floors-you-lay-d-044) has the rules; where it and
+the D-037 text below differ, D-044 wins.
+
 Restaurant Tycoon 3 has several floors, and a tall cinema is what makes a
 build stand out on the island.
 
@@ -18,19 +29,26 @@ build stand out on the island.
   stacked, and guests reach it by stairs, which are just more corners on a
   walk (`Build.route` already returns a list of points; GuestNpcs and Staff
   walk any list). Free-form walls and roofs stay where D-031 put them.
+- **D-037** itself (by D-044): a tile bought upstairs was a solid floor at
+  once. Now buying it unlocks it, and you lay the floor yourself. Save v7
+  keeps every floor already built: each level's bought tiles become one
+  laid area.
 
 ## What players get
 
 | Thing | Tag | How it works | Why |
 | --- | --- | --- | --- |
 | **Floor 2, 3 and 4** | [MVP] | In build mode, ▲ and ▼ (and Page Up / Page Down) pick the floor you build on. Floors above it fade out, so you always see what you are building | Bloxburg and RT3 builders expect it; tall cinemas show off |
-| **Build up, tile by tile** | [MVP] | You buy a floor over a land tile you own, like land: tags on the tiles say "$1,000, TAP TO BUILD" (Floor 3: $2,000 over a Floor 2 tile; Floor 4: $4,000 over a Floor 3 tile). A bought tile is a solid floor; carpets, walls, seats and the rest go on it as on the ground | Players already know how to buy land. Floors are not items, so they don't use up the 200-item cap |
+| **Build up, tile by tile** | [MVP] | You unlock a floor over a land tile you own, like land: tags on the tiles say "$1,000, TAP TO UNLOCK" (Floor 3: $2,000 over a Floor 2 tile; Floor 4: $4,000 over a Floor 3 tile). Unlocking lays no floor (D-044): you lay it with the FLOOR tool, then carpets, walls, seats and the rest go on it as on the ground | Players already know how to buy land. Floors are not items, so they don't use up the 200-item cap |
+| **Lay the floor** | [MVP], D-044 | On Floor 2 to 4, FLOOR (or F) opens the floor tool. Point at a room below and it floors all of it; or drag any rectangle; ERASE takes floor up. Free. Squares show green where they lay, orange where they come up and red where they can't, with the reason | Easy by default (one tap floors a room, like Bloxburg's floor tool), any shape if you want it |
+| **A floor rests on something** | [MVP], D-044 | Each square of floor needs, on the floor below, a wall, doorway, window or pillar that reaches the ceiling, or a stair, within 3 squares (6 studs), or to be over a walled room. So a balcony juts out up to 3 squares past its last wall or pillar. What holds a laid floor up can't be sold, moved or swapped for a half wall from under it | No floating floors (Andres's playtest) |
+| **Walls go up** | [MVP], D-044 | Select a full-height wall or pillar and press UP (or U): the same piece goes on the floor above, right on top, in its paint, at its price. + WALLS on the floor tool floors a room and copies its walls up in one go. Upstairs, the walls of the floor below show as blue strips, so a wall dragged along one sits right on top | "i cant find how to put a wall above another wall" |
 | **The basement** | [MVP], slice F4 | One level under the ground. Under a land tile you own, a tag says "$1,500, TAP TO DIG": the earth under that tile is dug out and it gets a floor. Stairs go down to it from the ground; the ground opens over them. In build mode on the basement, the ground over it hides on your screen so you can see down | A hidden screening room or an arcade under the lobby is a build players show off; it reuses everything floors up need, plus a pit under each plot |
 | **Stairs** | [MVP] | A Stairs item (3 x 8 cells: 6 studs wide, 16 long, $250, up to 8) in the Walls tab. It stands on one floor and arrives on the floor above, which must be bought over its top end (basement stairs arrive on the ground). The floor above opens over the stairs, and the cells at each end stay clear | How guests, staff and you go up and down |
 | **Guests and staff use the stairs** | [MVP] | Seats, screens, projectors and decor can go on any floor. Guests walk up (or down) to their seats and back to the exit; the cleaner follows the litter. A seat no stairs reach gets the "guests can't reach" warning and no guest, like a walled-in seat today | A floor nobody visits is a dead end |
 | **Counters stay on the ground** | [MVP] | The ticket booth and the snack bar stay on the ground floor | Guests arrive from the street, and the lines stay simple. A snack bar on another floor is [Release] |
 | **Walls reach the ceiling** | [MVP], slice F3 | A wall under a bought floor grows from 10 to 14 studs so it meets it (15.8 in the basement, up to the ground), and so does its preview. A doorway's opening and a window stay as they are; the wall over them grows | Otherwise every room has a gap under its ceiling |
-| Roofs, balcony railings, supports | [Release] | A roof piece, railings that snap to floor edges, a rule that floors need a wall or pillar below | Polish once floors are played |
+| Roofs, balcony railings, floor paint | [Release] | A roof piece, railings that snap to floor edges, and painting a laid floor from the Paint tab (meanwhile carpets and tiles go on it) | Polish once floors are played |
 | Lifts, escalators, more than 4 floors, a second basement | [Post-release] | | |
 
 ## Numbers (first guesses, tune after a playtest)
@@ -44,6 +62,9 @@ build stand out on the island.
 | Floor 4 tile | $4,000 each | The top floor is a goal for late game cash |
 | Basement tile | $1,500 each | Digging costs more than building the first floor up; it is the cool hidden room |
 | Stairs | $250, up to 8 per cinema | |
+| Laying a floor (D-044) | Free | The tile was paid for when unlocked. Floors bring no income, so a price per square would only slow building down |
+| How far a floor reaches past what holds it (D-044) | 3 squares (6 studs) | A balcony over a room's edge; any further and it looks like it floats |
+| Laid floor per cinema (D-044) | Up to 200 areas and 800 rectangles | Far over what a full 5-level cinema needs; keeps the save and what clients are sent small |
 | Item cap | 200 per cinema, then measure | Floors aren't items. If a full 5-level cinema hits the cap, raise it only after a performance probe (docs/15-PERFORMANCE.md) |
 
 ## How it works (technical, Claude)
@@ -57,8 +78,9 @@ build stand out on the island.
   occupancy (`cellIndex` puts each level's cells after the ones below; the
   basement's are negative). On the ground the rules are today's. On another
   level, an item's cells must be on tiles bought on that level instead of
-  owned land, and off any stairwell. Stairs on level L need the tiles over
-  their top end bought on L + 1; their cells on L + 1 become the stairwell
+  owned land (and on floor laid there, D-044), and off any stairwell.
+  Stairs on level L need the tiles over their top end bought on L + 1 (and
+  floor laid there, D-044); their cells on L + 1 become the stairwell
   (on the ground, over basement stairs, that is a hole: no item, carpet,
   counter lane or kept-clear cell, and a counter's line stops before it),
   and a 3 x 2 landing past each end is kept clear like a counter's lane.
@@ -108,8 +130,9 @@ build stand out on the island.
   placed first, took all of that room's. The spread changes which seat,
   not how many tickets, so income stays the same; the cleaner climbs to
   the balcony after each of its films.
-- **The world.** Level L stands `16 * L` studs above the plot's base. Each
-  bought tile is one 2-stud slab part (split around a stairwell) in the
+- **The world.** Level L stands `16 * L` studs above the plot's base. The
+  floor laid there is 2-stud slab parts, one per laid rectangle cut at tile
+  edges and round a stairwell (D-044; before it, one per bought tile), in the
   plot's `Floors` folder, in the default collision group so guests and
   players stand on it (placed items stay in the `Layout` group that guests
   pass through, except a stair's ramp, marked `Walkable`). Slabs that stay
@@ -179,6 +202,90 @@ build stand out on the island.
     at the whole screen; the row behind sees all but its bottom edge. The room's front
     wall and door and the side wall under it reach its floor. 162 things.
 
+## Floors you lay (D-044)
+
+What players see, and the rules behind it. The UI is in
+[docs/05-UI.md](05-UI.md) section 5.10.
+
+- **Unlock, then lay.** Upstairs, a price tag unlocks a tile ("Unlock Floor
+  2 over this tile for $1,000? Then lay its floor."). An unlocked tile with
+  no floor shows a faint white wash in build mode, and arriving on a floor
+  with nothing laid says "Floor 2 is unlocked: press FLOOR to lay its
+  floor." An item put where no floor is laid says "Lay a floor here first:
+  press FLOOR."
+- **The floor tool** (build mode on Floor 2 to 4: the gold FLOOR button, or
+  F). Pointing at a square inside a walled room on the floor below picks
+  the whole room and its walls; anywhere else, one square. Dragging from
+  the picked square makes a rectangle. LAY lays it, ERASE ON turns the tool
+  into taking floor up, + WALLS ON also copies the room's walls up (their
+  price shows: "Floor this room: 48 squares, 12 walls up: $1,800"). The
+  preview: green squares lay, orange come up, red can't, faint white
+  already are; the label says why red squares can't ("Needs support: build
+  a wall or a pillar under it.", or with some green: "3 can't: no wall or
+  pillar near"). Price tags hide while the floor tool is open, so a click
+  always reaches the floor; BACK shows them to unlock more tiles.
+- **What holds a floor up** (`Logic/FloorSupport`, tested): a square holds
+  when, on the floor below, a full-height wall, doorway, window or pillar
+  (the `toCeiling` items) or a stair is within 3 squares, a diagonal step
+  counting as one, or when it is over the inside of a room walled all round
+  (doors and windows count as wall, a velvet rope doesn't). Checked when
+  laying, and again when something that holds is sold, moved, turned or
+  swapped (a wall for a half wall): if a laid square would be left with
+  nothing holding it, the server refuses (`HoldsFloor`, "It holds up the
+  floor above. Add a pillar near it first, or take that floor up."), and
+  build mode greys out SELL and turns the moving ghost red first
+  (`BuildGrid.dropsFloor`, tested). Only squares held up now count, so the
+  floor a v6 save gets laid over every tile it bought never blocks a sale.
+  UNDO isn't checked: it only goes back to cinemas that stood. [MVP]
+- **Taking floor up:** never under something standing on it (`FloorInUse`)
+  or where stairs arrive (`BlocksStairs`).
+- **Like a drag of items,** a lay or an erase does every square it can and
+  skips the squares at fault ("Floor: 40 squares, 8 can't"); one that can
+  do nothing changes nothing and says why. Each is one UNDO; a room with
+  + WALLS is two (the walls come off first, then the floor).
+- **UP:** a selected full-height wall or pillar shows UP in place of ROTATE
+  (and U does it): the same piece goes on the floor above, on the same
+  squares, turned and painted the same, paid like any item. The floor above
+  must be unlocked and laid there first ("Lay the floor on Floor 2 over it
+  first: ▲, then FLOOR.").
+- **The walls below:** upstairs, the full-height walls of the floor below
+  show as blue strips on the floor you build on.
+
+Technical:
+
+- **Save v7** (PR #42's catalog also takes v7: whichever of the two merges
+  second becomes v8). `floorAreas`: a list of `{ level, cells, color?,
+  finish? }`, where `cells` is the area's rectangles flat (`x0, z0, x1, z1`,
+  end not included). `floors` keeps the unlocked tiles. The v6 to v7
+  migration lays one area over each level's bought tiles, so nothing
+  already built changes.
+- **Areas** (`Logic/FloorAreas`, tested): one lay is one area (one paint
+  later); areas never overlap (laying over one takes those squares from
+  it); `lay`, `erase`, `find`, `rectsOn`, `cellsOf`, `without`, `clean`
+  (drops junk, squares off the plot and squares not unlocked). Clients read
+  the areas from the `Areas` text attribute on the plot's `Floors` folder
+  (`toText`, `fromText`). `MAX_AREAS` 200, `MAX_RECTS` 800.
+- **Rules** (`BuildGrid`, tested): `Upper.laid` holds the laid squares;
+  upstairs, an item needs them (`FloorNotLaid`) as well as the unlock
+  (`NeedsFloor`), and stairs need floor laid where they arrive
+  (`NoFloorAbove`). `checkLay` and `checkErase` give the squares at fault
+  and the reason; `holdingCells` the squares that hold on the floor below;
+  `slabPieces` a laid rectangle's slab parts (cut round stairwells and at
+  tile edges); `wallsUp` the walls + WALLS copies. `Upper.laid == nil`
+  keeps D-037's rule (every unlocked tile counts as laid) for callers that
+  don't pass it.
+- **Requests** (`Build`, server decides): `RequestFloor(requestId, action
+  "lay" | "erase", level, x0, z0, x1, z1)` and `RequestFloorRoom(requestId,
+  level, x, z, action "lay" | "walls" | "erase")`; `RequestPlace` with a
+  level is UP. `BuildResult`'s info says what changed: `{ kind = "floor",
+  count = squares }`, or `{ kind = "room", count = walls copied, cash =
+  -their price, cells = squares }`. Undo kind `"floor"` keeps the areas as
+  they were and puts them back, unless something now stands where floor
+  would come up.
+- **Build mode** (`BuildController`, `FloorPreview`): Floor mode, the
+  squares' preview (pooled thin parts and one label), the wash on unlaid
+  squares and the blue strips are client only.
+
 ## Slices
 
 | Slice | Tag | What | Size |
@@ -187,7 +294,8 @@ build stand out on the island.
 | F2 | [MVP] | Guests and staff take the stairs: GuestPath over levels, `Build.route`, reachability | Its logic is written and tested; ships with F1 |
 | F3 | [MVP] | Walls reach the ceiling, stair rails, the showcase cinema gets a Floor 2 (a VIP balcony), build mode's opening hint names ▲ ▼ | Written, with F1, F2 and F4 |
 | F4 | [MVP] | The basement: a pit under each plot, earth that goes when you dig a tile, the ground opened over basement stairs, the ground hidden in build mode on the basement; `bottomLevel` -1 | Written, with F1 and F2 |
-| Later | [Release] | Roofs, railings, supports, a snack bar on another floor | |
+| F5 | [MVP] | Floors you lay (D-044): unlock tiles, the FLOOR tool (rooms, drags, ERASE, + WALLS), what holds a floor up, UP, the walls below shown upstairs, save v7 | PR #43, Studio-tested 2026-12-07: pass after 2 fixes, 7/10 ([log](testing/PR-043-floors-you-lay.md)) |
+| Later | [Release] | Roofs, railings, painting laid floors, a snack bar on another floor | |
 
 Each slice gets a Studio test log and a score (D-026).
 
@@ -201,3 +309,5 @@ Each slice gets a Studio test log and a score (D-026).
 | Stairs sold while guests are upstairs or downstairs | A guest with no way back walks straight to the exit (moved there if the walk fails), as walled-in guests walk through walls today |
 | Cutting the island under 6 plots at start-up | One SubtractAsync for all 6 plots, just after the map is built, timed in the output ("cut the island over 6 basements in ... s"); if it is slow, the pits are built into the map in Studio instead. A CSG part draws a cylinder's round edge with straight segments: check the island's rim in Studio |
 | Build mode on phones: one more control | ▲ ▼ are two buttons in the left rail's slot; nothing changes for players who never build up or down |
+| Players unlock a tile and don't find how to lay its floor (D-044) | The arrival line says "press FLOOR", FLOOR is a gold button on the bar, unlaid squares show a white wash, and an item dropped there says how. Watch for it in the first playtest |
+| A floor left floating when the wall under it is sold (D-044) | Refused: selling, moving, turning or swapping what holds laid floor up says `HoldsFloor` (server and build mode both check) |

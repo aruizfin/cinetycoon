@@ -24,14 +24,25 @@ export type Placement = {
 	level: number?, -- floors (docs/16-FLOORS.md)
 }
 
+-- An area of floor laid upstairs (FloorAreas.Area, D-044).
+export type FloorArea = {
+	level: number,
+	rects: { { x0: number, z0: number, x1: number, z1: number } },
+	color: string?,
+	finish: string?,
+}
+
 -- One build action (BuildGrid.UndoStep, plus when it was done).
 export type Entry = {
-	kind: string, -- "place", "move", "sell", "paint" or "swap"
+	kind: string, -- "place", "move", "sell", "paint", "swap" or "floor"
 	at: number, -- when it was done (server time, seconds)
 	before: { Placement },
 	after: { Placement },
 	paid: { number },
 	cash: number,
+	-- "floor" (D-044): the floor laid upstairs before it, all of it (lists
+	-- of areas are never changed in place, so this one stays as it was).
+	floors: { FloorArea }?,
 }
 
 export type Journal = {
