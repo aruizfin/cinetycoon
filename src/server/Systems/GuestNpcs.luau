@@ -2,8 +2,9 @@
 -- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012, D-024).
 --   Common guests  -> Roblox-avatar people with random outfits.
 --   Legendary      -> Ciak Ciak Pellicano, built by Shared/Creatures and
---                     animated on each client by CreatureController. It snaps
---                     "CIAK!" when served instead of cheering.
+--                     animated on each client by CreatureController, which
+--                     also lights it with its projector light (D-047). It
+--                     snaps "CIAK!" when served instead of cheering.
 --   Mythic         -> the Golden Pellicano: the same creature in gold, with a
 --                     rainbow MYTHIC tag (D-045).
 --   Rare and Epic  -> placeholder: a glowing avatar with a rarity label, until
@@ -64,6 +65,7 @@ local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
+local StarLook = require(Logic:WaitForChild("StarLook"))
 
 local Systems = script.Parent
 local Plots = require(Systems:WaitForChild("Plots"))
@@ -267,11 +269,18 @@ local function decorate(model: Model, rarity: string)
 		label.Parent = billboard
 		billboard.Parent = head
 
-		local light = Instance.new("PointLight")
-		light.Color = color
-		light.Brightness = 2
-		light.Range = 12
-		light.Parent = head
+		-- Each client lights a Legendary creature with its projector light
+		-- (CreatureController, D-047). Everyone else gets a light in their
+		-- rarity colour here, but a placeholder Legendary's is the
+		-- projector's warm white: gold light is the Mythic's alone.
+		local projector = StarLook.projectorFor(rarity)
+		if projector == nil or not creature then
+			local light = Instance.new("PointLight")
+			light.Color = if projector then Color3.fromHex(projector.spot.color) else color
+			light.Brightness = 2
+			light.Range = 12
+			light.Parent = head
+		end
 	end
 end
 
