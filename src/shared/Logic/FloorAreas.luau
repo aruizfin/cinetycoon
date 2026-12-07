@@ -309,6 +309,34 @@ function FloorAreas.rectsOf(cols: number, rows: number, cells: { [number]: boole
 	return rects
 end
 
+-- The cells of `rects` inside a plot `cols` x `rows`, by number.
+function FloorAreas.cellsOf(cols: number, rows: number, rects: { Rect }): { [number]: boolean }
+	local cells: { [number]: boolean } = {}
+	for _, rect in rects do
+		for z = math.max(rect.z0, 0), math.min(rect.z1, rows) - 1 do
+			for x = math.max(rect.x0, 0), math.min(rect.x1, cols) - 1 do
+				cells[z * cols + x] = true
+			end
+		end
+	end
+	return cells
+end
+
+-- `rects` less the cells in `without` (by number), as rectangles: what a
+-- floor request still does once the cells at fault are left out.
+function FloorAreas.without(
+	cols: number,
+	rows: number,
+	rects: { Rect },
+	without: { [number]: boolean }
+): { Rect }
+	local cells = FloorAreas.cellsOf(cols, rows, rects)
+	for cell in without do
+		cells[cell] = nil
+	end
+	return FloorAreas.rectsOf(cols, rows, cells)
+end
+
 -- TEXT, for clients ----------------------------------------------------------
 
 -- The areas as one line of text, for an attribute every client reads

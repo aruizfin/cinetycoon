@@ -681,6 +681,48 @@ function BuildGrid.checkErase(
 	return true, nil, bad
 end
 
+-- The walls the floor tool copies up onto a room's new floor (D-044, "+
+-- WALLS"): every item drawn to the ceiling on the level below `level`
+-- (walls, doorways, windows, pillars) that touches a cell of `room` (by
+-- number, FloorSupport.roomAt: the room and its walls), the same piece
+-- right on top of it, in its paint, at most `max`, in layout order.
+-- BuildGrid.fitMany then says which can go.
+function BuildGrid.wallsUp(
+	params: Params,
+	catalog: Catalog,
+	layout: { Placement },
+	level: number,
+	room: { [number]: boolean },
+	max: number
+): { Placement }
+	local wanted: { Placement } = {}
+	for _, placement in layout do
+		local item = catalog[placement.itemId]
+		if item and item.toCeiling and BuildGrid.levelOf(placement) == level - 1 and #wanted < max then
+			local rect = BuildGrid.footprint(item, placement)
+			local touches = false
+			for z = rect.z0, rect.z1 - 1 do
+				for x = rect.x0, rect.x1 - 1 do
+					touches = touches or room[z * params.cols + x] == true
+				end
+			end
+			if touches then
+				table.insert(wanted, {
+					placedId = 0,
+					itemId = placement.itemId,
+					x = placement.x,
+					z = placement.z,
+					rotation = placement.rotation,
+					color = placement.color,
+					finish = placement.finish,
+					level = level,
+				})
+			end
+		end
+	end
+	return wanted
+end
+
 -- The ground's land tiles that basement stairs open (docs/16-FLOORS.md
 -- slice F4), by tile key ("col,row", LandGrid.key): the pieces of each round
 -- its hole, in cells (none if the hole takes it all). Tiles with no hole

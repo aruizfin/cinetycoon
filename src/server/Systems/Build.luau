@@ -715,7 +715,10 @@ end
 -- REQUESTS -------------------------------------------------------------------
 
 -- What an undo took back, for build mode's message (D-031).
-type UndoInfo = { kind: string, count: number, cash: number }
+-- What a request did, for build mode's note: an undo (the kind it took
+-- back), the floor tool ("floor": cells changed; "room": walls copied up,
+-- with `cells` laid or taken up). Cash spent is negative.
+type UndoInfo = { kind: string, count: number, cash: number, cells: number? }
 
 local function reply(player: Player, requestId: number, ok: boolean, reason: string?, info: UndoInfo?)
 	Remotes.get("BuildResult"):FireClient(player, requestId, ok, reason, info)
@@ -1236,27 +1239,34 @@ local function wholeOrNil(value: unknown): number?
 end
 
 -- Lays (`lay`) or takes up the floor over `rects` on `level`, after the
--- same checks as BuildGrid gives the client's preview. Nothing is paid:
--- the floor tile bought there was the price (Land). Returns the reason it
--- can't, or nil when it is done (and on the undo list) or there was
--- nothing to change. The caller answers and commits.
+-- same checks as BuildGrid gives the client's preview. Like a drag of items
+-- (D-031), the cells at fault are left out and the rest is done: the
+-- preview shows those red. Nothing is paid: the floor tile bought there was
+-- the price (Land). Returns the reason it can't (none of it can change, or
+-- what can is done already, so the player learns why) and how many cells
+-- changed (then it is on the undo list). The caller answers and commits.
 local function changeFloor(
 	player: Player,
 	request: Request,
 	lay: boolean,
 	level: number,
 	rects: { BuildGrid.Rect }
-): (string?, boolean)
+): (string?, number)
 	local state, profile = request.state, request.profile
 	local context = contextFor(state, profile.layout, Land.ownedTiles(player))
-	local ok, reason
+	local ok, reason, bad
 	if lay then
-		ok, reason = BuildGrid.checkLay(params, context, level, rects, heldOn(profile.layout, level))
+		ok, reason, bad = BuildGrid.checkLay(params, context, level, rects, heldOn(profile.layout, level))
 	else
-		ok, reason = BuildGrid.checkErase(params, context, level, rects)
+		ok, reason, bad = BuildGrid.checkErase(params, context, level, rects)
 	end
 	if not ok then
-		return reason or Reasons.Invalid, false
+		-- A bad request (no cells at fault) changes nothing at all.
+		local rest = if next(bad) ~= nil then FloorAreas.without(params.cols, params.rows, rects, bad) else {}
+		if #rest == 0 then
+			return reason or Reasons.Invalid, 0
+		end
+		rects = rest
 	end
 	local areas, count
 	if lay then
@@ -1265,18 +1275,18 @@ local function changeFloor(
 		areas, count = FloorAreas.erase(state.areas, level, rects)
 	end
 	if count == 0 then
-		return nil, false -- laid (or bare) already
+		return if ok then nil else reason, 0 -- laid (or bare) already
 	end
 	if #areas > FloorAreas.MAX_AREAS or FloorAreas.rectCount(areas) > FloorAreas.MAX_RECTS then
-		return Reasons.LimitReached, false
+		return Reasons.LimitReached, 0
 	end
 	record(player, "floor", {}, {}, {}, 0, state.areas)
 	setAreas(player, state, profile, areas)
-	return nil, true
+	return nil, count
 end
 
 -- The floor tool's drag: lays ("lay") or takes up ("erase") the floor over
--- cells [x0, x1) x [z0, z1) of `level`.
+-- cells [x0, x1) x [z0, z1) of `level`. Answers how many cells changed.
 local function onRequestFloor(
 	player: Player,
 	requestId: unknown,
@@ -1305,35 +1315,43 @@ local function onRequestFloor(
 		return
 	end
 	local rects = { { x0 = left, z0 = front, x1 = right, z1 = back } }
-	local reason, done = changeFloor(player, request, action == "lay", onLevel, rects)
+	local reason, count = changeFloor(player, request, action == "lay", onLevel, rects)
 	if reason then
 		reply(player, request.id, false, reason)
-	elseif done then
-		commit(player, request)
+	elseif count > 0 then
+		commit(player, request, { kind = "floor", count = count, cash = 0 })
 	else
-		reply(player, request.id, true)
+		reply(player, request.id, true, nil, { kind = "floor", count = 0, cash = 0 })
 	end
 end
 
--- The floor tool's tap: lays a floor on `level` over the room round cell
--- (x, z) of the level below and its walls (FloorSupport.roomAt). With
--- `withWalls`, the room's walls (doorways, windows and pillars too) are
--- copied up onto it, paid like any item: as many as fit and the cash
--- allows, in layout order. Undo takes the walls back first, then the floor.
+-- The floor tool's tap on a room: on `level`, over the room round cell
+-- (x, z) of the level below and its walls (FloorSupport.roomAt), lays a
+-- floor ("lay"), lays it and copies the walls up too ("walls"), or takes
+-- it up ("erase"). Copied walls (doorways, windows and pillars too) are
+-- paid like any item: as many as fit and the cash allows, in layout order.
+-- Undo takes the walls back first, then the floor.
 local function onRequestFloorRoom(
 	player: Player,
 	requestId: unknown,
 	level: unknown,
 	x: unknown,
 	z: unknown,
-	withWalls: unknown
+	action: unknown
 )
 	local request = begin(player, requestId)
 	if request == nil then
 		return
 	end
 	local onLevel, cellX, cellZ = wholeOrNil(level), wholeOrNil(x), wholeOrNil(z)
-	if onLevel == nil or cellX == nil or cellZ == nil or onLevel < 1 or onLevel > settings.topLevel then
+	if
+		onLevel == nil
+		or cellX == nil
+		or cellZ == nil
+		or onLevel < 1
+		or onLevel > settings.topLevel
+		or (action ~= "lay" and action ~= "walls" and action ~= "erase")
+	then
 		reply(player, request.id, false, Reasons.Invalid)
 		return
 	end
@@ -1344,40 +1362,18 @@ local function onRequestFloorRoom(
 		reply(player, request.id, false, Reasons.NotARoom)
 		return
 	end
-	local reason, done =
-		changeFloor(player, request, true, onLevel, FloorAreas.rectsOf(params.cols, params.rows, room))
-	if reason then
+	local rects = FloorAreas.rectsOf(params.cols, params.rows, room)
+	local reason, cells = changeFloor(player, request, action ~= "erase", onLevel, rects)
+	-- Walls go up onto the floor laid there, so a floor laid before is no
+	-- reason to stop.
+	local walls = action == "walls" and FloorAreas.has(request.state.areas, onLevel, cellX, cellZ)
+	if reason and not walls then
 		reply(player, request.id, false, reason)
 		return
 	end
 	local copied, spent = 0, 0
-	if withWalls == true then
-		-- The room's walls, the same piece right on top of each.
-		local wanted: { Placement } = {}
-		for _, placement in profile.layout do
-			local def = BuildCatalog.byId[placement.itemId]
-			if def and def.toCeiling and BuildGrid.levelOf(placement) == onLevel - 1 then
-				local rect = BuildGrid.footprint(def, placement)
-				local inRoom = false
-				for cz = rect.z0, rect.z1 - 1 do
-					for cx = rect.x0, rect.x1 - 1 do
-						inRoom = inRoom or room[cz * params.cols + cx] == true
-					end
-				end
-				if inRoom and #wanted < tools.batchMax then
-					table.insert(wanted, {
-						placedId = 0,
-						itemId = placement.itemId,
-						x = placement.x,
-						z = placement.z,
-						rotation = placement.rotation,
-						color = placement.color,
-						finish = placement.finish,
-						level = onLevel,
-					})
-				end
-			end
-		end
+	if walls then
+		local wanted = BuildGrid.wallsUp(params, catalog, profile.layout, onLevel, room, tools.batchMax)
 		local owned = Land.ownedTiles(player)
 		local fit = BuildGrid.fitMany(
 			params,
@@ -1401,13 +1397,15 @@ local function onRequestFloorRoom(
 			end
 			record(player, "place", {}, built, fit.prices, 0)
 			copied, spent = #built, fit.total
-			done = true
 		end
 	end
-	if done then
-		commit(player, request, { kind = "room", count = copied, cash = -spent })
+	local info: UndoInfo = { kind = "room", count = copied, cash = -spent, cells = cells }
+	if cells > 0 or copied > 0 then
+		commit(player, request, info)
+	elseif reason then
+		reply(player, request.id, false, reason) -- nothing changed: say why
 	else
-		reply(player, request.id, true)
+		reply(player, request.id, true, nil, info)
 	end
 end
 
