@@ -254,6 +254,7 @@ local REASON_TEXT: { [string]: string } = {
 	NeedsSupport = "Needs support: build a wall or a pillar under it.",
 	FloorInUse = "Something stands on that floor: move it first.",
 	NotARoom = "That's not a walled room: drag to lay a floor there.",
+	HoldsFloor = "It holds up the floor above. Add a pillar near it first, or take that floor up.",
 }
 
 local player = Players.LocalPlayer
@@ -419,6 +420,7 @@ local FloorTool = {} :: { -- FLOOR upstairs: floors you lay (D-044, docs/16-FLOO
 	sent: { rects: { BuildGrid.Rect }, erase: boolean }?, -- what the request covers, for the note and the pop
 	wanted: { Placement }?, -- the walls wallsFit last worked out
 	held: { key: string, cells: { [number]: boolean }, holds: { [number]: boolean } }?,
+	dropped: { key: string, drops: boolean }?, -- the last answer of `drops`
 	start: () -> (),
 	toggle: () -> (),
 	support: (current: View) -> ({ [number]: boolean }, { [number]: boolean }),
@@ -439,6 +441,7 @@ local FloorTool = {} :: { -- FLOOR upstairs: floors you lay (D-044, docs/16-FLOO
 	upPlacement: (current: View) -> Placement?,
 	up: () -> (),
 	unlaid: (current: View, level: number) -> { [number]: boolean },
+	drops: (current: View, goneId: number, instead: Placement?) -> boolean,
 }
 local Warning = {} :: { -- the warning that stays while guests can't reach something (5.7)
 	list: (plotModel: Model) -> string?,
@@ -690,6 +693,9 @@ local function evaluate(current: View, placement: Placement, movingId: number?):
 		end
 		return false, reason
 	end
+	if movingId ~= nil and FloorTool.drops(current, movingId, placement) then
+		return false, "HoldsFloor" -- the server checks it after the spot too
+	end
 	if movingId == nil then
 		local price = BuildGrid.priceFor(def, BuildGrid.count(current.layout, def.id))
 		if price == nil or price > cash() then
@@ -919,6 +925,17 @@ function Swaps.evaluate(current: View, target: Placement, itemId: string): (bool
 	local price = BuildGrid.swapPrice(catalog, current.layout, target, itemId)
 	if price == nil then
 		return false, "LimitReached", nil
+	end
+	local swapped: Placement = {
+		placedId = 0,
+		itemId = itemId,
+		x = target.x,
+		z = target.z,
+		rotation = target.rotation,
+		level = target.level,
+	}
+	if FloorTool.drops(current, target.placedId, swapped) then
+		return false, "HoldsFloor", price -- a half wall holds no floor up
 	end
 	if price > cash() then
 		return false, "TooExpensive", price
@@ -2205,7 +2222,9 @@ local function rotate()
 		local def = if placed then BuildCatalog.byId[placed.itemId] else nil
 		if current and placed and def then
 			local turned = BuildGrid.nextTurnThatFits(params, catalog, current.grid, def, placed)
-			if turned then
+			if turned and FloorTool.drops(current, placed.placedId, turned) then
+				status(REASON_TEXT.HoldsFloor, COLORS.bad)
+			elseif turned then
 				send(
 					"rotate",
 					placed.itemId,
@@ -2316,6 +2335,9 @@ local function sell()
 		return
 	end
 	local canSell, reason = BuildGrid.canSell(catalog, current.layout, def.id)
+	if canSell and FloorTool.drops(current, placed.placedId, nil) then
+		canSell, reason = false, "HoldsFloor"
+	end
 	if not canSell then
 		status(explain(reason, def.id), COLORS.bad)
 		return
@@ -2556,8 +2578,11 @@ refreshActions = function()
 		local def = if placed then BuildCatalog.byId[placed.itemId] else nil
 		local canSell, sellReason = false, nil
 		local refund = 0
-		if def and current then
+		if def and current and placed then
 			canSell, sellReason = BuildGrid.canSell(catalog, current.layout, def.id)
+			if canSell and FloorTool.drops(current, placed.placedId, nil) then
+				canSell, sellReason = false, "HoldsFloor"
+			end
 			refund = refundFor(current, def)
 		end
 		if sellAsking and canSell then
@@ -3202,6 +3227,34 @@ function FloorTool.support(current: View): ({ [number]: boolean }, { [number]: b
 	local cells = FloorSupport.held(params.cols, params.rows, holds)
 	FloorTool.held = { key = key, cells = cells, holds = holds }
 	return cells, holds
+end
+
+-- Would selling item `goneId`, or putting `instead` in its place (a move, a
+-- turn or a swap), leave floor laid upstairs with nothing to hold it
+-- (D-044)? The server refuses that (HoldsFloor); a moving ghost asks every
+-- frame, so the last answer is kept until the plot or the spot changes.
+function FloorTool.drops(current: View, goneId: number, instead: Placement?): boolean
+	local spot = if instead
+		then `{instead.itemId},{instead.x},{instead.z},{instead.rotation},{instead.level or 0}`
+		else "-"
+	local key = `{current.madeAt}|{goneId}|{spot}`
+	local cached = FloorTool.dropped
+	if cached and cached.key == key then
+		return cached.drops
+	end
+	local drops = BuildGrid.dropsFloor(
+		params,
+		catalog,
+		current.grid.upper,
+		current.layout,
+		{ [goneId] = true },
+		if instead then { instead } else nil,
+		function(holds)
+			return FloorSupport.held(params.cols, params.rows, holds)
+		end
+	)
+	FloorTool.dropped = { key = key, drops = drops }
+	return drops
 end
 
 -- The cells a drag covers now, from the cell it began on to the one it

@@ -109,6 +109,50 @@ local function heldOn(layout: { Placement }, level: number): { [number]: boolean
 	)
 end
 
+-- Would taking `gone` out of `layout`, and putting `instead` in, leave laid
+-- floor with nothing to hold it (BuildGrid.dropsFloor, as Build.luau asks)?
+local function drops(
+	layout: { Placement },
+	upper: BuildGrid.Upper,
+	gone: Placement,
+	instead: Placement?
+): boolean
+	return BuildGrid.dropsFloor(
+		params,
+		catalog,
+		upper,
+		layout,
+		{ [gone.placedId] = true },
+		if instead then { instead } else nil,
+		function(holds)
+			return FloorSupport.held(params.cols, params.rows, holds)
+		end
+	)
+end
+
+-- `p` somewhere else (a move), or as another item in the same spot (a swap).
+local function movedTo(p: Placement, x: number, z: number, level: number?): Placement
+	return { placedId = p.placedId, itemId = p.itemId, x = x, z = z, rotation = p.rotation, level = level }
+end
+local function swappedTo(p: Placement, itemId: string): Placement
+	return {
+		placedId = p.placedId + 1000,
+		itemId = itemId,
+		x = p.x,
+		z = p.z,
+		rotation = p.rotation,
+		level = p.level,
+	}
+end
+
+-- Floor laid on `level` right over item `p`'s own cells.
+local function laidOver(p: Placement, level: number): BuildGrid.Upper
+	local def = catalog[p.itemId]
+	assert(def, p.itemId)
+	local fp = BuildGrid.footprint(def, p)
+	return upperWith({ { level = level, rect = rect(fp.x0, fp.z0, fp.x1, fp.z1) } })
+end
+
 return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
 
@@ -297,6 +341,107 @@ return function(t: TestKit.Kit)
 				{}
 			)
 			expect(noFloors).toBe("Invalid")
+		end)
+	end)
+
+	describe("taking away what holds a floor up", function()
+		it("won't sell the only pillar under a laid floor", function()
+			local pillar = placed("pillar", 10, 10)
+			local upper = upperWith({ { level = 1, rect = rect(7, 7, 14, 14) } })
+			expect(drops({ pillar }, upper, pillar)).toBe(true)
+		end)
+
+		it("sells it when something else still holds every square", function()
+			local pillar, other = placed("pillar", 10, 10), placed("pillar", 10, 9)
+			local upper = upperWith({ { level = 1, rect = rect(8, 8, 13, 13) } })
+			expect(drops({ pillar, other }, upper, pillar)).toBe(false)
+			-- One row more and the other pillar no longer reaches it.
+			upper = upperWith({ { level = 1, rect = rect(8, 8, 13, 14) } })
+			expect(drops({ pillar, other }, upper, pillar)).toBe(true)
+		end)
+
+		it("never minds floor that held nothing up already, or none laid", function()
+			local pillar = placed("pillar", 10, 10)
+			-- Laid far from the pillar (a v6 save's floor, laid over every tile).
+			local floating = upperWith({ { level = 1, rect = rect(20, 20, 30, 30) } })
+			expect(drops({ pillar }, floating, pillar)).toBe(false)
+			expect(drops({ pillar }, upperWith({}), pillar)).toBe(false)
+			-- No laid map at all: D-037's solid tiles, nothing to check.
+			expect(drops({ pillar }, upperWith(nil), pillar)).toBe(false)
+			expect(
+				BuildGrid.dropsFloor(
+					params,
+					catalog,
+					nil,
+					{ pillar },
+					{ [pillar.placedId] = true },
+					nil,
+					function()
+						return {}
+					end
+				)
+			).toBe(false)
+		end)
+
+		it("only minds walls, pillars and stairs", function()
+			local seat, half = placed("seat", 10, 10), placed("wall_half", 12, 12)
+			local upper = upperWith({ { level = 1, rect = rect(0, 0, 32, 32) } })
+			expect(drops({ seat, half }, upper, seat)).toBe(false)
+			expect(drops({ seat, half }, upper, half)).toBe(false)
+		end)
+
+		it("moves it where it still holds the floor, and no further", function()
+			local pillar = placed("pillar", 10, 10)
+			local upper = upperWith({ { level = 1, rect = rect(9, 9, 12, 12) } })
+			expect(drops({ pillar }, upper, pillar, movedTo(pillar, 11, 11))).toBe(false)
+			expect(drops({ pillar }, upper, pillar, movedTo(pillar, 30, 30))).toBe(true)
+			-- Up onto the floor it holds is away from under it too.
+			expect(drops({ pillar }, upper, pillar, movedTo(pillar, 10, 10, 1))).toBe(true)
+		end)
+
+		it("won't swap a wall for a half wall under a floor, but will for a doorway", function()
+			local wall = placed("wall", 10, 10)
+			local upper = laidOver(wall, 1)
+			expect(drops({ wall }, upper, wall, swappedTo(wall, "wall_half"))).toBe(true)
+			expect(drops({ wall }, upper, wall, swappedTo(wall, "doorway"))).toBe(false)
+			expect(drops({ wall }, upper, wall, swappedTo(wall, "window_wall"))).toBe(false)
+		end)
+
+		it("counts stairs, and floors higher up", function()
+			local stairs = placed("stairs", 10, 20)
+			local def = catalog.stairs
+			assert(def, "stairs")
+			local fp = BuildGrid.footprint(def, stairs)
+			local beside = upperWith({ { level = 1, rect = rect(fp.x1, fp.z0, fp.x1 + 2, fp.z0 + 2) } })
+			expect(drops({ stairs }, beside, stairs)).toBe(true)
+			-- A pillar on Floor 2 holds Floor 3 (unlocked over tile 1, 1).
+			local upstairs = placed("pillar", 5, 5, 0, 1)
+			local floor3 = upperWith({ { level = 2, rect = rect(4, 4, 7, 7) } })
+			expect(drops({ upstairs }, floor3, upstairs)).toBe(true)
+			-- Nothing is laid over the top floor or under the ground floor.
+			local top = placed("pillar", 5, 5, 0, 3)
+			expect(drops({ top }, upperWith({ { level = 1, rect = rect(0, 0, 32, 32) } }), top)).toBe(false)
+			local basement = placed("pillar", 5, 5, 0, -1)
+			expect(drops({ basement }, upperWith({ { level = 1, rect = rect(0, 0, 32, 32) } }), basement)).toBe(
+				false
+			)
+		end)
+
+		it("won't open a walled room that holds a floor past the walls' reach", function()
+			local ring = pillarRing(0, 0, 20, 20)
+			local upper = upperWith({ { level = 1, rect = rect(1, 1, 20, 20) } })
+			expect(heldOn(ring, 1)[10 * 64 + 10]).toBe(true) -- 7 cells from any pillar: the room holds it
+			local gap: Placement? = nil
+			for _, p in ring do
+				if p.x == 10 and p.z == 0 then
+					gap = p
+				end
+			end
+			assert(gap, "a pillar at (10, 0)")
+			expect(drops(ring, upper, gap)).toBe(true)
+			-- Floor only near the walls is held by their reach alone.
+			local edge = upperWith({ { level = 1, rect = rect(1, 1, 20, 3) } })
+			expect(drops(ring, edge, gap)).toBe(false)
 		end)
 	end)
 

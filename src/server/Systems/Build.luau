@@ -718,7 +718,6 @@ end
 
 -- REQUESTS -------------------------------------------------------------------
 
--- What an undo took back, for build mode's message (D-031).
 -- What a request did, for build mode's note: an undo (the kind it took
 -- back), the floor tool ("floor": cells changed; "room": walls copied up,
 -- with `cells` laid or taken up). Cash spent is negative.
@@ -753,6 +752,29 @@ local function commit(player: Player, request: Request, info: UndoInfo?)
 	reply(player, request.id, true, nil, info)
 	checkReach(request.state)
 	changed(player)
+end
+
+-- Would taking item `goneId` away, and putting `instead` in (a move's or a
+-- swap's new placement), leave laid floor upstairs with nothing holding it
+-- (D-044)? Sales, moves and swaps ask; undo doesn't, as it only walks back
+-- to layouts that held.
+local function dropsFloor(
+	state: PlotState,
+	layout: { Placement },
+	goneId: number,
+	instead: Placement?
+): boolean
+	return BuildGrid.dropsFloor(
+		params,
+		catalog,
+		state.upper,
+		layout,
+		{ [goneId] = true },
+		if instead then { instead } else nil,
+		function(holds)
+			return FloorSupport.held(params.cols, params.rows, holds)
+		end
+	)
 end
 
 -- UNDO (D-031) ----------------------------------------------------------------
@@ -943,6 +965,10 @@ local function onRequestMove(
 		reply(player, request.id, false, reason)
 		return
 	end
+	if dropsFloor(request.state, profile.layout, current.placedId, moved) then
+		reply(player, request.id, false, Reasons.HoldsFloor)
+		return
+	end
 	profile.layout[index] = moved
 	moveModel(request.state, moved)
 	record(player, "move", { current }, { moved }, {}, 0)
@@ -1015,6 +1041,10 @@ local function onRequestSell(player: Player, requestId: unknown, placedId: unkno
 	local canSell, reason = BuildGrid.canSell(catalog, profile.layout, current.itemId)
 	if def == nil or not canSell then
 		reply(player, request.id, false, reason or Reasons.NotSellable)
+		return
+	end
+	if dropsFloor(request.state, profile.layout, current.placedId) then
+		reply(player, request.id, false, Reasons.HoldsFloor)
 		return
 	end
 	table.remove(profile.layout, index)
@@ -1195,6 +1225,10 @@ local function onRequestSwap(player: Player, requestId: unknown, placedId: unkno
 		reply(player, request.id, false, reason)
 		return
 	end
+	if dropsFloor(request.state, profile.layout, current.placedId, swapped) then
+		reply(player, request.id, false, Reasons.HoldsFloor)
+		return
+	end
 	if price > 0 then
 		if not Cash.trySpend(player, price, `swap:{def.id}`) then
 			reply(player, request.id, false, Reasons.TooExpensive)
@@ -1211,8 +1245,7 @@ local function onRequestSwap(player: Player, requestId: unknown, placedId: unkno
 	commit(player, request)
 end
 
--- Puts an item that stays back as it was: its spot, turn and paint.
--- FLOORS YOU LAY (D-044, docs/16-FLOORS.md) -----------------------------------------
+-- FLOORS YOU LAY (D-044, docs/16-FLOORS.md) ----------------------------------
 
 -- The floor laid upstairs is now `areas`: kept, saved, read by the rules,
 -- and shown to every client (the "Areas" attribute of the "Floors" folder).
@@ -1460,6 +1493,7 @@ local function undoFloor(
 	commit(player, request, { kind = "floor", count = 1, cash = 0 })
 end
 
+-- Puts an item that stays back as it was: its spot, turn and paint.
 local function restoreModel(state: PlotState, placement: Placement)
 	local model = state.models[placement.placedId]
 	local def = BuildCatalog.byId[placement.itemId]

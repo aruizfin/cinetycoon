@@ -41,14 +41,14 @@ build stand out on the island.
 | **Floor 2, 3 and 4** | [MVP] | In build mode, ▲ and ▼ (and Page Up / Page Down) pick the floor you build on. Floors above it fade out, so you always see what you are building | Bloxburg and RT3 builders expect it; tall cinemas show off |
 | **Build up, tile by tile** | [MVP] | You unlock a floor over a land tile you own, like land: tags on the tiles say "$1,000, TAP TO UNLOCK" (Floor 3: $2,000 over a Floor 2 tile; Floor 4: $4,000 over a Floor 3 tile). Unlocking lays no floor (D-044): you lay it with the FLOOR tool, then carpets, walls, seats and the rest go on it as on the ground | Players already know how to buy land. Floors are not items, so they don't use up the 200-item cap |
 | **Lay the floor** | [MVP], D-044 | On Floor 2 to 4, FLOOR (or F) opens the floor tool. Point at a room below and it floors all of it; or drag any rectangle; ERASE takes floor up. Free. Squares show green where they lay, orange where they come up and red where they can't, with the reason | Easy by default (one tap floors a room, like Bloxburg's floor tool), any shape if you want it |
-| **A floor rests on something** | [MVP], D-044 | Each square of floor needs, on the floor below, a wall, doorway, window or pillar that reaches the ceiling, or a stair, within 3 squares (6 studs), or to be over a walled room. So a balcony juts out up to 3 squares past its last wall or pillar | No floating floors (Andres's playtest) |
+| **A floor rests on something** | [MVP], D-044 | Each square of floor needs, on the floor below, a wall, doorway, window or pillar that reaches the ceiling, or a stair, within 3 squares (6 studs), or to be over a walled room. So a balcony juts out up to 3 squares past its last wall or pillar. What holds a laid floor up can't be sold, moved or swapped for a half wall from under it | No floating floors (Andres's playtest) |
 | **Walls go up** | [MVP], D-044 | Select a full-height wall or pillar and press UP (or U): the same piece goes on the floor above, right on top, in its paint, at its price. + WALLS on the floor tool floors a room and copies its walls up in one go. Upstairs, the walls of the floor below show as blue strips, so a wall dragged along one sits right on top | "i cant find how to put a wall above another wall" |
 | **The basement** | [MVP], slice F4 | One level under the ground. Under a land tile you own, a tag says "$1,500, TAP TO DIG": the earth under that tile is dug out and it gets a floor. Stairs go down to it from the ground; the ground opens over them. In build mode on the basement, the ground over it hides on your screen so you can see down | A hidden screening room or an arcade under the lobby is a build players show off; it reuses everything floors up need, plus a pit under each plot |
 | **Stairs** | [MVP] | A Stairs item (3 x 8 cells: 6 studs wide, 16 long, $250, up to 8) in the Walls tab. It stands on one floor and arrives on the floor above, which must be bought over its top end (basement stairs arrive on the ground). The floor above opens over the stairs, and the cells at each end stay clear | How guests, staff and you go up and down |
 | **Guests and staff use the stairs** | [MVP] | Seats, screens, projectors and decor can go on any floor. Guests walk up (or down) to their seats and back to the exit; the cleaner follows the litter. A seat no stairs reach gets the "guests can't reach" warning and no guest, like a walled-in seat today | A floor nobody visits is a dead end |
 | **Counters stay on the ground** | [MVP] | The ticket booth and the snack bar stay on the ground floor | Guests arrive from the street, and the lines stay simple. A snack bar on another floor is [Release] |
 | **Walls reach the ceiling** | [MVP], slice F3 | A wall under a bought floor grows from 10 to 14 studs so it meets it (15.8 in the basement, up to the ground), and so does its preview. A doorway's opening and a window stay as they are; the wall over them grows | Otherwise every room has a gap under its ceiling |
-| Roofs, balcony railings, more floor rules, floor paint | [Release] | A roof piece, railings that snap to floor edges, a warning (or a refusal) when you sell a wall that holds a floor up, and painting a laid floor from the Paint tab (meanwhile carpets and tiles go on it) | Polish once floors are played |
+| Roofs, balcony railings, floor paint | [Release] | A roof piece, railings that snap to floor edges, and painting a laid floor from the Paint tab (meanwhile carpets and tiles go on it) | Polish once floors are played |
 | Lifts, escalators, more than 4 floors, a second basement | [Post-release] | | |
 
 ## Numbers (first guesses, tune after a playtest)
@@ -227,8 +227,14 @@ What players see, and the rules behind it. The UI is in
   (the `toCeiling` items) or a stair is within 3 squares, a diagonal step
   counting as one, or when it is over the inside of a room walled all round
   (doors and windows count as wall, a velvet rope doesn't). Checked when
-  laying [MVP]; selling a wall that holds a floor up is still allowed
-  (a warning or a refusal is [Release]).
+  laying, and again when something that holds is sold, moved, turned or
+  swapped (a wall for a half wall): if a laid square would be left with
+  nothing holding it, the server refuses (`HoldsFloor`, "It holds up the
+  floor above. Add a pillar near it first, or take that floor up."), and
+  build mode greys out SELL and turns the moving ghost red first
+  (`BuildGrid.dropsFloor`, tested). Only squares held up now count, so the
+  floor a v6 save gets laid over every tile it bought never blocks a sale.
+  UNDO isn't checked: it only goes back to cinemas that stood. [MVP]
 - **Taking floor up:** never under something standing on it (`FloorInUse`)
   or where stairs arrive (`BlocksStairs`).
 - **Like a drag of items,** a lay or an erase does every square it can and
@@ -287,7 +293,7 @@ Technical:
 | F3 | [MVP] | Walls reach the ceiling, stair rails, the showcase cinema gets a Floor 2 (a VIP balcony), build mode's opening hint names ▲ ▼ | Written, with F1, F2 and F4 |
 | F4 | [MVP] | The basement: a pit under each plot, earth that goes when you dig a tile, the ground opened over basement stairs, the ground hidden in build mode on the basement; `bottomLevel` -1 | Written, with F1 and F2 |
 | F5 | [MVP] | Floors you lay (D-044): unlock tiles, the FLOOR tool (rooms, drags, ERASE, + WALLS), what holds a floor up, UP, the walls below shown upstairs, save v7 | 1 PR, after PR #37 |
-| Later | [Release] | Roofs, railings, a check when selling what holds a floor up, painting laid floors, a snack bar on another floor | |
+| Later | [Release] | Roofs, railings, painting laid floors, a snack bar on another floor | |
 
 Each slice gets a Studio test log and a score (D-026).
 
@@ -302,4 +308,4 @@ Each slice gets a Studio test log and a score (D-026).
 | Cutting the island under 6 plots at start-up | One SubtractAsync for all 6 plots, just after the map is built, timed in the output ("cut the island over 6 basements in ... s"); if it is slow, the pits are built into the map in Studio instead. A CSG part draws a cylinder's round edge with straight segments: check the island's rim in Studio |
 | Build mode on phones: one more control | ▲ ▼ are two buttons in the left rail's slot; nothing changes for players who never build up or down |
 | Players unlock a tile and don't find how to lay its floor (D-044) | The arrival line says "press FLOOR", FLOOR is a gold button on the bar, unlaid squares show a white wash, and an item dropped there says how. Watch for it in the first playtest |
-| A floor left floating when the wall under it is sold (D-044) | Allowed in the MVP (support is checked when laying). [Release]: warn or refuse the sale |
+| A floor left floating when the wall under it is sold (D-044) | Refused: selling, moving, turning or swapping what holds laid floor up says `HoldsFloor` (server and build mode both check) |

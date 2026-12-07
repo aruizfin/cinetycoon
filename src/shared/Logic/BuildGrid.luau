@@ -570,6 +570,64 @@ function BuildGrid.holdingCells(
 	return holds
 end
 
+-- Would taking the items `gone` (by placed id) out of `layout`, and putting
+-- `instead` in (a move's or a swap's new placement), leave floor laid on
+-- the level above them with nothing to hold it up (D-044)? `held` gives the
+-- cells where a floor holds over a level's holding cells (FloorSupport.held
+-- on this plot). Only floor that holds now counts, so a floor that floated
+-- already (laid over every tile bought before D-044) never stops a sale.
+-- False when nothing in `gone` holds a floor (only the items drawn up to
+-- the ceiling, and stairs, do) or nothing is laid (`upper.laid` nil).
+function BuildGrid.dropsFloor(
+	params: Params,
+	catalog: Catalog,
+	upper: Upper?,
+	layout: { Placement },
+	gone: { [number]: boolean },
+	instead: { Placement }?,
+	held: (holds: { [number]: boolean }) -> { [number]: boolean }
+): boolean
+	local laid = upper and upper.laid
+	if upper == nil or laid == nil then
+		return false
+	end
+	local levels: { number } = {}
+	for _, placement in layout do
+		local item = catalog[placement.itemId]
+		if gone[placement.placedId] and item and (item.toCeiling or item.stairs) then
+			local level = BuildGrid.levelOf(placement)
+			if level + 1 >= 1 and level + 1 <= upper.top and not table.find(levels, level) then
+				table.insert(levels, level)
+			end
+		end
+	end
+	if #levels == 0 then
+		return false
+	end
+	local after: { Placement } = {}
+	for _, placement in layout do
+		if not gone[placement.placedId] then
+			table.insert(after, placement)
+		end
+	end
+	if instead then
+		for _, placement in instead do
+			table.insert(after, placement)
+		end
+	end
+	for _, level in levels do
+		local before = held(BuildGrid.holdingCells(params, catalog, layout, level))
+		local now = held(BuildGrid.holdingCells(params, catalog, after, level))
+		for cell in before do
+			local x, z = cell % params.cols, cell // params.cols
+			if not now[cell] and laid[BuildGrid.cellIndex(params, x, z, level + 1)] then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Are `rects` a floor request's rectangles on `level`: whole cells, not
 -- empty, inside the plot, on a level that can have a laid floor? A reason
 -- code when not.

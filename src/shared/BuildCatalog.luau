@@ -698,6 +698,7 @@ local Reasons = {
 	NeedsSupport = "NeedsSupport", -- D-044: no wall, pillar, stair or walled room below holds this floor
 	FloorInUse = "FloorInUse", -- D-044: something stands on the floor you are taking up
 	NotARoom = "NotARoom", -- D-044: the floor tool's tap is not inside a room walled all round
+	HoldsFloor = "HoldsFloor", -- D-044: selling, moving or swapping it would leave floor upstairs with nothing to hold it up
 }
 
 table.freeze(settings.clearMarkers)
