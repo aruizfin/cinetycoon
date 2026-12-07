@@ -1,0 +1,362 @@
+--!strict
+-- StarArrivalController: the red carpet for a star guest (D-045).
+-- When the server rolls a Legendary or a Mythic for any cinema, every client
+-- rolls a carpet out of that cinema's door toward the street, pops camera
+-- flashes beside it and sweeps searchlights into the sky above it, tall
+-- enough to see from the other plots, while the star walks in. A Mythic gets
+-- a gold carpet, four gold searchlights and a confetti burst.
+--
+-- COSMETIC ONLY. The server decides who is a star and when; this reads the
+-- StarArrival remote's { cframe, rarity, ownerUserId } and draws effects that
+-- only this client sees. Camera flashes stay under three a second and are
+-- skipped when the player turned on Reduced Motion.
+
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local StarArrivalController = {}
+
+type Style = {
+	seconds: number, -- how long the carpet stays out (the star's walk in)
+	carpet: Color3,
+	trim: Color3,
+	beam: Color3,
+	beams: number, -- searchlights
+	flashGap: NumberRange, -- seconds between camera flashes (at least 0.34: under 3 a second)
+	confetti: boolean,
+}
+
+local STYLES: { [string]: Style } = {
+	Legendary = {
+		seconds = 14,
+		carpet = Color3.fromRGB(178, 18, 38),
+		trim = Color3.fromRGB(255, 200, 40),
+		beam = Color3.fromRGB(255, 236, 170),
+		beams = 2,
+		flashGap = NumberRange.new(0.35, 0.7),
+		confetti = false,
+	},
+	Mythic = {
+		seconds = 20,
+		carpet = Color3.fromRGB(240, 180, 40),
+		trim = Color3.fromRGB(255, 250, 225),
+		beam = Color3.fromRGB(255, 205, 70),
+		beams = 4,
+		flashGap = NumberRange.new(0.34, 0.5),
+		confetti = true,
+	},
+}
+
+local CARPET_LENGTH = 22 -- studs, from the door toward the street
+local CARPET_WIDTH = 6 -- doorways are 6 wide
+local CARPET_THICKNESS = 0.12
+local TRIM_WIDTH = 0.35
+local ROLL_SECONDS = 0.8 -- rolling out; rolling up takes 0.6
+local FADE_SECONDS = 1.2 -- the searchlights fade over the last this many seconds
+local BEAM_HEIGHT = 380 -- studs: well above the city, seen from the other lots
+local BEAM_SWEEP = math.rad(24) -- how far each searchlight swings to each side
+local BEAM_SPEED = 0.8 -- radians a second of the swing
+local NEAR_STUDS = 300 -- the carpet, flashes and confetti only this close; searchlights from anywhere
+local MAX_VISITS = 4 -- carpets at once; the oldest goes first
+
+local CONFETTI = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
+	ColorSequenceKeypoint.new(0.33, Color3.fromRGB(255, 200, 40)),
+	ColorSequenceKeypoint.new(0.66, Color3.fromRGB(80, 160, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 90, 255)),
+})
+
+type Searchlight = {
+	beam: Beam,
+	top: Attachment,
+	phase: number,
+	side: number, -- which way it leans: -1 left, 1 right
+}
+
+-- A strip of the carpet: the carpet itself or one of its two gold edges.
+type Strip = {
+	part: Part,
+	x: number, -- studs to the side of the carpet's middle
+	lift: number, -- studs above the floor, so the edges sit on top
+}
+
+type Visit = {
+	folder: Folder,
+	origin: CFrame, -- the door, looking out to the street
+	style: Style,
+	started: number,
+	nextFlash: number,
+	near: boolean,
+	strips: { Strip },
+	lights: { Searchlight },
+	ending: boolean,
+}
+
+local visits: { Visit } = {}
+local random = Random.new()
+local effectsFolder: Folder? = nil
+
+local function folder(): Folder
+	local existing = effectsFolder
+	if existing and existing.Parent then
+		return existing
+	end
+	local made = Instance.new("Folder")
+	made.Name = "StarArrivals"
+	made.Parent = Workspace
+	effectsFolder = made
+	return made
+end
+
+-- An anchored part that nothing can touch, click or collide with.
+local function effectPart(name: string, size: Vector3, color: Color3, material: Enum.Material): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Size = size
+	part.Color = color
+	part.Material = material
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	return part
+end
+
+-- Where a strip lies when `length` of it is rolled out: from the door
+-- (origin) toward the street, `x` studs to the side, on the floor.
+local function stripCFrame(origin: CFrame, x: number, length: number, lift: number): CFrame
+	return origin * CFrame.new(x, CARPET_THICKNESS / 2 + lift, -length / 2)
+end
+
+-- The carpet and its two gold edges roll out from the door.
+local function rollOut(visit: Visit)
+	local style = visit.style
+	local strips = visit.strips
+	local carpet = effectPart(
+		"Carpet",
+		Vector3.new(CARPET_WIDTH, CARPET_THICKNESS, 0.1),
+		style.carpet,
+		Enum.Material.Fabric
+	)
+	table.insert(strips, { part = carpet, x = 0, lift = 0.02 })
+	for _, side in { -1, 1 } do
+		local trim =
+			effectPart("Trim", Vector3.new(TRIM_WIDTH, CARPET_THICKNESS, 0.1), style.trim, Enum.Material.Neon)
+		table.insert(strips, { part = trim, x = side * (CARPET_WIDTH / 2 - TRIM_WIDTH / 2), lift = 0.04 })
+	end
+	local info = TweenInfo.new(ROLL_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	for _, strip in strips do
+		local part = strip.part
+		part.CFrame = stripCFrame(visit.origin, strip.x, 0.1, strip.lift)
+		part.Parent = visit.folder
+		local size = Vector3.new(part.Size.X, CARPET_THICKNESS, CARPET_LENGTH)
+		TweenService:Create(part, info, {
+			Size = size,
+			CFrame = stripCFrame(visit.origin, strip.x, CARPET_LENGTH, strip.lift),
+		}):Play()
+	end
+end
+
+-- The carpet rolls back up to the door.
+local function rollUp(visit: Visit)
+	local info = TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	for _, strip in visit.strips do
+		local part = strip.part
+		TweenService:Create(part, info, {
+			Size = Vector3.new(part.Size.X, CARPET_THICKNESS, 0.1),
+			CFrame = stripCFrame(visit.origin, strip.x, 0.1, strip.lift),
+		}):Play()
+	end
+end
+
+-- Searchlights stand at the street end of the carpet and swing over it.
+local function addSearchlights(visit: Visit)
+	local style = visit.style
+	local streetEnd = visit.origin * CFrame.new(0, 0, -CARPET_LENGTH)
+	for index = 1, style.beams do
+		local side = if index % 2 == 0 then 1 else -1
+		local spread = math.ceil(index / 2) -- 1, 1, 2, 2: the second pair stands farther out
+		local base = effectPart("SearchlightBase", Vector3.new(1, 1, 1), style.beam, Enum.Material.Neon)
+		base.Transparency = 1
+		base.CFrame =
+			CFrame.new((streetEnd * CFrame.new(side * (CARPET_WIDTH / 2 + 2 * spread), 0, 0)).Position)
+		base.Parent = visit.folder
+		local bottom = Instance.new("Attachment")
+		bottom.Name = "Bottom"
+		bottom.Parent = base
+		local top = Instance.new("Attachment")
+		top.Name = "Top"
+		top.Position = Vector3.new(0, BEAM_HEIGHT, 0)
+		top.Parent = base
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = bottom
+		beam.Attachment1 = top
+		beam.FaceCamera = true
+		beam.Segments = 1
+		beam.Width0 = 3
+		beam.Width1 = 24
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Color = ColorSequence.new(style.beam)
+		beam.Transparency = NumberSequence.new(1)
+		beam.Parent = base
+		table.insert(visit.lights, {
+			beam = beam,
+			top = top,
+			phase = (index - 1) * math.pi / 2 + (if side > 0 then math.pi else 0),
+			side = side,
+		})
+	end
+end
+
+local function confetti(visit: Visit)
+	local spot =
+		effectPart("Confetti", Vector3.new(1, 1, 1), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic)
+	spot.Transparency = 1
+	spot.CFrame = visit.origin * CFrame.new(0, 4, -2)
+	spot.Parent = visit.folder
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Enabled = false
+	emitter.Color = CONFETTI
+	emitter.LightEmission = 0.2
+	emitter.Size = NumberSequence.new(0.35)
+	emitter.Lifetime = NumberRange.new(1.5, 2.5)
+	emitter.Speed = NumberRange.new(18, 28)
+	emitter.SpreadAngle = Vector2.new(50, 50)
+	emitter.Acceleration = Vector3.new(0, -30, 0)
+	emitter.Drag = 1.5
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-300, 300)
+	emitter.EmissionDirection = Enum.NormalId.Top
+	emitter.Parent = spot
+	emitter:Emit(90)
+end
+
+-- One camera flash beside the carpet: a white pop and a burst of light.
+local function flash(visit: Visit)
+	local side = if random:NextNumber() < 0.5 then -1 else 1
+	local x = side * (CARPET_WIDTH / 2 + random:NextNumber(1.5, 3.5))
+	local spot = visit.origin
+		* CFrame.new(x, random:NextNumber(3.5, 5.5), -random:NextNumber(2, CARPET_LENGTH - 1))
+	local pop = effectPart("Flash", Vector3.new(0.5, 0.5, 0.5), Color3.new(1, 1, 1), Enum.Material.Neon)
+	pop.Shape = Enum.PartType.Ball
+	pop.CFrame = spot
+	local light = Instance.new("PointLight")
+	light.Brightness = 6
+	light.Range = 14
+	light.Shadows = false
+	light.Parent = pop
+	pop.Parent = visit.folder
+	task.delay(0.08, function()
+		pop:Destroy()
+	end)
+end
+
+local function finish(visit: Visit)
+	local index = table.find(visits, visit)
+	if index then
+		table.remove(visits, index)
+	end
+	visit.folder:Destroy()
+end
+
+local function onStarArrival(payload: unknown)
+	if type(payload) ~= "table" then
+		return
+	end
+	local data = payload :: { [string]: unknown }
+	if typeof(data.cframe) ~= "CFrame" or type(data.rarity) ~= "string" then
+		return
+	end
+	local origin = data.cframe :: CFrame
+	local rarity = data.rarity :: string
+	local style = STYLES[rarity] or STYLES.Legendary
+	if #visits >= MAX_VISITS then
+		finish(visits[1])
+	end
+	local camera = Workspace.CurrentCamera
+	local near = camera ~= nil and (camera.CFrame.Position - origin.Position).Magnitude <= NEAR_STUDS
+	local visitFolder = Instance.new("Folder")
+	visitFolder.Name = `Star{rarity}`
+	visitFolder.Parent = folder()
+	local now = os.clock()
+	local visit: Visit = {
+		folder = visitFolder,
+		origin = origin,
+		style = style,
+		started = now,
+		nextFlash = now + ROLL_SECONDS,
+		near = near,
+		strips = {},
+		lights = {},
+		ending = false,
+	}
+	table.insert(visits, visit)
+	if near then
+		rollOut(visit)
+		if style.confetti and not GuiService.ReducedMotionEnabled then
+			confetti(visit)
+		end
+	end
+	addSearchlights(visit)
+end
+
+local function step()
+	local now = os.clock()
+	for index = #visits, 1, -1 do
+		local visit = visits[index]
+		local age = now - visit.started
+		local left = visit.style.seconds - age
+		if left <= -0.7 then
+			finish(visit)
+			continue
+		end
+		if left <= 0 and not visit.ending then
+			visit.ending = true
+			if visit.near then
+				rollUp(visit)
+			end
+		end
+
+		-- The searchlights fade in, swing, and fade out at the end.
+		local fade = math.clamp(math.min(age / 0.5, left / FADE_SECONDS), 0, 1)
+		local foot = 1 - 0.55 * fade -- at the foot of the beam: 0.45 at full strength, 1 = gone
+		local transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, foot),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		local right = visit.origin.RightVector
+		local out = visit.origin.LookVector
+		for _, light in visit.lights do
+			local angle = light.side * 0.35 * BEAM_SWEEP
+				+ BEAM_SWEEP * math.sin(age * BEAM_SPEED + light.phase)
+			light.top.Position = (right * math.sin(angle) + out * 0.12 + Vector3.yAxis * math.cos(angle))
+				* BEAM_HEIGHT
+			light.beam.Transparency = transparency
+		end
+
+		if visit.near and not visit.ending and now >= visit.nextFlash then
+			if not GuiService.ReducedMotionEnabled then
+				flash(visit)
+			end
+			visit.nextFlash = now + random:NextNumber(visit.style.flashGap.Min, visit.style.flashGap.Max)
+		end
+	end
+end
+
+function StarArrivalController.init() end
+
+function StarArrivalController.start()
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("StarArrival")
+	assert(remote:IsA("RemoteEvent"), "StarArrival must be a RemoteEvent")
+	remote.OnClientEvent:Connect(onStarArrival)
+	RunService.Heartbeat:Connect(step)
+end
+
+return StarArrivalController

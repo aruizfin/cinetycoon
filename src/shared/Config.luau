@@ -26,7 +26,7 @@ export type RarityTier = {
 	id: string,
 	weight: number, -- relative chance; 0 = off until that tier has creatures
 	payMultiplier: number, -- ticket and snack price multiplier
-	announce: boolean, -- tell the whole server when one arrives
+	announce: boolean, -- a star: tell the whole server and roll out the red carpet (D-045)
 }
 
 export type GuestOutfits = {
@@ -300,13 +300,17 @@ local SnackMenu: SnackMenu = {
 	items = SnackItems,
 }
 
--- Decision D-010. MVP: only Common and Legendary are on. At [Release] the
--- target weights are Common 850, Rare 110, Epic 35, Legendary 5 (per 1000).
+-- Decisions D-010 and D-045. Weights per 4,000 guests. MVP: Common,
+-- Legendary (10: 1 in 400) and Mythic (1: 1 in 4,000, the Golden Pellicano)
+-- are on. At [Release] Rare 440 and Epic 140 come on (11% and 3.5%) and
+-- Common drops to 3,409. Keep the list from the most common to the rarest:
+-- the luck rules count a later tier as at least as good (Logic/Rarity).
 local RarityTiers: { RarityTier } = {
-	{ id = "Common", weight = 995, payMultiplier = 1, announce = false },
+	{ id = "Common", weight = 3989, payMultiplier = 1, announce = false },
 	{ id = "Rare", weight = 0, payMultiplier = 2, announce = false },
 	{ id = "Epic", weight = 0, payMultiplier = 5, announce = false },
-	{ id = "Legendary", weight = 5, payMultiplier = 15, announce = true },
+	{ id = "Legendary", weight = 10, payMultiplier = 15, announce = true },
+	{ id = "Mythic", weight = 1, payMultiplier = 50, announce = true },
 }
 
 local GuestOutfits: GuestOutfits = {
@@ -401,11 +405,12 @@ local Config: Config = {
 	MAX_GUEST_NPCS_PER_PLOT = 20,
 	LEGENDARY_SCALE = 1.5,
 	RarityTiers = RarityTiers,
-	-- With Legendary at 0.5%, 62% of new players would see none in their first
-	-- 10 minutes. New saves get their first between tickets 30 and 60 (about
-	-- minutes 3 to 6 in the starter cinema); nobody waits more than 400
-	-- guests (the average gap is 200).
-	LegendaryLuck = { tier = "Legendary", newSaveTickets = 100, firstFrom = 30, firstBy = 60, cap = 400 },
+	-- With a star (Legendary or Mythic) at 1 in 364, 77% of new players would
+	-- meet none in their first 10 minutes. New saves get their first Legendary
+	-- between tickets 30 and 60 (about minutes 3 to 6 in the starter cinema);
+	-- nobody waits more than 1,000 guests for a star (the average gap is about
+	-- 340, so a Legendary comes about 1 in 372 guests: D-045).
+	LegendaryLuck = { tier = "Legendary", newSaveTickets = 100, firstFrom = 30, firstBy = 60, cap = 1000 },
 	GuestOutfits = GuestOutfits,
 
 	PLOT_COUNT = 6, -- on the island map, each on a 192 x 192 lot (D-034, Logic/IslandLayout)
