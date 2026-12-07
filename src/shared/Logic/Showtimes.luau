@@ -48,6 +48,7 @@ export type Seat = {
 	screen: number, -- the id of the screen it belongs to
 	level: number, -- the floor it stands on (D-037: -1 the basement, 0 the ground, 1 to 3 up)
 	trash: boolean, -- nobody sits on it until it is cleaned
+	trashedAt: number?, -- when its film ended and left the trash: the cleaner cleans the oldest first
 	viewer: number?, -- the guest sitting on it
 	holder: number?, -- the guest with a ticket for it who has not sat down yet
 }
@@ -329,22 +330,26 @@ function Showtimes.trashCount(state: State, screen: number): number
 end
 
 -- The seat to clean first (rule 7, for the cleaner): one a guest stands
--- waiting by, else one a guest holds a ticket for, else any. Among seats
--- alike, the one with the smallest `distance` (how far the cleaner is from
--- it), so the cleaner works along a row instead of across the room; without
--- `distance`, or on a tie, the first in layout order. `seen(guest)` says
--- whether a guest is drawn: a waiting guest nobody can see (the cap on
--- drawn guests) counts as a ticket holder, so the cleaner never rushes past
--- guests standing there to a seat with nobody by it. Nil when no seat has
--- trash.
+-- waiting by, else one a guest holds a ticket for, else any. Among those,
+-- the oldest trash (the film that ended first), so the cleaner cleans up
+-- after the shows in turn and no seat's trash waits forever, however much
+-- newer trash comes up nearer by (the PR #37 Studio test: with four rooms
+-- the ground always had some, and the balcony's piled up). Of one film's
+-- trash, the one with the smallest `distance` (how far the cleaner is from
+-- it, a seat on another floor counting as further), so the cleaner works
+-- along a row instead of across the room, and finishes its floor before it
+-- climbs; without `distance`, or on a tie, the first in layout order.
+-- `seen(guest)` says whether a guest is drawn: a waiting guest nobody can
+-- see (the cap on drawn guests) counts as a ticket holder, so the cleaner
+-- never rushes past guests standing there to a seat with nobody by it. Nil
+-- when no seat has trash.
 function Showtimes.nextToClean(
 	state: State,
 	distance: ((seatId: string) -> number)?,
 	seen: ((guest: number) -> boolean)?
 ): string?
 	local best: string? = nil
-	local bestRank = math.huge
-	local bestDistance = math.huge
+	local bestRank, bestSince, bestDistance = math.huge, math.huge, math.huge
 	for _, id in state.order do
 		local seat = state.seats[id]
 		if seat.trash then
@@ -354,11 +359,13 @@ function Showtimes.nextToClean(
 				and ticket.status == "Waiting"
 				and (seen == nil or seen(ticket.guest))
 			local rank = if waiting then 1 elseif holder then 2 else 3
+			-- Trash nobody timed (set by hand, as tests do) counts as the oldest.
+			local since = seat.trashedAt or -math.huge
 			local far = if distance then distance(id) else 0
-			if rank < bestRank or (rank == bestRank and far < bestDistance) then
-				best = id
-				bestRank = rank
-				bestDistance = far
+			local better = rank < bestRank
+				or (rank == bestRank and (since < bestSince or (since == bestSince and far < bestDistance)))
+			if better then
+				best, bestRank, bestSince, bestDistance = id, rank, since, far
 			end
 		end
 	end
@@ -430,8 +437,15 @@ function Showtimes.setLayout(
 	for _, info in seats do
 		local seat = state.seats[info.id]
 		if seat == nil then
-			seat =
-				{ id = info.id, screen = info.screen, level = 0, trash = false, viewer = nil, holder = nil }
+			seat = {
+				id = info.id,
+				screen = info.screen,
+				level = 0,
+				trash = false,
+				trashedAt = nil,
+				viewer = nil,
+				holder = nil,
+			}
 		end
 		local present = seat :: Seat
 		present.screen = info.screen
@@ -537,6 +551,7 @@ function Showtimes.advance(state: State, params: Params, t: number): Events
 			if viewer ~= nil and ended[seat.screen] then
 				seat.viewer = nil
 				seat.trash = true
+				seat.trashedAt = t
 				state.tickets[viewer] = nil
 				table.insert(events.left, viewer)
 				events.trashed += 1
@@ -566,6 +581,7 @@ function Showtimes.clean(state: State, params: Params, seatId: string, t: number
 		return false, nil
 	end
 	seat.trash = false
+	seat.trashedAt = nil
 	return true, sitIfReady(state, params, seat, t)
 end
 
