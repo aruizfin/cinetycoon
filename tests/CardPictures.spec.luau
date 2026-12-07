@@ -90,6 +90,35 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		-- art/cards/atlas/uploaded.json records each upload: the page's id and
+		-- the SHA-256 of the file it came from. A page drawn again after its
+		-- upload (new items in its free cells, a model changed) no longer
+		-- matches, so its id must go back to "" until it is uploaded again:
+		-- an old id would show the old picture, or nothing, in those cells.
+		it("keep an id only for the very page that was uploaded", function()
+			local uploaded = serde.decode("json", fs.readFile("art/cards/atlas/uploaded.json")) :: {
+				[string]: { id: string, sha256: string },
+			}
+			for page, id in CardPictures.PAGES do
+				local record = uploaded[tostring(page)]
+				if id ~= "" then
+					if record == nil or record.id ~= id then
+						error(`page {page}'s id {id} is not in art/cards/atlas/uploaded.json`)
+					end
+					local file = fs.readFile(`art/cards/atlas/cinetycoon-cards-{page}.png`)
+					if serde.hash("sha256", file) ~= record.sha256 then
+						error(`page {page} changed since its upload: upload it again, or set its id to ""`)
+					end
+				end
+			end
+			for page in uploaded do
+				local number = tonumber(page)
+				if number == nil or CardPictures.PAGES[number] == nil then
+					error(`art/cards/atlas/uploaded.json has page {page}, which CardPictures does not`)
+				end
+			end
+		end)
+
 		it("are found by item id once their page is up, and not before", function()
 			for id, cell in CardPictures.CELLS do
 				local page, x, y = CardPictures.find(id)
