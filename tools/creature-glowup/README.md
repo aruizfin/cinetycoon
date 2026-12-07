@@ -16,6 +16,9 @@ Concept art only: the meshes are far over the game's triangle budget.
 | `paint_atlas.ps1` + `pellicano_atlas.json` | Paints the 1024 texture atlas the game-ready model uses (the JSON is the shared layout) |
 | `check_fbx.py` | Re-imports an FBX into an empty scene and reports meshes, triangles, bones, weights and embedded textures |
 | `compose_gameready.ps1` | Concept vs game-ready preview sheet with a phone-size thumbnail |
+| `aura_mockup.py` | Legendary "epic aura" mock-up on the game-ready model: hero pose, projector-light pillar, floor glow, star sparkles, spinning film ring, Highlight-style gold outline (compositor), lights and bloom. Built live in an open Blender through the MCP add-on; every piece is named after the Roblox effect it stands for |
+| `render_aura.py` | Opens a saved copy of the aura scene in a background Blender and renders stills from several angles plus a short orbit video (MP4) |
+| `compose_aura.ps1` | Review sheet of the aura stills (hero + two angles) and a JPG of the hero still |
 
 ## Game-ready model (Pellicano v01)
 
@@ -30,6 +33,25 @@ $job = @{ fbx = "$out\Creature_Pellicano_v02.fbx"; out = "$out\fbx_check_v02.jso
 ```
 
 The FBX uses Z Forward / Y Up, so Roblox coordinates are (-x, z, y) of Blender's: the mapping of the brief's pivot table.
+
+## Aura mock-up (live, then headless renders)
+
+In an open Blender with the MCP add-on, with the game-ready scene built (`build_live` + `finish_live`):
+
+```python
+import importlib.util, sys, bpy
+spec = importlib.util.spec_from_file_location("pell_aura", r"<w>\scripts\aura_mockup.py")
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+sc = bpy.data.scenes["Pellicano game-ready v01"]
+m.hero_pose(sc); m.floor_and_ring(sc); m.lights(sc); m.sparkles(sc)
+m.film_ring(sc, m.film_tile(r"<w>\aura\v01\FilmStrip_tile.png")); m.bloom(sc); m.silhouette_outline(sc, px=4)
+```
+
+Then save a copy (`bpy.ops.wm.save_as_mainfile(filepath=..., copy=True)`, new file name) and render it headless with
+`render_aura.py` (see the job keys at the top of the script), then `compose_aura.ps1 -Dir <w>\aura\v01`.
+Camera lens note: Blender's viewport "50 mm" frames like a 25 mm camera, so a 50 mm render camera needs
+about twice the viewport's distance to show the same shot. The outline is drawn in the compositor from a
+Cryptomatte mask (EEVEE has no object-index pass), so it is the outer silhouette only, like a Roblox Highlight.
 
 ## Run it (Windows, Blender from the Microsoft Store)
 

@@ -11,6 +11,8 @@ Concept art pass 3, the glow-up (rounder, brighter, one readable gag each; PROPO
 
 Game-ready Pellicano v01 (3,988 triangles, one mesh, the brief's skeleton; PROPOSED D-046 as the MVP Legendary model, not in Studio yet): [PELLICANO-GAMEREADY.md](PELLICANO-GAMEREADY.md).
 
+Legendary aura mock-up v01 on that model ("projector light" in warm white and sky blue, gold kept for the Mythic; PROPOSED D-047, Blender only, 8/10): [PELLICANO-AURA.md](PELLICANO-AURA.md).
+
 ## In one minute
 
 1. **The starter roster in the Game Vision (section 6) has to go.** All five
