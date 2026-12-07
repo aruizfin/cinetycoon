@@ -56,6 +56,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guide for builders: docs/04-BUILDING-A-PLOT.md.
 
 ### Changed
+- The Legendary Pellicano wears "projector light" instead of gold (D-047, docs/creatures/PELLICANO-AURA.md): a warm white spotlight from above and a sky-blue light behind its head the whole visit, and star sparkles rising from a ring round its feet. It arrives under a sky-blue light pillar that opens like a projector's shutter and follows it for a moment while the sparkles gush. Its gold outline and gold LEGENDARY tag stay; gold light and gold sparkles are now the Mythic's alone.
 - Legendary guests are rarer (D-045): 1 in 400 guests instead of 1 in 200, so a Legendary means more. New players still meet their first one between their 30th and 60th ticket, and nobody goes more than 1,000 guests without a star. Their arrival message now says "... is arriving!" because it comes as the carpet rolls out.
 - You walk faster: 24 studs a second instead of Roblox's 16 (D-042).
 - Avatars are scaled to between 5 and 6 studs tall (D-042), the size the seats, doors and guests are made for, so the cinema no longer looks small next to a tall avatar. The server does it as each character spawns (`Config.AVATAR_HEIGHT_MIN`/`MAX`), so nothing needs setting in Studio.

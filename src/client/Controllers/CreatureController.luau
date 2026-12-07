@@ -2,8 +2,14 @@
 -- CreatureController: brings creature guests to life on this client.
 --   Every frame  -> idle, waddle or sit pose on the creature's Motor6D rig
 --                   (procedural, until the Blender animations exist).
---   Arrival      -> gold spotlight, sparkles, "CIAK CIAK!", honk pose, sound.
---   Mythic       -> the same, bigger, and it glitters the whole visit (D-045).
+--   Arrival      -> honk pose and sound, "CIAK CIAK!" and a light show: a
+--                   Legendary's sky-blue light pillar and a gush of star
+--                   sparkles (D-047), a Mythic's gold pillar and gold sparks.
+--   Legendary    -> "projector light" the whole visit (D-047, Logic/StarLook):
+--                   a warm spotlight from above, a sky-blue rim light, star
+--                   sparkles rising round its feet. No gold light: gold is
+--                   the Mythic's.
+--   Mythic       -> gold, bigger, and it glitters the whole visit (D-045).
 --   "Snap"       -> the clapperboard beak opens and slams: "CIAK!", chalk
 --                   dust, sound (the server calls Creatures.playAction).
 --
@@ -22,6 +28,7 @@ local Creatures = require(Shared:WaitForChild("Creatures"))
 local Logic = Shared:WaitForChild("Logic")
 local CreaturePose = require(Logic:WaitForChild("CreaturePose"))
 local CreatureSpec = require(Logic:WaitForChild("CreatureSpec"))
+local StarLook = require(Logic:WaitForChild("StarLook"))
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
 local ANIMATE_DISTANCE = 250 -- studs; farther creatures keep their last pose
@@ -57,6 +64,7 @@ type Rig = {
 	action: CreaturePose.Action?,
 	actionStart: number,
 	lastSerial: number,
+	sparkles: ParticleEmitter?, -- a Legendary's star sparkles (its projector light)
 	connections: { RBXScriptConnection },
 }
 
@@ -164,7 +172,7 @@ local function burst(at: Attachment, color: Color3, count: number, speed: Number
 	end)
 end
 
--- A gold beam from the sky onto the creature, like a premiere spotlight.
+-- A gold beam from the sky onto a Mythic, like a premiere spotlight.
 local function spotlight(rig: Rig)
 	local floorY = rig.root.Position.Y - rig.root.Size.Y / 2 - rig.species.hipHeight
 	local height = 30
@@ -215,23 +223,164 @@ local function startAction(rig: Rig, action: CreaturePose.Action)
 	end
 end
 
+-- The floor under the creature, in its root's space (standing).
+local function floorOffset(rig: Rig): number
+	return -(rig.root.Size.Y / 2 + rig.species.hipHeight)
+end
+
+-- A point on the creature's root: it stays upright and turns with the
+-- creature, and goes when the creature leaves.
+local function rootPoint(rig: Rig, name: string, position: Vector3): Attachment
+	local point = Instance.new("Attachment")
+	point.Name = name
+	point.Position = position
+	point.Parent = rig.root
+	return point
+end
+
+-- A Legendary arrives under its projector light (D-047): a sky-blue pillar
+-- opens over it like a shutter and follows it as it walks in, while its star
+-- sparkles gush; then the pillar closes and they calm down.
+local function projectorArrival(rig: Rig, look: StarLook.Projector)
+	local pillar = look.pillar
+	local floor = floorOffset(rig)
+	local bottom = rootPoint(rig, "PillarBottom", Vector3.new(0, floor, 0))
+	local top = rootPoint(rig, "PillarTop", Vector3.new(0, floor + pillar.height, 0))
+	local beam = Instance.new("Beam")
+	beam.Name = "ProjectorPillar"
+	beam.Attachment0 = bottom
+	beam.Attachment1 = top
+	beam.FaceCamera = true -- a flat strip that always faces you reads as a column
+	beam.Color = ColorSequence.new(Color3.fromHex(pillar.color))
+	beam.LightEmission = 1
+	beam.LightInfluence = 0
+	beam.Brightness = pillar.brightness
+	beam.Transparency = NumberSequence.new(pillar.transparency0, pillar.transparency1)
+	beam.Width0 = 0
+	beam.Width1 = 0
+	beam.Parent = bottom
+	TweenService:Create(
+		beam,
+		TweenInfo.new(pillar.openSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Width0 = pillar.width0, Width1 = pillar.width1 }
+	):Play()
+
+	local sparkles = rig.sparkles
+	if sparkles then
+		sparkles.Rate = look.sparkles.arrivalRate
+	end
+	task.delay(pillar.seconds, function()
+		TweenService:Create(
+			beam,
+			TweenInfo.new(pillar.closeSeconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{ Width0 = 0, Width1 = 0 }
+		):Play()
+		if sparkles then
+			sparkles.Rate = look.sparkles.rate
+		end
+	end)
+	task.delay(pillar.seconds + pillar.closeSeconds + 0.1, function()
+		bottom:Destroy()
+		top:Destroy()
+	end)
+end
+
 local function playArrival(rig: Rig)
 	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE then
 		return
 	end
-	local mythic = rig.species.rarity == "Mythic"
 	startAction(rig, "Honk")
-	spotlight(rig)
-	local chest = findPoint(rig, "ChestFx")
-	if chest then
-		burst(chest, GOLD, if mythic then 70 else 40, NumberRange.new(8, 14), 180)
+	local projector = StarLook.projectorFor(rig.species.rarity)
+	if projector then
+		projectorArrival(rig, projector)
+		popText(rig, "AboveHead", "CIAK CIAK!", Color3.fromHex(projector.text), 1.3, 2.5) -- above the nametag
+	elseif rig.species.rarity == "Mythic" then
+		spotlight(rig)
+		local chest = findPoint(rig, "ChestFx")
+		if chest then
+			burst(chest, GOLD, 70, NumberRange.new(8, 14), 180)
+		end
+		popText(rig, "AboveHead", "CIAK CIAK!", GOLD, 1.6, 2.5)
 	end
-	popText(rig, "AboveHead", "CIAK CIAK!", GOLD, if mythic then 1.6 else 1.3, 2.5) -- above the nametag
+end
+
+-- A Legendary's projector light the whole visit (D-047): a warm spotlight
+-- from above, a sky-blue rim light behind its head, and star sparkles rising
+-- from a ring round its feet. All of it lives in the model, so it goes when
+-- the creature leaves.
+local function addProjectorLight(rig: Rig, look: StarLook.Projector)
+	if rig.root:FindFirstChild("ProjectorSpot") then
+		-- Already lit: the same model seen again.
+		local stars = rig.model:FindFirstChild("ProjectorStars", true)
+		rig.sparkles = if stars and stars:IsA("ParticleEmitter") then stars else nil
+		return
+	end
+	local floor = floorOffset(rig)
+	local _, high = CreatureSpec.height(rig.species)
+	local top = high - CreatureSpec.rootCentreY(rig.species) -- its highest point, in its root's space
+
+	-- Under a room's ceiling, whatever floor it is on (StarLook says why).
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Bottom -- straight down: the root stays upright
+	spot.Color = Color3.fromHex(look.spot.color)
+	spot.Brightness = look.spot.brightness
+	spot.Range = look.spot.range
+	spot.Angle = look.spot.angle
+	spot.Shadows = look.spot.shadows
+	spot.Parent = rootPoint(rig, "ProjectorSpot", Vector3.new(0, floor + look.spot.height, 0))
+
+	local rim = Instance.new("PointLight")
+	rim.Color = Color3.fromHex(look.rim.color)
+	rim.Brightness = look.rim.brightness
+	rim.Range = look.rim.range
+	rim.Shadows = false
+	-- +Z is behind: a creature faces its root's -Z, like every Roblox part.
+	rim.Parent = rootPoint(rig, "ProjectorRim", Vector3.new(0, top + look.rim.above, look.rim.behind))
+
+	-- A ParticleEmitter takes the shape of a part, not of an attachment: an
+	-- invisible flat disc under its feet, welded on, that nothing touches.
+	local stars = look.sparkles
+	local ring = Instance.new("Part")
+	ring.Name = "ProjectorSparkles"
+	ring.Size = Vector3.new(stars.ring, 0.1, stars.ring)
+	ring.Transparency = 1
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Massless = true
+	ring.CFrame = rig.root.CFrame * CFrame.new(0, floor + 0.1, 0)
+	ring.Parent = rig.model
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = rig.root
+	weld.Part1 = ring
+	weld.Parent = ring
+
+	local sparkles = Instance.new("ParticleEmitter")
+	sparkles.Name = "ProjectorStars"
+	sparkles.Shape = Enum.ParticleEmitterShape.Disc
+	sparkles.ShapePartial = stars.partial -- from a ring, not the whole disc
+	sparkles.EmissionDirection = Enum.NormalId.Top
+	sparkles.Color = ColorSequence.new(Color3.fromHex(stars.from), Color3.fromHex(stars.to))
+	sparkles.LightEmission = 1
+	sparkles.LightInfluence = 0
+	sparkles.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.5, stars.size),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	sparkles.Lifetime = NumberRange.new(stars.lifetime.min, stars.lifetime.max)
+	sparkles.Speed = NumberRange.new(stars.speed.min, stars.speed.max)
+	sparkles.Rotation = NumberRange.new(0, 360)
+	sparkles.RotSpeed = NumberRange.new(-stars.spin, stars.spin)
+	sparkles.Rate = stars.rate
+	sparkles.Parent = ring
+	rig.sparkles = sparkles
 end
 
 -- A Mythic glitters the whole visit: gold sparkles off its chest and a warm
 -- glow. Both live in the model, so they go when it leaves.
-local function addAura(rig: Rig)
+local function addMythicAura(rig: Rig)
 	local chest = findPoint(rig, "ChestFx")
 	if chest then
 		local sparkles = Instance.new("ParticleEmitter")
@@ -325,6 +474,7 @@ local function addRig(instance: Instance)
 		action = nil,
 		actionStart = 0,
 		lastSerial = 0,
+		sparkles = nil,
 		connections = {},
 	}
 	collectMotors(rig)
@@ -347,8 +497,11 @@ local function addRig(instance: Instance)
 	local _, serial = CreaturePose.parseAction(model:GetAttribute("Action"))
 	rig.lastSerial = serial or 0
 	rigs[model] = rig
-	if species.rarity == "Mythic" then
-		addAura(rig)
+	local projector = StarLook.projectorFor(species.rarity)
+	if projector then
+		addProjectorLight(rig, projector)
+	elseif species.rarity == "Mythic" then
+		addMythicAura(rig)
 	end
 
 	local spawnedAt = model:GetAttribute("SpawnedAt")
