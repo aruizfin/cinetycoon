@@ -672,8 +672,12 @@ local function checkReach(state: PlotState)
 	if state.unreachable > before then
 		local count = state.unreachable
 		-- Seats on another floor with no way there need stairs, not a door
-		-- (docs/16-FLOORS.md).
-		local fix = if found.upstairs > 0
+		-- (docs/16-FLOORS.md). A counter's line or the exit out of reach
+		-- means the ground floor is shut, often the way in from the street
+		-- (docs/20-GUEST-ARRIVALS.md): that comes first, as nothing upstairs
+		-- can be reached through it either.
+		local groundShut = found.lines > 0 or found.exit
+		local fix = if found.upstairs > 0 and not groundShut
 			then "Build Stairs to them"
 			else "Leave a way in, or build a Doorway"
 		Remotes.get("Announce"):FireClient(

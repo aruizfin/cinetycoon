@@ -34,10 +34,10 @@ matters to the code, so make the street and the outside look however you like.
 - **Set the server size to the number of plots**, or a 7th player gets no
   cinema: Studio, **Home > Game Settings > Places**, the **⋯** next to the
   place, **Edit**, Max Players = **6**.
-- **Scale every avatar into 5 to 6 studs** (D-042), so the cinema and the
-  guests look the right size next to players: Studio, **File > Avatar
-  Settings**, **Body** tab, **Scale** = **Custom Scale**, Minimum **5**,
-  Maximum **6**. Like Max Players, it is a place setting, not code.
+- Avatars are scaled into 5 to 6 studs (D-042) by the server as they spawn
+  (`Plots`, `Config.AVATAR_HEIGHT_MIN`/`MAX`), so leave **File > Avatar
+  Settings > Body > Scale** on its default: the server's rule stands in for
+  it on every character.
 
 ## 2. The contract (what the code looks for)
 

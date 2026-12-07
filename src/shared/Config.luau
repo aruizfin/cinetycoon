@@ -123,6 +123,8 @@ export type Config = {
 	PROJECTOR_SPIN_DISTANCE: number, -- studs: projectors farther from the camera keep their reels still
 
 	PLAYER_WALK_SPEED: number, -- studs a second: every player's character (Roblox's default is 16)
+	AVATAR_HEIGHT_MIN: number, -- studs: shorter players' avatars are scaled up to this (Plots, D-042)
+	AVATAR_HEIGHT_MAX: number, -- studs: taller ones are scaled down to this; in between, as they are
 	GUEST_WALK_SPEED: number,
 	GUEST_WALK_IN_SECONDS: number, -- a new guest walks in from the street (GuestNpcs) and can't buy a ticket before this
 	STAFF_WALK_SPEED: number, -- the cleaner hurries from seat to seat
@@ -400,6 +402,10 @@ local Config: Config = {
 
 	-- Andres's playtest (2026-12-07): 16 felt slow. 24 crosses the 128-stud plot in about 5 s.
 	PLAYER_WALK_SPEED = 24,
+	-- Andres's pick (D-042): avatars 5 to 6 studs tall fit 10-stud walls and
+	-- stand about as tall as the guests (5.1 to 5.7); a full-size one is 6.6.
+	AVATAR_HEIGHT_MIN = 5,
+	AVATAR_HEIGHT_MAX = 6,
 	GUEST_WALK_SPEED = 10,
 	-- About the walk from where a guest appears on the street to the cinema's
 	-- door (Greybox's street paths: 4 to 7 s at GUEST_WALK_SPEED).

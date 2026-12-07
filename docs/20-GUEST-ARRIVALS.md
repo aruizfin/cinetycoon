@@ -22,7 +22,7 @@ Studio setting, no code.
 | --- | --- | --- | --- |
 | Walking feels slow | Every character walked at Roblox's default 16 studs a second: 8 s across the 128-stud plot, 12 s across a lot | Everyone walks at **24** (`Config.PLAYER_WALK_SPEED`): the plot in 5.3 s | [MVP], in code |
 | Guests appear inside his cinema | The guest entrance marker stood in the middle of the start tiles, 44 studs in from the street, and guests appeared on it | Guests **fade in on the street**, walk to the cinema's door and in; leaving, they walk out and **away down the street** and fade out | [MVP], in code |
-| The cinema feels small | Seats, doors and walls are sized for a 5-stud avatar like the guests; many avatars are 6 to 7 studs or more | Every avatar is scaled into **5 to 6 studs** (Studio's Avatar Settings); no build sizes change | [MVP], a place setting |
+| The cinema feels small | Seats, doors and walls are sized for a 5-stud avatar like the guests; many avatars are 6 to 7 studs or more | Every avatar is scaled into **5 to 6 studs** (`Config.AVATAR_HEIGHT_MIN`/`MAX`, applied by the server on spawn); no build sizes change | [MVP], in code |
 
 ## 2. Guests from the street
 
@@ -114,20 +114,33 @@ front was rebuilt round the two doors (161 things instead of 162).
 | Guests | 5 to 5.5 tall (R15, height scale 0.92 to 1.05) | Same size | A third taller than everyone |
 
 Roblox's own figures: classic avatars are about 5 studs tall, humanoid ones
-6 to 6.5, and Studio's Avatar Settings can scale every avatar into a height
-range in studs (Body > Scale > Custom Scale; its default is 5.5 to 5.5).
+6 to 6.5. A height range in studs can be set two ways: Studio's Avatar
+Settings (Body > Scale > Custom Scale, a place setting) or an `AvatarRules`
+tree with `AvatarBodyRules` (ScaleMode CustomScale, CustomWorldHeight)
+applied by a script with `Humanoid:ApplyAvatarRulesAsync`. Both scale the
+whole avatar, so it keeps its proportions, and measure feet to the top of
+the head without hats or hair.
 
 | Option | Cost | Result |
 | --- | --- | --- |
-| **A. Fit avatars to 5 to 6 studs** (recommended, **picked**) | One setting in Studio (File > Avatar Settings > Body > Scale: Custom Scale, Minimum 5, Maximum 6), then save and publish | Every avatar keeps its look and proportions, scaled into the size the cinema and the guests are built for. Nothing in the code, the catalog or saves changes |
+| **A. Fit avatars to 5 to 6 studs** (recommended, **picked**) | A few lines on the server (first planned as a Studio setting, see below) | Every avatar keeps its look and proportions, scaled into the size the cinema and the guests are built for. Nothing in the catalog or saves changes |
 | B. Make the cinema bigger | Days: every item, the grid, floors, the basement pit, the build camera, guest paths, and a save migration for every layout | Fewer seats fit on each land tile, so the economy needs a new pass too |
 | C. Leave sizes as they are | Nothing | Tall avatars keep towering over the guests and the rooms |
 
-Andres picked A (2026-12-07). Avatar Settings is a place setting, not code:
-it can't be set by a script, so it lives in the place, like Max Players
-(docs/04 section 1), and goes live when the place is published. Every new
-place or copy of it needs the same setting. If 6 still looks tall in a
-playtest, lower the Maximum to 5.5 (Roblox's own Custom Scale default).
+Andres picked A (2026-12-07). The plan was Studio's Avatar Settings, but
+code can't read or check that setting, and the PR 40 test found it was not
+at 5 to 6 (his avatar still stood 6.4 studs in Play). So the server applies
+the range itself: `Plots` gives every R15 character an `AvatarRules` tree
+with `AvatarBodyRules` (CustomScale, `NumberRange.new(5, 6)` from
+`Config.AVATAR_HEIGHT_MIN`/`MAX`) as it spawns. Measured in Studio: his
+avatar 6.62 studs at its own scales, exactly 6.00 with the rule; a plain
+avatar 5.46, left as it is; the rule held after the appearance loaded and
+on every respawn, and the walk speed stayed 24. Nothing to set in Studio,
+and it works in every copy of the place. The rule stands in for the place's
+Avatar Settings for that character, so the parts it leaves out (animations,
+collisions, accessories, clothing) are Roblox's defaults: if one of those is
+ever customised in Avatar Settings, add it to the same tree. If 6 still
+looks tall in a playtest, lower `AVATAR_HEIGHT_MAX` to 5.5.
 
 ## 6. Testing
 
@@ -148,7 +161,7 @@ Studio steps (the PR lists the files to copy):
 7. Building: the cells at both doors stay clear; a wall built in front of
    the door gets the "guests can't reach" warning.
 8. Andres's avatar: its height next to a guest and a wall, before and after
-   the Avatar Settings range.
+   the 5 to 6 stud rule.
 
 DECISION: Players walk at 24 studs/s. Guests fade in on the street (sidewalk or zebra crossing), walk in through a door on the plot's front edge, can't buy for 6 s while they do, and leave down the street (D-042, docs/20).
-DECISION: Every avatar is scaled into 5 to 6 studs with Studio's Avatar Settings (Custom Scale), so the cinema keeps its sizes (Andres's card, 2026-12-07).
+DECISION: Every avatar is scaled into 5 to 6 studs, applied by the server as each character spawns (AvatarRules, Config.AVATAR_HEIGHT_MIN/MAX), so the cinema keeps its sizes (Andres's card, 2026-12-07).

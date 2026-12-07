@@ -55,6 +55,35 @@ local function setWalkSpeed(character: Model)
 	end
 end
 
+-- Every avatar stands Config.AVATAR_HEIGHT_MIN to AVATAR_HEIGHT_MAX studs
+-- tall (D-042), so it fits the cinema: 10-stud walls, guests 5 to 5.7
+-- studs. Taller or shorter ones are scaled as a whole, so they keep their
+-- own build; one in between is left as it is. The server does it rather
+-- than Studio's Avatar Settings, which code can't read or check. The rule
+-- stands in for the place's Avatar Settings for that character: the parts
+-- it leaves out (animations, collisions, accessories, clothing) take
+-- Roblox's defaults. Only R15 bodies scale.
+local function fitAvatar(character: Model)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		return
+	end
+	local rules = Instance.new("AvatarRules")
+	local body = Instance.new("AvatarBodyRules")
+	body.ScaleMode = Enum.AvatarSettingsScaleMode.CustomScale
+	body.CustomWorldHeight = NumberRange.new(Config.AVATAR_HEIGHT_MIN, Config.AVATAR_HEIGHT_MAX)
+	body.Parent = rules
+	local ok, err = pcall(function()
+		humanoid:ApplyAvatarRulesAsync(rules)
+	end)
+	rules:Destroy() -- read once, when applied
+	if not ok then
+		warn(
+			`[Plots] could not scale an avatar to {Config.AVATAR_HEIGHT_MIN}-{Config.AVATAR_HEIGHT_MAX} studs: {err}`
+		)
+	end
+end
+
 local function moveCharacterToPlot(player: Player, character: Model)
 	local plot: Model? = plotByPlayer[player]
 	if plot == nil then
@@ -228,11 +257,13 @@ function Plots.start()
 	local function onPlayerAdded(player: Player)
 		player.CharacterAdded:Connect(function(character)
 			setWalkSpeed(character)
+			task.spawn(fitAvatar, character)
 			-- Wait one frame so the default spawn finishes, then move to the plot.
 			task.defer(moveCharacterToPlot, player, character)
 		end)
 		if player.Character then
 			setWalkSpeed(player.Character)
+			task.spawn(fitAvatar, player.Character)
 		end
 		assign(player)
 	end
