@@ -1,0 +1,22 @@
+{
+  "comment": "Texture atlas layout for the game-ready Ciak Ciak Pellicano. Pixel rects, origin top-left. Read by paint_atlas.ps1 (paints the PNG) and lowpoly_pellicano.py (maps the UVs).",
+  "size": 1024,
+  "swatch": { "x": 0, "y": 0, "cell": 32, "cols": 16 },
+  "names":  ["FEATHER", "CHEST",   "WING",    "BLACK",   "CHALK",   "ORANGE",  "PATCH",   "BERET",   "GOLD",    "GOLD_DARK", "BERET_DARK", "EYE_WHITE", "ORANGE_DARK", "PUPIL",   "SLATE"],
+  "colors": ["#F5F3EC", "#FFE7B8", "#E6E8EC", "#1C1C21", "#F2F2F2", "#FF8C28", "#FFB347", "#C81E2D", "#FFC828", "#C99A1A",   "#9E1626",    "#FFFFFF",   "#E9741C",     "#1A1430", "#1C1C21"],
+  "strips": {
+    "x": 512, "y": 0, "w": 32, "h": 512, "margin": 6,
+    "list": [
+      { "name": "BODY", "stops": [[0.0, "#FFDCA8"], [0.42, "#FFF0D6"], [1.0, "#F9F7F1"]] },
+      { "name": "WING", "stops": [[0.0, "#BFC9DB"], [0.55, "#E8EBF1"], [1.0, "#F7F6F2"]] },
+      { "name": "PRIM", "stops": [[0.0, "#1C1C21"], [0.40, "#1C1C21"], [0.52, "#CDD4E1"], [1.0, "#E8EBF1"]] }
+    ]
+  },
+  "stripes": { "x": 640, "y": 0, "w": 256, "h": 512, "period": 84, "a": "#1C1C21", "b": "#F2F2F2" },
+  "slate":   { "x": 0, "y": 512, "w": 512, "h": 192, "bg": "#1C1C21", "chalk": "#F2F2F2",
+               "big": "CIAK!", "small": "SCENA 1 - CIAK 15", "font": "Segoe Print" },
+  "eye":     { "x": 512, "y": 512, "w": 256, "h": 256,
+               "pupil": [0.42, 0.42, 0.21], "shine1": [0.35, 0.50, 0.07], "shine2": [0.49, 0.33, 0.03],
+               "lid_inner": 0.52, "lid_outer": 0.72, "lid": "#EEEAE0", "line": "#1C1C21", "ring": "#2B2B33" },
+  "medal":   { "x": 768, "y": 512, "w": 128, "h": 128 }
+}

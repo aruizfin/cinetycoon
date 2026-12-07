@@ -9,6 +9,8 @@ checked: [ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
 
 Concept art pass 3, the glow-up (rounder, brighter, one readable gag each; PROPOSED): [GLOWUP.md](GLOWUP.md).
 
+Game-ready Pellicano v01 (3,988 triangles, one mesh, the brief's skeleton; PROPOSED D-046 as the MVP Legendary model, not in Studio yet): [PELLICANO-GAMEREADY.md](PELLICANO-GAMEREADY.md).
+
 ## In one minute
 
 1. **The starter roster in the Game Vision (section 6) has to go.** All five
