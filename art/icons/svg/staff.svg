@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128"><defs></defs><g class="sil"><path d="M 64 106 L 34 92 Q 28 106 34 120 Z" fill="#1E0B33" stroke="#1E0B33" stroke-width="13.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 64 106 L 94 92 Q 100 106 94 120 Z" fill="#1E0B33" stroke="#1E0B33" stroke-width="13.0" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="56" y="98" width="16" height="16" rx="5" fill="#1E0B33" stroke="#1E0B33" stroke-width="13.0" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="30" y="34" width="68" height="60" rx="16" fill="#1E0B33" stroke="#1E0B33" stroke-width="13.0" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="34" y="10" width="60" height="30" rx="8" fill="#1E0B33" stroke="#1E0B33" stroke-width="13.0" stroke-linejoin="round" stroke-linecap="round"/></g><g class="col"><path d="M 64 106 L 34 92 Q 28 106 34 120 Z" fill="#E5334B" stroke="#1E0B33" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 64 106 L 94 92 Q 100 106 94 120 Z" fill="#E5334B" stroke="#1E0B33" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 94 92 Q 100 106 94 120 L 84 115 Q 88 106 84 97 Z" fill="#B81E3A"/>
+<rect x="56" y="98" width="16" height="16" rx="5" fill="#FF6378" stroke="#1E0B33" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="30" y="34" width="68" height="60" rx="16" fill="#FFD23F" stroke="#1E0B33" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 82 34 L 82 34 Q 98 34 98 50 L 98 78 Q 98 94 82 94 L 76 94 Q 88 90 88 74 L 88 50 Q 88 38 82 34 Z" fill="#F5B400"/>
+<ellipse cx="50" cy="62" rx="5" ry="7" fill="#1E0B33"/>
+<ellipse cx="76" cy="62" rx="5" ry="7" fill="#1E0B33"/>
+<path fill="none" stroke="#1E0B33" stroke-width="5" stroke-linecap="round" d="M 50 78 Q 63 88 76 78" stroke-linejoin="round"/>
+<rect x="34" y="10" width="60" height="30" rx="8" fill="#E5334B" stroke="#1E0B33" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="78" y="10" width="16" height="30" rx="6" fill="#B81E3A"/>
+<rect x="34" y="30" width="60" height="10" rx="3" fill="#FFD23F" stroke="#1E0B33" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="64" cy="10" r="6" fill="#FFD23F" stroke="#1E0B33" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="40" y="15" width="30" height="6" rx="3" fill="#FFFFFF" opacity="0.55"/>
+<rect x="37" y="40" width="8" height="30" rx="4" fill="#FFFFFF" opacity="0.5"/></g></svg>
