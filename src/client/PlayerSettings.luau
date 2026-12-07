@@ -24,11 +24,12 @@ local SettingsRules =
 local PLOT_TAG = "Plot"
 local OWNER_ATTRIBUTE = "OwnerUserId" -- Plots: the owner's UserId, 0 for a free plot
 local SEND_GAP = 0.3 -- seconds between two requests for one setting (the server takes one per 0.2 s)
+local RETRY_SECONDS = 1 -- a change the server has not taken by then is sent once more
 local PENDING_SECONDS = 3 -- a change the server has not taken by then is dropped
 
 local player = Players.LocalPlayer
 
-type Pending = { value: SettingsRules.Value }
+type Pending = { value: SettingsRules.Value, retried: boolean? }
 
 local PlayerSettings = {}
 
@@ -39,6 +40,11 @@ local shown: { [string]: SettingsRules.Value } = {} -- what listeners were last 
 local listeners: { (key: string) -> () } = {}
 local remote: RemoteEvent? = nil
 
+-- What the server says a setting is, else its default.
+local function fromServer(key: string): SettingsRules.Value
+	return SettingsRules.value({ [key] = player:GetAttribute(SettingsRules.attribute(key)) }, key)
+end
+
 -- A setting's value on this screen: a change waiting for the server, else
 -- what the server says, else the default.
 function PlayerSettings.get(key: string): SettingsRules.Value
@@ -46,7 +52,7 @@ function PlayerSettings.get(key: string): SettingsRules.Value
 	if waiting then
 		return waiting.value
 	end
-	return SettingsRules.value({ [key] = player:GetAttribute(SettingsRules.attribute(key)) }, key)
+	return fromServer(key)
 end
 
 -- How loud our sounds play: 0 to 1, 1 being the game's own mix.
@@ -54,14 +60,15 @@ function PlayerSettings.volume(): number
 	return SettingsRules.volume(PlayerSettings.get("sounds"))
 end
 
--- Effects: Low (no particles, no coin bursts).
+-- Effects: Low (no particles, no coin bursts). Read from what listeners were
+-- last told (always the same as `get`): effects ask this every frame.
 function PlayerSettings.lowEffects(): boolean
-	return PlayerSettings.get("effects") == "low"
+	return shown.effects == "low"
 end
 
--- Other cinemas: Hide.
+-- Other cinemas: Hide. Read like lowEffects.
 function PlayerSettings.hideOtherCinemas(): boolean
-	return PlayerSettings.get("otherCinemas") == "hide"
+	return shown.otherCinemas == "hide"
 end
 
 -- Whether `instance` is in someone else's cinema: inside a plot whose owner
@@ -142,6 +149,21 @@ local function send(key: string)
 	end
 	lastSent[key] = os.clock()
 	event:FireServer(key, waiting.value)
+	-- A request the network held up can reach the server less than its 0.2 s
+	-- after the one before, and be dropped: one not taken by RETRY_SECONDS is
+	-- sent once more.
+	task.delay(RETRY_SECONDS, function()
+		if pending[key] ~= waiting or waiting.retried then
+			return -- taken, dropped, newer, or already sent again
+		end
+		if fromServer(key) == waiting.value then
+			pending[key] = nil -- the server had it already (no attribute change to tell us)
+			refresh(key)
+			return
+		end
+		waiting.retried = true
+		send(key)
+	end)
 	task.delay(PENDING_SECONDS, function()
 		if pending[key] == waiting then -- not confirmed, and nothing newer since
 			pending[key] = nil
@@ -157,6 +179,9 @@ function PlayerSettings.set(key: string, value: SettingsRules.Value)
 	local allowed = SettingsRules.check(key, value)
 	if allowed == nil then
 		return
+	end
+	if pending[key] == nil and fromServer(key) == allowed then
+		return -- already so
 	end
 	pending[key] = { value = allowed }
 	refresh(key)
