@@ -61,10 +61,11 @@ local function context(layout: { BuildGrid.Placement }?, reserved: { [number]: b
 end
 
 -- The greybox plot's guest entrance, guest exit and owner spawn
--- (Greybox.luau, BuildCatalog.settings.clearMarkers), as cells.
+-- (Greybox.luau, BuildCatalog.settings.clearMarkers), as cells. The entrance
+-- and exit are on the street edge (docs/20-GUEST-ARRIVALS.md).
 local function greyboxReserved(): { [number]: boolean }
 	local reserved = {}
-	for _, spot in { { x = -30, z = -20 }, { x = 30, z = -20 }, { x = 0, z = -58 } } do
+	for _, spot in { { x = -30, z = -63 }, { x = 30, z = -63 }, { x = 0, z = -58 } } do
 		local cx, cz = BuildGrid.cellAt(PARAMS, spot.x, spot.z)
 		BuildGrid.reserveAround(PARAMS, reserved, cx, cz, BuildCatalog.settings.keepClear)
 	end

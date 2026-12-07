@@ -10,6 +10,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 ## [Unreleased]
 
 ### Added
+- Guests come from the street (D-042, docs/20-GUEST-ARRIVALS.md): they fade in on the sidewalk in front of your cinema or on the plaza across the zebra crossing, walk to your cinema's door at the front left and in. After the film they leave by the door at the front right and walk away along the sidewalk or back over the crossing, fading out. Nobody appears inside your cinema any more. The booth can sell to a guest once they are in, about 6 s after they appear, and the counter bubble counts only guests who are in. The squares round both doors stay clear, so the front of every cinema keeps its way in and out.
 - 30 more things to build (D-043 wave 1, docs/21-CATALOG-EXPANSION.md), 65 in all. Seating: a Row of 8 Seats, Classic and Stadium seats with their rows of 4, and a Love Pod for two (still $50 a seat). Screens: a Speaker Tower. Walls: a Panel Wall, an Exit Door with a lit EXIT sign, Sliding Doors, Glass and Brass Railings (waist high, for balconies) and a Round Column. Floors: a Red Runner and small and big Marble. Lights: a Marquee Post, a Spotlight, String Lights and a Wall Sconce. Decor: a Palm Plant, a Cafe Table, a Coffee Table, a Side Table, a Film Reel and a Wet Floor Sign.
 - Counter styles (D-043): your Ticket Booth can be a Retro Kiosk ($750) or a Glass Booth ($2,500), and your Snack Bar a Candy Stand ($750) or a Diner Counter ($2,500). You still have one of each: a style's card says SWAP, and aiming at your counter changes it in place, keeping its spot, line, staff and machines, for the difference in price (swapping back gives it back).
 - A Lights tab in build mode (the Lamp moved there), and chips under the tabs with many cards (Seating, Walls, Floors, Decor): ALL, then groups like ROWS, COMFY and FUN, so you find a thing without scrolling through all of them. Build mode remembers each tab's chip.
@@ -58,6 +59,9 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guide for builders: docs/04-BUILDING-A-PLOT.md.
 
 ### Changed
+- You walk faster: 24 studs a second instead of Roblox's 16 (D-042).
+- Avatars are scaled to between 5 and 6 studs tall (D-042), the size the seats, doors and guests are made for, so the cinema no longer looks small next to a tall avatar. The server does it as each character spawns (`Config.AVATAR_HEIGHT_MIN`/`MAX`), so nothing needs setting in Studio.
+- The `/showcase` cinema's street front was rebuilt round the two doors: 161 things instead of 162.
 - Save format v7 (D-043): saves that hold the new items can't be opened by an older server, which refuses them instead of dropping the items it doesn't know. Old saves upgrade by themselves.
 - New players meet their first Legendary guest early: a new cinema gets its first Ciak Ciak Pellicano between its 30th and 60th ticket, and nobody waits more than 400 guests for one (D-039).
 - Red Carpet and Blue Carpet are now one Carpet you can paint any color; carpets already placed keep their color (save format v4; older servers refuse a v4 save rather than lose anything).
