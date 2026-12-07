@@ -282,6 +282,77 @@ return function(t: TestKit.Kit)
 			expect(Showtimes.book(state, PARAMS, 2, 60)).toBe("c")
 			expect(Showtimes.book(state, PARAMS, 3, 60)).toBe("a")
 		end)
+
+		it(
+			"spreads a screen's guests over its floors, as many on each as its seats there allow (D-037)",
+			function()
+				local state = Showtimes.new(0)
+				-- Screen 10 on the ground: 4 seats under the balcony, 2 up on it (Floor 2).
+				Showtimes.setLayout(state, PARAMS, {
+					{ id = "g1", screen = 10 },
+					{ id = "g2", screen = 10 },
+					{ id = "g3", screen = 10 },
+					{ id = "g4", screen = 10 },
+					{ id = "b1", screen = 10, level = 1 },
+					{ id = "b2", screen = 10, level = 1 },
+				}, { 10 }, 0)
+				local sold: { string } = {}
+				for guest = 1, 6 do
+					table.insert(sold, Showtimes.book(state, PARAMS, guest, 0) or "none")
+				end
+				-- Each ticket goes to the floor least full for its size (0/4 and 0/2:
+				-- a tie, so layout order; then 1/4 against 0/2...).
+				expect(table.concat(sold, " ")).toBe("g1 b1 g2 g3 b2 g4")
+				expect(Showtimes.book(state, PARAMS, 7, 0)).toBeNil()
+			end
+		)
+
+		it("counts a seat someone watches from as taken, on its own screen's floors only", function()
+			local state = Showtimes.new(0)
+			Showtimes.setLayout(state, PARAMS, {
+				{ id = "g1", screen = 10 },
+				{ id = "g2", screen = 10 },
+				{ id = "b1", screen = 10, level = 1 },
+				{ id = "b2", screen = 10, level = 1 },
+				{ id = "x1", screen = 20, level = 1 }, -- another screen's seat on Floor 2
+			}, { 10, 20 }, 0)
+			seatGuest(state, 1, 0) -- g1
+			Showtimes.advance(state, PARAMS, 5)
+			expect(statusOf(state, 1)).toBe("Seated")
+			-- g1's viewer counts: the ground is 1/2 full, the balcony 0/2 (x1 is
+			-- screen 20's, so it doesn't count there). Screen 20's film is already
+			-- on, so x1 sells after screen 10's clean seats.
+			expect(Showtimes.book(state, PARAMS, 2, 6)).toBe("b1")
+			expect(Showtimes.book(state, PARAMS, 3, 6)).toBe("g2")
+			expect(Showtimes.book(state, PARAMS, 4, 6)).toBe("b2")
+			expect(Showtimes.book(state, PARAMS, 5, 6)).toBe("x1")
+		end)
+
+		it("still sells a clean seat on a fuller floor before one with trash", function()
+			local state = Showtimes.new(0)
+			Showtimes.setLayout(state, PARAMS, {
+				{ id = "g1", screen = 10 },
+				{ id = "g2", screen = 10 },
+				{ id = "b1", screen = 10, level = 1 },
+			}, { 10 }, 0)
+			state.seats["b1"].trash = true
+			expect(Showtimes.book(state, PARAMS, 1, 0)).toBe("g1")
+			expect(Showtimes.book(state, PARAMS, 2, 0)).toBe("g2") -- the balcony is emptier, but its seat has trash
+			expect(Showtimes.book(state, PARAMS, 3, 0)).toBe("b1")
+		end)
+
+		it("spreads over the basement and the ground the same way", function()
+			local state = Showtimes.new(0)
+			Showtimes.setLayout(state, PARAMS, {
+				{ id = "d1", screen = 10, level = -1 },
+				{ id = "d2", screen = 10, level = -1 },
+				{ id = "d3", screen = 10, level = -1 },
+				{ id = "u1", screen = 10, level = 0 },
+			}, { 10 }, 0)
+			expect(Showtimes.book(state, PARAMS, 1, 0)).toBe("d1")
+			expect(Showtimes.book(state, PARAMS, 2, 0)).toBe("u1")
+			expect(Showtimes.book(state, PARAMS, 3, 0)).toBe("d2")
+		end)
 	end)
 
 	describe("shows (rules 5 and 6)", function()
@@ -510,6 +581,169 @@ return function(t: TestKit.Kit)
 			end)).toBe("1:2")
 		end)
 
+		it("notes when a film left trash on a seat, and forgets it once cleaned", function()
+			local state = cinema(2)
+			seatGuest(state, 1, 0)
+			Showtimes.advance(state, PARAMS, 5)
+			expect(state.seats["1:1"].trashedAt).toBeNil()
+			Showtimes.advance(state, PARAMS, 75.5) -- the film ended at 75; the server noticed at 75.5
+			expect(state.seats["1:1"].trash).toBe(true)
+			expect(state.seats["1:1"].trashedAt).toBe(75.5)
+			expect(state.seats["1:2"].trashedAt).toBeNil() -- nobody watched from it
+			-- Moving the seat keeps its trash and when it came.
+			Showtimes.setLayout(
+				state,
+				PARAMS,
+				{ { id = "1:2", screen = 10 }, { id = "1:1", screen = 10 } },
+				{ 10 },
+				80
+			)
+			expect(state.seats["1:1"].trashedAt).toBe(75.5)
+			expect((Showtimes.clean(state, PARAMS, "1:1", 90))).toBe(true)
+			expect(state.seats["1:1"].trashedAt).toBeNil()
+		end)
+
+		it(
+			"cleans up after the films in the order they ended, the nearest of each film's seats first",
+			function()
+				local state = Showtimes.new(0)
+				Showtimes.setLayout(state, PARAMS, {
+					{ id = "a1", screen = 10 },
+					{ id = "a2", screen = 10 },
+					{ id = "b1", screen = 20 },
+					{ id = "b2", screen = 20 },
+				}, { 10, 20 }, 0)
+				-- Screen 10's film ended at 75, screen 20's at 112.5.
+				for _, id in { "a1", "a2" } do
+					state.seats[id].trash = true
+					state.seats[id].trashedAt = 75
+				end
+				for _, id in { "b1", "b2" } do
+					state.seats[id].trash = true
+					state.seats[id].trashedAt = 112.5
+				end
+				-- The cleaner stands by screen 20's seats.
+				local away: { [string]: number } = { a1 = 40, a2 = 30, b1 = 2, b2 = 0 }
+				local function distance(id: string): number
+					return away[id]
+				end
+				expect(Showtimes.nextToClean(state, distance)).toBe("a2") -- the older film's, its nearest
+				Showtimes.clean(state, PARAMS, "a2", 120)
+				expect(Showtimes.nextToClean(state, distance)).toBe("a1")
+				Showtimes.clean(state, PARAMS, "a1", 122)
+				expect(Showtimes.nextToClean(state, distance)).toBe("b2")
+				-- A guest standing by a seat still comes before older trash.
+				state.seats.a1.trash = true
+				state.seats.a1.trashedAt = 50
+				expect(Showtimes.book(state, PARAMS, 1, 122)).toBe("a2") -- a clean seat sells first
+				expect(Showtimes.book(state, PARAMS, 2, 122)).toBe("b1") -- then trash, where the doors are open
+				Showtimes.toSeat(state, PARAMS, 2, 122)
+				Showtimes.advance(state, PARAMS, 127)
+				expect(statusOf(state, 2)).toBe("Waiting")
+				expect(Showtimes.nextToClean(state, distance)).toBe("b1")
+			end
+		)
+
+		it("climbs to a balcony's trash before newer trash on its own floor (D-037)", function()
+			local state = Showtimes.new(0)
+			Showtimes.setLayout(state, PARAMS, {
+				{ id = "g1", screen = 10 },
+				{ id = "g2", screen = 10 },
+				{ id = "u1", screen = 10, level = 1 },
+				{ id = "u2", screen = 10, level = 1 },
+				{ id = "h1", screen = 20 },
+				{ id = "h2", screen = 20 },
+			}, { 10, 20 }, 0)
+			-- Screen 10's film (both floors) ended at 75, screen 20's at 112.5.
+			for _, id in { "g1", "g2", "u1", "u2" } do
+				state.seats[id].trash = true
+				state.seats[id].trashedAt = 75
+			end
+			for _, id in { "h1", "h2" } do
+				state.seats[id].trash = true
+				state.seats[id].trashedAt = 112.5
+			end
+			-- As the cleaner weighs them (Systems/Staff): straight across, a
+			-- floor away counting 200 more. It stands on the ground by h2.
+			local across: { [string]: number } = { g1 = 32, g2 = 30, u1 = 31, u2 = 33, h1 = 2, h2 = 0 }
+			local floor = 0
+			local function distance(id: string): number
+				return across[id] + math.abs(state.seats[id].level - floor) * 200
+			end
+			local order: { string } = {}
+			local t = 120
+			while true do
+				local id = Showtimes.nextToClean(state, distance)
+				if id == nil then
+					break
+				end
+				table.insert(order, id)
+				Showtimes.clean(state, PARAMS, id, t)
+				floor = state.seats[id].level
+				t += 3
+			end
+			-- Its own floor's share of the older film, then up for the rest of
+			-- it, then back down for the newer film's.
+			expect(order).toEqual({ "g2", "g1", "u1", "u2", "h2", "h1" })
+		end)
+
+		it(
+			"in a busy cinema no seat's trash waits for ever, balcony or not (the PR #37 Studio test)",
+			function()
+				-- Four screens of 8 seats on the ground and 8 on a balcony over
+				-- screen 10's. A guest comes every 2 s and the cleaner cleans a
+				-- seat every 3 s: never quite done, so some seat on the ground
+				-- always has trash. Weighing a floor away as 200 more, nearest
+				-- first, it never climbed: the balcony's trash only piled up.
+				local state = Showtimes.new(0)
+				local seats: { Showtimes.SeatInfo } = {}
+				for screen = 1, 4 do
+					for index = 1, 8 do
+						table.insert(seats, { id = `{screen}:{index}`, screen = screen * 10 })
+					end
+				end
+				for index = 1, 8 do
+					table.insert(seats, { id = `up:{index}`, screen = 10, level = 1 })
+				end
+				Showtimes.setLayout(state, PARAMS, seats, { 10, 20, 30, 40 }, 0)
+				local floor = 0
+				local function distance(id: string): number
+					return math.abs(state.seats[id].level - floor) * 200
+				end
+				local dirtySince: { [string]: number } = {} -- kept here, not read from the state
+				local worst, upstairs, guest = 0, 0, 0
+				for t = 1, 3000 do
+					if t % 2 == 0 then
+						guest += 1
+						if Showtimes.book(state, PARAMS, guest, t) then
+							Showtimes.toSeat(state, PARAMS, guest, t)
+						end
+					end
+					Showtimes.advance(state, PARAMS, t)
+					if t % 3 == 0 then
+						local id = Showtimes.nextToClean(state, distance)
+						if id then
+							Showtimes.clean(state, PARAMS, id, t)
+							floor = state.seats[id].level
+							if floor == 1 then
+								upstairs += 1
+							end
+						end
+					end
+					for id, seat in state.seats do
+						if seat.trash then
+							dirtySince[id] = dirtySince[id] or t
+							worst = math.max(worst, t - dirtySince[id])
+						else
+							dirtySince[id] = nil
+						end
+					end
+				end
+				expect(upstairs >= 100).toBe(true) -- about 1 seat in 8 cleaned
+				expect(worst <= 3 * PARAMS.cycleSeconds).toBe(true)
+			end
+		)
+
 		it("counts trash per screen", function()
 			local state = Showtimes.new(0)
 			Showtimes.setLayout(
@@ -612,6 +846,25 @@ return function(t: TestKit.Kit)
 			expect(state.slots[30]).toBe(3)
 		end)
 
+		it("a seat moved to another floor counts on its new floor", function()
+			local state = Showtimes.new(0)
+			Showtimes.setLayout(state, PARAMS, {
+				{ id = "a", screen = 10 },
+				{ id = "b", screen = 10 },
+				{ id = "c", screen = 10, level = 1 },
+			}, { 10 }, 0)
+			expect(Showtimes.book(state, PARAMS, 1, 0)).toBe("a")
+			-- Up on the balcony, c would sell next (0/1 against 1/2). Moved down
+			-- to the ground, all three share one floor: layout order.
+			Showtimes.setLayout(state, PARAMS, {
+				{ id = "a", screen = 10 },
+				{ id = "b", screen = 10 },
+				{ id = "c", screen = 10 },
+			}, { 10 }, 1)
+			expect(state.seats["c"].level).toBe(0)
+			expect(Showtimes.book(state, PARAMS, 2, 1)).toBe("b")
+		end)
+
 		it("a seat that changes screen follows its new screen's clock", function()
 			local state = Showtimes.new(0)
 			Showtimes.setLayout(state, PARAMS, { { id = "a", screen = 10 } }, { 10, 20 }, 0)
@@ -625,8 +878,9 @@ return function(t: TestKit.Kit)
 
 	describe("random play", function()
 		-- Every ticket points at a seat that knows its guest, every seat's
-		-- guests hold tickets for it, nobody sits on trash, and SOLD OUT
-		-- means every seat has a ticket holder.
+		-- guests hold tickets for it, nobody sits on trash, a seat knows when
+		-- its trash came exactly when it has trash, and SOLD OUT means every
+		-- seat has a ticket holder.
 		local function check(state: State): string?
 			local listed = 0
 			for _, id in state.order do
@@ -634,6 +888,9 @@ return function(t: TestKit.Kit)
 				local seat = state.seats[id]
 				if seat == nil then
 					return `seat {id} is listed but missing`
+				end
+				if (seat.trashedAt ~= nil) ~= seat.trash then
+					return `seat {id}: trash {seat.trash} but trashedAt {seat.trashedAt}`
 				end
 				local viewer, holder = seat.viewer, seat.holder
 				if viewer ~= nil then
@@ -732,7 +989,9 @@ return function(t: TestKit.Kit)
 						Showtimes.clean(state, PARAMS, trash[roll(#trash)], t)
 					end
 				elseif action == 5 and roll(5) == 1 then
-					-- The player builds: a seat goes, a seat comes, or a seat changes screen.
+					-- The player builds: a seat goes, a seat comes, or a seat changes
+					-- screen or floor (the basement, the ground or Floor 2). Rolls
+					-- of 4 would repeat: the low bits of this sequence cycle.
 					local change = roll(3)
 					if change == 1 and #layout > 1 then
 						table.remove(layout, roll(#layout))
@@ -741,7 +1000,11 @@ return function(t: TestKit.Kit)
 						nextSeat += 1
 					elseif #layout > 0 then
 						local info = layout[roll(#layout)]
-						info.screen = if info.screen == 10 then 20 else 10
+						if roll(3) == 1 then
+							info.level = roll(3) - 2
+						else
+							info.screen = if info.screen == 10 then 20 else 10
+						end
 					end
 					Showtimes.setLayout(state, PARAMS, layout, { 10, 20 }, t)
 				else

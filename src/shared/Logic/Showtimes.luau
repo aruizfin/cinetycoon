@@ -12,12 +12,14 @@
 -- 3rd and 4th a quarter), so the trash comes one screen at a time (rule 2).
 -- Each seat belongs to one screen (rule 3, assignScreens).
 --
--- A ticket is a seat (rule 4): the best seat nobody holds a ticket for. Its
--- guest gets popcorn, walks to the seat and sits once it is clean and empty
--- (rule 5), except in the last `lateSeconds` of its film: then they wait
--- for the next show, so a seat cleaned just before a film ends stays clean.
--- When a film ends its whole audience leaves, and each seat they used has
--- trash (rule 6) until someone cleans it (rule 7).
+-- A ticket is a seat (rule 4): the best seat nobody holds a ticket for (of
+-- seats alike, one on the floor of its screen least full for its size, so
+-- a balcony fills along with the seats under it). Its guest gets popcorn,
+-- walks to the seat and sits once it is clean and empty (rule 5), except
+-- in the last `lateSeconds` of its film: then they wait for the next show,
+-- so a seat cleaned just before a film ends stays clean. When a film ends
+-- its whole audience leaves, and each seat they used has trash (rule 6)
+-- until someone cleans it (rule 7).
 
 local Showtimes = {}
 
@@ -44,18 +46,21 @@ export type Ticket = {
 export type Seat = {
 	id: string,
 	screen: number, -- the id of the screen it belongs to
+	level: number, -- the floor it stands on (D-037: -1 the basement, 0 the ground, 1 to 3 up)
 	trash: boolean, -- nobody sits on it until it is cleaned
+	trashedAt: number?, -- when its film ended and left the trash: the cleaner cleans the oldest first
 	viewer: number?, -- the guest sitting on it
 	holder: number?, -- the guest with a ticket for it who has not sat down yet
 }
 
--- A seat as the layout has it: its id and the screen it belongs to.
-export type SeatInfo = { id: string, screen: number }
+-- A seat as the layout has it: its id, the screen it belongs to and its
+-- floor (nil = the ground).
+export type SeatInfo = { id: string, screen: number, level: number? }
 
 export type State = {
 	openedAt: number, -- when the cinema opened: its first screen's first show starts then
 	seats: { [string]: Seat },
-	order: { string }, -- seat ids in layout order: of two equal seats, the first is sold first
+	order: { string }, -- seat ids in layout order: of seats alike on floors as full, the first is sold first
 	screens: { number }, -- screen ids in placement order
 	slots: { [number]: number }, -- screen id -> slot (1 = placed first): its stagger and its films
 	lastShow: { [number]: number }, -- screen id -> the show that was on at the last advance
@@ -235,17 +240,39 @@ function Showtimes.assignScreens(seats: { SeatSpot }, screens: { ScreenSpot }): 
 	return assigned
 end
 
+-- A screen's floor as one number (pickSeat): its screen id, then its level
+-- (-1 to 6 fit).
+local function floorKey(seat: Seat): number
+	return seat.screen * 8 + seat.level + 1
+end
+
 -- The seat a new ticket gets at `t` (rule 4), or nil when every seat
 -- already has a ticket holder. A seat the guest can sit in now comes before
 -- one with trash, before one whose viewer is still watching; among clean
 -- (or among trash) seats, the screen whose film starts soonest, and screens
 -- already showing their film last, the one with the most film left first;
--- among taken seats, the one whose viewer leaves soonest.
+-- among taken seats, the one whose viewer leaves soonest. Of seats alike,
+-- the one on the floor of its screen with the smallest share of its seats
+-- taken (a ticket holder or a viewer), so the guests of a screen with seats
+-- on two floors spread over both, as many on each as its seats there allow,
+-- instead of filling the floor placed first (D-037: a balcony looking down
+-- at a screen fills along with the rows under it); then layout order.
 function Showtimes.pickSeat(state: State, params: Params, t: number): string?
 	local doors = Showtimes.doorsSeconds(params)
 	local cycle = params.cycleSeconds
+	local seatsOn: { [number]: number } = {}
+	local takenOn: { [number]: number } = {}
+	for _, id in state.order do
+		local seat = state.seats[id]
+		local key = floorKey(seat)
+		seatsOn[key] = (seatsOn[key] or 0) + 1
+		if seat.holder ~= nil or seat.viewer ~= nil then
+			takenOn[key] = (takenOn[key] or 0) + 1
+		end
+	end
 	local best: string? = nil
 	local bestRank = math.huge
+	local bestTaken, bestSeats = 0, 1
 	for _, id in state.order do
 		local seat = state.seats[id]
 		if seat.holder ~= nil then
@@ -262,8 +289,11 @@ function Showtimes.pickSeat(state: State, params: Params, t: number): string?
 				rank += 2 * cycle
 			end
 		end
-		if rank < bestRank then
-			best, bestRank = id, rank
+		local key = floorKey(seat)
+		local taken, seats = takenOn[key] or 0, seatsOn[key] or 1
+		-- taken / seats < bestTaken / bestSeats, without dividing
+		if rank < bestRank or (rank == bestRank and taken * bestSeats < bestTaken * seats) then
+			best, bestRank, bestTaken, bestSeats = id, rank, taken, seats
 		end
 	end
 	return best
@@ -300,22 +330,26 @@ function Showtimes.trashCount(state: State, screen: number): number
 end
 
 -- The seat to clean first (rule 7, for the cleaner): one a guest stands
--- waiting by, else one a guest holds a ticket for, else any. Among seats
--- alike, the one with the smallest `distance` (how far the cleaner is from
--- it), so the cleaner works along a row instead of across the room; without
--- `distance`, or on a tie, the first in layout order. `seen(guest)` says
--- whether a guest is drawn: a waiting guest nobody can see (the cap on
--- drawn guests) counts as a ticket holder, so the cleaner never rushes past
--- guests standing there to a seat with nobody by it. Nil when no seat has
--- trash.
+-- waiting by, else one a guest holds a ticket for, else any. Among those,
+-- the oldest trash (the film that ended first), so the cleaner cleans up
+-- after the shows in turn and no seat's trash waits forever, however much
+-- newer trash comes up nearer by (the PR #37 Studio test: with four rooms
+-- the ground always had some, and the balcony's piled up). Of one film's
+-- trash, the one with the smallest `distance` (how far the cleaner is from
+-- it, a seat on another floor counting as further), so the cleaner works
+-- along a row instead of across the room, and finishes its floor before it
+-- climbs; without `distance`, or on a tie, the first in layout order.
+-- `seen(guest)` says whether a guest is drawn: a waiting guest nobody can
+-- see (the cap on drawn guests) counts as a ticket holder, so the cleaner
+-- never rushes past guests standing there to a seat with nobody by it. Nil
+-- when no seat has trash.
 function Showtimes.nextToClean(
 	state: State,
 	distance: ((seatId: string) -> number)?,
 	seen: ((guest: number) -> boolean)?
 ): string?
 	local best: string? = nil
-	local bestRank = math.huge
-	local bestDistance = math.huge
+	local bestRank, bestSince, bestDistance = math.huge, math.huge, math.huge
 	for _, id in state.order do
 		local seat = state.seats[id]
 		if seat.trash then
@@ -325,11 +359,13 @@ function Showtimes.nextToClean(
 				and ticket.status == "Waiting"
 				and (seen == nil or seen(ticket.guest))
 			local rank = if waiting then 1 elseif holder then 2 else 3
+			-- Trash nobody timed (set by hand, as tests do) counts as the oldest.
+			local since = seat.trashedAt or -math.huge
 			local far = if distance then distance(id) else 0
-			if rank < bestRank or (rank == bestRank and far < bestDistance) then
-				best = id
-				bestRank = rank
-				bestDistance = far
+			local better = rank < bestRank
+				or (rank == bestRank and (since < bestSince or (since == bestSince and far < bestDistance)))
+			if better then
+				best, bestRank, bestSince, bestDistance = id, rank, since, far
 			end
 		end
 	end
@@ -357,14 +393,14 @@ local function sitIfReady(state: State, params: Params, seat: Seat, t: number): 
 	return holder
 end
 
--- The layout changed: these are its seats now, each with its screen, in
--- layout order, and its screens in placement order. Seats keep their trash,
--- viewer and ticket holder by id (moving a seat keeps its id); a seat that
--- changed screen follows its new screen's clock. A screen keeps its slot;
--- a new one takes the first free slot, maybe in the middle of a film.
--- Guests whose seat is gone get the best seat left (rule 4), and walk to it
--- if they were already on their way or sitting; with none left they go
--- home: returns their ids.
+-- The layout changed: these are its seats now, each with its screen and
+-- floor, in layout order, and its screens in placement order. Seats keep
+-- their trash, viewer and ticket holder by id (moving a seat keeps its id);
+-- a seat that changed screen follows its new screen's clock. A screen keeps
+-- its slot; a new one takes the first free slot, maybe in the middle of a
+-- film. Guests whose seat is gone get the best seat left (rule 4), and walk
+-- to it if they were already on their way or sitting; with none left they
+-- go home: returns their ids.
 function Showtimes.setLayout(
 	state: State,
 	params: Params,
@@ -401,10 +437,19 @@ function Showtimes.setLayout(
 	for _, info in seats do
 		local seat = state.seats[info.id]
 		if seat == nil then
-			seat = { id = info.id, screen = info.screen, trash = false, viewer = nil, holder = nil }
+			seat = {
+				id = info.id,
+				screen = info.screen,
+				level = 0,
+				trash = false,
+				trashedAt = nil,
+				viewer = nil,
+				holder = nil,
+			}
 		end
 		local present = seat :: Seat
 		present.screen = info.screen
+		present.level = info.level or 0
 		kept[info.id] = present
 		table.insert(order, info.id)
 	end
@@ -506,6 +551,7 @@ function Showtimes.advance(state: State, params: Params, t: number): Events
 			if viewer ~= nil and ended[seat.screen] then
 				seat.viewer = nil
 				seat.trash = true
+				seat.trashedAt = t
 				state.tickets[viewer] = nil
 				table.insert(events.left, viewer)
 				events.trashed += 1
@@ -535,6 +581,7 @@ function Showtimes.clean(state: State, params: Params, seatId: string, t: number
 		return false, nil
 	end
 	seat.trash = false
+	seat.trashedAt = nil
 	return true, sitIfReady(state, params, seat, t)
 end
 
