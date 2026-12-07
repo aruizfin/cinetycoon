@@ -1,6 +1,7 @@
 # Ciak Ciak Pellicano: epic aura mock-up v01
 
-**Status:** mock-up in Blender only, nothing in Studio yet. Built on the
+**Status:** look DECIDED (D-047, Andres, 2026-12-07); the code comes after the star
+moments PR (#39) merges. Mock-up in Blender only, nothing in Studio yet. Built on the
 [game-ready model v01](PELLICANO-GAMEREADY.md), which is unchanged (3,988 triangles).
 Every piece below is named after the Roblox effect that would build it in game.
 
@@ -80,7 +81,7 @@ not a 9 because the model under it is stiff: raised, the slab wings look like pl
 and from straight in front the open slate hides the face. Built in game and checked
 on a phone, expect 7 to 8 until the model gets tapered wings (v02).
 
-DECISION (PROPOSED, D-047, Andres to confirm): The Legendary Pellicano's aura is "projector
+DECISION (DECIDED, D-047, Andres on the aura card, 2026-12-07): The Legendary Pellicano's aura is "projector
 light" (warm white FFF4D6 + sky blue 96D2FF, thin gold Highlight outline); gold glow
 and gold particles are reserved for the Mythic. MVP: SpotLight, sky rim light, one
 Beam pillar, rising star sparkles. Release: film ring, floor glow, CIAK burst.
