@@ -50,7 +50,7 @@ grid cells.
 | No ticket before they are in | The booth can't sell to a guest until `Config.GUEST_WALK_IN_SECONDS` (6 s, about the walk) after they arrive; the counter bubble counts only guests who are in. The cashier waits the same way |
 | Leaving | Out of the exit, then right along the sidewalk or back over the crossing to the plaza, and they fade out at the end |
 | Turned away on the street | A guest who has to leave while still walking in (the line got shorter) turns round and walks back the way they came |
-| The 20-guest limit | At the limit of drawn guests per plot (phones), the guest who set off down the street first fades out early, so a guest who has just come shows. A guest drawn late, who should be inside by now, steps in from the sidewalk at the door |
+| The 20-guest limit | At the limit of drawn guests per plot (phones), the guest who set off down the street first fades out early, so a guest who has just come shows. A guest who can't be drawn before their walk in is over stays unseen for that visit instead of stepping in at the door (see "Busy cinemas" below) |
 | Legendary arrivals | The Pellicano walks in from the street like everyone; its honk stays at full volume 60 studs out (it appears 55 to 60 studs from the counters) |
 | A plot with no street | A plot built by hand without the street markers works as before: guests appear at the entrance and vanish at the exit, with the fades |
 
@@ -72,6 +72,33 @@ All of this is pure maths in `Logic/IslandLayout.guestWalks`, unit tested:
 every point is on a sidewalk, crossings stay on the zebra, nothing passes
 through the sign or the lamps, guests appear and vanish at least 40 studs
 from the doors, and the walk-in time fits `GUEST_WALK_IN_SECONDS`.
+
+### Busy cinemas: who you see
+
+A busy cinema holds more guests than the 20 a plot draws: a big one can
+have a full line of 12, dozens in their seats and more walking. The PR 40
+test showed what the first rule did then: a guest held back by the limit
+was drawn as soon as a place opened, by which time they counted as inside,
+so they faded in on the sidewalk right at the door. That was 66 of 84
+arrivals in a busy `/showcase`. Now every guest you see walks in from the
+street (`Logic/GuestDrawing`, unit tested):
+
+| Rule | Detail |
+| --- | --- |
+| Drawn as they arrive | A guest is drawn at the start of a way in, as they arrive. At the limit, the guest who set off home first fades out on the street to make room, and the newcomer shows a moment later, still at the start of the way |
+| Missed it: unseen | A guest still not drawn when their walk in is over stays unseen for that whole visit: they queue, buy, watch and leave like everyone else, you just don't see them. Nobody fades in at the door or inside the cinema |
+| Stars always show | A guest whose tier announces (the Legendary) is drawn as it arrives even at the limit, up to 2 past it, and someone on the way home fades out if anyone is |
+| Lines close up | The guests you see in a line stand from its front with no gaps where unseen guests are |
+| Dev commands | A guest `/guests` or `/legendary` adds is already in, so they still step in at the door when there is room |
+
+What it costs: in a busy cinema some guests are never seen. A few sold
+seats look empty during a film (that was already so at the limit), and
+when the booth sells to an unseen guest, the line you see doesn't move for
+that sale (new: before, the unseen ones were at the back of the line). We
+judge both less noticeable than people appearing at the door; the Studio
+test checks it. Money and timing don't change: this is looks only
+(`GuestNpcs`). [Release]: a cheaper way to draw seated guests far from the
+camera would let the limit rise.
 
 ## 3. The map and plot contract
 
@@ -156,7 +183,9 @@ Studio steps (the PR lists the files to copy):
 4. Shorten the ticket line while guests walk in: the ones it turns away
    walk back the way they came.
 5. A busy cinema (`/showcase`, `/guests 20`): at the 20-guest limit, people
-   leaving down the street fade out early and new arrivals show.
+   leaving down the street fade out early and new arrivals show. Arrivals
+   only ever appear at the start of a way in, never at the door; a guest
+   who missed their walk in stays unseen; the lines you see have no gaps.
 6. A Legendary (dev command): it walks in from the street, honks, sits.
 7. Building: the cells at both doors stay clear; a wall built in front of
    the door gets the "guests can't reach" warning.

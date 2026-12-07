@@ -55,6 +55,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guide for builders: docs/04-BUILDING-A-PLOT.md.
 
 ### Changed
+- In a busy cinema, every guest you see walks in from the street (docs/20, "Busy cinemas"): a guest the 20-guest drawing limit holds back is drawn as they arrive, when someone on their way home fades out, or stays unseen for that visit, instead of fading in right at the door. Lines close up round unseen guests, and a Legendary always shows.
 - You walk faster: 24 studs a second instead of Roblox's 16 (D-042).
 - Avatars are scaled to between 5 and 6 studs tall (D-042), the size the seats, doors and guests are made for, so the cinema no longer looks small next to a tall avatar. The server does it as each character spawns (`Config.AVATAR_HEIGHT_MIN`/`MAX`), so nothing needs setting in Studio.
 - The `/showcase` cinema's street front was rebuilt round the two doors: 161 things instead of 162.

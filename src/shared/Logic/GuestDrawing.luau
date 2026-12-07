@@ -1,0 +1,87 @@
+--!strict
+-- Pure rules for which guests a cinema draws, and where the drawn ones stand
+-- in a line (docs/20-GUEST-ARRIVALS.md, "Busy cinemas"). The server's
+-- GuestNpcs asks; the economy (GuestQueue, BoxOffice) never does, so what you
+-- see can't change who buys what. No Roblox APIs: runs in CI tests.
+--
+-- A plot draws at most `cap` guests (Config.MAX_GUEST_NPCS_PER_PLOT, for
+-- phones). A busy cinema holds more than that, so some guests are never
+-- drawn. The rules:
+--   1. Every guest you see walked in from the street. A guest is drawn as
+--      they arrive, where a way in starts. At the limit, the guest who set
+--      off home first fades out early to make room (GuestNpcs.makeRoom).
+--   2. A guest still not drawn when their walk in is over (by now they are
+--      in the line) stays unseen for that whole visit: nobody fades in at
+--      the door or inside the cinema.
+--   3. A star (a tier that announces, like the Legendary) is always drawn as
+--      it arrives, up to STAR_EXTRA past the limit, so it never goes unseen.
+--   4. A guest added already in (dev commands: no walk in) is drawn at the
+--      door when there is room, as before.
+--   5. The drawn guests in a line stand closed up from its front, so an
+--      unseen guest leaves no gap.
+
+local GuestDrawing = {}
+
+-- How many stars may be drawn past the limit at once. Stars are rare (one
+-- guest in hundreds), so this only matters when a dev command adds many.
+GuestDrawing.STAR_EXTRA = 2
+
+export type Arrival = "street" | "door"
+
+export type Candidate = {
+	arrival: Arrival, -- "street": walks in from the street; "door": added already in (no walk in)
+	walkedIn: boolean, -- their walk-in time is over (GuestQueue.isReady)
+	star: boolean, -- their tier announces (Config.RarityTiers)
+}
+
+export type Verdict = {
+	draw: boolean, -- draw them now
+	makeRoom: boolean, -- the plot is at its limit: fade out the guest who set off home first
+}
+
+-- What to do with a guest who has no person drawn yet, with `drawn` people
+-- drawn (or loading) on the plot and room for `cap`.
+function GuestDrawing.decide(candidate: Candidate, drawn: number, cap: number): Verdict
+	local full = drawn >= cap
+	if candidate.star then
+		-- Drawn even after their walk in (a late one walks the whole way).
+		return { draw = drawn < cap + GuestDrawing.STAR_EXTRA, makeRoom = full }
+	end
+	if candidate.arrival == "door" then
+		return { draw = not full, makeRoom = false }
+	end
+	if candidate.walkedIn then
+		return { draw = false, makeRoom = false } -- missed their walk in: unseen this visit
+	end
+	return { draw = not full, makeRoom = full }
+end
+
+export type InLine = {
+	standing: boolean, -- drawn and in the line (not unseen, not still walking in)
+	front: number, -- extra room they need in front of them, in studs (a creature's beak; 0 for a person)
+	back: number, -- extra room they need behind them, in studs
+}
+
+-- Where each guest in a line stands, front first, as a spot number: 1 is at
+-- the counter, 2.5 halfway between the 2nd and 3rd spots. Only standing
+-- guests get one, closed up from the front, so the unseen and those still
+-- walking in leave no gap; a guest needing extra room moves the ones behind
+-- back by it (`spacing` is the studs between two spots).
+function GuestDrawing.linePlaces(line: { InLine }, spacing: number): { [number]: number }
+	assert(spacing > 0, "spacing must be > 0")
+	local spots: { [number]: number } = {}
+	local count = 0
+	local shift = 0
+	for index, guest in line do
+		if not guest.standing then
+			continue
+		end
+		count += 1
+		shift += guest.front
+		spots[index] = count + shift / spacing
+		shift += guest.back
+	end
+	return spots
+end
+
+return GuestDrawing

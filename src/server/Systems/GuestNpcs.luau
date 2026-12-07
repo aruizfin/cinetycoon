@@ -12,6 +12,9 @@
 -- VISUAL ONLY. Money and rules live in BoxOffice and GuestQueue; this module
 -- just reads that state and moves people to match it. If an NPC fails to load,
 -- or the per-plot cap is reached, the game still works: you see fewer people.
+-- Who is drawn at the cap is Logic/GuestDrawing's: every guest you see walked
+-- in from the street, a guest who missed their walk in stays unseen for that
+-- visit, and a star is always drawn.
 --
 -- Lifecycle: street -> entrance -> ticket line -> snack line -> seat ->
 -- exit -> street. The entrance and exit are plot markers on the plot's front
@@ -61,6 +64,7 @@ local Logic = Shared:WaitForChild("Logic")
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
+local GuestDrawing = require(Logic:WaitForChild("GuestDrawing"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 
 local Systems = script.Parent
@@ -191,6 +195,16 @@ local function makeDescription(): HumanoidDescription
 	description.HeightScale = random:NextNumber(0.92, 1.05)
 	description.WidthScale = random:NextNumber(0.9, 1)
 	return description
+end
+
+-- A star (Legendary or Mythic): its tier announces it to the whole server.
+local function isStar(rarity: string): boolean
+	for _, tier in Config.RarityTiers do
+		if tier.id == rarity then
+			return tier.announce
+		end
+	end
+	return false
 end
 
 local function decorate(model: Model, rarity: string)
@@ -640,12 +654,25 @@ local function setCollisionGroup(model: Model, group: string)
 	end
 end
 
+-- Draws `guest` if the rules let them be drawn now (Logic/GuestDrawing): as
+-- they arrive, at the start of a way in from the street. At the plot's limit
+-- the guest who set off home first fades out to make room; a guest still not
+-- drawn once their walk in is over stays unseen for this visit.
 local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 	if entry.spawning[guest.id] then
 		return
 	end
-	if npcCount(entry) >= Config.MAX_GUEST_NPCS_PER_PLOT then
+	local queue = BoxOffice.getQueue(entry.owner)
+	local fromDoor = guest.readyAt == nil -- a dev command added them already in: no walk in
+	local verdict = GuestDrawing.decide({
+		arrival = if fromDoor then "door" else "street",
+		walkedIn = queue == nil or GuestQueue.isReady(queue, guest),
+		star = isStar(guest.rarity),
+	}, npcCount(entry), Config.MAX_GUEST_NPCS_PER_PLOT)
+	if verdict.makeRoom then
 		makeRoom(entry)
+	end
+	if not verdict.draw then
 		return
 	end
 	local entrance = Plots.marker(entry.plot, "GuestEntrance")
@@ -691,20 +718,16 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 		setCollisionGroup(model, GUEST_GROUP)
 
 		-- They appear where one of the street's ways in starts, facing along
-		-- it, and walk it to the entrance (docs/20-GUEST-ARRIVALS.md). A guest
-		-- drawn late (the cap was full until now), who should be inside by
-		-- now, steps in from the sidewalk in front of the door instead. A
-		-- plot with no street: they appear at the entrance.
+		-- it, and walk it to the entrance (docs/20-GUEST-ARRIVALS.md), even
+		-- if the plot's limit held them back a moment: nobody steps in at the
+		-- door. A guest a dev command added already in steps in from the
+		-- sidewalk in front of the door. A plot with no street: they appear
+		-- at the entrance.
 		local street: { Vector3 } = {}
 		local ways = entry.streetIn
 		if #ways > 0 then
 			local way = ways[random:NextInteger(1, #ways)]
-			local state = BoxOffice.getQueue(entry.owner)
-			if state ~= nil and GuestQueue.isReady(state, guest) then
-				street = { way[#way] }
-			else
-				street = table.clone(way)
-			end
+			street = if fromDoor then { way[#way] } else table.clone(way)
 			table.insert(street, entrance.Position)
 		end
 		local start = street[1] or entrance.Position
@@ -804,12 +827,8 @@ local function place(
 	facing: Vector3?
 )
 	local npc = entry.npcs[guest.id]
-	if npc == nil then
-		spawnNpc(entry, guest)
-		return
-	end
-	if position == nil or npc.arriving then
-		return -- still walking in from the street: sent on from the entrance
+	if npc == nil or position == nil or npc.arriving then
+		return -- not drawn, or still walking in from the street: sent on from the entrance
 	end
 	if npc.phase == phase and npc.target ~= nil and (npc.target - position).Magnitude < 0.5 then
 		return -- already going there
@@ -905,18 +924,28 @@ refresh = function(owner: Player)
 	local snackLine = Build.lineSpots(owner, SNACK_TAG)
 	local present: { [number]: boolean } = {}
 
-	-- Each guest's spot, moved back by the extra room the guests ahead of
-	-- them (and their own beak) need.
+	-- A guest in a line with no person yet is drawn if the rules let them be
+	-- (spawnNpc). The drawn ones stand closed up from the line's front, so an
+	-- unseen guest leaves no gap, each moved back by the extra room the
+	-- guests ahead of them (and their own beak) need (Logic/GuestDrawing).
 	local spacing = BuildCatalog.settings.lineSpacing
 	local function placeLine(guests: { GuestQueue.Guest }, spots: { Vector3 }, phase: Phase)
-		local shift = 0
+		local line: { GuestDrawing.InLine } = {}
 		for index, guest in guests do
 			present[guest.id] = true
+			local npc = entry.npcs[guest.id]
+			if npc == nil then
+				spawnNpc(entry, guest)
+			end
 			local front, back = extraRoom(entry, guest.id)
-			shift += front
-			local at = index + shift / spacing
-			place(entry, guest, phase, linePosition(spots, at), lineFacing(spots, at))
-			shift += back
+			line[index] = { standing = npc ~= nil and not npc.arriving, front = front, back = back }
+		end
+		local at = GuestDrawing.linePlaces(line, spacing)
+		for index, guest in guests do
+			local spot = at[index]
+			if spot ~= nil then
+				place(entry, guest, phase, linePosition(spots, spot), lineFacing(spots, spot))
+			end
 		end
 	end
 	placeLine(state.waiting, ticketLine, "Line")
