@@ -49,7 +49,7 @@ return function(t: TestKit.Kit)
 			expect(ok).toBe(true)
 			expect(result).toEqual({ version = 3, cash = 20, settings = { music = true } })
 		end)
-		it("v1 -> v6 gives old players no purchased land, no floors and an empty layout", function()
+		it("v1 -> v7 gives old players no purchased land, no floors and an empty layout", function()
 			local v1 = {
 				version = 1,
 				cash = 250,
@@ -59,17 +59,18 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(v1)
 			expect(ok).toBe(true)
 			expect(result).toEqual({
-				version = 6,
+				version = 7,
 				cash = 250,
 				upgrades = { TicketBooth = 2 },
 				land = {},
 				floors = {},
+				floorAreas = {},
 				layout = {},
 				nextPlacedId = 1,
 				stats = { ticketsSold = 10, snacksSold = 4 },
 			})
 		end)
-		it("v2 -> v6 keeps bought land and adds an empty layout", function()
+		it("v2 -> v7 keeps bought land and adds an empty layout", function()
 			local v2 = {
 				version = 2,
 				cash = 346,
@@ -80,11 +81,12 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(v2)
 			expect(ok).toBe(true)
 			expect(result).toEqual({
-				version = 6,
+				version = 7,
 				cash = 346,
 				upgrades = {},
 				land = { "1,1", "4,2" },
 				floors = {},
+				floorAreas = {},
 				layout = {},
 				nextPlacedId = 1,
 				stats = { ticketsSold = 1, snacksSold = 0 },
@@ -138,11 +140,12 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(v3)
 				expect(ok).toBe(true)
 				expect(result).toEqual({
-					version = 6,
+					version = 7,
 					cash = 50,
 					upgrades = {},
 					land = {},
 					floors = {},
+					floorAreas = {},
 					layout = {
 						{ placedId = 1, itemId = "ticket_booth", x = 23, z = 5, rotation = 2 },
 						{ placedId = 7, itemId = "carpet", x = 20, z = 10, rotation = 0 },
@@ -198,8 +201,9 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v4))
 			expect(ok).toBe(true)
 			local expected = table.clone(v4)
-			expected.version = 6
-			expected.floors = {} -- v5 -> v6 (floors) adds this, nothing else
+			expected.version = 7
+			expected.floors = {} -- v5 -> v6 (floors) adds this
+			expected.floorAreas = {} -- and v6 -> v7 (laid floors) this, nothing else
 			expect(result).toEqual(expected)
 			expect(BuildCatalog.byId.projector ~= nil).toBe(true)
 		end)
@@ -216,11 +220,47 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v5))
 			expect(ok).toBe(true)
 			local expected = table.clone(v5)
-			expected.version = 6
+			expected.version = 7
 			expected.floors = {}
+			expected.floorAreas = {}
 			expect(result).toEqual(expected)
-			expect(ProfileSchema.CURRENT_VERSION).toBe(6)
 			expect(ProfileSchema.new().floors).toEqual({})
+		end)
+		it(
+			"v6 -> v7 lays a floor over every tile bought above the ground, a level to an area (D-044)",
+			function()
+				local v6 = {
+					version = 6,
+					cash = 29150,
+					upgrades = {},
+					land = { "4,1" },
+					floors = { "2,1,1", "3,1,1", "2,1,2", "3,2,-1", "junk", "0,1,1", 7 },
+					layout = {
+						{ placedId = 4, itemId = "seat_row", x = 20, z = 4, rotation = 0, level = 1 },
+					},
+					nextPlacedId = 5,
+					stats = { ticketsSold = 30, snacksSold = 9 },
+				}
+				local ok, result = ProfileSchema.migrate(table.clone(v6))
+				expect(ok).toBe(true)
+				local expected = table.clone(v6)
+				expected.version = 7
+				expected.floorAreas = {
+					{ level = 1, cells = { 16, 0, 32, 16, 32, 0, 48, 16 } },
+					{ level = 2, cells = { 16, 0, 32, 16 } },
+				}
+				expect(result).toEqual(expected)
+				expect(ProfileSchema.CURRENT_VERSION).toBe(7)
+				expect(ProfileSchema.new().floorAreas).toEqual({})
+			end
+		)
+		it("v6 -> v7 copes with no floors or broken ones", function()
+			local ok, result = ProfileSchema.migrate({ version = 6, cash = 0, floors = "junk" })
+			expect(ok).toBe(true)
+			expect((result :: any).floorAreas).toEqual({})
+			local ok2, result2 = ProfileSchema.migrate({ version = 6, cash = 0 })
+			expect(ok2).toBe(true)
+			expect((result2 :: any).floorAreas).toEqual({})
 		end)
 		it("fails loudly when a migration step is missing", function()
 			local ok = ProfileSchema.migrateWith({ version = 1 }, {}, 2)

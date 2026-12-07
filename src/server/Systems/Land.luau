@@ -312,7 +312,7 @@ local function tryBuyFloor(player: Player, col: number, row: number, level: numb
 		player,
 		if level < 0
 			then "Basement dug! Put stairs down to it so guests can come."
-			else `Floor {level + 1} built! Put stairs up to it so guests can come.`,
+			else `Floor {level + 1} unlocked here! Press FLOOR to lay its floor.`, -- it lays none (D-044)
 		"success"
 	)
 	for _, callback in changedCallbacks do

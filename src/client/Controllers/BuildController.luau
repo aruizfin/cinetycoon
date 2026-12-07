@@ -46,8 +46,15 @@
 --   Floors (D-037, docs/16-FLOORS.md): ▲ ▼ on the left (or Page Up / Page
 --   Down) pick the floor you build on: the basement, the ground or Floor 2
 --   to 4. Everything above it hides on this screen, the camera rises (or
---   sinks) with it, and tags on the tiles there build a floor up ("$1,000,
---   TAP TO BUILD") or dig one down ("$1,500, TAP TO DIG").
+--   sinks) with it, and tags on the tiles there unlock a floor up ("$1,000,
+--   TAP TO UNLOCK") or dig one down ("$1,500, TAP TO DIG"). Up there you lay
+--   the floor yourself (D-044): FLOOR (or F) opens the floor tool. Click or
+--   tap a room below to floor it in one go (+ WALLS copies its walls up
+--   too), or drag any shape; ERASE takes floor up. It must rest on walls,
+--   pillars or stairs below (3 squares out at most) or over a walled room:
+--   the preview shows green what it lays, red what it can't, and says why.
+--   Laying is free. A selected wall, doorway, window or pillar gets UP (or
+--   U): the same piece on the floor above.
 --
 -- The preview runs the same rules as the server (BuildGrid) to tint the
 -- ghost green or red and say why. That is only a hint: every change is a
@@ -70,6 +77,8 @@ local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
 local BuildPaint = require(Logic:WaitForChild("BuildPaint"))
 local BuildView = require(Logic:WaitForChild("BuildView"))
 local CatalogCards = require(Logic:WaitForChild("CatalogCards"))
+local FloorAreas = require(Logic:WaitForChild("FloorAreas"))
+local FloorSupport = require(Logic:WaitForChild("FloorSupport"))
 local Format = require(Logic:WaitForChild("Format"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
@@ -80,6 +89,7 @@ local BuildFx = require(script.Parent:WaitForChild("BuildFx"))
 local BuildLand = require(script.Parent:WaitForChild("BuildLand"))
 local BuildPreview = require(script.Parent:WaitForChild("BuildPreview"))
 local DragPreview = require(script.Parent:WaitForChild("DragPreview"))
+local FloorPreview = require(script.Parent:WaitForChild("FloorPreview"))
 local ToastController = require(script.Parent:WaitForChild("ToastController"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local ActionBar = require(Ui:WaitForChild("ActionBar"))
@@ -91,8 +101,8 @@ local Theme = require(Ui:WaitForChild("Theme"))
 
 type Placement = BuildGrid.Placement
 type ItemDef = BuildCatalog.ItemDef
-type Mode = "Off" | "Browse" | "Place" | "Selected" | "Move" | "Land" | "Paint"
-type RequestKind = "place" | "move" | "rotate" | "sell" | "paint" | "many" | "swap" | "undo"
+type Mode = "Off" | "Browse" | "Place" | "Selected" | "Move" | "Land" | "Paint" | "Floor"
+type RequestKind = "place" | "move" | "rotate" | "sell" | "paint" | "many" | "swap" | "undo" | "floor" | "up"
 
 -- Something picked to paint: its model shows the brush's look on this
 -- screen only, outlined in gold, until APPLY or BACK.
@@ -141,6 +151,37 @@ type Drag = {
 	key: string, -- what `entries` and `fit` were worked out for
 }
 
+-- The floor tool's drag (D-044): a rectangle of cells on the floor you
+-- build on, from where the mouse went down (or a finger on the picked
+-- square) to where it is now.
+type FloorDrag = {
+	fromX: number,
+	fromZ: number,
+	toX: number,
+	toZ: number,
+	input: InputObject?, -- the finger, on a phone; nil for the mouse
+	moved: boolean, -- it reached another cell: a drag, not a click
+	done: boolean, -- the finger let go: LAY lays it (phones)
+}
+
+-- What the floor tool would do now, as shown: the room (with its walls) or
+-- the square aimed at, or the rectangle dragged. Cells by number on the
+-- level (z * cols + x).
+type FloorPick = {
+	room: boolean, -- over a walled room on the floor below
+	x: number, -- the cell aimed at (a room's: where the request points)
+	z: number,
+	rects: { BuildGrid.Rect }, -- what it covers
+	good: { [number]: boolean }, -- the cells it lays (or takes up)
+	count: number, -- how many
+	bad: { [number]: boolean }, -- the cells it can't change...
+	reason: string?, -- ...and why
+	walls: BuildGrid.Fit?, -- + WALLS: which of the room's walls go up, and their price...
+	wanted: { Placement }?, -- ...of these (BuildGrid.wallsUp)
+	layers: { FloorPreview.Layer }, -- what the preview shows
+	key: string, -- what it was worked out for
+}
+
 local PLOT_TAG = "Plot"
 local ROOM_CARD = "room" -- the Room card's id in the Walls tab (D-031 slice 2)
 local OWNER_ATTRIBUTE = "OwnerUserId"
@@ -174,6 +215,8 @@ local COLORS = {
 	swap = Color3.fromRGB(255, 200, 40), -- a wall piece about to swap in (D-031)
 	lane = Color3.fromRGB(255, 210, 60),
 	front = Color3.fromRGB(255, 255, 255),
+	below = Color3.fromRGB(120, 200, 255), -- upstairs: where the walls of the floor below stand
+	erase = Color3.fromRGB(255, 150, 60), -- floor the floor tool takes up (D-044)
 	text = Color3.fromRGB(255, 255, 255),
 }
 
@@ -202,11 +245,16 @@ local REASON_TEXT: { [string]: string } = {
 	-- Undo (D-031).
 	NothingToUndo = "Nothing to undo.",
 	CantUndo = "That can't be undone any more.",
-	-- Floors (D-037).
-	NeedsFloor = "Build this floor first: tap a price tag on its tiles.",
+	-- Floors (D-037) and floors you lay (D-044).
+	NeedsFloor = "Unlock this floor first: tap a price tag on its tiles.",
 	GroundOnly = "Counters stay on the ground floor, where guests come in.",
 	BlocksStairs = "Keep the stairs, their landings and the opening over them clear.",
-	NoFloorAbove = "Stairs need the floor above built where they arrive.",
+	NoFloorAbove = "Stairs need floor laid above where they arrive.",
+	FloorNotLaid = "Lay a floor here first: press FLOOR.",
+	NeedsSupport = "Needs support: build a wall or a pillar under it.",
+	FloorInUse = "Something stands on that floor: move it first.",
+	NotARoom = "That's not a walled room: drag to lay a floor there.",
+	HoldsFloor = "It holds up the floor above. Add a pillar near it first, or take that floor up.",
 }
 
 local player = Players.LocalPlayer
@@ -344,7 +392,11 @@ local Copy = {} :: { -- COPY: more of a placed item, turned and painted like it 
 }
 local Floors = {} :: { -- the floor you build on (D-037, docs/16-FLOORS.md)
 	level: number, -- 0 the ground, 1 to 3 Floor 2 to 4, -1 the basement
-	bought: { [string]: boolean }, -- floor tiles bought, "col,row,level" (LandGrid.floorKey), as last read
+	bought: { [string]: boolean }, -- floor tiles bought (unlocked), "col,row,level" (LandGrid.floorKey), as last read
+	areas: { FloorAreas.Area }, -- the floor laid upstairs (D-044), from the plot's "Floors" folder
+	areasText: string, -- ...its "Areas" attribute, as last read
+	boughtKey: string, -- `bought` in one line, sorted: to see it changed
+	laid: { [number]: boolean }, -- ...its cells (BuildGrid.laidCells)
 	switch: FloorSwitch.Switch?, -- ▲ the floor's name ▼, on the left
 	hidden: { [Instance]: boolean }, -- models, slabs and land hidden on this screen: above the level built on
 	paused: { [Instance]: boolean }, -- their lights, signs and effects turned off meanwhile
@@ -359,11 +411,61 @@ local Floors = {} :: { -- the floor you build on (D-037, docs/16-FLOORS.md)
 	fade: (instance: Instance, hidden: boolean) -> (),
 	showAll: () -> (),
 }
+local FloorTool = {} :: { -- FLOOR upstairs: floors you lay (D-044, docs/16-FLOORS.md)
+	erase: boolean, -- ERASE on: it takes floor up
+	walls: boolean, -- + WALLS on: a room's walls go up onto its new floor
+	drag: FloorDrag?,
+	pick: FloorPick?, -- as last shown
+	waiting: boolean, -- sent: shown as it was until the server answers
+	sent: { rects: { BuildGrid.Rect }, erase: boolean }?, -- what the request covers, for the note and the pop
+	wanted: { Placement }?, -- the walls wallsFit last worked out
+	held: { key: string, cells: { [number]: boolean }, holds: { [number]: boolean } }?,
+	dropped: { key: string, drops: boolean }?, -- the last answer of `drops`
+	start: () -> (),
+	toggle: () -> (),
+	support: (current: View) -> ({ [number]: boolean }, { [number]: boolean }),
+	rectOf: (d: FloorDrag) -> BuildGrid.Rect,
+	wallsFit: (current: View, room: { [number]: boolean }, good: { [number]: boolean }) -> BuildGrid.Fit,
+	work: (current: View) -> FloorPick?,
+	label: (pick: FloorPick) -> (string, Color3),
+	refresh: () -> (),
+	clear: () -> (),
+	press: (input: InputObject?) -> (),
+	claim: (input: InputObject) -> boolean,
+	moveTo: (x: number, z: number) -> (),
+	release: (input: InputObject?) -> (),
+	send: () -> (),
+	answered: (ok: boolean, info: unknown) -> (),
+	hint: () -> string,
+	actions: () -> { ActionBar.Action },
+	upPlacement: (current: View) -> Placement?,
+	up: () -> (),
+	unlaid: (current: View, level: number) -> { [number]: boolean },
+	drops: (current: View, goneId: number, instead: Placement?) -> boolean,
+}
+local Warning = {} :: { -- the warning that stays while guests can't reach something (5.7)
+	list: (plotModel: Model) -> string?,
+	flash: () -> (),
+	update: () -> (),
+}
+local Rest = {} :: { -- where the mouse last rested while placing (placing test, note 1)
+	remember: (now: number) -> (),
+	note: (at: Vector2, now: number) -> (),
+	back: (now: number) -> (),
+	forget: () -> (),
+}
 Drags.room = false
 Floors.level = 0
 Floors.bought = {}
+Floors.areas = {}
+Floors.areasText = ""
+Floors.boughtKey = ""
+Floors.laid = {}
 Floors.hidden = {}
 Floors.paused = {}
+FloorTool.erase = false
+FloorTool.walls = false
+FloorTool.waiting = false
 
 -- READING THE PLOT -------------------------------------------------------------
 
@@ -490,6 +592,21 @@ local function getView(): View?
 	local layout = readLayout(plotModel:FindFirstChild("Layout"))
 	local owned, ownedTiles = readOwned(plotModel:FindFirstChild("Land"))
 	Floors.bought = Floors.read(plotModel:FindFirstChild("Land"))
+	local tiles: { string } = {}
+	for tile in Floors.bought do
+		table.insert(tiles, tile)
+	end
+	table.sort(tiles)
+	Floors.boughtKey = table.concat(tiles, ";")
+	-- Where the floor is laid upstairs (D-044): read again only when it changed.
+	local slabs = plotModel:FindFirstChild("Floors")
+	local text = if slabs then slabs:GetAttribute("Areas") else nil
+	local areasText = if type(text) == "string" then text else ""
+	if areasText ~= Floors.areasText then
+		Floors.areasText = areasText
+		Floors.areas = FloorAreas.fromText(areasText)
+		Floors.laid = BuildGrid.laidCells(params, Floors.areas)
+	end
 	local fresh: View = {
 		layout = layout,
 		ownedTiles = ownedTiles,
@@ -497,7 +614,12 @@ local function getView(): View?
 			owned = owned,
 			occupancy = BuildGrid.occupancy(params, catalog, layout),
 			reserved = readReserved(plotModel, basePart),
-			upper = { land = Floors.bought, top = settings.topLevel, bottom = settings.bottomLevel },
+			upper = {
+				land = Floors.bought,
+				top = settings.topLevel,
+				bottom = settings.bottomLevel,
+				laid = Floors.laid,
+			},
 			level = if Floors.level ~= 0 then Floors.level else nil, -- drags build on it
 		},
 		madeAt = now,
@@ -570,6 +692,9 @@ local function evaluate(current: View, placement: Placement, movingId: number?):
 			end
 		end
 		return false, reason
+	end
+	if movingId ~= nil and FloorTool.drops(current, movingId, placement) then
+		return false, "HoldsFloor" -- the server checks it after the spot too
 	end
 	if movingId == nil then
 		local price = BuildGrid.priceFor(def, BuildGrid.count(current.layout, def.id))
@@ -801,6 +926,17 @@ function Swaps.evaluate(current: View, target: Placement, itemId: string): (bool
 	if price == nil then
 		return false, "LimitReached", nil
 	end
+	local swapped: Placement = {
+		placedId = 0,
+		itemId = itemId,
+		x = target.x,
+		z = target.z,
+		rotation = target.rotation,
+		level = target.level,
+	}
+	if FloorTool.drops(current, target.placedId, swapped) then
+		return false, "HoldsFloor", price -- a half wall holds no floor up
+	end
 	if price > cash() then
 		return false, "TooExpensive", price
 	end
@@ -923,7 +1059,12 @@ end
 -- cells kept clear around the entrance, exit and spawn as white squares, so a
 -- red ghost always has something visible to point at. Client only. Those are
 -- on the ground; on every floor, the landings at each end of the stairs
--- there show as white squares too (D-037).
+-- there show as white squares too (D-037). Upstairs, the walls of the floor
+-- below (the full-height ones: walls, doorways, windows, pillars) show as
+-- blue strips on the floor you build on, so a wall goes right on top of a
+-- wall (Andres's playtest, 2026-12-07: he couldn't find how), and the
+-- tiles unlocked there but not laid yet show a faint white wash: where
+-- the floor tool may lay a floor (D-044).
 local function clearGuides()
 	if guides then
 		guides:Destroy()
@@ -945,6 +1086,7 @@ local function drawGuides()
 	local up = Floors.lift(level)
 	local lanes: { { placement: Placement, shape: BuildGrid.ItemShape } } = {}
 	local landings: { BuildGrid.Rect } = {}
+	local below: { BuildGrid.Rect } = {} -- upstairs: the walls of the floor below
 	local keys: { string } = {}
 	for _, placed in current.layout do
 		local shape = catalog[placed.itemId]
@@ -962,12 +1104,21 @@ local function drawGuides()
 			table.insert(landings, if at == level then low else high)
 			table.insert(keys, `{placed.placedId}:{placed.x},{placed.z},{placed.rotation},{at}`)
 		end
+		local def = BuildCatalog.byId[placed.itemId]
+		if shape and def and def.toCeiling and level >= 1 and at == level - 1 then
+			table.insert(below, BuildGrid.footprint(shape, placed))
+			table.insert(keys, `b{placed.placedId}:{placed.x},{placed.z},{placed.rotation}`)
+		end
 	end
 	table.sort(keys)
 	local key = `{level}|{table.concat(keys, ";")}`
+	if level >= 1 then
+		key ..= `|{Floors.areasText}|{Floors.boughtKey}` -- the wash where no floor is laid yet
+	end
 	if guides and key == guidesKey then
 		return
 	end
+	local open: { [number]: boolean } = if level >= 1 then FloorTool.unlaid(current, level) else {}
 	clearGuides()
 	local folder = Instance.new("Folder")
 	folder.Name = "BuildGuides"
@@ -986,6 +1137,12 @@ local function drawGuides()
 	end
 	for _, rect in landings do
 		onCells(ghostPart(folder, "Landing", COLORS.front, 0.7), basePart, rect, up + 0.15, 0.05)
+	end
+	for _, rect in below do
+		onCells(ghostPart(folder, "WallBelow", COLORS.below, 0.55), basePart, rect, up + 0.12, 0.05)
+	end
+	for _, rect in FloorAreas.rectsOf(params.cols, params.rows, open) do
+		onCells(ghostPart(folder, "Unlaid", COLORS.front, 0.85), basePart, rect, up + 0.02, 0.05)
 	end
 	folder.Parent = Workspace
 	guides = folder
@@ -1135,6 +1292,14 @@ local function drawLand()
 			y1 = box.Max.Y + inset.Y,
 		})
 	end
+	-- No price tags in the floor tool (D-044): a tag floats over its tile
+	-- and, seen from the build camera, over the rooms beside it, so a click
+	-- meant for a room's floor asked to unlock land instead (PR 43 test,
+	-- finding 1). The gold dashes still show the tiles to unlock; BACK
+	-- brings the tags back.
+	if mode == "Floor" then
+		table.insert(keepOut, { x0 = -huge, y0 = -huge, x1 = huge, y1 = huge })
+	end
 	BuildLand.update({
 		base = basePart,
 		land = plotModel:FindFirstChild("Land"),
@@ -1154,7 +1319,7 @@ end
 -- What guests can't walk to, from the plot's attributes (Systems/Build marks
 -- them), as "4 seats", "4 seats and a counter's line" or "a seat, 2 counter
 -- lines and the exit"; nil when they can reach it all.
-local function unreachableList(plotModel: Model): string?
+function Warning.list(plotModel: Model): string?
 	local parts: { string } = {}
 	local seats = plotModel:GetAttribute("UnreachableSeats")
 	if type(seats) == "number" and seats > 0 then
@@ -1176,7 +1341,7 @@ end
 
 -- A tap on the warning: red boxes flash on the items guests can't reach,
 -- and on the exit if they can't reach it.
-local function flashUnreachable()
+function Warning.flash()
 	local plotModel = plot
 	if plotModel == nil then
 		return
@@ -1233,9 +1398,9 @@ end
 -- Shows the warning that stays while you build and something can't be
 -- reached (a sticky amber toast at the top), changes it as you build, and
 -- takes it away once guests can walk everywhere again or build mode closes.
-local function updateWarning()
+function Warning.update()
 	local plotModel = plot
-	local list = if mode ~= "Off" and plotModel then unreachableList(plotModel) else nil
+	local list = if mode ~= "Off" and plotModel then Warning.list(plotModel) else nil
 	local text = if list
 		then `⚠ Guests can't reach {list}. {if touchOnly() then "Tap" else "Click"} to show them.`
 		else nil
@@ -1244,7 +1409,7 @@ local function updateWarning()
 	end
 	warningShown = text
 	if text then
-		ToastController.stick(WARNING_ID, text, "warning", flashUnreachable)
+		ToastController.stick(WARNING_ID, text, "warning", Warning.flash)
 	else
 		ToastController.unstick(WARNING_ID)
 	end
@@ -1294,7 +1459,7 @@ end
 
 -- The ghost's cell now is where the player aims (the mouse rests there, or
 -- placing just began).
-local function rememberAim(now: number)
+function Rest.remember(now: number)
 	if not hasAim then
 		return
 	end
@@ -1308,13 +1473,13 @@ end
 
 -- The mouse is on the floor at `at`: once it stays within REST_PIXELS for
 -- REST_SECONDS, the ghost under it is where the player aims.
-local function noteRest(at: Vector2, now: number)
+function Rest.note(at: Vector2, now: number)
 	local spot = restSpot
 	if spot == nil or (at - spot).Magnitude > REST_PIXELS then
 		restSpot = at
 		restSince = now
 	elseif now - restSince >= REST_SECONDS then
-		rememberAim(now)
+		Rest.remember(now)
 	end
 end
 
@@ -1322,7 +1487,7 @@ end
 -- ghost across the floor to the bar's edge, so a click on ROTATE turned the
 -- ghost there (placing test, note 1): put the ghost back where the mouse
 -- last rested, if that was just now.
-local function backToRest(now: number)
+function Rest.back(now: number)
 	local rest = restAim
 	if rest and now - rest.at <= REST_KEEP_SECONDS then
 		aimX, aimZ = rest.x, rest.z
@@ -1330,7 +1495,7 @@ local function backToRest(now: number)
 	end
 end
 
-local function forgetRest()
+function Rest.forget()
 	restSpot = nil
 	restAim = nil
 	wasOverButtons = false
@@ -1371,6 +1536,9 @@ end
 -- finger) and never the camera.
 local function claimTouch(input: InputObject): boolean
 	local camera = Workspace.CurrentCamera
+	if mode == "Floor" then
+		return FloorTool.claim(input) -- a finger on the picked square drags a floor area (D-044)
+	end
 	if (mode ~= "Place" and mode ~= "Move") or pending ~= nil or ghostDrag ~= nil or camera == nil then
 		return false
 	end
@@ -1961,6 +2129,8 @@ function Undo.text(info: unknown): string
 		what = if many then `Paint taken back on {count} things` else "Paint taken back"
 	elseif kind == "swap" then
 		what = "Swapped it back"
+	elseif kind == "floor" then
+		what = "Floor back as it was" -- laid, taken up or painted (D-044)
 	end
 	if type(amount) == "number" and amount > 0 then
 		what ..= ` +{money(amount)}`
@@ -2027,6 +2197,8 @@ end
 hintFor = function(): string?
 	if mode == "Paint" then
 		return paintHintText()
+	elseif mode == "Floor" then
+		return FloorTool.hint()
 	end
 	return if mode == "Place" or mode == "Move" then placeHint() else nil
 end
@@ -2041,7 +2213,7 @@ local function pick(itemId: string)
 	selectItem(nil)
 	aimAtMiddle()
 	mouseAnchor = UserInputService:GetMouseLocation()
-	forgetRest()
+	Rest.forget()
 	setMode("Place") -- shows what to do (placeHint)
 end
 
@@ -2058,7 +2230,9 @@ local function rotate()
 		local def = if placed then BuildCatalog.byId[placed.itemId] else nil
 		if current and placed and def then
 			local turned = BuildGrid.nextTurnThatFits(params, catalog, current.grid, def, placed)
-			if turned then
+			if turned and FloorTool.drops(current, placed.placedId, turned) then
+				status(REASON_TEXT.HoldsFloor, COLORS.bad)
+			elseif turned then
 				send(
 					"rotate",
 					placed.itemId,
@@ -2169,6 +2343,9 @@ local function sell()
 		return
 	end
 	local canSell, reason = BuildGrid.canSell(catalog, current.layout, def.id)
+	if canSell and FloorTool.drops(current, placed.placedId, nil) then
+		canSell, reason = false, "HoldsFloor"
+	end
 	if not canSell then
 		status(explain(reason, def.id), COLORS.bad)
 		return
@@ -2215,7 +2392,7 @@ end
 
 -- A tap on a tile for sale or its price tag: asks first, like SELL. The
 -- tile turns gold and the bar shows CANCEL and BUY $750 (on another floor,
--- BUILD $1,000 or DIG $1,500: D-037).
+-- UNLOCK $1,000 or DIG $1,500: D-037, D-044).
 local function askLand(tile: BuildLand.Tile)
 	local current = getView()
 	if mode == "Off" or pending ~= nil or current == nil then
@@ -2236,13 +2413,18 @@ local function askLand(tile: BuildLand.Tile)
 	elseif level < 0 then
 		status(`Dig a basement here for {money(price)}?`, nil, true)
 	else
-		status(`Build {Floors.name(level)} here for {money(price)}?`, nil, true)
+		-- Unlocking lays no floor: the floor tool does, for free (D-044).
+		status(
+			`Unlock {Floors.name(level)} over this tile for {money(price)}? Then lay its floor.`,
+			nil,
+			true
+		)
 	end
 end
 
 -- BUY: the server checks it all again (Systems/Land, the same rules as the
 -- FOR SALE signs) and answers with a note: "Land bought!" or why not. On
--- another floor it builds that floor's tile (RequestBuyFloor).
+-- another floor it unlocks (or digs) that floor's tile (RequestBuyFloor).
 local function buyLand()
 	local tile = landAsk
 	if tile == nil then
@@ -2266,6 +2448,15 @@ local function back()
 	if drag then
 		Drags.clear() -- one step back from a line or area: the ghost again
 		refreshActions()
+		return
+	end
+	if mode == "Floor" then
+		if FloorTool.drag then
+			FloorTool.drag = nil -- one step back from an area dragged: the room or square again
+			refreshActions()
+		else
+			setMode("Browse")
+		end
 		return
 	end
 	if mode == "Place" then
@@ -2301,6 +2492,7 @@ function Undo.run()
 		return
 	end
 	Drags.clear()
+	FloorTool.drag = nil
 	if mode == "Paint" then
 		clearMarks(true) -- the paint previews would cover what comes back
 		refreshActions()
@@ -2325,7 +2517,7 @@ local function startMove()
 		aimX, aimZ = x + width // 2, z + depth // 2
 		hasAim = true
 		mouseAnchor = UserInputService:GetMouseLocation()
-		forgetRest()
+		Rest.forget()
 		setMode("Move") -- shows what to do (placeHint)
 	end
 end
@@ -2394,8 +2586,11 @@ refreshActions = function()
 		local def = if placed then BuildCatalog.byId[placed.itemId] else nil
 		local canSell, sellReason = false, nil
 		local refund = 0
-		if def and current then
+		if def and current and placed then
 			canSell, sellReason = BuildGrid.canSell(catalog, current.layout, def.id)
+			if canSell and FloorTool.drops(current, placed.placedId, nil) then
+				canSell, sellReason = false, "HoldsFloor"
+			end
 			refund = refundFor(current, def)
 		end
 		if sellAsking and canSell then
@@ -2415,6 +2610,29 @@ refreshActions = function()
 		end
 		local sellText = if canSell then `SELL +{money(refund)}` else "SELL"
 		local copyId = if def then def.id else ""
+		-- A wall, doorway, window or pillar gets UP instead of ROTATE: the
+		-- same piece on the floor above (D-044). R still turns it.
+		local upward = if current and def and def.toCeiling then FloorTool.upPlacement(current) else nil
+		local upOk = false
+		if current and upward then
+			upOk = evaluate(current, upward, nil)
+		end
+		local turnOrUp: ActionBar.Action = if upward
+			then {
+				id = "up",
+				text = `UP{keyHint("U")}`,
+				style = "plain",
+				enabled = upOk,
+				onPress = whenFree(FloorTool.up),
+				onBlocked = whenFree(FloorTool.up), -- says why
+			}
+			else {
+				id = "rotate",
+				text = `ROTATE{keyHint("R")}`,
+				style = "plain",
+				enabled = true,
+				onPress = whenFree(rotate),
+			}
 		bar.set({
 			-- COPY where BACK was (slice 2): a tap on empty floor, or a right
 			-- click, goes back; DONE (top right) leaves build mode.
@@ -2438,13 +2656,7 @@ refreshActions = function()
 					status(explain(sellReason, if def then def.id else nil), COLORS.bad)
 				end,
 			},
-			{
-				id = "rotate",
-				text = `ROTATE{keyHint("R")}`,
-				style = "plain",
-				enabled = true,
-				onPress = whenFree(rotate),
-			},
+			turnOrUp,
 			{
 				id = "move",
 				text = "MOVE",
@@ -2456,7 +2668,7 @@ refreshActions = function()
 	elseif mode == "Land" then
 		local current = getView()
 		local price = if current then Floors.price(current) else 0
-		local verb = if Floors.level == 0 then "BUY" elseif Floors.level < 0 then "DIG" else "BUILD"
+		local verb = if Floors.level == 0 then "BUY" elseif Floors.level < 0 then "DIG" else "UNLOCK"
 		bar.set({
 			{ id = "cancel", text = "CANCEL", style = "plain", enabled = true, onPress = whenFree(back) },
 			{
@@ -2482,6 +2694,8 @@ refreshActions = function()
 				end,
 			},
 		})
+	elseif mode == "Floor" then
+		bar.set(FloorTool.actions())
 	elseif mode == "Paint" then
 		-- Nothing changes the world without APPLY (docs/05-UI.md section 1).
 		local count = markCount()
@@ -2494,6 +2708,17 @@ refreshActions = function()
 				enabled = count > 0 and brushSet(),
 				onPress = whenFree(applyPaint),
 				onBlocked = whenFree(applyPaint), -- says why
+			},
+		})
+	elseif Floors.level >= 1 then
+		-- Browsing upstairs: the floor tool (D-044). DONE is top right.
+		bar.set({
+			{
+				id = "floor",
+				text = `FLOOR{keyHint("F")}`,
+				style = "go",
+				enabled = true,
+				onPress = whenFree(FloorTool.start),
 			},
 		})
 	else -- browsing: DONE is top right
@@ -2700,7 +2925,7 @@ local function onTab(category: string)
 		setMode("Browse")
 		return
 	end
-	if mode == "Place" or mode == "Move" or mode == "Selected" then
+	if mode == "Place" or mode == "Move" or mode == "Selected" or mode == "Floor" then
 		selectItem(nil)
 		setMode("Browse")
 	end
@@ -2917,7 +3142,7 @@ function Floors.go(delta: number)
 		status(
 			if Floors.level >= settings.topLevel
 				then `{Floors.name(Floors.level)} is the top floor.`
-				else `Build {Floors.name(Floors.level)} first: tap a price tag on it.`,
+				else `Unlock {Floors.name(Floors.level)} first: tap a price tag on it.`,
 			COLORS.bad
 		)
 		return
@@ -2933,7 +3158,8 @@ function Floors.go(delta: number)
 	Floors.level = level
 	view = nil -- the rules read the level: drags build on it
 	Drags.clear()
-	if mode == "Land" or mode == "Selected" then
+	FloorTool.drag = nil
+	if mode == "Land" or mode == "Selected" or (mode == "Floor" and level < 1) then
 		selectItem(nil) -- a question or a pick on the floor you left ends
 		setMode("Browse")
 	end
@@ -2956,10 +3182,710 @@ function Floors.go(delta: number)
 		if current and level ~= 0 and not built then
 			text = if level < 0
 				then `The basement: tap a price tag to dig it out ({money(Floors.price(current))} a tile).`
-				else `{name}: tap a price tag to build it ({money(Floors.price(current))} a tile).`
+				else `{name}: tap a price tag to unlock it ({money(Floors.price(current))} a tile).`
+		elseif current and level >= 1 and #FloorAreas.rectsOn(Floors.areas, level) == 0 then
+			text = `{name} is unlocked: press FLOOR to lay its floor.` -- nothing laid up here yet (D-044)
 		end
 		status(string.upper(string.sub(text, 1, 1)) .. string.sub(text, 2))
 	end
+end
+
+-- FLOOR TOOL: FLOORS YOU LAY (D-044, docs/16-FLOORS.md) -------------------------------
+
+-- FLOOR (or F) upstairs: the floor tool, aimed at the middle of what you
+-- see. BACK, a right click or F again puts it away.
+function FloorTool.start()
+	if mode == "Off" or pending ~= nil then
+		return
+	end
+	if Floors.level < 1 then
+		status("Go up a floor (▲) to lay a floor there.", COLORS.bad)
+		return
+	end
+	selectItem(nil)
+	FloorTool.drag = nil
+	setMode("Floor") -- shows what to do (FloorTool.hint)
+	aimAtMiddle()
+	mouseAnchor = UserInputService:GetMouseLocation()
+	Rest.forget()
+	FloorTool.refresh()
+	refreshActions()
+end
+
+function FloorTool.toggle()
+	if mode == "Off" or pending ~= nil then
+		return
+	elseif mode == "Floor" then
+		setMode("Browse")
+	else
+		FloorTool.start()
+	end
+end
+
+-- What holds up a floor on the floor you build on (FloorSupport over what
+-- stands on the one below), worked out again when the plot is read again.
+function FloorTool.support(current: View): ({ [number]: boolean }, { [number]: boolean })
+	local level = Floors.level
+	local key = `{level}|{current.madeAt}`
+	local cached = FloorTool.held
+	if cached and cached.key == key then
+		return cached.cells, cached.holds
+	end
+	local holds = BuildGrid.holdingCells(params, catalog, current.layout, level - 1)
+	local cells = FloorSupport.held(params.cols, params.rows, holds)
+	FloorTool.held = { key = key, cells = cells, holds = holds }
+	return cells, holds
+end
+
+-- Would selling item `goneId`, or putting `instead` in its place (a move, a
+-- turn or a swap), leave floor laid upstairs with nothing to hold it
+-- (D-044)? The server refuses that (HoldsFloor); a moving ghost asks every
+-- frame, so the last answer is kept until the plot or the spot changes.
+function FloorTool.drops(current: View, goneId: number, instead: Placement?): boolean
+	local spot = if instead
+		then `{instead.itemId},{instead.x},{instead.z},{instead.rotation},{instead.level or 0}`
+		else "-"
+	local key = `{current.madeAt}|{goneId}|{spot}`
+	local cached = FloorTool.dropped
+	if cached and cached.key == key then
+		return cached.drops
+	end
+	local drops = BuildGrid.dropsFloor(
+		params,
+		catalog,
+		current.grid.upper,
+		current.layout,
+		{ [goneId] = true },
+		if instead then { instead } else nil,
+		function(holds)
+			return FloorSupport.held(params.cols, params.rows, holds)
+		end
+	)
+	FloorTool.dropped = { key = key, drops = drops }
+	return drops
+end
+
+-- The cells a drag covers now, from the cell it began on to the one it
+-- reaches.
+function FloorTool.rectOf(d: FloorDrag): BuildGrid.Rect
+	return {
+		x0 = math.min(d.fromX, d.toX),
+		z0 = math.min(d.fromZ, d.toZ),
+		x1 = math.max(d.fromX, d.toX) + 1,
+		z1 = math.max(d.fromZ, d.toZ) + 1,
+	}
+end
+
+-- The cells of `level` on tiles unlocked there where no floor is laid yet,
+-- by number: where the floor tool may lay one (a faint wash, drawGuides).
+function FloorTool.unlaid(current: View, level: number): { [number]: boolean }
+	local cells: { [number]: boolean } = {}
+	local per = params.cellsPerTile
+	for key in Floors.bought do
+		local col, row, at = LandGrid.parseFloorKey(key)
+		if col and row and at == level then
+			for z = (row - 1) * per, row * per - 1 do
+				for x = (col - 1) * per, col * per - 1 do
+					if not BuildGrid.isFloorCell(params, current.grid.upper, x, z, level) then
+						cells[z * params.cols + x] = true
+					end
+				end
+			end
+		end
+	end
+	return cells
+end
+
+-- + WALLS: the room's walls copied up onto the floor it lays, as the
+-- server does it (BuildGrid.wallsUp), and which of them can go and what
+-- they cost, with the floor laid as it would be then.
+function FloorTool.wallsFit(
+	current: View,
+	room: { [number]: boolean },
+	good: { [number]: boolean }
+): BuildGrid.Fit
+	local level = Floors.level
+	local wanted = BuildGrid.wallsUp(params, catalog, current.layout, level, room, tools.batchMax)
+	local grid = current.grid
+	local upper = grid.upper
+	local after: BuildGrid.Context = grid
+	if upper then
+		local laid: { [number]: boolean } = table.clone(upper.laid or {})
+		for cell in good do
+			laid[BuildGrid.cellIndex(params, cell % params.cols, cell // params.cols, level)] = true
+		end
+		local laidUpper: BuildGrid.Upper =
+			{ land = upper.land, top = upper.top, bottom = upper.bottom, laid = laid }
+		local withFloor: BuildGrid.Context = {
+			owned = grid.owned,
+			occupancy = grid.occupancy,
+			reserved = grid.reserved,
+			upper = laidUpper,
+			level = grid.level,
+		}
+		after = withFloor
+	end
+	local fit = BuildGrid.fitMany(
+		params,
+		catalog,
+		after,
+		current.layout,
+		wanted,
+		current.ownedTiles,
+		settings.maxItems,
+		cash()
+	)
+	FloorTool.wanted = wanted
+	return fit
+end
+
+-- What the tool would do now (the same rules as the server, BuildGrid):
+-- the rectangle dragged, else the room under the aim (with its walls, when
+-- the walls below close it all round) or that one square. Which cells it
+-- lays (or takes up), which it can't and why; with + WALLS, the walls.
+function FloorTool.work(current: View): FloorPick?
+	local level = Floors.level
+	if level < 1 or level > settings.topLevel then
+		return nil
+	end
+	local held, holds = FloorTool.support(current)
+	local d = FloorTool.drag
+	local room: { [number]: boolean }? = nil
+	local x, z = aimX, aimZ
+	local rects: { BuildGrid.Rect }
+	if d and d.moved then
+		x, z = d.fromX, d.fromZ
+		rects = { FloorTool.rectOf(d) }
+	elseif hasAim then
+		room = FloorSupport.roomAt(params.cols, params.rows, holds, x, z)
+		rects = if room
+			then FloorAreas.rectsOf(params.cols, params.rows, room)
+			else { { x0 = x, z0 = z, x1 = x + 1, z1 = z + 1 } }
+	else
+		return nil
+	end
+	local erase = FloorTool.erase
+	local grid = current.grid
+	local ok, reason, bad
+	if erase then
+		ok, reason, bad = BuildGrid.checkErase(params, grid, level, rects)
+	else
+		ok, reason, bad = BuildGrid.checkLay(params, grid, level, rects, held)
+	end
+	-- What changes: the cells not at fault that are bare (to lay) or laid
+	-- (to take up). A request at fault with no cell to blame (off the plot)
+	-- changes nothing. The rest shows faint.
+	local any = ok or next(bad) ~= nil
+	local good: { [number]: boolean } = {}
+	local same: { [number]: boolean } = {}
+	local count = 0
+	for cell in FloorAreas.cellsOf(params.cols, params.rows, rects) do
+		if not bad[cell] then
+			local laid =
+				BuildGrid.isFloorCell(params, grid.upper, cell % params.cols, cell // params.cols, level)
+			if any and laid == erase then
+				good[cell] = true
+				count += 1
+			else
+				same[cell] = true
+			end
+		end
+	end
+	FloorTool.wanted = nil
+	local walls = if room
+			and FloorTool.walls
+			and not erase
+		then FloorTool.wallsFit(current, room, good)
+		else nil
+	return {
+		room = room ~= nil,
+		x = x,
+		z = z,
+		rects = rects,
+		good = good,
+		count = count,
+		bad = bad,
+		reason = if ok then nil else reason,
+		walls = walls,
+		wanted = FloorTool.wanted,
+		layers = {
+			{
+				rects = FloorAreas.rectsOf(params.cols, params.rows, good),
+				color = if erase then COLORS.erase else COLORS.ok,
+				transparency = 0.45,
+			},
+			{
+				rects = FloorAreas.rectsOf(params.cols, params.rows, bad),
+				color = COLORS.bad,
+				transparency = 0.45,
+			},
+			{
+				rects = FloorAreas.rectsOf(params.cols, params.rows, same),
+				color = COLORS.front,
+				transparency = 0.8,
+			},
+		},
+		key = "",
+	}
+end
+
+-- The preview's label: what a click (or LAY) does, or why it can't.
+function FloorTool.label(shown: FloorPick): (string, Color3)
+	local erase = FloorTool.erase
+	local fit = shown.walls
+	local walls = if fit then #fit.ok else 0
+	if shown.count == 0 and walls == 0 then
+		if shown.reason == "NeedsFloor" then
+			-- The price tags hide while the floor tool is open (drawLand).
+			return "Unlock this floor first: press BACK, then tap a price tag.", COLORS.bad
+		end
+		if shown.reason then
+			return explain(shown.reason), COLORS.bad
+		end
+		return if erase
+			then "No floor here to take up"
+			elseif shown.room then "This room has its floor"
+			else "Floor laid here",
+			COLORS.front
+	end
+	local squares = if shown.count == 1 then "1 square" else `{shown.count} squares`
+	local text = if erase
+		then `Take up {squares}`
+		elseif shown.room and shown.count > 0 then `Floor this room: {squares}`
+		elseif shown.room then "This room"
+		else `Floor: {squares}`
+	if fit and walls > 0 then
+		text ..= `, {walls} {if walls == 1 then "wall" else "walls"} up: {money(fit.total)}`
+	end
+	local left = 0
+	for _ in shown.bad do
+		left += 1
+	end
+	if left > 0 then
+		-- Why, in a few words (PR 43 test, finding 2: "16 can't" alone
+		-- left the player guessing).
+		local reason = shown.reason
+		local why = if reason == "NeedsSupport"
+			then "no wall or pillar near"
+			elseif reason == "NeedsFloor" then "not unlocked"
+			elseif reason == "FloorInUse" then "something stands there"
+			elseif reason == "BlocksStairs" then "the stairs need them"
+			else nil
+		text ..= if why then `, {left} can't: {why}` else `, {left} can't`
+	end
+	return text, if erase then COLORS.erase else COLORS.ok
+end
+
+-- Works out what the tool would do when the aim, the drag, a toggle, the
+-- cash or the plot changed, and shows it: the squares (FloorPreview) and
+-- the walls + WALLS copies up, as the real items (DragPreview).
+function FloorTool.refresh()
+	local current = getView()
+	local basePart = base
+	if mode ~= "Floor" or current == nil or basePart == nil then
+		FloorTool.clear()
+		return
+	end
+	if FloorTool.waiting then
+		if pending ~= nil then
+			return -- shown as sent ("...") until the server answers
+		end
+		FloorTool.waiting = false
+	end
+	local d = FloorTool.drag
+	local spot = if d and d.moved
+		then `{d.fromX},{d.fromZ}:{d.toX},{d.toZ}`
+		elseif hasAim then `{aimX},{aimZ}`
+		else "-"
+	local key = `{Floors.level}|{spot}|{FloorTool.erase}|{FloorTool.walls}|{current.madeAt}|{cash()}`
+	local old = FloorTool.pick
+	if old and old.key == key then
+		return
+	end
+	local shown = FloorTool.work(current)
+	FloorTool.pick = shown
+	if shown == nil then
+		FloorPreview.hide()
+		DragPreview.hide()
+		if old then
+			refreshActions()
+		end
+		return
+	end
+	shown.key = key
+	local text, color = FloorTool.label(shown)
+	FloorPreview.show({
+		base = basePart,
+		cellSize = params.cellSize,
+		cols = params.cols,
+		rows = params.rows,
+		lift = Floors.lift(Floors.level),
+	}, shown.layers, text, color)
+	local fit, wanted = shown.walls, shown.wanted
+	if fit and wanted and #wanted > 0 then
+		local boxes: { DragPreview.Box } = {}
+		for index, entry in wanted do
+			local def = BuildCatalog.byId[entry.itemId]
+			if def then
+				local cx, cz = BuildGrid.centreStuds(params, def, entry)
+				local box: DragPreview.Box = {
+					itemId = entry.itemId,
+					color = entry.color,
+					finish = entry.finish,
+					cframe = basePart.CFrame
+						* CFrame.new(cx, basePart.Size.Y / 2 + Floors.lift(entry.level), cz)
+						* CFrame.Angles(0, entry.rotation * math.pi / 2, 0),
+					tint = if fit.reasons[index] then "bad" else "ok",
+					ceiling = ceilingOf(current, def, entry),
+				}
+				table.insert(boxes, box)
+			end
+		end
+		DragPreview.show(boxes, "", COLORS.ok) -- the squares' label says it all
+	else
+		DragPreview.hide()
+	end
+	local oldWalls = if old and old.walls then #old.walls.ok else 0
+	local walls = if fit then #fit.ok else 0
+	if old == nil or old.count ~= shown.count or oldWalls ~= walls then
+		refreshActions() -- LAY lights up (or dims) and says how many
+	end
+end
+
+-- The tool is put away (or build mode closed): nothing of it shows.
+function FloorTool.clear()
+	FloorTool.drag = nil
+	FloorTool.waiting = false
+	if FloorTool.pick then
+		FloorTool.pick = nil
+		FloorPreview.hide()
+		DragPreview.hide()
+	end
+end
+
+-- The mouse went down on the floor (or a finger on the picked square): a
+-- drag begins on the cell aimed at. Let go there and it is a click.
+function FloorTool.press(input: InputObject?)
+	if mode ~= "Floor" or pending ~= nil or not hasAim then
+		return
+	end
+	FloorTool.drag = {
+		fromX = aimX,
+		fromZ = aimZ,
+		toX = aimX,
+		toZ = aimZ,
+		input = input,
+		moved = false,
+		done = false,
+	}
+end
+
+-- BuildCamera asks this when a finger touches the screen: a finger on the
+-- picked square (the one tapped) drags an area from it, never the camera.
+-- A finger anywhere else moves the camera, as ever.
+function FloorTool.claim(input: InputObject): boolean
+	local camera = Workspace.CurrentCamera
+	local basePart = base
+	local d = FloorTool.drag
+	if pending ~= nil or not hasAim or camera == nil or basePart == nil or (d ~= nil and not d.done) then
+		return false
+	end
+	local x, z = cellOnFloor(camera:ScreenPointToRay(input.Position.X, input.Position.Y))
+	local near = x == aimX and z == aimZ
+	if not near then
+		-- Near its middle on screen counts too: a square is small from afar.
+		local spot = basePart.CFrame
+			* Vector3.new(
+				(aimX + 0.5 - params.cols / 2) * params.cellSize,
+				basePart.Size.Y / 2 + Floors.lift(Floors.level),
+				(aimZ + 0.5 - params.rows / 2) * params.cellSize
+			)
+		local middle, visible = camera:WorldToScreenPoint(spot)
+		near = visible
+			and Vector2.new(middle.X - input.Position.X, middle.Y - input.Position.Y).Magnitude
+				<= GRAB_PIXELS
+	end
+	if not near then
+		return false
+	end
+	FloorTool.press(input)
+	claimed[input] = true
+	return true
+end
+
+-- The pointer (or the finger) is over cell (x, z): the drag reaches there,
+-- inside the plot.
+function FloorTool.moveTo(x: number, z: number)
+	local d = FloorTool.drag
+	if d == nil or d.done then
+		return
+	end
+	local toX, toZ = math.clamp(x, 0, params.cols - 1), math.clamp(z, 0, params.rows - 1)
+	if toX ~= d.toX or toZ ~= d.toZ then
+		d.toX, d.toZ = toX, toZ
+		if toX ~= d.fromX or toZ ~= d.fromZ then
+			d.moved = true
+		end
+	end
+end
+
+-- The mouse let go: it lays (or takes up) what the preview shows, the area
+-- dragged or the room or square clicked. A finger's area waits for LAY; a
+-- finger that never left its square changes nothing.
+function FloorTool.release(input: InputObject?)
+	local d = FloorTool.drag
+	if d == nil or d.input ~= input or d.done then
+		return
+	end
+	if input == nil then
+		FloorTool.refresh() -- worked out for where it let go
+		FloorTool.send()
+	elseif d.moved then
+		d.done = true
+	else
+		FloorTool.drag = nil
+	end
+	refreshActions()
+end
+
+-- LAY (or TAKE UP), or a click: asks the server for what the preview shows,
+-- a room's floor in one request (its walls too with + WALLS), or the area.
+-- The server does the green part and leaves the red, as for a drag of
+-- items (D-031).
+function FloorTool.send()
+	local shown = FloorTool.pick
+	local level = Floors.level
+	local basePart = base
+	FloorTool.drag = nil
+	if shown == nil or pending ~= nil or FloorTool.waiting then
+		return
+	end
+	local walls = if shown.walls then #shown.walls.ok else 0
+	if shown.count == 0 and walls == 0 then
+		local text = FloorTool.label(shown)
+		status(text, if shown.reason then COLORS.bad else nil)
+		return
+	end
+	local erase = FloorTool.erase
+	if shown.room then
+		local action = if erase then "erase" elseif FloorTool.walls then "walls" else "lay"
+		send("floor", "", nil, "RequestFloorRoom", level, shown.x, shown.z, action)
+	else
+		local rect = shown.rects[1]
+		send(
+			"floor",
+			"",
+			nil,
+			"RequestFloor",
+			if erase then "erase" else "lay",
+			level,
+			rect.x0,
+			rect.z0,
+			rect.x1,
+			rect.z1
+		)
+	end
+	local waiting = pending
+	if waiting and waiting.kind == "floor" and basePart then
+		FloorTool.waiting = true
+		FloorTool.sent = { rects = shown.rects, erase = erase }
+		FloorPreview.show({
+			base = basePart,
+			cellSize = params.cellSize,
+			cols = params.cols,
+			rows = params.rows,
+			lift = Floors.lift(level),
+		}, shown.layers, "...", COLORS.front)
+	end
+	refreshActions()
+end
+
+-- The server's answer: a gold square spreads over what changed and a note
+-- says what ("Floor laid: 64 squares!"). A "no" was shown already (onResult).
+function FloorTool.answered(ok: boolean, info: unknown)
+	local sent = FloorTool.sent
+	FloorTool.sent = nil
+	FloorTool.waiting = false
+	FloorTool.pick = nil -- worked out again for the plot as it is now
+	if not ok or sent == nil then
+		return
+	end
+	local data: { [any]: any } = if type(info) == "table" then info :: any else {}
+	local room = data.kind == "room"
+	local cells = if room then data.cells else data.count
+	local walls = if room then data.count else 0
+	local spent = data.cash
+	cells = if type(cells) == "number" then cells else 0
+	walls = if type(walls) == "number" then walls else 0
+	if cells == 0 and walls == 0 then
+		status("Nothing to change there.")
+		return
+	end
+	local squares = if cells == 1 then "1 square" else `{cells} squares`
+	local text = if sent.erase
+		then `Floor taken up: {squares}.`
+		elseif cells > 0 then `Floor laid: {squares}!`
+		else ""
+	if walls > 0 then
+		local up = `{walls} {if walls == 1 then "wall" else "walls"} copied up`
+		if type(spent) == "number" and spent < 0 then
+			up ..= ` -{money(-spent)}`
+		end
+		text = if text == "" then `{up}!` else `{text} {up}.`
+	end
+	status(text, COLORS.ok)
+	local basePart = base
+	if basePart then
+		local x0: number = math.huge
+		local z0: number = math.huge
+		local x1: number = -math.huge
+		local z1: number = -math.huge
+		for _, rect in sent.rects do
+			x0 = math.min(x0, rect.x0)
+			z0 = math.min(z0, rect.z0)
+			x1 = math.max(x1, rect.x1)
+			z1 = math.max(z1, rect.z1)
+		end
+		if x1 > x0 and z1 > z0 then
+			BuildFx.spread(
+				basePart.CFrame
+					* CFrame.new(
+						((x0 + x1) / 2 - params.cols / 2) * params.cellSize,
+						basePart.Size.Y / 2 + Floors.lift(Floors.level),
+						((z0 + z1) / 2 - params.rows / 2) * params.cellSize
+					),
+				(x1 - x0) * params.cellSize,
+				(z1 - z0) * params.cellSize
+			)
+		end
+	end
+end
+
+-- What to do with the tool, for this device.
+function FloorTool.hint(): string
+	if touchOnly() then
+		return if FloorTool.erase
+			then "Tap a room or a square, or drag from it, then press TAKE UP."
+			else "Tap a room below to floor it, or tap a square and drag from it. Then press LAY."
+	end
+	return if FloorTool.erase
+		then "Click a room to take its floor up, or drag over the floor to take it up."
+		else "Click a room below to floor it, or drag any shape. It rests on walls or pillars. Free!"
+end
+
+-- The bar while the tool is out: BACK, ERASE, + WALLS, then LAY (TAKE UP)
+-- at the bottom, lit while the preview has something to do.
+function FloorTool.actions(): { ActionBar.Action }
+	local shown = FloorTool.pick
+	local count = if shown then shown.count else 0
+	local walls = if shown and shown.walls then #shown.walls.ok else 0
+	local erase = FloorTool.erase
+	local function toggled(flip: () -> ()): () -> ()
+		return whenFree(function()
+			flip()
+			FloorTool.drag = nil
+			FloorTool.pick = nil -- worked out again
+			refreshActions()
+			status(FloorTool.hint(), nil, true)
+		end)
+	end
+	local main = if erase then "TAKE UP" else "LAY"
+	return {
+		{ id = "back", text = "BACK", style = "plain", enabled = true, onPress = whenFree(back) },
+		{
+			id = "erase",
+			text = if erase then "ERASE ON" else "ERASE OFF",
+			style = if erase then "on" else "plain", -- gold while on (D-035)
+			enabled = true,
+			onPress = toggled(function()
+				FloorTool.erase = not FloorTool.erase
+			end),
+		},
+		{
+			id = "walls",
+			text = if FloorTool.walls then "+ WALLS ON" else "+ WALLS OFF",
+			style = if FloorTool.walls then "on" else "plain",
+			enabled = not erase,
+			onPress = toggled(function()
+				FloorTool.walls = not FloorTool.walls
+			end),
+			onBlocked = function()
+				status("+ WALLS copies a room's walls up as you lay its floor.")
+			end,
+		},
+		{
+			id = "lay",
+			text = if count > 0 then `{main} {count}` elseif walls > 0 then `WALLS UP {walls}` else main,
+			style = if erase then "danger" else "go",
+			enabled = count > 0 or walls > 0,
+			onPress = whenFree(FloorTool.send),
+			onBlocked = whenFree(FloorTool.send), -- says why
+		},
+	}
+end
+
+-- UP on a selected wall, doorway, window or pillar: the same piece right on
+-- top of it, one floor up, in its paint (Andres's playtest: "i cant find
+-- how to put a wall above another wall"). Paid like any item, and it needs
+-- the floor laid up there. Nil for other items and on the top floor.
+function FloorTool.upPlacement(current: View): Placement?
+	local placed = if selectedId then placementOf(current, selectedId) else nil
+	local def = if placed then BuildCatalog.byId[placed.itemId] else nil
+	if placed == nil or def == nil or not def.toCeiling then
+		return nil
+	end
+	local level = BuildGrid.levelOf(placed) + 1
+	if level > settings.topLevel then
+		return nil
+	end
+	return {
+		placedId = 0,
+		itemId = def.id,
+		x = placed.x,
+		z = placed.z,
+		rotation = placed.rotation,
+		color = placed.color,
+		finish = placed.finish,
+		level = if level ~= 0 then level else nil,
+	}
+end
+
+-- UP, or U: copies the selected wall up, or says why not.
+function FloorTool.up()
+	local current = getView()
+	if mode ~= "Selected" or current == nil or pending ~= nil then
+		return
+	end
+	local placement = FloorTool.upPlacement(current)
+	local def = if placement then BuildCatalog.byId[placement.itemId] else nil
+	if placement == nil or def == nil then
+		return
+	end
+	local ok, reason = evaluate(current, placement, nil)
+	if not ok then
+		local name = Floors.name(BuildGrid.levelOf(placement))
+		status(
+			if reason == "FloorNotLaid"
+				then `Lay the floor on {name} over it first: ▲, then FLOOR.`
+				elseif reason == "NeedsFloor" then `Unlock {name} over it first: ▲, then tap a price tag.`
+				else explain(reason, def.id),
+			COLORS.bad
+		)
+		return
+	end
+	send(
+		"up",
+		def.id,
+		placement,
+		"RequestPlace",
+		def.id,
+		placement.x,
+		placement.z,
+		placement.rotation,
+		placement.color,
+		placement.finish,
+		placement.level
+	)
 end
 
 setMode = function(newMode: Mode)
@@ -3008,17 +3934,26 @@ setMode = function(newMode: Mode)
 	if newMode ~= "Land" then
 		stopLandAsk()
 	end
-	if newMode == "Off" or newMode == "Browse" or newMode == "Land" or newMode == "Paint" then
+	if
+		newMode == "Off"
+		or newMode == "Browse"
+		or newMode == "Land"
+		or newMode == "Paint"
+		or newMode == "Floor"
+	then
 		pickedId = nil
-		hasAim = false
+		hasAim = false -- the floor tool aims again as it starts
 	end
 	if newMode ~= "Place" and newMode ~= "Move" then
 		ghostDrag = nil
 		mouseAnchor = nil
-		forgetRest()
+		Rest.forget()
 	end
 	if newMode ~= "Place" then
 		Drags.clear()
+	end
+	if newMode ~= "Floor" then
+		FloorTool.clear()
 	end
 	lift(if newMode == "Move" and selectedId then modelOf(selectedId) else nil)
 	if newMode == "Off" then
@@ -3035,7 +3970,7 @@ setMode = function(newMode: Mode)
 	drawGhost()
 	drawGuides()
 	drawLand()
-	updateWarning()
+	Warning.update()
 	if newMode ~= previous then
 		local hint = hintFor()
 		if hint then
@@ -3117,6 +4052,17 @@ end
 
 -- Click or tap in the world (not on a button).
 local function pointAt(ray: Ray, isTap: boolean)
+	if mode == "Floor" then
+		-- A tap picks the room or square to lay (D-044): LAY lays it, and a
+		-- finger on it drags an area. It drops an area drawn before.
+		if pending == nil then
+			aimWith(ray)
+			FloorTool.drag = nil
+			FloorTool.refresh()
+			refreshActions()
+		end
+		return
+	end
 	if mode == "Paint" then
 		-- Pick or unpick what to paint (D-030); the world only changes on APPLY.
 		local model = if pending == nil then itemUnder(ray) else nil
@@ -3264,6 +4210,8 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown, info: 
 		ToastController.show(text, "error")
 		if waiting.kind == "place" or waiting.kind == "move" or waiting.kind == "swap" then
 			shakeUntil = os.clock() + SHAKE_SECONDS
+		elseif waiting.kind == "floor" then
+			FloorTool.answered(false, info)
 		end
 		refreshActions()
 		return
@@ -3279,6 +4227,10 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown, info: 
 		status(if count == 1 then `{name} placed!` else `{count} things placed!`, COLORS.ok)
 	elseif waiting.kind == "swap" then
 		status(`{name} swapped in!`, COLORS.ok)
+	elseif waiting.kind == "floor" then
+		FloorTool.answered(true, info)
+	elseif waiting.kind == "up" and target then
+		status(`{name} copied up to {Floors.name(BuildGrid.levelOf(target))}!`, COLORS.ok)
 	elseif waiting.kind == "undo" then
 		status(Undo.text(info), COLORS.ok)
 	elseif waiting.kind == "place" then
@@ -3475,9 +4427,22 @@ function BuildController.start()
 			Floors.go(1) -- the floor above (D-037)
 		elseif input.KeyCode == Enum.KeyCode.PageDown then
 			Floors.go(-1)
+		elseif input.KeyCode == Enum.KeyCode.F then
+			FloorTool.toggle() -- the floor tool, upstairs (D-044)
+		elseif input.KeyCode == Enum.KeyCode.U then
+			FloorTool.up() -- a selected wall, one floor up (D-044)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			local ray = mouseRay()
 			if ray == nil then
+				return
+			end
+			if mode == "Floor" then
+				-- The floor tool: a click lays the room or square under the
+				-- mouse on release, a drag before that any rectangle (D-044).
+				if pending == nil then
+					aimWith(ray)
+					FloorTool.press(nil)
+				end
 				return
 			end
 			-- A wall piece, seat, rope, decor or floor: the click places on
@@ -3499,17 +4464,33 @@ function BuildController.start()
 		end
 		local drawing = drag
 		local camera = Workspace.CurrentCamera
+		local floorDrag = FloorTool.drag
 		if drawing and drawing.input == input and camera then
 			-- A finger drawing a line or area from the ghost (D-031).
 			local x, z = cellOnFloor(camera:ScreenPointToRay(input.Position.X, input.Position.Y))
 			if x and z then
 				Drags.moveTo(x, z)
 			end
+		elseif floorDrag and floorDrag.input == input and camera then
+			-- A finger dragging a floor area from the picked square (D-044).
+			local x, z = cellOnFloor(camera:ScreenPointToRay(input.Position.X, input.Position.Y))
+			if x and z then
+				FloorTool.moveTo(x, z)
+			end
 		elseif ghostDrag ~= nil then
 			dragGhost(input)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
+		local floorDrag = FloorTool.drag
+		if
+			floorDrag
+			and floorDrag.input == nil
+			and input.UserInputType == Enum.UserInputType.MouseButton1
+		then
+			FloorTool.release(nil) -- the mouse let go: lay what the preview shows (D-044)
+			return
+		end
 		local drawing = drag
 		if
 			drawing
@@ -3535,6 +4516,7 @@ function BuildController.start()
 			if held and held.input == input then
 				ghostDrag = nil
 			end
+			FloorTool.release(input) -- a finger that dragged a floor area: LAY lays it
 			if drawing and drawing.input == input then
 				if drawing.moved then
 					drawing.done = true -- PLACE builds it (D-031)
@@ -3583,11 +4565,16 @@ function BuildController.start()
 			if drawing.waiting and pending == nil then
 				Drags.clear() -- the answer never came (send's time-out)
 			end
-		elseif (mode == "Place" or mode == "Move") and pending == nil and followsMouse() then
+		elseif
+			(mode == "Place" or mode == "Move" or mode == "Floor")
+			and pending == nil
+			and followsMouse()
+		then
 			-- The ghost follows the mouse once it moves from where placing
 			-- began, and stays put while the mouse is over build mode's
 			-- buttons (so a click on PLACE places it where it is). Reaching
-			-- the buttons puts it back where the mouse last rested.
+			-- the buttons puts it back where the mouse last rested. The
+			-- floor tool's room or square follows it the same way (D-044).
 			local at = UserInputService:GetMouseLocation()
 			local now = os.clock()
 			local anchor = mouseAnchor
@@ -3596,18 +4583,30 @@ function BuildController.start()
 			end
 			local over = mouseOverButtons(at)
 			if mouseAnchor ~= nil then
-				rememberAim(now) -- where the ghost starts counts as aimed at
+				Rest.remember(now) -- where the ghost starts counts as aimed at
 			elseif not over then
 				local ray = mouseRay()
 				if ray then
 					aimWith(ray)
 				end
-				noteRest(at, now)
+				Rest.note(at, now)
 			elseif not wasOverButtons then
-				backToRest(now)
+				Rest.back(now)
 			end
 			wasOverButtons = over
 		end
+		local floorDrag = FloorTool.drag
+		if mode == "Floor" and floorDrag and floorDrag.input == nil and pending == nil then
+			-- The mouse drags a floor area (D-044).
+			local ray = mouseRay()
+			if ray then
+				local x, z = cellOnFloor(ray)
+				if x and z then
+					FloorTool.moveTo(x, z)
+				end
+			end
+		end
+		FloorTool.refresh() -- cheap unless the room, square or area changed
 		drawGhost()
 		drawGuides() -- cheap unless a counter moved
 		drawLand() -- cheap unless the land, the price or the question changed
@@ -3622,7 +4621,7 @@ function BuildController.start()
 			Floors.hide() -- new items, slabs and people above the floor you build on
 			Floors.refresh() -- the switch follows the catalog and the chat
 			refreshCatalog() -- prices turn green as cash comes in
-			updateWarning() -- the server marks what guests can't reach after each change
+			Warning.update() -- the server marks what guests can't reach after each change
 			if mode == "Paint" then
 				-- Something picked to paint was sold or rebuilt meanwhile.
 				local gone = false
