@@ -3,8 +3,8 @@
 **Status: wave 1 built (D-043), 2026-12-07.** The counters' styles are
 DECIDED (Andres's card, option A, 2026-12-07 04:50 UTC); the item list stays
 PROPOSED until Andres has played with it. Wave 1 (30 items, the Lights tab,
-chips, counter styles, card pictures, save v7) is on branch
-`claude/project-thread-21r9x7`. From Andres's playtest on
+chips, counter styles, card pictures, save v7) is
+[PR #42](https://github.com/aruizfin/cinetycoon/pull/42). From Andres's playtest on
 2026-12-07: "I can only put 1 counter and there is only one type of them. We
 need even more types of everything: seats, counters, lamps, tables, floors
 ... at least have a list ready, or a thread working fully on it ... and
