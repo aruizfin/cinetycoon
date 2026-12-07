@@ -49,7 +49,7 @@ the floors").
 | **Room tool** | [MVP] slice 2 | Drag a rectangle: walls on all four sides | Rooms in one drag (Sims and Bloxburg) |
 | **Copy** | [MVP] slice 2 | A selected item gets COPY: place more of it, turned the same way, in the same paint | RT3's Pick |
 | Select many, move or sell a group, save a room and paste it | [Release] | Box select; templates | Bigger cinemas need it; each is a slice |
-| Store (an inventory) | [Release] | Put an item away instead of selling it | RT3 has it |
+| Store (an inventory) | [Release] | Put an item away instead of selling it | RT3 has it. Layout slots need it and bring it (D-040, PROPOSED, [18-LAYOUT-SLOTS.md](18-LAYOUT-SLOTS.md)) |
 | Finer grid or nudge for decor, any-angle turns | [Post-release] | | Bloxburg sells this as a gamepass. Guests walk on the 2-stud grid, so only looks-only decor could leave it |
 | Thin walls drawn at any angle, more floors, stairs, roofs | [Post-release] | | Contradicts D-017 (one floor, 2-stud grid, quarter turns) and D-027 (guests walk on the grid). Guest walking, the build camera and the save would all be rebuilt: weeks, not days |
 
