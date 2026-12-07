@@ -1,0 +1,167 @@
+# Guests from the street, walk speed and scale
+
+**DECIDED (D-042), 2026-12-07.** From Andres's playtest. Walking faster
+and guests arriving from the street are his asks (the numbers and the paths
+are Claude's, to tune in playtests), in code on this branch. For the scale
+he picked "Avatars 5 to 6 studs tall" on the decision card (section 5): a
+Studio setting, no code.
+
+> "change the speed of the player maybe more faster"
+>
+> "i dont know if is because my character is tall but it feels small the
+> cinema you have built"
+>
+> "clients are appearing from my plot they should appear like in front of
+> the cinema through the street maybe i dont know how to make it more
+> naturally but clearly not from where they are currently spawning which
+> make not sense" (Andres, 2026-12-07)
+
+## 1. What Andres saw, and what changes
+
+| He saw | Why | Change | Tag |
+| --- | --- | --- | --- |
+| Walking feels slow | Every character walked at Roblox's default 16 studs a second: 8 s across the 128-stud plot, 12 s across a lot | Everyone walks at **24** (`Config.PLAYER_WALK_SPEED`): the plot in 5.3 s | [MVP], in code |
+| Guests appear inside his cinema | The guest entrance marker stood in the middle of the start tiles, 44 studs in from the street, and guests appeared on it | Guests **fade in on the street**, walk to the cinema's door and in; leaving, they walk out and **away down the street** and fade out | [MVP], in code |
+| The cinema feels small | Seats, doors and walls are sized for a 5-stud avatar like the guests; many avatars are 6 to 7 studs or more | Every avatar is scaled into **5 to 6 studs** (`Config.AVATAR_HEIGHT_MIN`/`MAX`, applied by the server on spawn); no build sizes change | [MVP], in code |
+
+## 2. Guests from the street
+
+```text
+        plaza sidewalk      (-3,-43) appear . . . . . . . (3,-43) gone
+  ------------------------------|-zebra-|-------------------------------
+        ring road (28 wide)     |       |
+  ------------------------------|-------|-------------------------------
+  (-74,-2.5) appear -> (-30,-2.5)       (30,-2.5) -> (74,-2.5) gone
+        lot sidewalk     |  entrance       exit  |
+  ======================[17,0]=============[47,0]======== plot front edge
+                         the cinema (start tiles)
+```
+
+Numbers are studs in the lot's own frame (x along the street, z = 0 at the
+plot's front edge, the street at z < 0); `[17,0]` and `[47,0]` are build
+grid cells.
+
+| Rule | Detail |
+| --- | --- |
+| Two ways in | Along the sidewalk from the left (they appear 44 studs left of the door), or over the zebra crossing from the plaza (they appear on the plaza sidewalk). Each guest picks one at random |
+| They fade in | Over 0.6 s, on each player's screen (`GuestFadeController`, looks only). A guest who streams in later just shows |
+| Straight lines outside | Nothing the player builds stands on the street, so street walks are straight legs; at the door, grid pathfinding takes over as before (around what is built, through doorways) |
+| The door | `GuestEntrance` sits on the plot's front edge (grid cell 17, 0), `GuestExit` too (cell 47, 0). The cells round each (16 to 18 and 46 to 48, rows 0 and 1) stay clear, so the front wall of a cinema always has its two doors |
+| No ticket before they are in | The booth can't sell to a guest until `Config.GUEST_WALK_IN_SECONDS` (6 s, about the walk) after they arrive; the counter bubble counts only guests who are in. The cashier waits the same way |
+| Leaving | Out of the exit, then right along the sidewalk or back over the crossing to the plaza, and they fade out at the end |
+| Turned away on the street | A guest who has to leave while still walking in (the line got shorter) turns round and walks back the way they came |
+| The 20-guest limit | At the limit of drawn guests per plot (phones), the guest who set off down the street first fades out early, so a guest who has just come shows. A guest drawn late, who should be inside by now, steps in from the sidewalk at the door |
+| Legendary arrivals | The Pellicano walks in from the street like everyone; its honk stays at full volume 60 studs out (it appears 55 to 60 studs from the counters) |
+| A plot with no street | A plot built by hand without the street markers works as before: guests appear at the entrance and vanish at the exit, with the fades |
+
+### Numbers (first guesses, tune after a playtest)
+
+| | Value | Why |
+| --- | --- | --- |
+| Player walk speed | 24 studs/s | 1.5 times Roblox's default: the plot in 5.3 s, a lot in 8 s. Build mode still stops your character and gives the speed back after |
+| Guest walk speed | 10 studs/s (unchanged) | Guests stroll; the player hurries |
+| Where they walk on the lot sidewalk | 2.5 studs out from the plot edge | The middle of the walkable part of the 10-stud sidewalk, clear of the sign pylon (x -82) and the corner lamps (x -90 and 90) |
+| Sidewalk run | 44 studs | Far enough that they appear outside the plot and in view, near enough to walk it in under 5 s |
+| Crossing | 3 studs left of the middle in, 3 right out | Inside the 12-stud zebra crossing; ins and outs don't walk into each other |
+| Walk in | 4.75 s along the sidewalk, 6.6 s over the crossing | At 10 studs/s, counting the last step through the door |
+| `GUEST_WALK_IN_SECONDS` | 6 | Between the two walks: a guest is at the booth about when the booth can sell to them |
+| Fade | 0.6 s | Long enough to read as arriving, short enough not to slow the walk |
+| A guest stuck leaving is removed after | 45 s (was 20) | The walk out is longer now: seat, stairs, exit, then the street |
+
+All of this is pure maths in `Logic/IslandLayout.guestWalks`, unit tested:
+every point is on a sidewalk, crossings stay on the zebra, nothing passes
+through the sign or the lamps, guests appear and vanish at least 40 studs
+from the doors, and the walk-in time fits `GUEST_WALK_IN_SECONDS`.
+
+## 3. The map and plot contract
+
+The greybox (`Systems/Greybox`) puts two marker folders in each plot's
+`Markers`, beside the entrance and the exit
+([docs/04-BUILDING-A-PLOT.md](04-BUILDING-A-PLOT.md) section 2):
+
+| Folder | Holds | Read by |
+| --- | --- | --- |
+| `StreetIn` | One folder per way in (`Way1`, `Way2`), each with marker parts named `1`, `2`, ... in walking order. The last one is on the sidewalk in front of `GuestEntrance` | `Plots.markerWays`, then GuestNpcs |
+| `StreetOut` | The same for the ways out: the first part is on the sidewalk in front of `GuestExit` | |
+
+That is 10 invisible marker parts a plot, 60 on the island: nothing to
+draw. Builders who make plots by hand can copy the greybox's folders or move
+the parts: any number of ways, any number of points, as long as nothing
+solid stands on them.
+
+The map changes nothing else: the sign pylon and the corner lamps now come
+from `IslandLayout.signSpot` and `IslandLayout.cornerLamps`, so the street
+paths and the props are tested together.
+
+## 4. Saves
+
+No save change. A saved item on the cells the entrance and exit now keep
+clear is left out when the save loads (as for any saved item the rules no
+longer allow), and the Output says
+`[Build] N saved item(s) no longer fit and were left out`. Andres's save had
+nothing there at its last backup (19 items, walls 13 cells back from the
+street); check it again before the merge. The `/showcase` cinema's street
+front was rebuilt round the two doors (161 things instead of 162).
+
+## 5. Scale: the cinema next to your avatar
+
+| Thing | Studs | Next to a 5-stud avatar (the guests) | Next to a 7-stud avatar |
+| --- | --- | --- | --- |
+| Wall | 10 high | Twice their height: a tall lobby | 1.4 times: a low room |
+| Doorway | 6-stud opening | Comfortable | Tight |
+| Seat | 4 x 4, cushion 1.5 high | Fits | Knees over the seat |
+| Floor to floor | 16 | 3.2 times their height | 2.3 times |
+| Guests | 5 to 5.5 tall (R15, height scale 0.92 to 1.05) | Same size | A third taller than everyone |
+
+Roblox's own figures: classic avatars are about 5 studs tall, humanoid ones
+6 to 6.5. A height range in studs can be set two ways: Studio's Avatar
+Settings (Body > Scale > Custom Scale, a place setting) or an `AvatarRules`
+tree with `AvatarBodyRules` (ScaleMode CustomScale, CustomWorldHeight)
+applied by a script with `Humanoid:ApplyAvatarRulesAsync`. Both scale the
+whole avatar, so it keeps its proportions, and measure feet to the top of
+the head without hats or hair.
+
+| Option | Cost | Result |
+| --- | --- | --- |
+| **A. Fit avatars to 5 to 6 studs** (recommended, **picked**) | A few lines on the server (first planned as a Studio setting, see below) | Every avatar keeps its look and proportions, scaled into the size the cinema and the guests are built for. Nothing in the catalog or saves changes |
+| B. Make the cinema bigger | Days: every item, the grid, floors, the basement pit, the build camera, guest paths, and a save migration for every layout | Fewer seats fit on each land tile, so the economy needs a new pass too |
+| C. Leave sizes as they are | Nothing | Tall avatars keep towering over the guests and the rooms |
+
+Andres picked A (2026-12-07). The plan was Studio's Avatar Settings, but
+code can't read or check that setting, and the PR 40 test found it was not
+at 5 to 6 (his avatar still stood 6.4 studs in Play). So the server applies
+the range itself: `Plots` gives every R15 character an `AvatarRules` tree
+with `AvatarBodyRules` (CustomScale, `NumberRange.new(5, 6)` from
+`Config.AVATAR_HEIGHT_MIN`/`MAX`) as it spawns. Measured in Studio: his
+avatar 6.62 studs at its own scales, exactly 6.00 with the rule; a plain
+avatar 5.46, left as it is; the rule held after the appearance loaded and
+on every respawn, and the walk speed stayed 24. Nothing to set in Studio,
+and it works in every copy of the place. The rule stands in for the place's
+Avatar Settings for that character, so the parts it leaves out (animations,
+collisions, accessories, clothing) are Roblox's defaults: if one of those is
+ever customised in Avatar Settings, add it to the same tree. If 6 still
+looks tall in a playtest, lower `AVATAR_HEIGHT_MAX` to 5.5.
+
+## 6. Testing
+
+Studio steps (the PR lists the files to copy):
+
+1. Walk around: 24 studs a second, also after opening and closing build mode.
+2. Watch the street: guests fade in on the sidewalk and on the plaza
+   sidewalk, walk in through the door at the front left, queue, buy, sit,
+   and leave through the front right, along the sidewalk or over the
+   crossing, fading out at the end.
+3. The booth: no sale is possible while the only guest is still on the
+   street; the bubble counts them once they are in.
+4. Shorten the ticket line while guests walk in: the ones it turns away
+   walk back the way they came.
+5. A busy cinema (`/showcase`, `/guests 20`): at the 20-guest limit, people
+   leaving down the street fade out early and new arrivals show.
+6. A Legendary (dev command): it walks in from the street, honks, sits.
+7. Building: the cells at both doors stay clear; a wall built in front of
+   the door gets the "guests can't reach" warning.
+8. Andres's avatar: its height next to a guest and a wall, before and after
+   the 5 to 6 stud rule.
+
+DECISION: Players walk at 24 studs/s. Guests fade in on the street (sidewalk or zebra crossing), walk in through a door on the plot's front edge, can't buy for 6 s while they do, and leave down the street (D-042, docs/20).
+DECISION: Every avatar is scaled into 5 to 6 studs, applied by the server as each character spawns (AvatarRules, Config.AVATAR_HEIGHT_MIN/MAX), so the cinema keeps its sizes (Andres's card, 2026-12-07).
