@@ -1292,6 +1292,14 @@ local function drawLand()
 			y1 = box.Max.Y + inset.Y,
 		})
 	end
+	-- No price tags in the floor tool (D-044): a tag floats over its tile
+	-- and, seen from the build camera, over the rooms beside it, so a click
+	-- meant for a room's floor asked to unlock land instead (PR 43 test,
+	-- finding 1). The gold dashes still show the tiles to unlock; BACK
+	-- brings the tags back.
+	if mode == "Floor" then
+		table.insert(keepOut, { x0 = -huge, y0 = -huge, x1 = huge, y1 = huge })
+	end
 	BuildLand.update({
 		base = basePart,
 		land = plotModel:FindFirstChild("Land"),
@@ -3427,6 +3435,10 @@ function FloorTool.label(shown: FloorPick): (string, Color3)
 	local fit = shown.walls
 	local walls = if fit then #fit.ok else 0
 	if shown.count == 0 and walls == 0 then
+		if shown.reason == "NeedsFloor" then
+			-- The price tags hide while the floor tool is open (drawLand).
+			return "Unlock this floor first: press BACK, then tap a price tag.", COLORS.bad
+		end
 		if shown.reason then
 			return explain(shown.reason), COLORS.bad
 		end
@@ -3450,7 +3462,16 @@ function FloorTool.label(shown: FloorPick): (string, Color3)
 		left += 1
 	end
 	if left > 0 then
-		text ..= `, {left} can't`
+		-- Why, in a few words (PR 43 test, finding 2: "16 can't" alone
+		-- left the player guessing).
+		local reason = shown.reason
+		local why = if reason == "NeedsSupport"
+			then "no wall or pillar near"
+			elseif reason == "NeedsFloor" then "not unlocked"
+			elseif reason == "FloorInUse" then "something stands there"
+			elseif reason == "BlocksStairs" then "the stairs need them"
+			else nil
+		text ..= if why then `, {left} can't: {why}` else `, {left} can't`
 	end
 	return text, if erase then COLORS.erase else COLORS.ok
 end

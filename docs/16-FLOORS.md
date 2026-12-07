@@ -221,7 +221,9 @@ What players see, and the rules behind it. The UI is in
   price shows: "Floor this room: 48 squares, 12 walls up: $1,800"). The
   preview: green squares lay, orange come up, red can't, faint white
   already are; the label says why red squares can't ("Needs support: build
-  a wall or a pillar under it.").
+  a wall or a pillar under it.", or with some green: "3 can't: no wall or
+  pillar near"). Price tags hide while the floor tool is open, so a click
+  always reaches the floor; BACK shows them to unlock more tiles.
 - **What holds a floor up** (`Logic/FloorSupport`, tested): a square holds
   when, on the floor below, a full-height wall, doorway, window or pillar
   (the `toCeiling` items) or a stair is within 3 squares, a diagonal step
