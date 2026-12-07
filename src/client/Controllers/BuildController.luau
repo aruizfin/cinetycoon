@@ -174,6 +174,7 @@ local COLORS = {
 	swap = Color3.fromRGB(255, 200, 40), -- a wall piece about to swap in (D-031)
 	lane = Color3.fromRGB(255, 210, 60),
 	front = Color3.fromRGB(255, 255, 255),
+	below = Color3.fromRGB(120, 200, 255), -- upstairs: where the walls of the floor below stand
 	text = Color3.fromRGB(255, 255, 255),
 }
 
@@ -923,7 +924,10 @@ end
 -- cells kept clear around the entrance, exit and spawn as white squares, so a
 -- red ghost always has something visible to point at. Client only. Those are
 -- on the ground; on every floor, the landings at each end of the stairs
--- there show as white squares too (D-037).
+-- there show as white squares too (D-037). Upstairs, the walls of the floor
+-- below (the full-height ones: walls, doorways, windows, pillars) show as
+-- blue strips on the floor you build on, so a wall goes right on top of a
+-- wall (Andres's playtest, 2026-12-07: he couldn't find how).
 local function clearGuides()
 	if guides then
 		guides:Destroy()
@@ -945,6 +949,7 @@ local function drawGuides()
 	local up = Floors.lift(level)
 	local lanes: { { placement: Placement, shape: BuildGrid.ItemShape } } = {}
 	local landings: { BuildGrid.Rect } = {}
+	local below: { BuildGrid.Rect } = {} -- upstairs: the walls of the floor below
 	local keys: { string } = {}
 	for _, placed in current.layout do
 		local shape = catalog[placed.itemId]
@@ -961,6 +966,11 @@ local function drawGuides()
 		if low and high and (at == level or at + 1 == level) and placed.placedId ~= movingId then
 			table.insert(landings, if at == level then low else high)
 			table.insert(keys, `{placed.placedId}:{placed.x},{placed.z},{placed.rotation},{at}`)
+		end
+		local def = BuildCatalog.byId[placed.itemId]
+		if shape and def and def.toCeiling and level >= 1 and at == level - 1 then
+			table.insert(below, BuildGrid.footprint(shape, placed))
+			table.insert(keys, `b{placed.placedId}:{placed.x},{placed.z},{placed.rotation}`)
 		end
 	end
 	table.sort(keys)
@@ -986,6 +996,9 @@ local function drawGuides()
 	end
 	for _, rect in landings do
 		onCells(ghostPart(folder, "Landing", COLORS.front, 0.7), basePart, rect, up + 0.15, 0.05)
+	end
+	for _, rect in below do
+		onCells(ghostPart(folder, "WallBelow", COLORS.below, 0.55), basePart, rect, up + 0.12, 0.05)
 	end
 	folder.Parent = Workspace
 	guides = folder
