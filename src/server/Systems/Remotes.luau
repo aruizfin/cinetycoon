@@ -26,7 +26,6 @@ local REMOTE_NAMES = {
 	"RequestUndo", -- client -> server: (requestId: number), takes back the newest build action (D-031)
 	"RequestFloor", -- client -> server: (requestId: number, action: "lay" | "erase", level: number, x0: number, z0: number, x1: number, z1: number), the floor over cells [x0, x1) x [z0, z1) upstairs, less the cells at fault (D-044)
 	"RequestFloorRoom", -- client -> server: (requestId: number, level: number, x: number, z: number, action: "lay" | "walls" | "erase"), the floor on `level` over the room round cell (x, z) below: laid, laid with the room's walls copied up onto it, or taken up (D-044)
-	"RequestFloorPaint", -- client -> server: (requestId: number, level: number, x: number, z: number, color: string, finish: string), paints the area of floor holding that cell (D-044, BuildPaint)
 	"BuildResult", -- server -> one client: (requestId: number, ok: boolean, reason: string?, info: { kind: string, count: number, cash: number, cells: number? }?), info = what an undo took back, or what the floor tool did (kind "floor": cells laid or taken up; kind "room": walls copied up, cash spent as a negative, `cells` laid or taken up)
 	"RequestBuyLand", -- client -> server: (col: number, row: number), same rules as the FOR SALE signs
 	"RequestBuyFloor", -- client -> server: (col: number, row: number, level: number), a floor tile over land (docs/16-FLOORS.md)

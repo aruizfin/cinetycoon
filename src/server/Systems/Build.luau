@@ -1409,44 +1409,6 @@ local function onRequestFloorRoom(
 	end
 end
 
--- Paints the area of floor laid on `level` that holds cell (x, z), all of
--- it (one lay, one paint), like the Paint tab paints an item (D-030).
-local function onRequestFloorPaint(
-	player: Player,
-	requestId: unknown,
-	level: unknown,
-	x: unknown,
-	z: unknown,
-	color: unknown,
-	finish: unknown
-)
-	local request = begin(player, requestId)
-	if request == nil then
-		return
-	end
-	local onLevel, cellX, cellZ = wholeOrNil(level), wholeOrNil(x), wholeOrNil(z)
-	local brush = BuildPaint.brush(palette, color, finish)
-	if onLevel == nil or cellX == nil or cellZ == nil or brush == nil then
-		reply(player, request.id, false, Reasons.Invalid)
-		return
-	end
-	local state = request.state
-	local area = FloorAreas.find(state.areas, onLevel, cellX, cellZ)
-	if area == nil then
-		reply(player, request.id, false, Reasons.FloorNotLaid)
-		return
-	end
-	local paint = BuildPaint.apply({ color = area.color, finish = area.finish }, brush)
-	local areas, painted = FloorAreas.paint(state.areas, onLevel, cellX, cellZ, paint.color, paint.finish)
-	if not painted then
-		reply(player, request.id, true)
-		return
-	end
-	record(player, "floor", {}, {}, {}, 0, state.areas)
-	setAreas(player, state, request.profile, areas)
-	commit(player, request)
-end
-
 -- Undoes a floor action: the floor goes back to how it was, unless
 -- something now stands where it would come up.
 local function undoFloor(
@@ -1885,7 +1847,6 @@ function Build.start()
 	Remotes.get("RequestUndo").OnServerEvent:Connect(onRequestUndo)
 	Remotes.get("RequestFloor").OnServerEvent:Connect(onRequestFloor)
 	Remotes.get("RequestFloorRoom").OnServerEvent:Connect(onRequestFloorRoom)
-	Remotes.get("RequestFloorPaint").OnServerEvent:Connect(onRequestFloorPaint)
 	Players.PlayerRemoving:Connect(function(player)
 		limiter:forget(player)
 		journals[player] = nil
