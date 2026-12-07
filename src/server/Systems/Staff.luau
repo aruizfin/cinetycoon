@@ -7,15 +7,16 @@
 --   Cashier      -> sells tickets at the booth (BoxOffice.staffSellTicket)
 --   Snack worker -> serves popcorn at the snack bar (BoxOffice.staffServeSnack)
 --   Cleaner      -> walks to the seat Shows says to clean first (one a guest
---                   you can see waits by, Shows.nextToClean) and cleans it
---                   like holding E (Cleaning.clean)
+--                   you can see waits by, else the oldest trash:
+--                   Shows.nextToClean) and cleans it like holding E
+--                   (Cleaning.clean)
 -- The cashier and the snack worker stand behind their counter in uniform
 -- and point when they make a sale; the cleaner walks around what is built
--- (Build.route), to the nearest of the seats it should clean first. The
--- people are cosmetic: if one fails to load, the work is still done. Their
--- walk and idle play on each client (StaffAnimationController), from how
--- fast a worker moves on that screen, so a walk never ends in a glide; the
--- server plays only the point.
+-- and up and down stairs (Build.route), to the nearest of the seats it
+-- should clean first. The people are cosmetic: if one fails to load, the
+-- work is still done. Their walk and idle play on each client
+-- (StaffAnimationController), from how fast a worker moves on that screen,
+-- so a walk never ends in a glide; the server plays only the point.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -40,7 +41,7 @@ local GUEST_GROUP = "Guests" -- staff walk like guests: through players, guests 
 local TICK_SECONDS = 0.25
 local BEHIND_COUNTER = 2.9 -- studs behind a counter part's middle where its worker stands
 local CLEANER_REACH = 2 -- flat studs from the spot behind a seat at which the cleaner cleans it
-local OTHER_FLOOR_STUDS = 200 -- a seat a floor away counts as this much further (wider than a plot)
+local OTHER_FLOOR_STUDS = 200 -- of one film's trash, one a floor away counts as this much further
 local WALK_SLACK = 3 -- seconds past the time a walk should take; a cleaner still on the way then steps there
 local RETRY_SECONDS = 30 -- after a worker failed to load
 
@@ -368,8 +369,11 @@ local function pickSeat(entry: PlotStaff): string?
 			if spot == nil or seat == nil then
 				return math.huge
 			end
-			-- A seat on another floor is a walk to the stairs and back: the
-			-- cleaner finishes this floor first (docs/16-FLOORS.md).
+			-- A seat on another floor is a walk to the stairs and back: of one
+			-- film's trash, the cleaner finishes this floor first. Older trash
+			-- up there still comes before newer trash here, so it climbs once
+			-- this floor's share of that film is clean (Showtimes.nextToClean,
+			-- docs/16-FLOORS.md; the PR #37 Studio test left it on the ground).
 			local floorsAway = math.abs(Build.levelAt(owner, seat.Position) - fromLevel)
 			return flatDistance(from, spot) + floorsAway * OTHER_FLOOR_STUDS
 		end
