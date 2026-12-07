@@ -65,6 +65,7 @@ type Rig = {
 	actionStart: number,
 	lastSerial: number,
 	sparkles: ParticleEmitter?, -- a Legendary's star sparkles (its projector light)
+	pillar: BasePart?, -- a Legendary's arrival pillar while it glows
 	connections: { RBXScriptConnection },
 }
 
@@ -258,11 +259,14 @@ local function projectorArrival(rig: Rig, look: StarLook.Projector)
 	tube.CFrame = rig.root.CFrame
 		* CFrame.new(0, floorOffset(rig) + pillar.height / 2, 0)
 		* CFrame.Angles(0, 0, math.pi / 2)
-	tube.Parent = rig.model -- goes with the model if it leaves early
+	-- Outside the model, so its gold outline (a Highlight) leaves the light
+	-- alone; removeRig clears it if the creature leaves while it glows.
+	tube.Parent = Workspace
 	local weld = Instance.new("WeldConstraint") -- follows it as it walks
 	weld.Part0 = rig.root
 	weld.Part1 = tube
 	weld.Parent = tube
+	rig.pillar = tube
 	TweenService:Create(tube, TweenInfo.new(pillar.openSeconds), { Transparency = pillar.transparency })
 		:Play()
 
@@ -279,6 +283,9 @@ local function projectorArrival(rig: Rig, look: StarLook.Projector)
 	end)
 	task.delay(pillar.seconds + pillar.closeSeconds + 0.1, function()
 		tube:Destroy()
+		if rig.pillar == tube then
+			rig.pillar = nil
+		end
 	end)
 end
 
@@ -433,6 +440,10 @@ local function removeRig(model: Model)
 	rigs[model] = nil
 	for _, connection in rig.connections do
 		connection:Disconnect()
+	end
+	if rig.pillar then
+		rig.pillar:Destroy()
+		rig.pillar = nil
 	end
 end
 
