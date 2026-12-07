@@ -1,0 +1,130 @@
+# Menus: Upgrades and Staff (D-041)
+
+**Status: DECIDED 2026-12-07** (Andres picked option A on a decision card).
+Built on branch `claude/project-thread-1cubxq`. Amends D-020, which hired
+staff in the Upgrades panel and gave the rail Build, Upgrades and Shop.
+
+Andres, after a playtest: "the upgrade menu is all in there, maybe organize
+it a better way, think how other Roblox games do it better", and menus
+should feel like "Bloxburg x Restaurant Tycoon": easy and likeable, with
+depth for players who want to go deep.
+
+![Option A, as picked](img/menus-option-A.jpg)
+
+## 1. What the top tycoons do
+
+From their wikis, update notes and Roblox's own UI guide (images of the
+fandom wikis and videos are blocked from our sandbox, so this is from text):
+
+| Game | How its menus are split | What we take |
+| --- | --- | --- |
+| Restaurant Tycoon 3 | A bottom bar of menus plus a small right bar (Shop, Settings, Milestones, Teleport). **Menu** (the food), **Workers** (chefs and servers, with a filter) and **Upgrades** (with filter buttons, price order, "Requires" lines; the second and third floors are upgrades) are separate menus. [Update history](https://rt3.fandom.com/wiki/Update_History), [upgrades list](https://bloxodes.com/wiki/restaurant-tycoon-3/upgrades) | Workers get their own menu. What you sell and who works for you are different jobs |
+| Retail Tycoon 2 | An **Employees** menu in the top bar: click a worker for their level and progress. Store options in tabs; stats inside Settings. [Knowledge base](https://retail-tycoon-2.fandom.com/wiki/Retail_Tycoon_2_Wiki) | A staff card shows its level and what it is doing now |
+| Bloxburg | A hammer for Build; most other things live in a phone with apps (Jobs, My Plot). The build catalog has clear categories and filters; precise placing is the depth for players who want it | Few top-level buttons, each one obvious; depth sits one tap deeper |
+| Roblox's UI guide | Hierarchy of information, tabs to group, keep the HUD small on phones. [UI and UX design](https://create.roblox.com/docs/production/game-design/ui-ux-design) | Big cards over long lists; the most important number biggest |
+
+What was wrong with ours: one scrolling list of 9 rows in 3 sections
+(counters, the snack menu, staff), sorted cheapest first, so a row jumped
+away from under your finger after each buy, and the staff were buried at the
+bottom.
+
+## 2. The two options shown
+
+| | A (picked) | B |
+| --- | --- | --- |
+| Rail | Build, **Upgrades**, **Staff**, Shop | Build, Upgrades, Shop |
+| Upgrades | A tall TICKETS card beside a SNACK MENU grid | One menu with side tabs Tickets / Snacks / Seats, each with its worker |
+| Staff | YOUR TEAM: 3 staff cards, each with a live line ("Booth: 7 waiting") | Inside each tab |
+| Why | Like Restaurant Tycoon 3 and Retail Tycoon 2; staff are a big moment (your cinema runs itself), so they get a button | One button fewer, but a tab to find on a phone |
+
+Both use the same card. Mockups: `menus-option-A.jpg` (above) and
+`menus-option-B.jpg` in the project files.
+
+## 3. What shipped [MVP]
+
+**Rail.** Build, Upgrades, Staff (an usher's head, a new icon) and Shop.
+Upgrades and Staff each show a red dot when something inside is affordable.
+The rail and the cash pill draw over an open menu's dark backdrop, so you
+see your cash while you buy and switch menus with one tap (the open menu's
+button closes it). Four buttons fit an iPhone SE; in a short PC window under
+an open chat they shrink until they fit, never under 44 px.
+
+**Upgrades** (what you sell):
+
+* **TICKETS**, "What every guest pays": the ticket booth as one tall card.
+* **SNACK MENU**, "56% of your guests buy a snack": popcorn, soda, hot dog,
+  nachos and wings, 3 columns.
+* On a narrow phone: one grid, the ticket card first, under "TICKETS AND
+  SNACKS"; the menu scrolls a little.
+
+**Staff** (who works for you): **YOUR TEAM**, "Staff work your counters for
+you · 2 of 3 hired", a card per staff member: cashier, snack worker,
+cleaner. Each has a live line about where they work, read twice a second
+while the menu is open: "Booth: 7 waiting", "Snack bar: 3 orders", "To
+clean: 4 seats" (red from 5). That is the depth: a busy line tells you who
+to hire or train next.
+
+**The card**, the same in both menus:
+
+| Part | Says |
+| --- | --- |
+| Icon | The upgrade's own icon |
+| Name | "Popcorn" |
+| Level | "LV 5" and a gold pip per level owned (10 or 5 pips) |
+| Effect | What it gives now and at the next level, the next number in green: "$8 » $9 each", "$17 » $19 a ticket", "Sells 16 » 21 tickets a minute" |
+| Note | "18% of guests want one" (a snack not on the menu), "Every guest pays" (tickets) |
+| Ribbon | NOT ON MENU or NOT HIRED over the card's top, instead of the level |
+| Button | BUY / ADD / HIRE / TRAIN with the price. Green when you can afford it; grey with a **green fill** for how much of the price you have; "..." while the server answers; dark MAX at the top level. A tap you can't afford shakes the cash pill and says how much more you need |
+
+Rules:
+
+* **Fixed order** (the config's `order`): cards never move when you buy.
+* Same request as before (`RequestUpgrade(id)`): the server checks the price
+  and the cash and decides. No server change, no save change.
+* The guide's "buy an upgrade" step points at Upgrades (the cheapest things,
+  popcorn and tickets, are there); its last card says "Hire help in Staff".
+
+**Layout** (`Logic/MenuLayout`, unit tested), for the panel's body:
+
+| Screen | Body | Upgrades | Staff |
+| --- | --- | --- | --- |
+| 1080p monitor | 692 x 452 px | Hero: ticket card 191 px wide, snack cards 157 x 194 px; no scrolling | 3 cards of 224 x 313 px |
+| PC window 1278 x 607 | 692 x 346 px | Hero: snack cards 157 x 168 px; scrolls 41 px | 3 cards |
+| iPhone SE sideways | 439 x 202 px | Flat: 3 columns of 139 x 168 px; scrolls one row | 3 cards of 139 x 210 px; scrolls 46 px |
+
+Cards are never under 120 x 168 px (staff 210 tall), so the 44 px button,
+the icon and the text always fit.
+
+## 4. Next slices
+
+| Idea | Tag | Why / when |
+| --- | --- | --- |
+| Upload icon page 5 (the Staff icon) | [MVP] | Until then the Staff button shows an emoji stand-in (🤵). One upload during the next Studio session |
+| Settings gear: music, sounds, low graphics | [MVP] | Already planned in docs/05-UI.md section 8; needs a save field, so it waits for the next save change (v8: coordinate with the catalog and slots threads) |
+| Tap a counter's "7 waiting" bubble to open Staff | [Release] | Leads players from the problem to the fix |
+| Button tap sound | [Release] | With the build sounds (Config.UiSounds) |
+| Hold BUY to buy several levels | [Release] | Restaurant Tycoon 3 players ask for it late game |
+| PC keys: B build, U upgrades, T staff | [Release] | Speed for PC players |
+| A CINEMA card with stats (money a minute, guests, best film) | [Release] | Depth for players who like numbers (Retail Tycoon 2 keeps stats in Settings) |
+| Milestones / objectives bar | [Release] | Restaurant Tycoon 3's long-term goals; its own design |
+| Staff portraits and names on their cards | [Post-release] | Fits creature staff (D-007's [Release] idea) |
+
+Not doing: tabs inside Upgrades (option B: a tab to find on a phone), and
+cheapest-first sorting (cards jumped under your finger).
+
+## 5. Code
+
+| File | Does |
+| --- | --- |
+| `src/shared/Logic/UpgradeRows.luau` | What each card says: fixed order, BUY/ADD/HIRE/TRAIN/MAX, effect parts, the fill, ribbons, red dots per menu, the live line's words |
+| `src/shared/Logic/MenuLayout.luau` | Where the cards go in px (hero or flat), the staff row, the rail's button size |
+| `src/client/Ui/UpgradeCards.luau` | Draws one card |
+| `src/client/Ui/UpgradesPanel.luau` | Both menus: rows, layout, requests, live lines, toasts |
+| `src/client/Controllers/HudController.luau` | The rail's 4 buttons, red dots, fitting under the chat, over the backdrop |
+| `src/client/Ui/Theme.luau` | `Theme.Cards` (the cards' colours), the Staff emoji |
+| `art/icons/` | The `staff` icon, atlas page 5 |
+
+> **DECISION (D-041):** Staff get their own rail button and menu (rail:
+> Build, Upgrades, Staff, Shop); Upgrades = a tall TICKETS card + a SNACK
+> MENU grid; every upgrade is a card in a fixed order with its level, the
+> next level's numbers and a green fill for how close you are to affording it.
