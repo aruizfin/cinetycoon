@@ -4,10 +4,14 @@
 --   * Cash pill, top centre, in Roblox's top bar row: counts up when money
 --     comes in (with a pop and a green flash), down when you spend.
 --   * Left rail: Build (opens build mode, and the rail hides until you
---     leave it: build mode has its own DONE), Upgrades (the panel of counter
---     upgrades and staff; a red dot when you can afford something) and Shop
---     (greyed out until the gamepasses exist). While Roblox's chat window is
---     open, the rail starts below it.
+--     leave it: build mode has its own DONE), Upgrades (the ticket price and
+--     the snack menu), Staff (hire and train, D-041) and Shop (greyed out
+--     until the gamepasses exist). Upgrades and Staff get a red dot when you
+--     can afford something inside. While Roblox's chat window is open, the
+--     rail starts below it, and its buttons shrink when the room left is
+--     short (never under a 44 px tap).
+--   * The rail and the cash pill draw over an open menu's dark backdrop, so
+--     you see your cash while you buy and switch menus with one tap.
 --
 -- Toasts and the Legendary banner: ToastController. "N waiting" over your
 -- counters: CounterBubbleController. The new-player guide points at rail
@@ -22,7 +26,9 @@ local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Format = require(Shared:WaitForChild("Logic"):WaitForChild("Format"))
+local Logic = Shared:WaitForChild("Logic")
+local Format = require(Logic:WaitForChild("Format"))
+local MenuLayout = require(Logic:WaitForChild("MenuLayout"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
@@ -35,6 +41,10 @@ local Panels = require(Ui:WaitForChild("Panels"))
 local UpgradesPanel = require(Ui:WaitForChild("UpgradesPanel"))
 
 local UPGRADES = "Upgrades"
+local STAFF = "Staff"
+-- Over the panels' dark backdrop (3), with the guide's card (4, bottom
+-- centre, clear of both); under toasts (5).
+local HUD_ORDER = 4
 local RAIL_BOTTOM = 0.16 -- share of the screen kept free under the rail (the thumbstick)
 local CHAT_GAP = 8 -- px between Roblox's chat window and the rail
 local CHAT_CHECK_SECONDS = 0.5
@@ -44,8 +54,8 @@ local player = Players.LocalPlayer
 local HudController = {}
 
 local cashPill: Frame? = nil
-local railButtons: { [string]: Kit.IconButton } = {} -- by caption: "Build", "Upgrades", "Shop"
-local affordable = false -- something in the Upgrades panel costs no more than your cash
+local railButtons: { [string]: Kit.IconButton } = {} -- by caption: "Build", "Upgrades", "Staff", "Shop"
+local affordable = false -- something in the Upgrades menu costs no more than your cash
 local pointer: GuiObject? = nil
 local pointedAt: string? = nil
 
@@ -58,7 +68,8 @@ function HudController.shakeCash()
 	end
 end
 
--- Whether you can afford anything in the Upgrades panel (its red dot).
+-- Whether you can afford anything in the Upgrades menu (its red dot). The
+-- guide's "buy an upgrade" step waits for it; Staff has its own dot.
 function HudController.canAffordUpgrade(): boolean
 	return affordable
 end
@@ -101,7 +112,7 @@ end
 local function buildCashPill(): (Frame, TextLabel)
 	-- TopbarSafeInsets: the strip of Roblox's top bar between its own
 	-- buttons, so the pill costs no height on a phone.
-	local gui = Kit.screenGui("HudTop", 1, Enum.ScreenInsets.TopbarSafeInsets)
+	local gui = Kit.screenGui("HudTop", HUD_ORDER, Enum.ScreenInsets.TopbarSafeInsets)
 	-- A dark purple pill with a gold ring, a big coin over its left end and
 	-- the amount in Luckiest Guy (no "$": the coin says it).
 	local pill = Instance.new("Frame")
@@ -178,33 +189,50 @@ local function chatOpen(): boolean
 	return if ok and type(active) == "boolean" then active else true
 end
 
--- Roblox's chat window sits at the top left, over the rail's top button in
--- a short PC window (HUD Studio test, finding 1: clicks on the top of Build
--- went to the chat). While it is open, the rail starts below it, as far as
--- the room above the thumbstick allows; closed, the rail sits in the middle.
-local function keepClearOfChat(gui: ScreenGui, layout: UIListLayout, padding: UIPadding)
-	local config = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
-	while true do -- the HUD lives as long as the player (ResetOnSpawn off)
-		local top = 0
-		if config and config.Enabled and chatOpen() then
-			local bottom = config.AbsolutePosition.Y + config.AbsoluteSize.Y
-			top = bottom - gui.AbsolutePosition.Y + CHAT_GAP
-		end
-		local room = gui.AbsoluteSize.Y * (1 - RAIL_BOTTOM) - layout.AbsoluteContentSize.Y
-		local wanted = math.floor(math.clamp(top, 0, math.max(room, 0)))
-		if padding.PaddingTop.Offset ~= wanted then
-			padding.PaddingTop = UDim.new(0, wanted)
-		end
-		task.wait(CHAT_CHECK_SECONDS)
-	end
-end
-
 type Rail = {
 	frame: Frame,
 	build: Kit.IconButton,
 	upgrades: Kit.IconButton,
+	staff: Kit.IconButton,
 	shop: Kit.IconButton,
 }
+
+-- Roblox's chat window sits at the top left, over the rail's top button in
+-- a short PC window (HUD Studio test, finding 1: clicks on the top of Build
+-- went to the chat). While it is open, the rail starts below it, as far as
+-- the room above the thumbstick allows; closed, the rail sits in the middle.
+-- The buttons are 13% of the screen's height (Theme.tapSize), smaller when
+-- 4 of them and their captions don't fit the room left (MenuLayout.railButton:
+-- a 607 px window with the chat open), never under a 44 px tap.
+local function fitRail(gui: ScreenGui, rail: Rail, layout: UIListLayout, padding: UIPadding)
+	local config = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+	local buttons = { rail.build, rail.upgrades, rail.staff, rail.shop }
+	local size = -1
+	while true do -- the HUD lives as long as the player (ResetOnSpawn off)
+		local height = gui.AbsoluteSize.Y
+		local top = 0
+		if config and config.Enabled and chatOpen() then
+			local bottom = config.AbsolutePosition.Y + config.AbsoluteSize.Y
+			top = math.max(0, bottom - gui.AbsolutePosition.Y + CHAT_GAP)
+		end
+		local free = height * (1 - RAIL_BOTTOM)
+		local wanted =
+			MenuLayout.railButton(free - top, #buttons, Theme.tapSize(height), Theme.MIN_TAP, Theme.MAX_TAP)
+		if wanted ~= size then
+			size = wanted
+			for _, each in buttons do
+				each.button.Size = UDim2.fromOffset(size, size)
+			end
+			layout.Padding = UDim.new(0, math.floor(size * MenuLayout.RAIL_GAP_SHARE)) -- room for each caption
+		end
+		local room = free - layout.AbsoluteContentSize.Y
+		local wantedTop = math.floor(math.clamp(top, 0, math.max(room, 0)))
+		if padding.PaddingTop.Offset ~= wantedTop then
+			padding.PaddingTop = UDim.new(0, wantedTop)
+		end
+		task.wait(CHAT_CHECK_SECONDS)
+	end
+end
 
 local function buildRail(gui: ScreenGui): Rail
 	-- As tall as the screen, so the buttons can size from its height; it
@@ -219,25 +247,27 @@ local function buildRail(gui: ScreenGui): Rail
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Left
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(Theme.BUTTON_HEIGHT * 0.45, 0) -- room for each caption
+	layout.Padding = UDim.new(Theme.BUTTON_HEIGHT * MenuLayout.RAIL_GAP_SHARE, 0) -- room for each caption
 	layout.Parent = rail
 	local padding = Instance.new("UIPadding")
 	padding.PaddingLeft = UDim.new(0, 10)
 	padding.PaddingBottom = UDim.new(RAIL_BOTTOM, 0) -- lifts the rail above the thumbstick
 	padding.Parent = rail
-	task.spawn(keepClearOfChat, gui, layout, padding)
 
 	local buttons: Rail = {
 		frame = rail,
 		build = Kit.iconButton(rail, "hammer", "Build", 1),
 		upgrades = Kit.iconButton(rail, "star", "Upgrades", 2),
-		shop = Kit.iconButton(rail, "shop", "Shop", 3),
+		staff = Kit.iconButton(rail, "staff", "Staff", 3),
+		shop = Kit.iconButton(rail, "shop", "Shop", 4),
 	}
 	buttons.shop.setEnabled(false)
 	buttons.shop.setLocked(true)
 	railButtons.Build = buttons.build
 	railButtons.Upgrades = buttons.upgrades
+	railButtons.Staff = buttons.staff
 	railButtons.Shop = buttons.shop
+	task.spawn(fitRail, gui, buttons, layout, padding)
 	return buttons
 end
 
@@ -248,19 +278,19 @@ function HudController.start()
 	cashPill = pill
 	task.spawn(watchCash, pill, amount)
 
-	local gui = Kit.screenGui("Hud", 1)
+	local gui = Kit.screenGui("Hud", HUD_ORDER)
 	local rail = buildRail(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = Panels.add(UPGRADES, "UPGRADES")
 	UpgradesPanel.mount({
-		panel = panel,
-		gui = gui,
+		upgrades = Panels.add(UPGRADES, "UPGRADES"),
+		staff = Panels.add(STAFF, "STAFF"),
 		toast = ToastController.show,
 		onTooExpensive = HudController.shakeCash,
-		onAffordable = function(any: boolean)
-			affordable = any
-			rail.upgrades.setBadge(any)
+		onAffordable = function(upgrades: boolean, staff: boolean)
+			affordable = upgrades
+			rail.upgrades.setBadge(upgrades)
+			rail.staff.setBadge(staff)
 		end,
 	})
 
@@ -280,17 +310,25 @@ function HudController.start()
 			task.wait(0.5)
 		end
 	end)
-	rail.upgrades.button.Activated:Connect(function()
+	-- Upgrades and Staff open their menu, close it when it is open, or
+	-- switch from the other one (the rail draws over the open menu).
+	local function openMenu(name: string)
 		if BuildController.isOpen() then
 			BuildController.toggle() -- one thing at a time: leave build mode first
 		end
-		Panels.toggle(UPGRADES)
+		Panels.toggle(name)
+	end
+	rail.upgrades.button.Activated:Connect(function()
+		openMenu(UPGRADES)
+	end)
+	rail.staff.button.Activated:Connect(function()
+		openMenu(STAFF)
 	end)
 	rail.shop.button.Activated:Connect(function()
 		ToastController.show("The shop opens soon!", "info")
 	end)
 
-	-- A build card you can't afford shakes the cash, like the Upgrades panel.
+	-- A build card you can't afford shakes the cash, like the menus' cards.
 	BuildController.onTooExpensive(HudController.shakeCash)
 	BuildController.onChanged(function(open: boolean)
 		-- One thing at a time (section 5.1): build mode has its own DONE.
@@ -301,6 +339,7 @@ function HudController.start()
 	end)
 	Panels.onChanged(function(name: string?)
 		rail.upgrades.setActive(name == UPGRADES)
+		rail.staff.setActive(name == STAFF)
 	end)
 end
 

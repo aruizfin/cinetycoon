@@ -1121,6 +1121,33 @@ def stairs():
     return shapes
 
 
+# ---------------------------------------------------------------- staff
+@icon("staff")
+def staff():
+    # The Staff menu (D-041): a cinema usher's head, in a red cap with a gold
+    # band and button, over a red bow tie.
+    return [
+        # The bow tie, behind the chin.
+        S("path", d="M 64 106 L 34 92 Q 28 106 34 120 Z", fill="#E5334B"),
+        S("path", d="M 64 106 L 94 92 Q 100 106 94 120 Z", fill="#E5334B"),
+        SH("path", "#B81E3A", d="M 94 92 Q 100 106 94 120 L 84 115 Q 88 106 84 97 Z"),
+        S("rect", x=56, y=98, width=16, height=16, rx=5, fill="#FF6378"),
+        # The face.
+        S("rect", x=30, y=34, width=68, height=60, rx=16, fill="#FFD23F"),
+        SH("path", "#F5B400", d="M 82 34 L 82 34 Q 98 34 98 50 L 98 78 Q 98 94 82 94 L 76 94 Q 88 90 88 74 L 88 50 Q 88 38 82 34 Z"),
+        S("ellipse", sil=False, line=0, cx=50, cy=62, rx=5, ry=7, fill="#1E0B33"),
+        S("ellipse", sil=False, line=0, cx=76, cy=62, rx=5, ry=7, fill="#1E0B33"),
+        S("path", sil=False, line=0, fill="none", stroke="#1E0B33", stroke_width=5, stroke_linecap="round", d="M 50 78 Q 63 88 76 78"),
+        # The cap, its gold band and button.
+        S("rect", x=34, y=10, width=60, height=30, rx=8, fill="#E5334B"),
+        SH("rect", "#B81E3A", x=78, y=10, width=16, height=30, rx=6),
+        S("rect", sil=False, x=34, y=30, width=60, height=10, rx=3, fill="#FFD23F", line=3.5),
+        S("circle", sil=False, cx=64, cy=10, r=6, fill="#FFD23F", line=3.5),
+        HL("rect", opacity=0.55, x=40, y=15, width=30, height=6, rx=3),
+        HL("rect", opacity=0.5, x=37, y=40, width=8, height=30, rx=4),
+    ]
+
+
 if __name__ == "__main__":
     outdir = sys.argv[1] if len(sys.argv) > 1 else "icons"
     names = render_all(outdir)

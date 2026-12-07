@@ -1,14 +1,23 @@
 --!strict
--- UpgradesPanel: the rows of the Upgrades panel (docs/05-UI.md section 6):
--- Counters (the ticket price), Menu (the snacks: add one, then raise its
--- price, D-032), then Staff (hire, then train), cheapest first. What each
--- row says comes from Logic/UpgradeRows (unit tested); this file only draws
--- it. The Menu header says how many guests buy a snack with your menu.
+-- UpgradesPanel: the Upgrades and Staff menus (D-041, docs/19-MENUS.md;
+-- docs/05-UI.md section 6), the way Restaurant Tycoon 3 and Retail Tycoon 2
+-- split them: Upgrades is what you sell, Staff is who works for you.
 --
--- A tap sends RequestUpgrade(id), the same request the old bottom buttons
--- sent: the server checks the price and the cash and decides. The button
--- greys out for up to 3 s while it waits, and pops when the level goes up.
+--   * UPGRADES: TICKETS (the ticket booth's price, a tall card: every guest
+--     pays it) beside the SNACK MENU (a card per snack: add it, then raise
+--     its price, D-032). On a narrow screen one grid, the ticket card first.
+--   * STAFF: YOUR TEAM, a card per staff member (hire, then train, D-022),
+--     each with a live line about where they work ("Booth: 7 waiting").
+--
+-- Cards keep their place (no re-sorting when you buy). What a card says
+-- comes from Logic/UpgradeRows and where it goes from Logic/MenuLayout
+-- (both unit tested); Ui/UpgradeCards draws it.
+--
+-- A press sends RequestUpgrade(id), the same request as before: the server
+-- checks the price and the cash and decides. The button shows "..." for up
+-- to 3 s while it waits, and pops when the level goes up.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,7 +26,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local Economy = require(Logic:WaitForChild("Economy"))
 local Format = require(Logic:WaitForChild("Format"))
-local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
+local MenuLayout = require(Logic:WaitForChild("MenuLayout"))
 local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
 local StaffWork = require(Logic:WaitForChild("StaffWork"))
 local UpgradeRows = require(Logic:WaitForChild("UpgradeRows"))
@@ -25,30 +34,25 @@ local UpgradeRows = require(Logic:WaitForChild("UpgradeRows"))
 local Ui = script.Parent
 local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
+local UpgradeCards = require(Ui:WaitForChild("UpgradeCards"))
 
 local player = Players.LocalPlayer
 
 local UpgradesPanel = {}
 
 local WAIT_SECONDS = 3
-local PRICE_RED = "#FF8A8A" -- a price you can't afford yet, on the grey button
-local LEVEL_HEX = "#FFD23F" -- "LV 2" after the name (Theme.Colors.heading)
-local DIM_HEX = "#D4C6FF" -- the Menu header's "56% of guests..." (Theme.Colors.textDim)
+local STATUS_SECONDS = 0.5 -- how often an open Staff menu reads its live lines
+local TICKET_NOTE = "Every guest pays"
+local SCREEN_TAG = "CinemaScreen"
+local PLOT_TAG = "Plot"
+local OWNER_ATTRIBUTE = "OwnerUserId"
 
 export type Options = {
-	panel: Kit.Panel,
-	gui: ScreenGui, -- the panel's ScreenGui, for the screen's height
+	upgrades: Kit.Panel,
+	staff: Kit.Panel,
 	toast: (text: string, kind: string) -> (),
 	onTooExpensive: () -> (), -- shakes the cash pill
-	onAffordable: (any: boolean) -> (), -- the red dot on the rail
-}
-
-type RowUi = {
-	frame: Frame,
-	tile: Frame, -- the light square the icon sits on
-	name: TextLabel,
-	detail: TextLabel,
-	button: TextButton,
+	onAffordable: (upgrades: boolean, staff: boolean) -> (), -- the red dots on the rail
 }
 
 -- The menu item an upgrade puts on the menu (D-032), by upgrade id.
@@ -69,9 +73,44 @@ for id, def in Config.Upgrades do
 		displayName = def.displayName,
 		order = def.order,
 		section = section,
+		maxLevel = def.maxLevel,
 		starter = snack ~= nil and snack.starter == true,
 	})
 end
+table.sort(DEFS, function(a: UpgradeRows.Def, b: UpgradeRows.Def): boolean
+	if a.order ~= b.order then
+		return a.order < b.order
+	end
+	return a.id < b.id
+end)
+
+-- The ids of one section, in the menu's order.
+local function idsIn(sections: { UpgradeRows.Section }): { string }
+	local ids: { string } = {}
+	for _, def in DEFS do
+		if table.find(sections, def.section) then
+			table.insert(ids, def.id)
+		end
+	end
+	return ids
+end
+
+-- The tall ticket card is the first counter; the grid holds any other
+-- counters, then the snacks.
+-- Which sections each menu shows (and counts for its rail button's red dot).
+local UPGRADE_SECTIONS: { UpgradeRows.Section } = { "Counters", "Menu" }
+local STAFF_SECTIONS: { UpgradeRows.Section } = { "Staff" }
+local COUNTER_SECTION: { UpgradeRows.Section } = { "Counters" }
+local MENU_SECTION: { UpgradeRows.Section } = { "Menu" }
+
+local COUNTER_IDS = idsIn(COUNTER_SECTION)
+local HERO_ID = COUNTER_IDS[1]
+local GRID_IDS: { string } = table.clone(COUNTER_IDS)
+table.remove(GRID_IDS, 1)
+for _, id in idsIn(MENU_SECTION) do
+	table.insert(GRID_IDS, id)
+end
+local STAFF_IDS = idsIn(STAFF_SECTIONS)
 
 -- "18%": a share of guests, rounded.
 local function percent(share: number): string
@@ -99,7 +138,7 @@ local DEPS: UpgradeRows.Deps = {
 	end,
 	money = Format.price,
 	-- What adding a snack brings: its price, and how many guests want it.
-	pitch = function(id: string): string?
+	pitch = function(id: string): UpgradeRows.Pitch?
 		local snack = SNACKS[id]
 		if snack == nil then
 			return nil
@@ -107,10 +146,10 @@ local DEPS: UpgradeRows.Deps = {
 		local price = Format.price(SnackOrders.price(snack, SnackOrders.firstLevel(snack)) or snack.basePrice)
 		local menu = Config.SnackMenu
 		if snack.craving <= 0 then
-			return `{price} each, {percent(menu.drinkAddOn)} of orders add one`
+			return { price = price, note = `{percent(menu.drinkAddOn)} of orders add one` }
 		end
 		local share = SnackOrders.cravingShare(menu, snack) * menu.hungryShare
-		return `{price} each, {percent(share)} of guests want one`
+		return { price = price, note = `{percent(share)} of guests want one` }
 	end,
 }
 
@@ -129,33 +168,151 @@ local function levels(): { [string]: number }
 	return result
 end
 
--- Builds the rows and keeps them current. Returns `refresh`.
+local function numberAttribute(name: string): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else 0
+end
+
+local function ownerUserIdOf(instance: Instance): number?
+	local current: Instance? = instance
+	while current ~= nil do
+		if current:IsA("Model") and CollectionService:HasTag(current, PLOT_TAG) then
+			local owner = current:GetAttribute(OWNER_ATTRIBUTE)
+			return if type(owner) == "number" then owner else nil
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+-- Seats with trash in your cinema: the screens' SeatsToClean (Shows).
+local function seatsToClean(): number
+	local total = 0
+	for _, screen in CollectionService:GetTagged(SCREEN_TAG) do
+		if ownerUserIdOf(screen) == player.UserId then
+			local count = screen:GetAttribute("SeatsToClean")
+			if type(count) == "number" then
+				total += count
+			end
+		end
+	end
+	return total
+end
+
+-- What each staff card's live line counts.
+local STATUS_COUNTS: { [string]: () -> number } = {
+	Cashier = function(): number
+		return numberAttribute("GuestsWaiting")
+	end,
+	SnackWorker = function(): number
+		return numberAttribute("SnackOrders")
+	end,
+	Cleaner = seatsToClean,
+}
+
+-- A section header: a gold title and a line under it.
+type Header = { frame: Frame, title: TextLabel, line: TextLabel }
+
+local function makeHeader(parent: Instance, name: string, title: string): Header
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	frame.BackgroundTransparency = 1
+	frame.Parent = parent
+	local titleLabel = Kit.label(frame, {
+		name = "Title",
+		text = title,
+		size = UDim2.fromScale(1, 0.56),
+		color = Theme.Colors.heading,
+		align = Enum.TextXAlignment.Left,
+		maxText = 30,
+		stroke = true,
+		font = "title",
+	})
+	local line = Kit.label(frame, {
+		name = "Line",
+		size = UDim2.fromScale(1, 0.36),
+		position = UDim2.fromScale(0, 0.6),
+		color = Theme.Colors.textDim,
+		align = Enum.TextXAlignment.Left,
+		minText = 10,
+		maxText = 20,
+	})
+	return { frame = frame, title = titleLabel, line = line }
+end
+
+local function placeHeader(header: Header, rect: MenuLayout.Rect)
+	header.frame.Position = UDim2.fromOffset(rect.x, rect.y)
+	header.frame.Size = UDim2.fromOffset(rect.w, rect.h - 6)
+end
+
+local function setText(label: TextLabel, text: string)
+	if label.Text ~= text then
+		label.Text = text
+	end
+end
+
+-- The frame in a panel's scrolling body that holds its headers and cards
+-- (placed in px by MenuLayout; its height sets how far the body scrolls).
+local function makeContent(panel: Kit.Panel): Frame
+	local content = Instance.new("Frame")
+	content.Name = "Content"
+	content.BackgroundTransparency = 1
+	content.Size = UDim2.fromScale(1, 0)
+	content.LayoutOrder = 1
+	content.Parent = panel.body
+	return content
+end
+
+-- The room a panel's body gives its content, in px: its size less its
+-- padding. The opening bounce (a UIScale on the panel) shrinks AbsoluteSize
+-- while it plays, so this divides it back out.
+local function bodySize(panel: Kit.Panel): (number, number)
+	local scale = panel.root:FindFirstChildOfClass("UIScale")
+	local factor = if scale and scale.Scale > 0 then scale.Scale else 1
+	local size = panel.body.AbsoluteSize / factor
+	local padding = panel.body:FindFirstChildOfClass("UIPadding")
+	local padX = if padding then padding.PaddingLeft.Offset + padding.PaddingRight.Offset else 0
+	local padY = if padding then padding.PaddingTop.Offset + padding.PaddingBottom.Offset else 0
+	return math.floor(size.X + 0.5) - padX, math.floor(size.Y + 0.5) - padY
+end
+
+-- Calls `layout(width, height)` with the body's room now and whenever it
+-- changes by more than a pixel.
+local function onBodySize(panel: Kit.Panel, layout: (width: number, height: number) -> ())
+	local lastWidth, lastHeight = -10, -10
+	local function check()
+		local width, height = bodySize(panel)
+		if width <= 0 or height <= 0 then
+			return
+		end
+		if math.abs(width - lastWidth) <= 1 and math.abs(height - lastHeight) <= 1 then
+			return
+		end
+		lastWidth, lastHeight = width, height
+		layout(width, height)
+	end
+	panel.body:GetPropertyChangedSignal("AbsoluteSize"):Connect(check)
+	check()
+end
+
+-- Builds both menus and keeps them current. Returns `refresh`.
 function UpgradesPanel.mount(options: Options): () -> ()
 	local requestUpgrade =
 		ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("RequestUpgrade") :: RemoteEvent
-	local body = options.panel.body
-	local rowUis: { [string]: RowUi } = {}
+	local cards: { [string]: UpgradeCards.Card } = {}
 	local current: { [string]: UpgradeRows.Row } = {}
 	local waiting: { [string]: number } = {} -- id -> when the request went out
-	local headers: { [string]: TextLabel } = {}
-	local rowHeight = 56
-	local headerHeight = 26
-	local lastAffordable: boolean? = nil
+	local counts: { [string]: number } = {} -- the staff cards' live numbers
+	local lastUpgrades: boolean? = nil
+	local lastStaff: boolean? = nil
+	local mode: "hero" | "flat" = "hero"
 
-	for index, section in { "Counters", "Menu", "Staff" } do
-		headers[section] = Kit.label(body, {
-			name = `{section}Header`,
-			text = string.upper(section),
-			size = UDim2.new(1, 0, 0, headerHeight),
-			color = Theme.Colors.heading,
-			align = Enum.TextXAlignment.Left,
-			order = index * 100,
-			maxText = 24,
-			stroke = true,
-			font = "title",
-			rich = true,
-		})
-	end
+	local upgradesContent = makeContent(options.upgrades)
+	local staffContent = makeContent(options.staff)
+	local ticketsHeader = makeHeader(upgradesContent, "TicketsHeader", "TICKETS")
+	ticketsHeader.line.Text = "What every guest pays"
+	local snacksHeader = makeHeader(upgradesContent, "SnacksHeader", "SNACK MENU")
+	local teamHeader = makeHeader(staffContent, "TeamHeader", "YOUR TEAM")
 
 	local refresh: () -> ()
 
@@ -176,136 +333,120 @@ function UpgradesPanel.mount(options: Options): () -> ()
 		refresh()
 		task.delay(WAIT_SECONDS, function()
 			if waiting[id] == stamp then
-				waiting[id] = nil -- no answer (or a no): show the row as it is
+				waiting[id] = nil -- no answer (or a no): show the card as it is
 				refresh()
 			end
 		end)
 	end
 
-	local function makeRow(id: string): RowUi
-		local frame = Instance.new("Frame")
-		frame.Name = id
-		Kit.surface(frame, Theme.Colors.rowTop, Theme.Colors.rowBottom, UDim.new(0, 12))
-		frame.Parent = body
-		-- The row's icon on a light rounded tile.
-		local tile = Instance.new("Frame")
-		tile.Name = "Tile"
-		tile.AnchorPoint = Vector2.new(0, 0.5)
-		Kit.surface(tile, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.24, 0))
-		tile.Parent = frame
-		Kit.icon(tile, IconAtlas.UPGRADES[id] or IconAtlas.FALLBACK, {
-			size = UDim2.fromScale(0.84, 0.84),
-			position = UDim2.fromScale(0.5, 0.5),
-			anchor = Vector2.new(0.5, 0.5),
-		})
-		local name = Kit.label(frame, {
-			name = "Name",
-			align = Enum.TextXAlignment.Left,
-			rich = true,
-			maxText = 24,
-			stroke = true,
-		})
-		local detail = Kit.label(frame, {
-			name = "Detail",
-			align = Enum.TextXAlignment.Left,
-			color = Theme.Colors.textDim,
-			maxText = 18,
-		})
-		local button = Kit.button(frame, {
-			name = "Buy",
-			style = "go",
-			anchor = Vector2.new(1, 0.5),
-			rich = true,
-			maxText = 22,
-		})
-		button.Activated:Connect(function()
-			onPressed(id)
+	for _, def in DEFS do
+		local content = if def.section == "Staff" then staffContent else upgradesContent
+		cards[def.id] = UpgradeCards.new(content, def.id, def.maxLevel, function()
+			onPressed(def.id)
 		end)
-		return { frame = frame, tile = tile, name = name, detail = detail, button = button }
 	end
 
-	-- Sizes in px from the row height (which follows the screen's height).
-	local function place(ui: RowUi)
-		local h = rowHeight
-		local tileSize = math.floor(h * 0.74)
-		local buttonWidth = math.max(Theme.MIN_TAP * 2, math.floor(h * 1.7))
-		local textLeft = 8 + tileSize + 10
-		local textWidth = UDim.new(1, -(textLeft + buttonWidth + 16))
-		ui.frame.Size = UDim2.new(1, 0, 0, h)
-		ui.tile.Position = UDim2.new(0, 8, 0.5, 0)
-		ui.tile.Size = UDim2.fromOffset(tileSize, tileSize)
-		ui.name.Position = UDim2.new(0, textLeft, 0.1, 0)
-		ui.name.Size = UDim2.new(textWidth, UDim.new(0.42, 0))
-		ui.detail.Position = UDim2.new(0, textLeft, 0.56, 0)
-		ui.detail.Size = UDim2.new(textWidth, UDim.new(0.32, 0))
-		ui.button.Position = UDim2.new(1, -8, 0.5, 0)
-		ui.button.Size = UDim2.fromOffset(buttonWidth, math.max(Theme.MIN_TAP, math.floor(h * 0.82)))
-	end
-
-	-- The price goes in Theme.FONT inside the button's Luckiest Guy (its $
-	-- reads badly).
-	local function priceText(price: number, color: string?): string
-		local colour = if color then ` color="{color}"` else ""
-		return `<font face="{Theme.FONT_NAME}"{colour}>{Format.price(price)}</font>`
-	end
-
-	local function draw(ui: RowUi, row: UpgradeRows.Row)
-		local levelText = string.upper(if row.verb == "MAX" then `{row.levelText} (MAX)` else row.levelText)
-		ui.name.Text =
-			`{row.name}  <font face="{Theme.TITLE_FONT_NAME}" color="{LEVEL_HEX}">{levelText}</font>`
-		ui.detail.Text = row.detail
-		local button = ui.button
-		local price = row.price
-		if row.verb == "MAX" or price == nil then
-			Kit.styleButton(button, "dark")
-			button.Text = "MAX"
-		elseif waiting[row.id] then
-			Kit.styleButton(button, "disabled")
-			button.Text = "..."
-		elseif row.affordable then
-			Kit.styleButton(button, "go")
-			button.Text = `{row.verb}\n{priceText(price)}`
-		else
-			Kit.styleButton(button, "disabled")
-			button.Text = `{row.verb}\n{priceText(price, PRICE_RED)}`
-		end
-	end
-
+	-- Draws every card of a menu that is open, the headers and the red dots.
 	refresh = function()
 		local owned = levels()
 		local rows = UpgradeRows.build(DEFS, owned, getCash(), DEPS)
-		local share = percent(SnackOrders.buyShare(Config.SnackMenu, owned))
-		-- The sentence in Fredoka (Luckiest Guy's small letters look odd).
-		headers.Menu.Text =
-			`MENU  <font face="{Theme.FONT_NAME}" color="{DIM_HEX}">{share} of guests buy a snack</font>`
-		local position: { [string]: number } = { Counters = 100, Menu = 200, Staff = 300 }
+		local upgradesOpen = options.upgrades.root.Visible
+		local staffOpen = options.staff.root.Visible
 		for _, row in rows do
-			local ui = rowUis[row.id]
-			if ui == nil then
-				ui = makeRow(row.id)
-				rowUis[row.id] = ui
-				place(ui)
-			end
 			current[row.id] = row
-			position[row.section] += 1
-			ui.frame.LayoutOrder = position[row.section]
-			draw(ui, row)
+			local card = cards[row.id]
+			local staff = row.section == "Staff"
+			if card and (if staff then staffOpen else upgradesOpen) then
+				card.draw(row, {
+					waiting = waiting[row.id] ~= nil,
+					note = if row.section == "Counters" then TICKET_NOTE else nil,
+					status = if staff then UpgradeRows.staffStatus(row.id, counts[row.id] or 0) else nil,
+				})
+			end
 		end
-		local any = UpgradeRows.anyAffordable(rows)
-		if any ~= lastAffordable then
-			lastAffordable = any
-			options.onAffordable(any)
+		if upgradesOpen then
+			local share = percent(SnackOrders.buyShare(Config.SnackMenu, owned))
+			setText(snacksHeader.title, if mode == "hero" then "SNACK MENU" else "TICKETS AND SNACKS")
+			setText(snacksHeader.line, `{share} of your guests buy a snack`)
+		end
+		if staffOpen then
+			local hired, total = UpgradeRows.hired(rows)
+			setText(teamHeader.line, `Staff work your counters for you · {hired} of {total} hired`)
+		end
+		local upgrades = UpgradeRows.anyAffordable(rows, UPGRADE_SECTIONS)
+		local staff = UpgradeRows.anyAffordable(rows, STAFF_SECTIONS)
+		if upgrades ~= lastUpgrades or staff ~= lastStaff then
+			lastUpgrades, lastStaff = upgrades, staff
+			options.onAffordable(upgrades, staff)
 		end
 	end
 
-	Kit.onHeight(options.gui, function(height: number)
-		rowHeight = math.floor(math.clamp(height * 0.17, 52, 84))
-		headerHeight = math.floor(math.clamp(height * 0.07, 22, 36))
-		for _, label in headers do
-			label.Size = UDim2.new(1, 0, 0, headerHeight)
+	onBodySize(options.upgrades, function(width: number, height: number)
+		local layout = MenuLayout.upgrades(width, height, #GRID_IDS)
+		mode = layout.mode
+		local tickets = layout.ticketsHeader
+		ticketsHeader.frame.Visible = tickets ~= nil
+		if tickets then
+			placeHeader(ticketsHeader, tickets)
 		end
-		for _, ui in rowUis do
-			place(ui)
+		placeHeader(snacksHeader, layout.snacksHeader)
+		if HERO_ID then
+			cards[HERO_ID].place(layout.ticket, if layout.mode == "hero" then "hero" else "small")
+		end
+		for index, id in GRID_IDS do
+			cards[id].place(layout.snacks[index], "small")
+		end
+		upgradesContent.Size = UDim2.new(1, 0, 0, layout.height)
+		refresh()
+	end)
+	onBodySize(options.staff, function(width: number, height: number)
+		local layout = MenuLayout.staff(width, height, #STAFF_IDS)
+		placeHeader(teamHeader, layout.header)
+		for index, id in STAFF_IDS do
+			cards[id].place(layout.cards[index], "staff")
+		end
+		staffContent.Size = UDim2.new(1, 0, 0, layout.height)
+	end)
+
+	-- The staff cards' live lines. True if a number changed.
+	local function readCounts(): boolean
+		local changed = false
+		for id, count in STATUS_COUNTS do
+			local value = count()
+			if counts[id] ~= value then
+				counts[id] = value
+				changed = true
+			end
+		end
+		return changed
+	end
+
+	-- A menu draws its cards when it opens (closed menus skip the redraw).
+	for _, panel in { options.upgrades, options.staff } do
+		panel.root:GetPropertyChangedSignal("Visible"):Connect(function()
+			if panel.root.Visible then
+				if panel == options.staff then
+					readCounts()
+				end
+				refresh()
+			end
+		end)
+	end
+
+	-- While the Staff menu is open, its live lines follow the cinema.
+	task.spawn(function()
+		while true do -- the menus live as long as the player (ResetOnSpawn off)
+			if options.staff.root.Visible then
+				local ok, err = pcall(function()
+					if readCounts() then
+						refresh()
+					end
+				end)
+				if not ok then
+					warn(`Staff menu: {err}`)
+				end
+			end
+			task.wait(STATUS_SECONDS)
 		end
 	end)
 
@@ -314,10 +455,10 @@ function UpgradesPanel.mount(options: Options): () -> ()
 		if id == nil or Config.Upgrades[id] == nil then
 			return
 		end
-		local ui = rowUis[id]
-		if waiting[id] and ui then
+		local card = cards[id]
+		if waiting[id] and card then
 			waiting[id] = nil
-			Kit.pop(ui.button, 1.15)
+			Kit.pop(card.button, 1.15)
 			local level = player:GetAttribute(attribute)
 			local def = Config.Upgrades[id]
 			local snack = SNACKS[id]
