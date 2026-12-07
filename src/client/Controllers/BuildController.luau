@@ -3355,6 +3355,11 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown, info: 
 		status(if count == 1 then `{name} placed!` else `{count} things placed!`, COLORS.ok)
 	elseif waiting.kind == "swap" then
 		status(`{name} swapped in!`, COLORS.ok)
+		-- A counter or screen style swapped in goes back to browsing, like
+		-- placing one (5.5); a door or window stays picked for the next wall.
+		if mode == "Place" and def and (def.counterTag ~= nil or def.audience ~= nil) then
+			setMode("Browse")
+		end
 	elseif waiting.kind == "undo" then
 		status(Undo.text(info), COLORS.ok)
 	elseif waiting.kind == "place" then
