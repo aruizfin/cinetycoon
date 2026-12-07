@@ -1,10 +1,13 @@
 # Catalog expansion: many more things to build
 
-**Status: wave 1 built (D-043), 2026-12-07.** The counters' styles are
-DECIDED (Andres's card, option A, 2026-12-07 04:50 UTC); the item list stays
-PROPOSED until Andres has played with it. Wave 1 (30 items, the Lights tab,
-chips, counter styles, card pictures, save v8) is
-[PR #42](https://github.com/aruizfin/cinetycoon/pull/42). From Andres's playtest on
+**Status: wave 1 merged, wave 2 built (D-043), 2026-12-07.** The counters'
+styles are DECIDED (Andres's card, option A, 2026-12-07 04:50 UTC); the item
+list stays PROPOSED until Andres has played with it. Wave 1 (30 items, the
+Lights tab, chips, counter styles, card pictures, save v8) is
+[PR #42](https://github.com/aruizfin/cinetycoon/pull/42), merged on
+2026-12-07. Wave 2 (30 more items: 95 in all, the screen and projector in
+styles too, bigger card pictures, save v9) is
+[PR #48](https://github.com/aruizfin/cinetycoon/pull/48). From Andres's playtest on
 2026-12-07: "I can only put 1 counter and there is only one type of them. We
 need even more types of everything: seats, counters, lamps, tables, floors
 ... at least have a list ready, or a thread working fully on it ... and
@@ -141,7 +144,7 @@ problem players only meet after 2 hours or more.
 | Tickets | _Ticket Booth_ | `ticket_booth` | 4x2 | Free | The classic booth every cinema starts with | today |
 | Tickets | Retro Kiosk | `ticket_retro` | 4x2 | $750 | 1950s kiosk: rounded roof, chrome trim, round window | **W1** |
 | Tickets | Glass Booth | `ticket_glass` | 4x2 | $2,500 | Glass front in a brass frame, BOX OFFICE sign | **W1** |
-| Tickets | Marquee Booth | `ticket_marquee` | 4x2 | $6,000 | Pointed marquee roof lined with bulbs | **W2** |
+| Tickets | Marquee Booth | `ticket_marquee` | 4x2 | $6,000 | A lettered marquee board ringed with bulbs | **W2** |
 | Tickets | Neon Booth | `ticket_neon` | 4x2 | $12,000 | Dark booth outlined in pink and blue neon | **W2** |
 | Tickets | Golden Booth | `ticket_gold` | 4x2 | $30,000 | Gold and marble, a star on top: the late-game flex | Release |
 | Snacks | _Snack Bar_ | `snack_bar` | 4x2 | Free | The classic snack bar | today |
@@ -174,8 +177,8 @@ problem players only meet after 2 hours or more.
 | Comfy | Cinema Bed | `cinema_bed` | 4x4 | $100 | Double bed with pillows, 2 guests sit up | **W2** |
 | Comfy | Royal Throne | `throne` | 2x2 | $50 | Tall gold-trimmed throne | Release |
 | Fun | _Beanbag_ | `beanbag` | 2x2 | $50 |  | today |
-| Fun | Bench Row | `bench_row` | 8x2 | $200 | Backless wooden bench for 4 (outdoor cinema) | **W2** |
-| Fun | Gamer Chair | `gamer_chair` | 2x2 | $50 | Racing-style chair with a neon trim | **W2** |
+| Fun | Bench Row | `bench_row` | 8x2 | $200 | Backless padded bench for 4 on steel legs | **W2** |
+| Fun | Gamer Chair | `gamer_chair` | 2x2 | $50 | Racing-style chair on a swivel base, wings and a neck pillow | **W2** |
 | Fun | Kiddie Chair | `kiddie_chair` | 2x2 | $50 | Small round chair with animal ears | Release |
 | Fun | Bean Couch | `bean_couch` | 4x2 | $100 | A long beanbag for 2 | Release |
 | Fun | Floor Cushion | `floor_cushion` | 2x2 | $50 | Big pillow on the floor | Release |
@@ -206,24 +209,24 @@ problem players only meet after 2 hours or more.
 | Walls | Panel Wall | `wall_panel` | 4x1 | $25 | Wood panels under a rail (wainscot) | **W1** |
 | Walls | Film Wall | `wall_film` | 4x1 | $30 | A black film strip with sprocket holes along it | **W2** |
 | Walls | Neon Wall | `wall_neon` | 4x1 | $40 | A neon line along it | Release |
-| Walls | Poster Wall | `wall_poster` | 4x1 | $45 | A framed poster of one of our 7 films | **W2** |
+| Walls | Poster Wall | `wall_poster` | 4x1 | $45 | A framed PREMIERE poster on both faces | **W2** |
 | Doors | _Doorway_ | `doorway` | 4x1 | $30 |  | today |
 | Doors | _Wide Doorway_ | `doorway_wide` | 6x1 | $45 |  | today |
 | Doors | _Curtain Door_ | `curtain_doorway` | 6x1 | $50 |  | today |
 | Doors | Exit Door | `door_exit` | 4x1 | $40 | Doorway with a lit green EXIT sign | **W1** |
 | Doors | Sliding Doors | `door_sliding` | 6x1 | $80 | Glass doors slid open (lobby entrance) | **W1** |
-| Doors | Arch Doorway | `door_arch` | 6x1 | $70 | Doorway with a stepped arch | **W2** |
+| Doors | Arch Doorway | `door_arch` | 6x1 | $70 | Doorway with an arch and a keystone | **W2** |
 | Doors | VIP Door | `door_vip` | 6x1 | $120 | Gold frame and a VIP sign | **W2** |
 | Doors | Bead Curtain | `door_beads` | 4x1 | $35 | Strings of beads you walk through | Release |
 | Windows | _Window Wall_ | `window_wall` | 4x1 | $25 |  | today |
 | Windows | _Glass Wall_ | `glass_wall` | 4x1 | $30 |  | today |
 | Windows | Round Window | `window_round` | 4x1 | $35 | Two porthole windows | Release |
-| Windows | Slim Window | `window_slim` | 2x1 | $20 | Narrow full-height glass | **W2** |
+| Windows | Slim Window | `window_slim` | 2x1 | $20 | Tall narrow window with white bars | **W2** |
 | Windows | Shop Window | `window_shop` | 6x1 | $60 | Big glass over a low sill, with an awning | Release |
 | Railings | _Velvet Rope_ | `rope_barrier` | 4x1 | $20 |  | today |
 | Railings | Glass Railing | `railing_glass` | 4x1 | $35 | Waist-high glass, brass top rail (balconies) | **W1** |
 | Railings | Brass Railing | `railing_brass` | 4x1 | $30 | Brass posts and two rails (balconies) | **W1** |
-| Railings | Queue Belt | `queue_belt` | 4x1 | $20 | Modern posts with a black belt | **W2** |
+| Railings | Queue Belt | `queue_belt` | 4x1 | $20 | Steel posts with a fabric belt | **W2** |
 | Railings | Hedge | `hedge` | 4x1 | $30 | Clipped green hedge | **W2** |
 | Railings | Picket Fence | `picket_fence` | 4x1 | $25 | White wooden fence (outdoor) | Release |
 | Pillars | _Pillar_ | `pillar` | 1x1 | $10 |  | today |
@@ -248,9 +251,9 @@ problem players only meet after 2 hours or more.
 | Stone | Big Stone | `floor_stone_big` | 8x8 | $96 |  | **W2** |
 | Stone | Concrete | `floor_concrete` | 2x2 | $4 | Modern grey | Release |
 | Stone | Big Concrete | `floor_concrete_big` | 8x8 | $64 |  | Release |
-| Carpet | Aisle Lights | `aisle_lights` | 1x4 | $30 | Floor strip with little lights (drag a line) | **W2** |
-| Outdoor | Grass | `floor_grass` | 2x2 | $3 | For gardens and an outdoor cinema | **W2** |
-| Outdoor | Big Grass | `floor_grass_big` | 8x8 | $48 |  | **W2** |
+| Carpet | Aisle Lights | `aisle_lights` | 1x4 | $16 | Floor strip with little lights (drag a line) | **W2** |
+| Outdoor | Grass | `floor_grass` | 2x2 | $4 | For gardens and an outdoor cinema | **W2** |
+| Outdoor | Big Grass | `floor_grass_big` | 8x8 | $64 |  | **W2** |
 | Outdoor | Cobbles | `floor_cobbles` | 2x2 | $4 |  | Release |
 | Outdoor | Big Cobbles | `floor_cobbles_big` | 8x8 | $64 |  | Release |
 | Outdoor | Sand | `floor_sand` | 2x2 | $3 | Beach cinema | Release |
@@ -295,7 +298,7 @@ problem players only meet after 2 hours or more.
 | Plants | Palm Plant | `palm` | 1x1 | $40 | Potted palm | **W1** |
 | Plants | Cactus | `cactus` | 1x1 | $25 |  | Release |
 | Plants | Flower Pot | `flower_pot` | 1x1 | $20 |  | Release |
-| Plants | Topiary | `topiary` | 1x1 | $45 | Clipped ball on a stick | **W2** |
+| Plants | Topiary | `topiary` | 1x1 | $45 | Two clipped balls on a stem | **W2** |
 | Plants | Planter Box | `planter` | 2x1 | $35 | Flowers in a long box | Release |
 | Plants | Lobby Tree | `lobby_tree` | 2x2 | $120 | Indoor tree | Release |
 | Tables | Cafe Table | `cafe_table` | 2x2 | $60 | Round table with 2 chairs (decor: guests don't sit) | **W1** |
@@ -339,8 +342,8 @@ problem players only meet after 2 hours or more.
   same look the redesigned menus use (agreed with the menus thread). The
   catalog remembers the last chip of each tab. A tab gets chips once it has
   8 cards or more in 2 groups or more (after wave 1: Seating, Walls, Floors
-  and Decor); the drawer grows by the chip row, so the cards keep their
-  size on a phone.
+  and Decor; wave 2 adds Counters and Lights); the drawer grows by the chip
+  row, so the cards keep their size on a phone.
 * **Card pictures:** a 3D picture of each item, drawn by a tool from the
   very model the game builds (tools/catalog-render), packed into a few
   pictures and uploaded to the game's group once per wave (Andres approves
@@ -348,7 +351,9 @@ problem players only meet after 2 hours or more.
   too, so every card matches. Until a wave's pictures are uploaded, its
   cards show the item's icon. Wave 1's 65 pictures are drawn on 5 pages
   ([art/cards](../art/cards/README.md), `Logic/CardPictures`), waiting for
-  the upload.
+  the upload. Wave 2's 30 fill page 5's free cells and a 6th page, so page
+  5 is uploaded again with it (a unit test keeps a redrawn page from
+  keeping its old id).
 * **Search and favourites** [Release], once the catalog passes about 120
   items.
 
@@ -367,7 +372,7 @@ part-built items already work, and every mesh costs phone memory.
 | Wave | What | Tag | Claude's time | Andres's time |
 | --- | --- | --- | --- | --- |
 | W1 | 30 items (counter styles, seats, lights, tables, floors, railings, doors), the Lights tab, chips, counter swaps, card pictures for all 65 items, save v8 | [MVP] | About 2 days | One OK for the picture upload; a Studio test (about 45 min, or Claude drives it when Studio is free) |
-| W2 | 30 items (more counter styles, Curtain Screen, cinema props, signs, doors, windows, floors) | [MVP] | About 1 day | Studio test, about 30 min |
+| W2 | 30 items (more counter styles, Curtain Screen, cinema props, signs, doors, windows, floors), card pictures for all 95, save v9 | [MVP] | About 1 day | One OK for the picture upload (pages 5 and 6); a Studio test, about 30 min |
 | W3 | About 45 looks-only items (outdoor and drive-in set, showpieces, more styles) | [Release] | About 2 days | Studio test |
 | Systems | Self-serve counters, ceiling lights (with roofs), Big Screen, menu board, poster box, standees | [Release] | About 3 to 4 days | Decisions on each |
 | Extra counters | Option B or the Release half of option A | [MVP] or [Release] | About 2 days plus the economy re-run | Decision |

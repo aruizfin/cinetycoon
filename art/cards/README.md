@@ -6,7 +6,7 @@ Each one is drawn from the model the game itself builds, so the card always
 shows the item you get. The icon set's plum outline
 ([art/icons](../icons/README.md)) makes them read like the rest of the UI.
 
-![All 65 card pictures](preview.jpg)
+![All 95 card pictures](preview.jpg)
 
 | Folder | What |
 | --- | --- |
@@ -59,6 +59,9 @@ are in.
 
 ## Status
 
-The 5 pages of wave 1 (65 items) were uploaded on 2026-12-07 and passed
+Wave 1's 5 pages (65 items) were uploaded on 2026-12-07 and passed
 Roblox's moderation; their ids are in `CardPictures.PAGES` and
-`atlas/uploaded.json`.
+`atlas/uploaded.json`. Wave 2 draws page 5 again with 15 more items and
+adds page 6 with 15 (95 items): both need a new upload. Until then page
+5's id is `""` (its one wave 1 item shows its icon too) and page 6's
+cards show their icons.

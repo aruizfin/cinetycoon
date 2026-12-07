@@ -17,7 +17,7 @@ local CardPictures = {}
 CardPictures.CELL = 256 -- px per cell
 CardPictures.GRID = 4 -- cells per side of a page
 
--- The 5 pages, Image assets of the game's group ("rbxassetid://<id>"),
+-- The 6 pages, Image assets of the game's group ("rbxassetid://<id>"),
 -- from art/cards/atlas/cinetycoon-cards-N.png, each recorded in
 -- art/cards/atlas/uploaded.json. "" = not uploaded yet: the cards show their
 -- icons. A changed page is a new upload with a new id here.
@@ -26,11 +26,12 @@ CardPictures.PAGES = table.freeze({
 	"rbxassetid://79247574074359",
 	"rbxassetid://76875575117598",
 	"rbxassetid://71943700636817",
-	"rbxassetid://90758678336197",
+	"", -- drawn again for wave 2 (its cells 1 to 15): upload it again
+	"", -- wave 2 (D-043)
 } :: { string })
 
 export type Cell = {
-	page: number, -- 1 to 5, an index into PAGES
+	page: number, -- 1 to 6, an index into PAGES
 	col: number, -- 0 to 3, from the left
 	row: number, -- 0 to 3, from the top
 }
@@ -112,6 +113,37 @@ CardPictures.CELLS = table.freeze({
 	bin = cell(4, 3, 3),
 	-- Page 5: the last decor. Free cells: the next items start here.
 	wet_floor = cell(5, 0, 0),
+	-- Wave 2 (D-043)
+	ticket_marquee = cell(5, 1, 0),
+	ticket_neon = cell(5, 2, 0),
+	snack_neon = cell(5, 3, 0),
+	recliner_row = cell(5, 0, 1),
+	cinema_bed = cell(5, 1, 1),
+	bench_row = cell(5, 2, 1),
+	gamer_chair = cell(5, 3, 1),
+	screen_curtain = cell(5, 0, 2),
+	projector_retro = cell(5, 1, 2),
+	wall_film = cell(5, 2, 2),
+	wall_poster = cell(5, 3, 2),
+	door_arch = cell(5, 0, 3),
+	door_vip = cell(5, 1, 3),
+	window_slim = cell(5, 2, 3),
+	queue_belt = cell(5, 3, 3),
+	hedge = cell(6, 0, 0),
+	aisle_lights = cell(6, 1, 0),
+	floor_stone = cell(6, 2, 0),
+	floor_stone_big = cell(6, 3, 0),
+	floor_grass = cell(6, 0, 1),
+	floor_grass_big = cell(6, 1, 1),
+	exit_sign = cell(6, 2, 1),
+	sign_tickets = cell(6, 3, 1),
+	sign_snacks = cell(6, 0, 2),
+	wall_poster_small = cell(6, 1, 2),
+	topiary = cell(6, 2, 2),
+	clapperboard = cell(6, 3, 2),
+	star_trophy = cell(6, 0, 3),
+	arcade = cell(6, 1, 3),
+	popcorn_cart = cell(6, 2, 3),
 } :: { [string]: Cell })
 
 -- An item's picture: its page and the top-left corner of its cell in px, or

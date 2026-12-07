@@ -95,9 +95,20 @@ local COLORS = {
 	cone = Color3.fromRGB(32, 32, 38),
 	sky = Color3.fromRGB(110, 175, 235),
 	stadium = Color3.fromRGB(45, 75, 150),
+	-- The second wave (D-043).
+	charcoal = Color3.fromRGB(62, 60, 70),
+	gold = Color3.fromRGB(240, 190, 60),
+	stone = Color3.fromRGB(150, 150, 145),
+	grass = Color3.fromRGB(95, 160, 70),
+	hedge = Color3.fromRGB(55, 120, 60),
+	neonPink = Color3.fromRGB(255, 80, 180),
+	neonCyan = Color3.fromRGB(70, 230, 255),
+	bottle = Color3.fromRGB(45, 80, 62),
+	purple = Color3.fromRGB(95, 55, 150),
 }
 
--- Items whose whole model carries a tag a client controller looks for.
+-- Items whose whole model carries a tag a client controller looks for. A
+-- style of one (D-043: the Old Projector) carries its tag too.
 local MODEL_TAGS: { [string]: string } = {
 	projector = "CinemaProjector", -- its light during a film (ProjectorController, D-033)
 }
@@ -234,6 +245,137 @@ end
 local function metal<T>(target: T & BasePart): T
 	target.Material = Enum.Material.Metal
 	return target
+end
+
+-- A right-angled triangle (a WedgePart) in any plane, `thick` studs
+-- through: its right angle at `corner`, one leg along `legA` and the other
+-- along `legB` (from the corner, in studs). Arches and stars are made of
+-- them (D-043 wave 2).
+local function triangle(
+	model: Model,
+	name: string,
+	corner: Vector3,
+	legA: Vector3,
+	legB: Vector3,
+	thick: number,
+	color: Color3
+): WedgePart
+	local wedge = Instance.new("WedgePart")
+	wedge.Name = name
+	-- A wedge's right angle is along its bottom back edge: its up (Y) runs
+	-- along one leg, its front (-Z) along the other.
+	local up = legA.Unit
+	local back = -legB.Unit
+	wedge.Size = Vector3.new(thick, legA.Magnitude, legB.Magnitude)
+	wedge.CFrame = CFrame.fromMatrix(corner + legA / 2 + legB / 2, up:Cross(back), up, back)
+	wedge.Color = color
+	wedge.Material = Enum.Material.SmoothPlastic
+	wedge.TopSurface = Enum.SurfaceType.Smooth
+	wedge.BottomSurface = Enum.SurfaceType.Smooth
+	wedge.Parent = model
+	return wedge
+end
+
+-- An arch in a doorway's opening: the wall over a quarter ellipse each side
+-- (`steps` straight pieces), from `rise` under the beam (`top`) at the posts
+-- up to the beam in the middle. The opening keeps its full height there.
+local function arch(model: Model, half: number, top: number, rise: number, steps: number, color: Color3)
+	local spring = top - rise
+	for _, side in { -1, 1 } do
+		local x0, y0 = half, spring
+		for step = 1, steps do
+			local angle = math.rad(90 * step / steps)
+			local x1, y1 = half * math.cos(angle), spring + rise * math.sin(angle)
+			-- The corner over the curve from (x0, y0) to (x1, y1)...
+			paintable(
+				triangle(
+					model,
+					"Arch",
+					Vector3.new(side * x0, y1, 0),
+					Vector3.new(0, y0 - y1, 0),
+					Vector3.new(side * (x1 - x0), 0, 0),
+					1,
+					color
+				)
+			)
+			-- ...and the wall over it, up to the beam.
+			if top - y1 > 0.01 then
+				paintable(
+					part(
+						model,
+						"Arch",
+						Vector3.new(x0 - x1, top - y1, 1),
+						Vector3.new(side * (x0 + x1) / 2, (y1 + top) / 2, 0),
+						color
+					)
+				)
+			end
+			x0, y0 = x1, y1
+		end
+	end
+end
+
+-- A five-pointed metal star standing up and facing the front, its points
+-- `size` studs from its middle: ten triangles round a disc. Returns the disc.
+local function star(model: Model, at: Vector3, size: number, thick: number, color: Color3): Part
+	local inner = size * 0.382 -- a regular star's inner corners
+	local foot = inner * math.cos(math.rad(36)) -- the middle to the line between two inner corners
+	local half = inner * math.sin(math.rad(36)) -- half that line
+	for point = 0, 4 do
+		local angle = math.rad(90 + point * 72)
+		local out = Vector3.new(math.cos(angle), math.sin(angle), 0)
+		local across = Vector3.new(-math.sin(angle), math.cos(angle), 0)
+		for _, side in { -1, 1 } do
+			metal(
+				triangle(
+					model,
+					"Point",
+					at + out * foot,
+					out * (size - foot),
+					across * (side * half),
+					thick,
+					color
+				)
+			)
+		end
+	end
+	return metal(facing(model, "Middle", thick, 2 * inner, at, color))
+end
+
+-- A neon booth (D-043 wave 2): a dark counter outlined in glowing tube of
+-- two colours, under a dark roof with a lit edge, and a lit sign.
+local function neonCounter(model: Model, sign: string, main: Color3, second: Color3)
+	counterBody(model, COLORS.screen)
+	glow(part(model, "Tube", Vector3.new(8.1, 0.2, 0.2), Vector3.new(0, 3.4, -2.05), main), main)
+	glow(part(model, "Tube", Vector3.new(8.1, 0.2, 0.2), Vector3.new(0, 0.3, -2.05), second), second)
+	for _, x in { -3.95, 3.95 } do
+		glow(part(model, "Tube", Vector3.new(0.2, 2.9, 0.2), Vector3.new(x, 1.85, -2.05), main), main)
+	end
+	for _, x in { -3.75, 3.75 } do
+		part(model, "Post", Vector3.new(0.4, 4.5, 0.4), Vector3.new(x, 5.75, 1.75), COLORS.frame)
+	end
+	paintable(part(model, "Roof", Vector3.new(8.4, 0.4, 4.4), Vector3.new(0, 8.2, 0), COLORS.screen))
+	glow(part(model, "Tube", Vector3.new(8.4, 0.2, 0.2), Vector3.new(0, 7.9, -2.1), second), second)
+	local board = part(model, "SignBoard", Vector3.new(6, 1.4, 0.3), Vector3.new(0, 7.1, -1.9), COLORS.screen)
+	text(board, Enum.NormalId.Front, sign, main)
+	bulb(board, 10, 0.8, main)
+	glow(part(model, "Tube", Vector3.new(6, 0.15, 0.15), Vector3.new(0, 6.3, -2.0), second), second)
+end
+
+-- A sign on the wall behind it (its back, +Z, like the Wall Sconce): a dark
+-- board, its word in `color`, a glowing tube of that colour round it.
+local function wallSign(model: Model, word: string, color: Color3)
+	local board = paintable(
+		part(model, "SignBoard", Vector3.new(3.6, 1.5, 0.2), Vector3.new(0, 6.9, 1.4), COLORS.screen)
+	)
+	text(board, Enum.NormalId.Front, word, color)
+	bulb(board, 10, 0.8, color)
+	for _, y in { 7.725, 6.075 } do
+		glow(part(model, "Tube", Vector3.new(3.9, 0.15, 0.15), Vector3.new(0, y, 1.3), color), color)
+	end
+	for _, x in { -1.875, 1.875 } do
+		glow(part(model, "Tube", Vector3.new(0.15, 1.5, 0.15), Vector3.new(x, 6.9, 1.3), color), color)
+	end
 end
 
 -- Armrests between and beside the seats of a row: each arm and where it
@@ -1304,6 +1446,646 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 		end
 		part(model, "Handle", Vector3.new(0.6, 0.15, 0.2), Vector3.new(0, 2.38, 0), COLORS.yellow)
 	end,
+	-- WAVE 2 (D-043, docs/21-CATALOG-EXPANSION.md). Original shapes; colour
+	-- and material come from paint.
+	--
+	-- A box office under a marquee: a letter board ringed with bulbs.
+	ticket_marquee = function(model)
+		counterBody(model, COLORS.wine)
+		metal(part(model, "Kick", Vector3.new(8.1, 0.4, 0.2), Vector3.new(0, 0.2, -2.05), COLORS.brass))
+		metal(part(model, "Edge", Vector3.new(8.2, 0.25, 0.25), Vector3.new(0, 3.45, -2.05), COLORS.brass))
+		for _, x in { -3.75, 3.75 } do
+			metal(part(model, "Post", Vector3.new(0.4, 3.3, 0.4), Vector3.new(x, 5.15, 1.75), COLORS.brass))
+		end
+		paintable(part(model, "Roof", Vector3.new(8.4, 0.4, 4.4), Vector3.new(0, 7, 0), COLORS.wine))
+		local board =
+			part(model, "Marquee", Vector3.new(8.2, 2.2, 0.5), Vector3.new(0, 8.3, -1.65), COLORS.cream)
+		bulb(board, 14, 0.8, COLORS.light)
+		local letters =
+			part(model, "Letters", Vector3.new(7, 1.3, 0.1), Vector3.new(0, 8.3, -1.92), COLORS.white)
+		text(letters, Enum.NormalId.Front, "TICKETS", COLORS.red)
+		metal(part(model, "Cap", Vector3.new(8.4, 0.2, 0.7), Vector3.new(0, 9.5, -1.65), COLORS.brass))
+		-- Bulbs along the board's face, over and under the letters.
+		for index = 0, 8 do
+			for _, y in { 9.2, 7.4 } do
+				local light = part(
+					model,
+					"Bulb",
+					Vector3.new(0.3, 0.3, 0.3),
+					Vector3.new(-3.6 + index * 0.9, y, -1.98),
+					COLORS.light
+				)
+				light.Shape = Enum.PartType.Ball
+				glow(light, COLORS.light)
+			end
+		end
+	end,
+	-- Neon booths: a dark counter outlined in glowing tube.
+	ticket_neon = function(model)
+		neonCounter(model, "TICKETS", COLORS.neonPink, COLORS.neonCyan)
+	end,
+	snack_neon = function(model)
+		neonCounter(model, "SNACKS", COLORS.neonCyan, COLORS.yellow)
+		popcornMachine(model)
+	end,
+	-- Three recliners on one base, sharing their arms, a cup holder in each
+	-- arm between two seats.
+	recliner_row = function(model, def)
+		local width = def.width * CELL
+		local half = width / 2
+		local leather = Enum.Material.Leather
+		part(model, "Base", Vector3.new(width - 0.6, 0.9, 4.6), Vector3.new(0, 0.45, 0.4), COLORS.frame)
+		local seats = def.seats or NO_SEATS
+		local z: number = if seats[1] then seats[1].z else 1
+		for _, seat in seats do
+			local footrest = paintable(
+				part(
+					model,
+					"Footrest",
+					Vector3.new(2.8, 0.5, 1.8),
+					Vector3.new(seat.x, 0.9, -1.9),
+					COLORS.charcoal
+				)
+			)
+			footrest.Material = leather
+			local cushion = paintable(
+				part(
+					model,
+					"Cushion",
+					Vector3.new(2.8, 0.6, 2.6),
+					Vector3.new(seat.x, SEAT_TOP - 0.3, seat.z - 0.1),
+					COLORS.charcoal
+				)
+			)
+			cushion.Material = leather
+			-- The back leans 15 degrees, its top toward the back.
+			local back =
+				paintable(part(model, "Back", Vector3.new(2.8, 2.8, 0.6), Vector3.zero, COLORS.charcoal))
+			back.CFrame = CFrame.new(seat.x, 2.6, 2.3) * CFrame.Angles(math.rad(15), 0, 0)
+			back.Material = leather
+		end
+		-- An arm at each end, and one between each two seats.
+		local spots = { -half + 0.5 }
+		for index = 1, #seats - 1 do
+			table.insert(spots, (seats[index].x + seats[index + 1].x) / 2)
+		end
+		table.insert(spots, half - 0.5)
+		for index, x in spots do
+			local between = index > 1 and index < #spots
+			local arm = paintable(
+				part(
+					model,
+					"Arm",
+					Vector3.new(if between then 0.7 else 0.5, ARM_TOP - 1.2, 3),
+					Vector3.new(x, 1.2 + (ARM_TOP - 1.2) / 2, z - 0.1),
+					COLORS.charcoal
+				)
+			)
+			arm.Material = leather
+			if between then
+				upright(model, "CupHolder", 0.3, 0.5, Vector3.new(x, ARM_TOP + 0.15, z - 1.2), COLORS.cone)
+			end
+		end
+	end,
+	-- A bed for two to watch from: a padded headboard, pillows, and a
+	-- blanket over its foot.
+	cinema_bed = function(model, def)
+		local width, depth = def.width * CELL, def.depth * CELL
+		part(
+			model,
+			"Base",
+			Vector3.new(width - 0.4, 0.8, depth - 0.6),
+			Vector3.new(0, 0.4, 0.1),
+			COLORS.frame
+		)
+		local mattress = part(
+			model,
+			"Mattress",
+			Vector3.new(width - 0.8, SEAT_TOP - 0.8, depth - 1.05),
+			Vector3.new(0, (SEAT_TOP + 0.8) / 2, -0.125),
+			COLORS.cream
+		)
+		mattress.Material = Enum.Material.Fabric
+		soft(
+			model,
+			"Headboard",
+			Vector3.new(width - 0.2, def.height - 0.8, 0.6),
+			Vector3.new(0, (def.height + 0.8) / 2, depth / 2 - 0.35),
+			COLORS.velvet
+		)
+		for _, seat in def.seats or NO_SEATS do
+			local pillow = part(
+				model,
+				"Pillow",
+				Vector3.new(2.6, 0.6, 1),
+				Vector3.new(seat.x, SEAT_TOP + 0.3, seat.z + 0.9),
+				COLORS.white
+			)
+			pillow.Material = Enum.Material.Fabric
+		end
+		soft(
+			model,
+			"Blanket",
+			Vector3.new(width - 0.6, 0.15, 2.2),
+			Vector3.new(0, SEAT_TOP + 0.075, -depth / 2 + 1.6),
+			COLORS.velvet
+		)
+	end,
+	-- A long padded bench on steel legs, a low bump between each two seats.
+	bench_row = function(model, def)
+		local width = def.width * CELL
+		soft(
+			model,
+			"Cushion",
+			Vector3.new(width - 0.4, 0.5, 2.6),
+			Vector3.new(0, SEAT_TOP - 0.25, 0),
+			COLORS.beanbag
+		)
+		metal(
+			part(
+				model,
+				"Frame",
+				Vector3.new(width - 0.6, 0.3, 2.2),
+				Vector3.new(0, SEAT_TOP - 0.65, 0),
+				COLORS.chrome
+			)
+		)
+		for _, x in { -width / 2 + 1, 0, width / 2 - 1 } do
+			for _, z in { -0.8, 0.8 } do
+				metal(
+					part(
+						model,
+						"Leg",
+						Vector3.new(0.3, SEAT_TOP - 0.8, 0.3),
+						Vector3.new(x, (SEAT_TOP - 0.8) / 2, z),
+						COLORS.chrome
+					)
+				)
+			end
+		end
+		local seats = def.seats or NO_SEATS
+		for index = 1, #seats - 1 do
+			soft(
+				model,
+				"Divider",
+				Vector3.new(0.4, 0.5, 2.2),
+				Vector3.new((seats[index].x + seats[index + 1].x) / 2, SEAT_TOP + 0.25, 0),
+				COLORS.beanbag
+			)
+		end
+	end,
+	-- A racing-style gaming chair on a five-legged swivel base: wings on its
+	-- tall back, a neck pillow, arms under a seated guest's hands.
+	gamer_chair = function(model, def)
+		local seats = def.seats
+		local z: number = if seats and seats[1] then seats[1].z else 0
+		for index = 0, 4 do
+			local turn = CFrame.Angles(0, math.rad(index * 72), 0)
+			local leg = part(model, "Leg", Vector3.new(0.3, 0.2, 1.5), Vector3.zero, COLORS.screen)
+			leg.CFrame = CFrame.new(0, 0.35, z) * turn * CFrame.new(0, 0, -0.75)
+			local wheel = part(model, "Wheel", Vector3.new(0.35, 0.35, 0.35), Vector3.zero, COLORS.screen)
+			wheel.Shape = Enum.PartType.Ball
+			wheel.CFrame = CFrame.new(0, 0.175, z) * turn * CFrame.new(0, 0, -1.45)
+		end
+		metal(upright(model, "Lift", 0.6, 0.35, Vector3.new(0, 0.75, z), COLORS.chrome))
+		soft(
+			model,
+			"Cushion",
+			Vector3.new(2.4, 0.5, 2.4),
+			Vector3.new(0, SEAT_TOP - 0.25, z - 0.1),
+			COLORS.red
+		)
+		local back = soft(model, "Back", Vector3.new(2.4, 3, 0.5), Vector3.zero, COLORS.red)
+		back.CFrame = CFrame.new(0, 3, z + 1.4) * CFrame.Angles(math.rad(8), 0, 0)
+		for _, side in { -1, 1 } do
+			local bolster = part(
+				model,
+				"Bolster",
+				Vector3.new(0.35, 0.3, 2.2),
+				Vector3.new(side * 1.3, SEAT_TOP + 0.15, z - 0.1),
+				COLORS.screen
+			)
+			bolster.Material = Enum.Material.Fabric
+			local wing = part(model, "Wing", Vector3.new(0.4, 2.4, 0.6), Vector3.zero, COLORS.screen)
+			wing.CFrame = back.CFrame * CFrame.new(side * 1.3, -0.1, -0.1)
+			wing.Material = Enum.Material.Fabric
+			part(
+				model,
+				"ArmPost",
+				Vector3.new(0.25, 0.5, 0.25),
+				Vector3.new(side * 1.6, ARM_TOP - 0.45, z + 0.3),
+				COLORS.screen
+			)
+			part(
+				model,
+				"Arm",
+				Vector3.new(0.4, 0.2, 1.4),
+				Vector3.new(side * 1.6, ARM_TOP - 0.1, z),
+				COLORS.screen
+			)
+		end
+		local pillow = part(model, "Pillow", Vector3.new(1.3, 0.6, 0.35), Vector3.zero, COLORS.screen)
+		pillow.CFrame = back.CFrame * CFrame.new(0, 1, -0.425)
+		pillow.Material = Enum.Material.Fabric
+	end,
+	-- A screen framed by velvet curtains drawn back, under a valance with a
+	-- gold fringe, on a low stage. Its picture (Screen, docs/06) is a little
+	-- smaller than the plain screen's; the curtains and valance take paint.
+	screen_curtain = function(model, def)
+		local width = def.width * CELL
+		local half = width / 2
+		part(model, "Stage", Vector3.new(width - 1, 1.4, 1.8), Vector3.new(0, 0.7, 0), COLORS.wood).Material =
+			Enum.Material.Wood
+		part(model, "Frame", Vector3.new(width - 5, 11, 0.5), Vector3.new(0, 6.9, 0.15), COLORS.frame)
+		-- The picture: each client draws the show on its front (ShowController, D-028).
+		part(model, "Screen", Vector3.new(width - 6, 9.9, 0.6), Vector3.new(0, 7.35, 0), COLORS.screen)
+		metal(part(model, "Fringe", Vector3.new(width, 0.3, 0.9), Vector3.new(0, 12.45, -0.45), COLORS.brass))
+		soft(model, "Valance", Vector3.new(width, 1.4, 0.8), Vector3.new(0, 13.3, -0.45), COLORS.velvet)
+		for _, side in { -1, 1 } do
+			-- Three folds each side, gathered at a brass tie.
+			for fold = 0, 2 do
+				local x = side * (half - 2.4 + fold * 0.8)
+				local cloth =
+					paintable(upright(model, "Curtain", 11.2, 1.2, Vector3.new(x, 7, -0.4), COLORS.velvet))
+				cloth.Material = Enum.Material.Fabric
+			end
+			metal(
+				part(
+					model,
+					"TieBack",
+					Vector3.new(2.7, 0.3, 1.2),
+					Vector3.new(side * (half - 1.6), 4, -0.4),
+					COLORS.brass
+				)
+			)
+		end
+	end,
+	-- An old film projector: two big reels on arms over a lamp house with a
+	-- chimney, a brass lens barrel and a crank, on a cast iron pedestal. It
+	-- keeps the plain projector's Lens, Reel1, Reel2, Reel1Spoke and
+	-- Reel2Spoke: each client lights it and turns its reels during a film.
+	projector_retro = function(model)
+		paintable(upright(model, "Foot", 0.4, 3.4, Vector3.new(0, 0.2, 0), COLORS.bottle))
+		paintable(upright(model, "Column", 4.4, 0.9, Vector3.new(0, 2.6, 0), COLORS.bottle))
+		metal(part(model, "Table", Vector3.new(2.4, 0.3, 3.2), Vector3.new(0, 4.95, 0), COLORS.brass))
+		paintable(part(model, "Housing", Vector3.new(1.8, 2.2, 2.4), Vector3.new(0, 6.2, 0.3), COLORS.bottle))
+		paintable(upright(model, "Chimney", 0.8, 0.7, Vector3.new(0, 7.7, 0.3), COLORS.bottle))
+		metal(facing(model, "Barrel", 1, 1, Vector3.new(0, 6.1, -1.35), COLORS.brass))
+		local lens = facing(model, "Lens", 0.2, 0.8, Vector3.new(0, 6.1, -1.9), COLORS.glass)
+		lens.Material = Enum.Material.Glass
+		lens.Transparency = 0.2
+		metal(rod(model, "Crank", 0.6, 0.15, Vector3.new(1.2, 5.9, 0.6), COLORS.brass))
+		local knob =
+			part(model, "Knob", Vector3.new(0.35, 0.35, 0.35), Vector3.new(1.55, 5.9, 0.6), COLORS.wood)
+		knob.Shape = Enum.PartType.Ball
+		for index, z in { -0.9, 1 } do
+			local at = Vector3.new(0, 9.2, z)
+			part(model, "ReelArm", Vector3.new(0.25, 1.9, 0.25), Vector3.new(0, 8.25, z), COLORS.frame)
+			local reel = part(model, `Reel{index}`, Vector3.new(0.35, 1.85, 1.85), at, COLORS.reel)
+			reel.Shape = Enum.PartType.Cylinder -- lies along X: its round faces to the sides
+			reel.Material = Enum.Material.Metal
+			-- A bar across the reel, out of both faces: it shows the reel turning.
+			part(model, `Reel{index}Spoke`, Vector3.new(0.45, 1.55, 0.22), at, COLORS.frame)
+		end
+	end,
+	-- A wall with a strip of film along it at eye height (frames and
+	-- sprocket holes), on both faces; it stays there on a taller wall.
+	wall_film = function(model, def, height)
+		wallPiece(model, def, height)
+		local width = def.width * CELL
+		part(model, "Film", Vector3.new(width, 2.4, 1.1), Vector3.new(0, 5.4, 0), COLORS.screen)
+		for frame = -1, 1 do
+			part(model, "Frame", Vector3.new(2.2, 1.3, 1.16), Vector3.new(frame * 2.65, 5.4, 0), COLORS.light)
+		end
+		for hole = 0, 3 do
+			for _, y in { 6.35, 4.45 } do
+				part(
+					model,
+					"Hole",
+					Vector3.new(0.6, 0.25, 1.16),
+					Vector3.new(-3 + hole * 2, y, 0),
+					COLORS.white
+				)
+			end
+		end
+	end,
+	-- A wall with a framed film poster on both faces.
+	wall_poster = function(model, def, height)
+		wallPiece(model, def, height)
+		metal(part(model, "PosterFrame", Vector3.new(3.4, 4.8, 1.12), Vector3.new(0, 5, 0), COLORS.brass))
+		local poster = part(model, "Poster", Vector3.new(3, 4.4, 1.16), Vector3.new(0, 5, 0), COLORS.wine)
+		text(poster, Enum.NormalId.Front, "PREMIERE", COLORS.light)
+		text(poster, Enum.NormalId.Back, "PREMIERE", COLORS.light)
+	end,
+	-- A wide doorway with an arch over its opening and a brass keystone.
+	-- The arch springs 2.5 studs under the beam: the middle keeps the full
+	-- opening (docs/06: guests walk the middle).
+	door_arch = function(model, def, height)
+		doorFrame(model, def, height)
+		local opening = def.height - 2
+		arch(model, def.width * CELL / 2 - DOOR_POST, opening, 2.5, 4, COLORS.wall)
+		metal(
+			part(model, "Keystone", Vector3.new(0.9, 1, 1.16), Vector3.new(0, opening + 0.3, 0), COLORS.brass)
+		)
+	end,
+	-- A VIP entrance: gold trim round the opening, a padded panel over it
+	-- with VIP in gold on both faces, a lamp at each side.
+	door_vip = function(model, def, height)
+		doorFrame(model, def, height)
+		local opening = def.height - 2
+		local inner = def.width * CELL / 2 - DOOR_POST
+		for _, side in { -1, 1 } do
+			metal(
+				part(
+					model,
+					"Trim",
+					Vector3.new(0.2, opening, 1.12),
+					Vector3.new(side * (inner - 0.1), opening / 2, 0),
+					COLORS.brass
+				)
+			)
+			local lamp = part(
+				model,
+				"Lamp",
+				Vector3.new(0.5, 0.5, 0.5),
+				Vector3.new(side * (inner + DOOR_POST / 2), opening + 0.9, -0.7),
+				COLORS.light
+			)
+			lamp.Shape = Enum.PartType.Ball
+			glow(lamp, COLORS.light)
+			if side == 1 then
+				bulb(lamp, 10, 0.8, COLORS.light)
+			end
+		end
+		metal(
+			part(
+				model,
+				"Trim",
+				Vector3.new(2 * inner, 0.2, 1.12),
+				Vector3.new(0, opening - 0.1, 0),
+				COLORS.brass
+			)
+		)
+		local pad = part(
+			model,
+			"Pad",
+			Vector3.new(2 * inner, 1.6, 1.1),
+			Vector3.new(0, opening + 0.9, 0),
+			COLORS.wine
+		)
+		pad.Material = Enum.Material.Leather
+		text(pad, Enum.NormalId.Front, "VIP", COLORS.gold)
+		text(pad, Enum.NormalId.Back, "VIP", COLORS.gold)
+	end,
+	-- A tall narrow window (2 cells) with white bars, its top where the
+	-- Window Wall's is: the wall over it grows up to a ceiling.
+	window_slim = function(model, def, height)
+		local width = def.width * CELL
+		local over = def.height - 2 -- the window's top
+		local middle = (1.5 + over) / 2
+		paintable(part(model, "Bottom", Vector3.new(width, 1.5, 1), Vector3.new(0, 0.75, 0), COLORS.wall))
+		paintable(
+			part(
+				model,
+				"Top",
+				Vector3.new(width, height - over, 1),
+				Vector3.new(0, (over + height) / 2, 0),
+				COLORS.wall
+			)
+		)
+		for _, x in { -width / 2 + 0.25, width / 2 - 0.25 } do
+			paintable(
+				part(model, "Side", Vector3.new(0.5, over - 1.5, 1), Vector3.new(x, middle, 0), COLORS.wall)
+			)
+		end
+		local glass = part(
+			model,
+			"Glass",
+			Vector3.new(width - 1, over - 1.5, 0.3),
+			Vector3.new(0, middle, 0),
+			COLORS.glass
+		)
+		glass.Material = Enum.Material.Glass
+		glass.Transparency = 0.6
+		part(model, "Bar", Vector3.new(0.2, over - 1.5, 0.4), Vector3.new(0, middle, 0), COLORS.white)
+		for _, y in { 3.6, 5.8 } do
+			part(model, "Bar", Vector3.new(width - 1, 0.2, 0.4), Vector3.new(0, y, 0), COLORS.white)
+		end
+		part(model, "Sill", Vector3.new(width, 0.25, 1.4), Vector3.new(0, 1.6, 0), COLORS.white)
+	end,
+	-- A belt barrier for a queue: two steel posts, a fabric belt between
+	-- them. A line of them makes a lane.
+	queue_belt = function(model, def)
+		local postX = def.width * CELL / 2 - 0.6
+		for _, side in { -1, 1 } do
+			local x = side * postX
+			metal(upright(model, "Base", 0.2, 1.2, Vector3.new(x, 0.1, 0), COLORS.chrome))
+			metal(upright(model, "Post", 2.6, 0.3, Vector3.new(x, 1.5, 0), COLORS.chrome))
+			metal(upright(model, "Cap", 0.3, 0.5, Vector3.new(x, 2.85, 0), COLORS.chrome))
+		end
+		soft(model, "Belt", Vector3.new(2 * postX, 0.45, 0.06), Vector3.new(0, 2.5, 0), COLORS.stadium)
+	end,
+	-- A clipped hedge in a long wooden planter; hedges in a line meet.
+	hedge = function(model, def)
+		local width = def.width * CELL
+		paintable(part(model, "Planter", Vector3.new(width, 1.2, 1.8), Vector3.new(0, 0.6, 0), COLORS.wood)).Material =
+			Enum.Material.WoodPlanks
+		part(model, "Rim", Vector3.new(width, 0.2, 2), Vector3.new(0, 1.2, 0), COLORS.wood).Material =
+			Enum.Material.Wood
+		part(model, "Leaves", Vector3.new(width, 2.1, 1.5), Vector3.new(0, 2.35, 0), COLORS.hedge).Material =
+			Enum.Material.Grass
+	end,
+	-- A strip of dark carpet with small lights along both edges, to line an
+	-- aisle. Its lights glow, with no light of their own (docs/21's budget).
+	aisle_lights = function(model, def)
+		floorTile(model, def, COLORS.charcoal, Enum.Material.Fabric)
+		local length = def.depth * CELL
+		for _, x in { -def.width * CELL / 2 + 0.25, def.width * CELL / 2 - 0.25 } do
+			for index = -1, 1 do
+				local dot = glow(
+					part(
+						model,
+						"Light",
+						Vector3.new(0.3, 0.06, 0.3),
+						Vector3.new(x, 0.11, index * length / 3),
+						COLORS.light
+					),
+					COLORS.light
+				)
+				dot.CanCollide = false
+			end
+		end
+	end,
+	floor_stone = function(model, def)
+		floorTile(model, def, COLORS.stone, Enum.Material.Slate)
+	end,
+	floor_stone_big = function(model, def)
+		floorTile(model, def, COLORS.stone, Enum.Material.Slate)
+	end,
+	floor_grass = function(model, def)
+		floorTile(model, def, COLORS.grass, Enum.Material.Grass)
+	end,
+	floor_grass_big = function(model, def)
+		floorTile(model, def, COLORS.grass, Enum.Material.Grass)
+	end,
+	-- A glowing green EXIT box on the wall behind it.
+	exit_sign = function(model)
+		paintable(part(model, "Casing", Vector3.new(3.3, 1.4, 0.2), Vector3.new(0, 6.9, 1.4), COLORS.white))
+		local box = glow(
+			part(model, "ExitSign", Vector3.new(3, 1.1, 0.2), Vector3.new(0, 6.9, 1.2), COLORS.exit),
+			COLORS.exit
+		)
+		text(box, Enum.NormalId.Front, "EXIT", Color3.new(1, 1, 1))
+		bulb(box, 8, 0.6, COLORS.exit)
+	end,
+	sign_tickets = function(model)
+		wallSign(model, "TICKETS", COLORS.neonPink)
+	end,
+	sign_snacks = function(model)
+		wallSign(model, "SNACKS", COLORS.yellow)
+	end,
+	-- A framed poster on the wall behind it, a little lamp over it.
+	wall_poster_small = function(model)
+		metal(part(model, "Frame", Vector3.new(2.8, 4, 0.2), Vector3.new(0, 3.6, 1.4), COLORS.brass))
+		local poster = paintable(
+			part(model, "Poster", Vector3.new(2.4, 3.6, 0.1), Vector3.new(0, 3.6, 1.27), COLORS.stadium)
+		)
+		text(poster, Enum.NormalId.Front, "TONIGHT", COLORS.yellow)
+		metal(part(model, "LampArm", Vector3.new(0.2, 0.2, 0.7), Vector3.new(0, 5.85, 1.15), COLORS.brass))
+		local lamp = glow(
+			part(model, "Lamp", Vector3.new(1.8, 0.25, 0.35), Vector3.new(0, 5.8, 0.8), COLORS.light),
+			COLORS.light
+		)
+		bulb(lamp, 6, 0.6, COLORS.light)
+	end,
+	-- Two clipped balls of leaves on a stem, in a white pot.
+	topiary = function(model)
+		paintable(upright(model, "Pot", 1.1, 1.4, Vector3.new(0, 0.55, 0), COLORS.white))
+		upright(model, "Rim", 0.2, 1.6, Vector3.new(0, 1.15, 0), COLORS.white)
+		upright(model, "Stem", 2.6, 0.2, Vector3.new(0, 2.4, 0), COLORS.trunk).Material = Enum.Material.Wood
+		for _, ball in { { 2.6, 1.7 }, { 4.15, 1.3 } } do
+			local leaves = part(
+				model,
+				"Leaves",
+				Vector3.new(ball[2], ball[2], ball[2]),
+				Vector3.new(0, ball[1], 0),
+				COLORS.hedge
+			)
+			leaves.Shape = Enum.PartType.Ball
+			leaves.Material = Enum.Material.Grass
+		end
+	end,
+	-- A giant clapperboard on a stand, its striped clapper open.
+	clapperboard = function(model)
+		paintable(part(model, "Base", Vector3.new(3, 0.3, 1.4), Vector3.new(0, 0.15, 0), COLORS.frame))
+		for _, x in { -1.1, 1.1 } do
+			part(model, "Leg", Vector3.new(0.2, 0.8, 0.2), Vector3.new(x, 0.7, 0), COLORS.frame)
+		end
+		local slate = part(model, "Slate", Vector3.new(3.2, 2.2, 0.25), Vector3.new(0, 2.2, 0), COLORS.screen)
+		text(slate, Enum.NormalId.Front, "CIAK!", COLORS.white) -- "take!" (the films' Italian spirit)
+		-- The stick on the slate, and the clapper hinged at its left end, open.
+		local fixed = CFrame.new(0, 3.525, 0)
+		local open = CFrame.new(-1.6, 3.75, 0) * CFrame.Angles(0, 0, math.rad(14)) * CFrame.new(1.6, 0.225, 0)
+		for _, at in { fixed, open } do
+			local stick =
+				paintable(part(model, "Stick", Vector3.new(3.2, 0.45, 0.27), Vector3.zero, COLORS.white))
+			stick.CFrame = at
+			for stripe = -1, 1 do
+				local band = part(model, "Stripe", Vector3.new(0.25, 0.38, 0.29), Vector3.zero, COLORS.screen)
+				band.CFrame = at * CFrame.new(stripe, 0, 0) * CFrame.Angles(0, 0, math.rad(30))
+			end
+		end
+	end,
+	-- A gold star on a black marble plinth with a brass plaque.
+	star_trophy = function(model)
+		local plinth =
+			paintable(part(model, "Plinth", Vector3.new(3, 2.4, 3), Vector3.new(0, 1.2, 0), COLORS.screen))
+		plinth.Material = Enum.Material.Marble
+		local plaque =
+			metal(part(model, "Plaque", Vector3.new(2, 0.7, 0.1), Vector3.new(0, 1.5, -1.55), COLORS.brass))
+		text(plaque, Enum.NormalId.Front, "BEST CINEMA", COLORS.screen)
+		metal(upright(model, "Stem", 2, 0.5, Vector3.new(0, 3.4, 0), COLORS.gold))
+		bulb(star(model, Vector3.new(0, 5, 0), 2, 0.6, COLORS.gold), 12, 1, COLORS.gold)
+	end,
+	-- An arcade cabinet: a glowing screen tipped back over a control panel
+	-- with a stick and buttons, a lit marquee on top (looks only).
+	arcade = function(model)
+		paintable(part(model, "Cabinet", Vector3.new(3, 5.2, 2.6), Vector3.new(0, 2.6, 0.5), COLORS.purple))
+		part(model, "CoinDoor", Vector3.new(1, 1.2, 0.1), Vector3.new(0, 1.3, -0.85), COLORS.screen)
+		for _, x in { -0.2, 0.2 } do
+			glow(
+				part(model, "Coin", Vector3.new(0.12, 0.3, 0.05), Vector3.new(x, 1.5, -0.92), COLORS.red),
+				COLORS.red
+			)
+		end
+		local panel = part(model, "Panel", Vector3.new(3, 0.4, 1.2), Vector3.zero, COLORS.screen)
+		panel.CFrame = CFrame.new(0, 3.1, -1.25) * CFrame.Angles(math.rad(-15), 0, 0)
+		local stick = upright(model, "Stick", 0.5, 0.12, Vector3.zero, COLORS.frame)
+		stick.CFrame = panel.CFrame * CFrame.new(-0.7, 0.45, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		local ball = part(model, "Ball", Vector3.new(0.35, 0.35, 0.35), Vector3.zero, COLORS.red)
+		ball.Shape = Enum.PartType.Ball
+		ball.CFrame = panel.CFrame * CFrame.new(-0.7, 0.75, 0)
+		for index, color in { COLORS.red, COLORS.yellow, COLORS.sky } do
+			local button = upright(model, "Button", 0.12, 0.3, Vector3.zero, color)
+			button.CFrame = panel.CFrame
+				* CFrame.new(-0.2 + index * 0.4, 0.26, 0)
+				* CFrame.Angles(0, 0, math.pi / 2)
+		end
+		local bezel = part(model, "Bezel", Vector3.new(2.7, 2.2, 0.15), Vector3.zero, COLORS.screen)
+		bezel.CFrame = CFrame.new(0, 4.25, -0.85) * CFrame.Angles(math.rad(12), 0, 0)
+		local display = glow(
+			part(model, "Display", Vector3.new(2.3, 1.8, 0.1), Vector3.zero, COLORS.neonCyan),
+			COLORS.neonCyan
+		)
+		display.CFrame = bezel.CFrame * CFrame.new(0, 0, -0.1)
+		local marquee = glow(
+			part(model, "Marquee", Vector3.new(3, 0.8, 0.5), Vector3.new(0, 5.6, -0.55), COLORS.light),
+			COLORS.light
+		)
+		text(marquee, Enum.NormalId.Front, "PLAY", COLORS.purple)
+		bulb(marquee, 8, 0.6, COLORS.neonCyan)
+	end,
+	-- An old popcorn cart: a red cart on two big wheels, a glass case full of
+	-- popcorn, a striped roof on two poles, a POPCORN sign.
+	popcorn_cart = function(model)
+		paintable(part(model, "Cart", Vector3.new(3, 1.6, 2), Vector3.new(0, 1.9, 0), COLORS.red))
+		for _, x in { -1.75, 1.75 } do
+			rod(model, "Wheel", 0.25, 1.6, Vector3.new(x, 0.8, 0.2), COLORS.screen)
+			metal(rod(model, "Hub", 0.3, 0.4, Vector3.new(x, 0.8, 0.2), COLORS.brass))
+		end
+		part(model, "Leg", Vector3.new(0.25, 1.1, 0.25), Vector3.new(0, 0.55, -0.8), COLORS.frame)
+		metal(rod(model, "Handle", 2.4, 0.15, Vector3.new(0, 2.6, 1.4), COLORS.brass))
+		for _, x in { -1, 1 } do
+			metal(
+				part(
+					model,
+					"HandleArm",
+					Vector3.new(0.12, 0.12, 0.45),
+					Vector3.new(x, 2.6, 1.2),
+					COLORS.brass
+				)
+			)
+		end
+		local case = part(model, "Case", Vector3.new(2.6, 1.6, 1.8), Vector3.new(0, 3.5, 0), COLORS.glass)
+		case.Material = Enum.Material.Glass
+		case.Transparency = 0.55
+		bulb(case, 6, 0.6, COLORS.light)
+		for _, spot in { Vector3.new(-0.6, 3, 0.1), Vector3.new(0.4, 2.95, -0.2), Vector3.new(0.1, 3.3, 0.3) } do
+			local corn = part(model, "Popcorn", Vector3.new(1, 1, 1), spot, COLORS.popcorn)
+			corn.Shape = Enum.PartType.Ball
+		end
+		metal(part(model, "CaseTop", Vector3.new(2.7, 0.15, 1.9), Vector3.new(0, 4.35, 0), COLORS.brass))
+		for _, x in { -1.25, 1.25 } do
+			metal(part(model, "Pole", Vector3.new(0.15, 1.5, 0.15), Vector3.new(x, 5.15, 0), COLORS.brass))
+		end
+		paintable(part(model, "Roof", Vector3.new(3.4, 0.3, 2.4), Vector3.new(0, 6.05, 0), COLORS.red))
+		for _, x in { -1, 0, 1 } do
+			part(model, "Stripe", Vector3.new(0.45, 0.32, 2.42), Vector3.new(x, 6.05, 0), COLORS.white)
+		end
+		local sign =
+			part(model, "Sign", Vector3.new(2.4, 0.5, 0.1), Vector3.new(0, 5.65, -1.15), COLORS.cream)
+		text(sign, Enum.NormalId.Front, "POPCORN", COLORS.red)
+	end,
 }
 
 local function greybox(def: ItemDef, height: number): Model
@@ -1441,7 +2223,7 @@ function BuildItems.create(
 			CollectionService:AddTag(counterPart, def.counterTag)
 		end
 	end
-	local tag = MODEL_TAGS[def.id]
+	local tag = MODEL_TAGS[def.styleOf or def.id]
 	if tag then
 		-- Its controller needs all its parts at once: stream it in whole.
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
