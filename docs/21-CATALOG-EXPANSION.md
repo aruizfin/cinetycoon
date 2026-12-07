@@ -1,6 +1,10 @@
 # Catalog expansion: many more things to build
 
-**Status: PROPOSED (D-043), 2026-12-07.** From Andres's playtest on
+**Status: wave 1 built (D-043), 2026-12-07.** The counters' styles are
+DECIDED (Andres's card, option A, 2026-12-07 04:50 UTC); the item list stays
+PROPOSED until Andres has played with it. Wave 1 (30 items, the Lights tab,
+chips, counter styles, card pictures, save v7) is on branch
+`claude/project-thread-21r9x7`. From Andres's playtest on
 2026-12-07: "I can only put 1 counter and there is only one type of them. We
 need even more types of everything: seats, counters, lamps, tables, floors
 ... at least have a list ready, or a thread working fully on it ... and
@@ -84,6 +88,9 @@ counters, ceilings, the Big Screen, pictures on posters). Prices are first
 guesses, tuned in playtests like every other price.
 
 ## 4. The counter question (D-027)
+
+**DECIDED: option A** (Andres's decision card "Styles now, more counters
+later", 2026-12-07 04:50 UTC). Built in wave 1.
 
 **Today (D-027, DECIDED):** every cinema has exactly 1 Ticket Booth and 1
 Snack Bar; you move them, never sell them. D-022 gives each counter one
@@ -221,7 +228,7 @@ problem players only meet after 2 hours or more.
 | Pillars | _Pillar_ | `pillar` | 1x1 | $10 |  | today |
 | Pillars | Round Column | `column_round` | 1x1 | $30 | Round pillar, gold foot and cap | **W1** |
 | Pillars | Grand Column | `column_grand` | 2x2 | $90 | Big column with a carved top | Release |
-| Pillars | _Stairs_ | `stairs` | 3x8 | $250 | (floors thread owns stairs) | today |
+| Stairs | _Stairs_ | `stairs` | 3x8 | $250 | (floors thread owns stairs) | today |
 
 ### Floors (6 today, +3 in W1, +5 in W2, +8 at Release)
 
@@ -329,13 +336,18 @@ problem players only meet after 2 hours or more.
   above, for example Seating: ALL, ROWS, COMFY, FUN). The picked chip is
   gold, the others plain, in Luckiest Guy capitals, at least 44 px tall, the
   same look the redesigned menus use (agreed with the menus thread). The
-  catalog remembers the last chip of each tab.
+  catalog remembers the last chip of each tab. A tab gets chips once it has
+  8 cards or more in 2 groups or more (after wave 1: Seating, Walls, Floors
+  and Decor); the drawer grows by the chip row, so the cards keep their
+  size on a phone.
 * **Card pictures:** a 3D picture of each item, drawn by a tool from the
   very model the game builds (tools/catalog-render), packed into a few
   pictures and uploaded to the game's group once per wave (Andres approves
   the upload, as with the icons, D-035). The 35 items of today get pictures
   too, so every card matches. Until a wave's pictures are uploaded, its
-  cards show the item's icon.
+  cards show the item's icon. Wave 1's 65 pictures are drawn on 5 pages
+  ([art/cards](../art/cards/README.md), `Logic/CardPictures`), waiting for
+  the upload.
 * **Search and favourites** [Release], once the catalog passes about 120
   items.
 
@@ -368,7 +380,8 @@ and the phone check is done.
 
 ## 9. Decision
 
-> DECISION (D-043, PROPOSED): Grow the build catalog in waves of about 30
+> DECISION (D-043; counter styles DECIDED 2026-12-07 by Andres's card, the
+> item list PROPOSED): Grow the build catalog in waves of about 30
 > original items: W1 and W2 [MVP] (35 to 95 items), about 65 more at
 > [Release] (section 5). Build mode gets a Lights tab, sub-group chips and an
 > automatic picture on every card. The Ticket Booth and Snack Bar come in
