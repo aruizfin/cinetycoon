@@ -70,6 +70,74 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("whoFades: making room at the limit", function()
+		local function g(
+			id: number,
+			role: GuestDrawing.Role,
+			since: number?,
+			star: boolean?
+		): GuestDrawing.Drawn
+			return { id = id, role = role, since = since or 0, star = star == true }
+		end
+		it("picks the guest who set off home first, before anyone at a seat", function()
+			local drawn = { g(1, "seat", 1), g(2, "out", 30), g(3, "out", 20), g(4, "line") }
+			expect(GuestDrawing.whoFades(drawn)).toBe(3)
+		end)
+		it(
+			"with nobody going home, picks the first to their seat while more sit than stand in line",
+			function()
+				local drawn =
+					{ g(1, "seat", 50), g(2, "seat", 10), g(3, "seat", 30), g(4, "line"), g(5, "line") }
+				expect(GuestDrawing.whoFades(drawn)).toBe(2)
+			end
+		)
+		it("leaves the seats alone once the lines hold as many", function()
+			local drawn = { g(1, "seat", 10), g(2, "seat", 20), g(3, "line"), g(4, "line") }
+			expect(GuestDrawing.whoFades(drawn)).toBeNil()
+			table.insert(drawn, g(5, "line"))
+			expect(GuestDrawing.whoFades(drawn)).toBeNil()
+		end)
+		it("never fades a star, though it counts at the seats", function()
+			local drawn = { g(1, "seat", 5, true), g(2, "seat", 40), g(3, "line") }
+			expect(GuestDrawing.whoFades(drawn)).toBe(2)
+			expect(GuestDrawing.whoFades({ g(1, "seat", 5, true), g(3, "other") })).toBeNil()
+		end)
+		it("never picks a guest still walking in, or on the way to the exit", function()
+			expect(GuestDrawing.whoFades({ g(1, "other", 1), g(2, "other", 2) })).toBeNil()
+			expect(GuestDrawing.whoFades({})).toBeNil()
+		end)
+		it("a busy cinema evens out: the rooms give way until the lines hold as many", function()
+			-- 20 drawn: 12 at seats, 2 in the lines, 6 walking in. Each guest
+			-- who comes in takes the place of the first at a seat, and joins
+			-- the line, until both hold 7.
+			local drawn: { GuestDrawing.Drawn } = {}
+			for id = 1, 12 do
+				table.insert(drawn, g(id, "seat", id))
+			end
+			for id = 13, 14 do
+				table.insert(drawn, g(id, "line"))
+			end
+			for id = 15, 20 do
+				table.insert(drawn, g(id, "other"))
+			end
+			local faded = 0
+			while true do
+				local id = GuestDrawing.whoFades(drawn)
+				if id == nil then
+					break
+				end
+				faded += 1
+				for _, guest in drawn do
+					if guest.id == id then
+						guest.role = "line" -- gone, and the newcomer drawn in their place joins the line
+						guest.id += 100
+					end
+				end
+			end
+			expect(faded).toBe(5)
+		end)
+	end)
+
 	describe("drawPasserby", function()
 		local ROOM = GuestDrawing.PASSERBY_ROOM
 		it("draws one while the plot has places to spare", function()

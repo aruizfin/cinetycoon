@@ -150,6 +150,8 @@ type Npc = {
 	street: { Vector3 }, -- the street walk under way: where they appeared (or the exit) first
 	streetLeg: number, -- index in `street` of the point being walked to now
 	outbound: number?, -- os.clock() when they set off down the street to go home; nil before
+	seatSince: number?, -- os.clock() when they set off for their seat; nil before
+	star: boolean, -- their tier announces (Legendary, Mythic): never faded to make room
 	vanishing: boolean, -- fading out: removed in FADE_SECONDS
 	passerby: boolean, -- came to a full line and walks away again: in no line, sent nowhere (onTurnedAway)
 	token: number, -- bumped on every new order, so stale walks stop
@@ -519,22 +521,35 @@ local function vanish(entry: PlotNpcs, npc: Npc)
 	task.delay(FADE_SECONDS, destroyNpc, entry, npc)
 end
 
--- At the cap, the guest who set off down the street first fades out early,
--- so a guest who has just come is drawn: who is in the cinema matters more
--- than who is walking away from it. One at a time: its removal redraws.
+-- At the cap, someone fades out early so a guest who has just come is drawn
+-- (Logic/GuestDrawing whoFades): the guest who set off down the street
+-- first, as who is in the cinema matters more than who is walking away from
+-- it; with nobody on the way home, while more sit (or wait by their seats)
+-- than stand in the lines, the one who went to their seat first, so a busy
+-- cinema's lines look as full as they are. One at a time: its removal redraws.
 local function makeRoom(entry: PlotNpcs)
-	local first: Npc? = nil
+	local drawn: { GuestDrawing.Drawn } = {}
 	for _, npc in entry.npcs do
 		if npc.vanishing then
 			return -- a place is already on its way
 		end
-		local since = npc.outbound
-		if since and (first == nil or since < (first.outbound or math.huge)) then
-			first = npc
+		local role: GuestDrawing.Role = "other"
+		local since = 0
+		if npc.outbound then
+			role, since = "out", npc.outbound
+		elseif npc.arriving or npc.passerby then
+			role = "other" -- still on the street
+		elseif npc.phase == "Seat" then
+			role, since = "seat", npc.seatSince or 0
+		elseif npc.phase == "Line" or npc.phase == "Snack" then
+			role = "line"
 		end
+		table.insert(drawn, { id = npc.guestId, role = role, since = since, star = npc.star })
 	end
-	if first then
-		vanish(entry, first)
+	local id = GuestDrawing.whoFades(drawn)
+	local chosen = if id then entry.npcs[id] else nil
+	if chosen then
+		vanish(entry, chosen)
 	end
 end
 
@@ -852,6 +867,8 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 			street = street,
 			streetLeg = 1,
 			outbound = nil,
+			seatSince = nil,
+			star = isStar(guest.rarity),
 			vanishing = false,
 			passerby = passerby == true,
 			token = 0,
@@ -951,6 +968,9 @@ local function goToSeat(entry: PlotNpcs, npc: Npc, seatId: string, status: strin
 	local same = npc.seatId == seatId and current ~= nil and sameSpot(current, seat)
 	if same and npc.root.Anchored then
 		return -- sitting on it (only a guest Shows sat sits)
+	end
+	if npc.phase ~= "Seat" then
+		npc.seatSince = os.clock() -- for makeRoom: the first to their seat goes first
 	end
 	npc.phase = "Seat"
 	local approach = seat.Position - seat.LookVector * Build.SEAT_APPROACH_STUDS

@@ -8,8 +8,11 @@
 -- phones). A busy cinema holds more than that, so some guests are never
 -- drawn. The rules:
 --   1. Every guest you see walked in from the street. A guest is drawn as
---      they arrive, where a way in starts. At the limit, the guest who set
---      off home first fades out early to make room (GuestNpcs.makeRoom).
+--      they arrive, where a way in starts. At the limit, someone fades out
+--      to make room (whoFades): the guest who set off home first; with
+--      nobody on the way home, while more guests are at their seats than
+--      stand in the lines, the one who went to their seat first. The lines
+--      come before the rooms: they are where a busy cinema shows it.
 --   2. A guest still not drawn when their walk in is over (by now they are
 --      in the line) stays unseen for that whole visit: nobody fades in at
 --      the door or inside the cinema.
@@ -66,6 +69,52 @@ function GuestDrawing.decide(candidate: Candidate, drawn: number, cap: number): 
 		return { draw = false, makeRoom = false } -- missed their walk in: unseen this visit
 	end
 	return { draw = not full, makeRoom = full }
+end
+
+export type Role = "line" | "seat" | "out" | "other"
+
+export type Drawn = {
+	id: number,
+	-- "line": in the ticket or snack line (past the door); "seat": at, or on
+	-- the way to, their seat; "out": walking home down the street; "other":
+	-- anyone else (still walking in, on the way to the exit, a passer-by)
+	role: Role,
+	since: number, -- when they took that role (os.clock): set off home, or for their seat
+	star: boolean, -- their tier announces: never faded to make room
+}
+
+-- At the limit, who fades out so a guest coming in can be drawn (rule 1):
+-- the guest who set off home first; with nobody on the way home, while more
+-- guests are at their seats than stand in the lines, the one who went to
+-- their seat first (their film ends first), never a star. Nil: nobody, and
+-- the guest coming in stays unseen. Without the seat step a busy cinema kept
+-- its rooms full and its lines nearly empty (PR #44 Studio test: 1.3 people
+-- shown of 10 in a full ticket line).
+function GuestDrawing.whoFades(drawn: { Drawn }): number?
+	local homeward: Drawn? = nil
+	local seated: Drawn? = nil
+	local atSeats, inLines = 0, 0
+	for _, guest in drawn do
+		if guest.role == "out" then
+			if homeward == nil or guest.since < homeward.since then
+				homeward = guest
+			end
+		elseif guest.role == "seat" then
+			atSeats += 1
+			if not guest.star and (seated == nil or guest.since < seated.since) then
+				seated = guest
+			end
+		elseif guest.role == "line" then
+			inLines += 1
+		end
+	end
+	if homeward then
+		return homeward.id
+	end
+	if seated and atSeats > inLines then
+		return seated.id
+	end
+	return nil
 end
 
 -- Whether a guest who found the line full is drawn walking up to the door

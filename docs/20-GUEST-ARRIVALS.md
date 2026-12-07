@@ -85,15 +85,17 @@ street (`Logic/GuestDrawing`, unit tested):
 
 | Rule | Detail |
 | --- | --- |
-| Drawn as they arrive | A guest is drawn at the start of a way in, as they arrive. At the limit, the guest who set off home first fades out on the street to make room, and the newcomer shows a moment later, still at the start of the way |
+| Drawn as they arrive | A guest is drawn at the start of a way in, as they arrive. At the limit, someone fades out to make room and the newcomer shows a moment later, still at the start of the way: first the guest who set off home first, on the street |
+| Lines before rooms | With nobody on the way home, while more guests sit (or wait by their seats) than stand in the lines, the one who went to their seat first fades out of it (never a star). A busy cinema's lines are where it shows it is busy: without this rule the PR #44 Studio test showed 1.3 people in a full ticket line of 10, and with a top Cashier 64% of tickets flew to nobody. It evens out: the rooms give way until the lines hold as many guests as the seats |
 | Missed it: unseen | A guest still not drawn when their walk in is over stays unseen for that whole visit: they queue, buy, watch and leave like everyone else, you just don't see them. Nobody fades in at the door or inside the cinema |
 | Stars always show | A guest whose tier announces (the Legendary and the Mythic) is drawn as it arrives even at the limit, up to 2 past it, and someone on the way home fades out if anyone is |
 | Lines close up | The guests you see in a line stand from its front with no gaps where unseen guests are |
 | Lines keep moving | When an unseen guest buys a ticket, the first person you see in the ticket line who looks the same (the same tier) walks off as the buyer (the ticket flies to them), and the unseen guest stays in the line in their place. At the snack bar, only someone waiting for the same order stands in, so nobody walks off with food their bubble didn't ask for. Every sale you see moves the line, like a real one |
 | Dev commands | A guest `/guests` or `/legendary` adds is already in, so they still step in at the door when there is room |
 
-What it costs: in a busy cinema some guests are never seen, so a few sold
-seats look empty during a film (that was already so at the limit). The
+What it costs: in a busy cinema some guests are never seen, so some sold
+seats look empty during a film (that was already so at the limit), and
+now and then a seated guest fades out to make room for the lines. The
 snack line you see can still wait for a sale when nobody in it ordered the
 same as the unseen buyer. Money and timing don't change: this is looks
 only (`GuestNpcs`); a stand-in only changes which person on screen plays
