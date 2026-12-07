@@ -79,13 +79,16 @@ and toasts, then fires `StarArrival` to every client with the cinema's
 
 | | Legendary | Mythic |
 | --- | --- | --- |
-| Carpet | Red with gold edges | Gold with cream edges |
+| Carpet | Red with gold edges (they don't glow) | Gold with glowing cream edges |
 | Size | 11 studs, from the door over the sidewalk to the kerb, 6 wide; rolls out in 0.8 s | Same |
 | Stays | 14 s, then rolls up | 20 s |
-| Searchlights | 2, 380 studs tall, swinging 24 degrees each way | 4, gold |
+| Searchlights | 2, 380 studs tall, swinging 24 degrees each way: warm white and sky blue ("projector light") | 4, gold |
 | Camera flashes | One every 0.35 to 0.7 s | One every 0.34 to 0.5 s |
 | Confetti | None | 90 pieces |
 
+- Gold light and gold sparkles belong to the Mythic alone, so the tiers
+  never look alike: the Legendary's searchlights are projector light, like
+  the aura the glow-up art gives it, and its carpet's gold edges don't glow.
 - It lies on whatever is in front of the door: the island's sidewalk stands
   0.25 studs above a cinema's floor, so each client lifts the carpet onto it
   (a ray down that ignores the plots, characters and effects, at most 2

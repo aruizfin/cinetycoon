@@ -25,18 +25,23 @@ type Style = {
 	seconds: number, -- how long the carpet stays out (the star's walk in)
 	carpet: Color3,
 	trim: Color3,
-	beam: Color3,
+	trimMaterial: Enum.Material, -- Neon glows
+	beamColors: { Color3 }, -- the searchlights take these in turn
 	beams: number, -- searchlights
 	flashGap: NumberRange, -- seconds between camera flashes (at least 0.34: under 3 a second)
 	confetti: boolean,
 }
 
+-- Gold light and gold sparkles belong to the Mythic alone. A Legendary's
+-- carpet has gold edges that don't glow and "projector light"
+-- searchlights, warm white and sky blue, like its aura in the glow-up art.
 local STYLES: { [string]: Style } = {
 	Legendary = {
 		seconds = 14,
 		carpet = Color3.fromRGB(178, 18, 38),
 		trim = Color3.fromRGB(255, 200, 40),
-		beam = Color3.fromRGB(255, 236, 170),
+		trimMaterial = Enum.Material.Metal,
+		beamColors = { Color3.fromRGB(255, 244, 214), Color3.fromRGB(150, 210, 255) },
 		beams = 2,
 		flashGap = NumberRange.new(0.35, 0.7),
 		confetti = false,
@@ -45,7 +50,8 @@ local STYLES: { [string]: Style } = {
 		seconds = 20,
 		carpet = Color3.fromRGB(240, 180, 40),
 		trim = Color3.fromRGB(255, 250, 225),
-		beam = Color3.fromRGB(255, 205, 70),
+		trimMaterial = Enum.Material.Neon,
+		beamColors = { Color3.fromRGB(255, 205, 70) },
 		beams = 4,
 		flashGap = NumberRange.new(0.34, 0.5),
 		confetti = true,
@@ -184,7 +190,7 @@ local function rollOut(visit: Visit)
 	table.insert(strips, { part = carpet, x = 0, lift = 0.02 })
 	for _, side in { -1, 1 } do
 		local trim =
-			effectPart("Trim", Vector3.new(TRIM_WIDTH, CARPET_THICKNESS, 0.1), style.trim, Enum.Material.Neon)
+			effectPart("Trim", Vector3.new(TRIM_WIDTH, CARPET_THICKNESS, 0.1), style.trim, style.trimMaterial)
 		table.insert(strips, { part = trim, x = side * (CARPET_WIDTH / 2 - TRIM_WIDTH / 2), lift = 0.04 })
 	end
 	local info = TweenInfo.new(ROLL_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -217,9 +223,10 @@ local function addSearchlights(visit: Visit)
 	local style = visit.style
 	local streetEnd = visit.origin * CFrame.new(0, 0, -CARPET_LENGTH)
 	for index = 1, style.beams do
+		local color = style.beamColors[(index - 1) % #style.beamColors + 1]
 		local side = if index % 2 == 0 then 1 else -1
 		local spread = math.ceil(index / 2) -- 1, 1, 2, 2: the second pair stands farther out
-		local base = effectPart("SearchlightBase", Vector3.new(1, 1, 1), style.beam, Enum.Material.Neon)
+		local base = effectPart("SearchlightBase", Vector3.new(1, 1, 1), color, Enum.Material.Neon)
 		base.Transparency = 1
 		base.CFrame =
 			CFrame.new((streetEnd * CFrame.new(side * (CARPET_WIDTH / 2 + 2 * spread), 0, 0)).Position)
@@ -240,7 +247,7 @@ local function addSearchlights(visit: Visit)
 		beam.Width1 = 24
 		beam.LightEmission = 1
 		beam.LightInfluence = 0
-		beam.Color = ColorSequence.new(style.beam)
+		beam.Color = ColorSequence.new(color)
 		beam.Transparency = NumberSequence.new(1)
 		beam.Parent = base
 		table.insert(visit.lights, {
