@@ -301,7 +301,7 @@ Technical:
 | F3 | [MVP] | Walls reach the ceiling, stair rails, the showcase cinema gets a Floor 2 (a VIP balcony), build mode's opening hint names ▲ ▼ | Written, with F1, F2 and F4 |
 | F4 | [MVP] | The basement: a pit under each plot, earth that goes when you dig a tile, the ground opened over basement stairs, the ground hidden in build mode on the basement; `bottomLevel` -1 | Written, with F1 and F2 |
 | F5 | [MVP] | Floors you lay (D-044): unlock tiles, the FLOOR tool (rooms, drags, ERASE, + WALLS), what holds a floor up, UP, the walls below shown upstairs, save v7 | PR #43, Studio-tested 2026-12-07: pass after 2 fixes, 7/10 ([log](testing/PR-043-floors-you-lay.md)) |
-| F6 | [MVP] | See where a floor can go and what holds it: the brighter wash where LAY works, and the red squares a grey SELL (or a refused move, turn or swap) keeps up | Built after PR #43's test; its own PR once #43 merges, Studio test to come |
+| F6 | [MVP] | See where a floor can go and what holds it: the brighter wash where LAY works, and the red squares a grey SELL (or a refused move, turn or swap) keeps up | PR #46, Studio-tested 2026-12-07: pass, no fixes, 7/10 ([log](testing/PR-046-floors-polish.md)) |
 | Later | [Release] | Roofs, railings, painting laid floors, a snack bar on another floor | |
 
 Each slice gets a Studio test log and a score (D-026).
