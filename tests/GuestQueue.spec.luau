@@ -92,15 +92,39 @@ return function(t: TestKit.Kit)
 			expect(GuestQueue.tick(state, 40, counting).turnedAway).toBe(10)
 			expect(rolls).toBe(1)
 		end)
-		it("counts afresh each time the line fills", function()
+		it("adds up short full spells: a sale doesn't restart the count", function()
 			local state = GuestQueue.new()
 			GuestQueue.tick(state, 4, params({ maxWaiting = 1 }))
 			expect(GuestQueue.tick(state, 3, params({ maxWaiting = 1 })).turnedAway).toBe(0)
 			GuestQueue.sellTicket(state, POPCORN)
-			-- room again: the next guest joins 4 s on, then the count restarts
+			-- room again: the next guest joins 4 s on and fills it; with the
+			-- 3 s before, 1 s more of full line makes 4 s: one walked away
 			expect(#GuestQueue.tick(state, 4, params({ maxWaiting = 1 })).arrived).toBe(1)
-			expect(GuestQueue.tick(state, 3, params({ maxWaiting = 1 })).turnedAway).toBe(0)
-			expect(GuestQueue.tick(state, 1, params({ maxWaiting = 1 })).turnedAway).toBe(1)
+			expect(GuestQueue.tick(state, 0.5, params({ maxWaiting = 1 })).turnedAway).toBe(0)
+			expect(GuestQueue.tick(state, 0.5, params({ maxWaiting = 1 })).turnedAway).toBe(1)
+			expect(GuestQueue.tick(state, 3.5, params({ maxWaiting = 1 })).turnedAway).toBe(0)
+			expect(GuestQueue.tick(state, 0.5, params({ maxWaiting = 1 })).turnedAway).toBe(1)
+		end)
+		it("counts the guests a slow seller loses, though the line is never full for long", function()
+			-- A guest every 4 s, a sale every 6 s: the line fills again 4 s
+			-- after each sale and stays full only 2 s, but over 60 s 15 guests
+			-- come, 9 get in and the other 6 walk away (Studio test, PR #44:
+			-- a level-1 Cashier with 12 seats lost 3.6 guests a minute unseen).
+			local state = GuestQueue.new()
+			local p = params({ maxWaiting = 2 })
+			GuestQueue.tick(state, 8, p)
+			expect(#state.waiting).toBe(2)
+			local arrived, away = 0, 0
+			for step = 1, 240 do
+				local result = GuestQueue.tick(state, 0.25, p)
+				arrived += #result.arrived
+				away += result.turnedAway
+				if step % 24 == 0 then
+					GuestQueue.sellTicket(state, POPCORN)
+				end
+			end
+			expect(arrived).toBe(9)
+			expect(away).toBe(6)
 		end)
 		it("counts every guest who comes when the line has no room at all", function()
 			local state = GuestQueue.new()

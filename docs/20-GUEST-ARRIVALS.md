@@ -112,6 +112,7 @@ away, and the player sees it (`GuestQueue` counts them as `turnedAway`;
 | Rule | Detail |
 | --- | --- |
 | Counted, not served | A guest who comes while the line is full is counted and gone: no rarity is rolled for them, they join nothing and pay nothing. Money, arrivals and the Legendary luck don't change |
+| A slow seller | A Cashier a little slower than the guests keeps the line full only a few seconds after each sale. Those short spells add up: one guest walks away for each arrival interval the line spends full, as with a line nobody sells from (found in the PR #44 Studio test) |
 | Seen on the street | One of them at a time walks up a way in to the sidewalk by the door, frowns (😠), stands a moment and walks back the way they came. Only while the plot has 3 drawn places to spare, so they never cost a guest who comes in a place, and nobody fades out for them |
 | The owner is told | An amber notice, once 3 have walked away since the last one, at most every 2 minutes, saying what would keep them (below). Only the owner sees it |
 | Only with something to do | A full house with a full-length line, or a top-level Cashier who can't keep up, is a busy cinema, not a mistake: no notice, only the walkers |

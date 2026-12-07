@@ -28,7 +28,7 @@ export type State = {
 	waiting: { Guest }, -- ticket line, front first
 	snackOrders: { Guest }, -- ticket holders waiting for a snack, oldest first
 	arrivalTimer: number, -- seconds accumulated toward the next arrival
-	awayTimer: number, -- the same while the line is full: toward the next guest who finds it full
+	awayTimer: number, -- the same while the line is full: toward the next guest who finds it full (kept between full spells)
 	clock: number, -- seconds this cinema has been open
 	nextId: number,
 }
@@ -83,7 +83,10 @@ function GuestQueue.tick(state: State, dt: number, params: TickParams): TickResu
 			result.turnedAway += 1
 		end
 	else
-		state.awayTimer = 0
+		-- awayTimer keeps its remainder: a slow seller frees one place now
+		-- and then, the line fills again a few seconds later, and each of
+		-- those full spells can be shorter than `arrivalSeconds`. Added up,
+		-- they still turn away one guest per `arrivalSeconds` spent full.
 		state.arrivalTimer += dt
 		while state.arrivalTimer >= params.arrivalSeconds and #state.waiting < params.maxWaiting do
 			state.arrivalTimer -= params.arrivalSeconds
