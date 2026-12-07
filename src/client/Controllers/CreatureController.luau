@@ -3,6 +3,7 @@
 --   Every frame  -> idle, waddle or sit pose on the creature's Motor6D rig
 --                   (procedural, until the Blender animations exist).
 --   Arrival      -> gold spotlight, sparkles, "CIAK CIAK!", honk pose, sound.
+--   Mythic       -> the same, bigger, and it glitters the whole visit (D-045).
 --   "Snap"       -> the clapperboard beak opens and slams: "CIAK!", chalk
 --                   dust, sound (the server calls Creatures.playAction).
 --
@@ -218,13 +219,46 @@ local function playArrival(rig: Rig)
 	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE then
 		return
 	end
+	local mythic = rig.species.rarity == "Mythic"
 	startAction(rig, "Honk")
 	spotlight(rig)
 	local chest = findPoint(rig, "ChestFx")
 	if chest then
-		burst(chest, GOLD, 40, NumberRange.new(8, 14), 180)
+		burst(chest, GOLD, if mythic then 70 else 40, NumberRange.new(8, 14), 180)
 	end
-	popText(rig, "AboveHead", "CIAK CIAK!", GOLD, 1.3, 2.5) -- above the LEGENDARY nametag
+	popText(rig, "AboveHead", "CIAK CIAK!", GOLD, if mythic then 1.6 else 1.3, 2.5) -- above the nametag
+end
+
+-- A Mythic glitters the whole visit: gold sparkles off its chest and a warm
+-- glow. Both live in the model, so they go when it leaves.
+local function addAura(rig: Rig)
+	local chest = findPoint(rig, "ChestFx")
+	if chest then
+		local sparkles = Instance.new("ParticleEmitter")
+		sparkles.Name = "MythicSparkles"
+		sparkles.Color = ColorSequence.new(GOLD, Color3.fromRGB(255, 250, 225))
+		sparkles.LightEmission = 1
+		sparkles.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.3),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		sparkles.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		sparkles.Lifetime = NumberRange.new(0.8, 1.4)
+		sparkles.Rate = 8
+		sparkles.Speed = NumberRange.new(1, 2.5)
+		sparkles.SpreadAngle = Vector2.new(180, 180)
+		sparkles.Parent = chest
+	end
+	local glow = Instance.new("PointLight")
+	glow.Name = "MythicGlow"
+	glow.Color = GOLD
+	glow.Brightness = 1.5
+	glow.Range = 10
+	glow.Shadows = false
+	glow.Parent = rig.root
 end
 
 local function onActionChanged(rig: Rig)
@@ -313,6 +347,9 @@ local function addRig(instance: Instance)
 	local _, serial = CreaturePose.parseAction(model:GetAttribute("Action"))
 	rig.lastSerial = serial or 0
 	rigs[model] = rig
+	if species.rarity == "Mythic" then
+		addAura(rig)
+	end
 
 	local spawnedAt = model:GetAttribute("SpawnedAt")
 	if type(spawnedAt) == "number" and Workspace:GetServerTimeNow() - spawnedAt < ARRIVAL_WINDOW then

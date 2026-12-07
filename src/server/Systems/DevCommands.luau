@@ -1,7 +1,8 @@
 --!strict
 -- DevCommands: chat commands for testing, e.g. "/cash 500" (adds $500),
 -- "/setcash 100" (exactly $100: tests what you can't afford), "/guests 10",
--- "/legendary", "/skip" (to the next film's end; "/skip 30" = 30 seconds
+-- "/legendary", "/mythic" (a Golden Pellicano and its red carpet, D-045),
+-- "/skip" (to the next film's end; "/skip 30" = 30 seconds
 -- ahead), "/staff 3" (every staff member hired and trained to level 3; 0
 -- lets them go), "/menu 2" (every snack on the menu at level 2; 0 takes
 -- them off and leaves popcorn, D-032), "/tutorial" (the new-player guide
@@ -159,6 +160,9 @@ local COMMANDS: { [string]: Handler } = {
 	end,
 	legendary = function(player, args)
 		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 1, "Legendary")
+	end,
+	mythic = function(player, args)
+		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 1, "Mythic")
 	end,
 	staff = function(player, args)
 		local profile = PlayerData.get(player)
