@@ -44,6 +44,7 @@ local CLEANER_REACH = 2 -- flat studs from the spot behind a seat at which the c
 local OTHER_FLOOR_STUDS = 200 -- of one film's trash, one a floor away counts as this much further
 local WALK_SLACK = 3 -- seconds past the time a walk should take; a cleaner still on the way then steps there
 local RETRY_SECONDS = 30 -- after a worker failed to load
+local TAG_CLEARANCE = 0.4 -- studs between a counter's top and its worker's name tag
 
 local STAFF_TAG = "StaffWorker" -- each client walks and idles these (StaffAnimationController)
 local POINT_ANIMATION = "rbxassetid://507770453" -- Roblox's built-in "point" emote: hands over a sale
@@ -186,6 +187,21 @@ local function counterSpot(counter: BasePart, worker: Worker): CFrame
 	return CFrame.lookAt(position, position + (if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis))
 end
 
+-- A counter style can stand taller than the plain counter (D-043: the Glass
+-- Booth is 8.6 studs): its worker's name tag rises to clear its roof.
+local function clearTag(worker: Worker, counter: BasePart)
+	local tag = worker.tag.Parent
+	local head = worker.model:FindFirstChild("Head")
+	local item = counter:FindFirstAncestorOfClass("Model")
+	if not (tag and tag:IsA("BillboardGui") and head and head:IsA("BasePart") and item) then
+		return
+	end
+	local box, size = item:GetBoundingBox()
+	local top = box.Position.Y + size.Y / 2
+	local lift = math.max(0, top + TAG_CLEARANCE - (head.Position.Y + tag.StudsOffset.Y))
+	tag.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
+end
+
 local function placeAtCounter(entry: PlotStaff, role: Role)
 	local worker = entry.workers[role]
 	local counter = BoxOffice.counter(entry.owner, if role == "Cashier" then "ticket" else "snack")
@@ -193,6 +209,7 @@ local function placeAtCounter(entry: PlotStaff, role: Role)
 		return
 	end
 	worker.model:PivotTo(counterSpot(counter, worker))
+	clearTag(worker, counter)
 end
 
 local function spawnWorker(entry: PlotStaff, role: Role)
