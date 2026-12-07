@@ -52,6 +52,7 @@ export type ItemShape = {
 	audience: number?, -- seats this item shows a film to (a screen)
 	paintable: boolean?, -- takes paint (D-030)
 	stairs: boolean?, -- climbs from its back (low) end to its front (high) end, onto the level above
+	styleOf: string?, -- comes in styles (D-043): the plain one's id (on it too); styles share one count (`kindOf`)
 	toCeiling: boolean?, -- a wall, doorway, window or pillar: holds up a floor laid over it (D-044)
 }
 
@@ -1114,7 +1115,7 @@ function BuildGrid.canAdd(
 	if #layout >= maxItems then
 		return false, "LimitReached"
 	end
-	local count = BuildGrid.count(layout, itemId)
+	local count = BuildGrid.countKind(catalog, layout, itemId)
 	if (item.maxCount ~= nil and count >= item.maxCount) or BuildGrid.priceFor(item, count) == nil then
 		return false, "LimitReached"
 	end
@@ -1131,14 +1132,14 @@ function BuildGrid.canAdd(
 end
 
 -- Can the cinema sell one of `itemId`? Anything but the last of an item
--- every cinema keeps (D-027: the 2 counters, and the last screen). Returns
--- (true, nil) or (false, reason code).
+-- every cinema keeps (D-027: the 2 counters, and the last screen), in any
+-- of its styles. Returns (true, nil) or (false, reason code).
 function BuildGrid.canSell(catalog: Catalog, layout: { Placement }, itemId: string): (boolean, string?)
 	local item = catalog[itemId]
 	if item == nil then
 		return false, "Invalid"
 	end
-	if item.required and BuildGrid.count(layout, itemId) <= 1 then
+	if item.required and BuildGrid.countKind(catalog, layout, itemId) <= 1 then
 		return false, "NotSellable"
 	end
 	return true, nil
@@ -1162,6 +1163,35 @@ function BuildGrid.count(layout: { Placement }, itemId: string): number
 	local total = 0
 	for _, placement in layout do
 		if placement.itemId == itemId then
+			total += 1
+		end
+	end
+	return total
+end
+
+-- STYLES (D-043, docs/21-CATALOG-EXPANSION.md section 4): an item can come
+-- in styles, the same item in other looks (a Glass Booth is a Ticket
+-- Booth). All the styles of one item are one KIND: they share its limit,
+-- the count its price ladder and land go by, and its place in the cinema,
+-- and any of them swaps in place for another (`canSwap`). An item without
+-- styles is a kind of its own.
+function BuildGrid.kindOf(catalog: Catalog, itemId: string): string
+	local item = catalog[itemId]
+	local base = item and item.styleOf
+	return base or itemId
+end
+
+-- How many of `itemId`'s kind the layout holds, in any of its styles.
+function BuildGrid.countKind(catalog: Catalog, layout: { Placement }, itemId: string): number
+	local item = catalog[itemId]
+	local kind = item and item.styleOf
+	if kind == nil then
+		return BuildGrid.count(layout, itemId)
+	end
+	local total = 0
+	for _, placement in layout do
+		local other = catalog[placement.itemId]
+		if other and other.styleOf == kind then
 			total += 1
 		end
 	end
@@ -1370,7 +1400,7 @@ function BuildGrid.sanitize(
 	local clean: { Placement } = {}
 	local needsId: { Placement } = {}
 	local usedIds: { [number]: boolean } = {}
-	local counts: { [string]: number } = {}
+	local counts: { [string]: number } = {} -- by kind: every style of an item counts as it (D-043)
 	local maxId = 0
 	local context: Context =
 		{ owned = owned, occupancy = BuildGrid.emptyOccupancy(), reserved = reserved, upper = upper }
@@ -1388,7 +1418,8 @@ function BuildGrid.sanitize(
 		if item == nil then
 			continue
 		end
-		local count = counts[entry.itemId] or 0
+		local kind = BuildGrid.kindOf(catalog, entry.itemId)
+		local count = counts[kind] or 0
 		if item.maxCount ~= nil and count >= item.maxCount then
 			continue
 		end
@@ -1414,7 +1445,7 @@ function BuildGrid.sanitize(
 		else
 			table.insert(needsId, placement)
 		end
-		counts[entry.itemId] = count + 1
+		counts[kind] = count + 1
 		BuildGrid.occupy(params, catalog, context.occupancy, placement)
 		table.insert(clean, placement)
 	end
@@ -1445,9 +1476,10 @@ function BuildGrid.fromStarter(
 	return layout, nextId
 end
 
--- Makes sure the layout has each item in `requiredIds` (the counters). A
--- missing one goes back to its starter spot if that is free, else the first
--- free spot on owned land. Returns the layout and the next free placedId.
+-- Makes sure the layout has each item in `requiredIds` (the counters), in
+-- any of its styles (D-043). A missing one goes back to its starter spot if
+-- that is free, else the first free spot on owned land. Returns the layout
+-- and the next free placedId.
 function BuildGrid.ensureRequired(
 	params: Params,
 	catalog: Catalog,
@@ -1459,7 +1491,7 @@ function BuildGrid.ensureRequired(
 	nextId: number
 ): ({ Placement }, number)
 	for _, itemId in requiredIds do
-		if BuildGrid.count(layout, itemId) > 0 or catalog[itemId] == nil then
+		if catalog[itemId] == nil or BuildGrid.countKind(catalog, layout, itemId) > 0 then
 			continue
 		end
 		local context: Context = {
@@ -1871,7 +1903,8 @@ function BuildGrid.fitMany(
 				if not fits then
 					reason = spotReason
 				else
-					local price = BuildGrid.priceFor(item, BuildGrid.count(working, entry.itemId))
+					local price =
+						BuildGrid.priceFor(item, BuildGrid.countKind(catalog, working, entry.itemId))
 					if price == nil then
 						reason = "LimitReached"
 					elseif broke or fit.total + price > cash then
@@ -1894,22 +1927,26 @@ function BuildGrid.fitMany(
 	return fit
 end
 
--- Can `itemId` take the place of `placed` (D-031)? Two wall pieces that swap
--- (tools.swap) and are the same size: a Doorway into a Wall, say.
+-- Can `itemId` take the place of `placed`? Two wall pieces that swap
+-- (tools.swap, D-031): a Doorway into a Wall, say. Or two styles of one
+-- item (D-043): a Glass Booth into the Ticket Booth. Always the same size.
 function BuildGrid.canSwap(catalog: Catalog, tools: DragTools, placed: Placement, itemId: string): boolean
 	local from = catalog[placed.itemId]
 	local to = catalog[itemId]
-	return from ~= nil
-		and to ~= nil
-		and placed.itemId ~= itemId
-		and tools.swap[placed.itemId] == true
-		and tools.swap[itemId] == true
-		and from.width == to.width
-		and from.depth == to.depth
+	if from == nil or to == nil or placed.itemId == itemId then
+		return false
+	end
+	if from.width ~= to.width or from.depth ~= to.depth then
+		return false
+	end
+	local styles = from.styleOf ~= nil and from.styleOf == to.styleOf
+	return styles or (tools.swap[placed.itemId] == true and tools.swap[itemId] == true)
 end
 
 -- What a swap costs: the new piece's price less the old one's full price
 -- (below zero: money back). nil when there is no next one of `itemId`.
+-- Two styles of one kind are priced at the same place on its ladder (the
+-- count stays), so swapping back always gives back what it cost.
 function BuildGrid.swapPrice(
 	catalog: Catalog,
 	layout: { Placement },
@@ -1921,15 +1958,19 @@ function BuildGrid.swapPrice(
 	if from == nil or to == nil then
 		return nil
 	end
-	local newPrice = BuildGrid.priceFor(to, BuildGrid.count(layout, itemId))
+	local others = math.max(BuildGrid.countKind(catalog, layout, placed.itemId) - 1, 0)
+	local sameKind = BuildGrid.kindOf(catalog, placed.itemId) == BuildGrid.kindOf(catalog, itemId)
+	local newCount = if sameKind then others else BuildGrid.countKind(catalog, layout, itemId)
+	local newPrice = BuildGrid.priceFor(to, newCount)
 	if newPrice == nil then
 		return nil
 	end
-	local oldPrice = BuildGrid.priceFor(from, math.max(BuildGrid.count(layout, placed.itemId) - 1, 0))
+	local oldPrice = BuildGrid.priceFor(from, others)
 	return newPrice - (oldPrice or from.price)
 end
 
--- The placed wall piece on cell (x, z) that `itemId` can swap into, if any.
+-- The placed piece on cell (x, z) that `itemId` can swap into, if any: a
+-- wall piece (tools.swap) or another style of its kind (D-043).
 function BuildGrid.swapTargetAt(
 	params: Params,
 	catalog: Catalog,
@@ -1940,7 +1981,11 @@ function BuildGrid.swapTargetAt(
 	x: number,
 	z: number
 ): Placement?
-	if tools.swap[itemId] ~= true or x < 0 or z < 0 or x >= params.cols or z >= params.rows then
+	local item = catalog[itemId]
+	if item == nil or (tools.swap[itemId] ~= true and item.styleOf == nil) then
+		return nil
+	end
+	if x < 0 or z < 0 or x >= params.cols or z >= params.rows then
 		return nil
 	end
 	local owner = context.occupancy.items[BuildGrid.cellIndex(params, x, z, context.level)]
@@ -2060,7 +2105,7 @@ function BuildGrid.undoPlan(
 		if sold == nil or item == nil or BuildGrid.find(layout, sold.placedId) ~= nil then
 			return nil, "CantUndo"
 		end
-		local count = BuildGrid.count(layout, sold.itemId)
+		local count = BuildGrid.countKind(catalog, layout, sold.itemId)
 		if #layout >= maxItems or (item.maxCount ~= nil and count >= item.maxCount) then
 			return nil, "CantUndo"
 		end
