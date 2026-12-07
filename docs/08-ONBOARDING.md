@@ -25,8 +25,8 @@ when you do it: the card flashes green and shows the next one.
 | 4. Clean a seat | Guests left trash. Hold Clean on a seat: nobody sits on trash. | When the film ends, guests leave trash. Keep serving until then. | The nearest of your seats with trash | You clean a seat |
 | 5. Build | More seats bring more guests. Press Build to add some. | (same) | The Build button | You open build mode |
 
-Then: **ALL DONE!** "You're running a cinema! Hire staff in Upgrades to make
-it run itself." for 6 seconds, shown once build mode is closed again. While
+Then: **ALL DONE!** "You're running a cinema! Hire help in Staff to make it
+run itself." (named the Upgrades menu until D-041 gave staff their own menu) for 6 seconds, shown once build mode is closed again. While
 build mode or a panel is open the card stays hidden, the last step's card
 too, and opening one while ALL DONE is up ends it early.
 

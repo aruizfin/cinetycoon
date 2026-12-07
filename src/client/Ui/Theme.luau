@@ -353,6 +353,7 @@ Theme.Emoji = table.freeze({
 	question = "❓",
 	room = "🏠",
 	stairs = "📶", -- no stairs emoji, and 🪜 is too new for some fonts
+	staff = "🤵", -- the Staff menu (D-041)
 } :: { [string]: string })
 
 -- How long each kind of toast stays, in seconds (section 4.3). "rarity" is
@@ -397,5 +398,32 @@ end
 function Theme.tapSize(height: number): number
 	return math.floor(math.clamp(height * Theme.BUTTON_HEIGHT, Theme.MIN_TAP, Theme.MAX_TAP))
 end
+
+-- The Upgrades and Staff menus' cards (D-041, docs/19-MENUS.md): light
+-- cards (Colors.cardTop to cardBottom) with plum text, so they read as
+-- things to buy on the dark board.
+export type CardColors = {
+	text: Color3, -- names and numbers
+	dim: Color3, -- "LV 5", notes ("18% of guests want one"), a staff card's live line
+	nextValue: Color3, -- what the next level gives ("$19"), green
+	pipOn: Color3, -- a level you own
+	pipOff: Color3,
+	ribbon: Color3, -- the NOT ON MENU / NOT HIRED tab over a card's top
+	ribbonText: Color3,
+	status: Color3, -- the pill behind a staff card's live line
+	busy: Color3, -- that line when a lot is waiting
+}
+
+Theme.Cards = table.freeze({
+	text = Color3.fromRGB(30, 11, 51), -- Colors.ink
+	dim = Color3.fromRGB(106, 71, 230), -- Buttons.plain's bottom
+	nextValue = Color3.fromRGB(31, 158, 58),
+	pipOn = Color3.fromRGB(255, 194, 31), -- Colors.gold
+	pipOff = Color3.fromRGB(255, 255, 255),
+	ribbon = Color3.fromRGB(58, 31, 118), -- Colors.panel
+	ribbonText = Color3.fromRGB(255, 210, 63), -- Colors.heading
+	status = Color3.fromRGB(233, 225, 255),
+	busy = Color3.fromRGB(224, 51, 75), -- Colors.error
+} :: CardColors)
 
 return table.freeze(Theme)
