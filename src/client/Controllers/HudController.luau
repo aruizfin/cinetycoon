@@ -210,25 +210,32 @@ local function fitRail(gui: ScreenGui, rail: Rail, layout: UIListLayout, padding
 	local size = -1
 	while true do -- the HUD lives as long as the player (ResetOnSpawn off)
 		local height = gui.AbsoluteSize.Y
-		local top = 0
-		if config and config.Enabled and chatOpen() then
-			local bottom = config.AbsolutePosition.Y + config.AbsoluteSize.Y
-			top = math.max(0, bottom - gui.AbsolutePosition.Y + CHAT_GAP)
-		end
-		local free = height * (1 - RAIL_BOTTOM)
-		local wanted =
-			MenuLayout.railButton(free - top, #buttons, Theme.tapSize(height), Theme.MIN_TAP, Theme.MAX_TAP)
-		if wanted ~= size then
-			size = wanted
-			for _, each in buttons do
-				each.button.Size = UDim2.fromOffset(size, size)
+		if height > 0 then -- 0 until the HUD's ScreenGui is on screen
+			local top = 0
+			if config and config.Enabled and chatOpen() then
+				local bottom = config.AbsolutePosition.Y + config.AbsoluteSize.Y
+				top = math.max(0, bottom - gui.AbsolutePosition.Y + CHAT_GAP)
 			end
-			layout.Padding = UDim.new(0, math.floor(size * MenuLayout.RAIL_GAP_SHARE)) -- room for each caption
-		end
-		local room = free - layout.AbsoluteContentSize.Y
-		local wantedTop = math.floor(math.clamp(top, 0, math.max(room, 0)))
-		if padding.PaddingTop.Offset ~= wantedTop then
-			padding.PaddingTop = UDim.new(0, wantedTop)
+			local free = height * (1 - RAIL_BOTTOM)
+			local wanted = MenuLayout.railButton(
+				free - top,
+				#buttons,
+				Theme.tapSize(height),
+				Theme.MIN_TAP,
+				Theme.MAX_TAP
+			)
+			if wanted ~= size then
+				size = wanted
+				for _, each in buttons do
+					each.button.Size = UDim2.fromOffset(size, size)
+				end
+				layout.Padding = UDim.new(0, math.floor(size * MenuLayout.RAIL_GAP_SHARE)) -- room for each caption
+			end
+			local room = free - layout.AbsoluteContentSize.Y
+			local wantedTop = math.floor(math.clamp(top, 0, math.max(room, 0)))
+			if padding.PaddingTop.Offset ~= wantedTop then
+				padding.PaddingTop = UDim.new(0, wantedTop)
+			end
 		end
 		task.wait(CHAT_CHECK_SECONDS)
 	end
