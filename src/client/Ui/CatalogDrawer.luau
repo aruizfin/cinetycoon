@@ -104,6 +104,21 @@ type CardView = {
 
 local CatalogDrawer = {}
 
+-- A sideways scroller whose children are sized by its height (a scale: the
+-- cards, the chips). AutomaticCanvasSize doesn't count such children, so the
+-- canvas stayed as wide as the screen and whatever was past its edge was out
+-- of reach (catalog test of D-043: the Walls tab's last 2 cards on a PC, and
+-- many more on a phone). The canvas follows the layout instead, plus the
+-- padding on its two sides.
+local function fitCanvas(scroller: ScrollingFrame, layout: UIListLayout, sides: number)
+	scroller.AutomaticCanvasSize = Enum.AutomaticSize.None
+	local function fit()
+		scroller.CanvasSize = UDim2.fromOffset(math.ceil(layout.AbsoluteContentSize.X) + sides, 0)
+	end
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+	fit()
+end
+
 local function setPictureTransparency(picture: GuiObject, value: number)
 	if picture:IsA("ImageLabel") then
 		picture.ImageTransparency = value
@@ -310,8 +325,6 @@ function CatalogDrawer.mount(options: Options): Drawer
 	chipRow.BackgroundTransparency = 1
 	chipRow.BorderSizePixel = 0
 	chipRow.ScrollingDirection = Enum.ScrollingDirection.X
-	chipRow.AutomaticCanvasSize = Enum.AutomaticSize.X
-	chipRow.CanvasSize = UDim2.new()
 	chipRow.ScrollBarThickness = 0
 	chipRow.Visible = false
 	chipRow.Parent = frame
@@ -323,16 +336,18 @@ function CatalogDrawer.mount(options: Options): Drawer
 	chipLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	chipLayout.Padding = UDim.new(0, INSET)
 	chipLayout.Parent = chipRow
+	fitCanvas(chipRow, chipLayout, 2 * INSET)
 
 	local cards = Instance.new("ScrollingFrame")
 	cards.Name = "Cards"
 	cards.BackgroundTransparency = 1
 	cards.BorderSizePixel = 0
 	cards.ScrollingDirection = Enum.ScrollingDirection.X
-	cards.AutomaticCanvasSize = Enum.AutomaticSize.X
-	cards.CanvasSize = UDim2.new()
 	cards.ScrollBarThickness = 4
-	cards.HorizontalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+	-- The bar lies over the bottom padding (INSET), not under it: a bar that
+	-- took room would shrink the cards, and so the canvas, and could take
+	-- itself away again.
+	cards.HorizontalScrollBarInset = Enum.ScrollBarInset.None
 	cards.Parent = frame
 	Kit.padding(cards, INSET)
 	local cardsLayout = Instance.new("UIListLayout")
@@ -340,6 +355,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 	cardsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	cardsLayout.Padding = UDim.new(0, 8)
 	cardsLayout.Parent = cards
+	fitCanvas(cards, cardsLayout, 2 * INSET)
 
 	-- Other content (the Paint tab's palette) goes here, where the cards are.
 	local body = Instance.new("Frame")
