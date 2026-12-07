@@ -1,7 +1,8 @@
 # Ciak Ciak Pellicano: epic aura mock-up v01
 
-**Status:** look DECIDED (D-047, Andres, 2026-12-07); the code comes after the star
-moments PR (#39) merges. Mock-up in Blender only, nothing in Studio yet. Built on the
+**Status:** look DECIDED (D-047, Andres, 2026-12-07); the MVP code is
+[PR #45](https://github.com/aruizfin/cinetycoon/pull/45), opened once the star moments
+PR (#39) merged, and waits for its Studio test. Built on the
 [game-ready model v01](PELLICANO-GAMEREADY.md), which is unchanged (3,988 triangles).
 Every piece below is named after the Roblox effect that would build it in game.
 
@@ -40,9 +41,13 @@ adds mesh; the film ring is beams), 1 Highlight, 2 lights, 1 Beam (5 with the fi
 limited number of Highlights at once (one doc page says 31, another 255), which is
 no problem for a 1-in-400 guest.
 
-Code: the aura replaces the gold pieces in `CreatureController.spotlight` /
-`playArrival` and `GuestNpcs.decorate`. That change waits until PR 39 merges. It is
-visual only and runs on the client; the server still only decides which guest is Legendary.
+Code ([PR #45](https://github.com/aruizfin/cinetycoon/pull/45)): the [MVP] pieces replace
+the gold ones in `CreatureController` (`addProjectorLight` for the whole visit,
+`projectorArrival` for the pillar) and `GuestNpcs.decorate` (no gold head light). The
+settings above live in `Shared/Logic/StarLook.luau`, with one change: the spotlight hangs
+11 studs over the floor under the creature, not 12 over its head, so it stays under a
+room's 14-stud ceiling (the Pellicano is 7.95 tall). It is visual only and runs on the
+client; the server still only decides which guest is Legendary.
 
 ## Honest caveats
 
