@@ -21,12 +21,15 @@
 -- to 3 s while it waits, and pops when the level goes up. Holding the
 -- button buys level after level (Logic/HoldToBuy: each next request waits
 -- for the server's answer to the last), until you let go, can't afford the
--- next one or reach MAX. The release of a hold that bought is not a tap.
+-- next one or reach MAX. A mouse that slides off the button stops buying
+-- until it is back on it; a finger that slides is scrolling, and ends the
+-- hold. The release of a hold that bought is not a tap.
 --
 -- `focus(id)` scrolls a card into view and lights it up in gold: a
 -- counter's "7 waiting" bubble opens Staff that way (HudController).
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -88,6 +91,17 @@ local function stillHeld(hold: Hold): boolean
 	local state = input.UserInputState
 	local down = state == Enum.UserInputState.Begin or state == Enum.UserInputState.Change
 	return down and (input.Position - hold.from).Magnitude <= HoldToBuy.SLOP
+end
+
+-- Whether a mouse hold's pointer is on its button (a finger's slide is
+-- stillHeld's business). Off it, the hold buys nothing until it is back.
+local function pointerOn(hold: Hold, button: GuiObject): boolean
+	if hold.input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+		return true
+	end
+	local at = UserInputService:GetMouseLocation() - GuiService:GetGuiInset()
+	local corner, size = button.AbsolutePosition, button.AbsoluteSize
+	return HoldToBuy.inside(at.X, at.Y, corner.X, corner.Y, size.X, size.Y)
 end
 
 -- The menu item an upgrade puts on the menu (D-032), by upgrade id.
@@ -417,6 +431,11 @@ function UpgradesPanel.mount(options: Options): Menus
 				if not stillHeld(hold) then
 					endHold(id, hold) -- let go, and no InputEnded reached us
 					return
+				end
+				local card = cards[id]
+				if card and not pointerOn(hold, card.button) then
+					task.wait(0.1) -- the mouse slid off the button: no buys until it is back on
+					continue
 				end
 				local row = current[id]
 				if

@@ -67,4 +67,23 @@ return function(t: TestKit.Kit)
 			expect(HoldToBuy.canRepeat(true, false, false)).toBe(false)
 		end)
 	end)
+
+	describe("inside", function()
+		-- A BUY button 156 x 44 px with its top left corner at (434, 469).
+		local left, top, width, height = 434, 469, 156, 44
+
+		it("keeps buying while the mouse is on the button, edges included", function()
+			expect(HoldToBuy.inside(512, 491, left, top, width, height)).toBe(true)
+			expect(HoldToBuy.inside(left, top, left, top, width, height)).toBe(true)
+			expect(HoldToBuy.inside(left + width, top + height, left, top, width, height)).toBe(true)
+		end)
+
+		it("stops once the mouse slides off it, any side", function()
+			expect(HoldToBuy.inside(640, 360, left, top, width, height)).toBe(false) -- PR 47's test: 180 px away
+			expect(HoldToBuy.inside(left - 1, 491, left, top, width, height)).toBe(false)
+			expect(HoldToBuy.inside(left + width + 1, 491, left, top, width, height)).toBe(false)
+			expect(HoldToBuy.inside(512, top - 1, left, top, width, height)).toBe(false)
+			expect(HoldToBuy.inside(512, top + height + 1, left, top, width, height)).toBe(false)
+		end)
+	end)
 end

@@ -11,12 +11,24 @@
 -- bubbles stay but don't take taps (one thing at a time), so a click goes
 -- through to what you build, as before.
 --
+-- Roblox's chat (top left on a PC) draws over the game and takes every
+-- click on it, so a bubble that would sit under it slides sideways, just
+-- clear of it (Logic/ScreenDodge; PR 47's Studio test: from where you
+-- start, the snack bar's bubble was under the chat and could not be tapped).
+--
 -- Display only: it reads the GuestsWaiting and SnackOrders attributes the
 -- server publishes on your Player. Works with StreamingEnabled: counters are
 -- looked up again every half second.
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
+
+local ScreenDodge =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("ScreenDodge"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
@@ -32,6 +44,8 @@ local UPDATE_SECONDS = 0.5
 local MAX_DISTANCE = 60 -- studs: only near your own cinema
 local TAP_PAD = 24 -- px of clear tap room round a bubble: from afar it is small
 local FOLDER_NAME = "CounterBubbles" -- in PlayerGui: a BillboardGui takes taps only there
+local DODGE_NAME = "CounterBubbleDodge" -- the render step that slides bubbles clear of the chat
+local DODGE_SPEED = 12 -- how fast a bubble glides to its new spot (per second, of the way left)
 
 type Spec = {
 	tag: string,
@@ -73,6 +87,8 @@ type Bubble = {
 	gui: BillboardGui,
 	label: TextLabel,
 	tap: TextButton,
+	height: number, -- studs over the counter's middle (its StudsOffset.Y)
+	shift: number?, -- px it is slid sideways now, clear of the chat (nil while hidden)
 }
 
 local player = Players.LocalPlayer
@@ -179,7 +195,64 @@ local function makeBubble(counter: BasePart, spec: Spec): Bubble
 		HudController.openStaff(spec.staffId)
 	end)
 	gui.Parent = bubbleFolder() -- on this client only
-	return { gui = gui, label = label, tap = tap }
+	return { gui = gui, label = label, tap = tap, height = gui.StudsOffset.Y, shift = nil }
+end
+
+-- Where Roblox's chat is on screen (its messages, and the box you type in),
+-- in px under the top bar. Empty when the game turns it off.
+local function chatRects(): { ScreenDodge.Rect }
+	local rects: { ScreenDodge.Rect } = {}
+	local window = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+	if window and window.Enabled then
+		local at, size = window.AbsolutePosition, window.AbsoluteSize
+		table.insert(rects, { x = at.X, y = at.Y, w = size.X, h = size.Y })
+	end
+	local bar = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+	if bar and bar.Enabled then
+		local at, size = bar.AbsolutePosition, bar.AbsoluteSize
+		table.insert(rects, { x = at.X, y = at.Y, w = size.X, h = size.Y })
+	end
+	return rects
+end
+
+-- Every frame, after the camera moves: each bubble on show slides sideways
+-- just clear of the chat (or back over its counter), gliding there.
+local function dodge(dt: number)
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local blockers: { ScreenDodge.Rect }? = nil
+	local inset = GuiService:GetGuiInset()
+	local view = camera.ViewportSize
+	local pxPerStudAtOne = view.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2))
+	for counter, bubble in bubbles do
+		local gui = bubble.gui
+		if not gui.Enabled then
+			bubble.shift = nil -- hidden: it starts from its new spot when it shows again
+			continue
+		end
+		local over = counter.Position + camera.CFrame:VectorToWorldSpace(Vector3.new(0, bubble.height, 0))
+		local point = camera:WorldToViewportPoint(over)
+		local target = 0
+		if point.Z > 0.1 then
+			blockers = blockers or chatRects()
+			local size = gui.AbsoluteSize
+			local rect = {
+				x = point.X - inset.X - size.X / 2,
+				y = point.Y - inset.Y - size.Y / 2,
+				w = size.X,
+				h = size.Y,
+			}
+			target = ScreenDodge.shift(rect, blockers :: { ScreenDodge.Rect }, view.X - inset.X)
+		end
+		local shift = bubble.shift
+		shift = if shift == nil then target else shift + (target - shift) * math.min(1, dt * DODGE_SPEED)
+		bubble.shift = shift
+		-- px to studs at the bubble's depth (StudsOffset is along the camera's axes).
+		local studs = if point.Z > 0.1 then shift * point.Z / pxPerStudAtOne else 0
+		gui.StudsOffset = Vector3.new(studs, bubble.height, 0)
+	end
 end
 
 local function update()
@@ -225,6 +298,8 @@ function CounterBubbleController.start()
 	BuildController.onChanged(function()
 		update() -- build mode opened or closed: bubbles take taps or let them through
 	end)
+	-- After the camera (and build mode's camera, at Camera + 1) has moved.
+	RunService:BindToRenderStep(DODGE_NAME, Enum.RenderPriority.Camera.Value + 2, dodge)
 	while true do
 		update()
 		task.wait(UPDATE_SECONDS)

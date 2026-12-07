@@ -10,6 +10,10 @@
 -- request per 0.25 s, Systems/Upgrades); tests/HoldToBuy.spec checks that no
 -- gap is shorter than it, so a hold never has a request thrown away.
 --
+-- A mouse that slides off the button stops buying until it is back on it
+-- (`inside`); a finger that slides more than SLOP px is scrolling the menu,
+-- and ends the hold.
+--
 -- Pure: no Roblox APIs. The menus (Ui/UpgradesPanel) do the timing.
 
 local HoldToBuy = {}
@@ -29,6 +33,21 @@ end
 -- (not MAX), and the card's menu is still open.
 function HoldToBuy.canRepeat(affordable: boolean, maxed: boolean, open: boolean): boolean
 	return affordable and not maxed and open
+end
+
+-- Whether the point (x, y) is on a button `width` x `height` px with its top
+-- left corner at (left, top), edges included. A mouse hold buys only while
+-- its pointer is on the button: slide off to stop, back on to go on, like a
+-- scroll arrow (PR 47's Studio test: a hold kept buying 180 px away).
+function HoldToBuy.inside(
+	x: number,
+	y: number,
+	left: number,
+	top: number,
+	width: number,
+	height: number
+): boolean
+	return x >= left and x <= left + width and y >= top and y <= top + height
 end
 
 return HoldToBuy
