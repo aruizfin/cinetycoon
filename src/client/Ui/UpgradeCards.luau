@@ -296,8 +296,12 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		end
 		note.Visible = noteSize ~= nil
 		put(effect, px(sizes.effect, h))
+		-- A ribbon card hides its level, so its icon takes the level's room
+		-- too and stays as big as the bought cards' icons next to it.
 		local levelHeight = px(sizes.level, h)
-		put(level, levelHeight)
+		if not hasRibbon then
+			put(level, levelHeight)
+		end
 		layoutLevel(inner, levelHeight)
 		put(name, px(sizes.name, h))
 
