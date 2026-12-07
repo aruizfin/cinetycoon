@@ -1634,20 +1634,26 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 			)
 		end
 	end,
-	-- A racing-style gaming chair on a five-legged swivel base: wings on its
-	-- tall back, a neck pillow, arms under a seated guest's hands.
+	-- A racing-style gaming chair on a swivel base: wings on its tall back,
+	-- a neck pillow, arms under a seated guest's hands. 10 parts: seats are
+	-- what a cinema has most of (docs/21 section 2, phone budget).
 	gamer_chair = function(model, def)
 		local seats = def.seats
 		local z: number = if seats and seats[1] then seats[1].z else 0
-		for index = 0, 4 do
-			local turn = CFrame.Angles(0, math.rad(index * 72), 0)
-			local leg = part(model, "Leg", Vector3.new(0.3, 0.2, 1.5), Vector3.zero, COLORS.screen)
-			leg.CFrame = CFrame.new(0, 0.35, z) * turn * CFrame.new(0, 0, -0.75)
-			local wheel = part(model, "Wheel", Vector3.new(0.35, 0.35, 0.35), Vector3.zero, COLORS.screen)
-			wheel.Shape = Enum.PartType.Ball
-			wheel.CFrame = CFrame.new(0, 0.175, z) * turn * CFrame.new(0, 0, -1.45)
+		for _, angle in { 45, -45 } do
+			local leg = part(model, "Leg", Vector3.new(0.35, 0.3, 3.1), Vector3.zero, COLORS.screen)
+			leg.CFrame = CFrame.new(0, 0.15, z) * CFrame.Angles(0, math.rad(angle), 0)
 		end
-		metal(upright(model, "Lift", 0.6, 0.35, Vector3.new(0, 0.75, z), COLORS.chrome))
+		metal(
+			upright(
+				model,
+				"Lift",
+				SEAT_TOP - 0.55,
+				0.4,
+				Vector3.new(0, (SEAT_TOP + 0.05) / 2, z),
+				COLORS.chrome
+			)
+		)
 		soft(
 			model,
 			"Cushion",
@@ -1658,31 +1664,18 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 		local back = soft(model, "Back", Vector3.new(2.4, 3, 0.5), Vector3.zero, COLORS.red)
 		back.CFrame = CFrame.new(0, 3, z + 1.4) * CFrame.Angles(math.rad(8), 0, 0)
 		for _, side in { -1, 1 } do
-			local bolster = part(
-				model,
-				"Bolster",
-				Vector3.new(0.35, 0.3, 2.2),
-				Vector3.new(side * 1.3, SEAT_TOP + 0.15, z - 0.1),
-				COLORS.screen
-			)
-			bolster.Material = Enum.Material.Fabric
 			local wing = part(model, "Wing", Vector3.new(0.4, 2.4, 0.6), Vector3.zero, COLORS.screen)
 			wing.CFrame = back.CFrame * CFrame.new(side * 1.3, -0.1, -0.1)
 			wing.Material = Enum.Material.Fabric
-			part(
-				model,
-				"ArmPost",
-				Vector3.new(0.25, 0.5, 0.25),
-				Vector3.new(side * 1.6, ARM_TOP - 0.45, z + 0.3),
-				COLORS.screen
-			)
-			part(
+			-- The side bolster and the armrest in one block, up to ARM_TOP.
+			local arm = part(
 				model,
 				"Arm",
-				Vector3.new(0.4, 0.2, 1.4),
-				Vector3.new(side * 1.6, ARM_TOP - 0.1, z),
+				Vector3.new(0.55, ARM_TOP - SEAT_TOP + 0.25, 2),
+				Vector3.new(side * 1.475, (ARM_TOP + SEAT_TOP - 0.25) / 2, z - 0.1),
 				COLORS.screen
 			)
+			arm.Material = Enum.Material.Fabric
 		end
 		local pillow = part(model, "Pillow", Vector3.new(1.3, 0.6, 0.35), Vector3.zero, COLORS.screen)
 		pillow.CFrame = back.CFrame * CFrame.new(0, 1, -0.425)
@@ -2051,36 +2044,26 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 		paintable(part(model, "Cart", Vector3.new(3, 1.6, 2), Vector3.new(0, 1.9, 0), COLORS.red))
 		for _, x in { -1.75, 1.75 } do
 			rod(model, "Wheel", 0.25, 1.6, Vector3.new(x, 0.8, 0.2), COLORS.screen)
-			metal(rod(model, "Hub", 0.3, 0.4, Vector3.new(x, 0.8, 0.2), COLORS.brass))
 		end
 		part(model, "Leg", Vector3.new(0.25, 1.1, 0.25), Vector3.new(0, 0.55, -0.8), COLORS.frame)
-		metal(rod(model, "Handle", 2.4, 0.15, Vector3.new(0, 2.6, 1.4), COLORS.brass))
-		for _, x in { -1, 1 } do
-			metal(
-				part(
-					model,
-					"HandleArm",
-					Vector3.new(0.12, 0.12, 0.45),
-					Vector3.new(x, 2.6, 1.2),
-					COLORS.brass
-				)
-			)
-		end
+		-- The push bar, on the cart's back.
+		metal(rod(model, "Handle", 2.4, 0.15, Vector3.new(0, 2.5, 1.07), COLORS.brass))
 		local case = part(model, "Case", Vector3.new(2.6, 1.6, 1.8), Vector3.new(0, 3.5, 0), COLORS.glass)
 		case.Material = Enum.Material.Glass
 		case.Transparency = 0.55
 		bulb(case, 6, 0.6, COLORS.light)
-		for _, spot in { Vector3.new(-0.6, 3, 0.1), Vector3.new(0.4, 2.95, -0.2), Vector3.new(0.1, 3.3, 0.3) } do
-			local corn = part(model, "Popcorn", Vector3.new(1, 1, 1), spot, COLORS.popcorn)
+		for _, spot in { Vector3.new(-0.45, 3.05, 0.05), Vector3.new(0.45, 3.15, -0.15) } do
+			local corn = part(model, "Popcorn", Vector3.new(1.15, 1.15, 1.15), spot, COLORS.popcorn)
 			corn.Shape = Enum.PartType.Ball
 		end
 		metal(part(model, "CaseTop", Vector3.new(2.7, 0.15, 1.9), Vector3.new(0, 4.35, 0), COLORS.brass))
 		for _, x in { -1.25, 1.25 } do
 			metal(part(model, "Pole", Vector3.new(0.15, 1.5, 0.15), Vector3.new(x, 5.15, 0), COLORS.brass))
 		end
+		-- Five even bands, red at both edges: two white stripes on a red roof.
 		paintable(part(model, "Roof", Vector3.new(3.4, 0.3, 2.4), Vector3.new(0, 6.05, 0), COLORS.red))
-		for _, x in { -1, 0, 1 } do
-			part(model, "Stripe", Vector3.new(0.45, 0.32, 2.42), Vector3.new(x, 6.05, 0), COLORS.white)
+		for _, x in { -0.68, 0.68 } do
+			part(model, "Stripe", Vector3.new(0.68, 0.32, 2.42), Vector3.new(x, 6.05, 0), COLORS.white)
 		end
 		local sign =
 			part(model, "Sign", Vector3.new(2.4, 0.5, 0.1), Vector3.new(0, 5.65, -1.15), COLORS.cream)
