@@ -52,6 +52,7 @@ export type ItemShape = {
 	audience: number?, -- seats this item shows a film to (a screen)
 	paintable: boolean?, -- takes paint (D-030)
 	stairs: boolean?, -- climbs from its back (low) end to its front (high) end, onto the level above
+	toCeiling: boolean?, -- a wall, doorway, window or pillar: holds up a floor laid over it (D-044)
 }
 
 export type Catalog = { [string]: ItemShape }
@@ -86,7 +87,15 @@ export type Upper = {
 	land: { [string]: boolean }, -- floor tiles bought: "col,row,level"
 	top: number, -- the highest level anything may stand on (0: the ground only)
 	bottom: number?, -- the lowest (nil or 0: no basement, -1: the basement)
+	-- The floor laid on the levels above the ground (D-044): cell index
+	-- (with its level) -> true (BuildGrid.laidCells of FloorAreas). Nil:
+	-- every tile bought up there is laid in full (D-037, and tests).
+	laid: { [number]: boolean }?,
 }
+
+-- The areas of floor laid upstairs as BuildGrid reads them (FloorAreas.Area
+-- has these fields).
+export type LaidArea = { level: number, rects: { Rect } }
 
 export type Context = {
 	owned: { [string]: boolean }, -- land tile keys "col,row" (LandGrid.Owned)
@@ -248,32 +257,59 @@ local function isOnOwnedLand(params: Params, owned: { [string]: boolean }, rect:
 	return true
 end
 
--- Is all of `rect` on `level`'s land: owned land on the ground, floor tiles
--- bought on any other level?
-local function isOnLevelLand(params: Params, context: Context, rect: Rect, level: number): boolean
+-- Is cell (x, z) of `level` (not the ground) floor to stand on? In the
+-- basement, where its tile is dug. Above the ground, where a floor is laid
+-- (D-044: a bought tile is only unlocked); with no `laid` (D-037, tests),
+-- wherever its tile is bought.
+function BuildGrid.isFloorCell(params: Params, upper: Upper?, x: number, z: number, level: number): boolean
+	if upper == nil then
+		return false
+	end
+	local laid = upper.laid
+	if level > 0 and laid then
+		return laid[BuildGrid.cellIndex(params, x, z, level)] == true
+	end
+	local col, row = BuildGrid.tileOf(params, x, z)
+	return upper.land[BuildGrid.upperKey(col, row, level)] == true
+end
+
+-- Why `rect` is not all on `level`'s land, or nil when it is: land owned
+-- on the ground ("LandNotOwned"); elsewhere a floor tile bought there
+-- ("NeedsFloor"), and above the ground a floor laid on it too
+-- ("FloorNotLaid", D-044).
+local function levelLandProblem(params: Params, context: Context, rect: Rect, level: number): string?
 	if level == 0 then
-		return isOnOwnedLand(params, context.owned, rect)
+		return if isOnOwnedLand(params, context.owned, rect) then nil else "LandNotOwned"
 	end
 	local upper = context.upper
 	if upper == nil then
-		return false
+		return "NeedsFloor"
 	end
 	local col0, row0 = BuildGrid.tileOf(params, rect.x0, rect.z0)
 	local col1, row1 = BuildGrid.tileOf(params, rect.x1 - 1, rect.z1 - 1)
 	for row = row0, row1 do
 		for col = col0, col1 do
 			if not upper.land[BuildGrid.upperKey(col, row, level)] then
-				return false
+				return "NeedsFloor"
 			end
 		end
 	end
-	return true
+	if level > 0 and upper.laid then
+		for z = rect.z0, rect.z1 - 1 do
+			for x = rect.x0, rect.x1 - 1 do
+				if not BuildGrid.isFloorCell(params, upper, x, z, level) then
+					return "FloorNotLaid"
+				end
+			end
+		end
+	end
+	return nil
 end
 
 -- Does a floor cover any cell of what `placement` stands on? Over the
 -- basement the ground always does (a basement tile is dug under land you
--- own); over any other level, a floor tile bought on the level above. A wall
--- under one is drawn up to it (docs/16-FLOORS.md, slice F3).
+-- own); over any other level, the floor of the level above (laid there,
+-- D-044). A wall under one is drawn up to it (docs/16-FLOORS.md, slice F3).
 function BuildGrid.isUnderFloor(params: Params, upper: Upper?, item: ItemShape, placement: Placement): boolean
 	local level = BuildGrid.levelOf(placement)
 	if level < 0 then
@@ -283,11 +319,9 @@ function BuildGrid.isUnderFloor(params: Params, upper: Upper?, item: ItemShape, 
 		return false
 	end
 	local rect = BuildGrid.footprint(item, placement)
-	local col0, row0 = BuildGrid.tileOf(params, rect.x0, rect.z0)
-	local col1, row1 = BuildGrid.tileOf(params, rect.x1 - 1, rect.z1 - 1)
-	for row = row0, row1 do
-		for col = col0, col1 do
-			if upper.land[BuildGrid.upperKey(col, row, level + 1)] then
+	for z = rect.z0, rect.z1 - 1 do
+		for x = rect.x0, rect.x1 - 1 do
+			if BuildGrid.isFloorCell(params, upper, x, z, level + 1) then
 				return true
 			end
 		end
@@ -399,32 +433,34 @@ function BuildGrid.stairsOf(catalog: Catalog, layout: { Placement }): { GuestSta
 	return stairs
 end
 
--- The floor on `level` over the land tiles `has` says have one, less the
--- stairwells, as few rectangles as rows of cells allow, each on one tile (a
--- tile with no stairwell is one rectangle). Cells.
+-- The floor on `level` over the cells `has` says have one (within
+-- `bounds`, default the plot), less the stairwells, as few rectangles as
+-- rows of cells allow, each on one land tile (a whole tile with no
+-- stairwell is one rectangle). Cells.
 local function floorPieces(
 	params: Params,
 	occupancy: Occupancy,
 	level: number,
-	has: (col: number, row: number) -> boolean
+	has: (x: number, z: number) -> boolean,
+	bounds: Rect?
 ): { Rect }
 	local per = params.cellsPerTile
+	local fromX, fromZ = if bounds then bounds.x0 else 0, if bounds then bounds.z0 else 0
+	local toX, toZ = if bounds then bounds.x1 else params.cols, if bounds then bounds.z1 else params.rows
 	-- Each row's runs of floor, as "x0:x1" text, so equal rows can merge.
 	local rects: { Rect } = {}
 	local open: { [string]: Rect } = {} -- run -> the rect it is growing, from the row above
-	for z = 0, params.rows - 1 do
+	for z = fromZ, toZ - 1 do
 		local runs: { [string]: boolean } = {}
 		local order: { string } = {}
-		local x = 0
-		while x < params.cols do
-			local col, row = BuildGrid.tileOf(params, x, z)
-			local solid = has(col, row) and occupancy.wells[BuildGrid.cellIndex(params, x, z, level)] == nil
+		local x = fromX
+		while x < toX do
+			local solid = has(x, z) and occupancy.wells[BuildGrid.cellIndex(params, x, z, level)] == nil
 			if solid then
 				local start = x
-				while x < params.cols do
-					local c, r = BuildGrid.tileOf(params, x, z)
+				while x < toX do
 					if
-						not has(c, r)
+						not has(x, z)
 						or occupancy.wells[BuildGrid.cellIndex(params, x, z, level)] ~= nil
 						-- Runs stop at tile edges, so each part stays on one tile.
 						or (x > start and x % per == 0)
@@ -470,12 +506,179 @@ local function floorPieces(
 	return rects
 end
 
--- The floor's slab parts on `level` (not the ground): every floor tile
--- bought there, less the stairwells. Cells.
+-- The floor's slab parts on `level` (not the ground): every cell of floor
+-- there (BuildGrid.isFloorCell), less the stairwells. Cells.
 function BuildGrid.slabRects(params: Params, upper: Upper, occupancy: Occupancy, level: number): { Rect }
-	return floorPieces(params, occupancy, level, function(col: number, row: number): boolean
-		return upper.land[BuildGrid.upperKey(col, row, level)] == true
+	return floorPieces(params, occupancy, level, function(x: number, z: number): boolean
+		return BuildGrid.isFloorCell(params, upper, x, z, level)
 	end)
+end
+
+-- The slab parts of one rectangle of a laid floor (FloorAreas) on `level`:
+-- the rectangle less the stairwells, cut at land tile edges. Cells.
+function BuildGrid.slabPieces(params: Params, rect: Rect, occupancy: Occupancy, level: number): { Rect }
+	local inside: Rect = {
+		x0 = math.max(rect.x0, 0),
+		z0 = math.max(rect.z0, 0),
+		x1 = math.min(rect.x1, params.cols),
+		z1 = math.min(rect.z1, params.rows),
+	}
+	return floorPieces(params, occupancy, level, function(): boolean
+		return true
+	end, inside)
+end
+
+-- The cells laid on each level (Upper.laid) from the areas of a laid
+-- floor (FloorAreas), by cell index with the level.
+function BuildGrid.laidCells(params: Params, areas: { LaidArea }): { [number]: boolean }
+	local laid: { [number]: boolean } = {}
+	for _, area in areas do
+		for _, rect in area.rects do
+			for z = math.max(rect.z0, 0), math.min(rect.z1, params.rows) - 1 do
+				for x = math.max(rect.x0, 0), math.min(rect.x1, params.cols) - 1 do
+					laid[BuildGrid.cellIndex(params, x, z, area.level)] = true
+				end
+			end
+		end
+	end
+	return laid
+end
+
+-- LAID FLOORS (D-044, docs/16-FLOORS.md) ----------------------------------------
+
+-- Cells of `level` under something standing there that holds up the floor
+-- over it (FloorSupport): an item drawn up to the ceiling (walls, doorways,
+-- windows, pillars) or a stair. By number on the level, z * cols + x.
+function BuildGrid.holdingCells(
+	params: Params,
+	catalog: Catalog,
+	layout: { Placement },
+	level: number
+): { [number]: boolean }
+	local holds: { [number]: boolean } = {}
+	for _, placement in layout do
+		local item = catalog[placement.itemId]
+		if item and (item.toCeiling or item.stairs) and BuildGrid.levelOf(placement) == level then
+			local rect = BuildGrid.footprint(item, placement)
+			for z = math.max(rect.z0, 0), math.min(rect.z1, params.rows) - 1 do
+				for x = math.max(rect.x0, 0), math.min(rect.x1, params.cols) - 1 do
+					holds[z * params.cols + x] = true
+				end
+			end
+		end
+	end
+	return holds
+end
+
+-- Are `rects` a floor request's rectangles on `level`: whole cells, not
+-- empty, inside the plot, on a level that can have a laid floor? A reason
+-- code when not.
+local function floorRequestProblem(params: Params, context: Context, level: number, rects: { Rect }): string?
+	local upper = context.upper
+	if upper == nil or not isWhole(level) or level < 1 or level > upper.top or #rects == 0 then
+		return "Invalid"
+	end
+	for _, rect in rects do
+		if
+			not isWhole(rect.x0)
+			or not isWhole(rect.z0)
+			or not isWhole(rect.x1)
+			or not isWhole(rect.z1)
+			or rect.x0 >= rect.x1
+			or rect.z0 >= rect.z1
+		then
+			return "Invalid"
+		end
+		if not isInside(params, rect) then
+			return "OutOfBounds"
+		end
+	end
+	return nil
+end
+
+-- Can a floor be laid over `rects` on `level`? Only above the ground, up
+-- to the top, on floor tiles bought there ("NeedsFloor"), and where it
+-- holds ("NeedsSupport"): `held` is FloorSupport.held over the holding
+-- cells of the level below, by number on the level. Cells laid already
+-- don't matter: they stay as they are. Returns (true, nil, {}) or (false,
+-- the reason code, the cells at fault by number on the level, for the
+-- preview).
+function BuildGrid.checkLay(
+	params: Params,
+	context: Context,
+	level: number,
+	rects: { Rect },
+	held: { [number]: boolean }
+): (boolean, string?, { [number]: boolean })
+	local bad: { [number]: boolean } = {}
+	local problem = floorRequestProblem(params, context, level, rects)
+	local upper = context.upper
+	if problem or upper == nil then
+		return false, problem or "Invalid", bad
+	end
+	local notBought, unheld = false, false
+	for _, rect in rects do
+		for z = rect.z0, rect.z1 - 1 do
+			for x = rect.x0, rect.x1 - 1 do
+				local col, row = BuildGrid.tileOf(params, x, z)
+				local cell = z * params.cols + x
+				if not upper.land[BuildGrid.upperKey(col, row, level)] then
+					bad[cell] = true
+					notBought = true
+				elseif not held[cell] and not BuildGrid.isFloorCell(params, upper, x, z, level) then
+					bad[cell] = true
+					unheld = true
+				end
+			end
+		end
+	end
+	if notBought then
+		return false, "NeedsFloor", bad
+	end
+	if unheld then
+		return false, "NeedsSupport", bad
+	end
+	return true, nil, bad
+end
+
+-- Can the floor come off `rects` on `level`? Not from under anything
+-- standing on it, floor items too ("FloorInUse"), nor where a stair
+-- arrives (its landing, "BlocksStairs"). Returns (true, nil, {}) or
+-- (false, the reason code, the cells at fault by number on the level).
+function BuildGrid.checkErase(
+	params: Params,
+	context: Context,
+	level: number,
+	rects: { Rect }
+): (boolean, string?, { [number]: boolean })
+	local bad: { [number]: boolean } = {}
+	local problem = floorRequestProblem(params, context, level, rects)
+	if problem then
+		return false, problem, bad
+	end
+	local occupancy = context.occupancy
+	local inUse, landing = false, false
+	for _, rect in rects do
+		for z = rect.z0, rect.z1 - 1 do
+			for x = rect.x0, rect.x1 - 1 do
+				local index = BuildGrid.cellIndex(params, x, z, level)
+				if occupancy.items[index] or occupancy.floors[index] then
+					bad[z * params.cols + x] = true
+					inUse = true
+				elseif occupancy.landings[index] then
+					bad[z * params.cols + x] = true
+					landing = true
+				end
+			end
+		end
+	end
+	if inUse then
+		return false, "FloorInUse", bad
+	end
+	if landing then
+		return false, "BlocksStairs", bad
+	end
+	return true, nil, bad
 end
 
 -- The ground's land tiles that basement stairs open (docs/16-FLOORS.md
@@ -498,7 +701,8 @@ function BuildGrid.groundPieces(params: Params, occupancy: Occupancy): { [string
 	for key in holes do
 		pieces[key] = {}
 	end
-	local cut = floorPieces(params, occupancy, 0, function(col: number, row: number): boolean
+	local cut = floorPieces(params, occupancy, 0, function(x: number, z: number): boolean
+		local col, row = BuildGrid.tileOf(params, x, z)
 		return holes[`{col},{row}`] == true
 	end)
 	for _, rect in cut do
@@ -544,9 +748,9 @@ end
 -- Cells guests walk around (GuestPath) on `level` (nil = the ground), by
 -- cell index on that level alone: under every built item except floor
 -- tiles and a doorway's opening, and over a stair (its stairwell). On a
--- level other than the ground, every cell off the floor tiles bought there
--- (in `upper`) is a drop or solid earth, so it is blocked too. Lanes, landings and kept-clear
--- cells stay open.
+-- level other than the ground, every cell with no floor (BuildGrid.isFloorCell
+-- with `upper`) is a drop or solid earth, so it is blocked too. Lanes,
+-- landings and kept-clear cells stay open.
 function BuildGrid.blockedForGuests(
 	params: Params,
 	catalog: Catalog,
@@ -583,8 +787,7 @@ function BuildGrid.blockedForGuests(
 	if on ~= 0 then
 		for z = 0, params.rows - 1 do
 			for x = 0, params.cols - 1 do
-				local col, row = BuildGrid.tileOf(params, x, z)
-				if upper == nil or not upper.land[BuildGrid.upperKey(col, row, on)] then
+				if not BuildGrid.isFloorCell(params, upper, x, z, on) then
 					blocked[BuildGrid.cellIndex(params, x, z)] = true
 				end
 			end
@@ -622,8 +825,9 @@ function BuildGrid.check(
 	if not isInside(params, rect) then
 		return false, "OutOfBounds"
 	end
-	if not isOnLevelLand(params, context, rect, level) then
-		return false, if level == 0 then "LandNotOwned" else "NeedsFloor"
+	local problem = levelLandProblem(params, context, rect, level)
+	if problem then
+		return false, problem
 	end
 	if level ~= 0 and item.lane then
 		return false, "GroundOnly" -- the counters stay where guests come in
@@ -693,12 +897,10 @@ function BuildGrid.check(
 			if not isInside(params, side.rect) then
 				return false, "OutOfBounds"
 			end
-			if not isOnLevelLand(params, context, side.rect, side.level) then
+			local underfoot = levelLandProblem(params, context, side.rect, side.level)
+			if underfoot then
 				return false,
-					if side.level == 0
-						then "LandNotOwned"
-						elseif side.level == above then "NoFloorAbove"
-						else "NeedsFloor"
+					if side.level == above and underfoot ~= "LandNotOwned" then "NoFloorAbove" else underfoot
 			end
 			if
 				hits(params, occupancy.items, side.rect, movingId, side.level)
