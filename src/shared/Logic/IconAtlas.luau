@@ -19,15 +19,15 @@ IconAtlas.GRID = 4 -- cells per side of a page
 
 -- The pages, Image assets of the game's group ("rbxassetid://<id>"):
 -- pages 1 to 4 uploaded 2026-12-06 from art/icons/atlas/ (page 4 already
--- holds the room and stairs icons). An id of "" means "not uploaded": the UI
--- then shows the emoji stand-ins (page 5, the Staff menu's icon, until its
--- upload). A changed page is a new upload with a new id here.
+-- holds the room and stairs icons), page 5 (the Staff menu's icon) on
+-- 2026-12-07. An id of "" means "not uploaded": the UI then shows the emoji
+-- stand-ins. A changed page is a new upload with a new id here.
 IconAtlas.PAGES = table.freeze({
 	"rbxassetid://73811305154984",
 	"rbxassetid://78340610534625",
 	"rbxassetid://118153399763363",
 	"rbxassetid://119080016196005",
-	"",
+	"rbxassetid://111898596834134",
 } :: { string })
 
 export type Cell = {

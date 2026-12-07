@@ -64,6 +64,6 @@ went up with its last 2 cells already drawn (the room and stairs icons, for
 the Room card and the Stairs item); `atlas/` and `IconAtlas.CELLS` get those 2
 cells with the Room card's pull request.
 
-Page 5 (`cinetycoon-icons-5.png`, the Staff icon, D-041) is not uploaded yet:
-until it is, `IconAtlas.PAGES[5]` is `""` and the Staff button shows its
-emoji stand-in (🤵).
+Page 5 (`cinetycoon-icons-5.png`, the Staff icon, D-041) was uploaded on
+2026-12-07 as the group's Image `cinetycoon-icons-5` (passed moderation the
+same minute), with PR #41's Studio test.

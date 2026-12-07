@@ -99,7 +99,7 @@ the icon and the text always fit.
 
 | Idea | Tag | Why / when |
 | --- | --- | --- |
-| Upload icon page 5 (the Staff icon) | [MVP] | Until then the Staff button shows an emoji stand-in (🤵). One upload during the next Studio session |
+| Upload icon page 5 (the Staff icon) | [MVP] | Done 2026-12-07 with PR #41's Studio test: `IconAtlas.PAGES[5]` holds its id, so the Staff button shows the usher instead of the 🤵 stand-in |
 | Settings gear: music, sounds, low graphics | [MVP] | Already planned in docs/05-UI.md section 8; needs a save field, so it waits for the next save change (v8: coordinate with the catalog and slots threads) |
 | Tap a counter's "7 waiting" bubble to open Staff | [Release] | Leads players from the problem to the fix |
 | Button tap sound | [Release] | With the build sounds (Config.UiSounds) |
