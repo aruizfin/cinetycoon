@@ -383,6 +383,7 @@ local Swaps = {} :: { -- a wall piece, or a style (D-043), swapped in for the on
 	target: (current: View) -> Placement?,
 	evaluate: (current: View, target: Placement, itemId: string) -> (boolean, string?, number?),
 	kindName: (def: ItemDef) -> string,
+	partnerName: (def: ItemDef?) -> string,
 	styleCost: (layout: { Placement }, def: ItemDef) -> number?,
 }
 local Chips = {} :: { -- the chips under the tabs (D-043, docs/21 section 6)
@@ -742,6 +743,19 @@ function Swaps.kindName(def: ItemDef): string
 	return string.lower(if plain then plain.name else def.name)
 end
 
+-- What a wall piece can be swapped in for (D-031, D-043): a piece swaps
+-- only with one as wide, so a Slim Window goes into a short wall and an
+-- Arch Doorway into another wide doorway.
+function Swaps.partnerName(def: ItemDef?): string
+	local width = if def then def.width else 4
+	if width == 2 then
+		return "a short wall"
+	elseif width == 6 then
+		return "a wide doorway"
+	end
+	return "a wall"
+end
+
 local function explain(reason: string?, itemId: string?): string
 	local def = if itemId then BuildCatalog.byId[itemId] else nil
 	local current = getView()
@@ -751,7 +765,9 @@ local function explain(reason: string?, itemId: string?): string
 		if def and def.styleOf then
 			return `{full} Aim at your {Swaps.kindName(def)} to swap this in.`
 		end
-		return if itemId and tools.swap[itemId] then `{full} Aim at a wall to swap this in.` else full
+		return if itemId and tools.swap[itemId]
+			then `{full} Aim at {Swaps.partnerName(def)} to swap this in.`
+			else full
 	end
 	if reason == "LimitReached" and def and def.styleOf then
 		return `Aim at your {Swaps.kindName(def)} to swap in the {def.name}.`
@@ -2855,6 +2871,16 @@ local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 	local _, reason = BuildGrid.canAdd(catalog, layout, def.id, ownedTiles, settings.maxItems)
 	local landNeeded = def.landNeeded
 	local price = BuildGrid.priceFor(def, count)
+	local styleSwap = if reason == "LimitReached" or reason == "NeedsMoreLand"
+		then Swaps.styleCost(layout, def)
+		else nil
+	if styleSwap ~= nil and count > 0 then
+		-- No room or no land for one more of its kind, so this style swaps
+		-- in for one: its price at that one's spot on the ladder (the
+		-- Curtain Screen at a 4th screen, or at a 2nd without its land,
+		-- D-043). The ghost shows what the swap costs.
+		price = BuildGrid.priceFor(def, count - 1)
+	end
 	local max = def.maxCount
 	return CatalogCards.card({
 		count = count,
@@ -2868,7 +2894,7 @@ local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 			and tools.swap[def.id] == true
 			and (max == nil or count < max)
 			and price ~= nil,
-		styleSwap = if reason == "LimitReached" then Swaps.styleCost(layout, def) else nil,
+		styleSwap = styleSwap,
 	})
 end
 

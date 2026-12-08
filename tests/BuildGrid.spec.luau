@@ -650,7 +650,6 @@ return function(t: TestKit.Kit)
 						"counterTag",
 						"walkway",
 						"audience",
-						"paintable",
 						"stairs",
 						"toCeiling",
 					}
@@ -659,14 +658,29 @@ return function(t: TestKit.Kit)
 				end
 				expect(def.lane).toEqual(base.lane)
 				expect(def.seats).toEqual(base.seats)
-				expect(def.prices).toEqual(base.prices)
 				expect(def.landNeeded).toEqual(base.landNeeded)
+				-- A style may take paint where its base takes none (the
+				-- Curtain Screen's drapes), never the other way round.
+				expect(def.paintable or not base.paintable).toBe(true)
 				if def.id ~= base.id then
 					styles += 1
 					expect(def.price > base.price).toBe(true) -- a style costs more than the plain one
 				end
+				-- A ladder (the screen's) stays a ladder, the same amount
+				-- dearer at every step: a swap costs that at any step.
+				local basePrices, prices = base.prices, def.prices
+				if basePrices == nil then
+					expect(prices).toBeNil()
+				else
+					assert(prices, `{def.id} lost its base's price ladder`)
+					expect(#prices).toBe(#basePrices)
+					for index, price in prices do
+						expect(price - basePrices[index]).toBe(def.price - base.price)
+					end
+				end
 			end
-			expect(styles).toBe(4) -- wave 1: 2 ticket booths and 2 snack bars (docs/21)
+			-- Wave 1: 2 ticket booths, 2 snack bars; wave 2: 2 + 1 more, a screen and a projector (docs/21).
+			expect(styles).toBe(9)
 		end)
 		it("lists each tab's groups (its chips) in catalog order, every item in one", function()
 			for _, def in BuildCatalog.items do
@@ -719,20 +733,20 @@ return function(t: TestKit.Kit)
 				end
 			end
 		end)
-		it("has the 35 items of D-030, D-033 and the stairs, plus wave 1's 30 (D-043): 65", function()
+		it("has the 35 items of D-030, D-033 and the stairs, plus waves 1 and 2 (D-043): 95", function()
 			local perTab: { [string]: number } = {}
 			for _, def in BuildCatalog.items do
 				perTab[def.category] = (perTab[def.category] or 0) + 1
 			end
-			expect(#BuildCatalog.items).toBe(65)
+			expect(#BuildCatalog.items).toBe(95)
 			expect(perTab).toEqual({
-				Counters = 6,
-				Seating = 14,
-				Screens = 3,
-				Walls = 17,
-				Floors = 9,
-				Lights = 5,
-				Decor = 11,
+				Counters = 9,
+				Seating = 18,
+				Screens = 5,
+				Walls = 24,
+				Floors = 14,
+				Lights = 8,
+				Decor = 17,
 			})
 			expect(BuildCatalog.categories).toEqual({
 				"Counters",
