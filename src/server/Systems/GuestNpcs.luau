@@ -15,6 +15,9 @@
 -- VISUAL ONLY. Money and rules live in BoxOffice and GuestQueue; this module
 -- just reads that state and moves people to match it. If an NPC fails to load,
 -- or the per-plot cap is reached, the game still works: you see fewer people.
+-- Who is drawn at the cap is Logic/GuestDrawing's: every guest you see walked
+-- in from the street, a guest who missed their walk in stays unseen for that
+-- visit, and a star is always drawn.
 --
 -- Lifecycle: street -> entrance -> ticket line -> snack line -> seat ->
 -- exit -> street. The entrance and exit are plot markers on the plot's front
@@ -64,6 +67,7 @@ local Logic = Shared:WaitForChild("Logic")
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
+local GuestDrawing = require(Logic:WaitForChild("GuestDrawing"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 local StarLook = require(Logic:WaitForChild("StarLook"))
 
@@ -110,6 +114,7 @@ local EMOTE_IDS: { [Emote]: string } = {
 	cheer = "rbxassetid://507770677",
 }
 local GRUMPY_SECONDS = 3
+local PASSERBY_PAUSE = 1.2 -- seconds a guest who found the line full stands at the door, frowning, before turning back
 
 local RARITY_COLORS: { [string]: Color3 } = {
 	Rare = Color3.fromRGB(80, 160, 255),
@@ -147,7 +152,10 @@ type Npc = {
 	street: { Vector3 }, -- the street walk under way: where they appeared (or the exit) first
 	streetLeg: number, -- index in `street` of the point being walked to now
 	outbound: number?, -- os.clock() when they set off down the street to go home; nil before
+	seatSince: number?, -- os.clock() when they set off for their seat; nil before
+	star: boolean, -- their tier announces (Legendary, Mythic): never faded to make room
 	vanishing: boolean, -- fading out: removed in FADE_SECONDS
+	passerby: boolean, -- came to a full line and walks away again: in no line, sent nowhere (onTurnedAway)
 	token: number, -- bumped on every new order, so stale walks stop
 	animator: Animator,
 	idleTrack: AnimationTrack?,
@@ -163,6 +171,7 @@ type PlotNpcs = {
 	npcs: { [number]: Npc }, -- by guest id
 	spawning: { [number]: boolean },
 	walkedOut: { [number]: boolean }, -- left the line while still being spawned
+	lastPasserby: number, -- the id of the last guest drawn walking away from a full line (they count down from -1)
 	stamp: number, -- counts the player's build changes, so routes planned since are not checked again
 	streetIn: { { Vector3 } }, -- the plot's ways in from the street (Plots.markerWays), each ending by the entrance
 	streetOut: { { Vector3 } }, -- its ways out, each starting by the exit
@@ -521,22 +530,36 @@ local function vanish(entry: PlotNpcs, npc: Npc)
 	task.delay(FADE_SECONDS, destroyNpc, entry, npc)
 end
 
--- At the cap, the guest who set off down the street first fades out early,
--- so a guest who has just come is drawn: who is in the cinema matters more
--- than who is walking away from it. One at a time: its removal redraws.
+-- At the cap, someone fades out early so a guest who has just come is drawn
+-- (Logic/GuestDrawing whoFades): the guest who set off down the street
+-- first, as who is in the cinema matters more than who is walking away from
+-- it; with nobody on the way home, while more sit (or wait by their seats)
+-- than stand in the lines, the one who went to their seat first (once they
+-- have sat a while), so a busy cinema's lines look as full as they are. One
+-- at a time: its removal redraws.
 local function makeRoom(entry: PlotNpcs)
-	local first: Npc? = nil
+	local drawn: { GuestDrawing.Drawn } = {}
 	for _, npc in entry.npcs do
 		if npc.vanishing then
 			return -- a place is already on its way
 		end
-		local since = npc.outbound
-		if since and (first == nil or since < (first.outbound or math.huge)) then
-			first = npc
+		local role: GuestDrawing.Role = "other"
+		local since = 0
+		if npc.outbound then
+			role, since = "out", npc.outbound
+		elseif npc.arriving or npc.passerby then
+			role = "other" -- still on the street
+		elseif npc.phase == "Seat" then
+			role, since = "seat", npc.seatSince or 0
+		elseif npc.phase == "Line" or npc.phase == "Snack" then
+			role = "line"
 		end
+		table.insert(drawn, { id = npc.guestId, role = role, since = since, star = npc.star })
 	end
-	if first then
-		vanish(entry, first)
+	local id = GuestDrawing.whoFades(drawn, os.clock())
+	local chosen = if id then entry.npcs[id] else nil
+	if chosen then
+		vanish(entry, chosen)
 	end
 end
 
@@ -677,13 +700,74 @@ local function setCollisionGroup(model: Model, group: string)
 	end
 end
 
-local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
+local function showGrumpy(npc: Npc)
+	local head = npc.model:FindFirstChild("Head")
+	if head == nil or not head:IsA("BasePart") then
+		return
+	end
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Grumpy"
+	billboard.Size = UDim2.fromOffset(56, 56)
+	billboard.StudsOffset = Vector3.new(0, 2.2, 0)
+	billboard.MaxDistance = 120
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.TextScaled = true
+	label.Text = "😠"
+	label.Parent = billboard
+	billboard.Parent = head
+	task.delay(GRUMPY_SECONDS, function()
+		billboard:Destroy()
+	end)
+end
+
+-- How many guests walking away from a full line are drawn on this plot,
+-- or loading (their ids are below 0).
+local function passersby(entry: PlotNpcs): number
+	local count = 0
+	for _, npc in entry.npcs do
+		if npc.passerby then
+			count += 1
+		end
+	end
+	for id in entry.spawning do
+		if id < 0 then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- Draws `guest` if the rules let them be drawn now (Logic/GuestDrawing): as
+-- they arrive, at the start of a way in from the street. At the plot's limit
+-- the guest who set off home first fades out to make room; a guest still not
+-- drawn once their walk in is over stays unseen for this visit. A `passerby`
+-- came to a full line: in no line, they walk up a way in to the door, frown
+-- and go back (only while the plot has room to spare: rule 7).
+local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: boolean?)
 	if entry.spawning[guest.id] then
 		return
 	end
-	if npcCount(entry) >= Config.MAX_GUEST_NPCS_PER_PLOT then
-		makeRoom(entry)
-		return
+	local fromDoor = guest.readyAt == nil and not passerby -- a dev command added them already in: no walk in
+	if passerby then
+		local cap = Config.MAX_GUEST_NPCS_PER_PLOT
+		if not GuestDrawing.drawPasserby(npcCount(entry), passersby(entry), cap) or #entry.streetIn == 0 then
+			return
+		end
+	else
+		local queue = BoxOffice.getQueue(entry.owner)
+		local verdict = GuestDrawing.decide({
+			arrival = if fromDoor then "door" else "street",
+			walkedIn = queue == nil or GuestQueue.isReady(queue, guest),
+			star = isStar(guest.rarity),
+		}, npcCount(entry), Config.MAX_GUEST_NPCS_PER_PLOT)
+		if verdict.makeRoom then
+			makeRoom(entry)
+		end
+		if not verdict.draw then
+			return
+		end
 	end
 	local entrance = Plots.marker(entry.plot, "GuestEntrance")
 	if entrance == nil then
@@ -728,21 +812,24 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 		setCollisionGroup(model, GUEST_GROUP)
 
 		-- They appear where one of the street's ways in starts, facing along
-		-- it, and walk it to the entrance (docs/20-GUEST-ARRIVALS.md). A guest
-		-- drawn late (the cap was full until now), who should be inside by
-		-- now, steps in from the sidewalk in front of the door instead. A
-		-- plot with no street: they appear at the entrance.
+		-- it, and walk it to the entrance (docs/20-GUEST-ARRIVALS.md), even
+		-- if the plot's limit held them back a moment: nobody steps in at the
+		-- door. A guest a dev command added already in steps in from the
+		-- sidewalk in front of the door. A plot with no street: they appear
+		-- at the entrance. A passer-by walks the way in only as far as the
+		-- sidewalk by the door, where it ends.
 		local street: { Vector3 } = {}
 		local ways = entry.streetIn
 		if #ways > 0 then
 			local way = ways[random:NextInteger(1, #ways)]
-			local state = BoxOffice.getQueue(entry.owner)
-			if state ~= nil and GuestQueue.isReady(state, guest) then
-				street = { way[#way] }
-			else
-				street = table.clone(way)
+			street = if fromDoor then { way[#way] } else table.clone(way)
+			if not passerby then
+				table.insert(street, entrance.Position)
 			end
-			table.insert(street, entrance.Position)
+		end
+		if passerby and #street < 2 then
+			model:Destroy() -- a way in too short to walk up and back
+			return
 		end
 		local start = street[1] or entrance.Position
 		local up = Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
@@ -790,7 +877,10 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 			street = street,
 			streetLeg = 1,
 			outbound = nil,
+			seatSince = nil,
+			star = isStar(guest.rarity),
 			vanishing = false,
+			passerby = passerby == true,
 			token = 0,
 			animator = rig,
 			idleTrack = if avatar
@@ -812,6 +902,20 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest)
 		end)
 		play(npc, "idle")
 		entry.npcs[guest.id] = npc
+		if passerby then
+			-- Up to the door, where the line is full: a frown, a moment, and
+			-- back the way they came (leave turns a guest still arriving round).
+			npc.arriving = true
+			walkStreet(npc, street, 2, function()
+				showGrumpy(npc)
+				task.delay(PASSERBY_PAUSE, function()
+					if entry.npcs[guest.id] == npc and npc.phase ~= "Leaving" then
+						leave(entry, npc)
+					end
+				end)
+			end)
+			return -- in no line: nothing to refresh
+		end
 		if #street > 1 then
 			npc.arriving = true
 			walkStreet(npc, street, 2, function()
@@ -841,12 +945,8 @@ local function place(
 	facing: Vector3?
 )
 	local npc = entry.npcs[guest.id]
-	if npc == nil then
-		spawnNpc(entry, guest)
-		return
-	end
-	if position == nil or npc.arriving then
-		return -- still walking in from the street: sent on from the entrance
+	if npc == nil or position == nil or npc.arriving then
+		return -- not drawn, or still walking in from the street: sent on from the entrance
 	end
 	if npc.phase == phase and npc.target ~= nil and (npc.target - position).Magnitude < 0.5 then
 		return -- already going there
@@ -878,6 +978,9 @@ local function goToSeat(entry: PlotNpcs, npc: Npc, seatId: string, status: strin
 	local same = npc.seatId == seatId and current ~= nil and sameSpot(current, seat)
 	if same and npc.root.Anchored then
 		return -- sitting on it (only a guest Shows sat sits)
+	end
+	if npc.phase ~= "Seat" then
+		npc.seatSince = os.clock() -- for makeRoom: the first to their seat goes first
 	end
 	npc.phase = "Seat"
 	local approach = seat.Position - seat.LookVector * Build.SEAT_APPROACH_STUDS
@@ -942,18 +1045,28 @@ refresh = function(owner: Player)
 	local snackLine = Build.lineSpots(owner, SNACK_TAG)
 	local present: { [number]: boolean } = {}
 
-	-- Each guest's spot, moved back by the extra room the guests ahead of
-	-- them (and their own beak) need.
+	-- A guest in a line with no person yet is drawn if the rules let them be
+	-- (spawnNpc). The drawn ones stand closed up from the line's front, so an
+	-- unseen guest leaves no gap, each moved back by the extra room the
+	-- guests ahead of them (and their own beak) need (Logic/GuestDrawing).
 	local spacing = BuildCatalog.settings.lineSpacing
 	local function placeLine(guests: { GuestQueue.Guest }, spots: { Vector3 }, phase: Phase)
-		local shift = 0
+		local line: { GuestDrawing.InLine } = {}
 		for index, guest in guests do
 			present[guest.id] = true
+			local npc = entry.npcs[guest.id]
+			if npc == nil then
+				spawnNpc(entry, guest)
+			end
 			local front, back = extraRoom(entry, guest.id)
-			shift += front
-			local at = index + shift / spacing
-			place(entry, guest, phase, linePosition(spots, at), lineFacing(spots, at))
-			shift += back
+			line[index] = { standing = npc ~= nil and not npc.arriving, front = front, back = back }
+		end
+		local at = GuestDrawing.linePlaces(line, spacing)
+		for index, guest in guests do
+			local spot = at[index]
+			if spot ~= nil then
+				place(entry, guest, phase, linePosition(spots, spot), lineFacing(spots, spot))
+			end
 		end
 	end
 	placeLine(state.waiting, ticketLine, "Line")
@@ -973,8 +1086,8 @@ refresh = function(owner: Player)
 	-- at the seat on their ticket. No ticket (any more): their film ended,
 	-- or their seat went with none left for them, so they go home.
 	for guestId, npc in entry.npcs do
-		if present[guestId] or npc.phase == "Leaving" then
-			continue
+		if present[guestId] or npc.phase == "Leaving" or npc.passerby then
+			continue -- in a line, on the way out, or never in (a full line's passer-by)
 		end
 		local seatId, status = Shows.ticket(owner, guestId)
 		if seatId == nil or status == nil then
@@ -1153,36 +1266,61 @@ local function attachSnacks(npc: Npc, items: { string })
 	end
 end
 
-local function showGrumpy(npc: Npc)
-	local head = npc.model:FindFirstChild("Head")
-	if head == nil or not head:IsA("BasePart") then
-		return
+-- How a guest shows at a counter: their tier, and in the snack line their
+-- order too, so a stand-in never walks off with food their bubble didn't ask for.
+local function lookOf(guest: GuestQueue.Guest, kind: "ticket" | "snack"): string
+	if kind == "snack" then
+		return `{guest.rarity}|{table.concat(guest.order or {}, ",")}`
 	end
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Grumpy"
-	billboard.Size = UDim2.fromOffset(56, 56)
-	billboard.StudsOffset = Vector3.new(0, 2.2, 0)
-	billboard.MaxDistance = 120
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.TextScaled = true
-	label.Text = "😠"
-	label.Parent = billboard
-	billboard.Parent = head
-	task.delay(GRUMPY_SECONDS, function()
-		billboard:Destroy()
-	end)
+	return guest.rarity
+end
+
+-- A sale to a guest you can't see (the plot's limit) goes to the first person
+-- you can see standing in that line who looks the same (Logic/GuestDrawing
+-- standIn): they walk off as the buyer, and the unseen guest stays in the line
+-- as them. Looks only: who bought what, and where they sit, stay the economy's.
+-- Returns that person, or nil.
+local function handOver(entry: PlotNpcs, sale: BoxOffice.Sale): Npc?
+	local state = BoxOffice.getQueue(entry.owner)
+	if state == nil then
+		return nil
+	end
+	local line: { GuestQueue.Guest } = if sale.kind == "snack" then state.snackOrders else state.waiting
+	local stands: { GuestDrawing.Stand } = {}
+	for _, guest in line do
+		local npc = entry.npcs[guest.id]
+		table.insert(stands, {
+			id = guest.id,
+			standing = npc ~= nil and not npc.arriving and not npc.vanishing and npc.phase ~= "Leaving",
+			look = lookOf(guest, sale.kind),
+		})
+	end
+	local id = GuestDrawing.standIn(stands, lookOf(sale.guest, sale.kind))
+	local npc = if id then entry.npcs[id] else nil
+	if id == nil or npc == nil then
+		return nil
+	end
+	entry.npcs[id] = nil
+	entry.npcs[sale.guest.id] = npc
+	npc.guestId = sale.guest.id
+	npc.model.Name = `Guest{sale.guest.id}` -- the sale's ticket or snacks fly to this name (ServiceFxController)
+	return npc
 end
 
 local function onSale(owner: Player, sale: BoxOffice.Sale)
+	local entry = byOwner[owner]
+	if entry == nil then
+		return
+	end
+	local npc: Npc? = entry.npcs[sale.guest.id]
+	if npc == nil and not entry.spawning[sale.guest.id] then
+		npc = handOver(entry, sale) -- so the line you see moves with every sale
+	end
 	if sale.kind ~= "snack" then
 		return -- after a ticket the guest just walks to the snack line
 	end
-	local entry = byOwner[owner]
-	local npc = entry and entry.npcs[sale.guest.id]
 	if npc == nil then
-		return -- not drawn (cap reached) or still loading
+		return -- not drawn (the plot's limit) and nobody to stand in, or still loading
 	end
 	attachSnacks(npc, if #sale.items > 0 then sale.items else { "Popcorn" })
 	if Creatures.isCreature(npc.model) then
@@ -1239,6 +1377,18 @@ local function onWalkedOut(owner: Player, guests: { GuestQueue.Guest })
 	end
 end
 
+-- Guests came to a full ticket line and walk away (BoxOffice.onTurnedAway).
+-- One is drawn walking up to the door and back when the plot has room to
+-- spare (spawnNpc); they are in no line and pay nothing.
+local function onTurnedAway(owner: Player, _count: number)
+	local entry = byOwner[owner]
+	if entry == nil then
+		return
+	end
+	entry.lastPasserby -= 1
+	spawnNpc(entry, { id = entry.lastPasserby, rarity = "Common" }, true)
+end
+
 local function clear(owner: Player)
 	local entry = byOwner[owner]
 	if entry == nil then
@@ -1272,6 +1422,7 @@ local function onAssigned(owner: Player, plot: Model)
 		npcs = {},
 		spawning = {},
 		walkedOut = {},
+		lastPasserby = 0,
 		stamp = 0,
 		streetIn = Plots.markerWays(plot, "StreetIn"),
 		streetOut = Plots.markerWays(plot, "StreetOut"),
@@ -1338,6 +1489,7 @@ function GuestNpcs.start()
 	BoxOffice.onGaveUp(onGaveUp)
 	BoxOffice.onWalkedOut(onWalkedOut)
 	BoxOffice.onSkipped(onSkipped)
+	BoxOffice.onTurnedAway(onTurnedAway)
 	Build.onChanged(function(owner)
 		local entry = byOwner[owner]
 		if entry then

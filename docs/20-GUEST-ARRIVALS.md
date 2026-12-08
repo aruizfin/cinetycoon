@@ -50,7 +50,7 @@ grid cells.
 | No ticket before they are in | The booth can't sell to a guest until `Config.GUEST_WALK_IN_SECONDS` (6 s, about the walk) after they arrive; the counter bubble counts only guests who are in. The cashier waits the same way |
 | Leaving | Out of the exit, then right along the sidewalk or back over the crossing to the plaza, and they fade out at the end |
 | Turned away on the street | A guest who has to leave while still walking in (the line got shorter) turns round and walks back the way they came |
-| The 20-guest limit | At the limit of drawn guests per plot (phones), the guest who set off down the street first fades out early, so a guest who has just come shows. A guest drawn late, who should be inside by now, steps in from the sidewalk at the door |
+| The 20-guest limit | At the limit of drawn guests per plot (phones), the guest who set off down the street first fades out early, so a guest who has just come shows. A guest who can't be drawn before their walk in is over stays unseen for that visit instead of stepping in at the door (see "Busy cinemas" below) |
 | Legendary arrivals | The Pellicano walks in from the street like everyone; its honk stays at full volume 60 studs out (it appears 55 to 60 studs from the counters) |
 | A plot with no street | A plot built by hand without the street markers works as before: guests appear at the entrance and vanish at the exit, with the fades |
 
@@ -72,6 +72,67 @@ All of this is pure maths in `Logic/IslandLayout.guestWalks`, unit tested:
 every point is on a sidewalk, crossings stay on the zebra, nothing passes
 through the sign or the lamps, guests appear and vanish at least 40 studs
 from the doors, and the walk-in time fits `GUEST_WALK_IN_SECONDS`.
+
+### Busy cinemas: who you see
+
+A busy cinema holds more guests than the 20 a plot draws: a big one can
+have a full line of 12, dozens in their seats and more walking. The PR 40
+test showed what the first rule did then: a guest held back by the limit
+was drawn as soon as a place opened, by which time they counted as inside,
+so they faded in on the sidewalk right at the door. That was 66 of 84
+arrivals in a busy `/showcase`. Now every guest you see walks in from the
+street (`Logic/GuestDrawing`, unit tested):
+
+| Rule | Detail |
+| --- | --- |
+| Drawn as they arrive | A guest is drawn at the start of a way in, as they arrive. At the limit, someone fades out to make room and the newcomer shows a moment later, still at the start of the way: first the guest who set off home first, on the street |
+| Lines before rooms | With nobody on the way home, while more guests sit (or wait by their seats) than stand in the lines, the one who went to their seat first fades out of it (never a star), once they have been at it for 20 seconds, the walk there included (`GuestDrawing.SEAT_MIN_SECONDS`). A busy cinema's lines are where it shows it is busy: without this rule the PR #44 Studio test showed 1.3 people in a full ticket line of 10, and with a top Cashier 64% of tickets flew to nobody. It evens out: the rooms give way until the lines hold as many guests as the seats. The 20 seconds came from the re-test: with a top Cashier selling a ticket every 1.2 s, each guest faded about 2 s after sitting down and the rooms showed 2 guests. At a level-3 Cashier's pace it should seldom hold anyone back: guests there had sat about 18 s, after their walk to the seat, by the time they faded |
+| Missed it: unseen | A guest still not drawn when their walk in is over stays unseen for that whole visit: they queue, buy, watch and leave like everyone else, you just don't see them. Nobody fades in at the door or inside the cinema |
+| Stars always show | A guest whose tier announces (the Legendary and the Mythic) is drawn as it arrives even at the limit, up to 2 past it, and someone on the way home fades out if anyone is |
+| Lines close up | The guests you see in a line stand from its front with no gaps where unseen guests are |
+| Lines keep moving | When an unseen guest buys a ticket, the first person you see in the ticket line who looks the same (the same tier) walks off as the buyer (the ticket flies to them), and the unseen guest stays in the line in their place. At the snack bar, only someone waiting for the same order stands in, so nobody walks off with food their bubble didn't ask for. Every sale you see moves the line, like a real one |
+| Dev commands | A guest `/guests` or `/legendary` adds is already in, so they still step in at the door when there is room |
+
+What it costs: in a busy cinema some guests are never seen, so some sold
+seats look empty during a film (that was already so at the limit), and
+now and then a seated guest fades out to make room for the lines. The
+snack line you see can still wait for a sale when nobody in it ordered the
+same as the unseen buyer. Money and timing don't change: this is looks
+only (`GuestNpcs`); a stand-in only changes which person on screen plays
+which guest. [Release]: a cheaper way to draw seated guests far from the
+camera would let the limit rise.
+
+### A full line: guests walk away [MVP]
+
+The ticket line holds up to 12 guests, fewer in a cramped lobby (D-027).
+While it is full, no guest joins it: that was already the rule, but the
+guests who would have come just never existed, so a player had no way to
+see they were losing them. Now they still come, at the same pace, and walk
+away, and the player sees it (`GuestQueue` counts them as `turnedAway`;
+`Logic/TurnedAway` picks the notice; both unit tested):
+
+| Rule | Detail |
+| --- | --- |
+| Counted, not served | A guest who comes while the line is full is counted and gone: no rarity is rolled for them, they join nothing and pay nothing. Money, arrivals and the Legendary luck don't change |
+| A slow seller | A Cashier a little slower than the guests keeps the line full only a few seconds after each sale. Those short spells add up: one guest walks away for each arrival interval the line spends full, as with a line nobody sells from (found in the PR #44 Studio test) |
+| Seen on the street | One of them at a time walks up a way in to the sidewalk by the door, frowns (😠), stands a moment and walks back the way they came. Only while the plot has 3 drawn places to spare, so they never cost a guest who comes in a place, and nobody fades out for them |
+| The owner is told | An amber notice, once 3 have walked away since the last one, at most every 2 minutes, saying what would keep them (below). Only the owner sees it |
+| Only with something to do | A full house with a full-length line, or a top-level Cashier who can't keep up, is a busy cinema, not a mistake: no notice, only the walkers |
+
+| Why the line is full | The notice |
+| --- | --- |
+| No seats to sell | "Your line is full, so guests walk away. Build seats in front of a screen." |
+| No room for a line at all | "Guests walk away: there's no room for a line in front of your ticket booth." |
+| Every seat taken, lobby cramped | "Your line is full, so guests walk away. Leave more room in front of the booth." (a longer line holds more of the next film's audience) |
+| Seats free, no Cashier | "Your line is full, so guests walk away. Sell tickets, or hire a Cashier." |
+| Seats free, Cashier below level 10 | "Your line is full, so guests walk away. Train your Cashier to sell faster." |
+
+Why: a full line is how a cinema shows it has outgrown its booth, and the
+showtimes simulation (docs/07) already loses guests there in big cinemas,
+because of how fast the counters work. Until now nothing showed it. The
+notice names the button that fixes it (Sell ticket, HIRE, TRAIN), which
+ties the street to the core loop: more guests come than you serve, so you
+hire and train.
 
 ## 3. The map and plot contract
 
@@ -156,12 +217,21 @@ Studio steps (the PR lists the files to copy):
 4. Shorten the ticket line while guests walk in: the ones it turns away
    walk back the way they came.
 5. A busy cinema (`/showcase`, `/guests 20`): at the 20-guest limit, people
-   leaving down the street fade out early and new arrivals show.
+   leaving down the street fade out early and new arrivals show. Arrivals
+   only ever appear at the start of a way in, never at the door; a guest
+   who missed their walk in stays unseen; the lines you see have no gaps,
+   and the front person you see walks off at every ticket sale, with the
+   ticket flying to them.
 6. A Legendary (dev command): it walks in from the street, honks, sits.
 7. Building: the cells at both doors stay clear; a wall built in front of
    the door gets the "guests can't reach" warning.
 8. Andres's avatar: its height next to a guest and a wall, before and after
    the 5 to 6 stud rule.
+9. A full line (no Cashier, nobody selling): once it holds 12, one guest at
+   a time walks up to the door, frowns and walks back; after about 3 of
+   them the notice says "Sell tickets, or hire a Cashier", and not again
+   for 2 minutes. With a Cashier hired it says to train them; with seats
+   all taken and a full-length line, no notice.
 
 DECISION: Players walk at 24 studs/s. Guests fade in on the street (sidewalk or zebra crossing), walk in through a door on the plot's front edge, can't buy for 6 s while they do, and leave down the street (D-042, docs/20).
 DECISION: Every avatar is scaled into 5 to 6 studs, applied by the server as each character spawns (AvatarRules, Config.AVATAR_HEIGHT_MIN/MAX), so the cinema keeps its sizes (Andres's card, 2026-12-07).
