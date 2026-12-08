@@ -47,7 +47,7 @@ build stand out on the island.
 | **Stairs** | [MVP] | A Stairs item (3 x 8 cells: 6 studs wide, 16 long, $250, up to 8) in the Walls tab. It stands on one floor and arrives on the floor above, which must be bought over its top end (basement stairs arrive on the ground). The floor above opens over the stairs, and the cells at each end stay clear | How guests, staff and you go up and down |
 | **Guests and staff use the stairs** | [MVP] | Seats, screens, projectors and decor can go on any floor. Guests walk up (or down) to their seats and back to the exit; the cleaner follows the litter. A seat no stairs reach gets the "guests can't reach" warning and no guest, like a walled-in seat today | A floor nobody visits is a dead end |
 | **Counters stay on the ground** | [MVP] | The ticket booth and the snack bar stay on the ground floor | Guests arrive from the street, and the lines stay simple. A snack bar on another floor is [Release] |
-| **Walls reach the ceiling** | [MVP], slice F3 | A wall under a bought floor grows from 10 to 14 studs so it meets it (15.8 in the basement, up to the ground), and so does its preview. A doorway's opening and a window stay as they are; the wall over them grows | Otherwise every room has a gap under its ceiling |
+| **Walls reach the ceiling** | [MVP], slice F3 | A wall under a bought floor grows from 10 to 14 studs so it meets it (15 since D-049's thinner floors; and a wall with another wall-type piece on top on the floor above, with no floor laid there, grows to 16 to meet it: [docs/22-BUILDING-PASS.md](22-BUILDING-PASS.md)) (15.8 in the basement, up to the ground), and so does its preview. A doorway's opening and a window stay as they are; the wall over them grows | Otherwise every room has a gap under its ceiling |
 | Roofs, balcony railings | [Release] | A roof piece, railings that snap to floor edges | Polish once floors are played |
 | Floor paint | [Release], built early | In the Paint tab upstairs, tap a floor: the room walled round on that floor (or what was laid in one go) takes the brush. A thin layer on the slab, so the ceiling below keeps its look; one UNDO with the items painted | Bloxburg paints floors room by room; carpets and tiles still work |
 | Lifts, escalators, more than 4 floors, a second basement | [Post-release] | | |
@@ -56,7 +56,7 @@ build stand out on the island.
 
 | | Value | Why |
 | --- | --- | --- |
-| Floor height | 16 studs: 14 of room, 2 of floor | The screen (14 studs) and the projector (11) fit under a floor, so no item needs a special rule |
+| Floor height | 16 studs: 15 of room, 1 of floor (14 and 2 until D-049: Andres found the floors "way too thick") | The screen (14 studs) and the projector (11) fit under a floor, so no item needs a special rule |
 | Levels | Basement (-1), ground (0), Floor 2 (1), Floor 3 (2), Floor 4 (3) | Andres: "maximum one underground and 3 upstairs". The tallest cinema is about 62 studs (3 floors up plus a room), level with the island's 64-stud town |
 | Floor 2 tile | $1,000 each | A land tile's worth of room for a bit less than the 3rd land tile ($1,125), but up the stairs. Seats stay capped by screens (24 each), and screens count only ground tiles (`landNeeded`), so floors add room and looks, not income |
 | Floor 3 tile | $2,000 each | |
@@ -132,7 +132,7 @@ build stand out on the island.
   not how many tickets, so income stays the same; the cleaner climbs to
   the balcony after each of its films.
 - **The world.** Level L stands `16 * L` studs above the plot's base. The
-  floor laid there is 2-stud slab parts, one per laid rectangle cut at tile
+  floor laid there is 1-stud slab parts (2 until D-049), one per laid rectangle cut at tile
   edges and round a stairwell (D-044; before it, one per bought tile), in the
   plot's `Floors` folder, in the default collision group so guests and
   players stand on it (placed items stay in the `Layout` group that guests
@@ -183,7 +183,7 @@ build stand out on the island.
     doorways, Window Wall, Glass Wall; not the Half Wall or the rope).
     Where a floor is over any of their cells (`BuildGrid.isUnderFloor`:
     a floor tile bought on the level above; the ground over the basement),
-    they are drawn `BuildCatalog.roomHeight(level)` tall: 14 studs up to a
+    they are drawn `BuildCatalog.roomHeight(level)` tall: 15 studs (14 before D-049) up to a
     slab, 15.8 in the basement up to the land tile (`groundThickness`, 0.2,
     the one number Land and Greybox use too). `BuildItems.create` takes the
     height; the model keeps it in its `Ceiling` attribute, and `Build`
