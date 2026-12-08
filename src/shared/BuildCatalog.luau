@@ -43,6 +43,15 @@ export type ItemDef = {
 	paintable: boolean?, -- takes paint (D-030): its parts marked `Paint` get the colour and finish (PaintLook). Always set; optional like BuildGrid.ItemShape's
 	stairs: boolean?, -- stairs: climbs from its back end to its front end, onto the floor above (docs/16-FLOORS.md)
 	toCeiling: boolean?, -- a wall: drawn up to the floor over it, where it stands under one (BuildCatalog.roomHeight)
+	-- Free height (D-049): the lights and decor go up and down in whole
+	-- studs, from liftMin (below 0: lowered) to liftMax, so their lowest
+	-- part never goes under the floor and their top stays under the floor
+	-- above. nil: it stays where it stands. `bottom`: studs from its floor
+	-- to its lowest part when not raised (a sign hangs on the wall behind
+	-- it); nil = 0, it stands on the floor.
+	bottom: number?,
+	liftMin: number?,
+	liftMax: number?,
 	-- Comes in styles (D-043): the id of the plain one, on it too. Every style
 	-- of one item shares its size, its rules and one count: a cinema with
 	-- its 1 Ticket Booth has no room for a Glass Booth, but either swaps in
@@ -92,7 +101,7 @@ export type Settings = {
 	clearMarkers: { string }, -- plot markers nothing may be built on (docs/04-BUILDING-A-PLOT.md)
 	topLevel: number, -- the highest floor anything stands on: 0 = the ground only, 3 = Floor 4 (docs/16-FLOORS.md)
 	bottomLevel: number, -- the lowest: 0 = no basement, -1 = the basement
-	levelHeight: number, -- studs from one floor's top to the next one's: 14 of room, 2 of floor
+	levelHeight: number, -- studs from one floor's top to the next one's: 15 of room, 1 of floor (D-049)
 	slabThickness: number, -- studs: a floor's slab, the bottom of its level's height
 	groundThickness: number, -- studs: a land tile (Land), the ground floor; it is the basement's ceiling
 	floorPrices: { [number]: number }, -- what a floor tile costs, by level: 1, 2, 3 up, -1 the basement (each over a land tile)
@@ -115,7 +124,10 @@ local settings: Settings = {
 	topLevel = 3,
 	bottomLevel = -1,
 	levelHeight = 16,
-	slabThickness = 2,
+	-- Was 2 (D-037): Andres's playtest #2 found floors "way too thick",
+	-- so 1 (D-049). A floor's top stays at 16 studs a level; the room under
+	-- it gains the stud.
+	slabThickness = 1,
 	groundThickness = 0.2,
 	floorPrices = { [-1] = 1500, [1] = 1000, [2] = 2000, [3] = 4000 },
 }
@@ -148,9 +160,18 @@ local function item(
 		stairs: boolean?,
 		toCeiling: boolean?,
 		styleOf: string?,
+		bottom: number?, -- D-049: where its lowest part is, unraised (a sign on a wall)
+		lift: boolean?, -- D-049: raised and lowered like the lights and decor (those always are)
 	}
 ): ItemDef
 	local required = def.required == true
+	local liftMin: number? = nil
+	local liftMax: number? = nil
+	if def.lift or def.category == "Lights" or def.category == "Decor" then
+		local room = settings.levelHeight - settings.slabThickness
+		liftMin = if def.bottom then -math.floor(def.bottom) else 0
+		liftMax = math.max(math.floor(room - def.height), 0)
+	end
 	return {
 		id = def.id,
 		name = def.name,
@@ -175,6 +196,9 @@ local function item(
 		stairs = def.stairs,
 		toCeiling = def.toCeiling,
 		styleOf = def.styleOf,
+		bottom = def.bottom,
+		liftMin = liftMin,
+		liftMax = liftMax,
 		icon = "",
 	}
 end
@@ -586,6 +610,7 @@ local items: { ItemDef } = {
 		width = 2,
 		depth = 1,
 		height = 8,
+		lift = true, -- up a wall, like a real cinema's (D-049)
 	}),
 	-- WALLS: 10 studs tall unless it says otherwise. Guests walk round them,
 	-- and through a doorway's opening (`walkway`). Under a floor, the full
@@ -1088,6 +1113,7 @@ local items: { ItemDef } = {
 		width = 1,
 		depth = 1,
 		height = 7,
+		bottom = 4.7, -- its plate's lowest edge (BuildItems)
 	}),
 	-- Glowing signs that hang on the wall behind them (their back, +Z).
 	item({
@@ -1099,6 +1125,7 @@ local items: { ItemDef } = {
 		width = 2,
 		depth = 1,
 		height = 8,
+		bottom = 6, -- its board's lowest edge (BuildItems)
 	}),
 	item({
 		id = "sign_tickets",
@@ -1109,6 +1136,7 @@ local items: { ItemDef } = {
 		width = 2,
 		depth = 1,
 		height = 8,
+		bottom = 6, -- its board's lowest edge (BuildItems)
 	}),
 	item({
 		id = "sign_snacks",
@@ -1119,6 +1147,7 @@ local items: { ItemDef } = {
 		width = 2,
 		depth = 1,
 		height = 8,
+		bottom = 6, -- its board's lowest edge (BuildItems)
 	}),
 	-- DECOR
 	item({
@@ -1151,6 +1180,7 @@ local items: { ItemDef } = {
 		width = 2,
 		depth = 1,
 		height = 6,
+		bottom = 1.6, -- its frame's lowest edge (BuildItems)
 	}),
 	item({
 		id = "plant",
@@ -1528,12 +1558,24 @@ local Reasons = {
 
 table.freeze(settings.clearMarkers)
 -- How tall the room on `level` is under the floor over it: up to the
--- slab's underside (14 studs), or in the basement up to the ground's
--- underside. A wall that reaches the ceiling (`toCeiling`) is drawn this
--- tall where a floor is over it (docs/16-FLOORS.md, slice F3).
+-- slab's underside (15 studs since D-049), or in the basement up to the
+-- ground's underside. A wall that reaches the ceiling (`toCeiling`) is
+-- drawn this tall where a floor is over it (docs/16-FLOORS.md, slice F3).
 local function roomHeight(level: number): number
 	local ceiling = if level < 0 then settings.groundThickness else settings.slabThickness
 	return settings.levelHeight - ceiling
+end
+
+-- How tall a wall that reaches the ceiling is drawn where BuildGrid.wallReach
+-- says (D-049): up to the floor over it ("room"), all the way up to the
+-- wall on top of it ("level"), or its own height (nil).
+local function wallHeight(level: number, reach: string?): number?
+	if reach == "room" then
+		return roomHeight(level)
+	elseif reach == "level" then
+		return settings.levelHeight
+	end
+	return nil
 end
 
 -- Each tab's groups, in catalog order: its chips after ALL (D-043).
@@ -1563,6 +1605,7 @@ local BuildCatalog = {
 	tools = tools,
 	Reasons = table.freeze(Reasons),
 	roomHeight = roomHeight,
+	wallHeight = wallHeight,
 }
 
 -- A style shares its base's tables (`style`): each is frozen once.

@@ -27,8 +27,8 @@ export type Spot = {
 	range: number, -- studs the light reaches
 	angle: number, -- degrees: the whole cone
 	-- Studs above the floor under the creature. The glow-up art hangs it 12
-	-- over the head, but that is inside the floor above: a room is 14 tall
-	-- (BuildCatalog: a level of 16 less a slab of 2).
+	-- over the head, but that is inside the floor above: a room is 15 tall
+	-- (BuildCatalog: a level of 16 less a slab of 1, D-049).
 	height: number,
 	shadows: boolean, -- off: nothing over it can block it, and it is cheaper
 }

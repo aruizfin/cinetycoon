@@ -22,6 +22,14 @@
 -- stairwell; the ground itself over basement stairs) and a landing at each
 -- end is kept clear. Occupancy maps hold every level, by `cellIndex` with
 -- the level.
+--
+-- The building pass (D-049, docs/22-BUILDING-PASS.md): upstairs, a wall
+-- piece or pillar stands on any square unlocked there, laid or not, so a
+-- wall goes right on top of the one below (`floats`); so do lights and
+-- decor. Those can also be raised and lowered (`lift`, whole studs). One
+-- raised high enough to walk under (`HEAD_ROOM`) is OVERHEAD: guests walk
+-- under it, things short enough stand under it, and only one overhead
+-- thing goes on a square (`Occupancy.overhead`).
 
 local BuildGrid = {}
 
@@ -54,6 +62,10 @@ export type ItemShape = {
 	stairs: boolean?, -- climbs from its back (low) end to its front (high) end, onto the level above
 	styleOf: string?, -- comes in styles (D-043): the plain one's id (on it too); styles share one count (`kindOf`)
 	toCeiling: boolean?, -- a wall, doorway, window or pillar: holds up a floor laid over it (D-044)
+	height: number?, -- studs: how high it reaches over its floor (nil: all the way up)
+	bottom: number?, -- studs from its floor to its lowest part, unraised: a sign hangs on a wall (D-049); nil = 0
+	liftMin: number?, -- how far it goes down and up, in whole studs (D-049); nil = it can't be raised
+	liftMax: number?,
 }
 
 export type Catalog = { [string]: ItemShape }
@@ -67,6 +79,7 @@ export type Placement = {
 	color: string?, -- paint (D-030, BuildPaint): a colour id, nil = the item's own
 	finish: string?, -- a finish id, nil = the item's own
 	level: number?, -- the floor it stands on: nil or 0 = the ground, 1 = Floor 2, -1 = the basement (docs/16-FLOORS.md)
+	lift: number?, -- studs it is raised (below 0: lowered) from where it stands (D-049); nil = 0
 }
 
 -- Cleans a saved item's paint (Build passes BuildPaint.clean with the
@@ -81,6 +94,11 @@ export type Occupancy = {
 	floors: { [number]: number },
 	wells: { [number]: number }, -- open over a stair: nothing is built there (docs/16-FLOORS.md)
 	landings: { [number]: number }, -- kept clear at each end of a stair
+	walls: { [number]: number }, -- under a piece that reaches the ceiling (`toCeiling`): a wall above meets it (D-049)
+	overhead: { [number]: number }, -- under a raised item guests walk under (D-049): one per square
+	tops: { [number]: number }, -- placedId -> studs its top reaches over its floor (items, not overhead ones)
+	lows: { [number]: number }, -- placedId -> studs its lowest part is over its floor (overhead items)
+	free: { [number]: boolean }, -- placedIds of items that need no floor under them (BuildGrid.floats)
 }
 
 -- The levels other than the ground (docs/16-FLOORS.md).
@@ -236,6 +254,62 @@ function BuildGrid.upperKey(col: number, row: number, level: number): string
 	return `{col},{row},{level}`
 end
 
+-- FREE HEIGHT (D-049, docs/22-BUILDING-PASS.md) ---------------------------------
+
+-- Studs from a floor to the lowest part of something guests walk under:
+-- over every guest (avatars are 5 to 6 studs, the Pellicano a little more).
+BuildGrid.HEAD_ROOM = 7
+
+-- Studs a placement is raised (below 0: lowered) from where it stands.
+function BuildGrid.liftOf(placement: Placement): number
+	return placement.lift or 0
+end
+
+-- Can `item` be raised and lowered? The lights and decor can (D-049).
+function BuildGrid.canLift(item: ItemShape): boolean
+	return item.liftMin ~= nil and item.liftMax ~= nil
+end
+
+-- Is `lift` a height `item` may stand at? Nil or 0 for anything; else a
+-- whole number of studs in its range.
+function BuildGrid.isLift(item: ItemShape, lift: any): boolean
+	if lift == nil or lift == 0 then
+		return true
+	end
+	local low, high = item.liftMin, item.liftMax
+	return low ~= nil and high ~= nil and isWhole(lift) and lift >= low and lift <= high
+end
+
+-- The studs over its floor a placement fills: from its lowest part to its
+-- top (math.huge for a piece that reaches the ceiling, stairs, or an item
+-- of unknown height).
+function BuildGrid.spanOf(item: ItemShape, placement: Placement): (number, number)
+	local lift = BuildGrid.liftOf(placement)
+	local low = (item.bottom or 0) + lift
+	local height = item.height
+	if item.toCeiling or item.stairs or height == nil then
+		return low, math.huge
+	end
+	return low, height + lift
+end
+
+-- Is the placement raised high enough for guests to walk under it?
+function BuildGrid.isOverhead(item: ItemShape, placement: Placement): boolean
+	if not BuildGrid.canLift(item) then
+		return false
+	end
+	local low = BuildGrid.spanOf(item, placement)
+	return low >= BuildGrid.HEAD_ROOM
+end
+
+-- Does `item` stand upstairs where a floor tile is unlocked but no floor is
+-- laid (D-049)? A wall piece or pillar does (it stands on the one below, so
+-- walls stack floor after floor), and so do the lights and decor (they may
+-- float). Seats, screens, stairs, carpets and the rest need the floor.
+function BuildGrid.floats(item: ItemShape): boolean
+	return item.toCeiling == true or BuildGrid.canLift(item)
+end
+
 local function isInside(params: Params, rect: Rect): boolean
 	return rect.x0 >= 0 and rect.z0 >= 0 and rect.x1 <= params.cols and rect.z1 <= params.rows
 end
@@ -277,8 +351,14 @@ end
 -- Why `rect` is not all on `level`'s land, or nil when it is: land owned
 -- on the ground ("LandNotOwned"); elsewhere a floor tile bought there
 -- ("NeedsFloor"), and above the ground a floor laid on it too
--- ("FloorNotLaid", D-044).
-local function levelLandProblem(params: Params, context: Context, rect: Rect, level: number): string?
+-- ("FloorNotLaid", D-044) unless `anyFloor` (what `floats`, D-049).
+local function levelLandProblem(
+	params: Params,
+	context: Context,
+	rect: Rect,
+	level: number,
+	anyFloor: boolean?
+): string?
 	if level == 0 then
 		return if isOnOwnedLand(params, context.owned, rect) then nil else "LandNotOwned"
 	end
@@ -295,7 +375,7 @@ local function levelLandProblem(params: Params, context: Context, rect: Rect, le
 			end
 		end
 	end
-	if level > 0 and upper.laid then
+	if level > 0 and upper.laid and not anyFloor then
 		for z = rect.z0, rect.z1 - 1 do
 			for x = rect.x0, rect.x1 - 1 do
 				if not BuildGrid.isFloorCell(params, upper, x, z, level) then
@@ -353,7 +433,18 @@ local function fill(params: Params, map: { [number]: number }, rect: Rect, place
 end
 
 function BuildGrid.emptyOccupancy(): Occupancy
-	return { items = {}, lanes = {}, floors = {}, wells = {}, landings = {} }
+	return {
+		items = {},
+		lanes = {},
+		floors = {},
+		wells = {},
+		landings = {},
+		walls = {},
+		overhead = {},
+		tops = {},
+		lows = {},
+		free = {},
+	}
 end
 
 local function cloneOccupancy(occupancy: Occupancy): Occupancy
@@ -363,7 +454,84 @@ local function cloneOccupancy(occupancy: Occupancy): Occupancy
 		floors = table.clone(occupancy.floors),
 		wells = table.clone(occupancy.wells),
 		landings = table.clone(occupancy.landings),
+		walls = table.clone(occupancy.walls),
+		overhead = table.clone(occupancy.overhead),
+		tops = table.clone(occupancy.tops),
+		lows = table.clone(occupancy.lows),
+		free = table.clone(occupancy.free),
 	}
+end
+
+-- Does anything standing on `rect` on `level` (not `ignore`) reach up past
+-- `low` studs over the floor (D-049)?
+local function reachesUp(
+	params: Params,
+	occupancy: Occupancy,
+	rect: Rect,
+	ignore: number?,
+	level: number,
+	low: number
+): boolean
+	for z = rect.z0, rect.z1 - 1 do
+		for x = rect.x0, rect.x1 - 1 do
+			local owner = occupancy.items[BuildGrid.cellIndex(params, x, z, level)]
+			if owner ~= nil and owner ~= ignore and (occupancy.tops[owner] or math.huge) > low then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Does anything overhead over `rect` on `level` (not `ignore`) hang lower
+-- than `top` studs over the floor (D-049)?
+local function hangsBelow(
+	params: Params,
+	occupancy: Occupancy,
+	rect: Rect,
+	ignore: number?,
+	level: number,
+	top: number
+): boolean
+	for z = rect.z0, rect.z1 - 1 do
+		for x = rect.x0, rect.x1 - 1 do
+			local owner = occupancy.overhead[BuildGrid.cellIndex(params, x, z, level)]
+			if owner ~= nil and owner ~= ignore and (occupancy.lows[owner] or 0) < top then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- How far up a piece that reaches the ceiling (`toCeiling`) is drawn where
+-- it stands: "room" up to a floor over it (in the basement, the ground:
+-- BuildGrid.isUnderFloor), "level" all the way to the level above where a
+-- wall piece stands right on top of it with no floor between, so the two
+-- meet (D-049), nil in the open (its own height). `occupancy` holds the
+-- cinema's walls; nil leaves stacked walls out.
+function BuildGrid.wallReach(
+	params: Params,
+	upper: Upper?,
+	occupancy: Occupancy?,
+	item: ItemShape,
+	placement: Placement
+): ("room" | "level")?
+	if not item.toCeiling then
+		return nil
+	end
+	if BuildGrid.isUnderFloor(params, upper, item, placement) then
+		return "room"
+	end
+	local level = BuildGrid.levelOf(placement)
+	if occupancy == nil or upper == nil or level >= upper.top then
+		return nil
+	end
+	local rect = BuildGrid.footprint(item, placement)
+	if hits(params, occupancy.walls, rect, placement.placedId, level + 1) then
+		return "level"
+	end
+	return nil
 end
 
 -- STAIRS (docs/16-FLOORS.md) ---------------------------------------------------
@@ -741,8 +909,10 @@ end
 
 -- Can the floor come off `rects` on `level`? Not from under anything
 -- standing on it, floor items too ("FloorInUse"), nor where a stair
--- arrives (its landing, "BlocksStairs"). Returns (true, nil, {}) or
--- (false, the reason code, the cells at fault by number on the level).
+-- arrives (its landing, "BlocksStairs"). A wall piece, a light or decor
+-- stays where it is with no floor under it (BuildGrid.floats, D-049), so
+-- those don't stop it. Returns (true, nil, {}) or (false, the reason
+-- code, the cells at fault by number on the level).
 function BuildGrid.checkErase(
 	params: Params,
 	context: Context,
@@ -760,7 +930,8 @@ function BuildGrid.checkErase(
 		for z = rect.z0, rect.z1 - 1 do
 			for x = rect.x0, rect.x1 - 1 do
 				local index = BuildGrid.cellIndex(params, x, z, level)
-				if occupancy.items[index] or occupancy.floors[index] then
+				local owner = occupancy.items[index]
+				if (owner and not occupancy.free[owner]) or occupancy.floors[index] then
 					bad[z * params.cols + x] = true
 					inUse = true
 				elseif occupancy.landings[index] then
@@ -864,7 +1035,21 @@ function BuildGrid.occupy(params: Params, catalog: Catalog, occupancy: Occupancy
 		fill(params, occupancy.floors, rect, placement.placedId, level)
 		return
 	end
+	local low, top = BuildGrid.spanOf(item, placement)
+	if BuildGrid.isOverhead(item, placement) then
+		-- Up where guests walk under it (D-049): no line, lane or landing.
+		fill(params, occupancy.overhead, rect, placement.placedId, level)
+		occupancy.lows[placement.placedId] = low
+		return
+	end
 	fill(params, occupancy.items, rect, placement.placedId, level)
+	occupancy.tops[placement.placedId] = top
+	if BuildGrid.floats(item) then
+		occupancy.free[placement.placedId] = true
+	end
+	if item.toCeiling then
+		fill(params, occupancy.walls, rect, placement.placedId, level)
+	end
 	local lane = BuildGrid.laneRect(item, placement)
 	if lane then
 		fill(params, occupancy.lanes, lane, placement.placedId, level)
@@ -951,7 +1136,7 @@ function BuildGrid.check(
 	if item == nil or not isWhole(placement.x) or not isWhole(placement.z) then
 		return false, "Invalid"
 	end
-	if not BuildGrid.isRotation(placement.rotation) then
+	if not BuildGrid.isRotation(placement.rotation) or not BuildGrid.isLift(item, placement.lift) then
 		return false, "Invalid"
 	end
 	local level = BuildGrid.levelOf(placement)
@@ -965,7 +1150,7 @@ function BuildGrid.check(
 	if not isInside(params, rect) then
 		return false, "OutOfBounds"
 	end
-	local problem = levelLandProblem(params, context, rect, level)
+	local problem = levelLandProblem(params, context, rect, level, BuildGrid.floats(item))
 	if problem then
 		return false, problem
 	end
@@ -982,9 +1167,23 @@ function BuildGrid.check(
 		end
 		return true, nil
 	end
+	local lowest, reach = BuildGrid.spanOf(item, placement)
+	if BuildGrid.isOverhead(item, placement) then
+		-- Up where guests walk under it (D-049): one overhead thing to a
+		-- square, over nothing that reaches up to it. Lines, landings and
+		-- kept-clear cells stay open under it.
+		if
+			hits(params, occupancy.overhead, rect, movingId, level)
+			or reachesUp(params, occupancy, rect, movingId, level, lowest)
+		then
+			return false, "Overlap"
+		end
+		return true, nil
+	end
 	if
 		hits(params, occupancy.items, rect, movingId, level)
 		or (level == 0 and hits(params, context.reserved, rect, nil))
+		or hangsBelow(params, occupancy, rect, movingId, level, reach)
 	then
 		return false, "Overlap"
 	end
@@ -1022,7 +1221,14 @@ function BuildGrid.check(
 		-- (on the ground, over basement stairs, no line or kept-clear cell
 		-- either).
 		for _, map in
-			{ occupancy.items, occupancy.floors, occupancy.wells, occupancy.landings, occupancy.lanes }
+			{
+				occupancy.items,
+				occupancy.floors,
+				occupancy.wells,
+				occupancy.landings,
+				occupancy.lanes,
+				occupancy.overhead,
+			}
 		do
 			if hits(params, map, rect, movingId, above) then
 				return false, "BlocksStairs"
@@ -1234,6 +1440,7 @@ function BuildGrid.rotatedInPlace(item: ItemShape, placement: Placement, turns: 
 		color = placement.color,
 		finish = placement.finish,
 		level = placement.level,
+		lift = placement.lift,
 	}
 end
 
@@ -1430,6 +1637,8 @@ function BuildGrid.sanitize(
 			z = entry.z,
 			rotation = entry.rotation,
 			level = if entry.level == 0 then nil else entry.level,
+			-- A height it can't stand at any more (D-049) puts it back down.
+			lift = if entry.lift ~= 0 and BuildGrid.isLift(item, entry.lift) then entry.lift else nil,
 		}
 		if not BuildGrid.check(params, catalog, context, placement, nil) then
 			continue
@@ -1612,6 +1821,7 @@ local function freeForLine(params: Params, context: Context, x: number, z: numbe
 	local index = BuildGrid.cellIndex(params, x, z, level)
 	local occupancy = context.occupancy
 	return occupancy.items[index] == nil
+		and occupancy.overhead[index] == nil -- a raised sign or light over it (D-049)
 		and occupancy.lanes[index] == nil
 		and occupancy.wells[index] == nil
 		and occupancy.landings[index] == nil
@@ -2040,6 +2250,7 @@ local function copyPlacement(placement: Placement): Placement
 		color = placement.color,
 		finish = placement.finish,
 		level = placement.level,
+		lift = placement.lift,
 	}
 end
 

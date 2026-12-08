@@ -130,7 +130,7 @@ return function(t: TestKit.Kit)
 			expect(BuildCatalog.settings.topLevel).toBe(3) -- Floor 4 (D-037)
 			-- The basement is open: a pit is dug under every plot (slice F4).
 			expect(BuildCatalog.settings.bottomLevel).toBe(-1)
-			expect(BuildCatalog.settings.slabThickness).toBe(2)
+			expect(BuildCatalog.settings.slabThickness).toBe(1) -- half the old 2 (D-049)
 		end)
 
 		it("steps on behind the back end and off past the front end, at every turn", function()
@@ -899,8 +899,8 @@ return function(t: TestKit.Kit)
 		end)
 
 		it("is as tall as the room: up to a slab, or up to the ground over the basement", function()
-			expect(BuildCatalog.roomHeight(0)).toBe(14)
-			expect(BuildCatalog.roomHeight(2)).toBe(14)
+			expect(BuildCatalog.roomHeight(0)).toBe(15) -- 16 a level less a 1-stud slab (D-049)
+			expect(BuildCatalog.roomHeight(2)).toBe(15)
 			expect(math.abs(BuildCatalog.roomHeight(-1) - 15.8) < 1e-9).toBe(true)
 		end)
 

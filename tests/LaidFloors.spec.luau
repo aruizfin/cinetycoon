@@ -161,7 +161,13 @@ return function(t: TestKit.Kit)
 			local laid = upperWith({ { level = 1, rect = rect(0, 0, 8, 8) } })
 			expect(verdict({}, laid, placed("seat", 2, 2, 0, 1))).toBe("ok")
 			expect(verdict({}, laid, placed("seat", 10, 2, 0, 1))).toBe("FloorNotLaid") -- unlocked, not laid
-			expect(verdict({}, laid, placed("wall", 6, 4, 0, 1))).toBe("FloorNotLaid") -- half on it
+			expect(verdict({}, laid, placed("rope_barrier", 6, 4, 0, 1))).toBe("FloorNotLaid") -- half on it
+			-- A wall piece or pillar stands on any unlocked square: on the one
+			-- below, or on its own (D-049); so do the lights and decor.
+			expect(verdict({}, laid, placed("wall", 6, 4, 0, 1))).toBe("ok")
+			expect(verdict({}, laid, placed("pillar", 12, 4, 0, 1))).toBe("ok")
+			expect(verdict({}, laid, placed("lamp", 12, 6, 0, 1))).toBe("ok")
+			expect(verdict({}, laid, placed("wall", 40, 4, 0, 1))).toBe("NeedsFloor") -- not unlocked
 			expect(verdict({}, laid, placed("seat", 40, 2, 0, 1))).toBe("NeedsFloor") -- not unlocked
 			expect(verdict({}, upperWith({}), placed("seat", 2, 2, 0, 1))).toBe("FloorNotLaid")
 		end)
