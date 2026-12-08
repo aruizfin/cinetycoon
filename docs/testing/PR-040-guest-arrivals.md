@@ -120,3 +120,12 @@ No stray scripts and no test rigs were left. The test save stays in
 - **R2 (`f4e45f9`).** `/showcase`, then a wall at (16, 2) inside the street
   entrance. The warning says "Guests can't walk to N places in your
   cinema. Leave a way in, or build a Doorway."
+
+Both played on 2026-12-07 in the PR #44 Studio test (main `a03c46e` plus
+PR #44: [PR-044-busy-cinema-arrivals.md](PR-044-busy-cinema-arrivals.md)):
+
+- **R1: pass.** 5.89 studs standing (height scale 0.91), walk speed 24;
+  after a reset (respawn in 3.4 s) 5.89 and 24 again. No "[Plots] could
+  not scale" in Output.
+- **R2: pass.** "Guests can't walk to 99 places in your cinema. Leave a
+  way in, or build a Doorway." UNDO took the wall back.

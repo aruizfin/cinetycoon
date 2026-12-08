@@ -1,0 +1,185 @@
+--!strict
+-- Pure rules for which guests a cinema draws, and where the drawn ones stand
+-- in a line (docs/20-GUEST-ARRIVALS.md, "Busy cinemas"). The server's
+-- GuestNpcs asks; the economy (GuestQueue, BoxOffice) never does, so what you
+-- see can't change who buys what. No Roblox APIs: runs in CI tests.
+--
+-- A plot draws at most `cap` guests (Config.MAX_GUEST_NPCS_PER_PLOT, for
+-- phones). A busy cinema holds more than that, so some guests are never
+-- drawn. The rules:
+--   1. Every guest you see walked in from the street. A guest is drawn as
+--      they arrive, where a way in starts. At the limit, someone fades out
+--      to make room (whoFades): the guest who set off home first; with
+--      nobody on the way home, while more guests are at their seats than
+--      stand in the lines, the one who went to their seat first, once they
+--      have been there SEAT_MIN_SECONDS. The lines come before the rooms:
+--      they are where a busy cinema shows it; but a guest sits a while.
+--   2. A guest still not drawn when their walk in is over (by now they are
+--      in the line) stays unseen for that whole visit: nobody fades in at
+--      the door or inside the cinema.
+--   3. A star (a tier that announces, like the Legendary) is always drawn as
+--      it arrives, up to STAR_EXTRA past the limit, so it never goes unseen.
+--   4. A guest added already in (dev commands: no walk in) is drawn at the
+--      door when there is room, as before.
+--   5. The drawn guests in a line stand closed up from its front, so an
+--      unseen guest leaves no gap.
+--   6. When an unseen guest buys, the first person you see in that line who
+--      looks the same walks off as the buyer, so the line you see moves with
+--      every sale (standIn).
+--   7. A guest who comes to a full line and walks away again (GuestQueue
+--      turnedAway: not in the economy) is drawn walking up to the door and
+--      back only while the plot has PASSERBY_ROOM places to spare, one at a
+--      time, and never makes anyone fade out (drawPasserby).
+
+local GuestDrawing = {}
+
+-- How many stars may be drawn past the limit at once. Stars are rare (one
+-- guest in hundreds), so this only matters when a dev command adds many.
+GuestDrawing.STAR_EXTRA = 2
+
+-- Places a guest who walks away from a full line leaves free for guests who
+-- come in, and how many such walkers show at once.
+GuestDrawing.PASSERBY_ROOM = 3
+GuestDrawing.PASSERBY_MAX = 1
+
+-- Seconds a guest keeps their place at a seat (from setting off for it, the
+-- walk there included) before they may fade to make room. Without it, a top
+-- Cashier's pace (a guest every 1.2 s) faded each guest about 2 s after they
+-- sat down, and the rooms showed 2 guests (PR #44 re-test). At a level-3
+-- Cashier's pace it should seldom wait: guests there had sat about 18 s,
+-- after their walk to the seat, by the time they faded.
+GuestDrawing.SEAT_MIN_SECONDS = 20
+
+export type Arrival = "street" | "door"
+
+export type Candidate = {
+	arrival: Arrival, -- "street": walks in from the street; "door": added already in (no walk in)
+	walkedIn: boolean, -- their walk-in time is over (GuestQueue.isReady)
+	star: boolean, -- their tier announces (Config.RarityTiers)
+}
+
+export type Verdict = {
+	draw: boolean, -- draw them now
+	makeRoom: boolean, -- the plot is at its limit: fade out the guest who set off home first
+}
+
+-- What to do with a guest who has no person drawn yet, with `drawn` people
+-- drawn (or loading) on the plot and room for `cap`.
+function GuestDrawing.decide(candidate: Candidate, drawn: number, cap: number): Verdict
+	local full = drawn >= cap
+	if candidate.star then
+		-- Drawn even after their walk in (a late one walks the whole way).
+		return { draw = drawn < cap + GuestDrawing.STAR_EXTRA, makeRoom = full }
+	end
+	if candidate.arrival == "door" then
+		return { draw = not full, makeRoom = false }
+	end
+	if candidate.walkedIn then
+		return { draw = false, makeRoom = false } -- missed their walk in: unseen this visit
+	end
+	return { draw = not full, makeRoom = full }
+end
+
+export type Role = "line" | "seat" | "out" | "other"
+
+export type Drawn = {
+	id: number,
+	-- "line": in the ticket or snack line (past the door); "seat": at, or on
+	-- the way to, their seat; "out": walking home down the street; "other":
+	-- anyone else (still walking in, on the way to the exit, a passer-by)
+	role: Role,
+	since: number, -- when they took that role (os.clock): set off home, or for their seat
+	star: boolean, -- their tier announces: never faded to make room
+}
+
+-- At the limit, who fades out so a guest coming in can be drawn (rule 1):
+-- the guest who set off home first; with nobody on the way home, while more
+-- guests are at their seats than stand in the lines, the one who went to
+-- their seat first (their film ends first), never a star, once they have
+-- been at it SEAT_MIN_SECONDS by `now` (the clock `since` is on). Nil:
+-- nobody, and the guest coming in stays unseen. Without the seat step a busy
+-- cinema kept its rooms full and its lines nearly empty (PR #44 Studio test:
+-- 1.3 people shown of 10 in a full ticket line).
+function GuestDrawing.whoFades(drawn: { Drawn }, now: number): number?
+	local homeward: Drawn? = nil
+	local seated: Drawn? = nil
+	local atSeats, inLines = 0, 0
+	for _, guest in drawn do
+		if guest.role == "out" then
+			if homeward == nil or guest.since < homeward.since then
+				homeward = guest
+			end
+		elseif guest.role == "seat" then
+			atSeats += 1
+			if not guest.star and (seated == nil or guest.since < seated.since) then
+				seated = guest
+			end
+		elseif guest.role == "line" then
+			inLines += 1
+		end
+	end
+	if homeward then
+		return homeward.id
+	end
+	if seated and atSeats > inLines and now - seated.since >= GuestDrawing.SEAT_MIN_SECONDS then
+		return seated.id -- the first to their seat is the one who has sat longest
+	end
+	return nil
+end
+
+-- Whether a guest who found the line full is drawn walking up to the door
+-- and away again (rule 7). `drawn`: the plot's drawn guests, those loading
+-- included; `passersby`: how many of them are such walkers.
+function GuestDrawing.drawPasserby(drawn: number, passersby: number, cap: number): boolean
+	return passersby < GuestDrawing.PASSERBY_MAX and drawn + GuestDrawing.PASSERBY_ROOM < cap
+end
+
+export type Stand = {
+	id: number,
+	standing: boolean, -- drawn and standing in the line (not unseen, not still walking in)
+	look: string, -- what shows of them: their tier, and in the snack line their order too
+}
+
+-- When a guest you can't see buys at a counter, the person you see who takes
+-- their place: the first one standing in that line who looks the same
+-- (`look`). They walk off as the buyer and the unseen guest stays in the line
+-- as them, so the line you see moves with every sale, like a real one. Nil:
+-- nobody there looks the same, and the line you see waits for that sale.
+function GuestDrawing.standIn(line: { Stand }, look: string): number?
+	for _, guest in line do
+		if guest.standing and guest.look == look then
+			return guest.id
+		end
+	end
+	return nil
+end
+
+export type InLine = {
+	standing: boolean, -- drawn and in the line (not unseen, not still walking in)
+	front: number, -- extra room they need in front of them, in studs (a creature's beak; 0 for a person)
+	back: number, -- extra room they need behind them, in studs
+}
+
+-- Where each guest in a line stands, front first, as a spot number: 1 is at
+-- the counter, 2.5 halfway between the 2nd and 3rd spots. Only standing
+-- guests get one, closed up from the front, so the unseen and those still
+-- walking in leave no gap; a guest needing extra room moves the ones behind
+-- back by it (`spacing` is the studs between two spots).
+function GuestDrawing.linePlaces(line: { InLine }, spacing: number): { [number]: number }
+	assert(spacing > 0, "spacing must be > 0")
+	local spots: { [number]: number } = {}
+	local count = 0
+	local shift = 0
+	for index, guest in line do
+		if not guest.standing then
+			continue
+		end
+		count += 1
+		shift += guest.front
+		spots[index] = count + shift / spacing
+		shift += guest.back
+	end
+	return spots
+end
+
+return GuestDrawing
