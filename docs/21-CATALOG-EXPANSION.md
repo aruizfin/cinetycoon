@@ -133,7 +133,9 @@ problem players only meet after 2 hours or more.
   and walls, D-031).
 * Screens get styles the same way in W2 (Curtain Screen first): same size,
   same 24 seats, up to 4 screens as before; a style costs a fixed amount on
-  top of that screen's price.
+  top of that screen's price. A swap takes no new land, so a cinema with one
+  screen can swap a style onto it without the land a 2nd screen needs (PR 48
+  test, finding 1); the style you have still shows that land.
 
 ## 5. The catalog, tab by tab
 
