@@ -10,7 +10,10 @@
 --
 -- A change shows at once and goes to the server (PlayerSettings.set), which
 -- saves it; SettingsController and the effects put it to work on this
--- screen. The rows are as tall as a third of the menu's body, 52 to 84 px.
+-- screen. The rows are as tall as a third of the menu's body, 52 to 84 px,
+-- and their buttons and the volume bar at least 44 px (Theme.MIN_TAP); on
+-- the smallest phones the list scrolls a little. The hints are short so
+-- they fit one line at 12 px on a phone.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -30,6 +33,8 @@ local SoundBank = require(Client:WaitForChild("SoundBank"))
 local MIN_ROW = 52
 local MAX_ROW = 84
 local GAP = 8 -- the body's list padding (Kit.panel)
+local CONTROL_PAD = 8 -- a row's height less its control's, at the least
+local MAX_CONTROL = 56 -- the tallest a control gets (as Upgrades' row buttons)
 
 type Copy = { title: string, hint: string, choices: { [string]: string }? }
 
@@ -38,12 +43,12 @@ local COPY: { [string]: Copy } = {
 	sounds = { title = "SOUNDS", hint = "How loud the game is" },
 	effects = {
 		title = "EFFECTS",
-		hint = "LOW: no sparkles or coin bursts, for slower phones",
+		hint = "LOW: for slow phones",
 		choices = { full = "FULL", low = "LOW" },
 	},
 	otherCinemas = {
 		title = "OTHER CINEMAS",
-		hint = "HIDE: other players' guests are not drawn",
+		hint = "HIDE: only your guests",
 		choices = { show = "SHOW", hide = "HIDE" },
 	},
 }
@@ -54,8 +59,9 @@ export type Mounted = {
 	refresh: () -> (),
 }
 
--- A row: a velvet-purple strip with the title and a hint on the left and an
--- empty Control frame on the right for the row's control.
+-- A row: a velvet-purple strip with the title and a hint on the left half
+-- and an empty Control frame on the right for the row's control (its height
+-- is set by `fit`).
 local function makeRow(body: ScrollingFrame, key: string, order: number, copy: Copy): (Frame, Frame)
 	local row = Instance.new("Frame")
 	row.Name = `Row_{key}`
@@ -68,8 +74,8 @@ local function makeRow(body: ScrollingFrame, key: string, order: number, copy: C
 		font = "title",
 		stroke = true,
 		align = Enum.TextXAlignment.Left,
-		size = UDim2.new(0.44, -14, 0.44, 0),
-		position = UDim2.new(0, 14, 0.1, 0),
+		size = UDim2.new(0.5, -14, 0.42, 0),
+		position = UDim2.new(0, 14, 0.08, 0),
 		maxText = 24,
 	})
 	Kit.label(row, {
@@ -77,8 +83,8 @@ local function makeRow(body: ScrollingFrame, key: string, order: number, copy: C
 		text = copy.hint,
 		color = Theme.Colors.textDim,
 		align = Enum.TextXAlignment.Left,
-		size = UDim2.new(0.44, -14, 0.36, 0),
-		position = UDim2.new(0, 14, 0.56, 0),
+		size = UDim2.new(0.5, -14, 0.42, 0),
+		position = UDim2.new(0, 14, 0.52, 0),
 		maxText = 16,
 	})
 	local control = Instance.new("Frame")
@@ -86,7 +92,7 @@ local function makeRow(body: ScrollingFrame, key: string, order: number, copy: C
 	control.BackgroundTransparency = 1
 	control.AnchorPoint = Vector2.new(1, 0.5)
 	control.Position = UDim2.new(1, -12, 0.5, 0)
-	control.Size = UDim2.new(0.54, -12, 0.66, 0)
+	control.Size = UDim2.new(0.48, -12, 0, Theme.MIN_TAP)
 	control.Parent = row
 	row.Parent = body
 	return row, control
@@ -242,12 +248,14 @@ end
 function SettingsPanel.mount(panel: Kit.Panel): Mounted
 	local body = panel.body
 	local rows: { Frame } = {}
+	local controls: { Frame } = {}
 	local shows: { [string]: () -> () } = {}
 	for order, key in SettingsRules.ORDER do
 		local copy = COPY[key]
 		assert(copy, `no words for setting {key}`)
 		local row, control = makeRow(body, key, order, copy)
 		table.insert(rows, row)
+		table.insert(controls, control)
 		local rule = SettingsRules.RULES[key]
 		if rule.kind == "volume" then
 			shows[key] = volumeBar(control, key)
@@ -256,7 +264,8 @@ function SettingsPanel.mount(panel: Kit.Panel): Mounted
 		end
 	end
 
-	-- Each row a third of the body's height (less the gaps), 52 to 84 px.
+	-- Each row a third of the body's height (less the gaps), 52 to 84 px;
+	-- its control as tall as the row allows, 44 to 56 px.
 	local function fit()
 		local height = body.AbsoluteSize.Y
 		if height <= 0 then
@@ -264,9 +273,14 @@ function SettingsPanel.mount(panel: Kit.Panel): Mounted
 		end
 		local each = (height - GAP * (#rows + 1)) / #rows
 		local size = math.floor(math.clamp(each, MIN_ROW, MAX_ROW))
-		for _, row in rows do
+		local controlHeight = math.clamp(size - CONTROL_PAD, Theme.MIN_TAP, MAX_CONTROL)
+		for index, row in rows do
 			if row.Size.Y.Offset ~= size then
 				row.Size = UDim2.new(1, 0, 0, size)
+			end
+			local control = controls[index]
+			if control.Size.Y.Offset ~= controlHeight then
+				control.Size = UDim2.new(0.48, -12, 0, controlHeight)
 			end
 		end
 	end
