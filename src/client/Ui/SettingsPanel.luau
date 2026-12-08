@@ -213,8 +213,10 @@ local function volumeBar(control: Frame, key: string): () -> ()
 	return show
 end
 
--- Two candy buttons side by side; the picked one is gold. Returns a
--- function that shows the current choice.
+-- Two candy buttons side by side; the picked one is gold, the other plain
+-- purple, as an unpicked tab. (Not "light": its plum text under the plum
+-- outline ran together into a blot, PR #51 Studio test.) Returns a function
+-- that shows the current choice.
 local function choiceButtons(control: Frame, key: string, labels: { [string]: string }): () -> ()
 	local rule = SettingsRules.RULES[key]
 	local choices: { string } = rule.choices or {}
@@ -224,7 +226,7 @@ local function choiceButtons(control: Frame, key: string, labels: { [string]: st
 		local button = Kit.button(control, {
 			name = choice,
 			text = labels[choice] or string.upper(choice),
-			style = "light",
+			style = "plain",
 			size = UDim2.new(share, -6, 1, 0),
 			position = UDim2.new(share * (index - 1), 3, 0, 0),
 			maxText = 24,
@@ -237,7 +239,7 @@ local function choiceButtons(control: Frame, key: string, labels: { [string]: st
 	local function show()
 		local current = PlayerSettings.get(key)
 		for choice, button in buttons do
-			Kit.styleButton(button, if choice == current then "gold" else "light")
+			Kit.styleButton(button, if choice == current then "gold" else "plain")
 		end
 	end
 	show()
