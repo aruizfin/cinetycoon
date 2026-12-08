@@ -27,3 +27,7 @@ art/icons/tools/fonts/
 
 # Python caches (art/icons/tools)
 __pycache__/
+
+# Creature concept renders (tools/creature-render)
+build/
+tools/creature-render/node_modules/
