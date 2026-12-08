@@ -18,6 +18,8 @@
 --   canReach    so build mode can tell the owner when a seat is walled in.
 --   stillClear  after the player builds: does a walk already under way now
 --               run into something, so the guest plans a new one?
+--   stepsFrom   how far each cell is to walk from a few (the ticket counter,
+--               the seats): which door guests use (Logic/GuestEntry, D-049).
 --
 -- Floors (docs/16-FLOORS.md): each level is a grid of its own, joined by
 -- stairs. `floorsOf` works out once per layout what every walk needs;
@@ -428,6 +430,75 @@ function GuestPath.reachable(grid: Grid, from: Cell): { [number]: boolean }
 		end
 	end
 	return seen
+end
+
+-- How far a guest walks to every open cell they can reach from the nearest
+-- of `sources` (each one, or the open cell nearest it), by the same moves as
+-- `find`, a diagonal step counting SQRT2: cell index -> cells walked. Which
+-- square on the plot's front edge is the shortest walk to the ticket
+-- counter (Logic/GuestEntry, D-049). With `goals` (cell indexes) it stops
+-- once the nearest goal, and any other as near as it, is walked to: then
+-- only the cells walked to by then are in the result (far fewer: Build runs
+-- it after every change).
+function GuestPath.stepsFrom(
+	grid: Grid,
+	sources: { Cell },
+	goals: { [number]: boolean }?
+): { [number]: number }
+	local best: { [number]: number } = {} -- the shortest walk found so far
+	local walked: { [number]: number } = {} -- the shortest walk there is (taken off the heap)
+	local heap: Heap = { items = {}, scores = {} }
+	local cols = grid.cols
+	for _, source in sources do
+		local start = GuestPath.nearestOpen(grid, source, GuestPath.SEARCH_RADIUS, source)
+		if start then
+			local index = start.z * cols + start.x
+			if best[index] == nil then
+				best[index] = 0
+				push(heap, index, 0)
+			end
+		end
+	end
+	local limit = math.huge -- once a goal is walked to: as far as it, and a hair
+	while true do
+		local current = pop(heap)
+		if current == nil then
+			break
+		end
+		if walked[current] then
+			continue -- a longer way to it, pushed before the best one was found
+		end
+		local here = best[current] or 0
+		if here > limit then
+			break -- every goal as near as the nearest one is walked to
+		end
+		walked[current] = here
+		if goals and goals[current] and limit == math.huge then
+			limit = here + 1e-6
+		end
+		local cx, cz = current % cols, current // cols
+		for _, direction in DIRECTIONS do
+			local dx, dz = direction[1], direction[2]
+			local nx, nz = cx + dx, cz + dz
+			if
+				GuestPath.isOpen(grid, nx, nz)
+				and (
+					dx == 0
+					or dz == 0
+					or (GuestPath.isOpen(grid, cx + dx, cz) and GuestPath.isOpen(grid, cx, cz + dz))
+				)
+			then
+				local neighbour = nz * cols + nx
+				local cost = here + (if dx ~= 0 and dz ~= 0 then SQRT2 else 1)
+				local known = best[neighbour]
+				if walked[neighbour] == nil and (known == nil or cost < known) then
+					best[neighbour] = cost
+					push(heap, neighbour, cost)
+				end
+			end
+		end
+	end
+	return walked
 end
 
 -- Can a guest get to `cell`, given `reachable` from GuestPath.reachable? A

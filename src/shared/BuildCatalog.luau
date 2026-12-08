@@ -116,8 +116,11 @@ local settings: Settings = {
 	lineSpots = 24, -- four folds of six; the ticket line holds at most Config.GUEST_QUEUE_MAX
 	seatTop = 1.5,
 	keepClear = 1,
-	-- Guests walk in and out here and the owner spawns here: never wall them in.
-	clearMarkers = { "GuestEntrance", "GuestExit", "OwnerSpawn" },
+	-- The owner spawns here: never build on it. Guests used to walk in and
+	-- out at the GuestEntrance and GuestExit squares, kept clear too; now
+	-- they come in wherever the cinema's way in is (D-049, Build.doors), so
+	-- those are free to build on.
+	clearMarkers = { "OwnerSpawn" },
 	-- Floors (docs/16-FLOORS.md, D-037): first guesses, tune after a playtest.
 	-- The basement (level -1) is dug in a pit under each plot (slice F4:
 	-- Build's pit, the island cut over it by IslandGreybox).

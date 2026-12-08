@@ -1486,10 +1486,21 @@ function Warning.flash()
 		end
 	end
 	if plotModel:GetAttribute("UnreachableExit") == true then
-		local markers = plotModel:FindFirstChild("Markers")
-		local exit = markers and markers:FindFirstChild("GuestExit")
-		if exit and exit:IsA("BasePart") then
-			box(exit)
+		-- The way out guests use (Build.doors, D-049): a square on the front
+		-- row, outlined on a stand-in part.
+		local at = plotModel:GetAttribute("GuestExitAt")
+		if typeof(at) == "Vector3" then
+			local spot = Instance.new("Part")
+			spot.Name = "GuestExitSpot"
+			spot.Anchored = true
+			spot.CanCollide = false
+			spot.CanQuery = false
+			spot.CanTouch = false
+			spot.Transparency = 1
+			spot.Size = Vector3.new(4, 0.4, 4)
+			spot.Position = at
+			spot.Parent = folder
+			box(spot)
 		end
 	end
 	folder.Parent = Workspace

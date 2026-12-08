@@ -153,8 +153,9 @@ for _, side in { { x = 15, turn = 1 }, { x = 49, turn = 3 } } do
 end
 -- The street front: brick for the front rooms, glass for the lobby, a wide
 -- doorway in the middle where the owner comes out, and an opening at each
--- end of the lobby where guests come in from the street and go out to it
--- (the plot's GuestEntrance and GuestExit, kept clear: docs/20-GUEST-ARRIVALS.md).
+-- end of the lobby (over the plot's GuestEntrance and GuestExit squares:
+-- docs/20-GUEST-ARRIVALS.md). Guests use whichever is the shortest walk to
+-- the ticket line, and from the seats (Build.doors, D-049).
 for _, x in { 0, 4, 8 } do
 	add("wall", x, 0, 0, FRONT, FRONT_FINISH)
 end

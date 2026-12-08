@@ -29,6 +29,12 @@
 -- BoxOffice (seats bring guests, how long the line can be), Shows (each
 -- seat and screen, by id), GuestNpcs (where each line stands, where each
 -- seat is, the way around what is built) and Cleaning (where the trash goes).
+--
+-- The way in (D-049, docs/22-BUILDING-PASS.md): guests step onto the plot
+-- in front of the way into the cinema the player built, not at one fixed
+-- square. After each change, Build.doors works out the front row's square
+-- with the shortest walk to the ticket line (and from the seats, for the
+-- way out) and aims the street's ways at it (Logic/GuestEntry).
 
 local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -45,6 +51,7 @@ local BuildPaint = require(Logic:WaitForChild("BuildPaint"))
 local FloorAreas = require(Logic:WaitForChild("FloorAreas"))
 local FloorSupport = require(Logic:WaitForChild("FloorSupport"))
 local GuestPath = require(Logic:WaitForChild("GuestPath"))
+local GuestEntry = require(Logic:WaitForChild("GuestEntry"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local BuildJournal = require(Logic:WaitForChild("BuildJournal"))
 local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
@@ -77,6 +84,7 @@ local LEVEL_SLACK = 2
 local REQUEST_COOLDOWN_SECONDS = 0.1
 local MAX_PLACED_ID = 1e6 -- placed ids only grow; a save past this is broken
 local COUNTER_TAGS = { "TicketCounter", "SnackCounter" }
+local TICKET_TAG = COUNTER_TAGS[1] -- guests come in by the square nearest its line (D-049)
 
 local settings = BuildCatalog.settings
 local tools = BuildCatalog.tools -- drags, swaps and undo (D-031)
@@ -129,6 +137,27 @@ export type SeatPlace = { id: string, cframe: CFrame, level: number }
 -- floor (`level`, 0 = the ground).
 export type ScreenPlace = { id: number, cframe: CFrame, audience: number, level: number }
 
+-- Where guests step onto the plot from the street and off it again, and
+-- the street's ways to and from those squares (D-049): world positions.
+-- On the front row of cells, in front of the way into the cinema.
+export type Doors = {
+	entrance: Vector3,
+	exit: Vector3,
+	waysIn: { { Vector3 } }, -- each ends on the sidewalk in front of the entrance
+	waysOut: { { Vector3 } }, -- each starts on the sidewalk in front of the exit
+	extraSeconds: number, -- how much longer the ways in take than the street's own (BoxOffice waits that much more)
+}
+
+-- The plot's own markers (Greybox): the squares guests used before D-049,
+-- now where the street's ways were made to end and start. Read once.
+type Street = {
+	entrance: Vector3?,
+	exit: Vector3?,
+	ins: { { Vector3 } },
+	outs: { { Vector3 } },
+	reach: number, -- studs from the plot's middle along the street that its ways go (its sidewalk)
+}
+
 type PlotState = {
 	owner: Player,
 	plot: Model,
@@ -153,6 +182,8 @@ type PlotState = {
 	pit: Folder?, -- the basement's pit, while the basement is open (slice F4)
 	earth: { [string]: BasePart }, -- earth not dug, "col0:row0:col1:row1" -> its block
 	unreachable: number, -- seats, line starts and the exit guests cannot walk to
+	street: Street,
+	doors: Doors?, -- nil on a plot with no GuestEntrance and GuestExit markers
 }
 
 -- Cells on one level: a stair's (on the level it stands on), a slab's.
@@ -242,7 +273,8 @@ local function itemCFrame(state: PlotState, def: BuildCatalog.ItemDef, placement
 	return onFloor(state, x, height, z) * turn(placement.rotation)
 end
 
--- Cells kept clear around the guest entrance, guest exit and owner spawn.
+-- Cells kept clear around the plot's markers in settings.clearMarkers (the
+-- owner spawn; D-049 freed the guests' old squares: Build.doors).
 local function reservedCells(plot: Model, base: BasePart): { [number]: boolean }
 	local reserved: { [number]: boolean } = {}
 	for _, name in settings.clearMarkers do
@@ -554,6 +586,198 @@ local function drawEarth(state: PlotState)
 	end
 end
 
+-- THE WAY IN (D-049) ----------------------------------------------------------
+
+-- The plot's markers and the street's ways, read once when the plot is yours.
+local function streetOf(plot: Model, base: BasePart): Street
+	local entrance = Plots.marker(plot, "GuestEntrance")
+	local exit = Plots.marker(plot, "GuestExit")
+	local ins = Plots.markerWays(plot, "StreetIn")
+	local outs = Plots.markerWays(plot, "StreetOut")
+	local reach = 0
+	for _, ways in { ins, outs } do
+		for _, way in ways do
+			for _, position in way do
+				reach = math.max(reach, math.abs(base.CFrame:PointToObjectSpace(position).X))
+			end
+		end
+	end
+	return {
+		entrance = if entrance then entrance.Position else nil,
+		exit = if exit then exit.Position else nil,
+		ins = ins,
+		outs = outs,
+		reach = reach,
+	}
+end
+
+-- Cells on the ground to walk to or from, for `positions` (the ticket
+-- line's first spot, the seats): its own cell for each on the ground; for
+-- any on another floor, the foot of every stair on the ground.
+local function groundCells(
+	state: PlotState,
+	positions: { Vector3 },
+	stairs: { BuildGrid.GuestStair }
+): { GuestPath.Cell }
+	local cells: { GuestPath.Cell } = {}
+	local viaStairs = false
+	for _, position in positions do
+		if levelAt(state, position) == 0 then
+			table.insert(cells, cellOf(state, position))
+		else
+			viaStairs = true
+		end
+	end
+	if viaStairs then
+		for _, stair in stairs do
+			if stair.level == 0 then
+				table.insert(cells, stair.low)
+			elseif stair.level == -1 then
+				table.insert(cells, stair.high)
+			end
+		end
+	end
+	return cells
+end
+
+-- The front row's cell (its x) with the shortest walk from `sources` that
+-- is open and on the player's land; between ones as near as each other,
+-- the one nearest the plot's own marker. Nil when none can be walked to.
+local function frontDoor(
+	state: PlotState,
+	ground: GuestPath.Grid,
+	owned: LandGrid.Owned,
+	sources: { GuestPath.Cell },
+	marker: Vector3
+): number?
+	if #sources == 0 then
+		return nil
+	end
+	local candidates: { number } = {}
+	local goals: { [number]: boolean } = {} -- the same cells, by index (row 0: the index is x)
+	for x = 0, params.cols - 1 do
+		local col, row = BuildGrid.tileOf(params, x, 0)
+		if owned[LandGrid.key(col, row)] and GuestPath.isOpen(ground, x, 0) then
+			table.insert(candidates, x)
+			goals[x] = true
+		end
+	end
+	if #candidates == 0 then
+		return nil
+	end
+	local steps = GuestPath.stepsFrom(ground, sources, goals)
+	return GuestEntry.pick(steps, params.cols, 0, candidates, cellOf(state, marker).x)
+end
+
+-- The middle of the front row's cell `x`, as high as the plot's marker.
+local function frontSpot(state: PlotState, x: number, marker: Vector3): Vector3
+	local frame = state.base.CFrame
+	local studX = (x + 0.5 - params.cols / 2) * params.cellSize
+	local studZ = (0.5 - params.rows / 2) * params.cellSize
+	-- (One value: PointToWorldSpace returns as many as it is given.)
+	return (frame:PointToWorldSpace(Vector3.new(studX, frame:PointToObjectSpace(marker).Y, studZ)))
+end
+
+-- The street's ways, made for a marker at plot-local x `fromX`, aimed at a
+-- square at `toX` instead (GuestEntry.aimIn or aimOut). Each point keeps
+-- the height of the point it came from.
+local function aimWays(
+	state: PlotState,
+	ways: { { Vector3 } },
+	fromX: number,
+	toX: number,
+	aim: (
+		way: { GuestEntry.Point },
+		fromX: number,
+		toX: number,
+		reach: number
+	) -> { GuestEntry.Point }
+): { { Vector3 } }
+	local frame = state.base.CFrame
+	local aimed: { { Vector3 } } = {}
+	for _, way in ways do
+		local points: { GuestEntry.Point } = {}
+		local heights: { number } = {}
+		for _, position in way do
+			local spot = frame:PointToObjectSpace(position)
+			table.insert(points, { x = spot.X, z = spot.Z })
+			table.insert(heights, spot.Y)
+		end
+		local moved: { Vector3 } = {}
+		for index, point in aim(points, fromX, toX, state.street.reach) do
+			local height = heights[index] or heights[#heights]
+			table.insert(moved, (frame:PointToWorldSpace(Vector3.new(point.x, height, point.z))))
+		end
+		table.insert(aimed, moved)
+	end
+	return aimed
+end
+
+-- Ways as flat points, to measure them (GuestEntry.extraSeconds).
+local function flatWays(ways: { { Vector3 } }): { { GuestEntry.Point } }
+	local flat: { { GuestEntry.Point } } = {}
+	for _, way in ways do
+		local points: { GuestEntry.Point } = {}
+		for _, position in way do
+			table.insert(points, { x = position.X, z = position.Z })
+		end
+		table.insert(flat, points)
+	end
+	return flat
+end
+
+-- Where guests step on and off the plot (Doors): the front row's square
+-- with the shortest walk to the ticket line, and the one with the shortest
+-- walk from the seats, so a cinema with one door uses it both ways. When
+-- one can't be walked to, the other; when neither, the plot's own squares
+-- (and build mode warns: checkReach).
+local function doorsFor(
+	state: PlotState,
+	ground: GuestPath.Grid,
+	owned: LandGrid.Owned,
+	stairs: { BuildGrid.GuestStair }
+): Doors?
+	local street = state.street
+	local entranceMarker, exitMarker = street.entrance, street.exit
+	if entranceMarker == nil or exitMarker == nil then
+		return nil
+	end
+	local ticket = state.lines[TICKET_TAG]
+	local inX = if ticket and ticket[1]
+		then frontDoor(state, ground, owned, groundCells(state, { ticket[1] }, stairs), entranceMarker)
+		else nil
+	local approaches: { Vector3 } = {}
+	for _, seat in state.seatPlaces do
+		table.insert(approaches, seat.cframe.Position - seat.cframe.LookVector * Build.SEAT_APPROACH_STUDS)
+	end
+	local outX = frontDoor(state, ground, owned, groundCells(state, approaches, stairs), exitMarker)
+	inX, outX = inX or outX, outX or inX
+	local frame = state.base.CFrame
+	local entrance, waysIn = entranceMarker, street.ins
+	if inX and inX ~= cellOf(state, entranceMarker).x then
+		entrance = frontSpot(state, inX, entranceMarker)
+		local fromX, toX = frame:PointToObjectSpace(entranceMarker).X, frame:PointToObjectSpace(entrance).X
+		waysIn = aimWays(state, street.ins, fromX, toX, GuestEntry.aimIn)
+	end
+	local exit, waysOut = exitMarker, street.outs
+	if outX and outX ~= cellOf(state, exitMarker).x then
+		exit = frontSpot(state, outX, exitMarker)
+		local fromX, toX = frame:PointToObjectSpace(exitMarker).X, frame:PointToObjectSpace(exit).X
+		waysOut = aimWays(state, street.outs, fromX, toX, GuestEntry.aimOut)
+	end
+	return {
+		entrance = entrance,
+		exit = exit,
+		waysIn = waysIn,
+		waysOut = waysOut,
+		extraSeconds = GuestEntry.extraSeconds(
+			flatWays(street.ins),
+			flatWays(waysIn),
+			Config.GUEST_WALK_SPEED
+		),
+	}
+end
+
 -- Works out the lines and seats other systems read. Run after every change
 -- to the layout or the land (the line stops where your land ends).
 local function recompute(state: PlotState, layout: { Placement })
@@ -643,9 +867,11 @@ local function recompute(state: PlotState, layout: { Placement })
 	state.seatPlaces = seatPlaces
 	state.seatById = seatById
 	state.screens = screens
-	state.floors = GuestPath.floorsOf(grids, BuildGrid.stairsOf(catalog, layout))
+	local walked = BuildGrid.stairsOf(catalog, layout)
+	state.floors = GuestPath.floorsOf(grids, walked)
 	state.stairs = stairs
 	state.occupancy = context.occupancy
+	state.doors = doorsFor(state, grids[0], context.owned, walked)
 	fitWalls(state, layout)
 	drawSlabs(state, context.occupancy)
 	drawEarth(state)
@@ -672,17 +898,16 @@ type Unreachable = {
 
 local function findUnreachable(state: PlotState): Unreachable
 	local found: Unreachable = { seats = 0, upstairs = 0, lines = 0, exit = false, items = {} }
-	local entrance = Plots.marker(state.plot, "GuestEntrance")
-	if entrance == nil then
+	local doors = state.doors
+	if doors == nil then
 		return found
 	end
 	-- Over every level: a seat upstairs counts when a stair leads to it.
-	local reach = GuestPath.reachableOver(state.floors, spotOf(state, entrance.Position))
+	local reach = GuestPath.reachableOver(state.floors, spotOf(state, doors.entrance))
 	local function reached(position: Vector3): boolean
 		return GuestPath.canReachOver(state.floors, reach, spotOf(state, position))
 	end
-	local exit = Plots.marker(state.plot, "GuestExit")
-	if exit and not reached(exit.Position) then
+	if not reached(doors.exit) then
 		found.exit = true
 	end
 	for tag, spots in state.lines do
@@ -718,6 +943,9 @@ local function markUnreachable(state: PlotState, found: Unreachable?)
 	plot:SetAttribute("UnreachableSeats", if found and found.seats > 0 then found.seats else nil)
 	plot:SetAttribute("UnreachableLines", if found and found.lines > 0 then found.lines else nil)
 	plot:SetAttribute("UnreachableExit", if found and found.exit then true else nil)
+	-- Where the way out is, for build mode to show it (D-049: no fixed square).
+	local doors = state.doors
+	plot:SetAttribute("GuestExitAt", if found and found.exit and doors then doors.exit else nil)
 	for placedId, model in state.models do
 		model:SetAttribute("Unreachable", if found and found.items[placedId] then true else nil)
 	end
@@ -1779,6 +2007,8 @@ local function onAssigned(player: Player, plot: Model)
 		pit = nil,
 		earth = {},
 		unreachable = 0,
+		street = streetOf(plot, base),
+		doors = nil, -- Build.refresh works them out
 	}
 	if settings.bottomLevel < 0 then
 		-- The basement's pit: its floor and walls stay while the plot is
@@ -1990,6 +2220,15 @@ end
 function Build.levelAt(player: Player, position: Vector3): number
 	local state = states[player]
 	return if state then levelAt(state, position) else 0
+end
+
+-- Where guests step onto this player's plot from the street and off it,
+-- and the street's ways there (D-049: in front of the way into the cinema
+-- they built). Nil when the plot has no guest markers. READ ONLY; new
+-- after every change.
+function Build.doors(player: Player): Doors?
+	local state = states[player]
+	return if state then state.doors else nil
 end
 
 -- Runs `callback(player)` after the player's cinema changes (built, moved,
