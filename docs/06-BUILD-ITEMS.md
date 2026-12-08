@@ -48,22 +48,25 @@ x = -3, 0.9 studs towards the back). A snack style also keeps the
 **`PopcornMachine`** part (1.6 x 1.8 x 1.6 at x = 2.6, y = 4.4, z = 0.9).
 Roofs, signs and trim are free.
 
-**Seats** (the 14 items in the Seating tab): the top of each cushion at
+**Seats** (the 18 items in the Seating tab): the top of each cushion at
 **1.5 studs** above the floor (`settings.seatTop`), centred on the seat
 spots in the table below. A seated guest's hips go there, facing the front.
 Guests walk up from **behind**: keep 2.5 studs behind each seat spot free of
 art that blocks, or they clip through it (the unit tests check that the
 spot lies outside the item's footprint).
 
-**Doorways** (`doorway`, `doorway_wide`, `curtain_doorway`): guests walk
-down the middle of the open cells (2 or 4). Keep the posts at the very
+**Doorways** (the 7 items with open cells: `doorway`, `door_exit`,
+`doorway_wide`, `curtain_doorway`, `door_sliding`, `door_arch`, `door_vip`):
+guests walk down the middle of the open cells (2 or 4). Keep the posts at the very
 ends, at most 1 stud thick, so the opening is at least 6 studs wide (guests
 are up to 4.7 studs across with their arms), and at least 8 studs tall so
-the Legendary fits. A curtain doorway's curtains hug the posts.
+the Legendary fits. A curtain doorway's curtains hug the posts; an arch (`door_arch`)
+springs 2.5 studs under the beam, so the middle keeps the full height.
 
-**Walls under a floor** (D-037, docs/16-FLOORS.md slice F3): the 12
-full-height wall pieces (Wall, Short Wall, Panel Wall, Pillar, Round
-Column, the five doorways, Window Wall, Glass Wall: `toCeiling` in the
+**Walls under a floor** (D-037, docs/16-FLOORS.md slice F3): the 17
+full-height wall pieces (Wall, Short Wall, Panel Wall, Film Wall, Poster
+Wall, Pillar, Round Column, the seven doorways, Window Wall, Slim Window,
+Glass Wall: `toCeiling` in the
 catalog) are drawn up to a floor
 bought over them, 14 studs tall (15.8 in the basement). The code does that
 for the walls it builds from parts, which are their final art (D-030); art
@@ -78,7 +81,9 @@ own colour and material, so **Original** always goes back to your art. A
 model with no marked part simply can't be painted.
 
 **Screen**: one part named **`Screen`**, the picture, on the front face, at
-least 12 studs tall. Each client draws the show on it (the countdown, the
+least 12 studs tall (a style may frame a smaller one: the Curtain Screen's
+picture is 34 x 9.9 studs between its curtains, and the film fits whatever
+size it is). Each client draws the show on it (the countdown, the
 film itself with a strip of facts under it, and the seats to clean;
 `ShowController`, D-028 and D-033), so leave its front face plain.
 
@@ -89,7 +94,8 @@ reels, round faces to the sides: a Roblox cylinder lying along X), and
 turns it about its reel's X axis during a film). The lens glows and the beam
 starts at its front during a film (`ProjectorController`), so keep the space
 in front of it open. The stand and the housing take paint; the lens and the
-reels stay.
+reels stay. A style of the projector (`projector_retro`, D-043) keeps these
+five parts, and its model carries the projector's tag like the plain one.
 
 ## 3. The items
 
@@ -98,9 +104,12 @@ reels stay.
 | `ticket_booth` | Ticket Booth | Counters | Free, exactly 1 | 4 x 2 | 8 x 4 | 7 | Counter; move it, never sell it. Counter and roof take paint. Exactly one of it or its styles |
 | `ticket_retro` | Retro Kiosk | Counters | $750 | 4 x 2 | 8 x 4 | 8.6 | Style of the Ticket Booth (D-043): rounded roof, chrome trim, round window. Swaps in place |
 | `ticket_glass` | Glass Booth | Counters | $2,500 | 4 x 2 | 8 x 4 | 8.6 | Style of the Ticket Booth: glass front in a brass frame, BOX OFFICE sign |
+| `ticket_marquee` | Marquee Booth | Counters | $6,000 | 4 x 2 | 8 x 4 | 9.6 | Style of the Ticket Booth (D-043 wave 2): a lettered marquee ringed with bulbs |
+| `ticket_neon` | Neon Booth | Counters | $12,000 | 4 x 2 | 8 x 4 | 8.4 | Style of the Ticket Booth: dark, outlined in pink and blue tube, a lit sign |
 | `snack_bar` | Snack Bar | Counters | Free, exactly 1 | 4 x 2 | 8 x 4 | 7 | Counter; move it, never sell it. Counter and roof take paint. Exactly one of it or its styles |
 | `snack_candy` | Candy Stand | Counters | $750 | 4 x 2 | 8 x 4 | 8 | Style of the Snack Bar: striped awning, candy jars |
 | `snack_diner` | Diner Counter | Counters | $2,500 | 4 x 2 | 8 x 4 | 7.6 | Style of the Snack Bar: chrome and red stripes |
+| `snack_neon` | Neon Snacks | Counters | $12,000 | 4 x 2 | 8 x 4 | 8.4 | Style of the Snack Bar: the Neon Booth's twin in blue and yellow (wave 2) |
 | `seat` | Seat | Seating | $50 | 2 x 2 | 4 x 4 | 3 | One seat at the middle |
 | `seat_pair` | Row of 2 Seats | Seating | $100 | 4 x 2 | 8 x 4 | 3 | Seats at x = -2, 2 |
 | `seat_row` | Row of 4 Seats | Seating | $200 | 8 x 2 | 16 x 4 | 3 | Seats at x = -6, -2, 2, 6 studs from the middle |
@@ -114,14 +123,22 @@ reels stay.
 | `sofa` | Cinema Sofa | Seating | $150 | 6 x 2 | 12 x 4 | 3.4 | Seats at x = -4, 0, 4 |
 | `recliner` | Recliner | Seating | $50 | 2 x 3 | 4 x 6 | 4 | One seat at z = 1 (towards the back: the footrest is in front) |
 | `love_pod` | Love Pod | Seating | $100 | 4 x 3 | 8 x 6 | 6 | Two seats at x = -2, 2, z = 1, in a shell with a hood (D-043) |
+| `recliner_row` | Recliner Row | Seating | $150 | 6 x 3 | 12 x 6 | 4 | Three recliners at x = -4, 0, 4, z = 1, sharing their arms (wave 2) |
+| `cinema_bed` | Cinema Bed | Seating | $100 | 4 x 4 | 8 x 8 | 3.6 | Two seats at x = -2, 2, z = 2, against the headboard (wave 2) |
 | `beanbag` | Beanbag | Seating | $50 | 2 x 2 | 4 x 4 | 2.6 | One seat at the middle |
+| `bench_row` | Bench Row | Seating | $200 | 8 x 2 | 16 x 4 | 2 | A padded bench, seats at x = -6, -2, 2, 6 (wave 2) |
+| `gamer_chair` | Gamer Chair | Seating | $50 | 2 x 2 | 4 x 4 | 4.6 | One seat at the middle, on a swivel base (wave 2) |
 | `screen` | Cinema Screen | Screens | 1st free, then $2,500, $12,000, $40,000 | 20 x 1 | 40 x 2 | 14 | Up to 4; each shows the film to 24 seats; the 2nd, 3rd and 4th need 6, 10 and 14 land tiles (D-022). Sell any but the last one (half back); the last one can only be moved. **Can't be painted** |
+| `screen_curtain` | Curtain Screen | Screens | 1st $1,500, then $4,000, $13,500, $41,500 | 20 x 1 | 40 x 2 | 14 | Style of the screen (wave 2): $1,500 more than a plain screen at each step; a smaller picture between velvet curtains, which take paint. Swaps in for a screen |
 | `speaker` | Speaker Tower | Screens | $120 | 2 x 1 | 4 x 2 | 8 | Looks only (D-043); the cabinet takes paint |
 | `projector` | Projector | Screens | $150 | 2 x 2 | 4 x 4 | 11 | Up to 4. Looks only: lights the screen it faces during its film (D-033; see Projector above). One comes with the starter cinema |
+| `projector_retro` | Old Projector | Screens | $600 | 2 x 2 | 4 x 4 | 11 | Style of the projector (wave 2): big reels over a lamp house on a pedestal; the same light and beam |
 | `wall` | Wall | Walls | $15 | 4 x 1 | 8 x 2 | 10 | |
 | `wall_short` | Short Wall | Walls | $8 | 2 x 1 | 4 x 2 | 10 | Fills the gaps a 4-cell wall can't |
 | `wall_half` | Half Wall | Walls | $10 | 4 x 1 | 8 x 2 | 4 | Players see over it |
 | `wall_panel` | Panel Wall | Walls | $25 | 4 x 1 | 8 x 2 | 10 | Wood panels under a rail (D-043); swaps with the Wall like a door |
+| `wall_film` | Film Wall | Walls | $30 | 4 x 1 | 8 x 2 | 10 | A strip of film along it at eye height, both faces (wave 2) |
+| `wall_poster` | Poster Wall | Walls | $45 | 4 x 1 | 8 x 2 | 10 | A framed poster on both faces (wave 2) |
 | `pillar` | Pillar | Walls | $10 | 1 x 1 | 2 x 2 | 10 | |
 | `column_round` | Round Column | Walls | $30 | 1 x 1 | 2 x 2 | 10 | Round, with a gold foot and cap (D-043) |
 | `doorway` | Doorway | Walls | $30 | 4 x 1 | 8 x 2 | 10 | 2 open cells (see Doorways above) |
@@ -129,14 +146,20 @@ reels stay.
 | `curtain_doorway` | Curtain Door | Walls | $50 | 6 x 1 | 12 x 2 | 10 | 4 open cells; curtains tied back at the posts |
 | `door_exit` | Exit Door | Walls | $40 | 4 x 1 | 8 x 2 | 10 | 2 open cells and a lit EXIT sign on both faces (D-043) |
 | `door_sliding` | Sliding Doors | Walls | $80 | 6 x 1 | 12 x 2 | 10 | 4 open cells; the glass doors stand slid open in front of the posts |
+| `door_arch` | Arch Doorway | Walls | $70 | 6 x 1 | 12 x 2 | 10 | 4 open cells under an arch with a keystone (wave 2) |
+| `door_vip` | VIP Door | Walls | $120 | 6 x 1 | 12 x 2 | 10 | 4 open cells, gold trim, a padded VIP panel over it, a lamp each side (wave 2) |
 | `window_wall` | Window Wall | Walls | $25 | 4 x 1 | 8 x 2 | 10 | The glass stays as drawn |
+| `window_slim` | Slim Window | Walls | $20 | 2 x 1 | 4 x 2 | 10 | A tall narrow window with white bars; swaps with the Short Wall (wave 2) |
 | `glass_wall` | Glass Wall | Walls | $30 | 4 x 1 | 8 x 2 | 10 | Glass from floor to top; the frame takes paint |
 | `rope_barrier` | Velvet Rope | Walls | $20 | 4 x 1 | 8 x 2 | 3 | Posts and a sagging rope; it blocks like a wall |
 | `railing_glass` | Glass Railing | Walls | $35 | 4 x 1 | 8 x 2 | 3.6 | Waist-high glass under a brass rail, for balconies (D-043); it blocks like a wall |
 | `railing_brass` | Brass Railing | Walls | $30 | 4 x 1 | 8 x 2 | 3.6 | Brass posts and two rails, for balconies |
+| `queue_belt` | Queue Belt | Walls | $20 | 4 x 1 | 8 x 2 | 3 | Two steel posts and a fabric belt; it blocks like a wall (wave 2) |
+| `hedge` | Hedge | Walls | $30 | 4 x 1 | 8 x 2 | 3.4 | A clipped hedge in a planter; hedges in a line meet (wave 2) |
 | `stairs` | Stairs | Walls | $250 | 3 x 8 | 6 x 16 | 16 | Up to 8. Climbs from its back to its front (-Z), onto the floor above (docs/16-FLOORS.md). Players and guests walk on one smooth ramp part marked **`Walkable = true`** (a Boolean attribute: it keeps the default collision group, so guests stand on it); the steps are looks only, with collisions off. Its top face runs from the floor at the back edge to 16 studs up at the front edge. A brass rail runs 3 studs over that line on each side, on three posts that don't collide; an unseen guard in the rail's line, from the floor to 8 studs over the top, keeps players on the stairs (guests pass through it) |
 | `carpet` | Carpet | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile: other items stand on it. Red, any colour with paint |
 | `runner_red` | Red Runner | Floors | $25 | 2 x 4 | 4 x 8 | 0.1 | A carpet runner with brass edges (D-043) |
+| `aisle_lights` | Aisle Lights | Floors | $16 | 1 x 4 | 2 x 8 | 0.1 | A dark strip with small lights along both edges: glow only, no light of its own (wave 2) |
 | `floor_wood` | Wood Floor | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile |
 | `floor_tiles` | Tile Floor | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile |
 | `carpet_big` | Big Carpet | Floors | $80 | 8 x 8 | 16 x 16 | 0.1 | 16 small tiles in one ($5 a square, 200-item cap) |
@@ -144,15 +167,24 @@ reels stay.
 | `floor_tiles_big` | Big Tile Floor | Floors | $80 | 8 x 8 | 16 x 16 | 0.1 | |
 | `floor_marble` | Marble Floor | Floors | $8 | 2 x 2 | 4 x 4 | 0.1 | A floor tile (D-043) |
 | `floor_marble_big` | Big Marble | Floors | $128 | 8 x 8 | 16 x 16 | 0.1 | 16 marble tiles in one |
+| `floor_stone` | Stone Floor | Floors | $6 | 2 x 2 | 4 x 4 | 0.1 | Slate (wave 2) |
+| `floor_stone_big` | Big Stone | Floors | $96 | 8 x 8 | 16 x 16 | 0.1 | |
+| `floor_grass` | Grass | Floors | $4 | 2 x 2 | 4 x 4 | 0.1 | For a garden or a drive-in corner (wave 2) |
+| `floor_grass_big` | Big Grass | Floors | $64 | 8 x 8 | 16 x 16 | 0.1 | |
 | `plant` | Plant | Decor | $20 | 1 x 1 | 2 x 2 | 4 | The pot takes paint |
 | `palm` | Palm Plant | Decor | $40 | 1 x 1 | 2 x 2 | 6.5 | A small palm in a pot (D-043) |
 | `poster` | Film Poster | Decor | $25 | 1 x 1 | 2 x 2 | 5 | Fictional films only (D-002); the frame takes paint |
+| `wall_poster_small` | Wall Poster | Decor | $40 | 2 x 1 | 4 x 2 | 6 | A framed poster with a little lamp; hangs on the wall behind it (wave 2) |
+| `topiary` | Topiary | Decor | $45 | 1 x 1 | 2 x 2 | 5 | Two clipped balls of leaves in a white pot (wave 2) |
 | `bin` | Bin | Decor | $10 | 1 x 1 | 2 x 2 | 2 | |
 | `lamp` | Lamp | Lights | $35 | 1 x 1 | 2 x 2 | 8 | In the Lights tab since D-043 |
 | `marquee_post` | Marquee Post | Lights | $80 | 1 x 1 | 2 x 2 | 7 | A post lined with bulbs (D-043). Lights use neon parts and at most one light each |
 | `spotlight` | Spotlight | Lights | $250 | 2 x 2 | 4 x 4 | 5 | A searchlight aimed up and forward |
 | `string_lights` | String Lights | Lights | $60 | 4 x 1 | 8 x 2 | 7 | Bulbs on a wire between two posts |
 | `wall_sconce` | Wall Sconce | Lights | $45 | 1 x 1 | 2 x 2 | 7 | A candle lamp on a plate; stands against a wall |
+| `exit_sign` | Exit Sign | Lights | $40 | 2 x 1 | 4 x 2 | 8 | A glowing EXIT box; hangs on the wall behind it, like the sconce (wave 2) |
+| `sign_tickets` | Tickets Sign | Lights | $90 | 2 x 1 | 4 x 2 | 8 | TICKETS in pink on a dark board lined with pink tube; on the wall behind it |
+| `sign_snacks` | Snacks Sign | Lights | $90 | 2 x 1 | 4 x 2 | 8 | The same in yellow |
 | `now_showing` | Now Showing | Decor | $60 | 2 x 1 | 4 x 2 | 6 | The board takes paint, the lights stay |
 | `giant_popcorn` | Giant Popcorn | Decor | $75 | 2 x 2 | 4 x 4 | 6 | The bucket takes paint |
 | `cafe_table` | Cafe Table | Decor | $60 | 2 x 2 | 4 x 4 | 3.4 | A round table and two chairs; looks only (D-043) |
@@ -160,6 +192,10 @@ reels stay.
 | `side_table` | Side Table | Decor | $25 | 1 x 1 | 2 x 2 | 3.2 | A small round table with a drink |
 | `film_reel` | Film Reel | Decor | $150 | 2 x 1 | 4 x 2 | 4.8 | A big reel on a stand |
 | `wet_floor` | Wet Floor Sign | Decor | $15 | 1 x 1 | 2 x 2 | 2.4 | A yellow folding sign |
+| `clapperboard` | Clapperboard | Decor | $150 | 2 x 1 | 4 x 2 | 5 | A giant clapperboard on a stand, clapper open (wave 2) |
+| `star_trophy` | Star Trophy | Decor | $2,500 | 2 x 2 | 4 x 4 | 7 | A gold star on a black plinth: a prize to show off (wave 2) |
+| `arcade` | Arcade Machine | Decor | $600 | 2 x 2 | 4 x 4 | 6 | A game cabinet with a glowing screen; looks only (wave 2) |
+| `popcorn_cart` | Popcorn Cart | Decor | $400 | 2 x 2 | 4 x 4 | 6.2 | An old cart with a glass case of popcorn; looks only (wave 2) |
 
 Selling gives back half the price. Prices and limits are tuned in
 `BuildCatalog.luau` only (the economy plan, [ECONOMY.md](ECONOMY.md), says

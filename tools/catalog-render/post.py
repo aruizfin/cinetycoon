@@ -7,14 +7,17 @@ item, scaled into the middle 232 px of a 256 px cell and given the icon
 set's dark plum outline (art/icons), so a card picture reads like an icon at
 a glance. The cells are packed 4 x 4 into 1024 px pages
 (atlas/cinetycoon-cards-N.png), the same layout as the icon atlas, and
-atlas/index.json says where each item is: {"id": [page, col, row]}.
+atlas/index.json says where each item is and where its picture sits in its
+cell: {"id": [page, col, row, x, y, w, h]}, the box in px from the cell's
+top-left corner. A card shows only that box (Logic/CardPictures), so a wide
+picture such as a row of seats fills the card's width instead of a square.
 
 The index only grows: an item keeps its cell for good (an uploaded page
 keeps its id until it changes), and new items take the next free cells, in
 the catalog's order. A page that changes is uploaded again (a new id in
-Logic/CardPictures.PAGES). Prints the Logic/CardPictures.CELLS lines of the
-items it added. Also writes preview.jpg, every picture on a card colour, for
-a quick look. Needs Pillow.
+Logic/CardPictures.PAGES). Prints the Logic/CardPictures.CELLS lines of
+every item (a redrawn picture can change its box). Also writes preview.jpg,
+every picture on a card colour, for a quick look. Needs Pillow.
 """
 
 import json
@@ -59,6 +62,16 @@ def picture(path):
     return outline
 
 
+def box(sheet, col, row):
+    """The picture's box in its cell: everything drawn, its soft edge too."""
+    cell = sheet.crop((col * CELL, row * CELL, (col + 1) * CELL, (row + 1) * CELL))
+    found = cell.getchannel("A").getbbox()
+    if found is None:
+        raise SystemExit(f"cell {col},{row}: nothing drawn")
+    x0, y0, x1, y1 = found
+    return (x0, y0, x1 - x0, y1 - y0)
+
+
 def main():
     raw, items_path, out = sys.argv[1], sys.argv[2], sys.argv[3]
     atlas = os.path.join(out, "atlas")
@@ -67,7 +80,8 @@ def main():
     index = {}
     if os.path.exists(index_path):
         with open(index_path) as f:
-            index = {k: tuple(v) for k, v in json.load(f).items()}
+            # page, column, row (then the box, worked out again below)
+            index = {k: tuple(v[:3]) for k, v in json.load(f).items()}
     with open(items_path) as f:
         ids = [item["id"] for item in json.load(f)]
     used = set(index.values())
@@ -96,8 +110,9 @@ def main():
         sheet.save(os.path.join(atlas, f"cinetycoon-cards-{page}.png"), optimize=True)
     # Page by page, row by row, like the pictures read.
     ordered = dict(sorted(index.items(), key=lambda kv: (kv[1][0], kv[1][2], kv[1][1])))
+    boxes = {k: box(pages[page], col, row) for k, (page, col, row) in ordered.items()}
     with open(index_path, "w") as f:
-        json.dump({k: list(v) for k, v in ordered.items()}, f, indent=1)
+        json.dump({k: list(v) + list(boxes[k]) for k, v in ordered.items()}, f, indent=1)
         f.write("\n")
     # Every picture in catalog order on the card colour.
     cols = 10
@@ -110,11 +125,13 @@ def main():
         preview.paste(tile, ((n % cols) * 128 + 4, (n // cols) * 128 + 4), tile)
     preview.save(os.path.join(out, "preview.jpg"), quality=88)
     print(f"{len(index)} pictures on {len(pages)} pages in {atlas}")
-    # The lines Logic/CardPictures.CELLS needs for the new items (the unit
-    # tests check CELLS against index.json).
-    for item_id in added:
-        page, col, row = index[item_id]
-        print(f"\t{item_id} = cell({page}, {col}, {row}),")
+    # Logic/CardPictures.CELLS, every item (the unit tests check CELLS
+    # against index.json); the new ones are last on the list.
+    if added:
+        print("new: " + ", ".join(added))
+    for item_id, (page, col, row) in ordered.items():
+        x, y, w, h = boxes[item_id]
+        print(f"\t{item_id} = cell({page}, {col}, {row}, {x}, {y}, {w}, {h}),")
 
 
 if __name__ == "__main__":

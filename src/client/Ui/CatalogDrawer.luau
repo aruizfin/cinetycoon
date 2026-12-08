@@ -43,6 +43,11 @@ local INSET = 6 -- px inside the drawer
 local DIM = 0.5 -- transparency of a card you can't place now (land, limit)
 local DOT = 0.17 -- the paint dot's size, per pixel of the card's height
 local DOT_TOP = 0.25 -- where it starts, per pixel of the card's height: under the badge's ribbon
+local RIBBON = 0.16 -- the badge's ribbon across the top, per pixel of the card's height
+-- The picture's box, per pixel of the card's height: its top and height,
+-- above the name (at 0.53). Under a ribbon it starts below the ribbon.
+local PICTURE_TOP, PICTURE_HEIGHT = 0.06, 0.46
+local RIBBON_PICTURE_TOP, RIBBON_PICTURE_HEIGHT = 0.2, 0.33
 local COMPACT_TAB = 2.6 -- a tab narrower than this many times its height shows only its icon
 local BULBS = 0.045 -- the marquee bulbs on the drawer's top edge, per pixel of its height
 local CHIP_ROW = Theme.MIN_TAP + 2 * INSET -- px: the chip row, 44 px chips with a gap above and below
@@ -139,7 +144,7 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 	Kit.surface(button, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.12, 0))
 
 	local picture: GuiObject
-	local page, x, y = CardPictures.find(item.id)
+	local page, x, y, w, h = CardPictures.find(item.id)
 	if item.icon ~= "" or page ~= nil then
 		local image = Instance.new("ImageLabel")
 		image.Name = "Picture"
@@ -148,8 +153,10 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 			image.Image = item.icon
 		elseif page ~= nil then
 			image.Image = page
+			-- Only the picture's box, not its whole cell: a wide picture (a row
+			-- of seats, a floor) fills the card's width.
 			image.ImageRectOffset = Vector2.new(x, y)
-			image.ImageRectSize = Vector2.new(CardPictures.CELL, CardPictures.CELL)
+			image.ImageRectSize = Vector2.new(w, h)
 		end
 		image.ScaleType = Enum.ScaleType.Fit
 		image.Parent = button
@@ -158,8 +165,8 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 		picture = Kit.icon(button, IconAtlas.forItem(item.id), { name = "Picture" })
 	end
 	picture.AnchorPoint = Vector2.new(0.5, 0)
-	picture.Position = UDim2.fromScale(0.5, 0.06)
-	picture.Size = UDim2.fromScale(0.74, 0.46)
+	picture.Position = UDim2.fromScale(0.5, PICTURE_TOP)
+	picture.Size = UDim2.fromScale(0.74, PICTURE_HEIGHT)
 	local name = Kit.label(button, {
 		name = "ItemName",
 		text = item.name,
@@ -188,13 +195,15 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 		maxText = 20,
 		stroke = true,
 	})
-	-- A ribbon across the top: "1/1", "4/4", "FULL", or a pin and "6 tiles".
-	-- Inset a little so it stays inside the card's rounded corners.
+	-- A ribbon across the top for a badge that comes with a price: "SWAP" on
+	-- a counter style, or a pin and "6 tiles". A badge without a price
+	-- ("1/1", "FULL", "SWAP" at the cap) takes the price's place instead
+	-- (drawer.update). Inset a little so it stays inside the rounded corners.
 	local badge = Instance.new("Frame")
 	badge.Name = "Badge"
 	badge.AnchorPoint = Vector2.new(0.5, 0)
 	badge.Position = UDim2.new(0.5, 0, 0, 3)
-	badge.Size = UDim2.new(1, -6, 0.2, 0)
+	badge.Size = UDim2.new(1, -6, RIBBON, 0)
 	badge.ZIndex = 2
 	badge.Visible = false
 	Kit.surface(badge, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.3, 0), 1.5)
@@ -459,18 +468,31 @@ function CatalogDrawer.mount(options: Options): Drawer
 		end
 		local kind = card.kind
 		local price = card.price
-		view.price.Text = if price == nil then "" elseif price == 0 then "FREE" else Format.price(price)
-		view.pill.Visible = price ~= nil
-		-- Green, or red when you can't afford it.
-		local pill = if kind == "expensive" then Theme.Buttons.stop else Theme.Buttons.go
-		Kit.gradient(view.pill, pill.top, pill.bottom)
 		local badge = card.badge
+		-- A badge with no price ("1/1", "FULL", "SWAP" at the cap) goes where
+		-- the price would be, so the picture keeps its full size. One with a
+		-- price ("SWAP" and a counter style's price, "6 tiles") is a ribbon.
+		local inPill = badge ~= nil and price == nil
+		local ribbon = badge ~= nil and not inPill
+		view.price.Text = if inPill
+			then badge or ""
+			elseif price == nil then ""
+			elseif price == 0 then "FREE"
+			else Format.price(price)
+		view.pill.Visible = price ~= nil or inPill
+		-- Green, red when you can't afford it, or the ribbon's plum for a badge.
+		if inPill then
+			Kit.gradient(view.pill, Theme.Colors.pillTop, Theme.Colors.pillBottom)
+		else
+			local pill = if kind == "expensive" then Theme.Buttons.stop else Theme.Buttons.go
+			Kit.gradient(view.pill, pill.top, pill.bottom)
+		end
 		-- With a ribbon, the picture moves down under it, a little smaller, so
 		-- the ribbon never hides its top (catalog test note 2).
-		view.picture.Position = if badge then UDim2.fromScale(0.5, 0.25) else UDim2.fromScale(0.5, 0.06)
-		view.picture.Size = if badge then UDim2.fromScale(0.74, 0.28) else UDim2.fromScale(0.74, 0.46)
-		view.badge.Visible = badge ~= nil
-		view.badgeText.Text = badge or ""
+		view.picture.Position = UDim2.fromScale(0.5, if ribbon then RIBBON_PICTURE_TOP else PICTURE_TOP)
+		view.picture.Size = UDim2.fromScale(0.74, if ribbon then RIBBON_PICTURE_HEIGHT else PICTURE_HEIGHT)
+		view.badge.Visible = ribbon
+		view.badgeText.Text = if ribbon then badge or "" else ""
 		local land = kind == "land"
 		view.pin.Visible = land
 		-- With the pin, the text moves right of it.
