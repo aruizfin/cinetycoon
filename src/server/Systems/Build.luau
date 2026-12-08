@@ -146,6 +146,10 @@ export type Doors = {
 	waysIn: { { Vector3 } }, -- each ends on the sidewalk in front of the entrance
 	waysOut: { { Vector3 } }, -- each starts on the sidewalk in front of the exit
 	extraSeconds: number, -- how much longer the ways in take than the street's own (BoxOffice waits that much more)
+	-- Nothing guests need (the ticket line, a seat) can be walked to from the
+	-- front row: entrance and exit are the plot's own squares, and every
+	-- line and seat counts as out of reach (findUnreachable).
+	shut: boolean,
 }
 
 -- The plot's own markers (Greybox): the squares guests used before D-049,
@@ -743,14 +747,19 @@ local function doorsFor(
 		return nil
 	end
 	local ticket = state.lines[TICKET_TAG]
-	local inX = if ticket and ticket[1]
-		then frontDoor(state, ground, owned, groundCells(state, { ticket[1] }, stairs), entranceMarker)
-		else nil
+	local inSources: { GuestPath.Cell } = if ticket and ticket[1]
+		then groundCells(state, { ticket[1] }, stairs)
+		else {}
+	local inX = frontDoor(state, ground, owned, inSources, entranceMarker)
 	local approaches: { Vector3 } = {}
 	for _, seat in state.seatPlaces do
 		table.insert(approaches, seat.cframe.Position - seat.cframe.LookVector * Build.SEAT_APPROACH_STUDS)
 	end
-	local outX = frontDoor(state, ground, owned, groundCells(state, approaches, stairs), exitMarker)
+	local outSources = groundCells(state, approaches, stairs)
+	local outX = frontDoor(state, ground, owned, outSources, exitMarker)
+	-- Walled in: the plot's own squares stand in below, and a walk from
+	-- them could start on the inside of a wall, so it proves nothing.
+	local shut = inX == nil and outX == nil and (#inSources > 0 or #outSources > 0)
 	inX, outX = inX or outX, outX or inX
 	local frame = state.base.CFrame
 	local entrance, waysIn = entranceMarker, street.ins
@@ -775,6 +784,7 @@ local function doorsFor(
 			flatWays(waysIn),
 			Config.GUEST_WALK_SPEED
 		),
+		shut = shut,
 	}
 end
 
@@ -893,21 +903,27 @@ type Unreachable = {
 	upstairs: number, -- of those seats, how many are on a floor above or under the ground
 	lines: number,
 	exit: boolean,
+	shut: boolean, -- walled in from the street (Doors.shut): every line and seat counts
 	items: { [number]: boolean }, -- placed ids: a seat or row with a seat, a counter
 }
 
 local function findUnreachable(state: PlotState): Unreachable
-	local found: Unreachable = { seats = 0, upstairs = 0, lines = 0, exit = false, items = {} }
+	local found: Unreachable = { seats = 0, upstairs = 0, lines = 0, exit = false, shut = false, items = {} }
 	local doors = state.doors
 	if doors == nil then
 		return found
 	end
 	-- Over every level: a seat upstairs counts when a stair leads to it.
-	local reach = GuestPath.reachableOver(state.floors, spotOf(state, doors.entrance))
+	-- Walled in from the street, nothing is reached (the exit then goes
+	-- unmarked: it is the plot's own square, not one the owner chose).
+	found.shut = doors.shut
+	local reach = if doors.shut
+		then nil
+		else GuestPath.reachableOver(state.floors, spotOf(state, doors.entrance))
 	local function reached(position: Vector3): boolean
-		return GuestPath.canReachOver(state.floors, reach, spotOf(state, position))
+		return reach ~= nil and GuestPath.canReachOver(state.floors, reach, spotOf(state, position))
 	end
-	if not reached(doors.exit) then
+	if not doors.shut and not reached(doors.exit) then
 		found.exit = true
 	end
 	for tag, spots in state.lines do
@@ -966,7 +982,7 @@ local function checkReach(state: PlotState)
 		-- means the ground floor is shut, often the way in from the street
 		-- (docs/20-GUEST-ARRIVALS.md): that comes first, as nothing upstairs
 		-- can be reached through it either.
-		local groundShut = found.lines > 0 or found.exit
+		local groundShut = found.shut or found.lines > 0 or found.exit
 		local fix = if found.upstairs > 0 and not groundShut
 			then "Build Stairs to them"
 			else "Leave a way in, or build a Doorway"

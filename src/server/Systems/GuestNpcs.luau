@@ -741,6 +741,29 @@ local function passersby(entry: PlotNpcs): number
 	return count
 end
 
+-- Nobody buys a ticket on the sidewalk (D-049): the booth can't sell to a
+-- guest drawn walking in before they could have walked `street` to the door
+-- and on to the booth (in a straight line there: never longer than the
+-- walk). BoxOffice's own walk-in time is a guess made for every guest.
+local function holdWhileWalking(entry: PlotNpcs, guest: GuestQueue.Guest, street: { Vector3 })
+	local queue = BoxOffice.getQueue(entry.owner)
+	if queue == nil then
+		return
+	end
+	local function flat(a: Vector3, b: Vector3): number
+		return Vector3.new(b.X - a.X, 0, b.Z - a.Z).Magnitude
+	end
+	local studs = 0
+	for index = 2, #street do
+		studs += flat(street[index - 1], street[index])
+	end
+	local booth = Build.lineSpots(entry.owner, TICKET_TAG)[1]
+	if booth then
+		studs += flat(street[#street], booth)
+	end
+	GuestQueue.holdFor(queue, guest, studs / Config.GUEST_WALK_SPEED)
+end
+
 -- Draws `guest` if the rules let them be drawn now (Logic/GuestDrawing): as
 -- they arrive, at the start of a way in from the street. At the plot's limit
 -- the guest who set off home first fades out to make room; a guest still not
@@ -842,6 +865,9 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 		if passerby and #street < 2 then
 			model:Destroy() -- a way in too short to walk up and back
 			return
+		end
+		if not passerby and not fromDoor and #street >= 2 then
+			holdWhileWalking(entry, guest, street)
 		end
 		local start = street[1] or entrance
 		local up = Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)

@@ -124,6 +124,19 @@ function GuestQueue.isReady(state: State, guest: Guest): boolean
 	return readyAt == nil or readyAt <= state.clock
 end
 
+-- Keeps `guest` from buying for `seconds` more from now, while they are seen
+-- walking in (D-049: nobody buys a ticket on the sidewalk). GuestNpcs holds a
+-- guest it draws on the street until they could have walked to the booth.
+-- Only a guest walking in from the street (readyAt set) is held, and never
+-- for less time than they already were.
+function GuestQueue.holdFor(state: State, guest: Guest, seconds: number)
+	local readyAt = guest.readyAt
+	if readyAt == nil or seconds ~= seconds or seconds <= 0 then
+		return
+	end
+	guest.readyAt = math.max(readyAt, state.clock + seconds)
+end
+
 -- How many guests at the front of the ticket line have walked in: the ones
 -- the booth can sell to, in order (behind them, the rest are still on the
 -- street).

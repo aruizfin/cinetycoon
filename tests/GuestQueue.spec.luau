@@ -176,6 +176,41 @@ return function(t: TestKit.Kit)
 			expect(state.waiting[1].readyAt).toBeNil()
 			expect(GuestQueue.readyCount(state)).toBe(1)
 		end)
+		it("holds a guest seen walking in until they could be at the booth", function()
+			local state = GuestQueue.new()
+			GuestQueue.tick(state, 4, params({ walkInSeconds = 6 })) -- arrived at 4: in at 10
+			local guest = state.waiting[1]
+			GuestQueue.holdFor(state, guest, 9) -- drawn now, at 4: a 9 s walk
+			expect(guest.readyAt).toBe(13)
+			GuestQueue.tick(state, 6, params({ walkInSeconds = 6, arrivalSeconds = 100 }))
+			expect(GuestQueue.readyCount(state)).toBe(0) -- 10 s: their own walk-in is over, they are not in yet
+			expect(GuestQueue.sellTicket(state, POPCORN)).toBeNil()
+			GuestQueue.tick(state, 3, params({ walkInSeconds = 6, arrivalSeconds = 100 }))
+			expect(GuestQueue.readyCount(state)).toBe(1)
+		end)
+		it("never holds a guest for less, nor one already in", function()
+			local state = GuestQueue.new()
+			GuestQueue.tick(state, 4, params({ walkInSeconds = 6 }))
+			local walking = state.waiting[1]
+			GuestQueue.holdFor(state, walking, 2) -- 6 s: sooner than their walk-in
+			expect(walking.readyAt).toBe(10)
+			GuestQueue.holdFor(state, walking, 0)
+			GuestQueue.holdFor(state, walking, 0 / 0)
+			expect(walking.readyAt).toBe(10)
+			local added = GuestQueue.addGuest(state, "Common") -- a dev command's guest: already in
+			GuestQueue.holdFor(state, added, 9)
+			expect(added.readyAt).toBeNil()
+		end)
+		it("holds the guests behind a held guest too (the line keeps its order)", function()
+			local state = GuestQueue.new()
+			GuestQueue.tick(state, 8, params({ walkInSeconds = 1 })) -- in at 5 and 9
+			GuestQueue.holdFor(state, state.waiting[1], 6) -- the first one walks a long way: in at 14
+			GuestQueue.tick(state, 2, params({ walkInSeconds = 1, arrivalSeconds = 100 }))
+			expect(GuestQueue.isReady(state, state.waiting[2])).toBe(true)
+			expect(GuestQueue.readyCount(state)).toBe(0)
+			GuestQueue.tick(state, 4, params({ walkInSeconds = 1, arrivalSeconds = 100 }))
+			expect(GuestQueue.readyCount(state)).toBe(2)
+		end)
 		it("sends the ones still walking in away first when the line gets shorter", function()
 			local state = GuestQueue.new()
 			GuestQueue.tick(state, 4, params())

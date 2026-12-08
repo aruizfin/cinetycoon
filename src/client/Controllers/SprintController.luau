@@ -114,11 +114,9 @@ end
 function SprintController.init() end
 
 function SprintController.start()
-	-- Shift runs, so Roblox's Shift Lock is off (the server sets the same
-	-- default for players who join: Plots.init).
-	pcall(function()
-		player.DevEnableMouseLock = false
-	end)
+	-- Shift runs, so Roblox's Shift Lock is off: the server sets that default
+	-- for every player who joins (Plots.init). A client can't set it itself
+	-- (Roblox refuses and warns in the output).
 	BuildController.onChanged(function(open: boolean)
 		if open then
 			unbind()
