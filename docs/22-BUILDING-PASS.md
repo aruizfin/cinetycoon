@@ -97,7 +97,10 @@ layout slots.
   ways; one with a door near the screens gets an exit there.
 - When the ticket line can't be walked to from the street, the entrance is
   the exit's square; when neither can, the plot's own markers, and build
-  mode's warning (Leave a way in, or build a Doorway) is up.
+  mode's warning (Leave a way in, or build a Doorway) is up: the cinema is
+  walled shut (`Doors.shut`), so every line and seat counts as out of
+  reach (a walk from the markers could start inside a wall: the Studio
+  test found no warning before this).
 - **The street's walks** (the plot's `StreetIn` and `StreetOut` markers,
   made for the old squares) are aimed at the new ones
   (`GuestEntry.aimIn`/`aimOut`): a walk along the sidewalk slides with the
@@ -105,9 +108,13 @@ layout slots.
   would leave the lot's sidewalk; the walk over the zebra crossing keeps
   the crossing and walks the sidewalk to the door.
 - The booth waits `GUEST_WALK_IN_SECONDS` plus however much longer the
-  aimed walks in are (`GuestEntry.extraSeconds`, at 10 studs a second), so
-  nobody buys a ticket on the sidewalk. The red carpet (D-045) rolls out at
-  the entrance, and the cleaner comes in there.
+  aimed walks in are (`GuestEntry.extraSeconds`, at 10 studs a second).
+  A guest drawn walking in is held longer when their own walk is longer:
+  they can't buy before they could have walked it and on to the booth
+  (`GuestQueue.holdFor`, from `GuestNpcs`), so nobody buys a ticket on the
+  sidewalk (the Studio test first saw 25 of 169 sold there). The red
+  carpet (D-045) rolls out at the entrance, and the cleaner comes in
+  there.
 - `BuildCatalog.settings.clearMarkers` is just `OwnerSpawn` now: the
   `GuestEntrance` and `GuestExit` squares are free to build on. The markers
   stay in the plot as the fallback and the ground's height.
@@ -130,7 +137,8 @@ layout slots.
   only ever swaps 24 and 36 (`Sprint.speedFor`), so the two never fight.
 - Roblox's Shift Lock (mouse lock on Shift) is off for this game, so Shift
   only runs: `StarterPlayer.EnableMouseLockOption = false` on the server
-  (`Plots.init`) and `DevEnableMouseLock = false` on each client.
+  (`Plots.init`), the default every player who joins gets (a client can't
+  set `DevEnableMouseLock` itself: Roblox refuses with a warning).
 - The speed is set on the player's own client: moving earns and costs
   nothing, so the server has nothing to check.
 
