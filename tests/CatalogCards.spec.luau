@@ -119,6 +119,41 @@ return function(t: TestKit.Kit)
 			expect(swap.swapOnly).toBe(true)
 		end)
 
+		it("lets a style swap past land: a swap takes no new land (D-043)", function()
+			local swap = CatalogCards.card({
+				count = 1,
+				addReason = "NeedsMoreLand",
+				landNeeded = 6,
+				price = 1500,
+				cash = 2000,
+				styleSwap = 1500,
+			})
+			expect(swap.kind).toBe("buy")
+			expect(swap.badge).toBe("SWAP")
+			expect(swap.price).toBe(1500)
+			expect(swap.swapOnly).toBe(true)
+			local short = CatalogCards.card({
+				count = 1,
+				addReason = "NeedsMoreLand",
+				landNeeded = 6,
+				price = 1500,
+				cash = 1000,
+				styleSwap = 1500,
+			})
+			expect(short.kind).toBe("expensive")
+			expect(short.short).toBe(500)
+			-- No other style placed to swap with: the land card as before.
+			local land = CatalogCards.card({
+				count = 1,
+				addReason = "NeedsMoreLand",
+				landNeeded = 6,
+				price = 4000,
+				cash = 1e9,
+			})
+			expect(land.kind).toBe("land")
+			expect(land.badge).toBe("6 tiles")
+		end)
+
 		it("only lets a swap past the cap, not past land or cash", function()
 			local land = CatalogCards.card({
 				count = 0,

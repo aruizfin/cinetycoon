@@ -15,9 +15,10 @@ local CatalogCards = {}
 -- "limit": dimmed with a "1/1" (or "FULL") badge, a tap says why.
 -- At the cinema's cap a wall piece that can swap into a wall stays "buy",
 -- with a "SWAP" badge and no price (D-031): a swap keeps the count.
--- A style of an item the cinema has all it can of (a counter, D-043) is
+-- A style of an item the cinema has all it can of (a counter, D-043), or
+-- one more of which needs land the cinema doesn't own (a 2nd screen), is
 -- "buy" with a "SWAP" badge and its price, or "expensive" when the swap
--- costs more than the cash.
+-- costs more than the cash: a swap takes no new land.
 export type Kind = "buy" | "expensive" | "land" | "limit"
 
 export type Facts = {
@@ -30,9 +31,9 @@ export type Facts = {
 	-- The cinema holds as many things as it can, but this one can still go
 	-- in place of a wall piece (BuildCatalog.tools.swap, D-031).
 	swapOnly: boolean?,
-	-- A style (D-043) with no room for one more of its kind: what swapping
-	-- it in for the one there costs now (below 0: money back). nil when
-	-- there is no other style to swap with.
+	-- A style (D-043) with no room, or no land, for one more of its kind:
+	-- what swapping it in for the one there costs now (below 0: money
+	-- back). nil when there is no other style to swap with.
 	styleSwap: number?,
 }
 
@@ -46,17 +47,12 @@ export type Card = {
 
 function CatalogCards.card(facts: Facts): Card
 	local reason = facts.addReason
-	if reason == "NeedsMoreLand" then
-		local tiles = facts.landNeeded
-		return {
-			kind = "land",
-			price = facts.price,
-			badge = if tiles then `{tiles} tiles` else nil,
-		}
-	elseif reason == "LimitReached" and facts.styleSwap ~= nil then
-		-- Every one of its kind is in: this style swaps in for one (D-043).
-		-- The card shows its price; the ghost shows the difference.
-		local cost = facts.styleSwap
+	local cost = facts.styleSwap
+	if cost ~= nil and (reason == "LimitReached" or reason == "NeedsMoreLand") then
+		-- Every one of its kind is in, or the next needs more land: this
+		-- style swaps in for one (D-043), which takes no new land (the
+		-- Curtain Screen onto a cinema's only screen). The card shows its
+		-- price; the ghost shows the difference.
 		if cost > facts.cash then
 			return {
 				kind = "expensive",
@@ -67,6 +63,13 @@ function CatalogCards.card(facts: Facts): Card
 			}
 		end
 		return { kind = "buy", price = facts.price, badge = "SWAP", swapOnly = true }
+	elseif reason == "NeedsMoreLand" then
+		local tiles = facts.landNeeded
+		return {
+			kind = "land",
+			price = facts.price,
+			badge = if tiles then `{tiles} tiles` else nil,
+		}
 	elseif reason == "LimitReached" and facts.swapOnly then
 		-- Full, but a swap keeps the count: the price depends on the wall it
 		-- swaps with, so the ghost shows it.

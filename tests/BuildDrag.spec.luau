@@ -391,14 +391,18 @@ return function(t: TestKit.Suite)
 				expect(big.depth % small.depth).toBe(0)
 			end
 		end)
-		it("swap only pieces of one size", function()
-			local size: string? = nil
+		it("swap wall pieces that have another of their size to swap with", function()
+			local bySize: { [string]: number } = {}
 			for itemId in TOOLS.swap do
 				local def = BuildCatalog.byId[itemId]
-				local this = `{def.width}x{def.depth}`
-				size = size or this
-				expect(this).toBe(size)
+				expect(def.category).toBe("Walls")
+				expect(def.depth).toBe(1)
+				local size = `{def.width}x{def.depth}`
+				bySize[size] = (bySize[size] or 0) + 1
 			end
+			-- A wall and what swaps into it (4 cells), a short wall and a slim
+			-- window (2), and the wide doorways for one another (6, D-043).
+			expect(bySize).toEqual({ ["2x1"] = 2, ["4x1"] = 9, ["6x1"] = 5 })
 		end)
 		it("let one drag floor the whole plot with big tiles", function()
 			expect(TOOLS.batchMax >= (PARAMS.cols * PARAMS.rows) // (8 * 8)).toBe(true)

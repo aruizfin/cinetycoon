@@ -6,11 +6,11 @@ Each one is drawn from the model the game itself builds, so the card always
 shows the item you get. The icon set's plum outline
 ([art/icons](../icons/README.md)) makes them read like the rest of the UI.
 
-![All 65 card pictures](preview.jpg)
+![All 95 card pictures](preview.jpg)
 
 | Folder | What |
 | --- | --- |
-| `atlas/` | The pages the game uploads (1024 x 1024, 4 x 4 cells of 256 px, each picture at most 232 px in the middle of its cell), `index.json` (item id: page, column, row) and `uploaded.json` (each uploaded page's id and the SHA-256 of its file) |
+| `atlas/` | The pages the game uploads (1024 x 1024, 4 x 4 cells of 256 px, each picture at most 232 px in the middle of its cell), `index.json` (item id: page, column, row, then the picture's box in its cell: x, y, width, height in px) and `uploaded.json` (each uploaded page's id and the SHA-256 of its file) |
 | `preview.jpg` | Every picture in catalog order on the card colour, for a quick look |
 
 The tools are in [tools/catalog-render](../../tools/catalog-render): `export.luau`
@@ -20,10 +20,12 @@ crops, outlines and packs them.
 
 ## How the game shows them
 
-`src/shared/Logic/CardPictures.luau` lists every item's cell (unit tested
-against `index.json`) and the pages' image ids. A catalog card
-(`Ui/CatalogDrawer`) shows its item's cell with `ImageRectOffset` and
-`ImageRectSize`. While a page's id is `""` (not uploaded) the card shows the
+`src/shared/Logic/CardPictures.luau` lists every item's cell and the
+picture's box in it (unit tested against `index.json`) and the pages' image
+ids. A catalog card (`Ui/CatalogDrawer`) shows only that box with
+`ImageRectOffset` and `ImageRectSize`, so a wide picture fills the card's
+width. The boxes are data in the code, not in the pages: they can change
+without a new upload. While a page's id is `""` (not uploaded) the card shows the
 item's icon from the icon set instead, so nothing breaks before the pictures
 are in.
 
@@ -42,8 +44,9 @@ are in.
 
 3. `post.py` never moves a picture: an item keeps its cell for good, and new
    items take the next free cells in catalog order. It prints the
-   `CardPictures.CELLS` lines for the new items: paste them in. A new page
-   needs a new entry in `CardPictures.PAGES`.
+   `CardPictures.CELLS` line of every item (its cell, then its picture's
+   box): paste in the new items' lines, and the changed boxes of any picture
+   drawn again. A new page needs a new entry in `CardPictures.PAGES`.
 4. Upload each page that changed as a new **Image** asset of the game's group
    (the same way as the icons, see [art/icons](../icons/README.md#uploading)),
    put its id in `CardPictures.PAGES` and record the upload in
@@ -59,6 +62,9 @@ are in.
 
 ## Status
 
-The 5 pages of wave 1 (65 items) were uploaded on 2026-12-07 and passed
+Wave 1's 5 pages (65 items) were uploaded on 2026-12-07 and passed
 Roblox's moderation; their ids are in `CardPictures.PAGES` and
-`atlas/uploaded.json`.
+`atlas/uploaded.json`. Wave 2 draws page 5 again with 15 more items and
+adds page 6 with 15 (95 items): both were uploaded on 2026-12-07 too
+(Andres's OK on his card) and passed moderation, so page 5 has a new id
+and the old one is no longer used.
