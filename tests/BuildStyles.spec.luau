@@ -218,14 +218,16 @@ return function(t: TestKit.Kit)
 	end)
 
 	describe("the catalog card of a style", function()
+		-- What BuildController's cardFor gathers (16 land tiles unless given).
 		local function cardFor(
 			layout: { BuildGrid.Placement },
 			itemId: string,
-			cash: number
+			cash: number,
+			ownedTiles: number?
 		): CatalogCards.Card
 			local def = BuildCatalog.byId[itemId]
 			local count = BuildGrid.countKind(CATALOG, layout, itemId)
-			local _, reason = BuildGrid.canAdd(CATALOG, layout, itemId, 16, MAX)
+			local _, reason = BuildGrid.canAdd(CATALOG, layout, itemId, ownedTiles or 16, MAX)
 			local swapCost: number? = nil
 			for _, placement in layout do
 				if
@@ -235,13 +237,20 @@ return function(t: TestKit.Kit)
 					swapCost = BuildGrid.swapPrice(CATALOG, layout, placement, itemId)
 				end
 			end
+			local styleSwap = if reason == "LimitReached" or reason == "NeedsMoreLand" then swapCost else nil
+			local price = BuildGrid.priceFor(def, count)
+			if styleSwap ~= nil and count > 0 then
+				price = BuildGrid.priceFor(def, count - 1)
+			end
+			local landNeeded = def.landNeeded
 			return CatalogCards.card({
 				count = count,
 				maxCount = def.maxCount,
 				addReason = reason,
-				price = BuildGrid.priceFor(def, count),
+				landNeeded = if landNeeded then landNeeded[count + 1] else nil,
+				price = price,
 				cash = cash,
-				styleSwap = if reason == "LimitReached" then swapCost else nil,
+				styleSwap = styleSwap,
 			})
 		end
 		it("says SWAP with its price when you can pay the difference", function()
@@ -267,6 +276,48 @@ return function(t: TestKit.Kit)
 			local card = cardFor(counters("ticket_glass", "snack_bar"), "ticket_glass", 99999)
 			expect(card.kind).toBe("limit")
 			expect(card.badge).toBe("1/1")
+		end)
+		-- PR 48's Studio test, finding 1: on the 4 start tiles the Curtain
+		-- Screen's card asked for the 6 tiles a 2nd screen needs, though a
+		-- swap onto the one screen takes no land (the server allows it).
+		it("swaps a Curtain Screen onto your only screen without a 2nd screen's land", function()
+			local layout = counters("ticket_booth", "snack_bar")
+			table.insert(layout, placed(3, "screen", 30, 50, 0))
+			local card = cardFor(layout, "screen_curtain", 5000, 4)
+			expect(card.kind).toBe("buy")
+			expect(card.badge).toBe("SWAP")
+			expect(card.swapOnly).toBe(true)
+			-- Its price at the one screen's spot on the ladder: what the swap costs.
+			local curtain = BuildCatalog.byId.screen_curtain
+			expect(card.price).toBe(BuildGrid.priceFor(curtain, 0))
+			expect(BuildGrid.swapPrice(CATALOG, layout, layout[3], "screen_curtain")).toBe(card.price)
+		end)
+		it("is red when the screen swap costs more than the cash", function()
+			local layout = counters("ticket_booth", "snack_bar")
+			table.insert(layout, placed(3, "screen", 30, 50, 0))
+			local cost = BuildGrid.swapPrice(CATALOG, layout, layout[3], "screen_curtain")
+			assert(cost, "the curtain swaps in")
+			local card = cardFor(layout, "screen_curtain", cost - 100, 4)
+			expect(card.kind).toBe("expensive")
+			expect(card.badge).toBe("SWAP")
+			expect(card.short).toBe(100)
+		end)
+		it("swaps the plain screen back for money back, still without the land", function()
+			local layout = counters("ticket_booth", "snack_bar")
+			table.insert(layout, placed(3, "screen_curtain", 30, 50, 0))
+			local card = cardFor(layout, "screen", 0, 4)
+			expect(card.kind).toBe("buy")
+			expect(card.badge).toBe("SWAP")
+			expect(card.price).toBe(0)
+		end)
+		it("still shows the land a 2nd screen needs on the style you have", function()
+			local layout = counters("ticket_booth", "snack_bar")
+			table.insert(layout, placed(3, "screen_curtain", 30, 50, 0))
+			local needs = BuildCatalog.byId.screen_curtain.landNeeded
+			assert(needs, "screens need land")
+			local card = cardFor(layout, "screen_curtain", 1e9, 4)
+			expect(card.kind).toBe("land")
+			expect(card.badge).toBe(`{needs[2]} tiles`)
 		end)
 	end)
 end

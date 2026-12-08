@@ -39,6 +39,21 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		-- A box past its cell's edge would show a piece of the next picture.
+		it("keep each picture's box inside its cell", function()
+			for id, cell in CardPictures.CELLS do
+				local inside = cell.x >= 0
+					and cell.y >= 0
+					and cell.w > 0
+					and cell.h > 0
+					and cell.x + cell.w <= CardPictures.CELL
+					and cell.y + cell.h <= CardPictures.CELL
+				if not inside then
+					error(`{id}'s box {cell.x},{cell.y} {cell.w}x{cell.h} is not inside its cell`)
+				end
+			end
+		end)
+
 		it("never share a cell", function()
 			local taken: { [string]: string } = {}
 			for id, cell in CardPictures.CELLS do
@@ -63,6 +78,11 @@ return function(t: TestKit.Kit)
 				expect(cell.page).toBe(spot[1])
 				expect(cell.col).toBe(spot[2])
 				expect(cell.row).toBe(spot[3])
+				-- The picture's box, which post.py works out from the page.
+				expect(cell.x).toBe(spot[4])
+				expect(cell.y).toBe(spot[5])
+				expect(cell.w).toBe(spot[6])
+				expect(cell.h).toBe(spot[7])
 			end
 			local cells = 0
 			for _ in CardPictures.CELLS do
@@ -121,13 +141,16 @@ return function(t: TestKit.Kit)
 
 		it("are found by item id once their page is up, and not before", function()
 			for id, cell in CardPictures.CELLS do
-				local page, x, y = CardPictures.find(id)
+				local page, x, y, w, h = CardPictures.find(id)
 				if CardPictures.PAGES[cell.page] == "" then
 					expect(page).toBe(nil)
 				else
+					-- The picture's box on its page, not the whole cell.
 					expect(page).toBe(CardPictures.PAGES[cell.page])
-					expect(x).toBe(cell.col * CardPictures.CELL)
-					expect(y).toBe(cell.row * CardPictures.CELL)
+					expect(x).toBe(cell.col * CardPictures.CELL + cell.x)
+					expect(y).toBe(cell.row * CardPictures.CELL + cell.y)
+					expect(w).toBe(cell.w)
+					expect(h).toBe(cell.h)
 				end
 			end
 			expect((CardPictures.find("no_such_item"))).toBe(nil)

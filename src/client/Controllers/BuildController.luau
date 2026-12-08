@@ -375,6 +375,7 @@ local Swaps = {} :: { -- a wall piece, or a style (D-043), swapped in for the on
 	target: (current: View) -> Placement?,
 	evaluate: (current: View, target: Placement, itemId: string) -> (boolean, string?, number?),
 	kindName: (def: ItemDef) -> string,
+	partnerName: (def: ItemDef?) -> string,
 	styleCost: (layout: { Placement }, def: ItemDef) -> number?,
 }
 local Chips = {} :: { -- the chips under the tabs (D-043, docs/21 section 6)
@@ -429,6 +430,8 @@ local FloorTool = {} :: { -- FLOOR upstairs: floors you lay (D-044, docs/16-FLOO
 	wanted: { Placement }?, -- the walls wallsFit last worked out
 	held: { key: string, cells: { [number]: boolean }, holds: { [number]: boolean } }?,
 	dropped: { key: string, drops: boolean }?, -- the last answer of `drops`
+	keeps: number?, -- the red squares showKeeps shows, while they show (its token)
+	flashes: number, -- how many times showKeeps has shown them (the next token)
 	start: () -> (),
 	toggle: () -> (),
 	support: (current: View) -> ({ [number]: boolean }, { [number]: boolean }),
@@ -450,6 +453,7 @@ local FloorTool = {} :: { -- FLOOR upstairs: floors you lay (D-044, docs/16-FLOO
 	up: () -> (),
 	unlaid: (current: View, level: number) -> { [number]: boolean },
 	drops: (current: View, goneId: number, instead: Placement?) -> boolean,
+	showKeeps: (goneId: number, instead: Placement?) -> (),
 }
 local Warning = {} :: { -- the warning that stays while guests can't reach something (5.7)
 	list: (plotModel: Model) -> string?,
@@ -474,6 +478,7 @@ Floors.paused = {}
 FloorTool.erase = false
 FloorTool.walls = false
 FloorTool.waiting = false
+FloorTool.flashes = 0
 
 -- READING THE PLOT -------------------------------------------------------------
 
@@ -720,6 +725,19 @@ function Swaps.kindName(def: ItemDef): string
 	return string.lower(if plain then plain.name else def.name)
 end
 
+-- What a wall piece can be swapped in for (D-031, D-043): a piece swaps
+-- only with one as wide, so a Slim Window goes into a short wall and an
+-- Arch Doorway into another wide doorway.
+function Swaps.partnerName(def: ItemDef?): string
+	local width = if def then def.width else 4
+	if width == 2 then
+		return "a short wall"
+	elseif width == 6 then
+		return "a wide doorway"
+	end
+	return "a wall"
+end
+
 local function explain(reason: string?, itemId: string?): string
 	local def = if itemId then BuildCatalog.byId[itemId] else nil
 	local current = getView()
@@ -729,7 +747,9 @@ local function explain(reason: string?, itemId: string?): string
 		if def and def.styleOf then
 			return `{full} Aim at your {Swaps.kindName(def)} to swap this in.`
 		end
-		return if itemId and tools.swap[itemId] then `{full} Aim at a wall to swap this in.` else full
+		return if itemId and tools.swap[itemId]
+			then `{full} Aim at {Swaps.partnerName(def)} to swap this in.`
+			else full
 	end
 	if reason == "LimitReached" and def and def.styleOf then
 		return `Aim at your {Swaps.kindName(def)} to swap in the {def.name}.`
@@ -1140,6 +1160,18 @@ local function drawGuides()
 		return
 	end
 	local open: { [number]: boolean } = if level >= 1 then FloorTool.unlaid(current, level) else {}
+	-- Where something below holds a floor up (the 3 squares round a wall,
+	-- pillar or stair, or a walled room) the wash shows brighter, so where
+	-- the floor tool can lay shows before a drag turns squares red (PR 43
+	-- Studio test, note). The rest of the unlocked squares stay faint.
+	local held: { [number]: boolean } = if level >= 1 then (FloorTool.support(current)) else {}
+	local canLay: { [number]: boolean } = {}
+	for cell in open do
+		if held[cell] then
+			canLay[cell] = true
+			open[cell] = nil
+		end
+	end
 	clearGuides()
 	local folder = Instance.new("Folder")
 	folder.Name = "BuildGuides"
@@ -1162,8 +1194,11 @@ local function drawGuides()
 	for _, rect in below do
 		onCells(ghostPart(folder, "WallBelow", COLORS.below, 0.55), basePart, rect, up + 0.12, 0.05)
 	end
+	for _, rect in FloorAreas.rectsOf(params.cols, params.rows, canLay) do
+		onCells(ghostPart(folder, "CanLay", COLORS.front, 0.75), basePart, rect, up + 0.02, 0.05)
+	end
 	for _, rect in FloorAreas.rectsOf(params.cols, params.rows, open) do
-		onCells(ghostPart(folder, "Unlaid", COLORS.front, 0.85), basePart, rect, up + 0.02, 0.05)
+		onCells(ghostPart(folder, "Unlaid", COLORS.front, 0.92), basePart, rect, up + 0.02, 0.05)
 	end
 	folder.Parent = Workspace
 	guides = folder
@@ -2253,6 +2288,7 @@ local function rotate()
 			local turned = BuildGrid.nextTurnThatFits(params, catalog, current.grid, def, placed)
 			if turned and FloorTool.drops(current, placed.placedId, turned) then
 				status(REASON_TEXT.HoldsFloor, COLORS.bad)
+				FloorTool.showKeeps(placed.placedId, turned)
 			elseif turned then
 				send(
 					"rotate",
@@ -2300,6 +2336,16 @@ local function confirm()
 		local swapOk, swapReason = Swaps.evaluate(current, target, placement.itemId)
 		if not swapOk then
 			status(explain(swapReason, placement.itemId), COLORS.bad)
+			if swapReason == "HoldsFloor" then
+				FloorTool.showKeeps(target.placedId, {
+					placedId = 0,
+					itemId = placement.itemId,
+					x = target.x,
+					z = target.z,
+					rotation = target.rotation,
+					level = target.level,
+				})
+			end
 			return
 		end
 		send("swap", placement.itemId, {
@@ -2315,6 +2361,9 @@ local function confirm()
 	local ok, reason = evaluate(current, placement, movingId)
 	if not ok then
 		status(explain(reason, placement.itemId), COLORS.bad) -- the server would say no too
+		if reason == "HoldsFloor" and movingId then
+			FloorTool.showKeeps(movingId, placement)
+		end
 		return
 	end
 	if movingId then
@@ -2369,6 +2418,9 @@ local function sell()
 	end
 	if not canSell then
 		status(explain(reason, def.id), COLORS.bad)
+		if reason == "HoldsFloor" then
+			FloorTool.showKeeps(placed.placedId, nil) -- which squares
+		end
 		return
 	end
 	if not sellAsking then
@@ -2675,6 +2727,9 @@ refreshActions = function()
 				onPress = whenFree(sell),
 				onBlocked = function()
 					status(explain(sellReason, if def then def.id else nil), COLORS.bad)
+					if sellReason == "HoldsFloor" and selectedId then
+						FloorTool.showKeeps(selectedId, nil) -- which squares
+					end
 				end,
 			},
 			turnOrUp,
@@ -2779,6 +2834,16 @@ local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 	local _, reason = BuildGrid.canAdd(catalog, layout, def.id, ownedTiles, settings.maxItems)
 	local landNeeded = def.landNeeded
 	local price = BuildGrid.priceFor(def, count)
+	local styleSwap = if reason == "LimitReached" or reason == "NeedsMoreLand"
+		then Swaps.styleCost(layout, def)
+		else nil
+	if styleSwap ~= nil and count > 0 then
+		-- No room or no land for one more of its kind, so this style swaps
+		-- in for one: its price at that one's spot on the ladder (the
+		-- Curtain Screen at a 4th screen, or at a 2nd without its land,
+		-- D-043). The ghost shows what the swap costs.
+		price = BuildGrid.priceFor(def, count - 1)
+	end
 	local max = def.maxCount
 	return CatalogCards.card({
 		count = count,
@@ -2792,7 +2857,7 @@ local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 			and tools.swap[def.id] == true
 			and (max == nil or count < max)
 			and price ~= nil,
-		styleSwap = if reason == "LimitReached" then Swaps.styleCost(layout, def) else nil,
+		styleSwap = styleSwap,
 	})
 end
 
@@ -3339,6 +3404,62 @@ function FloorTool.drops(current: View, goneId: number, instead: Placement?): bo
 	)
 	FloorTool.dropped = { key = key, drops = drops }
 	return drops
+end
+
+-- What a refused sell, move, turn or swap keeps up (D-044): the squares of
+-- the floor above that would have nothing left to hold them, in red, with
+-- a label, for a few seconds or until the mode changes (setMode). The PR 43
+-- Studio test: a grey SELL said why, not which floor.
+function FloorTool.showKeeps(goneId: number, instead: Placement?)
+	local current = getView()
+	local basePart = base
+	if current == nil or basePart == nil then
+		return
+	end
+	local dropped = BuildGrid.droppedCells(
+		params,
+		catalog,
+		current.grid.upper,
+		current.layout,
+		{ [goneId] = true },
+		if instead then { instead } else nil,
+		function(holds)
+			return FloorSupport.held(params.cols, params.rows, holds)
+		end
+	)
+	local level, cells = next(dropped)
+	if level == nil or cells == nil then
+		return
+	end
+	local count = 0
+	for _ in cells do
+		count += 1
+	end
+	local what = if count == 1 then "this square" else `these {count} squares`
+	FloorPreview.show({
+		base = basePart,
+		cellSize = params.cellSize,
+		cols = params.cols,
+		rows = params.rows,
+		lift = Floors.lift(level),
+	}, {
+		{
+			rects = FloorAreas.rectsOf(params.cols, params.rows, cells),
+			color = COLORS.bad,
+			transparency = 0.45,
+		},
+	}, `It holds up {what} of {Floors.name(level)}`, COLORS.bad)
+	FloorTool.flashes += 1
+	local token = FloorTool.flashes
+	FloorTool.keeps = token
+	task.delay(4, function()
+		if FloorTool.keeps == token then
+			FloorTool.keeps = nil
+			if mode ~= "Floor" then
+				FloorPreview.hide()
+			end
+		end
+	end)
 end
 
 -- The cells a drag covers now, from the cell it began on to the one it
@@ -4030,6 +4151,12 @@ setMode = function(newMode: Mode)
 	end
 	if newMode ~= "Floor" then
 		FloorTool.clear()
+	end
+	if FloorTool.keeps then
+		FloorTool.keeps = nil -- what a refused sell kept up (showKeeps) goes
+		if newMode ~= "Floor" then
+			FloorPreview.hide()
+		end
 	end
 	lift(if newMode == "Move" and selectedId then modelOf(selectedId) else nil)
 	if newMode == "Off" then

@@ -16,9 +16,13 @@
 -- green fill that shows how much of the price you have; "..." while the
 -- server answers; dark MAX at the top level.
 --
+-- A card can be spotlit: a gold ring pulses round it (a counter's "7
+-- waiting" bubble opens the Staff menu at the staff member who would fix it).
+--
 -- Only draws: UpgradesPanel says what a card shows (Logic/UpgradeRows) and
 -- where it goes (Logic/MenuLayout), and sends the request on a press.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
@@ -49,12 +53,16 @@ export type Card = {
 	button: TextButton,
 	place: (rect: MenuLayout.Rect, kind: Kind) -> (),
 	draw: (row: UpgradeRows.Row, look: Look) -> (),
+	spotlight: () -> (), -- a gold ring pulses round the card: "this one"
 }
 
 local CORNER = 12 -- px: the card's round corners
 local GAP = 3 -- px between lines
 local PIP_GAP = 2 -- px between level pips
 local NEXT_HEX = Theme.Cards.nextValue:ToHex()
+local SPOTLIGHT_PULSES = 3 -- the ring fades out and back this many times
+local SPOTLIGHT_PULSE = TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+local SPOTLIGHT_RING = 3 -- px the ring stands out past the card's edge
 local DIM_HEX = Theme.Cards.dim:ToHex()
 
 -- A height in px: `share` of the card's height, within min and max.
@@ -240,6 +248,20 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 	button.Activated:Connect(function()
 		onPressed()
 	end)
+
+	-- The spotlight's gold ring, just outside the card, over everything on it.
+	local ring = Instance.new("Frame")
+	ring.Name = "Spotlight"
+	ring.BackgroundTransparency = 1
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.Size = UDim2.new(1, SPOTLIGHT_RING * 2, 1, SPOTLIGHT_RING * 2)
+	ring.ZIndex = 5
+	ring.Visible = false
+	Kit.corner(ring, UDim.new(0, CORNER + SPOTLIGHT_RING))
+	local ringStroke = Kit.stroke(ring, Theme.Colors.gold, 4)
+	ring.Parent = frame
+	local spotlightToken = 0
 
 	frame.Parent = parent
 
@@ -454,7 +476,39 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		end
 	end
 
-	return { frame = frame, button = button, place = place, draw = draw }
+	-- The ring pulses SPOTLIGHT_PULSES times (about 2 s), then goes; with
+	-- reduced motion it stays lit for as long instead. Again restarts it.
+	local function spotlight()
+		spotlightToken += 1
+		local token = spotlightToken
+		local still = function(): boolean
+			return spotlightToken == token and ring.Parent ~= nil
+		end
+		ringStroke.Transparency = 0
+		ring.Visible = true
+		Kit.pop(frame, 1.04)
+		task.spawn(function()
+			for _ = 1, SPOTLIGHT_PULSES do
+				if not GuiService.ReducedMotionEnabled then
+					Kit.tween(ringStroke, "spotlight", SPOTLIGHT_PULSE, { Transparency = 0.8 })
+				end
+				task.wait(SPOTLIGHT_PULSE.Time)
+				if not still() then
+					return
+				end
+				if not GuiService.ReducedMotionEnabled then
+					Kit.tween(ringStroke, "spotlight", SPOTLIGHT_PULSE, { Transparency = 0 })
+				end
+				task.wait(SPOTLIGHT_PULSE.Time)
+				if not still() then
+					return
+				end
+			end
+			ring.Visible = false
+		end)
+	end
+
+	return { frame = frame, button = button, place = place, draw = draw, spotlight = spotlight }
 end
 
 return UpgradeCards

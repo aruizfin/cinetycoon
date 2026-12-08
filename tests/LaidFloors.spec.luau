@@ -464,6 +464,52 @@ return function(t: TestKit.Kit)
 			local edge = upperWith({ { level = 1, rect = rect(1, 1, 20, 3) } })
 			expect(drops(ring, edge, gap)).toBe(false)
 		end)
+
+		it("says which squares would lose their hold, and on which floor", function()
+			local function held(holds: { [number]: boolean }): { [number]: boolean }
+				return FloorSupport.held(params.cols, params.rows, holds)
+			end
+			local function dropped(
+				layout: { Placement },
+				upper: BuildGrid.Upper,
+				gone: Placement,
+				firstOnly: boolean?
+			): { [number]: { [number]: boolean } }
+				return BuildGrid.droppedCells(
+					params,
+					catalog,
+					upper,
+					layout,
+					{ [gone.placedId] = true },
+					nil,
+					held,
+					firstOnly
+				)
+			end
+			-- The only pillar: every square of the floor it holds, on Floor 2.
+			local pillar = placed("pillar", 10, 10)
+			local upper = upperWith({ { level = 1, rect = rect(7, 7, 14, 14) } })
+			local all = dropped({ pillar }, upper, pillar)
+			local cells = all[1]
+			assert(cells, "squares on Floor 2")
+			expect(size(cells)).toBe(49) -- 3 squares round it, the 7 x 7 square
+			expect(cells[10 * 64 + 10]).toBe(true)
+			expect(all[2]).toBeNil()
+			-- A second pillar a row away keeps all but the row it can't reach.
+			local other = placed("pillar", 10, 9)
+			local longer = upperWith({ { level = 1, rect = rect(8, 8, 13, 14) } })
+			local row = dropped({ pillar, other }, longer, pillar)[1]
+			assert(row, "the far row")
+			expect(size(row)).toBe(5)
+			for x = 8, 12 do
+				expect(row[13 * 64 + x]).toBe(true)
+			end
+			-- Floor laid out of its reach (it floated already) never counts.
+			local floating = upperWith({ { level = 1, rect = rect(20, 20, 30, 30) } })
+			expect(next(dropped({ pillar }, floating, pillar))).toBeNil()
+			-- firstOnly stops at the first square: all a yes or no needs.
+			expect(size(dropped({ pillar }, upper, pillar, true)[1] or {})).toBe(1)
+		end)
 	end)
 
 	describe("taking a floor up", function()
