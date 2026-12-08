@@ -2834,10 +2834,14 @@ local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 	local _, reason = BuildGrid.canAdd(catalog, layout, def.id, ownedTiles, settings.maxItems)
 	local landNeeded = def.landNeeded
 	local price = BuildGrid.priceFor(def, count)
-	if price == nil and reason == "LimitReached" and def.styleOf and count > 0 then
-		-- Every one of its kind is in, so this style swaps in for one: its
-		-- price at that one's spot on the ladder (the Curtain Screen at a
-		-- 4th screen, D-043). The ghost shows what the swap costs.
+	local styleSwap = if reason == "LimitReached" or reason == "NeedsMoreLand"
+		then Swaps.styleCost(layout, def)
+		else nil
+	if styleSwap ~= nil and count > 0 then
+		-- No room or no land for one more of its kind, so this style swaps
+		-- in for one: its price at that one's spot on the ladder (the
+		-- Curtain Screen at a 4th screen, or at a 2nd without its land,
+		-- D-043). The ghost shows what the swap costs.
 		price = BuildGrid.priceFor(def, count - 1)
 	end
 	local max = def.maxCount
@@ -2853,7 +2857,7 @@ local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 			and tools.swap[def.id] == true
 			and (max == nil or count < max)
 			and price ~= nil,
-		styleSwap = if reason == "LimitReached" then Swaps.styleCost(layout, def) else nil,
+		styleSwap = styleSwap,
 	})
 end
 
