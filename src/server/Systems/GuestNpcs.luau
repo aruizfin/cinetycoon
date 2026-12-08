@@ -154,7 +154,8 @@ type Npc = {
 	street: { Vector3 }, -- the street walk under way: where they appeared (or the exit) first
 	streetLeg: number, -- index in `street` of the point being walked to now
 	outbound: number?, -- os.clock() when they set off down the street to go home; nil before
-	seatSince: number?, -- os.clock() when they set off for their seat; nil before
+	waitSince: number?, -- os.clock() when they got to their seat and stood by it; nil while walking
+	sitSince: number?, -- os.clock() when they last sat down
 	star: boolean, -- their tier announces (Legendary, Mythic): never faded to make room
 	vanishing: boolean, -- fading out: removed in FADE_SECONDS
 	passerby: boolean, -- came to a full line and walks away again: in no line, sent nowhere (onTurnedAway)
@@ -399,6 +400,7 @@ local function walkTo(entry: PlotNpcs, npc: Npc, position: Vector3, onArrive: ((
 	npc.target = position
 	npc.onArrive = onArrive
 	npc.walking = true
+	npc.waitSince = nil -- on the move: not waiting by a seat
 	if npc.root.Anchored then
 		npc.root.Anchored = false
 		pcall(function()
@@ -533,11 +535,14 @@ end
 -- At the cap, someone fades out early so a guest who has just come is drawn
 -- (Logic/GuestDrawing whoFades): the guest who set off down the street
 -- first, as who is in the cinema matters more than who is walking away from
--- it; with nobody on the way home, while more sit (or wait by their seats)
--- than stand in the lines, the one who went to their seat first (once they
--- have sat a while), so a busy cinema's lines look as full as they are. One
--- at a time: its removal redraws.
+-- it; with nobody on the way home, while more are at their seats (walking
+-- there, waiting by them or sitting) than stand in the lines, the one who
+-- has waited longest by their seat, then the one who sat down first (once
+-- they have sat a while), so a busy cinema's lines look as full as they are
+-- and its rooms keep the guests who sit down. Nobody fades on the way to
+-- their seat. One at a time: its removal redraws.
 local function makeRoom(entry: PlotNpcs)
+	local now = os.clock()
 	local drawn: { GuestDrawing.Drawn } = {}
 	for _, npc in entry.npcs do
 		if npc.vanishing then
@@ -550,13 +555,19 @@ local function makeRoom(entry: PlotNpcs)
 		elseif npc.arriving or npc.passerby then
 			role = "other" -- still on the street
 		elseif npc.phase == "Seat" then
-			role, since = "seat", npc.seatSince or 0
+			if npc.root.Anchored then
+				role, since = "sit", npc.sitSince or now
+			elseif not npc.walking and npc.waitSince ~= nil then
+				role, since = "wait", npc.waitSince
+			else
+				role = "seat" -- on the way to their seat
+			end
 		elseif npc.phase == "Line" or npc.phase == "Snack" then
 			role = "line"
 		end
 		table.insert(drawn, { id = npc.guestId, role = role, since = since, star = npc.star })
 	end
-	local id = GuestDrawing.whoFades(drawn, os.clock())
+	local id = GuestDrawing.whoFades(drawn, now)
 	local chosen = if id then entry.npcs[id] else nil
 	if chosen then
 		vanish(entry, chosen)
@@ -620,6 +631,7 @@ local function sit(npc: Npc, seat: CFrame)
 	npc.token += 1
 	npc.walking = false
 	npc.root.Anchored = true -- CreatureController reads this as "seated"
+	npc.sitSince = os.clock() -- for makeRoom: a guest keeps their seat a while after sitting down
 	-- A creature says how high it sits (built at its own size); an avatar
 	-- sits at SIT_HEIGHT, grown with the placeholder Legendary.
 	local creatureHeight = npc.model:GetAttribute("SitHeight")
@@ -915,7 +927,8 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 			street = street,
 			streetLeg = 1,
 			outbound = nil,
-			seatSince = nil,
+			waitSince = nil,
+			sitSince = nil,
 			star = isStar(guest.rarity),
 			vanishing = false,
 			passerby = passerby == true,
@@ -1017,9 +1030,6 @@ local function goToSeat(entry: PlotNpcs, npc: Npc, seatId: string, status: strin
 	if same and npc.root.Anchored then
 		return -- sitting on it (only a guest Shows sat sits)
 	end
-	if npc.phase ~= "Seat" then
-		npc.seatSince = os.clock() -- for makeRoom: the first to their seat goes first
-	end
 	npc.phase = "Seat"
 	local approach = seat.Position - seat.LookVector * Build.SEAT_APPROACH_STUDS
 	-- On the seat's floor (docs/16-FLOORS.md): the entrance's height, a floor up per level.
@@ -1041,6 +1051,7 @@ local function goToSeat(entry: PlotNpcs, npc: Npc, seatId: string, status: strin
 		end
 		-- Here before Shows counted them there: they sit now if the seat is
 		-- free (the refresh that starts may already sit them).
+		npc.waitSince = os.clock() -- for makeRoom: by their seat (WAIT_MIN_SECONDS keeps one about to sit)
 		Shows.arrived(entry.owner, npc.guestId)
 		if npc.root.Anchored then
 			return
