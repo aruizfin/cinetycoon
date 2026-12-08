@@ -4,11 +4,12 @@
 | --- | --- |
 | PR | [#47](https://github.com/aruizfin/cinetycoon/pull/47) |
 | Code tested | `claude/project-thread-1cubxq` @ `3ed413c`, which is main `73a454d` (PR 42, catalog wave 1) plus the PR. Before the test Studio held main `a03c46e` exactly (89 of 89 scripts, checked by length and checksum). 18 scripts were patched in: the 13 that #42 changed on the way to `73a454d` (one new, `Logic/CardPictures`) and the PR's 5 (one new, `Logic/HoldToBuy`). All 91 were then checked against `3ed413c`. For the test only, `PlayerData` saved to a new store, `PlayerData_menustest2`, so the first Play made a brand-new save |
-| Follow-up | `d1a9974` fixes both findings: a bubble slides sideways clear of Roblox's chat (finding 1), and a mouse hold stops buying off its button (finding 2). Re-checks R1 and R2 below are still to play |
+| Follow-up | `d1a9974` fixes both findings: a bubble slides sideways clear of Roblox's chat (finding 1), and a mouse hold stops buying off its button (finding 2). Re-checked 2026-12-08, about 01:16 to 01:30 UTC, at `97fd4c9` (main `0918057` plus the PR): R1 and R2 pass (below) |
 | Decision | D-041 (DECIDED 2026-12-07, option A). Round 2 is docs/19-MENUS.md section 4, [Release] built early; no new decision |
 | Tested | 2026-12-07, about 21:40 to 22:08 UTC. Claude played solo in Studio on a test save, approved by Andres's card "Yes, on a fresh test save" (his own save was never loaded). Reduced Motion, a finger's slide, a real phone and 2 players are Andres's |
-| Result | **Pass, with 2 findings, both fixed in `d1a9974`** (re-check pending). All 8 planned steps did what they should: the ticket booth's bubble opened Staff with the gold ring, build mode let the click through, the right row scrolled into view at phone size, and holds bought level after level at a safe pace with no lost or extra buys. Then the snack bar's bubble failed 4 times out of 5 from where you start: Roblox's chat took the clicks (finding 1). Output showed no errors |
-| Score | **6/10 for now**: Tapping a busy counter's bubble opens Staff at the worker who fixes it with a gold ring, also at phone size, and holding BUY or TRAIN buys level after level at a safe pace (no lost or extra buys, no stray toast on release); held at 6 until the re-check, because on a PC the snack bar's bubble sat under Roblox's chat from where you start, so its tap went to the chat, and a mouse hold kept buying off the button; both are fixed in `d1a9974`, and the re-check decides 7 |
+| Result | **Pass, with 2 findings, both fixed in `d1a9974` and re-checked (R1 and R2 pass)**. All 8 planned steps did what they should: the ticket booth's bubble opened Staff with the gold ring, build mode let the click through, the right row scrolled into view at phone size, and holds bought level after level at a safe pace with no lost or extra buys. Then the snack bar's bubble failed 4 times out of 5 from where you start: Roblox's chat took the clicks (finding 1). Output showed no errors |
+| Score | **7/10**: Tapping a busy counter's bubble opens Staff at the worker who fixes it with a gold ring, also at phone size and now clear of Roblox's chat on a PC (3 of 3 taps in the re-check), and holding BUY or TRAIN buys level after level at a safe pace that stops when the mouse slides off and never adds a buy on release, so the menus are quickest exactly when the cinema gets busy; not 8 until a tap sound is in and Andres has tried the rows and the hold on his phone |
+| Score before the re-check | 6/10: the snack bar's bubble sat under Roblox's chat from where you start, so its tap went to the chat, and a mouse hold kept buying off the button (both fixed in `d1a9974`) |
 | Expected score | 7/10 (from the PR, before the test) |
 
 How it was checked:
@@ -77,7 +78,7 @@ and Studio was left in Edit mode. The test save stays in
    `ChatInputBarConfiguration`, `AbsolutePosition` and `AbsoluteSize`):
    the short way when both fit on screen, else to the right. 9 unit tests,
    one of them trying bubbles all over the chat's corner and checking none
-   ends up under it. Re-check R1.
+   ends up under it. Re-checked: R1 passes (3 of 3 clicks).
 2. **On a PC, a hold kept buying with the mouse off the button.** A finger
    that slides more than 12 px ends a hold (it is scrolling the menu), but
    the mouse had no such rule: with the pointer about 180 px away the hold
@@ -85,7 +86,8 @@ and Studio was left in Edit mode. The test save stays in
    "stop" on a button. Follow-up: fixed in `d1a9974`. A mouse hold buys
    only while the pointer is on its button (`HoldToBuy.inside`, 2 tests);
    off it the hold pauses, back on it goes on, like a scroll arrow. The
-   release of a hold that bought is still not a tap. Re-check R2.
+   release of a hold that bought is still not a tap. Re-checked: R2
+   passes (2 runs).
 
 ## Notes
 
@@ -102,9 +104,24 @@ and Studio was left in Edit mode. The test save stays in
    display-only billboard and was not what took the clicks: the chat was
    (finding 1).
 
-## Re-checks (to play)
+## Re-checks
+
+Played 2026-12-08, about 01:16 to 01:30 UTC, by Claude in Studio on the
+same test store, `PlayerData_menustest2` (cashier at level 7 and the
+cleaner hired, so only the snack bar's bubble shows and snack orders keep
+coming; Andres's own save was never loaded). Studio held main `0918057`
+exactly (91 of 91 scripts by length and checksum); the PR's 6 files were
+patched in (2 new), and the listing then matched `97fd4c9` script for
+script. Same helpers as the first test, plus the chat's rects, each
+bubble's slide, a per-frame glide log, a scripted camera turn and a
+per-frame log of the mouse and its button.
 
 | # | Check | Result |
 | --- | --- | --- |
-| R1 | **`d1a9974`, finding 1**: from where you start, with the chat open, wait for snack orders and click the snack bar's bubble 3 times (closing Staff in between); also turn the camera so the bubble crosses the chat's edge and watch it glide | To play |
-| R2 | **`d1a9974`, finding 2**: hold a BUY, slide the mouse about 150 px off it for 2 s (no buys), slide back on (buys go on), release on the button (no extra buy) | To play |
+| R1 | **`d1a9974`, finding 1**: from where you start, with the chat open, wait for snack orders and click the snack bar's bubble 3 times (closing Staff in between); also turn the camera so the bubble crosses the chat's edge and watch it glide | **Pass.** The chat's messages took 475 x 137 px at (8, 11) and its input box 459 x 47 px at (16, 149). The snack bar's "5 orders" bubble (146 x 60 px with its tap room) drew at (488, 40), slid 114 px right (5.05 studs) from where it would sit under the chat, and overlapped nothing. 3 clicks at its centre (562, 70): **3 of 3 opened Staff** with the gold ring on the Snack Worker card (3 pulses, about 1.7 s by the sampler). Turning the camera 25 degrees over 2 s, each way, logged every frame (76 frames each): the slide glided from 118 to 340 px and back from 335 to 115 px, never more than 9.7 px in one frame, and the bubble was under the chat in 0 frames |
+| R2 | **`d1a9974`, finding 2**: hold a BUY, slide the mouse about 150 px off it for 2 s (no buys), slide back on (buys go on), release on the button (no extra buy) | **Pass, twice.** `/setcash 200000`. Soda (level 0 of 5): the press, then buys at 0.48, 0.95, 1.36 and 1.73 s; the pointer left the button at 1.87 s and stayed 150 px above it for 2.53 s with **no buy**; back on at 4.40 s, a buy 0.08 s later took it to MAX; released at 5.93 s, nothing after. Hot Dog (level 0 of 5): 3 buys, 2.53 s off with none, back on: 2 buys to MAX, nothing after the release. The server's requests were 0.33 to 0.47 s apart (its limit is 0.25 s), and no "You need $X more" toast showed |
+
+Afterwards I put back main's 4 changed scripts, removed `Logic/HoldToBuy`
+and `Logic/ScreenDodge` and pointed `PlayerData` back at "PlayerData_v1".
+The listing showed all 91 scripts equal to main `0918057`, byte for byte,
+with nothing in ServerStorage, and Studio was left in Edit mode.
