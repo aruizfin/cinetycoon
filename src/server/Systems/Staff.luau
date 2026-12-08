@@ -285,9 +285,9 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 		CollectionService:AddTag(model, STAFF_TAG) -- before it is parented, so it arrives tagged
 		if role == "Cleaner" then
 			entry.cleanTarget = nil -- pick the seat again next tick, so they walk to it
-			-- The cleaner comes in where guests do and walks from there.
-			local entrance = Plots.marker(entry.plot, "GuestEntrance")
-			local start = if entrance then entrance.Position else entry.plot:GetPivot().Position
+			-- The cleaner comes in where guests do (Build.doors) and walks from there.
+			local doors = Build.doors(entry.owner)
+			local start = if doors then doors.entrance else entry.plot:GetPivot().Position
 			model:PivotTo(CFrame.new(start + Vector3.new(0, standingOffset(worker), 0)))
 			model.Parent = entry.folder
 			pcall(function()
@@ -402,9 +402,9 @@ local function pickSeat(entry: PlotStaff): string?
 	end)
 	entry.cleanTarget = nextSeat
 	entry.cleanDeadline = os.clock() -- no walk: clean it once ready (a walk sets its own)
-	local entrance = Plots.marker(entry.plot, "GuestEntrance")
-	if nextSeat ~= nil and worker ~= nil and entrance ~= nil then
-		local spot = cleanSpot(owner, nextSeat, entrance.Position.Y)
+	local doors = Build.doors(owner) -- the ground floor's height
+	if nextSeat ~= nil and worker ~= nil and doors ~= nil then
+		local spot = cleanSpot(owner, nextSeat, doors.entrance.Y)
 		if spot then
 			walkCleaner(entry, worker, spot)
 		end
@@ -421,8 +421,8 @@ local function workCleaner(entry: PlotStaff)
 	end
 	local owner = entry.owner
 	local worker = entry.workers.Cleaner
-	local entrance = Plots.marker(entry.plot, "GuestEntrance")
-	local spot = if entrance then cleanSpot(owner, seatId, entrance.Position.Y) else nil
+	local doors = Build.doors(owner) -- the ground floor's height
+	local spot = if doors then cleanSpot(owner, seatId, doors.entrance.Y) else nil
 	if worker ~= nil and spot ~= nil then
 		local standing = worker.root.Position
 		-- Right under the seat, a floor down, is not there (docs/16-FLOORS.md).

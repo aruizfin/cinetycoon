@@ -20,13 +20,15 @@
 -- visit, and a star is always drawn.
 --
 -- Lifecycle: street -> entrance -> ticket line -> snack line -> seat ->
--- exit -> street. The entrance and exit are plot markers on the plot's front
--- edge, and the street's ways in and out are markers too
--- (docs/04-BUILDING-A-PLOT.md, docs/20-GUEST-ARRIVALS.md): a guest fades in
+-- exit -> street. The entrance and exit are squares on the plot's front
+-- edge, in front of the way into the cinema the player built (Build.doors,
+-- D-049), and the street's ways in and out are the plot's markers aimed at
+-- them (docs/04-BUILDING-A-PLOT.md, docs/20-GUEST-ARRIVALS.md): a guest fades in
 -- where a way in starts (along the sidewalk, or over the zebra crossing from
 -- the plaza), walks it to the entrance, and only then goes to the line, so
 -- nobody pops up inside a cinema. BoxOffice sells them a ticket only after
--- Config.GUEST_WALK_IN_SECONDS, about that walk. A guest who leaves walks out
+-- Config.GUEST_WALK_IN_SECONDS (plus what aiming made the ways longer), about
+-- that walk. A guest who leaves walks out
 -- of the exit and along a way out, and fades out at its end (each client
 -- fades, GuestFadeController). A plot without street ways falls back to
 -- appearing at the entrance and vanishing at the exit. The lines
@@ -173,8 +175,6 @@ type PlotNpcs = {
 	walkedOut: { [number]: boolean }, -- left the line while still being spawned
 	lastPasserby: number, -- the id of the last guest drawn walking away from a full line (they count down from -1)
 	stamp: number, -- counts the player's build changes, so routes planned since are not checked again
-	streetIn: { { Vector3 } }, -- the plot's ways in from the street (Plots.markerWays), each ending by the entrance
-	streetOut: { { Vector3 } }, -- its ways out, each starting by the exit
 }
 
 local GuestNpcs = {}
@@ -365,8 +365,8 @@ local function standingOffset(npc: Npc): number
 end
 
 local function floorY(entry: PlotNpcs): number?
-	local entrance = Plots.marker(entry.plot, "GuestEntrance")
-	return if entrance then entrance.Position.Y else nil
+	local doors = Build.doors(entry.owner)
+	return if doors then doors.entrance.Y else nil
 end
 
 -- Waits for MoveToFinished, but never longer than `timeout` seconds.
@@ -593,16 +593,18 @@ local function leave(entry: PlotNpcs, npc: Npc)
 		end)
 		return
 	end
-	local exit = Plots.marker(entry.plot, "GuestExit")
-	if exit == nil then
+	-- Out by the cinema's way out (Build.doors, D-049), then down one of
+	-- the street's ways from there, as they were when the guest set off.
+	local doors = Build.doors(entry.owner)
+	if doors == nil then
 		vanish(entry, npc)
 		return
 	end
 	play(npc, "walk")
-	walkTo(entry, npc, exit.Position, function()
+	walkTo(entry, npc, doors.exit, function()
 		-- Out of the door, and away down the street (a plot without a
 		-- street: gone at the exit).
-		local ways = entry.streetOut
+		local ways = doors.waysOut
 		if #ways == 0 then
 			vanish(entry, npc)
 			return
@@ -739,6 +741,29 @@ local function passersby(entry: PlotNpcs): number
 	return count
 end
 
+-- Nobody buys a ticket on the sidewalk (D-049): the booth can't sell to a
+-- guest drawn walking in before they could have walked `street` to the door
+-- and on to the booth (in a straight line there: never longer than the
+-- walk). BoxOffice's own walk-in time is a guess made for every guest.
+local function holdWhileWalking(entry: PlotNpcs, guest: GuestQueue.Guest, street: { Vector3 })
+	local queue = BoxOffice.getQueue(entry.owner)
+	if queue == nil then
+		return
+	end
+	local function flat(a: Vector3, b: Vector3): number
+		return Vector3.new(b.X - a.X, 0, b.Z - a.Z).Magnitude
+	end
+	local studs = 0
+	for index = 2, #street do
+		studs += flat(street[index - 1], street[index])
+	end
+	local booth = Build.lineSpots(entry.owner, TICKET_TAG)[1]
+	if booth then
+		studs += flat(street[#street], booth)
+	end
+	GuestQueue.holdFor(queue, guest, studs / Config.GUEST_WALK_SPEED)
+end
+
 -- Draws `guest` if the rules let them be drawn now (Logic/GuestDrawing): as
 -- they arrive, at the start of a way in from the street. At the plot's limit
 -- the guest who set off home first fades out to make room; a guest still not
@@ -752,7 +777,11 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 	local fromDoor = guest.readyAt == nil and not passerby -- a dev command added them already in: no walk in
 	if passerby then
 		local cap = Config.MAX_GUEST_NPCS_PER_PLOT
-		if not GuestDrawing.drawPasserby(npcCount(entry), passersby(entry), cap) or #entry.streetIn == 0 then
+		local doors = Build.doors(entry.owner)
+		if not GuestDrawing.drawPasserby(npcCount(entry), passersby(entry), cap) or doors == nil then
+			return
+		end
+		if #doors.waysIn == 0 then
 			return
 		end
 	else
@@ -769,9 +798,8 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 			return
 		end
 	end
-	local entrance = Plots.marker(entry.plot, "GuestEntrance")
-	if entrance == nil then
-		return
+	if Build.doors(entry.owner) == nil then
+		return -- not a plot guests come to
 	end
 	entry.spawning[guest.id] = true
 
@@ -812,26 +840,36 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 		setCollisionGroup(model, GUEST_GROUP)
 
 		-- They appear where one of the street's ways in starts, facing along
-		-- it, and walk it to the entrance (docs/20-GUEST-ARRIVALS.md), even
-		-- if the plot's limit held them back a moment: nobody steps in at the
-		-- door. A guest a dev command added already in steps in from the
-		-- sidewalk in front of the door. A plot with no street: they appear
-		-- at the entrance. A passer-by walks the way in only as far as the
-		-- sidewalk by the door, where it ends.
+		-- it, and walk it to the entrance (docs/20-GUEST-ARRIVALS.md): the
+		-- square in front of the cinema's way in, as it is now (Build.doors,
+		-- D-049), even if the plot's limit held them back a moment: nobody
+		-- steps in at the door. A guest a dev command added already in steps
+		-- in from the sidewalk in front of the door. A plot with no street:
+		-- they appear at the entrance. A passer-by walks the way in only as
+		-- far as the sidewalk by the door, where it ends.
+		local doors = Build.doors(entry.owner)
+		if doors == nil then
+			model:Destroy()
+			return
+		end
+		local entrance = doors.entrance
 		local street: { Vector3 } = {}
-		local ways = entry.streetIn
+		local ways = doors.waysIn
 		if #ways > 0 then
 			local way = ways[random:NextInteger(1, #ways)]
 			street = if fromDoor then { way[#way] } else table.clone(way)
 			if not passerby then
-				table.insert(street, entrance.Position)
+				table.insert(street, entrance)
 			end
 		end
 		if passerby and #street < 2 then
 			model:Destroy() -- a way in too short to walk up and back
 			return
 		end
-		local start = street[1] or entrance.Position
+		if not passerby and not fromDoor and #street >= 2 then
+			holdWhileWalking(entry, guest, street)
+		end
+		local start = street[1] or entrance
 		local up = Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
 		local ahead = street[2]
 		model.PrimaryPart = root -- so PivotTo moves the guest by its root
@@ -1424,8 +1462,6 @@ local function onAssigned(owner: Player, plot: Model)
 		walkedOut = {},
 		lastPasserby = 0,
 		stamp = 0,
-		streetIn = Plots.markerWays(plot, "StreetIn"),
-		streetOut = Plots.markerWays(plot, "StreetOut"),
 	}
 	refresh(owner)
 end

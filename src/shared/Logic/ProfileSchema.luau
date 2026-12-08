@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 9
+ProfileSchema.CURRENT_VERSION = 10
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -21,6 +21,7 @@ export type LayoutEntry = {
 	color: string?, -- v4: paint colour id (BuildCatalog.colors); nil = the item's own look
 	finish: string?, -- v4: paint finish id (BuildCatalog.finishes); nil = the item's own
 	level: number?, -- v6: the floor it stands on; nil = the ground, 1-3 up, -1 the basement (docs/16-FLOORS.md)
+	lift: number?, -- v10 (D-049): studs a light or decor item is raised (below 0: lowered); nil = 0 (BuildGrid.isLift)
 }
 
 -- An area of floor laid upstairs (FloorAreas.Saved, D-044).
@@ -183,6 +184,13 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- wave, 30 more items (the Curtain Screen and Old Projector among them).
 	-- Nothing to change, like v8.
 	[8] = function(data)
+		return data
+	end,
+	-- v9 -> v10 (D-049, docs/22-BUILDING-PASS.md): lights and decor may
+	-- carry a height (`lift`). Nothing to change: the bump makes an older
+	-- server refuse the save instead of putting every raised item back
+	-- down.
+	[9] = function(data)
 		return data
 	end,
 }

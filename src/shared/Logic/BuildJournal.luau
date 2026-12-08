@@ -22,6 +22,7 @@ export type Placement = {
 	color: string?,
 	finish: string?,
 	level: number?, -- floors (docs/16-FLOORS.md)
+	lift: number?, -- free height (D-049)
 }
 
 -- An area of floor laid upstairs (FloorAreas.Area, D-044).
@@ -70,6 +71,7 @@ function BuildJournal.copy(placement: Placement): Placement
 		color = placement.color,
 		finish = placement.finish,
 		level = placement.level,
+		lift = placement.lift, -- D-049
 	}
 end
 

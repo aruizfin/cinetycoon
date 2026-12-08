@@ -61,8 +61,10 @@ local function context(layout: { BuildGrid.Placement }?, reserved: { [number]: b
 end
 
 -- The greybox plot's guest entrance, guest exit and owner spawn
--- (Greybox.luau, BuildCatalog.settings.clearMarkers), as cells. The entrance
--- and exit are on the street edge (docs/20-GUEST-ARRIVALS.md).
+-- (Greybox.luau), as cells. The entrance and exit are on the street edge
+-- (docs/20-GUEST-ARRIVALS.md). Before D-049 all three were kept clear
+-- (BuildCatalog.settings.clearMarkers); now only the spawn is, but the
+-- starter cinema still leaves the guests' old squares free.
 local function greyboxReserved(): { [number]: boolean }
 	local reserved = {}
 	for _, spot in { { x = -30, z = -63 }, { x = 30, z = -63 }, { x = 0, z = -58 } } do
@@ -592,8 +594,8 @@ return function(t: TestKit.Kit)
 	end)
 
 	describe("the real catalog", function()
-		it("keeps the owner spawn, guest entrance and guest exit clear", function()
-			expect(BuildCatalog.settings.clearMarkers).toEqual({ "GuestEntrance", "GuestExit", "OwnerSpawn" })
+		it("keeps the owner spawn clear; guests come in wherever the way in is (D-049)", function()
+			expect(BuildCatalog.settings.clearMarkers).toEqual({ "OwnerSpawn" })
 			expect(BuildCatalog.settings.keepClear >= 1).toBe(true)
 		end)
 		it("has unique ids, known categories and sane sizes", function()

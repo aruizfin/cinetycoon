@@ -133,6 +133,7 @@ type Ghost = {
 	body: Part, -- invisible, the item's box: the label hangs on it
 	front: Part,
 	lane: Part,
+	drop: Part, -- a thin line down to the floor under something raised (D-049)
 	label: TextLabel,
 	items: BuildPreview.Set, -- the real item, tinted (D-031 slice 2)
 	paintKey: string, -- what `paint` was worked out for
@@ -483,6 +484,19 @@ local Rest = {} :: { -- where the mouse last rested while placing (placing test,
 	back: (now: number) -> (),
 	forget: () -> (),
 }
+local Height = {} :: { -- free height for lights and decor (D-049): ▲ ▼, or T and G
+	value: number, -- studs the ghost is raised now (below 0: lowered)
+	byItem: { [string]: number }, -- the height last set for each item, like lastRotation
+	switch: FloorSwitch.Switch?, -- ▲ HEIGHT ▼, left of the action bar
+	itemId: () -> string?,
+	clamp: (itemId: string, value: number) -> number,
+	start: (itemId: string, value: number?) -> (),
+	step: (delta: number) -> (),
+	apply: (placements: { Placement }) -> (),
+	refresh: () -> (),
+}
+Height.value = 0
+Height.byItem = {}
 Drags.room = false
 Floors.level = 0
 Floors.bought = {}
@@ -541,6 +555,7 @@ local function readLayout(folder: Instance?): { Placement }
 		then
 			local paint = paintOf(child)
 			local level = child:GetAttribute("Level") -- nil on the ground (D-037)
+			local raised = child:GetAttribute("Lift") -- nil where it stands (D-049)
 			table.insert(layout, {
 				placedId = placedId,
 				itemId = itemId,
@@ -550,6 +565,7 @@ local function readLayout(folder: Instance?): { Placement }
 				color = paint.color,
 				finish = paint.finish,
 				level = if type(level) == "number" and level ~= 0 then level else nil,
+				lift = if type(raised) == "number" and raised ~= 0 then raised else nil,
 			})
 		end
 	end
@@ -660,12 +676,11 @@ local function getView(): View?
 end
 
 -- How tall a wall is drawn where it would stand: up to the floor over it,
--- as the server draws it (BuildItems.create, docs/16-FLOORS.md slice F3).
+-- or to the wall on top of it (D-049), as the server draws it
+-- (BuildItems.create, docs/16-FLOORS.md slice F3).
 local function ceilingOf(current: View, def: BuildCatalog.ItemDef, placement: Placement): number?
-	if def.toCeiling and BuildGrid.isUnderFloor(params, current.grid.upper, def, placement) then
-		return BuildCatalog.roomHeight(BuildGrid.levelOf(placement))
-	end
-	return nil
+	local reach = BuildGrid.wallReach(params, current.grid.upper, current.grid.occupancy, def, placement)
+	return BuildCatalog.wallHeight(BuildGrid.levelOf(placement), reach)
 end
 
 local function cash(): number
@@ -902,6 +917,7 @@ local function makeGhost(): Ghost
 	local body = ghostPart(model, "Body", COLORS.ok, 1) -- the real item shows instead
 	local front = ghostPart(model, "Front", COLORS.front, 0.2) -- shows which way it faces
 	local lane = ghostPart(model, "Lane", COLORS.lane, 0.7) -- a counter's line space
+	local drop = ghostPart(model, "Drop", COLORS.front, 1) -- under something raised (D-049)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(320, 56)
 	billboard.StudsOffset = Vector3.new(0, 4, 0)
@@ -926,6 +942,7 @@ local function makeGhost(): Ghost
 		body = body,
 		front = front,
 		lane = lane,
+		drop = drop,
 		label = label,
 		items = items,
 		paintKey = "",
@@ -965,7 +982,17 @@ local function ghostPlacement(current: View): (Placement?, number?)
 	local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
 	-- On the floor you build on: an item being moved goes there too (D-037).
 	local level = if Floors.level ~= 0 then Floors.level else nil
-	return { placedId = movingId or 0, itemId = def.id, x = x, z = z, rotation = rotation, level = level },
+	-- As high as ▲ ▼ set it, if it goes up and down (D-049).
+	local raised = if BuildGrid.canLift(def) then Height.clamp(def.id, Height.value) else 0
+	return {
+		placedId = movingId or 0,
+		itemId = def.id,
+		x = x,
+		z = z,
+		rotation = rotation,
+		level = level,
+		lift = if raised ~= 0 then raised else nil,
+	},
 		movingId
 end
 
@@ -1052,8 +1079,9 @@ local function drawGhost()
 	end
 	local cx, cz = BuildGrid.centreStuds(params, def, placement)
 	local up = Floors.lift(placement.level)
+	local raised = BuildGrid.liftOf(placement) -- D-049
 	local floor = basePart.CFrame
-		* CFrame.new(cx, basePart.Size.Y / 2 + up, cz)
+		* CFrame.new(cx, basePart.Size.Y / 2 + up + raised, cz)
 		* CFrame.Angles(0, placement.rotation * math.pi / 2, 0)
 	local now = os.clock()
 	if now < shakeUntil then -- the server said no: a quick shake side to side
@@ -1090,6 +1118,16 @@ local function drawGhost()
 		g.lane.Transparency = 0.7
 	else
 		g.lane.Transparency = 1
+	end
+	-- Raised off its floor (D-049): a thin line down to the floor shows
+	-- where it stands, and how high.
+	local lowest = if BuildGrid.canLift(def) then BuildGrid.spanOf(def, placement) else 0
+	if lowest > 0.5 then
+		g.drop.Size = Vector3.new(0.2, lowest, 0.2)
+		g.drop.CFrame = floor * CFrame.new(0, lowest / 2 - raised, 0)
+		g.drop.Transparency = 0.35
+	else
+		g.drop.Transparency = 1
 	end
 	if waiting then
 		g.label.Text = "..."
@@ -1347,16 +1385,18 @@ local function drawLand()
 		-- The catalog, open or down to its tabs, from its top edge down.
 		{ x0 = -huge, y0 = drawer.frame.AbsolutePosition.Y + inset.Y, x1 = huge, y1 = huge },
 	}
-	-- The action bar, and the floor switch on the left (D-037).
+	-- The action bar, the floor switch on the left (D-037) and the height
+	-- switch beside the bar (D-049).
 	local boxes: { Rect } = {}
 	local actions = bar.bounds()
 	if actions then
 		table.insert(boxes, actions)
 	end
-	local switch = Floors.switch
-	local switchBox = if switch then switch.bounds() else nil
-	if switchBox then
-		table.insert(boxes, switchBox)
+	for _, switch in { Floors.switch, Height.switch } do
+		local switchBox = if switch then switch.bounds() else nil
+		if switchBox then
+			table.insert(boxes, switchBox)
+		end
 	end
 	for _, box in boxes do
 		table.insert(keepOut, {
@@ -1446,10 +1486,21 @@ function Warning.flash()
 		end
 	end
 	if plotModel:GetAttribute("UnreachableExit") == true then
-		local markers = plotModel:FindFirstChild("Markers")
-		local exit = markers and markers:FindFirstChild("GuestExit")
-		if exit and exit:IsA("BasePart") then
-			box(exit)
+		-- The way out guests use (Build.doors, D-049): a square on the front
+		-- row, outlined on a stand-in part.
+		local at = plotModel:GetAttribute("GuestExitAt")
+		if typeof(at) == "Vector3" then
+			local spot = Instance.new("Part")
+			spot.Name = "GuestExitSpot"
+			spot.Anchored = true
+			spot.CanCollide = false
+			spot.CanQuery = false
+			spot.CanTouch = false
+			spot.Transparency = 1
+			spot.Size = Vector3.new(4, 0.4, 4)
+			spot.Position = at
+			spot.Parent = folder
+			box(spot)
 		end
 	end
 	folder.Parent = Workspace
@@ -2004,9 +2055,11 @@ function Drags.boxes(d: Drag): { DragPreview.Box }
 				itemId = entry.itemId,
 				color = paint.color,
 				finish = paint.finish,
-				cframe = basePart.CFrame
-					* CFrame.new(cx, basePart.Size.Y / 2 + Floors.lift(entry.level), cz)
-					* CFrame.Angles(0, entry.rotation * math.pi / 2, 0),
+				cframe = basePart.CFrame * CFrame.new(
+					cx,
+					basePart.Size.Y / 2 + Floors.lift(entry.level) + BuildGrid.liftOf(entry),
+					cz
+				) * CFrame.Angles(0, entry.rotation * math.pi / 2, 0),
 				tint = if d.fit.reasons[index] then "bad" else "ok",
 				ceiling = ceilingOf(current, def, entry),
 			}
@@ -2053,12 +2106,13 @@ function Drags.refresh()
 		return
 	end
 	local funds = cash()
-	local key = `{d.toX},{d.toZ},{funds},{current.madeAt}`
+	local key = `{d.toX},{d.toZ},{funds},{current.madeAt},{Height.value}`
 	if key == d.key then
 		return
 	end
 	d.key = key
 	d.entries = Drags.entries(current, d)
+	Height.apply(d.entries) -- lights and decor go up as high as ▲ ▼ set (D-049)
 	d.fit = BuildGrid.fitMany(
 		params,
 		catalog,
@@ -2163,7 +2217,8 @@ function Drags.send()
 		refreshActions()
 		return
 	end
-	local entries: { { itemId: string, x: number, z: number, rotation: number, level: number? } } = {}
+	local entries: { { itemId: string, x: number, z: number, rotation: number, level: number?, lift: number? } } =
+		{}
 	for _, entry in d.fit.ok do
 		table.insert(entries, {
 			itemId = entry.itemId,
@@ -2171,6 +2226,7 @@ function Drags.send()
 			z = entry.z,
 			rotation = entry.rotation,
 			level = entry.level,
+			lift = entry.lift,
 		})
 	end
 	-- They come in the paint you last used on the picked kind (D-030), or
@@ -2258,9 +2314,14 @@ local function defaultRotation(itemId: string): number
 	return if def and def.seats then 2 else 0
 end
 
--- What to do with the ghost, for this device.
+-- What to do with the ghost, for this device; and how to raise it, for
+-- lights and decor (D-049).
 local function placeHint(): string
 	local kind = if mode == "Place" then Drags.kindOf(pickedId) else nil
+	local height = if Height.itemId() == nil
+		then ""
+		elseif touchOnly() then " ▲ ▼ raise or lower it."
+		else " T and G raise or lower it."
 	-- Full: nothing new goes in, but a wall piece can still swap into a wall
 	-- (D-031). Said here too, so it stays after a swap (PR #31 Studio test).
 	local current = getView()
@@ -2273,18 +2334,18 @@ local function placeHint(): string
 		elseif kind and lineMode then
 			return if kind == "area"
 				then "Drag from the ghost to cover an area, then press PLACE."
-				else "Drag from the ghost to draw a line, then press PLACE."
+				else `Drag from the ghost to draw a line, then press PLACE.{height}`
 		end
-		return "Drag it, or tap where it goes, then press PLACE."
+		return `Drag it, or tap where it goes, then press PLACE.{height}`
 	end
 	if kind == "room" then
 		return "Click and drag from one corner to the other: walls go all round."
 	elseif kind == "area" then
 		return "Click to place, or click and drag to cover an area. R turns it."
 	elseif kind == "line" then
-		return "Click to place, or click and drag for a whole line. R turns it."
+		return `Click to place, or click and drag for a whole line. R turns it.{height}`
 	end
-	return "Point where it goes and click. R turns it."
+	return `Point where it goes and click. R turns it.{height}`
 end
 
 hintFor = function(): string?
@@ -2302,6 +2363,7 @@ local function pick(itemId: string)
 	Copy.itemId, Copy.paint = nil, nil -- COPY sets them again after picking
 	pickedId = itemId
 	rotation = lastRotation[itemId] or defaultRotation(itemId)
+	Height.start(itemId) -- as high as you last set it (D-049)
 	hasAim = false
 	selectItem(nil)
 	aimAtMiddle()
@@ -2413,7 +2475,8 @@ local function confirm()
 			placement.x,
 			placement.z,
 			placement.rotation,
-			placement.level
+			placement.level,
+			placement.lift or 0 -- 0: where it stands (nil would keep its old height)
 		)
 	else
 		-- It comes in the paint you last used on its kind (D-030), or the
@@ -2430,7 +2493,8 @@ local function confirm()
 			placement.rotation,
 			paint.color,
 			paint.finish,
-			placement.level
+			placement.level,
+			placement.lift
 		)
 	end
 end
@@ -2623,6 +2687,8 @@ local function startMove()
 	local def = if type(itemId) == "string" then BuildCatalog.byId[itemId] else nil
 	if type(x) == "number" and type(z) == "number" and type(turn) == "number" and def then
 		rotation = turn
+		local raised = model and model:GetAttribute("Lift")
+		Height.start(def.id, if type(raised) == "number" then raised else 0) -- as high as it is (D-049)
 		local width, depth = BuildGrid.size(def, turn)
 		aimX, aimZ = x + width // 2, z + depth // 2
 		hasAim = true
@@ -3059,6 +3125,7 @@ function Copy.start()
 	Copy.itemId = def.id
 	Copy.paint = if model then paintOf(model) else nil
 	rotation = placed.rotation
+	Height.start(def.id, placed.lift or 0) -- as high as the one copied (D-049)
 	status(`Copy of the {string.lower(def.name)}. {placeHint()}`, nil, true)
 	refreshCatalog()
 end
@@ -3200,6 +3267,109 @@ function Floors.refresh()
 		topBar.AbsolutePosition.Y + topBar.AbsoluteSize.Y - origin + Theme.PADDING,
 		drawer.openTop() - Theme.PADDING
 	)
+end
+
+-- FREE HEIGHT (D-049, docs/22-BUILDING-PASS.md) --------------------------------
+
+-- The item ▲ ▼ (and T, G) raise and lower now: the one being placed or
+-- moved, if it goes up and down (the lights and decor).
+function Height.itemId(): string?
+	local itemId: string? = nil
+	if mode == "Place" then
+		itemId = pickedId
+	elseif mode == "Move" and selectedId then
+		local current = getView()
+		local placed = if current then placementOf(current, selectedId) else nil
+		itemId = if placed then placed.itemId else nil
+	end
+	local def = if itemId then BuildCatalog.byId[itemId] else nil
+	return if def and BuildGrid.canLift(def) then def.id else nil
+end
+
+-- `value` as whole studs in the range `itemId` goes up and down (0 for
+-- what doesn't).
+function Height.clamp(itemId: string, value: number): number
+	local def = BuildCatalog.byId[itemId]
+	local low = if def then def.liftMin else nil
+	local high = if def then def.liftMax else nil
+	if low == nil or high == nil then
+		return 0
+	end
+	return math.clamp(math.round(value), low, high)
+end
+
+-- Placing `itemId`, as high as you last set it, or moving or copying one,
+-- as high as it is (`value`).
+function Height.start(itemId: string, value: number?)
+	Height.value = Height.clamp(itemId, value or Height.byItem[itemId] or 0)
+	Height.refresh()
+end
+
+-- ▲ (1) or ▼ (-1), or T and G: what you place or move goes a stud up or
+-- down, a line you drag with it.
+function Height.step(delta: number)
+	if mode ~= "Place" and mode ~= "Move" then
+		return
+	end
+	local itemId = Height.itemId()
+	if itemId == nil then
+		status("Lights and decor go up and down. This stays on the floor.", COLORS.bad)
+		return
+	end
+	if pending ~= nil then
+		return
+	end
+	local value = Height.clamp(itemId, Height.value + delta)
+	if value == Height.value then
+		status(
+			if delta > 0
+				then "That's as high as it goes: the ceiling is above it."
+				else "That's as low as it goes.",
+			COLORS.bad
+		)
+		return
+	end
+	Height.value = value
+	if mode == "Place" then
+		Height.byItem[itemId] = value
+	end
+	Drags.refresh() -- a line goes up and down too (its key has the height)
+	Height.refresh()
+	drawGhost()
+end
+
+-- Raises (or lowers) each of `placements` that goes up and down to the
+-- height set now: a line of lights or decor (D-049).
+function Height.apply(placements: { Placement })
+	for _, placement in placements do
+		local def = BuildCatalog.byId[placement.itemId]
+		if def and BuildGrid.canLift(def) then
+			local value = Height.clamp(def.id, Height.value)
+			placement.lift = if value ~= 0 then value else nil
+		end
+	end
+end
+
+-- ▲ HEIGHT ▼ shows while you place or move something that goes up and
+-- down, left of the action bar and level with it, near the right thumb.
+function Height.refresh()
+	local switch = Height.switch
+	if switch == nil then
+		return
+	end
+	local itemId = Height.itemId()
+	local def = if itemId then BuildCatalog.byId[itemId] else nil
+	switch.frame.Visible = def ~= nil
+	if def == nil then
+		return
+	end
+	local value = Height.value
+	local low, high = def.liftMin or 0, def.liftMax or 0
+	switch.set(if value > 0 then `HEIGHT +{value}` else `HEIGHT {value}`, value < high, value > low)
+	local origin = gui.AbsolutePosition
+	local column = bar.frame -- the bar's column, as tall as its most buttons
+	local top = column.AbsolutePosition.Y - origin.Y
+	switch.place(top, top + column.AbsoluteSize.Y, column.AbsolutePosition.X - origin.X - Theme.PADDING)
 end
 
 -- Hides `instance` (an item, a slab, a land tile, a guest) on this screen,
@@ -4272,8 +4442,9 @@ end
 
 -- UP on a selected wall, doorway, window or pillar: the same piece right on
 -- top of it, one floor up, in its paint (Andres's playtest: "i cant find
--- how to put a wall above another wall"). Paid like any item, and it needs
--- the floor laid up there. Nil for other items and on the top floor.
+-- how to put a wall above another wall"). Paid like any item; it needs the
+-- floor up there unlocked, not laid (D-049: a wall stands on the one below
+-- it). Nil for other items and on the top floor.
 function FloorTool.upPlacement(current: View): Placement?
 	local placed = if selectedId then placementOf(current, selectedId) else nil
 	local def = if placed then BuildCatalog.byId[placed.itemId] else nil
@@ -4415,6 +4586,7 @@ setMode = function(newMode: Mode)
 		Floors.showAll()
 	end
 	Floors.refresh()
+	Height.refresh()
 	refreshActions()
 	if building then
 		refreshCatalog()
@@ -4804,6 +4976,11 @@ local function buildGui()
 
 	bar = ActionBar.mount(gui, drawer.frame)
 	Floors.switch = FloorSwitch.mount(gui, Floors.go) -- ▲ the floor ▼ (D-037)
+	Height.switch = FloorSwitch.mount(gui, Height.step, "HeightSwitch") -- ▲ HEIGHT ▼ (D-049)
+	-- It stays beside the action bar while the catalog slides up and down.
+	bar.frame:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+		Height.refresh()
+	end)
 
 	buildTopBar()
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -4892,6 +5069,10 @@ function BuildController.start()
 			FloorTool.toggle() -- the floor tool, upstairs (D-044)
 		elseif input.KeyCode == Enum.KeyCode.U then
 			FloorTool.up() -- a selected wall, one floor up (D-044)
+		elseif input.KeyCode == Enum.KeyCode.T then
+			Height.step(1) -- a light or decor item a stud higher, while placing or moving it (D-049)
+		elseif input.KeyCode == Enum.KeyCode.G then
+			Height.step(-1)
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			local ray = mouseRay()
 			if ray == nil then
@@ -5081,6 +5262,7 @@ function BuildController.start()
 			Undo.refresh() -- UNDO dims when the last action is 2 minutes old
 			Floors.hide() -- new items, slabs and people above the floor you build on
 			Floors.refresh() -- the switch follows the catalog and the chat
+			Height.refresh() -- ...and the height switch the action bar
 			refreshCatalog() -- prices turn green as cash comes in
 			Warning.update() -- the server marks what guests can't reach after each change
 			if mode == "Paint" then

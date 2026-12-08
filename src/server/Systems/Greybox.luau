@@ -131,9 +131,11 @@ end
 -- owns (4 x 4 plot: spawn at z = -58 facing the cinema; guests in at
 -- x = -30 and out at x = 30, on the front row of cells, z = -63, where they
 -- step on and off the plot from the street, docs/20-GUEST-ARRIVALS.md).
--- Nothing may be built within a cell of those three spots
--- (BuildCatalog.settings.clearMarkers). The Land system lays the tiles on
--- top of "Base"; Build draws the cinema.
+-- Nothing may be built within a cell of the spawn
+-- (BuildCatalog.settings.clearMarkers). Since D-049 the guests' two are
+-- where the street's ways were made to end and start: Build.doors moves
+-- them, and aims the ways, to the way into the cinema the player built.
+-- The Land system lays the tiles on top of "Base"; Build draws the cinema.
 local function buildPlot(parent: Instance, index: number, centre: CFrame, p: IslandLayout.Params): BasePart
 	local plot = Instance.new("Model")
 	plot.Name = `Plot{index}`
@@ -214,7 +216,8 @@ local function buildPlot(parent: Instance, index: number, centre: CFrame, p: Isl
 	-- Guests step onto the plot from the sidewalk at its front-left and off
 	-- it at its front-right (the starter cinema's ticket booth is on the
 	-- left, its snack bar on the right), walking the street's ways in and
-	-- out to get there and away.
+	-- out to get there and away; once the player builds, in front of the
+	-- way into their cinema instead (Build.doors, D-049).
 	local entranceX, exitX = left + 2, right - 2
 	marker(markers, "GuestEntrance", at(entranceX, 0.2, front + 1))
 	marker(markers, "GuestExit", at(exitX, 0.2, front + 1))

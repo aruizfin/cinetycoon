@@ -246,6 +246,10 @@ end
 
 function Plots.init()
 	StarterPlayer.CharacterWalkSpeed = Config.PLAYER_WALK_SPEED
+	-- Shift runs (SprintController, D-049), so Roblox's Shift Lock is off:
+	-- the default each player who joins gets (hidden from Studio's
+	-- Properties window since 2023, still set from code).
+	StarterPlayer.EnableMouseLockOption = false
 end
 
 function Plots.start()

@@ -18,11 +18,11 @@ local REMOTE_NAMES = {
 	"StarArrival", -- server -> all clients: { cframe: CFrame (a cinema's guest entrance, looking out to the street), rarity: string, ownerUserId: number }, a star guest is walking in: roll out the red carpet (D-045). Never listened to.
 	"ServiceFx", -- server -> all clients: a confirmed sale to animate (see BoxOffice). Never listened to.
 	-- Build mode (Build.luau; contract in docs/05-UI.md section 9):
-	"RequestPlace", -- client -> server: (requestId: number, itemId: string, x: number, z: number, rotation: number, color: string?, finish: string?), the paint it comes in (D-030)
-	"RequestMove", -- client -> server: (requestId: number, placedId: number, x: number, z: number, rotation: number)
+	"RequestPlace", -- client -> server: (requestId: number, itemId: string, x: number, z: number, rotation: number, color: string?, finish: string?, level: number?, lift: number?), the paint it comes in (D-030), the floor (docs/16-FLOORS.md) and the studs it is raised (D-049)
+	"RequestMove", -- client -> server: (requestId: number, placedId: number, x: number, z: number, rotation: number, level: number?, lift: number?), lift nil = as high as it was (D-049)
 	"RequestSell", -- client -> server: (requestId: number, placedId: number)
 	"RequestPaint", -- client -> server: (requestId: number, placedIds: { number }, color: string, finish: string, floors: { number }?), color and finish each "" (keep), "original" or an id (D-030, BuildPaint); floors: level, x0, z0, x1, z1 per rectangle of floor laid upstairs (D-044, FloorAreas.readRects)
-	"RequestPlaceMany", -- client -> server: (requestId: number, entries: { { itemId: string, x: number, z: number, rotation: number } }, color: string?, finish: string?), a whole line or floor area, all or nothing (D-031)
+	"RequestPlaceMany", -- client -> server: (requestId: number, entries: { { itemId: string, x: number, z: number, rotation: number, level: number?, lift: number? } }, color: string?, finish: string?), a whole line or floor area, all or nothing (D-031)
 	"RequestSwap", -- client -> server: (requestId: number, placedId: number, itemId: string), a wall piece into another in place (D-031)
 	"RequestUndo", -- client -> server: (requestId: number), takes back the newest build action (D-031)
 	"RequestFloor", -- client -> server: (requestId: number, action: "lay" | "erase", level: number, x0: number, z0: number, x1: number, z1: number), the floor over cells [x0, x1) x [z0, z1) upstairs, less the cells at fault (D-044)

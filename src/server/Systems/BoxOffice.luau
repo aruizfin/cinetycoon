@@ -181,13 +181,14 @@ local function changed(player: Player)
 end
 
 -- Every client rolls a red carpet out of this cinema's door, toward the
--- street, while the star walks in (StarArrivalController, D-045). Cosmetic:
--- the payload only says where and which tier.
+-- street, while the star walks in (StarArrivalController, D-045): where
+-- guests step on, in front of the way in the player built (Build.doors,
+-- D-049). Cosmetic: the payload only says where and which tier.
 local function rollOutCarpet(player: Player, rarity: string)
 	local plot = Plots.getPlot(player)
-	local entrance = if plot then Plots.marker(plot, "GuestEntrance") else nil
+	local doors = Build.doors(player)
 	local base = if plot then plot.PrimaryPart else nil
-	if entrance == nil or base == nil then
+	if doors == nil or base == nil then
 		return
 	end
 	-- The plot Base's front face points at the street (docs/04-BUILDING-A-PLOT.md).
@@ -195,7 +196,7 @@ local function rollOutCarpet(player: Player, rarity: string)
 	if out.Magnitude < 0.01 then
 		return
 	end
-	local at = entrance.Position
+	local at = doors.entrance
 	Remotes.get("StarArrival"):FireAllClients({
 		cframe = CFrame.lookAt(at, at + out.Unit),
 		rarity = rarity,
@@ -645,9 +646,12 @@ function BoxOffice.start()
 				continue -- no plot, no guests
 			end
 			local readyBefore = GuestQueue.readyCount(state)
+			local doors = Build.doors(player)
 			local result = GuestQueue.tick(state, step, {
 				arrivalSeconds = arrivalSeconds(player),
-				walkInSeconds = Config.GUEST_WALK_IN_SECONDS,
+				-- The street's walk in, longer when it was aimed at a door far
+				-- from where it was made to end (D-049).
+				walkInSeconds = Config.GUEST_WALK_IN_SECONDS + (if doors then doors.extraSeconds else 0),
 				maxWaiting = maxWaiting(player),
 				snackPatience = Config.SNACK_PATIENCE_SECONDS,
 				rollRarity = function()
