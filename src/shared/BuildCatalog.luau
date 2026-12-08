@@ -182,9 +182,31 @@ end
 -- Another style of `base` (D-043): the same item in a new look. It takes
 -- the base's size and every rule (its limit, line, tag, seats, audience,
 -- price ladder and land); only the name, the price, the model and its
--- height change. The base names itself in `styleOf`.
-local function style(base: ItemDef, def: { id: string, name: string, price: number, height: number }): ItemDef
+-- height change. The base names itself in `styleOf`. An item with a price
+-- ladder (the screen) keeps it, `extra` dearer at every step, so a swap at
+-- any step costs `extra`. `paintable` can open a style to paint (the Curtain
+-- Screen's drapes) where the base takes none.
+local function style(
+	base: ItemDef,
+	def: {
+		id: string,
+		name: string,
+		price: number,
+		height: number,
+		extra: number?,
+		paintable: boolean?,
+	}
+): ItemDef
 	assert(base.styleOf == base.id, `{base.id} must name itself in styleOf`)
+	local prices = base.prices
+	local extra = def.extra
+	if prices and extra then
+		local dearer = {}
+		for index, price in prices do
+			dearer[index] = price + extra
+		end
+		prices = dearer
+	end
 	return item({
 		id = def.id,
 		name = def.name,
@@ -194,7 +216,7 @@ local function style(base: ItemDef, def: { id: string, name: string, price: numb
 		width = base.width,
 		depth = base.depth,
 		height = def.height,
-		prices = base.prices,
+		prices = prices,
 		landNeeded = base.landNeeded,
 		maxCount = base.maxCount,
 		required = base.required,
@@ -204,7 +226,7 @@ local function style(base: ItemDef, def: { id: string, name: string, price: numb
 		walkway = base.walkway,
 		seats = base.seats,
 		audience = base.audience,
-		paintable = base.paintable,
+		paintable = if def.paintable ~= nil then def.paintable else base.paintable,
 		stairs = base.stairs,
 		toCeiling = base.toCeiling,
 		styleOf = base.id,
@@ -254,13 +276,51 @@ local snackBar = item({
 	styleOf = "snack_bar",
 })
 
+-- SCREENS (D-022): up to 4, each needing more land. Its styles (D-043)
+-- cost the same ladder plus a fixed amount (`extra`).
+local screen = item({
+	id = "screen",
+	name = "Cinema Screen",
+	category = "Screens",
+	group = "Screens",
+	price = 2500, -- shown until you own one; BuildGrid.priceFor reads `prices`
+	prices = { 0, 2500, 12000, 40000 }, -- the 1st comes with the starter cinema
+	landNeeded = { 4, 6, 10, 14 }, -- tiles owned, the 4 start tiles included
+	width = 20,
+	depth = 1,
+	height = 14,
+	maxCount = 4, -- D-022 (replaces D-001's "1 to 2 auditoriums")
+	required = true, -- sell any but the last: a cinema without a screen has no guests
+	audience = 24, -- seats per screen
+	paintable = false, -- each client draws the show on its picture (ShowController)
+	styleOf = "screen",
+})
+-- Looks only (D-033): during its screen's film it lights up and throws a
+-- beam onto the screen it faces (ProjectorController). Films play without
+-- one too. Its styles keep the parts that controller animates (docs/06).
+local projector = item({
+	id = "projector",
+	name = "Projector",
+	category = "Screens",
+	group = "Projectors",
+	price = 150, -- a first guess, like the decor prices
+	width = 2,
+	depth = 2,
+	height = 11,
+	maxCount = 4, -- one per screen
+	styleOf = "projector",
+})
+
 local items: { ItemDef } = {
 	ticketBooth,
 	style(ticketBooth, { id = "ticket_retro", name = "Retro Kiosk", price = 750, height = 8.6 }),
 	style(ticketBooth, { id = "ticket_glass", name = "Glass Booth", price = 2500, height = 8.6 }),
+	style(ticketBooth, { id = "ticket_marquee", name = "Marquee Booth", price = 6000, height = 9.6 }),
+	style(ticketBooth, { id = "ticket_neon", name = "Neon Booth", price = 12000, height = 8.4 }),
 	snackBar,
 	style(snackBar, { id = "snack_candy", name = "Candy Stand", price = 750, height = 8 }),
 	style(snackBar, { id = "snack_diner", name = "Diner Counter", price = 2500, height = 7.6 }),
+	style(snackBar, { id = "snack_neon", name = "Neon Snacks", price = 12000, height = 8.4 }),
 	-- SEATING: $50 a seat. A seat point is where a guest's hips go, facing
 	-- the item's front (-Z); guests walk up behind it (Build.SEAT_APPROACH_STUDS).
 	item({
@@ -440,6 +500,30 @@ local items: { ItemDef } = {
 		height = 6,
 		seats = { { x = -2, z = 1 }, { x = 2, z = 1 } },
 	}),
+	-- Three recliners joined under one long footrest, VIP style.
+	item({
+		id = "recliner_row",
+		name = "Recliner Row",
+		category = "Seating",
+		group = "Comfy",
+		price = 150,
+		width = 6,
+		depth = 3,
+		height = 4,
+		seats = { { x = -4, z = 1 }, { x = 0, z = 1 }, { x = 4, z = 1 } },
+	}),
+	-- A double bed with pillows: two guests sit up against the headboard.
+	item({
+		id = "cinema_bed",
+		name = "Cinema Bed",
+		category = "Seating",
+		group = "Comfy",
+		price = 100,
+		width = 4,
+		depth = 4,
+		height = 3.6,
+		seats = { { x = -2, z = 2 }, { x = 2, z = 2 } },
+	}),
 	item({
 		id = "beanbag",
 		name = "Beanbag",
@@ -451,37 +535,47 @@ local items: { ItemDef } = {
 		height = 2.6,
 		seats = { { x = 0, z = 0 } },
 	}),
-	-- SCREENS
+	-- A backless wooden bench for four: the outdoor cinema look.
 	item({
-		id = "screen",
-		name = "Cinema Screen",
-		category = "Screens",
-		group = "Screens",
-		price = 2500, -- shown until you own one; BuildGrid.priceFor reads `prices`
-		prices = { 0, 2500, 12000, 40000 }, -- the 1st comes with the starter cinema
-		landNeeded = { 4, 6, 10, 14 }, -- tiles owned, the 4 start tiles included
-		width = 20,
-		depth = 1,
-		height = 14,
-		maxCount = 4, -- D-022 (replaces D-001's "1 to 2 auditoriums")
-		required = true, -- sell any but the last: a cinema without a screen has no guests
-		audience = 24, -- seats per screen
-		paintable = false, -- each client draws the show on its picture (ShowController)
+		id = "bench_row",
+		name = "Bench Row",
+		category = "Seating",
+		group = "Fun",
+		price = 200,
+		width = 8,
+		depth = 2,
+		height = 2,
+		seats = {
+			{ x = -6, z = 0 },
+			{ x = -2, z = 0 },
+			{ x = 2, z = 0 },
+			{ x = 6, z = 0 },
+		},
 	}),
-	-- Looks only (D-033): during its screen's film it lights up and throws a
-	-- beam onto the screen it faces (ProjectorController). Films play
-	-- without one too.
+	-- A racing-style chair with a neon trim.
 	item({
-		id = "projector",
-		name = "Projector",
-		category = "Screens",
-		group = "Projectors",
-		price = 150, -- a first guess, like the decor prices
+		id = "gamer_chair",
+		name = "Gamer Chair",
+		category = "Seating",
+		group = "Fun",
+		price = 50,
 		width = 2,
 		depth = 2,
-		height = 11,
-		maxCount = 4, -- one per screen
+		height = 4.6,
+		seats = { { x = 0, z = 0 } },
 	}),
+	-- SCREENS: up to 4, in any of their styles (D-043).
+	screen,
+	style(screen, {
+		id = "screen_curtain",
+		name = "Curtain Screen",
+		price = 4000,
+		height = 14,
+		extra = 1500,
+		paintable = true,
+	}),
+	projector,
+	style(projector, { id = "projector_retro", name = "Old Projector", price = 600, height = 11 }),
 	-- A tall speaker cabinet to stand beside a screen (looks only).
 	item({
 		id = "speaker",
@@ -535,6 +629,30 @@ local items: { ItemDef } = {
 		category = "Walls",
 		group = "Walls",
 		price = 25,
+		width = 4,
+		depth = 1,
+		height = 10,
+		toCeiling = true,
+	}),
+	-- A black film strip with sprocket holes runs along it.
+	item({
+		id = "wall_film",
+		name = "Film Wall",
+		category = "Walls",
+		group = "Walls",
+		price = 30,
+		width = 4,
+		depth = 1,
+		height = 10,
+		toCeiling = true,
+	}),
+	-- A framed poster of one of our films on a plain wall.
+	item({
+		id = "wall_poster",
+		name = "Poster Wall",
+		category = "Walls",
+		group = "Walls",
+		price = 45,
 		width = 4,
 		depth = 1,
 		height = 10,
@@ -602,6 +720,32 @@ local items: { ItemDef } = {
 		walkway = 4,
 		toCeiling = true,
 	}),
+	-- A doorway under a stepped arch.
+	item({
+		id = "door_arch",
+		name = "Arch Doorway",
+		category = "Walls",
+		group = "Doors",
+		price = 70,
+		width = 6,
+		depth = 1,
+		height = 10,
+		walkway = 4,
+		toCeiling = true,
+	}),
+	-- A gold frame with a VIP sign over the opening.
+	item({
+		id = "door_vip",
+		name = "VIP Door",
+		category = "Walls",
+		group = "Doors",
+		price = 120,
+		width = 6,
+		depth = 1,
+		height = 10,
+		walkway = 4,
+		toCeiling = true,
+	}),
 	item({
 		id = "window_wall",
 		name = "Window Wall",
@@ -620,6 +764,18 @@ local items: { ItemDef } = {
 		group = "Windows",
 		price = 30,
 		width = 4,
+		depth = 1,
+		height = 10,
+		toCeiling = true,
+	}),
+	-- Narrow glass from the floor to the top, for the gaps a Window Wall can't fill.
+	item({
+		id = "window_slim",
+		name = "Slim Window",
+		category = "Walls",
+		group = "Windows",
+		price = 20,
+		width = 2,
 		depth = 1,
 		height = 10,
 		toCeiling = true,
@@ -655,6 +811,28 @@ local items: { ItemDef } = {
 		width = 4,
 		depth = 1,
 		height = 3.6,
+	}),
+	-- Modern posts with a black belt between them, for queues.
+	item({
+		id = "queue_belt",
+		name = "Queue Belt",
+		category = "Walls",
+		group = "Railings",
+		price = 20,
+		width = 4,
+		depth = 1,
+		height = 3,
+	}),
+	-- A clipped green hedge in a planter box.
+	item({
+		id = "hedge",
+		name = "Hedge",
+		category = "Walls",
+		group = "Railings",
+		price = 30,
+		width = 4,
+		depth = 1,
+		height = 3.4,
 	}),
 	item({
 		id = "pillar",
@@ -731,6 +909,18 @@ local items: { ItemDef } = {
 		height = 0.1,
 		floor = true,
 	}),
+	-- A strip with little lights along an aisle: drag a line of them.
+	item({
+		id = "aisle_lights",
+		name = "Aisle Lights",
+		category = "Floors",
+		group = "Carpet",
+		price = 16,
+		width = 1,
+		depth = 4,
+		height = 0.1,
+		floor = true,
+	}),
 	item({
 		id = "floor_wood",
 		name = "Wood Floor",
@@ -798,6 +988,52 @@ local items: { ItemDef } = {
 		height = 0.1,
 		floor = true,
 	}),
+	-- Slate: a dark stone floor.
+	item({
+		id = "floor_stone",
+		name = "Stone Floor",
+		category = "Floors",
+		group = "Stone",
+		price = 6,
+		width = 2,
+		depth = 2,
+		height = 0.1,
+		floor = true,
+	}),
+	item({
+		id = "floor_stone_big",
+		name = "Big Stone",
+		category = "Floors",
+		group = "Stone",
+		price = 96,
+		width = 8,
+		depth = 8,
+		height = 0.1,
+		floor = true,
+	}),
+	-- Grass, for a garden or an outdoor cinema.
+	item({
+		id = "floor_grass",
+		name = "Grass",
+		category = "Floors",
+		group = "Outdoor",
+		price = 4,
+		width = 2,
+		depth = 2,
+		height = 0.1,
+		floor = true,
+	}),
+	item({
+		id = "floor_grass_big",
+		name = "Big Grass",
+		category = "Floors",
+		group = "Outdoor",
+		price = 64,
+		width = 8,
+		depth = 8,
+		height = 0.1,
+		floor = true,
+	}),
 	-- LIGHTS (D-043). Each has at most one light; the rest glows (neon).
 	item({
 		id = "lamp",
@@ -853,6 +1089,37 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 7,
 	}),
+	-- Glowing signs that hang on the wall behind them (their back, +Z).
+	item({
+		id = "exit_sign",
+		name = "Exit Sign",
+		category = "Lights",
+		group = "Signs",
+		price = 40,
+		width = 2,
+		depth = 1,
+		height = 8,
+	}),
+	item({
+		id = "sign_tickets",
+		name = "Tickets Sign",
+		category = "Lights",
+		group = "Signs",
+		price = 90,
+		width = 2,
+		depth = 1,
+		height = 8,
+	}),
+	item({
+		id = "sign_snacks",
+		name = "Snacks Sign",
+		category = "Lights",
+		group = "Signs",
+		price = 90,
+		width = 2,
+		depth = 1,
+		height = 8,
+	}),
 	-- DECOR
 	item({
 		id = "poster",
@@ -870,6 +1137,17 @@ local items: { ItemDef } = {
 		category = "Decor",
 		group = "Posters",
 		price = 60,
+		width = 2,
+		depth = 1,
+		height = 6,
+	}),
+	-- A framed film poster that hangs on the wall behind it.
+	item({
+		id = "wall_poster_small",
+		name = "Wall Poster",
+		category = "Decor",
+		group = "Posters",
+		price = 40,
 		width = 2,
 		depth = 1,
 		height = 6,
@@ -893,6 +1171,17 @@ local items: { ItemDef } = {
 		width = 1,
 		depth = 1,
 		height = 6.5,
+	}),
+	-- A clipped ball of leaves on a stick, in a pot.
+	item({
+		id = "topiary",
+		name = "Topiary",
+		category = "Decor",
+		group = "Plants",
+		price = 45,
+		width = 1,
+		depth = 1,
+		height = 5,
 	}),
 	-- Tables are looks only: guests don't sit at them (docs/21 section 5).
 	item({
@@ -945,6 +1234,50 @@ local items: { ItemDef } = {
 		width = 2,
 		depth = 1,
 		height = 4.8,
+	}),
+	-- A giant clapperboard: CIAK!
+	item({
+		id = "clapperboard",
+		name = "Clapperboard",
+		category = "Decor",
+		group = "Fun",
+		price = 150,
+		width = 2,
+		depth = 1,
+		height = 5,
+	}),
+	-- A golden star on a pedestal: a late-game showpiece.
+	item({
+		id = "star_trophy",
+		name = "Star Trophy",
+		category = "Decor",
+		group = "Fun",
+		price = 2500,
+		width = 2,
+		depth = 2,
+		height = 7,
+	}),
+	-- A game cabinet with a glowing screen (looks only).
+	item({
+		id = "arcade",
+		name = "Arcade Machine",
+		category = "Decor",
+		group = "Fun",
+		price = 600,
+		width = 2,
+		depth = 2,
+		height = 6,
+	}),
+	-- An old-time popcorn cart on wheels (looks only).
+	item({
+		id = "popcorn_cart",
+		name = "Popcorn Cart",
+		category = "Decor",
+		group = "Fun",
+		price = 400,
+		width = 2,
+		depth = 2,
+		height = 6.2,
 	}),
 	item({
 		id = "bin",
@@ -1052,14 +1385,19 @@ local tools: Tools = {
 		wall_short = "follow",
 		wall_half = "follow",
 		wall_panel = "follow",
+		wall_film = "follow",
+		wall_poster = "follow",
 		window_wall = "follow",
 		glass_wall = "follow",
 		rope_barrier = "follow",
 		railing_glass = "follow",
 		railing_brass = "follow",
+		queue_belt = "follow",
+		hedge = "follow",
 		string_lights = "follow",
 		pillar = "copy",
 		column_round = "copy",
+		window_slim = "follow",
 		seat = "copy",
 		seat_pair = "copy",
 		seat_row = "copy",
@@ -1073,9 +1411,14 @@ local tools: Tools = {
 		sofa = "copy",
 		recliner = "copy",
 		love_pod = "copy",
+		recliner_row = "copy",
+		cinema_bed = "copy",
 		beanbag = "copy",
+		bench_row = "copy",
+		gamer_chair = "copy",
 		speaker = "copy",
 		runner_red = "copy", -- a strip of red carpet, end to end
+		aisle_lights = "copy",
 		plant = "copy",
 		palm = "copy",
 		poster = "copy",
@@ -1084,6 +1427,15 @@ local tools: Tools = {
 		marquee_post = "copy",
 		spotlight = "copy",
 		wall_sconce = "copy",
+		exit_sign = "copy",
+		sign_tickets = "copy",
+		sign_snacks = "copy",
+		wall_poster_small = "copy",
+		topiary = "copy",
+		clapperboard = "copy",
+		star_trophy = "copy",
+		arcade = "copy",
+		popcorn_cart = "copy",
 		now_showing = "copy",
 		giant_popcorn = "copy",
 		film_reel = "copy",
@@ -1098,6 +1450,8 @@ local tools: Tools = {
 		wall = { "wall_short", "pillar" },
 		wall_short = { "pillar" },
 		wall_panel = { "wall_short", "pillar" },
+		wall_film = { "wall_short", "pillar" },
+		wall_poster = { "wall_short", "pillar" },
 		window_wall = { "wall_short", "pillar" },
 		glass_wall = { "wall_short", "pillar" },
 	},
@@ -1112,6 +1466,10 @@ local tools: Tools = {
 		floor_tiles_big = { big = "floor_tiles_big", small = "floor_tiles" },
 		floor_marble = { big = "floor_marble_big", small = "floor_marble" },
 		floor_marble_big = { big = "floor_marble_big", small = "floor_marble" },
+		floor_stone = { big = "floor_stone_big", small = "floor_stone" },
+		floor_stone_big = { big = "floor_stone_big", small = "floor_stone" },
+		floor_grass = { big = "floor_grass_big", small = "floor_grass" },
+		floor_grass_big = { big = "floor_grass_big", small = "floor_grass" },
 	},
 	-- Wall pieces of one size that swap in place for one another: aim a
 	-- Doorway at a Wall and it takes the wall's place. (Styles of one item
@@ -1120,10 +1478,21 @@ local tools: Tools = {
 		wall = true,
 		wall_half = true,
 		wall_panel = true,
+		wall_film = true,
+		wall_poster = true,
 		window_wall = true,
 		glass_wall = true,
 		doorway = true,
 		door_exit = true,
+		-- 2 cells wide: a Slim Window into a Short Wall (D-043).
+		wall_short = true,
+		window_slim = true,
+		-- 6 cells wide: one wide doorway for another (D-043).
+		doorway_wide = true,
+		curtain_doorway = true,
+		door_sliding = true,
+		door_arch = true,
+		door_vip = true,
 	},
 	-- The room tool (slice 2): drag a rectangle and it is walled all round
 	-- with this piece (and its lineFill), like four drawn lines.
