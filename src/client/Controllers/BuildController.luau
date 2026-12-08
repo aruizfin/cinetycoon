@@ -3349,6 +3349,10 @@ function Floors.go(delta: number)
 	drawGuides()
 	drawLand()
 	refreshActions()
+	if mode == "Paint" then
+		-- The floor's pick was dropped, and only upstairs takes floor paint.
+		showPaintHint()
+	end
 	if mode == "Browse" then
 		local current = getView()
 		local built = false
@@ -3589,6 +3593,10 @@ function FloorTool.showPaint()
 		FloorTool.paintFolder = made
 	end
 	local size = params.cellSize
+	-- Stairwells have no floor, so no paint: the server lays paint on the
+	-- slab's pieces (BuildGrid.slabPieces), round the stairs.
+	local current = getView()
+	local wells: { [number]: number } = if current then current.grid.occupancy.wells else {}
 	for _, mark in FloorTool.paints do
 		local top = basePart.Size.Y / 2 + Floors.lift(mark.level)
 		for _, area in Floors.areas do
@@ -3596,38 +3604,45 @@ function FloorTool.showPaint()
 				continue
 			end
 			local look = BuildPaint.apply({ color = area.color, finish = area.finish }, brush)
+			local cells: { [number]: boolean } = {} -- this area's squares picked
 			for _, own in area.rects do
 				for _, rect in mark.rects do
-					local x0, z0 = math.max(own.x0, rect.x0), math.max(own.z0, rect.z0)
-					local x1, z1 = math.min(own.x1, rect.x1), math.min(own.z1, rect.z1)
-					if x0 < x1 and z0 < z1 then
-						local part = Instance.new("Part")
-						part.Name = "PaintPreview"
-						part.Anchored = true
-						part.CanCollide = false
-						part.CanQuery = false
-						part.CanTouch = false
-						part.CastShadow = false
-						part.Size = Vector3.new((x1 - x0) * size, 0.07, (z1 - z0) * size)
-						part.CFrame = basePart.CFrame
-							* CFrame.new(
-								((x0 + x1) / 2 - params.cols / 2) * size,
-								top + 0.035,
-								((z0 + z1) / 2 - params.rows / 2) * size
-							)
-						part.Material = PaintLook.material(look.finish) or Enum.Material.SmoothPlastic
-						-- The slab's own colour (Build.luau's SLAB_COLOR) when it has none.
-						part.Color = PaintLook.color(look.color) or Color3.fromRGB(91, 93, 105)
-						part.TopSurface = Enum.SurfaceType.Smooth
-						local box = Instance.new("SelectionBox")
-						box.Color3 = Theme.Colors.gold
-						box.LineThickness = 0.08
-						box.Adornee = part
-						box.Parent = part
-						part.Parent = folder
-						table.insert(mark.parts, part)
+					for z = math.max(own.z0, rect.z0), math.min(own.z1, rect.z1) - 1 do
+						for x = math.max(own.x0, rect.x0), math.min(own.x1, rect.x1) - 1 do
+							if wells[BuildGrid.cellIndex(params, x, z, mark.level)] == nil then
+								cells[z * params.cols + x] = true
+							end
+						end
 					end
 				end
+			end
+			for _, piece in FloorAreas.rectsOf(params.cols, params.rows, cells) do
+				local x0, z0, x1, z1 = piece.x0, piece.z0, piece.x1, piece.z1
+				local part = Instance.new("Part")
+				part.Name = "PaintPreview"
+				part.Anchored = true
+				part.CanCollide = false
+				part.CanQuery = false
+				part.CanTouch = false
+				part.CastShadow = false
+				part.Size = Vector3.new((x1 - x0) * size, 0.07, (z1 - z0) * size)
+				part.CFrame = basePart.CFrame
+					* CFrame.new(
+						((x0 + x1) / 2 - params.cols / 2) * size,
+						top + 0.035,
+						((z0 + z1) / 2 - params.rows / 2) * size
+					)
+				part.Material = PaintLook.material(look.finish) or Enum.Material.SmoothPlastic
+				-- The slab's own colour (Build.luau's SLAB_COLOR) when it has none.
+				part.Color = PaintLook.color(look.color) or Color3.fromRGB(91, 93, 105)
+				part.TopSurface = Enum.SurfaceType.Smooth
+				local box = Instance.new("SelectionBox")
+				box.Color3 = Theme.Colors.gold
+				box.LineThickness = 0.08
+				box.Adornee = part
+				box.Parent = part
+				part.Parent = folder
+				table.insert(mark.parts, part)
 			end
 		end
 	end
