@@ -96,7 +96,9 @@ return function(t: TestKit.Kit)
 	describe("which items go up and down (D-049)", function()
 		it("lets every light and decor item, and the speaker, be raised", function()
 			for _, entry in BuildCatalog.items do
-				local liftable = entry.category == "Lights" or entry.category == "Decor" or entry.id == "speaker"
+				local liftable = entry.category == "Lights"
+					or entry.category == "Decor"
+					or entry.id == "speaker"
 				expect(BuildGrid.canLift(entry)).toBe(liftable)
 			end
 			expect(BuildGrid.canLift(def("wall"))).toBe(false)

@@ -62,7 +62,7 @@ export type ItemShape = {
 	stairs: boolean?, -- climbs from its back (low) end to its front (high) end, onto the level above
 	styleOf: string?, -- comes in styles (D-043): the plain one's id (on it too); styles share one count (`kindOf`)
 	toCeiling: boolean?, -- a wall, doorway, window or pillar: holds up a floor laid over it (D-044)
-	height: number?, -- studs: how high it reaches over its floor (nil: all the way up)
+	height: number, -- studs: how high it reaches over its floor (BuildCatalog's; a test's shape may leave it out: all the way up)
 	bottom: number?, -- studs from its floor to its lowest part, unraised: a sign hangs on a wall (D-049); nil = 0
 	liftMin: number?, -- how far it goes down and up, in whole studs (D-049); nil = it can't be raised
 	liftMax: number?,
@@ -286,7 +286,7 @@ end
 function BuildGrid.spanOf(item: ItemShape, placement: Placement): (number, number)
 	local lift = BuildGrid.liftOf(placement)
 	local low = (item.bottom or 0) + lift
-	local height = item.height
+	local height: number? = item.height
 	if item.toCeiling or item.stairs or height == nil then
 		return low, math.huge
 	end
@@ -1035,11 +1035,11 @@ function BuildGrid.occupy(params: Params, catalog: Catalog, occupancy: Occupancy
 		fill(params, occupancy.floors, rect, placement.placedId, level)
 		return
 	end
-	local low, top = BuildGrid.spanOf(item, placement)
+	local lowest, top = BuildGrid.spanOf(item, placement)
 	if BuildGrid.isOverhead(item, placement) then
 		-- Up where guests walk under it (D-049): no line, lane or landing.
 		fill(params, occupancy.overhead, rect, placement.placedId, level)
-		occupancy.lows[placement.placedId] = low
+		occupancy.lows[placement.placedId] = lowest
 		return
 	end
 	fill(params, occupancy.items, rect, placement.placedId, level)

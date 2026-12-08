@@ -7,6 +7,9 @@
 --
 -- It only draws. BuildController owns the level, says what to show (`set`)
 -- and where it may go (`place`), and gets the taps back.
+--
+-- Build mode's height switch (D-049) is one too: ▲ HEIGHT ▼ for lights and
+-- decor, beside the action bar on the right (`place` with `right`).
 
 local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
@@ -27,7 +30,9 @@ export type Switch = {
 	-- that band. Where it doesn't fit standing up, its buttons get smaller,
 	-- down to the smallest tap size, and under that it lies down in a row
 	-- (a phone with the catalog open). Where nothing fits, at the band's top.
-	place: (top: number, bottom: number) -> (),
+	-- `right`: its right edge at that GUI pixel column instead of the left
+	-- edge (the chat window is on the left: it doesn't count then).
+	place: (top: number, bottom: number, right: number?) -> (),
 	-- The box round it in GUI pixels (as AbsolutePosition), nil while hidden.
 	bounds: () -> Rect?,
 }
@@ -53,9 +58,10 @@ end
 
 -- Mounts the switch on `gui`, hidden. `onStep(1)` asks to go up a floor,
 -- `onStep(-1)` down; a grey button still calls it, so the caller can say why.
-function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> ()): Switch
+-- `name`: the frame's name (default "FloorSwitch").
+function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> (), name: string?): Switch
 	local frame = Instance.new("Frame")
-	frame.Name = "FloorSwitch"
+	frame.Name = name or "FloorSwitch"
 	frame.BackgroundTransparency = 1
 	frame.AnchorPoint = Vector2.new(0, 0)
 	frame.Position = UDim2.fromOffset(Theme.PADDING, 0)
@@ -82,7 +88,7 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> ()): Switc
 	local ring = Kit.surface(pill, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 3)
 	ring.Color = Theme.Colors.gold
 	pill.Parent = frame
-	local name = Kit.label(pill, {
+	local title = Kit.label(pill, {
 		name = "Name",
 		text = "GROUND",
 		font = "title",
@@ -109,6 +115,7 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> ()): Switc
 	local full = Theme.MIN_TAP
 	local side, lying = 0, false
 	local placed, bandTop, bandBottom = false, 0, 0 -- the last `place`'s band
+	local bandRight: number? = nil -- ...and its right edge, if it has one
 
 	local function nameHeight(size: number): number
 		return math.floor(size * NAME_SHARE)
@@ -139,9 +146,9 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> ()): Switc
 		end
 	end
 
-	local function place(top: number, bottom: number)
-		placed, bandTop, bandBottom = true, top, bottom
-		local below = chatBottom(gui)
+	local function place(top: number, bottom: number, right: number?)
+		placed, bandTop, bandBottom, bandRight = true, top, bottom, right
+		local below = if right == nil then chatBottom(gui) else nil
 		local from = if below then math.max(top, below + CHAT_GAP) else top
 		local room = bottom - from
 		-- The biggest buttons that fit standing up, down to the smallest tap
@@ -157,15 +164,20 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> ()): Switc
 		end
 		local height = frame.Size.Y.Offset
 		local y = if room > height then from + math.floor((room - height) / 2) else from
-		if frame.Position.Y.Offset ~= y then
-			frame.Position = UDim2.fromOffset(Theme.PADDING, y)
+		local x = right or Theme.PADDING
+		local anchor = if right then Vector2.new(1, 0) else Vector2.zero
+		if frame.AnchorPoint ~= anchor then
+			frame.AnchorPoint = anchor
+		end
+		if frame.Position.Y.Offset ~= y or frame.Position.X.Offset ~= x then
+			frame.Position = UDim2.fromOffset(x, y)
 		end
 	end
 
 	Kit.onHeight(gui, function(height: number)
 		full = Theme.tapSize(height)
 		if placed then
-			place(bandTop, bandBottom)
+			place(bandTop, bandBottom, bandRight)
 		else
 			resize(full, false)
 		end
@@ -174,8 +186,8 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> ()): Switc
 	local switch: Switch = {
 		frame = frame,
 		set = function(text: string, canUp: boolean, canDown: boolean)
-			if name.Text ~= text then
-				name.Text = text
+			if title.Text ~= text then
+				title.Text = text
 				Kit.pop(pill)
 			end
 			if canUp ~= upOk then

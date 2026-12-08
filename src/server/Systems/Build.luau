@@ -144,6 +144,7 @@ type PlotState = {
 	seatById: { [string]: CFrame },
 	screens: { ScreenPlace }, -- in the order they were placed
 	upper: BuildGrid.Upper, -- the floor tiles bought over and under the ground (Land), and the floor laid upstairs
+	occupancy: BuildGrid.Occupancy?, -- what the layout fills, as of the last recompute (walls that meet: D-049)
 	areas: { FloorAreas.Area }, -- the floor laid upstairs (D-044), saved as profile.floorAreas
 	floors: GuestPath.Floors, -- each level's cells guests walk around, and the stairs between them (Build.route)
 	stairs: { LevelRect }, -- each stair's cells: a guest there is on its ramp
@@ -233,9 +234,12 @@ local function turn(rotation: number): CFrame
 	return CFrame.Angles(0, rotation * math.pi / 2, 0)
 end
 
+-- Where an item stands: on its level's floor, raised (or lowered) as far
+-- as the player set it (`placement.lift`, D-049).
 local function itemCFrame(state: PlotState, def: BuildCatalog.ItemDef, placement: Placement): CFrame
 	local x, z = BuildGrid.centreStuds(params, def, placement)
-	return onFloor(state, x, lift(BuildGrid.levelOf(placement)), z) * turn(placement.rotation)
+	local height = lift(BuildGrid.levelOf(placement)) + BuildGrid.liftOf(placement)
+	return onFloor(state, x, height, z) * turn(placement.rotation)
 end
 
 -- Cells kept clear around the guest entrance, guest exit and owner spawn.
@@ -308,18 +312,18 @@ local function setAttributes(model: Model, placement: Placement)
 	model:SetAttribute("GridZ", placement.z)
 	model:SetAttribute("Rotation", placement.rotation)
 	model:SetAttribute("Level", placement.level) -- nil on the ground (docs/16-FLOORS.md)
+	model:SetAttribute("Lift", placement.lift) -- studs raised (D-049); nil where it stands
 	-- Its paint (D-030), for build mode's Paint tab; nil = its own look.
 	model:SetAttribute("Color", placement.color)
 	model:SetAttribute("Finish", placement.finish)
 end
 
 -- How tall a wall that reaches the ceiling is drawn where it stands: the
--- room's height where a floor is over it, nil in the open (slice F3).
+-- room's height where a floor is over it (slice F3), up to the level above
+-- where a wall piece stands on it there (D-049), nil in the open.
 local function ceilingFor(state: PlotState, def: BuildCatalog.ItemDef, placement: Placement): number?
-	if def.toCeiling and BuildGrid.isUnderFloor(params, state.upper, def, placement) then
-		return BuildCatalog.roomHeight(BuildGrid.levelOf(placement))
-	end
-	return nil
+	local reach = BuildGrid.wallReach(params, state.upper, state.occupancy, def, placement)
+	return BuildCatalog.wallHeight(BuildGrid.levelOf(placement), reach)
 end
 
 local function addModel(state: PlotState, placement: Placement)
@@ -356,7 +360,8 @@ local function removeModel(state: PlotState, placedId: number)
 end
 
 -- Draws again each wall whose ceiling changed: a floor bought over it, or
--- the wall moved under one or out from under one (slice F3).
+-- the wall moved under one or out from under one (slice F3), or a wall
+-- piece put on it or taken off it upstairs (D-049).
 local function fitWalls(state: PlotState, layout: { Placement })
 	for _, placement in layout do
 		local def = BuildCatalog.byId[placement.itemId]
@@ -640,6 +645,7 @@ local function recompute(state: PlotState, layout: { Placement })
 	state.screens = screens
 	state.floors = GuestPath.floorsOf(grids, BuildGrid.stairsOf(catalog, layout))
 	state.stairs = stairs
+	state.occupancy = context.occupancy
 	fitWalls(state, layout)
 	drawSlabs(state, context.occupancy)
 	drawEarth(state)
@@ -873,7 +879,9 @@ end
 -- The level a request builds on (docs/16-FLOORS.md): nil or 0 is the
 -- ground (what a client from before floors sends). Any other number is
 -- kept for BuildGrid.check, which takes whole levels up to the top floor
--- only. False when it is not a number at all.
+-- only. False when it is not a number at all. An item's height (`lift`,
+-- D-049) is read the same way: nil or 0 is where it stands, and
+-- BuildGrid.check takes whole studs in the item's range only.
 local function readLevel(value: unknown): (boolean, number?)
 	if value == nil or value == 0 then
 		return true, nil
@@ -893,19 +901,22 @@ local function onRequestPlace(
 	rotation: unknown,
 	color: unknown,
 	finish: unknown,
-	level: unknown
+	level: unknown,
+	height: unknown
 )
 	local request = begin(player, requestId)
 	if request == nil then
 		return
 	end
 	local levelOk, onLevel = readLevel(level)
+	local liftOk, raised = readLevel(height)
 	if
 		type(itemId) ~= "string"
 		or type(x) ~= "number"
 		or type(z) ~= "number"
 		or type(rotation) ~= "number"
 		or not levelOk
+		or not liftOk
 	then
 		reply(player, request.id, false, Reasons.Invalid)
 		return
@@ -937,6 +948,7 @@ local function onRequestPlace(
 		color = paint.color,
 		finish = paint.finish,
 		level = onLevel,
+		lift = raised, -- BuildGrid.check takes only a height the item goes to
 	}
 	local fits, spotReason =
 		BuildGrid.check(params, catalog, contextFor(request.state, profile.layout, owned), placement, nil)
@@ -964,19 +976,22 @@ local function onRequestMove(
 	x: unknown,
 	z: unknown,
 	rotation: unknown,
-	level: unknown
+	level: unknown,
+	height: unknown
 )
 	local request = begin(player, requestId)
 	if request == nil then
 		return
 	end
 	local levelOk, onLevel = readLevel(level)
+	local liftOk, raised = readLevel(height)
 	if
 		type(placedId) ~= "number"
 		or type(x) ~= "number"
 		or type(z) ~= "number"
 		or type(rotation) ~= "number"
 		or not levelOk
+		or not liftOk
 	then
 		reply(player, request.id, false, Reasons.Invalid)
 		return
@@ -996,6 +1011,7 @@ local function onRequestMove(
 		color = current.color,
 		finish = current.finish,
 		level = onLevel, -- the level the player is building on, maybe another one
+		lift = if height == nil then current.lift else raised, -- nil: as high as it was (D-049)
 	}
 	local context = contextFor(request.state, profile.layout, Land.ownedTiles(player))
 	local fits, reason = BuildGrid.check(params, catalog, context, moved, current.placedId)
@@ -1142,8 +1158,9 @@ local function onRequestSell(player: Player, requestId: unknown, placedId: unkno
 end
 
 -- The items a drag lays (D-031): a plain list of 1 to tools.batchMax
--- { itemId, x, z, rotation, level? } of items a drag may hold, or nil. The
--- spots, limits and cash are checked after (BuildGrid.fitMany).
+-- { itemId, x, z, rotation, level?, lift? } of items a drag may hold, or
+-- nil. The spots, heights, limits and cash are checked after
+-- (BuildGrid.fitMany).
 local function readEntries(value: unknown): { Placement }?
 	if type(value) ~= "table" then
 		return nil
@@ -1162,22 +1179,29 @@ local function readEntries(value: unknown): { Placement }?
 		end
 		local itemId, x, z, rotation = entry.itemId, entry.x, entry.z, entry.rotation
 		local levelOk, level = readLevel(entry.level)
+		local liftOk, raised = readLevel(entry.lift)
 		if
 			type(itemId) ~= "string"
 			or type(x) ~= "number"
 			or type(z) ~= "number"
 			or type(rotation) ~= "number"
 			or not levelOk
+			or not liftOk
 		then
 			return nil
 		end
 		if not BuildGrid.dragsAllow(tools, itemId) then
 			return nil -- counters, screens and doorways go one at a time
 		end
-		table.insert(
-			entries,
-			{ placedId = 0, itemId = itemId, x = x, z = z, rotation = rotation, level = level }
-		)
+		table.insert(entries, {
+			placedId = 0,
+			itemId = itemId,
+			x = x,
+			z = z,
+			rotation = rotation,
+			level = level,
+			lift = raised,
+		})
 	end
 	if keys ~= count then
 		return nil
@@ -1247,6 +1271,7 @@ local function onRequestPlaceMany(
 			color = if paintable then brush.color else nil,
 			finish = if paintable then brush.finish else nil,
 			level = entry.level,
+			lift = entry.lift,
 		}
 		profile.nextPlacedId += 1
 		table.insert(profile.layout, placement)
@@ -1307,6 +1332,7 @@ local function onRequestSwap(player: Player, requestId: unknown, placedId: unkno
 		color = if def.paintable then current.color else nil,
 		finish = if def.paintable then current.finish else nil,
 		level = current.level,
+		lift = if BuildGrid.isLift(def, current.lift) then current.lift else nil, -- D-049
 	}
 	local context = contextFor(request.state, profile.layout, Land.ownedTiles(player))
 	local fits, reason = BuildGrid.check(params, catalog, context, swapped, current.placedId)
@@ -1847,6 +1873,9 @@ function Build.refresh(player: Player)
 	)
 	profile.layout = layout
 	profile.nextPlacedId = nextId
+	-- Each wall drawn as tall as the walls stacked on it want (D-049) the
+	-- first time, not again in recompute's fitWalls.
+	state.occupancy = BuildGrid.occupancy(params, catalog, layout)
 	for _, placement in layout do
 		addModel(state, placement)
 	end
