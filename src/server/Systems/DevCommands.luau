@@ -30,6 +30,7 @@ local Systems = script.Parent
 local PlayerData = require(Systems:WaitForChild("PlayerData"))
 local Cash = require(Systems:WaitForChild("Cash"))
 local Upgrades = require(Systems:WaitForChild("Upgrades"))
+local Settings = require(Systems:WaitForChild("Settings"))
 local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
 local Land = require(Systems:WaitForChild("Land"))
 local Build = require(Systems:WaitForChild("Build"))
@@ -202,6 +203,7 @@ local COMMANDS: { [string]: Handler } = {
 		if PlayerData.resetForTesting(player) then
 			Cash.refresh(player)
 			Upgrades.publish(player)
+			Settings.publish(player) -- back to the defaults
 			Land.refresh(player) -- back to the start tiles
 			Build.refresh(player) -- back to the starter cinema
 		end
