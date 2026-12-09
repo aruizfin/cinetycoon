@@ -38,5 +38,25 @@
     "name": "Muah Muah Stellina", "rarity": "LEGENDARY", "gag": "MUAH!", "bubble": "right",
     "line": "Gold movie-star starfish: ruby heart shades, red lips, a fluffy violet feather boa, red-heart air kisses. Never pink.",
     "before": "MuahMuahStellina.jpg"
+  },
+  "PlinPlinCoccinella": {
+    "name": "Plin Plin Coccinella", "rarity": "RARE", "gag": "PLIN!", "bubble": "left", "wave": 2,
+    "line": "Ladybug whose shell is a cinema marquee: its seven spots are light bulbs. Served: PLIN! Every bulb snaps on.",
+    "before": ""
+  },
+  "BuBuOpossum": {
+    "name": "Bu Bu Opossum", "rarity": "RARE", "gag": "BU!", "bubble": "left", "wave": 2,
+    "line": "Horror fan with a tail of ADMIT ONE tickets. One jump scare and it plays dead: X eyes, tongue out, tickets everywhere.",
+    "before": ""
+  },
+  "MahMahVolpe": {
+    "name": "Mah Mah Volpe", "rarity": "EPIC", "gag": "MAH!", "bubble": "left", "wave": 2,
+    "line": "Film-critic fox in a beret and monocle. Its ears are rating cards: five stars on one, one star on the other. It can never decide. MAH...",
+    "before": ""
+  },
+  "SlurpSlurpFormichiere": {
+    "name": "Slurp Slurp Formichiere", "rarity": "LEGENDARY", "gag": "SLURP!", "bubble": "left", "wave": 2,
+    "line": "VIP anteater: its real shoulder band is a tuxedo, its claws are gold, and its tongue is a red carpet. SLURP! It rolls out all the way to you.",
+    "before": ""
   }
 }

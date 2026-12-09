@@ -62,3 +62,4 @@ re-arguing the same thing in three weeks.
 1. Next free ID, counting the IDs in open pull requests too (parallel PRs picked the same ID twice on 2026-12-05).
 2. One sentence for the decision, one for the why.
 3. If it changes the design, update GAME_VISION.md in the same Pull Request.
+| D-050 | 2026-12-09 | Creature roster wave 2 ([docs/creatures/WAVE-2.md](docs/creatures/WAVE-2.md)): Plin Plin Coccinella and Bu Bu Opossum (Rare), Mah Mah Volpe (Epic), Slurp Slurp Formichiere (Legendary), all [Release], concept art only; the scorpion and the gecko stay on the bench. | Andres asked for more, funnier creatures (2026-12-09); these four bench ideas have the strongest gags. Nothing goes into game code before the MVP playtest (D-010). | PROPOSED |

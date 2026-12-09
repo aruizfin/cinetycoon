@@ -222,6 +222,7 @@ def do_cards():
         sc.render.resolution_x = sc.render.resolution_y = JOB.get("res", 1100)
         c = glowup.Creature(cid)
         info = glowup.BUILDERS[cid](c, hero=True)
+        sc.view_settings.exposure = info.get("exposure", 0.0)
         bpy.context.view_layer.update()
         floor(sc)
         cam = camera(sc)
@@ -241,7 +242,7 @@ def do_lineup():
     sc.render.resolution_x = JOB.get("res_x", 3600)
     sc.render.resolution_y = JOB.get("res_y", 1350)
     sc.view_settings.exposure = JOB.get("exposure", 0.0)
-    ids = ["Avatar"] + list(glowup.ORDER)
+    ids = ["Avatar"] + list(JOB.get("ids") or glowup.ORDER)
     cursor = 0.0
     gap = JOB.get("gap", 1.4)
     entries = []

@@ -72,3 +72,20 @@ $job = @{ mode = "lineup"; tag = "p4"; res_x = 3600; res_y = 1000; samples = 128
 - Use a new `tag` for every pass so nothing is overwritten.
 - `compose.ps1` expects the old PR #35 images in `before\` for the BEFORE insets.
 - Cycles uses the GPU (OptiX) when there is one. 8 cards take a few minutes on an RTX 3060 laptop.
+
+## Wave 2 concepts (2026-12-09)
+
+Four more builders in `glowup.py`: `build_coccinella`, `build_opossum`, `build_volpe` and `build_formichiere` (ids `PlinPlinCoccinella`, `BuBuOpossum`, `MahMahVolpe`, `SlurpSlurpFormichiere`, listed in `WAVE2`; `ORDER_ALL` is the 12-creature lineup order). New helpers: `strip()` lays flat panels along a smooth path (the ticket tail, the red carpet), `settle()` drops a posed body onto the floor (the opossum playing dead), plus `star_pts()`, `on_ellipsoid()`, `facing()` and `facing_front()`.
+
+A builder can return `"exposure"` for its card; a lineup job can pass `"ids"`; `compose.ps1 -NoBeforeAfter` skips the before/after sheet; a creature with `"wave"` and no `"before"` in `cards_text.json` gets a NEW badge instead of the BEFORE inset.
+
+```powershell
+$job = @{ mode = "cards"; tag = "p4"; only = @("PlinPlinCoccinella", "BuBuOpossum", "MahMahVolpe", "SlurpSlurpFormichiere"); res = 1100; samples = 96; out = "$w\renders\p4"; blend = "$w\blend\p4" } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+$ids = @("CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "PlinPlinCoccinella", "BuBuOpossum", "TadaTadaFalena", "HopHopScoiattolo", "MahMahVolpe", "MuahMuahStellina", "SlurpSlurpFormichiere")
+$job = @{ mode = "lineup"; tag = "p4"; ids = $ids; res_x = 4800; res_y = 1350; samples = 96; out = "$w\renders\p4"; blend = "$w\blend\p4" } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+& "$w\scripts\compose.ps1" -Tag p4 -PassLabel "wave 2" -Root $w -NoBeforeAfter
+```
+
+A card takes about 5 seconds on the GPU, the 13-figure lineup about 35.
