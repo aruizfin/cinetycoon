@@ -658,6 +658,9 @@ def build_pellicano(c, hero=False):
 # Andres asked for funnier creatures: each wave-1 served card gets a second comic beat
 # (the frame right after the gag). FUNNIER = False rebuilds the pass-3 look exactly.
 FUNNIER = True
+# Zap Zap Mantide's served card: True cuts the keyed-out half out of the picture for real (floating eyes and
+# tracking markers, a green fringe); False shows deep space inside it instead (the first wave-3 render)
+ZAP_CUTOUT = True
 
 
 def clear_mat(hexc, alpha=0.35, name=None):
@@ -2106,6 +2109,140 @@ def space_mat(name="zap_space"):
     return m
 
 
+def keyed_mat(name="zap_keyed", rim_hex="#45FF78", strength=3.0):
+    """Keyed out for real: a hole in the picture (holdout, the card shows through) with a thin glow of green
+    spill round the edges, the fringe a rushed chroma key leaves behind."""
+    if name in _MATS and _MATS[name].name in bpy.data.materials:
+        return _MATS[name]
+    m = bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    for n_ in list(nodes):
+        nodes.remove(n_)
+    out = nodes.new("ShaderNodeOutputMaterial")
+    hold = nodes.new("ShaderNodeHoldout")
+    em = nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = hexcol(rim_hex)
+    em.inputs["Strength"].default_value = strength
+    lw = nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.5
+    rp = nodes.new("ShaderNodeValToRGB")
+    cr = rp.color_ramp
+    cr.elements[0].position = 0.5
+    cr.elements[0].color = (0, 0, 0, 1)
+    cr.elements[1].position = 0.88
+    cr.elements[1].color = (1, 1, 1, 1)
+    links.new(lw.outputs["Facing"], rp.inputs["Fac"])
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(rp.outputs["Color"], mix.inputs["Fac"])
+    links.new(hold.outputs["Holdout"], mix.inputs[1])
+    links.new(em.outputs["Emission"], mix.inputs[2])
+    links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    m.diffuse_color = hexcol(rim_hex)
+    _MATS[name] = m
+    return m
+
+
+def catmull(P, n_per=6):
+    """Points along a Catmull-Rom curve through P (n_per samples per span), so a tube follows the path exactly."""
+    P = [Vector(p) for p in P]
+    ext = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]
+    out = []
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+        for j in range(n_per):
+            t = j / n_per
+            out.append(0.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    out.append(P[-1])
+    return out
+
+
+def rim_mat(name, base_hex, rim_hex, rough=0.75, sheen=0.7, lo=0.45, hi=0.95):
+    """A coat that turns lighter at the silhouette (grizzled, grey-tipped fur): it keeps a black tail apart
+    from a black body without changing what the animal looks like head-on."""
+    if name in _MATS and _MATS[name].name in bpy.data.materials:
+        return _MATS[name]
+    m = mat(base_hex, rough=rough, sheen=sheen, name=name)
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    lw = nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.4
+    rp = nodes.new("ShaderNodeValToRGB")
+    cr = rp.color_ramp
+    cr.elements[0].position = lo
+    cr.elements[0].color = hexcol(base_hex)
+    cr.elements[1].position = hi
+    cr.elements[1].color = hexcol(rim_hex)
+    links.new(lw.outputs["Facing"], rp.inputs["Fac"])
+    links.new(rp.outputs["Color"], nodes.get("Principled BSDF").inputs["Base Color"])
+    return m
+
+
+def fuzzy_sock(c, name, a, b, r, mats, parent, rng, rows=7, per=9, tuft=(0.1, 0.13), sink=0.0):
+    """A furry microphone windscreen (a 'dead cat'): a soft capsule from a to b covered in round tufts.
+    Round tufts read as fluffy; the spiky feathers() version read as a hairy caterpillar."""
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    half = (b - a).length / 2 + r * 0.8
+    W0 = Matrix.Translation((a + b) / 2) @ facing(d)
+    c.ball(name + "core", (r, r, half), None, mats[0], parent, W=W0, seg=20, rings=12)
+    k = 0
+    for i in range(rows):
+        zz = ((i + 0.5) / rows - 0.5) * 2 * half * 0.92
+        rr_ = r * math.sqrt(max(0.06, 1 - (zz / half) ** 2))
+        for j in range(per):
+            th = 2 * math.pi * (j + 0.5 * (i % 2)) / per + rng.uniform(-0.15, 0.15)
+            lp = Vector((rr_ * math.cos(th), rr_ * math.sin(th), zz))
+            n = (W0.to_3x3() @ Vector((lp.x / r ** 2, lp.y / r ** 2, lp.z / half ** 2))).normalized()
+            s_ = rng.uniform(*tuft)
+            c.ball("%s_t%d" % (name, k), (s_, s_, s_ * 0.7), None, rng.choice(mats), parent, seg=12, rings=8,
+                   W=Matrix.Translation(W0 @ lp + n * s_ * sink) @ facing(n))
+            k += 1
+    for e, sgn in ((a - d * r * 0.55, -1), (b + d * r * 0.55, 1)):   # a tuft on each round end
+        s_ = tuft[1]
+        c.ball("%s_end%d" % (name, k), (s_, s_, s_ * 0.75), None, rng.choice(mats), parent, seg=10, rings=6,
+               W=Matrix.Translation(e) @ facing(d * sgn))
+        k += 1
+
+
+def scan_mat(name="zap_scan", hex_="#7CFFB0", strength=2.5, peak=0.55):
+    """A see-through sheet of light that fades out towards its rim (the key wiping down)."""
+    if name in _MATS and _MATS[name].name in bpy.data.materials:
+        return _MATS[name]
+    m = bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    for n_ in list(nodes):
+        nodes.remove(n_)
+    out = nodes.new("ShaderNodeOutputMaterial")
+    tc = nodes.new("ShaderNodeTexCoord")
+    gr = nodes.new("ShaderNodeTexGradient")
+    gr.gradient_type = "SPHERICAL"
+    links.new(tc.outputs["Object"], gr.inputs["Vector"])
+    mul = nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.use_clamp = True
+    links.new(gr.outputs["Fac"], mul.inputs[0])
+    mul.inputs[1].default_value = peak
+    tr = nodes.new("ShaderNodeBsdfTransparent")
+    em = nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = hexcol(hex_)
+    em.inputs["Strength"].default_value = strength
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(mul.outputs[0], mix.inputs["Fac"])
+    links.new(tr.outputs[0], mix.inputs[1])
+    links.new(em.outputs[0], mix.inputs[2])
+    links.new(mix.outputs[0], out.inputs["Surface"])
+    m.diffuse_color = hexcol(hex_)
+    _MATS[name] = m
+    return m
+
+
 # ---------------------------------------------------------------- Puf Puf Binturong (Rare)
 
 def build_binturong(c, hero=False):
@@ -2182,21 +2319,32 @@ def build_binturong(c, hero=False):
         c.ball("paw" + n, 0.18, (0.7 * s, -0.82, 1.58), FUR, "arm" + n, seg=14, rings=8)
         c.cyl("leg" + n, 0.25, 0.75, (0.43 * s, 0.05, 0.55), FUR, "leg" + n)
         c.ball("foot" + n, (0.27, 0.4, 0.15), (0.45 * s, -0.16, 0.15), FUR, "leg" + n, seg=16, rings=10)
-    # the long, thick, curly tail IS a 4D-cinema scent machine: a brass nozzle, a red valve and the 4D tag
-    c.tube("tail", [(0, 0.78, 1.3), (0, 1.45, 1.5), (0, 1.9, 2.3), (0, 1.9, 3.3), (0, 1.45, 4.02), (0, 0.72, 4.33)], 0.42, FUR, "tail",
-           radii=[0.75, 1.0, 1.0, 0.92, 0.78, 0.6])
-    tip, d = Vector((0, 0.72, 4.33)), Vector((0, -0.65, 0.3)).normalized()
+    # the long, thick, curly tail IS a 4D-cinema scent machine: a brass nozzle, a red valve and the 4D tag.
+    # It swings out to its left and back in a big C, so the 3/4 camera sees it beside the body (straight up its
+    # back, it hid behind the body and the nozzle looked like a hat), and its edges turn grizzled grey like a real
+    # binturong's, so the black tail stays apart from the black body.
+    CP = [(0.1, 0.8, 1.3), (0.4, 1.5, 1.4), (0.85, 2.1, 2.2), (1.0, 2.15, 3.3), (0.75, 1.6, 4.15), (0.35, 0.85, 4.5)]
+    CR_ = [0.75, 1.0, 1.0, 0.92, 0.78, 0.6]
+    NPS = 6
+    TP = catmull(CP, NPS)
+    TR = [CR_[min(i // NPS, len(CR_) - 2)] + (CR_[min(i // NPS, len(CR_) - 2) + 1] - CR_[min(i // NPS, len(CR_) - 2)]) * ((i % NPS) / NPS)
+          for i in range(len(TP) - 1)] + [CR_[-1]]
+    c.tube("tail", [tuple(p) for p in TP], 0.42, rim_mat("bint_tail", "#2F2A36", "#8F8899"), "tail", radii=TR)
+    tip, d = TP[-1], (TP[-1] - TP[-2]).normalized()
     NW = Matrix.Translation(tip + d * 0.1) @ facing(d)
     c.torus("nozring", 0.31, 0.065, None, BRASS, "tail", W=NW, seg=28, rseg=8)
     c.cyl("nozzle", 0.27, 0.5, None, BRASS, "tail", r2=0.12, seg=24, bevel=0.02, W=NW @ Matrix.Translation(Vector((0, 0, 0.25))))
     c.torus("noztip", 0.125, 0.035, None, BRASS, "tail", W=NW @ Matrix.Translation(Vector((0, 0, 0.5))), seg=20, rseg=6)
-    VW = NW @ Matrix.Translation(Vector((0.27, 0, 0.22))) @ Euler((0, 90 * D2R, 0)).to_matrix().to_4x4()
+    camd = Vector((0.45, -1.0, 0.3)).normalized()
+    side = (camd - camd.dot(d) * d).normalized()   # the valve wheel sits on the side of the nozzle that faces the row
+    VW = Matrix.Translation(tip + d * 0.32 + side * 0.27) @ facing(side)
     c.torus("valve", 0.12, 0.028, None, RED, "tail", W=VW, seg=20, rseg=6)
     c.box("valvebar1", (0.22, 0.035, 0.035), None, RED, "tail", W=VW, bevel=0.01, segs=1)
     c.box("valvebar2", (0.035, 0.22, 0.035), None, RED, "tail", W=VW, bevel=0.01, segs=1)
     c.ball("valvehub", 0.045, None, BRASS, "tail", W=VW, seg=10, rings=6)
-    c.tube("tagstring", [(0.31, 0.63, 4.37), (0.4, 0.62, 4.15), (0.44, 0.6, 4.0)], 0.012, WHITE, "tail")
-    TW = Matrix.Translation(Vector((0.45, 0.6, 3.86))) @ Euler((0, 0, 25 * D2R)).to_matrix().to_4x4()
+    S0 = tip + Vector((0.31, -0.09, 0.04))
+    c.tube("tagstring", [tuple(S0), tuple(S0 + Vector((0.09, -0.01, -0.22))), tuple(S0 + Vector((0.13, -0.03, -0.37)))], 0.012, WHITE, "tail")
+    TW = Matrix.Translation(S0 + Vector((0.14, -0.03, -0.51))) @ Euler((0, 0, 25 * D2R)).to_matrix().to_4x4()
     c.box("tag", (0.36, 0.04, 0.28), None, RED, "tail", W=TW, bevel=0.02)
     c.text("tag4d", "4D", None, 0.2, WHITE, "tail", extrude=0.008,
            W=TW @ Matrix.Translation(Vector((0, -0.025, 0))) @ Euler((90 * D2R, 0, 0)).to_matrix().to_4x4())
@@ -2240,7 +2388,7 @@ def build_lemure(c, hero=False):
     POLE = mat("#22212A", rough=0.35, metal=0.5)
     CABLE = mat("#3A3F4B", rough=0.5)
     ORANGE = mat("#FF8A1F", rough=0.35, coat=0.6)
-    FLUFF = [mat("#8E8A96", rough=0.95, sheen=0.9), mat("#A9A5B0", rough=0.95, sheen=0.9), mat("#77737F", rough=0.95, sheen=0.9)]
+    FLUFF = [mat("#BDB8C4", rough=0.95, sheen=0.9), mat("#D3CED9", rough=0.95, sheen=0.9), mat("#A7A2AE", rough=0.95, sheen=0.9)]
     REC = mat("#FF3B3B", rough=0.2, emit=5.0)
     rng = random.Random(83)
     # a slim grey body, a darker back, a cream belly
@@ -2345,18 +2493,16 @@ def build_lemure(c, hero=False):
         c.ball("micgrill", (0.1, 0.1, 0.08), None, POLE, "tail", seg=14, rings=8, W=Matrix.Translation(end + tang * 0.5) @ facing(tang))
         WC = Vector((-0.75, -2.75, 6.15))
         FW2 = Matrix.Translation(WC) @ Euler((0, 62 * D2R, 25 * D2R)).to_matrix().to_4x4()
-        c.feathers("windscreen", [tuple(FW2 @ Vector((0, 0, 0.32))), tuple(FW2 @ Vector((0, 0, -0.32)))], "root", FLUFF, rng,
-                   step=0.08, per=9, core_r=0.17, core_mat=FLUFF[0], length=(0.15, 0.26), thick=0.05, flat=0.8)
-        fly = (WC - Vector((0, -1.75, 5.0))).normalized()
-        SPEED = mat("#FFFFFF", rough=0.5)
-        for k, off in enumerate((Vector((0.16, 0.0, -0.05)), Vector((-0.14, 0.06, -0.12)), Vector((0.0, -0.1, 0.14)))):
-            a = WC - fly * 0.5 + off
-            c.tube("flyline%d" % k, [tuple(a), tuple(a - fly * (0.42 - 0.08 * k))], 0.022, SPEED, "root")
+        fuzzy_sock(c, "windscreen", FW2 @ Vector((0, 0, 0.32)), FW2 @ Vector((0, 0, -0.32)), 0.2, FLUFF, "root", rng)
+        c.ball("rec", 0.045, tuple(FW2 @ Vector((0.0, -0.27, 0.36))), REC, "root", seg=10, rings=6)
+        # two whoosh arcs on the side it flew from (the arcs lie in a plane turned to face the camera)
+        SPEED = mat("#FFFFFF", rough=0.5, emit=0.6)
+        for k, (R, a0, a1) in enumerate(((0.58, 285, 345), (0.74, 292, 338))):
+            speed_arc(c, "whoosh%d" % k, tuple(WC), R, a0, a1, 0.028 - 0.006 * k, SPEED, "root", plane=(0, 0, 29))
     else:
         c.torus("mount", 0.12, 0.025, None, SILVER, "tail", W=Matrix.Translation(end + Vector((0, -0.03, -0.12))), seg=20, rseg=6)
         c.tube("hanger", [tuple(end), tuple(end + Vector((0, -0.04, -0.2)))], 0.03, SILVER, "tail")
-        c.feathers("windscreen", [tuple(end + Vector((0, -0.06, -0.26))), tuple(end + Vector((0, -0.1, -0.9)))], "tail", FLUFF, rng,
-                   step=0.08, per=9, core_r=0.17, core_mat=FLUFF[0], length=(0.15, 0.26), thick=0.05, flat=0.8)
+        fuzzy_sock(c, "windscreen", end + Vector((0, -0.06, -0.3)), end + Vector((0, -0.1, -0.9)), 0.2, FLUFF, "tail", rng)
         c.ball("rec", 0.045, tuple(end + Vector((0.0, -0.12, 0.08))), REC, "tail", seg=10, rings=6)
     if hero:   # "SSST!"... then the fluffy mic tickles its nose: ETCIU!
         c.pose("spine", rx=10)
@@ -2386,8 +2532,21 @@ def build_mantide(c, hero=False):
     GS = mat("#22C84A", rough=0.45, coat=0.3)
     GSL = mat("#5FE07F", rough=0.45, coat=0.3)
     MARK = mat("#FFFFFF", rough=0.5)
-    SP = space_mat() if hero else GS      # ZAP!: the keyed-out parts show deep space
-    SPW = space_mat() if hero else GSL
+    cut = hero and ZAP_CUTOUT
+    # ZAP!: the keyed-out parts become a hole in the picture with a green fringe (ZAP_CUTOUT), or show deep space
+    KEYED = (keyed_mat() if ZAP_CUTOUT else space_mat()) if hero else None
+    SP = KEYED if hero else GS
+    SPW = KEYED if hero else GSL
+
+    def front_marker(name, a, b, r, size, parent, t=0.5):
+        """A '+' marker on the camera side of a tube from a to b (radius r): it stays when the green goes."""
+        a, b = Vector(a), Vector(b)
+        d = (b - a).normalized()
+        tw = Vector((0.45, -1.0, 0.28))
+        n = (tw - tw.dot(d) * d).normalized()
+        plus_marker(c, name, a.lerp(b, t) + n * (r + 0.012), n, size, FLOATMARK, parent)
+    # the markers left floating get a touch of glow so they stay white against the bright card
+    FLOATMARK = mat("#FFFFFF", rough=0.5, emit=0.9, name="zap_floatmark") if cut else MARK
     STAR = mat("#FFF4C2", rough=0.2, emit=6.0, emit_hex="#FFE27A")
     rng = random.Random(71)
     # abdomen (stays green even when zapped), with tracking markers
@@ -2415,7 +2574,9 @@ def build_mantide(c, hero=False):
     c.ball("head", (0.78, 0.48, 0.52), (0, -0.35, 4.62), SP, "head", seg=32, rings=18)
     c.cyl("chin", 0.09, 0.52, (0, -0.45, 4.12), SP, "head", r2=0.4, seg=28, bevel=0.06)
     for s, n in ((1, "L"), (-1, "R")):
-        if hero:   # keyed out: only the eyes are left, staring down at where its body went
+        if cut:    # keyed out: only the eyes are left, turned to the front and staring down at where its body went
+            c.eye("eye" + n, (0.62 * s, -0.5, 4.82), 0.36, "head", yaw=22 * s, pupil=0.42, look=(-0.1 * s, -0.8))
+        elif hero:
             c.eye("eye" + n, (0.62 * s, -0.5, 4.82), 0.36, "head", yaw=38 * s, pupil=0.42, look=(-0.15 * s, -0.75))
         else:
             c.eye("eye" + n, (0.62 * s, -0.5, 4.82), 0.34, "head", yaw=38 * s, pupil=0.6, iris="#178A3C", look=(-0.1 * s, -0.05))
@@ -2425,6 +2586,10 @@ def build_mantide(c, hero=False):
         c.smile("smile", (0, -0.66, 4.02), 0.2, 0.05, 0.022, mat("#0E5A22", rough=0.4), "mouth")
         plus_marker(c, "mkHead", (0, -0.83, 4.74), (0, -0.977, 0.213), 0.16, MARK, "head")
         plus_marker(c, "mkChest", (0, -0.3, 3.0), (0, -1, 0), 0.18, MARK, "spine")
+    elif cut:   # the white tracking markers are not green, so the key leaves them floating where the body was
+        plus_marker(c, "mkHead", (0, -0.84, 4.66), (0, -0.977, 0.213), 0.2, FLOATMARK, "head")
+        front_marker("mkChest", (0, -0.14, 3.4), (0, -0.22, 4.02), 0.19, 0.19, "spine", t=0.15)
+        front_marker("mkNeck", (0, -0.14, 3.4), (0, -0.22, 4.02), 0.2, 0.15, "spine", t=0.85)
     # praying raptorial arms with little spikes
     for s, n in ((1, "L"), (-1, "R")):
         if hero:   # hands up and out: where did I go?!
@@ -2441,6 +2606,9 @@ def build_mantide(c, hero=False):
             d = (Vector((-0.75 * s, 0.35, 0.2)) if not hero else Vector((-0.6 * s, 0.2, -0.45))).normalized()
             c.cyl("spike%s%d" % (n, k), 0.035, 0.14, None, SPW, "arm" + n, r2=0.0, seg=8, bevel=0.0,
                   W=Matrix.Translation(A.lerp(B, t) + d * 0.12) @ facing(d))
+        if cut:
+            front_marker("mkU" + n, U[0], U[2], 0.11, 0.15, "arm" + n, t=0.55)
+            front_marker("mkF" + n, Fp[0], Fp[2], 0.09, 0.15, "arm" + n, t=0.6)
     # four thin legs: two that walk, two at the back
     for s, n in ((1, "L"), (-1, "R")):
         c.tube("midleg" + n, [(0.22 * s, 0.12, 2.22), (0.72 * s, 0.0, 2.4), (0.92 * s, -0.2, 1.4), (0.98 * s, -0.32, 0.1)], 0.085, GS,
@@ -2451,7 +2619,11 @@ def build_mantide(c, hero=False):
                "leg" + n, radii=[1.2, 1.0, 0.9, 0.8], order=2)
         c.ball("rearknee" + n, 0.11, (0.82 * s, 0.85, 2.25), GS, "leg" + n, seg=12, rings=8)
         c.ball("rearfoot" + n, (0.11, 0.16, 0.065), (1.05 * s, 1.71, 0.065), GS, "leg" + n, seg=12, rings=8)
-    if hero:   # "ZAP!": keyed out from the top down; a ringed planet drifts across its chest
+    if cut:    # "ZAP!": keyed out from the top down: a sheet of green light at the cut, floating eyes, a sweat drop
+        c.pose("head", rx=8)
+        c.cyl("scan", 1.25, 0.01, (0, -0.08, 3.01), scan_mat(peak=0.8, strength=3.0), "spine", rot=(-8, 0, 0), seg=48, bevel=0.0)
+        c.ball("sweat", (0.09, 0.08, 0.14), (1.12, -0.62, 5.1), clear_mat("#9FE3FF", 0.8, name="zap_sweat"), "head", seg=14, rings=10)
+    elif hero:   # "ZAP!": keyed out from the top down; a ringed planet drifts across its chest
         c.pose("head", rx=8)
         c.ball("planet", 0.13, (0.02, -0.38, 3.5), mat("#FF9F43", rough=0.4, coat=0.5), "spine", seg=18, rings=10)
         c.torus("planetring", 0.22, 0.018, (0.02, -0.38, 3.5), mat("#FFE3A3", rough=0.3, coat=0.5), "spine", rot=(70, 0, 20), seg=28, rseg=6)
@@ -2459,10 +2631,16 @@ def build_mantide(c, hero=False):
                                      ((-0.1, -0.36, 3.25), 0.06))):
             c.prism("star%d" % i, star_pts(r), 0.02, None, STAR, "head" if p[2] > 4.0 else "spine",
                     W=Matrix.Translation(Vector(p)) @ facing_front(Vector((0.3, -1, 0.1))), bevel=0.0)
+    if hero and not cut:   # (the cut-out card skips these: their four points look too much like the '+' markers)
         SPK = mat("#E9FFF0", rough=0.2, emit=5.0, emit_hex="#7CFFB0")
         for i, (x, y, z, s_) in enumerate(((0.45, -0.25, 3.05, 0.26), (-0.42, -0.1, 2.98, 0.22), (0.2, -0.55, 2.85, 0.18),
                                             (0.62, 0.15, 3.2, 0.16), (-0.6, -0.3, 3.15, 0.2))):
             c.sparkle("keyspark%d" % i, (x, y, z), s_, SPK, "root", rot=(0, rng.uniform(0, 40), 20))
+    if cut:   # the keyed-out parts only cut a hole in the picture: they cast no shadow on the eyes and markers, reflect nothing
+        for ob in c.objs:
+            if any(sl.material == KEYED for sl in ob.material_slots):
+                for flag in ("visible_shadow", "visible_diffuse", "visible_glossy", "visible_transmission"):
+                    setattr(ob, flag, False)
     return {"rarity": "EPIC", "name": "Zap Zap Mantide", "gag": "ZAP!", "cam": (0.45, -1.0, 0.28), "exposure": 0.3}
 
 

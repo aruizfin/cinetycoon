@@ -8,8 +8,8 @@ done and playtested (D-010 and the scope rule). Everything on this page is
 beat on every card: [FUNNIER-PASS.md](FUNNIER-PASS.md).
 
 Andres asked for more creatures, so the game has good content, and for
-funnier, prettier ones. Wave 3 adds four: a sound-crew lemur that sneezes its
-own boom mic away, a green-screen mantis that gets keyed out of the picture, a
+funnier, prettier ones. Wave 3 adds four: a sound-crew lemur that sneezes the
+fluffy cover off its own boom mic, a green-screen mantis that gets keyed out of the picture, a
 binturong whose tail puffs popcorn scent at the row (real binturongs smell of
 popcorn), and a Legendary rubber monster with a tiny gecko inside. The same
 night, wave 2 got its second comic beat too
@@ -21,17 +21,22 @@ night, wave 2 got its second comic beat too
 
 | Creature | Tier | The cinema object (the formula) | Served gag | Size (studs) | Score |
 | --- | --- | --- | --- | --- | --- |
-| [Puf Puf Binturong](#puf-puf-binturong-rare) | Rare | its curly tail is a 4D-cinema scent machine | "PUF!": the row braces itself... it smells of fresh popcorn | 4.7 tall, 2.4 wide | 7/10 |
+| [Puf Puf Binturong](#puf-puf-binturong-rare) | Rare | its curly tail is a 4D-cinema scent machine | "PUF!": the row braces itself... it smells of fresh popcorn | 4.9 tall, 2.6 wide | 7/10 |
 | [Ssst Ssst Lemure](#ssst-ssst-lemure-epic) | Epic | its ringed tail is a boom-mic pole | "SSST!": shushes the row, then the fluffy mic tickles its nose: ETCIÙ! | 6.0 tall, 2.0 wide | 8/10 |
-| [Zap Zap Mantide](#zap-zap-mantide-epic) | Epic | its whole body is a green screen | "ZAP!": keyed out from the top down, only its eyes are left | 6.2 tall, 2.3 wide | 6/10 |
+| [Zap Zap Mantide](#zap-zap-mantide-epic) | Epic | its whole body is a green screen | "ZAP!": keyed out from the top down, only its eyes are left | 6.2 tall, 2.3 wide | 7/10 |
 | [Grr Grr Geco](#grr-grr-geco-legendary) | Legendary | a B-movie rubber monster suit | "GRRR!": claws up... then the zipper opens and a tiny gecko waves | 6.8 tall, 4.9 wide | 8/10 |
 
-**Pass score: 7/10.** Two 8s, a 7 and a 6. The Geco is the best Legendary
+**Pass score: 7/10.** Two 8s and two 7s. The Geco is the best Legendary
 gag since the Pellicano's (scary, then cute) and the Lemure reads at a glance.
-The Mantide is the weak one: its joke only lands in motion. It stays a 7 for
-the reason every concept pass has: these are concept meshes far over the
-triangle budgets (15,000 to 39,000 triangles), and none has been seen in
-Roblox on a phone.
+Three cards got a second Blender pass before this page, because their first
+render did not read: the Mantide looked like a mantis with a galaxy print
+instead of a mantis that got keyed out, the Binturong's tail hid behind its
+body, and the Lemure's windscreen looked like a hairy caterpillar. The pass
+stays a 7 for the reason every concept pass has: these are concept meshes far
+over the triangle budgets (15,000 to 46,000 triangles), and none has been seen
+in Roblox on a phone.
+
+![First render (top) and second pass (bottom) of the Mantide, Binturong and Lemure cards](img/wave3/SECOND_PASS_wave3.jpg)
 
 All four pass the size rules (Rare 4 to 6.5 studs tall, Epic 5 to 7.5,
 Legendary 6.5 to 8.5, at most 5.2 wide), measured from the Blender scenes. Names
@@ -61,7 +66,9 @@ shows the frame after the gag (the D-051 rule).
   face, big amber eyes, long white whiskers, two long "old professor" eyebrow
   whiskers and white-rimmed ears. Its long, thick, curly tail IS a 4D-cinema
   scent machine: a brass nozzle on the tip, a red valve wheel and a red "4D"
-  tag on a string.
+  tag on a string. The tail swings out to its left and curls up over its head
+  in a big C, its fur grizzled grey at the edges like a real binturong's, so it
+  stands apart from the black body.
 - **Arrival:** shuffles in slowly, sniffing the lobby air.
 - **Served:** "PUF!": the nozzle puffs a big cloud over the row. Everyone
   braces... and it smells of fresh buttered popcorn. It shuts its eyes,
@@ -81,9 +88,11 @@ shows the frame after the gag (the D-051 rule).
 - **Why it is safe:** no binturong in the brainrot lists we searched, and no
   famous film binturong. It replaced a skunk draft (section 3).
 - **Score: 7/10.** The best hook of the round, a true fact that fits a cinema
-  perfectly. But few kids know what a binturong is: at a glance it reads as a
-  black cat or a bear cub, and without a skunk's look the "brace yourself"
-  setup is weaker. The card line has to sell it.
+  perfectly, and since its second pass the tail-machine reads (in the first
+  render the tail ran straight up its back, hid behind the body, and the
+  nozzle looked like a hat). But few kids know what a binturong is: at a glance
+  it reads as a black cat or a bear cub, and without a skunk's look the "brace
+  yourself" setup is weaker. The card line has to sell it.
 
 ### Ssst Ssst Lemure (Epic)
 
@@ -111,9 +120,10 @@ shows the frame after the gag (the D-051 rule).
   film lemur is King Julien in *Madagascar*, a party king in a leaf crown;
   this one is a strict sound tech with headphones: no crown, no dancing.
 - **Score: 8/10.** The tail-as-boom reads at a glance and everyone gets a
-  sneeze. Two watch-outs: some kids will shout "King Julien!", and in the
-  still frame the flying windscreen looks a bit like a hairy caterpillar (in
-  motion it will read).
+  sneeze. One watch-out: some kids will shout "King Julien!". The windscreen
+  got a second pass: drawn with spiky fur it looked like a hairy caterpillar,
+  so now it is a soft, fuzzy capsule with its red REC light, and two whoosh
+  lines show it flying off.
 
 ### Zap Zap Mantide (Epic)
 
@@ -124,12 +134,14 @@ shows the frame after the gag (the D-051 rule).
   tracking markers on its body and wings.
 - **Arrival:** creeps in slowly, swaying like a leaf, the way real mantises
   walk.
-- **Served:** "ZAP!": it gets keyed out from the top down. A glowing line
-  wipes down its body; above the line there is only deep space and stars, and
-  its eyes are left floating. It throws its arms up: where did I go?! Then the
-  key flicks off and it is back.
-- **Seated:** sits perfectly still, like a green screen waiting for the shot;
-  in space films the stars inside it twinkle.
+- **Served:** "ZAP!": it gets keyed out from the top down. A sheet of green
+  light wipes down its body, and above it the mantis is simply gone: you see
+  right through where it was. Only what is not green stays behind: its two
+  eyes, floating and staring down at its legs, the white tracking markers,
+  hanging in the air where its head, chest and raised arms were, a faint green
+  fringe round the hole (a rushed key leaves one) and a drop of sweat. Then
+  the key flicks off and it is back.
+- **Seated:** sits perfectly still, like a green screen waiting for the shot.
 - **Release quirk:** the shared favourite-film rule: its favourite is Popcorn
   Planet 3 (space!).
 - **Guestbook line:** "Vanished halfway through the film. Its eyes stayed for
@@ -138,12 +150,14 @@ shows the frame after the gag (the D-051 rule).
 - **Why it is safe:** no mantis in the brainrot lists we searched. The famous
   film mantis is Mantis in *Kung Fu Panda*, a tiny kung-fu master; this one is
   tall, googly-eyed and covered in tracking markers, with no martial arts.
-- **Score: 6/10.** The weakest of the round. The still frame reads as "a
-  mantis with a galaxy top", not "keyed out"; the joke needs the wipe
-  animation, and younger players may not know what a green screen is. It is
-  cheap to do well in Roblox (parts above a moving line turn see-through, the
-  eyes stay), so try that in Studio before keeping it. If the roster needs
-  trimming, cut this one first.
+- **Score: 7/10.** It was a 6: in its first render the keyed-out half showed
+  deep space and stars, and the still read as "a mantis with a galaxy print".
+  The second pass cuts that half out for real, and "it vanished, only its eyes
+  are left" reads at a glance, even for a kid who has never heard of a green
+  screen. It is still the quietest gag of the round (nothing flies, nobody
+  laughs), and it is cheap to build in Roblox: parts above a moving line turn
+  see-through, the eyes and markers stay. If the roster needs trimming, it is
+  still the first to cut.
 
 ### Grr Grr Geco (Legendary)
 
@@ -212,8 +226,9 @@ done: species sheets and any game code.
 | --- | --- |
 | `img/wave3/<Id>_card.jpg` | The four wave-3 reveal cards (1200 x 1600) |
 | `img/wave3/LINEUP_wave3.jpg` | All 16 creatures to scale next to a 5-stud avatar, with tiers and sizes |
+| `img/wave3/SECOND_PASS_wave3.jpg` | The Mantide, Binturong and Lemure cards before and after their second pass |
 | `img/funnier/` | The four funnier wave-2 cards and their before/after sheet (see FUNNIER-PASS.md) |
-| `tools/creature-glowup/glowup.py` | The new builders (`build_binturong`, `build_lemure`, `build_mantide`, `build_geco`) and helpers (`chevron_eye`, `plus_marker`, `space_mat`) |
+| `tools/creature-glowup/glowup.py` | The new builders (`build_binturong`, `build_lemure`, `build_mantide`, `build_geco`) and helpers (`chevron_eye`, `plus_marker`, `keyed_mat`, `scan_mat`, `fuzzy_sock`, `rim_mat`, `catmull`); `ZAP_CUTOUT = False` brings back the Mantide's first, deep-space card |
 | `tools/creature-glowup/render_job.py` | Cards now frame on the real mesh of curve objects; Blender 5.x pads a curve's bound box, which made thin parts like antennae shrink the creature in its card |
 | `tools/creature-glowup/cards_text.json` | Texts for the 8 new cards |
 | Library: `Wave3_concepts_art.zip` | The hero renders (PNG, transparent), the `.blend` scenes and the raw lineup |

@@ -75,13 +75,14 @@ second Blender pass that WAVE-2.md asked for.
 | --- | --- | --- | --- | --- |
 | Plin Plin Coccinella (Rare) | PLIN! Every bulb snaps on... and one blows: a puff of smoke, sparks, a nervous grimace | A light show that goes slightly wrong beats one that just works | One bulb Part goes dark with a small smoke ParticleEmitter | 7/10 (7) |
 | Bu Bu Opossum (Rare) | It plays dead, tickets everywhere... but one eye peeks at a "THE END" ticket: is the film over yet? | It is faking, and now you can see it faking | One X-eye decal swaps to an open eye for half a second | 8/10 (8) |
-| Mah Mah Volpe (Epic) | The MAH shrug and the one-star card... then a secret sniffle into a lace hanky, while its notepad on the floor says five stars | The grumpy critic secretly loved the film: a joke with a heart | A hanky Part on one hand, a tear decal, a notepad Part with 5 stars | 8/10 (8) |
-| Slurp Slurp Formichiere (Legendary) | SLURP! The carpet rolls out to you, then it slurps up the popcorn on it: cheeks bulging, eyes shut in bliss | The carpet gag gets a punchline | Popcorn Parts along the carpet tween into the snout as it rolls back | 8/10 (7) |
+| Mah Mah Volpe (Epic) | MAH! A shrug and one star... then a secret sniffle into a lace hanky, a big tear, and both rating-card ears now show five gold stars, like the notepad it dropped | The grumpy critic secretly loved the film: a joke with a heart | A hanky Part on one hand, a tear decal, the grey stars on one ear turn gold, a notepad Part with 5 stars | 8/10 (8) |
+| Slurp Slurp Formichiere (Legendary) | SLURP! The carpet rolls out to you, then it slurps up the popcorn on it: the popcorn marches up the carpet into its snout like ants, lumps go up the snout, eyes shut in bliss | The carpet gag gets a punchline | Popcorn Parts along the carpet tween into the snout as it rolls back | 8/10 (7) |
 
 **The Formichiere's glow-up.** WAVE-2.md scored it 7 because its tail read as
-a pom-pom and its tux collar as a ruff. Now it wears a real tuxedo front (white
-shirt, black lapels, two buttons) and gold toe claws on thicker legs, and its
-tail is a long hair flag like a real giant anteater's instead of the pom-pom.
+a pom-pom and its tux collar as a ruff. Now it wears a slimmer collar and a
+real tuxedo front (white shirt, black lapels, two buttons), its legs have real
+thighs, tapered shins and gold toe claws, and its tail is a long hair flag like
+a real giant anteater's instead of the pom-pom.
 From the card's angle the tail can still read a little like a wing.
 
 **Pass score: still 7/10.** Three 8s and a 7: the best set of wave-2 cards so

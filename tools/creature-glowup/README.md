@@ -103,7 +103,7 @@ $job = @{ mode = "cards"; tag = "p5"; only = @("OcchioOcchioTarsio", "RonfRonfBr
 
 ## Wave 3 and the funnier wave 2 (2026-12-09)
 
-Four more builders: `build_lemure`, `build_mantide`, `build_binturong` and `build_geco` (ids `SsstSsstLemure`, `ZapZapMantide`, `PufPufBinturong`, `GrrGrrGeco`, listed in `WAVE3`; `ORDER_ALL` is now the 16-creature lineup order). New helpers: `chevron_eye()` (a squeezed-shut `>` `<` eye), `plus_marker()` (a flat `+` tracking marker) and `space_mat()` (the deep-space material that shows where the green screen got keyed out). The `FUNNIER` switch now also covers wave 2 (the blown bulb, the peeking eye, the hanky, the popcorn slurp, and the Formichiere's tux lapels, gold toe claws and hair-flag tail); `"funnier": false` rebuilds the wave-2 look of D-050.
+Four more builders: `build_lemure`, `build_mantide`, `build_binturong` and `build_geco` (ids `SsstSsstLemure`, `ZapZapMantide`, `PufPufBinturong`, `GrrGrrGeco`, listed in `WAVE3`; `ORDER_ALL` is now the 16-creature lineup order). New helpers: `chevron_eye()` (a squeezed-shut `>` `<` eye), `plus_marker()` (a flat `+` tracking marker), `keyed_mat()` (a holdout: the card shows through, with a thin green fringe), `scan_mat()` (a see-through sheet of light that fades to its rim), `fuzzy_sock()` (a furry mic windscreen of round tufts), `rim_mat()` (fur that turns grey at the silhouette) and `catmull()` (points along a smooth curve, so a tube follows its path exactly). `ZAP_CUTOUT = False` brings back the Mantide's first card, where the keyed-out half shows deep space (`space_mat()`) instead of a hole. The `FUNNIER` switch now also covers wave 2 (the blown bulb, the peeking eye, the hanky, the popcorn slurp, and the Formichiere's tux lapels, gold toe claws and hair-flag tail); `"funnier": false` rebuilds the wave-2 look of D-050.
 
 `render_job.py` now frames cards on the real mesh of curve objects (tubes): Blender 5.x pads a curve's bound box, so thin parts such as antennae made the camera back off and the creature looked small in its card.
 
@@ -117,4 +117,4 @@ $job = @{ mode = "lineup"; tag = "p6"; ids = $all; res_x = 6400; res_y = 1500; s
 & "$w\scripts\compose.ps1" -Tag p6 -PassLabel "wave 3 + funnier wave 2" -Root $w -NoBeforeAfter
 ```
 
-The 8 cards take about 40 seconds on the GPU, the 17-figure lineup about 50.
+The 8 cards take about 40 seconds on the GPU, the 17-figure lineup about 50. The Mantide's cut-out lives in the hero PNG's alpha: `render_job.py` renders on a transparent film and `compose.ps1` puts the card behind it.
