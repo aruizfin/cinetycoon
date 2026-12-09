@@ -72,7 +72,11 @@ the glow-up, 7/10 in [GLOWUP.md](creatures/GLOWUP.md)) and
 7/10 in [WAVE-2.md](creatures/WAVE-2.md); Bu Bu Opossum 8, Mah Mah Volpe 8,
 Plin Plin Coccinella 7, Slurp Slurp Formichiere 7; and the funnier pass on
 wave 1, D-051: 7/10 in [FUNNIER-PASS.md](creatures/FUNNIER-PASS.md); Ronf Ronf
-Bradipo, Clic Clic Lucciola and Muah Muah Stellina 8, the other four 7).
+Bradipo, Clic Clic Lucciola and Muah Muah Stellina 8, the other four 7; and
+roster wave 3 with wave 2's beat, D-052: 7/10 in [WAVE-3.md](creatures/WAVE-3.md);
+Ssst Ssst Lemure and Grr Grr Geco 8, Puf Puf Binturong 7, Zap Zap Mantide 6;
+wave 2 with its beat: Bu Bu Opossum, Mah Mah Volpe and Slurp Slurp Formichiere
+8, Plin Plin Coccinella 7).
 
 ## What the score means
 

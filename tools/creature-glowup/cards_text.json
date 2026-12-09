@@ -41,22 +41,42 @@
   },
   "PlinPlinCoccinella": {
     "name": "Plin Plin Coccinella", "rarity": "RARE", "gag": "PLIN!", "bubble": "left", "wave": 2,
-    "line": "Ladybug whose shell is a cinema marquee: its seven spots are light bulbs. Served: PLIN! Every bulb snaps on.",
+    "line": "Ladybug whose shell is a cinema marquee: its seven spots are light bulbs. PLIN! Every bulb snaps on... and one blows. Oops.",
     "before": ""
   },
   "BuBuOpossum": {
     "name": "Bu Bu Opossum", "rarity": "RARE", "gag": "BU!", "bubble": "left", "wave": 2,
-    "line": "Horror fan with a tail of ADMIT ONE tickets. One jump scare and it plays dead: X eyes, tongue out, tickets everywhere.",
+    "line": "Horror fan with a tail of ADMIT ONE tickets. BU! It plays dead, tickets everywhere... but one eye peeks: is it THE END yet?",
     "before": ""
   },
   "MahMahVolpe": {
     "name": "Mah Mah Volpe", "rarity": "EPIC", "gag": "MAH!", "bubble": "left", "wave": 2,
-    "line": "Film-critic fox in a beret and monocle. Its ears are rating cards: five stars on one, one star on the other. It can never decide. MAH...",
+    "line": "Film-critic fox whose ears are rating cards. MAH! A shrug, one star... then a secret sniffle into its hanky. Five stars after all.",
     "before": ""
   },
   "SlurpSlurpFormichiere": {
     "name": "Slurp Slurp Formichiere", "rarity": "LEGENDARY", "gag": "SLURP!", "bubble": "left", "wave": 2,
-    "line": "VIP anteater: its real shoulder band is a tuxedo, its claws are gold, and its tongue is a red carpet. SLURP! It rolls out all the way to you.",
+    "line": "VIP anteater in a tuxedo whose tongue is a red carpet. SLURP! It rolls out all the way to you, then slurps the popcorn off it.",
+    "before": ""
+  },
+  "SsstSsstLemure": {
+    "name": "Ssst Ssst Lemure", "rarity": "EPIC", "gag": "SSST!", "bubble": "right", "wave": 3,
+    "line": "Sound-crew lemur whose ringed tail is a boom mic. SSST! It shushes the whole row... then the fluffy mic tickles its nose. ETCIÙ!",
+    "before": ""
+  },
+  "ZapZapMantide": {
+    "name": "Zap Zap Mantide", "rarity": "EPIC", "gag": "ZAP!", "bubble": "right", "wave": 3,
+    "line": "Green-screen mantis: its body is a chroma-key screen. ZAP! It gets keyed out from the top down, and only its eyes are left.",
+    "before": ""
+  },
+  "PufPufBinturong": {
+    "name": "Puf Puf Binturong", "rarity": "RARE", "gag": "PUF!", "bubble": "right", "wave": 3,
+    "line": "Binturong whose curly tail is a 4D-cinema scent machine. PUF! The row braces itself... it smells of fresh popcorn. Real binturongs do!",
+    "before": ""
+  },
+  "GrrGrrGeco": {
+    "name": "Grr Grr Geco", "rarity": "LEGENDARY", "gag": "GRRR!", "bubble": "right", "wave": 3,
+    "line": "B-movie monster in a rubber suit. GRRR! Claws up, felt teeth... then the zipper opens and a tiny leopard gecko pops out to wave. Ciao!",
     "before": ""
   }
 }

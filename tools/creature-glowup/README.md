@@ -1,7 +1,9 @@
 # Creature glow-up renders (headless Blender)
 
-Scripts that build the 8 concept creatures from primitives and render the
-reveal cards and lineups in [docs/creatures/GLOWUP.md](../../docs/creatures/GLOWUP.md).
+Scripts that build the 16 concept creatures from primitives and render the
+reveal cards and lineups in [docs/creatures/GLOWUP.md](../../docs/creatures/GLOWUP.md),
+[WAVE-2.md](../../docs/creatures/WAVE-2.md), [FUNNIER-PASS.md](../../docs/creatures/FUNNIER-PASS.md)
+and [WAVE-3.md](../../docs/creatures/WAVE-3.md).
 Concept art only: the meshes are far over the game's triangle budget.
 
 | File | What it does |
@@ -98,3 +100,21 @@ $job = @{ mode = "cards"; tag = "p5"; only = @("OcchioOcchioTarsio", "RonfRonfBr
 & "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
 & "$w\scripts\compose.ps1" -Tag p5 -PassLabel "funnier pass" -Root $w -NoBeforeAfter
 ```
+
+## Wave 3 and the funnier wave 2 (2026-12-09)
+
+Four more builders: `build_lemure`, `build_mantide`, `build_binturong` and `build_geco` (ids `SsstSsstLemure`, `ZapZapMantide`, `PufPufBinturong`, `GrrGrrGeco`, listed in `WAVE3`; `ORDER_ALL` is now the 16-creature lineup order). New helpers: `chevron_eye()` (a squeezed-shut `>` `<` eye), `plus_marker()` (a flat `+` tracking marker) and `space_mat()` (the deep-space material that shows where the green screen got keyed out). The `FUNNIER` switch now also covers wave 2 (the blown bulb, the peeking eye, the hanky, the popcorn slurp, and the Formichiere's tux lapels, gold toe claws and hair-flag tail); `"funnier": false` rebuilds the wave-2 look of D-050.
+
+`render_job.py` now frames cards on the real mesh of curve objects (tubes): Blender 5.x pads a curve's bound box, so thin parts such as antennae made the camera back off and the creature looked small in its card.
+
+```powershell
+$ids8 = @("PlinPlinCoccinella", "BuBuOpossum", "MahMahVolpe", "SlurpSlurpFormichiere", "SsstSsstLemure", "ZapZapMantide", "PufPufBinturong", "GrrGrrGeco")
+$job = @{ mode = "cards"; tag = "p6"; only = $ids8; res = 1100; samples = 96; out = "$w\renders\p6"; blend = "$w\blend\p6"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+$all = @("CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "PlinPlinCoccinella", "BuBuOpossum", "PufPufBinturong", "TadaTadaFalena", "HopHopScoiattolo", "MahMahVolpe", "SsstSsstLemure", "ZapZapMantide", "MuahMuahStellina", "SlurpSlurpFormichiere", "GrrGrrGeco")
+$job = @{ mode = "lineup"; tag = "p6"; ids = $all; res_x = 6400; res_y = 1500; samples = 96; out = "$w\renders\p6"; blend = "$w\blend\p6"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+& "$w\scripts\compose.ps1" -Tag p6 -PassLabel "wave 3 + funnier wave 2" -Root $w -NoBeforeAfter
+```
+
+The 8 cards take about 40 seconds on the GPU, the 17-figure lineup about 50.

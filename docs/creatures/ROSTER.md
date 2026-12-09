@@ -17,6 +17,8 @@ Wave 2 concepts, 4 more creatures with bigger gags (a marquee ladybug, an opossu
 
 Funnier pass on wave 1, a second comic beat on every reveal card (spiral-eyed Lucciola, snot-bubble Bradipo, a butter pat instead of Pecorcorn's popcorn-bucket hat; PROPOSED D-051, concept art only): [FUNNIER-PASS.md](FUNNIER-PASS.md).
 
+Wave 3 concepts, 4 more creatures, plus the second comic beat on wave 2 (a sound-crew lemur whose ringed tail is a boom mic, a green-screen mantis that gets keyed out, a binturong whose tail puffs popcorn scent, a rubber monster suit with a tiny gecko inside; PROPOSED D-052, all [Release], concept art only): [WAVE-3.md](WAVE-3.md).
+
 ## In one minute
 
 1. **The starter roster in the Game Vision (section 6) has to go.** All five
@@ -226,16 +228,14 @@ the way the Pellicano's were.
 
 ## 4. Bench (ideas not drawn yet)
 
-Four bench ideas became wave 2 on 2026-12-09 (PROPOSED D-050): Plin Plin Coccinella, Bu Bu Opossum, Mah Mah Volpe and Slurp Slurp Formichiere, see [WAVE-2.md](WAVE-2.md). Still on the bench:
-
-| Idea | Tier | The cinema object | Note |
-| --- | --- | --- | --- |
-| Scorpion with a boom-mic tail | Epic | its tail is a boom microphone; shushes the row | 8 legs do not fit the skeleton: walks on 2, arms as claws |
-| Gecko in a rubber monster suit | Legendary | unzips its monster suit to wave | for Revenge of the Nachos |
+Four bench ideas became wave 2 on 2026-12-09 (PROPOSED D-050): Plin Plin Coccinella, Bu Bu Opossum, Mah Mah Volpe and Slurp Slurp Formichiere, see [WAVE-2.md](WAVE-2.md). The gecko in a rubber monster suit became wave 3's Grr Grr Geco the same night (PROPOSED D-052, [WAVE-3.md](WAVE-3.md)). The bench is empty.
 
 Dropped on the way: silent-film walrus (too close to Chaplin's look), stunt
 kangaroo (taken), chameleon, peacock, crab, parrot, hamster, armadillo and
-hot-dog dog (all taken). Full list: ROSTER-RESEARCH.md, section 3.
+hot-dog dog (all taken). Full list: ROSTER-RESEARCH.md, section 3. Dropped on
+2026-12-09: the scorpion with a boom-mic tail (Steal a Brainrot has Scorpino
+Coasterino), and two wave-3 drafts, an anglerfish (Peschito Machito) and a
+skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 
 ## 5. What wave 1 needs in code ([Release])
 
