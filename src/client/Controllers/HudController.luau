@@ -12,6 +12,9 @@
 --     short (never under a 44 px tap).
 --   * The rail and the cash pill draw over an open menu's dark backdrop, so
 --     you see your cash while you buy and switch menus with one tap.
+--   * The settings gear, at the right end of Roblox's top bar row (section
+--     2: rarely used, so the far corner): opens SETTINGS (Ui/SettingsPanel).
+--     It hides in build mode, like the rail.
 --
 -- Toasts and the Legendary banner: ToastController. "N waiting" over your
 -- counters: CounterBubbleController. The new-player guide points at rail
@@ -38,10 +41,12 @@ local Ui = Controllers.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local Panels = require(Ui:WaitForChild("Panels"))
+local SettingsPanel = require(Ui:WaitForChild("SettingsPanel"))
 local UpgradesPanel = require(Ui:WaitForChild("UpgradesPanel"))
 
 local UPGRADES = "Upgrades"
 local STAFF = "Staff"
+local SETTINGS = "Settings"
 -- Over the panels' dark backdrop (3), with the guide's card (4, bottom
 -- centre, clear of both); under toasts (5).
 local HUD_ORDER = 4
@@ -120,7 +125,7 @@ end
 
 -- CASH PILL -------------------------------------------------------------------------
 
-local function buildCashPill(): (Frame, TextLabel)
+local function buildCashPill(): (Frame, TextLabel, ScreenGui)
 	-- TopbarSafeInsets: the strip of Roblox's top bar between its own
 	-- buttons, so the pill costs no height on a phone.
 	local gui = Kit.screenGui("HudTop", HUD_ORDER, Enum.ScreenInsets.TopbarSafeInsets)
@@ -161,7 +166,26 @@ local function buildCashPill(): (Frame, TextLabel)
 
 	pill.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
-	return pill, amount
+	return pill, amount, gui
+end
+
+-- The settings gear: a square candy button at the right end of the top bar
+-- row, as tall as Roblox's own buttons there.
+local function buildGear(gui: ScreenGui): TextButton
+	local gear = Kit.button(gui, {
+		name = "Settings",
+		icon = "gear",
+		style = "plain",
+		anchor = Vector2.new(1, 0.5),
+		position = UDim2.new(1, -6, 0.5, 0),
+		size = UDim2.fromScale(0.86, 0.86),
+	})
+	gear.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	local limits = Instance.new("UISizeConstraint")
+	limits.MinSize = Vector2.new(32, 32)
+	limits.MaxSize = Vector2.new(Theme.MAX_TAP, Theme.MAX_TAP)
+	limits.Parent = gear
+	return gear
 end
 
 -- Keeps the pill on leaderstats.Cash: counts to each new value in 0.4 s.
@@ -292,9 +316,10 @@ end
 function HudController.init() end
 
 function HudController.start()
-	local pill, amount = buildCashPill()
+	local pill, amount, top = buildCashPill()
 	cashPill = pill
 	task.spawn(watchCash, pill, amount)
+	local gear = buildGear(top)
 
 	local gui = Kit.screenGui("Hud", HUD_ORDER)
 	local rail = buildRail(gui)
@@ -311,6 +336,7 @@ function HudController.start()
 			rail.staff.setBadge(staff)
 		end,
 	})
+	SettingsPanel.mount(Panels.add(SETTINGS, "SETTINGS"))
 
 	rail.build.button.Activated:Connect(function()
 		local reason = BuildController.blockedReason()
@@ -345,6 +371,9 @@ function HudController.start()
 	rail.shop.button.Activated:Connect(function()
 		ToastController.show("The shop opens soon!", "info")
 	end)
+	gear.Activated:Connect(function()
+		openMenu(SETTINGS)
+	end)
 	openStaffMenu = function(focusId: string?)
 		if BuildController.isOpen() then
 			return -- one thing at a time: build mode has the screen
@@ -360,6 +389,7 @@ function HudController.start()
 	BuildController.onChanged(function(open: boolean)
 		-- One thing at a time (section 5.1): build mode has its own DONE.
 		rail.frame.Visible = not open
+		gear.Visible = not open
 		if open then
 			Panels.close()
 		end
@@ -367,6 +397,7 @@ function HudController.start()
 	Panels.onChanged(function(name: string?)
 		rail.upgrades.setActive(name == UPGRADES)
 		rail.staff.setActive(name == STAFF)
+		Kit.styleButton(gear, if name == SETTINGS then "gold" else "plain")
 	end)
 end
 

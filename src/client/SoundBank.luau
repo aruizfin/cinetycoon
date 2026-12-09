@@ -9,12 +9,15 @@
 -- start, and every play is a clone of it: ready at once (0.000 s in Studio).
 --
 -- COSMETIC ONLY, client side. Every sound in the game goes through here
--- (tests/Sounds.spec checks that no controller makes its own Sound).
+-- (tests/Sounds.spec checks that no controller makes its own Sound), so
+-- every one plays in one SoundGroup: the Settings' Sounds volume
+-- (SettingsController calls setVolume).
 
 local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
 
 local FOLDER_NAME = "SoundBank"
+local GROUP_NAME = "GameSounds"
 local LIFETIME = 10 -- seconds; a sound whose Ended never fires is removed anyway
 
 export type Options = {
@@ -28,6 +31,8 @@ local SoundBank = {}
 
 local templates: { [string]: Sound } = {}
 local folder: Folder? = nil
+local group: SoundGroup? = nil
+local volume = 1
 
 local function bankFolder(): Folder
 	local existing = folder
@@ -41,6 +46,27 @@ local function bankFolder(): Folder
 	return made
 end
 
+-- The SoundGroup every sound plays in: its Volume is the Settings' Sounds.
+local function soundGroup(): SoundGroup
+	local existing = group
+	if existing and existing.Parent then
+		return existing
+	end
+	local made = Instance.new("SoundGroup")
+	made.Name = GROUP_NAME
+	made.Volume = volume
+	made.Parent = SoundService
+	group = made
+	return made
+end
+
+-- How loud every sound plays, 0 to 1 (1 = the game's own mix): the
+-- Settings' Sounds. Sounds already playing follow at once.
+function SoundBank.setVolume(level: number)
+	volume = math.clamp(level, 0, 1)
+	soundGroup().Volume = volume
+end
+
 -- The Sound kept alive for this ID (made the first time it is asked for).
 local function template(soundId: string): Sound
 	local existing = templates[soundId]
@@ -50,6 +76,7 @@ local function template(soundId: string): Sound
 	local sound = Instance.new("Sound")
 	sound.Name = soundId
 	sound.SoundId = soundId
+	sound.SoundGroup = soundGroup() -- a clone keeps it
 	sound.Parent = bankFolder()
 	templates[soundId] = sound
 	return sound

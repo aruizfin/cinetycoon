@@ -13,6 +13,11 @@
 --   "Snap"       -> the clapperboard beak opens and slams: "CIAK!", chalk
 --                   dust, sound (the server calls Creatures.playAction).
 --
+-- Settings (docs/05-UI.md section 8): Effects: Low skips the sparkle and
+-- dust bursts (the sparkles that keep rising stop with every other emitter,
+-- SettingsController); Other cinemas: Hide skips another cinema's creatures
+-- altogether: no pose, sound or show (GuestFadeController hides them).
+--
 -- COSMETIC ONLY. The server builds the creature and decides everything; this
 -- reads the model's tag and attributes and draws effects only this client sees.
 
@@ -29,6 +34,7 @@ local Logic = Shared:WaitForChild("Logic")
 local CreaturePose = require(Logic:WaitForChild("CreaturePose"))
 local CreatureSpec = require(Logic:WaitForChild("CreatureSpec"))
 local StarLook = require(Logic:WaitForChild("StarLook"))
+local PlayerSettings = require(script.Parent.Parent:WaitForChild("PlayerSettings"))
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
 local ANIMATE_DISTANCE = 250 -- studs; farther creatures keep their last pose
@@ -148,6 +154,9 @@ local function popText(rig: Rig, pointName: string, text: string, color: Color3,
 end
 
 local function burst(at: Attachment, color: Color3, count: number, speed: NumberRange, spread: number)
+	if PlayerSettings.lowEffects() then
+		return
+	end
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Enabled = false
 	emitter.Color = ColorSequence.new(color)
@@ -204,8 +213,8 @@ end
 local function startAction(rig: Rig, action: CreaturePose.Action)
 	rig.action = action
 	rig.actionStart = os.clock()
-	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE then
-		return -- still animate, but skip sound and effects far away
+	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE or PlayerSettings.hidden(rig.model) then
+		return -- still animate, but skip sound and effects far away (or not drawn here)
 	end
 	if action == "Snap" then
 		task.delay(CreaturePose.SNAP_SLAM_TIME, function()
@@ -271,7 +280,7 @@ local function projectorArrival(rig: Rig, look: StarLook.Projector)
 		:Play()
 
 	local sparkles = rig.sparkles
-	if sparkles then
+	if sparkles and not PlayerSettings.lowEffects() then
 		sparkles:Emit(look.sparkles.burst)
 		sparkles.Rate = look.sparkles.arrivalRate
 	end
@@ -290,7 +299,7 @@ local function projectorArrival(rig: Rig, look: StarLook.Projector)
 end
 
 local function playArrival(rig: Rig)
-	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE then
+	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE or PlayerSettings.hidden(rig.model) then
 		return
 	end
 	startAction(rig, "Honk")
@@ -527,7 +536,7 @@ local function step(dt: number)
 			continue
 		end
 		local position = rig.root.Position
-		if cameraDistance(position) > ANIMATE_DISTANCE then
+		if cameraDistance(position) > ANIMATE_DISTANCE or PlayerSettings.hidden(model) then
 			rig.lastPosition = position
 			continue
 		end

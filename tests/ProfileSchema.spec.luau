@@ -49,28 +49,32 @@ return function(t: TestKit.Kit)
 			expect(ok).toBe(true)
 			expect(result).toEqual({ version = 3, cash = 20, settings = { music = true } })
 		end)
-		it("v1 -> v10 gives old players no purchased land, no floors and an empty layout", function()
-			local v1 = {
-				version = 1,
-				cash = 250,
-				upgrades = { TicketBooth = 2 },
-				stats = { ticketsSold = 10, snacksSold = 4 },
-			}
-			local ok, result = ProfileSchema.migrate(v1)
-			expect(ok).toBe(true)
-			expect(result).toEqual({
-				version = 10,
-				cash = 250,
-				upgrades = { TicketBooth = 2 },
-				land = {},
-				floors = {},
-				floorAreas = {},
-				layout = {},
-				nextPlacedId = 1,
-				stats = { ticketsSold = 10, snacksSold = 4 },
-			})
-		end)
-		it("v2 -> v10 keeps bought land and adds an empty layout", function()
+		it(
+			"v1 -> v11 gives old players no purchased land, no floors, an empty layout and default settings",
+			function()
+				local v1 = {
+					version = 1,
+					cash = 250,
+					upgrades = { TicketBooth = 2 },
+					stats = { ticketsSold = 10, snacksSold = 4 },
+				}
+				local ok, result = ProfileSchema.migrate(v1)
+				expect(ok).toBe(true)
+				expect(result).toEqual({
+					version = 11,
+					cash = 250,
+					upgrades = { TicketBooth = 2 },
+					land = {},
+					floors = {},
+					floorAreas = {},
+					layout = {},
+					nextPlacedId = 1,
+					stats = { ticketsSold = 10, snacksSold = 4 },
+					settings = {},
+				})
+			end
+		)
+		it("v2 -> v11 keeps bought land and adds an empty layout", function()
 			local v2 = {
 				version = 2,
 				cash = 346,
@@ -81,7 +85,7 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(v2)
 			expect(ok).toBe(true)
 			expect(result).toEqual({
-				version = 10,
+				version = 11,
 				cash = 346,
 				upgrades = {},
 				land = { "1,1", "4,2" },
@@ -90,6 +94,7 @@ return function(t: TestKit.Kit)
 				layout = {},
 				nextPlacedId = 1,
 				stats = { ticketsSold = 1, snacksSold = 0 },
+				settings = {},
 			})
 		end)
 		it("v2 -> v3 refunds the Bigger Lobby at what each level cost and removes it", function()
@@ -140,7 +145,7 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(v3)
 				expect(ok).toBe(true)
 				expect(result).toEqual({
-					version = 10,
+					version = 11,
 					cash = 50,
 					upgrades = {},
 					land = {},
@@ -153,6 +158,7 @@ return function(t: TestKit.Kit)
 					},
 					nextPlacedId = 9,
 					stats = { ticketsSold = 3, snacksSold = 1 },
+					settings = {},
 				})
 			end
 		)
@@ -201,9 +207,10 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v4))
 			expect(ok).toBe(true)
 			local expected = table.clone(v4)
-			expected.version = 10
+			expected.version = 11
 			expected.floors = {} -- v5 -> v6 (floors) adds this
 			expected.floorAreas = {} -- and v6 -> v7 (laid floors) this; v7 -> v10 (the catalog, lift) add nothing
+			expected.settings = {} -- v10 -> v11: default settings
 			expect(result).toEqual(expected)
 			expect(BuildCatalog.byId.projector ~= nil).toBe(true)
 		end)
@@ -220,9 +227,10 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v5))
 			expect(ok).toBe(true)
 			local expected = table.clone(v5)
-			expected.version = 10
+			expected.version = 11
 			expected.floors = {}
 			expected.floorAreas = {}
+			expected.settings = {}
 			expect(result).toEqual(expected)
 			expect(ProfileSchema.new().floors).toEqual({})
 		end)
@@ -244,13 +252,14 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(table.clone(v6))
 				expect(ok).toBe(true)
 				local expected = table.clone(v6)
-				expected.version = 10 -- and on through v7 -> v10 (the catalog's waves, then lift), which add nothing
+				expected.version = 11 -- and on through v7 -> v10 (the catalog's waves, then lift), which add nothing
+				expected.settings = {} -- v10 -> v11: default settings
 				expected.floorAreas = {
 					{ level = 1, cells = { 16, 0, 32, 16, 32, 0, 48, 16 } },
 					{ level = 2, cells = { 16, 0, 32, 16 } },
 				}
 				expect(result).toEqual(expected)
-				expect(ProfileSchema.CURRENT_VERSION).toBe(10)
+				expect(ProfileSchema.CURRENT_VERSION).toBe(11)
 				expect(ProfileSchema.new().floorAreas).toEqual({})
 			end
 		)
@@ -280,9 +289,10 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v7))
 			expect(ok).toBe(true)
 			local expected = table.clone(v7)
-			expected.version = 10 -- and on through v8 -> v10 (the second wave, then lift), which add nothing too
+			expected.version = 11 -- and on through v8 -> v10 (the second wave, then lift), which add nothing too
+			expected.settings = {} -- v10 -> v11: default settings
 			expect(result).toEqual(expected)
-			expect(ProfileSchema.CURRENT_VERSION).toBe(10)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(11)
 			expect(BuildCatalog.byId.ticket_glass ~= nil).toBe(true)
 		end)
 		it(
@@ -313,9 +323,10 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(table.clone(v8))
 				expect(ok).toBe(true)
 				local expected = table.clone(v8)
-				expected.version = 10
+				expected.version = 11
+				expected.settings = {} -- v10 -> v11: default settings
 				expect(result).toEqual(expected)
-				expect(ProfileSchema.CURRENT_VERSION).toBe(10)
+				expect(ProfileSchema.CURRENT_VERSION).toBe(11)
 				expect(BuildCatalog.byId.screen_curtain.styleOf).toBe("screen")
 			end
 		)
@@ -338,13 +349,38 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v9))
 			expect(ok).toBe(true)
 			local expected = table.clone(v9)
-			expected.version = 10
+			expected.version = 11
+			expected.settings = {} -- and v10 -> v11 adds default settings
 			expect(result).toEqual(expected)
-			expect(ProfileSchema.CURRENT_VERSION).toBe(10)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(11)
 			-- A v10 layout entry may say how high it is; nothing else changed.
 			local entry: ProfileSchema.LayoutEntry =
 				{ placedId = 5, itemId = "sign_tickets", x = 23, z = 8, rotation = 2, lift = 3 }
 			expect(entry.lift).toBe(3)
+		end)
+		it("v10 -> v11 adds settings with nothing changed (all defaults) and keeps the rest", function()
+			local v10 = {
+				version = 10,
+				cash = 52000,
+				upgrades = { TicketBooth = 5 },
+				land = { "3,2" },
+				floors = {},
+				floorAreas = {},
+				layout = {
+					{ placedId = 1, itemId = "screen_curtain", x = 4, z = 30, rotation = 0 },
+					{ placedId = 2, itemId = "sign_tickets", x = 23, z = 8, rotation = 2, lift = 3 },
+				},
+				nextPlacedId = 3,
+				stats = { ticketsSold = 1200, snacksSold = 640 },
+			}
+			local ok, result = ProfileSchema.migrate(table.clone(v10))
+			expect(ok).toBe(true)
+			local expected = table.clone(v10)
+			expected.version = 11
+			expected.settings = {}
+			expect(result).toEqual(expected)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(11)
+			expect(ProfileSchema.new().settings).toEqual({})
 		end)
 		it("refuses a save from a newer version than it knows", function()
 			local ok, reason = ProfileSchema.migrate({ version = ProfileSchema.CURRENT_VERSION + 1 })

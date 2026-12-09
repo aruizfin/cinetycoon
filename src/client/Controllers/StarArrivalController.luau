@@ -6,6 +6,11 @@
 -- see from the other plots, while the star walks in from the street. A
 -- Mythic gets a gold carpet, four gold searchlights and a confetti burst.
 --
+-- Settings (docs/05-UI.md section 8): Effects: Low skips the confetti;
+-- Other cinemas: Hide skips the carpet, flashes and confetti at someone
+-- else's cinema (its star is not drawn there), but keeps the searchlights:
+-- they are how you see a star came to another cinema.
+--
 -- COSMETIC ONLY. The server decides who is a star and when; this reads the
 -- StarArrival remote's { cframe, rarity, ownerUserId } and draws effects that
 -- only this client sees. Camera flashes stay under three a second and are
@@ -18,6 +23,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+
+local PlayerSettings = require(script.Parent.Parent:WaitForChild("PlayerSettings"))
 
 local StarArrivalController = {}
 
@@ -326,7 +333,13 @@ local function onStarArrival(payload: unknown)
 		finish(visits[1])
 	end
 	local camera = Workspace.CurrentCamera
-	local near = camera ~= nil and (camera.CFrame.Position - origin.Position).Magnitude <= NEAR_STUDS
+	local owner = data.ownerUserId
+	local othersHidden = PlayerSettings.hideOtherCinemas()
+		and type(owner) == "number"
+		and owner ~= Players.LocalPlayer.UserId
+	local near = camera ~= nil
+		and not othersHidden
+		and (camera.CFrame.Position - origin.Position).Magnitude <= NEAR_STUDS
 	local visitFolder = Instance.new("Folder")
 	visitFolder.Name = `Star{rarity}`
 	visitFolder.Parent = folder()
@@ -345,7 +358,7 @@ local function onStarArrival(payload: unknown)
 	table.insert(visits, visit)
 	if near then
 		rollOut(visit)
-		if style.confetti and not GuiService.ReducedMotionEnabled then
+		if style.confetti and not GuiService.ReducedMotionEnabled and not PlayerSettings.lowEffects() then
 			confetti(visit)
 		end
 	end

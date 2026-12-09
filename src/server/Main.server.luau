@@ -18,6 +18,7 @@ local ordered: { { name: string, system: System } } = {
 	{ name = "PlayerData", system = require(Systems:WaitForChild("PlayerData")) :: System },
 	{ name = "Cash", system = require(Systems:WaitForChild("Cash")) :: System },
 	{ name = "Upgrades", system = require(Systems:WaitForChild("Upgrades")) :: System },
+	{ name = "Settings", system = require(Systems:WaitForChild("Settings")) :: System },
 	{ name = "Greybox", system = require(Systems:WaitForChild("Greybox")) :: System },
 	{ name = "Plots", system = require(Systems:WaitForChild("Plots")) :: System },
 	{ name = "Land", system = require(Systems:WaitForChild("Land")) :: System },

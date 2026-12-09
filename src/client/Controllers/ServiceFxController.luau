@@ -7,6 +7,11 @@
 --   Legendary -> a burst of gold coins; more for a Mythic (x50, D-045).
 --   A seat cleaned -> a sparkle and a scrub on the seat (D-028, Cleaning).
 --
+-- Settings (docs/05-UI.md section 8): Effects: Low leaves out the coin and
+-- crumb bursts and the clean sparkle (the "+$" and the flying ticket and
+-- snacks stay); Other cinemas: Hide leaves out every sale at someone else's
+-- cinema.
+--
 -- COSMETIC ONLY. The server confirms the sale first and then fires the
 -- "ServiceFx" remote to every client; nothing here changes money. Effects are
 -- local parts that only this client sees and cleans up.
@@ -21,6 +26,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local PayoutText = require(Shared:WaitForChild("Logic"):WaitForChild("PayoutText"))
+local PlayerSettings = require(script.Parent.Parent:WaitForChild("PlayerSettings"))
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
 local MAX_FX_DISTANCE = 150 -- skip effects on cinemas too far away to see
@@ -276,6 +282,9 @@ end
 
 -- Little balls that jump out of the counter and fall: popcorn, or gold coins.
 local function burst(origin: Vector3, count: number, colors: { Color3 }, size: number)
+	if PlayerSettings.lowEffects() then
+		return
+	end
 	for _ = 1, count do
 		local kernel = Instance.new("Part")
 		kernel.Name = "FxKernel"
@@ -337,7 +346,7 @@ end
 local function onServiceFx(event: FxEvent)
 	local counter = event.counter
 	local top = counterTop(counter)
-	if not isNearCamera(top) then
+	if not isNearCamera(top) or PlayerSettings.hidden(counter) then
 		return
 	end
 	local isLegendary = event.multiplier > 1
@@ -410,7 +419,7 @@ local function onCleanFx(event: CleanEvent)
 	spot.Transparency = 1
 	-- A seat on a floor build mode hides still sounds clean, but sparkles
 	-- nothing over the floor you build on.
-	if not isHiddenSeat(event.position) then
+	if not isHiddenSeat(event.position) and not PlayerSettings.lowEffects() then
 		local sparkle = Instance.new("ParticleEmitter")
 		sparkle.Texture = CLEAN_SPARKLE_TEXTURE
 		sparkle.Color = ColorSequence.new(Color3.new(1, 1, 1), GOLD)
