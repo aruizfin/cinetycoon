@@ -161,11 +161,11 @@ live lists again before any of these is built.
 | Andres keeps, changes or drops each of the four (reply in the thread) | [Release] | minutes |
 | Blocky species sheets in `tools/creature-render/concepts/` for the two Rares and the Epic (wave 1 has them; Rares and Epics can ship blocky) | [Release] | about an hour each |
 | A second Blender pass on Slurp Slurp Formichiere (tail, tux, legs), then a game-ready model under 5,000 triangles like the Pellicano's | [Release] | 1 to 2 sessions |
-| A "funnier" pass on wave 1: give each creature a second beat after its gag (the Lucciola dazzled by its own flash, the Tarsio's glasses snapping back into its face, the Bradipo's drool bubble popping "RONF") | [Release] | one session |
 | Scorpion with a boom-mic tail and gecko in a monster suit stay on the bench | [Release] | later |
 
-Not done tonight: the funnier pass on wave 1 (usage was kept modest for the
-night), species sheets, and any game code.
+Done the same night: the funnier pass on wave 1, a second comic beat on each
+of its 7 cards ([FUNNIER-PASS.md](FUNNIER-PASS.md)). Not done: species sheets
+and any game code.
 
 ## 5. Files
 

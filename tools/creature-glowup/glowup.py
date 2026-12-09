@@ -654,6 +654,97 @@ def build_pellicano(c, hero=False):
     return {"rarity": "LEGENDARY", "name": "Ciak Ciak Pellicano", "gag": "CIAK!", "cam": (0.95, -0.8, 0.3)}
 
 
+# ================================================================ FUNNIER PASS (p5, 2026-12-09)
+# Andres asked for funnier creatures: each wave-1 served card gets a second comic beat
+# (the frame right after the gag). FUNNIER = False rebuilds the pass-3 look exactly.
+FUNNIER = True
+
+
+def clear_mat(hexc, alpha=0.35, name=None):
+    """Glossy and see-through (a snot bubble, drool, sweat)."""
+    m = mat(hexc, rough=0.03, coat=1.0, name=name or ("clear_%s_%.2f" % (hexc, alpha)))
+    b = m.node_tree.nodes.get("Principled BSDF")
+    try:
+        b.inputs["Alpha"].default_value = alpha
+    except Exception:
+        pass
+    return m
+
+
+def spiral_eye(c, name, center, r, parent="head", depth=0.55, turns=2.3, spin=1, ink=None, yaw=0.0):
+    """Dizzy cartoon eye: the white of the eye with a spiral drawn on its front."""
+    F = c.M(center, (0, 0, yaw))
+    c.ball(name + "_white", (r, r * depth, r), None, M_WHITE(), parent, W=F, seg=28, rings=16)
+    pts = []
+    n = int(turns * 16) + 1
+    for i in range(n):
+        t = i / (n - 1)
+        a = spin * 2 * math.pi * turns * t
+        rho = r * (0.06 + 0.8 * t)
+        x, z = rho * math.cos(a), rho * math.sin(a)
+        q = min(0.97, (x * x + z * z) / (r * r))
+        pts.append(tuple(F @ Vector((x, -r * depth * math.sqrt(1 - q) - r * 0.05, z))))
+    c.tube(name + "_spiral", pts, r * 0.075, ink or M_PUPIL(), parent, order=3, res=3)
+
+
+def orbit_stars(c, name, center, R, n, size, material, parent="head", tilt=-16.0):
+    """Cartoon 'seeing stars': little stars on a tilted ring round the head, with a dotted orbit."""
+    T = c.M(center, (tilt, 0, 0))
+    for i in range(n):
+        a = 2 * math.pi * i / n + 0.35
+        p = T @ Vector((R * math.cos(a), R * math.sin(a), 0))
+        c.prism("%s%d" % (name, i), star_pts(size), size * 0.4, tuple(p), material, parent, rot=(0, 18 * i, 0), bevel=size * 0.12)
+    for k in range(30):
+        a = 2 * math.pi * k / 30
+        p = T @ Vector((R * math.cos(a), R * math.sin(a), 0))
+        c.ball("%s_dot%d" % (name, k), size * 0.1, tuple(p), material, parent, seg=6, rings=4)
+
+
+def speed_arc(c, name, center, R, a0, a1, radius, material, parent="root", plane=(0, 0, 0)):
+    """A tapered motion line along a circular arc (degrees a0 to a1, in the XZ plane turned by `plane`)."""
+    T = c.M(center, plane)
+    n = 9
+    pts, radii = [], []
+    for i in range(n):
+        t = i / (n - 1)
+        a = (a0 + (a1 - a0) * t) * D2R
+        pts.append(tuple(T @ Vector((R * math.cos(a), 0, R * math.sin(a)))))
+        radii.append(0.12 + 0.88 * math.sin(math.pi * t))
+    c.tube(name, pts, radius, material, parent, radii=radii, order=3, res=8)
+
+
+def rose(c, name, at, s, parent, rot=(0, 0, 0)):
+    """A red rose: a cup of petals round a bud, the stem running down local -Z."""
+    RED = mat("#D9142F", rough=0.45, sheen=0.5, name="rose_red")
+    REDD = mat("#A50D25", rough=0.45, sheen=0.5, name="rose_redd")
+    GREEN = mat("#2F9A44", rough=0.5, name="rose_green")
+    F = c.M(at, rot)
+
+    def R(x, y, z, rx=0.0, ry=0.0, rz=0.0):
+        return F @ c.M((x * s, y * s, z * s), (rx, ry, rz))
+    c.ball(name + "_bud", (0.15 * s, 0.15 * s, 0.19 * s), None, REDD, parent, W=R(0, 0, 0.02), seg=14, rings=10)
+    for ring, (rad, tilt, sz, n) in enumerate(((0.14, 30, 0.17, 4), (0.22, 52, 0.22, 5))):
+        for k in range(n):
+            a = 360.0 * k / n + ring * 36
+            W = R(0, 0, 0, 0, 0, a) @ Matrix.Translation(Vector((rad * s, 0, -0.03 * s))) @ Euler((0, tilt * D2R, 0)).to_matrix().to_4x4()
+            c.ball("%s_pet%d_%d" % (name, ring, k), (0.07 * s, sz * s, sz * 1.05 * s), None, RED if ring else REDD, parent,
+                   W=W, seg=12, rings=8)
+    for k in range(4):   # green sepals under the bloom
+        W = R(0, 0, 0, 0, 0, 90 * k + 45) @ Matrix.Translation(Vector((0.12 * s, 0, -0.2 * s))) @ Euler((0, 110 * D2R, 0)).to_matrix().to_4x4()
+        c.ball("%s_sep%d" % (name, k), (0.035 * s, 0.06 * s, 0.13 * s), None, GREEN, parent, W=W, seg=8, rings=6)
+    stem = [tuple(F @ Vector((0, 0, -0.18 * s))), tuple(F @ Vector((0.03 * s, 0, -0.8 * s))), tuple(F @ Vector((-0.02 * s, 0, -1.5 * s)))]
+    c.tube(name + "_stem", stem, 0.035 * s, GREEN, parent)
+    c.ball(name + "_leaf", (0.13 * s, 0.03 * s, 0.07 * s), None, GREEN, parent, W=R(0.11, 0, -0.85, 0, -35, 0), seg=10, rings=6)
+
+
+def kiss_print(c, name, W, s, material, parent):
+    """Red lipstick lips pressed flat on a surface (W: local Y is the surface normal, -Y faces out)."""
+    for side in (1, -1):
+        c.ball("%s_up%d" % (name, side + 1), (0.12 * s, 0.012, 0.062 * s), None, material, parent,
+               W=W @ c.M((0.075 * s * side, 0, 0.035 * s), (0, 14 * side, 0)), seg=14, rings=8)
+    c.ball(name + "_lo", (0.17 * s, 0.012, 0.072 * s), None, material, parent, W=W @ c.M((0, 0, -0.065 * s)), seg=16, rings=8)
+
+
 # ---------------------------------------------------------------- Occhio Occhio Tarsio (Rare)
 
 def build_tarsio(c, hero=False):
@@ -682,9 +773,11 @@ def build_tarsio(c, hero=False):
             c.cyl("fing%s%d" % (n, k + 1), 0.05, 0.42, (0.98 * s + k * 0.08, -0.22, 1.08), SKIN, "arm" + n, rot=(0, 12 * s + k * 12, 0), bevel=0.0)
             c.ball("pad%s%d" % (n, k + 1), 0.085, (1.0 * s + k * 0.12, -0.22, 0.86), SKIN, "arm" + n, seg=10, rings=6)
     # tail: long and thin with a tuft
+    fun = hero and FUNNIER
     c.tube("tail", [(0, 0.6, 1.4), (0, 1.3, 1.2), (0, 1.9, 1.6), (0, 2.1, 2.5), (0, 1.9, 3.1)], 0.07, FUR, "tail")
     for i, (x, y, z, r) in enumerate([(0, 1.9, 3.25, 0.22), (0.12, 1.85, 3.45, 0.17), (-0.1, 1.95, 3.42, 0.16)]):
-        c.ball("tuft%d" % i, r, (x, y, z), CREAM, "tail", seg=14, rings=8)
+        k = 1.6 if fun else 1.0   # funnier pass: the fright puffs the tuft up
+        c.ball("tuft%d" % i, r * k, (x * k, y, 3.1 + (z - 3.1) * k), CREAM, "tail", seg=14, rings=8)
     # the big head (60 % of the creature)
     c.box("head", (2.45, 2.0, 2.1), (0, -0.1, 3.55), FUR, "head", bevel=0.62, segs=4)
     c.box("muzzle", (1.15, 0.45, 0.72), (0, -1.12, 2.92), CREAM, "head", bevel=0.2)
@@ -696,26 +789,53 @@ def build_tarsio(c, hero=False):
         c.ball("cheek" + n, (0.24, 0.08, 0.16), (0.85 * s, -1.08, 2.98), M_BLUSH(), "head", seg=12, rings=8)
     # 3D glasses = its eyes (red on its left, cyan on its right), cross-eyed
     gy = -1.26 if not hero else -3.0
-    c.box("frame", (2.75, 0.14, 1.12), (0, gy, 3.72), CARD, "mouth", bevel=0.07)
+    # funnier pass: the glasses boing out up and off to one side, tilted, so its shocked real face shows too
+    gyaw = 30 if fun else 0
+    G = (Matrix.Translation(Vector((-1.25, -2.6, 4.35) if fun else (0, gy, 3.72)))
+         @ Euler((0, (-12 if fun else 0) * D2R, gyaw * D2R)).to_matrix().to_4x4())
+
+    def g(x, y, z=0.0):
+        return G @ Vector((x, y, z))
+    c.box("frame", (2.75, 0.14, 1.12), None, CARD, "mouth", bevel=0.07, W=G)
     for s, n, M in ((1, "L", RED), (-1, "R", CYAN)):
-        c.cyl("lens" + n, 0.5, 0.1, (0.66 * s, gy - 0.08, 3.72), M, "mouth", rot=(90, 0, 0), bevel=0.02)
+        c.cyl("lens" + n, 0.5, 0.1, None, M, "mouth", bevel=0.02, W=G @ c.M((0.66 * s, -0.08, 0), (90, 0, 0)))
         # cross-eyed: both pupils slide toward the nose
-        c.eye("eye" + n, (0.66 * s - 0.14 * s, gy - 0.16, 3.72), 0.27, "mouth", pupil=0.8, look=(-1.1 * s, 0), depth=0.35)
+        c.eye("eye" + n, tuple(g(0.52 * s, -0.16)), 0.27, "mouth", pupil=0.8, look=(-1.1 * s, 0), depth=0.35, yaw=gyaw)
         if not hero:
-            c.box("temple" + n, (0.08, 1.4, 0.12), (1.36 * s, gy + 0.72, 3.95), CARD, "mouth", bevel=0.03)
+            c.box("temple" + n, (0.08, 1.4, 0.12), None, CARD, "mouth", bevel=0.03, W=G @ c.M((1.36 * s, 0.72, 0.23)))
     if hero:  # "OCCHIO!": the glasses spring out at you, revealing tiny beady real eyes
         for s in (1, -1):
-            c.spring("spring%d" % (s + 1), (0.66 * s, -1.12, 3.72), (0.66 * s, gy + 0.08, 3.72), 0.22, 5.0, 0.055, STEEL, "head")
-            c.ball("beady%d" % (s + 1), 0.11, (0.48 * s, -1.13, 3.75), M_PUPIL(), "head", seg=12, rings=8)
-            c.ball("beadyshine%d" % (s + 1), 0.035, (0.45 * s, -1.22, 3.79), M_SHINE(), "head", seg=8, rings=6)
-        c.ball("mouthO", (0.15, 0.06, 0.2), (0, -1.36, 2.76), M_MOUTH(), "head", seg=14, rings=8)
-        c.pose("armL", ry=-55)
-        c.pose("armR", ry=55)
-        c.pose("head", rx=4)
-        c.lift(0.25)
+            if fun:   # springs from the brow; tiny shocked eyes: a pinprick pupil in a white ring
+                c.spring("spring%d" % (s + 1), (0.58 * s, -1.12, 4.08), tuple(g(0.66 * s, 0.08)), 0.2, 5.0, 0.05, STEEL, "head")
+                c.ball("beadywhite%d" % (s + 1), (0.2, 0.07, 0.21), (0.48 * s, -1.1, 3.72), M_WHITE(), "head", seg=16, rings=10)
+                c.ball("beady%d" % (s + 1), 0.085, (0.48 * s, -1.17, 3.72), M_PUPIL(), "head", seg=12, rings=8)
+            else:
+                c.spring("spring%d" % (s + 1), (0.66 * s, -1.12, 3.72), tuple(g(0.66 * s, 0.08)), 0.22, 5.0, 0.055, STEEL, "head")
+                c.ball("beady%d" % (s + 1), 0.11, (0.48 * s, -1.13, 3.75), M_PUPIL(), "head", seg=12, rings=8)
+                c.ball("beadyshine%d" % (s + 1), 0.035, (0.45 * s, -1.22, 3.79), M_SHINE(), "head", seg=8, rings=6)
+        if fun:   # it jumps out of its own fur: hair on end, a scream, sweat flying, hands up
+            for k, (x, ang) in enumerate([(-0.52, -26), (-0.26, -13), (0.0, 0), (0.26, 13), (0.52, 26)]):
+                c.cyl("spike%d" % k, 0.17, 0.75 if k != 2 else 0.9, (x * 1.15, -0.3, 4.88), FUR, "head", rot=(-8, ang, 0),
+                      r2=0.0, bevel=0.0, seg=12)
+            c.ball("mouthO", (0.19, 0.07, 0.27), (0, -1.36, 2.8), M_MOUTH(), "head", seg=16, rings=10)
+            c.ball("mouthOtongue", (0.11, 0.05, 0.07), (0, -1.39, 2.62), M_TONGUE(), "head", seg=12, rings=8)
+            SWEAT = mat("#8FD8FF", rough=0.05, coat=1.0, emit=0.4, name="tear")
+            for i, (p, rr) in enumerate([((-1.5, -0.7, 4.55), (0, -35, 0)), ((-1.72, -0.55, 4.1), (0, -60, 0)), ((1.45, -0.75, 4.6), (0, 35, 0))]):
+                c.ball("sweat%d" % i, (0.085, 0.085, 0.15), p, SWEAT, "head", rot=rr, seg=12, rings=8)
+            c.pose("armL", ry=-140)
+            c.pose("armR", ry=140)
+            c.pose("head", rx=-4)
+            c.lift(0.35)
+        else:
+            c.ball("mouthO", (0.15, 0.06, 0.2), (0, -1.36, 2.76), M_MOUTH(), "head", seg=14, rings=8)
+            c.pose("armL", ry=-55)
+            c.pose("armR", ry=55)
+            c.pose("head", rx=4)
+            c.lift(0.25)
     else:
         c.smile("smile", (0, -1.37, 2.86), 0.34, 0.08, 0.035, M_MOUTH())
-    return {"rarity": "RARE", "name": "Occhio Occhio Tarsio", "gag": "OCCHIO!", "cam": (1.0, -0.55, 0.16)}
+    return {"rarity": "RARE", "name": "Occhio Occhio Tarsio", "gag": "OCCHIO!",
+            "cam": (0.75, -1.0, 0.22) if fun else (1.0, -0.55, 0.16)}
 
 
 # ---------------------------------------------------------------- Ronf Ronf Bradipo (Rare)
@@ -771,6 +891,22 @@ def build_bradipo(c, hero=False):
         ZM = mat("#FFFFFF", rough=0.4, emit=0.6, name="zzz")
         for i, (x, z, sz) in enumerate([(1.35, 4.35, 0.42), (1.85, 4.95, 0.58), (2.45, 5.7, 0.78)]):
             c.text("z%d" % i, "Z", (x, -0.9, z), sz, ZM, "root", rot=(90, 0, -12), extrude=0.06)
+        if FUNNIER:   # funnier pass: asleep mid-yawn, a snot bubble swelling with every RONF, a drip of drool
+            BUB = clear_mat("#A8DEFF", 0.42, name="brad_bubble")
+            RIMW = clear_mat("#FFFFFF", 0.75, name="brad_bubble_rim")
+            nostril = Vector((0.11, -1.31, 3.2))
+            d = Vector((0.85, -0.45, -0.3)).normalized()
+            bc = nostril + d * 0.42
+            c.ball("snotneck", (0.07, 0.07, 0.06), tuple(nostril + d * 0.03), BUB, "head", seg=10, rings=6)
+            c.ball("snot", 0.42, tuple(bc), BUB, "head", seg=32, rings=18)
+            # a cartoon outline and two glints so it reads as a bubble, not a lens
+            c.torus("snotrim", 0.415, 0.016, None, RIMW, "head", seg=40, rseg=6,
+                    W=Matrix.Translation(bc) @ facing(Vector((0.55, -1.0, 0.45))))
+            c.ball("snotshine", (0.12, 0.03, 0.07), tuple(bc + Vector((-0.16, -0.34, 0.18))), M_SHINE(), "head", rot=(0, 30, 0), seg=10, rings=6)
+            c.ball("snotshine2", 0.04, tuple(bc + Vector((0.17, -0.33, -0.14))), M_SHINE(), "head", seg=8, rings=6)
+            DROOL = clear_mat("#CDEFFF", 0.6, name="brad_drool")
+            c.tube("drool", [(0.24, -1.24, 2.5), (0.27, -1.27, 2.32), (0.28, -1.28, 2.16)], 0.035, DROOL, "mouth")
+            c.ball("drooldrop", (0.07, 0.065, 0.1), (0.28, -1.28, 2.1), DROOL, "mouth", seg=12, rings=8)
     else:
         c.smile("smile", (0, -1.17, 3.0), 0.36, 0.06, 0.035, M_MOUTH())
     # sleeping cap, drooping to one side, with a pom-pom
@@ -824,7 +960,11 @@ def build_lucciola(c, hero=False):
         c.ball("minihand" + n, (0.12, 0.12, 0.12), (0.72 * s, -0.45, 1.55), NAVYD, "spine", seg=10, rings=6)  # 2 extra tiny arms
     # big round head with huge eyes
     c.box("head", (2.0, 1.75, 1.7), (0, -0.1, 3.5), NAVY, "head", bevel=0.62, segs=4)
-    if hero:
+    if hero and FUNNIER:   # funnier pass: CLIC! ... and the flash went off right over its own eyes
+        for s, n in ((1, "L"), (-1, "R")):
+            spiral_eye(c, "eye" + n, (0.45 * s, -0.98, 3.62), 0.44, "head", spin=s)
+        orbit_stars(c, "dizzy", (0, -0.1, 4.3), 1.42, 5, 0.2, mat("#FFE14D", rough=0.3, emit=2.5, name="dizzy_star"), "head")
+    elif hero:
         c.eye("eyeL", (0.45, -0.98, 3.62), 0.44, "head", look=(0.0, 0.25))
         c.eye("eyeR", (-0.45, -0.98, 3.62), 0.44, "head", closed=True)  # aiming wink
     else:
@@ -866,6 +1006,8 @@ def build_lucciola(c, hero=False):
         c.sparkle("star2", (fx, -1.3, 4.98), 0.6, flash, "tail", rot=(0, 45, 0))
         c.pose("armL", rx=-60, ry=20, rz=-25)
         c.pose("armR", rx=-60, ry=-20, rz=25)
+        if FUNNIER:   # woozy: head lolls to one side
+            c.pose("head", ry=-9, rz=6)
     for s, n in ((1, "L"), (-1, "R")):
         c.cyl("arm" + n, 0.12, 0.95, (0.8 * s, -0.15, 1.95), NAVYD, "arm" + n, rot=(0, 15 * s, 0))
         c.ball("hand" + n, 0.17, (0.92 * s, -0.2, 1.45), NAVYD, "arm" + n, seg=14, rings=8)
@@ -911,18 +1053,36 @@ def build_pecorcorn(c, hero=False):
         c.ball("ear%d" % (s + 1), (0.52, 0.15, 0.2), (0.88 * s, -1.4, 2.75), FACE, "head", rot=(0, -12 * s, 0), seg=16, rings=10)
         c.ball("earin%d" % (s + 1), (0.36, 0.08, 0.12), (0.9 * s, -1.5, 2.74), mat("#FFB3A8", rough=0.6), "head", rot=(0, -12 * s, 0), seg=14, rings=8)
         c.ball("cheek%d" % (s + 1), (0.16, 0.06, 0.1), (0.48 * s, -2.06, 2.22), M_BLUSH(), "head", seg=12, rings=8)
+    fun = hero and FUNNIER
     for s, n in ((1, "L"), (-1, "R")):
-        c.eye("eye" + n, (0.36 * s, -2.02, 2.62), 0.29, "head", look=(0.1 * s, 0.1), lash="#3A2414")
-    # glow-up pass 3: a red-and-white striped popcorn bucket worn as a hat, tipped back, overflowing
-    BUCKET = radial_stripes_mat("pec_bucket", "#E8213C", "#FFF8EE", n=8)
-    RIM = mat("#FFF8EE", rough=0.45, coat=0.3)
-    HAT = Matrix.Translation(Vector((0.05, -1.4, 3.02))) @ Euler((-8 * D2R, 12 * D2R, 0)).to_matrix().to_4x4()
-    c.cyl("bucket", 0.4, 0.72, None, BUCKET, "head", r2=0.54, seg=32, bevel=0.03,
-          W=HAT @ Matrix.Translation(Vector((0, 0, 0.36))))
-    c.torus("bucketrim", 0.54, 0.05, None, RIM, "head", seg=32, rseg=8, W=HAT @ Matrix.Translation(Vector((0, 0, 0.72))))
-    for i, p in enumerate([(0, 0, 0.82), (0.3, 0.1, 0.78), (-0.3, -0.05, 0.8), (0.1, -0.32, 0.79), (-0.12, 0.32, 0.8),
-                           (0.05, 0.05, 1.05), (0.28, -0.2, 0.98)]):
-        c.popcorn("hatcorn%d" % i, tuple(HAT @ Vector(p)), 0.27, "head", rng)
+        # funnier pass: served, it goes cross-eyed at the kernel that landed on its nose
+        c.eye("eye" + n, (0.36 * s, -2.02, 2.62), 0.29, "head", look=(-1.15 * s, -0.75) if fun else (0.1 * s, 0.1),
+              lash="#3A2414")
+    if FUNNIER:
+        # funnier pass: a pat of butter melting on a popcorn tuft ("buttered popcorn" wool). It replaces the
+        # striped popcorn-bucket hat, which echoed the popcorn-bucket brainrots the roster steers clear of.
+        BUTTER = mat("#FFE27A", rough=0.12, coat=0.9, sheen=0.2, name="pec_butter")
+        for i, p in enumerate([(0.0, -1.45, 3.14), (0.3, -1.28, 3.1), (-0.3, -1.36, 3.12), (0.1, -1.74, 3.06), (-0.14, -1.12, 3.1)]):
+            c.popcorn("tuft%d" % i, p, 0.27, "head", rng, palette=("#FFF8E6", "#FFF1C9", "#FFFDF4"))
+        BT = Matrix.Translation(Vector((0.04, -1.42, 3.4))) @ Euler((-5 * D2R, 9 * D2R, 18 * D2R)).to_matrix().to_4x4()
+        c.box("butter", (0.7, 0.52, 0.22), None, BUTTER, "head", W=BT, bevel=0.05)
+        c.ball("butterpool", (0.42, 0.34, 0.05), None, BUTTER, "head", W=BT @ c.M((0.05, -0.05, -0.12)), seg=20, rings=8)
+        for i, pts in enumerate([[(0.03, -1.62, 3.3), (0.03, -1.86, 3.12), (0.04, -1.99, 2.96)],    # down its nose
+                                 [(0.36, -1.08, 3.3), (0.58, -1.04, 3.08), (0.68, -1.02, 2.8)]]):   # down its cheek
+            c.tube("drip%d" % i, pts, 0.032, BUTTER, "head")
+            c.ball("dripdrop%d" % i, (0.05, 0.05, 0.07), (pts[-1][0], pts[-1][1] - 0.01, pts[-1][2] - 0.04), BUTTER, "head",
+                   seg=10, rings=8)
+    else:
+        # glow-up pass 3: a red-and-white striped popcorn bucket worn as a hat, tipped back, overflowing
+        BUCKET = radial_stripes_mat("pec_bucket", "#E8213C", "#FFF8EE", n=8)
+        RIM = mat("#FFF8EE", rough=0.45, coat=0.3)
+        HAT = Matrix.Translation(Vector((0.05, -1.4, 3.02))) @ Euler((-8 * D2R, 12 * D2R, 0)).to_matrix().to_4x4()
+        c.cyl("bucket", 0.4, 0.72, None, BUCKET, "head", r2=0.54, seg=32, bevel=0.03,
+              W=HAT @ Matrix.Translation(Vector((0, 0, 0.36))))
+        c.torus("bucketrim", 0.54, 0.05, None, RIM, "head", seg=32, rseg=8, W=HAT @ Matrix.Translation(Vector((0, 0, 0.72))))
+        for i, p in enumerate([(0, 0, 0.82), (0.3, 0.1, 0.78), (-0.3, -0.05, 0.8), (0.1, -0.32, 0.79), (-0.12, 0.32, 0.8),
+                               (0.05, 0.05, 1.05), (0.28, -0.2, 0.98)]):
+            c.popcorn("hatcorn%d" % i, tuple(HAT @ Vector(p)), 0.27, "head", rng)
     # glow-up: 25 % bigger so it clears the 4-stud Rare minimum
     c.scale_pivot("root", 1.25)
     if hero:  # "BÈÈ!": bleats, shakes kernels loose, one lands on its nose
@@ -971,10 +1131,14 @@ def build_falena(c, hero=False):
     c.ball("bowknot", 0.1, (0, -1.0, 3.12), GOLD, "spine", seg=12, rings=8)
     # head: big glossy moth eyes with lots of sparkle
     c.box("head", (2.35, 1.9, 1.95), (0, -0.1, 4.55), FLUFF, "head", bevel=0.78, segs=4)
+    fun = hero and FUNNIER
     for s, n in ((1, "L"), (-1, "R")):
-        c.ball("eye" + n, (0.56, 0.34, 0.62), (0.58 * s, -0.92, 4.62), EYE, "head", seg=28, rings=16)
-        for k, (dx, dz, r) in enumerate([(-0.2, 0.24, 0.16), (0.18, -0.22, 0.08), (0.22, 0.2, 0.055)]):
-            c.ball("eyeshine%s%d" % (n, k), r, (0.58 * s + dx, -1.24, 4.62 + dz), M_SHINE(), "head", seg=10, rings=6)
+        if fun and s == 1:   # funnier pass: a showman's wink (with a rose in its teeth, below)
+            c.eye("eye" + n, (0.58, -0.92, 4.6), 0.5, "head", closed=True, arc_mat=EYE)
+        else:
+            c.ball("eye" + n, (0.56, 0.34, 0.62), (0.58 * s, -0.92, 4.62), EYE, "head", seg=28, rings=16)
+            for k, (dx, dz, r) in enumerate([(-0.2, 0.24, 0.16), (0.18, -0.22, 0.08), (0.22, 0.2, 0.055)]):
+                c.ball("eyeshine%s%d" % (n, k), r, (0.58 * s + dx, -1.24, 4.62 + dz), M_SHINE(), "head", seg=10, rings=6)
         c.ball("cheek" + n, (0.22, 0.06, 0.13), (0.82 * s, -1.02, 4.06), M_BLUSH(), "head", seg=12, rings=8)
         # feathery gold antennae
         base = Vector((0.36 * s, -0.35, 5.45))
@@ -1026,6 +1190,10 @@ def build_falena(c, hero=False):
         sp = mat("#FFE680", rough=0.3, emit=6.0, name="falena_sparkle")
         for i, p in enumerate([(2.6, -0.8, 5.2), (-2.5, -0.6, 5.5), (2.2, -1.2, 3.0), (-2.4, -1.1, 2.6), (0.0, -1.5, 6.4)]):
             c.sparkle("spark%d" % i, p, 0.32, sp, "root")
+        if FUNNIER:   # funnier pass: the wink, a rose between its teeth, and the audience's roses at its feet
+            rose(c, "rose", (0.62, -1.22, 3.98), 0.7, "head", rot=(0, 90, -12))
+            rose(c, "floorrose0", (1.25, -1.45, 0.2), 0.8, "root", rot=(0, 82, -60))
+            rose(c, "floorrose1", (-1.05, -1.75, 0.2), 0.8, "root", rot=(0, 82, -140))
     return {"rarity": "EPIC", "name": "Tada Tada Falena", "gag": "TADÀ!", "cam": (0.32, -1.0, 0.18)}
 
 
@@ -1057,8 +1225,11 @@ def build_scoiattolo(c, hero=False):
         c.ball("tail%d" % i, r, (0, y, z), M, "tail", seg=20, rings=12)
     # head with huge night eyes, buck teeth and puffy cheeks
     c.box("head", (2.1, 1.8, 1.8), (0, -0.1, 4.0), FUR, "head", bevel=0.66, segs=4)
+    fun = hero and FUNNIER
     for s, n in ((1, "L"), (-1, "R")):
-        c.ball("cheek" + n, (0.42, 0.3, 0.32), (0.55 * s, -0.95, 3.6), CREAM, "head", seg=18, rings=10)
+        # funnier pass: cheeks stuffed with popcorn for the stunt
+        c.ball("cheek" + n, (0.5, 0.36, 0.4) if fun else (0.42, 0.3, 0.32), (0.58 * s if fun else 0.55 * s, -0.95, 3.6), CREAM, "head",
+               seg=18, rings=10)
         c.ball("eye" + n, (0.5, 0.3, 0.55), (0.5 * s, -0.9, 4.22), EYE, "head", seg=28, rings=16)
         c.ball("eyeshine%s1" % n, 0.15, (0.5 * s - 0.17, -1.2, 4.42), M_SHINE(), "head", seg=12, rings=8)
         c.ball("eyeshine%s2" % n, 0.07, (0.5 * s + 0.16, -1.2, 4.04), M_SHINE(), "head", seg=10, rings=6)
@@ -1087,7 +1258,27 @@ def build_scoiattolo(c, hero=False):
         c.text("hop" + n, "HOP!", (1.35 * s, 0.03, 1.95), 0.3, mat("#1C1C21", rough=0.4), "arm" + n, extrude=0.01)
         c.box("tab" + n, (0.22, 0.07, 0.16), (1.35 * s, 0.1, 0.84), BORDER, "arm" + n, bevel=0.03)
         c.torus("ring" + n, 0.1, 0.025, (1.35 * s, 0.1, 0.66), ROLLER, "arm" + n, rot=(90, 0, 0), seg=16, rseg=6)
-    if hero:  # "HOP!": a big leap, screens stretched out like wings
+    if fun:  # funnier pass: "HOP!" and it glides straight at you, cheeks stuffed, tongue flapping in the wind
+        c.ball("mouthopen", (0.28, 0.12, 0.16), (0, -0.92, 3.32), M_MOUTH(), "head", seg=18, rings=10)
+        c.ball("windtongue", (0.34, 0.07, 0.075), None, M_TONGUE(), "head", seg=16, rings=8,
+               W=c.M((0.42, -0.95, 3.2), (0, 12, 28)))
+        c.pose("hips", rx=24)
+        c.pose("head", rx=-26)
+        c.pose("armL", ry=-62)
+        c.pose("armR", ry=62)
+        c.pose("legL", rx=38, ry=-16)
+        c.pose("legR", rx=30, ry=16)
+        c.pose("tail", rx=30)
+        settle(c, "hips")
+        c.lift(1.5)
+        bpy.context.view_layer.update()
+        hp = c.piv["root"].matrix_world.inverted() @ c.piv["hips"].matrix_world.translation   # root-local (root was lifted)
+        WHOOSH = mat("#FFFFFF", rough=0.4, emit=1.5, name="whoosh")
+        for i, (dx, dz, L) in enumerate([(1.9, 2.2, 2.6), (-1.9, 2.0, 2.3), (1.3, 0.2, 2.0), (-1.2, 0.4, 1.8), (0.0, 3.6, 2.2)]):
+            p0 = Vector((hp.x + dx, hp.y + 1.1, hp.z + dz))
+            c.tube("whoosh%d" % i, [tuple(p0), tuple(p0 + Vector((0, L * 0.5, 0.12))), tuple(p0 + Vector((0, L, 0.3)))],
+                   0.07, WHOOSH, "root", radii=[1.0, 0.65, 0.12])
+    elif hero:  # "HOP!": a big leap, screens stretched out like wings
         c.pose("armL", ry=-48)
         c.pose("armR", ry=48)
         c.pose("legL", rx=-25, ry=-12)
@@ -1180,6 +1371,22 @@ def build_stellina(c, hero=False):
         c.heart("kiss2", (-2.1, -2.4, 6.55), 0.26, 0.15, heart, "root", rot=(0, -12, 0))
         c.pose("head", ry=-6)
         c.pose("spine", ry=4)
+        if FUNNIER:   # funnier pass: ...and a signed photo of itself for you, sealed with a lipstick kiss
+            prot = (4, -10, 22)
+            PS = 1.4   # the photo is held out toward you, big enough to read
+            PH = (Matrix.Translation(tipL + Vector((0.4, -0.75, -0.8))) @ Euler(tuple(r * D2R for r in prot)).to_matrix().to_4x4()
+                  @ Matrix.Diagonal((PS, PS, PS, 1.0)))
+            PWHITE = mat("#FFFDF7", rough=0.5, name="photo_white")
+            PVIOLET = mat("#5B2BB5", rough=0.35, coat=0.6, name="photo_violet")
+            c.box("photo", (0.98, 0.04, 1.2), None, PWHITE, "armL", W=PH, bevel=0.015)
+            c.box("photopic", (0.82, 0.05, 0.84), None, PVIOLET, "armL", W=PH @ c.M((0, -0.006, 0.12)), bevel=0.01)
+            c.prism("photostar", star_pts(0.34), 0.05, None, GOLD, "armL", W=PH @ c.M((0, -0.04, 0.1)), bevel=0.012)
+            for s in (1, -1):   # its own heart shades, even in the photo
+                c.heart("photoshades%d" % (s + 1), tuple(PH @ Vector((0.075 * s, -0.075, 0.16))), 0.085 * PS, 0.02, PINK, "armL",
+                        rot=prot, bevel=0.0)
+            c.text("xoxo", "xoxo", None, 0.22, mat("#C4122F", rough=0.4, name="photo_ink"), "armL",
+                   W=PH @ c.M((-0.05, -0.03, -0.44), (90, 0, 0)), extrude=0.004, font=FONT_CHALK)
+            kiss_print(c, "photokiss", PH @ c.M((0.22, -0.045, -0.12), (0, -14, 0)), 1.25, LIPS, "armL")
     return {"rarity": "LEGENDARY", "name": "Muah Muah Stellina", "gag": "MUAH!", "cam": (0.35, -1.0, 0.15)}
 
 

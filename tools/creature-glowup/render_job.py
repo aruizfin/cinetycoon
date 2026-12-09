@@ -15,6 +15,7 @@ importlib.reload(glowup)
 from bpy_extras.object_utils import world_to_camera_view
 
 JOB = json.load(open(os.path.join(HERE, "job.json"), encoding="utf-8-sig"))
+glowup.FUNNIER = bool(JOB.get("funnier", True))   # "funnier": false rebuilds the pass-3 look of wave 1
 for _d in (JOB["out"], JOB.get("blend") or JOB["out"]):
     os.makedirs(_d, exist_ok=True)
 LOG = open(os.path.join(JOB["out"], "_log_%s_%s.txt" % (JOB["mode"], JOB["tag"])), "w", buffering=1, encoding="utf-8")

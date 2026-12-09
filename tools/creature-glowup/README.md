@@ -89,3 +89,12 @@ $job = @{ mode = "lineup"; tag = "p4"; ids = $ids; res_x = 4800; res_y = 1350; s
 ```
 
 A card takes about 5 seconds on the GPU, the 13-figure lineup about 35.
+## Funnier pass on wave 1 (2026-12-09)
+
+`FUNNIER = True` in `glowup.py` gives each wave-1 served card a second comic beat (spiral eyes, a snot bubble, a rose, a signed photo, and so on) and swaps Pecorcorn's popcorn-bucket hat for a butter pat. A job with `"funnier": false` rebuilds the pass-3 look exactly. Helpers: `spiral_eye()`, `orbit_stars()`, `rose()`, `kiss_print()`, `clear_mat()` (see-through, for bubbles), `speed_arc()`. Renders and scenes for this pass use the tag `p5`:
+
+```powershell
+$job = @{ mode = "cards"; tag = "p5"; only = @("OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "TadaTadaFalena", "HopHopScoiattolo", "MuahMuahStellina"); res = 1100; samples = 96; out = "$w\renders\p5"; blend = "$w\blend\p5"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+& "$w\scripts\compose.ps1" -Tag p5 -PassLabel "funnier pass" -Root $w -NoBeforeAfter
+```

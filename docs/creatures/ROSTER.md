@@ -15,6 +15,8 @@ Legendary aura mock-up v01 on that model ("projector light" in warm white and sk
 
 Wave 2 concepts, 4 more creatures with bigger gags (a marquee ladybug, an opossum that plays dead, a film-critic fox, an anteater whose tongue is a red carpet; PROPOSED D-050, all [Release], concept art only): [WAVE-2.md](WAVE-2.md).
 
+Funnier pass on wave 1, a second comic beat on every reveal card (spiral-eyed Lucciola, snot-bubble Bradipo, a butter pat instead of Pecorcorn's popcorn-bucket hat; PROPOSED D-051, concept art only): [FUNNIER-PASS.md](FUNNIER-PASS.md).
+
 ## In one minute
 
 1. **The starter roster in the Game Vision (section 6) has to go.** All five
