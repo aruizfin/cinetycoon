@@ -13,6 +13,12 @@ Game-ready Pellicano v01 (3,988 triangles, one mesh, the brief's skeleton; PROPO
 
 Legendary aura mock-up v01 on that model ("projector light" in warm white and sky blue, gold kept for the Mythic; D-047 DECIDED, Blender only so far, 8/10): [PELLICANO-AURA.md](PELLICANO-AURA.md).
 
+Wave 2 concepts, 4 more creatures with bigger gags (a marquee ladybug, an opossum that plays dead, a film-critic fox, an anteater whose tongue is a red carpet; PROPOSED D-050, all [Release], concept art only): [WAVE-2.md](WAVE-2.md).
+
+Funnier pass on wave 1, a second comic beat on every reveal card (spiral-eyed Lucciola, snot-bubble Bradipo, a butter pat instead of Pecorcorn's popcorn-bucket hat; PROPOSED D-051, concept art only): [FUNNIER-PASS.md](FUNNIER-PASS.md).
+
+Wave 3 concepts, 4 more creatures, plus the second comic beat on wave 2 (a sound-crew lemur whose ringed tail is a boom mic, a green-screen mantis that gets keyed out, a binturong whose tail puffs popcorn scent, a rubber monster suit with a tiny gecko inside; PROPOSED D-052, all [Release], concept art only): [WAVE-3.md](WAVE-3.md).
+
 ## In one minute
 
 1. **The starter roster in the Game Vision (section 6) has to go.** All five
@@ -220,20 +226,16 @@ the way the Pellicano's were.
   famous cartoon starfish; its star is a starfish, not the Walk of Fame's.
   Name and look checked against the lists.
 
-## 4. Bench (wave 2 ideas, names not searched yet)
+## 4. Bench (ideas not drawn yet)
 
-| Idea | Tier | The cinema object | Note |
-| --- | --- | --- | --- |
-| Bu Bu Opossum | Rare | a horror fan that faints ("plays dead") at scary films, X eyes | strong gag, cheap |
-| Ladybug with a marquee shell | Rare | its shell is a red marquee sign with gold bulbs | very readable |
-| Scorpion with a boom-mic tail | Epic | its tail is a boom microphone; shushes the row | 8 legs do not fit the skeleton: walks on 2, arms as claws |
-| Film-critic fox | Epic | holds up star-rating cards | ties into a [Release] film rating |
-| Anteater with a red-carpet tongue | Legendary | its tongue unrolls as a red carpet | the arrival IS the gag |
-| Gecko in a rubber monster suit | Legendary | unzips its monster suit to wave | for Revenge of the Nachos |
+Four bench ideas became wave 2 on 2026-12-09 (PROPOSED D-050): Plin Plin Coccinella, Bu Bu Opossum, Mah Mah Volpe and Slurp Slurp Formichiere, see [WAVE-2.md](WAVE-2.md). The gecko in a rubber monster suit became wave 3's Grr Grr Geco the same night (PROPOSED D-052, [WAVE-3.md](WAVE-3.md)). The bench is empty.
 
 Dropped on the way: silent-film walrus (too close to Chaplin's look), stunt
 kangaroo (taken), chameleon, peacock, crab, parrot, hamster, armadillo and
-hot-dog dog (all taken). Full list: ROSTER-RESEARCH.md, section 3.
+hot-dog dog (all taken). Full list: ROSTER-RESEARCH.md, section 3. Dropped on
+2026-12-09: the scorpion with a boom-mic tail (Steal a Brainrot has Scorpino
+Coasterino), and two wave-3 drafts, an anglerfish (Peschito Machito) and a
+skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 
 ## 5. What wave 1 needs in code ([Release])
 

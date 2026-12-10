@@ -66,6 +66,20 @@ land, service feel), [#5](https://github.com/aruizfin/cinetycoon/pull/5) (UI),
 [#15](https://github.com/aruizfin/cinetycoon/pull/15) (showtimes and cleaning).
 The features they describe are scored when they are built.
 
+Creature concept art has nothing to play either, so it gets no row; each pass
+is rated in its own doc, and the creature is scored when it walks into the
+game: [#35](https://github.com/aruizfin/cinetycoon/pull/35) (roster wave 1 and
+the glow-up, 7/10 in [GLOWUP.md](creatures/GLOWUP.md)) and
+[#53](https://github.com/aruizfin/cinetycoon/pull/53) (roster wave 2, D-050:
+7/10 in [WAVE-2.md](creatures/WAVE-2.md); Bu Bu Opossum 8, Mah Mah Volpe 8,
+Plin Plin Coccinella 7, Slurp Slurp Formichiere 7; and the funnier pass on
+wave 1, D-051: 7/10 in [FUNNIER-PASS.md](creatures/FUNNIER-PASS.md); Ronf Ronf
+Bradipo, Clic Clic Lucciola and Muah Muah Stellina 8, the other four 7; and
+roster wave 3 with wave 2's beat, D-052: 7/10 in [WAVE-3.md](creatures/WAVE-3.md);
+Ssst Ssst Lemure and Grr Grr Geco 8, Puf Puf Binturong and Zap Zap Mantide 7;
+wave 2 with its beat: Bu Bu Opossum, Mah Mah Volpe and Slurp Slurp Formichiere
+8, Plin Plin Coccinella 7).
+
 ## What the score means
 
 The score judges the feature **as it is when tested**, against the design

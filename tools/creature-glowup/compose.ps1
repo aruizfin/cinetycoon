@@ -3,7 +3,7 @@
 #   LINEUP_<tag>.jpg            all creatures to scale next to a 5-stud avatar, with labels
 #   BEFORE_AFTER_LINEUP_<tag>.jpg  old PR #35 lineup above the new one
 # Texts come from cards_text.json (UTF-8) so accents like BÈÈ / TADÀ survive Windows PowerShell 5.1.
-param([string]$Tag = "p2", [string]$PassLabel = "glow-up pass 2", [string]$Root = "")
+param([string]$Tag = "p2", [string]$PassLabel = "glow-up pass 2", [string]$Root = "", [switch]$NoBeforeAfter)
 Add-Type -AssemblyName System.Drawing
 if (-not $Root) { $Root = Split-Path -Parent $PSScriptRoot }
 $RenderDir = Join-Path $Root "renders\$Tag"
@@ -98,9 +98,17 @@ foreach ($prop in $texts.PSObject.Properties) {
     Burst $g $bx 300 190 135 14 (C '#FFFFFF') (C '#1C1C21')
     $gs = if ($t.gag.Length -gt 5) { 50 } else { 64 }
     Text-Outlined $g $t.gag 'Arial Black' $gs (New-Object System.Drawing.RectangleF(($bx - 160), 220, 320, 160)) (C '#E8213C') (C '#1C1C21') 0
-    # BEFORE inset (old PR #35 render)
+    # BEFORE inset (old PR #35 render); wave-2 creatures have no "before", they get a NEW badge instead
     $bf = Join-Path $Root ("before\" + $t.before)
-    if (Test-Path $bf) {
+    if ((-not $t.before) -and $t.wave) {
+        $ix = if ($t.bubble -eq 'left') { 925 } else { 35 }
+        $badge = RoundRect $ix 1200 240 96 48
+        $g.FillPath((New-Object System.Drawing.SolidBrush((C '#E8213C'))), $badge)
+        $g.DrawPath((New-Object System.Drawing.Pen((C '#FFFFFF'), 6)), $badge)
+        Text-Outlined $g 'NEW!' 'Arial Black' 44 (New-Object System.Drawing.RectangleF($ix, 1200, 240, 96)) (C '#FFFFFF') (C '#000000') 0
+        Text-Outlined $g ("WAVE " + $t.wave) 'Arial Black' 22 (New-Object System.Drawing.RectangleF($ix, 1296, 240, 40)) (C '#FFFFFF') (C '#1C1C21') 5
+    }
+    elseif ($t.before -and (Test-Path $bf -PathType Leaf)) {
         $old = [System.Drawing.Image]::FromFile($bf)
         if ($old.Width -eq 2400) { $src = New-Object System.Drawing.Rectangle(60, 230, 940, 1110) } else { $src = New-Object System.Drawing.Rectangle(150, 60, 900, 1060) }
         $ix = if ($t.bubble -eq 'left') { 905 } else { 35 }
@@ -141,7 +149,8 @@ if (Test-Path $lj) {
     $g.FillEllipse($stage, -200, (170 + 0.70 * $rh), $W + 400, 260)
     $spot = New-Object System.Drawing.SolidBrush((C '#FFFFFF' 14))
     foreach ($it in $L.items) { $x = $it.x * $rw; $g.FillEllipse($spot, $x - 260, 170 + $it.foot_y * $rh - 60, 520, 120) }
-    Text-Outlined $g "Creature guests, $PassLabel`: the MVP Legendary and 7 concepts, to scale" 'Arial Black' 64 (New-Object System.Drawing.RectangleF(70, 34, ($W - 140), 100)) (C '#FFFFFF') (C '#000000') 0 $fmtL
+    $nConcepts = @($L.items).Count - 2   # minus the avatar and the MVP Pellicano
+    Text-Outlined $g "Creature guests, $PassLabel`: the MVP Legendary and $nConcepts concepts, to scale" 'Arial Black' 64 (New-Object System.Drawing.RectangleF(70, 34, ($W - 140), 100)) (C '#FFFFFF') (C '#000000') 0 $fmtL
     $f2 = New-Object System.Drawing.Font('Segoe UI', 34)
     $g.DrawString('Grey figure = a blocky avatar, 5 studs tall. Every creature passes the size rules: tier height, at most 5.2 studs wide (seats are 4 apart, doors 6).', $f2, (New-Object System.Drawing.SolidBrush((C '#C9C0F2'))), 75, 125)
     $img = [System.Drawing.Image]::FromFile((Join-Path $RenderDir "LINEUP_$Tag.png"))
@@ -164,6 +173,7 @@ if (Test-Path $lj) {
     }
     Save-Jpg $bmp (Join-Path $RenderDir "LINEUP_${Tag}_labeled.jpg")
     "lineup"
+    if ($NoBeforeAfter) { $g.Dispose(); $bmp.Dispose(); return }
     # before / after
     $old = [System.Drawing.Image]::FromFile((Join-Path $Root 'before\LINEUP.jpg'))
     $oh = [int]($old.Height * $W / $old.Width)

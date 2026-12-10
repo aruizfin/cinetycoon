@@ -1,7 +1,9 @@
 # Creature glow-up renders (headless Blender)
 
-Scripts that build the 8 concept creatures from primitives and render the
-reveal cards and lineups in [docs/creatures/GLOWUP.md](../../docs/creatures/GLOWUP.md).
+Scripts that build the 16 concept creatures from primitives and render the
+reveal cards and lineups in [docs/creatures/GLOWUP.md](../../docs/creatures/GLOWUP.md),
+[WAVE-2.md](../../docs/creatures/WAVE-2.md), [FUNNIER-PASS.md](../../docs/creatures/FUNNIER-PASS.md)
+and [WAVE-3.md](../../docs/creatures/WAVE-3.md).
 Concept art only: the meshes are far over the game's triangle budget.
 
 | File | What it does |
@@ -72,3 +74,47 @@ $job = @{ mode = "lineup"; tag = "p4"; res_x = 3600; res_y = 1000; samples = 128
 - Use a new `tag` for every pass so nothing is overwritten.
 - `compose.ps1` expects the old PR #35 images in `before\` for the BEFORE insets.
 - Cycles uses the GPU (OptiX) when there is one. 8 cards take a few minutes on an RTX 3060 laptop.
+
+## Wave 2 concepts (2026-12-09)
+
+Four more builders in `glowup.py`: `build_coccinella`, `build_opossum`, `build_volpe` and `build_formichiere` (ids `PlinPlinCoccinella`, `BuBuOpossum`, `MahMahVolpe`, `SlurpSlurpFormichiere`, listed in `WAVE2`; `ORDER_ALL` is the 12-creature lineup order). New helpers: `strip()` lays flat panels along a smooth path (the ticket tail, the red carpet), `settle()` drops a posed body onto the floor (the opossum playing dead), plus `star_pts()`, `on_ellipsoid()`, `facing()` and `facing_front()`.
+
+A builder can return `"exposure"` for its card; a lineup job can pass `"ids"`; `compose.ps1 -NoBeforeAfter` skips the before/after sheet; a creature with `"wave"` and no `"before"` in `cards_text.json` gets a NEW badge instead of the BEFORE inset.
+
+```powershell
+$job = @{ mode = "cards"; tag = "p4"; only = @("PlinPlinCoccinella", "BuBuOpossum", "MahMahVolpe", "SlurpSlurpFormichiere"); res = 1100; samples = 96; out = "$w\renders\p4"; blend = "$w\blend\p4" } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+$ids = @("CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "PlinPlinCoccinella", "BuBuOpossum", "TadaTadaFalena", "HopHopScoiattolo", "MahMahVolpe", "MuahMuahStellina", "SlurpSlurpFormichiere")
+$job = @{ mode = "lineup"; tag = "p4"; ids = $ids; res_x = 4800; res_y = 1350; samples = 96; out = "$w\renders\p4"; blend = "$w\blend\p4" } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+& "$w\scripts\compose.ps1" -Tag p4 -PassLabel "wave 2" -Root $w -NoBeforeAfter
+```
+
+A card takes about 5 seconds on the GPU, the 13-figure lineup about 35.
+## Funnier pass on wave 1 (2026-12-09)
+
+`FUNNIER = True` in `glowup.py` gives each wave-1 served card a second comic beat (spiral eyes, a snot bubble, a rose, a signed photo, and so on) and swaps Pecorcorn's popcorn-bucket hat for a butter pat. A job with `"funnier": false` rebuilds the pass-3 look exactly. Helpers: `spiral_eye()`, `orbit_stars()`, `rose()`, `kiss_print()`, `clear_mat()` (see-through, for bubbles), `speed_arc()`. Renders and scenes for this pass use the tag `p5`:
+
+```powershell
+$job = @{ mode = "cards"; tag = "p5"; only = @("OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "TadaTadaFalena", "HopHopScoiattolo", "MuahMuahStellina"); res = 1100; samples = 96; out = "$w\renders\p5"; blend = "$w\blend\p5"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+& "$w\scripts\compose.ps1" -Tag p5 -PassLabel "funnier pass" -Root $w -NoBeforeAfter
+```
+
+## Wave 3 and the funnier wave 2 (2026-12-09)
+
+Four more builders: `build_lemure`, `build_mantide`, `build_binturong` and `build_geco` (ids `SsstSsstLemure`, `ZapZapMantide`, `PufPufBinturong`, `GrrGrrGeco`, listed in `WAVE3`; `ORDER_ALL` is now the 16-creature lineup order). New helpers: `chevron_eye()` (a squeezed-shut `>` `<` eye), `plus_marker()` (a flat `+` tracking marker), `keyed_mat()` (a holdout: the card shows through, with a thin green fringe), `scan_mat()` (a see-through sheet of light that fades to its rim), `fuzzy_sock()` (a furry mic windscreen of round tufts), `rim_mat()` (fur that turns grey at the silhouette) and `catmull()` (points along a smooth curve, so a tube follows its path exactly). `ZAP_CUTOUT = False` brings back the Mantide's first card, where the keyed-out half shows deep space (`space_mat()`) instead of a hole. The `FUNNIER` switch now also covers wave 2 (the blown bulb, the peeking eye, the hanky, the popcorn slurp, and the Formichiere's tux lapels, gold toe claws and hair-flag tail); `"funnier": false` rebuilds the wave-2 look of D-050.
+
+`render_job.py` now frames cards on the real mesh of curve objects (tubes): Blender 5.x pads a curve's bound box, so thin parts such as antennae made the camera back off and the creature looked small in its card.
+
+```powershell
+$ids8 = @("PlinPlinCoccinella", "BuBuOpossum", "MahMahVolpe", "SlurpSlurpFormichiere", "SsstSsstLemure", "ZapZapMantide", "PufPufBinturong", "GrrGrrGeco")
+$job = @{ mode = "cards"; tag = "p6"; only = $ids8; res = 1100; samples = 96; out = "$w\renders\p6"; blend = "$w\blend\p6"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+$all = @("CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "PlinPlinCoccinella", "BuBuOpossum", "PufPufBinturong", "TadaTadaFalena", "HopHopScoiattolo", "MahMahVolpe", "SsstSsstLemure", "ZapZapMantide", "MuahMuahStellina", "SlurpSlurpFormichiere", "GrrGrrGeco")
+$job = @{ mode = "lineup"; tag = "p6"; ids = $all; res_x = 6400; res_y = 1500; samples = 96; out = "$w\renders\p6"; blend = "$w\blend\p6"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+& "$w\scripts\compose.ps1" -Tag p6 -PassLabel "wave 3 + funnier wave 2" -Root $w -NoBeforeAfter
+```
+
+The 8 cards take about 40 seconds on the GPU, the 17-figure lineup about 50. The Mantide's cut-out lives in the hero PNG's alpha: `render_job.py` renders on a transparent film and `compose.ps1` puts the card behind it.
