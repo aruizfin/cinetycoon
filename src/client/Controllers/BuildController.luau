@@ -2206,6 +2206,12 @@ function Drags.begin(input: InputObject?): boolean
 	if def == nil then
 		return false
 	end
+	-- Aimed at a wall piece (D-053): the press stacks on it or swaps into
+	-- it, one piece. A line from there would run along the floor behind
+	-- the wall (the pointer meets the floor there), not along the wall.
+	if Height.wall ~= nil then
+		return false
+	end
 	local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
 	local level = if Floors.level ~= 0 then Floors.level else nil
 	local fresh: Drag = {
