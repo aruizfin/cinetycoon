@@ -144,7 +144,7 @@ local function buildChip(): Chip
 	button.Position = UDim2.new(0.5, 0, 0, Theme.PADDING)
 	button.Size = UDim2.fromOffset(320, 60)
 	button.Visible = false
-	Kit.surface(button, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0, 14), 3)
+	Kit.surface(button, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0, 14))
 	button.Parent = gui
 
 	local gold = Theme.Buttons.gold
@@ -212,7 +212,7 @@ local function buildChip(): Chip
 	fill.Parent = track
 	local bar = Kit.label(track, {
 		name = "Bar",
-		size = UDim2.fromScale(0.94, 0.84),
+		size = UDim2.fromScale(0.94, 0.82),
 		position = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
 		color = Theme.Colors.ink,
@@ -220,11 +220,9 @@ local function buildChip(): Chip
 		maxText = 16,
 	})
 	bar.ZIndex = 2
-
-	-- One line each: shrink a long goal rather than wrap it.
-	for _, label in { header, goal, rewardLabel, bar } do
-		label.TextWrapped = false
-	end
+	-- Kit.label's TextWrapped stays on: turning it off turns TextScaled off
+	-- too, and every line then drew at 8 px (PR 55's Studio test). Scaled
+	-- text in a row this flat stays on one line and shrinks to fit instead.
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return {
@@ -269,12 +267,14 @@ local function layout(view: Chip)
 	local rewardWidth = math.floor(math.max(width * 0.24, height * 1.2))
 	view.reward.Size = UDim2.fromOffset(rewardWidth, math.floor(height * 0.28))
 	view.reward.Position = UDim2.fromOffset(width - pad, math.floor(height * 0.05))
-	view.header.Size = UDim2.fromOffset(inner - rewardWidth - pad, math.floor(height * 0.24))
-	view.header.Position = UDim2.fromOffset(left, math.floor(height * 0.07))
-	view.goal.Size = UDim2.fromOffset(inner, math.floor(height * 0.32))
-	view.goal.Position = UDim2.fromOffset(left, math.floor(height * 0.33))
-	view.track.Size = UDim2.fromOffset(inner, math.floor(height * 0.24))
-	view.track.Position = UDim2.fromOffset(left, math.floor(height * 0.67))
+	-- Rows: header 6-29%, goal 32-63%, bar 65-93% (the bar's words were
+	-- 10 px on a phone at 67-91%).
+	view.header.Size = UDim2.fromOffset(inner - rewardWidth - pad, math.floor(height * 0.23))
+	view.header.Position = UDim2.fromOffset(left, math.floor(height * 0.06))
+	view.goal.Size = UDim2.fromOffset(inner, math.floor(height * 0.31))
+	view.goal.Position = UDim2.fromOffset(left, math.floor(height * 0.32))
+	view.track.Size = UDim2.fromOffset(inner, math.floor(height * 0.28))
+	view.track.Position = UDim2.fromOffset(left, math.floor(height * 0.65))
 	if shown then
 		ToastController.setTopOffset(height + Theme.PADDING, "goal")
 	end
@@ -298,7 +298,9 @@ local function chatRects(): { ScreenDodge.Rect }
 end
 
 -- Slides the chip sideways just clear of the chat (Roblox draws its chat
--- over the game and takes clicks there), or back to the middle.
+-- over the game and takes clicks there), or back to the middle. Never off
+-- the screen: on a screen too narrow to clear the chat it stops at the
+-- edge, partly under the chat, still readable and tappable beside it.
 local function dodge(view: Chip)
 	local origin, size = view.gui.AbsolutePosition, view.gui.AbsoluteSize
 	local rect = {
@@ -307,7 +309,9 @@ local function dodge(view: Chip)
 		w = view.width,
 		h = view.height,
 	}
-	local shift = math.floor(ScreenDodge.shift(rect, chatRects(), origin.X + size.X) + 0.5)
+	local slack = math.max(0, math.floor((size.X - view.width) / 2) - Theme.PADDING)
+	local wanted = ScreenDodge.shift(rect, chatRects(), origin.X + size.X)
+	local shift = math.clamp(math.floor(wanted + 0.5), -slack, slack)
 	local position = UDim2.new(0.5, shift, 0, Theme.PADDING)
 	if view.button.Position ~= position then
 		view.button.Position = position
