@@ -52,6 +52,17 @@ export type ItemDef = {
 	bottom: number?,
 	liftMin: number?,
 	liftMax: number?,
+	-- Wall heights (D-053, docs/23-WALL-HEIGHTS.md): a wall piece (`toCeiling`)
+	-- stands from tallMin to tallMax studs tall (the top of its floor), as
+	-- the player picks; its own `height` until they do. tallMin is the
+	-- shortest its model still draws right (a window needs its glass).
+	-- `stackable`: it goes on top of another wall piece (walls, windows,
+	-- pillars; a doorway stays on the floor). `holdsTop`: one can go on top
+	-- of it (every wall piece, and the Half Wall). nil = no.
+	tallMin: number?,
+	tallMax: number?,
+	stackable: boolean?,
+	holdsTop: boolean?,
 	-- Comes in styles (D-043): the id of the plain one, on it too. Every style
 	-- of one item shares its size, its rules and one count: a cinema with
 	-- its 1 Ticket Booth has no room for a Glass Booth, but either swaps in
@@ -165,6 +176,8 @@ local function item(
 		styleOf: string?,
 		bottom: number?, -- D-049: where its lowest part is, unraised (a sign on a wall)
 		lift: boolean?, -- D-049: raised and lowered like the lights and decor (those always are)
+		tallMin: number?, -- D-053: a wall piece's shortest height (nil: 2 studs)
+		holdsTop: boolean?, -- D-053: a wall piece goes on top of it (every `toCeiling` one does)
 	}
 ): ItemDef
 	local required = def.required == true
@@ -175,6 +188,9 @@ local function item(
 		liftMin = if def.bottom then -math.floor(def.bottom) else 0
 		liftMax = math.max(math.floor(room - def.height), 0)
 	end
+	-- Wall heights (D-053): from the shortest its model draws right up to
+	-- the top of its floor, where it meets the floor above.
+	local wall = def.toCeiling == true
 	return {
 		id = def.id,
 		name = def.name,
@@ -202,6 +218,10 @@ local function item(
 		bottom = def.bottom,
 		liftMin = liftMin,
 		liftMax = liftMax,
+		tallMin = if wall then def.tallMin or 2 else nil,
+		tallMax = if wall then settings.levelHeight else nil,
+		stackable = if wall and def.walkway == nil then true else nil,
+		holdsTop = if wall or def.holdsTop then true else nil,
 		icon = "",
 	}
 end
@@ -257,6 +277,8 @@ local function style(
 		stairs = base.stairs,
 		toCeiling = base.toCeiling,
 		styleOf = base.id,
+		tallMin = base.tallMin,
+		holdsTop = base.holdsTop,
 	})
 end
 
@@ -649,6 +671,7 @@ local items: { ItemDef } = {
 		width = 4,
 		depth = 1,
 		height = 4, -- you see over it; guests still walk round it
+		holdsTop = true, -- D-053: glass or a wall on top of it
 	}),
 	-- Wood panels to waist height under a rail (a wainscot), plain wall over.
 	item({
@@ -661,6 +684,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		toCeiling = true,
+		tallMin = 4, -- D-053: room for its panels and rail
 	}),
 	-- A black film strip with sprocket holes runs along it.
 	item({
@@ -673,6 +697,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		toCeiling = true,
+		tallMin = 7, -- D-053: room for its film strip
 	}),
 	-- A framed poster of one of our films on a plain wall.
 	item({
@@ -685,6 +710,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		toCeiling = true,
+		tallMin = 8, -- D-053: room for its poster
 	}),
 	item({
 		id = "doorway",
@@ -697,6 +723,7 @@ local items: { ItemDef } = {
 		height = 10,
 		walkway = 2, -- the opening between its two posts (BuildItems)
 		toCeiling = true,
+		tallMin = 9, -- D-053: room for its opening and the beam over it
 	}),
 	item({
 		id = "doorway_wide",
@@ -709,6 +736,7 @@ local items: { ItemDef } = {
 		height = 10,
 		walkway = 4,
 		toCeiling = true,
+		tallMin = 9, -- D-053: room for its opening and the beam over it
 	}),
 	item({
 		id = "curtain_doorway",
@@ -721,6 +749,7 @@ local items: { ItemDef } = {
 		height = 10,
 		walkway = 4, -- the curtains hang beside the opening, never in it
 		toCeiling = true,
+		tallMin = 9, -- D-053: room for its opening and the beam over it
 	}),
 	-- A doorway with a lit green EXIT sign over it.
 	item({
@@ -734,6 +763,7 @@ local items: { ItemDef } = {
 		height = 10,
 		walkway = 2,
 		toCeiling = true,
+		tallMin = 10, -- D-053: room for the EXIT sign over its opening
 	}),
 	-- Two glass doors slid open to the sides: a lobby's entrance.
 	item({
@@ -747,6 +777,7 @@ local items: { ItemDef } = {
 		height = 10,
 		walkway = 4,
 		toCeiling = true,
+		tallMin = 9, -- D-053: room for its opening and the beam over it
 	}),
 	-- A doorway under a stepped arch.
 	item({
@@ -760,6 +791,7 @@ local items: { ItemDef } = {
 		height = 10,
 		walkway = 4,
 		toCeiling = true,
+		tallMin = 9, -- D-053: room for its opening and the beam over it
 	}),
 	-- A gold frame with a VIP sign over the opening.
 	item({
@@ -773,6 +805,7 @@ local items: { ItemDef } = {
 		height = 10,
 		walkway = 4,
 		toCeiling = true,
+		tallMin = 10, -- D-053: room for the VIP panel over its opening
 	}),
 	item({
 		id = "window_wall",
@@ -784,6 +817,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		toCeiling = true,
+		tallMin = 9, -- D-053: room for its window
 	}),
 	item({
 		id = "glass_wall",
@@ -807,6 +841,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		toCeiling = true,
+		tallMin = 9, -- D-053: room for its window
 	}),
 	item({
 		id = "rope_barrier",
@@ -884,6 +919,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 10,
 		toCeiling = true,
+		tallMin = 3, -- D-053: room for its foot, ring and cap
 	}),
 	-- Up to the next floor (docs/16-FLOORS.md): 6 studs wide, 16 long, up
 	-- the 16 studs of one floor, from its back end to its front end. A
@@ -1557,6 +1593,9 @@ local Reasons = {
 	FloorInUse = "FloorInUse", -- D-044: something stands on the floor you are taking up
 	NotARoom = "NotARoom", -- D-044: the floor tool's tap is not inside a room walled all round
 	HoldsFloor = "HoldsFloor", -- D-044: selling, moving or swapping it would leave floor upstairs with nothing to hold it up
+	HoldsUp = "HoldsUp", -- D-053: a wall piece stands on top of it: selling, moving or swapping it would leave that in the air
+	NotOnWall = "NotOnWall", -- D-053: on top, it needs a wall piece under all of it, as tall as it sits high
+	TooTall = "TooTall", -- D-053: on top of that wall, the piece would poke through the top of its floor
 }
 
 table.freeze(settings.clearMarkers)
@@ -1571,14 +1610,26 @@ end
 
 -- How tall a wall that reaches the ceiling is drawn where BuildGrid.wallReach
 -- says (D-049): up to the floor over it ("room"), all the way up to the
--- wall on top of it ("level"), or its own height (nil).
-local function wallHeight(level: number, reach: string?): number?
+-- wall on top of it ("level"), or as tall as it stands (nil: `tall`, the
+-- height the player picked, or its own height when that is nil too). A
+-- piece on top of another wall (`lift`, D-053) fills from there up to the
+-- floor over it, or the top of its floor. Never shorter than `shortest`
+-- (the piece's `tallMin`: the least its model draws right).
+local function wallHeight(
+	level: number,
+	reach: string?,
+	lift: number?,
+	tall: number?,
+	shortest: number?
+): number?
+	local up = lift or 0
+	local height = tall
 	if reach == "room" then
-		return roomHeight(level)
-	elseif reach == "level" then
-		return settings.levelHeight
+		height = roomHeight(level) - up
+	elseif reach == "level" or up > 0 then
+		height = settings.levelHeight - up
 	end
-	return nil
+	return if height ~= nil and shortest ~= nil then math.max(height, shortest) else height
 end
 
 -- Each tab's groups, in catalog order: its chips after ALL (D-043).

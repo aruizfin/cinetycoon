@@ -138,8 +138,13 @@ return function(t: TestKit.Kit)
 			expect(BuildGrid.isLift(def("lamp"), math.huge)).toBe(false)
 			expect(BuildGrid.isLift(def("sign_tickets"), -6)).toBe(true)
 			expect(BuildGrid.isLift(def("wall"), 0)).toBe(true)
-			expect(BuildGrid.isLift(def("wall"), 2)).toBe(false)
-			expect(verdict({}, nil, placed("wall", 10, 10, 0, nil, 2))).toBe("Invalid")
+			-- D-053: a wall piece sits on top of another, from 1 stud up with
+			-- room for itself under the top of its floor; a doorway stays down.
+			expect(BuildGrid.isLift(def("wall"), 2)).toBe(true)
+			expect(BuildGrid.isLift(def("wall"), 15)).toBe(false)
+			expect(BuildGrid.isLift(def("doorway"), 2)).toBe(false)
+			expect(verdict({}, nil, placed("wall", 10, 10, 0, nil, 2))).toBe("NotOnWall")
+			expect(verdict({}, nil, placed("doorway", 10, 10, 0, nil, 2))).toBe("Invalid")
 			expect(verdict({}, nil, placed("lamp", 10, 10, 0, nil, 9))).toBe("Invalid")
 			expect(verdict({}, nil, placed("lamp", 10, 10, 0, nil, 4))).toBe("ok")
 		end)
@@ -153,8 +158,10 @@ return function(t: TestKit.Kit)
 			local low, top = BuildGrid.spanOf(sign, placed("sign_tickets", 4, 4, 0, nil, 2))
 			expect(low).toBe(8)
 			expect(top).toBe(10)
+			-- D-053: a wall reaches as high as it stands (it grows to a ceiling
+			-- only with nothing over it, BuildGrid.wallReach).
 			local _, wallTop = BuildGrid.spanOf(def("wall"), placed("wall", 4, 4))
-			expect(wallTop).toBe(math.huge)
+			expect(wallTop).toBe(10)
 		end)
 	end)
 
