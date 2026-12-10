@@ -30,6 +30,15 @@
 -- raised high enough to walk under (`HEAD_ROOM`) is OVERHEAD: guests walk
 -- under it, things short enough stand under it, and only one overhead
 -- thing goes on a square (`Occupancy.overhead`).
+--
+-- Wall heights (D-053, docs/23-WALL-HEIGHTS.md): a wall piece stands as
+-- tall as the player picks (`tall`, whole studs, up to the top of its
+-- floor), and one can stand ON TOP of another on the same floor (`lift` =
+-- the top of the wall under it), filling the room up to the floor above.
+-- That one is overhead too: one to a square, on walls as tall as its lift
+-- all along. A wall with something on top of it or hung over it keeps its
+-- own height; one with nothing over it still grows to meet a floor or a
+-- wall above (`wallReach`).
 
 local BuildGrid = {}
 
@@ -66,6 +75,10 @@ export type ItemShape = {
 	bottom: number?, -- studs from its floor to its lowest part, unraised: a sign hangs on a wall (D-049); nil = 0
 	liftMin: number?, -- how far it goes down and up, in whole studs (D-049); nil = it can't be raised
 	liftMax: number?,
+	tallMin: number?, -- a wall piece's shortest height, in whole studs (D-053); nil = its height is fixed
+	tallMax: number?, -- and its tallest: the top of its floor
+	stackable: boolean?, -- goes on top of another wall piece (D-053): walls, windows, pillars, not doorways
+	holdsTop: boolean?, -- a stackable piece can stand on top of it (D-053): wall pieces and the Half Wall
 }
 
 export type Catalog = { [string]: ItemShape }
@@ -80,6 +93,7 @@ export type Placement = {
 	finish: string?, -- a finish id, nil = the item's own
 	level: number?, -- the floor it stands on: nil or 0 = the ground, 1 = Floor 2, -1 = the basement (docs/16-FLOORS.md)
 	lift: number?, -- studs it is raised (below 0: lowered) from where it stands (D-049); nil = 0
+	tall: number?, -- how tall a wall piece stands, whole studs (D-053); nil = its own height
 }
 
 -- Cleans a saved item's paint (Build passes BuildPaint.clean with the
@@ -99,6 +113,7 @@ export type Occupancy = {
 	tops: { [number]: number }, -- placedId -> studs its top reaches over its floor (items, not overhead ones)
 	lows: { [number]: number }, -- placedId -> studs its lowest part is over its floor (overhead items)
 	free: { [number]: boolean }, -- placedIds of items that need no floor under them (BuildGrid.floats)
+	placed: { [number]: Placement }, -- placedId -> the placement, for every item but floor tiles (D-053)
 }
 
 -- The levels other than the ground (docs/16-FLOORS.md).
@@ -271,30 +286,78 @@ function BuildGrid.canLift(item: ItemShape): boolean
 end
 
 -- Is `lift` a height `item` may stand at? Nil or 0 for anything; else a
--- whole number of studs in its range.
+-- whole number of studs in its range. A wall piece that goes on top of
+-- another (D-053) sits from 1 stud up, with room for itself under the top
+-- of its floor; `check` says whether a wall that tall is under it.
 function BuildGrid.isLift(item: ItemShape, lift: any): boolean
 	if lift == nil or lift == 0 then
 		return true
+	end
+	if item.stackable then
+		local shortest, top = item.tallMin, item.tallMax
+		return shortest ~= nil and top ~= nil and isWhole(lift) and lift >= 1 and lift + shortest <= top
 	end
 	local low, high = item.liftMin, item.liftMax
 	return low ~= nil and high ~= nil and isWhole(lift) and lift >= low and lift <= high
 end
 
+-- WALL HEIGHTS (D-053, docs/23-WALL-HEIGHTS.md) -----------------------------
+
+-- Can `item` be made taller and shorter? The wall pieces can (D-053).
+function BuildGrid.canTall(item: ItemShape): boolean
+	return item.tallMin ~= nil and item.tallMax ~= nil
+end
+
+-- How tall a wall piece stands when nothing over it makes it grow: the
+-- height the player picked, else its own.
+function BuildGrid.tallOf(item: ItemShape, placement: Placement): number
+	return placement.tall or item.height
+end
+
+-- Is it a wall piece standing on top of another (D-053)?
+function BuildGrid.isOnTop(item: ItemShape, placement: Placement): boolean
+	return item.toCeiling == true and BuildGrid.liftOf(placement) > 0
+end
+
+-- Is `tall` a height `item` may stand at? Nil for anything; else whole
+-- studs in its range. A piece on top of another (`lift`) fills up to the
+-- floor above: it takes no height of its own.
+function BuildGrid.isTall(item: ItemShape, tall: any, lift: any): boolean
+	if tall == nil then
+		return true
+	end
+	if lift ~= nil and lift ~= 0 then
+		return false
+	end
+	local shortest, top = item.tallMin, item.tallMax
+	return shortest ~= nil and top ~= nil and isWhole(tall) and tall >= shortest and tall <= top
+end
+
 -- The studs over its floor a placement fills: from its lowest part to its
--- top (math.huge for a piece that reaches the ceiling, stairs, or an item
--- of unknown height).
+-- top (math.huge for stairs, an item of unknown height, or a wall piece on
+-- top of another: that fills up to the floor above). A wall piece standing
+-- on the floor reaches as high as it stands (`tallOf`, D-053): it grows to
+-- a ceiling only with nothing over it (`wallReach`).
 function BuildGrid.spanOf(item: ItemShape, placement: Placement): (number, number)
 	local lift = BuildGrid.liftOf(placement)
 	local low = (item.bottom or 0) + lift
 	local height: number? = item.height
-	if item.toCeiling or item.stairs or height == nil then
+	if item.stairs or height == nil or BuildGrid.isOnTop(item, placement) then
 		return low, math.huge
+	end
+	if item.toCeiling then
+		return low, BuildGrid.tallOf(item, placement)
 	end
 	return low, height + lift
 end
 
--- Is the placement raised high enough for guests to walk under it?
+-- Is the placement up off the floor, over what stands there? Raised high
+-- enough for guests to walk under it (lights and decor), or a wall piece
+-- on top of another (D-053).
 function BuildGrid.isOverhead(item: ItemShape, placement: Placement): boolean
+	if BuildGrid.isOnTop(item, placement) then
+		return true
+	end
 	if not BuildGrid.canLift(item) then
 		return false
 	end
@@ -444,6 +507,7 @@ function BuildGrid.emptyOccupancy(): Occupancy
 		tops = {},
 		lows = {},
 		free = {},
+		placed = {},
 	}
 end
 
@@ -459,6 +523,7 @@ local function cloneOccupancy(occupancy: Occupancy): Occupancy
 		tops = table.clone(occupancy.tops),
 		lows = table.clone(occupancy.lows),
 		free = table.clone(occupancy.free),
+		placed = table.clone(occupancy.placed),
 	}
 end
 
@@ -504,22 +569,16 @@ local function hangsBelow(
 	return false
 end
 
--- How far up a piece that reaches the ceiling (`toCeiling`) is drawn where
--- it stands: "room" up to a floor over it (in the basement, the ground:
--- BuildGrid.isUnderFloor), "level" all the way to the level above where a
--- wall piece stands right on top of it with no floor between, so the two
--- meet (D-049), nil in the open (its own height). `occupancy` holds the
--- cinema's walls; nil leaves stacked walls out.
-function BuildGrid.wallReach(
+-- What a wall piece would grow up to, with nothing over it: "room" under a
+-- floor, "level" under a wall piece standing on the level above with no
+-- floor between, nil in the open (see wallReach).
+local function reachOf(
 	params: Params,
 	upper: Upper?,
 	occupancy: Occupancy?,
 	item: ItemShape,
 	placement: Placement
 ): ("room" | "level")?
-	if not item.toCeiling then
-		return nil
-	end
 	if BuildGrid.isUnderFloor(params, upper, item, placement) then
 		return "room"
 	end
@@ -532,6 +591,64 @@ function BuildGrid.wallReach(
 		return "level"
 	end
 	return nil
+end
+
+-- How far up a piece that reaches the ceiling (`toCeiling`) is drawn where
+-- it stands: "room" up to a floor over it (in the basement, the ground:
+-- BuildGrid.isUnderFloor), "level" all the way to the level above where a
+-- wall piece stands right on top of it with no floor between, so the two
+-- meet (D-049), nil in the open (as tall as it stands, `tallOf`, D-053).
+-- A piece with another on top of it, or a light or sign hung over it,
+-- keeps its own height under that (D-053). `occupancy` holds the cinema's
+-- walls; nil leaves stacked walls out.
+function BuildGrid.wallReach(
+	params: Params,
+	upper: Upper?,
+	occupancy: Occupancy?,
+	item: ItemShape,
+	placement: Placement
+): ("room" | "level")?
+	if not item.toCeiling then
+		return nil
+	end
+	if
+		occupancy
+		and not BuildGrid.isOnTop(item, placement)
+		and hits(
+			params,
+			occupancy.overhead,
+			BuildGrid.footprint(item, placement),
+			placement.placedId,
+			BuildGrid.levelOf(placement)
+		)
+	then
+		return nil
+	end
+	return reachOf(params, upper, occupancy, item, placement)
+end
+
+-- Would the wall piece standing on the floor under (x, z) of `level`, if
+-- any, take the room over it (D-053)? It does where it grows to a floor or
+-- a wall above it (`reachOf`), so nothing goes on top of it or hangs over
+-- it there. Returns that piece's placement, its item, and whether it does.
+local function wallUnder(
+	params: Params,
+	catalog: Catalog,
+	context: Context,
+	x: number,
+	z: number,
+	level: number,
+	ignore: number?
+): (Placement?, ItemShape?, boolean)
+	local occupancy = context.occupancy
+	local owner = occupancy.items[BuildGrid.cellIndex(params, x, z, level)]
+	local under = if owner ~= nil and owner ~= ignore then occupancy.placed[owner] else nil
+	local item = if under then catalog[under.itemId] else nil
+	if under == nil or item == nil then
+		return nil, nil, false
+	end
+	local full = item.toCeiling == true and reachOf(params, context.upper, occupancy, item, under) ~= nil
+	return under, item, full
 end
 
 -- STAIRS (docs/16-FLOORS.md) ---------------------------------------------------
@@ -967,7 +1084,13 @@ function BuildGrid.wallsUp(
 	local wanted: { Placement } = {}
 	for _, placement in layout do
 		local item = catalog[placement.itemId]
-		if item and item.toCeiling and BuildGrid.levelOf(placement) == level - 1 and #wanted < max then
+		if
+			item
+			and item.toCeiling
+			and not BuildGrid.isOnTop(item, placement) -- the one under it goes up (D-053)
+			and BuildGrid.levelOf(placement) == level - 1
+			and #wanted < max
+		then
 			local rect = BuildGrid.footprint(item, placement)
 			local touches = false
 			for z = rect.z0, rect.z1 - 1 do
@@ -985,6 +1108,7 @@ function BuildGrid.wallsUp(
 					color = placement.color,
 					finish = placement.finish,
 					level = level,
+					tall = placement.tall, -- as tall as the one under it (D-053)
 				})
 			end
 		end
@@ -1035,11 +1159,16 @@ function BuildGrid.occupy(params: Params, catalog: Catalog, occupancy: Occupancy
 		fill(params, occupancy.floors, rect, placement.placedId, level)
 		return
 	end
+	occupancy.placed[placement.placedId] = placement
 	local lowest, top = BuildGrid.spanOf(item, placement)
 	if BuildGrid.isOverhead(item, placement) then
-		-- Up where guests walk under it (D-049): no line, lane or landing.
+		-- Up where guests walk under it (D-049), or on top of a wall (D-053):
+		-- no line, lane or landing.
 		fill(params, occupancy.overhead, rect, placement.placedId, level)
 		occupancy.lows[placement.placedId] = lowest
+		if BuildGrid.floats(item) then
+			occupancy.free[placement.placedId] = true
+		end
 		return
 	end
 	fill(params, occupancy.items, rect, placement.placedId, level)
@@ -1121,6 +1250,151 @@ function BuildGrid.blockedForGuests(
 	return blocked
 end
 
+-- Can wall piece `placement` go on top of the wall pieces under it (D-053)?
+-- Every square under it holds a piece standing on the floor that takes
+-- one on top (`holdsTop`) and is exactly as tall as its lift ("NotOnWall"
+-- when not), with nothing on top of it or hung over it yet ("Overlap"),
+-- and room over it: it doesn't grow to a floor or a wall above
+-- ("NoRoomOnTop"). Room for the piece itself under the top of its floor
+-- is `isLift`'s.
+function BuildGrid.checkOnTop(
+	params: Params,
+	catalog: Catalog,
+	context: Context,
+	item: ItemShape,
+	placement: Placement,
+	movingId: number?
+): (boolean, string?)
+	if not item.stackable then
+		return false, "Invalid"
+	end
+	local level = BuildGrid.levelOf(placement)
+	local lift = BuildGrid.liftOf(placement)
+	local rect = BuildGrid.footprint(item, placement)
+	local occupancy = context.occupancy
+	if hits(params, occupancy.overhead, rect, movingId, level) then
+		return false, "Overlap"
+	end
+	local roomless = false
+	for z = rect.z0, rect.z1 - 1 do
+		for x = rect.x0, rect.x1 - 1 do
+			local under, underItem, full = wallUnder(params, catalog, context, x, z, level, movingId)
+			if
+				under == nil
+				or underItem == nil
+				or not underItem.holdsTop
+				or BuildGrid.liftOf(under) ~= 0
+				or occupancy.tops[under.placedId] ~= lift
+			then
+				return false, "NotOnWall"
+			end
+			roomless = roomless or full
+		end
+	end
+	if roomless then
+		return false, "NoRoomOnTop"
+	end
+	return true, nil
+end
+
+-- Does a wall piece stand on top of `placement` (D-053)? Selling or moving
+-- it would leave that one in the air (the server says HoldsUp). A swap
+-- (`instead`) may go ahead when the new piece takes one on top too, on the
+-- same squares, just as tall.
+function BuildGrid.holdsUp(
+	params: Params,
+	catalog: Catalog,
+	occupancy: Occupancy,
+	placement: Placement,
+	instead: Placement?
+): boolean
+	local item = catalog[placement.itemId]
+	if item == nil or not item.holdsTop or BuildGrid.liftOf(placement) ~= 0 then
+		return false
+	end
+	local rect = BuildGrid.footprint(item, placement)
+	local level = BuildGrid.levelOf(placement)
+	local holding = false
+	for z = rect.z0, rect.z1 - 1 do
+		for x = rect.x0, rect.x1 - 1 do
+			local owner = occupancy.overhead[BuildGrid.cellIndex(params, x, z, level)]
+			local on = if owner ~= nil and owner ~= placement.placedId then occupancy.placed[owner] else nil
+			local onItem = if on then catalog[on.itemId] else nil
+			if on and onItem and BuildGrid.isOnTop(onItem, on) then
+				holding = true
+			end
+		end
+	end
+	if not holding then
+		return false
+	end
+	local newItem = if instead then catalog[instead.itemId] else nil
+	if instead and newItem and newItem.holdsTop and BuildGrid.liftOf(instead) == 0 then
+		-- (the same squares and top: a swap, or a move that changes nothing)
+		local newRect = BuildGrid.footprint(newItem, instead)
+		local _, oldTop = BuildGrid.spanOf(item, placement)
+		local _, newTop = BuildGrid.spanOf(newItem, instead)
+		if
+			BuildGrid.levelOf(instead) == level
+			and newRect.x0 == rect.x0
+			and newRect.z0 == rect.z0
+			and newRect.x1 == rect.x1
+			and newRect.z1 == rect.z1
+			and newTop == oldTop
+		then
+			return false
+		end
+	end
+	return true
+end
+
+-- The wall piece standing on the floor at cell (x, z) of `level` that
+-- takes one on top (`holdsTop`, D-053), and how high its top is (where a
+-- piece on it starts). nil, nil where there is none (or it is `ignore`,
+-- the piece being moved).
+function BuildGrid.stackTargetAt(
+	params: Params,
+	catalog: Catalog,
+	context: Context,
+	x: number,
+	z: number,
+	level: number,
+	ignore: number?
+): (Placement?, number?)
+	if x < 0 or z < 0 or x >= params.cols or z >= params.rows then
+		return nil, nil
+	end
+	local under, item = wallUnder(params, catalog, context, x, z, level, ignore)
+	if under == nil or item == nil or not item.holdsTop or BuildGrid.liftOf(under) ~= 0 then
+		return nil, nil
+	end
+	return under, context.occupancy.tops[under.placedId]
+end
+
+-- Where `item` goes on top of the wall piece filling `under` when aimed at
+-- cell (x, z) (D-053): turned `turn` if it fits along the wall that way,
+-- else a quarter turn on, and slid along the wall as near the aim as fits
+-- (one as long as the wall sits right on it). nil when it is longer than
+-- the wall either way.
+function BuildGrid.stackSpot(
+	item: ItemShape,
+	under: Rect,
+	turn: number,
+	x: number,
+	z: number
+): (number?, number?, number?)
+	local width, depth = under.x1 - under.x0, under.z1 - under.z0
+	for step = 0, 1 do
+		local rotation = (turn + step) % 4
+		local w, d = BuildGrid.size(item, rotation)
+		if w <= width and d <= depth then
+			local ax, az = BuildGrid.anchorAt(item, rotation, x, z)
+			return math.clamp(ax, under.x0, under.x1 - w), math.clamp(az, under.z0, under.z1 - d), rotation
+		end
+	end
+	return nil, nil, nil
+end
+
 -- Can `placement` go here? Returns (true, nil) or (false, reason code).
 -- `movingId` is the placedId of the item being moved (its old cells are free).
 -- Reason codes match BuildCatalog.Reasons. Counts and cash are checked by
@@ -1136,7 +1410,16 @@ function BuildGrid.check(
 	if item == nil or not isWhole(placement.x) or not isWhole(placement.z) then
 		return false, "Invalid"
 	end
-	if not BuildGrid.isRotation(placement.rotation) or not BuildGrid.isLift(item, placement.lift) then
+	if not BuildGrid.isRotation(placement.rotation) then
+		return false, "Invalid"
+	end
+	if not BuildGrid.isLift(item, placement.lift) then
+		-- On top of a wall, a wall piece too tall for the room left under
+		-- the top of its floor (D-053).
+		local lift = placement.lift
+		if item.stackable and isWhole(lift) and (lift or 0) >= 1 and (lift or 0) < (item.tallMax or 0) then
+			return false, "TooTall"
+		end
 		return false, "Invalid"
 	end
 	local level = BuildGrid.levelOf(placement)
@@ -1167,10 +1450,17 @@ function BuildGrid.check(
 		end
 		return true, nil
 	end
+	if not BuildGrid.isTall(item, placement.tall, placement.lift) then
+		return false, "Invalid"
+	end
 	local lowest, reach = BuildGrid.spanOf(item, placement)
+	if BuildGrid.isOnTop(item, placement) then
+		return BuildGrid.checkOnTop(params, catalog, context, item, placement, movingId)
+	end
 	if BuildGrid.isOverhead(item, placement) then
 		-- Up where guests walk under it (D-049): one overhead thing to a
-		-- square, over nothing that reaches up to it. Lines, landings and
+		-- square, over nothing that reaches up to it, nor a wall piece that
+		-- grows to a floor or a wall above (D-053). Lines, landings and
 		-- kept-clear cells stay open under it.
 		if
 			hits(params, occupancy.overhead, rect, movingId, level)
@@ -1178,7 +1468,20 @@ function BuildGrid.check(
 		then
 			return false, "Overlap"
 		end
+		for z = rect.z0, rect.z1 - 1 do
+			for x = rect.x0, rect.x1 - 1 do
+				local _, _, full = wallUnder(params, catalog, context, x, z, level, movingId)
+				if full then
+					return false, "Overlap"
+				end
+			end
+		end
 		return true, nil
+	end
+	-- A wall piece that would grow to a floor or a wall above can't go in
+	-- under something hung there: it would grow into it (D-053).
+	if item.toCeiling and reachOf(params, context.upper, occupancy, item, placement) ~= nil then
+		reach = math.huge
 	end
 	if
 		hits(params, occupancy.items, rect, movingId, level)
@@ -1441,6 +1744,7 @@ function BuildGrid.rotatedInPlace(item: ItemShape, placement: Placement, turns: 
 		finish = placement.finish,
 		level = placement.level,
 		lift = placement.lift,
+		tall = placement.tall,
 	}
 end
 
@@ -1614,7 +1918,24 @@ function BuildGrid.sanitize(
 	if type(saved) ~= "table" then
 		return clean, 1
 	end
+	-- Wall pieces on top of others (D-053) come after the rest, so the
+	-- walls they stand on are in first.
+	local entries: { any } = {}
+	local onTop: { any } = {}
 	for _, entry in saved do
+		if type(entry) == "table" and type(entry.lift) == "number" and entry.lift > 0 then
+			local item = if type(entry.itemId) == "string" then catalog[entry.itemId] else nil
+			if item and item.toCeiling then
+				table.insert(onTop, entry)
+				continue
+			end
+		end
+		table.insert(entries, entry)
+	end
+	for _, entry in onTop do
+		table.insert(entries, entry)
+	end
+	for _, entry in entries do
 		if #clean >= maxItems then
 			break
 		end
@@ -1630,6 +1951,8 @@ function BuildGrid.sanitize(
 		if item.maxCount ~= nil and count >= item.maxCount then
 			continue
 		end
+		-- A height it can't stand at any more (D-049) puts it back down.
+		local lift = if entry.lift ~= 0 and BuildGrid.isLift(item, entry.lift) then entry.lift else nil
 		local placement: Placement = {
 			placedId = 0,
 			itemId = entry.itemId,
@@ -1637,11 +1960,19 @@ function BuildGrid.sanitize(
 			z = entry.z,
 			rotation = entry.rotation,
 			level = if entry.level == 0 then nil else entry.level,
-			-- A height it can't stand at any more (D-049) puts it back down.
-			lift = if entry.lift ~= 0 and BuildGrid.isLift(item, entry.lift) then entry.lift else nil,
+			lift = lift,
+			-- A height it can't be any more (D-053) gives it its own.
+			tall = if BuildGrid.isTall(item, entry.tall, lift) then entry.tall else nil,
 		}
 		if not BuildGrid.check(params, catalog, context, placement, nil) then
-			continue
+			-- On top of a wall that isn't there any more (D-053): down on the floor, if it fits.
+			if not BuildGrid.isOnTop(item, placement) then
+				continue
+			end
+			placement.lift = nil
+			if not BuildGrid.check(params, catalog, context, placement, nil) then
+				continue
+			end
 		end
 		if cleanPaint and item.paintable then
 			placement.color, placement.finish = cleanPaint(entry.color, entry.finish)
@@ -2251,6 +2582,7 @@ local function copyPlacement(placement: Placement): Placement
 		finish = placement.finish,
 		level = placement.level,
 		lift = placement.lift,
+		tall = placement.tall,
 	}
 end
 
@@ -2288,6 +2620,10 @@ function BuildGrid.undoPlan(
 			if not canSell then
 				return nil, "CantUndo"
 			end
+			-- Nor a wall something was put on top of since (D-053).
+			if BuildGrid.holdsUp(params, catalog, context.occupancy, current) then
+				return nil, "CantUndo"
+			end
 			local _, at = BuildGrid.find(working, current.placedId)
 			if at then
 				table.remove(working, at)
@@ -2304,7 +2640,11 @@ function BuildGrid.undoPlan(
 		end
 		local back = copyPlacement(current)
 		back.x, back.z, back.rotation, back.level = before.x, before.z, before.rotation, before.level
-		if not BuildGrid.check(params, catalog, context, back, current.placedId) then
+		back.lift, back.tall = before.lift, before.tall -- as high and as tall as it was (D-049, D-053)
+		if
+			not BuildGrid.check(params, catalog, context, back, current.placedId)
+			or BuildGrid.holdsUp(params, catalog, context.occupancy, current, back)
+		then
 			return nil, "CantUndo"
 		end
 		table.insert(plan.restore, back)
@@ -2349,7 +2689,10 @@ function BuildGrid.undoPlan(
 		end
 		local back = copyPlacement(out)
 		back.x, back.z, back.rotation, back.level = current.x, current.z, current.rotation, current.level
-		if not BuildGrid.check(params, catalog, context, back, current.placedId) then
+		if
+			not BuildGrid.check(params, catalog, context, back, current.placedId)
+			or BuildGrid.holdsUp(params, catalog, context.occupancy, current, back)
+		then
 			return nil, "CantUndo"
 		end
 		table.insert(plan.remove, current.placedId)

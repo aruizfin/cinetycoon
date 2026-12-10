@@ -264,6 +264,11 @@ local REASON_TEXT: { [string]: string } = {
 	FloorInUse = "Something stands on that floor: move it first.",
 	NotARoom = "That's not a walled room: drag to lay a floor there.",
 	HoldsFloor = "It holds up the floor above. Add a pillar near it first, or take that floor up.",
+	-- Wall heights and pieces on top of walls (D-053).
+	HoldsUp = "Something stands on top of it. Move or sell that first.",
+	NotOnWall = "On top, it needs a wall under all of it, all one height.",
+	NoRoomOnTop = "That wall goes up to the ceiling: nothing fits on top of it.",
+	TooTall = "Too tall to fit on top of that wall. Make the wall shorter, or use a smaller piece.",
 }
 
 local player = Players.LocalPlayer
@@ -382,6 +387,7 @@ local Drags = {} :: { -- a line, a floor area or a room, dragged from the ghost
 }
 local Swaps = {} :: { -- a wall piece, or a style (D-043), swapped in for the one it aims at
 	target: (current: View) -> Placement?,
+	placement: (target: Placement, itemId: string) -> Placement,
 	evaluate: (current: View, target: Placement, itemId: string) -> (boolean, string?, number?),
 	kindName: (def: ItemDef) -> string,
 	partnerName: (def: ItemDef?) -> string,
@@ -484,9 +490,12 @@ local Rest = {} :: { -- where the mouse last rested while placing (placing test,
 	back: (now: number) -> (),
 	forget: () -> (),
 }
-local Height = {} :: { -- free height for lights and decor (D-049): ▲ ▼, or T and G
-	value: number, -- studs the ghost is raised now (below 0: lowered)
+local Height = {} :: { -- ▲ ▼ (T, G): height for lights and decor (D-049), walls (D-053)
+	value: number, -- studs the ghost is raised now (below 0: lowered); a wall piece: how tall it stands
 	byItem: { [string]: number }, -- the height last set for each item, like lastRotation
+	onTop: boolean, -- ▲ on a wall the picked piece would swap with: on top of it instead (D-053)
+	shown: string, -- what the ghost does now: "floor", "top" (on a wall) or "swap" (D-053)
+	wall: number?, -- the wall piece the pointer is on, when the ghost aims there (D-053)
 	switch: FloorSwitch.Switch?, -- ▲ HEIGHT ▼, left of the action bar
 	itemId: () -> string?,
 	clamp: (itemId: string, value: number) -> number,
@@ -494,9 +503,16 @@ local Height = {} :: { -- free height for lights and decor (D-049): ▲ ▼, or 
 	step: (delta: number) -> (),
 	apply: (placements: { Placement }) -> (),
 	refresh: () -> (),
+	show: (shown: string) -> (),
+	stateOf: (current: View, placement: Placement, movingId: number?) -> (string, Placement?),
+	stack: (current: View, def: ItemDef, placement: Placement, movingId: number?) -> Placement?,
+	wallAim: (ray: Ray) -> (number?, number?),
+	topHint: () -> string,
 }
 Height.value = 0
 Height.byItem = {}
+Height.onTop = false
+Height.shown = "floor"
 Drags.room = false
 Floors.level = 0
 Floors.bought = {}
@@ -556,6 +572,7 @@ local function readLayout(folder: Instance?): { Placement }
 			local paint = paintOf(child)
 			local level = child:GetAttribute("Level") -- nil on the ground (D-037)
 			local raised = child:GetAttribute("Lift") -- nil where it stands (D-049)
+			local tall = child:GetAttribute("Tall") -- nil: its own height (D-053)
 			table.insert(layout, {
 				placedId = placedId,
 				itemId = itemId,
@@ -566,6 +583,7 @@ local function readLayout(folder: Instance?): { Placement }
 				finish = paint.finish,
 				level = if type(level) == "number" and level ~= 0 then level else nil,
 				lift = if type(raised) == "number" and raised ~= 0 then raised else nil,
+				tall = if type(tall) == "number" then tall else nil,
 			})
 		end
 	end
@@ -676,11 +694,16 @@ local function getView(): View?
 end
 
 -- How tall a wall is drawn where it would stand: up to the floor over it,
--- or to the wall on top of it (D-049), as the server draws it
+-- or to the wall on top of it (D-049), as tall as ▲ ▼ made it, or from the
+-- wall it sits on up to the ceiling (D-053), as the server draws it
 -- (BuildItems.create, docs/16-FLOORS.md slice F3).
 local function ceilingOf(current: View, def: BuildCatalog.ItemDef, placement: Placement): number?
+	if not def.toCeiling then
+		return nil
+	end
 	local reach = BuildGrid.wallReach(params, current.grid.upper, current.grid.occupancy, def, placement)
-	return BuildCatalog.wallHeight(BuildGrid.levelOf(placement), reach)
+	local level = BuildGrid.levelOf(placement)
+	return BuildCatalog.wallHeight(level, reach, BuildGrid.liftOf(placement), placement.tall, def.tallMin)
 end
 
 local function cash(): number
@@ -738,6 +761,10 @@ local function evaluate(current: View, placement: Placement, movingId: number?):
 			end
 		end
 		return false, reason
+	end
+	local moving = if movingId ~= nil then placementOf(current, movingId) else nil
+	if moving and BuildGrid.holdsUp(params, catalog, current.grid.occupancy, moving, placement) then
+		return false, "HoldsUp" -- a wall piece on top of it (D-053): the server checks it next
 	end
 	if movingId ~= nil and FloorTool.drops(current, movingId, placement) then
 		return false, "HoldsFloor" -- the server checks it after the spot too
@@ -982,9 +1009,11 @@ local function ghostPlacement(current: View): (Placement?, number?)
 	local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
 	-- On the floor you build on: an item being moved goes there too (D-037).
 	local level = if Floors.level ~= 0 then Floors.level else nil
-	-- As high as ▲ ▼ set it, if it goes up and down (D-049).
+	-- As high as ▲ ▼ set it, if it goes up and down (D-049), or as tall,
+	-- for a wall piece (D-053).
 	local raised = if BuildGrid.canLift(def) then Height.clamp(def.id, Height.value) else 0
-	return {
+	local tall = if BuildGrid.canTall(def) then Height.clamp(def.id, Height.value) else def.height
+	local placement: Placement = {
 		placedId = movingId or 0,
 		itemId = def.id,
 		x = x,
@@ -992,8 +1021,10 @@ local function ghostPlacement(current: View): (Placement?, number?)
 		rotation = rotation,
 		level = level,
 		lift = if raised ~= 0 then raised else nil,
-	},
-		movingId
+		tall = if tall ~= def.height then tall else nil,
+	}
+	-- Aimed at a wall it can go on top of: there instead (D-053).
+	return Height.stack(current, def, placement, movingId) or placement, movingId
 end
 
 -- With a wall piece picked, the wall piece of the same size it aims at, if
@@ -1006,20 +1037,31 @@ function Swaps.target(current: View): Placement?
 	return BuildGrid.swapTargetAt(params, catalog, tools, current.grid, current.layout, itemId, aimX, aimZ)
 end
 
--- Whether a swap onto `target` can happen now, as the server will check it.
-function Swaps.evaluate(current: View, target: Placement, itemId: string): (boolean, string?, number?)
-	local price = BuildGrid.swapPrice(catalog, current.layout, target, itemId)
-	if price == nil then
-		return false, "LimitReached", nil
-	end
-	local swapped: Placement = {
+-- `itemId` where `target` stands, as the server swaps it in: as tall as
+-- the old piece, if it can be (D-053).
+function Swaps.placement(target: Placement, itemId: string): Placement
+	local def = catalog[itemId]
+	return {
 		placedId = 0,
 		itemId = itemId,
 		x = target.x,
 		z = target.z,
 		rotation = target.rotation,
 		level = target.level,
+		tall = if def and BuildGrid.isTall(def, target.tall, target.lift) then target.tall else nil,
 	}
+end
+
+-- Whether a swap onto `target` can happen now, as the server will check it.
+function Swaps.evaluate(current: View, target: Placement, itemId: string): (boolean, string?, number?)
+	local price = BuildGrid.swapPrice(catalog, current.layout, target, itemId)
+	if price == nil then
+		return false, "LimitReached", nil
+	end
+	local swapped = Swaps.placement(target, itemId)
+	if BuildGrid.holdsUp(params, catalog, current.grid.occupancy, target, swapped) then
+		return false, "HoldsUp", price -- what stands on it would end up in the air or in it (D-053)
+	end
 	if FloorTool.drops(current, target.placedId, swapped) then
 		return false, "HoldsFloor", price -- a half wall holds no floor up
 	end
@@ -1039,22 +1081,21 @@ local function drawGhost()
 	local dragging = drag
 	if dragging and dragging.moved then
 		hideGhost() -- the drag's own boxes show instead (DragPreview)
+		Height.show("floor") -- a line stands on the floor (D-053)
 		return
 	end
 	local placement, movingId = ghostPlacement(current)
-	-- Aimed at a wall piece it can swap with: it snaps onto it (D-031).
-	local swapping = if placement and movingId == nil then Swaps.target(current) else nil
-	if placement and swapping then
-		local snapped: Placement = {
-			placedId = 0,
-			itemId = placement.itemId,
-			x = swapping.x,
-			z = swapping.z,
-			rotation = swapping.rotation,
-			level = swapping.level,
-		}
-		placement = snapped
+	-- Aimed at a wall piece it can swap with: it snaps onto it (D-031),
+	-- unless it sits on top of that wall (D-053).
+	local shown: string, swapping: Placement? = "floor", nil
+	if placement then
+		shown, swapping = Height.stateOf(current, placement, movingId)
 	end
+	if placement and swapping then
+		placement = Swaps.placement(swapping, placement.itemId)
+	end
+	Height.show(shown)
+	local onTop = shown == "top"
 	local def = if placement then BuildCatalog.byId[placement.itemId] else nil
 	if placement == nil or def == nil then
 		hideGhost()
@@ -1088,7 +1129,8 @@ local function drawGhost()
 		floor *= CFrame.new(math.sin(now * 70) * SHAKE_STUDS, 0, 0)
 	end
 	local width, depth = def.width * params.cellSize, def.depth * params.cellSize
-	local height = math.max(def.height, 0.4)
+	local ceiling = ceilingOf(current, def, placement) -- a wall as tall as it will be (D-049, D-053)
+	local height = math.max(ceiling or def.height, 0.4)
 	g.body.Size = Vector3.new(width, height, depth)
 	g.body.CFrame = floor * CFrame.new(0, height / 2, 0)
 	-- The item itself, in the paint it will come in (the one it has when
@@ -1107,7 +1149,7 @@ local function drawGhost()
 			finish = g.paint.finish,
 			cframe = floor,
 			tint = if waiting then "wait" elseif not ok then "bad" elseif swapping then "swap" else "ok",
-			ceiling = ceilingOf(current, def, placement),
+			ceiling = ceiling,
 		},
 	})
 	g.front.Size = Vector3.new(width, 0.3, 0.6)
@@ -1122,7 +1164,7 @@ local function drawGhost()
 	-- Raised off its floor (D-049): a thin line down to the floor shows
 	-- where it stands, and how high.
 	local lowest = if BuildGrid.canLift(def) then BuildGrid.spanOf(def, placement) else 0
-	if lowest > 0.5 then
+	if lowest > 0.5 and not onTop then -- (on a wall, the wall shows where)
 		g.drop.Size = Vector3.new(0.2, lowest, 0.2)
 		g.drop.CFrame = floor * CFrame.new(0, lowest / 2 - raised, 0)
 		g.drop.Transparency = 0.35
@@ -1134,14 +1176,18 @@ local function drawGhost()
 	elseif not ok then
 		g.label.Text = explain(reason, def.id)
 	elseif movingId then
-		g.label.Text = "Move here"
+		g.label.Text = if onTop then "Move here, on top" else "Move here"
 	elseif swapping and swapPrice then
 		g.label.Text = if swapPrice >= 0
 			then `Swap in {def.name}: {money(swapPrice)}`
 			else `Swap in {def.name}: +{money(-swapPrice)} back`
+		if def.stackable then
+			g.label.Text ..= Height.topHint() -- it could go on top of that wall instead (D-053)
+		end
 	else
 		local price = BuildGrid.priceFor(def, BuildGrid.countKind(catalog, current.layout, def.id)) or 0
-		g.label.Text = if price > 0 then `{def.name}: {money(price)}` else def.name
+		local name = if onTop then `{def.name} on top` else def.name
+		g.label.Text = if price > 0 then `{name}: {money(price)}` else name
 	end
 	g.label.TextColor3 = if waiting
 		then COLORS.front
@@ -1308,7 +1354,13 @@ local function tileForSale(ray: Ray): BuildLand.Tile?
 end
 
 local function aimWith(ray: Ray)
-	local x, z = cellOnFloor(ray)
+	-- On the wall piece under the pointer, for a piece that goes on top of
+	-- it (D-053); else where the ray meets the floor.
+	local wallX, wallZ = Height.wallAim(ray)
+	local x, z = wallX, wallZ
+	if x == nil or z == nil then
+		x, z = cellOnFloor(ray)
+	end
 	if x and z then
 		aimX, aimZ = x, z
 		hasAim = true
@@ -1326,16 +1378,17 @@ end
 
 -- The placed item under a screen ray, if it is on your plot and on the
 -- floor you build on (D-037: the floors above are hidden, the ones below
--- are not yours to pick from here).
-local function itemUnder(ray: Ray): Model?
+-- are not yours to pick from here), and where the ray hits it. `skip`: an
+-- item the ray goes through (the one being moved).
+local function itemUnder(ray: Ray, skip: Instance?): (Model?, Vector3?)
 	local folder = plot and plot:FindFirstChild("Layout")
 	if folder == nil then
-		return nil
+		return nil, nil
 	end
 	local onLevel: { Instance } = {}
 	for _, child in folder:GetChildren() do
 		local level = child:GetAttribute("Level")
-		if (if type(level) == "number" then level else 0) == Floors.level then
+		if child ~= skip and (if type(level) == "number" then level else 0) == Floors.level then
 			table.insert(onLevel, child)
 		end
 	end
@@ -1347,7 +1400,10 @@ local function itemUnder(ray: Ray): Model?
 	while current and current.Parent ~= folder do
 		current = current.Parent
 	end
-	return if current and current:IsA("Model") then current else nil
+	if current and current:IsA("Model") and result then
+		return current, result.Position
+	end
+	return nil, nil
 end
 
 local function followsMouse(): boolean
@@ -2217,7 +2273,7 @@ function Drags.send()
 		refreshActions()
 		return
 	end
-	local entries: { { itemId: string, x: number, z: number, rotation: number, level: number?, lift: number? } } =
+	local entries: { { itemId: string, x: number, z: number, rotation: number, level: number?, lift: number?, tall: number? } } =
 		{}
 	for _, entry in d.fit.ok do
 		table.insert(entries, {
@@ -2227,6 +2283,7 @@ function Drags.send()
 			rotation = entry.rotation,
 			level = entry.level,
 			lift = entry.lift,
+			tall = entry.tall, -- walls as tall as ▲ ▼ set (D-053)
 		})
 	end
 	-- They come in the paint you last used on the picked kind (D-030), or
@@ -2318,8 +2375,21 @@ end
 -- lights and decor (D-049).
 local function placeHint(): string
 	local kind = if mode == "Place" then Drags.kindOf(pickedId) else nil
-	local height = if Height.itemId() == nil
+	local heightId = Height.itemId()
+	local heightDef = if heightId then BuildCatalog.byId[heightId] else nil
+	local wall = heightDef ~= nil and BuildGrid.canTall(heightDef)
+	local height = if heightDef == nil
 		then ""
+		elseif
+			wall
+			and heightDef.stackable
+			and touchOnly()
+		then " ▲ ▼ make it taller or shorter. Tap a wall to stack on it."
+		elseif
+			wall and heightDef.stackable
+		then " T and G make it taller or shorter. Point at a wall to stack on it."
+		elseif wall and touchOnly() then " ▲ ▼ make it taller or shorter."
+		elseif wall then " T and G make it taller or shorter."
 		elseif touchOnly() then " ▲ ▼ raise or lower it."
 		else " T and G raise or lower it."
 	-- Full: nothing new goes in, but a wall piece can still swap into a wall
@@ -2328,9 +2398,14 @@ local function placeHint(): string
 	if mode == "Place" and current and #current.layout >= settings.maxItems then
 		return explain("LimitReached", pickedId)
 	end
+	-- The Room card's walls stand as tall as ▲ ▼ set too (D-053).
+	local roomTall = if not wall
+		then ""
+		elseif touchOnly() then " ▲ ▼ set how tall."
+		else " T and G set how tall."
 	if touchOnly() then
 		if kind == "room" then
-			return "Tap a corner, drag from the ghost to the far corner, then press PLACE."
+			return `Tap a corner, drag from the ghost to the far corner, then press PLACE.{roomTall}`
 		elseif kind and lineMode then
 			return if kind == "area"
 				then "Drag from the ghost to cover an area, then press PLACE."
@@ -2339,7 +2414,7 @@ local function placeHint(): string
 		return `Drag it, or tap where it goes, then press PLACE.{height}`
 	end
 	if kind == "room" then
-		return "Click and drag from one corner to the other: walls go all round."
+		return `Click and drag from one corner to the other: walls go all round.{roomTall}`
 	elseif kind == "area" then
 		return "Click to place, or click and drag to cover an area. R turns it."
 	elseif kind == "line" then
@@ -2385,7 +2460,9 @@ local function rotate()
 		local def = if placed then BuildCatalog.byId[placed.itemId] else nil
 		if current and placed and def then
 			local turned = BuildGrid.nextTurnThatFits(params, catalog, current.grid, def, placed)
-			if turned and FloorTool.drops(current, placed.placedId, turned) then
+			if turned and BuildGrid.holdsUp(params, catalog, current.grid.occupancy, placed, turned) then
+				status(REASON_TEXT.HoldsUp, COLORS.bad) -- a wall piece on top of it (D-053)
+			elseif turned and FloorTool.drops(current, placed.placedId, turned) then
 				status(REASON_TEXT.HoldsFloor, COLORS.bad)
 				FloorTool.showKeeps(placed.placedId, turned)
 			elseif turned then
@@ -2429,32 +2506,28 @@ local function confirm()
 		status("Aim at the floor first.")
 		return
 	end
-	-- Aimed at a wall piece it swaps with (D-031): swap them in place.
-	local target = if movingId == nil then Swaps.target(current) else nil
+	-- Aimed at a wall piece it swaps with (D-031): swap them in place,
+	-- unless it sits on top of that wall (▲, D-053).
+	local shape = catalog[placement.itemId]
+	local onTop = shape ~= nil and BuildGrid.isOnTop(shape, placement)
+	local target = if movingId == nil and not onTop then Swaps.target(current) else nil
 	if target then
 		local swapOk, swapReason = Swaps.evaluate(current, target, placement.itemId)
 		if not swapOk then
 			status(explain(swapReason, placement.itemId), COLORS.bad)
 			if swapReason == "HoldsFloor" then
-				FloorTool.showKeeps(target.placedId, {
-					placedId = 0,
-					itemId = placement.itemId,
-					x = target.x,
-					z = target.z,
-					rotation = target.rotation,
-					level = target.level,
-				})
+				FloorTool.showKeeps(target.placedId, Swaps.placement(target, placement.itemId))
 			end
 			return
 		end
-		send("swap", placement.itemId, {
-			placedId = 0,
-			itemId = placement.itemId,
-			x = target.x,
-			z = target.z,
-			rotation = target.rotation,
-			level = target.level,
-		}, "RequestSwap", target.placedId, placement.itemId)
+		send(
+			"swap",
+			placement.itemId,
+			Swaps.placement(target, placement.itemId),
+			"RequestSwap",
+			target.placedId,
+			placement.itemId
+		)
 		return
 	end
 	local ok, reason = evaluate(current, placement, movingId)
@@ -2476,7 +2549,8 @@ local function confirm()
 			placement.z,
 			placement.rotation,
 			placement.level,
-			placement.lift or 0 -- 0: where it stands (nil would keep its old height)
+			placement.lift or 0, -- 0: where it stands (nil would keep its old height)
+			placement.tall or 0 -- 0: its own height (D-053)
 		)
 	else
 		-- It comes in the paint you last used on its kind (D-030), or the
@@ -2494,7 +2568,8 @@ local function confirm()
 			paint.color,
 			paint.finish,
 			placement.level,
-			placement.lift
+			placement.lift,
+			placement.tall -- a wall piece as tall as ▲ ▼ set it (D-053)
 		)
 	end
 end
@@ -2514,6 +2589,9 @@ local function sell()
 		return
 	end
 	local canSell, reason = BuildGrid.canSell(catalog, current.layout, def.id)
+	if canSell and BuildGrid.holdsUp(params, catalog, current.grid.occupancy, placed) then
+		canSell, reason = false, "HoldsUp" -- a wall piece on top of it (D-053)
+	end
 	if canSell and FloorTool.drops(current, placed.placedId, nil) then
 		canSell, reason = false, "HoldsFloor"
 	end
@@ -2688,7 +2766,13 @@ local function startMove()
 	if type(x) == "number" and type(z) == "number" and type(turn) == "number" and def then
 		rotation = turn
 		local raised = model and model:GetAttribute("Lift")
-		Height.start(def.id, if type(raised) == "number" then raised else 0) -- as high as it is (D-049)
+		local tall = model and model:GetAttribute("Tall")
+		-- As high as it is (D-049); a wall piece as tall as it stands (D-053).
+		local value = if BuildGrid.canTall(def)
+			then (if type(tall) == "number" then tall else def.height)
+			elseif type(raised) == "number" then raised
+			else 0
+		Height.start(def.id, value)
 		local width, depth = BuildGrid.size(def, turn)
 		aimX, aimZ = x + width // 2, z + depth // 2
 		hasAim = true
@@ -3125,7 +3209,8 @@ function Copy.start()
 	Copy.itemId = def.id
 	Copy.paint = if model then paintOf(model) else nil
 	rotation = placed.rotation
-	Height.start(def.id, placed.lift or 0) -- as high as the one copied (D-049)
+	-- As high as the one copied (D-049); a wall piece as tall (D-053).
+	Height.start(def.id, if BuildGrid.canTall(def) then BuildGrid.tallOf(def, placed) else placed.lift or 0)
 	status(`Copy of the {string.lower(def.name)}. {placeHint()}`, nil, true)
 	refreshCatalog()
 end
@@ -3269,10 +3354,10 @@ function Floors.refresh()
 	)
 end
 
--- FREE HEIGHT (D-049, docs/22-BUILDING-PASS.md) --------------------------------
+-- FREE HEIGHT (D-049, docs/22-BUILDING-PASS.md) AND WALL HEIGHTS (D-053) -----
 
--- The item ▲ ▼ (and T, G) raise and lower now: the one being placed or
--- moved, if it goes up and down (the lights and decor).
+-- The item ▲ ▼ (and T, G) work on now: the one being placed or moved, if
+-- it goes up and down (the lights and decor) or is a wall piece (D-053).
 function Height.itemId(): string?
 	local itemId: string? = nil
 	if mode == "Place" then
@@ -3283,13 +3368,16 @@ function Height.itemId(): string?
 		itemId = if placed then placed.itemId else nil
 	end
 	local def = if itemId then BuildCatalog.byId[itemId] else nil
-	return if def and BuildGrid.canLift(def) then def.id else nil
+	return if def and (BuildGrid.canLift(def) or BuildGrid.canTall(def)) then def.id else nil
 end
 
--- `value` as whole studs in the range `itemId` goes up and down (0 for
--- what doesn't).
+-- `value` as whole studs in the range `itemId` goes up and down, or, for a
+-- wall piece, how tall it can stand (D-053); 0 for anything else.
 function Height.clamp(itemId: string, value: number): number
 	local def = BuildCatalog.byId[itemId]
+	if def and BuildGrid.canTall(def) then
+		return math.clamp(math.round(value), def.tallMin or def.height, def.tallMax or def.height)
+	end
 	local low = if def then def.liftMin else nil
 	local high = if def then def.liftMax else nil
 	if low == nil or high == nil then
@@ -3298,32 +3386,90 @@ function Height.clamp(itemId: string, value: number): number
 	return math.clamp(math.round(value), low, high)
 end
 
--- Placing `itemId`, as high as you last set it, or moving or copying one,
--- as high as it is (`value`).
+-- Placing `itemId`, as high (or a wall as tall) as you last set it, or
+-- moving or copying one, as it is (`value`).
 function Height.start(itemId: string, value: number?)
-	Height.value = Height.clamp(itemId, value or Height.byItem[itemId] or 0)
+	local def = BuildCatalog.byId[itemId]
+	local own = if def and BuildGrid.canTall(def) then def.height else 0
+	Height.value = Height.clamp(itemId, value or Height.byItem[itemId] or own)
+	Height.onTop = false
+	Height.wall = nil
 	Height.refresh()
 end
 
 -- ▲ (1) or ▼ (-1), or T and G: what you place or move goes a stud up or
--- down, a line you drag with it.
+-- down, a line you drag with it; a wall piece stands a stud taller or
+-- shorter (D-053). Aimed at a wall it would swap with, ▲ puts it on top
+-- of that wall instead and ▼ goes back to the swap.
 function Height.step(delta: number)
 	if mode ~= "Place" and mode ~= "Move" then
 		return
 	end
 	local itemId = Height.itemId()
-	if itemId == nil then
-		status("Lights and decor go up and down. This stays on the floor.", COLORS.bad)
+	local def = if itemId then BuildCatalog.byId[itemId] else nil
+	if itemId == nil or def == nil then
+		status("Lights, decor and walls go up and down. This stays as it is.", COLORS.bad)
 		return
 	end
 	if pending ~= nil then
 		return
 	end
-	local value = Height.clamp(itemId, Height.value + delta)
-	if value == Height.value then
+	local current = getView()
+	local placement: Placement?, movingId: number? = nil, nil
+	if current then
+		placement, movingId = ghostPlacement(current)
+	end
+	local dragging = drag
+	if dragging and dragging.moved then
+		Height.show("floor") -- a line stands on the floor (D-053)
+	elseif current and placement then
+		Height.show((Height.stateOf(current, placement, movingId))) -- as the ghost is now
+	end
+	local up = if touchOnly() then "▲" else "T"
+	local down = if touchOnly() then "▼" else "G"
+	if BuildGrid.canTall(def) then
+		if Height.shown == "swap" and delta > 0 and def.stackable then
+			Height.onTop = true
+			status(`On top of that wall, up to the ceiling. {down} swaps it in instead.`)
+			Height.refresh()
+			drawGhost()
+			return
+		elseif Height.shown == "top" and delta < 0 and Height.onTop then
+			Height.onTop = false
+			status(`It swaps in for that wall. {up} puts it on top instead.`)
+			Height.refresh()
+			drawGhost()
+			return
+		elseif Height.shown == "top" then
+			status(
+				if delta > 0
+					then "On top of a wall, it already goes up to the ceiling."
+					else "Point at the floor to set how tall it stands.",
+				COLORS.bad
+			)
+			return
+		elseif Height.shown == "swap" then
+			status("It takes the height of the wall it swaps in for.", COLORS.bad)
+			return
+		end
+	end
+	-- A light or decor item sitting on a wall (D-053) steps from there.
+	local from = Height.value
+	if placement and BuildGrid.canLift(def) and Height.shown == "top" then
+		if delta < 0 then
+			status("It sits on that wall. Point at the floor to put it lower.", COLORS.bad)
+			return
+		end
+		from = BuildGrid.liftOf(placement)
+	end
+	local value = Height.clamp(itemId, from + delta)
+	if value == Height.value or (from ~= Height.value and value == from) then
+		local tall = BuildGrid.canTall(def)
 		status(
-			if delta > 0
-				then "That's as high as it goes: the ceiling is above it."
+			if delta > 0 and tall
+				then "That's as tall as it goes: the top of the floor."
+				elseif delta > 0 then "That's as high as it goes: the ceiling is above it."
+				elseif tall then "That's as short as it goes."
 				else "That's as low as it goes.",
 			COLORS.bad
 		)
@@ -3333,25 +3479,174 @@ function Height.step(delta: number)
 	if mode == "Place" then
 		Height.byItem[itemId] = value
 	end
+	if BuildGrid.canTall(def) then
+		-- Andres thinks in walls (2026-12-10): "1.5 walls" is 15 studs.
+		local walls = string.gsub(string.format("%.1f", value / def.height), "%.0$", "")
+		status(`{value} studs tall: {walls} {if walls == "1" then "wall" else "walls"}.`)
+	end
 	Drags.refresh() -- a line goes up and down too (its key has the height)
 	Height.refresh()
 	drawGhost()
 end
 
 -- Raises (or lowers) each of `placements` that goes up and down to the
--- height set now: a line of lights or decor (D-049).
+-- height set now: a line of lights or decor (D-049); a line of wall
+-- pieces stands as tall as set (D-053).
 function Height.apply(placements: { Placement })
 	for _, placement in placements do
 		local def = BuildCatalog.byId[placement.itemId]
 		if def and BuildGrid.canLift(def) then
 			local value = Height.clamp(def.id, Height.value)
 			placement.lift = if value ~= 0 then value else nil
+		elseif def and BuildGrid.canTall(def) then
+			local value = Height.clamp(def.id, Height.value)
+			placement.tall = if value ~= def.height then value else nil
 		end
 	end
 end
 
+-- What the ghost does now (drawGhost): stands on the floor, sits on top
+-- of a wall, or swaps in for one. The switch shows it.
+function Height.show(shown: string)
+	if shown ~= Height.shown then
+		Height.shown = shown
+		Height.refresh()
+	end
+end
+
+-- What the ghost at `placement` does (D-053): "top" (a wall piece on top
+-- of a wall, or a light or decor item sitting on one), "swap" (into the
+-- wall piece it aims at, D-031: returned too) or "floor".
+function Height.stateOf(current: View, placement: Placement, movingId: number?): (string, Placement?)
+	local shape = catalog[placement.itemId]
+	if shape == nil then
+		return "floor", nil
+	end
+	if BuildGrid.isOnTop(shape, placement) then
+		return "top", nil
+	end
+	if
+		BuildGrid.canLift(shape)
+		and BuildGrid.liftOf(placement) > Height.clamp(placement.itemId, Height.value)
+	then
+		return "top", nil -- raised onto the wall it was pointed at
+	end
+	local target = if movingId == nil then Swaps.target(current) else nil
+	if target then
+		return "swap", target
+	end
+	return "floor", nil
+end
+
+-- Where the ghost goes when it aims at a wall piece (D-053), or nil where
+-- `placement` has it. A wall piece that goes on top of walls sits on it,
+-- turned along it and slid to fit, up to the ceiling, unless it swaps in
+-- for it (D-031: a different piece of the same size) and ▲ didn't say on
+-- top. A light or decor item pointed at a wall sits on its top, or hangs
+-- higher if ▲ raised it higher.
+function Height.stack(current: View, def: ItemDef, placement: Placement, movingId: number?): Placement?
+	local level = BuildGrid.levelOf(placement)
+	local under, top = BuildGrid.stackTargetAt(params, catalog, current.grid, aimX, aimZ, level, movingId)
+	local underShape = if under then catalog[under.itemId] else nil
+	if under == nil or top == nil or underShape == nil then
+		return nil
+	end
+	if BuildGrid.canLift(def) then
+		if Height.wall ~= under.placedId then
+			return nil -- aimed at the wall's foot on the floor, not at the wall
+		end
+		local high = math.max(Height.clamp(def.id, Height.value), top)
+		if high > (def.liftMax or 0) then
+			return nil
+		end
+		local raised = table.clone(placement)
+		raised.lift = if high ~= 0 then high else nil
+		return raised
+	end
+	if not def.stackable then
+		return nil
+	end
+	if movingId == nil and not Height.onTop and Swaps.target(current) ~= nil then
+		return nil -- it swaps in (D-031); ▲ puts it on top instead
+	end
+	local x, z, turn = BuildGrid.stackSpot(def, BuildGrid.footprint(underShape, under), rotation, aimX, aimZ)
+	return {
+		placedId = placement.placedId,
+		itemId = placement.itemId,
+		x = x or placement.x,
+		z = z or placement.z,
+		rotation = turn or placement.rotation,
+		level = placement.level,
+		lift = top,
+	}
+end
+
+-- Pointing at a wall piece on the floor you build on, with a wall piece
+-- (or a light or decor item that fits on top of it) being placed or moved
+-- (D-053): the square of that wall under the pointer, so the ghost goes
+-- where you point. A ray to the floor would land behind the wall there.
+function Height.wallAim(ray: Ray): (number?, number?)
+	Height.wall = nil
+	local current = getView()
+	local basePart = base
+	if (mode ~= "Place" and mode ~= "Move") or current == nil or basePart == nil then
+		return nil, nil
+	end
+	local movingId = if mode == "Move" then selectedId else nil
+	local moving = if movingId then placementOf(current, movingId) else nil
+	local itemId = if mode == "Place" then pickedId elseif moving then moving.itemId else nil
+	local def = if itemId then BuildCatalog.byId[itemId] else nil
+	if def == nil or not (def.holdsTop or BuildGrid.canLift(def)) then
+		return nil, nil
+	end
+	local model, hit = itemUnder(ray, lifted)
+	local placedId = if model then model:GetAttribute("PlacedId") else nil
+	local wall = if type(placedId) == "number" and placedId ~= movingId
+		then placementOf(current, placedId)
+		else nil
+	local shape = if wall then catalog[wall.itemId] else nil
+	if wall == nil or shape == nil or hit == nil or not shape.holdsTop then
+		return nil, nil
+	end
+	if BuildGrid.canLift(def) then
+		-- Only onto a wall it fits on: on the floor, nothing over it, its
+		-- top in the item's range, not grown to a ceiling.
+		local _, top = BuildGrid.stackTargetAt(
+			params,
+			catalog,
+			current.grid,
+			wall.x,
+			wall.z,
+			BuildGrid.levelOf(wall),
+			movingId
+		)
+		if
+			top == nil
+			or BuildGrid.liftOf(wall) ~= 0
+			or top < (def.liftMin or 0)
+			or top > (def.liftMax or 0)
+			or BuildGrid.wallReach(params, current.grid.upper, current.grid.occupancy, shape, wall) ~= nil
+		then
+			return nil, nil
+		end
+	end
+	-- A little into the wall, so a hit on its face counts as its square.
+	local spot = basePart.CFrame:PointToObjectSpace(hit + ray.Direction.Unit * 0.05)
+	local x, z = BuildGrid.cellAt(params, spot.X, spot.Z)
+	local rect = BuildGrid.footprint(shape, wall)
+	Height.wall = wall.placedId
+	return math.clamp(x, rect.x0, rect.x1 - 1), math.clamp(z, rect.z0, rect.z1 - 1)
+end
+
+-- What the ghost's label adds where ▲ could put it on top of the wall it
+-- swaps in for (D-053).
+function Height.topHint(): string
+	return if touchOnly() then " (▲ on top)" else " (T: on top)"
+end
+
 -- ▲ HEIGHT ▼ shows while you place or move something that goes up and
--- down, left of the action bar and level with it, near the right thumb.
+-- down or a wall piece, left of the action bar and level with it, near the
+-- right thumb. On a wall it says ON TOP (D-053).
 function Height.refresh()
 	local switch = Height.switch
 	if switch == nil then
@@ -3364,8 +3659,20 @@ function Height.refresh()
 		return
 	end
 	local value = Height.value
-	local low, high = def.liftMin or 0, def.liftMax or 0
-	switch.set(if value > 0 then `HEIGHT +{value}` else `HEIGHT {value}`, value < high, value > low)
+	if BuildGrid.canTall(def) then
+		if Height.shown == "top" then
+			switch.set("ON TOP", false, Height.onTop) -- ▼: back to the swap
+		elseif Height.shown == "swap" then
+			switch.set("SWAP", def.stackable == true, false) -- ▲: on top instead
+		else
+			switch.set(`HEIGHT {value}`, value < (def.tallMax or 0), value > (def.tallMin or 0))
+		end
+	elseif Height.shown == "top" then
+		switch.set("ON TOP", true, false) -- sits on a wall: ▲ hangs it higher
+	else
+		local low, high = def.liftMin or 0, def.liftMax or 0
+		switch.set(if value > 0 then `HEIGHT +{value}` else `HEIGHT {value}`, value < high, value > low)
+	end
 	local origin = gui.AbsolutePosition
 	local column = bar.frame -- the bar's column, as tall as its most buttons
 	local top = column.AbsolutePosition.Y - origin.Y
@@ -4464,6 +4771,7 @@ function FloorTool.upPlacement(current: View): Placement?
 		color = placed.color,
 		finish = placed.finish,
 		level = if level ~= 0 then level else nil,
+		tall = placed.tall, -- as tall (D-053); one on top of a wall goes up as a whole wall
 	}
 end
 
@@ -4501,7 +4809,9 @@ function FloorTool.up()
 		placement.rotation,
 		placement.color,
 		placement.finish,
-		placement.level
+		placement.level,
+		nil, -- on the floor up there (D-049)
+		placement.tall -- as tall as the one under it (D-053)
 	)
 end
 
