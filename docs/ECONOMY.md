@@ -78,6 +78,16 @@ bonus of x1.05 instead of x1.07, and earns about 3% less by minute 120
 ($138.9k instead of $143.9k with today's snack menu; the first second screen
 comes 45 seconds later). The table below was run before both D-032 and D-045.
 
+D-054 (2026-12-10) made the level 1 Cashier sell 10 tickets a minute (was
+6) and added the NEXT GOAL chain's rewards ($8,925 over the first hour,
+[24-GOALS.md](24-GOALS.md)). Without the rewards the faster Cashier earns
+about 5% more by minute 120 ($145.3k instead of $138.9k), lifts AFK income
+at 30 minutes from $185 to $292 a minute, and brings the second screen to
+37:27 (was 40:02); a casual player gets it at 48:48 (was 56:20).
+`lune run tools/economy-sim -- 120 goals` pays the rewards too, and `goals
+follow` plays a player who buys what the chip asks for first: 24-GOALS.md
+("What the sim says") has both.
+
 | Minute | Income / min | AFK / min | Guests / min | Seats | Screens | Land tiles | Earned so far |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | $92 | $0 | 9.6 | 12 | 1 | 4 | $78 |
@@ -143,7 +153,7 @@ buys, which is the order the shop should **sort and highlight** things in.
 | Seat row (4) | $200 | 4 seats | Same price per seat, faster to place |
 | Screen | 1st free (starter), 2nd $2,500, 3rd $12,000, 4th $40,000 | Up to 24 seats each | 2nd needs 6 land tiles owned, 3rd 10, 4th 14 |
 | Ticket booth, snack bar | Starter only | | Exactly one each (D-017) |
-| Cashier | Hire $750, then x1.45 per level | 6 tickets/min, +5 per level (51 at level 10) | One per role in the MVP |
+| Cashier | Hire $750, then x1.45 per level | 10 tickets/min, +5 per level (55 at level 10). 6 and 51 until D-054: the first hire could not keep the starter's 12 seats (9.6 guests a minute) full | One per role in the MVP |
 | Snack worker | Hire $1,000, then x1.45 per level | 5 orders/min, +4 per level (41 at level 10) | |
 | Snack menu (D-032) | Soda $150, hot dog $500, nachos $3,000, wings $25,000 to add; then x1.6 per level, 5 levels | One more thing guests buy | See [11-SNACK-MENU.md](11-SNACK-MENU.md) |
 | Cleaner | Hire $400, then x1.45 per level | 10 guests' trash/min, +6 per level (64 at level 10) | |
@@ -220,7 +230,7 @@ staff (own PR) and show timers (showtimes PR; plan and simulation in
 | New `ScreenPrices`, `ScreenLandNeeded` | | **{2500, 12000, 40000}, {6, 10, 14}** | 2nd, 3rd, 4th screen |
 | New `MAX_SCREENS` | | **4** | Amends D-001, see below |
 | New `SEAT_PRICE` | | **50** | Flat. Land is the exponential gate, items stay flat (Restaurant Tycoon 3 style) |
-| `Upgrades`: new staff entries | | **Cashier (baseCost 750, rate 6, +5 per level), SnackWorker (1000, 5, +4), Cleaner (400, 10, +6); costGrowth 1.45, maxLevel 10; `category = "Staff"`** | Staff are ordinary upgrades: level 1 is the hire, and `Economy.upgradeCost` already gives hire x 1.45^level, so they reuse the `RequestUpgrade` remote and `Upgrade_<id>` attribute with no new remote. `UpgradeDef` gains optional `category` ("Counter" or "Staff"), `rateBase` and `ratePerLevel` (per minute; rate = rateBase + ratePerLevel x (level - 1)). Agreed with the UI plan (PR #5) |
+| `Upgrades`: new staff entries | | **Cashier (baseCost 750, rate 6 (10 since D-054), +5 per level), SnackWorker (1000, 5, +4), Cleaner (400, 10, +6); costGrowth 1.45, maxLevel 10; `category = "Staff"`** | Staff are ordinary upgrades: level 1 is the hire, and `Economy.upgradeCost` already gives hire x 1.45^level, so they reuse the `RequestUpgrade` remote and `Upgrade_<id>` attribute with no new remote. `UpgradeDef` gains optional `category` ("Counter" or "Staff"), `rateBase` and `ratePerLevel` (per minute; rate = rateBase + ratePerLevel x (level - 1)). Agreed with the UI plan (PR #5) |
 | `Land` | 500, x1.5 | Keep | Paced well once land earns money |
 | `RarityTiers` | Legendary 5 per 1000 | Keep | Scales with guests (section 2) |
 

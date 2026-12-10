@@ -13,12 +13,17 @@
 --                                             every guest buys popcorn, nothing else is sold
 --   lune run tools/economy-sim -- 120 eager   -- a player who adds each menu item the moment
 --                                             they can afford it (and buys as usual otherwise)
+--   lune run tools/economy-sim -- 120 goals   -- the NEXT GOAL chain (D-054, Logic/GoalChain)
+--                                             pays its rewards; prints when each goal is met
+--   lune run tools/economy-sim -- 120 goals follow  -- and the player buys what the goal
+--                                             on the chip asks for first, saving up for it
 --
 -- Pure Luau, no Roblox APIs. The numbers in PROPOSED are copied from
 -- docs/ECONOMY.md; when the team accepts them they move into Config.luau and
 -- this table should read from there instead.
 
 local process = require("@lune/process")
+local GoalChain = require("../src/shared/Logic/GoalChain")
 
 -- PROPOSED NUMBERS ---------------------------------------------------------
 
@@ -76,9 +81,10 @@ local PROPOSED = {
 	-- Level 1 is the hire. Training to level n costs hire * growth^(n-1).
 	staffMaxLevel = 10,
 	staffGrowth = 1.45,
-	cashier = { hire = 750, base = 6, perLevel = 5 }, -- tickets per minute
+	cashier = { hire = 750, base = 10, perLevel = 5 }, -- tickets per minute (base 6 until D-054)
 	snackWorker = { hire = 1000, base = 5, perLevel = 4 }, -- snacks per minute
 	cleaner = { hire = 400, base = 10, perLevel = 6 }, -- guests' trash per minute
+	decorPrice = 30, -- a typical decoration (goals mode: "Place 3 more decorations")
 
 	-- The snack menu (D-032, docs/11-SNACK-MENU.md). Not every guest buys a
 	-- snack: some aren't hungry, and each hungry guest wants one food (their
@@ -117,6 +123,7 @@ type State = {
 	snackWorker: number,
 	cleaner: number,
 	menu: { [string]: number }, -- menu item id -> level (0 = not on the menu); Popcorn is snackLevel
+	decor: number, -- decorations placed (goals mode only: they earn nothing)
 	log: { string },
 }
 
@@ -125,6 +132,12 @@ local P = PROPOSED
 local noMenu = false
 -- "eager": menu items are added as soon as they can be afforded.
 local eager = false
+-- "goals": the NEXT GOAL chain pays its rewards (D-054); "follow": the
+-- player buys what the goal on the chip asks for before anything else.
+local goalsOn = false
+local follow = false
+local goalsDone: { string } = {}
+local goalTimes: { [string]: number } = {}
 
 local function newState(): State
 	return {
@@ -140,6 +153,7 @@ local function newState(): State
 		snackWorker = 0,
 		cleaner = 0,
 		menu = {},
+		decor = 2, -- the starter cinema's 2 plants
 		log = {},
 	}
 end
@@ -382,6 +396,16 @@ local function options(s: State): { Option }
 	staff("Cleaner", P.cleaner, s.cleaner, function(x)
 		x.cleaner += 1
 	end)
+	-- A decoration (a plant is $20, a poster $25): only for a goal that asks.
+	if goalsOn then
+		table.insert(list, {
+			name = "Decoration",
+			cost = P.decorPrice,
+			apply = function(x)
+				x.decor += 1
+			end,
+		})
+	end
 	return list
 end
 
@@ -390,6 +414,9 @@ end
 -- before the room exists) look two steps ahead by also counting the seats
 -- that would fill them.
 local function payback(s: State, o: Option): number
+	if o.name == "Decoration" then
+		return math.huge -- earns nothing: bought only for a goal
+	end
 	local before = rates(s, true).income
 	local after = copy(s)
 	o.apply(after)
@@ -416,6 +443,60 @@ local function fmtMoney(n: number): string
 	return string.format("$%d", math.floor(n + 0.5))
 end
 
+-- GOALS (D-054) ---------------------------------------------------------------
+
+-- What the server's Goals system reads from a cinema, for this state.
+local function goalFacts(s: State): GoalChain.Facts
+	return {
+		seats = s.seats,
+		screens = s.screens,
+		land = s.tiles + 4, -- the start tiles count
+		decor = s.decor,
+		upgrades = {
+			TicketBooth = s.ticketLevel,
+			PopcornMachine = s.snackLevel,
+			Cashier = s.cashier,
+			SnackWorker = s.snackWorker,
+			Cleaner = s.cleaner,
+			Soda = s.menu["Soda"] or 0,
+			HotDog = s.menu["Hot dog"] or 0,
+		},
+	}
+end
+
+-- Pays each goal met now, in chain order, as the server does.
+local function payGoals(s: State)
+	while true do
+		local goal = GoalChain.current(goalsDone)
+		if goal == nil or not GoalChain.isDone(goal, goalFacts(s)) then
+			return
+		end
+		table.insert(goalsDone, goal.id)
+		goalTimes[goal.id] = s.t
+		s.cash += goal.reward
+		s.earned += goal.reward
+		table.insert(s.log, `{fmtTime(s.t)}  GOAL {goal.text}  (+{fmtMoney(goal.reward)})`)
+	end
+end
+
+-- The cheapest purchase that moves the goal on the chip on ("follow").
+local function goalOption(s: State, list: { Option }): Option?
+	local goal = GoalChain.current(goalsDone)
+	if goal == nil then
+		return nil
+	end
+	local before = GoalChain.progress(goal, goalFacts(s))
+	local best: Option? = nil
+	for _, o in list do
+		local after = copy(s)
+		o.apply(after)
+		if GoalChain.progress(goal, goalFacts(after)) > before and (best == nil or o.cost < best.cost) then
+			best = o
+		end
+	end
+	return best
+end
+
 -- RUN ----------------------------------------------------------------------
 
 local args = table.clone(process.args)
@@ -430,6 +511,8 @@ if table.find(args, "casual") then
 end
 noMenu = table.find(args, "nomenu") ~= nil
 eager = table.find(args, "eager") ~= nil
+goalsOn = table.find(args, "goals") ~= nil
+follow = goalsOn and table.find(args, "follow") ~= nil
 
 local s = newState()
 local checkpoints = { 1, 2, 5, 10, 15, 20, 30, 45, 60, 75, 90, 105, 120, 180, 240, 300, 360 }
@@ -449,7 +532,14 @@ while s.t < minutes * 60 do
 	while true do
 		local best: Option? = nil
 		local bestPayback = math.huge
-		for _, o in options(s) do
+		local list = options(s)
+		local goal = if goalsOn then GoalChain.current(goalsDone) else nil
+		if follow or (goal and goal.kind == "decor") then
+			-- Saved up for before anything else (decorations earn nothing,
+			-- so only a goal gets them bought).
+			best = goalOption(s, list)
+		end
+		for _, o in if best then {} else list do
 			if eager and string.match(o.name, "^Add ") and o.cost <= s.cash then
 				best, bestPayback = o, 0
 				break
@@ -488,6 +578,9 @@ while s.t < minutes * 60 do
 	s.cash += r.income / 60
 	s.earned += r.income / 60
 	s.t += 1
+	if goalsOn then
+		payGoals(s)
+	end
 
 	if checkpoints[nextCheckpoint] and s.t == checkpoints[nextCheckpoint] * 60 then
 		local afk = rates(s, false)
@@ -535,6 +628,24 @@ if not noMenu then
 			local t = milestones[`Add {item.id}`]
 			print(string.format("  add %-12s %s", item.id, if t then fmtTime(t) else "  never"))
 		end
+	end
+end
+if goalsOn then
+	print("")
+	print(
+		`Goals (D-054): {#goalsDone} of {#GoalChain.CHAIN} done{if follow then ", following the chip" else ""}`
+	)
+	for index, goal in GoalChain.CHAIN do
+		local t = goalTimes[goal.id]
+		print(
+			string.format(
+				"  %2d %-28s %6s  %s",
+				index,
+				goal.text,
+				"+" .. fmtMoney(goal.reward),
+				if t then fmtTime(t) else "  not yet"
+			)
+		)
 	end
 end
 if showLog then

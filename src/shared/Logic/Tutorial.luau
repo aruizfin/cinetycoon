@@ -51,7 +51,8 @@ Tutorial.WAITING_HINTS = table.freeze({
 -- The longest hint the card fits on the smallest phone (two lines).
 Tutorial.MAX_HINT_LENGTH = 70
 
-Tutorial.DONE_TEXT = "You're running a cinema! Hire help in Staff to make it run itself."
+-- The last card hands over to the NEXT GOAL chip under the cash (D-054).
+Tutorial.DONE_TEXT = "You're running a cinema! Your next goal is up top, under your cash."
 
 function Tutorial.new(): State
 	return { done = {}, skipped = false }

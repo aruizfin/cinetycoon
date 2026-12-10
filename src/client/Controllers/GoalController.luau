@@ -1,0 +1,581 @@
+--!strict
+-- GoalController: the NEXT GOAL chip (D-054, docs/24-GOALS.md). [MVP]
+--
+-- Playtest 2026-12-09, finding 1: after the 5-step guide a new player had
+-- nothing to aim for. The chip, top centre right under the cash, shows one
+-- goal at a time from Logic/GoalChain ("Hire a Cleaner", "Reach 20
+-- seats"), its reward and how far along it is:
+--
+--   * The bar: a count ("13/16 seats", "Lv 1/3") or, for a goal that is
+--     one thing to buy, your cash toward its price ("$312 / $400", then
+--     "Ready to buy!"). The chip's outline turns gold while you can pay
+--     for the next step.
+--   * A tap takes you there: build mode on the right tab (seats, screens),
+--     on the land's price tags, or the Upgrades or Staff menu at the
+--     goal's card, lit up in gold.
+--   * When the server says a goal is done (the GoalDone remote) the chip
+--     cheers: GOAL DONE!, a green flash, the reward's coins fly to the
+--     cash, a "ka-ching"; then the next goal pops in as NEW GOAL! Done
+--     while the chip is hidden (a menu or build mode open, where most
+--     goals get done), a toast says so at once, and the next goal pops in
+--     as NEW GOAL! when the chip comes back.
+--
+-- It hides while the guide's steps show (the guide's last card points at
+-- it), in build mode, while a menu is open and once every goal is done.
+-- Toasts sit under it while it shows. It slides right, clear of Roblox's
+-- chat window, when the two would meet (Logic/ScreenDodge).
+--
+-- Display only: the server judges and pays every goal (Systems/Goals) and
+-- puts the goal shown on Player attributes (GoalId, GoalNumber,
+-- GoalProgress, GoalTarget, GoalCost). Nothing here can finish one.
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Logic = Shared:WaitForChild("Logic")
+local Format = require(Logic:WaitForChild("Format"))
+local GoalChain = require(Logic:WaitForChild("GoalChain"))
+local ScreenDodge = require(Logic:WaitForChild("ScreenDodge"))
+
+local Controllers = script.Parent
+local BuildController = require(Controllers:WaitForChild("BuildController"))
+local HudController = require(Controllers:WaitForChild("HudController"))
+local ToastController = require(Controllers:WaitForChild("ToastController"))
+local TutorialController = require(Controllers:WaitForChild("TutorialController"))
+
+local Client = Controllers.Parent
+local PlayerSettings = require(Client:WaitForChild("PlayerSettings"))
+local SoundBank = require(Client:WaitForChild("SoundBank"))
+local Ui = Client:WaitForChild("Ui")
+local Kit = require(Ui:WaitForChild("Kit"))
+local Panels = require(Ui:WaitForChild("Panels"))
+local Theme = require(Ui:WaitForChild("Theme"))
+
+-- With the HUD and the guide's card: over the menus' dark backdrop (3),
+-- under the toasts (5), which sit under the chip while it shows.
+local GUI_ORDER = 4
+local CHECK_SECONDS = 0.25 -- how often it looks at what hides it, and at the chat
+local CHEER_SECONDS = 2.2 -- GOAL DONE! on the chip
+local CHEER_SECONDS_QUEUED = 1.2 -- when more done goals wait their turn (/goals N)
+local NEW_SECONDS = 2.5 -- the header says NEW GOAL! this long
+local COINS = 6
+local COIN_SECONDS = 0.55
+local SOUND_VOLUME = 0.6
+local LAND_HINT = "Tap a price tag on the land for sale to buy that tile."
+local LAST_TEXT = "Every goal done! Keep growing your cinema."
+local GOAL_ATTRIBUTES: { [string]: true } = {
+	GoalId = true,
+	GoalNumber = true,
+	GoalProgress = true,
+	GoalTarget = true,
+	GoalCost = true,
+}
+
+type Chip = {
+	gui: ScreenGui,
+	button: TextButton,
+	disc: Frame,
+	icon: GuiObject,
+	header: TextLabel,
+	goal: TextLabel,
+	reward: Frame,
+	rewardLabel: TextLabel,
+	track: Frame,
+	fill: Frame,
+	bar: TextLabel,
+	width: number, -- px, set by layout
+	height: number,
+	share: number, -- how full the bar is drawn
+}
+
+type Cheer = { goal: GoalChain.Goal, reward: number }
+
+local player = Players.LocalPlayer
+
+local GoalController = {}
+
+local chip: Chip? = nil
+local shown = false -- the chip is on screen
+local cheers: { Cheer } = {} -- goals done while it showed, waiting their turn to cheer
+local cheering: Cheer? = nil
+local lastShownId: string? = nil -- the goal the chip showed last
+local newUntil = 0 -- os.clock() until the header says NEW GOAL!
+local cash = 0
+
+local function attribute(name: string): number
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else 0
+end
+
+-- The goal the server shows now: nil before it judged the cinema, and once
+-- every goal is done.
+local function liveGoal(): GoalChain.Goal?
+	local id = player:GetAttribute("GoalId")
+	return if type(id) == "string" then GoalChain.byId[id] else nil
+end
+
+-- Something else has the screen: the guide's steps, build mode, a menu.
+local function busy(): boolean
+	return TutorialController.isRunning() or BuildController.isOpen() or Panels.current() ~= nil
+end
+
+local function setText(label: TextLabel, text: string)
+	if label.Text ~= text then
+		label.Text = text
+	end
+end
+
+-- CHIP -------------------------------------------------------------------------------
+
+-- A cream card like the guide's (D-035): a gold disc with the goal's icon,
+-- "NEXT GOAL 3/17" over the goal, the reward in a gold pill, and the bar.
+local function buildChip(): Chip
+	local gui = Kit.screenGui("Goals", GUI_ORDER)
+	local button = Instance.new("TextButton")
+	button.Name = "NextGoal"
+	button.Text = ""
+	button.AutoButtonColor = false
+	button.AnchorPoint = Vector2.new(0.5, 0)
+	button.Position = UDim2.new(0.5, 0, 0, Theme.PADDING)
+	button.Size = UDim2.fromOffset(320, 60)
+	button.Visible = false
+	Kit.surface(button, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0, 14), 3)
+	button.Parent = gui
+
+	local gold = Theme.Buttons.gold
+	local disc = Instance.new("Frame")
+	disc.Name = "Disc"
+	Kit.surface(disc, gold.top, gold.bottom, UDim.new(0.5, 0), 2)
+	disc.Parent = button
+	local icon = Kit.icon(disc, "star", {
+		size = UDim2.fromScale(0.7, 0.7),
+		position = UDim2.fromScale(0.5, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+	})
+
+	local header = Kit.label(button, {
+		name = "Header",
+		align = Enum.TextXAlignment.Left,
+		color = Theme.Cards.dim,
+		font = "title",
+		minText = 8,
+		maxText = 18,
+	})
+	local goal = Kit.label(button, {
+		name = "Goal",
+		align = Enum.TextXAlignment.Left,
+		color = Theme.Cards.text,
+		minText = 9,
+		maxText = 24,
+	})
+
+	local reward = Instance.new("Frame")
+	reward.Name = "Reward"
+	reward.AnchorPoint = Vector2.new(1, 0)
+	Kit.surface(reward, gold.top, gold.bottom, UDim.new(0.5, 0), 2)
+	reward.Parent = button
+	local coin = Kit.icon(reward, "coin", {
+		name = "Coin",
+		size = UDim2.fromScale(1.2, 1.2),
+		position = UDim2.fromScale(0, 0.5),
+		anchor = Vector2.new(0.35, 0.5),
+	})
+	coin.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	coin.ZIndex = 2
+	local rewardLabel = Kit.label(reward, {
+		name = "Amount",
+		size = UDim2.fromScale(0.76, 0.78),
+		position = UDim2.fromScale(0.6, 0.52),
+		anchor = Vector2.new(0.5, 0.5),
+		color = Theme.Colors.ink,
+		font = "title",
+		minText = 8,
+		maxText = 18,
+	})
+
+	local track = Instance.new("Frame")
+	track.Name = "Track"
+	Kit.surface(track, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.5, 0), 2)
+	track.Parent = button
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.Visible = false
+	Kit.gradient(fill, Theme.Buttons.go.top, Theme.Buttons.go.bottom)
+	Kit.corner(fill, UDim.new(0.5, 0))
+	fill.Parent = track
+	local bar = Kit.label(track, {
+		name = "Bar",
+		size = UDim2.fromScale(0.94, 0.84),
+		position = UDim2.fromScale(0.5, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+		color = Theme.Colors.ink,
+		minText = 8,
+		maxText = 16,
+	})
+	bar.ZIndex = 2
+
+	-- One line each: shrink a long goal rather than wrap it.
+	for _, label in { header, goal, rewardLabel, bar } do
+		label.TextWrapped = false
+	end
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+	return {
+		gui = gui,
+		button = button,
+		disc = disc,
+		icon = icon,
+		header = header,
+		goal = goal,
+		reward = reward,
+		rewardLabel = rewardLabel,
+		track = track,
+		fill = fill,
+		bar = bar,
+		width = 0,
+		height = 0,
+		share = 0,
+	}
+end
+
+-- Sizes the chip from the screen: 56 to 72 px tall (a tap target on a
+-- phone), about 5.6 times as wide, at most half the screen.
+local function layout(view: Chip)
+	local size = view.gui.AbsoluteSize
+	if size.X <= 0 or size.Y <= 0 then
+		return
+	end
+	local height = math.floor(math.clamp(size.Y * 0.115, 56, 72))
+	local widest = math.min(440, math.max(size.X * 0.5, 300), size.X - 2 * Theme.PADDING)
+	local width = math.floor(math.clamp(height * 5.6, math.min(280, widest), widest))
+	if width == view.width and height == view.height then
+		return
+	end
+	view.width, view.height = width, height
+	view.button.Size = UDim2.fromOffset(width, height)
+	local pad = math.floor(height * 0.1)
+	local disc = height - 2 * pad
+	view.disc.Size = UDim2.fromOffset(disc, disc)
+	view.disc.Position = UDim2.fromOffset(pad, pad)
+	local left = pad + disc + math.floor(height * 0.14)
+	local inner = width - left - pad
+	local rewardWidth = math.floor(math.max(width * 0.24, height * 1.2))
+	view.reward.Size = UDim2.fromOffset(rewardWidth, math.floor(height * 0.28))
+	view.reward.Position = UDim2.fromOffset(width - pad, math.floor(height * 0.05))
+	view.header.Size = UDim2.fromOffset(inner - rewardWidth - pad, math.floor(height * 0.24))
+	view.header.Position = UDim2.fromOffset(left, math.floor(height * 0.07))
+	view.goal.Size = UDim2.fromOffset(inner, math.floor(height * 0.32))
+	view.goal.Position = UDim2.fromOffset(left, math.floor(height * 0.33))
+	view.track.Size = UDim2.fromOffset(inner, math.floor(height * 0.24))
+	view.track.Position = UDim2.fromOffset(left, math.floor(height * 0.67))
+	if shown then
+		ToastController.setTopOffset(height + Theme.PADDING, "goal")
+	end
+end
+
+-- Where Roblox's chat is (its messages and the box you type in), in px
+-- under the top bar: the space of AbsolutePosition. Empty when it is off.
+local function chatRects(): { ScreenDodge.Rect }
+	local rects: { ScreenDodge.Rect } = {}
+	local window = TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
+	if window and window.Enabled then
+		local at, size = window.AbsolutePosition, window.AbsoluteSize
+		table.insert(rects, { x = at.X, y = at.Y, w = size.X, h = size.Y })
+	end
+	local bar = TextChatService:FindFirstChildOfClass("ChatInputBarConfiguration")
+	if bar and bar.Enabled then
+		local at, size = bar.AbsolutePosition, bar.AbsoluteSize
+		table.insert(rects, { x = at.X, y = at.Y, w = size.X, h = size.Y })
+	end
+	return rects
+end
+
+-- Slides the chip sideways just clear of the chat (Roblox draws its chat
+-- over the game and takes clicks there), or back to the middle.
+local function dodge(view: Chip)
+	local origin, size = view.gui.AbsolutePosition, view.gui.AbsoluteSize
+	local rect = {
+		x = origin.X + (size.X - view.width) / 2,
+		y = origin.Y + Theme.PADDING,
+		w = view.width,
+		h = view.height,
+	}
+	local shift = math.floor(ScreenDodge.shift(rect, chatRects(), origin.X + size.X) + 0.5)
+	local position = UDim2.new(0.5, shift, 0, Theme.PADDING)
+	if view.button.Position ~= position then
+		view.button.Position = position
+	end
+end
+
+local function show(view: Chip, on: boolean)
+	if on == shown then
+		return
+	end
+	shown = on
+	view.button.Visible = on
+	ToastController.setTopOffset(if on then view.height + Theme.PADDING else 0, "goal")
+end
+
+-- Draws the goal being cheered, or the goal the server shows now; hides
+-- the chip when something else has the screen or no goal is left.
+local function render()
+	local view = chip
+	if view == nil then
+		return
+	end
+	local entry = cheering
+	local goal = if entry then entry.goal else liveGoal()
+	if goal == nil or busy() then
+		show(view, false)
+		return
+	end
+	show(view, true)
+	local count = #GoalChain.CHAIN
+	local number = GoalChain.number(goal.id) or attribute("GoalNumber")
+	if entry == nil and goal.id ~= lastShownId then
+		-- A goal the chip has not shown yet: after one done, NEW GOAL!
+		if lastShownId ~= nil then
+			newUntil = os.clock() + NEW_SECONDS
+		end
+		lastShownId = goal.id
+		Kit.pop(view.button, 1.08)
+		Kit.flash(view.button, Theme.Colors.gold)
+	end
+
+	local header = `NEXT GOAL {number}/{count}`
+	if entry then
+		header = "GOAL DONE!"
+	elseif os.clock() < newUntil then
+		header = `NEW GOAL! {number}/{count}`
+	end
+	setText(view.header, header)
+	view.header.TextColor3 = if entry then Theme.Cards.nextValue else Theme.Cards.dim
+	setText(view.goal, goal.text)
+	Kit.setIcon(view.icon, if entry then "check" else goal.icon)
+	setText(view.rewardLabel, `+{Format.price(if entry then entry.reward else goal.reward)}`)
+
+	local cost = if entry then 0 else attribute("GoalCost")
+	local share, words = 1, "DONE!"
+	if entry == nil then
+		share, words = GoalChain.barOf(goal, attribute("GoalProgress"), cost, cash, Format.price)
+	end
+	setText(view.bar, words)
+	if math.abs(share - view.share) > 0.001 then
+		view.share = share
+		view.fill.Visible = share > 0
+		Kit.tween(view.fill, "size", Theme.Tweens.count, { Size = UDim2.fromScale(share, 1) })
+	end
+	Kit.highlight(view.button, cost > 0 and cash >= cost)
+end
+
+-- CHEERS ------------------------------------------------------------------------------
+
+-- The reward's coins fly from the chip's gold pill to the cash (not with
+-- Reduced Motion, nor the Settings' EFFECTS LOW).
+local function coinBurst(view: Chip)
+	local pill = HudController.cashPill()
+	if GuiService.ReducedMotionEnabled or PlayerSettings.lowEffects() or pill == nil then
+		return
+	end
+	local origin = view.gui.AbsolutePosition
+	local from = view.reward.AbsolutePosition + view.reward.AbsoluteSize / 2 - origin
+	local pillHeight = pill.AbsoluteSize.Y
+	local to = pill.AbsolutePosition + Vector2.new(pillHeight * 0.25, pillHeight / 2) - origin -- its coin
+	local size = math.floor(view.height * 0.4)
+	local burst = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local fly = TweenInfo.new(COIN_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	for index = 1, COINS do
+		local coin = Kit.icon(view.gui, "coin", {
+			name = "RewardCoin",
+			size = UDim2.fromOffset(size, size),
+			position = UDim2.fromOffset(from.X, from.Y),
+			anchor = Vector2.new(0.5, 0.5),
+		})
+		coin.ZIndex = 5
+		local spread = Vector2.new(math.random(-size, size), math.random(-size, 0))
+		task.delay((index - 1) * 0.06, function()
+			if coin.Parent == nil then
+				return
+			end
+			local out = from + spread
+			local first = Kit.tween(coin, "move", burst, { Position = UDim2.fromOffset(out.X, out.Y) })
+			first.Completed:Once(function()
+				local second = Kit.tween(coin, "move", fly, {
+					Position = UDim2.fromOffset(to.X, to.Y),
+					Size = UDim2.fromOffset(size * 0.6, size * 0.6),
+				})
+				second.Completed:Once(function()
+					Kit.forget(coin)
+					coin:Destroy()
+					if index == COINS then
+						Kit.pop(pill, 1.15)
+					end
+				end)
+			end)
+		end)
+	end
+end
+
+local function ching()
+	local camera = Workspace.CurrentCamera
+	if camera then
+		SoundBank.play(Config.ServiceSounds.ticketSale, camera, { volume = SOUND_VOLUME })
+	end
+end
+
+-- A goal done while the chip is hidden: a toast says it now.
+local function toastDone(entry: Cheer)
+	ToastController.show(`Goal done: {entry.goal.text}! +{Format.price(entry.reward)}`, "success")
+	ching()
+	if GoalChain.number(entry.goal.id) == #GoalChain.CHAIN then
+		ToastController.show(LAST_TEXT, "success")
+	end
+end
+
+local update: () -> ()
+
+local function startCheer(view: Chip, entry: Cheer)
+	cheering = entry
+	render()
+	Kit.flash(view.button, Theme.Colors.go)
+	Kit.pop(view.button, 1.1)
+	Kit.pop(view.reward, 1.3)
+	ching()
+	coinBurst(view)
+	task.delay(if #cheers > 0 then CHEER_SECONDS_QUEUED else CHEER_SECONDS, function()
+		if cheering ~= entry then
+			return
+		end
+		cheering = nil
+		-- Whatever comes next pops in as NEW GOAL!, even if the server's
+		-- next goal arrived before this cheer did.
+		lastShownId = entry.goal.id
+		if GoalChain.number(entry.goal.id) == #GoalChain.CHAIN then
+			ToastController.show(LAST_TEXT, "success")
+		end
+		update()
+	end)
+end
+
+function update()
+	local view = chip
+	if view == nil then
+		return
+	end
+	if cheering == nil and #cheers > 0 then
+		if busy() then
+			-- Hidden before their turn came: toasts say it instead.
+			for _, entry in cheers do
+				toastDone(entry)
+			end
+			table.clear(cheers)
+		else
+			startCheer(view, table.remove(cheers, 1) :: Cheer)
+			return
+		end
+	end
+	render()
+	if shown then
+		dodge(view)
+	end
+end
+
+local function onGoalDone(payload: unknown)
+	if type(payload) ~= "table" then
+		return
+	end
+	local data = payload :: { [string]: unknown }
+	local id, reward = data.id, data.reward
+	if type(id) ~= "string" or type(reward) ~= "number" then
+		return
+	end
+	local goal = GoalChain.byId[id]
+	if goal == nil then
+		return
+	end
+	local entry: Cheer = { goal = goal, reward = reward }
+	if shown and not busy() then
+		table.insert(cheers, entry)
+	else
+		toastDone(entry)
+	end
+	update()
+end
+
+-- A tap: off to where the goal is done.
+local function onTap()
+	local view = chip
+	local goal = liveGoal()
+	if view == nil or goal == nil or cheering ~= nil then
+		return
+	end
+	Kit.press(view.button)
+	local go = goal.go
+	if Config.Upgrades[go] then
+		HudController.openCard(go)
+	elseif go == "Land" then
+		BuildController.openOn(nil, LAND_HINT)
+	else
+		BuildController.openOn(go)
+	end
+	update()
+end
+
+local function watchCash()
+	local value = player:WaitForChild("leaderstats"):WaitForChild("Cash")
+	if not value:IsA("NumberValue") then
+		return
+	end
+	cash = value.Value
+	value.Changed:Connect(function(amount: number)
+		cash = amount
+		update()
+	end)
+	update()
+end
+
+function GoalController.init() end
+
+function GoalController.start()
+	local view = buildChip()
+	chip = view
+	view.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		layout(view)
+	end)
+	layout(view)
+	view.button.Activated:Connect(onTap)
+	player.AttributeChanged:Connect(function(name: string)
+		if GOAL_ATTRIBUTES[name] then
+			update()
+		end
+	end)
+	Panels.onChanged(function()
+		update()
+	end)
+	BuildController.onChanged(function()
+		update()
+	end)
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GoalDone")
+	assert(remote:IsA("RemoteEvent"), "GoalDone must be a RemoteEvent")
+	remote.OnClientEvent:Connect(onGoalDone)
+	task.spawn(watchCash)
+	-- The guide ending and the chat opening fire nothing here: look often.
+	task.spawn(function()
+		while true do
+			local ok, problem = pcall(update :: () -> any)
+			if not ok then
+				warn(`[Goals] chip update failed: {problem}`)
+			end
+			task.wait(CHECK_SECONDS)
+		end
+	end)
+end
+
+return GoalController
