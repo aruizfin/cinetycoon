@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 11
+ProfileSchema.CURRENT_VERSION = 12
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -21,7 +21,8 @@ export type LayoutEntry = {
 	color: string?, -- v4: paint colour id (BuildCatalog.colors); nil = the item's own look
 	finish: string?, -- v4: paint finish id (BuildCatalog.finishes); nil = the item's own
 	level: number?, -- v6: the floor it stands on; nil = the ground, 1-3 up, -1 the basement (docs/16-FLOORS.md)
-	lift: number?, -- v10 (D-049): studs a light or decor item is raised (below 0: lowered); nil = 0 (BuildGrid.isLift)
+	lift: number?, -- v10 (D-049): studs a light or decor item is raised (below 0: lowered); nil = 0 (BuildGrid.isLift). v12 (D-053): a wall piece on top of another sits this high
+	tall: number?, -- v12 (D-053): how tall a wall piece stands, in whole studs; nil = its own height (BuildGrid.isTall)
 }
 
 -- An area of floor laid upstairs (FloorAreas.Saved, D-044).
@@ -201,6 +202,14 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- (SettingsRules.clean).
 	[10] = function(data)
 		data.settings = {}
+		return data
+	end,
+	-- v11 -> v12 (D-053, docs/23-WALL-HEIGHTS.md): a wall piece may carry
+	-- its height (`tall`), and one may sit on top of another (`lift`).
+	-- Nothing to change: the bump makes an older server refuse the save
+	-- instead of drawing every wall 10 studs tall and dropping the ones on
+	-- top to the floor.
+	[11] = function(data)
 		return data
 	end,
 }
