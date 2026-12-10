@@ -3551,6 +3551,9 @@ end
 -- top. A light or decor item pointed at a wall sits on its top, or hangs
 -- higher if ▲ raised it higher.
 function Height.stack(current: View, def: ItemDef, placement: Placement, movingId: number?): Placement?
+	if mode == "Place" and Drags.room then
+		return nil -- the Room card lays its walls on the floor
+	end
 	local level = BuildGrid.levelOf(placement)
 	local under, top = BuildGrid.stackTargetAt(params, catalog, current.grid, aimX, aimZ, level, movingId)
 	local underShape = if under then catalog[under.itemId] else nil
@@ -3595,8 +3598,13 @@ function Height.wallAim(ray: Ray): (number?, number?)
 	Height.wall = nil
 	local current = getView()
 	local basePart = base
-	if (mode ~= "Place" and mode ~= "Move") or current == nil or basePart == nil then
-		return nil, nil
+	if
+		(mode ~= "Place" and mode ~= "Move")
+		or current == nil
+		or basePart == nil
+		or (mode == "Place" and Drags.room)
+	then
+		return nil, nil -- (the Room card draws from the floor)
 	end
 	local movingId = if mode == "Move" then selectedId else nil
 	local moving = if movingId then placementOf(current, movingId) else nil
