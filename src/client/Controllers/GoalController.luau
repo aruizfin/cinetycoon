@@ -189,7 +189,7 @@ local function buildChip(): Chip
 	coin.ZIndex = 2
 	local rewardLabel = Kit.label(reward, {
 		name = "Amount",
-		size = UDim2.fromScale(0.76, 0.78),
+		size = UDim2.fromScale(0.76, 0.9), -- 13 px on a phone (11 at 0.78)
 		position = UDim2.fromScale(0.6, 0.52),
 		anchor = Vector2.new(0.5, 0.5),
 		color = Theme.Colors.ink,
