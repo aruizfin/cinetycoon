@@ -29,6 +29,7 @@ local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local Format = require(Logic:WaitForChild("Format"))
 local MenuLayout = require(Logic:WaitForChild("MenuLayout"))
@@ -64,6 +65,7 @@ local affordable = false -- something in the Upgrades menu costs no more than yo
 local pointer: GuiObject? = nil
 local pointedAt: string? = nil
 local openStaffMenu: ((focusId: string?) -> ())? = nil -- set once the menus exist
+local openCardMenu: ((id: string) -> ())? = nil -- set once the menus exist
 
 -- "Can't afford": the pill shakes and flashes red (docs/05-UI.md 4.1).
 function HudController.shakeCash()
@@ -88,6 +90,22 @@ function HudController.openStaff(focusId: string?)
 	if open then
 		open(focusId)
 	end
+end
+
+-- Opens the menu that has upgrade `id`'s card (Staff for the staff,
+-- Upgrades for the rest) at that card, lit up in gold: the NEXT GOAL
+-- chip's "take me there" (GoalController, D-054). Leaves build mode first.
+function HudController.openCard(id: string)
+	local open = openCardMenu
+	if open then
+		open(id)
+	end
+end
+
+-- The cash pill, once it is drawn: a goal's reward coins fly to it
+-- (GoalController, D-054).
+function HudController.cashPill(): Frame?
+	return cashPill
 end
 
 -- A hand bobbing next to a rail button ("Build", "Upgrades"); nil takes it
@@ -374,6 +392,17 @@ function HudController.start()
 	gear.Activated:Connect(function()
 		openMenu(SETTINGS)
 	end)
+	openCardMenu = function(id: string)
+		local def = Config.Upgrades[id]
+		if def == nil then
+			return
+		end
+		if BuildController.isOpen() then
+			BuildController.toggle() -- one thing at a time: leave build mode first
+		end
+		Panels.open(if def.category == "Staff" then STAFF else UPGRADES)
+		menus.focus(id)
+	end
 	openStaffMenu = function(focusId: string?)
 		if BuildController.isOpen() then
 			return -- one thing at a time: build mode has the screen

@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 12
+ProfileSchema.CURRENT_VERSION = 13
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -47,6 +47,11 @@ export type Profile = {
 		snacksSold: number,
 	},
 	settings: { [string]: number | string }, -- v11: the settings the player changed (SettingsRules); the rest are defaults
+	goals: { string }, -- v13 (D-054): the NEXT GOAL chain's goals done, by id (Logic/GoalChain)
+	-- v13: set on a save from before the chain. Its first load marks the
+	-- goals its cinema already meets done WITHOUT their rewards, then
+	-- clears this (Systems/Goals). Nil on every save made since.
+	goalsCatchUp: boolean?,
 }
 
 function ProfileSchema.new(): Profile
@@ -66,6 +71,7 @@ function ProfileSchema.new(): Profile
 			snacksSold = 0,
 		},
 		settings = {},
+		goals = {},
 	}
 end
 
@@ -210,6 +216,16 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- instead of drawing every wall 10 studs tall and dropping the ones on
 	-- top to the floor.
 	[11] = function(data)
+		return data
+	end,
+	-- v12 -> v13 (D-054, docs/24-GOALS.md): the NEXT GOAL chain. No goal
+	-- is done yet. A save from before the chain is marked, so its first
+	-- load marks the goals its cinema already meets done without their
+	-- rewards (Systems/Goals): it starts at the first goal it has not
+	-- reached, with no windfall.
+	[12] = function(data)
+		data.goals = {}
+		data.goalsCatchUp = true
 		return data
 	end,
 }

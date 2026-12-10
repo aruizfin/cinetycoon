@@ -31,7 +31,7 @@ return function(t: TestKit.Kit)
 
 		it("Config has the cashier, snack worker and cleaner of the economy plan", function()
 			local expected = {
-				Cashier = { baseCost = 750, rateBase = 6, ratePerLevel = 5, top = 51 },
+				Cashier = { baseCost = 750, rateBase = 10, ratePerLevel = 5, top = 55 }, -- 10 since D-054
 				SnackWorker = { baseCost = 1000, rateBase = 5, ratePerLevel = 4, top = 41 },
 				Cleaner = { baseCost = 400, rateBase = 10, ratePerLevel = 6, top = 64 },
 			}

@@ -73,7 +73,8 @@ type Sticky = {
 local stack: Frame? = nil
 local toasts: { Toast } = {} -- oldest first
 local stickies: { [string]: Sticky } = {}
-local topOffset = 0 -- px the toasts sit lower (build mode: under its top bar)
+local topOffset = 0 -- px the toasts sit lower: the most any source asks for (setTopOffset)
+local offsets: { [string]: number } = {} -- by source: "build" (under build mode's top bar), "goal" (under the NEXT GOAL chip)
 local nextOrder = 0
 local textSize = 16
 
@@ -271,11 +272,21 @@ function ToastController.show(text: string, kind: string?)
 	schedule(toast)
 end
 
--- Moves the toasts `pixels` lower, or back up with 0. Build mode puts them
--- under its top bar, so a toast never covers the turn buttons or DONE (the
--- catalog test found one over the < button).
-function ToastController.setTopOffset(pixels: number)
-	topOffset = pixels
+-- Moves the toasts `pixels` lower, or back up with 0, for `source`
+-- (default "build"); they sit as low as the lowest source asks. Build
+-- mode puts them under its top bar, so a toast never covers the turn
+-- buttons or DONE (the catalog test found one over the < button); the
+-- NEXT GOAL chip ("goal", D-054) puts them under itself.
+function ToastController.setTopOffset(pixels: number, source: string?)
+	offsets[source or "build"] = math.max(pixels, 0)
+	local most = 0
+	for _, each in offsets do
+		most = math.max(most, each)
+	end
+	if most == topOffset then
+		return
+	end
+	topOffset = most
 	local list = stack
 	if list then
 		list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING + topOffset)

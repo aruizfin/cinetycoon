@@ -8,8 +8,10 @@
 -- them off and leaves popcorn, D-032), "/tutorial" (the new-player guide
 -- again, on any save), "/showcase" (a finished 4-screen cinema on all 16
 -- land tiles, with a balcony on Floor 2, to test building on; "/showcase
--- off" puts your own cinema and floors back, until you leave), "/resetdata". They save hours of grinding when
--- testing late-game states and rare guests.
+-- off" puts your own cinema and floors back, until you leave), "/goals 5"
+-- (the NEXT GOAL chain from goal 5: the goals before it done, the rest
+-- not, D-054; "/goals" = from goal 1), "/resetdata". They save hours of
+-- grinding when testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
 -- The check runs on the SERVER inside every command. Hiding a button on the
@@ -36,6 +38,7 @@ local Land = require(Systems:WaitForChild("Land"))
 local Build = require(Systems:WaitForChild("Build"))
 local Shows = require(Systems:WaitForChild("Shows"))
 local Onboarding = require(Systems:WaitForChild("Onboarding"))
+local Goals = require(Systems:WaitForChild("Goals"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 
 -- TODO(team): add each teammate's Roblox UserId (profile URL number).
@@ -198,6 +201,9 @@ local COMMANDS: { [string]: Handler } = {
 	tutorial = function(player)
 		Onboarding.restart(player)
 	end,
+	goals = function(player, args)
+		Goals.setForTesting(player, math.max(1, math.floor(tonumber(args[1]) or 1)))
+	end,
 	showcase = showcase,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then
@@ -206,6 +212,7 @@ local COMMANDS: { [string]: Handler } = {
 			Settings.publish(player) -- back to the defaults
 			Land.refresh(player) -- back to the start tiles
 			Build.refresh(player) -- back to the starter cinema
+			Goals.refresh(player) -- back to the first goal
 		end
 	end,
 }

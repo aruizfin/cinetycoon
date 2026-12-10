@@ -25,10 +25,15 @@ when you do it: the card flashes green and shows the next one.
 | 4. Clean a seat | Guests left trash. Hold Clean on a seat: nobody sits on trash. | When the film ends, guests leave trash. Keep serving until then. | The nearest of your seats with trash | You clean a seat |
 | 5. Build | More seats bring more guests. Press Build to add some. | (same) | The Build button | You open build mode |
 
-Then: **ALL DONE!** "You're running a cinema! Hire help in Staff to make it
-run itself." (named the Upgrades menu until D-041 gave staff their own menu) for 6 seconds, shown once build mode is closed again. While
-build mode or a panel is open the card stays hidden, the last step's card
-too, and opening one while ALL DONE is up ends it early.
+Then: **ALL DONE!** "You're running a cinema! Your next goal is up top,
+under your cash." for 6 seconds, shown once build mode is closed again,
+and the NEXT GOAL chip pops in under the cash at the same moment: the
+chain of goals that carries on from here (D-054,
+[24-GOALS.md](24-GOALS.md)). (Until D-054 it said "Hire help in Staff to
+make it run itself.") While build mode or a panel is open the card stays
+hidden, the last step's card too, and opening one while ALL DONE is up
+ends it early. Build mode opens on the Seating tab, so step 5 lands where
+seats are (it opened on Counters until D-054).
 
 Timing with the starter cinema: 12 seats bring a guest every 6.25 s (D-021),
 so the first guest is in line within seconds of joining, and the economy
