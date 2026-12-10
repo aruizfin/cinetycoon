@@ -1,0 +1,214 @@
+--!strict
+-- Goals: the NEXT GOAL chain after the new-player guide (D-054,
+-- docs/24-GOALS.md). One goal at a time from Logic/GoalChain's fixed list
+-- ("Build 4 more seats", "Hire a Cleaner" ... "Open a 3rd screen"), each
+-- paying a cash reward the moment it is done.
+--
+-- The server decides everything: it reads the player's own cinema and
+-- save (seats, screens and decorations placed, land owned, upgrade
+-- levels), pays the reward through Cash and keeps the goals done in the
+-- save (v13: profile.goals). The client draws the chip (GoalController) from the
+-- attributes below and plays the celebration the GoalDone remote names.
+-- No request from a client can finish a goal.
+--
+-- Player attributes (display only):
+--   GoalId        the goal shown now ("" once every goal is done)
+--   GoalNumber    its place in the chain, from 1
+--   GoalProgress  how far along it is: seats, screens, land tiles owned,
+--                 decorations or the upgrade's level
+--   GoalTarget    where it is done
+--   GoalCost      what the next thing to buy for it costs (0: nothing to buy)
+--
+-- A goal done before its turn (you hired the Cashier while the chip still
+-- said "Hire a Cleaner") is paid when its turn comes, at once, in session
+-- or after a rejoin. Only a save from before the chain (save v12 or older,
+-- marked goalsCatchUp by its migration) has the goals its cinema already
+-- meets marked done WITHOUT their rewards on its first load: no windfall,
+-- and the chip starts at the first goal that save has not reached.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Logic = Shared:WaitForChild("Logic")
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local Config = require(Shared:WaitForChild("Config"))
+local Economy = require(Logic:WaitForChild("Economy"))
+local GoalChain = require(Logic:WaitForChild("GoalChain"))
+local LandGrid = require(Logic:WaitForChild("LandGrid"))
+local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
+
+local Systems = script.Parent
+local PlayerData = require(Systems:WaitForChild("PlayerData"))
+local Cash = require(Systems:WaitForChild("Cash"))
+local Remotes = require(Systems:WaitForChild("Remotes"))
+local Build = require(Systems:WaitForChild("Build"))
+
+local TICK_SECONDS = 0.5 -- at most one goal is done per tick
+
+type Profile = ProfileSchema.Profile
+
+type State = {
+	ready: boolean, -- the cinema was drawn after the load (and an old save caught up)
+}
+
+local Goals = {}
+
+local states: { [Player]: State } = {}
+
+local SCREEN_PRICES: { number } = (BuildCatalog.byId.screen and BuildCatalog.byId.screen.prices) or {}
+
+-- What the server knows about the player's cinema, or nil while it is not
+-- drawn yet (every cinema keeps a screen, so none means "not yet").
+local function factsOf(player: Player, profile: Profile): GoalChain.Facts?
+	local screens = #Build.screens(player)
+	if screens == 0 then
+		return nil
+	end
+	local decor = 0
+	for _, entry in profile.layout do
+		local def = BuildCatalog.byId[entry.itemId]
+		if def and (def.category == "Decor" or def.category == "Lights") then
+			decor += 1
+		end
+	end
+	return {
+		seats = #Build.seatPlaces(player),
+		screens = screens,
+		land = #Config.Land.startTiles + #profile.land,
+		decor = decor,
+		upgrades = profile.upgrades,
+	}
+end
+
+-- The price of the next thing to buy for `goal`: the next level of its
+-- upgrade, the next land tile, the next screen. 0 for seats and
+-- decorations (the chip counts them) and once nothing is left to buy.
+local function costOf(goal: GoalChain.Goal, facts: GoalChain.Facts): number
+	if GoalChain.isDone(goal, facts) then
+		return 0
+	end
+	if goal.kind == "level" then
+		local def = if goal.upgrade then Config.Upgrades[goal.upgrade] else nil
+		if def == nil then
+			return 0
+		end
+		return Economy.upgradeCost(facts.upgrades[def.id] or 0, def) or 0
+	elseif goal.kind == "land" then
+		local bought = facts.land - #Config.Land.startTiles
+		return LandGrid.nextCost(Config.Land, math.max(bought, 0))
+	elseif goal.kind == "screens" then
+		return SCREEN_PRICES[facts.screens + 1] or 0
+	end
+	return 0
+end
+
+local function set(player: Player, name: string, value: string | number)
+	if player:GetAttribute(name) ~= value then
+		player:SetAttribute(name, value)
+	end
+end
+
+-- Puts the goal shown now on the player's attributes.
+local function publish(player: Player, profile: Profile, facts: GoalChain.Facts?)
+	local goal, number = GoalChain.current(profile.goals)
+	if goal == nil then
+		set(player, "GoalId", "")
+		set(player, "GoalNumber", number)
+		set(player, "GoalProgress", 0)
+		set(player, "GoalTarget", 0)
+		set(player, "GoalCost", 0)
+		return
+	end
+	set(player, "GoalId", goal.id)
+	set(player, "GoalNumber", number)
+	set(player, "GoalTarget", goal.target)
+	if facts then
+		set(player, "GoalProgress", math.min(GoalChain.progress(goal, facts), goal.target))
+		set(player, "GoalCost", costOf(goal, facts))
+	end
+end
+
+-- Marks the goal shown now done, pays its reward and tells the client.
+local function complete(player: Player, profile: Profile, goal: GoalChain.Goal)
+	table.insert(profile.goals, goal.id)
+	profile.goals = GoalChain.clean(profile.goals)
+	Cash.add(player, goal.reward, `goal:{goal.id}`)
+	Remotes.get("GoalDone"):FireClient(player, { id = goal.id, reward = goal.reward })
+end
+
+local function tick(player: Player, state: State)
+	local profile = PlayerData.get(player)
+	if profile == nil then
+		return
+	end
+	local facts = factsOf(player, profile)
+	if facts == nil then
+		return -- the cinema is not drawn yet: no goal can be judged
+	end
+	if not state.ready then
+		state.ready = true
+		if profile.goalsCatchUp then
+			-- A save from before the chain: what its cinema already did is
+			-- done, with no reward (see the header).
+			profile.goals = GoalChain.catchUp(GoalChain.clean(profile.goals), facts)
+			profile.goalsCatchUp = nil
+		end
+		publish(player, profile, facts)
+		return
+	end
+	local goal = GoalChain.current(profile.goals)
+	if goal and GoalChain.isDone(goal, facts) then
+		complete(player, profile, goal)
+	end
+	publish(player, profile, facts)
+end
+
+-- PUBLIC API ---------------------------------------------------------------
+
+-- Looks at the save again as on a load (after /resetdata).
+function Goals.refresh(player: Player)
+	local state = states[player]
+	if state then
+		state.ready = false
+	end
+end
+
+-- Starts the chain at goal `number` (1 = the first): the goals before it
+-- done, the rest not, and no catch-up, so a goal already met is done (and
+-- paid) at once. For the /goals dev command.
+function Goals.setForTesting(player: Player, number: number)
+	local profile = PlayerData.get(player)
+	local state = states[player]
+	if profile == nil or state == nil then
+		return
+	end
+	profile.goals = GoalChain.firstIds(number - 1)
+	state.ready = true
+	publish(player, profile, factsOf(player, profile))
+end
+
+function Goals.init() end
+
+function Goals.start()
+	PlayerData.onLoaded(function(player, profile)
+		profile.goals = GoalChain.clean(profile.goals)
+		states[player] = { ready = false }
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		states[player] = nil
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(TICK_SECONDS)
+			for player, state in states do
+				local ok, problem = pcall(tick :: (Player, State) -> any, player, state)
+				if not ok then
+					warn(`[Goals] tick failed: {problem}`)
+				end
+			end
+		end
+	end)
+end
+
+return Goals

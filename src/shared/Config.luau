@@ -215,7 +215,10 @@ local Upgrades: { [string]: UpgradeDef } = {
 		maxLevel = 10,
 		order = 3,
 		category = "Staff",
-		rateBase = 6, -- tickets a minute (51 at level 10)
+		-- Tickets a minute (55 at level 10). 10 since D-054: the first
+		-- hire keeps the starter cinema's 12 seats full (9.6 a minute);
+		-- at D-022's 6 a cinema left alone kept over a third of them empty.
+		rateBase = 10,
 		ratePerLevel = 5,
 	},
 	SnackWorker = {

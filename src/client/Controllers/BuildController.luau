@@ -4976,7 +4976,10 @@ local function open()
 	Floors.level = 0
 	BuildCamera.setLift(0)
 	clearGuides() -- a fresh plot (or a new one after a rejoin): draw them again
-	currentTab = BuildCatalog.categories[1]
+	-- Seating first: seats are what you build most, and the guide and the
+	-- NEXT GOAL chip send you here for them (counters are only moved or
+	-- restyled). Playtest 2026-12-09, finding 6.
+	currentTab = "Seating"
 	refreshTabs()
 	buildItemButtons()
 	setMode("Browse")
@@ -5312,6 +5315,28 @@ end
 function BuildController.toggle()
 	if started then
 		toggle()
+	end
+end
+
+-- Opens build mode on catalog tab `tab` ("Seating", "Screens"), or turns
+-- to it when build mode is open; nil opens it as the Build button does.
+-- `hint` goes in the status line ("Tap a price tag ..."). The NEXT GOAL
+-- chip's "take me there" (GoalController, D-054).
+function BuildController.openOn(tab: string?, hint: string?)
+	if not started then
+		return
+	end
+	if mode == "Off" then
+		open()
+		if mode == "Off" then
+			return -- away from your plot, or still loading: open said why
+		end
+	end
+	if tab and table.find(BuildCatalog.categories, tab) then
+		onTab(tab)
+	end
+	if hint then
+		status(hint)
 	end
 end
 

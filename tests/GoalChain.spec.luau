@@ -1,0 +1,271 @@
+--!strict
+local fs = require("@lune/fs")
+local TestKit = require("./TestKit")
+local BuildCatalog = require("../src/shared/BuildCatalog")
+local GoalChain = require("../src/shared/Logic/GoalChain")
+local IconAtlas = require("../src/shared/Logic/IconAtlas")
+local ProfileSchema = require("../src/shared/Logic/ProfileSchema")
+
+-- Config uses Roblox types (Color3), so read the upgrades from its text.
+local function upgradeEntry(id: string): { [string]: number | string }?
+	local source = fs.readFile("src/shared/Config.luau")
+	local block = string.match(source, `\n\t{id} = (%b\{\})`)
+	if block == nil then
+		return nil
+	end
+	local entry: { [string]: number | string } = {}
+	for key, value in string.gmatch(block, "(%w+) = ([^,\n]+),") do
+		local number = tonumber(value)
+		entry[key] = if number then number else string.gsub(value, '"', "")
+	end
+	return entry
+end
+
+local function price(amount: number): string
+	return `${amount}`
+end
+
+-- The starter cinema's seats, screens and decorations (BuildCatalog.starter),
+-- counted as Systems/Goals counts them.
+local function starterCounts(): (number, number, number)
+	local seats, screens, decor = 0, 0, 0
+	for _, entry in BuildCatalog.starter do
+		local item = BuildCatalog.byId[entry.itemId]
+		if item and item.seats then
+			seats += #item.seats
+		end
+		if entry.itemId == "screen" then
+			screens += 1
+		end
+		if item and (item.category == "Decor" or item.category == "Lights") then
+			decor += 1
+		end
+	end
+	return seats, screens, decor
+end
+
+local function facts(
+	seats: number,
+	screens: number,
+	land: number,
+	decor: number,
+	upgrades: { [string]: number }
+): GoalChain.Facts
+	return { seats = seats, screens = screens, land = land, decor = decor, upgrades = upgrades }
+end
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("the chain (D-054)", function()
+		it("has unique ids, phone-short texts, whole rewards and icons that exist", function()
+			local seen: { [string]: true } = {}
+			expect(#GoalChain.CHAIN >= 10).toBe(true)
+			for index, goal in GoalChain.CHAIN do
+				assert(not seen[goal.id], `{goal.id} twice`)
+				seen[goal.id] = true
+				assert(#goal.text > 0 and #goal.text <= GoalChain.MAX_TEXT_LENGTH, `{goal.id}: "{goal.text}"`)
+				assert(goal.reward > 0 and goal.reward == math.floor(goal.reward), `{goal.id} reward`)
+				assert(IconAtlas.CELLS[goal.icon] ~= nil, `{goal.id} icon {goal.icon}`)
+				assert(goal.target > 0, `{goal.id} target`)
+				expect(GoalChain.byId[goal.id]).toBe(goal)
+				expect(GoalChain.number(goal.id)).toBe(index)
+			end
+			expect(GoalChain.number("nope")).toBeNil()
+		end)
+
+		it("sends every tap somewhere real: an upgrade's card, the land or a build tab", function()
+			for _, goal in GoalChain.CHAIN do
+				local ok = goal.go == "Land"
+					or table.find(BuildCatalog.categories, goal.go) ~= nil
+					or upgradeEntry(goal.go) ~= nil
+				assert(ok, `{goal.id} goes to {goal.go}`)
+				if goal.kind == "level" then
+					expect(goal.go).toBe(goal.upgrade) -- its own card
+				elseif goal.kind == "land" then
+					expect(goal.go).toBe("Land")
+				elseif goal.kind == "seats" then
+					expect(goal.go).toBe("Seating")
+				elseif goal.kind == "decor" then
+					expect(goal.go).toBe("Decor")
+				else
+					expect(goal.go).toBe("Screens")
+				end
+			end
+		end)
+
+		it("only asks for upgrade levels that exist", function()
+			for _, goal in GoalChain.CHAIN do
+				if goal.kind == "level" then
+					local id = goal.upgrade
+					assert(id, `{goal.id} names no upgrade`)
+					local entry = upgradeEntry(id)
+					assert(entry, `{goal.id}: no upgrade {id} in Config`)
+					expect(entry.id).toBe(id)
+					assert((entry.maxLevel :: number) >= goal.target, `{goal.id} past {id}'s top level`)
+				else
+					expect(goal.upgrade).toBeNil()
+				end
+			end
+		end)
+
+		it("starts just past the starter cinema, so every goal is something to do", function()
+			local seats, screens, decor = starterCounts()
+			local first = GoalChain.CHAIN[1]
+			expect(first.kind).toBe("seats")
+			expect(first.target).toBe(seats + 4) -- "Build 4 more seats"
+			expect(GoalChain.byId.decor5.target).toBe(decor + 3) -- "Place 3 more decorations"
+			local new = facts(seats, screens, 4, decor, ProfileSchema.new().upgrades)
+			expect(#GoalChain.catchUp({}, new)).toBe(0) -- a new save has nothing done
+		end)
+
+		it("never asks for more of a thing than an earlier goal of its kind (each goal is new)", function()
+			local most: { [string]: number } = {}
+			for _, goal in GoalChain.CHAIN do
+				local key = if goal.kind == "level" then `level:{goal.upgrade}` else goal.kind
+				local before = most[key] or 0
+				assert(goal.target > before, `{goal.id} asks for {goal.target}, after {before}`)
+				most[key] = goal.target
+			end
+		end)
+
+		it("asks for the land a screen needs before the screen, and seats a screen room holds", function()
+			local screen = BuildCatalog.byId.screen
+			local landNeeded = screen.landNeeded
+			assert(landNeeded, "the screen's landNeeded")
+			local audience = screen.audience
+			assert(audience, "the screen's audience")
+			local land, screens = 4, 1
+			for _, goal in GoalChain.CHAIN do
+				if goal.kind == "land" then
+					land = math.max(land, goal.target)
+				elseif goal.kind == "screens" then
+					assert(
+						land >= landNeeded[goal.target],
+						`{goal.id} before {landNeeded[goal.target]} tiles`
+					)
+					screens = goal.target
+				elseif goal.kind == "seats" then
+					assert(
+						goal.target <= audience * screens,
+						`{goal.id}: {goal.target} seats in {screens} screen(s)`
+					)
+				end
+			end
+			expect(GoalChain.byId.seats24.target).toBe(audience) -- "Fill your screen"
+		end)
+
+		it("pays what the docs say: $8,925 in all, the most for the last goal", function()
+			local total, firstHalf = 0, 0
+			local count = #GoalChain.CHAIN
+			for index, goal in GoalChain.CHAIN do
+				total += goal.reward
+				if index <= count / 2 then
+					firstHalf += goal.reward
+				end
+				assert(goal.reward <= GoalChain.CHAIN[count].reward, `{goal.id} pays more than the last goal`)
+			end
+			expect(GoalChain.totalReward()).toBe(total)
+			expect(total).toBe(8925)
+			expect(total - firstHalf > firstHalf * 2).toBe(true) -- later goals pay more
+		end)
+	end)
+
+	describe("judging", function()
+		it("reads the fact a goal counts", function()
+			local f = facts(18, 2, 7, 4, { TicketBooth = 4, Cleaner = 1 })
+			expect(GoalChain.progress(GoalChain.byId.decor5, f)).toBe(4)
+			expect(GoalChain.progress(GoalChain.byId.seats20, f)).toBe(18)
+			expect(GoalChain.progress(GoalChain.byId.screen3, f)).toBe(2)
+			expect(GoalChain.progress(GoalChain.byId.land10, f)).toBe(7)
+			expect(GoalChain.progress(GoalChain.byId.booth5, f)).toBe(4)
+			expect(GoalChain.progress(GoalChain.byId.cashier, f)).toBe(0) -- not hired
+			expect(GoalChain.isDone(GoalChain.byId.cleaner, f)).toBe(true)
+			expect(GoalChain.isDone(GoalChain.byId.booth5, f)).toBe(false)
+			expect(GoalChain.isDone(GoalChain.byId.land6, f)).toBe(true)
+		end)
+
+		it("shows the first goal not done, in chain order, and nothing after the last", function()
+			local goal, index = GoalChain.current({})
+			expect(goal).toBe(GoalChain.CHAIN[1])
+			expect(index).toBe(1)
+			-- A later goal done early does not skip an earlier one.
+			goal, index = GoalChain.current({ "cleaner", "land5" })
+			expect(goal).toBe(GoalChain.CHAIN[1])
+			goal, index = GoalChain.current({ "seats16", "booth3" })
+			expect(goal and goal.id).toBe("decor5")
+			expect(index).toBe(3)
+			goal, index = GoalChain.current(GoalChain.firstIds(#GoalChain.CHAIN))
+			expect(goal).toBeNil()
+			expect(index).toBe(#GoalChain.CHAIN + 1)
+		end)
+
+		it("cleans a save: known ids, each once, in chain order", function()
+			expect(GoalChain.clean({ "cleaner", "junk", 5, "seats16", "cleaner" })).toEqual({
+				"seats16",
+				"cleaner",
+			})
+			expect(GoalChain.clean("junk")).toEqual({})
+			expect(GoalChain.clean(nil)).toEqual({})
+			expect(GoalChain.clean({ cleaner = true })).toEqual({})
+		end)
+
+		it("catches up every goal a cinema already meets, and keeps the ones done before", function()
+			local f = facts(24, 1, 6, 2, { TicketBooth = 3, Cleaner = 1 })
+			local done = GoalChain.catchUp({ "hotdog" }, f)
+			expect(done).toEqual({
+				"seats16",
+				"booth3",
+				"cleaner",
+				"seats20",
+				"land5",
+				"seats24",
+				"hotdog",
+				"land6",
+			})
+			local goal = GoalChain.current(done)
+			expect(goal and goal.id).toBe("decor5") -- the starter's 2 plants are not 5
+		end)
+
+		it("lists the first goals for /goals N", function()
+			expect(GoalChain.firstIds(0)).toEqual({})
+			expect(GoalChain.firstIds(4)).toEqual({ "seats16", "booth3", "decor5", "cleaner" })
+			expect(#GoalChain.firstIds(999)).toBe(#GoalChain.CHAIN)
+			expect(GoalChain.firstIds(-2)).toEqual({})
+		end)
+	end)
+
+	describe("the chip's bar", function()
+		it("counts seats, tiles, screens and levels, never past the target", function()
+			local share, words = GoalChain.barOf(GoalChain.byId.seats16, 13, 0, 0, price)
+			expect(words).toBe("13/16 seats")
+			expect(share).toBe(13 / 16)
+			_, words = GoalChain.barOf(GoalChain.byId.land10, 6, 1200, 9999, price)
+			expect(words).toBe("6/10 tiles") -- a count goal stays a count with cash to spare
+			_, words = GoalChain.barOf(GoalChain.byId.booth3, 1, 82, 10, price)
+			expect(words).toBe("Lv 1/3")
+			share, words = GoalChain.barOf(GoalChain.byId.seats20, 31, 0, 0, price)
+			expect(words).toBe("20/20 seats")
+			expect(share).toBe(1)
+		end)
+
+		it("shows a one-purchase goal as your cash toward its price", function()
+			local share, words = GoalChain.barOf(GoalChain.byId.cleaner, 0, 400, 100, price)
+			expect(words).toBe("$100 / $400")
+			expect(share).toBe(0.25)
+			share, words = GoalChain.barOf(GoalChain.byId.cleaner, 0, 400, 400, price)
+			expect(words).toBe("Ready to buy!")
+			expect(share).toBe(1)
+			share, words = GoalChain.barOf(GoalChain.byId.screen2, 1, 2500, -50, price)
+			expect(words).toBe("$0 / $2500")
+			expect(share).toBe(0)
+		end)
+
+		it("falls back to the count when there is nothing to buy", function()
+			local _, words = GoalChain.barOf(GoalChain.byId.screen2, 1, 0, 5000, price)
+			expect(words).toBe("1/2 screens")
+			_, words = GoalChain.barOf(GoalChain.byId.cleaner, 0, 0, 5000, price)
+			expect(words).toBe("Lv 0/1")
+		end)
+	end)
+end

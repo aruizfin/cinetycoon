@@ -534,6 +534,14 @@ local function remote(name: string): RemoteEvent
 	return instance
 end
 
+-- Whether the guide's steps are showing, or about to (a run the server
+-- just started that this client has not picked up yet). Not its last card,
+-- ALL DONE, which points at the NEXT GOAL chip: GoalController shows the
+-- chip then.
+function TutorialController.isRunning(): boolean
+	return run ~= nil or numberAttribute(RUN_ATTRIBUTE) > runNumber
+end
+
 function TutorialController.init() end
 
 function TutorialController.start()

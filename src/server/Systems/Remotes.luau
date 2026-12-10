@@ -32,6 +32,7 @@ local REMOTE_NAMES = {
 	"RequestBuyFloor", -- client -> server: (col: number, row: number, level: number), a floor tile over land (docs/16-FLOORS.md)
 	"CleanFx", -- server -> all clients: { position: Vector3, actorUserId: number (0 = the hired cleaner) }, a seat just cleaned (Cleaning). Never listened to.
 	"RequestSetting", -- client -> server: (key: string, value: number | string), one of the player's settings (Settings, SettingsRules; docs/05-UI.md section 8)
+	"GoalDone", -- server -> one client: { id: string, reward: number }, a NEXT GOAL just done and paid (Goals, D-054): the chip celebrates. Never listened to.
 }
 
 function Remotes.get(name: string): RemoteEvent
