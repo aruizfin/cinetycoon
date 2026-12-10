@@ -252,18 +252,24 @@ return function(t: TestKit.Kit)
 			expect(verdict({ fourteen }, nil, placed("wall", 30, 10, { lift = 14 }))).toBe("ok")
 		end)
 
-		it("finds no room on a wall that grows to a floor or a wall above", function()
+		it("goes on a wall under a floor or a wall above, which keeps its own height then", function()
 			local base = placed("wall", 10, 10)
+			local onTop = placed("wall", 10, 10, { lift = 10 })
 			local laidOver = upperWith({ rect(0, 0, 32, 32) })
-			expect(verdict({ base }, laidOver, placed("wall", 10, 10, { lift = 10 }))).toBe("NoRoomOnTop")
+			expect(drawn({ base }, laidOver, base)).toBe(LEVEL - BuildCatalog.settings.slabThickness) -- alone
+			expect(verdict({ base }, laidOver, onTop)).toBe("ok")
+			expect(drawn({ base, onTop }, laidOver, base)).toBe(nil) -- its own 10
+			expect(drawn({ base, onTop }, laidOver, onTop)).toBe(15 - 10) -- up to the floor
 			local open = upperWith({})
 			local above = placed("wall", 10, 10, { level = 1 })
-			expect(verdict({ base, above }, open, placed("wall", 10, 10, { lift = 10 }))).toBe("NoRoomOnTop")
+			expect(verdict({ base, above }, open, onTop)).toBe("ok")
+			expect(drawn({ base, above, onTop }, open, base)).toBe(nil)
+			expect(drawn({ base, above, onTop }, open, onTop)).toBe(LEVEL - 10) -- up to the wall above
 			-- In the basement every wall reaches the ground over it.
 			local down = placed("wall", 10, 10, { level = -1 })
-			expect(verdict({ down }, open, placed("wall", 10, 10, { level = -1, lift = 10 }))).toBe(
-				"NoRoomOnTop"
-			)
+			local downTop = placed("glass_wall", 10, 10, { level = -1, lift = 10 })
+			expect(verdict({ down }, open, downTop)).toBe("ok")
+			expect(drawn({ down, downTop }, open, down)).toBe(nil)
 		end)
 
 		it("keeps the wall under it its own height when a floor is laid later", function()
@@ -272,6 +278,8 @@ return function(t: TestKit.Kit)
 			local laidOver = upperWith({ rect(0, 0, 32, 32) })
 			expect(drawn({ base, onTop }, laidOver, base)).toBe(nil) -- 10, as before
 			expect(drawn({ base, onTop }, laidOver, onTop)).toBe(15 - 10) -- up to the floor
+			-- The same as putting it on top with the floor already laid.
+			expect(verdict({ base }, laidOver, onTop)).toBe("ok")
 		end)
 	end)
 
@@ -378,19 +386,23 @@ return function(t: TestKit.Kit)
 			expect(verdict({ low }, nil, placed("lamp", 20, 10, { lift = 7 }))).toBe("ok")
 		end)
 
-		it("not over a wall that grows to a floor laid over it", function()
+		it("hang over a wall under a floor too, which keeps its own height then", function()
 			local wall = placed("wall", 10, 10)
+			local poster = placed("poster", 10, 10, { lift = 10 })
 			local laidOver = upperWith({ rect(0, 0, 32, 32) })
-			expect(verdict({ wall }, laidOver, placed("poster", 10, 10, { lift = 10 }))).toBe("Overlap")
+			expect(verdict({ wall }, laidOver, poster)).toBe("ok")
+			expect(drawn({ wall, poster }, laidOver, wall)).toBe(nil) -- its own 10
+			expect(verdict({ wall }, laidOver, placed("poster", 10, 10, { lift = 8 }))).toBe("Overlap")
 		end)
 
 		it("keep a wall from going in under them taller than they hang", function()
 			local poster = placed("poster", 10, 10, { lift = 10 })
 			expect(verdict({ poster }, nil, placed("wall", 10, 10))).toBe("ok")
 			expect(verdict({ poster }, nil, placed("wall", 10, 10, { tall = 12 }))).toBe("Overlap")
-			-- Under a laid floor it would grow into the poster.
+			-- Under a laid floor it keeps its own height under the poster.
 			local laidOver = upperWith({ rect(0, 0, 32, 32) })
-			expect(verdict({ poster }, laidOver, placed("wall", 10, 10))).toBe("Overlap")
+			expect(verdict({ poster }, laidOver, placed("wall", 10, 10))).toBe("ok")
+			expect(verdict({ poster }, laidOver, placed("wall", 10, 10, { tall = 12 }))).toBe("Overlap")
 		end)
 	end)
 
@@ -440,6 +452,30 @@ return function(t: TestKit.Kit)
 			end
 			expect(byId[base.placedId].tall).toBe(12)
 			expect(byId[onTop.placedId].lift).toBe(12)
+		end)
+
+		it("loads a piece on top and lights over walls built before a floor was laid over them", function()
+			-- Found in the Studio test: built in the open, then Floor 2 laid
+			-- over it all. Each loads back as it was, in any saved order.
+			local base = placed("wall", 10, 10)
+			local onTop = placed("glass_wall", 10, 10, { lift = 10 })
+			local hungFirst = placed("poster", 20, 10, { lift = 10 })
+			local under = placed("wall", 20, 10)
+			local wall = placed("wall", 30, 10)
+			local hungAfter = placed("poster", 30, 10, { lift = 10 })
+			local laidOver = upperWith({ rect(0, 0, 32, 32) })
+			local saved = { onTop, base, hungFirst, under, wall, hungAfter }
+			local clean = BuildGrid.sanitize(params, catalog, saved, allLand(), {}, 200, nil, laidOver)
+			expect(#clean).toBe(6)
+			local byId: { [number]: Placement } = {}
+			for _, entry in clean do
+				byId[entry.placedId] = entry
+			end
+			expect(byId[onTop.placedId].lift).toBe(10)
+			expect(byId[hungFirst.placedId].lift).toBe(10)
+			expect(byId[hungAfter.placedId].lift).toBe(10)
+			expect(drawn(clean, laidOver, byId[base.placedId])).toBe(nil) -- its own 10
+			expect(drawn(clean, laidOver, byId[onTop.placedId])).toBe(15 - 10)
 		end)
 
 		it("puts a piece whose wall is gone back on the floor, and drops bad heights", function()

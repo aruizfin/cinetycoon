@@ -267,7 +267,6 @@ local REASON_TEXT: { [string]: string } = {
 	-- Wall heights and pieces on top of walls (D-053).
 	HoldsUp = "Something stands on top of it. Move or sell that first.",
 	NotOnWall = "On top, it needs a wall under all of it, all one height.",
-	NoRoomOnTop = "That wall goes up to the ceiling: nothing fits on top of it.",
 	TooTall = "Too tall to fit on top of that wall. Make the wall shorter, or use a smaller piece.",
 }
 
@@ -3623,8 +3622,8 @@ function Height.wallAim(ray: Ray): (number?, number?)
 		return nil, nil
 	end
 	if BuildGrid.canLift(def) then
-		-- Only onto a wall it fits on: on the floor, nothing over it, its
-		-- top in the item's range, not grown to a ceiling.
+		-- Only onto a wall it fits on: standing on the floor, its top in the
+		-- item's range. One under a floor keeps its own height under it.
 		local _, top = BuildGrid.stackTargetAt(
 			params,
 			catalog,
@@ -3639,7 +3638,6 @@ function Height.wallAim(ray: Ray): (number?, number?)
 			or BuildGrid.liftOf(wall) ~= 0
 			or top < (def.liftMin or 0)
 			or top > (def.liftMax or 0)
-			or BuildGrid.wallReach(params, current.grid.upper, current.grid.occupancy, shape, wall) ~= nil
 		then
 			return nil, nil
 		end

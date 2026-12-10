@@ -627,10 +627,10 @@ function BuildGrid.wallReach(
 	return reachOf(params, upper, occupancy, item, placement)
 end
 
--- Would the wall piece standing on the floor under (x, z) of `level`, if
--- any, take the room over it (D-053)? It does where it grows to a floor or
--- a wall above it (`reachOf`), so nothing goes on top of it or hangs over
--- it there. Returns that piece's placement, its item, and whether it does.
+-- The piece standing on the floor under (x, z) of `level`, if any (and not
+-- `ignore`), and its item (D-053). A wall piece there that would grow to a
+-- floor or a wall above keeps its own height once something goes on top
+-- of it or hangs over it (`wallReach`), so it takes one all the same.
 local function wallUnder(
 	params: Params,
 	catalog: Catalog,
@@ -639,16 +639,15 @@ local function wallUnder(
 	z: number,
 	level: number,
 	ignore: number?
-): (Placement?, ItemShape?, boolean)
+): (Placement?, ItemShape?)
 	local occupancy = context.occupancy
 	local owner = occupancy.items[BuildGrid.cellIndex(params, x, z, level)]
 	local under = if owner ~= nil and owner ~= ignore then occupancy.placed[owner] else nil
 	local item = if under then catalog[under.itemId] else nil
 	if under == nil or item == nil then
-		return nil, nil, false
+		return nil, nil
 	end
-	local full = item.toCeiling == true and reachOf(params, context.upper, occupancy, item, under) ~= nil
-	return under, item, full
+	return under, item
 end
 
 -- STAIRS (docs/16-FLOORS.md) ---------------------------------------------------
@@ -1253,10 +1252,11 @@ end
 -- Can wall piece `placement` go on top of the wall pieces under it (D-053)?
 -- Every square under it holds a piece standing on the floor that takes
 -- one on top (`holdsTop`) and is exactly as tall as its lift ("NotOnWall"
--- when not), with nothing on top of it or hung over it yet ("Overlap"),
--- and room over it: it doesn't grow to a floor or a wall above
--- ("NoRoomOnTop"). Room for the piece itself under the top of its floor
--- is `isLift`'s.
+-- when not), with nothing on top of it or hung over it yet ("Overlap").
+-- One under a floor or a wall above keeps its own height then (wallReach),
+-- whichever came first, the floor or the piece on top: so a cinema loads
+-- just as it was built. Room for the piece itself under the top of its
+-- floor is `isLift`'s.
 function BuildGrid.checkOnTop(
 	params: Params,
 	catalog: Catalog,
@@ -1275,10 +1275,9 @@ function BuildGrid.checkOnTop(
 	if hits(params, occupancy.overhead, rect, movingId, level) then
 		return false, "Overlap"
 	end
-	local roomless = false
 	for z = rect.z0, rect.z1 - 1 do
 		for x = rect.x0, rect.x1 - 1 do
-			local under, underItem, full = wallUnder(params, catalog, context, x, z, level, movingId)
+			local under, underItem = wallUnder(params, catalog, context, x, z, level, movingId)
 			if
 				under == nil
 				or underItem == nil
@@ -1288,11 +1287,7 @@ function BuildGrid.checkOnTop(
 			then
 				return false, "NotOnWall"
 			end
-			roomless = roomless or full
 		end
-	end
-	if roomless then
-		return false, "NoRoomOnTop"
 	end
 	return true, nil
 end
@@ -1459,30 +1454,20 @@ function BuildGrid.check(
 	end
 	if BuildGrid.isOverhead(item, placement) then
 		-- Up where guests walk under it (D-049): one overhead thing to a
-		-- square, over nothing that reaches up to it, nor a wall piece that
-		-- grows to a floor or a wall above (D-053). Lines, landings and
-		-- kept-clear cells stay open under it.
+		-- square, over nothing that reaches up to it. A wall piece under it
+		-- keeps its own height then, even under a floor (wallReach, D-053).
+		-- Lines, landings and kept-clear cells stay open under it.
 		if
 			hits(params, occupancy.overhead, rect, movingId, level)
 			or reachesUp(params, occupancy, rect, movingId, level, lowest)
 		then
 			return false, "Overlap"
 		end
-		for z = rect.z0, rect.z1 - 1 do
-			for x = rect.x0, rect.x1 - 1 do
-				local _, _, full = wallUnder(params, catalog, context, x, z, level, movingId)
-				if full then
-					return false, "Overlap"
-				end
-			end
-		end
 		return true, nil
 	end
-	-- A wall piece that would grow to a floor or a wall above can't go in
-	-- under something hung there: it would grow into it (D-053).
-	if item.toCeiling and reachOf(params, context.upper, occupancy, item, placement) ~= nil then
-		reach = math.huge
-	end
+	-- Under something hung there, a wall piece keeps its own height (it
+	-- doesn't grow to a floor or a wall above, D-053): no taller than that
+	-- hangs.
 	if
 		hits(params, occupancy.items, rect, movingId, level)
 		or (level == 0 and hits(params, context.reserved, rect, nil))

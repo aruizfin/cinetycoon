@@ -1595,7 +1595,6 @@ local Reasons = {
 	HoldsFloor = "HoldsFloor", -- D-044: selling, moving or swapping it would leave floor upstairs with nothing to hold it up
 	HoldsUp = "HoldsUp", -- D-053: a wall piece stands on top of it: selling, moving or swapping it would leave that in the air
 	NotOnWall = "NotOnWall", -- D-053: on top, it needs a wall piece under all of it, as tall as it sits high
-	NoRoomOnTop = "NoRoomOnTop", -- D-053: the wall under it grows to a floor or a wall above: no room on top
 	TooTall = "TooTall", -- D-053: on top of that wall, the piece would poke through the top of its floor
 }
 

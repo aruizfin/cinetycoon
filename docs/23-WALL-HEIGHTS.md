@@ -55,7 +55,10 @@ a wall piece filled its whole column (nothing could hang over it) and was
 - It still grows to a floor laid over it (`"room"`, 15) and to a wall
   piece standing on it on the floor above (`"level"`, 16), as D-049 says,
   unless something is on top of it or hung over it: then it keeps its
-  height (`BuildGrid.wallReach`).
+  height (`BuildGrid.wallReach`). One rule for every check: whichever came
+  first, the floor or the thing over the wall, the cinema loads back the
+  same (the Studio test found a piece on top dropped on rejoin when the
+  floor came second).
 - A swap (D-031) keeps the old piece's height where the new one can stand
   that tall, else the new one's own.
 
@@ -72,13 +75,15 @@ a wall piece filled its whole column (nothing could hang over it) and was
   it isn't in the guests' way, a line or a lane.
 - `BuildGrid.checkOnTop`, the Lego rule: every square under it holds a
   `holdsTop` piece on the floor whose top is exactly its lift
-  (`NotOnWall`), nothing is on top of those or hung over them yet
-  (`Overlap`), and none grows to a floor or a wall above (`NoRoomOnTop`).
-  Too tall for the room left under the top of its floor: `TooTall`
-  (`isLift`: `lift + tallMin <= 16`). One piece on top of a wall, no
-  towers of three (the piece on top always fills to the ceiling).
-- Basement walls always reach the ground over them: nothing goes on top
-  there.
+  (`NotOnWall`), and nothing is on top of those or hung over them yet
+  (`Overlap`). A wall under a floor or a wall above goes back to its own
+  height with a piece on top, and the piece on top fills from there (a
+  Glass Wall strip from 10 up to Floor 2's slab). Too tall for the room
+  left under the top of its floor: `TooTall` (`isLift`:
+  `lift + tallMin <= 16`). One piece on top of a wall, no towers of three
+  (the piece on top always fills to the ceiling).
+- In the basement too: the wall keeps its height, the piece on top fills
+  up to the ground over it.
 - Saves (`BuildGrid.sanitize`): pieces on top load after everything else,
   so their walls are in first; one whose wall is gone is put down on the
   floor where it was, if it fits.
@@ -88,11 +93,10 @@ a wall piece filled its whole column (nothing could hang over it) and was
 - No new rule: D-049's overhead rule now sees a wall's real top. A light
   or decor item hung 7 studs up or more over a wall whose top is no higher
   than its lowest edge fits (a Poster at 10 over a Wall, a Lamp at 7 over a
-  6-stud wall). Over a wall that grows to a floor or a wall above it
-  doesn't (`Overlap`).
-- A wall that would grow to a floor can't go in under something hung
-  there; a taller wall can't go in under something hung lower than its
-  top.
+  6-stud wall). Over a wall under a floor too: the wall keeps its own
+  height under it.
+- A wall can't go in under something hung lower than its top (`Overlap`);
+  under a floor it keeps its own height there.
 
 ### 4. Nothing in the air (`BuildGrid.holdsUp`, `HoldsUp`)
 
@@ -126,12 +130,14 @@ a wall piece filled its whole column (nothing could hang over it) and was
   A light or decor item pointed at a wall it fits on sits on its top; ▲
   raises it from there.
 - Red ghost reasons: `NotOnWall` "On top, it needs a wall under all of it,
-  all one height."; `NoRoomOnTop` "That wall goes up to the ceiling:
-  nothing fits on top of it."; `TooTall` "Too tall to fit on top of that
-  wall. Make the wall shorter, or use a smaller piece."; `HoldsUp`
-  "Something stands on top of it. Move or sell that first."
+  all one height."; `TooTall` "Too tall to fit on top of that wall. Make
+  the wall shorter, or use a smaller piece."; `HoldsUp` "Something stands
+  on top of it. Move or sell that first."
 - Lines and the Room card lay walls as tall as set (they never stack); a
-  line keeps its height while you drag (the switch says HEIGHT).
+  line keeps its height while you drag (the switch says HEIGHT). A press
+  on a wall puts one piece on top or swaps one in, never starts a line
+  (the drag would follow the floor behind the wall), and the Room card
+  always draws from the floor.
 - MOVE starts from the piece's height; COPY copies it; UP copies a wall
   to the floor above as tall (a piece on top goes up as a whole wall).
 - The hint says how: "T and G make it taller or shorter. Point at a wall
@@ -150,21 +156,22 @@ and putting pieces on top back on the floor.
 - `RequestPlace`: an 11th argument, `tall: number?`.
 - `RequestMove`: a 9th, `tall: number?` (nil keeps its height, 0 its own).
 - `RequestPlaceMany`: each entry may have `tall`.
-- New reason codes: `HoldsUp`, `NotOnWall`, `NoRoomOnTop`, `TooTall`.
+- New reason codes: `HoldsUp`, `NotOnWall`, `TooTall`.
 
 ## Code map
 
 | Where | What |
 | --- | --- |
 | `Logic/BuildGrid` | `canTall`, `tallOf`, `isTall`, `isOnTop`, `isLift` for pieces on top, `spanOf`, `isOverhead`, `wallReach` (something on top or hung over keeps a wall's height), `checkOnTop`, `holdsUp`, `stackTargetAt`, `stackSpot`; `occupancy.placed`; `sanitize`, `wallsUp`, `undoPlan` |
-| `BuildCatalog` | Each wall piece's `tallMin`, `tallMax`, `stackable`, `holdsTop`; `wallHeight(..., lift, tall, shortest)`; the 4 reasons |
+| `BuildCatalog` | Each wall piece's `tallMin`, `tallMax`, `stackable`, `holdsTop`; `wallHeight(..., lift, tall, shortest)`; the 3 reasons |
 | `Logic/ProfileSchema`, `Logic/BuildJournal` | v12 (`tall`) |
 | `Systems/Build` | `tall` in requests and on models (`Tall` attribute), `ceilingFor`, HoldsUp on sell, move, turn and swap |
 | `BuildController` (`Height`, `Swaps.placement`, `itemUnder`) | The switch for walls, pointing at walls, the ghost on top, heights in drags, moves, COPY and UP |
 
 ## Known limits and next steps
 
-- Lines and rooms never stack: drag a line on top of a wall row [Release].
+- Lines and rooms never stack: one piece on top at a time. Dragging a
+  line along the top of a wall row [Release].
 - Swapping the piece on top for another (a window strip into the wall on
   top) [Release]: sell it and place the other.
 - A wall's height can only change with MOVE (▲ ▼, then place it where it
@@ -183,7 +190,8 @@ and putting pieces on top back on the floor.
    Window on a Short Wall made 4 tall. A Window on a 10-stud wall: TooTall.
 3. Rules: sell, move or turn the wall under: HoldsUp. Swap a Glass Wall
    into it: fine. Lay Floor 2 over it: the piece on top stops at the floor
-   (15), the wall under stays 10. A wall under a laid floor: NoRoomOnTop.
+   (15), the wall under stays 10, and both load back after a rejoin. A
+   wall under a laid floor takes one on top too (it drops to its height).
 4. Lights over walls: a Poster raised to 10 over a Wall; pointed at a
    Wall it sits on top.
 5. Undo: place a wall, a wall on top, undo twice: both go, money back.
