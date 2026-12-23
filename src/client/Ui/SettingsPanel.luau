@@ -7,24 +7,30 @@
 --                  Letting go plays a sale's "ka-ching" at the new volume.
 --   EFFECTS        FULL | LOW
 --   OTHER CINEMAS  SHOW | HIDE
+--   CINEMA NAME    the name on your sign, and RENAME, which opens the
+--                  naming card (Ui/NameCard, D-058). Not a setting: the
+--                  server keeps the name (Systems/CinemaNames).
 --
 -- A change shows at once and goes to the server (PlayerSettings.set), which
 -- saves it; SettingsController and the effects put it to work on this
--- screen. The rows are as tall as a third of the menu's body, 52 to 84 px,
--- and their buttons and the volume bar at least 44 px (Theme.MIN_TAP); on
--- the smallest phones the list scrolls a little. The hints are short so
+-- screen. The rows share the menu's body, 52 to 84 px each, and their
+-- buttons and the volume bar are at least 44 px (Theme.MIN_TAP); on the
+-- smallest phones the list scrolls. The hints are short so
 -- they fit one line at 12 px on a phone.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local CinemaName = require(Shared:WaitForChild("Logic"):WaitForChild("CinemaName"))
 local SettingsRules = require(Shared:WaitForChild("Logic"):WaitForChild("SettingsRules"))
 
 local Ui = script.Parent
 local Kit = require(Ui:WaitForChild("Kit"))
+local NameCard = require(Ui:WaitForChild("NameCard"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local Client = Ui.Parent
 local PlayerSettings = require(Client:WaitForChild("PlayerSettings"))
@@ -35,6 +41,9 @@ local MAX_ROW = 84
 local GAP = 8 -- the body's list padding (Kit.panel)
 local CONTROL_PAD = 8 -- a row's height less its control's, at the least
 local MAX_CONTROL = 56 -- the tallest a control gets (as Upgrades' row buttons)
+local NAME_GOLD = Color3.fromRGB(255, 214, 120) -- the sign's letters (Greybox, Ui/NameCard)
+
+local player = Players.LocalPlayer
 
 type Copy = { title: string, hint: string, choices: { [string]: string }? }
 
@@ -246,6 +255,35 @@ local function choiceButtons(control: Frame, key: string, labels: { [string]: st
 	return show
 end
 
+-- The CINEMA NAME row (D-058): the name on your sign, in the sign's gold,
+-- and RENAME, which opens the naming card.
+local function nameRow(body: ScrollingFrame, order: number): (Frame, Frame)
+	local function shown(): string
+		local name = player:GetAttribute("CinemaName")
+		return if type(name) == "string" then name else CinemaName.default(player.DisplayName)
+	end
+	local row, control = makeRow(body, "cinemaName", order, { title = "CINEMA NAME", hint = shown() })
+	local found = row:FindFirstChild("Hint")
+	if found and found:IsA("TextLabel") then
+		local hint: TextLabel = found
+		hint.TextColor3 = NAME_GOLD
+		player:GetAttributeChangedSignal("CinemaName"):Connect(function()
+			hint.Text = shown()
+		end)
+	end
+	local rename = Kit.button(control, {
+		name = "Rename",
+		text = "RENAME",
+		style = "plain",
+		size = UDim2.fromScale(1, 1),
+		maxText = 24,
+	})
+	rename.Activated:Connect(function()
+		NameCard.open() -- in Settings' place: one menu at a time
+	end)
+	return row, control
+end
+
 -- Fills `panel` with the settings rows.
 function SettingsPanel.mount(panel: Kit.Panel): Mounted
 	local body = panel.body
@@ -265,9 +303,12 @@ function SettingsPanel.mount(panel: Kit.Panel): Mounted
 			shows[key] = choiceButtons(control, key, copy.choices or {})
 		end
 	end
+	local nameStrip, nameControl = nameRow(body, #SettingsRules.ORDER + 1)
+	table.insert(rows, nameStrip)
+	table.insert(controls, nameControl)
 
-	-- Each row a third of the body's height (less the gaps), 52 to 84 px;
-	-- its control as tall as the row allows, 44 to 56 px.
+	-- Each row an equal share of the body's height (less the gaps), 52 to
+	-- 84 px; its control as tall as the row allows, 44 to 56 px.
 	local function fit()
 		local height = body.AbsoluteSize.Y
 		if height <= 0 then

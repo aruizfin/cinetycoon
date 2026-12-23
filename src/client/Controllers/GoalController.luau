@@ -11,8 +11,8 @@
 --     "Ready to buy!"). The chip's outline turns gold while you can pay
 --     for the next step.
 --   * A tap takes you there: build mode on the right tab (seats, screens),
---     on the land's price tags, or the Upgrades or Staff menu at the
---     goal's card, lit up in gold.
+--     on the land's price tags, the Upgrades or Staff menu at the goal's
+--     card, lit up in gold, or the naming card (the first goal, D-058).
 --   * When the server says a goal is done (the GoalDone remote) the chip
 --     cheers: GOAL DONE!, a green flash, the reward's coins fly to the
 --     cash, a "ka-ching"; then the next goal pops in as NEW GOAL! Done
@@ -53,6 +53,7 @@ local PlayerSettings = require(Client:WaitForChild("PlayerSettings"))
 local SoundBank = require(Client:WaitForChild("SoundBank"))
 local Ui = Client:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
+local NameCard = require(Ui:WaitForChild("NameCard"))
 local Panels = require(Ui:WaitForChild("Panels"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
@@ -526,6 +527,8 @@ local function onTap()
 		HudController.openCard(go)
 	elseif go == "Land" then
 		BuildController.openOn(nil, LAND_HINT)
+	elseif go == "Name" then
+		NameCard.open() -- the first goal: name your cinema (D-058)
 	else
 		BuildController.openOn(go)
 	end

@@ -1,13 +1,13 @@
 --!strict
 -- Goals: the NEXT GOAL chain after the new-player guide (D-054,
 -- docs/24-GOALS.md). One goal at a time from Logic/GoalChain's fixed list
--- ("Build 4 more seats", "Hire a Cleaner" ... "Open a 3rd screen"), each
+-- ("Name your cinema", "Build 4 more seats" ... "Open a 3rd screen"), each
 -- paying a cash reward the moment it is done.
 --
 -- The server decides everything: it reads the player's own cinema and
--- save (seats, screens and decorations placed, land owned, upgrade
--- levels), pays the reward through Cash and keeps the goals done in the
--- save (v13: profile.goals). The client draws the chip (GoalController) from the
+-- save (its name, seats, screens and decorations placed, land owned,
+-- upgrade levels), pays the reward through Cash and keeps the goals done
+-- in the save (v13: profile.goals). The client draws the chip (GoalController) from the
 -- attributes below and plays the celebration the GoalDone remote names.
 -- No request from a client can finish a goal.
 --
@@ -78,6 +78,7 @@ local function factsOf(player: Player, profile: Profile): GoalChain.Facts?
 		land = #Config.Land.startTiles + #profile.land,
 		decor = decor,
 		upgrades = profile.upgrades,
+		named = type(profile.cinemaName) == "string", -- D-058 (CinemaNames)
 	}
 end
 

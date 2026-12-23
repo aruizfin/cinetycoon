@@ -1,13 +1,15 @@
 --!strict
 -- GoalChain: the NEXT GOAL chain that follows the new-player guide (D-054,
 -- docs/24-GOALS.md). One goal at a time, in a fixed order, each paying a
--- cash reward when it is done: from "Build 4 more seats" right after the
+-- cash reward when it is done: from "Name your cinema" right after the
 -- guide to "Open a 3rd screen" about an hour in. Every goal is
--- something the player does (builds, hires, adds, buys), never luck.
+-- something the player does (names, builds, hires, adds, buys), never luck.
 --
 -- A goal is done when the player's cinema and save reach its target:
 -- seats placed, screens placed, land tiles owned (the 4 start tiles
--- included), decorations placed or an upgrade's level. The goals mix
+-- included), decorations placed or an upgrade's level. The first goal is
+-- to give the cinema a name (D-058): the moment the guide ends, a new
+-- cinema gets its owner's mark on the sign. The goals mix
 -- what grows a cinema (seats, land, screens, staff) with what keeps its
 -- income up (prices, the snack menu): a player who only follows the chip
 -- still earns well (docs/24-GOALS.md, "What the sim says"). The server feeds the
@@ -17,7 +19,7 @@
 
 local GoalChain = {}
 
-export type Kind = "seats" | "screens" | "land" | "decor" | "level"
+export type Kind = "seats" | "screens" | "land" | "decor" | "level" | "name"
 
 -- What the chip's bar shows: how far along the count is ("13/16"), or
 -- the player's cash toward the price of the one thing left to buy.
@@ -33,8 +35,9 @@ export type Goal = {
 	reward: number, -- cash paid when it is done
 	bar: Bar,
 	-- Where a tap on the chip takes you: a build mode tab ("Seating"),
-	-- "Land" (build mode, where the land price tags are) or a Config.Upgrades
-	-- id (its card in the Upgrades or Staff menu).
+	-- "Land" (build mode, where the land price tags are), a Config.Upgrades
+	-- id (its card in the Upgrades or Staff menu) or "Name" (the naming
+	-- card, D-058).
 	go: string,
 }
 
@@ -45,6 +48,7 @@ export type Facts = {
 	land: number, -- tiles owned, the start tiles included
 	decor: number, -- items from build mode's Decor and Lights tabs placed
 	upgrades: { [string]: number }, -- Config.Upgrades id -> level owned
+	named: boolean, -- the cinema has a name of its own (profile.cinemaName, D-058)
 }
 
 -- The longest goal text the chip fits on a phone in one line.
@@ -57,6 +61,16 @@ end
 -- The chain, in order: docs/24-GOALS.md has when tools/economy-sim.luau's
 -- players get to each goal.
 local CHAIN: { Goal } = {
+	goal({
+		id = "name",
+		text = "Name your cinema",
+		icon = "now_showing",
+		kind = "name",
+		target = 1,
+		reward = 50,
+		bar = "count",
+		go = "Name",
+	}),
 	goal({
 		id = "seats16",
 		text = "Build 4 more seats",
@@ -330,6 +344,8 @@ function GoalChain.progress(entry: Goal, facts: Facts): number
 		return facts.land
 	elseif entry.kind == "decor" then
 		return facts.decor
+	elseif entry.kind == "name" then
+		return if facts.named then 1 else 0
 	end
 	local id = entry.upgrade
 	return if id then facts.upgrades[id] or 0 else 0
@@ -414,6 +430,7 @@ local UNITS: { [Kind]: string } = {
 	land = "tiles",
 	decor = "decorations",
 	level = "",
+	name = "",
 }
 
 -- What the chip's bar says for `entry`, and how full it is (0 to 1). For
@@ -437,7 +454,9 @@ function GoalChain.barOf(
 	end
 	local count = math.clamp(progress, 0, entry.target)
 	local share = if entry.target > 0 then count / entry.target else 1
-	if entry.kind == "level" then
+	if entry.kind == "name" then
+		return share, if count >= entry.target then "Named!" else "Tap to pick a name"
+	elseif entry.kind == "level" then
 		return share, `Lv {count}/{entry.target}`
 	end
 	return share, `{count}/{entry.target} {UNITS[entry.kind]}`
