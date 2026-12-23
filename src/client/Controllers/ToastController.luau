@@ -6,8 +6,10 @@
 --   * Toasts: info (purple, 3 s), success (green, 3 s), warning (amber,
 --     5 s), error (red, 4 s) and rarity (gold text, 5 s: a Legendary guest
 --     in someone else's cinema), each with its icon on the left (D-035).
---     At most 3 show; a 4th pushes the oldest out. The same text twice in a
---     row becomes one toast with "x2".
+--     At most 3 show; a 4th pushes the oldest out. While a menu is open only
+--     one shows, so they never pile up over its title plate (playtest
+--     2026-12-09, finding 7: two "hired!" toasts covered STAFF). The same
+--     text twice in a row becomes one toast with "x2".
 --   * Banner: a star guest arriving at YOUR cinema ("LEGENDARY GUEST!"), or a
 --     Mythic arriving anywhere on the server ("MYTHIC GUEST!", D-045). It
 --     slides down with a bounce, a shine sweeps across, it stays 4 s; a
@@ -17,9 +19,11 @@
 --     warnings that stay (section 5.7). They sit above the passing toasts,
 --     and a tap on one calls back.
 --
--- Server messages arrive on the "Announce" remote as (text, kind?); kind
--- defaults to "info". Client code calls ToastController.show(text, kind).
--- Sales never make toasts: the "+$5" pop-ups are their feedback.
+-- Server messages arrive on the "Announce" remote as (text, kind?, topic?);
+-- kind defaults to "info". A message with a topic that is muted (mute) is
+-- dropped: the guide keeps "turnedAway" quiet while it runs. Client code
+-- calls ToastController.show(text, kind). Sales never make toasts: the
+-- "+$5" pop-ups are their feedback.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -28,6 +32,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
+local Panels = require(Ui:WaitForChild("Panels"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
 local player = Players.LocalPlayer
@@ -35,6 +40,7 @@ local player = Players.LocalPlayer
 local ToastController = {}
 
 local MAX_TOASTS = 3
+local MAX_TOASTS_OVER_MENU = 1 -- while a menu (Panels) is open
 local MAX_TEXT = 200 -- characters; the server's messages are far shorter
 local BANNER_SECONDS = 4
 local BANNER_TITLE = "LEGENDARY GUEST!"
@@ -77,6 +83,7 @@ local topOffset = 0 -- px the toasts sit lower: the most any source asks for (se
 local offsets: { [string]: number } = {} -- by source: "build" (under build mode's top bar), "goal" (under the NEXT GOAL chip)
 local nextOrder = 0
 local textSize = 16
+local muted: { [string]: boolean? } = {} -- topics whose server messages are dropped (mute)
 
 type Banner = {
 	root: CanvasGroup,
@@ -204,6 +211,34 @@ local function remove(toast: Toast, quick: boolean?)
 	end)
 end
 
+-- How many toasts may show at once now.
+local function maxToasts(): number
+	return if Panels.current() ~= nil then MAX_TOASTS_OVER_MENU else MAX_TOASTS
+end
+
+-- Takes out the oldest toasts quickly until `most` are left.
+local function trim(most: number)
+	while #toasts > most do
+		remove(toasts[1], true)
+	end
+end
+
+-- Toasts still fading out go at once, so a new toast takes its place in the
+-- stack now. Otherwise it showed a place lower for a moment, over an open
+-- menu's title plate (PR 56 Studio test: 41 px for 0.15 s).
+local function dropLeaving(list: Frame)
+	local current: { [Instance]: boolean } = {}
+	for _, toast in toasts do
+		current[toast.frame] = true
+	end
+	for _, child in list:GetChildren() do
+		if child.Name == "Toast" and not current[child] then
+			Kit.forget(child)
+			child:Destroy()
+		end
+	end
+end
+
 local function schedule(toast: Toast)
 	toast.token += 1
 	local token = toast.token
@@ -227,9 +262,8 @@ function ToastController.show(text: string, kind: string?)
 		schedule(newest)
 		return
 	end
-	while #toasts >= MAX_TOASTS do
-		remove(toasts[1], true)
-	end
+	trim(maxToasts() - 1)
+	dropLeaving(list)
 
 	nextOrder += 1
 	-- A CanvasGroup, so the toast fades as one; it clips, so the card sits
@@ -291,6 +325,15 @@ function ToastController.setTopOffset(pixels: number, source: string?)
 	if list then
 		list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING + topOffset)
 	end
+end
+
+-- Drops the server's messages under `topic` (the Announce remote's third
+-- value) while `on`; they don't wait to show later. The guide mutes
+-- "turnedAway" (Logic/TurnedAway) while it runs: a new player is already
+-- told what to do (playtest 2026-12-09, finding 7: "hire a Cashier" came
+-- during step 1, before the first sale).
+function ToastController.mute(topic: string, on: boolean)
+	muted[topic] = if on then true else nil
 end
 
 -- STICKY TOASTS (section 5.7) ---------------------------------------------------------
@@ -492,10 +535,19 @@ end
 function ToastController.init() end
 
 function ToastController.start()
+	-- A menu opening over a pile of toasts keeps only the newest.
+	Panels.onChanged(function(name: string?)
+		if name ~= nil then
+			trim(MAX_TOASTS_OVER_MENU)
+		end
+	end)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Announce")
 	assert(remote:IsA("RemoteEvent"), "Announce must be a RemoteEvent")
-	remote.OnClientEvent:Connect(function(text: unknown, kind: unknown)
+	remote.OnClientEvent:Connect(function(text: unknown, kind: unknown, topic: unknown)
 		if type(text) ~= "string" or text == "" then
+			return
+		end
+		if type(topic) == "string" and muted[topic] then
 			return
 		end
 		local cut = utf8.offset(text, MAX_TEXT + 1) -- never split a character

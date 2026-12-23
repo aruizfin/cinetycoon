@@ -39,6 +39,7 @@ local ICON_WITH_TEXT = 0.62 -- an icon beside text: its side, per pixel of the b
 local ICON_ALONE = 0.68 -- an icon with no text
 local ICON_GAP = 0.08 -- between the left edge, the icon and the text, per pixel of height
 local HIGHLIGHT_THICKNESS = 3.5 -- px: a picked card's or chip's gold outline
+local PANEL_EDGE = 6 -- px a panel grown to fit (Kit.panel's fit) keeps from the screen's edges
 
 -- LIVE TWEENS ------------------------------------------------------------------
 -- One live tween per instance and channel ("scale", "position", "color",
@@ -684,13 +685,19 @@ export type Panel = {
 	body: ScrollingFrame,
 	show: () -> (),
 	hide: () -> (),
+	fit: (bodyHeight: number?) -> (),
 }
 
 -- A centred panel (70% x 75% of the screen, at most 720 x 520 px): a purple
 -- board with a red velvet title plate and marquee bulbs over its top edge, a
 -- red X on its top right corner and a scrolling body laid out top to bottom.
 -- show() opens it with a 0.25 s bounce; hide() fades it out in 0.15 s.
--- `onClose` runs when the X is pressed.
+-- `onClose` runs when the X is pressed. fit(h) asks for a body h px tall
+-- (its content and padding): when that is taller than usual, the board
+-- grows down to the screen's bottom edge, then up, to show it whole, never
+-- past the screen (the rest scrolls); fit(nil) goes back to the usual size
+-- (playtest 2026-12-09, finding 9: on a 1530 x 607 window the Upgrades
+-- board cut off its bottom row of buttons).
 function Kit.panel(parent: Instance, name: string, title: string, onClose: () -> ()): Panel
 	-- The root is a CanvasGroup, so the whole panel fades as one. A
 	-- CanvasGroup clips what it holds, so it is a little bigger than the
@@ -788,23 +795,42 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	bodyPadding.PaddingBottom = UDim.new(0, 12)
 	bodyPadding.Parent = body
 
+	local wantedBody: number? = nil -- fit's ask, in px
+	local lastHeight: number? = nil
+
 	-- Sizes from the screen's height: the plate and the X, and the room the
 	-- root keeps round the board for them.
 	local function resize(height: number)
+		lastHeight = height
 		local plateHeight = math.floor(math.clamp(height * 0.13, 40, 76))
 		local closeSize = math.floor(math.clamp(height * 0.11, Theme.MIN_TAP, 60))
 		local top = math.max(plateHeight, closeSize) // 2 + 2
 		local side = closeSize // 2 + 2
 		local bottom = 4
+		local bodyTop = plateHeight // 2 + 8
 		root.Size = UDim2.new(0.7, 2 * side, 0.75, top + bottom)
+		root.Position = UDim2.fromScale(0.5, 0.52)
 		limits.MaxSize = Vector2.new(720 + 2 * side, 520 + top + bottom)
+		-- Grown to fit (fit): down to the screen's bottom edge first, so the
+		-- plate stays put while it can, then up.
+		local wanted = wantedBody
+		if wanted then
+			local usual = math.min(height * 0.75, 520) + top + bottom
+			local grown = math.min(top + bottom + bodyTop + wanted + 6, height - 2 * PANEL_EDGE)
+			if grown > usual then
+				local usualTop = height * 0.52 - usual / 2
+				local topY = math.max(PANEL_EDGE, math.min(usualTop, height - PANEL_EDGE - grown))
+				root.Size = UDim2.new(0.7, 2 * side, 0, grown)
+				root.Position = UDim2.new(0.5, 0, 0, topY + grown / 2)
+				limits.MaxSize = Vector2.new(720 + 2 * side, grown)
+			end
+		end
 		board.Position = UDim2.fromOffset(side, top)
 		board.Size = UDim2.new(1, -2 * side, 1, -(top + bottom))
 		plate.Position = UDim2.new(0.5, 0, 0, top)
 		plate.Size = UDim2.new(0.5, 0, 0, plateHeight)
 		close.Position = UDim2.new(1, -side, 0, top)
 		close.Size = UDim2.fromOffset(closeSize, closeSize)
-		local bodyTop = plateHeight // 2 + 8
 		body.Position = UDim2.fromOffset(0, bodyTop)
 		body.Size = UDim2.new(1, 0, 1, -(bodyTop + 6))
 	end
@@ -821,6 +847,17 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	return {
 		root = root,
 		body = body,
+		fit = function(bodyHeight: number?)
+			local before = wantedBody
+			if bodyHeight == before or (bodyHeight and before and math.abs(bodyHeight - before) < 1) then
+				return
+			end
+			wantedBody = bodyHeight
+			local height = lastHeight
+			if height then
+				resize(height)
+			end
+		end,
 		show = function()
 			showing = true
 			root.Visible = true

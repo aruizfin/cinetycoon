@@ -71,11 +71,21 @@ local ORDER_ATTRIBUTE = "SnackOrder" -- on the snack bar: the order it would ser
 
 -- What the owner hears when they try to sell while the booth is SOLD OUT
 -- (Shows.soldOut). The booth's own sign says it too (ShowController).
+-- Trash is a chore, not a full house, so it never starts like one: its
+-- guests hold every seat but wait by dirty ones, and each seat cleaned sits
+-- one down and sells another ticket (playtest 2026-12-09, finding 5). It
+-- names the seat's prompt, not a key, like the guide (Logic/Tutorial).
 local SOLD_OUT_TEXT: { [string]: string } = {
-	trash = "SOLD OUT: every seat has a ticket holder. Clean seats to sell more.",
+	trash = "Dirty seats! Guests won't sit on trash. Hold Clean on a seat to sell more.",
 	full = "SOLD OUT: full house. Build more seats, or wait for a film to end.",
 	noSeats = "No tickets to sell yet: build seats in front of a screen.",
 }
+
+-- The booth's prompt while it can't sell (Shows sets SoldOut on it).
+local SOLD_OUT_ACTION: { [string]: string } = {
+	trash = "Clean seats first",
+}
+local SOLD_OUT_ACTION_DEFAULT = "Sold out"
 
 export type Guest = GuestQueue.Guest
 
@@ -258,10 +268,13 @@ local function turnedAway(player: Player, count: number)
 		queueMax = Config.GUEST_QUEUE_MAX,
 		cashierLevel = Upgrades.level(player, "Cashier"),
 		cashierMaxLevel = Config.Upgrades.Cashier.maxLevel,
+		cleanerLevel = Upgrades.level(player, "Cleaner"),
+		cleanerMaxLevel = Config.Upgrades.Cleaner.maxLevel,
 	})
 	local text = TurnedAway.count(tally, count, os.clock(), advice)
 	if text then
-		Remotes.get("Announce"):FireClient(player, text, "warning")
+		-- Under its topic: the client keeps it quiet during the guide.
+		Remotes.get("Announce"):FireClient(player, text, "warning", TurnedAway.TOPIC)
 	end
 end
 
@@ -510,7 +523,9 @@ local function setupCounter(instance: Instance, actionText: string, handler: (Pl
 		-- Shows sets SoldOut on the booth: "" while it can sell.
 		local function showSoldOut()
 			local soldOut = part:GetAttribute("SoldOut")
-			prompt.ActionText = if type(soldOut) == "string" and soldOut ~= "" then "Sold out" else actionText
+			prompt.ActionText = if type(soldOut) == "string" and soldOut ~= ""
+				then SOLD_OUT_ACTION[soldOut] or SOLD_OUT_ACTION_DEFAULT
+				else actionText
 		end
 		part:GetAttributeChangedSignal("SoldOut"):Connect(showSoldOut)
 		showSoldOut()

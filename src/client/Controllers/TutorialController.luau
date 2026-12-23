@@ -15,7 +15,9 @@
 -- a clean, and Upgrade_<id> attributes go up when you buy. It starts when the
 -- server sets the "TutorialRun" attribute on your Player (Systems/Onboarding:
 -- a save that never sold a ticket, or the /tutorial dev command). While build
--- mode or a panel is open, the guide steps back.
+-- mode or a panel is open, the guide steps back. While it runs, the "your
+-- line is full" notices stay quiet (ToastController.mute): the card already
+-- says what to do (playtest 2026-12-09, finding 7).
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -24,11 +26,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Tutorial = require(Shared:WaitForChild("Logic"):WaitForChild("Tutorial"))
+local Logic = Shared:WaitForChild("Logic")
+local Tutorial = require(Logic:WaitForChild("Tutorial"))
+local TurnedAway = require(Logic:WaitForChild("TurnedAway"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
 local HudController = require(Controllers:WaitForChild("HudController"))
+local ToastController = require(Controllers:WaitForChild("ToastController"))
 
 local Ui = Controllers.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
@@ -436,7 +441,15 @@ local function showDone(busy: boolean)
 	end
 end
 
+-- Whether the guide's steps are showing, or about to (a run the server
+-- just started that this client has not picked up yet). Not its last card,
+-- ALL DONE.
+local function running(): boolean
+	return run ~= nil or numberAttribute(RUN_ATTRIBUTE) > runNumber
+end
+
 local function update()
+	ToastController.mute(TurnedAway.TOPIC, running())
 	local busy = BuildController.isOpen() or Panels.current() ~= nil
 	local state = run
 	if state == nil then
@@ -539,7 +552,7 @@ end
 -- ALL DONE, which points at the NEXT GOAL chip: GoalController shows the
 -- chip then.
 function TutorialController.isRunning(): boolean
-	return run ~= nil or numberAttribute(RUN_ATTRIBUTE) > runNumber
+	return running()
 end
 
 function TutorialController.init() end
