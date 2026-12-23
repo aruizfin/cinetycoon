@@ -1,9 +1,9 @@
 # Creature glow-up renders (headless Blender)
 
-Scripts that build the 16 concept creatures from primitives and render the
+Scripts that build the 20 concept creatures from primitives and render the
 reveal cards and lineups in [docs/creatures/GLOWUP.md](../../docs/creatures/GLOWUP.md),
-[WAVE-2.md](../../docs/creatures/WAVE-2.md), [FUNNIER-PASS.md](../../docs/creatures/FUNNIER-PASS.md)
-and [WAVE-3.md](../../docs/creatures/WAVE-3.md).
+[WAVE-2.md](../../docs/creatures/WAVE-2.md), [FUNNIER-PASS.md](../../docs/creatures/FUNNIER-PASS.md),
+[WAVE-3.md](../../docs/creatures/WAVE-3.md) and [WAVE-4.md](../../docs/creatures/WAVE-4.md).
 Concept art only: the meshes are far over the game's triangle budget.
 
 | File | What it does |
@@ -118,3 +118,19 @@ $job = @{ mode = "lineup"; tag = "p6"; ids = $all; res_x = 6400; res_y = 1500; s
 ```
 
 The 8 cards take about 40 seconds on the GPU, the 17-figure lineup about 50. The Mantide's cut-out lives in the hero PNG's alpha: `render_job.py` renders on a transparent film and `compose.ps1` puts the card behind it.
+
+## Wave 4 (2026-12-23)
+
+Four more builders: `build_canguro`, `build_criceto`, `build_pipistrello` and `build_tricheco` (ids `FiuFiuCanguro`, `SquitSquitCriceto`, `OpsOpsPipistrello`, `GluGluTricheco`, listed in `WAVE4`; `ORDER_ALL` is now the 20-creature lineup order). New helpers: `lathe()` (revolves a radius/height profile into a cup, bucket or bottle; its `warp(r, z, angle)` callback moves each vertex, and a warped lathe is flat-shaded so the dents read), `crumple()` (a warp that pinches a cup into lobes: the walrus's sucked-flat slushies), `membrane()` (a thin skin through a ring of points: the bat's open wing), `holed_disc()` (the film reel with its round cut-outs), `box_batch()` (many boxes in one mesh: the film frames and sprocket holes), `frame_zx()`, `music_note()`, `snowflake()`, `ice_crystal()` and `icicle()`. `compose.ps1` gives gags longer than 7 letters a smaller font, so "GLU GLU!" fits its burst.
+
+```powershell
+$ids4 = @("FiuFiuCanguro", "SquitSquitCriceto", "OpsOpsPipistrello", "GluGluTricheco")
+$job = @{ mode = "cards"; tag = "p7"; only = $ids4; res = 1100; samples = 96; out = "$w\renders\p7"; blend = "$w\blend\p7"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+$all = @("CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "PlinPlinCoccinella", "BuBuOpossum", "PufPufBinturong", "FiuFiuCanguro", "SquitSquitCriceto", "TadaTadaFalena", "HopHopScoiattolo", "MahMahVolpe", "SsstSsstLemure", "ZapZapMantide", "OpsOpsPipistrello", "MuahMuahStellina", "SlurpSlurpFormichiere", "GrrGrrGeco", "GluGluTricheco")
+$job = @{ mode = "lineup"; tag = "p7"; ids = $all; res_x = 7800; res_y = 1500; samples = 96; out = "$w\renders\p7"; blend = "$w\blend\p7"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+& "$w\scripts\compose.ps1" -Tag p7 -PassLabel "wave 4" -Root $w -NoBeforeAfter
+```
+
+The 4 cards take about 25 seconds on the GPU, the 21-figure lineup about 70.

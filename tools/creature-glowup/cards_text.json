@@ -78,5 +78,25 @@
     "name": "Grr Grr Geco", "rarity": "LEGENDARY", "gag": "GRRR!", "bubble": "right", "wave": 3,
     "line": "B-movie monster in a rubber suit. GRRR! Claws up, felt teeth... then the zipper opens and a tiny leopard gecko pops out to wave. Ciao!",
     "before": ""
+  },
+  "FiuFiuCanguro": {
+    "name": "Fiù Fiù Canguro", "rarity": "RARE", "gag": "FIÙ!", "bubble": "right", "wave": 4,
+    "line": "Kangaroo that sneaks its own snacks in. FIÙ! Your nachos vanish into its pouch with the pizza and the melon. It whistles.",
+    "before": ""
+  },
+  "SquitSquitCriceto": {
+    "name": "Squit Squit Criceto", "rarity": "RARE", "gag": "SQUIT!", "bubble": "right", "wave": 4,
+    "line": "Hamster whose wheel is a film reel: its running plays the film. One snack, full power... SQUIT! Flung round, upside down.",
+    "before": ""
+  },
+  "OpsOpsPipistrello": {
+    "name": "Ops Ops Pipistrello", "rarity": "EPIC", "gag": "OPS!", "bubble": "left", "wave": 4,
+    "line": "Fruit bat with surround-speaker ears. It watches upside down from its seat, so... OPS! Its popcorn pours straight out.",
+    "before": ""
+  },
+  "GluGluTricheco": {
+    "name": "Glu Glu Tricheco", "rarity": "LEGENDARY", "gag": "GLU GLU!", "bubble": "right", "wave": 4,
+    "line": "Walrus whose tusks are bendy straws in two mega slushies. GLU GLU! Both gone in one go... and BRAIN FREEZE.",
+    "before": ""
   }
 }

@@ -96,7 +96,7 @@ foreach ($prop in $texts.PSObject.Properties) {
     # gag burst
     $bx = if ($t.bubble -eq 'left') { 215 } else { 985 }
     Burst $g $bx 300 190 135 14 (C '#FFFFFF') (C '#1C1C21')
-    $gs = if ($t.gag.Length -gt 5) { 50 } else { 64 }
+    $gs = if ($t.gag.Length -gt 7) { 42 } elseif ($t.gag.Length -gt 5) { 50 } else { 64 }
     Text-Outlined $g $t.gag 'Arial Black' $gs (New-Object System.Drawing.RectangleF(($bx - 160), 220, 320, 160)) (C '#E8213C') (C '#1C1C21') 0
     # BEFORE inset (old PR #35 render); wave-2 creatures have no "before", they get a NEW badge instead
     $bf = Join-Path $Root ("before\" + $t.before)
