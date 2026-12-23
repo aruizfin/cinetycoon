@@ -1,0 +1,164 @@
+# Gamepasses: the first Shop
+
+**PROPOSED (D-059), [MVP].** The Vision's last open monetization row: "2 to
+3 convenience gamepasses (2x Cash, Auto Collect)" (section 4) and section 8
+("2x Cash, Auto Collect, maybe a VIP Lounge decor pack"). The UI plan has
+the Shop screen since D-020 ([05-UI.md](05-UI.md) section 7). Which passes
+and which prices is Andres's call; this is the recommendation and the plan.
+Nothing is created or priced on Roblox until he says so: the code uses
+placeholder pass ids (0) until then.
+
+**Status:** built on its PR with placeholder ids: the ownership checks, 2x
+Cash, the Shop screen and Star Paint (the recommended second pass), waiting
+for Andres's pick and a Studio test.
+
+## 1. Recommendation
+
+| Pass | What it does | Price | Economy | Pay-to-win check | Tag |
+| --- | --- | --- | --- | --- | --- |
+| **2x Cash** | Every sale pays double: tickets and snacks, by hand or by staff, star guests too (a Legendary pays x30). Goal rewards, refunds and prices stay the same | **249 Robux** | Buyers earn twice as fast, so the MVP's ~3.5 hours of things to buy take under 2 (D-022) | Paying to go faster. Fair here: no PvP, no leaderboard, no trading, so nobody loses because someone else paid. The real cost is ours: buyers run out of goals sooner | [MVP] |
+| **Star Paint** | Four finishes for the Paint tab: Foil, Neon, Glass and Hologram, on any item that takes paint, in any of the 16 colours ("Popcorn Gold" with Foil is gold foil) | **149 Robux** | None: looks only | None. Every player on the server sees it, which is the point (pillar "Your cinema") | [MVP] |
+| VIP (optional 3rd) | A gold VIP tag over your head and a gold [VIP] in chat | 99 Robux | None | None, but a looks-only VIP sells little on its own | [MVP] if picked |
+
+**Why these two.** 2x Cash is the pass tycoon players look for first (2x
+multipliers are 15% of all passes on Roblox, the biggest group). Star Paint
+is the cheapest real show-off we can make: no new models, no card pictures,
+no performance cost, and it lives in the part of the game players already
+show off. It also gives a player who will never pay for speed something to
+want.
+
+**Free trials: off at launch.** Since 2 December 2026 Roblox can offer a
+one-session free trial of a pass from its Shop (opt-in per pass, new passes
+start off). Our code is trial-safe either way (section 4), but a Roblox bug
+reported on 22 December means starting a trial doesn't always fire the
+purchase event yet. Turn trials on for 2x Cash after launch, once that is
+fixed, and never for Star Paint (paint put on during a trial would stay).
+
+## 2. What we don't sell, and why
+
+| Idea | Seen in | Why not |
+| --- | --- | --- |
+| Auto Collect (the Vision's 2nd pass) | RT3 299, War Tycoon 249 | **Contradicts the Vision's list, on purpose:** our sales pay the moment they happen, so there is nothing to collect. Making it work would mean adding cash piles to pick up first, a chore built to be sold |
+| More rare guests (paid luck) | RT3 "3x Customer Luck" 499 | The Vision's non-goals: no paid luck, no rarity luck for Robux at launch (section 5, D-010's rules) |
+| Bigger item cap | RT3 "2x Item Limits" 299 | 200 items is our phone performance budget, and a cap that drops when a pass ends would have to remove items from saves |
+| Free building (Sandbox) | RT3 1,499 | Seats bring guests (D-021): free seats are free income |
+| Faster staff | | A second income multiplier on top of 2x Cash, and close to the Vision's "no subscription staff" |
+| Cash packs (developer products) | RT3 99 to 1,499 | A repeatable purchase is [Release] ([17-LAUNCH-AND-MOBILE.md](17-LAUNCH-AND-MOBILE.md) section 13) |
+| More layout slots | | [Release] with the slots themselves (D-040, first guess 99) |
+
+## 3. Prices
+
+| Game | Pass | Robux |
+| --- | --- | --- |
+| Restaurant Tycoon 3 | Auto Money Collection / 2x Item Limits / Build Collisions / 3x Customer Luck / Precision Build / Sandbox Mode | 299 / 299 / 349 / 499 / 599 / 1,499 |
+| War Tycoon | 2X Cash / Auto Collect | 299 / 249 |
+| Elemental Powers Tycoon | x2 Money / Auto Collect / VIP | 349 / 149 / 299 |
+| Super Mansion Tycoon 2 | Double Cash | 200 |
+| All Roblox passes (2,722 stores, 4 Dec 2026) | median; most common prices | 199; 99, 199, 299, 149, 399 |
+
+- **What a sale earns us:** Roblox keeps 30%; DevEx pays $3.80 per 1,000
+  earned Robux. A 249 sale is 174 Robux (about $0.66), 149 is 104 (about
+  $0.40), 99 is 69 (about $0.26). About 3.8% of players buy anything in an
+  average game ([17-LAUNCH-AND-MOBILE.md](17-LAUNCH-AND-MOBILE.md)), so the
+  passes earn little until the game has players; at launch their job is
+  the "spend days" signal Roblox's Home ranking uses.
+- **Prices change on their own:** regional pricing is on by default for
+  every pass (a player in a cheaper economy may see down to 30% of our
+  price), and price optimization can test prices. So the Shop never types
+  a price in: each player's client asks Roblox (`GetProductInfoAsync`) and
+  shows what their purchase window will show. The prices above are the
+  defaults Andres sets on the Creator Hub.
+- 249 and 149 sit inside the most common price points, under the big
+  tycoons (our MVP is shorter than theirs). Easy to raise later.
+
+## 4. How it works
+
+**Server (`Systems/Passes`).** For each pass in `Config.Passes` the server
+asks Roblox whether the player owns it (`UserOwnsGamePassAsync`, in pcall,
+retried) when they join, every 60 seconds after, and a few times in the
+seconds after any purchase window closes. The answer goes on the player as
+an attribute (`Pass_DoubleCash = true`), which the client only reads. A
+purchase reported this session (`PromptGamePassPurchaseFinished`) counts
+until they leave, because Roblox's ownership check can lag behind a
+purchase (and ignores Studio test purchases). An error never grants
+anything and never takes away what an earlier check gave.
+
+- Trial-safe: during a free trial the ownership check says yes, and when
+  it ends it says no, so the 60-second check turns 2x Cash off. Nothing a
+  trial gives is saved.
+- Purchases made in Roblox's own Shop menu (live since July 2026; it lists
+  every pass by itself) are picked up by the same check.
+- A pass id of 0 is a placeholder: nobody owns it, and BUY says the Shop
+  opens soon. Studio tests switch passes on with `/pass`.
+
+**2x Cash.** `BoxOffice`'s pay step, the one place every ticket and snack
+sale is paid (by hand or by staff), multiplies by 2 while the owner has the
+pass. The floating payout shows the doubled amount with a 2X after it
+("+$10 2X", a Legendary "+$150 (x15) 2X"), and the owner's cash pill wears
+a small gold 2X chip on its corner.
+
+**Shop screen** ([05-UI.md](05-UI.md) section 7, D-035 look; mock-up
+`/mnt/project-files/gamepasses/shop-mock-v1.jpg`). The rail's Shop button
+opens SHOP: one card per pass with its picture (the 2x Cash coin with a
+gold 2X stamp, the palette with a sparkle), its name, one line on what you
+get and one button: the Robux price Roblox gives that player (green), "..."
+while Roblox's purchase window is open, gold OWNED once the server says so,
+grey SOON while the pass is not on Roblox yet. Tall cards side by side on a
+PC, one row per pass on a phone held sideways, a line of small print under
+them ("One-time buys, yours to keep. The whole game stays free to play.").
+No [+] on the cash pill: there is no cash for sale. No pop-ups that sell:
+the Shop opens only when the player taps it.
+
+**Star Paint.** Four finishes join the Paint tab after the nine free ones:
+Foil, Neon, Glass and Hologram (Roblox's Foil, Neon, Glass and ForceField
+materials), each with a sparkle. Without the pass they are dark with a lock
+in place of the sparkle, and a tap opens Roblox's purchase window for Star
+Paint (or says it is coming soon while the pass id is 0); they unlock the
+moment the server says the pass is yours. The server only lets a player
+with the pass put them on (painting, placing, floors upstairs: `paletteFor`
+in `Systems/Build`, a refused paint says why), and paint already on a
+cinema stays if the pass ever goes away. New finish ids bump the save to
+v16 (D-030's rule: an older server refuses the save instead of dropping the
+paint).
+
+**Code map.**
+
+| Where | What |
+| --- | --- |
+| `Config.Passes` | The passes: key, Roblox id (0 = not on Roblox yet), card words, picture, default price, cash multiplier |
+| `Logic/PassState` | Who has which pass: the rules above, pure and unit tested |
+| `Systems/Passes` | The server's checks; `Passes.has`, `Passes.cashMultiplier`, the `Pass_<key>` attributes |
+| `Systems/BoxOffice` | 2x Cash on every sale (`boost`, sent to clients with each sale) |
+| `Logic/ShopCards`, `Ui/ShopPanel` | The Shop's cards: states, layout, prices from Roblox, the purchase window |
+| `Controllers/HudController` | The rail's Shop button, the gold 2X on the cash pill, `HudController.openShop(key)` |
+| `BuildCatalog.finishes`, `Logic/BuildPaint`, `Systems/Build`, `Ui/PaintPalette` | Star Paint: finishes marked `pass = "StarPaint"`, the palette a player may use, the server's check, the locked chips |
+| `/pass` (Studio only) | `/pass` lists the passes; `/pass DoubleCash on` or `off` switches one for a test; `/pass DoubleCash` goes back to what Roblox says |
+
+**What Andres does on the Creator Hub** (only after his yes): create each
+pass (Monetization > Passes: icon, name, description, price), leave free
+trials off, then paste the pass ids into `Config.Passes`. The icons come
+ready: 512 x 512, everything inside the circle Roblox crops to.
+
+## 5. Order
+
+1. The ownership system, 2x Cash and the Shop screen, with placeholder
+   ids (no decision needed: 2x Cash is in every option).
+2. Star Paint or VIP, whichever Andres picks.
+3. Studio test on a test store, with `/pass` to switch passes on.
+4. After his yes: create the passes, paste the ids, then one purchase
+   window check in Studio with Andres watching. Studio purchases are meant
+   to be free test purchases, but in July 2026 a developer reported one
+   that charged real Robux (Roblox refunded it and shipped a fix), so the
+   Studio test itself switches passes on with `/pass` instead of buying.
+
+Sources: [Passes](https://create.roblox.com/docs/production/monetization/passes),
+[Regional pricing](https://create.roblox.com/docs/production/monetization/regional-pricing),
+[Pass free trials](https://devforum.roblox.com/t/introducing-pass-free-trials/4995943),
+[trial event bug](https://devforum.roblox.com/t/activating-a-free-trial-does-not-fire-promptgamepasspurchasefinished/5037718),
+[Studio purchase that charged Robux](https://devforum.roblox.com/t/roblox-playtest-gamepass-subtracted-real-robux/4753185),
+[Roblox Shop](https://devforum.roblox.com/t/introducing-shop-a-personalized-in-game-storefront/4701505),
+[RT3 shop](https://rt3.fandom.com/wiki/Shop),
+[War Tycoon passes](https://www.game.guide/war-tycoon/shop),
+[Elemental Powers Tycoon passes](https://www.sportskeeda.com/roblox-news/exploring-gamepasses-roblox-elemental-powers-tycoon),
+[Super Mansion Tycoon 2 Double Cash](https://www.rolimons.com/gamepass/8030076),
+[pass price data](https://rolearn.dev/guidance/roblox-gamepass-pricing-strategy-guide/).

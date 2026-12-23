@@ -143,7 +143,9 @@ cells, $150, up to 4, looks only), and one to the starter cinema.
 1. In build mode, tap the **Paint** tab (the last tab). The catalog shows
    two rows: **colours** (16 swatches) and **materials** (Smooth, Plaster,
    Brick, Wood, Marble, Concrete, Tiles, Carpet, Leather). Each row starts
-   with **Original**, the item's own look.
+   with **Original**, the item's own look. After the free materials come
+   Star Paint's four (D-059, [26-GAMEPASSES.md](26-GAMEPASSES.md)): Foil,
+   Neon, Glass and Hologram, with a sparkle, locked without that gamepass.
 2. Pick a colour, a material, or both. Tapping the picked one again unpicks
    it: that part of the item stays as it is (pick only Brick to make walls
    brick and keep their colours).
