@@ -232,7 +232,7 @@ function ShopPanel.mount(options: Options): Mounted
 	local content = Instance.new("Frame")
 	content.Name = "Cards"
 	content.BackgroundTransparency = 1
-	content.Size = UDim2.new(1, 0, 0, 0)
+	content.Size = UDim2.fromScale(1, 0)
 	content.Parent = body
 	local smallPrint = Kit.label(content, {
 		name = "SmallPrint",
