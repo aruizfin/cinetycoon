@@ -185,6 +185,18 @@ function CinemaName.clean(raw: unknown): (string?, Problem?)
 	return table.concat(parts), nil
 end
 
+-- What the naming card's box starts with: the cinema's own name while its
+-- sign shows it, else nothing (the box's placeholder asks for a name). Never
+-- the default: a display name can make it longer than a name may be, or
+-- hold characters a name can't, so the card opened cut off and in red (the
+-- PR 59 Studio test).
+function CinemaName.startText(shown: string, named: boolean, displayName: string): string
+	if named and shown ~= CinemaName.default(displayName) and CinemaName.clean(shown) == shown then
+		return shown
+	end
+	return ""
+end
+
 -- What Roblox's text filter made of `name` for everyone (nil when it could
 -- not answer). Nil when the name can go on the sign: the filter changed
 -- nothing. An empty answer is a filter that failed, not a name it hid.

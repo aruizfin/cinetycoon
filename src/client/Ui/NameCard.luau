@@ -7,7 +7,8 @@
 --
 --   * The sign: a red marquee with gold bulbs, like the one at your lot's
 --     corner, and the name on it is the box you type in. It starts with
---     the name on your sign now; the X at its right end clears it.
+--     your cinema's own name, or empty until it has one ("Your cinema's
+--     name"); the X at its right end clears it.
 --   * A line under it: "Everyone sees this name on your sign." and how many
 --     letters are used (12/24), or what is wrong, in red, as you type
 --     (Logic/CinemaName: the server's own rules).
@@ -315,14 +316,15 @@ local function build(): Card
 	return view
 end
 
--- Opens the card with the name on your sign now in the box.
+-- Opens the card with the cinema's own name in the box, or none yet
+-- (CinemaName.startText: never the default name).
 function NameCard.open()
 	local view: Card = card or build()
 	card = view
 	if pending == nil then
-		local shown = current()
+		local shown, named = current()
 		problemText = nil
-		view.box.Text = shown
+		view.box.Text = CinemaName.startText(shown, named, player.DisplayName)
 		refresh(view)
 	end
 	Panels.open(PANEL)

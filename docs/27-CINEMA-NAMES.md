@@ -31,7 +31,7 @@ never blocks" and the first sale within 30 s: no popup at first join.
 | Part | What the player sees | Tag |
 | --- | --- | --- |
 | 1. The first NEXT GOAL | Right after the guide, the chip (D-054) says "NEXT GOAL 1/25 · Name your cinema · +$50" with the bar "Tap to pick a name". A tap opens the card. The server pays the $50 when a name is saved. Saves from before this change get it once as their current goal ("1/25"); after it the chip goes back to where they were | [MVP] |
-| 2. The naming card | A panel called NAME YOUR CINEMA. The box you type in looks like your sign (red, gold letters, marquee bulbs) and starts with the name on your sign now; an X at its right end clears it. Under it: "Everyone sees this name on your sign." and the count (14/24), or what is wrong, in red, as you type. SAVE NAME (also Enter) is green when there is a name to send, says CHECKING... while the server checks, then the card closes | [MVP] |
+| 2. The naming card | A panel called NAME YOUR CINEMA. The box you type in looks like your sign (red, gold letters, marquee bulbs) and starts with your cinema's own name, or empty ("Your cinema's name") until it has one: never the default, which a long display name pushes past 24 characters; an X at its right end clears it. Under it: "Everyone sees this name on your sign." and the count (14/24), or what is wrong, in red, as you type. SAVE NAME (also Enter) is green when there is a name to send, says CHECKING... while the server checks, then the card closes | [MVP] |
 | 3. The sign | Both faces of the marquee sign at your lot's corner show the name at once. Before you name it, it says "<your display name>'s Cinema", as today | [MVP] |
 | 4. A toast | You: "Welcome to Popcorn Palace!" when it saves | [MVP] |
 | 5. Star guests | Everyone else in the server, when your Legendary or Mythic guest arrives: "LEGENDARY! Ciak Ciak Pellicano is arriving at Popcorn Palace!" (was "...at <display name>'s cinema!") | [MVP] |
@@ -161,9 +161,10 @@ at a fresh test store (`PlayerData_names1`; never committed) and put
    card, the chip pops in: "NEXT GOAL 1/25", "Name your cinema", "+$50",
    "Tap to pick a name". The sign says "<display name>'s Cinema" on both
    faces.
-2. Tap the chip: the card opens with that name in the box, the hint, the
-   count and a green SAVE NAME. Read every label's TextBounds at PC size
-   (no 8 px text, PR 55's lesson) and look at a screenshot.
+2. Tap the chip: the card opens with an empty box ("Your cinema's name"),
+   the hint, 0/24 and a grey SAVE NAME; with a name of its own, that name.
+   Read every label's TextBounds at PC size (no 8 px text, PR 55's lesson)
+   and look at a screenshot.
 3. As you type: "ab" says too short and greys SAVE NAME; "12345" asks for
    a letter; "Cine 12345" says 4 numbers at most; "#1 Cinema" lists the
    characters; the box stops at 24; X clears it.

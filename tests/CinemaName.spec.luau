@@ -195,5 +195,21 @@ return function(t: TestKit.Kit)
 		it("says on the card that everyone sees the name", function()
 			expect(CinemaName.HINT).toBe("Everyone sees this name on your sign.")
 		end)
+		it("starts the card's box with the cinema's own name, never the default", function()
+			expect(CinemaName.startText("Popcorn Palace", true, "Sam")).toBe("Popcorn Palace")
+			-- No name of its own yet: an empty box (the placeholder asks).
+			expect(CinemaName.startText("Sam's Cinema", false, "Sam")).toBe("")
+			-- A long display name makes a default past 24 characters (the PR 59
+			-- Studio test opened the card on it cut off, with a red error).
+			expect(CinemaName.startText("Popcornlover_2014xyz's Cinema", false, "Popcornlover_2014xyz")).toBe(
+				""
+			)
+			-- A saved name the sign doesn't show yet (the filter checks it again
+			-- on joining) or no longer does: the sign shows the default.
+			expect(CinemaName.startText("Sam's Cinema", true, "Sam")).toBe("")
+			-- Anything the rules wouldn't take as it is.
+			expect(CinemaName.startText("A name far too long for any sign", true, "Sam")).toBe("")
+			expect(CinemaName.startText("  Moon Light", true, "Sam")).toBe("")
+		end)
 	end)
 end
