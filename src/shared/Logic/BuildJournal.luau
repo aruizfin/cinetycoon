@@ -24,6 +24,7 @@ export type Placement = {
 	level: number?, -- floors (docs/16-FLOORS.md)
 	lift: number?, -- free height (D-049)
 	tall: number?, -- a wall piece's height (D-053)
+	gift: boolean?, -- a starter piece (D-056)
 }
 
 -- An area of floor laid upstairs (FloorAreas.Area, D-044).
@@ -74,6 +75,7 @@ function BuildJournal.copy(placement: Placement): Placement
 		level = placement.level,
 		lift = placement.lift, -- D-049
 		tall = placement.tall, -- D-053
+		gift = placement.gift, -- D-056: undoing a sale of a starter piece brings back a gift
 	}
 end
 

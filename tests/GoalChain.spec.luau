@@ -2,6 +2,7 @@
 local fs = require("@lune/fs")
 local TestKit = require("./TestKit")
 local BuildCatalog = require("../src/shared/BuildCatalog")
+local BuildGrid = require("../src/shared/Logic/BuildGrid")
 local GoalChain = require("../src/shared/Logic/GoalChain")
 local IconAtlas = require("../src/shared/Logic/IconAtlas")
 local ProfileSchema = require("../src/shared/Logic/ProfileSchema")
@@ -25,11 +26,12 @@ local function price(amount: number): string
 	return `${amount}`
 end
 
--- The starter cinema's seats, screens and decorations (BuildCatalog.starter),
--- counted as Systems/Goals counts them.
+-- The starter cinema's seats, screens and decorations (BuildCatalog.starter,
+-- as a new save gets it), counted as Systems/Goals counts them: its own
+-- decorations are gifts and don't count (D-056).
 local function starterCounts(): (number, number, number)
 	local seats, screens, decor = 0, 0, 0
-	for _, entry in BuildCatalog.starter do
+	for _, entry in BuildGrid.fromStarter(BuildCatalog.starter, 1) do
 		local item = BuildCatalog.byId[entry.itemId]
 		if item and item.seats then
 			seats += #item.seats
@@ -37,7 +39,7 @@ local function starterCounts(): (number, number, number)
 		if entry.itemId == "screen" then
 			screens += 1
 		end
-		if item and (item.category == "Decor" or item.category == "Lights") then
+		if item and (item.category == "Decor" or item.category == "Lights") and not entry.gift then
 			decor += 1
 		end
 	end
@@ -114,7 +116,8 @@ return function(t: TestKit.Kit)
 			local first = GoalChain.CHAIN[1]
 			expect(first.kind).toBe("seats")
 			expect(first.target).toBe(seats + 4) -- "Build 4 more seats"
-			expect(GoalChain.byId.decor5.target).toBe(decor + 3) -- "Place 3 more decorations"
+			expect(decor).toBe(0) -- the starter's decorations are gifts (D-056)
+			expect(GoalChain.byId.decor5.target).toBe(decor + 3) -- "Buy 3 decorations"
 			local new = facts(seats, screens, 4, decor, ProfileSchema.new().upgrades)
 			expect(#GoalChain.catchUp({}, new)).toBe(0) -- a new save has nothing done
 		end)
@@ -224,7 +227,7 @@ return function(t: TestKit.Kit)
 				"land6",
 			})
 			local goal = GoalChain.current(done)
-			expect(goal and goal.id).toBe("decor5") -- the starter's 2 plants are not 5
+			expect(goal and goal.id).toBe("decor5") -- 2 bought decorations are not 3
 		end)
 
 		it("lists the first goals for /goals N", function()

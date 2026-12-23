@@ -352,8 +352,43 @@ return function(t: TestKit.Kit)
 			expect(projector ~= nil and screen ~= nil).toBe(true)
 			-- 140 studs and 60 degrees: Config.PROJECTOR_THROW and ProjectorController.
 			expect(FilmReel.aim(projector, { screen }, 140, 0.5)).toBe(screen.id)
-			expect(projector.x).toBe(screen.x) -- in line with the picture's middle
 		end)
+
+		it(
+			"in the starter cinema, the projector stands beside the picture seen from the spawn (D-056)",
+			function()
+				-- The playtest found the old one in the middle of the view, its stand
+				-- cutting through the screen. Roblox's camera starts 12.5 studs
+				-- behind the player, who spawns at the OwnerSpawn marker (Greybox:
+				-- plot-local 0, -58) facing the screen.
+				local params = BuildGrid.paramsFor(4, 4, 32, 2)
+				local camX, camZ = 0, -58 - 12.5
+				local layout = BuildGrid.fromStarter(BuildCatalog.starter, 1)
+				local function angle(x: number, z: number): number
+					return math.deg(math.atan2(x - camX, z - camZ)) -- 0 = straight at the screen
+				end
+				local pictureLeft, pictureRight = math.huge, -math.huge
+				local projectorNear = math.huge -- the projector's side nearest the middle
+				for _, placement in layout do
+					local def = BuildCatalog.byId[placement.itemId]
+					local rect = BuildGrid.footprint(def, placement)
+					local x0 = (rect.x0 - params.cols / 2) * params.cellSize
+					local x1 = (rect.x1 - params.cols / 2) * params.cellSize
+					local z0 = (rect.z0 - params.rows / 2) * params.cellSize
+					local z1 = (rect.z1 - params.rows / 2) * params.cellSize
+					if placement.itemId == "screen" then
+						pictureLeft, pictureRight = angle(x0, z0), angle(x1, z0)
+					elseif placement.itemId == "projector" then
+						for _, corner in { { x0, z0 }, { x1, z0 }, { x0, z1 }, { x1, z1 } } do
+							projectorNear = math.min(projectorNear, math.abs(angle(corner[1], corner[2])))
+						end
+					end
+				end
+				expect(pictureLeft < 0 and pictureRight > 0).toBe(true)
+				-- Every corner of it outside the picture's edges, with a degree to spare.
+				expect(projectorNear > math.max(-pictureLeft, pictureRight) + 1).toBe(true)
+			end
+		)
 	end)
 
 	describe("the films", function()
