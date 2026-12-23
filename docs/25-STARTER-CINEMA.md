@@ -81,10 +81,18 @@ in docs/24-GOALS.md). Saves from before count their 2 old plants as bought
 **Kept clear on purpose** (tests/StarterCinema.spec.luau checks each one):
 
 - The front row between the two marquee posts (cells 24 to 39). Guests come
-  in and go out there: Build.doors picks cell 27 to walk in (the shortest
-  walk to the ticket line) and cell 35 to leave by. And the camera, which
-  starts 12.5 studs behind the player over the sidewalk, sees in over no
-  wall. A wall there would block the view or pull the camera in.
+  in and go out there, and any of those 16 cells works both ways (the test
+  walks from each). In Studio, Build.doors picked cell 24 to walk in (the
+  shortest walk to the ticket line, right beside the right-hand marquee
+  post) and cell 34 to leave by. The test's own sum picks 27 and 35: the
+  ticket line's first spot sits on a cell edge, and the game's world-to-plot
+  sum puts it on the other side. A guest's arm brushes the post at cell 23
+  for a split second on the way in: the walk keeps to the middle of cell 24,
+  2 studs from the post's middle, and guests are 4 to 4.5 studs across, so
+  an arm overlaps the 0.8-stud pole by about half a stud. [Release]: walks
+  that keep clear of posts by a guest's width. And the camera, which starts
+  12.5 studs behind the player over the sidewalk, sees in over no wall. A
+  wall there would block the view or pull the camera in.
 - The owner's spawn (cells 31 to 33, rows 2 to 4) and the middle aisle.
 - Both lines, all 24 spots each.
 - Every seat reached from both counters in clear lines, and left again.

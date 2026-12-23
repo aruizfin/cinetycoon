@@ -224,33 +224,43 @@ return function(t: TestKit.Kit)
 			expect(outX >= FRONT_OPEN_FROM and outX <= FRONT_OPEN_TO).toBe(true)
 		end)
 
-		it("walks guests from the door to both lines, every seat and back out, in clear lines", function()
-			local layout = starter()
-			local grid = gridFor(layout)
-			local ticket = lineOf(layout, "ticket_booth")
-			local snack = lineOf(layout, "snack_bar")
-			local seats, approaches = seatsOf(layout)
-			local inX = frontDoor(grid, { ticket[1] }, ENTRANCE_X)
-			local outX = frontDoor(grid, approaches, EXIT_X)
-			assert(inX and outX, "no door")
-			local entrance: Cell = { x = inX, z = 0 }
-			local exit: Cell = { x = outX, z = 0 }
-			-- Every spot of both lines can be walked to (a guest joins at the end).
-			local reach = GuestPath.reachable(grid, entrance)
-			for index = 1, SETTINGS.lineSpots do
-				assert(GuestPath.canReach(grid, reach, ticket[index]), `ticket spot {index}`)
-				assert(GuestPath.canReach(grid, reach, snack[index]), `snack spot {index}`)
+		it(
+			"walks guests from any open front cell to both lines, every seat and back out, in clear lines",
+			function()
+				-- Every cell, not only frontDoor's pick here: the ticket line's first
+				-- spot sits on a cell edge (x = -14 studs), so in the game the
+				-- world-to-plot sum can put it on either side. This exact sum picks
+				-- cell 27 to walk in and 35 to leave by; Studio measured 24 and 34.
+				local layout = starter()
+				local grid = gridFor(layout)
+				local ticket = lineOf(layout, "ticket_booth")
+				local snack = lineOf(layout, "snack_bar")
+				local seats, approaches = seatsOf(layout)
+				expect(#approaches).toBe(12)
+				expect(walkIsClear(grid, ticket[1], snack[1])).toBe(true)
+				for index, approach in approaches do
+					assert(walkIsClear(grid, ticket[1], approach), `ticket to seat {index}`)
+					assert(walkIsClear(grid, snack[1], approach), `snack bar to seat {index}`)
+				end
+				for x = FRONT_OPEN_FROM, FRONT_OPEN_TO do
+					local door: Cell = { x = x, z = 0 }
+					-- Every spot of both lines can be walked to (a guest joins at the end).
+					local reach = GuestPath.reachable(grid, door)
+					for index = 1, SETTINGS.lineSpots do
+						assert(
+							GuestPath.canReach(grid, reach, ticket[index]),
+							`door {x}: ticket spot {index}`
+						)
+						assert(GuestPath.canReach(grid, reach, snack[index]), `door {x}: snack spot {index}`)
+					end
+					assert(walkIsClear(grid, door, ticket[1]), `door {x} to the ticket line`)
+					for index, approach in approaches do
+						assert(GuestPath.canReach(grid, reach, approach), `door {x}: seat {index}`)
+						assert(walkIsClear(grid, seats[index], door), `seat {index} out by door {x}`)
+					end
+				end
 			end
-			expect(walkIsClear(grid, entrance, ticket[1])).toBe(true)
-			expect(walkIsClear(grid, ticket[1], snack[1])).toBe(true)
-			for index, approach in approaches do
-				assert(GuestPath.canReach(grid, reach, approach), `seat {index}`)
-				assert(walkIsClear(grid, ticket[1], approach), `ticket to seat {index}`)
-				assert(walkIsClear(grid, snack[1], approach), `snack bar to seat {index}`)
-				assert(walkIsClear(grid, seats[index], exit), `seat {index} to the exit`)
-			end
-			expect(#approaches).toBe(12)
-		end)
+		)
 
 		it("leaves room beside the seats for the next 12, every seat still reached", function()
 			local layout = starter()
