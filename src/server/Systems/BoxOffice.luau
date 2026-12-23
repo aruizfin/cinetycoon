@@ -20,6 +20,10 @@
 -- fires on the SERVER, so no RemoteEvent is needed; we still check the plot
 -- owner, distance and cooldown.
 --
+-- Gamepasses (D-059, docs/26-GAMEPASSES.md): every sale is paid in one
+-- place (`pay`), by hand or by staff, and 2x Cash doubles it there while
+-- the owner has it (Passes). The effect shows the doubled amount and a 2X.
+--
 -- How many guests come is set by the cinema the player built (D-021): each
 -- seat brings one guest per show cycle, and the ticket line holds only as
 -- many guests as the lobby in front of the ticket booth has room for. When
@@ -60,6 +64,7 @@ local Plots = require(Systems:WaitForChild("Plots"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local Build = require(Systems:WaitForChild("Build"))
 local Shows = require(Systems:WaitForChild("Shows"))
+local Passes = require(Systems:WaitForChild("Passes"))
 
 local TICKET_TAG = "TicketCounter"
 local SNACK_TAG = "SnackCounter"
@@ -92,8 +97,9 @@ export type Guest = GuestQueue.Guest
 export type Sale = {
 	kind: "ticket" | "snack",
 	guest: Guest,
-	amount: number, -- cash paid, after the rarity multiplier
-	multiplier: number,
+	amount: number, -- cash paid, after the rarity multiplier and any cash pass
+	multiplier: number, -- the guest's rarity multiplier (1 for a Common): above 1 is a star's sale
+	boost: number, -- the owner's cash pass multiplier (2 with 2x Cash, else 1)
 	counter: BasePart,
 	byStaff: boolean, -- the cashier or the snack worker made it, not the owner's hands
 	items: { string }, -- a snack sale's order (SnackMenu item ids); empty for a ticket
@@ -333,13 +339,15 @@ local function canInteract(player: Player, part: BasePart): GuestQueue.State?
 	return queues[player]
 end
 
--- Pays `price` times the guest's rarity multiplier. Returns (amount paid,
--- rarity multiplier).
-local function pay(player: Player, guest: Guest, price: number, reason: string): (number, number)
+-- Pays `price` times the guest's rarity multiplier, times the owner's cash
+-- pass (2x Cash, D-059). Every ticket and snack sale is paid here, by hand
+-- or by staff. Returns (amount paid, rarity multiplier, pass multiplier).
+local function pay(player: Player, guest: Guest, price: number, reason: string): (number, number, number)
 	local multiplier = Rarity.multiplier(Config.RarityTiers, guest.rarity)
-	local amount = price * multiplier
+	local boost = Passes.cashMultiplier(player)
+	local amount = price * multiplier * boost
 	Cash.add(player, amount, reason)
-	return amount, multiplier
+	return amount, multiplier, boost
 end
 
 -- The level of every menu item's upgrade (D-032): what this player sells.
@@ -384,6 +392,7 @@ local function announceSale(player: Player, sale: Sale)
 		counter = sale.counter,
 		amount = sale.amount,
 		multiplier = sale.multiplier,
+		boost = sale.boost, -- 2: 2x Cash doubled it (the "+$" says 2X)
 		rarity = sale.guest.rarity,
 		guestId = sale.guest.id,
 		actorUserId = if sale.byStaff then 0 else player.UserId, -- 0: nobody's hands, no hand-over
@@ -420,7 +429,7 @@ local function sellTicket(player: Player, state: GuestQueue.State, part: BasePar
 		basePrice = Config.TICKET_BASE_PRICE,
 		pricePerLevel = Config.TICKET_PRICE_PER_LEVEL,
 	})
-	local amount, multiplier = pay(player, guest, price, "ticket")
+	local amount, multiplier, boost = pay(player, guest, price, "ticket")
 	local profile = PlayerData.get(player)
 	if profile then
 		profile.stats.ticketsSold += 1
@@ -430,6 +439,7 @@ local function sellTicket(player: Player, state: GuestQueue.State, part: BasePar
 		guest = guest,
 		amount = amount,
 		multiplier = multiplier,
+		boost = boost,
 		counter = part,
 		byStaff = byStaff,
 		items = {},
@@ -454,7 +464,7 @@ local function serveSnack(player: Player, state: GuestQueue.State, part: BasePar
 	Shows.toSeat(player, guest.id)
 	local order: SnackOrders.Order = guest.order or { "Popcorn" }
 	local price = SnackOrders.total(Config.SnackMenu, order, menuLevels(player))
-	local amount, multiplier = pay(player, guest, price, "snack")
+	local amount, multiplier, boost = pay(player, guest, price, "snack")
 	local profile = PlayerData.get(player)
 	if profile then
 		profile.stats.snacksSold += #order
@@ -464,6 +474,7 @@ local function serveSnack(player: Player, state: GuestQueue.State, part: BasePar
 		guest = guest,
 		amount = amount,
 		multiplier = multiplier,
+		boost = boost,
 		counter = part,
 		byStaff = byStaff,
 		items = table.clone(order),
