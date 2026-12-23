@@ -831,8 +831,12 @@ return function(t: TestKit.Kit)
 			return (BuildGrid.fromStarter(BuildCatalog.starter, 1))
 		end
 
-		it("fits the start land, item by item, with the entrance and exit clear", function()
-			local reserved = greyboxReserved()
+		it("fits the start land, item by item, with the owner's spawn clear", function()
+			-- What Build keeps clear (settings.clearMarkers): the spawn. Guests walk
+			-- in at the open front (Build.doors, StarterCinema.spec.luau).
+			local reserved = {}
+			local cx, cz = BuildGrid.cellAt(PARAMS, 0, -58)
+			BuildGrid.reserveAround(PARAMS, reserved, cx, cz, BuildCatalog.settings.keepClear)
 			local occupancy = BuildGrid.emptyOccupancy()
 			for _, placement in starterLayout() do
 				local ctx: BuildGrid.Context =
@@ -844,10 +848,18 @@ return function(t: TestKit.Kit)
 				BuildGrid.occupy(PARAMS, BuildCatalog.byId, occupancy, placement)
 			end
 		end)
-		it("survives sanitize unchanged", function()
+		it("survives sanitize unchanged: its paint, heights and gifts kept (D-056)", function()
 			local layout = starterLayout()
+			local palette = { colors = BuildCatalog.colorById, finishes = BuildCatalog.finishById }
+			local function cleanPaint(color: unknown, finish: unknown): (string?, string?)
+				local paint = BuildPaint.clean(palette, color, finish)
+				return paint.color, paint.finish
+			end
+			local reserved = {}
+			local cx, cz = BuildGrid.cellAt(PARAMS, 0, -58)
+			BuildGrid.reserveAround(PARAMS, reserved, cx, cz, BuildCatalog.settings.keepClear)
 			local clean =
-				BuildGrid.sanitize(PARAMS, BuildCatalog.byId, layout, START_TILES, greyboxReserved(), 200)
+				BuildGrid.sanitize(PARAMS, BuildCatalog.byId, layout, START_TILES, reserved, 200, cleanPaint)
 			expect(clean).toEqual(layout)
 		end)
 		it("has one ticket booth, one snack bar, a screen and 12 seats (D-022)", function()

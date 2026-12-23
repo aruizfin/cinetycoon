@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | PR | [#61](https://github.com/aruizfin/cinetycoon/pull/61) |
-| Decision | D-059 PROPOSED ([docs/26-GAMEPASSES.md](../26-GAMEPASSES.md)): 2x Cash (249 Robux) and Star Paint (149 Robux), Andres's pick on the decision card. Save v14 on the branch (Star Paint's finish ids), renumbered to v16 at merge |
+| Decision | D-059 PROPOSED ([docs/26-GAMEPASSES.md](../26-GAMEPASSES.md)): 2x Cash (249 Robux) and Star Paint (149 Robux), Andres's pick on the decision card. Save v16 (Star Paint's finish ids; v14 is the starter cinema, D-056, and v15 cinema names, D-058) |
 | Code to test | `claude/project-thread-q37oih` on main `e00ffe1`. 4 new scripts: `Systems/Passes`, `Logic/PassState`, `Logic/ShopCards`, `Ui/ShopPanel`. 13 changed: `Config`, `Main.server`, `Systems/BoxOffice`, `Systems/DevCommands`, `Systems/Build`, `BuildCatalog`, `Logic/BuildPaint`, `Logic/PayoutText`, `Logic/ProfileSchema`, `Controllers/ServiceFxController`, `Controllers/HudController`, `Controllers/BuildController`, `Ui/PaintPalette` |
 | Tested | Not yet. Needs Andres's card for the Studio test, a new test store (`PlayerData_passes1`, never his own save) and the coordinator's handover |
 | Expected score | 6/10: the Shop is clean and never pushy, 2x Cash is the pass tycoon players look for and Star Paint gives every player something to show off, but passes add no fun for a free player, and none of it earns or is tried for real until the passes exist on Roblox (from the plan, before the test) |
@@ -24,7 +24,7 @@ waits for Andres, after he creates the passes (docs/26 section 5).
 | 5 | `/pass DoubleCash off`: chip gone, card back to SOON, sales single again. `/pass DoubleCash`: back to Roblox's answer (off) | |
 | 6 | Build mode, Paint tab: the materials row ends with Foil, Neon, Glass, Hologram, dark with a lock. Tap Foil: the status line says "Foil comes with Star Paint, coming soon to the Shop." and nothing is picked. Send `RequestPaint` with finish "neon" on the remote: refused, "That paint comes with Star Paint, in the Shop." Place an item with finish "foil": it comes in its own finish | |
 | 7 | `/pass StarPaint on`: the four chips unlock at once (sparkle, plain). Paint a wall Popcorn Gold + Foil, a seat row Neon, a wall Glass, a pillar Hologram, and (Floor 2 bought) a floor upstairs Neon. LOOK at each in daylight from the play camera and the build camera: keep or swap each finish | |
-| 8 | Stop, Play again (passes off: `/pass` isn't saved): the painted items keep their finishes, the chips are locked again, the test store's save is version 14 | |
+| 8 | Stop, Play again (passes off: `/pass` isn't saved): the painted items keep their finishes, the chips are locked again, the test store's save is version 16 | |
 | 9 | Phone in hand, 2 players (another player sees the painted cinema and the "+$ 2X" floats) | Andres's |
 
 ## Findings

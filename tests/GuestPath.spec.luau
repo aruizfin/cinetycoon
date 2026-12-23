@@ -71,13 +71,28 @@ local function walkIsClear(grid: Grid, from: Cell, corners: { Cell }, to: Cell):
 	return true
 end
 
+-- The starter cinema before D-056, kept here as it was: the walks below
+-- (and the PR #14 Studio test they follow) were drawn on it. The starter
+-- cinema new players get now has its own tests (StarterCinema.spec.luau).
+local CLASSIC_STARTER: { BuildGrid.StarterEntry } = {
+	{ itemId = "ticket_booth", x = 23, z = 5, rotation = 2 },
+	{ itemId = "snack_bar", x = 37, z = 5, rotation = 2 },
+	{ itemId = "screen", x = 22, z = 30, rotation = 0 },
+	{ itemId = "seat_row", x = 28, z = 20, rotation = 2 },
+	{ itemId = "seat_row", x = 28, z = 23, rotation = 2 },
+	{ itemId = "seat_row", x = 28, z = 26, rotation = 2 },
+	{ itemId = "projector", x = 31, z = 10, rotation = 2 },
+	{ itemId = "plant", x = 18, z = 2, rotation = 0 },
+	{ itemId = "plant", x = 45, z = 2, rotation = 0 },
+}
+
 local function starterGrid(): (Grid, BuildGrid.Params, { BuildGrid.Placement })
 	local params = BuildGrid.paramsFor(4, 4, 32, 2)
 	local catalog: BuildGrid.Catalog = {}
 	for _, def in BuildCatalog.items do
 		catalog[def.id] = def
 	end
-	local layout = BuildGrid.fromStarter(BuildCatalog.starter, 1)
+	local layout = BuildGrid.fromStarter(CLASSIC_STARTER, 1)
 	local occupancy = BuildGrid.occupancy(params, catalog, layout)
 	local blocked = BuildGrid.blockedForGuests(params, catalog, layout, occupancy)
 	return { cols = params.cols, rows = params.rows, blocked = blocked }, params, layout
@@ -704,7 +719,7 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
-		-- The starter cinema with its seats walled in on three sides (the screen
+		-- The classic starter cinema with its seats walled in on three sides (the screen
 		-- is the fourth) and a doorway in the middle of the front wall, as in the
 		-- PR #14 Studio test: front wall z = 18 (x 22..41, the doorway x 30..33,
 		-- its opening cells 31 and 32, middle line x = 32), side walls x = 21
@@ -715,7 +730,7 @@ return function(t: TestKit.Kit)
 			for _, def in BuildCatalog.items do
 				catalog[def.id] = def
 			end
-			local layout = BuildGrid.fromStarter(BuildCatalog.starter, 1)
+			local layout = BuildGrid.fromStarter(CLASSIC_STARTER, 1)
 			local function add(itemId: string, x: number, z: number, rotation: number)
 				table.insert(
 					layout,
@@ -811,7 +826,7 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
-		it("in the starter cinema, guests reach every seat and the exit in clear lines", function()
+		it("in the classic starter cinema, guests reach every seat and the exit in clear lines", function()
 			local grid, params, layout = starterGrid()
 			local entrance = cell(BuildGrid.cellAt(params, -30, -20)) -- Greybox markers
 			local exit = cell(BuildGrid.cellAt(params, 30, -20))
@@ -837,7 +852,7 @@ return function(t: TestKit.Kit)
 			expect(checked).toBe(12)
 		end)
 
-		it("in the starter cinema, the exit, both lines and every seat can be reached", function()
+		it("in the classic starter cinema, the exit, both lines and every seat can be reached", function()
 			local grid, params, layout = starterGrid()
 			local reach = GuestPath.reachable(grid, cell(BuildGrid.cellAt(params, -30, -20)))
 			local function reachable(x: number, z: number): boolean

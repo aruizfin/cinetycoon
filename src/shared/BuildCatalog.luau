@@ -1,7 +1,7 @@
 --!strict
 -- BuildCatalog: everything a player can place in build mode, the paint they
 -- can put on it, and the starter cinema every new player gets (Decisions
--- D-016, D-017, D-022, D-027, D-030, D-043). Prices and limits live here and nowhere
+-- D-016, D-017, D-022, D-027, D-030, D-043, D-056). Prices and limits live here and nowhere
 -- else: the server charges from this table and the UI shows it
 -- (BuildGrid.priceFor gives the price of the next one).
 --
@@ -86,6 +86,9 @@ export type StarterItem = {
 	x: number, -- cell of the item's corner with the lowest x and z, after rotation
 	z: number,
 	rotation: number,
+	color: string?, -- paint (D-030): a colour id from `colors`; nil = the item's own look
+	finish: string?, -- a finish id from `finishes`; nil = the item's own
+	tall: number?, -- a wall piece's height in whole studs (D-053); nil = its own
 }
 
 -- Easier building (D-031): see `tools` below.
@@ -1429,11 +1432,30 @@ for _, finish in finishes do
 	finishById[finish.id] = finish
 end
 
--- The starter cinema: every new player gets this, then rearranges it freely.
--- It sits on the 2 x 2 start tiles (cells 16 to 47 across, 0 to 31 deep on
--- the 64 x 64 cell plot), with guests entering at the left and leaving at
--- the right. Counters where the old greybox had them; 12 seats (D-022); a
--- projector in the lobby, in line with the screen (D-033).
+-- The starter cinema (D-056, docs/25-STARTER-CINEMA.md): every new player
+-- gets this, then rearranges it freely. It sits on the 2 x 2 start tiles
+-- (cells 16 to 47 across, 0 to 31 deep on the 64 x 64 cell plot; z = 0 is
+-- the street). Counters where the old greybox had them, 12 seats (D-022), and
+-- around them a real cinema made of catalog pieces: a tiled lobby and a
+-- carpeted auditorium, walls with posters, a front with two corners and
+-- marquee posts, so it looks like a cinema from where the player spawns.
+--
+-- Every piece is a gift (BuildGrid.fromStarter): it sells for $0 and is worth
+-- nothing in a swap, so the free cinema can't be sold for cash, and its
+-- decorations don't count for the decor goal (Systems/Goals). Only an empty
+-- layout gets it: saves made before D-056 keep their cinema.
+--
+-- Kept clear on purpose (tests/StarterCinema.spec.luau checks each):
+-- * the front row between the marquee posts (cells 24 to 39): guests walk in
+--   and out there (Build.doors), and the spawn camera, 12 studs behind the
+--   owner over the sidewalk, sees in over no wall;
+-- * the owner's spawn (cells 31 to 33, 2 to 4) and the middle aisle;
+-- * both lines, all 24 spots (cells 18 to 26 and 37 to 45, rows 7 to 16);
+-- * the projector stands to the side (cells 40 and 41, rows 17 and 18): from
+--   the spawn it sits beside the picture, not in it, and still lights it
+--   (FilmReel.aim);
+-- * room beside and in front of the seats for the next 12 (the first screen
+--   shows to 24).
 local starter: { StarterItem } = {
 	{ itemId = "ticket_booth", x = 23, z = 5, rotation = 2 }, -- customers on the +Z side
 	{ itemId = "snack_bar", x = 37, z = 5, rotation = 2 },
@@ -1441,11 +1463,63 @@ local starter: { StarterItem } = {
 	{ itemId = "seat_row", x = 28, z = 20, rotation = 2 }, -- seats face the screen (+Z)
 	{ itemId = "seat_row", x = 28, z = 23, rotation = 2 },
 	{ itemId = "seat_row", x = 28, z = 26, rotation = 2 },
-	-- The projector (D-033) faces the screen from the lobby: clear of both lines, and of the cells in
-	-- front of the seats where a doorway would go if the seats get walled in (tests/GuestPath.spec.luau).
-	{ itemId = "projector", x = 31, z = 10, rotation = 2 },
-	{ itemId = "plant", x = 18, z = 2, rotation = 0 },
-	{ itemId = "plant", x = 45, z = 2, rotation = 0 },
+	{ itemId = "projector", x = 40, z = 17, rotation = 2 }, -- faces the screen, beside the seats
+	-- Floors: dark tiles in the lobby (rows 0 to 15), the carpet's own red under the seats.
+	{ itemId = "floor_tiles_big", x = 16, z = 0, rotation = 0, color = "charcoal" },
+	{ itemId = "floor_tiles_big", x = 24, z = 0, rotation = 0, color = "charcoal" },
+	{ itemId = "floor_tiles_big", x = 32, z = 0, rotation = 0, color = "charcoal" },
+	{ itemId = "floor_tiles_big", x = 40, z = 0, rotation = 0, color = "charcoal" },
+	{ itemId = "floor_tiles_big", x = 16, z = 8, rotation = 0, color = "charcoal" },
+	{ itemId = "floor_tiles_big", x = 24, z = 8, rotation = 0, color = "charcoal" },
+	{ itemId = "floor_tiles_big", x = 32, z = 8, rotation = 0, color = "charcoal" },
+	{ itemId = "floor_tiles_big", x = 40, z = 8, rotation = 0, color = "charcoal" },
+	{ itemId = "carpet_big", x = 16, z = 16, rotation = 0 },
+	{ itemId = "carpet_big", x = 24, z = 16, rotation = 0 },
+	{ itemId = "carpet_big", x = 32, z = 16, rotation = 0 },
+	{ itemId = "carpet_big", x = 40, z = 16, rotation = 0 },
+	{ itemId = "carpet_big", x = 16, z = 24, rotation = 0 },
+	{ itemId = "carpet_big", x = 24, z = 24, rotation = 0 },
+	{ itemId = "carpet_big", x = 32, z = 24, rotation = 0 },
+	{ itemId = "carpet_big", x = 40, z = 24, rotation = 0 },
+	-- The lobby's sides: cream window walls (turned to face in).
+	{ itemId = "window_wall", x = 16, z = 0, rotation = 3, color = "cream" },
+	{ itemId = "window_wall", x = 16, z = 4, rotation = 3, color = "cream" },
+	{ itemId = "window_wall", x = 16, z = 8, rotation = 3, color = "cream" },
+	{ itemId = "window_wall", x = 16, z = 12, rotation = 3, color = "cream" },
+	{ itemId = "window_wall", x = 47, z = 0, rotation = 1, color = "cream" },
+	{ itemId = "window_wall", x = 47, z = 4, rotation = 1, color = "cream" },
+	{ itemId = "window_wall", x = 47, z = 8, rotation = 1, color = "cream" },
+	{ itemId = "window_wall", x = 47, z = 12, rotation = 1, color = "cream" },
+	-- The auditorium's sides: wine walls, posters and film strips in turn.
+	{ itemId = "wall_poster", x = 16, z = 16, rotation = 3, color = "wine" },
+	{ itemId = "wall_film", x = 16, z = 20, rotation = 3, color = "wine" },
+	{ itemId = "wall_poster", x = 16, z = 24, rotation = 3, color = "wine" },
+	{ itemId = "wall_film", x = 16, z = 28, rotation = 3, color = "wine" },
+	{ itemId = "wall_poster", x = 47, z = 16, rotation = 1, color = "wine" },
+	{ itemId = "wall_film", x = 47, z = 20, rotation = 1, color = "wine" },
+	{ itemId = "wall_poster", x = 47, z = 24, rotation = 1, color = "wine" },
+	{ itemId = "wall_film", x = 47, z = 28, rotation = 1, color = "wine" },
+	-- The front's two corners, posters to the street; the middle stays open.
+	{ itemId = "wall_poster", x = 17, z = 0, rotation = 0, color = "cream" },
+	{ itemId = "wall_short", x = 21, z = 0, rotation = 0, color = "cream" },
+	{ itemId = "wall_short", x = 41, z = 0, rotation = 0, color = "cream" },
+	{ itemId = "wall_poster", x = 43, z = 0, rotation = 0, color = "cream" },
+	-- Behind the screen's ends, as tall as its picture.
+	{ itemId = "wall", x = 17, z = 31, rotation = 0, color = "wine", tall = 14 },
+	{ itemId = "wall_short", x = 21, z = 31, rotation = 0, color = "wine", tall = 14 },
+	{ itemId = "wall_short", x = 41, z = 31, rotation = 0, color = "wine", tall = 14 },
+	{ itemId = "wall", x = 43, z = 31, rotation = 0, color = "wine", tall = 14 },
+	{ itemId = "speaker", x = 19, z = 30, rotation = 0 },
+	{ itemId = "speaker", x = 43, z = 30, rotation = 0 },
+	-- Marquee posts at the way in, and where the lobby meets the seats.
+	{ itemId = "marquee_post", x = 23, z = 0, rotation = 0 },
+	{ itemId = "marquee_post", x = 40, z = 0, rotation = 0 },
+	{ itemId = "marquee_post", x = 27, z = 17, rotation = 0 },
+	{ itemId = "marquee_post", x = 36, z = 17, rotation = 0 },
+	{ itemId = "now_showing", x = 17, z = 8, rotation = 3 },
+	{ itemId = "now_showing", x = 46, z = 8, rotation = 1 },
+	{ itemId = "plant", x = 17, z = 15, rotation = 0 },
+	{ itemId = "plant", x = 46, z = 15, rotation = 0 },
 }
 
 -- Easier building (D-031, docs/10-EASIER-BUILDING.md). BuildGrid.lineOf and
