@@ -82,17 +82,29 @@ return function(t: TestKit.Kit)
 		): GuestDrawing.Drawn
 			return { id = id, role = role, since = since or 0, star = star == true }
 		end
-		it("picks the guest who set off home first, before anyone at a seat", function()
+		it("picks the guest who set off home first, before anyone at a seat: they fade out", function()
 			local drawn = { g(1, "sit", 1), g(2, "out", 30), g(3, "out", 20), g(4, "line"), g(5, "wait", 1) }
-			expect(GuestDrawing.whoFades(drawn, NOW)).toBe(3)
+			local id, how = GuestDrawing.whoFades(drawn, NOW)
+			expect(id).toBe(3)
+			expect(how).toBe("fade")
 		end)
-		it("with nobody going home, picks the guest who has waited longest by their seat", function()
-			local drawn = { g(1, "sit", 10), g(2, "wait", 60), g(3, "wait", 40), g(4, "line") }
-			expect(GuestDrawing.whoFades(drawn, NOW)).toBe(3)
-		end)
-		it("with nobody waiting, picks the first to sit down while more sit than stand in line", function()
+		it("with nobody going home, the first to sit down stays on their seat as a figure", function()
 			local drawn = { g(1, "sit", 50), g(2, "sit", 10), g(3, "sit", 30), g(4, "line"), g(5, "line") }
-			expect(GuestDrawing.whoFades(drawn, NOW)).toBe(2)
+			local id, how = GuestDrawing.whoFades(drawn, NOW)
+			expect(id).toBe(2)
+			expect(how).toBe("figure")
+		end)
+		it("a guest who has sat a while goes before anyone waiting by a seat: the room keeps them", function()
+			local drawn = { g(1, "sit", 10), g(2, "wait", 60), g(3, "wait", 40), g(4, "line") }
+			local id, how = GuestDrawing.whoFades(drawn, NOW)
+			expect(id).toBe(1)
+			expect(how).toBe("figure")
+		end)
+		it("with nobody sat long enough, the guest who has waited longest by their seat fades out", function()
+			local drawn = { g(1, "sit", NOW - 5), g(2, "wait", 60), g(3, "wait", 40), g(4, "line") }
+			local id, how = GuestDrawing.whoFades(drawn, NOW)
+			expect(id).toBe(3)
+			expect(how).toBe("fade")
 		end)
 		it("gives a guest who just got to their seat a moment: it may be theirs at once", function()
 			local drawn = { g(1, "wait", 100), g(2, "sit", 105), g(3, "line") }
@@ -104,11 +116,18 @@ return function(t: TestKit.Kit)
 			local drawn = { g(1, "seat"), g(2, "seat"), g(3, "sit", 1), g(4, "line"), g(5, "line") }
 			expect(GuestDrawing.whoFades(drawn, NOW)).toBe(3)
 		end)
-		it("leaves the seats alone once the lines hold as many", function()
+		it("a guest who has sat a while makes room as a figure even when the lines hold as many", function()
 			local drawn = { g(1, "sit", 10), g(2, "wait", 20), g(3, "line"), g(4, "line") }
+			local id, how = GuestDrawing.whoFades(drawn, NOW)
+			expect(id).toBe(1)
+			expect(how).toBe("figure")
+		end)
+		it("leaves the guests by their seats alone once the lines hold as many", function()
+			local drawn = { g(1, "sit", NOW - 5), g(2, "wait", 20), g(3, "line"), g(4, "line") }
 			expect(GuestDrawing.whoFades(drawn, NOW)).toBeNil()
 			table.insert(drawn, g(5, "line"))
 			expect(GuestDrawing.whoFades(drawn, NOW)).toBeNil()
+			expect(GuestDrawing.whoFades({ g(1, "wait", 20), g(2, "line") }, NOW)).toBeNil()
 		end)
 		it("never fades a star, though it counts at the seats", function()
 			expect(GuestDrawing.whoFades({ g(1, "sit", 5, true), g(2, "sit", 40), g(3, "line") }, NOW)).toBe(
@@ -123,10 +142,10 @@ return function(t: TestKit.Kit)
 			expect(GuestDrawing.whoFades({ g(1, "other", 1), g(2, "other", 2) }, NOW)).toBeNil()
 			expect(GuestDrawing.whoFades({}, NOW)).toBeNil()
 		end)
-		it("a busy cinema evens out: the rooms give way until the lines hold as many", function()
+		it("a busy cinema: every guest who has sat a while makes room, and stays seated", function()
 			-- 20 drawn: 12 sitting, 2 in the lines, 6 walking in. Each guest
-			-- who comes in takes the place of the first to sit down, and joins
-			-- the line, until both hold 7.
+			-- who comes in takes the place of the first to sit down, who stays
+			-- on their seat as a figure, and joins the line: all 12 can.
 			local drawn: { GuestDrawing.Drawn } = {}
 			for id = 1, 12 do
 				table.insert(drawn, g(id, "sit", id))
@@ -137,13 +156,16 @@ return function(t: TestKit.Kit)
 			for id = 15, 20 do
 				table.insert(drawn, g(id, "other"))
 			end
-			local faded = 0
+			local faded, figures = 0, 0
 			while true do
-				local id = GuestDrawing.whoFades(drawn, NOW)
+				local id, how = GuestDrawing.whoFades(drawn, NOW)
 				if id == nil then
 					break
 				end
 				faded += 1
+				if how == "figure" then
+					figures += 1
+				end
 				for _, guest in drawn do
 					if guest.id == id then
 						guest.role = "line" -- gone, and the newcomer drawn in their place joins the line
@@ -151,7 +173,8 @@ return function(t: TestKit.Kit)
 					end
 				end
 			end
-			expect(faded).toBe(5)
+			expect(faded).toBe(12)
+			expect(figures).toBe(12) -- nobody left a room
 		end)
 		it("lets a guest sit a while first, counted from sitting down", function()
 			-- However long they walked and waited before: only the sitting counts.
@@ -163,7 +186,7 @@ return function(t: TestKit.Kit)
 			local drawn = { g(1, "sit", 100), g(2, "out", 109), g(3, "line") }
 			expect(GuestDrawing.whoFades(drawn, 110)).toBe(2)
 		end)
-		it("at a top Cashier's pace, guests fade by their seats or after sitting a while", function()
+		it("at a top Cashier's pace, guests who have sat a while make room first, as figures", function()
 			-- A guest comes every 1.2 s and needs a place. Shows run every 75 s:
 			-- the doors are open 35 s, then a 40 s film. A newcomer stands in
 			-- the line 4 s and walks to their seat 6 s; with the doors open
@@ -177,8 +200,8 @@ return function(t: TestKit.Kit)
 			end
 			local drawn: { GuestDrawing.Drawn } = {}
 			local nextId = 1
-			local walkers, waiters, sitters, unseen = 0, 0, 0, 0
-			local shortestSit, sitterBeforeWaiter = math.huge, 0
+			local walkers, waiters, figures, unseen = 0, 0, 0, 0
+			local shortestSit, waiterBeforeSitter, wrongWay = math.huge, 0, 0
 			for step = 1, 2000 do
 				local now = step * STEP
 				local kept: { GuestDrawing.Drawn } = {}
@@ -210,15 +233,15 @@ return function(t: TestKit.Kit)
 					nextId += 1
 					continue
 				end
-				local id = GuestDrawing.whoFades(drawn, now)
+				local id, how = GuestDrawing.whoFades(drawn, now)
 				if id == nil then
 					unseen += 1
 					continue
 				end
-				local readyWaiter = false
+				local readySitter = false
 				for _, guest in drawn do
-					if guest.role == "wait" and now - guest.since >= WAIT_MIN then
-						readyWaiter = true
+					if guest.role == "sit" and now - guest.since >= SEAT_MIN then
+						readySitter = true
 					end
 				end
 				for index, guest in drawn do
@@ -227,11 +250,17 @@ return function(t: TestKit.Kit)
 							walkers += 1
 						elseif guest.role == "wait" then
 							waiters += 1
+							if readySitter then
+								waiterBeforeSitter += 1
+							end
+							if how ~= "fade" then
+								wrongWay += 1
+							end
 						elseif guest.role == "sit" then
-							sitters += 1
+							figures += 1
 							shortestSit = math.min(shortestSit, now - guest.since)
-							if readyWaiter then
-								sitterBeforeWaiter += 1
+							if how ~= "figure" then
+								wrongWay += 1
 							end
 						end
 						drawn[index] = g(nextId, "line", now) -- the newcomer drawn in their place
@@ -241,10 +270,10 @@ return function(t: TestKit.Kit)
 				end
 			end
 			expect(walkers).toBe(0)
-			expect(sitterBeforeWaiter).toBe(0)
+			expect(waiterBeforeSitter).toBe(0) -- nobody fades by a seat while someone could stay seated
+			expect(wrongWay).toBe(0) -- sitters stay as figures, waiters fade
 			expect(shortestSit >= SEAT_MIN).toBe(true)
-			expect(waiters > 0 and sitters > 0).toBe(true)
-			expect(unseen > 0).toBe(true) -- some come in, some stay unseen
+			expect(figures > 0).toBe(true)
 		end)
 	end)
 
