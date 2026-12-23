@@ -142,6 +142,55 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("upgradesFit", function()
+		it("asks for 46 px more in Studio's 607 px tall window, where the buttons were cut off", function()
+			-- Playtest 2026-12-09, finding 9: two rows of 168 px cards and the
+			-- header are 387 px in a 347 px body.
+			expect(MenuLayout.upgrades(692, 347, 5).height).toBe(387)
+			local fit = MenuLayout.upgradesFit(692, 347, 5)
+			expect(fit).toBe(393)
+			local layout = MenuLayout.upgrades(692, 393, 5)
+			expect(layout.mode).toBe("hero")
+			expect(layout.height <= 393).toBe(true) -- every card whole: nothing scrolls
+			expect(layout.ticket.y + layout.ticket.h <= 393).toBe(true)
+		end)
+		it("asks for no more than a 1080p screen's body already has", function()
+			local fit = MenuLayout.upgradesFit(692, 452, 5)
+			expect(fit).toBe(393)
+			expect((fit or 0) <= 452).toBe(true)
+		end)
+		it("leaves rows alone: they scroll by design on a phone held sideways", function()
+			expect(MenuLayout.upgradesFit(439, 173, 5)).toBe(nil)
+			expect(MenuLayout.upgradesFit(692, 190, 5)).toBe(nil)
+		end)
+		it("fits a flat grid too", function()
+			local fit = MenuLayout.upgradesFit(439, 260, 5)
+			expect(fit).toBe(47 + 168 * 2 + 10) -- two rows; the header grows with the body (38 -> 47)
+			local height = fit or 0
+			local layout = MenuLayout.upgrades(439, height, 5)
+			expect(layout.mode).toBe("flat")
+			expect(layout.height <= height).toBe(true)
+		end)
+		it("is settled: the same answer at any card height, and at its own", function()
+			-- So a board grown to it (plus a pixel) never asks for more.
+			for width = 200, 1000, 61 do
+				for snacks = 1, 8 do
+					local first = MenuLayout.upgradesFit(width, 206, snacks)
+					expect(first ~= nil).toBe(true)
+					local fit = first or 0
+					expect(MenuLayout.upgrades(width, fit, snacks).height <= fit).toBe(true)
+					-- A pixel shorter, cards are cut off (or become rows).
+					local shorter = MenuLayout.upgrades(width, fit - 1, snacks)
+					expect(shorter.mode == "rows" or shorter.height > fit - 1).toBe(true)
+					for height = 206, 640, 47 do
+						expect(MenuLayout.upgradesFit(width, height, snacks)).toBe(fit)
+					end
+					expect(MenuLayout.upgradesFit(width, fit + 1, snacks)).toBe(fit)
+				end
+			end
+		end)
+	end)
+
 	describe("staff", function()
 		it("puts the 3 staff side by side on a PC", function()
 			local layout = MenuLayout.staff(692, 452, 3)

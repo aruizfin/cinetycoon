@@ -9,7 +9,8 @@
 --                     SHOWING and the title, the seats to clean and the time
 --                     left. A screen farther than FILM_DRAW_DISTANCE shows
 --                     the film's title card instead (NOW SHOWING).
---   The ticket booth -> SOLD OUT over it while it cannot sell, with why.
+--   The ticket booth -> SOLD OUT over it while it cannot sell, with why;
+--                     DIRTY SEATS, in orange, when trash holds it up.
 --
 -- Budget (docs/12 section 4): a film moves on at most FILM_ANIMATED_SCREENS
 -- screens, the nearest in view with their picture towards the camera,
@@ -66,9 +67,19 @@ local SOLD_OUT_RED = Color3.fromRGB(230, 40, 50)
 
 -- Why the booth is SOLD OUT (Shows.soldOut), in words.
 local SOLD_OUT_REASON: { [string]: string } = {
-	trash = "Clean seats to sell more",
+	trash = "Clean them to sell more",
 	full = "Full house: build more seats",
 	noSeats = "Build seats in front of a screen",
+}
+
+-- The sign's headline and colour by why: trash is a chore, not a full
+-- house, so it never reads SOLD OUT, and it wears the orange of the
+-- screens' "SEATS TO CLEAN" (playtest 2026-12-09, finding 5).
+local SOLD_OUT_HEADLINE: { [string]: string } = {
+	trash = "DIRTY SEATS",
+}
+local SOLD_OUT_COLOR: { [string]: Color3 } = {
+	trash = TRASH_ORANGE,
 }
 
 type Mode = "sign" | "film"
@@ -471,9 +482,14 @@ local function watchBooth(instance: Instance)
 
 	local function update()
 		local value = counter:GetAttribute("SoldOut")
-		local why = if type(value) == "string" then SOLD_OUT_REASON[value] else nil
+		local key = if type(value) == "string" then value else ""
+		local why = SOLD_OUT_REASON[key]
 		billboard.Enabled = why ~= nil
 		reason.Text = why or ""
+		local color = SOLD_OUT_COLOR[key] or SOLD_OUT_RED
+		soldOut.Text = SOLD_OUT_HEADLINE[key] or "SOLD OUT"
+		soldOut.TextColor3 = color
+		stroke.Color = color
 	end
 	counter:GetAttributeChangedSignal("SoldOut"):Connect(update)
 	update()

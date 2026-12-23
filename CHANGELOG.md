@@ -73,6 +73,9 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Guide for builders: docs/04-BUILDING-A-PLOT.md.
 
 ### Changed
+- Dirty seats read as a chore, not a full house (from Claude's new-player playtest). While trash holds up your booth, its sign says DIRTY SEATS in orange ("Clean them to sell more"), its prompt says "Clean seats first", and trying to sell says "Dirty seats! Guests won't sit on trash. Hold Clean on a seat to sell more." A full house still says SOLD OUT in red. When guests walk away from a cinema held up by dirty seats, the notice says to clean them or hire a Cleaner (then to train them; nothing at level 10), instead of asking for more room for the line.
+- Fewer notices in your way: the "your line is full" notices stay quiet while the new-player guide runs, and while a menu is open only one toast shows at a time, so they never cover its title.
+- Staff name tags shrink with distance and hide past 40 studs (was 60), so they no longer cover the screens' signs.
 - A new Cashier sells 10 tickets a minute (was 6), 55 at level 10 (was 51): enough to keep the starter cinema's 12 seats full while you do something else (D-054). Build mode opens on the Seating tab (was Counters), and the guide's last card points at your next goal.
 - In a busy cinema, a guest who sits down keeps their seat (docs/20, "Busy cinemas"): when the 20-guest drawing limit needs room, a guest waiting in the aisle by their seat fades out before anyone sitting, and a seated guest stays at least 20 seconds after sitting down. The 20 seconds used to count from when they set off for the seat, so with a top Cashier most guests faded a few seconds after sitting and the rooms looked nearly empty. Nobody fades on the way to their seat.
 - Floors are half as thick (1 stud, was 2), so rooms under a floor are a stud taller (D-049).
@@ -117,6 +120,8 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Game Vision v0.2: creatures are the guests ("cinema for monsters"), decision D-007.
 
 ### Fixed
+- The Upgrades menu cut off its bottom row of buttons on a short PC window (1530 x 607). The board now grows to show every card whole, staying on the screen; on a phone the rows still scroll.
+- Guests waiting in a line looked frozen mid-step. Their idle was Roblox's look-around one, which turns the body and swings the arms like a stride. Guests and staff now stand in Roblox's calm main idle, and guests switch from walk to idle a moment after they stop.
 - Build mode's rows of cards now scroll to the end. When a tab had more cards than fit on the screen (the Walls tab has 18), the cards past the edge couldn't be reached. The same went for the chips and the paint chips on a small screen such as a phone.
 - Progress could be lost when a server shut down while a player's last save was still running, and that player's next server then refused to load them for a few minutes. The server now waits for every save (and every save still loading) before it closes.
 

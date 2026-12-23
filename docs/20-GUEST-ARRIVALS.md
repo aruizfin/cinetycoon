@@ -157,21 +157,23 @@ away, and the player sees it (`GuestQueue` counts them as `turnedAway`;
 | Counted, not served | A guest who comes while the line is full is counted and gone: no rarity is rolled for them, they join nothing and pay nothing. Money, arrivals and the Legendary luck don't change |
 | A slow seller | A Cashier a little slower than the guests keeps the line full only a few seconds after each sale. Those short spells add up: one guest walks away for each arrival interval the line spends full, as with a line nobody sells from (found in the PR #44 Studio test) |
 | Seen on the street | One of them at a time walks up a way in to the sidewalk by the door, frowns (😠), stands a moment and walks back the way they came. Only while the plot has 3 drawn places to spare, so they never cost a guest who comes in a place, and nobody fades out for them |
-| The owner is told | An amber notice, once 3 have walked away since the last one, at most every 2 minutes, saying what would keep them (below). Only the owner sees it |
-| Only with something to do | A full house with a full-length line, or a top-level Cashier who can't keep up, is a busy cinema, not a mistake: no notice, only the walkers |
+| The owner is told | An amber notice, once 3 have walked away since the last one, at most every 2 minutes, saying what would keep them (below). Only the owner sees it, and not while the new-player guide runs: its card already says what to do (playtest 2026-12-09, finding 7) |
+| Only with something to do | A full house with a full-length line, or a top-level Cashier or Cleaner who can't keep up, is a busy cinema, not a mistake: no notice, only the walkers |
 
 | Why the line is full | The notice |
 | --- | --- |
 | No seats to sell | "Your line is full, so guests walk away. Build seats in front of a screen." |
 | No room for a line at all | "Guests walk away: there's no room for a line in front of your ticket booth." |
-| Every seat taken, lobby cramped | "Your line is full, so guests walk away. Leave more room in front of the booth." (a longer line holds more of the next film's audience) |
+| Every seat taken, some dirty, no Cleaner | "Dirty seats stop sales, so guests walk away. Clean seats, or hire a Cleaner." (each seat cleaned sits its guest down and sells another ticket, whatever room the line has) |
+| Every seat taken, some dirty, Cleaner below level 10 | "Dirty seats stop sales, so guests walk away. Clean seats, or train your Cleaner." |
+| Every seat taken and clean, lobby cramped | "Your line is full, so guests walk away. Leave more room in front of the booth." (a longer line holds more of the next film's audience) |
 | Seats free, no Cashier | "Your line is full, so guests walk away. Sell tickets, or hire a Cashier." |
 | Seats free, Cashier below level 10 | "Your line is full, so guests walk away. Train your Cashier to sell faster." |
 
 Why: a full line is how a cinema shows it has outgrown its booth, and the
 showtimes simulation (docs/07) already loses guests there in big cinemas,
 because of how fast the counters work. Until now nothing showed it. The
-notice names the button that fixes it (Sell ticket, HIRE, TRAIN), which
+notice names the button that fixes it (Sell ticket, Clean, HIRE, TRAIN), which
 ties the street to the core loop: more guests come than you serve, so you
 hire and train.
 
