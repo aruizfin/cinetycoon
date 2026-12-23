@@ -85,8 +85,9 @@ in docs/24-GOALS.md). Saves from before count their 2 old plants as bought
   walks from each). In Studio, Build.doors picked cell 24 to walk in (the
   shortest walk to the ticket line, right beside the right-hand marquee
   post) and cell 34 to leave by. The test's own sum picks 27 and 35: the
-  ticket line's first spot sits on a cell edge, and the game's world-to-plot
-  sum puts it on the other side. A guest's arm brushes the post at cell 23
+  ticket line's first spot and the seats' approach spots sit on cell edges,
+  and the game's world-to-plot sum puts them on the other side. A guest's
+  arm brushes the post at cell 23
   for a split second on the way in: the walk keeps to the middle of cell 24,
   2 studs from the post's middle, and guests are 4 to 4.5 studs across, so
   an arm overlaps the 0.8-stud pole by about half a stud. [Release]: walks
@@ -106,9 +107,12 @@ in docs/24-GOALS.md). Saves from before count their 2 old plants as bought
 | The pieces use 57 of the 200-item cap (floors count) | 143 left for the player | REMOVE pieces to make room. [Release] idea: floors don't count toward the cap |
 | The side walls stand where the next land tile joins | Every player who buys land next to the start tiles | MOVE them out (free) or REMOVE them |
 | One look for everyone | | [Release]: pick a starter style, as in Restaurant Tycoon 3 |
-| 57 more models to draw on each plot | Window and poster walls are a few parts each | Check the frame rate in the Studio test (step 9) |
+| 57 more models to draw on each plot | 220 parts, 4 lights and 14 GUIs. Studio test: still 60 fps, render CPU about 0.3 ms a frame more | Nothing now; watch it in the phone check |
 
 ## 5. Studio test plan
+
+Run 2026-12-23: all 10 steps pass, after one wording fix (removing a
+starter piece said "sold!"). Log: [docs/testing/PR-058-starter-cinema.md](testing/PR-058-starter-cinema.md).
 
 On a fresh test store (`PlayerData_starter1`), never `PlayerData_v1`:
 
@@ -138,6 +142,8 @@ On a fresh test store (`PlayerData_starter1`), never `PlayerData_v1`:
   this one).
 - [Release] Floors don't count toward the 200-item cap.
 - [Release] A one-tap "move this wall out" when buying the tile next to it.
+- [Release] Guest walks that keep a guest's width from posts (an arm brushes
+  the marquee post by the way in for a moment).
 
 DECISION: D-056 (PROPOSED): new saves start in a furnished starter cinema
 of 57 catalog pieces (tiled lobby, carpeted auditorium, walls with posters,
