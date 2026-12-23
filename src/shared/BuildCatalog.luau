@@ -76,8 +76,10 @@ export type ItemDef = {
 export type ColorDef = { id: string, name: string, r: number, g: number, b: number }
 
 -- A paint finish: what the painted parts are made of. `material` is an
--- Enum.Material name (PaintLook turns it into the material).
-export type FinishDef = { id: string, name: string, material: string }
+-- Enum.Material name (PaintLook turns it into the material). `pass`: the
+-- gamepass it comes with (a Config.Passes key: Star Paint, D-059); without
+-- it the Paint tab shows the finish locked and the server refuses it.
+export type FinishDef = { id: string, name: string, material: string, pass: string? }
 
 export type StarterItem = {
 	itemId: string,
@@ -1403,6 +1405,13 @@ local finishes: { FinishDef } = {
 	{ id = "tiles", name = "Tiles", material = "CeramicTiles" },
 	{ id = "carpet", name = "Carpet", material = "Carpet" },
 	{ id = "leather", name = "Leather", material = "Leather" },
+	-- Star Paint (D-059, docs/26-GAMEPASSES.md): looks only, with any
+	-- colour ("Popcorn Gold" + Foil is gold foil). Items painted with one
+	-- keep it if the pass ever goes away; only new paint needs the pass.
+	{ id = "foil", name = "Foil", material = "Foil", pass = "StarPaint" },
+	{ id = "neon", name = "Neon", material = "Neon", pass = "StarPaint" },
+	{ id = "glass", name = "Glass", material = "Glass", pass = "StarPaint" },
+	{ id = "hologram", name = "Hologram", material = "ForceField", pass = "StarPaint" },
 }
 
 local byId: { [string]: ItemDef } = {}
@@ -1596,6 +1605,7 @@ local Reasons = {
 	HoldsUp = "HoldsUp", -- D-053: a wall piece stands on top of it: selling, moving or swapping it would leave that in the air
 	NotOnWall = "NotOnWall", -- D-053: on top, it needs a wall piece under all of it, as tall as it sits high
 	TooTall = "TooTall", -- D-053: on top of that wall, the piece would poke through the top of its floor
+	NeedsPass = "NeedsPass", -- D-059: that paint finish comes with a gamepass (Star Paint) the player lacks
 }
 
 table.freeze(settings.clearMarkers)

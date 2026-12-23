@@ -74,6 +74,38 @@ function BuildPaint.clean(palette: Palette, color: unknown, finish: unknown): Pa
 	}
 end
 
+-- The gamepass `finish` comes with (Star Paint, D-059: its `pass`), or nil
+-- when anyone can paint with it or the palette doesn't know it.
+function BuildPaint.passFor(palette: Palette, finish: unknown): string?
+	if type(finish) ~= "string" then
+		return nil
+	end
+	local def = palette.finishes[finish]
+	local pass = if type(def) == "table" then def.pass else nil
+	return if type(pass) == "string" then pass else nil
+end
+
+-- The palette a player may paint with now: every colour, and every finish
+-- but those whose pass `has` says the player lacks. New paint is checked
+-- against this one; paint already on an item stays (BuildPaint.clean with
+-- the whole palette), so an item keeps its look if a pass goes away.
+function BuildPaint.unlocked(palette: Palette, has: (pass: string) -> boolean): Palette
+	local finishes: { [string]: any } = {}
+	local locked = false
+	for id, def in palette.finishes do
+		local pass = BuildPaint.passFor(palette, id)
+		if pass and not has(pass) then
+			locked = true
+		else
+			finishes[id] = def
+		end
+	end
+	if not locked then
+		return palette
+	end
+	return { colors = palette.colors, finishes = finishes }
+end
+
 function BuildPaint.same(a: Paint, b: Paint): boolean
 	return a.color == b.color and a.finish == b.finish
 end

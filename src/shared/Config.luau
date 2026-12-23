@@ -416,6 +416,16 @@ local Passes: { PassDef } = {
 		price = 249,
 		cashMultiplier = 2,
 	},
+	{
+		-- Its finishes are the ones marked pass = "StarPaint" in BuildCatalog.
+		key = "StarPaint",
+		id = 0,
+		name = "Star Paint",
+		pitch = "Foil, neon, glass and hologram paint for your cinema.",
+		icon = "palette",
+		badge = "sparkle",
+		price = 149,
+	},
 }
 
 local Config: Config = {

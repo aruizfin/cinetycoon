@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 13
+ProfileSchema.CURRENT_VERSION = 14
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -226,6 +226,13 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	[12] = function(data)
 		data.goals = {}
 		data.goalsCatchUp = true
+		return data
+	end,
+	-- v13 -> v14 (D-059, docs/26-GAMEPASSES.md): Star Paint's four finishes
+	-- (foil, neon, glass, hologram). Nothing to change: like v5, the bump
+	-- makes an older server refuse the save instead of dropping the paint
+	-- it does not know.
+	[13] = function(data)
 		return data
 	end,
 }
