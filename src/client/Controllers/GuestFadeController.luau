@@ -11,6 +11,12 @@
 -- rarity outline (Highlight) draws only on solid parts, so it is gone while
 -- the guest fades and back once they are solid.
 --
+-- Full rooms (D-055, Logic/Audience rule 2): when a seated figure takes a
+-- sitting guest's place, the server keeps their person a moment, and this
+-- hides the person in the frame the figure arrives here. A new model can
+-- reach a client frames after a removal does (the PR 57 Studio test: up to
+-- 0.9 s), so removing the person at once left their seat empty that long.
+--
 -- Settings, Other cinemas: Hide (docs/05-UI.md section 8): the guests of
 -- every cinema but your own are left out of this screen, with no fade: their
 -- parts and face unseen (so their outline goes too), the bubbles and tags
@@ -24,9 +30,13 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Client = script.Parent.Parent
 local PlayerSettings = require(Client:WaitForChild("PlayerSettings"))
 local ScreenOff = require(Client:WaitForChild("ScreenOff"))
+local Audience =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("Audience"))
 
 local TAG = "CinemaGuest" -- GuestNpcs' GUEST_TAG
 local VANISHING = "Vanishing" -- GuestNpcs' VANISHING
@@ -50,6 +60,7 @@ local GuestFadeController = {}
 local fades: { [Model]: Fade } = {}
 local watched: { [Model]: RBXScriptConnection } = {}
 local hidden: { [Model]: RBXScriptConnection } = {} -- left out (Other cinemas: Hide); watches what is added to them
+local replaced: { [Model]: RBXScriptConnection } = {} -- people whose seated figure is here: gone until the server removes them
 
 local function apply(fade: Fade, value: number)
 	for _, part in fade.parts do
@@ -159,8 +170,26 @@ local function show(model: Model)
 	end
 end
 
+-- A person whose seated figure has just arrived (rule 2): gone from this
+-- screen now, with all they carry, until the server removes them.
+local function replace(person: Model)
+	if replaced[person] then
+		return
+	end
+	stopFade(person)
+	replaced[person] = person.DescendantAdded:Connect(function(descendant)
+		setHidden(descendant, true, 1)
+	end)
+	for _, descendant in person:GetDescendants() do
+		setHidden(descendant, true, 1)
+	end
+end
+
 -- Hides or shows a guest for the Other cinemas setting.
 local function update(model: Model)
+	if replaced[model] then
+		return -- their figure is here instead
+	end
 	if PlayerSettings.hidden(model) then
 		hide(model)
 	else
@@ -183,6 +212,11 @@ local function remove(instance: Instance)
 		connection:Disconnect()
 		watched[instance] = nil
 	end
+	local replacing = replaced[instance]
+	if replacing then
+		replacing:Disconnect()
+		replaced[instance] = nil
+	end
 end
 
 local function add(instance: Instance)
@@ -191,7 +225,7 @@ local function add(instance: Instance)
 	end
 	local model = instance
 	local function vanish()
-		if model:GetAttribute(VANISHING) == true then
+		if model:GetAttribute(VANISHING) == true and not replaced[model] then
 			startFade(model, current(model), 1) -- from wherever a fade in got to
 		end
 	end
@@ -202,6 +236,27 @@ local function add(instance: Instance)
 		startFade(model, 1, 0)
 	end
 	vanish()
+	-- A seated figure that took a person's place: the person goes now, in
+	-- the frame the figure shows (rule 2). A person streaming in after their
+	-- figure (a moment before the server removes them) never shows.
+	local parent = model.Parent
+	if parent == nil then
+		return
+	end
+	local personName = Audience.personOf(model.Name)
+	if personName then
+		local person = parent:FindFirstChild(personName)
+		if person and person:IsA("Model") and person ~= model then
+			replace(person)
+		end
+		return
+	end
+	local guestId = tonumber(string.match(model.Name, "^Guest(%-?%d+)$"))
+	local figure = if guestId then parent:FindFirstChild(Audience.figureName(guestId)) else nil
+	local root = model.PrimaryPart
+	if figure and figure:GetAttribute(VANISHING) ~= true and root and root.Anchored then
+		replace(model) -- still sitting where their figure sits
+	end
 end
 
 function GuestFadeController.init() end
