@@ -11,6 +11,8 @@ local function facts(overrides: { [string]: any }?): TurnedAway.Facts
 		queueMax = 12,
 		cashierLevel = 0,
 		cashierMaxLevel = 10,
+		cleanerLevel = 0,
+		cleanerMaxLevel = 10,
 	}
 	if overrides then
 		for key, value in overrides do
@@ -34,11 +36,32 @@ return function(t: TestKit.Kit)
 		end)
 		it("asks for a longer line when every seat is taken and the lobby is cramped", function()
 			expect(TurnedAway.advice(facts({ soldOut = "full", lineMax = 5 }))).toBe(TEXT.moreRoom)
-			expect(TurnedAway.advice(facts({ soldOut = "trash", lineMax = 5 }))).toBe(TEXT.moreRoom)
 		end)
 		it("says nothing at a full house with a full-length line", function()
 			expect(TurnedAway.advice(facts({ soldOut = "full" }))).toBeNil()
-			expect(TurnedAway.advice(facts({ soldOut = "trash", cashierLevel = 0 }))).toBeNil()
+			expect(TurnedAway.advice(facts({ soldOut = "full", cashierLevel = 0 }))).toBeNil()
+		end)
+		it("asks to clean, or hire a Cleaner, when dirty seats stop sales (playtest finding 5)", function()
+			expect(TurnedAway.advice(facts({ soldOut = "trash" }))).toBe(TEXT.clean)
+			-- Whatever room the line has: cleaning, not a longer line, gets it moving.
+			expect(TurnedAway.advice(facts({ soldOut = "trash", lineMax = 5 }))).toBe(TEXT.clean)
+			-- A Cashier can't sell seats that are all held: it's still the trash.
+			expect(TurnedAway.advice(facts({ soldOut = "trash", cashierLevel = 3 }))).toBe(TEXT.clean)
+		end)
+		it("asks to train a Cleaner who isn't at the top level yet", function()
+			expect(TurnedAway.advice(facts({ soldOut = "trash", cleanerLevel = 1 }))).toBe(TEXT.trainCleaner)
+			expect(TurnedAway.advice(facts({ soldOut = "trash", cleanerLevel = 9 }))).toBe(TEXT.trainCleaner)
+		end)
+		it("says nothing when a top Cleaner can't keep up, like a top Cashier", function()
+			expect(TurnedAway.advice(facts({ soldOut = "trash", cleanerLevel = 10 }))).toBeNil()
+			expect(TurnedAway.advice(facts({ soldOut = "trash", cleanerLevel = 10, lineMax = 5 }))).toBeNil()
+		end)
+		it("asks for room before anything else when there's none for a line", function()
+			expect(TurnedAway.advice(facts({ lineMax = 0, soldOut = "trash" }))).toBe(TEXT.noRoom)
+		end)
+		it("leaves the Cleaner out when seats are free", function()
+			expect(TurnedAway.advice(facts({ cleanerLevel = 0 }))).toBe(TEXT.hire)
+			expect(TurnedAway.advice(facts({ cleanerLevel = 0, cashierLevel = 10 }))).toBeNil()
 		end)
 		it("asks to sell or hire a Cashier when seats are free and nobody keeps up", function()
 			expect(TurnedAway.advice(facts())).toBe(TEXT.hire)
@@ -56,6 +79,9 @@ return function(t: TestKit.Kit)
 			for _, text in TEXT do
 				expect(#text <= 80).toBe(true)
 			end
+		end)
+		it("sends them under one topic the guide can keep quiet", function()
+			expect(TurnedAway.TOPIC).toBe("turnedAway")
 		end)
 	end)
 

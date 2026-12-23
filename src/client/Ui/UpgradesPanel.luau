@@ -11,6 +11,8 @@
 --   * On a short screen (a phone held sideways) both menus show rows
 --     instead of cards, so every row's button is in view (PR 41's Studio
 --     test: a 168 px card under the header left the buttons below the fold).
+--   * On a short PC window, where two rows of cards are taller than the
+--     usual board, the Upgrades board grows to fit them (Kit's panel fit).
 --
 -- Cards keep their place (no re-sorting when you buy). What a card says
 -- comes from Logic/UpgradeRows and where it goes from Logic/MenuLayout
@@ -312,6 +314,14 @@ local function makeContent(panel: Kit.Panel): Frame
 	return content
 end
 
+-- A panel's body padding in px: across, and top plus bottom.
+local function bodyPadding(panel: Kit.Panel): (number, number)
+	local padding = panel.body:FindFirstChildOfClass("UIPadding")
+	local padX = if padding then padding.PaddingLeft.Offset + padding.PaddingRight.Offset else 0
+	local padY = if padding then padding.PaddingTop.Offset + padding.PaddingBottom.Offset else 0
+	return padX, padY
+end
+
 -- The room a panel's body gives its content, in px: its size less its
 -- padding. The opening bounce (a UIScale on the panel) shrinks AbsoluteSize
 -- while it plays, so this divides it back out.
@@ -319,9 +329,7 @@ local function bodySize(panel: Kit.Panel): (number, number)
 	local scale = panel.root:FindFirstChildOfClass("UIScale")
 	local factor = if scale and scale.Scale > 0 then scale.Scale else 1
 	local size = panel.body.AbsoluteSize / factor
-	local padding = panel.body:FindFirstChildOfClass("UIPadding")
-	local padX = if padding then padding.PaddingLeft.Offset + padding.PaddingRight.Offset else 0
-	local padY = if padding then padding.PaddingTop.Offset + padding.PaddingBottom.Offset else 0
+	local padX, padY = bodyPadding(panel)
 	return math.floor(size.X + 0.5) - padX, math.floor(size.Y + 0.5) - padY
 end
 
@@ -570,6 +578,14 @@ function UpgradesPanel.mount(options: Options): Menus
 		end
 		upgradesContent.Size = UDim2.new(1, 0, 0, layout.height)
 		refresh()
+		-- Cards taller than the board (a short PC window) grow the board to
+		-- show them whole, where the screen has room, instead of cutting off
+		-- their buttons (playtest 2026-12-09, finding 9); this lays out
+		-- again at the new size. Rows scroll by design. Last, so a new size
+		-- never lands in the middle of this one's layout.
+		local fit = MenuLayout.upgradesFit(width, height, #GRID_IDS)
+		local _, padY = bodyPadding(options.upgrades)
+		options.upgrades.fit(if fit then fit + padY + 1 else nil)
 	end)
 	onBodySize(options.staff, function(width: number, height: number)
 		local layout = MenuLayout.staff(width, height, #STAFF_IDS)
