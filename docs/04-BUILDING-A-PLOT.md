@@ -140,7 +140,7 @@ Play, then check and report anything that fails:
 
 - [ ] You spawn on your own plot, facing the cinema, with your name on the sign
 - [ ] The 4 start tiles are cinema floor, the rest is grass, and the 6 tiles next to the floor have FOR SALE signs
-- [ ] The starter cinema stands on the floor tiles: ticket booth, snack bar, a screen, 3 rows of 4 seats, 2 plants
+- [ ] The starter cinema stands on the floor tiles (a new save): ticket booth, snack bar, a screen, 3 rows of 4 seats and a projector, on a tiled lobby and red carpet, walled in with posters and marquee posts, open at the front's middle (D-056, docs/25-STARTER-CINEMA.md)
 - [ ] Guests walk from the entrance into the ticket line without getting stuck
 - [ ] After a ticket sale the guest walks to the snack line
 - [ ] After popcorn the guest sits in a seat facing the screen, then leaves through the exit

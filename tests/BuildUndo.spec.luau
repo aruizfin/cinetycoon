@@ -125,10 +125,8 @@ local function sell(sim: Sim, placedId: number): boolean
 	if current == nil or index == nil or not BuildGrid.canSell(CATALOG, sim.layout, current.itemId) then
 		return false
 	end
+	local refund = BuildGrid.sellRefund(CATALOG, sim.layout, current, SETTINGS.sellRefund)
 	table.remove(sim.layout, index)
-	local item = CATALOG[current.itemId]
-	local paid = BuildGrid.priceFor(item, BuildGrid.count(sim.layout, current.itemId)) or item.price
-	local refund = math.floor(paid * SETTINGS.sellRefund)
 	sim.cash += refund
 	record(sim, "sell", { BuildJournal.copy(current) }, {}, {}, refund)
 	return true
@@ -171,6 +169,7 @@ local function swap(sim: Sim, placedId: number, itemId: string): boolean
 	end
 	local swapped = BuildJournal.copy(current)
 	swapped.placedId, swapped.itemId = sim.nextId, itemId
+	swapped.gift = nil -- the new piece is bought (D-056), as the server builds it
 	if not BuildGrid.check(PARAMS, CATALOG, contextFor(sim.layout), swapped, current.placedId) then
 		return false
 	end
@@ -437,6 +436,84 @@ return function(t: TestKit.Suite)
 			expect(done).toBe(false)
 			expect(reason).toBe("NothingToUndo")
 			expect(sim.cash).toBe(85)
+		end)
+	end)
+
+	-- The starter cinema's pieces are gifts (D-056): no way through selling,
+	-- swapping, moving and undoing turns them into cash.
+	describe("starter pieces", function()
+		local function starterSim(cash: number): Sim
+			return newSim(cash, (BuildGrid.fromStarter(BuildCatalog.starter, 1)))
+		end
+		local function find(sim: Sim, itemId: string): Placement
+			for _, p in sim.layout do
+				if p.itemId == itemId then
+					return p
+				end
+			end
+			error(`no {itemId}`)
+		end
+
+		it("sell for $0, and an undone sale brings back a gift for $0", function()
+			local sim = starterSim(0)
+			local row = find(sim, "seat_row")
+			expect(sell(sim, row.placedId)).toBe(true)
+			expect(sim.cash).toBe(0)
+			expect(undo(sim)).toBe(true)
+			expect(sim.cash).toBe(0)
+			local back = sim.layout[#sim.layout]
+			expect(back.itemId).toBe("seat_row")
+			expect(back.gift).toBe(true)
+			expect(sell(sim, back.placedId)).toBe(true)
+			expect(sim.cash).toBe(0)
+		end)
+		it("give nothing for the whole cinema sold piece by piece", function()
+			local sim = starterSim(0)
+			local before = #sim.layout
+			local ids: { number } = {}
+			for _, p in sim.layout do
+				table.insert(ids, p.placedId)
+			end
+			local sold = 0
+			for _, id in ids do
+				if sell(sim, id) then
+					sold += 1
+				end
+			end
+			expect(sold).toBe(before - 3) -- all but the ticket booth, the snack bar and the screen
+			expect(sim.cash).toBe(0)
+		end)
+		it("are worth nothing in a swap: the new piece costs its full price and is bought", function()
+			local doorway = CATALOG.doorway.price
+			local sim = starterSim(1000)
+			local wall = find(sim, "wall") -- behind the screen's end
+			expect(BuildGrid.swapPrice(CATALOG, sim.layout, wall, "doorway")).toBe(doorway)
+			expect(swap(sim, wall.placedId, "doorway")).toBe(true)
+			expect(sim.cash).toBe(1000 - doorway)
+			local door = find(sim, "doorway")
+			expect(door.gift).toBeNil()
+			-- Undone: the gift is back, and the money with it.
+			expect(undo(sim)).toBe(true)
+			expect(sim.cash).toBe(1000)
+			expect(find(sim, "wall").gift).toBe(true)
+			-- Swapped again and the doorway sold: half its price back, never more than was paid.
+			wall = find(sim, "wall")
+			expect(swap(sim, wall.placedId, "doorway")).toBe(true)
+			expect(sell(sim, find(sim, "doorway").placedId)).toBe(true)
+			expect(sim.cash).toBe(1000 - doorway + math.floor(doorway * SETTINGS.sellRefund))
+		end)
+		it("stay gifts when moved, painted, turned and moved back", function()
+			local sim = starterSim(0)
+			local plant = find(sim, "plant")
+			expect(move(sim, plant.placedId, 20, 12, 0)).toBe(true)
+			expect(paint(sim, plant.placedId, "gold")).toBe(true)
+			local moved = find(sim, "plant")
+			expect(moved.gift).toBe(true)
+			expect(BuildGrid.rotatedInPlace(CATALOG.plant, moved).gift).toBe(true)
+			expect(undo(sim)).toBe(true) -- the paint
+			expect(undo(sim)).toBe(true) -- the move
+			expect(find(sim, "plant").gift).toBe(true)
+			expect(sim.cash).toBe(0)
 		end)
 	end)
 end

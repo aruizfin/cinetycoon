@@ -23,6 +23,7 @@ export type LayoutEntry = {
 	level: number?, -- v6: the floor it stands on; nil = the ground, 1-3 up, -1 the basement (docs/16-FLOORS.md)
 	lift: number?, -- v10 (D-049): studs a light or decor item is raised (below 0: lowered); nil = 0 (BuildGrid.isLift). v12 (D-053): a wall piece on top of another sits this high
 	tall: number?, -- v12 (D-053): how tall a wall piece stands, in whole studs; nil = its own height (BuildGrid.isTall)
+	gift: boolean?, -- v14 (D-056): came with the starter cinema, sells for $0; nil = bought (BuildGrid.Placement)
 }
 
 -- An area of floor laid upstairs (FloorAreas.Saved, D-044).
@@ -234,7 +235,10 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 		return data
 	end,
 	-- v13 -> v14 (D-056, docs/25-STARTER-CINEMA.md): the starter cinema's
-	-- pieces may be gifts. Nothing to change.
+	-- pieces are gifts (`gift`) that sell for $0. Nothing to change: saves
+	-- from before keep their cinema as it is, bought pieces and all. The bump
+	-- makes an older server refuse a new save instead of dropping the flag,
+	-- which would let the free cinema be sold for cash.
 	[13] = function(data)
 		return data
 	end,

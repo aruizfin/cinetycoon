@@ -52,7 +52,7 @@ so the first goals can be done during the guide.
 | 1 | Name your cinema (D-058) | $50 | The naming card | 0:01 | 0:01 |
 | 2 | Build 4 more seats (16) | $75 | Seating | 3:00 | 3:54 |
 | 3 | Upgrade Ticket Booth to Lv 3 | $75 | Ticket Booth card | 4:27 | 6:01 |
-| 4 | Place 3 more decorations (5: the starter has 2 plants) | $100 | Decor | 4:33 | 6:09 |
+| 4 | Buy 3 decorations (bought ones only: the starter's are gifts, D-056; was "Place 3 more decorations", 5 in the cinema) | $100 | Decor | 4:33 | 6:09 |
 | 5 | Hire a Cleaner | $100 | Cleaner card | 6:22 | 8:44 |
 | 6 | Add Soda to the menu | $75 | Soda card | 6:39 | 9:04 |
 | 7 | Reach 20 seats | $100 | Seating | 7:03 | 9:33 |
@@ -115,8 +115,9 @@ other things meanwhile; the bar shows the saving.
   tick. Nothing a client sends can finish a goal.
 - What counts: a name saved (`profile.cinemaName`, D-058), seats placed (`Build.seatPlaces`, over 24 a screen too),
   screens placed, land tiles owned (the 4 start tiles count), decorations
-  placed (items from the Decor and Lights tabs in the saved layout), and
-  upgrade levels (the Upgrade_<id> levels; a hire is level 1).
+  bought (items from the Decor and Lights tabs in the saved layout, the
+  starter cinema's gifts left out: D-056), and upgrade levels (the
+  Upgrade_<id> levels; a hire is level 1).
 - A goal stays done: selling seats or a decoration afterwards takes nothing
   back.
 - A goal done before its turn (you hired the Cashier while the chip still

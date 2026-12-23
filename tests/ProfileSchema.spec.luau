@@ -457,7 +457,7 @@ return function(t: TestKit.Kit)
 				expect(ProfileSchema.new().goalsCatchUp).toBeNil() -- a new save pays every goal
 			end
 		)
-		it("v13 -> v14 changes nothing (D-056: the starter cinema's gifts)", function()
+		it("v13 -> v14 keeps the cinema as it was: no piece becomes a gift (D-056)", function()
 			local v13 = {
 				version = 13,
 				cash = 5200,
@@ -465,9 +465,12 @@ return function(t: TestKit.Kit)
 				land = {},
 				floors = {},
 				floorAreas = {},
-				layout = { { placedId = 1, itemId = "seat_row", x = 12, z = 20, rotation = 0 } },
-				nextPlacedId = 2,
-				stats = { ticketsSold = 90, snacksSold = 30 },
+				layout = {
+					{ placedId = 1, itemId = "ticket_booth", x = 23, z = 5, rotation = 2 },
+					{ placedId = 9, itemId = "plant", x = 18, z = 2, rotation = 0 },
+				},
+				nextPlacedId = 10,
+				stats = { ticketsSold = 120, snacksSold = 40 },
 				settings = {},
 				goals = { "seats16" },
 			}
@@ -476,6 +479,8 @@ return function(t: TestKit.Kit)
 			local expected = table.clone(v13)
 			expected.version = 15
 			expect(result).toEqual(expected)
+			expect((result :: any).layout[2].gift).toBeNil() -- the old starter's plant still sells as before
+			expect(ProfileSchema.CURRENT_VERSION).toBe(15)
 		end)
 		it("v14 -> v15 keeps everything and names no cinema: the sign says whose it is (D-058)", function()
 			local v14 = {

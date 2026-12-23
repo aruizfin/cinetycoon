@@ -46,7 +46,7 @@ export type Facts = {
 	seats: number,
 	screens: number,
 	land: number, -- tiles owned, the start tiles included
-	decor: number, -- items from build mode's Decor and Lights tabs placed
+	decor: number, -- items from build mode's Decor and Lights tabs placed, the starter cinema's gifts left out (D-056)
 	upgrades: { [string]: number }, -- Config.Upgrades id -> level owned
 	named: boolean, -- the cinema has a name of its own (profile.cinemaName, D-058)
 }
@@ -93,11 +93,11 @@ local CHAIN: { Goal } = {
 		go = "TicketBooth",
 	}),
 	goal({
-		id = "decor5",
-		text = "Place 3 more decorations",
+		id = "decor5", -- (its first target; ids are never renamed)
+		text = "Buy 3 decorations",
 		icon = "plant",
 		kind = "decor",
-		target = 5, -- the starter cinema has 2 plants; a plant is $20, a lamp $35
+		target = 3, -- the starter cinema's own decorations are gifts and don't count (D-056); a plant is $20, a lamp $35
 		reward = 100,
 		bar = "count",
 		go = "Decor",
