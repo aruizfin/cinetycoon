@@ -19,6 +19,19 @@
 -- in from the street, a guest who missed their walk in stays unseen for that
 -- visit, and a star is always drawn.
 --
+-- Full rooms (D-055, Logic/Audience): every guest sitting on a seat shows. A
+-- sitting guest with no person drawn (the cap held them back, or they made
+-- room for someone coming in) is drawn as a seated figure: a still copy of
+-- a guest sitting, 9 plain parts in their colours with a face, holding what
+-- they bought (SeatedFigures builds it). A drawn guest who has sat a while
+-- makes room that way when someone comes in: their figure takes their place
+-- on the seat at once, with what they carry, so the room looks the same and
+-- the cap's people go to the lines and the walks (each client swaps the
+-- person for the figure in the frame the figure arrives). A guest who sits
+-- down unseen fades in on their seat; figures fade out there when their
+-- film ends, as their trash appears. A star (Legendary, Mythic) is never a
+-- figure. The economy never hears of figures.
+--
 -- Lifecycle: street -> entrance -> ticket line -> snack line -> seat ->
 -- exit -> street. The entrance and exit are squares on the plot's front
 -- edge, in front of the way into the cinema the player built (Build.doors,
@@ -70,6 +83,7 @@ local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 local GuestDrawing = require(Logic:WaitForChild("GuestDrawing"))
+local Audience = require(Logic:WaitForChild("Audience"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 local StarLook = require(Logic:WaitForChild("StarLook"))
 
@@ -77,6 +91,7 @@ local Systems = script.Parent
 local Plots = require(Systems:WaitForChild("Plots"))
 local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
 local Build = require(Systems:WaitForChild("Build"))
+local SeatedFigures = require(Systems:WaitForChild("SeatedFigures"))
 local Shows = require(Systems:WaitForChild("Shows"))
 
 local FOLDER_NAME = "Guests" -- reserved: the code owns this folder inside each plot
@@ -85,7 +100,7 @@ local PLAYER_GROUP = "Players"
 local LAYOUT_GROUP = Build.COLLISION_GROUP
 local TICKET_TAG = "TicketCounter"
 local SNACK_TAG = "SnackCounter"
-local SIT_HEIGHT = 1.6 -- studs from the top of a seat cushion to a seated guest's root; tweak if guests float or sink
+local SIT_HEIGHT = Audience.SIT_HEIGHT -- studs from the top of a seat cushion to a seated guest's root (a figure's too); tweak there if guests float or sink
 local MOVE_TIMEOUT = 8 -- seconds per MoveTo attempt
 local MOVE_ATTEMPTS = 3
 -- Seconds after a walk ends before the idle pose: a stop reaches clients a
@@ -98,6 +113,12 @@ local LEAVE_TIMEOUT = 45 -- seconds: a guest still not gone after this (stuck on
 local GUEST_TAG = "CinemaGuest" -- each client fades these in and out (GuestFadeController)
 local VANISHING = "Vanishing" -- set on a guest about to be removed: clients fade it out
 local FADE_SECONDS = 0.6 -- how long that fade takes (GuestFadeController's too)
+-- How long a guest's person stays after their seated figure takes their
+-- place (seatAsFigure, D-055). Each client hides the person the moment it
+-- has the figure (GuestFadeController), so their seat never shows empty: in
+-- the PR 57 Studio test a figure reached the client up to 0.9 s after the
+-- person's removal, and 1 swap in 3 left the seat empty for 3 frames or more.
+local HANDOVER_SECONDS = 2
 -- How far a person sticks out in front of their root, and behind it. A guest
 -- that sticks out further (the Pellicano's beak) gets the difference as extra
 -- room in a line, so it never pokes into the counter or the guest ahead.
@@ -167,6 +188,7 @@ type Npc = {
 	waitSince: number?, -- os.clock() when they got to their seat and stood by it; nil while walking
 	sitSince: number?, -- os.clock() when they last sat down
 	star: boolean, -- their tier announces (Legendary, Mythic): never faded to make room
+	look: Audience.Look?, -- an avatar's colours and size, for the figure that may take their seat (nil: a creature)
 	vanishing: boolean, -- fading out: removed in FADE_SECONDS
 	passerby: boolean, -- came to a full line and walks away again: in no line, sent nowhere (onTurnedAway)
 	token: number, -- bumped on every new order, so stale walks stop
@@ -175,6 +197,14 @@ type Npc = {
 	walkTrack: AnimationTrack?,
 	sitTrack: AnimationTrack?,
 	emoteTracks: { [Emote]: AnimationTrack },
+}
+
+-- A seated figure on a seat (D-055): whose it is, and where the seat was
+-- when the figure was put there (a seat that moves takes its figure along).
+type Figure = {
+	guestId: number,
+	model: Model,
+	seat: CFrame,
 }
 
 type PlotNpcs = {
@@ -186,6 +216,9 @@ type PlotNpcs = {
 	walkedOut: { [number]: boolean }, -- left the line while still being spawned
 	lastPasserby: number, -- the id of the last guest drawn walking away from a full line (they count down from -1)
 	stamp: number, -- counts the player's build changes, so routes planned since are not checked again
+	seated: { [string]: Figure }, -- the seated figures (D-055), by seat id
+	bought: { [number]: { string } }, -- what each ticket holder bought at the snack bar, for their figure to hold
+	stars: { [number]: boolean }, -- ticket holders whose tier announces: never a figure (their look is their own)
 }
 
 local GuestNpcs = {}
@@ -195,6 +228,9 @@ local random = Random.new()
 
 -- Forward declaration: several helpers below ask for a refresh.
 local refresh: (owner: Player) -> ()
+-- Forward declarations: the seated figures (D-055) hold snacks built further down.
+local syncSeated: (entry: PlotNpcs) -> ()
+local seatAsFigure: (entry: PlotNpcs, npc: Npc) -> ()
 
 local function pick<T>(list: { T }): T?
 	if #list == 0 then
@@ -203,16 +239,24 @@ local function pick<T>(list: { T }): T?
 	return list[random:NextInteger(1, #list)]
 end
 
-local function makeDescription(): HumanoidDescription
+-- A guest's colours and size, the same every time for the same id
+-- (Logic/Audience): their person wears it, and so does the seated figure
+-- that may take their seat (D-055).
+local function lookFor(guestId: number): Audience.Look
 	local outfits = Config.GuestOutfits
-	local skin = pick(outfits.skinTones) or Color3.fromRGB(234, 192, 134)
+	return Audience.lookFor(guestId, #outfits.skinTones, #outfits.clothingColors)
+end
+
+local function makeDescription(look: Audience.Look): HumanoidDescription
+	local outfits = Config.GuestOutfits
+	local skin = outfits.skinTones[look.skin] or Color3.fromRGB(234, 192, 134)
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = skin
 	description.LeftArmColor = skin
 	description.RightArmColor = skin
 	-- Coloured torso and legs read as clothes when no shirt or pants IDs are set.
-	description.TorsoColor = pick(outfits.clothingColors) or Color3.fromRGB(13, 105, 172)
-	local legs = pick(outfits.clothingColors) or Color3.fromRGB(27, 42, 53)
+	description.TorsoColor = outfits.clothingColors[look.shirt] or Color3.fromRGB(13, 105, 172)
+	local legs = outfits.clothingColors[look.pants] or Color3.fromRGB(27, 42, 53)
 	description.LeftLegColor = legs
 	description.RightLegColor = legs
 	description.Shirt = pick(outfits.shirts) or 0
@@ -222,8 +266,8 @@ local function makeDescription(): HumanoidDescription
 	if hair then
 		description.HairAccessory = tostring(hair)
 	end
-	description.HeightScale = random:NextNumber(0.92, 1.05)
-	description.WidthScale = random:NextNumber(0.9, 1)
+	description.HeightScale = look.height
+	description.WidthScale = look.width
 	return description
 end
 
@@ -304,23 +348,28 @@ local function decorate(model: Model, rarity: string)
 	end
 end
 
--- Builds a guest model, or returns nil if Roblox could not load it.
-local function createModel(guestId: number, rarity: string): Model?
+-- Builds a guest model, or returns nil if Roblox could not load it. An
+-- avatar comes with its look (a creature: nil).
+local function createModel(guestId: number, rarity: string): (Model?, Audience.Look?)
 	local species = Creatures.speciesFor(rarity) -- nil for Common, and for now Rare and Epic
 	if species then
 		local creature = Creatures.build(species) -- nil (and a warning) if its sheet is broken
 		if creature then
 			creature.Name = `Guest{guestId}`
 			decorate(creature, rarity)
-			return creature
+			return creature, nil
 		end
 	end
+	local look = lookFor(guestId)
 	local ok, result = pcall(function()
-		return Players:CreateHumanoidModelFromDescriptionAsync(makeDescription(), Enum.HumanoidRigType.R15)
+		return Players:CreateHumanoidModelFromDescriptionAsync(
+			makeDescription(look),
+			Enum.HumanoidRigType.R15
+		)
 	end)
 	if not ok then
 		warn(`[GuestNpcs] could not create guest {guestId}: {result}`)
-		return nil
+		return nil, nil
 	end
 	local model = result
 	model.Name = `Guest{guestId}`
@@ -330,7 +379,7 @@ local function createModel(guestId: number, rarity: string): Model?
 		animate:Destroy()
 	end
 	decorate(model, rarity)
-	return model
+	return model, look
 end
 
 local function loadTrack(
@@ -535,16 +584,31 @@ local function freeSeat(npc: Npc)
 	npc.seat = nil
 end
 
-local function destroyNpc(entry: PlotNpcs, npc: Npc)
+-- Forgets a guest's person, so their place under the cap is free now. Their
+-- model goes now too, or `keepFor` seconds later: a person whose seated
+-- figure took their place stays a moment, and each client hides them the
+-- moment it has the figure (seatAsFigure).
+local function dropNpc(entry: PlotNpcs, npc: Npc, keepFor: number?)
 	if entry.npcs[npc.guestId] ~= npc then
 		return
 	end
 	npc.token += 1
 	entry.npcs[npc.guestId] = nil
 	freeSeat(npc)
-	npc.model:Destroy()
+	local model = npc.model
+	if keepFor then
+		task.delay(keepFor, function()
+			model:Destroy()
+		end)
+	else
+		model:Destroy()
+	end
 	-- A slot opened up under the cap: draw anyone still waiting unseen.
 	task.defer(refresh, entry.owner)
+end
+
+local function destroyNpc(entry: PlotNpcs, npc: Npc)
+	dropNpc(entry, npc, nil)
 end
 
 -- Every client fades the guest out (GuestFadeController), then they are
@@ -558,15 +622,16 @@ local function vanish(entry: PlotNpcs, npc: Npc)
 	task.delay(FADE_SECONDS, destroyNpc, entry, npc)
 end
 
--- At the cap, someone fades out early so a guest who has just come is drawn
+-- At the cap, someone makes room so a guest who has just come is drawn
 -- (Logic/GuestDrawing whoFades): the guest who set off down the street
--- first, as who is in the cinema matters more than who is walking away from
--- it; with nobody on the way home, while more are at their seats (walking
--- there, waiting by them or sitting) than stand in the lines, the one who
--- has waited longest by their seat, then the one who sat down first (once
--- they have sat a while), so a busy cinema's lines look as full as they are
--- and its rooms keep the guests who sit down. Nobody fades on the way to
--- their seat. One at a time: its removal redraws.
+-- first fades out, as who is in the cinema matters more than who is walking
+-- away from it; with nobody on the way home, the one who sat down first
+-- (once they have sat a while) stays on their seat as a seated figure
+-- (D-055), so the room looks the same; else, while more are at their seats
+-- than stand in the lines, the one who has waited longest by their seat
+-- fades out. So a busy cinema's lines look as full as they are and its rooms
+-- stay full. Nobody makes room on the way to their seat. One at a time: its
+-- removal redraws.
 local function makeRoom(entry: PlotNpcs)
 	local now = os.clock()
 	local drawn: { GuestDrawing.Drawn } = {}
@@ -593,9 +658,14 @@ local function makeRoom(entry: PlotNpcs)
 		end
 		table.insert(drawn, { id = npc.guestId, role = role, since = since, star = npc.star })
 	end
-	local id = GuestDrawing.whoFades(drawn, now)
+	local id, how = GuestDrawing.whoFades(drawn, now)
 	local chosen = if id then entry.npcs[id] else nil
-	if chosen then
+	if chosen == nil then
+		return
+	end
+	if how == "figure" then
+		seatAsFigure(entry, chosen)
+	else
 		vanish(entry, chosen)
 	end
 end
@@ -842,7 +912,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 	entry.spawning[guest.id] = true
 
 	task.spawn(function()
-		local model = createModel(guest.id, guest.rarity)
+		local model, look = createModel(guest.id, guest.rarity)
 		entry.spawning[guest.id] = nil
 		if model == nil then
 			return
@@ -956,6 +1026,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 			waitSince = nil,
 			sitSince = nil,
 			star = isStar(guest.rarity),
+			look = look,
 			vanishing = false,
 			passerby = passerby == true,
 			token = 0,
@@ -1165,6 +1236,8 @@ refresh = function(owner: Player)
 			goToSeat(entry, npc, seatId, status)
 		end
 	end
+	-- Everyone sitting shows: a seated figure for each with no person (D-055).
+	syncSeated(entry)
 end
 
 -- SERVICE FEEL (D-018) -------------------------------------------------------
@@ -1335,6 +1408,185 @@ local function attachSnacks(npc: Npc, items: { string })
 	end
 end
 
+-- SEATED FIGURES (D-055) -----------------------------------------------------
+
+-- Where a guest sitting on `seat` has their root: a person of scale 1 (sit),
+-- and a seated figure.
+local function seatedRoot(seat: CFrame): CFrame
+	return seat * CFrame.new(0, SIT_HEIGHT, 0)
+end
+
+-- Makes a snack someone held stay where it is, still: anchored, its welds
+-- (to the hand, and between its pieces) gone.
+local function holdStill(snack: BasePart)
+	snack.Anchored = true
+	local welds: { WeldConstraint } = {}
+	for _, thing in snack:GetDescendants() do
+		if thing:IsA("BasePart") then
+			thing.Anchored = true
+		elseif thing:IsA("WeldConstraint") then
+			table.insert(welds, thing)
+		end
+	end
+	for _, weld in welds do
+		weld:Destroy()
+	end
+end
+
+-- Puts `items` (two at most) in a figure's hands (Audience.snackSpots): the
+-- same snacks a person carries, built still. A snack is built round its
+-- first piece; each piece keeps its place from there.
+local function holdInFigure(figure: Model, root: CFrame, look: Audience.Look, items: { string })
+	local spots = Audience.snackSpots(look)
+	for index = 1, math.min(#items, #spots) do
+		local id = items[index]
+		local build = SNACK_BUILDERS[id] or SNACK_BUILDERS.Popcorn
+		local snack = build(1)
+		local spot = spots[index]
+		local at = root
+			* CFrame.new(spot.x, spot.y, spot.z)
+			* CFrame.Angles(spot.pitch, 0, 0) -- turned with the hand, as a person holds it
+			* (HOLD_TURNS[id] or CFrame.identity)
+		local fromBase = snack.CFrame:Inverse()
+		local pieces: { BasePart } = { snack }
+		for _, thing in snack:GetDescendants() do
+			if thing:IsA("BasePart") then
+				table.insert(pieces, thing)
+			end
+		end
+		local offsets: { CFrame } = {}
+		for _, piece in pieces do
+			table.insert(offsets, fromBase * piece.CFrame)
+		end
+		for pieceIndex, piece in pieces do
+			piece.CFrame = at * offsets[pieceIndex]
+		end
+		holdStill(snack)
+		snack:SetAttribute("SnackItem", id)
+		snack.Parent = figure
+	end
+end
+
+-- Puts a figure on a seat and in the plot's Guests folder, tagged so each
+-- client fades it (GuestFadeController) and leaves it out with the other
+-- guests (Settings, Other cinemas: Hide; build mode's floors). `fadeIn`: it
+-- fades in (a guest sitting down unseen), else it is just there (it takes
+-- the place of the person sitting there).
+local function placeFigure(
+	entry: PlotNpcs,
+	seatId: string,
+	seat: CFrame,
+	guestId: number,
+	figure: Model,
+	fadeIn: boolean
+)
+	if fadeIn then
+		figure:SetAttribute("SpawnedAt", Workspace:GetServerTimeNow())
+	end
+	CollectionService:AddTag(figure, GUEST_TAG)
+	figure.Parent = entry.folder
+	entry.seated[seatId] = { guestId = guestId, model = figure, seat = seat }
+end
+
+-- Takes the figure off a seat: fading out (their film ended, or their seat
+-- went), or at once (someone else's figure, or their person, takes it).
+local function removeFigure(entry: PlotNpcs, seatId: string, fade: boolean)
+	local figure = entry.seated[seatId]
+	if figure == nil then
+		return
+	end
+	entry.seated[seatId] = nil
+	local model = figure.model
+	if fade then
+		model:SetAttribute(VANISHING, true)
+		task.delay(FADE_SECONDS, function()
+			model:Destroy()
+		end)
+	else
+		model:Destroy()
+	end
+end
+
+-- A drawn guest who has sat a while makes room (GuestDrawing whoFades,
+-- "figure"): their figure takes their place on the seat at once, in their
+-- colours, holding the very snacks they held, and a guest coming in can be
+-- drawn now. Their person stays a moment (HANDOVER_SECONDS) and each client
+-- hides it the moment the figure is there, so the room looks the same.
+seatAsFigure = function(entry: PlotNpcs, npc: Npc)
+	local seatId = npc.seatId
+	local seat = if seatId then Build.seatCFrame(entry.owner, seatId) else nil
+	local look = npc.look
+	if seatId == nil or seat == nil or look == nil or npc.phase ~= "Seat" or not npc.root.Anchored then
+		vanish(entry, npc) -- not sitting after all, or no look to copy (a creature never gets here: a star)
+		return
+	end
+	removeFigure(entry, seatId, false)
+	local root = seatedRoot(seat)
+	local figure = SeatedFigures.build(look, Audience.figureName(npc.guestId), root, GUEST_GROUP)
+	-- A still copy of each snack, where it is: the person keeps theirs until
+	-- each client hides them (moved, it would leave their hand while the
+	-- figure is on its way).
+	for _, child in npc.model:GetChildren() do
+		if child.Name == HELD_NAME and child:IsA("BasePart") then
+			local copy = child:Clone()
+			holdStill(copy) -- before it is parented: its weld to their hand goes
+			copy.Parent = figure
+		end
+	end
+	placeFigure(entry, seatId, seat, npc.guestId, figure, false)
+	-- Their person stays HANDOVER_SECONDS: each client hides it as the figure
+	-- arrives there (GuestFadeController), never before.
+	dropNpc(entry, npc, HANDOVER_SECONDS)
+end
+
+-- Makes the figures match who is sitting (Logic/Audience plan): a figure for
+-- each guest sitting with no person drawn, fading in; none where nobody sits
+-- now, fading out; a seat that moved takes its figure along. A star never
+-- gets one. Then forgets what guests no longer holding a ticket bought.
+syncSeated = function(entry: PlotNpcs)
+	local owner = entry.owner
+	local shown: { [string]: number } = {}
+	for seatId, figure in entry.seated do
+		shown[seatId] = figure.guestId
+	end
+	local plan = Audience.plan(Shows.sitting(owner), function(guest: number): boolean
+		return entry.npcs[guest] ~= nil or entry.spawning[guest] == true or entry.stars[guest] == true
+	end, shown)
+	for _, seatId in plan.hide do
+		removeFigure(entry, seatId, true)
+	end
+	for _, show in plan.show do
+		local seat = Build.seatCFrame(owner, show.seat)
+		if seat then
+			local look = lookFor(show.guest)
+			local root = seatedRoot(seat)
+			local figure = SeatedFigures.build(look, Audience.figureName(show.guest), root, GUEST_GROUP)
+			local items = entry.bought[show.guest]
+			if items then
+				holdInFigure(figure, root, look, items)
+			end
+			placeFigure(entry, show.seat, seat, show.guest, figure, true)
+		end
+	end
+	for seatId, figure in entry.seated do
+		local seat = Build.seatCFrame(owner, seatId)
+		if seat and not sameSpot(seat, figure.seat) then
+			figure.model:PivotTo(seatedRoot(seat))
+			figure.seat = seat
+		end
+	end
+	for guestId in entry.bought do
+		if Shows.ticket(owner, guestId) == nil then
+			entry.bought[guestId] = nil
+		end
+	end
+	for guestId in entry.stars do
+		if Shows.ticket(owner, guestId) == nil then
+			entry.stars[guestId] = nil
+		end
+	end
+end
+
 -- How a guest shows at a counter: their tier, and in the snack line their
 -- order too, so a stand-in never walks off with food their bubble didn't ask for.
 local function lookOf(guest: GuestQueue.Guest, kind: "ticket" | "snack"): string
@@ -1385,13 +1637,20 @@ local function onSale(owner: Player, sale: BoxOffice.Sale)
 	if npc == nil and not entry.spawning[sale.guest.id] then
 		npc = handOver(entry, sale) -- so the line you see moves with every sale
 	end
+	if sale.kind == "ticket" and isStar(sale.guest.rarity) then
+		-- A star is drawn as it arrives; if even it could not be (more stars
+		-- than places), its seat stays empty rather than show a plain figure.
+		entry.stars[sale.guest.id] = true
+	end
 	if sale.kind ~= "snack" then
 		return -- after a ticket the guest just walks to the snack line
 	end
+	local items = if #sale.items > 0 then sale.items else { "Popcorn" }
+	entry.bought[sale.guest.id] = table.clone(items) -- their seated figure holds it too (D-055)
 	if npc == nil then
 		return -- not drawn (the plot's limit) and nobody to stand in, or still loading
 	end
-	attachSnacks(npc, if #sale.items > 0 then sale.items else { "Popcorn" })
+	attachSnacks(npc, items)
 	if Creatures.isCreature(npc.model) then
 		Creatures.playAction(npc.model, "Snap") -- "CIAK!": every client plays it
 	else
@@ -1493,6 +1752,9 @@ local function onAssigned(owner: Player, plot: Model)
 		walkedOut = {},
 		lastPasserby = 0,
 		stamp = 0,
+		seated = {},
+		bought = {},
+		stars = {},
 	}
 	refresh(owner)
 end
