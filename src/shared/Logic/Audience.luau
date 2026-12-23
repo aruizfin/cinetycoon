@@ -137,8 +137,8 @@ export type Paint = "skin" | "shirt" | "pants"
 
 export type Part = {
 	name: string,
-	-- "Head": Roblox's classic head (GuestNpcs' avatars wear it), the size of
-	-- the block it fills
+	-- "Head": a round head, standing up, the size of the block it fills (an
+	-- upright cylinder: SeatedFigures), with the face upright on its front
 	shape: "Block" | "Head",
 	-- size, in studs
 	sx: number,

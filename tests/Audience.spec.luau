@@ -111,7 +111,7 @@ return function(t: TestKit.Kit)
 			for _, name in { "Head", "Torso", "Thighs", "Shins", "Feet", table.unpack(ARMS) } do
 				expect(named[name] ~= nil).toBe(true)
 			end
-			expect(named.Head.shape).toBe("Head") -- Roblox's classic head: its face stands upright
+			expect(named.Head.shape).toBe("Head") -- a round head, its face upright
 			for _, part in parts do
 				if part.name ~= "Head" then
 					expect(part.shape).toBe("Block")

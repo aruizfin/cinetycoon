@@ -2,12 +2,12 @@
 -- SeatedFigures: builds a seated figure (D-055, Logic/Audience): a still
 -- copy of a guest sitting on a seat, drawn for a guest who has no person
 -- drawn, so every seat with someone on it shows them. Logic/Audience says
--- which parts and where; this makes them: 9 anchored parts (blocks, and
--- Roblox's classic head) in the guest's colours, sitting as a person sits,
--- with Roblox's classic face. No Humanoid, no joints, no animation, and
--- nothing a ray, a touch or a collision can hit, so a figure costs the
--- server nothing a frame and a phone a few hundred triangles (a drawn guest
--- is about 5,000, 186 instances and 15 animated joints).
+-- which parts and where; this makes them: 9 anchored parts (blocks, and a
+-- round head) in the guest's colours, sitting as a person sits, with
+-- Roblox's classic face. No Humanoid, no joints, no animation, and nothing a
+-- ray, a touch or a collision can hit, so a figure costs the server nothing
+-- a frame and a phone about 230 triangles (a drawn guest is about 5,100,
+-- 186 instances and 15 animated joints: PR 57 Studio test).
 --
 -- A helper of GuestNpcs, which owns the figures (when they come and go, what
 -- they hold), not a system: Main doesn't start it.
@@ -60,10 +60,13 @@ function SeatedFigures.build(look: Audience.Look, name: string, root: CFrame, gr
 		part.Size = Vector3.new(spec.sx, spec.sy, spec.sz)
 		part.CFrame = root * CFrame.new(spec.x, spec.y, spec.z) * CFrame.Angles(spec.pitch, 0, 0)
 		if spec.shape == "Head" then
-			-- Roblox's classic head, filling the part, like a plain avatar's:
-			-- its face stands upright on its front.
+			-- An upright cylinder filling the part: a plain avatar's head
+			-- without its rounded edges, its face upright on its front. 108
+			-- triangles; Roblox's classic head mesh is 1,692, which would put
+			-- a full 4-screen cinema over the phone budget (PR 57 Studio test).
+			-- (A Cylinder part lies along x: stood up, its face turns sideways.)
 			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Head
+			mesh.MeshType = Enum.MeshType.Cylinder
 			mesh.Parent = part
 		end
 		if spec.face then
