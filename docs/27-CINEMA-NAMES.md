@@ -157,6 +157,9 @@ Copy the files listed in the PR into Studio; point `PlayerData.STORE_NAME`
 at a fresh test store (`PlayerData_names1`; never committed) and put
 `PlayerData_v1` back after. Andres's own save is never used.
 
+Run on 2026-12-23 (steps 1 to 10 pass, after one fix: the card opened on a
+cut-off default name): [the test log](testing/PR-059-cinema-names.md), 5/10.
+
 1. New save: the guide runs and the chip hides. After the guide's last
    card, the chip pops in: "NEXT GOAL 1/25", "Name your cinema", "+$50",
    "Tap to pick a name". The sign says "<display name>'s Cinema" on both
