@@ -654,6 +654,100 @@ def build_pellicano(c, hero=False):
     return {"rarity": "LEGENDARY", "name": "Ciak Ciak Pellicano", "gag": "CIAK!", "cam": (0.95, -0.8, 0.3)}
 
 
+# ================================================================ FUNNIER PASS (p5, 2026-12-09)
+# Andres asked for funnier creatures: each wave-1 served card gets a second comic beat
+# (the frame right after the gag). FUNNIER = False rebuilds the pass-3 look exactly.
+FUNNIER = True
+# Zap Zap Mantide's served card: True cuts the keyed-out half out of the picture for real (floating eyes and
+# tracking markers, a green fringe); False shows deep space inside it instead (the first wave-3 render)
+ZAP_CUTOUT = True
+
+
+def clear_mat(hexc, alpha=0.35, name=None):
+    """Glossy and see-through (a snot bubble, drool, sweat)."""
+    m = mat(hexc, rough=0.03, coat=1.0, name=name or ("clear_%s_%.2f" % (hexc, alpha)))
+    b = m.node_tree.nodes.get("Principled BSDF")
+    try:
+        b.inputs["Alpha"].default_value = alpha
+    except Exception:
+        pass
+    return m
+
+
+def spiral_eye(c, name, center, r, parent="head", depth=0.55, turns=2.3, spin=1, ink=None, yaw=0.0):
+    """Dizzy cartoon eye: the white of the eye with a spiral drawn on its front."""
+    F = c.M(center, (0, 0, yaw))
+    c.ball(name + "_white", (r, r * depth, r), None, M_WHITE(), parent, W=F, seg=28, rings=16)
+    pts = []
+    n = int(turns * 16) + 1
+    for i in range(n):
+        t = i / (n - 1)
+        a = spin * 2 * math.pi * turns * t
+        rho = r * (0.06 + 0.8 * t)
+        x, z = rho * math.cos(a), rho * math.sin(a)
+        q = min(0.97, (x * x + z * z) / (r * r))
+        pts.append(tuple(F @ Vector((x, -r * depth * math.sqrt(1 - q) - r * 0.05, z))))
+    c.tube(name + "_spiral", pts, r * 0.075, ink or M_PUPIL(), parent, order=3, res=3)
+
+
+def orbit_stars(c, name, center, R, n, size, material, parent="head", tilt=-16.0):
+    """Cartoon 'seeing stars': little stars on a tilted ring round the head, with a dotted orbit."""
+    T = c.M(center, (tilt, 0, 0))
+    for i in range(n):
+        a = 2 * math.pi * i / n + 0.35
+        p = T @ Vector((R * math.cos(a), R * math.sin(a), 0))
+        c.prism("%s%d" % (name, i), star_pts(size), size * 0.4, tuple(p), material, parent, rot=(0, 18 * i, 0), bevel=size * 0.12)
+    for k in range(30):
+        a = 2 * math.pi * k / 30
+        p = T @ Vector((R * math.cos(a), R * math.sin(a), 0))
+        c.ball("%s_dot%d" % (name, k), size * 0.1, tuple(p), material, parent, seg=6, rings=4)
+
+
+def speed_arc(c, name, center, R, a0, a1, radius, material, parent="root", plane=(0, 0, 0)):
+    """A tapered motion line along a circular arc (degrees a0 to a1, in the XZ plane turned by `plane`)."""
+    T = c.M(center, plane)
+    n = 9
+    pts, radii = [], []
+    for i in range(n):
+        t = i / (n - 1)
+        a = (a0 + (a1 - a0) * t) * D2R
+        pts.append(tuple(T @ Vector((R * math.cos(a), 0, R * math.sin(a)))))
+        radii.append(0.12 + 0.88 * math.sin(math.pi * t))
+    c.tube(name, pts, radius, material, parent, radii=radii, order=3, res=8)
+
+
+def rose(c, name, at, s, parent, rot=(0, 0, 0)):
+    """A red rose: a cup of petals round a bud, the stem running down local -Z."""
+    RED = mat("#D9142F", rough=0.45, sheen=0.5, name="rose_red")
+    REDD = mat("#A50D25", rough=0.45, sheen=0.5, name="rose_redd")
+    GREEN = mat("#2F9A44", rough=0.5, name="rose_green")
+    F = c.M(at, rot)
+
+    def R(x, y, z, rx=0.0, ry=0.0, rz=0.0):
+        return F @ c.M((x * s, y * s, z * s), (rx, ry, rz))
+    c.ball(name + "_bud", (0.15 * s, 0.15 * s, 0.19 * s), None, REDD, parent, W=R(0, 0, 0.02), seg=14, rings=10)
+    for ring, (rad, tilt, sz, n) in enumerate(((0.14, 30, 0.17, 4), (0.22, 52, 0.22, 5))):
+        for k in range(n):
+            a = 360.0 * k / n + ring * 36
+            W = R(0, 0, 0, 0, 0, a) @ Matrix.Translation(Vector((rad * s, 0, -0.03 * s))) @ Euler((0, tilt * D2R, 0)).to_matrix().to_4x4()
+            c.ball("%s_pet%d_%d" % (name, ring, k), (0.07 * s, sz * s, sz * 1.05 * s), None, RED if ring else REDD, parent,
+                   W=W, seg=12, rings=8)
+    for k in range(4):   # green sepals under the bloom
+        W = R(0, 0, 0, 0, 0, 90 * k + 45) @ Matrix.Translation(Vector((0.12 * s, 0, -0.2 * s))) @ Euler((0, 110 * D2R, 0)).to_matrix().to_4x4()
+        c.ball("%s_sep%d" % (name, k), (0.035 * s, 0.06 * s, 0.13 * s), None, GREEN, parent, W=W, seg=8, rings=6)
+    stem = [tuple(F @ Vector((0, 0, -0.18 * s))), tuple(F @ Vector((0.03 * s, 0, -0.8 * s))), tuple(F @ Vector((-0.02 * s, 0, -1.5 * s)))]
+    c.tube(name + "_stem", stem, 0.035 * s, GREEN, parent)
+    c.ball(name + "_leaf", (0.13 * s, 0.03 * s, 0.07 * s), None, GREEN, parent, W=R(0.11, 0, -0.85, 0, -35, 0), seg=10, rings=6)
+
+
+def kiss_print(c, name, W, s, material, parent):
+    """Red lipstick lips pressed flat on a surface (W: local Y is the surface normal, -Y faces out)."""
+    for side in (1, -1):
+        c.ball("%s_up%d" % (name, side + 1), (0.12 * s, 0.012, 0.062 * s), None, material, parent,
+               W=W @ c.M((0.075 * s * side, 0, 0.035 * s), (0, 14 * side, 0)), seg=14, rings=8)
+    c.ball(name + "_lo", (0.17 * s, 0.012, 0.072 * s), None, material, parent, W=W @ c.M((0, 0, -0.065 * s)), seg=16, rings=8)
+
+
 # ---------------------------------------------------------------- Occhio Occhio Tarsio (Rare)
 
 def build_tarsio(c, hero=False):
@@ -682,9 +776,11 @@ def build_tarsio(c, hero=False):
             c.cyl("fing%s%d" % (n, k + 1), 0.05, 0.42, (0.98 * s + k * 0.08, -0.22, 1.08), SKIN, "arm" + n, rot=(0, 12 * s + k * 12, 0), bevel=0.0)
             c.ball("pad%s%d" % (n, k + 1), 0.085, (1.0 * s + k * 0.12, -0.22, 0.86), SKIN, "arm" + n, seg=10, rings=6)
     # tail: long and thin with a tuft
+    fun = hero and FUNNIER
     c.tube("tail", [(0, 0.6, 1.4), (0, 1.3, 1.2), (0, 1.9, 1.6), (0, 2.1, 2.5), (0, 1.9, 3.1)], 0.07, FUR, "tail")
     for i, (x, y, z, r) in enumerate([(0, 1.9, 3.25, 0.22), (0.12, 1.85, 3.45, 0.17), (-0.1, 1.95, 3.42, 0.16)]):
-        c.ball("tuft%d" % i, r, (x, y, z), CREAM, "tail", seg=14, rings=8)
+        k = 1.6 if fun else 1.0   # funnier pass: the fright puffs the tuft up
+        c.ball("tuft%d" % i, r * k, (x * k, y, 3.1 + (z - 3.1) * k), CREAM, "tail", seg=14, rings=8)
     # the big head (60 % of the creature)
     c.box("head", (2.45, 2.0, 2.1), (0, -0.1, 3.55), FUR, "head", bevel=0.62, segs=4)
     c.box("muzzle", (1.15, 0.45, 0.72), (0, -1.12, 2.92), CREAM, "head", bevel=0.2)
@@ -696,26 +792,53 @@ def build_tarsio(c, hero=False):
         c.ball("cheek" + n, (0.24, 0.08, 0.16), (0.85 * s, -1.08, 2.98), M_BLUSH(), "head", seg=12, rings=8)
     # 3D glasses = its eyes (red on its left, cyan on its right), cross-eyed
     gy = -1.26 if not hero else -3.0
-    c.box("frame", (2.75, 0.14, 1.12), (0, gy, 3.72), CARD, "mouth", bevel=0.07)
+    # funnier pass: the glasses boing out up and off to one side, tilted, so its shocked real face shows too
+    gyaw = 30 if fun else 0
+    G = (Matrix.Translation(Vector((-1.25, -2.6, 4.35) if fun else (0, gy, 3.72)))
+         @ Euler((0, (-12 if fun else 0) * D2R, gyaw * D2R)).to_matrix().to_4x4())
+
+    def g(x, y, z=0.0):
+        return G @ Vector((x, y, z))
+    c.box("frame", (2.75, 0.14, 1.12), None, CARD, "mouth", bevel=0.07, W=G)
     for s, n, M in ((1, "L", RED), (-1, "R", CYAN)):
-        c.cyl("lens" + n, 0.5, 0.1, (0.66 * s, gy - 0.08, 3.72), M, "mouth", rot=(90, 0, 0), bevel=0.02)
+        c.cyl("lens" + n, 0.5, 0.1, None, M, "mouth", bevel=0.02, W=G @ c.M((0.66 * s, -0.08, 0), (90, 0, 0)))
         # cross-eyed: both pupils slide toward the nose
-        c.eye("eye" + n, (0.66 * s - 0.14 * s, gy - 0.16, 3.72), 0.27, "mouth", pupil=0.8, look=(-1.1 * s, 0), depth=0.35)
+        c.eye("eye" + n, tuple(g(0.52 * s, -0.16)), 0.27, "mouth", pupil=0.8, look=(-1.1 * s, 0), depth=0.35, yaw=gyaw)
         if not hero:
-            c.box("temple" + n, (0.08, 1.4, 0.12), (1.36 * s, gy + 0.72, 3.95), CARD, "mouth", bevel=0.03)
+            c.box("temple" + n, (0.08, 1.4, 0.12), None, CARD, "mouth", bevel=0.03, W=G @ c.M((1.36 * s, 0.72, 0.23)))
     if hero:  # "OCCHIO!": the glasses spring out at you, revealing tiny beady real eyes
         for s in (1, -1):
-            c.spring("spring%d" % (s + 1), (0.66 * s, -1.12, 3.72), (0.66 * s, gy + 0.08, 3.72), 0.22, 5.0, 0.055, STEEL, "head")
-            c.ball("beady%d" % (s + 1), 0.11, (0.48 * s, -1.13, 3.75), M_PUPIL(), "head", seg=12, rings=8)
-            c.ball("beadyshine%d" % (s + 1), 0.035, (0.45 * s, -1.22, 3.79), M_SHINE(), "head", seg=8, rings=6)
-        c.ball("mouthO", (0.15, 0.06, 0.2), (0, -1.36, 2.76), M_MOUTH(), "head", seg=14, rings=8)
-        c.pose("armL", ry=-55)
-        c.pose("armR", ry=55)
-        c.pose("head", rx=4)
-        c.lift(0.25)
+            if fun:   # springs from the brow; tiny shocked eyes: a pinprick pupil in a white ring
+                c.spring("spring%d" % (s + 1), (0.58 * s, -1.12, 4.08), tuple(g(0.66 * s, 0.08)), 0.2, 5.0, 0.05, STEEL, "head")
+                c.ball("beadywhite%d" % (s + 1), (0.2, 0.07, 0.21), (0.48 * s, -1.1, 3.72), M_WHITE(), "head", seg=16, rings=10)
+                c.ball("beady%d" % (s + 1), 0.085, (0.48 * s, -1.17, 3.72), M_PUPIL(), "head", seg=12, rings=8)
+            else:
+                c.spring("spring%d" % (s + 1), (0.66 * s, -1.12, 3.72), tuple(g(0.66 * s, 0.08)), 0.22, 5.0, 0.055, STEEL, "head")
+                c.ball("beady%d" % (s + 1), 0.11, (0.48 * s, -1.13, 3.75), M_PUPIL(), "head", seg=12, rings=8)
+                c.ball("beadyshine%d" % (s + 1), 0.035, (0.45 * s, -1.22, 3.79), M_SHINE(), "head", seg=8, rings=6)
+        if fun:   # it jumps out of its own fur: hair on end, a scream, sweat flying, hands up
+            for k, (x, ang) in enumerate([(-0.52, -26), (-0.26, -13), (0.0, 0), (0.26, 13), (0.52, 26)]):
+                c.cyl("spike%d" % k, 0.17, 0.75 if k != 2 else 0.9, (x * 1.15, -0.3, 4.88), FUR, "head", rot=(-8, ang, 0),
+                      r2=0.0, bevel=0.0, seg=12)
+            c.ball("mouthO", (0.19, 0.07, 0.27), (0, -1.36, 2.8), M_MOUTH(), "head", seg=16, rings=10)
+            c.ball("mouthOtongue", (0.11, 0.05, 0.07), (0, -1.39, 2.62), M_TONGUE(), "head", seg=12, rings=8)
+            SWEAT = mat("#8FD8FF", rough=0.05, coat=1.0, emit=0.4, name="tear")
+            for i, (p, rr) in enumerate([((-1.5, -0.7, 4.55), (0, -35, 0)), ((-1.72, -0.55, 4.1), (0, -60, 0)), ((1.45, -0.75, 4.6), (0, 35, 0))]):
+                c.ball("sweat%d" % i, (0.085, 0.085, 0.15), p, SWEAT, "head", rot=rr, seg=12, rings=8)
+            c.pose("armL", ry=-140)
+            c.pose("armR", ry=140)
+            c.pose("head", rx=-4)
+            c.lift(0.35)
+        else:
+            c.ball("mouthO", (0.15, 0.06, 0.2), (0, -1.36, 2.76), M_MOUTH(), "head", seg=14, rings=8)
+            c.pose("armL", ry=-55)
+            c.pose("armR", ry=55)
+            c.pose("head", rx=4)
+            c.lift(0.25)
     else:
         c.smile("smile", (0, -1.37, 2.86), 0.34, 0.08, 0.035, M_MOUTH())
-    return {"rarity": "RARE", "name": "Occhio Occhio Tarsio", "gag": "OCCHIO!", "cam": (1.0, -0.55, 0.16)}
+    return {"rarity": "RARE", "name": "Occhio Occhio Tarsio", "gag": "OCCHIO!",
+            "cam": (0.75, -1.0, 0.22) if fun else (1.0, -0.55, 0.16)}
 
 
 # ---------------------------------------------------------------- Ronf Ronf Bradipo (Rare)
@@ -771,6 +894,22 @@ def build_bradipo(c, hero=False):
         ZM = mat("#FFFFFF", rough=0.4, emit=0.6, name="zzz")
         for i, (x, z, sz) in enumerate([(1.35, 4.35, 0.42), (1.85, 4.95, 0.58), (2.45, 5.7, 0.78)]):
             c.text("z%d" % i, "Z", (x, -0.9, z), sz, ZM, "root", rot=(90, 0, -12), extrude=0.06)
+        if FUNNIER:   # funnier pass: asleep mid-yawn, a snot bubble swelling with every RONF, a drip of drool
+            BUB = clear_mat("#A8DEFF", 0.42, name="brad_bubble")
+            RIMW = clear_mat("#FFFFFF", 0.75, name="brad_bubble_rim")
+            nostril = Vector((0.11, -1.31, 3.2))
+            d = Vector((0.85, -0.45, -0.3)).normalized()
+            bc = nostril + d * 0.42
+            c.ball("snotneck", (0.07, 0.07, 0.06), tuple(nostril + d * 0.03), BUB, "head", seg=10, rings=6)
+            c.ball("snot", 0.42, tuple(bc), BUB, "head", seg=32, rings=18)
+            # a cartoon outline and two glints so it reads as a bubble, not a lens
+            c.torus("snotrim", 0.415, 0.016, None, RIMW, "head", seg=40, rseg=6,
+                    W=Matrix.Translation(bc) @ facing(Vector((0.55, -1.0, 0.45))))
+            c.ball("snotshine", (0.12, 0.03, 0.07), tuple(bc + Vector((-0.16, -0.34, 0.18))), M_SHINE(), "head", rot=(0, 30, 0), seg=10, rings=6)
+            c.ball("snotshine2", 0.04, tuple(bc + Vector((0.17, -0.33, -0.14))), M_SHINE(), "head", seg=8, rings=6)
+            DROOL = clear_mat("#CDEFFF", 0.6, name="brad_drool")
+            c.tube("drool", [(0.24, -1.24, 2.5), (0.27, -1.27, 2.32), (0.28, -1.28, 2.16)], 0.035, DROOL, "mouth")
+            c.ball("drooldrop", (0.07, 0.065, 0.1), (0.28, -1.28, 2.1), DROOL, "mouth", seg=12, rings=8)
     else:
         c.smile("smile", (0, -1.17, 3.0), 0.36, 0.06, 0.035, M_MOUTH())
     # sleeping cap, drooping to one side, with a pom-pom
@@ -824,7 +963,11 @@ def build_lucciola(c, hero=False):
         c.ball("minihand" + n, (0.12, 0.12, 0.12), (0.72 * s, -0.45, 1.55), NAVYD, "spine", seg=10, rings=6)  # 2 extra tiny arms
     # big round head with huge eyes
     c.box("head", (2.0, 1.75, 1.7), (0, -0.1, 3.5), NAVY, "head", bevel=0.62, segs=4)
-    if hero:
+    if hero and FUNNIER:   # funnier pass: CLIC! ... and the flash went off right over its own eyes
+        for s, n in ((1, "L"), (-1, "R")):
+            spiral_eye(c, "eye" + n, (0.45 * s, -0.98, 3.62), 0.44, "head", spin=s)
+        orbit_stars(c, "dizzy", (0, -0.1, 4.3), 1.42, 5, 0.2, mat("#FFE14D", rough=0.3, emit=2.5, name="dizzy_star"), "head")
+    elif hero:
         c.eye("eyeL", (0.45, -0.98, 3.62), 0.44, "head", look=(0.0, 0.25))
         c.eye("eyeR", (-0.45, -0.98, 3.62), 0.44, "head", closed=True)  # aiming wink
     else:
@@ -866,6 +1009,8 @@ def build_lucciola(c, hero=False):
         c.sparkle("star2", (fx, -1.3, 4.98), 0.6, flash, "tail", rot=(0, 45, 0))
         c.pose("armL", rx=-60, ry=20, rz=-25)
         c.pose("armR", rx=-60, ry=-20, rz=25)
+        if FUNNIER:   # woozy: head lolls to one side
+            c.pose("head", ry=-9, rz=6)
     for s, n in ((1, "L"), (-1, "R")):
         c.cyl("arm" + n, 0.12, 0.95, (0.8 * s, -0.15, 1.95), NAVYD, "arm" + n, rot=(0, 15 * s, 0))
         c.ball("hand" + n, 0.17, (0.92 * s, -0.2, 1.45), NAVYD, "arm" + n, seg=14, rings=8)
@@ -911,18 +1056,36 @@ def build_pecorcorn(c, hero=False):
         c.ball("ear%d" % (s + 1), (0.52, 0.15, 0.2), (0.88 * s, -1.4, 2.75), FACE, "head", rot=(0, -12 * s, 0), seg=16, rings=10)
         c.ball("earin%d" % (s + 1), (0.36, 0.08, 0.12), (0.9 * s, -1.5, 2.74), mat("#FFB3A8", rough=0.6), "head", rot=(0, -12 * s, 0), seg=14, rings=8)
         c.ball("cheek%d" % (s + 1), (0.16, 0.06, 0.1), (0.48 * s, -2.06, 2.22), M_BLUSH(), "head", seg=12, rings=8)
+    fun = hero and FUNNIER
     for s, n in ((1, "L"), (-1, "R")):
-        c.eye("eye" + n, (0.36 * s, -2.02, 2.62), 0.29, "head", look=(0.1 * s, 0.1), lash="#3A2414")
-    # glow-up pass 3: a red-and-white striped popcorn bucket worn as a hat, tipped back, overflowing
-    BUCKET = radial_stripes_mat("pec_bucket", "#E8213C", "#FFF8EE", n=8)
-    RIM = mat("#FFF8EE", rough=0.45, coat=0.3)
-    HAT = Matrix.Translation(Vector((0.05, -1.4, 3.02))) @ Euler((-8 * D2R, 12 * D2R, 0)).to_matrix().to_4x4()
-    c.cyl("bucket", 0.4, 0.72, None, BUCKET, "head", r2=0.54, seg=32, bevel=0.03,
-          W=HAT @ Matrix.Translation(Vector((0, 0, 0.36))))
-    c.torus("bucketrim", 0.54, 0.05, None, RIM, "head", seg=32, rseg=8, W=HAT @ Matrix.Translation(Vector((0, 0, 0.72))))
-    for i, p in enumerate([(0, 0, 0.82), (0.3, 0.1, 0.78), (-0.3, -0.05, 0.8), (0.1, -0.32, 0.79), (-0.12, 0.32, 0.8),
-                           (0.05, 0.05, 1.05), (0.28, -0.2, 0.98)]):
-        c.popcorn("hatcorn%d" % i, tuple(HAT @ Vector(p)), 0.27, "head", rng)
+        # funnier pass: served, it goes cross-eyed at the kernel that landed on its nose
+        c.eye("eye" + n, (0.36 * s, -2.02, 2.62), 0.29, "head", look=(-1.15 * s, -0.75) if fun else (0.1 * s, 0.1),
+              lash="#3A2414")
+    if FUNNIER:
+        # funnier pass: a pat of butter melting on a popcorn tuft ("buttered popcorn" wool). It replaces the
+        # striped popcorn-bucket hat, which echoed the popcorn-bucket brainrots the roster steers clear of.
+        BUTTER = mat("#FFE27A", rough=0.12, coat=0.9, sheen=0.2, name="pec_butter")
+        for i, p in enumerate([(0.0, -1.45, 3.14), (0.3, -1.28, 3.1), (-0.3, -1.36, 3.12), (0.1, -1.74, 3.06), (-0.14, -1.12, 3.1)]):
+            c.popcorn("tuft%d" % i, p, 0.27, "head", rng, palette=("#FFF8E6", "#FFF1C9", "#FFFDF4"))
+        BT = Matrix.Translation(Vector((0.04, -1.42, 3.4))) @ Euler((-5 * D2R, 9 * D2R, 18 * D2R)).to_matrix().to_4x4()
+        c.box("butter", (0.7, 0.52, 0.22), None, BUTTER, "head", W=BT, bevel=0.05)
+        c.ball("butterpool", (0.42, 0.34, 0.05), None, BUTTER, "head", W=BT @ c.M((0.05, -0.05, -0.12)), seg=20, rings=8)
+        for i, pts in enumerate([[(0.03, -1.62, 3.3), (0.03, -1.86, 3.12), (0.04, -1.99, 2.96)],    # down its nose
+                                 [(0.36, -1.08, 3.3), (0.58, -1.04, 3.08), (0.68, -1.02, 2.8)]]):   # down its cheek
+            c.tube("drip%d" % i, pts, 0.032, BUTTER, "head")
+            c.ball("dripdrop%d" % i, (0.05, 0.05, 0.07), (pts[-1][0], pts[-1][1] - 0.01, pts[-1][2] - 0.04), BUTTER, "head",
+                   seg=10, rings=8)
+    else:
+        # glow-up pass 3: a red-and-white striped popcorn bucket worn as a hat, tipped back, overflowing
+        BUCKET = radial_stripes_mat("pec_bucket", "#E8213C", "#FFF8EE", n=8)
+        RIM = mat("#FFF8EE", rough=0.45, coat=0.3)
+        HAT = Matrix.Translation(Vector((0.05, -1.4, 3.02))) @ Euler((-8 * D2R, 12 * D2R, 0)).to_matrix().to_4x4()
+        c.cyl("bucket", 0.4, 0.72, None, BUCKET, "head", r2=0.54, seg=32, bevel=0.03,
+              W=HAT @ Matrix.Translation(Vector((0, 0, 0.36))))
+        c.torus("bucketrim", 0.54, 0.05, None, RIM, "head", seg=32, rseg=8, W=HAT @ Matrix.Translation(Vector((0, 0, 0.72))))
+        for i, p in enumerate([(0, 0, 0.82), (0.3, 0.1, 0.78), (-0.3, -0.05, 0.8), (0.1, -0.32, 0.79), (-0.12, 0.32, 0.8),
+                               (0.05, 0.05, 1.05), (0.28, -0.2, 0.98)]):
+            c.popcorn("hatcorn%d" % i, tuple(HAT @ Vector(p)), 0.27, "head", rng)
     # glow-up: 25 % bigger so it clears the 4-stud Rare minimum
     c.scale_pivot("root", 1.25)
     if hero:  # "BÈÈ!": bleats, shakes kernels loose, one lands on its nose
@@ -971,10 +1134,14 @@ def build_falena(c, hero=False):
     c.ball("bowknot", 0.1, (0, -1.0, 3.12), GOLD, "spine", seg=12, rings=8)
     # head: big glossy moth eyes with lots of sparkle
     c.box("head", (2.35, 1.9, 1.95), (0, -0.1, 4.55), FLUFF, "head", bevel=0.78, segs=4)
+    fun = hero and FUNNIER
     for s, n in ((1, "L"), (-1, "R")):
-        c.ball("eye" + n, (0.56, 0.34, 0.62), (0.58 * s, -0.92, 4.62), EYE, "head", seg=28, rings=16)
-        for k, (dx, dz, r) in enumerate([(-0.2, 0.24, 0.16), (0.18, -0.22, 0.08), (0.22, 0.2, 0.055)]):
-            c.ball("eyeshine%s%d" % (n, k), r, (0.58 * s + dx, -1.24, 4.62 + dz), M_SHINE(), "head", seg=10, rings=6)
+        if fun and s == 1:   # funnier pass: a showman's wink (with a rose in its teeth, below)
+            c.eye("eye" + n, (0.58, -0.92, 4.6), 0.5, "head", closed=True, arc_mat=EYE)
+        else:
+            c.ball("eye" + n, (0.56, 0.34, 0.62), (0.58 * s, -0.92, 4.62), EYE, "head", seg=28, rings=16)
+            for k, (dx, dz, r) in enumerate([(-0.2, 0.24, 0.16), (0.18, -0.22, 0.08), (0.22, 0.2, 0.055)]):
+                c.ball("eyeshine%s%d" % (n, k), r, (0.58 * s + dx, -1.24, 4.62 + dz), M_SHINE(), "head", seg=10, rings=6)
         c.ball("cheek" + n, (0.22, 0.06, 0.13), (0.82 * s, -1.02, 4.06), M_BLUSH(), "head", seg=12, rings=8)
         # feathery gold antennae
         base = Vector((0.36 * s, -0.35, 5.45))
@@ -1026,6 +1193,10 @@ def build_falena(c, hero=False):
         sp = mat("#FFE680", rough=0.3, emit=6.0, name="falena_sparkle")
         for i, p in enumerate([(2.6, -0.8, 5.2), (-2.5, -0.6, 5.5), (2.2, -1.2, 3.0), (-2.4, -1.1, 2.6), (0.0, -1.5, 6.4)]):
             c.sparkle("spark%d" % i, p, 0.32, sp, "root")
+        if FUNNIER:   # funnier pass: the wink, a rose between its teeth, and the audience's roses at its feet
+            rose(c, "rose", (0.62, -1.22, 3.98), 0.7, "head", rot=(0, 90, -12))
+            rose(c, "floorrose0", (1.25, -1.45, 0.2), 0.8, "root", rot=(0, 82, -60))
+            rose(c, "floorrose1", (-1.05, -1.75, 0.2), 0.8, "root", rot=(0, 82, -140))
     return {"rarity": "EPIC", "name": "Tada Tada Falena", "gag": "TADÀ!", "cam": (0.32, -1.0, 0.18)}
 
 
@@ -1057,8 +1228,11 @@ def build_scoiattolo(c, hero=False):
         c.ball("tail%d" % i, r, (0, y, z), M, "tail", seg=20, rings=12)
     # head with huge night eyes, buck teeth and puffy cheeks
     c.box("head", (2.1, 1.8, 1.8), (0, -0.1, 4.0), FUR, "head", bevel=0.66, segs=4)
+    fun = hero and FUNNIER
     for s, n in ((1, "L"), (-1, "R")):
-        c.ball("cheek" + n, (0.42, 0.3, 0.32), (0.55 * s, -0.95, 3.6), CREAM, "head", seg=18, rings=10)
+        # funnier pass: cheeks stuffed with popcorn for the stunt
+        c.ball("cheek" + n, (0.5, 0.36, 0.4) if fun else (0.42, 0.3, 0.32), (0.58 * s if fun else 0.55 * s, -0.95, 3.6), CREAM, "head",
+               seg=18, rings=10)
         c.ball("eye" + n, (0.5, 0.3, 0.55), (0.5 * s, -0.9, 4.22), EYE, "head", seg=28, rings=16)
         c.ball("eyeshine%s1" % n, 0.15, (0.5 * s - 0.17, -1.2, 4.42), M_SHINE(), "head", seg=12, rings=8)
         c.ball("eyeshine%s2" % n, 0.07, (0.5 * s + 0.16, -1.2, 4.04), M_SHINE(), "head", seg=10, rings=6)
@@ -1087,7 +1261,27 @@ def build_scoiattolo(c, hero=False):
         c.text("hop" + n, "HOP!", (1.35 * s, 0.03, 1.95), 0.3, mat("#1C1C21", rough=0.4), "arm" + n, extrude=0.01)
         c.box("tab" + n, (0.22, 0.07, 0.16), (1.35 * s, 0.1, 0.84), BORDER, "arm" + n, bevel=0.03)
         c.torus("ring" + n, 0.1, 0.025, (1.35 * s, 0.1, 0.66), ROLLER, "arm" + n, rot=(90, 0, 0), seg=16, rseg=6)
-    if hero:  # "HOP!": a big leap, screens stretched out like wings
+    if fun:  # funnier pass: "HOP!" and it glides straight at you, cheeks stuffed, tongue flapping in the wind
+        c.ball("mouthopen", (0.28, 0.12, 0.16), (0, -0.92, 3.32), M_MOUTH(), "head", seg=18, rings=10)
+        c.ball("windtongue", (0.34, 0.07, 0.075), None, M_TONGUE(), "head", seg=16, rings=8,
+               W=c.M((0.42, -0.95, 3.2), (0, 12, 28)))
+        c.pose("hips", rx=24)
+        c.pose("head", rx=-26)
+        c.pose("armL", ry=-62)
+        c.pose("armR", ry=62)
+        c.pose("legL", rx=38, ry=-16)
+        c.pose("legR", rx=30, ry=16)
+        c.pose("tail", rx=30)
+        settle(c, "hips")
+        c.lift(1.5)
+        bpy.context.view_layer.update()
+        hp = c.piv["root"].matrix_world.inverted() @ c.piv["hips"].matrix_world.translation   # root-local (root was lifted)
+        WHOOSH = mat("#FFFFFF", rough=0.4, emit=1.5, name="whoosh")
+        for i, (dx, dz, L) in enumerate([(1.9, 2.2, 2.6), (-1.9, 2.0, 2.3), (1.3, 0.2, 2.0), (-1.2, 0.4, 1.8), (0.0, 3.6, 2.2)]):
+            p0 = Vector((hp.x + dx, hp.y + 1.1, hp.z + dz))
+            c.tube("whoosh%d" % i, [tuple(p0), tuple(p0 + Vector((0, L * 0.5, 0.12))), tuple(p0 + Vector((0, L, 0.3)))],
+                   0.07, WHOOSH, "root", radii=[1.0, 0.65, 0.12])
+    elif hero:  # "HOP!": a big leap, screens stretched out like wings
         c.pose("armL", ry=-48)
         c.pose("armR", ry=48)
         c.pose("legL", rx=-25, ry=-12)
@@ -1180,11 +1374,2560 @@ def build_stellina(c, hero=False):
         c.heart("kiss2", (-2.1, -2.4, 6.55), 0.26, 0.15, heart, "root", rot=(0, -12, 0))
         c.pose("head", ry=-6)
         c.pose("spine", ry=4)
+        if FUNNIER:   # funnier pass: ...and a signed photo of itself for you, sealed with a lipstick kiss
+            prot = (4, -10, 22)
+            PS = 1.4   # the photo is held out toward you, big enough to read
+            PH = (Matrix.Translation(tipL + Vector((0.4, -0.75, -0.8))) @ Euler(tuple(r * D2R for r in prot)).to_matrix().to_4x4()
+                  @ Matrix.Diagonal((PS, PS, PS, 1.0)))
+            PWHITE = mat("#FFFDF7", rough=0.5, name="photo_white")
+            PVIOLET = mat("#5B2BB5", rough=0.35, coat=0.6, name="photo_violet")
+            c.box("photo", (0.98, 0.04, 1.2), None, PWHITE, "armL", W=PH, bevel=0.015)
+            c.box("photopic", (0.82, 0.05, 0.84), None, PVIOLET, "armL", W=PH @ c.M((0, -0.006, 0.12)), bevel=0.01)
+            c.prism("photostar", star_pts(0.34), 0.05, None, GOLD, "armL", W=PH @ c.M((0, -0.04, 0.1)), bevel=0.012)
+            for s in (1, -1):   # its own heart shades, even in the photo
+                c.heart("photoshades%d" % (s + 1), tuple(PH @ Vector((0.075 * s, -0.075, 0.16))), 0.085 * PS, 0.02, PINK, "armL",
+                        rot=prot, bevel=0.0)
+            c.text("xoxo", "xoxo", None, 0.22, mat("#C4122F", rough=0.4, name="photo_ink"), "armL",
+                   W=PH @ c.M((-0.05, -0.03, -0.44), (90, 0, 0)), extrude=0.004, font=FONT_CHALK)
+            kiss_print(c, "photokiss", PH @ c.M((0.22, -0.045, -0.12), (0, -14, 0)), 1.25, LIPS, "armL")
     return {"rarity": "LEGENDARY", "name": "Muah Muah Stellina", "gag": "MUAH!", "cam": (0.35, -1.0, 0.15)}
+
+
+# ================================================================ WAVE 2 (concepts, 2026-12-09)
+# Same recipe as wave 1: one cinema object IS a body part, a big gag pose for the reveal card,
+# a calm pose for the to-scale lineup. All [Release] concepts; nothing here is in the game.
+
+def star_pts(r_out, r_in=None, n=5):
+    """2D star outline (x, z) for prism(); first point straight up."""
+    r_in = r_out * 0.45 if r_in is None else r_in
+    pts = []
+    for i in range(2 * n):
+        a = (90.0 + 180.0 * i / n) * D2R
+        r = r_out if i % 2 == 0 else r_in
+        pts.append((r * math.cos(a), r * math.sin(a)))
+    return pts
+
+
+def on_ellipsoid(center, radii, d, push=0.0):
+    """Point on an ellipsoid in direction d (unit-sphere parameter) and its outward normal."""
+    d = Vector(d).normalized()
+    n = Vector((d.x / radii[0], d.y / radii[1], d.z / radii[2])).normalized()
+    p = Vector(center) + Vector((radii[0] * d.x, radii[1] * d.y, radii[2] * d.z)) + n * push
+    return p, n
+
+
+def facing(n):
+    """Rotation whose local Z looks along n (for discs, sockets, rolls)."""
+    return Vector(n).normalized().to_track_quat("Z", "Y").to_matrix().to_4x4()
+
+
+def facing_front(n):
+    """Rotation whose local -Y (the front of prisms and eyes) looks along n."""
+    return Vector(n).normalized().to_track_quat("-Y", "Z").to_matrix().to_4x4()
+
+
+def _smooth_path(pts, step):
+    """Catmull-Rom curve through pts, resampled about `step` apart (list of Vectors)."""
+    P = [Vector(p) for p in pts]
+    dense = []
+    for i in range(len(P) - 1):
+        p0 = P[i - 1] if i > 0 else P[i]
+        p1, p2 = P[i], P[i + 1]
+        p3 = P[i + 2] if i + 2 < len(P) else P[i + 1]
+        for k in range(16):
+            t = k / 16.0
+            dense.append(0.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * (t * t)
+                                + (3 * p1 - p0 - 3 * p2 + p3) * (t * t * t)))
+    dense.append(P[-1])
+    out = [dense[0]]
+    acc = 0.0
+    for a, b in zip(dense, dense[1:]):
+        acc += (b - a).length
+        if acc >= step:
+            out.append(b)
+            acc = 0.0
+    if (out[-1] - dense[-1]).length > step * 0.35:
+        out.append(dense[-1])
+    else:
+        out[-1] = dense[-1]
+    return out
+
+
+def strip(c, name, pts, width, thick, material, parent, face=(1, 0, 0), seg=0.45, gap=0.04, widths=None, deco=None):
+    """Flat panels laid end to end along a smooth path (a ribbon of tickets, a carpet).
+    face: the way the flat side looks (kept square to the path). widths=(start, end) tapers it.
+    deco(c, i, W, length, width) adds text or trim; W's local X runs along the path, local Z = face."""
+    P = _smooth_path(pts, seg)
+    f0 = Vector(face).normalized()
+    n = len(P) - 1
+    out = []
+    for i in range(n):
+        a, b = P[i], P[i + 1]
+        t = b - a
+        L = t.length
+        if L < 1e-4:
+            continue
+        t.normalize()
+        f = f0 - t * f0.dot(t)
+        if f.length < 1e-4:
+            f = t.orthogonal()
+        f.normalize()
+        y = f.cross(t)
+        W = Matrix.Translation((a + b) / 2) @ Matrix((t, y, f)).transposed().to_4x4()
+        w = width if widths is None else widths[0] + (widths[1] - widths[0]) * i / max(1, n - 1)
+        c.box("%s%d" % (name, i), (max(0.02, L - gap), w, thick), None, material, parent, W=W,
+              bevel=min(thick * 0.45, 0.02), segs=2)
+        if deco:
+            deco(c, i, W, L - gap, w)
+        out.append((W, L, w))
+    return out
+
+
+def _under(o, piv):
+    p = o.parent
+    while p is not None:
+        if p == piv:
+            return True
+        p = p.parent
+    return False
+
+
+def settle(c, pivot="hips"):
+    """Move a posed body (everything under `pivot`) so its lowest vertex rests on the floor (z = 0).
+    Props parented straight to root stay where they were put."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    piv = c.piv[pivot]
+    lo = 1e9
+    for o in c.objs:
+        if o.type not in ("MESH", "CURVE", "FONT") or not _under(o, piv):
+            continue
+        oe = o.evaluated_get(dg)
+        try:
+            me = oe.to_mesh()
+        except Exception:
+            continue
+        mw = oe.matrix_world
+        for v in me.vertices:
+            lo = min(lo, (mw @ v.co).z)
+        oe.to_mesh_clear()
+    if lo < 1e8:
+        c.move_pivot(pivot, dz=-lo / c.piv["root"].scale.z)
+        bpy.context.view_layer.update()
+    return lo
+
+
+# ---------------------------------------------------------------- Plin Plin Coccinella (Rare)
+
+def build_coccinella(c, hero=False):
+    skeleton(c, hips=(0, 0, 1.15), spine=(0, 0, 1.7), neck=(0, -0.3, 3.15), head=(0, -0.45, 3.4),
+             mouth=(0, -1.25, 3.1), arm=(0.9, -0.38, 2.5), leg=(0.46, -0.05, 1.0), tail=(0, 0.9, 1.5))
+    SHELL = mat("#E8213C", rough=0.2, coat=0.9)
+    INK = mat("#2B2336", rough=0.35, coat=0.5)
+    CREAM = mat("#FFF1D6", rough=0.5, sheen=0.2)
+    GOLD = mat("#F5B82E", rough=0.28, metal=0.8, coat=0.3)
+    lit = 9.0 if hero else 3.0
+    BULB = mat("#FFE58A", rough=0.2, emit=lit, emit_hex="#FFC93C", coat=0.6)
+    BULB2 = mat("#FFF6DA", rough=0.2, emit=lit * 0.8, emit_hex="#FFF0C0", coat=0.6)
+    rng = random.Random(31)
+    fun = hero and FUNNIER   # funnier pass: one bulb blows mid-PLIN, and it notices
+    DEAD = 1                 # the spot on the side the camera sees
+    # round dark body, cream belly
+    c.ball("body", (1.0, 0.92, 1.18), (0, -0.05, 2.0), INK, "spine", seg=28, rings=16)
+    c.ball("belly", (0.72, 0.42, 0.86), (0, -0.62, 1.95), CREAM, "spine", seg=24, rings=14)
+    # the shell IS a cinema marquee: red dome, the seven spots are light bulbs, gold chaser lights round the rim
+    SC, SR = Vector((0, 0.42, 2.12)), (1.3, 1.05, 1.5)
+    c.ball("shell", SR, tuple(SC), SHELL, "spine", seg=40, rings=24)
+    seam = []
+    for k in range(10):
+        a = 0.3 + (2.7 - 0.3) * k / 9
+        seam.append((0, SC.y + SR[1] * math.sin(a) * 1.01, SC.z + SR[2] * math.cos(a) * 1.01))
+    c.tube("seam", seam, 0.035, INK, "spine")
+    spots = [(0.0, 0.3, 0.95), (0.6, 0.45, 0.5), (0.9, 0.25, -0.1), (0.5, 0.75, -0.4),
+             (-0.6, 0.45, 0.5), (-0.9, 0.25, -0.1), (-0.5, 0.75, -0.4)]
+    for i, d in enumerate(spots):
+        p, n = on_ellipsoid(SC, SR, d)
+        R = facing(n)
+        c.cyl("spot%d" % i, 0.28, 0.08, None, INK, "spine", seg=24, bevel=0.03, W=Matrix.Translation(p) @ R)
+        c.torus("socket%d" % i, 0.19, 0.04, None, GOLD, "spine", seg=20, rseg=8, W=Matrix.Translation(p + n * 0.05) @ R)
+        if fun and i == DEAD:   # PLINK: this one blew, a puff of smoke and a last spark
+            c.ball("bulb%d" % i, 0.17, None, mat("#6F6A80", rough=0.12, coat=0.9), "spine", seg=16, rings=10,
+                   W=Matrix.Translation(p + n * 0.12) @ R)
+            SMOKE = mat("#B9B5C4", rough=0.95, sheen=0.6)
+            puffs = [(n * 0.3 + Vector((0, 0, 0.12)), 0.1), (n * 0.38 + Vector((0.04, 0, 0.36)), 0.14)]   # a thin wisp...
+            C = n * 0.48 + Vector((0, 0, 0.82))                                                            # ...then a little cloud: poof
+            puffs += [(C, 0.28), (C + Vector((0.24, 0.04, 0.1)), 0.22), (C + Vector((-0.22, -0.04, 0.13)), 0.21),
+                      (C + Vector((0.04, 0.0, 0.32)), 0.22), (C + Vector((0.14, 0.0, -0.17)), 0.19)]
+            for k, (off, r) in enumerate(puffs):
+                c.ball("smoke%d" % k, r, tuple(p + off), SMOKE, "spine", seg=16, rings=10)
+            c.sparkle("zap", tuple(p + n * 0.42 + Vector((-0.12, -0.2, 0.05))), 0.34, BULB, "spine", rot=(0, 25, 0))
+        else:
+            c.ball("bulb%d" % i, 0.17, None, BULB, "spine", seg=16, rings=10, W=Matrix.Translation(p + n * 0.12) @ R)
+    z0 = 1.02
+    dz = (z0 - SC.z) / SR[2]
+    k = math.sqrt(max(0.0, 1 - dz * dz))
+    rim = []
+    nb = 15
+    for i in range(nb):
+        ph = (-120 + 240 * i / (nb - 1)) * D2R
+        p, n = on_ellipsoid(SC, SR, (k * math.sin(ph), k * math.cos(ph), dz))
+        c.ball("chase%d" % i, 0.085, tuple(p + n * 0.05), BULB if i % 2 == 0 else BULB2, "spine", seg=12, rings=8)
+        rim.append(tuple(p + n * 0.02 - Vector((0, 0, 0.13))))
+    c.tube("rim", rim, 0.055, GOLD, "spine")
+    # dark head, cream muzzle (real ladybugs have pale face patches)
+    c.ball("head", (0.82, 0.76, 0.74), (0, -0.45, 3.42), INK, "head", seg=32, rings=18)
+    c.ball("muzzle", (0.56, 0.3, 0.36), (0, -1.06, 3.2), CREAM, "head", seg=24, rings=14)
+    for s in (1, -1):
+        c.ball("cheek%d" % (s + 1), (0.12, 0.05, 0.08), (0.37 * s, -1.27, 3.17), M_BLUSH(), "head", seg=12, rings=8)
+    for s, n in ((1, "L"), (-1, "R")):
+        if fun:               # both eyes wide, glancing back at the bulb that just blew
+            c.eye("eye" + n, (0.33 * s, -1.1, 3.6), 0.27, "head", yaw=14 * s, pupil=0.56, look=(0.85, 0.6))
+        elif hero and s == 1:   # winks at you as the lights come on
+            c.eye("eye" + n, (0.33 * s, -1.1, 3.6), 0.27, "head", yaw=14 * s, closed=True, arc_mat=CREAM)
+        else:
+            c.eye("eye" + n, (0.33 * s, -1.1, 3.6), 0.27, "head", yaw=14 * s, look=(0.15 * s, 0.12))
+    if fun:   # an "eek" grimace and a sweat drop
+        c.ball("grim", (0.24, 0.08, 0.11), (0, -1.33, 3.1), M_MOUTH(), "mouth", seg=16, rings=10)
+        c.box("teeth", (0.36, 0.05, 0.075), (0, -1.39, 3.11), M_WHITE(), "mouth", bevel=0.02)
+        DROP = mat("#9ED8FF", rough=0.06, coat=1.0)
+        c.ball("sweat", (0.1, 0.07, 0.13), (0.8, -0.74, 3.74), DROP, "head", seg=14, rings=10)
+        c.cyl("sweattip", 0.08, 0.14, (0.8, -0.74, 3.88), DROP, "head", r2=0.0, seg=14, bevel=0.0)
+    elif hero:
+        c.ball("grin", (0.2, 0.1, 0.12), (0, -1.33, 3.08), M_MOUTH(), "mouth", seg=16, rings=10)
+        c.ball("grintongue", (0.12, 0.05, 0.06), (0, -1.39, 3.02), M_TONGUE(), "mouth", seg=12, rings=8)
+    else:
+        c.smile("smile", (0, -1.36, 3.16), 0.26, 0.06, 0.028, INK)
+    # antennae end in two more bulbs
+    for s in (1, -1):
+        c.tube("ant%d" % (s + 1), [(0.2 * s, -0.55, 4.0), (0.38 * s, -0.72, 4.55), (0.6 * s, -0.95, 4.92), (0.8 * s, -1.05, 5.05)],
+               0.045, INK, "head")
+        c.torus("antring%d" % (s + 1), 0.1, 0.035, (0.8 * s, -1.05, 4.98), GOLD, "head", seg=16, rseg=6)
+        c.ball("antbulb%d" % (s + 1), 0.17, (0.84 * s, -1.07, 5.1), BULB, "head", seg=16, rings=10)
+    # six limbs: arms, a tiny middle pair, legs
+    for s, n in ((1, "L"), (-1, "R")):
+        c.tube("arm" + n, [(0.78 * s, -0.35, 2.5), (1.08 * s, -0.55, 2.15), (1.22 * s, -0.72, 1.72)], 0.1, INK, "arm" + n)
+        c.ball("hand" + n, 0.19, (1.25 * s, -0.78, 1.6), INK, "arm" + n, seg=16, rings=10)
+        if hero:   # the middle pair does jazz hands too
+            mid, mh = [(0.8 * s, -0.45, 1.75), (1.18 * s, -0.6, 1.88), (1.42 * s, -0.7, 2.1)], (1.46 * s, -0.72, 2.18)
+        else:
+            mid, mh = [(0.8 * s, -0.45, 1.75), (1.05 * s, -0.68, 1.5), (1.1 * s, -0.85, 1.28)], (1.1 * s, -0.9, 1.2)
+        c.tube("mid" + n, mid, 0.075, INK, "spine")
+        c.ball("midhand" + n, 0.13, mh, INK, "spine", seg=12, rings=8)
+        c.cyl("leg" + n, 0.16, 0.8, (0.46 * s, -0.1, 0.6), INK, "leg" + n)
+        c.ball("foot" + n, (0.26, 0.36, 0.15), (0.48 * s, -0.25, 0.15), INK, "leg" + n, seg=16, rings=10)
+    if hero:  # "PLIN!": every bulb snaps on, ta-da arms, a wink
+        c.pose("armL", ry=-130)
+        c.pose("armR", ry=130)
+        c.pose("head", rx=-8, ry=6, rz=26)   # looks back over its shoulder at you while the shell lights up
+        for i, p in enumerate([(1.8, -0.6, 4.5), (-1.9, -0.2, 4.1), (2.0, 0.5, 3.0), (-1.7, -0.9, 5.2), (0.1, -1.3, 5.7), (2.2, -0.4, 2.1)]):
+            c.sparkle("spark%d" % i, p, rng.uniform(0.18, 0.3), BULB, "root", rot=(0, rng.uniform(0, 40), 0))
+        c.lift(0.18)
+    return {"rarity": "RARE", "name": "Plin Plin Coccinella", "gag": "PLIN!", "cam": (0.95, -0.85, 0.42), "exposure": 0.35}
+
+
+# ---------------------------------------------------------------- Bu Bu Opossum (Rare)
+
+def build_opossum(c, hero=False):
+    skeleton(c, hips=(0, 0, 1.05), spine=(0, 0, 1.5), neck=(0, -0.2, 2.6), head=(0, -0.3, 2.85),
+             mouth=(0, -1.45, 2.65), arm=(0.62, -0.45, 2.3), leg=(0.42, 0.05, 0.9), tail=(0, 0.8, 1.0))
+    FUR = mat("#B9B3C7", rough=0.75, sheen=0.5)
+    FURL = mat("#ECE7F3", rough=0.75, sheen=0.5)
+    FACE = mat("#FFF9F2", rough=0.6, sheen=0.4)
+    EAR = mat("#2B2430", rough=0.5, coat=0.3)
+    PINK = mat("#FFB0C4", rough=0.55, sheen=0.2)
+    NOSE = mat("#FF7FA3", rough=0.25, coat=0.7)
+    TICKET = mat("#E8213C", rough=0.45, coat=0.3)
+    TINK = mat("#FFF4DE", rough=0.5)
+    BOX = radial_stripes_mat("pos_box", "#E8213C", "#FFF8EE", n=6)
+    rng = random.Random(23)
+    HC, HR = (0, -0.4, 2.95), (0.78, 0.74, 0.68)
+    c.ball("body", (0.98, 0.88, 1.12), (0, 0.05, 1.5), FUR, "spine", seg=28, rings=16)
+    c.ball("belly", (0.68, 0.42, 0.8), (0, -0.5, 1.42), FURL, "spine", seg=24, rings=14)
+    c.ball("head", HR, HC, FACE, "head", seg=32, rings=18)
+    c.ball("crown", (0.74, 0.62, 0.55), (0, -0.12, 3.18), FUR, "head", seg=28, rings=16)
+    # long pointy opossum snout (a short one read as a mouse)
+    c.ball("snout", (0.34, 0.8, 0.28), (0, -1.22, 2.78), FACE, "head", rot=(8, 0, 0), seg=24, rings=14)
+    c.ball("nose", (0.16, 0.12, 0.13), (0, -1.98, 2.68), NOSE, "head", seg=16, rings=10)
+    EARIN = mat("#8C6A7E", rough=0.6)
+    for s in (1, -1):
+        # tall oval ears with pale tips, set on the sides like a real opossum's
+        # (two round black ears on a round head would echo the famous mouse silhouette)
+        Wr = (Matrix.Translation(Vector((0.62 * s, -0.22, 3.48))) @ Euler((80 * D2R, 0, 30 * s * D2R)).to_matrix().to_4x4()
+              @ Matrix.Diagonal((0.72, 1.18, 1.0, 1.0)))
+        c.cyl("ear%d" % (s + 1), 0.36, 0.1, None, EAR, "head", seg=24, bevel=0.04, W=Wr)
+        c.cyl("earin%d" % (s + 1), 0.24, 0.04, None, EARIN, "head", seg=20, bevel=0.0, W=Wr @ Matrix.Translation(Vector((0, 0, 0.07))))
+        c.ball("eartip%d" % (s + 1), (0.2, 0.09, 0.08), None, FURL, "head", seg=14, rings=8,
+               W=Wr @ Matrix.Translation(Vector((0, 0.3, 0.02))))
+        c.ball("cheek%d" % (s + 1), (0.13, 0.05, 0.08), (0.48 * s, -0.98, 2.8), M_BLUSH(), "head", seg=12, rings=8)
+        for k, dz in enumerate((0.05, -0.06)):
+            c.tube("whisk%d%d" % (s + 1, k), [(0.18 * s, -1.72, 2.74 + dz), (0.45 * s, -1.77, 2.77 + dz * 1.5), (0.72 * s, -1.73, 2.82 + dz * 2.5)],
+                   0.012, EAR, "head")
+
+    def on_face(x, z, out=0.03):
+        q = 1 - ((x - HC[0]) / HR[0]) ** 2 - ((z - HC[2]) / HR[2]) ** 2
+        return (x, HC[1] - HR[1] * math.sqrt(max(q, 0.0)) - out, z)
+
+    fun = hero and FUNNIER   # funnier pass: one eye peeks to check if you are still watching
+    PEEK = 1
+    for s, n in ((1, "L"), (-1, "R")):
+        if fun and s == PEEK:
+            c.eye("eye" + n, (0.3 * s, -1.02, 3.12), 0.25, "head", yaw=16 * s, pupil=0.72, look=(0.0, -0.15),
+                  lid=0.42, lid_mat=FUR)
+        elif hero:   # X eyes: it is playing dead
+            x0, z0 = 0.3 * s, 3.12
+            for k, (a, b) in enumerate((((-0.13, 0.13), (0.13, -0.13)), ((-0.13, -0.13), (0.13, 0.13)))):
+                c.tube("x%s%d" % (n, k), [on_face(x0 + a[0], z0 + a[1]), on_face(x0, z0), on_face(x0 + b[0], z0 + b[1])], 0.045, EAR, "head")
+        else:      # big nervous eyes glancing sideways, worried brows
+            c.eye("eye" + n, (0.3 * s, -1.02, 3.12), 0.25, "head", yaw=16 * s, pupil=0.78, look=(-0.55, 0.05))
+            c.brow("brow" + n, (0.3 * s, -0.92, 3.43), 0.3, -22 * s, 0.06, EAR, "head", yaw=14 * s)
+    if hero:
+        c.ball("mouthO", (0.14, 0.08, 0.08), (0, -1.78, 2.54), M_MOUTH(), "mouth", seg=14, rings=8)
+        c.tube("tongue", [(0.03, -1.83, 2.52), (0.13, -1.95, 2.44), (0.22, -2.0, 2.3)], 0.06, M_TONGUE(), "mouth", radii=[1.0, 1.0, 0.8])
+    else:
+        c.smile("mouth", (0, -1.8, 2.56), 0.18, -0.03, 0.022, EAR)
+        DROP = mat("#9ED8FF", rough=0.06, coat=1.0)
+        c.ball("sweat", (0.1, 0.07, 0.13), (-0.74, -0.78, 3.32), DROP, "head", seg=14, rings=10)
+        c.cyl("sweattip", 0.08, 0.14, (-0.74, -0.78, 3.46), DROP, "head", r2=0.0, seg=14, bevel=0.0)
+    for s, n in ((1, "L"), (-1, "R")):
+        if hero:   # stiff arms, posed to point at the sky
+            c.tube("arm" + n, [(0.55 * s, -0.42, 2.3), (0.66 * s, -0.48, 1.9), (0.72 * s, -0.5, 1.55)], 0.13, FUR, "arm" + n)
+            c.ball("hand" + n, 0.16, (0.73 * s, -0.5, 1.45), PINK, "arm" + n, seg=14, rings=8)
+        else:      # clutching the popcorn
+            c.tube("arm" + n, [(0.55 * s, -0.4, 2.3), (0.74 * s, -0.8, 2.02), (0.42 * s, -1.12, 1.98)], 0.13, FUR, "arm" + n)
+            c.ball("hand" + n, 0.15, (0.36 * s, -1.2, 1.98), PINK, "arm" + n, seg=14, rings=8)
+        c.cyl("leg" + n, 0.2, 0.72, (0.42 * s, 0.0, 0.5), FUR, "leg" + n)
+        c.ball("foot" + n, (0.24, 0.36, 0.14), (0.45 * s, -0.2, 0.14), PINK, "leg" + n, seg=16, rings=10)
+
+    def admit(parent):
+        def deco(c_, i, W, L, w):
+            if i % 2 == 0:
+                c_.text("admit%d" % i, "ADMIT\nONE", None, 0.11, TINK, parent, extrude=0.004,
+                        W=W @ Matrix.Translation(Vector((0, 0, 0.022))))
+        return deco
+
+    if not hero:
+        c.cyl("box", 0.3, 0.6, (0, -1.28, 1.95), BOX, "spine", r2=0.4, seg=32, bevel=0.02)
+        for i, p in enumerate([(0, -1.28, 2.32), (0.18, -1.2, 2.3), (-0.17, -1.35, 2.31), (0.05, -1.45, 2.36), (-0.04, -1.12, 2.4)]):
+            c.popcorn("pop%d" % i, p, 0.2, "spine", rng)
+        # the tail IS a ribbon of ADMIT ONE tickets, curled like an opossum's
+        tail = [(0, 0.75, 1.0), (0, 1.35, 0.72), (0, 1.95, 0.95), (0, 2.2, 1.6), (0, 1.95, 2.15), (0, 1.5, 2.15), (0, 1.38, 1.75)]
+        strip(c, "ticket", tail, 0.36, 0.035, TICKET, "tail", face=(1, 0, 0), seg=0.5, gap=0.05, deco=admit("tail"))
+    else:
+        # the ticket roll unspools across the floor; the popcorn went flying
+        path = [(-0.6, 0.25, 0.02), (-1.3, -0.1, 0.02), (-1.75, -0.9, 0.02), (-1.25, -1.75, 0.02), (-0.2, -1.95, 0.02),
+                (0.7, -2.35, 0.02), (1.45, -2.55, 0.02)]
+        strip(c, "ticket", path, 0.36, 0.035, TICKET, "root", face=(0, 0, 1), seg=0.5, gap=0.05, deco=admit("root"))
+        end, prev = Vector(path[-1]), Vector(path[-2])
+        tdir = (end - prev).normalized()
+        Wroll = Matrix.Translation(end + tdir * 0.3 + Vector((0, 0, 0.3))) @ facing(Vector((-tdir.y, tdir.x, 0)))
+        c.cyl("roll", 0.3, 0.37, None, TICKET, "root", seg=32, bevel=0.03, W=Wroll)
+        c.cyl("rollcore", 0.1, 0.39, None, TINK, "root", seg=16, bevel=0.0, W=Wroll)
+        Wb = Matrix.Translation(Vector((2.35, -1.35, 0.36))) @ Euler((0, 90 * D2R, -35 * D2R)).to_matrix().to_4x4()
+        c.cyl("box", 0.3, 0.6, None, BOX, "root", r2=0.4, seg=32, bevel=0.02, W=Wb)
+        for i, p in enumerate([(2.95, -1.7, 0.12), (3.25, -1.4, 0.12), (2.8, -2.05, 0.12), (3.35, -1.95, 0.12), (2.45, -2.25, 0.12),
+                               (3.65, -1.6, 0.12), (3.0, -1.15, 0.12), (2.7, -1.55, 0.3)]):
+            c.popcorn("spill%d" % i, p, 0.2, "root", rng)
+        if fun:   # the last ticket of the roll says it all
+            TW = Matrix.Translation(Vector((-0.35, -2.85, 0.03))) @ Euler((0, 0, 24 * D2R)).to_matrix().to_4x4()
+            c.box("endticket", (1.5, 0.7, 0.045), None, TICKET, "root", W=TW, bevel=0.02)
+            c.box("endframe", (1.32, 0.52, 0.01), None, TINK, "root", W=TW @ Matrix.Translation(Vector((0, 0, 0.026))), bevel=0.0, segs=1)
+            c.box("endinner", (1.24, 0.44, 0.012), None, TICKET, "root", W=TW @ Matrix.Translation(Vector((0, 0, 0.03))), bevel=0.0, segs=1)
+            c.text("theend", "THE END", None, 0.27, TINK, "root", extrude=0.006, W=TW @ Matrix.Translation(Vector((0, 0, 0.04))))
+    c.scale_pivot("root", 1.12)   # clears the 4-stud Rare minimum
+    if hero:  # "BU!": the scary bit got it. Flat on its back, legs up, tongue out
+        c.pose("hips", rx=-85, rz=-90)
+        c.pose("head", rz=35)
+        c.pose("armL", rx=-80)
+        c.pose("armR", rx=-80)
+        c.pose("legL", rx=-75, ry=-10)
+        c.pose("legR", rx=-75, ry=10)
+        settle(c, "hips")
+    return {"rarity": "RARE", "name": "Bu Bu Opossum", "gag": "BU!", "cam": (0.5, -1.0, 0.8) if hero else (0.62, -1.0, 0.3), "exposure": 0.7}
+
+
+# ---------------------------------------------------------------- Mah Mah Volpe (Epic)
+
+def build_volpe(c, hero=False):
+    skeleton(c, hips=(0, 0, 1.6), spine=(0, 0, 2.1), neck=(0, -0.15, 3.45), head=(0, -0.32, 3.85),
+             mouth=(0, -1.45, 3.75), arm=(0.72, -0.12, 3.2), leg=(0.42, 0.0, 1.55), tail=(0, 0.65, 1.75))
+    FOX = mat("#F27A2A", rough=0.6, sheen=0.4)
+    CREAM = mat("#FFF3E2", rough=0.65, sheen=0.4)
+    SOCK = mat("#3E2620", rough=0.55, sheen=0.3)
+    BERET = mat("#B5172F", rough=0.75, sheen=0.6)
+    GOLD = mat("#F5B82E", rough=0.25, metal=0.85)
+    CARD = mat("#FFFDF6", rough=0.4, coat=0.3)
+    STAR = mat("#FFC21A", rough=0.3, metal=0.3, emit=0.6, coat=0.5)
+    DUD = mat("#B3AEC2", rough=0.55)
+    PAPER = mat("#FFFDF6", rough=0.6)
+    LINE = mat("#9AA3C7", rough=0.6)
+    fun = hero and FUNNIER   # funnier pass: the critic secretly loved it (a tear, a hanky, five stars on both ears)
+    # body with a cream bib and an arty striped scarf
+    c.ball("torso", (0.82, 0.72, 1.12), (0, 0.0, 2.58), FOX, "spine", seg=28, rings=16)
+    c.ball("chest", (0.56, 0.4, 0.82), (0, -0.46, 2.72), CREAM, "spine", seg=24, rings=14)
+    c.torus("scarf", 0.6, 0.15, (0, -0.08, 3.25), radial_stripes_mat("volpe_scarf_ring", "#2E2A40", "#F2C14E", n=10, rough=0.8, coat=0.0),
+            "spine", rot=(6, 0, 0), seg=36, rseg=10)
+    c.box("scarfend", (0.28, 0.09, 0.8), (0.34, -0.72, 2.8), ramp_mat("volpe_scarf_end", ["#2E2A40", "#F2C14E"], axis=(0.0, 0.0, 1.0), freq=22.0, rough=0.8),
+          "spine", rot=(10, 0, -10), bevel=0.04)
+    # head: cheek fluff, cream muzzle, half-lidded critic eyes, one brow up, a monocle
+    c.ball("head", (0.92, 0.82, 0.78), (0, -0.32, 4.1), FOX, "head", seg=32, rings=18)
+    c.ball("muzzle", (0.42, 0.64, 0.34), (0, -1.1, 3.93), CREAM, "head", rot=(6, 0, 0), seg=24, rings=14)
+    c.ball("nose", (0.15, 0.12, 0.12), (0, -1.73, 3.9), SOCK, "head", seg=16, rings=10)
+    for s in (1, -1):
+        c.ball("cheekfluff%d" % (s + 1), (0.5, 0.42, 0.36), (0.62 * s, -0.72, 3.86), CREAM, "head", rot=(0, 0, 25 * s), seg=24, rings=12)
+    for s, n in ((1, "L"), (-1, "R")):
+        c.eye("eye" + n, (0.36 * s, -1.04, 4.22), 0.25, "head", yaw=18 * s, pupil=0.5, iris="#F2A93B",
+              lid=0.5 if hero else 0.4, lid_mat=FOX, look=(0.45, 0.0) if hero else (0.0, -0.1))
+    c.brow("browL", (0.36, -0.95, 4.54 if hero else 4.5), 0.34, 24 if hero else 16, 0.07, SOCK, "head", yaw=18)
+    c.brow("browR", (-0.36, -1.02, 4.45), 0.34, 6, 0.07, SOCK, "head", yaw=-18)
+    c.torus("monocle", 0.3, 0.035, (-0.36, -1.2, 4.22), GOLD, "head", rot=(90, 0, -18), seg=32, rseg=8)
+    c.tube("monochain", [(-0.62, -1.17, 4.05), (-0.78, -1.0, 3.7), (-0.62, -0.88, 3.35)], 0.018, GOLD, "head")
+    if hero:
+        c.ball("meh", (0.15, 0.06, 0.06), (0.03, -1.6, 3.71), M_MOUTH(), "mouth", rot=(0, -8, 0), seg=14, rings=8)
+    else:
+        c.tube("smirk", [(-0.15, -1.58, 3.72), (-0.04, -1.62, 3.7), (0.07, -1.61, 3.72), (0.17, -1.57, 3.77)], 0.022, SOCK, "mouth")
+    # beret, tipped to one side
+    BW = Matrix.Translation(Vector((0.1, -0.3, 4.86))) @ Euler((-6 * D2R, 14 * D2R, 0)).to_matrix().to_4x4()
+    c.ball("beret", (0.66, 0.62, 0.2), None, BERET, "head", W=BW, seg=28, rings=12)
+    c.cyl("beretstalk", 0.045, 0.14, None, BERET, "head", W=BW @ Matrix.Translation(Vector((0, 0, 0.22))), seg=10, bevel=0.0)
+    # the ears ARE rating cards: five gold stars on one, one star out of five on the other
+    EAR = [(-0.46, 0.0), (0.46, 0.0), (0.14, 1.28), (0.0, 1.45), (-0.14, 1.28)]
+    CARD_PTS = [(x * 0.76, 0.08 + z * 0.78) for x, z in EAR]
+    rows = [(-0.16, 0.32, 0.115), (0.16, 0.32, 0.115), (-0.11, 0.63, 0.095), (0.11, 0.63, 0.095), (0.0, 0.9, 0.08)]
+    for s, n in ((1, "L"), (-1, "R")):
+        EW = Matrix.Translation(Vector((0.5 * s, -0.4, 4.55))) @ Euler((-8 * D2R, 14 * s * D2R, 0)).to_matrix().to_4x4()
+        c.prism("ear" + n, EAR, 0.16, None, FOX, "head", W=EW, bevel=0.04)
+        c.prism("card" + n, CARD_PTS, 0.04, None, CARD, "head", W=EW @ Matrix.Translation(Vector((0, -0.09, 0.0))), bevel=0.012)
+        for k, (x, z, r) in enumerate(rows):
+            good = (s == 1) or k == 0 or fun
+            c.prism("star%s%d" % (n, k), star_pts(r), 0.03, None, STAR if good else DUD, "head",
+                    W=EW @ Matrix.Translation(Vector((x, -0.125, z))), bevel=0.008)
+    # arms: dark "socks", a notepad and a pencil
+    for s, n in ((1, "L"), (-1, "R")):
+        c.tube("uparm" + n, [(0.6 * s, -0.1, 3.15), (0.9 * s, -0.22, 2.75), (0.98 * s, -0.4, 2.38)], 0.15, FOX, "arm" + n)
+        c.tube("glove" + n, [(0.98 * s, -0.38, 2.45), (0.92 * s, -0.62, 2.15), (0.78 * s, -0.82, 2.0)], 0.13, SOCK, "arm" + n)
+        c.ball("hand" + n, 0.17, (0.75 * s, -0.88, 1.98), SOCK, "arm" + n, seg=14, rings=8)
+        c.cyl("thigh" + n, 0.27, 0.7, (0.42 * s, 0.0, 1.22), FOX, "leg" + n)
+        c.cyl("shin" + n, 0.2, 0.78, (0.42 * s, -0.02, 0.5), SOCK, "leg" + n)
+        c.ball("foot" + n, (0.24, 0.4, 0.15), (0.44 * s, -0.2, 0.15), SOCK, "leg" + n, seg=16, rings=10)
+    if fun:
+        # the notepad dropped at its feet: five stars, scribbled hard
+        NW = Matrix.Translation(Vector((0.95, -1.35, 0.03))) @ Euler((90 * D2R, 0, 28 * D2R)).to_matrix().to_4x4()
+        npar = "root"
+    else:
+        NW = Matrix.Translation(Vector((0.62, -1.08, 2.12))) @ Euler((-18 * D2R, 0, 12 * D2R)).to_matrix().to_4x4()
+        npar = "armL"
+    c.box("notepad", (0.46, 0.05, 0.6), None, PAPER, npar, W=NW, bevel=0.015)
+    c.box("notebind", (0.48, 0.07, 0.07), None, BERET, npar, W=NW @ Matrix.Translation(Vector((0, 0.0, 0.3))), bevel=0.02)
+    if fun:
+        for k in range(5):
+            c.prism("notestar%d" % k, star_pts(0.075), 0.02, None, STAR, npar,
+                    W=NW @ Matrix.Translation(Vector(((k % 3 - 1) * 0.13 + (0.065 if k > 2 else 0.0), 0.035, 0.12 - (k // 3) * 0.2))), bevel=0.005)
+    else:
+        for k in range(4):
+            c.box("noteline%d" % k, (0.32, 0.012, 0.025), None, LINE, npar, W=NW @ Matrix.Translation(Vector((0, -0.03, 0.15 - k * 0.1))), bevel=0.004)
+    if fun:
+        # a hanky in the left paw, dabbing its eye; a big tear rolls down the other cheek
+        HANKY = mat("#FFFFFF", rough=0.85, sheen=0.6)
+        LACE = mat("#BFD9FF", rough=0.7)
+        c.ball("hanky", (0.3, 0.12, 0.27), (0.74, -1.05, 2.06), HANKY, "armL", rot=(12, 0, 25), seg=18, rings=10)
+        c.ball("hanky2", (0.2, 0.1, 0.17), (0.92, -0.98, 1.88), HANKY, "armL", rot=(-20, 0, -15), seg=14, rings=8)
+        c.torus("hankylace", 0.22, 0.025, (0.92, -1.0, 1.86), LACE, "armL", rot=(70, 0, -15), seg=24, rseg=6)
+        DROP = mat("#9ED8FF", rough=0.05, coat=1.0)
+        c.tube("tearstreak", [(-0.4, -1.27, 4.02), (-0.43, -1.3, 3.93), (-0.45, -1.31, 3.85)], 0.035, DROP, "head")
+        c.ball("tear", (0.09, 0.07, 0.12), (-0.46, -1.31, 3.76), DROP, "head", seg=14, rings=10)
+        c.cyl("teartip", 0.075, 0.12, (-0.46, -1.31, 3.87), DROP, "head", r2=0.0, seg=14, bevel=0.0)
+        for s in (1, -1):
+            c.ball("blush%d" % (s + 1), (0.13, 0.05, 0.08), (0.55 * s, -1.13, 3.98), M_BLUSH(), "head", seg=12, rings=8)
+    PW = Matrix.Translation(Vector((-0.7, -0.98, 2.12))) @ Euler((0, -40 * D2R, 0)).to_matrix().to_4x4()
+    c.cyl("pencil", 0.045, 0.6, None, mat("#FFC83D", rough=0.5), "armR", W=PW, seg=6, bevel=0.0)
+    c.cyl("pencilTip", 0.045, 0.12, None, mat("#E8C9A0", rough=0.7), "armR", W=PW @ Matrix.Translation(Vector((0, 0, 0.36))), r2=0.0, seg=6, bevel=0.0)
+    c.cyl("eraser", 0.047, 0.08, None, mat("#FF8FAB", rough=0.6), "armR", W=PW @ Matrix.Translation(Vector((0, 0, -0.34))), seg=6, bevel=0.0)
+    # big bushy tail with a white tip
+    c.tube("tail", [(0, 0.55, 1.75), (0.35, 1.25, 1.35), (0.95, 1.75, 1.65), (1.3, 1.82, 2.4), (1.38, 1.55, 3.05)], 0.5, FOX, "tail",
+           radii=[0.55, 0.95, 1.05, 0.85, 0.5])
+    c.ball("tailtip", (0.34, 0.32, 0.4), (1.4, 1.5, 3.18), CREAM, "tail", rot=(-20, 10, 0), seg=20, rings=12)
+    if fun:   # "MAH!" ...sniff: one paw still shrugs, the other dabs an eye with the hanky
+        c.pose("armL", rx=-94, rz=-15)
+        c.pose("armR", rx=-20, ry=62)
+        c.pose("head", rx=-6, ry=8)
+        c.pose("tail", rz=-12)
+    elif hero:  # "MAH...": the shrug of a critic who gave you five stars AND one star
+        c.pose("armL", rx=-20, ry=-62)
+        c.pose("armR", rx=-20, ry=62)
+        c.pose("head", rx=-4, ry=-9)
+        c.pose("tail", rz=-12)
+    return {"rarity": "EPIC", "name": "Mah Mah Volpe", "gag": "MAH!", "cam": (0.3, -1.0, 0.25), "exposure": 0.25}
+
+
+# ---------------------------------------------------------------- Slurp Slurp Formichiere (Legendary)
+
+def build_formichiere(c, hero=False):
+    skeleton(c, hips=(0, 0.25, 1.85), spine=(0, 0.25, 2.4), neck=(0, -0.3, 4.6), head=(0, -0.55, 5.0),
+             mouth=(0, -3.0, 4.15), arm=(1.0, -0.3, 4.05), leg=(0.62, 0.25, 1.75), tail=(0, 1.15, 2.0))
+    FUR = mat("#C2AE98", rough=0.7, sheen=0.5)
+    FURL = mat("#E3D4C2", rough=0.7, sheen=0.5)
+    FURD = mat("#86705F", rough=0.7, sheen=0.4)
+    BAND = mat("#1E1A22", rough=0.5, sheen=0.3)
+    WBAND = mat("#F7F1E6", rough=0.55, sheen=0.3)
+    GOLD = mat("#F5B82E", rough=0.25, metal=0.85, coat=0.3)
+    VELVET = mat("#C8102E", rough=0.85, sheen=0.9)
+    PINKEAR = mat("#E9A6A0", rough=0.6)
+    SPARK = mat("#FFE58A", rough=0.2, emit=6.0, emit_hex="#FFC93C")
+    rng = random.Random(53)
+    fun = hero and FUNNIER   # funnier pass: it slurps the popcorn back up off its own carpet
+    TC, TR = Vector((0, 0.25, 3.1)), (1.25, 1.05, 1.7)
+    c.ball("torso", TR, tuple(TC), FUR, "spine", seg=32, rings=18)
+    c.ball("belly", (0.85, 0.5, 1.15), (0, -0.42, 2.8), FURL, "spine", seg=28, rings=16)
+
+    # a giant anteater's real black-and-white shoulder band, worn as a tuxedo collar
+    def band_loop(z0, slope, push):
+        pts = []
+        for i in range(25):
+            ph = 2 * math.pi * i / 24
+            z = z0
+            for _ in range(4):
+                kk = math.sqrt(max(0.0, 1 - ((z - TC.z) / TR[2]) ** 2))
+                y = TC.y - TR[1] * kk * math.cos(ph)
+                z = z0 + slope * (y - TC.y)
+            x = TR[0] * kk * math.sin(ph)
+            d = Vector((x, y - TC.y, z - TC.z))
+            nn = Vector((d.x / TR[0] ** 2, d.y / TR[1] ** 2, d.z / TR[2] ** 2)).normalized()
+            pts.append(tuple(Vector((x, y, z)) + nn * push))
+        return pts
+    if FUNNIER:
+        # prettier pass: a slimmer band reads as a collar, not a ruff, and real lapels make it a tuxedo
+        c.tube("band", band_loop(4.05, 0.42, 0.05), 0.16, BAND, "spine")
+        c.tube("bandW1", band_loop(4.24, 0.42, 0.04), 0.05, WBAND, "spine")
+        c.tube("bandW2", band_loop(3.86, 0.42, 0.04), 0.05, WBAND, "spine")
+        BC, BR = Vector((0, -0.42, 2.8)), (0.85, 0.5, 1.15)
+
+        def chest(x, z, out=0.035):
+            ys = []
+            for C_, R_ in ((TC, TR), (BC, BR)):
+                q = 1 - (x / R_[0]) ** 2 - ((z - C_.z) / R_[2]) ** 2
+                if q > 0:
+                    ys.append(C_.y - R_[1] * math.sqrt(q))
+            return (x, min(ys) - out, z)
+        strip(c, "shirt", [chest(0, 3.62, 0.03), chest(0, 3.3, 0.03), chest(0, 3.0, 0.03), chest(0, 2.72, 0.03)], 0.46, 0.03,
+              WBAND, "spine", face=(0, -1, 0), seg=0.12, gap=0.0)
+        for s in (1, -1):
+            strip(c, "lapel%d" % (s + 1), [chest(0.56 * s, 3.56, 0.06), chest(0.42 * s, 3.28, 0.06), chest(0.27 * s, 3.0, 0.06),
+                                           chest(0.12 * s, 2.74, 0.06)], 0.3, 0.035, BAND, "spine", face=(0, -1, 0), seg=0.12, gap=0.0)
+        for k, z in enumerate((3.22, 2.96)):
+            c.ball("button%d" % k, 0.055, chest(0, z, 0.07), BAND, "spine", seg=10, rings=6)
+    else:
+        c.tube("band", band_loop(4.05, 0.42, 0.06), 0.24, BAND, "spine")
+        c.tube("bandW1", band_loop(4.33, 0.42, 0.05), 0.08, WBAND, "spine")
+        c.tube("bandW2", band_loop(3.77, 0.42, 0.05), 0.08, WBAND, "spine")
+    BT = Vector((0, -0.86, 3.74))
+    for s in (1, -1):
+        c.ball("bow%d" % (s + 1), (0.26, 0.1, 0.17), tuple(BT + Vector((0.22 * s, 0, 0))), VELVET, "spine", rot=(0, 14 * s, 0), seg=16, rings=10)
+    c.ball("bowknot", 0.1, tuple(BT + Vector((0, -0.05, 0))), GOLD, "spine", seg=12, rings=8)
+    sp, sn = on_ellipsoid(TC, TR, (0.5, -0.82, 0.35), push=0.07)
+    c.prism("star", star_pts(0.26), 0.07, None, GOLD, "spine", W=Matrix.Translation(sp) @ facing_front(sn), bevel=0.02)
+    # head and the long tube snout
+    c.ball("head", (0.72, 0.8, 0.66), (0, -0.55, 5.0), FUR, "head", seg=32, rings=18)
+    c.tube("snout", [(0, -0.95, 4.92), (0, -1.65, 4.7), (0, -2.35, 4.38), (0, -2.95, 4.1)], 0.42, FURD, "head", radii=[1.0, 0.72, 0.5, 0.34])
+    c.ball("nosetip", (0.15, 0.12, 0.13), (0, -3.02, 4.08), BAND, "head", seg=14, rings=8)
+    for s in (1, -1):
+        Wr = Matrix.Translation(Vector((0.42 * s, -0.3, 5.45))) @ Euler((70 * D2R, 0, 25 * s * D2R)).to_matrix().to_4x4()
+        c.cyl("ear%d" % (s + 1), 0.21, 0.08, None, FUR, "head", seg=20, bevel=0.03, W=Wr)
+        c.cyl("earin%d" % (s + 1), 0.13, 0.03, None, PINKEAR, "head", seg=16, bevel=0.0, W=Wr @ Matrix.Translation(Vector((0, 0, 0.05))))
+    for s, n in ((1, "L"), (-1, "R")):
+        if fun:   # eyes shut in bliss, blushing
+            c.eye("eye" + n, (0.44 * s, -1.02, 5.36), 0.26, "head", yaw=28 * s, closed=True, arc_mat=BAND)
+            c.ball("blush" + n, (0.14, 0.05, 0.09), (0.5 * s, -1.12, 5.1), M_BLUSH(), "head", rot=(0, 0, 47 * s), seg=12, rings=8)
+        else:
+            c.eye("eye" + n, (0.44 * s, -1.02, 5.38), 0.21, "head", yaw=28 * s, pupil=0.55, iris="#2FA59A",
+                  lid=0.55 if hero else 0.4, lid_mat=FUR, lash="#1E1A22", look=(0.1 * s, 0.05))
+    # celebrity shades pushed up on the forehead
+    LENS = mat("#1C1830", rough=0.08, coat=1.0)
+    sy, sz, sr = (0.1, 0.07, -15) if fun else (0.0, 0.0, 0)   # funnier pass: shoved higher so the blissful eyes show
+    for s in (1, -1):
+        c.ball("shade%d" % (s + 1), (0.24, 0.06, 0.16), (0.28 * s, -0.9 + sy, 5.56 + sz), LENS, "head", rot=(-35 + sr, 0, 10 * s), seg=20, rings=10)
+        c.torus("shaderim%d" % (s + 1), 0.215, 0.028, (0.28 * s, -0.9 + sy, 5.56 + sz), GOLD, "head", rot=(55 + sr, 0, 10 * s), seg=24, rseg=6)
+        c.tube("shadearm%d" % (s + 1), [(0.5 * s, -0.86 + sy, 5.57 + sz), (0.62 * s, -0.6 + sy * 0.5, 5.52 + sz * 0.5), (0.6 * s, -0.32, 5.45)],
+               0.022, GOLD, "head")
+    c.tube("shadebridge", [(-0.08, -0.95 + sy, 5.6 + sz), (0.0, -0.97 + sy, 5.63 + sz), (0.08, -0.95 + sy, 5.6 + sz)], 0.026, GOLD, "head")
+    if fun:   # GULP: the popcorn makes lumps on its way up the snout
+        c.ball("gulp1", (0.34, 0.4, 0.34), (0, -2.08, 4.55), FURD, "head", rot=(24.5, 0, 0), seg=20, rings=12)
+        c.ball("gulp2", (0.27, 0.32, 0.27), (0, -1.45, 4.8), FURD, "head", rot=(17, 0, 0), seg=20, rings=12)
+    # strong arms with gold claws, short thick legs
+    for s, n in ((1, "L"), (-1, "R")):
+        c.tube("arm" + n, [(0.85 * s, -0.2, 4.0), (1.3 * s, -0.45, 3.4), (1.38 * s, -0.75, 2.75)], 0.3, FURD, "arm" + n, radii=[1.0, 0.88, 0.78])
+        c.ball("paw" + n, (0.3, 0.33, 0.26), (1.38 * s, -0.88, 2.55), FURD, "arm" + n, seg=16, rings=10)
+        for k, dx in enumerate((-0.13, 0.0, 0.13)):
+            c.tube("claw%s%d" % (n, k), [(1.38 * s + dx, -1.08, 2.5), (1.38 * s + dx * 1.15, -1.3, 2.32), (1.38 * s + dx * 1.2, -1.24, 2.08)],
+                   0.085, GOLD, "arm" + n, radii=[1.0, 0.65, 0.12])
+        if FUNNIER:   # prettier pass: a real thigh, a tapered shin, gold toe claws
+            c.ball("thigh" + n, (0.5, 0.56, 0.62), (0.62 * s, 0.3, 1.5), FURD, "leg" + n, seg=20, rings=12)
+            c.cyl("leg" + n, 0.29, 1.05, (0.64 * s, 0.22, 0.7), FURD, "leg" + n, r2=0.42)
+            c.ball("foot" + n, (0.38, 0.55, 0.22), (0.66 * s, 0.02, 0.22), FURD, "leg" + n, seg=20, rings=12)
+            for k, dx in enumerate((-0.17, 0.0, 0.17)):
+                d = Vector((dx * 0.6, -1.0, -0.35)).normalized()
+                base = Vector((0.66 * s + dx, -0.47, 0.2))
+                c.cyl("toe%s%d" % (n, k), 0.065, 0.2, None, GOLD, "leg" + n, r2=0.0, seg=10, bevel=0.0,
+                      W=Matrix.Translation(base + d * 0.09) @ facing(d))
+        else:
+            c.cyl("leg" + n, 0.38, 1.25, (0.62 * s, 0.3, 0.85), FURD, "leg" + n)
+            c.ball("foot" + n, (0.38, 0.55, 0.22), (0.66 * s, 0.02, 0.22), FURD, "leg" + n, seg=20, rings=12)
+    TAILM = [mat("#7D6857", rough=0.8, sheen=0.7), mat("#957F6B", rough=0.8, sheen=0.7),
+             mat("#6A5748", rough=0.8, sheen=0.7), mat("#AA9580", rough=0.8, sheen=0.7)]
+    if FUNNIER:
+        # prettier pass: a giant anteater's tail is a long flag of coarse hair hanging down, not a pom-pom
+        tp = [(0, 1.15, 2.0), (0, 1.85, 2.45), (0, 2.45, 3.25), (0, 2.75, 4.2), (0, 2.8, 5.05)]
+        c.tube("tailcore", tp, 0.34, FURD, "tail", radii=[1.0, 0.95, 0.85, 0.7, 0.45])
+        P = [Vector(p) for p in tp]
+        k = 0
+        for i in range(len(P) - 1):
+            for j in range(5):
+                t = (i + j / 5.0) / (len(P) - 1)
+                p = P[i].lerp(P[i + 1], j / 5.0)
+                for side in (-1, 0, 1):
+                    L = rng.uniform(0.85, 1.25) * (0.75 + 0.6 * t)
+                    end = p + Vector((0.2 * side + rng.uniform(-0.06, 0.06), 0.42 + rng.uniform(0.0, 0.3), -L))
+                    mid = p.lerp(end, 0.45) + Vector((0.04 * side, 0.22, 0.12))
+                    c.tube("hair%d" % k, [tuple(p + Vector((0.1 * side, 0.12, 0.1))), tuple(mid), tuple(end)], 0.15, rng.choice(TAILM),
+                           "tail", radii=[1.0, 0.75, 0.18])
+                    k += 1
+        tip = P[-1]
+        for side in (-1, 0, 1):   # the end of the flag: hair sweeping back over the top and drooping
+            for kk in range(2):
+                end = tip + Vector((0.2 * side, 0.75 + 0.2 * kk, -0.3 - 0.45 * kk))
+                mid = tip + Vector((0.1 * side, 0.38 + 0.1 * kk, 0.22))
+                c.tube("tophair%d" % k, [tuple(tip + Vector((0.06 * side, -0.05, 0.08))), tuple(mid), tuple(end)], 0.16, rng.choice(TAILM),
+                       "tail", radii=[1.0, 0.8, 0.2])
+                k += 1
+    else:
+        # huge bushy tail
+        c.feathers("tail", [(0, 1.15, 2.0), (0, 1.95, 2.35), (0, 2.45, 3.3), (0, 2.42, 4.5), (0, 2.1, 5.5)], "tail", TAILM, rng,
+                   step=0.17, per=10, core_r=0.5, core_mat=FURD, length=(0.42, 0.7), thick=0.24, flat=0.8)
+
+    # the tongue IS a red carpet with gold edges
+    def trim(parent):
+        def deco(c_, i, W, L, w):
+            for s in (1, -1):
+                c_.box("trim%d_%d" % (i, s + 1), (max(0.02, L), 0.05, 0.035), None, GOLD, parent,
+                       W=W @ Matrix.Translation(Vector((0, s * (w / 2 - 0.035), 0.022))), bevel=0.01, segs=1)
+        return deco
+
+    CW = 0.42
+    if not hero:   # just the tip pokes out, rolled up like a party blower
+        strip(c, "carpet", [(0, -3.02, 4.06), (0, -3.18, 3.86), (0, -3.24, 3.55), (0, -3.2, 3.3)], CW, 0.04, VELVET, "mouth",
+              face=(0, -1, 1), seg=0.2, gap=0.0, deco=trim("mouth"))
+        c.cyl("carpetroll", 0.11, CW + 0.02, (0, -3.12, 3.18), VELVET, "mouth", rot=(0, 90, 0), seg=20, bevel=0.02)
+        for s in (1, -1):
+            c.torus("rollrim%d" % (s + 1), 0.1, 0.022, ((CW / 2 + 0.01) * s, -3.12, 3.18), GOLD, "mouth", rot=(0, 90, 0), seg=16, rseg=6)
+    else:          # "SLURP!": it rolls out all the way to your feet
+        path = [(0, -3.02, 4.06), (0, -3.3, 3.55), (0, -3.5, 2.6), (0, -3.62, 1.4), (0, -3.85, 0.42), (0, -4.3, 0.035),
+                (0, -5.0, 0.035), (0, -5.55, 0.035)]
+        strip(c, "carpet", path, 1.0, 0.05, VELVET, "root", face=(0, -1, 1), seg=0.3, gap=0.0, widths=(CW, 1.15), deco=trim("root"))
+        c.cyl("carpetroll", 0.34, 1.2, (0, -5.9, 0.34), VELVET, "root", rot=(0, 90, 0), seg=32, bevel=0.03)
+        for s in (1, -1):
+            c.torus("rollrim%d" % (s + 1), 0.3, 0.04, (0.6 * s, -5.9, 0.34), GOLD, "root", rot=(0, 90, 0), seg=24, rseg=8)
+        for k, y in enumerate((-4.35, -5.55)):
+            c.cyl("postbase%d" % k, 0.24, 0.06, (-0.98, y, 0.03), GOLD, "root", seg=24, bevel=0.02)
+            c.cyl("post%d" % k, 0.055, 1.05, (-0.98, y, 0.55), GOLD, "root", seg=12, bevel=0.0)
+            c.ball("posttop%d" % k, 0.11, (-0.98, y, 1.1), GOLD, "root", seg=14, rings=8)
+        c.tube("rope", [(-0.98, -4.35, 1.02), (-0.98, -4.95, 0.74), (-0.98, -5.55, 1.02)], 0.05, VELVET, "root")
+        for i, p in enumerate([(0.95, -5.2, 1.3), (-0.3, -6.2, 1.2), (1.15, -4.2, 2.1), (0.75, -3.7, 3.4), (1.0, -1.9, 5.9), (0.6, -5.8, 2.3)]):
+            c.sparkle("spark%d" % i, p, rng.uniform(0.2, 0.32), SPARK, "root", rot=(0, rng.uniform(0, 40), 50))
+        if fun:   # ...then it slurps the carpet back in, and the popcorn on it marches into its snout like ants
+            pts = [(0.1, -5.38, 0.2), (-0.18, -5.05, 0.2), (0.16, -4.72, 0.2), (-0.12, -4.42, 0.22), (0.05, -4.08, 0.36),
+                   (-0.08, -3.86, 0.75), (0.09, -3.78, 1.15), (-0.06, -3.71, 1.6), (0.08, -3.64, 2.05), (-0.05, -3.58, 2.5),
+                   (0.06, -3.47, 2.95), (-0.04, -3.38, 3.4)]
+            for i, p in enumerate(pts):
+                c.popcorn("ant%d" % i, p, 0.24, "root", rng)
+            for i, p in enumerate([(0.42, -3.3, 4.45), (-0.36, -3.38, 4.3), (0.12, -3.55, 4.72), (0.5, -3.0, 4.75)]):
+                c.popcorn("crumb%d" % i, p, 0.15, "root", rng)
+        c.pose("armL", rx=-30, ry=-48)   # "after you": an open-arm welcome
+        c.pose("armR", rx=-30, ry=48)
+        c.pose("tail", rx=-8)
+    # 1.15: the hair-flag tail made it 6.496 studs tall at 1.12, a hair under the Legendary minimum of 6.5
+    c.scale_pivot("root", 1.15 if FUNNIER else 1.12)
+    return {"rarity": "LEGENDARY", "name": "Slurp Slurp Formichiere", "gag": "SLURP!", "cam": (0.85, -0.75, 0.3), "exposure": 0.45}
+
+
+# ---------------------------------------------------------------- wave 3 helpers
+
+def chevron_eye(c, name, center, size, s, material, parent="head", yaw=0.0, thick=None):
+    """A squeezed-shut eye drawn as '>' or '<' (s = +1 for the creature's left eye; the point faces the nose)."""
+    F = c.M(center, (0, 0, yaw))
+    pts = [(s * 0.55 * size, -0.02, 0.5 * size), (-s * 0.45 * size, -0.06, 0.0), (s * 0.55 * size, -0.02, -0.5 * size)]
+    c.tube(name, [tuple(F @ Vector(p)) for p in pts], thick or size * 0.14, material, parent, order=2)
+
+
+def plus_marker(c, name, p, n, size, material, parent):
+    """A white '+' tracking marker stuck flat on a surface (point p, outward normal n)."""
+    W = Matrix.Translation(Vector(p)) @ facing(n)
+    c.box(name + "a", (size, size * 0.26, 0.03), None, material, parent, W=W, bevel=0.01, segs=1)
+    c.box(name + "b", (size * 0.26, size, 0.03), None, material, parent, W=W, bevel=0.01, segs=1)
+
+
+def space_mat(name="zap_space"):
+    """What shows through where the green screen got keyed out: deep space, a violet nebula, tiny glowing stars."""
+    if name in _MATS and _MATS[name].name in bpy.data.materials:
+        return _MATS[name]
+    m = bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    bsdf = nodes.get("Principled BSDF")
+    bsdf.inputs["Roughness"].default_value = 0.3
+    tc = nodes.new("ShaderNodeTexCoord")
+    nz = nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 1.5
+    nz.inputs["Detail"].default_value = 3.0
+    links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    rp = nodes.new("ShaderNodeValToRGB")
+    cr = rp.color_ramp
+    cr.elements[0].position = 0.42
+    cr.elements[0].color = hexcol("#11154A")
+    cr.elements[1].position = 0.74
+    cr.elements[1].color = hexcol("#8E44CC")
+    el = cr.elements.new(0.58)
+    el.color = hexcol("#27309A")
+    links.new(nz.outputs["Fac"], rp.inputs["Fac"])
+    links.new(rp.outputs["Color"], bsdf.inputs["Base Color"])
+    vo = nodes.new("ShaderNodeTexVoronoi")
+    vo.inputs["Scale"].default_value = 5.0
+    links.new(tc.outputs["Object"], vo.inputs["Vector"])
+    st = nodes.new("ShaderNodeMath")
+    st.operation = "LESS_THAN"
+    links.new(vo.outputs["Distance"], st.inputs[0])
+    st.inputs[1].default_value = 0.11
+    mul = nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    links.new(st.outputs[0], mul.inputs[0])
+    mul.inputs[1].default_value = 14.0
+    bsdf.inputs["Emission Color"].default_value = hexcol("#FFF3C4")
+    links.new(mul.outputs[0], bsdf.inputs["Emission Strength"])
+    m.diffuse_color = hexcol("#11154A")
+    _MATS[name] = m
+    return m
+
+
+def keyed_mat(name="zap_keyed", rim_hex="#45FF78", strength=3.0):
+    """Keyed out for real: a hole in the picture (holdout, the card shows through) with a thin glow of green
+    spill round the edges, the fringe a rushed chroma key leaves behind."""
+    if name in _MATS and _MATS[name].name in bpy.data.materials:
+        return _MATS[name]
+    m = bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    for n_ in list(nodes):
+        nodes.remove(n_)
+    out = nodes.new("ShaderNodeOutputMaterial")
+    hold = nodes.new("ShaderNodeHoldout")
+    em = nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = hexcol(rim_hex)
+    em.inputs["Strength"].default_value = strength
+    lw = nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.5
+    rp = nodes.new("ShaderNodeValToRGB")
+    cr = rp.color_ramp
+    cr.elements[0].position = 0.5
+    cr.elements[0].color = (0, 0, 0, 1)
+    cr.elements[1].position = 0.88
+    cr.elements[1].color = (1, 1, 1, 1)
+    links.new(lw.outputs["Facing"], rp.inputs["Fac"])
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(rp.outputs["Color"], mix.inputs["Fac"])
+    links.new(hold.outputs["Holdout"], mix.inputs[1])
+    links.new(em.outputs["Emission"], mix.inputs[2])
+    links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    m.diffuse_color = hexcol(rim_hex)
+    _MATS[name] = m
+    return m
+
+
+def catmull(P, n_per=6):
+    """Points along a Catmull-Rom curve through P (n_per samples per span), so a tube follows the path exactly."""
+    P = [Vector(p) for p in P]
+    ext = [P[0] * 2 - P[1]] + P + [P[-1] * 2 - P[-2]]
+    out = []
+    for i in range(1, len(ext) - 2):
+        p0, p1, p2, p3 = ext[i - 1], ext[i], ext[i + 1], ext[i + 2]
+        for j in range(n_per):
+            t = j / n_per
+            out.append(0.5 * ((2 * p1) + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    out.append(P[-1])
+    return out
+
+
+def rim_mat(name, base_hex, rim_hex, rough=0.75, sheen=0.7, lo=0.45, hi=0.95):
+    """A coat that turns lighter at the silhouette (grizzled, grey-tipped fur): it keeps a black tail apart
+    from a black body without changing what the animal looks like head-on."""
+    if name in _MATS and _MATS[name].name in bpy.data.materials:
+        return _MATS[name]
+    m = mat(base_hex, rough=rough, sheen=sheen, name=name)
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    lw = nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.4
+    rp = nodes.new("ShaderNodeValToRGB")
+    cr = rp.color_ramp
+    cr.elements[0].position = lo
+    cr.elements[0].color = hexcol(base_hex)
+    cr.elements[1].position = hi
+    cr.elements[1].color = hexcol(rim_hex)
+    links.new(lw.outputs["Facing"], rp.inputs["Fac"])
+    links.new(rp.outputs["Color"], nodes.get("Principled BSDF").inputs["Base Color"])
+    return m
+
+
+def fuzzy_sock(c, name, a, b, r, mats, parent, rng, rows=7, per=9, tuft=(0.1, 0.13), sink=0.0):
+    """A furry microphone windscreen (a 'dead cat'): a soft capsule from a to b covered in round tufts.
+    Round tufts read as fluffy; the spiky feathers() version read as a hairy caterpillar."""
+    a, b = Vector(a), Vector(b)
+    d = (b - a).normalized()
+    half = (b - a).length / 2 + r * 0.8
+    W0 = Matrix.Translation((a + b) / 2) @ facing(d)
+    c.ball(name + "core", (r, r, half), None, mats[0], parent, W=W0, seg=20, rings=12)
+    k = 0
+    for i in range(rows):
+        zz = ((i + 0.5) / rows - 0.5) * 2 * half * 0.92
+        rr_ = r * math.sqrt(max(0.06, 1 - (zz / half) ** 2))
+        for j in range(per):
+            th = 2 * math.pi * (j + 0.5 * (i % 2)) / per + rng.uniform(-0.15, 0.15)
+            lp = Vector((rr_ * math.cos(th), rr_ * math.sin(th), zz))
+            n = (W0.to_3x3() @ Vector((lp.x / r ** 2, lp.y / r ** 2, lp.z / half ** 2))).normalized()
+            s_ = rng.uniform(*tuft)
+            c.ball("%s_t%d" % (name, k), (s_, s_, s_ * 0.7), None, rng.choice(mats), parent, seg=12, rings=8,
+                   W=Matrix.Translation(W0 @ lp + n * s_ * sink) @ facing(n))
+            k += 1
+    for e, sgn in ((a - d * r * 0.55, -1), (b + d * r * 0.55, 1)):   # a tuft on each round end
+        s_ = tuft[1]
+        c.ball("%s_end%d" % (name, k), (s_, s_, s_ * 0.75), None, rng.choice(mats), parent, seg=10, rings=6,
+               W=Matrix.Translation(e) @ facing(d * sgn))
+        k += 1
+
+
+def scan_mat(name="zap_scan", hex_="#7CFFB0", strength=2.5, peak=0.55):
+    """A see-through sheet of light that fades out towards its rim (the key wiping down)."""
+    if name in _MATS and _MATS[name].name in bpy.data.materials:
+        return _MATS[name]
+    m = bpy.data.materials.new(name)
+    try:
+        m.use_nodes = True
+    except Exception:
+        pass
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    for n_ in list(nodes):
+        nodes.remove(n_)
+    out = nodes.new("ShaderNodeOutputMaterial")
+    tc = nodes.new("ShaderNodeTexCoord")
+    gr = nodes.new("ShaderNodeTexGradient")
+    gr.gradient_type = "SPHERICAL"
+    links.new(tc.outputs["Object"], gr.inputs["Vector"])
+    mul = nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.use_clamp = True
+    links.new(gr.outputs["Fac"], mul.inputs[0])
+    mul.inputs[1].default_value = peak
+    tr = nodes.new("ShaderNodeBsdfTransparent")
+    em = nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = hexcol(hex_)
+    em.inputs["Strength"].default_value = strength
+    mix = nodes.new("ShaderNodeMixShader")
+    links.new(mul.outputs[0], mix.inputs["Fac"])
+    links.new(tr.outputs[0], mix.inputs[1])
+    links.new(em.outputs[0], mix.inputs[2])
+    links.new(mix.outputs[0], out.inputs["Surface"])
+    m.diffuse_color = hexcol(hex_)
+    _MATS[name] = m
+    return m
+
+
+# ---------------------------------------------------------------- Puf Puf Binturong (Rare)
+
+def build_binturong(c, hero=False):
+    """Binturong (bearcat). Real binturongs smell of buttered popcorn (the same 2-AP molecule; Greene et al., 2016),
+    so its curly tail is a 4D-cinema scent machine and the scent it puffs at the row is... popcorn."""
+    skeleton(c, hips=(0, 0.05, 1.15), spine=(0, 0.05, 1.6), neck=(0, -0.2, 2.5), head=(0, -0.3, 2.9),
+             mouth=(0, -1.2, 2.6), arm=(0.72, -0.3, 2.22), leg=(0.45, 0.05, 0.95), tail=(0, 0.82, 1.35))
+    FUR = mat("#2B2731", rough=0.75, sheen=0.7)      # shaggy black coat
+    FURL = mat("#433D4C", rough=0.75, sheen=0.7)
+    SHAG = mat("#7A7383", rough=0.8, sheen=0.8)      # the grey tips of its shag
+    FACE = mat("#B7AFC0", rough=0.7, sheen=0.6)      # pale grey face
+    WHITE = mat("#FFF6EA", rough=0.7, sheen=0.6)
+    NOSE = mat("#231E26", rough=0.25, coat=0.8)
+    WHISK = mat("#FFFFFF", rough=0.35)
+    BRASS = mat("#D9A441", rough=0.28, metal=0.9, coat=0.3)
+    RED = mat("#E3263B", rough=0.4, coat=0.5)
+    rng = random.Random(61)
+
+    def flick(name, base, d, r, material, parent):
+        """A soft clump of shaggy fur from base along d (soft lumps, not spikes: spikes read as a hedgehog)."""
+        b, dv = Vector(base), Vector(d)
+        c.ball(name, (r, r * 0.85, dv.length * 0.55), None, material, parent, seg=14, rings=10,
+               W=Matrix.Translation(b + dv * 0.5) @ facing(dv))
+    # a round, shaggy little body
+    c.ball("torso", (0.95, 0.85, 1.05), (0, 0.05, 1.65), FUR, "spine", seg=32, rings=18)
+    c.ball("belly", (0.62, 0.45, 0.72), (0, -0.42, 1.5), FURL, "spine", seg=24, rings=14)
+    for s in (1, -1):
+        flick("shoulder%d" % (s + 1), (0.68 * s, -0.05, 2.28), (0.3 * s, 0.05, 0.14), 0.13, FURL, "spine")
+    # head: a pale grey face, a big dark nose, white-rimmed ears with long tufts, a messy fringe
+    c.ball("head", (0.82, 0.75, 0.72), (0, -0.3, 2.95), FUR, "head", seg=32, rings=18)
+    c.ball("face", (0.6, 0.32, 0.46), (0, -0.78, 2.92), FACE, "head", seg=28, rings=16)
+    c.ball("muzzle", (0.4, 0.36, 0.27), (0, -0.95, 2.7), WHITE, "head", seg=24, rings=14)
+    c.ball("nose", (0.17, 0.12, 0.12), (0, -1.3, 2.84), NOSE, "head", seg=16, rings=10)
+    for s in (1, -1):
+        Wr = Matrix.Translation(Vector((0.52 * s, -0.12, 3.5))) @ Euler((75 * D2R, 0, 22 * s * D2R)).to_matrix().to_4x4()
+        c.cyl("ear%d" % (s + 1), 0.2, 0.09, None, FUR, "head", seg=20, bevel=0.03, W=Wr)
+        c.torus("earrim%d" % (s + 1), 0.19, 0.035, None, WHITE, "head", W=Wr @ Matrix.Translation(Vector((0, 0, 0.03))), seg=24, rseg=6)
+        for k, xo in enumerate((-0.07, 0.0, 0.07)):
+            b = Wr @ Vector((xo, 0.14, 0.0))
+            m = Wr @ Vector((xo * 1.8, 0.33, -0.02))
+            t = Wr @ Vector((xo * 2.6 + 0.05 * s, 0.52 - abs(xo), -0.06))
+            c.tube("eartuft%d_%d" % (s + 1, k), [tuple(b), tuple(m), tuple(t)], 0.045, SHAG, "head", radii=[1.0, 0.7, 0.15])
+        flick("cheek%d_a" % (s + 1), (0.64 * s, -0.6, 2.74), (0.32 * s, -0.05, -0.08), 0.12, SHAG, "head")
+        flick("cheek%d_b" % (s + 1), (0.6 * s, -0.52, 2.5), (0.26 * s, 0.0, -0.18), 0.11, SHAG, "head")
+        c.ball("blush%d" % (s + 1), (0.13, 0.05, 0.08), (0.44 * s, -1.0, 2.8), M_BLUSH(), "head", rot=(0, 0, 29 * s), seg=12, rings=8)
+    for k, (x, y, dx, dy) in enumerate(((0.0, -0.5, 0.0, -0.16), (0.24, -0.42, 0.12, -0.1), (-0.24, -0.42, -0.12, -0.1),
+                                         (0.12, -0.18, 0.05, 0.1), (-0.12, -0.16, -0.05, 0.12))):
+        flick("fringe%d" % k, (x, y, 3.56), (dx, dy, 0.26), 0.12, SHAG, "head")
+    for s, n in ((1, "L"), (-1, "R")):
+        if hero:   # eyes shut in bliss: it smells... fresh popcorn?!
+            c.eye("eye" + n, (0.36 * s, -0.95, 3.1), 0.26, "head", yaw=18 * s, closed=True, arc_mat=M_PUPIL())
+        else:
+            c.eye("eye" + n, (0.36 * s, -0.95, 3.1), 0.26, "head", yaw=18 * s, pupil=0.62, iris="#D9822B", look=(0.0, -0.05))
+        # long white whiskers from the muzzle, and two long eyebrow whiskers like an old professor
+        for k, dz in enumerate((0.14, 0.02, -0.1)):
+            b = Vector((0.24 * s, -1.2, 2.72 + dz * 0.3))
+            m = b + Vector((0.45 * s, -0.08, dz * 0.6 + 0.04))
+            e = b + Vector((0.95 * s, -0.05, dz * 1.4 - 0.05))
+            c.tube("whisk%s%d" % (n, k), [tuple(b), tuple(m), tuple(e)], 0.013, WHISK, "head", radii=[1.0, 0.8, 0.35])
+        for k, (dx, dz) in enumerate(((0.44, 0.24), (0.52, 0.1))):
+            b = Vector((0.34 * s, -0.76, 3.42))
+            e = b + Vector((dx * s, -0.22, dz))
+            c.tube("browwhisk%s%d" % (n, k), [tuple(b), tuple(b.lerp(e, 0.5) + Vector((0, -0.04, 0.06))), tuple(e)], 0.012, WHISK,
+                   "head", radii=[1.0, 0.8, 0.35])
+    if hero:   # "mmm": a happy open mouth and a drop of drool
+        c.ball("mouthO", (0.15, 0.06, 0.1), (0, -1.24, 2.54), M_MOUTH(), "mouth", seg=16, rings=10)
+        c.ball("mouthOtongue", (0.09, 0.04, 0.05), (0, -1.27, 2.5), M_TONGUE(), "mouth", seg=12, rings=8)
+        c.ball("drool", (0.045, 0.045, 0.065), (0.13, -1.24, 2.42), mat("#9ED8FF", rough=0.05, coat=1.0), "mouth", seg=12, rings=8)
+    else:
+        c.smile("smile", (0, -1.25, 2.58), 0.26, 0.07, 0.025, M_PUPIL(), "mouth")
+    # short arms and legs
+    for s, n in ((1, "L"), (-1, "R")):
+        c.tube("arm" + n, [(0.68 * s, -0.25, 2.25), (0.86 * s, -0.48, 1.92), (0.74 * s, -0.74, 1.64)], 0.16, FUR, "arm" + n)
+        c.ball("paw" + n, 0.18, (0.7 * s, -0.82, 1.58), FUR, "arm" + n, seg=14, rings=8)
+        c.cyl("leg" + n, 0.25, 0.75, (0.43 * s, 0.05, 0.55), FUR, "leg" + n)
+        c.ball("foot" + n, (0.27, 0.4, 0.15), (0.45 * s, -0.16, 0.15), FUR, "leg" + n, seg=16, rings=10)
+    # the long, thick, curly tail IS a 4D-cinema scent machine: a brass nozzle, a red valve and the 4D tag.
+    # It swings out to its left and back in a big C, so the 3/4 camera sees it beside the body (straight up its
+    # back, it hid behind the body and the nozzle looked like a hat), and its edges turn grizzled grey like a real
+    # binturong's, so the black tail stays apart from the black body.
+    CP = [(0.1, 0.8, 1.3), (0.4, 1.5, 1.4), (0.85, 2.1, 2.2), (1.0, 2.15, 3.3), (0.75, 1.6, 4.15), (0.35, 0.85, 4.5)]
+    CR_ = [0.75, 1.0, 1.0, 0.92, 0.78, 0.6]
+    NPS = 6
+    TP = catmull(CP, NPS)
+    TR = [CR_[min(i // NPS, len(CR_) - 2)] + (CR_[min(i // NPS, len(CR_) - 2) + 1] - CR_[min(i // NPS, len(CR_) - 2)]) * ((i % NPS) / NPS)
+          for i in range(len(TP) - 1)] + [CR_[-1]]
+    c.tube("tail", [tuple(p) for p in TP], 0.42, rim_mat("bint_tail", "#2F2A36", "#8F8899"), "tail", radii=TR)
+    tip, d = TP[-1], (TP[-1] - TP[-2]).normalized()
+    NW = Matrix.Translation(tip + d * 0.1) @ facing(d)
+    c.torus("nozring", 0.31, 0.065, None, BRASS, "tail", W=NW, seg=28, rseg=8)
+    c.cyl("nozzle", 0.27, 0.5, None, BRASS, "tail", r2=0.12, seg=24, bevel=0.02, W=NW @ Matrix.Translation(Vector((0, 0, 0.25))))
+    c.torus("noztip", 0.125, 0.035, None, BRASS, "tail", W=NW @ Matrix.Translation(Vector((0, 0, 0.5))), seg=20, rseg=6)
+    camd = Vector((0.45, -1.0, 0.3)).normalized()
+    side = (camd - camd.dot(d) * d).normalized()   # the valve wheel sits on the side of the nozzle that faces the row
+    VW = Matrix.Translation(tip + d * 0.32 + side * 0.27) @ facing(side)
+    c.torus("valve", 0.12, 0.028, None, RED, "tail", W=VW, seg=20, rseg=6)
+    c.box("valvebar1", (0.22, 0.035, 0.035), None, RED, "tail", W=VW, bevel=0.01, segs=1)
+    c.box("valvebar2", (0.035, 0.22, 0.035), None, RED, "tail", W=VW, bevel=0.01, segs=1)
+    c.ball("valvehub", 0.045, None, BRASS, "tail", W=VW, seg=10, rings=6)
+    S0 = tip + Vector((0.31, -0.09, 0.04))
+    c.tube("tagstring", [tuple(S0), tuple(S0 + Vector((0.09, -0.01, -0.22))), tuple(S0 + Vector((0.13, -0.03, -0.37)))], 0.012, WHITE, "tail")
+    TW = Matrix.Translation(S0 + Vector((0.14, -0.03, -0.51))) @ Euler((0, 0, 25 * D2R)).to_matrix().to_4x4()
+    c.box("tag", (0.36, 0.04, 0.28), None, RED, "tail", W=TW, bevel=0.02)
+    c.text("tag4d", "4D", None, 0.2, WHITE, "tail", extrude=0.008,
+           W=TW @ Matrix.Translation(Vector((0, -0.025, 0))) @ Euler((90 * D2R, 0, 0)).to_matrix().to_4x4())
+    if hero:   # "PUF!": the whole row braces itself... and it smells of fresh buttered popcorn
+        c.pose("tail", rx=22)
+        c.pose("head", rx=-14)
+        c.pose("armL", rx=-40, rz=-22)   # paws together under its chin: mmm
+        c.pose("armR", rx=-40, rz=22)
+        CLOUD = [mat("#FFD45E", rough=0.95, sheen=0.8), mat("#FFC23D", rough=0.95, sheen=0.8), mat("#FFE08A", rough=0.95, sheen=0.8)]
+        blobs = [(0.0, -1.3, 4.2, 0.2), (0.05, -1.62, 4.32, 0.27), (-0.12, -1.95, 4.45, 0.33),
+                 (0.28, -2.2, 4.62, 0.36), (-0.38, -2.3, 4.68, 0.34), (0.0, -2.55, 4.92, 0.42),
+                 (0.58, -2.5, 4.98, 0.3), (-0.6, -2.62, 5.02, 0.3), (0.22, -2.88, 5.3, 0.34),
+                 (-0.28, -2.95, 5.25, 0.32)]
+        for i in range(12):   # small puffs round the rim so it reads as a cloud, not a bunch of balloons
+            a = 2 * math.pi * i / 12
+            blobs.append((0.78 * math.cos(a), -2.55 - 0.3 * math.sin(a), 4.95 + 0.55 * math.sin(a), rng.uniform(0.13, 0.19)))
+        for i, (x, y, z, r) in enumerate(blobs):
+            c.ball("cloud%d" % i, r, (x, y, z), CLOUD[i % 3], "root", seg=18, rings=12)
+        for i, p in enumerate(((0.32, -2.05, 5.0), (-0.45, -2.5, 5.2), (0.6, -2.95, 4.8), (-0.05, -3.15, 4.78), (0.1, -2.35, 5.42),
+                               (-0.7, -2.9, 4.75), (0.75, -2.4, 5.35))):
+            c.popcorn("kernel%d" % i, p, 0.22, "root", rng)
+    return {"rarity": "RARE", "name": "Puf Puf Binturong", "gag": "PUF!", "cam": (0.45, -1.0, 0.3), "exposure": 0.55}
+
+
+# ---------------------------------------------------------------- Ssst Ssst Lemure (Epic)
+
+def build_lemure(c, hero=False):
+    """Ring-tailed lemur on the sound crew: its black-and-white ringed tail IS the boom pole."""
+    skeleton(c, hips=(0, 0.1, 1.7), spine=(0, 0.1, 2.2), neck=(0, -0.1, 3.45), head=(0, -0.2, 3.9),
+             mouth=(0, -1.05, 3.55), arm=(0.55, -0.02, 3.28), leg=(0.42, 0.1, 1.75), tail=(0, 0.6, 1.75))
+    BODY = mat("#A3968C", rough=0.7, sheen=0.6)
+    BACK = mat("#86796F", rough=0.7, sheen=0.6)
+    CREAM = mat("#F6F2EA", rough=0.7, sheen=0.6)
+    BLACK = mat("#26232B", rough=0.6, sheen=0.5)
+    SNOUT = mat("#3B3641", rough=0.5, coat=0.3)
+    NOSE = mat("#1E1B22", rough=0.25, coat=0.8)
+    TEAL = mat("#19A79C", rough=0.3, coat=0.7)
+    TEALL = mat("#7FE0D6", rough=0.35, coat=0.6)
+    CUSH = mat("#2A2533", rough=0.85, sheen=0.5)
+    SILVER = mat("#C9CED8", rough=0.2, metal=0.95)
+    POLE = mat("#22212A", rough=0.35, metal=0.5)
+    CABLE = mat("#3A3F4B", rough=0.5)
+    ORANGE = mat("#FF8A1F", rough=0.35, coat=0.6)
+    FLUFF = [mat("#BDB8C4", rough=0.95, sheen=0.9), mat("#D3CED9", rough=0.95, sheen=0.9), mat("#A7A2AE", rough=0.95, sheen=0.9)]
+    REC = mat("#FF3B3B", rough=0.2, emit=5.0)
+    rng = random.Random(83)
+    # a slim grey body, a darker back, a cream belly
+    c.ball("torso", (0.74, 0.62, 1.0), (0, 0.1, 2.55), BODY, "spine", seg=32, rings=18)
+    c.ball("back", (0.64, 0.5, 0.85), (0, 0.3, 2.72), BACK, "spine", seg=28, rings=16)
+    c.ball("belly", (0.54, 0.36, 0.78), (0, -0.3, 2.45), CREAM, "spine", seg=28, rings=16)
+    # head: grey with a dark cap, a white face, black eye patches, a dark pointed snout
+    c.ball("head", (0.72, 0.62, 0.6), (0, -0.2, 4.0), BODY, "head", seg=32, rings=18)
+    c.ball("crown", (0.6, 0.5, 0.34), (0, -0.1, 4.32), BACK, "head", seg=28, rings=14)
+    c.ball("face", (0.58, 0.3, 0.46), (0, -0.62, 3.95), CREAM, "head", seg=28, rings=16)
+    c.ball("snout", (0.2, 0.42, 0.19), (0, -1.0, 3.72), SNOUT, "head", seg=24, rings=14)
+    c.ball("nose", (0.11, 0.08, 0.08), (0, -1.4, 3.78), NOSE, "head", seg=14, rings=8)
+    EPTS = [(-0.2, 0.0), (0.2, 0.0), (0.12, 0.3), (0.0, 0.46), (-0.12, 0.3)]
+    EIN = [(x * 0.62, z * 0.7 + 0.06) for x, z in EPTS]
+    for s, n in ((1, "L"), (-1, "R")):
+        EW = Matrix.Translation(Vector((0.44 * s, -0.08, 4.4))) @ Euler((0, 24 * s * D2R, 18 * s * D2R)).to_matrix().to_4x4()
+        c.prism("ear" + n, EPTS, 0.08, None, BODY, "head", W=EW, bevel=0.03)
+        c.prism("earin" + n, EIN, 0.03, None, CREAM, "head", W=EW @ Matrix.Translation(Vector((0, -0.04, 0))), bevel=0.01)
+        c.ball("patch" + n, (0.25, 0.07, 0.32), (0.24 * s, -0.86, 3.93), BLACK, "head", rot=(0, 25 * s, 15 * s), seg=20, rings=12)
+        if hero:   # ...ETCIU! eyes squeezed shut
+            chevron_eye(c, "eye" + n, (0.28 * s, -0.97, 4.0), 0.3, s, CREAM, "head", yaw=15 * s)
+        else:      # half-lidded: the strict one who shushes the row
+            c.eye("eye" + n, (0.28 * s, -0.9, 4.0), 0.18, "head", yaw=15 * s, pupil=0.5, iris="#FFB020", lid=0.28, lid_mat=BLACK,
+                  look=(-0.05 * s, -0.05))
+    if hero:   # jaw dropped for the sneeze
+        c.ball("mouthO", (0.19, 0.12, 0.15), (0, -1.18, 3.45), M_MOUTH(), "mouth", seg=18, rings=12)
+        c.ball("tongue", (0.1, 0.05, 0.05), (0, -1.27, 3.36), M_TONGUE(), "mouth", seg=12, rings=8)
+        c.ball("chin", (0.17, 0.26, 0.1), (0, -0.98, 3.28), CREAM, "mouth", seg=18, rings=10)
+    else:
+        c.ball("chin", (0.17, 0.28, 0.11), (0, -1.0, 3.5), CREAM, "mouth", seg=18, rings=10)
+        c.smile("smile", (0, -1.26, 3.53), 0.16, 0.04, 0.018, NOSE, "mouth")
+    # teal sound-crew headphones; the band runs behind the ears
+    for s in (1, -1):
+        p, nn = Vector((0.7 * s, -0.18, 3.95)), Vector((1.0 * s, 0.0, 0.12)).normalized()
+        R = facing(nn)
+        c.torus("cush%d" % (s + 1), 0.24, 0.06, None, CUSH, "head", W=Matrix.Translation(p + nn * 0.02) @ R, seg=28, rseg=8)
+        c.cyl("cup%d" % (s + 1), 0.3, 0.2, None, TEAL, "head", seg=32, bevel=0.05, W=Matrix.Translation(p + nn * 0.13) @ R)
+        c.cyl("cupcap%d" % (s + 1), 0.2, 0.05, None, TEALL, "head", seg=28, bevel=0.02, W=Matrix.Translation(p + nn * 0.25) @ R)
+    band = []
+    for deg in (70, 50, 25, 0, -25, -50, -70):
+        a = deg * D2R
+        band.append((0.86 * math.sin(a), 0.05, 3.95 + 0.75 * math.cos(a)))
+    c.tube("band", band, 0.07, TEAL, "head")
+    # arms with black hands, long legs in orange crew sneakers
+    for s, n in ((1, "L"), (-1, "R")):
+        c.tube("arm" + n, [(0.55 * s, -0.02, 3.28), (0.82 * s, -0.2, 2.85), (0.8 * s, -0.5, 2.45)], 0.14, BODY, "arm" + n, radii=[1.0, 0.9, 0.85])
+        c.ball("hand" + n, (0.15, 0.17, 0.13), (0.78 * s, -0.62, 2.38), BLACK, "arm" + n, seg=16, rings=10)
+        c.tube("leg" + n, [(0.38 * s, 0.1, 2.0), (0.5 * s, -0.02, 1.3), (0.45 * s, 0.0, 0.32)], 0.22, BODY, "leg" + n, radii=[1.2, 1.0, 0.8])
+        c.ball("shoe" + n, (0.26, 0.42, 0.18), (0.45 * s, -0.12, 0.2), ORANGE, "leg" + n, seg=20, rings=12)
+        c.ball("toecap" + n, (0.2, 0.17, 0.12), (0.45 * s, -0.42, 0.15), M_WHITE(), "leg" + n, seg=16, rings=10)
+        c.box("sole" + n, (0.5, 0.82, 0.07), (0.45 * s, -0.14, 0.035), M_WHITE(), "leg" + n, bevel=0.03)
+
+    # the ringed tail IS the boom pole: it arcs up behind and over its head, with clamps, a coiled cable and the mic
+    def bez(P, t):
+        u = 1 - t
+        return P[0] * u ** 3 + P[1] * 3 * u * u * t + P[2] * 3 * u * t * t + P[3] * t ** 3
+    if hero:   # the sneeze whips the tail up and back
+        P = [Vector((0, 0.55, 1.75)), Vector((0, 2.3, 2.5)), Vector((0, 1.4, 7.1)), Vector((0, -0.9, 6.7))]
+    else:
+        P = [Vector((0, 0.55, 1.75)), Vector((0, 2.3, 2.4)), Vector((0, 1.6, 6.6)), Vector((0, -1.7, 5.7))]
+    dense = [bez(P, i / 240.0) for i in range(241)]
+    L = [0.0]
+    for i in range(1, len(dense)):
+        L.append(L[-1] + (dense[i] - dense[i - 1]).length)
+
+    def at(f):   # the point at fraction f of the tail's length
+        target = max(0.0, min(1.0, f)) * L[-1]
+        for i in range(1, len(L)):
+            if L[i] >= target:
+                k = (target - L[i - 1]) / max(1e-9, L[i] - L[i - 1])
+                return dense[i - 1].lerp(dense[i], k)
+        return dense[-1].copy()
+
+    def rad(f):
+        return 0.23 - 0.07 * f
+    NSEG = 15
+    for k in range(NSEG):
+        f0, f1 = k / NSEG, (k + 1) / NSEG
+        fm = (f0 + f1) / 2
+        r = rad(fm)
+        c.tube("tail%02d" % k, [tuple(at(f0)), tuple(at(fm)), tuple(at(f1))], r, BLACK if k % 2 == 0 else CREAM, "tail",
+               radii=[rad(f0) / r, 1.0, rad(f1) / r])
+    for f in (0.42, 0.68):
+        p0, p1 = at(f), at(f + 0.01)
+        c.cyl("clamp%d" % int(f * 100), rad(f) + 0.045, 0.11, None, SILVER, "tail", seg=24, bevel=0.015,
+              W=Matrix.Translation(p0) @ facing(p1 - p0))
+    X = Vector((1, 0, 0))
+    cable = []
+    for i in range(121):
+        f = 0.2 + 0.7 * i / 120
+        p, q = at(f), at(f + 0.004)
+        T = (q - p).normalized()
+        N = T.cross(X).normalized()
+        th = 2 * math.pi * 6 * i / 120
+        cable.append(tuple(p + (N * math.cos(th) + X * math.sin(th)) * (rad(f) + 0.028)))
+    c.tube("cable", cable, 0.022, CABLE, "tail")
+    end = at(1.0)
+    tang = (at(1.0) - at(0.985)).normalized()
+    if hero:
+        # the furry windscreen got blown clean off the mic: it tumbles away, the bare mic is left
+        c.cyl("mic", 0.09, 0.5, None, SILVER, "tail", seg=16, bevel=0.02, W=Matrix.Translation(end + tang * 0.25) @ facing(tang))
+        c.ball("micgrill", (0.1, 0.1, 0.08), None, POLE, "tail", seg=14, rings=8, W=Matrix.Translation(end + tang * 0.5) @ facing(tang))
+        WC = Vector((-0.75, -2.75, 6.15))
+        FW2 = Matrix.Translation(WC) @ Euler((0, 62 * D2R, 25 * D2R)).to_matrix().to_4x4()
+        fuzzy_sock(c, "windscreen", FW2 @ Vector((0, 0, 0.32)), FW2 @ Vector((0, 0, -0.32)), 0.2, FLUFF, "root", rng)
+        c.ball("rec", 0.045, tuple(FW2 @ Vector((0.0, -0.27, 0.36))), REC, "root", seg=10, rings=6)
+        # two whoosh arcs on the side it flew from (the arcs lie in a plane turned to face the camera)
+        SPEED = mat("#FFFFFF", rough=0.5, emit=0.6)
+        for k, (R, a0, a1) in enumerate(((0.58, 285, 345), (0.74, 292, 338))):
+            speed_arc(c, "whoosh%d" % k, tuple(WC), R, a0, a1, 0.028 - 0.006 * k, SPEED, "root", plane=(0, 0, 29))
+    else:
+        c.torus("mount", 0.12, 0.025, None, SILVER, "tail", W=Matrix.Translation(end + Vector((0, -0.03, -0.12))), seg=20, rseg=6)
+        c.tube("hanger", [tuple(end), tuple(end + Vector((0, -0.04, -0.2)))], 0.03, SILVER, "tail")
+        fuzzy_sock(c, "windscreen", end + Vector((0, -0.06, -0.3)), end + Vector((0, -0.1, -0.9)), 0.2, FLUFF, "tail", rng)
+        c.ball("rec", 0.045, tuple(end + Vector((0.0, -0.12, 0.08))), REC, "tail", seg=10, rings=6)
+    if hero:   # "SSST!"... then the fluffy mic tickles its nose: ETCIU!
+        c.pose("spine", rx=10)
+        c.pose("armL", ry=-50)
+        c.pose("armR", ry=50)
+        PUFF = [mat("#FFFFFF", rough=0.9, sheen=0.5), mat("#EEF6FF", rough=0.9, sheen=0.5)]
+        DROPM = mat("#9ED8FF", rough=0.05, coat=1.0)
+        for i, (x, y, z, r) in enumerate(((-0.05, -1.95, 3.4, 0.24), (-0.3, -2.25, 3.3, 0.32), (-0.25, -2.45, 3.7, 0.3),
+                                          (-0.65, -2.6, 3.15, 0.36), (-0.2, -2.85, 3.55, 0.38), (-0.9, -3.0, 3.45, 0.32),
+                                          (-0.5, -3.2, 2.95, 0.3), (0.3, -2.9, 3.15, 0.28))):
+            c.ball("sneeze%d" % i, r, (x, y, z), PUFF[i % 2], "root", seg=18, rings=12)
+        for i in range(10):   # small rim puffs so it reads as one cloud
+            a = 2 * math.pi * i / 10
+            c.ball("sneezerim%d" % i, rng.uniform(0.11, 0.16), (-0.35 + 0.95 * math.cos(a), -2.6 - 0.25 * math.sin(a), 3.35 + 0.6 * math.sin(a)),
+                   PUFF[i % 2], "root", seg=14, rings=10)
+        for i, p in enumerate(((0.45, -2.5, 3.75), (-1.25, -2.8, 3.75), (-1.3, -3.4, 2.95), (0.6, -3.3, 3.35), (-0.6, -3.7, 3.55),
+                               (0.15, -3.5, 2.65), (-1.0, -2.2, 2.6), (0.55, -2.1, 2.8))):
+            c.ball("droplet%d" % i, (0.06, 0.06, 0.09), p, DROPM, "root", seg=10, rings=8)
+    return {"rarity": "EPIC", "name": "Ssst Ssst Lemure", "gag": "SSST!", "cam": (0.55, -1.0, 0.3), "exposure": 0.45}
+
+
+# ---------------------------------------------------------------- Zap Zap Mantide (Epic)
+
+def build_mantide(c, hero=False):
+    skeleton(c, hips=(0, 0.3, 2.0), spine=(0, 0.1, 2.3), neck=(0, -0.2, 4.0), head=(0, -0.35, 4.4),
+             mouth=(0, -0.65, 4.0), arm=(0.28, -0.3, 3.75), leg=(0.28, 0.25, 2.2), tail=(0, 0.95, 2.0))
+    GS = mat("#22C84A", rough=0.45, coat=0.3)
+    GSL = mat("#5FE07F", rough=0.45, coat=0.3)
+    MARK = mat("#FFFFFF", rough=0.5)
+    cut = hero and ZAP_CUTOUT
+    # ZAP!: the keyed-out parts become a hole in the picture with a green fringe (ZAP_CUTOUT), or show deep space
+    KEYED = (keyed_mat() if ZAP_CUTOUT else space_mat()) if hero else None
+    SP = KEYED if hero else GS
+    SPW = KEYED if hero else GSL
+
+    def front_marker(name, a, b, r, size, parent, t=0.5):
+        """A '+' marker on the camera side of a tube from a to b (radius r): it stays when the green goes."""
+        a, b = Vector(a), Vector(b)
+        d = (b - a).normalized()
+        tw = Vector((0.45, -1.0, 0.28))
+        n = (tw - tw.dot(d) * d).normalized()
+        plus_marker(c, name, a.lerp(b, t) + n * (r + 0.012), n, size, FLOATMARK, parent)
+    # the markers left floating get a touch of glow so they stay white against the bright card
+    FLOATMARK = mat("#FFFFFF", rough=0.5, emit=0.9, name="zap_floatmark") if cut else MARK
+    STAR = mat("#FFF4C2", rough=0.2, emit=6.0, emit_hex="#FFE27A")
+    rng = random.Random(71)
+    # abdomen (stays green even when zapped), with tracking markers
+    AW = c.M((0, 1.0, 2.0), (18, 0, 0))
+    AR = (0.55, 1.2, 0.62)
+    c.ball("abdomen", AR, None, GS, "hips", W=AW, seg=32, rings=18)
+    for k, d in enumerate(((1, 0.1, 0.0), (1, 0.6, -0.1), (-1, 0.1, 0.0), (-1, 0.6, -0.1), (0.0, 1.0, 0.25))):
+        pl, nl = on_ellipsoid(Vector((0, 0, 0)), AR, d)
+        n = (AW.to_3x3() @ nl).normalized()
+        plus_marker(c, "mkA%d" % k, AW @ pl + n * 0.01, n, 0.2, MARK, "hips")
+    # folded wings on its back
+    for s in (1, -1):
+        WW = c.M((0.16 * s, 1.02, 2.68), (18, 0, 5 * s))
+        c.ball("wing%d" % (s + 1), (0.34, 1.15, 0.05), None, GSL, "hips", W=WW, seg=24, rings=12)
+        plus_marker(c, "mkW%d" % (s + 1), WW @ Vector((0.0, 0.3, 0.05)), (WW.to_3x3() @ Vector((0, 0, 1))).normalized(), 0.16, MARK, "hips")
+    # long upright thorax and neck (when zapped, the key wipes down to a glowing line across the thorax)
+    c.ball("meso", (0.36, 0.46, 0.36), (0, 0.12, 2.22), GS, "spine", seg=24, rings=14)
+    c.tube("thoraxlo", [(0, 0.08, 2.15), (0, -0.02, 2.62), (0, -0.08, 3.02)], 0.22, GS, "spine", radii=[1.3, 0.92, 0.88])
+    c.tube("thoraxhi", [(0, -0.08, 3.0), (0, -0.14, 3.4), (0, -0.22, 4.02)], 0.22, SP, "spine", radii=[0.88, 0.85, 1.0])
+    if hero:
+        c.torus("keyline", 0.215, 0.03, (0, -0.08, 3.01), mat("#EFFFF2", rough=0.2, emit=8.0, emit_hex="#7CFFB0"), "spine", rot=(-8, 0, 0),
+                seg=28, rseg=6)
+    c.tube("neck", [(0, -0.22, 4.0), (0, -0.3, 4.22), (0, -0.35, 4.4)], 0.12, SP, "neck")
+    # the triangle head: wide on top, a pointy chin
+    c.ball("head", (0.78, 0.48, 0.52), (0, -0.35, 4.62), SP, "head", seg=32, rings=18)
+    c.cyl("chin", 0.09, 0.52, (0, -0.45, 4.12), SP, "head", r2=0.4, seg=28, bevel=0.06)
+    for s, n in ((1, "L"), (-1, "R")):
+        if cut:    # keyed out: only the eyes are left, turned to the front and staring down at where its body went
+            c.eye("eye" + n, (0.62 * s, -0.5, 4.82), 0.36, "head", yaw=22 * s, pupil=0.42, look=(-0.1 * s, -0.8))
+        elif hero:
+            c.eye("eye" + n, (0.62 * s, -0.5, 4.82), 0.36, "head", yaw=38 * s, pupil=0.42, look=(-0.15 * s, -0.75))
+        else:
+            c.eye("eye" + n, (0.62 * s, -0.5, 4.82), 0.34, "head", yaw=38 * s, pupil=0.6, iris="#178A3C", look=(-0.1 * s, -0.05))
+        c.tube("antenna" + n, [(0.14 * s, -0.52, 5.06), (0.3 * s, -0.66, 5.55), (0.55 * s, -0.62, 5.95), (0.78 * s, -0.45, 6.15)], 0.03, SP, "head")
+        c.ball("antip" + n, 0.055, (0.8 * s, -0.43, 6.16), SP, "head", seg=10, rings=6)
+    if not hero:
+        c.smile("smile", (0, -0.66, 4.02), 0.2, 0.05, 0.022, mat("#0E5A22", rough=0.4), "mouth")
+        plus_marker(c, "mkHead", (0, -0.83, 4.74), (0, -0.977, 0.213), 0.16, MARK, "head")
+        plus_marker(c, "mkChest", (0, -0.3, 3.0), (0, -1, 0), 0.18, MARK, "spine")
+    elif cut:   # the white tracking markers are not green, so the key leaves them floating where the body was
+        plus_marker(c, "mkHead", (0, -0.84, 4.66), (0, -0.977, 0.213), 0.2, FLOATMARK, "head")
+        front_marker("mkChest", (0, -0.14, 3.4), (0, -0.22, 4.02), 0.19, 0.19, "spine", t=0.15)
+        front_marker("mkNeck", (0, -0.14, 3.4), (0, -0.22, 4.02), 0.2, 0.15, "spine", t=0.85)
+    # praying raptorial arms with little spikes
+    for s, n in ((1, "L"), (-1, "R")):
+        if hero:   # hands up and out: where did I go?!
+            U = [(0.22 * s, -0.28, 3.78), (0.55 * s, -0.5, 3.82), (0.85 * s, -0.62, 3.92)]
+            Fp = [(0.85 * s, -0.62, 3.92), (1.1 * s, -0.66, 4.22), (1.25 * s, -0.62, 4.6)]
+        else:      # folded in prayer
+            U = [(0.22 * s, -0.28, 3.78), (0.4 * s, -0.6, 3.38), (0.38 * s, -0.86, 2.98)]
+            Fp = [(0.38 * s, -0.86, 2.98), (0.3 * s, -1.08, 3.28), (0.17 * s, -1.12, 3.62)]
+        c.tube("upper" + n, U, 0.11, SP, "arm" + n)
+        c.ball("elbow" + n, 0.12, Fp[0], SP, "arm" + n, seg=14, rings=8)
+        c.tube("fore" + n, Fp, 0.09, SP, "arm" + n, radii=[1.0, 1.0, 0.7])
+        A, B = Vector(Fp[0]), Vector(Fp[2])
+        for k, t in enumerate((0.3, 0.55, 0.8)):
+            d = (Vector((-0.75 * s, 0.35, 0.2)) if not hero else Vector((-0.6 * s, 0.2, -0.45))).normalized()
+            c.cyl("spike%s%d" % (n, k), 0.035, 0.14, None, SPW, "arm" + n, r2=0.0, seg=8, bevel=0.0,
+                  W=Matrix.Translation(A.lerp(B, t) + d * 0.12) @ facing(d))
+        if cut:
+            front_marker("mkU" + n, U[0], U[2], 0.11, 0.15, "arm" + n, t=0.55)
+            front_marker("mkF" + n, Fp[0], Fp[2], 0.09, 0.15, "arm" + n, t=0.6)
+    # four thin legs: two that walk, two at the back
+    for s, n in ((1, "L"), (-1, "R")):
+        c.tube("midleg" + n, [(0.22 * s, 0.12, 2.22), (0.72 * s, 0.0, 2.4), (0.92 * s, -0.2, 1.4), (0.98 * s, -0.32, 0.1)], 0.085, GS,
+               "leg" + n, radii=[1.2, 1.0, 0.9, 0.8], order=2)
+        c.ball("midknee" + n, 0.11, (0.72 * s, 0.0, 2.4), GS, "leg" + n, seg=12, rings=8)
+        c.ball("midfoot" + n, (0.11, 0.16, 0.065), (0.98 * s, -0.38, 0.065), GS, "leg" + n, seg=12, rings=8)
+        c.tube("rearleg" + n, [(0.25 * s, 0.45, 2.05), (0.82 * s, 0.85, 2.25), (1.0 * s, 1.35, 1.1), (1.05 * s, 1.65, 0.1)], 0.085, GS,
+               "leg" + n, radii=[1.2, 1.0, 0.9, 0.8], order=2)
+        c.ball("rearknee" + n, 0.11, (0.82 * s, 0.85, 2.25), GS, "leg" + n, seg=12, rings=8)
+        c.ball("rearfoot" + n, (0.11, 0.16, 0.065), (1.05 * s, 1.71, 0.065), GS, "leg" + n, seg=12, rings=8)
+    if cut:    # "ZAP!": keyed out from the top down: a sheet of green light at the cut, floating eyes, a sweat drop
+        c.pose("head", rx=8)
+        c.cyl("scan", 1.25, 0.01, (0, -0.08, 3.01), scan_mat(peak=0.8, strength=3.0), "spine", rot=(-8, 0, 0), seg=48, bevel=0.0)
+        c.ball("sweat", (0.09, 0.08, 0.14), (1.12, -0.62, 5.1), clear_mat("#9FE3FF", 0.8, name="zap_sweat"), "head", seg=14, rings=10)
+    elif hero:   # "ZAP!": keyed out from the top down; a ringed planet drifts across its chest
+        c.pose("head", rx=8)
+        c.ball("planet", 0.13, (0.02, -0.38, 3.5), mat("#FF9F43", rough=0.4, coat=0.5), "spine", seg=18, rings=10)
+        c.torus("planetring", 0.22, 0.018, (0.02, -0.38, 3.5), mat("#FFE3A3", rough=0.3, coat=0.5), "spine", rot=(70, 0, 20), seg=28, rseg=6)
+        for i, (p, r) in enumerate((((0.42, -0.86, 4.45), 0.08), ((-0.5, -0.7, 4.3), 0.07), ((0.12, -0.4, 3.8), 0.065),
+                                     ((-0.1, -0.36, 3.25), 0.06))):
+            c.prism("star%d" % i, star_pts(r), 0.02, None, STAR, "head" if p[2] > 4.0 else "spine",
+                    W=Matrix.Translation(Vector(p)) @ facing_front(Vector((0.3, -1, 0.1))), bevel=0.0)
+    if hero and not cut:   # (the cut-out card skips these: their four points look too much like the '+' markers)
+        SPK = mat("#E9FFF0", rough=0.2, emit=5.0, emit_hex="#7CFFB0")
+        for i, (x, y, z, s_) in enumerate(((0.45, -0.25, 3.05, 0.26), (-0.42, -0.1, 2.98, 0.22), (0.2, -0.55, 2.85, 0.18),
+                                            (0.62, 0.15, 3.2, 0.16), (-0.6, -0.3, 3.15, 0.2))):
+            c.sparkle("keyspark%d" % i, (x, y, z), s_, SPK, "root", rot=(0, rng.uniform(0, 40), 20))
+    if cut:   # the keyed-out parts only cut a hole in the picture: they cast no shadow on the eyes and markers, reflect nothing
+        for ob in c.objs:
+            if any(sl.material == KEYED for sl in ob.material_slots):
+                for flag in ("visible_shadow", "visible_diffuse", "visible_glossy", "visible_transmission"):
+                    setattr(ob, flag, False)
+    return {"rarity": "EPIC", "name": "Zap Zap Mantide", "gag": "ZAP!", "cam": (0.45, -1.0, 0.28), "exposure": 0.3}
+
+
+# ---------------------------------------------------------------- Grr Grr Geco (Legendary)
+
+def build_geco(c, hero=False):
+    skeleton(c, hips=(0, 0.1, 1.6), spine=(0, 0.1, 2.2), neck=(0, -0.1, 4.8), head=(0, -0.2, 5.1),
+             mouth=(0, -1.25, 5.42), arm=(1.38, -0.1, 4.35), leg=(0.8, 0.15, 1.45), tail=(0, 1.25, 2.3))
+    SUIT = mat("#E2559C", rough=0.22, coat=0.9)
+    WART = mat("#C93F86", rough=0.3, coat=0.8)
+    BELLY = mat("#C9B3FF", rough=0.35, coat=0.6)
+    RIDGE = mat("#A994EA", rough=0.4, coat=0.5)
+    DARK = mat("#3A0D22", rough=0.7)
+    FELT = mat("#FFF8EE", rough=0.95, sheen=0.6)
+    GOLD = mat("#F5B82E", rough=0.25, metal=0.85, coat=0.3)
+    TAPE = mat("#2E2440", rough=0.6)
+    GECKO = mat("#FFC93C", rough=0.45, coat=0.4)
+    GSPOT = mat("#6B3E1F", rough=0.6)
+    GBELLY = mat("#FFF0C2", rough=0.5)
+    SPARK = mat("#FFE58A", rough=0.2, emit=6.0, emit_hex="#FFC93C")
+    rng = random.Random(73)
+    TC, TR = Vector((0, 0.1, 3.25)), (1.6, 1.35, 1.85)
+    BCn, BRn = Vector((0, -0.55, 3.0)), (1.15, 0.8, 1.4)
+
+    def front(x, z, out=0.0):
+        ys = []
+        for C_, R_ in ((TC, TR), (BCn, BRn)):
+            q = 1 - (x / R_[0]) ** 2 - ((z - C_.z) / R_[2]) ** 2
+            if q > 0:
+                ys.append(C_.y - R_[1] * math.sqrt(q))
+        return Vector((x, min(ys) - out, z))
+
+    def surf_n(x, z):
+        e = 0.01
+        tx = front(x + e, z) - front(x - e, z)
+        tz = front(x, z + e) - front(x, z - e)
+        return tx.cross(tz).normalized()
+
+    def tooth(name, x, z, w=0.13, spin=0.0):
+        p, nn = front(x, z), surf_n(x, z)
+        c.box(name, (w, 0.05, 0.05), None, GOLD, "spine", W=Matrix.Translation(p + nn * 0.03) @ facing(nn) @ Euler((0, 0, spin)).to_matrix().to_4x4(),
+              bevel=0.012, segs=1)
+    # a rubber monster suit: glossy pink, a ridged lavender belly, warts everywhere, no spikes, no horns
+    c.ball("torso", TR, tuple(TC), SUIT, "spine", seg=40, rings=22)
+    c.ball("belly", BRn, tuple(BCn), BELLY, "spine", seg=32, rings=18)
+    for k, z in enumerate((2.3, 2.75, 3.2, 3.65)):
+        c.tube("ridge%d" % k, [tuple(front(x, z, -0.01)) for x in (-0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6)], 0.035, RIDGE, "spine")
+    for i, d in enumerate(((0.9, -0.2, 0.4), (0.95, 0.1, -0.2), (0.7, 0.5, 0.6), (0.8, 0.3, -0.55), (0.55, 0.8, 0.1), (0.0, 1.0, 0.3),
+                           (0.25, 0.95, -0.4), (0.85, -0.35, -0.1))):
+        for s in ((1, -1) if d[0] else (1,)):
+            p, n = on_ellipsoid(TC, TR, (d[0] * s, d[1], d[2]))
+            c.ball("wart%d_%d" % (i, s + 1), rng.uniform(0.09, 0.15), tuple(p), WART, "spine", seg=12, rings=8)
+    HC, HR = Vector((0, -0.3, 5.75)), (1.25, 1.15, 1.0)
+    c.ball("head", HR, tuple(HC), SUIT, "head", seg=40, rings=22)
+    for i, d in enumerate(((0.8, -0.2, 0.45), (0.95, 0.1, 0.0), (0.4, 0.3, 0.85), (0.0, 0.8, 0.55), (0.7, -0.45, -0.35))):
+        for s in ((1, -1) if d[0] else (1,)):
+            p, n = on_ellipsoid(HC, HR, (d[0] * s, d[1], d[2]))
+            c.ball("hwart%d_%d" % (i, s + 1), rng.uniform(0.08, 0.13), tuple(p), WART, "head", seg=12, rings=8)
+
+    def hfront(x, z, out=0.0):
+        q = 1 - (x / HR[0]) ** 2 - ((z - HC.z) / HR[2]) ** 2
+        return Vector((x, HC.y - HR[1] * math.sqrt(max(0.0, q)) - out, z))
+    # a big open mouth with soft white felt teeth
+    MZ = 5.42
+    c.ball("mouthhole", (0.8, 0.3, 0.42), (0, -1.2, MZ), DARK, "head", seg=32, rings=16)
+    for k, th in enumerate((60, 80, 100, 120)):
+        a = th * D2R
+        p = hfront(0.68 * math.cos(a), MZ + 0.357 * math.sin(a), 0.03)
+        c.cyl("ftooth%d" % k, 0.03, 0.26, None, FELT, "head", r2=0.1, seg=12, bevel=0.02, W=Matrix.Translation(p + Vector((0, 0, -0.1))))
+    for k, th in enumerate((-50, -75, -105, -130)):
+        a = th * D2R
+        p = hfront(0.68 * math.cos(a), MZ + 0.357 * math.sin(a), 0.03)
+        c.cyl("btooth%d" % k, 0.1, 0.24, None, FELT, "head", r2=0.03, seg=12, bevel=0.02, W=Matrix.Translation(p + Vector((0, 0, 0.09))))
+    # googly eyes glued on top
+    for s, n in ((1, "L"), (-1, "R")):
+        look = ((0.55, 0.55) if s == 1 else (-0.4, -0.7)) if hero else (0.35 * s, -0.45)
+        c.eye("eye" + n, (0.55 * s, -0.92, 6.42), 0.38, "head", yaw=20 * s, pitch=-12, pupil=0.48, look=look, depth=0.7)
+    if not hero:   # who is in there? two tiny eyes peek out of the dark mouth
+        for s in (1, -1):
+            c.eye("peek%d" % (s + 1), (0.17 * s, -1.5, 5.42), 0.16, "head", pupil=0.62, look=(0.0, 0.1))
+    # big arms with felt claws, stubby legs, a floppy tail
+    for s, n in ((1, "L"), (-1, "R")):
+        c.tube("arm" + n, [(1.3 * s, -0.1, 4.4), (1.88 * s, -0.32, 3.78), (2.0 * s, -0.62, 3.12)], 0.42, SUIT, "arm" + n, radii=[1.0, 0.92, 0.85])
+        c.ball("hand" + n, (0.44, 0.42, 0.4), (2.0 * s, -0.82, 2.88), SUIT, "arm" + n, seg=24, rings=14)
+        for k, dx in enumerate((-0.2, 0.0, 0.2)):
+            d = Vector((dx * 0.8 * s, -0.75, -0.65)).normalized()
+            b = Vector((2.0 * s + dx * s, -1.12, 2.72))
+            c.cyl("claw%s%d" % (n, k), 0.09, 0.3, None, FELT, "arm" + n, r2=0.03, seg=12, bevel=0.02, W=Matrix.Translation(b + d * 0.12) @ facing(d))
+        c.cyl("leg" + n, 0.55, 1.25, (0.82 * s, 0.15, 0.95), SUIT, "leg" + n, seg=28)
+        c.ball("foot" + n, (0.6, 0.85, 0.32), (0.86 * s, -0.28, 0.32), SUIT, "leg" + n, seg=24, rings=14)
+        for k, dx in enumerate((-0.28, 0.0, 0.28)):
+            d = Vector((dx * 0.5, -1.0, -0.25)).normalized()
+            b = Vector((0.86 * s + dx, -1.0, 0.22))
+            c.cyl("toe%s%d" % (n, k), 0.1, 0.28, None, FELT, "leg" + n, r2=0.035, seg=12, bevel=0.02, W=Matrix.Translation(b + d * 0.1) @ facing(d))
+    c.tube("tail", [(0, 1.2, 2.3), (0, 2.05, 1.7), (0.3, 2.75, 0.78), (0.85, 3.05, 0.34), (1.45, 3.0, 0.27)], 0.62, SUIT, "tail",
+           radii=[1.0, 0.85, 0.6, 0.42, 0.26])
+    if not hero:
+        # a gold zipper all the way up the front, pulled shut
+        c.tube("ztape", [tuple(front(0, z, -0.03)) for z in (4.66, 4.2, 3.7, 3.2, 2.7, 2.2, 2.05)], 0.055, TAPE, "spine")
+        for i in range(24):
+            tooth("ztooth%d" % i, 0.03 if i % 2 else -0.03, 4.58 - 0.105 * i)
+        zp = 4.66
+    else:
+        # GRRR!... then the zipper opens and the tiny leopard gecko inside pops out to wave: "Ciao!"
+        c.pose("armL", ry=-115)
+        c.pose("armR", ry=115)
+        c.pose("head", rx=10, ry=-8)
+        p0, n0 = front(0, 3.85), surf_n(0, 3.85)
+        T = Vector((0, n0.z, -n0.y)).normalized()
+        OW = Matrix.Translation(p0 - n0 * 0.12) @ Matrix((Vector((1, 0, 0)), T, n0)).transposed().to_4x4()
+        c.ball("opening", (0.55, 0.72, 0.22), None, DARK, "spine", W=OW, seg=32, rings=16)
+        for side in (1, -1):
+            for k in range(11):
+                th = (-75 + 15 * k) * D2R
+                q = OW @ Vector((side * 0.55 * math.cos(th), 0.72 * math.sin(th), 0.0))
+                tooth("ztooth%d_%d" % (side + 1, k), q.x, q.z, w=0.12, spin=th * side)
+        c.tube("ztape", [tuple(front(0, z, -0.03)) for z in (3.2, 2.7, 2.25, 2.05)], 0.055, TAPE, "spine")
+        for i in range(9):
+            tooth("zlow%d" % i, 0.03 if i % 2 else -0.03, 3.08 - 0.105 * i)
+        zp = 3.15
+        # the gecko: yellow with brown spots, big happy eyes, a fat striped tail, one hand waving
+        Gt = p0 + n0 * 0.2 - T * 0.1
+        Gh = p0 + n0 * 0.42 + T * 0.45
+        c.ball("gtorso", (0.3, 0.26, 0.38), tuple(Gt), GECKO, "spine", seg=24, rings=14)
+        c.ball("gbelly", (0.2, 0.1, 0.27), tuple(Gt + Vector((0, -0.2, -0.02))), GBELLY, "spine", seg=18, rings=10)
+        c.ball("ghead", (0.36, 0.32, 0.3), tuple(Gh), GECKO, "spine", seg=28, rings=16)
+        c.ball("gsnout", (0.25, 0.2, 0.16), tuple(Gh + Vector((0, -0.2, -0.1))), GECKO, "spine", seg=20, rings=12)
+        for s in (1, -1):
+            c.eye("geye%d" % (s + 1), tuple(Gh + Vector((0.17 * s, -0.27, 0.07))), 0.13, "spine", yaw=25 * s, pupil=0.62, look=(0.0, 0.05))
+            c.ball("gblush%d" % (s + 1), (0.06, 0.03, 0.04), tuple(Gh + Vector((0.24 * s, -0.31, -0.1))), M_BLUSH(), "spine", seg=10, rings=6)
+        c.smile("gsmile", tuple(Gh + Vector((0, -0.4, -0.13))), 0.24, 0.06, 0.018, GSPOT, "spine")
+        for i, d in enumerate(((0.3, -0.2, 0.9), (-0.4, 0.0, 0.85), (0.0, 0.3, 0.95), (0.75, 0.0, 0.6), (-0.75, -0.1, 0.5), (0.5, 0.5, 0.6))):
+            p, n = on_ellipsoid(Gh, (0.36, 0.32, 0.3), d)
+            c.ball("gspot%d" % i, 0.045, tuple(p), GSPOT, "spine", seg=10, rings=6)
+        for i, d in enumerate(((0.7, -0.5, 0.3), (-0.65, -0.45, 0.4), (0.85, 0.1, -0.1), (-0.8, 0.2, 0.1))):
+            p, n = on_ellipsoid(Gt, (0.3, 0.26, 0.38), d)
+            c.ball("gtspot%d" % i, 0.04, tuple(p), GSPOT, "spine", seg=10, rings=6)
+        hand = Gt + Vector((0.6, -0.15, 0.75))
+        c.tube("gwave", [tuple(Gt + Vector((0.24, -0.05, 0.1))), tuple(Gt + Vector((0.5, -0.12, 0.42))), tuple(hand)], 0.055, GECKO, "spine")
+        c.ball("ghand", 0.08, tuple(hand), GECKO, "spine", seg=12, rings=8)
+        for k, off in enumerate(((-0.06, 0.0, 0.08), (-0.02, 0.0, 0.1), (0.03, 0.0, 0.1), (0.07, 0.0, 0.07))):
+            c.ball("gfinger%d" % k, 0.032, tuple(hand + Vector(off)), GECKO, "spine", seg=8, rings=6)
+        WAVE = mat("#FFFFFF", rough=0.4, emit=1.0)
+        for k, r in enumerate((0.2, 0.3)):
+            c.tube("gwaveline%d" % k, [tuple(hand + Vector((r * 0.7, -0.02, -r * 0.5))), tuple(hand + Vector((r, -0.02, 0.05))),
+                                       tuple(hand + Vector((r * 0.7, -0.02, r * 0.6)))], 0.016, WAVE, "spine")
+        rest = Gt + Vector((-0.5, -0.15, -0.18))
+        c.tube("grest", [tuple(Gt + Vector((-0.24, -0.05, 0.05))), tuple(Gt + Vector((-0.42, -0.12, -0.08))), tuple(rest)], 0.05, GECKO, "spine")
+        c.ball("grhand", 0.07, tuple(rest), GECKO, "spine", seg=12, rings=8)
+        GT = [Gt + Vector((0.12, -0.05, -0.3)), Gt + Vector((0.36, -0.14, -0.52)), Gt + Vector((0.34, -0.2, -0.76)), Gt + Vector((0.18, -0.22, -0.86))]
+        c.tube("gtail", [tuple(p) for p in GT], 0.13, GECKO, "spine", radii=[1.0, 1.05, 0.8, 0.4])
+        for k, t in enumerate((0.3, 0.62)):
+            seg_i = 1 if t < 0.5 else 2
+            p = GT[seg_i].lerp(GT[seg_i + 1], 0.4)
+            c.torus("gband%d" % k, 0.12 - 0.03 * k, 0.03, None, GSPOT, "spine", W=Matrix.Translation(p) @ facing(GT[seg_i + 1] - GT[seg_i]),
+                    seg=18, rseg=6)
+        for i, (off, s_) in enumerate((((1.05, -0.3, 0.5), 0.3), ((-0.95, -0.35, 0.85), 0.26), ((0.8, -0.4, -0.5), 0.22),
+                                        ((-0.75, -0.5, 1.35), 0.24))):
+            c.sparkle("gspark%d" % i, tuple(Gt + Vector(off)), s_, SPARK, "root", rot=(0, rng.uniform(0, 40), 20))
+    pz, pn = front(0, zp), surf_n(0, zp)
+    ZW = Matrix.Translation(pz + pn * 0.06) @ facing(pn)
+    c.box("zslider", (0.2, 0.18, 0.08), None, GOLD, "spine", W=ZW, bevel=0.03)
+    c.box("zpull", (0.11, 0.3, 0.035), None, GOLD, "spine",
+          W=ZW @ Matrix.Translation(Vector((0, -0.2, 0.05))) @ Euler((-25 * D2R, 0, 0)).to_matrix().to_4x4(), bevel=0.015)
+    return {"rarity": "LEGENDARY", "name": "Grr Grr Geco", "gag": "GRRR!", "cam": (0.4, -1.0, 0.22), "exposure": 0.3}
+
+
+# ================================================================ wave 4 (D-057): jokes that land at first sight
+
+def lathe(c, name, profile, material, parent="root", W=None, seg=32, cap_bottom=True, cap_top=False, solid=0.0, warp=None):
+    """Revolve a (radius, z) profile round local Z: cups, buckets, bottles. Open at the top unless cap_top.
+    warp(r, z, angle) -> r bends the radius per vertex (a crumpled cup)."""
+    bm = bmesh.new()
+    rings = []
+    for r, z in profile:
+        ring = []
+        for i in range(seg):
+            a = 2 * math.pi * i / seg
+            rr = warp(r, z, a) if warp else r
+            ring.append(bm.verts.new((rr * math.cos(a), rr * math.sin(a), z)))
+        rings.append(ring)
+    for k in range(len(rings) - 1):
+        for i in range(seg):
+            j = (i + 1) % seg
+            bm.faces.new((rings[k][i], rings[k][j], rings[k + 1][j], rings[k + 1][i]))
+    if cap_bottom:
+        bm.faces.new(list(reversed(rings[0])))
+    if cap_top:
+        bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = c._mesh(name, bm, material, smooth=warp is None)   # a crumpled cup keeps its creases
+    if solid > 0:
+        md = ob.modifiers.new("Solidify", "SOLIDIFY")
+        md.thickness = solid
+        md.offset = -1.0
+    return c._place(ob, W if W is not None else Matrix.Identity(4), parent)
+
+
+def membrane(c, name, pts, material, parent="root", thick=0.04):
+    """A thin skin stretched over a 3D outline (a bat's wing): one ear-clipped n-gon with a little thickness."""
+    bm = bmesh.new()
+    vs = [bm.verts.new(tuple(p)) for p in pts]
+    f = bm.faces.new(vs)
+    bmesh.ops.triangulate(bm, faces=[f], quad_method="BEAUTY", ngon_method="EAR_CLIP")
+    ob = c._mesh(name, bm, material)
+    md = ob.modifiers.new("Solidify", "SOLIDIFY")
+    md.thickness = thick
+    md.offset = 0.0
+    return c._place(ob, Matrix.Identity(4), parent)
+
+
+def holed_disc(c, name, R, thick, holes, material, parent, W, seg=72):
+    """A flat disc (axis = local Z) with round holes cut by a Boolean: holes = [(x, y, r), ...] in its plane.
+    The cutter is hidden from render, parented to the disc and left out of c.objs, so it is never measured."""
+    ob = c.cyl(name, R, thick, None, material, parent, seg=seg, bevel=0.025, W=W)
+    bm = bmesh.new()
+    for x, y, r in holes:
+        g = bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=40, radius1=r, radius2=r, depth=thick * 6)
+        bmesh.ops.translate(bm, verts=g["verts"], vec=(x, y, 0.0))
+    me = bpy.data.meshes.new("%s_%s_cutter" % (c.cid, name))
+    bm.to_mesh(me)
+    bm.free()
+    cut = bpy.data.objects.new("%s_%s_cutter" % (c.cid, name), me)
+    c.coll.objects.link(cut)
+    cut.parent = ob
+    cut.matrix_parent_inverse = Matrix.Identity(4)
+    cut.matrix_basis = Matrix.Identity(4)
+    cut.hide_render = True
+    cut.display_type = "WIRE"
+    md = ob.modifiers.new("Holes", "BOOLEAN")
+    md.operation = "DIFFERENCE"
+    md.object = cut
+    try:
+        md.solver = "EXACT"
+    except Exception:
+        pass
+    return ob
+
+
+def box_batch(c, name, items, material, parent="root"):
+    """Many small plain boxes in one mesh (film panels, sprocket holes): items = [(W, (sx, sy, sz)), ...]."""
+    bm = bmesh.new()
+    for W, (sx, sy, sz) in items:
+        bmesh.ops.create_cube(bm, size=1.0, matrix=W @ Matrix.Diagonal((sx, sy, sz, 1.0)))
+    ob = c._mesh(name, bm, material, smooth=False)
+    return c._place(ob, Matrix.Identity(4), parent)
+
+
+def frame_zx(z, x):
+    """Rotation whose local Z looks along z and whose local X lies along x (squared off)."""
+    z = Vector(z).normalized()
+    x = Vector(x)
+    x = (x - z * x.dot(z)).normalized()
+    return Matrix((x, z.cross(x), z)).transposed().to_4x4()
+
+
+def music_note(c, name, center, s, material, parent="root", rot=(0, 0, 0)):
+    """An eighth note (a whistle), drawn facing -Y before `rot`."""
+    F = c.M(center, rot)
+    c.ball(name + "_head", (s * 0.2, s * 0.09, s * 0.14), None, material, parent, W=F @ c.M((0, 0, 0), (0, -24, 0)),
+           seg=16, rings=10)
+    c.box(name + "_stem", (s * 0.055, s * 0.055, s * 0.8), None, material, parent, W=F @ c.M((s * 0.17, 0, s * 0.4)),
+          bevel=s * 0.02, segs=1)
+    flag = [(s * 0.17, 0, s * 0.78), (s * 0.33, 0, s * 0.62), (s * 0.36, 0, s * 0.42), (s * 0.27, 0, s * 0.3)]
+    c.tube(name + "_flag", [tuple(F @ Vector(p)) for p in flag], s * 0.055, material, parent, radii=[1.0, 0.9, 0.7, 0.4])
+
+
+def snowflake(c, name, center, s, material, parent="root", rot=(0, 0, 0)):
+    """A six-armed flake in the XZ plane (faces -Y before `rot`): three crossed bars, a V of twigs on each arm."""
+    F = c.M(center, rot)
+    for k in range(3):
+        R = F @ Matrix.Rotation(k * math.pi / 3, 4, "Y")
+        c.box("%s_bar%d" % (name, k), (s * 2.0, s * 0.14, s * 0.14), None, material, parent, W=R, bevel=s * 0.05, segs=1)
+        for e in (1, -1):
+            for t in (1, -1):
+                c.box("%s_tw%d%d%d" % (name, k, e + 1, t + 1), (s * 0.46, s * 0.11, s * 0.11), None, material, parent,
+                      W=R @ Matrix.Translation(Vector((e * s * 0.55, 0, 0))) @ Matrix.Rotation(t * e * 0.8, 4, "Y")
+                      @ Matrix.Translation(Vector((e * s * 0.2, 0, 0))), bevel=s * 0.04, segs=1)
+
+
+def ice_crystal(c, name, base, d, length, r, material, parent):
+    """A six-sided ice spike growing out of `base` along d."""
+    d = Vector(d).normalized()
+    W = Matrix.Translation(Vector(base) + d * (length * 0.35)) @ facing(d)
+    c.cyl(name, r, length * 0.7, None, material, parent, seg=6, bevel=0.0, W=W)
+    c.cyl(name + "_tip", r, length * 0.3, None, material, parent, r2=0.0, seg=6, bevel=0.0,
+          W=W @ Matrix.Translation(Vector((0, 0, length * 0.5))))
+
+
+def icicle(c, name, top, length, r, material, parent):
+    """A drip of ice hanging from `top`, point down."""
+    c.cyl(name, 0.004, length, (top[0], top[1], top[2] - length / 2), material, parent, r2=r, seg=8, bevel=0.0)
+
+
+# ---------------------------------------------------------------- Fiù Fiù Canguro (Rare)
+
+def build_canguro(c, hero=False):
+    """Red kangaroo that sneaks its own snacks into the cinema: its pouch is the smuggler's stash. Served, the snack
+    goes into the pouch with everything else while it whistles at the ceiling (FIÙ!)... and a hot dog pops back out."""
+    skeleton(c, hips=(0, 0.15, 1.5), spine=(0, 0.05, 2.3), neck=(0, -0.1, 3.7), head=(0, -0.3, 4.3),
+             mouth=(0, -1.15, 4.0), arm=(0.56, -0.1, 3.35), leg=(0.58, 0.1, 1.2), tail=(0, 0.85, 1.3))
+    FUR = mat("#C2653B", rough=0.75, sheen=0.6)
+    FURD = mat("#95492A", rough=0.75, sheen=0.6)
+    CREAM = mat("#F7E5CA", rough=0.75, sheen=0.5)
+    DARK = mat("#4A2C22", rough=0.6, sheen=0.3)
+    PINK = mat("#F2AE9E", rough=0.6, sheen=0.3)
+    NOSE = mat("#2B1B17", rough=0.25, coat=0.8)
+    INSIDE = mat("#5E3524", rough=0.9)
+    BREAD = mat("#D99549", rough=0.7, sheen=0.3)
+    BREADL = mat("#F3D49A", rough=0.75)
+    CHEESE = mat("#FFC93C", rough=0.45, coat=0.3)
+    CRUST = mat("#D7893A", rough=0.7)
+    PEPP = mat("#C8352C", rough=0.5, coat=0.3)
+    MELON = mat("#FF4D5E", rough=0.4, coat=0.4)
+    RIND = mat("#3FA34D", rough=0.5, coat=0.3)
+    RINDW = mat("#E9F7D9", rough=0.6)
+    SEED = mat("#1E1A1C", rough=0.3, coat=0.6)
+    BOTTLE = mat("#2FB463", rough=0.12, coat=1.0)
+    LABEL = mat("#FFFFFF", rough=0.5)
+    CAP = mat("#E8213C", rough=0.35, coat=0.5)
+    NACHO = mat("#F4B63F", rough=0.6)
+    WRAP = mat("#7A3FC0", rough=0.35, coat=0.6)
+    GOLDW = mat("#F2C14E", rough=0.3, metal=0.6)
+    BUN = mat("#E3A75F", rough=0.65, sheen=0.3)
+    SAUS = mat("#C4472B", rough=0.4, coat=0.4)
+    MUST = mat("#FFD23F", rough=0.4, coat=0.3)
+    NOTE = mat("#2E2650", rough=0.35, coat=0.5)
+    # body: big haunches low down, a narrower chest, a cream front
+    c.ball("hipsbody", (0.88, 0.85, 0.95), (0, 0.25, 1.6), FUR, "hips", seg=32, rings=18)
+    c.ball("belly", (0.6, 0.4, 0.8), (0, -0.4, 2.0), CREAM, "hips", seg=28, rings=16)
+    c.ball("chest", (0.64, 0.56, 0.88), (0, 0.02, 2.95), FUR, "spine", rot=(-6, 0, 0), seg=28, rings=16)
+    c.ball("chestfront", (0.46, 0.3, 0.7), (0, -0.4, 2.98), CREAM, "spine", rot=(-6, 0, 0), seg=24, rings=14)
+    c.ball("neck", (0.34, 0.34, 0.45), (0, -0.12, 3.7), FUR, "neck", seg=20, rings=12)
+    for s, n in ((1, "L"), (-1, "R")):
+        # a kangaroo's drumstick haunch nearly sits on its long flat foot; the shin only peeks out behind
+        c.ball("thigh" + n, (0.54, 0.95, 0.8), (0.6 * s, 0.08, 0.98), FUR, "leg" + n, rot=(-20, 0, 0), seg=28, rings=16)
+        c.tube("shin" + n, [(0.58 * s, -0.3, 0.5), (0.56 * s, 0.22, 0.3), (0.55 * s, 0.52, 0.18)], 0.17, FUR, "leg" + n)
+        c.ball("foot" + n, (0.25, 0.9, 0.15), (0.55 * s, -0.32, 0.15), FURD, "leg" + n, seg=20, rings=10)
+        for k in (-1, 1):
+            c.ball("toe%s%d" % (n, k + 1), (0.08, 0.13, 0.065), (0.55 * s + k * 0.09, -1.18, 0.11), DARK, "leg" + n,
+                   seg=10, rings=6)
+    # the thick tail sweeps out to its left (toward the 3/4 camera) so it shows beside the leg
+    c.tube("tail", [(0.1, 0.8, 1.3), (0.6, 1.35, 0.75), (1.1, 1.85, 0.32), (1.42, 2.2, 0.17)], 0.38, FURD, "tail",
+           radii=[1.0, 0.82, 0.55, 0.28])
+    # head: long snout, tall ears with dark tips
+    c.ball("head", (0.44, 0.48, 0.42), (0, -0.3, 4.32), FUR, "head", seg=28, rings=16)
+    c.ball("snout", (0.27, 0.48, 0.26), (0, -0.76, 4.2), FUR, "head", rot=(8, 0, 0), seg=24, rings=14)
+    c.ball("muzzle", (0.22, 0.3, 0.17), (0, -0.96, 4.07), CREAM, "head", rot=(8, 0, 0), seg=20, rings=12)
+    c.ball("nose", (0.13, 0.09, 0.08), (0, -1.2, 4.26), NOSE, "head", seg=16, rings=10)
+    for s, n in ((1, "L"), (-1, "R")):
+        We = c.M((0.27 * s, -0.12, 5.0), (-8, 14 * s, 10 * s))
+        c.ball("ear" + n, (0.18, 0.08, 0.5), None, FUR, "head", W=We, seg=20, rings=12)
+        c.ball("earin" + n, (0.11, 0.04, 0.36), None, PINK, "head", W=We @ c.M((0, -0.05, -0.02)), seg=16, rings=10)
+        c.ball("eartip" + n, (0.1, 0.06, 0.14), None, DARK, "head", W=We @ c.M((0, 0.0, 0.39)), seg=12, rings=8)
+        if hero:   # shifty: half-shut lids, eyes sliding away from you
+            c.eye("eye" + n, (0.22 * s, -0.62, 4.5), 0.16, "head", yaw=20 * s, pupil=0.56, look=(-0.95, 0.05),
+                  lid=0.42, lid_mat=FUR)
+            c.brow("brow" + n, (0.22 * s, -0.68, 4.75), 0.22, 6 * s, 0.045, DARK, "head", yaw=20 * s)
+        else:
+            c.eye("eye" + n, (0.22 * s, -0.62, 4.5), 0.16, "head", yaw=20 * s, pupil=0.62, look=(0.05, -0.05))
+            c.brow("brow" + n, (0.22 * s, -0.68, 4.72), 0.2, 4 * s, 0.04, DARK, "head", yaw=20 * s)
+    if hero:   # lips pursed in a whistle, cheeks puffed: nothing to see here
+        c.ball("pucker", (0.085, 0.07, 0.075), (0, -1.16, 3.97), PINK, "mouth", seg=16, rings=10)
+        c.ball("puckerhole", (0.04, 0.03, 0.04), (0, -1.225, 3.97), M_MOUTH(), "mouth", seg=12, rings=8)
+        for s in (1, -1):
+            c.ball("cheek%d" % (s + 1), (0.15, 0.13, 0.12), (0.2 * s, -0.93, 4.02), FUR, "head", seg=16, rings=10)
+        # the whistle floats up to the left, where it is looking
+        music_note(c, "note1", (-0.55, -1.5, 4.45), 0.42, NOTE, "head", rot=(0, -14, 24))
+        music_note(c, "note2", (-0.98, -1.32, 5.02), 0.55, NOTE, "head", rot=(0, 12, 24))
+    else:
+        c.smile("smile", (0, -1.13, 4.0), 0.2, 0.05, 0.022, M_PUPIL(), "mouth")
+    for s, n in ((1, "L"), (-1, "R")):
+        if hero:   # paws clasped behind its back, elbows out
+            c.tube("arm" + n, [(0.55 * s, -0.1, 3.35), (0.98 * s, 0.05, 2.95), (0.55 * s, 0.5, 2.62)], 0.13, FUR,
+                   "arm" + n, radii=[1.0, 0.95, 0.8])
+            c.ball("paw" + n, 0.13, (0.42 * s, 0.6, 2.58), DARK, "arm" + n, seg=12, rings=8)
+        else:      # short arms, paws curled at its chest
+            c.tube("arm" + n, [(0.55 * s, -0.12, 3.35), (0.72 * s, -0.42, 3.02), (0.46 * s, -0.66, 2.92)], 0.13, FUR,
+                   "arm" + n, radii=[1.0, 0.9, 0.8])
+            c.ball("paw" + n, 0.13, (0.42 * s, -0.7, 2.92), DARK, "arm" + n, seg=12, rings=8)
+    # the pouch: a smuggler's stash, stuffed to the brim
+    # a wide, soft bulge in its cream belly (not a round pot): a dark slit and a sagging front lip, no rim behind
+    PR = (0.78, 0.3, 0.56) if hero else (0.64, 0.28, 0.5)
+    PC = (0, -0.46, 1.88)
+    c.ball("pouch", PR, PC, CREAM, "hips", seg=28, rings=16)
+    O, on = on_ellipsoid(PC, PR, (0, -0.45, 0.9))
+    ox, oy = PR[0] * 0.76, PR[1] * 0.62
+    OW = Matrix.Translation(O - on * 0.03) @ facing(on)
+    c.ball("pouchin", (ox, oy, 0.05), None, INSIDE, "hips", W=OW, seg=24, rings=8)
+    lip = [OW @ Vector((ox * 1.03 * math.cos(math.radians(a)), oy * 1.08 * math.sin(math.radians(a)),
+                        0.035 - 0.05 * math.sin(math.radians(a)) ** 2)) for a in range(180, 361, 15)]
+    c.tube("pouchlip", [tuple(p) for p in lip], 0.05, CREAM, "hips", radii=[0.4] + [1.0] * (len(lip) - 2) + [0.4])
+
+    def at(dx, dy, dz):
+        return O + Vector((dx, dy, dz))
+    # a baguette...
+    p0, p2 = at(0.22, 0.1, -0.2), (at(0.62, -0.23, 1.2) if hero else at(0.45, -0.15, 0.9))
+    p1 = p0.lerp(p2, 0.5) + Vector((0.03, -0.03, 0.0))
+    c.tube("baguette", [tuple(p0), tuple(p1), tuple(p2)], 0.13, BREAD, "hips", radii=[1.0, 1.0, 0.72])
+    d = (p2 - p0).normalized()
+    camd = Vector((0.45, -1.0, 0.3)).normalized()
+    nb = (camd - d * camd.dot(d)).normalized()
+    for k, t in enumerate((0.48, 0.66, 0.84)):
+        q = p0.lerp(p2, t) + nb * (0.12 * (1.0 - 0.25 * t))
+        c.box("slash%d" % k, (0.17, 0.04, 0.035), None, BREADL, "hips",
+              W=Matrix.Translation(q) @ frame_zx(nb, d) @ Matrix.Rotation(math.radians(55), 4, "Z"), bevel=0.012, segs=1)
+    # ...a big bottle of soda...
+    Wb = Matrix.Translation(at(0.02, 0.1, -0.3)) @ facing((0.06, 0.22, 1.0))
+    L = 1.18 if hero else 0.95
+    lathe(c, "bottle", [(0.15, 0.0), (0.16, 0.05), (0.16, 0.56 * L), (0.12, 0.68 * L), (0.065, 0.8 * L), (0.06, 0.9 * L)],
+          BOTTLE, "hips", W=Wb, seg=24, cap_bottom=True, cap_top=True)
+    c.cyl("bottlecap", 0.07, 0.1, None, CAP, "hips", seg=16, bevel=0.015, W=Wb @ Matrix.Translation(Vector((0, 0, 0.94 * L))))
+    c.cyl("bottlelabel", 0.165, 0.22, None, LABEL, "hips", seg=24, bevel=0.0, W=Wb @ Matrix.Translation(Vector((0, 0, 0.3 * L))))
+    # ...a slice of pizza...
+    Wp = Matrix.Translation(at(-0.4, -0.14, 0.43)) @ Euler((0, -24 * D2R, 26 * D2R)).to_matrix().to_4x4()
+    c.prism("pizza", [(0, -0.46), (0.34, 0.4), (-0.34, 0.4)], 0.07, None, CHEESE, "hips", W=Wp, bevel=0.02)
+    c.tube("pizzacrust", [tuple(Wp @ Vector(p)) for p in ((-0.38, 0.0, 0.42), (0.0, 0.0, 0.5), (0.38, 0.0, 0.42))], 0.085,
+           CRUST, "hips")
+    for k, (x, z) in enumerate(((-0.11, 0.2), (0.13, 0.22), (0.0, -0.06))):
+        c.cyl("pepp%d" % k, 0.085, 0.03, None, PEPP, "hips", seg=16, bevel=0.01, W=Wp @ c.M((x, -0.045, z), (90, 0, 0)))
+    if hero:
+        # ...a watermelon wedge, a candy bar, and on top the nachos you just served
+        Wm = Matrix.Translation(at(0.04, -0.26, 0.31)) @ Euler((-10 * D2R, 14 * D2R, 24 * D2R)).to_matrix().to_4x4()
+        pts = [(0.0, -0.32)] + [(0.6 * math.cos(math.radians(a)), -0.32 + 0.6 * math.sin(math.radians(a))) for a in range(50, 131, 10)]
+        c.prism("melon", pts, 0.12, None, MELON, "hips", W=Wm, bevel=0.02)
+        arc = [Wm @ Vector((0.64 * math.cos(math.radians(a)), 0.0, -0.32 + 0.64 * math.sin(math.radians(a)))) for a in range(46, 135, 11)]
+        c.tube("rind", [tuple(p) for p in arc], 0.07, RIND, "hips")
+        arc2 = [Wm @ Vector((0.57 * math.cos(math.radians(a)), -0.04, -0.32 + 0.57 * math.sin(math.radians(a)))) for a in range(52, 129, 12)]
+        c.tube("rindw", [tuple(p) for p in arc2], 0.025, RINDW, "hips")
+        for k, (x, z) in enumerate(((-0.12, 0.05), (0.1, 0.0), (-0.02, -0.12), (0.2, 0.14), (-0.22, 0.16))):
+            c.ball("seed%d" % k, (0.03, 0.015, 0.045), None, SEED, "hips", W=Wm @ c.M((x, -0.065, z), (0, 20 * k, 0)), seg=10, rings=6)
+        CW = Matrix.Translation(at(0.36, -0.14, 0.19)) @ Euler((0, -42 * D2R, 24 * D2R)).to_matrix().to_4x4()
+        c.box("candy", (0.42, 0.1, 0.18), None, WRAP, "hips", W=CW, bevel=0.03)
+        c.box("candyband", (0.09, 0.11, 0.19), None, GOLDW, "hips", W=CW @ c.M((0.05, 0, 0)), bevel=0.02)
+        for k, (off, r) in enumerate((((0.12, -0.18, 0.17), (12, 18, 30)), ((0.26, -0.08, 0.15), (-15, -28, 10)),
+                                      ((0.02, -0.12, 0.11), (6, 52, -18)))):
+            c.prism("nacho%d" % k, [(0, -0.17), (0.16, 0.12), (-0.16, 0.12)], 0.03, tuple(at(*off)), NACHO, "hips", rot=r,
+                    bevel=0.01)
+        c.ball("cheese", (0.11, 0.08, 0.05), tuple(at(0.14, -0.18, 0.07)), CHEESE, "hips", seg=14, rings=8)
+        # ...and a hot dog that will not stay in: it pops back out, high and to the right
+        HC = Vector((1.22, -1.3, 4.38))
+        HWm = Matrix.Translation(HC) @ Euler((0, -42 * D2R, 24 * D2R)).to_matrix().to_4x4()
+        P0 = at(0.32, -0.12, 0.25)
+        for k in range(7):   # a dotted flight path that starts at the pouch, like a comic: up and out to the side
+            t = 0.07 + 0.11 * k
+            q = P0.lerp(HC, t) + Vector((0.6, -0.25, 0.15)) * math.sin(math.pi * t)
+            c.ball("hop%d" % k, 0.035 + 0.025 * t, tuple(q), NOTE, "root", seg=10, rings=6)
+        for k, (a, b) in enumerate((((0.5, -0.98, 2.95), (0.68, -1.04, 3.06)), ((0.5, -1.02, 2.8), (0.7, -1.1, 2.78)))):
+            c.tube("pop%d" % k, [a, tuple(Vector(a).lerp(Vector(b), 0.5)), b], 0.03, NOTE, "root", radii=[0.3, 1.0, 0.3])
+        c.ball("bun", (0.42, 0.17, 0.13), None, BUN, "root", W=HWm @ c.M((0, 0, -0.04)), seg=20, rings=12)
+        for s in (1, -1):
+            c.ball("bunlip%d" % (s + 1), (0.4, 0.06, 0.09), None, BUN, "root", W=HWm @ c.M((0, 0.11 * s, 0.05)), seg=18, rings=10)
+        c.ball("sausage", (0.5, 0.09, 0.09), None, SAUS, "root", W=HWm @ c.M((0, 0, 0.07)), seg=18, rings=10)
+        zz = [HWm @ Vector((-0.34 + 0.085 * i, 0.05 * (1 if i % 2 else -1), 0.155)) for i in range(9)]
+        c.tube("mustard", [tuple(p) for p in zz], 0.024, MUST, "root", order=2)
+        for k, off in enumerate(((-0.35, 0.02, -0.28), (0.42, -0.05, -0.2), (-0.1, 0.0, -0.42))):
+            c.ball("crumb%d" % k, 0.035 + 0.01 * k, tuple(HC + Vector(off)), BUN, "root", seg=8, rings=6)
+    c.scale_pivot("head", 1.2)    # a bigger head so the shifty face reads on a small card
+    return {"rarity": "RARE", "name": "Fiù Fiù Canguro", "gag": "FIÙ!", "cam": (0.45, -1.0, 0.25), "exposure": 0.45}
+
+
+# ---------------------------------------------------------------- Squit Squit Criceto (Rare)
+
+def build_criceto(c, hero=False):
+    """Golden hamster whose wheel is a film reel: its running turns the film. One snack, full power: it sprints so
+    hard the reel flings it round (SQUIT!) and it ends up upside down at the top, cheeks stuffed."""
+    WC = Vector((0, 0, 2.62))     # wheel centre; the reel's axis runs along Y, so the camera sees its face
+    RT = 2.15                     # inner radius of the film tread
+    HW = 0.72                     # half width of the tread
+    z0 = WC.z - RT + 0.02         # the hamster's feet on the tread
+    HS = 1.3                      # the hamster is drawn at 1/1.3 and scaled up about its feet to fill the wheel
+    c.pivot("ham", tuple(WC), "root")      # the whole hamster rides round the wheel on this pivot
+    c.pivot("hamsize", (0, 0, z0), "ham")
+    c.pivot("hips", (0, -0.02, z0 + 0.55), "hamsize")
+    c.pivot("spine", (0, -0.02, z0 + 0.9), "hips")
+    c.pivot("neck", (0, -0.1, z0 + 1.3), "spine")
+    c.pivot("head", (0, -0.12, z0 + 1.5), "neck")
+    c.pivot("mouth", (0, -0.66, z0 + 1.25), "head")
+    for s, n in ((1, "L"), (-1, "R")):
+        c.pivot("arm" + n, (0.5 * s, -0.3, z0 + 1.0), "spine")
+        c.pivot("leg" + n, (0.33 * s, -0.1, z0 + 0.3), "hips")
+    c.pivot("tail", (0, 0.62, z0 + 0.35), "hips")
+    FUR = mat("#E0A15A", rough=0.75, sheen=0.7)
+    FURD = mat("#B97A3D", rough=0.75, sheen=0.7)
+    CREAM = mat("#FFF1DC", rough=0.75, sheen=0.6)
+    CHEEK = mat("#F6CF94", rough=0.75, sheen=0.7)
+    PINK = mat("#F7A8B8", rough=0.55, sheen=0.3)
+    TOOTH = mat("#FFFDF5", rough=0.3, coat=0.5)
+    WHISK = mat("#FFFFFF", rough=0.4)
+    SILVER = mat("#CDD3DC", rough=0.28, metal=0.85, coat=0.3)
+    DARKM = mat("#3A3D46", rough=0.35, metal=0.6)
+    FILMB = mat("#2A2633", rough=0.35, coat=0.5)
+    FRAMEW = mat("#E8B46A", rough=0.35, coat=0.4, emit=0.25)
+    HOLEW = mat("#EEE9F5", rough=0.4)
+    INK = mat("#2E2650", rough=0.4, coat=0.4)
+    rng = random.Random(77)
+    ROTX = Matrix.Rotation(math.radians(90), 4, "X")   # local Z -> world -Y, local Y -> world Z
+    # the reel: a silver back plate with the classic round cut-outs, a hub, and a front rim
+    holes = []
+    for k in range(3):
+        a = math.radians(90 + 120 * k)
+        holes.append((1.3 * math.cos(a), 1.3 * math.sin(a), 0.66))
+        b = math.radians(30 + 120 * k)
+        holes.append((1.78 * math.cos(b), 1.78 * math.sin(b), 0.2))
+    holed_disc(c, "reelplate", RT + 0.27, 0.09, holes, SILVER, "root", Matrix.Translation(WC + Vector((0, HW + 0.06, 0))) @ ROTX)
+    c.cyl("hub", 0.42, 0.3, None, SILVER, "root", seg=32, bevel=0.04, W=Matrix.Translation(WC + Vector((0, HW - 0.1, 0))) @ ROTX)
+    c.cyl("hubcap", 0.2, 0.42, None, DARKM, "root", seg=24, bevel=0.03, W=Matrix.Translation(WC + Vector((0, HW - 0.12, 0))) @ ROTX)
+    c.torus("rimF", RT + 0.07, 0.07, None, SILVER, "root", W=Matrix.Translation(WC + Vector((0, -HW, 0))) @ ROTX, seg=72, rseg=10)
+    # the tread the hamster runs on IS the film: dark panels, lit frames, sprocket holes on both edges
+    N = 44
+    Rm = RT + 0.03
+    L = 2 * math.pi * Rm / N - 0.014
+    film, frames, sprockets = [], [], []
+    for i in range(N):
+        a = 2 * math.pi * (i + 0.5) / N
+        rad = Vector((math.cos(a), 0, math.sin(a)))
+        tan = Vector((-math.sin(a), 0, math.cos(a)))
+        W = Matrix.Translation(WC + rad * Rm) @ Matrix((tan, rad.cross(tan), rad)).transposed().to_4x4()
+        film.append((W, (L, 2 * HW, 0.06)))
+        frames.append((W, (L * 0.64, 2 * HW * 0.6, 0.074)))
+        for e in (1, -1):
+            sprockets.append((W @ Matrix.Translation(Vector((0, e * (HW - 0.13), 0))), (L * 0.36, 0.11, 0.08)))
+    box_batch(c, "film", film, FILMB, "root")
+    box_batch(c, "frames", frames, FRAMEW, "root")
+    box_batch(c, "sprockets", sprockets, HOLEW, "root")
+    # a plain wheel stand behind it
+    top = WC + Vector((0, HW + 0.5, 0))
+    for s in (1, -1):
+        foot = Vector((1.45 * s, HW + 0.5, 0.12))
+        c.tube("standleg%d" % (s + 1), [tuple(top), tuple(top.lerp(foot, 0.5) + Vector((0.08 * s, 0, 0))), tuple(foot)], 0.1,
+               SILVER, "root")
+        c.ball("standfoot%d" % (s + 1), (0.24, 0.32, 0.1), (1.45 * s, HW + 0.5, 0.1), DARKM, "root", seg=16, rings=8)
+    c.tube("standbar", [(1.0, HW + 0.5, 0.85), (0.0, HW + 0.5, 0.85), (-1.0, HW + 0.5, 0.85)], 0.06, SILVER, "root")
+    c.cyl("axle", 0.12, 0.5, None, SILVER, "root", seg=16, bevel=0.02, W=Matrix.Translation(WC + Vector((0, HW + 0.32, 0))) @ ROTX)
+    # the hamster, built standing at the bottom of the wheel and facing you
+    c.ball("body", (0.78, 0.68, 0.72), (0, 0.0, z0 + 0.72), FUR, "spine", seg=32, rings=18)
+    c.ball("belly", (0.56, 0.4, 0.56), (0, -0.36, z0 + 0.66), CREAM, "spine", seg=24, rings=14)
+    c.ball("saddle", (0.5, 0.45, 0.5), (0, 0.32, z0 + 0.98), FURD, "spine", seg=20, rings=12)
+    c.ball("head", (0.6, 0.54, 0.5), (0, -0.14, z0 + 1.48), FUR, "head", seg=32, rings=18)
+    CK = 0.42 if hero else 0.34    # cheeks: stuffed with the snack
+    for s, n in ((1, "L"), (-1, "R")):
+        c.ball("cheek" + n, (CK, CK * 0.88, CK * 0.82), (0.44 * s, -0.36, z0 + 1.3), CHEEK, "head", seg=24, rings=14)
+        Wear = c.M((0.38 * s, -0.04, z0 + 1.9), (72, 0, 18 * s))
+        c.cyl("ear" + n, 0.19, 0.07, None, FUR, "head", seg=20, bevel=0.025, W=Wear)
+        c.cyl("earin" + n, 0.13, 0.04, None, PINK, "head", seg=18, bevel=0.01, W=Wear @ c.M((0, 0, 0.03)))
+        if hero:   # flung round and round: dizzy spiral eyes
+            spiral_eye(c, "eye" + n, (0.25 * s, -0.6, z0 + 1.6), 0.19, "head", turns=2.2, spin=s, yaw=18 * s)
+        else:
+            c.eye("eye" + n, (0.24 * s, -0.58, z0 + 1.58), 0.13, "head", yaw=18 * s, pupil=0.8, look=(0.0, 0.1))
+        for k, dz in enumerate((0.06, 0.0, -0.06)):
+            b = Vector((0.18 * s, -0.7, z0 + 1.36 + dz * 0.5))
+            e = b + Vector((0.5 * s, -0.05, dz * 1.5))
+            c.tube("whisk%s%d" % (n, k), [tuple(b), tuple(b.lerp(e, 0.5) + Vector((0, -0.03, 0.02))), tuple(e)], 0.01, WHISK,
+                   "head", radii=[1.0, 0.8, 0.3])
+    c.ball("muzzle", (0.25, 0.18, 0.17), (0, -0.6, z0 + 1.34), CREAM, "head", seg=20, rings=12)
+    c.ball("nose", (0.075, 0.05, 0.05), (0, -0.77, z0 + 1.43), PINK, "head", seg=12, rings=8)
+    if hero:   # mouth wide open in the wind, tongue flapping
+        c.ball("mouthO", (0.13, 0.06, 0.12), (0, -0.74, z0 + 1.18), M_MOUTH(), "mouth", seg=16, rings=10)
+        c.tube("tongue", [(0.0, -0.78, z0 + 1.12), (0.12, -0.86, z0 + 1.0), (0.26, -0.84, z0 + 0.95)], 0.05, M_TONGUE(),
+               "mouth", radii=[1.0, 1.0, 0.7])
+        for k in (-1, 1):
+            c.box("tooth%d" % (k + 1), (0.06, 0.03, 0.09), (0.035 * k, -0.78, z0 + 1.25), TOOTH, "mouth", bevel=0.015, segs=2)
+    else:
+        for k in (-1, 1):
+            c.box("tooth%d" % (k + 1), (0.06, 0.03, 0.09), (0.035 * k, -0.76, z0 + 1.2), TOOTH, "mouth", bevel=0.015, segs=2)
+        c.smile("smile", (0, -0.76, z0 + 1.28), 0.2, 0.04, 0.018, M_PUPIL(), "mouth")
+    for s, n in ((1, "L"), (-1, "R")):
+        if hero:   # arms flung out
+            c.tube("arm" + n, [(0.5 * s, -0.3, z0 + 1.0), (0.82 * s, -0.36, z0 + 0.82), (1.05 * s, -0.4, z0 + 0.55)], 0.085, FUR,
+                   "arm" + n)
+            c.ball("paw" + n, 0.085, (1.08 * s, -0.42, z0 + 0.5), PINK, "arm" + n, seg=12, rings=8)
+        else:      # hugging a popcorn kernel
+            c.tube("arm" + n, [(0.5 * s, -0.3, z0 + 1.0), (0.42 * s, -0.55, z0 + 0.85), (0.16 * s, -0.68, z0 + 0.95)], 0.085, FUR,
+                   "arm" + n)
+            c.ball("paw" + n, 0.085, (0.13 * s, -0.72, z0 + 0.96), PINK, "arm" + n, seg=12, rings=8)
+        c.ball("leg" + n, (0.22, 0.24, 0.2), (0.36 * s, -0.12, z0 + 0.2), FUR, "leg" + n, seg=14, rings=8)
+        c.ball("foot" + n, (0.15, 0.24, 0.07), (0.33 * s, -0.3, z0 + 0.05), PINK, "leg" + n, seg=14, rings=8)
+    c.ball("tailnub", 0.09, (0, 0.66, z0 + 0.4), FUR, "tail", seg=10, rings=6)
+    c.scale_pivot("hamsize", HS)
+    HY = -0.15                     # and nudged forward, clear of the reel's hub
+    c.move_pivot("hamsize", dy=HY)
+    if not hero:
+        c.popcorn("kernel", (0, -0.86, z0 + 1.0), 0.24, "spine", rng)
+    else:
+        # "SQUIT!": the reel flings it round; it hangs upside down at the top, a little past the middle
+        c.pose("ham", ry=-168)
+
+        def onwheel(p):
+            """Where a point of the standing (unscaled) hamster ends up after the scale and the fling."""
+            feet = Vector((0, 0, z0))
+            q = feet + (Vector(p) - feet) * HS + Vector((0, HY, 0)) - WC
+            t = math.radians(-168)
+            return WC + Vector((q.x * math.cos(t) + q.z * math.sin(t), q.y, -q.x * math.sin(t) + q.z * math.cos(t)))
+        for k, (a0, a1) in enumerate(((200, 252), (296, 344), (22, 62), (112, 150))):   # the reel spinning
+            speed_arc(c, "spin%d" % k, tuple(WC + Vector((0, -HW - 0.2, 0))), RT + 0.52, a0, a1, 0.05, INK, "root")
+        for k, R in enumerate((1.95, 1.7, 1.45)):   # motion lines trailing behind it
+            speed_arc(c, "trail%d" % k, tuple(WC + Vector((0, -0.55, 0))), R, 118 + 6 * k, 146 + 4 * k, 0.03, INK, "root")
+        DROP = mat("#9ED8FF", rough=0.06, coat=1.0)
+        for k, (off, r) in enumerate((((-0.55, -0.45, 0.1), (0, 30, 0)), ((0.6, -0.5, -0.05), (0, -35, 0)))):
+            p = onwheel(Vector((0.0, -0.5, z0 + 1.7))) + Vector(off)
+            c.ball("sweat%d" % k, (0.08, 0.06, 0.12), tuple(p), DROP, "root", rot=r, seg=12, rings=8)
+        m = onwheel(Vector((0, -0.74, z0 + 1.18)))
+        for k, off in enumerate(((0.38, -0.25, -0.22), (0.7, -0.3, -0.05), (0.22, -0.35, -0.48))):
+            c.popcorn("spill%d" % k, tuple(m + Vector(off)), 0.17, "root", rng)
+    return {"rarity": "RARE", "name": "Squit Squit Criceto", "gag": "SQUIT!", "cam": (0.32, -1.0, 0.2), "exposure": 0.4}
+
+
+# ---------------------------------------------------------------- Fiù Fiù Lontra (Rare), replaces Fiù Fiù Canguro
+
+def build_lontra(c, hero=False):
+    """Sea otter that sneaks its own snacks into the cinema. Real sea otters keep food, and a favourite rock, in a pouch
+    of loose skin under each front leg: this one's are stuffed with contraband. Served, your nachos vanish under its
+    arm while it whistles at the ceiling (FIÙ!)... and a hot dog pops back out."""
+    skeleton(c, hips=(0, 0.1, 1.2), spine=(0, 0.05, 2.0), neck=(0, -0.05, 3.2), head=(0, -0.15, 3.7),
+             mouth=(0, -0.9, 3.42), arm=(0.66, -0.12, 2.95), leg=(0.5, 0.05, 0.85), tail=(0, 0.75, 0.9))
+    FUR = mat("#7A4E36", rough=0.75, sheen=0.7)
+    FURL = mat("#916347", rough=0.75, sheen=0.7)
+    HEAD = mat("#EAD8BF", rough=0.75, sheen=0.6)
+    PAD = mat("#F7ECDB", rough=0.75, sheen=0.5)
+    DARK = mat("#3E2A20", rough=0.6, sheen=0.4)
+    NOSE = mat("#231816", rough=0.25, coat=0.8)
+    LIP = mat("#B8786A", rough=0.5, sheen=0.3)
+    WHISK = mat("#FFFFFF", rough=0.4)
+    ROCK = mat("#8E949C", rough=0.85)
+    BREAD = mat("#D99549", rough=0.7, sheen=0.3)
+    BREADL = mat("#F3D49A", rough=0.75)
+    CHEESE = mat("#FFC93C", rough=0.45, coat=0.3)
+    CRUST = mat("#D7893A", rough=0.7)
+    PEPP = mat("#C8352C", rough=0.5, coat=0.3)
+    MELON = mat("#FF4D5E", rough=0.4, coat=0.4)
+    RIND = mat("#3FA34D", rough=0.5, coat=0.3)
+    RINDW = mat("#E9F7D9", rough=0.6)
+    SEED = mat("#1E1A1C", rough=0.3, coat=0.6)
+    BOTTLE = mat("#2FB463", rough=0.12, coat=1.0)
+    LABEL = mat("#FFFFFF", rough=0.5)
+    CAP = mat("#E8213C", rough=0.35, coat=0.5)
+    NACHO = mat("#F4B63F", rough=0.6)
+    WRAP = mat("#7A3FC0", rough=0.35, coat=0.6)
+    GOLDW = mat("#F2C14E", rough=0.3, metal=0.6)
+    BUN = mat("#E3A75F", rough=0.65, sheen=0.3)
+    SAUS = mat("#C4472B", rough=0.4, coat=0.4)
+    MUST = mat("#FFD23F", rough=0.4, coat=0.3)
+    NOTE = mat("#2E2650", rough=0.35, coat=0.5)
+    camd = Vector((0.45, -1.0, 0.25)).normalized()
+    # body: a long, soft pear that sits low on big webbed hind feet; a lighter chest
+    c.ball("hipsbody", (0.95, 0.86, 0.78), (0, 0.12, 1.02), FUR, "hips", seg=32, rings=18)
+    c.ball("body", (0.82, 0.74, 1.12), (0, 0.06, 2.05), FUR, "spine", seg=32, rings=18)
+    c.ball("chest", (0.6, 0.36, 0.92), (0, -0.44, 2.05), FURL, "spine", seg=28, rings=16)
+    c.ball("neck", (0.58, 0.52, 0.42), (0, -0.06, 3.12), FUR, "neck", seg=24, rings=14)
+    for s, n in ((1, "L"), (-1, "R")):
+        c.ball("thigh" + n, (0.42, 0.5, 0.48), (0.52 * s, 0.02, 0.6), FUR, "leg" + n, seg=24, rings=14)
+        c.ball("foot" + n, (0.34, 0.62, 0.1), (0.56 * s, -0.42, 0.1), DARK, "leg" + n, rot=(0, 0, -10 * s), seg=20, rings=10)
+        for k in range(4):     # webbed toes, splayed
+            c.ball("toe%s%d" % (n, k), (0.06, 0.16, 0.055), (0.56 * s + (k - 1.5) * 0.13, -0.96, 0.11), DARK, "leg" + n,
+                   seg=10, rings=6)
+    # a thick, flat tail out behind it, swung toward the camera side so it shows
+    c.ball("tail", (0.3, 0.92, 0.13), (0.6, 1.1, 0.2), FUR, "tail", rot=(6, 0, -30), seg=24, rings=12)
+    # head: a round, pale sea-otter face with big whisker pads and a big dark nose
+    c.ball("head", (0.64, 0.58, 0.54), (0, -0.16, 3.72), HEAD, "head", seg=32, rings=18)
+    for s, n in ((1, "L"), (-1, "R")):
+        c.ball("pad" + n, (0.25, 0.2, 0.19), (0.16 * s, -0.62, 3.55), PAD, "head", seg=20, rings=12)
+        for k, (dx, dz) in enumerate(((0.06, 0.06), (0.14, 0.0), (0.08, -0.07))):
+            c.ball("dot%s%d" % (n, k), 0.022, ((0.16 + dx) * s, -0.8, 3.55 + dz), DARK, "head", seg=8, rings=6)
+        c.ball("ear" + n, (0.12, 0.07, 0.11), (0.53 * s, -0.04, 4.02), FUR, "head", rot=(0, 0, -20 * s), seg=14, rings=8)
+        for k, dz in enumerate((0.05, -0.01, -0.07)):
+            b = Vector((0.3 * s, -0.74, 3.55 + dz))
+            e = b + Vector((0.55 * s, -0.08, dz * 1.6))
+            c.tube("whisk%s%d" % (n, k), [tuple(b), tuple(b.lerp(e, 0.5) + Vector((0, -0.03, 0.03))), tuple(e)], 0.012, WHISK,
+                   "head", radii=[1.0, 0.8, 0.3])
+        if hero:   # shifty: half-shut lids, eyes sliding away from you
+            c.eye("eye" + n, (0.26 * s, -0.6, 3.92), 0.155, "head", yaw=18 * s, pupil=0.56, look=(-0.95, 0.05),
+                  lid=0.42, lid_mat=HEAD)
+            # "who, me?": one brow up high, the other flat
+            c.brow("brow" + n, (0.26 * s, -0.64, 4.2 if s > 0 else 4.13), 0.24, (16 if s > 0 else -4), 0.05, DARK, "head",
+                   yaw=18 * s)
+        else:
+            c.eye("eye" + n, (0.26 * s, -0.6, 3.92), 0.155, "head", yaw=18 * s, pupil=0.62, look=(0.05, -0.05))
+            c.brow("brow" + n, (0.26 * s, -0.66, 4.13), 0.2, 4 * s, 0.04, DARK, "head", yaw=18 * s)
+    c.ball("chin", (0.17, 0.13, 0.11), (0, -0.56, 3.34), PAD, "head", seg=16, rings=10)
+    c.ball("nose", (0.15, 0.09, 0.1), (0, -0.82, 3.68), NOSE, "head", seg=16, rings=10)
+    if hero:   # lips pursed in a whistle: nothing to see here
+        c.ball("pucker", (0.08, 0.065, 0.07), (0, -0.8, 3.38), LIP, "mouth", seg=16, rings=10)
+        c.ball("puckerhole", (0.038, 0.03, 0.038), (0, -0.865, 3.38), M_MOUTH(), "mouth", seg=12, rings=8)
+        music_note(c, "note1", (-0.62, -1.15, 4.0), 0.42, NOTE, "head", rot=(0, -14, 24))
+        music_note(c, "note2", (-1.05, -0.98, 4.55), 0.55, NOTE, "head", rot=(0, 12, 24))
+    else:
+        c.smile("smile", (0, -0.79, 3.4), 0.22, 0.05, 0.022, M_PUPIL(), "mouth")
+    def poke(u, at):
+        """Frame for a snack poking out of a pouch: local +Z points out along u, its flat face turned to the camera."""
+        u = Vector(u).normalized()
+        return Matrix.Translation(Vector(at)) @ frame_zx(u, u.cross(camd))
+    PR, PL = Vector((0.8, -0.1, 2.5)), Vector((-0.8, -0.1, 2.5))
+    for s, n in ((1, "L"), (-1, "R")):
+        # the pouch of loose skin under each arm, bulging with contraband
+        c.ball("pouch" + n, (0.36, 0.48, 0.42), (0.8 * s, -0.1, 2.5), FURL, "spine", seg=24, rings=14)
+        # arms clamped over the stash; paws together in front, holding its favourite rock
+        sh, el, pw = (0.66 * s, -0.12, 2.98), (1.12 * s, -0.2, 2.32), (0.26 * s, -0.88, 2.2)
+        c.tube("arm" + n, [sh, el, pw], 0.19, FUR, "arm" + n, radii=[1.0, 0.95, 0.8])
+        c.ball("paw" + n, (0.16, 0.14, 0.13), pw, DARK, "arm" + n, seg=14, rings=8)
+    c.ball("rock", (0.27, 0.16, 0.15), (0, -1.0, 2.27), ROCK, "spine", rot=(10, 20, 5), seg=14, rings=10)
+    # ---- the contraband, poking out of both armpits
+    # a whole baguette clamped under its left arm, sticking out in front and behind
+    p0, p2 = Vector((1.02, 1.0, 2.3)), Vector((0.98, -1.18, 2.74))
+    p1 = p0.lerp(p2, 0.5) + Vector((0.04, 0.0, 0.03))
+    c.tube("baguette", [tuple(p0), tuple(p1), tuple(p2)], 0.145, BREAD, "spine", radii=[0.8, 1.0, 0.75])
+    d = (p2 - p0).normalized()
+    nb = (camd - d * camd.dot(d)).normalized()
+    for k, t in enumerate((0.7, 0.8, 0.9)):
+        q = p0.lerp(p2, t) + nb * (0.135 * (1.0 - 0.25 * t))
+        c.box("slash%d" % k, (0.19, 0.045, 0.04), None, BREADL, "spine",
+              W=Matrix.Translation(q) @ frame_zx(nb, d) @ Matrix.Rotation(math.radians(55), 4, "Z"), bevel=0.012, segs=1)
+    # a bottle of soda out of the top of the right pouch, behind its shoulder
+    Wb = Matrix.Translation(PL + Vector((-0.12, 0.2, 0.05))) @ facing((-0.42, 0.35, 1.0))
+    L = 1.15
+    lathe(c, "bottle", [(0.15, 0.0), (0.16, 0.05), (0.16, 0.56 * L), (0.12, 0.68 * L), (0.065, 0.8 * L), (0.06, 0.9 * L)],
+          BOTTLE, "spine", W=Wb, seg=24, cap_bottom=True, cap_top=True)
+    c.cyl("bottlecap", 0.07, 0.1, None, CAP, "spine", seg=16, bevel=0.015, W=Wb @ Matrix.Translation(Vector((0, 0, 0.94 * L))))
+    c.cyl("bottlelabel", 0.165, 0.22, None, LABEL, "spine", seg=24, bevel=0.0, W=Wb @ Matrix.Translation(Vector((0, 0, 0.3 * L))))
+    # a slice of pizza sliding out of the bottom of the left pouch, tip first
+    up = Vector((0.55, -0.45, -0.7)).normalized()
+    Wp = poke(-up, PR + Vector((0.18, -0.3, -0.22)) + up * 0.42)      # local -Z (the tip) points out along up
+    c.prism("pizza", [(0, -0.46), (0.34, 0.4), (-0.34, 0.4)], 0.07, None, CHEESE, "spine", W=Wp, bevel=0.02)
+    c.tube("pizzacrust", [tuple(Wp @ Vector(p)) for p in ((-0.38, 0.0, 0.42), (0.0, 0.0, 0.5), (0.38, 0.0, 0.42))], 0.085,
+           CRUST, "spine")
+    for k, (x, z) in enumerate(((-0.11, 0.2), (0.13, 0.22), (0.0, -0.06))):
+        c.cyl("pepp%d" % k, 0.085, 0.03, None, PEPP, "spine", seg=16, bevel=0.01, W=Wp @ c.M((x, -0.045, z), (90, 0, 0)))
+    if hero:
+        # ...a watermelon wedge out of the right pouch, rind first, and a candy bar out of the back of the left one
+        um = Vector((-0.6, -0.55, -0.25)).normalized()
+        Wm = poke(um, PL + Vector((-0.1, -0.25, -0.05)) + um * 0.36)
+        pts = [(0.0, -0.32)] + [(0.6 * math.cos(math.radians(a)), -0.32 + 0.6 * math.sin(math.radians(a))) for a in range(50, 131, 10)]
+        c.prism("melon", pts, 0.12, None, MELON, "spine", W=Wm, bevel=0.02)
+        arc = [Wm @ Vector((0.64 * math.cos(math.radians(a)), 0.0, -0.32 + 0.64 * math.sin(math.radians(a)))) for a in range(46, 135, 11)]
+        c.tube("rind", [tuple(p) for p in arc], 0.07, RIND, "spine")
+        arc2 = [Wm @ Vector((0.57 * math.cos(math.radians(a)), -0.04, -0.32 + 0.57 * math.sin(math.radians(a)))) for a in range(52, 129, 12)]
+        c.tube("rindw", [tuple(p) for p in arc2], 0.025, RINDW, "spine")
+        for k, (x, z) in enumerate(((-0.12, 0.05), (0.1, 0.0), (-0.02, -0.12), (0.2, 0.14), (-0.22, 0.16))):
+            c.ball("seed%d" % k, (0.03, 0.015, 0.045), None, SEED, "spine", W=Wm @ c.M((x, -0.065, z), (0, 20 * k, 0)), seg=10, rings=6)
+        # snacks only read if they stick out across the picture, not at the camera: build their directions from the
+        # screen's right and up
+        sr = (-camd).cross(Vector((0, 0, 1))).normalized()   # screen right
+        su = sr.cross(-camd).normalized()                    # screen up
+        ax = (sr - su * 0.35).normalized()
+        CW = Matrix.Translation(PR + Vector((0.22, 0.3, -0.12)) + ax * 0.2) @ frame_zx(ax.cross(camd), ax)
+        c.box("candy", (0.46, 0.1, 0.2), None, WRAP, "spine", W=CW, bevel=0.03)
+        c.box("candyband", (0.1, 0.11, 0.21), None, GOLDW, "spine", W=CW @ c.M((0.06, 0, 0)), bevel=0.02)
+        # ...and your nachos, just stuffed into the top of the left pouch, fanned out like a hand of cards
+        NB = PR + Vector((0.16, -0.2, 0.3))
+        for k, (a, b) in enumerate(((0.35, 1.0), (0.85, 0.65), (-0.15, 1.0))):
+            u = (sr * a + su * b).normalized()
+            Wn = poke(-u, NB + u * 0.2)    # tip out along u
+            c.prism("nacho%d" % k, [(0, -0.21), (0.2, 0.15), (-0.2, 0.15)], 0.035, None, NACHO, "spine", W=Wn, bevel=0.01)
+        c.ball("cheese", (0.13, 0.1, 0.07), tuple(NB + su * 0.12 + sr * 0.05 - camd * 0.12), CHEESE, "spine", seg=14, rings=8)
+        # ...and a hot dog that will not stay in: it pops back out, high and to the right
+        HC = Vector((1.55, -0.9, 3.9))
+        HWm = Matrix.Translation(HC) @ Euler((0, -42 * D2R, 24 * D2R)).to_matrix().to_4x4()
+        P0 = Vector((1.05, -0.42, 2.95))
+        for k in range(7):   # a dotted flight path that starts at the armpit, like a comic
+            t = 0.08 + 0.11 * k
+            q = P0.lerp(HC, t) + Vector((0.45, -0.2, 0.1)) * math.sin(math.pi * t)
+            c.ball("hop%d" % k, 0.035 + 0.025 * t, tuple(q), NOTE, "root", seg=10, rings=6)
+        for k, (a, b) in enumerate((((1.18, -0.66, 3.0), (1.36, -0.74, 3.1)), ((1.2, -0.7, 2.84), (1.4, -0.78, 2.82)))):
+            c.tube("pop%d" % k, [a, tuple(Vector(a).lerp(Vector(b), 0.5)), b], 0.03, NOTE, "root", radii=[0.3, 1.0, 0.3])
+        c.ball("bun", (0.42, 0.17, 0.13), None, BUN, "root", W=HWm @ c.M((0, 0, -0.04)), seg=20, rings=12)
+        for s in (1, -1):
+            c.ball("bunlip%d" % (s + 1), (0.4, 0.06, 0.09), None, BUN, "root", W=HWm @ c.M((0, 0.11 * s, 0.05)), seg=18, rings=10)
+        c.ball("sausage", (0.5, 0.09, 0.09), None, SAUS, "root", W=HWm @ c.M((0, 0, 0.07)), seg=18, rings=10)
+        zz = [HWm @ Vector((-0.34 + 0.085 * i, 0.05 * (1 if i % 2 else -1), 0.155)) for i in range(9)]
+        c.tube("mustard", [tuple(p) for p in zz], 0.024, MUST, "root", order=2)
+        for k, off in enumerate(((-0.35, 0.02, -0.28), (0.42, -0.05, -0.2), (-0.1, 0.0, -0.42))):
+            c.ball("crumb%d" % k, 0.035 + 0.01 * k, tuple(HC + Vector(off)), BUN, "root", seg=8, rings=6)
+    return {"rarity": "RARE", "name": "Fiù Fiù Lontra", "gag": "FIÙ!", "cam": (0.45, -1.0, 0.25), "exposure": 0.45}
+
+
+# ---------------------------------------------------------------- Tonf Tonf Scarabeo (Rare), replaces Squit Squit Criceto
+
+def film_ribbon(c, name, P, width, mats, parent="root", n_per=5):
+    """A strip of film through points P: dark panels, lit frames and sprocket holes along both edges, as 3 meshes.
+    Its width stays level (square to the path seen from above), so it lies flat on the floor and stands up in loops."""
+    FILMB, FRAMEW, HOLEW = mats
+    pts = catmull([Vector(p) for p in P], n_per)
+    film, frames, sprockets = [], [], []
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]
+        t = b - a
+        L = t.length
+        if L < 1e-4:
+            continue
+        t.normalize()
+        h = Vector((t.x, t.y, 0.0))
+        if h.length < 1e-3:
+            h = Vector((1.0, 0.0, 0.0))
+        h.normalize()
+        w = Vector((-h.y, h.x, 0.0))
+        f = t.cross(w)
+        if f.z < 0:
+            f, w = -f, -w
+        W = Matrix.Translation((a + b) / 2) @ Matrix((t, w, f)).transposed().to_4x4()
+        film.append((W, (L - 0.012, width, 0.035)))
+        frames.append((W, (L * 0.6, width * 0.6, 0.045)))
+        for e in (1, -1):
+            sprockets.append((W @ Matrix.Translation(Vector((0, e * (width / 2 - 0.1), 0))), (L * 0.34, 0.1, 0.05)))
+    box_batch(c, name, film, FILMB, parent)
+    box_batch(c, name + "_frames", frames, FRAMEW, parent)
+    box_batch(c, name + "_sprockets", sprockets, HOLEW, parent)
+
+
+def build_scarabeo(c, hero=False):
+    """Dung beetle that rolls a film reel instead of... you know what. Its rolling plays the film. One snack, full
+    power: it pushes so hard the reel runs away with it, and it lands on its back on top of it (TONF!), legs kicking."""
+    RR = 1.8                      # flange radius: the reel stands on its rims
+    HW = 0.5                      # half the reel's width, along Y (the camera sees its face)
+    WC = Vector((0, 0, RR))
+    RF = 1.0 if hero else 1.32    # film still wound on it (served, a lot of it has unspooled)
+    S = 1.25                      # the beetle is built at 1.0 and scaled up on its pivot
+    SILVER = mat("#CDD3DC", rough=0.28, metal=0.85, coat=0.3)
+    DARKM = mat("#3A3D46", rough=0.35, metal=0.6)
+    FILMB = mat("#2A2633", rough=0.35, coat=0.5)
+    FILMR = mat("#5A5470", rough=0.3, coat=0.5)
+    FRAMEW = mat("#E8B46A", rough=0.35, coat=0.4, emit=0.25)
+    HOLEW = mat("#EEE9F5", rough=0.4)
+    SHELL = mat("#1FA36E", rough=0.2, metal=0.55, coat=0.8)
+    SEAM = mat("#0F5A3E", rough=0.3, coat=0.6)
+    COPPER = mat("#DA8236", rough=0.26, metal=0.65, coat=0.6)
+    BELLY = mat("#178A62", rough=0.28, metal=0.5, coat=0.7)
+    BSEG = mat("#C9762F", rough=0.3, metal=0.5, coat=0.5)
+    LEG = mat("#1D2B27", rough=0.35, metal=0.3, coat=0.5)
+    HORN = mat("#3B2A1F", rough=0.3, coat=0.6)
+    INK = mat("#2E2650", rough=0.4, coat=0.4)
+    rng = random.Random(53)
+    ROTX = Matrix.Rotation(math.radians(90), 4, "X")   # local Z -> world -Y, local Y -> world Z
+    # ---- the reel: two silver flanges with the classic cut-outs, the wound film between them, a hub
+    holes = []
+    for k in range(3):
+        a = math.radians(90 + 120 * k)
+        holes.append((0.546 * RR * math.cos(a), 0.546 * RR * math.sin(a), 0.273 * RR))
+        b = math.radians(30 + 120 * k)
+        holes.append((0.76 * RR * math.cos(b), 0.76 * RR * math.sin(b), 0.083 * RR))
+    SPIN = Matrix.Rotation(math.radians(28 if hero else 0), 4, "Z")   # served, it has rolled a little
+    for e, nm in ((-1, "F"), (1, "B")):
+        Wf = Matrix.Translation(WC + Vector((0, e * HW, 0))) @ ROTX
+        holed_disc(c, "flange" + nm, RR, 0.08, holes, SILVER, "root", Wf @ SPIN)
+        c.torus("rim" + nm, RR - 0.02, 0.05, None, SILVER, "root", W=Wf, seg=72, rseg=8)
+    c.cyl("wound", RF, 2 * HW - 0.1, None, FILMB, "root", seg=64, bevel=0.03, W=Matrix.Translation(WC) @ ROTX)
+    for k, r in enumerate((RF * 0.55, RF * 0.78, RF * 0.96)):   # the wound layers catch the light through the cut-outs
+        c.torus("layer%d" % k, r, 0.014, None, FILMR, "root", W=Matrix.Translation(WC + Vector((0, -HW + 0.06, 0))) @ ROTX,
+                seg=48, rseg=4)
+    c.cyl("hub", 0.32, 2 * HW + 0.16, None, SILVER, "root", seg=32, bevel=0.04, W=Matrix.Translation(WC) @ ROTX)
+    c.cyl("hubcap", 0.16, 2 * HW + 0.22, None, DARKM, "root", seg=24, bevel=0.03, W=Matrix.Translation(WC) @ ROTX)
+    # ---- the beetle, built standing: at rest it stands in front of its reel; served, it is flipped onto the top of it
+    O = Vector((0.0, 0.0, 0.0)) if hero else Vector((1.5, -1.7, 0.0))
+    piv0 = O + Vector((0, 0, 1.4)) if hero else O     # served it flips round its middle; at rest it grows from its feet
+    c.pivot("bug", tuple(piv0), "root")
+    c.pivot("hips", tuple(O + Vector((0, 0.05, 0.9))), "bug")    # the usual bone set (CreatureSpec)
+    c.pivot("spine", tuple(O + Vector((0, 0.05, 1.6))), "hips")
+    c.pivot("neck", tuple(O + Vector((0, -0.05, 2.4))), "spine")
+    c.pivot("head", tuple(O + Vector((0, -0.12, 2.68))), "neck")
+    c.pivot("mouth", tuple(O + Vector((0, -0.52, 2.46))), "head")
+    for s, n in ((1, "L"), (-1, "R")):
+        c.pivot("arm" + n, tuple(O + Vector((0.6 * s, -0.3, 2.02))), "spine")
+        c.pivot("leg" + n, tuple(O + Vector((0.42 * s, -0.1, 0.62))), "hips")
+    c.pivot("tail", tuple(O + Vector((0, 0.5, 0.6))), "hips")
+
+    def P(x, y, z):
+        return tuple(O + Vector((x, y, z)))
+    # a rainbow scarab: emerald shell and belly, copper head and shield, a curved horn
+    c.ball("elytra", (0.86, 0.68, 1.0), P(0, 0.14, 1.38), SHELL, "bug", seg=36, rings=20)
+    c.tube("seam", [P(0, 0.62, 2.1), P(0, 0.84, 1.45), P(0, 0.7, 0.62)], 0.028, SEAM, "bug")
+    c.ball("belly", (0.68, 0.42, 0.86), P(0, -0.32, 1.32), BELLY, "bug", seg=28, rings=16)
+    for k in range(4):    # belly segments
+        z = 0.82 + 0.26 * k
+        w = 0.5 * math.sqrt(max(0.05, 1 - ((z - 1.32) / 0.86) ** 2))
+        c.tube("bseg%d" % k, [P(-w, -0.64, z), P(0, -0.74, z - 0.03), P(w, -0.64, z)], 0.026, BSEG, "bug")
+    c.ball("pronotum", (0.74, 0.6, 0.4), P(0, 0.02, 2.3), COPPER, "bug", seg=32, rings=16)
+    c.ball("headb", (0.54, 0.46, 0.36), P(0, -0.14, 2.7), COPPER, "head", seg=28, rings=16)
+    c.ball("shovel", (0.52, 0.22, 0.09), P(0, -0.46, 2.6), COPPER, "head", rot=(-14, 0, 0), seg=24, rings=12)
+    for k in (-1, 1):
+        c.ball("tooth%d" % (k + 1), (0.07, 0.07, 0.05), P(0.15 * k, -0.66, 2.56), COPPER, "head", seg=10, rings=6)
+    c.tube("horn", [P(0, -0.2, 2.96), P(0, -0.08, 3.3), P(0, 0.28, 3.48)], 0.12, COPPER, "head", radii=[1.0, 0.72, 0.2])
+    c.ball("horntip", 0.03, P(0, 0.28, 3.48), HORN, "head", seg=8, rings=6)
+    for s, n in ((1, "L"), (-1, "R")):
+        if hero:   # flipped and dizzy: big googly spiral eyes
+            spiral_eye(c, "eye" + n, P(0.27 * s, -0.5, 2.88), 0.25, "head", turns=2.2, spin=s, yaw=16 * s)
+        else:
+            c.eye("eye" + n, P(0.27 * s, -0.5, 2.88), 0.23, "head", yaw=16 * s, pupil=0.6, look=(-0.1, 0.0))
+            c.brow("brow" + n, P(0.29 * s, -0.56, 3.16), 0.22, 8 * s, 0.05, LEG, "head", yaw=16 * s)
+        # short antennae ending in a little fan, like a real scarab's
+        a0, a1 = Vector(P(0.4 * s, -0.42, 2.72)), Vector(P(0.7 * s, -0.6, 2.86))
+        c.tube("ant" + n, [tuple(a0), tuple(a0.lerp(a1, 0.5) + Vector((0, 0, 0.04))), tuple(a1)], 0.032, LEG, "head")
+        for k in range(3):
+            c.ball("fan%s%d" % (n, k), (0.075, 0.03, 0.14), tuple(a1 + Vector((0.04 * s * k, -0.02, 0.04))), COPPER, "head",
+                   rot=(0, -20 * s + 25 * s * k, 0), seg=10, rings=6)
+    if hero:
+        c.ball("mouthO", (0.12, 0.05, 0.09), P(0, -0.53, 2.43), M_MOUTH(), "mouth", seg=14, rings=8)
+        c.tube("tongue", [P(0.0, -0.56, 2.39), P(0.09, -0.65, 2.3), P(0.2, -0.63, 2.24)], 0.045, M_TONGUE(), "mouth",
+               radii=[1.0, 1.0, 0.7])
+    else:
+        c.smile("smile", P(0, -0.53, 2.45), 0.24, 0.055, 0.024, M_PUPIL(), "mouth")
+
+    def leg(name, pts, r):
+        c.tube(name, pts, r, LEG, "bug", radii=[1.0, 0.85, 0.6])
+        c.ball(name + "_knee", r * 1.3, pts[1], COPPER, "bug", seg=10, rings=6)
+        c.ball(name + "_foot", (r * 1.15, r * 1.6, r * 0.85), pts[2], LEG, "bug", seg=10, rings=6)
+    kick_tips = {}
+    for s, n in ((1, "L"), (-1, "R")):
+        if hero:   # six legs kicking at the ceiling: hind ones toward its tail, front ones waving by its head
+            v = 0.0 if s > 0 else 0.12        # a little out of step, left and right
+            tips = {"h": (0.8 * s, -1.3 - v, 0.02 + v), "m": (1.15 * s, -1.36 + v, 1.62 - v), "f": (0.72 * s, -1.3 - v, 2.8)}
+            leg("hleg" + n, [P(0.42 * s, -0.3, 0.62), P(0.96 * s, -0.8, 0.42), P(*tips["h"])], 0.095)
+            leg("mleg" + n, [P(0.66 * s, -0.32, 1.3), P(1.26 * s, -0.78, 1.3), P(*tips["m"])], 0.09)
+            leg("fleg" + n, [P(0.6 * s, -0.36, 2.02), P(1.04 * s, -0.86, 2.3), P(*tips["f"])], 0.09)
+            for k, t in tips.items():
+                kick_tips[k + n] = P(*t)
+        else:      # standing on its hind legs, middle hands on its hips
+            leg("hleg" + n, [P(0.42 * s, -0.1, 0.62), P(0.7 * s, -0.28, 0.36), P(0.55 * s, -0.45, 0.06)], 0.1)
+            leg("mleg" + n, [P(0.68 * s, -0.2, 1.3), P(1.02 * s, -0.32, 1.1), P(0.84 * s, -0.52, 0.86)], 0.09)
+    if not hero:
+        # one front leg proudly on its reel, the other holding up a popcorn kernel
+        leg("flegR", [P(-0.6, -0.3, 2.02), P(-1.0, 0.1, 2.3), P(-1.25, 0.9, 2.45)], 0.095)
+        leg("flegL", [P(0.6, -0.3, 2.02), P(0.98, -0.48, 2.3), P(0.88, -0.72, 2.66)], 0.095)
+        c.popcorn("kernel", P(0.86, -0.84, 2.88), 0.24, "bug", rng)
+        c.scale_pivot("bug", S)
+    else:
+        # TONF!: it pushed so hard that the reel ran away with it; it lands on its back on top, legs kicking
+        camd = Vector((0.3, -1.0, 0.27)).normalized()
+        hd = Vector((-0.95, -0.3, -0.04)).normalized()   # its head points left, a little toward you
+        nbel = Vector((0.0, -0.55, 0.83))                # its belly faces up, and a little toward you
+        nbel = (nbel - hd * nbel.dot(hd)).normalized()
+        yb = -nbel                                       # its back (local +Y) rests on the reel
+        xb = yb.cross(hd)
+        Rm = Matrix((xb, yb, hd)).transposed()
+        eu = Rm.to_euler("XYZ")
+        c.pose("bug", rx=math.degrees(eu.x), ry=math.degrees(eu.y), rz=math.degrees(eu.z))
+        c.scale_pivot("bug", S)
+        contact = Vector((0, 0, 2 * RR - 0.05))
+        target = contact - S * (Rm @ Vector((0, 0.82, -0.02)))   # the middle of its shell sits on the rims
+        c.move_pivot("bug", dx=target.x - piv0.x, dy=target.y - piv0.y, dz=target.z - piv0.z)
+
+        def flipped(p):
+            """Where a point of the standing beetle ends up once it is flipped onto the reel."""
+            return target + S * (Rm @ (Vector(p) - piv0))
+        # its head turns to look at you, dizzy: the turn round its own long axis that best faces the camera
+        best, best_d = 0, -2.0
+        for deg in range(-80, 81, 2):
+            a = math.radians(deg)
+            face = Rm @ Vector((math.sin(a), -math.cos(a), 0.0))
+            if face.dot(camd) > best_d:
+                best, best_d = deg, face.dot(camd)
+        c.pose("neck", rz=best * 0.85)
+        # the film it unspooled on the way, trailing out behind the reel and curling up at the end
+        film_ribbon(c, "film", [(0.3, 0.0, RR - RF + 0.02), (0.85, -0.05, 0.12), (1.5, -0.2, 0.03), (2.2, -0.5, 0.03),
+                                (2.85, -0.9, 0.03), (3.45, -1.1, 0.03), (4.0, -1.12, 0.05), (4.4, -1.05, 0.12)], 0.85,
+                    (FILMB, FRAMEW, HOLEW))
+        for k, (a0, a1) in enumerate(((198, 246), (288, 336), (-6, 34))):   # the reel spinning
+            speed_arc(c, "spin%d" % k, tuple(WC + Vector((0, -HW - 0.25, 0))), RR + 0.42, a0, a1, 0.05, INK, "root")
+        for k, z in enumerate((1.2, 1.95, 2.7)):     # it was rolling to the left: motion lines behind it
+            x0 = 2.3 + 0.15 * k
+            c.tube("whoosh%d" % k, [(x0, -0.7, z), (x0 + 0.45, -0.7, z), (x0 + 0.9, -0.7, z)], 0.035, INK, "root",
+                   radii=[0.2, 1.0, 0.2])
+        for nm in ("hL", "mR", "fL", "fR"):          # little kick marks by four feet
+            q = flipped(kick_tips[nm])
+            speed_arc(c, "kick_" + nm, tuple(q), 0.34, 20, 120, 0.026, INK, "root", plane=(0, 0, 0))
+        DROP = mat("#9ED8FF", rough=0.06, coat=1.0)
+        hpos = flipped(P(0, -0.5, 3.0))
+        for k, off in enumerate(((-0.5, -0.35, 0.4), (0.25, -0.45, 0.6))):
+            c.ball("sweat%d" % k, (0.09, 0.07, 0.13), tuple(hpos + Vector(off)), DROP, "root", rot=(0, 30 * (1 - 2 * k), 0),
+                   seg=12, rings=8)
+        mpos = flipped(P(0, -0.6, 2.42))
+        for k, off in enumerate(((0.1, -0.4, 0.6), (-0.45, -0.3, 0.95), (0.4, -0.35, 1.2), (-0.1, -0.5, 1.5))):   # the snack, flying out
+            c.popcorn("spill%d" % k, tuple(mpos + Vector(off)), 0.2, "root", rng)
+    return {"rarity": "RARE", "name": "Tonf Tonf Scarabeo", "gag": "TONF!", "cam": (0.3, -1.0, 0.27), "exposure": 0.4}
+
+
+# ---------------------------------------------------------------- Ops Ops Pipistrello (Epic)
+
+def build_pipistrello(c, hero=False):
+    """Fruit bat whose ears are surround speakers. It watches every film hanging upside down from the top of its velvet
+    seat, so... OPS! Its bucket is upside down too and the popcorn pours straight out. It saves one kernel: on its nose."""
+    GZ = 6.6                      # top of the backrest: the bat's feet grip it
+    # second pass: midnight-blue velvet, so the seat steps back and the warm bat in front of it is the star
+    RED = mat("#2A3B85", rough=0.62, sheen=0.9)
+    REDD = mat("#17235A", rough=0.7, sheen=0.6)
+    SEATD = mat("#2C2A33", rough=0.45, coat=0.3)
+    SEATM = mat("#3D3946", rough=0.4, coat=0.4)
+    BRASS = mat("#D9A940", rough=0.3, metal=0.9, coat=0.3)
+    # ---- the seat (not posed)
+    c.box("backrest", (2.3, 0.5, GZ - 1.9), (0, 0.55, (GZ + 1.9) / 2), RED, "root", bevel=0.22, segs=4)
+    for k, x in enumerate((-0.42, 0.42)):   # channel seams
+        c.box("seamv%d" % k, (0.05, 0.04, GZ - 2.7), (x, 0.29, (GZ + 2.3) / 2), REDD, "root", bevel=0.02, segs=1)
+    c.box("seamh", (2.0, 0.04, 0.05), (0, 0.29, 3.1), REDD, "root", bevel=0.02, segs=1)
+    c.box("backshell", (2.2, 0.12, GZ - 2.1), (0, 0.84, (GZ + 2.0) / 2), SEATD, "root", bevel=0.05, segs=2)
+    c.box("cushion", (2.4, 1.8, 0.5), (0, -0.45, 1.75), RED, "root", bevel=0.2, segs=4)
+    c.box("seatpan", (2.2, 1.5, 0.25), (0, -0.35, 1.38), SEATD, "root", bevel=0.06, segs=2)
+    for s, n in ((1, "R"), (-1, "L")):
+        c.box("stand" + n, (0.22, 2.0, 2.65), (1.42 * s, -0.25, 1.325), SEATD, "root", bevel=0.08, segs=2)
+        c.box("armrest" + n, (0.36, 2.1, 0.2), (1.42 * s, -0.32, 2.75), SEATM, "root", bevel=0.08, segs=3)
+    c.torus("cupholder", 0.2, 0.04, (1.42, -1.27, 2.88), SEATM, "root", seg=24, rseg=8)
+    c.cyl("cupwell", 0.17, 0.32, (1.42, -1.27, 2.72), SEATD, "root", seg=20, bevel=0.02)
+    c.box("plate", (0.5, 0.04, 0.24), (0, 0.27, 2.32), BRASS, "root", bevel=0.03, segs=2)
+    c.text("platenum", "F7", (0, 0.245, 2.32), 0.17, SEATD, "root")
+    # ---- the bat, built standing on the backrest top and then flipped to hang from it
+    FUR = mat("#8C5E46", rough=0.8, sheen=0.7)
+    MANTLE = mat("#F0B04E", rough=0.8, sheen=0.8)
+    FACE = mat("#BC8259", rough=0.7, sheen=0.6)
+    MUZ = mat("#70432F", rough=0.6, sheen=0.4)
+    WING = mat("#A86E66", rough=0.5, sheen=0.4)
+    BONE = mat("#4A302A", rough=0.5)
+    EARIN = mat("#C98A8F", rough=0.6, sheen=0.3)
+    CLAW = mat("#F1E8D8", rough=0.35, coat=0.4)
+    SPK = mat("#1E1D24", rough=0.5)
+    SILVER = mat("#D5DAE2", rough=0.25, metal=0.85, coat=0.3)
+    GLOW = mat("#3EE6FF", rough=0.3, emit=1.6)
+    rng = random.Random(41)
+    c.pivot("bat", (0, 0.32, GZ), "root")
+
+    def B(x, y, h):    # a point h above the backrest top, in the standing frame
+        return (x, y, GZ + h)
+    c.pivot("hips", B(0, -0.3, 0.62), "bat")
+    c.pivot("spine", B(0, -0.4, 1.3), "hips")
+    c.pivot("head", B(0, -0.6, 2.4), "spine")
+    c.pivot("mouth", B(0, -1.5, 2.45), "head")
+    # chibi build: a small body, a golden ruff, a big fox-like head
+    c.ball("body", (0.66, 0.58, 0.8), B(0, -0.4, 1.3), FUR, "spine", seg=32, rings=18)
+    c.ball("mantle", (0.78, 0.68, 0.42), B(0, -0.48, 2.05), MANTLE, "spine", seg=28, rings=14)
+    for k in range(10):
+        a = 2 * math.pi * k / 10
+        c.ball("ruff%d" % k, 0.2, B(0.72 * math.cos(a), -0.48 + 0.58 * math.sin(a), 1.9 + 0.05 * math.sin(3 * a)), MANTLE,
+               "spine", seg=12, rings=8)
+    c.ball("head", (0.82, 0.74, 0.76), B(0, -0.6, 2.8), FACE, "head", seg=32, rings=18)
+    c.ball("muzzle", (0.32, 0.5, 0.26), B(0, -1.3, 2.6), MUZ, "head", seg=24, rings=14)   # a long fox snout
+    c.ball("nose", (0.13, 0.08, 0.095), B(0, -1.77, 2.68), mat("#1F1414", rough=0.3, coat=0.6), "head", seg=14, rings=8)
+    for s, n in ((1, "L"), (-1, "R")):
+        if hero:   # cross-eyed at the one kernel it saved: big eyes
+            c.eye("eye" + n, B(0.36 * s, -1.16, 3.0), 0.32, "head", yaw=20 * s, pupil=0.46, look=(-0.65 * s, -0.6), iris="#5A3A22")
+            c.brow("brow" + n, B(0.38 * s, -1.0, 3.42), 0.3, -14 * s, 0.065, BONE, "head", yaw=22 * s)
+        else:
+            c.eye("eye" + n, B(0.35 * s, -1.18, 2.97), 0.3, "head", yaw=20 * s, pupil=0.62, look=(0.0, -0.2), iris="#5A3A22",
+                  lid=0.3, lid_mat=FACE)
+            c.brow("brow" + n, B(0.37 * s, -1.02, 3.36), 0.28, 6 * s, 0.06, BONE, "head", yaw=22 * s)
+        # the ears are surround speakers: tall pointed ears turned out to the side, a speaker set in each
+        Wear = (Matrix.Translation(Vector(B(0.55 * s, -0.55, 3.3))) @ Matrix.Rotation(math.radians(35 * s), 4, "Z")
+                @ Matrix.Rotation(math.radians(28 * s), 4, "Y"))
+        c.ball("ear" + n, (0.36, 0.12, 0.56), None, FUR, "head", W=Wear @ Matrix.Translation(Vector((0, 0.06, 0.42))), seg=24,
+               rings=12)
+        c.cyl("eartip" + n, 0.22, 0.45, None, FUR, "head", r2=0.0, seg=16, bevel=0.0,
+              W=Wear @ Matrix.Translation(Vector((0, 0.06, 0.98))))
+        c.ball("earin" + n, (0.28, 0.06, 0.44), None, EARIN, "head", W=Wear @ Matrix.Translation(Vector((0, -0.03, 0.45))),
+               seg=20, rings=10)
+        Ws = Wear @ Matrix.Translation(Vector((0, -0.08, 0.4))) @ Matrix.Rotation(math.radians(90), 4, "X")
+        c.cyl("spk" + n, 0.22, 0.06, None, SPK, "head", seg=32, bevel=0.015, W=Ws)
+        c.torus("spkrim" + n, 0.22, 0.035, None, SILVER, "head", W=Ws @ Matrix.Translation(Vector((0, 0, 0.03))), seg=40, rseg=8)
+        c.ball("spkcap" + n, (0.08, 0.08, 0.04), None, GLOW, "head", W=Ws @ Matrix.Translation(Vector((0, 0, 0.035))), seg=16,
+               rings=8)
+        # sturdy little legs up to the backrest top; the toe claws hook over its back edge
+        foot = B(0.26 * s, 0.4, -0.04)
+        c.tube("leg" + n, [B(0.3 * s, -0.25, 0.62), B(0.28 * s, 0.1, 0.22), foot], 0.13, FUR, "bat", radii=[1.0, 0.85, 0.75])
+        c.ball("foot" + n, (0.17, 0.2, 0.11), foot, FUR, "bat", seg=14, rings=8)
+        for k in (-1, 0, 1):
+            x = 0.26 * s + 0.08 * k
+            c.tube("toe%s%d" % (n, k + 1), [B(x, 0.47, -0.1), B(x, 0.78, -0.08), B(x, 0.95, 0.12)], 0.05, CLAW, "bat",
+                   radii=[1.0, 0.8, 0.3])
+    if hero:
+        c.ball("mouthO", (0.14, 0.07, 0.17), B(0, -1.63, 2.4), M_MOUTH(), "mouth", seg=16, rings=10)
+        c.ball("tongueO", (0.085, 0.035, 0.055), B(0, -1.68, 2.31), M_TONGUE(), "mouth", seg=10, rings=6)
+    else:
+        c.smile("smile", B(0, -1.72, 2.47), 0.3, 0.07, 0.024, M_PUPIL(), "mouth")
+        for k in (-1, 1):
+            c.cyl("fang%d" % (k + 1), 0.04, 0.1, B(0.09 * k, -1.71, 2.41), CLAW, "mouth", r2=0.0, seg=8, bevel=0.0,
+                  rot=(180, 0, 0))
+
+    def folded_wing(n, s):
+        """A folded wing wraps the side of the body like a cape; its thumb claw pokes out by the chin."""
+        c.ball("wingf" + n, (0.3, 0.56, 0.9), B(0.68 * s, -0.4, 1.35), WING, "spine", rot=(0, -8 * s, 0), seg=24, rings=14)
+        c.tube("forearm" + n, [B(0.8 * s, -0.56, 0.55), B(0.92 * s, -0.62, 1.35), B(0.74 * s, -0.78, 2.15)], 0.07, BONE, "spine")
+        c.cyl("thumb" + n, 0.055, 0.18, None, CLAW, "spine", r2=0.0, seg=8, bevel=0.0,
+              W=Matrix.Translation(Vector(B(0.7 * s, -0.84, 2.26))) @ facing((-0.3 * s, -0.4, 1.0)))
+    def spread_wing(tag, f, pts):
+        """A wing opened out: arm, forearm, three long fingers and the membrane between them (f = 1 or -1 mirrors x)."""
+        S, E, Wr, F1, F2, F3, A, A2 = [Vector(B(f * x, y, h)) for (x, y, h) in pts]
+        c.tube("uparm" + tag, [tuple(S), tuple(S.lerp(E, 0.5) + Vector((0, -0.05, 0.08))), tuple(E)], 0.09, FUR, "spine")
+        c.tube("forearm" + tag, [tuple(E), tuple(E.lerp(Wr, 0.5) + Vector((0, -0.04, 0.06))), tuple(Wr)], 0.07, BONE, "spine")
+        for k, F in enumerate((F1, F2, F3)):
+            c.tube("finger%s%d" % (tag, k), [tuple(Wr), tuple(Wr.lerp(F, 0.5) + Vector((0, 0.02, 0.0))), tuple(F)], 0.045, BONE,
+                   "spine", radii=[1.0, 0.8, 0.5])
+
+        def scallop(P, Q, k=0.22):
+            return P.lerp(Q, 0.5).lerp(Wr, k)
+        outline = [S, E, Wr, F1, scallop(F1, F2), F2, scallop(F2, F3), F3, scallop(F3, A, 0.15), A, A2]
+        membrane(c, "wing" + tag, [tuple(p) for p in outline], WING, "spine", thick=0.035)
+        return Wr
+    if not hero:
+        folded_wing("L", 1)
+        folded_wing("R", -1)
+    else:
+        # OPS!: one wing flung open in surprise (it shows the bat shape at a glance)...
+        WrL = spread_wing("L", -1, [(-0.58, -0.45, 1.85), (-1.22, -0.74, 1.78), (-1.86, -0.9, 2.3), (-2.5, -0.7, 1.35),
+                                    (-2.32, -0.5, 0.48), (-1.45, -0.32, 0.02), (-0.3, 0.0, 0.3), (-0.6, -0.3, 0.95)])
+        c.tube("thumbL", [tuple(WrL), B(1.98, -1.22, 2.42), B(2.16, -1.3, 2.5)], 0.045, CLAW, "spine", radii=[1.0, 0.8, 0.35])
+        # ...and the other spread out to the side, holding the bucket "the right way up" for an upside-down bat
+        Wr = spread_wing("X", 1, [(-0.58, -0.45, 1.85), (-1.2, -0.72, 1.62), (-1.8, -0.86, 2.0), (-2.28, -0.62, 0.9),
+                                  (-1.9, -0.45, 0.25), (-1.18, -0.3, 0.06), (-0.3, 0.0, 0.3), (-0.6, -0.3, 0.95)])
+        BC = Vector(B(-2.22, -0.92, 1.68))    # bottom centre of the bucket in the standing frame
+        lathe(c, "bucket", [(0.3, 0.0), (0.33, 0.08), (0.46, 0.8), (0.5, 0.86)],
+              radial_stripes_mat("bat_bucket", "#E8213C", "#FFFFFF", n=8), "spine", W=Matrix.Translation(BC), seg=40, solid=0.03)
+        c.tube("thumbX", [tuple(Wr), B(-1.92, -1.24, 2.02), B(-2.12, -1.33, 2.06)], 0.045, CLAW, "spine", radii=[1.0, 0.8, 0.35])
+        c.popcorn("nosekernel", B(0, -1.92, 2.68), 0.2, "head", rng)
+    c.pose("bat", ry=180)
+    if hero:
+        # ---- OPS!: the popcorn pours out of the upturned bucket (world space, below the bucket's mouth)
+        top = Vector((2.22, -0.92, GZ - 1.68 - 0.86 - 0.08))
+        for k in range(20):
+            t = k / 19.0
+            z = top.z - (top.z - 0.4) * t ** 1.6
+            p = Vector((top.x + rng.uniform(-0.06, 0.06) * (1 + 2 * t), top.y + rng.uniform(-0.06, 0.06) * (1 + 2 * t), z))
+            c.popcorn("pour%d" % k, tuple(p), 0.2 + 0.03 * rng.random(), "root", rng)
+        for k in range(30):   # the heap on the floor
+            r = 0.68 * math.sqrt(rng.random())
+            a = rng.uniform(0, 2 * math.pi)
+            h = 0.5 * (1 - r / 0.68) + 0.1
+            c.popcorn("heap%d" % k, (2.22 + r * math.cos(a), -0.92 + r * math.sin(a), h), 0.21, "root", rng)
+        for k, p in enumerate(((1.2, -1.75, 0.08), (3.0, -1.5, 0.08), (2.9, -0.2, 0.08), (0.6, -1.05, 2.06), (1.45, -0.7, 2.9))):
+            c.popcorn("stray%d" % k, p, 0.19, "root", rng)
+    return {"rarity": "EPIC", "name": "Ops Ops Pipistrello", "gag": "OPS!", "cam": (0.42, -1.0, 0.22), "exposure": 0.45}
+
+
+# ---------------------------------------------------------------- Glu Glu Tricheco (Legendary)
+
+def crumple(H, seed, crush, lobes=3):
+    """A lathe() warp that pinches a cup inward round its middle, unevenly, like a paper cup sucked flat."""
+    rr = random.Random(seed)
+    p1, p2 = rr.uniform(0, 2 * math.pi), rr.uniform(0, 2 * math.pi)
+
+    def warp(r, z, a):
+        zn = min(1.0, max(0.0, z / H))
+        w = math.sin(math.pi * zn) ** 1.2
+        g = 0.5 + 0.35 * math.cos(lobes * a + 5.0 * zn + p1) + 0.15 * math.cos(5 * a - 7.0 * zn + p2)
+        return r * (1.0 - crush * w * g)
+    return warp
+
+
+def build_tricheco(c, hero=False):
+    """Walrus whose tusks are bendy straws, each stuck in a mega slushie. GLU GLU! Both gone in one go, the cups sucked
+    flat... and BRAIN FREEZE: a frozen head, eyes squeezed shut, teeth chattering, flippers pressed to its temples."""
+    skeleton(c, hips=(0, 0.3, 1.6), spine=(0, 0.3, 3.0), neck=(0, -0.1, 4.7), head=(0, -0.45, 5.4), mouth=(0, -1.6, 4.8),
+             arm=(1.72, -0.25, 3.9), leg=(1.4, -0.5, 0.3), tail=(0, 1.8, 0.6))
+    SKIN_HEX = "#C98B6B"
+    SKIN = mat(SKIN_HEX, rough=0.6, sheen=0.5)
+    SKIND = mat("#A86B50", rough=0.65, sheen=0.4)
+    BELLY = mat("#DDA687", rough=0.6, sheen=0.5)
+    PAD = mat("#EBC4A6", rough=0.6, sheen=0.6)
+    NOSEM = mat("#7E4A38", rough=0.45, coat=0.3)
+    DOT = mat("#7A4A36", rough=0.5)
+    BRISTLE = mat("#FFF4DF", rough=0.4)
+    ICE = mat("#D6F2FF", rough=0.12, coat=1.0, emit=0.15)
+    SNOW = mat("#FFFFFF", rough=0.5, emit=0.4, name="walrus_snow")
+    STRAW = ramp_mat("walrus_straw", ["#FFFFFF", "#E8213C"], axis=(0.55, 0.2, 1.0), freq=16.0, mode="STRIPES", rough=0.3)
+    RING = mat("#F4F1EA", rough=0.35, coat=0.3)
+    LID = clear_mat("#EAF6FF", 0.3, name="walrus_lid")
+    rng = random.Random(64)
+    Hc, Hr = Vector((0, -0.45, 5.75)), (1.25, 1.15, 1.05)
+    # ---- a big soft pear of a body, sitting heavily
+    c.ball("body", (2.0, 1.75, 2.6), (0, 0.3, 2.55), SKIN, "spine", seg=40, rings=22)
+    c.ball("seat", (1.7, 1.5, 0.75), (0, 0.3, 0.7), SKIN, "hips", seg=32, rings=16)
+    c.ball("belly", (1.4, 1.0, 1.85), (0, -0.62, 2.3), BELLY, "spine", seg=40, rings=22)
+    for k, (z, R) in enumerate(((4.55, 1.28), (4.05, 1.63))):   # neck folds
+        c.torus("fold%d" % k, R, 0.07, None, SKIND, "spine",
+                W=Matrix.Translation(Vector((0, 0.3, z))) @ Matrix.Diagonal((1.0, 0.875, 1.0, 1.0)), seg=48, rseg=8)
+    for s, n in ((1, "L"), (-1, "R")):
+        c.ball("rflip" + n, (0.8, 0.45, 0.13), (1.45 * s, -0.75, 0.1), SKIND, "leg" + n, rot=(0, 0, -32 * s), seg=24, rings=10)
+    # ---- head: small eyes up high, a huge whiskery moustache
+    if hero:   # brain freeze: the top of its head has turned to ice
+        HEAD = ramp_mat("walrus_frosthead", [(0.0, SKIN_HEX), (0.45, SKIN_HEX), (0.6, "#BFE6FF"), (1.0, "#F4FCFF")],
+                        axis=(0, 0, 1.0), mode="GRADIENT", rough=0.35, sheen=0.3)
+    else:
+        HEAD = SKIN
+    c.ball("head", Hr, tuple(Hc), HEAD, "head", seg=40, rings=22)
+    BR = BRISTLE
+    for s, n in ((1, "L"), (-1, "R")):
+        Pc, Pr = Vector((0.48 * s, -1.5, 5.25)), (0.6, 0.5, 0.5)
+        c.ball("pad" + n, Pr, tuple(Pc), PAD, "head", seg=28, rings=16)
+        for i, (ax, az) in enumerate(((0.25, 0.25), (0.55, 0.2), (0.82, 0.1), (0.35, -0.05), (0.65, -0.12), (0.2, -0.3),
+                                      (0.5, -0.35), (0.78, -0.3))):
+            p, nrm = on_ellipsoid(Pc, Pr, Vector((ax * s, -1.0, az)))
+            c.ball("dot%s%d" % (n, i), 0.035, tuple(p), DOT, "head", seg=8, rings=6)
+        for i, (ax, az) in enumerate(((0.15, -0.5), (0.45, -0.55), (0.75, -0.45), (0.95, -0.3))):   # bristles
+            p, nrm = on_ellipsoid(Pc, Pr, Vector((ax * s, -0.8, az)))
+            e = p + Vector((0.03 * s * (i + 1), -0.12, -0.3))
+            c.tube("bristle%s%d" % (n, i), [tuple(p), tuple(p.lerp(e, 0.5) + Vector((0, -0.03, 0))), tuple(e)], 0.03, BR,
+                   "head", radii=[1.0, 0.8, 0.35])
+        if hero:
+            chevron_eye(c, "eye" + n, (0.6 * s, -1.4, 6.12), 0.3, s, M_PUPIL(), "head", yaw=24 * s, thick=0.055)
+            c.brow("brow" + n, (0.62 * s, -1.12, 6.46), 0.36, 18 * s, 0.075, ICE, "head", yaw=26 * s)
+        else:
+            c.eye("eye" + n, (0.6 * s, -1.34, 6.12), 0.2, "head", yaw=24 * s, pupil=0.7, look=(0.0, 0.0), iris="#4A2C1E")
+            c.brow("brow" + n, (0.62 * s, -1.12, 6.42), 0.3, 8 * s, 0.06, SKIND, "head", yaw=26 * s)
+    c.ball("nosepad", (0.42, 0.32, 0.22), (0, -1.58, 5.68), PAD, "head", seg=24, rings=12)
+    for s in (1, -1):
+        c.ball("nostril%d" % (s + 1), (0.07, 0.035, 0.045), (0.14 * s, -1.86, 5.74), NOSEM, "head", rot=(0, 0, -20 * s), seg=10,
+               rings=6)
+    c.ball("chin", (0.5, 0.4, 0.26), (0, -1.35, 4.55), SKIN, "mouth", seg=24, rings=12)
+    if hero:   # teeth chattering
+        c.box("mouthback", (0.78, 0.05, 0.24), (0, -1.74, 4.73), M_MOUTH(), "mouth", bevel=0.06, segs=2)
+        c.box("teeth", (0.68, 0.06, 0.15), (0, -1.79, 4.73), mat("#FFFDF5", rough=0.3, coat=0.5), "mouth", bevel=0.03, segs=2)
+        for k in range(5):
+            c.box("toothgap%d" % k, (0.012, 0.07, 0.15), (-0.27 + 0.135 * k, -1.8, 4.73), M_PUPIL(), "mouth", bevel=0.0)
+        c.box("teethline", (0.68, 0.07, 0.012), (0, -1.8, 4.73), M_PUPIL(), "mouth", bevel=0.0)
+    # ---- front flippers
+    for s, n in ((1, "L"), (-1, "R")):
+        sh = Vector((1.72 * s, -0.25, 3.9))
+        if hero:   # pressed to its temples, elbows out: a clear "<" of an arm, not a floppy ear
+            el, wr = Vector((2.3 * s, -0.95, 4.35)), Vector((1.35 * s, -1.05, 5.56))
+            pts = catmull([sh, el, wr], 5)
+            c.tube("arm" + n, [tuple(p) for p in pts], 0.3, SKIN, "arm" + n,
+                   radii=[1.0 - 0.35 * i / (len(pts) - 1) for i in range(len(pts))])
+            L = Vector((-0.2 * s, 0.3, 1.0)).normalized()
+            Wf = Matrix.Translation(wr + L * 0.45) @ frame_zx(L, (s, -0.25, 0.0))
+            FR = (0.14, 0.36, 0.55)
+            c.ball("flipper" + n, FR, None, SKIND, "arm" + n, W=Wf, seg=24, rings=12)
+
+            def on_back(y, z):   # a point on the outer face of the flipper
+                return Wf @ Vector((FR[0] * math.sqrt(max(0.0, 1 - (y / FR[1]) ** 2 - (z / FR[2]) ** 2)) + 0.005, y, z))
+            for k in (-1, 0, 1):   # finger ridges
+                c.tube("ridge%s%d" % (n, k + 2), [tuple(on_back(0.14 * k, -0.3)), tuple(on_back(0.17 * k, 0.05)),
+                                                  tuple(on_back(0.19 * k, 0.38))], 0.028, SKIN, "arm" + n, radii=[0.5, 1.0, 0.5])
+        else:      # hugging its two slushies
+            el, fp = Vector((2.1 * s, -1.1, 3.2)), Vector((2.02 * s, -2.35, 2.25))
+            c.tube("arm" + n, [tuple(sh), tuple(el), tuple(fp)], 0.32, SKIN, "arm" + n, radii=[1.0, 0.8, 0.6])
+            c.ball("flipper" + n, (0.18, 0.45, 0.6), tuple(fp), SKIND, "arm" + n, rot=(10, 0, 8 * s), seg=24, rings=12)
+    # ---- the tusks are bendy straws, each one down into a mega slushie
+    H = 2.7
+    for s, n, band_hex, slush_hex in ((1, "L", "#2E7DE0", "#36A5FF"), (-1, "R", "#E8213C", "#FF4B5C")):
+        P = [(0.36 * s, -1.75, 4.95), (0.4 * s, -1.98, 4.45), (0.5 * s, -2.12, 4.0), (0.8 * s, -2.3, 3.7), (1.12 * s, -2.42, 3.52),
+             (1.27 * s, -2.45, 3.15), (1.3 * s, -2.45, 2.2)]
+        path = catmull(P, 6)
+        c.tube("straw" + n, [tuple(p) for p in path], 0.11, STRAW, "head", order=3)
+        for k in range(7):   # the bendy part
+            i = 11 + k
+            tng = (path[i + 1] - path[i - 1]).normalized()
+            c.torus("bend%s%d" % (n, k), 0.118, 0.024, None, RING, "head", W=Matrix.Translation(path[i]) @ facing(tng), seg=16,
+                    rseg=6)
+        base = Vector((1.3 * s, -2.45, 0.0))
+        band = ramp_mat("walrus_band_" + n, [(0.0, "#FAFAF7"), (0.2, "#FAFAF7"), (0.205, band_hex), (0.8, band_hex),
+                                            (0.805, "#FAFAF7"), (1.0, "#FAFAF7")], axis=(0, 0, 1.0 / H), mode="GRADIENT",
+                        rough=0.45)
+        prof = [(0.5 + 0.24 * k / 14.0, H * k / 14.0) for k in range(15)]
+        lathe(c, "cup" + n, prof, band, "root", W=Matrix.Translation(base), seg=48, solid=0.03,
+              warp=crumple(H, 7 + s, 0.58, lobes=4) if hero else None)   # sucked flat in the served frame
+        c.torus("cuprim" + n, 0.75, 0.045, tuple(base + Vector((0, 0, H))), RING, "root", seg=48, rseg=8)
+        dome = [(0.76, 0.0), (0.745, 0.12), (0.69, 0.26), (0.58, 0.39), (0.42, 0.49), (0.22, 0.55), (0.13, 0.56)]
+        lathe(c, "dome" + n, dome, LID, "root", W=Matrix.Translation(base + Vector((0, 0, H + 0.02))), seg=48, cap_bottom=False)
+        if not hero:   # full to the top
+            SL = mat(slush_hex, rough=0.3, coat=0.6, name="walrus_slush_" + n)
+            c.ball("slush" + n, (0.7, 0.7, 0.44), tuple(base + Vector((0, 0, H + 0.02))), SL, "root", seg=28, rings=14)
+            for k in range(9):
+                a = 2 * math.pi * k / 9
+                c.ball("slushb%s%d" % (n, k), 0.13, tuple(base + Vector((0.42 * math.cos(a), 0.42 * math.sin(a), H + 0.3))), SL,
+                       "root", seg=10, rings=6)
+    if hero:
+        # ---- BRAIN FREEZE: ice crystals out of its head, icicles on the moustache, snow in the air
+        for k in range(8):
+            a = 2 * math.pi * k / 8 + rng.uniform(-0.3, 0.3)
+            up = rng.uniform(0.62, 0.95)
+            d = Vector((math.cos(a) * math.sqrt(1 - up * up), math.sin(a) * math.sqrt(1 - up * up), up))
+            p, nrm = on_ellipsoid(Hc, Hr, d)
+            tilt = (nrm + Vector((rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), 0.2))).normalized()
+            ice_crystal(c, "crystal%d" % k, tuple(p - nrm * 0.05), tuple(tilt), rng.uniform(0.32, 0.58), rng.uniform(0.06, 0.09), ICE,
+                        "head")
+        ICICLE = mat("#9ED9FF", rough=0.08, coat=1.0, emit=0.3, name="walrus_icicle")
+        for k, (x, ln) in enumerate(((-0.8, 0.42), (-0.32, 0.5), (0.32, 0.46), (0.8, 0.4))):   # a frozen moustache
+            s = 1 if x > 0 else -1
+            Pc = Vector((0.48 * s, -1.5, 5.25))
+            p, nrm = on_ellipsoid(Pc, (0.6, 0.5, 0.5), Vector(((x - 0.48 * s) / 0.6, -0.75, -0.75)))
+            icicle(c, "icicle%d" % k, tuple(p + Vector((0, 0, 0.03))), ln, 0.075, ICICLE, "head")
+        for k, (p, sz) in enumerate((((-1.75, -1.2, 6.95), 0.22), ((1.9, -1.0, 7.0), 0.2), ((-2.1, -1.0, 5.55), 0.16),
+                                     ((1.55, -1.6, 7.55), 0.15), ((-1.1, -1.7, 7.5), 0.17))):
+            snowflake(c, "flake%d" % k, p, sz, SNOW, "root", rot=(0, 15 * k, 0))
+    return {"rarity": "LEGENDARY", "name": "Glu Glu Tricheco", "gag": "GLU GLU!", "cam": (0.4, -1.0, 0.25), "exposure": 0.45}
 
 
 BUILDERS = {
     "Avatar": build_avatar,
+    "FiuFiuLontra": build_lontra,
+    "TonfTonfScarabeo": build_scarabeo,
+    "FiuFiuCanguro": build_canguro,
+    "SquitSquitCriceto": build_criceto,
+    "OpsOpsPipistrello": build_pipistrello,
+    "GluGluTricheco": build_tricheco,
     "CiakCiakPellicano": build_pellicano,
     "OcchioOcchioTarsio": build_tarsio,
     "RonfRonfBradipo": build_bradipo,
@@ -1193,6 +3936,25 @@ BUILDERS = {
     "TadaTadaFalena": build_falena,
     "HopHopScoiattolo": build_scoiattolo,
     "MuahMuahStellina": build_stellina,
+    "PlinPlinCoccinella": build_coccinella,
+    "BuBuOpossum": build_opossum,
+    "MahMahVolpe": build_volpe,
+    "SlurpSlurpFormichiere": build_formichiere,
+    "SsstSsstLemure": build_lemure,
+    "ZapZapMantide": build_mantide,
+    "PufPufBinturong": build_binturong,
+    "GrrGrrGeco": build_geco,
 }
 ORDER = ["CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn",
          "TadaTadaFalena", "HopHopScoiattolo", "MuahMuahStellina"]
+WAVE2 = ["PlinPlinCoccinella", "BuBuOpossum", "MahMahVolpe", "SlurpSlurpFormichiere"]
+WAVE3 = ["SsstSsstLemure", "ZapZapMantide", "PufPufBinturong", "GrrGrrGeco"]
+WAVE4 = ["FiuFiuLontra", "TonfTonfScarabeo", "OpsOpsPipistrello", "GluGluTricheco"]
+# dropped from wave 4 (D-011): Steal a Brainrot already has a kangaroo (Cangurato Gelato) and a hamster (Spinny Hammy).
+# Their gags moved to the sea otter and the dung beetle; the old builders stay so their cards can be rebuilt.
+DROPPED = ["FiuFiuCanguro", "SquitSquitCriceto"]
+# lineup order: the in-game Pellicano first, then rarity groups, waves 2-4 slotted in next to their tier
+ORDER_ALL = ["CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn",
+             "PlinPlinCoccinella", "BuBuOpossum", "PufPufBinturong", "FiuFiuLontra", "TonfTonfScarabeo",
+             "TadaTadaFalena", "HopHopScoiattolo", "MahMahVolpe", "SsstSsstLemure", "ZapZapMantide", "OpsOpsPipistrello",
+             "MuahMuahStellina", "SlurpSlurpFormichiere", "GrrGrrGeco", "GluGluTricheco"]

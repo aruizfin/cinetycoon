@@ -15,6 +15,7 @@ importlib.reload(glowup)
 from bpy_extras.object_utils import world_to_camera_view
 
 JOB = json.load(open(os.path.join(HERE, "job.json"), encoding="utf-8-sig"))
+glowup.FUNNIER = bool(JOB.get("funnier", True))   # "funnier": false rebuilds the pass-3 look of wave 1
 for _d in (JOB["out"], JOB.get("blend") or JOB["out"]):
     os.makedirs(_d, exist_ok=True)
 LOG = open(os.path.join(JOB["out"], "_log_%s_%s.txt" % (JOB["mode"], JOB["tag"])), "w", buffering=1, encoding="utf-8")
@@ -103,14 +104,30 @@ def geo_objects(objs):
     return [o for o in objs if o.type in ("MESH", "CURVE", "FONT")]
 
 
+def _world_box(oe):
+    """World-space corner points of one evaluated object. Curves (tubes) report a padded bound_box in
+    Blender 5.x, which made thin parts like antennae shrink the card framing, so measure their real mesh."""
+    if oe.type in ("CURVE", "FONT"):
+        try:
+            me = oe.to_mesh()
+            mw = oe.matrix_world
+            ps = [mw @ v.co for v in me.vertices]
+            oe.to_mesh_clear()
+            if ps:
+                lo = Vector((min(p.x for p in ps), min(p.y for p in ps), min(p.z for p in ps)))
+                hi = Vector((max(p.x for p in ps), max(p.y for p in ps), max(p.z for p in ps)))
+                return [Vector((x, y, z)) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
+        except Exception:
+            pass
+    return [oe.matrix_world @ Vector(c) for c in oe.bound_box]
+
+
 def bbox(objs):
     dg = bpy.context.evaluated_depsgraph_get()
     lo = Vector((1e9, 1e9, 1e9))
     hi = Vector((-1e9, -1e9, -1e9))
     for o in geo_objects(objs):
-        oe = o.evaluated_get(dg)
-        for c in oe.bound_box:
-            p = oe.matrix_world @ Vector(c)
+        for p in _world_box(o.evaluated_get(dg)):
             lo = Vector((min(lo.x, p.x), min(lo.y, p.y), min(lo.z, p.z)))
             hi = Vector((max(hi.x, p.x), max(hi.y, p.y), max(hi.z, p.z)))
     return lo, hi
@@ -153,9 +170,7 @@ def corners(objs):
     dg = bpy.context.evaluated_depsgraph_get()
     pts = []
     for o in geo_objects(objs):
-        oe = o.evaluated_get(dg)
-        for c in oe.bound_box:
-            pts.append(oe.matrix_world @ Vector(c))
+        pts.extend(_world_box(o.evaluated_get(dg)))
     return pts
 
 
@@ -222,6 +237,7 @@ def do_cards():
         sc.render.resolution_x = sc.render.resolution_y = JOB.get("res", 1100)
         c = glowup.Creature(cid)
         info = glowup.BUILDERS[cid](c, hero=True)
+        sc.view_settings.exposure = info.get("exposure", 0.0)
         bpy.context.view_layer.update()
         floor(sc)
         cam = camera(sc)
@@ -241,7 +257,7 @@ def do_lineup():
     sc.render.resolution_x = JOB.get("res_x", 3600)
     sc.render.resolution_y = JOB.get("res_y", 1350)
     sc.view_settings.exposure = JOB.get("exposure", 0.0)
-    ids = ["Avatar"] + list(glowup.ORDER)
+    ids = ["Avatar"] + list(JOB.get("ids") or glowup.ORDER)
     cursor = 0.0
     gap = JOB.get("gap", 1.4)
     entries = []
