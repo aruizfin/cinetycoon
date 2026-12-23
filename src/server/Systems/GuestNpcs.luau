@@ -26,7 +26,8 @@
 -- bought (SeatedFigures builds it). A drawn guest who has sat a while makes
 -- room that way when someone comes in: their figure takes their place on
 -- the seat at once, with what they carry, so the room looks the same and
--- the cap's people go to the lines and the walks. A guest who sits down
+-- the cap's people go to the lines and the walks (each client swaps the
+-- person for the figure in the frame the figure arrives). A guest who sits down
 -- unseen fades in on their seat; figures fade out there when their film
 -- ends, as their trash appears. A star (Legendary, Mythic) is never a
 -- figure. The economy never hears of figures.
@@ -112,6 +113,12 @@ local LEAVE_TIMEOUT = 45 -- seconds: a guest still not gone after this (stuck on
 local GUEST_TAG = "CinemaGuest" -- each client fades these in and out (GuestFadeController)
 local VANISHING = "Vanishing" -- set on a guest about to be removed: clients fade it out
 local FADE_SECONDS = 0.6 -- how long that fade takes (GuestFadeController's too)
+-- How long a guest's person stays after their seated figure takes their
+-- place (seatAsFigure, D-055). Each client hides the person the moment it
+-- has the figure (GuestFadeController), so their seat never shows empty: in
+-- the PR 57 Studio test a figure reached the client up to 0.9 s after the
+-- person's removal, and 1 swap in 3 left the seat empty for 3 frames or more.
+local HANDOVER_SECONDS = 2
 -- How far a person sticks out in front of their root, and behind it. A guest
 -- that sticks out further (the Pellicano's beak) gets the difference as extra
 -- room in a line, so it never pokes into the counter or the guest ahead.
@@ -577,16 +584,31 @@ local function freeSeat(npc: Npc)
 	npc.seat = nil
 end
 
-local function destroyNpc(entry: PlotNpcs, npc: Npc)
+-- Forgets a guest's person, so their place under the cap is free now. Their
+-- model goes now too, or `keepFor` seconds later: a person whose seated
+-- figure took their place stays a moment, and each client hides them the
+-- moment it has the figure (seatAsFigure).
+local function dropNpc(entry: PlotNpcs, npc: Npc, keepFor: number?)
 	if entry.npcs[npc.guestId] ~= npc then
 		return
 	end
 	npc.token += 1
 	entry.npcs[npc.guestId] = nil
 	freeSeat(npc)
-	npc.model:Destroy()
+	local model = npc.model
+	if keepFor then
+		task.delay(keepFor, function()
+			model:Destroy()
+		end)
+	else
+		model:Destroy()
+	end
 	-- A slot opened up under the cap: draw anyone still waiting unseen.
 	task.defer(refresh, entry.owner)
+end
+
+local function destroyNpc(entry: PlotNpcs, npc: Npc)
+	dropNpc(entry, npc, nil)
 end
 
 -- Every client fades the guest out (GuestFadeController), then they are
@@ -1484,8 +1506,9 @@ end
 
 -- A drawn guest who has sat a while makes room (GuestDrawing whoFades,
 -- "figure"): their figure takes their place on the seat at once, in their
--- colours, holding the very snacks they held, and their person goes, so the
--- room looks the same and a guest coming in can be drawn.
+-- colours, holding the very snacks they held, and a guest coming in can be
+-- drawn now. Their person stays a moment (HANDOVER_SECONDS) and each client
+-- hides it the moment the figure is there, so the room looks the same.
 seatAsFigure = function(entry: PlotNpcs, npc: Npc)
 	local seatId = npc.seatId
 	local seat = if seatId then Build.seatCFrame(entry.owner, seatId) else nil
@@ -1496,15 +1519,21 @@ seatAsFigure = function(entry: PlotNpcs, npc: Npc)
 	end
 	removeFigure(entry, seatId, false)
 	local root = seatedRoot(seat)
-	local figure = SeatedFigures.build(look, `Seated{npc.guestId}`, root, GUEST_GROUP)
+	local figure = SeatedFigures.build(look, Audience.figureName(npc.guestId), root, GUEST_GROUP)
+	-- A still copy of each snack, where it is: the person keeps theirs until
+	-- each client hides them (moved, it would leave their hand while the
+	-- figure is on its way).
 	for _, child in npc.model:GetChildren() do
 		if child.Name == HELD_NAME and child:IsA("BasePart") then
-			holdStill(child)
-			child.Parent = figure
+			local copy = child:Clone()
+			holdStill(copy) -- before it is parented: its weld to their hand goes
+			copy.Parent = figure
 		end
 	end
 	placeFigure(entry, seatId, seat, npc.guestId, figure, false)
-	destroyNpc(entry, npc)
+	-- Their person stays HANDOVER_SECONDS: each client hides it as the figure
+	-- arrives there (GuestFadeController), never before.
+	dropNpc(entry, npc, HANDOVER_SECONDS)
 end
 
 -- Makes the figures match who is sitting (Logic/Audience plan): a figure for
@@ -1528,7 +1557,7 @@ syncSeated = function(entry: PlotNpcs)
 		if seat then
 			local look = lookFor(show.guest)
 			local root = seatedRoot(seat)
-			local figure = SeatedFigures.build(look, `Seated{show.guest}`, root, GUEST_GROUP)
+			local figure = SeatedFigures.build(look, Audience.figureName(show.guest), root, GUEST_GROUP)
 			local items = entry.bought[show.guest]
 			if items then
 				holdInFigure(figure, root, look, items)

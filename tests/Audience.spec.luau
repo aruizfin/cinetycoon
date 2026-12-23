@@ -221,4 +221,19 @@ return function(t: TestKit.Kit)
 			expect(Audience.plan({}, drawnOf({}), {})).toEqual({ show = {}, hide = {} })
 		end)
 	end)
+
+	describe("figureName and personOf: which person a figure stands for", function()
+		it("names a figure Seated<id> and finds its person Guest<id>", function()
+			for _, id in { 1, 42, 9999, -3 } do
+				local name = Audience.figureName(id)
+				expect(name).toBe(`Seated{id}`)
+				expect(Audience.personOf(name)).toBe(`Guest{id}`)
+			end
+		end)
+		it("finds no person for anything that is not a figure", function()
+			for _, name in { "Guest12", "Seated", "Seated12x", "seated12", "Trash_3:1", "" } do
+				expect(Audience.personOf(name)).toBeNil()
+			end
+		end)
+	end)
 end

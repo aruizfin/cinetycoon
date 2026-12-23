@@ -244,4 +244,18 @@ function Audience.plan(
 	return { show = show, hide = hide }
 end
 
+-- The name of guest `guestId`'s seated figure (GuestNpcs names a guest's
+-- person Guest<id>).
+function Audience.figureName(guestId: number): string
+	return `Seated{guestId}`
+end
+
+-- The name of the person a seated figure called `name` stands for, or nil
+-- when `name` is no figure's (rule 2: a client hides that person, if it
+-- still has them, as the figure arrives).
+function Audience.personOf(name: string): string?
+	local id = string.match(name, "^Seated(%-?%d+)$")
+	return if id then `Guest{id}` else nil
+end
+
 return Audience
