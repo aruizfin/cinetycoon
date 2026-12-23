@@ -79,8 +79,8 @@ roster wave 3 with wave 2's beat, D-052: 7/10 in [WAVE-3.md](creatures/WAVE-3.md
 Ssst Ssst Lemure and Grr Grr Geco 8, Puf Puf Binturong and Zap Zap Mantide 7;
 wave 2 with its beat: Bu Bu Opossum, Mah Mah Volpe and Slurp Slurp Formichiere
 8, Plin Plin Coccinella 7; and roster wave 4, D-057: 7/10 in
-[WAVE-4.md](creatures/WAVE-4.md); Glu Glu Tricheco 8, Fiù Fiù Canguro and
-Squit Squit Criceto 7, Ops Ops Pipistrello 6).
+[WAVE-4.md](creatures/WAVE-4.md); Glu Glu Tricheco 8, Fiù Fiù Lontra, Tonf
+Tonf Scarabeo and Ops Ops Pipistrello 7).
 
 ## What the score means
 

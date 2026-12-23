@@ -79,13 +79,25 @@
     "line": "B-movie monster in a rubber suit. GRRR! Claws up, felt teeth... then the zipper opens and a tiny leopard gecko pops out to wave. Ciao!",
     "before": ""
   },
+  "FiuFiuLontra": {
+    "name": "Fiù Fiù Lontra", "rarity": "RARE", "gag": "FIÙ!", "bubble": "right", "wave": 4,
+    "line": "Sea otter with real armpit pouches, stuffed with smuggled snacks. FIÙ! Your nachos vanish too... and a hot dog pops out.",
+    "before": ""
+  },
+  "TonfTonfScarabeo": {
+    "name": "Tonf Tonf Scarabeo", "rarity": "RARE", "gag": "TONF!", "bubble": "right", "wave": 4,
+    "line": "Dung beetle that rolls a film reel instead of... you know. One snack, full power: TONF! The reel runs off with it, legs up.",
+    "before": ""
+  },
   "FiuFiuCanguro": {
     "name": "Fiù Fiù Canguro", "rarity": "RARE", "gag": "FIÙ!", "bubble": "right", "wave": 4,
+    "dropped": "D-011: Steal a Brainrot already has a kangaroo (Cangurato Gelato). Its gag moved to Fiù Fiù Lontra.",
     "line": "Kangaroo that sneaks its own snacks in. FIÙ! Your nachos vanish into its pouch with the pizza and the melon. It whistles.",
     "before": ""
   },
   "SquitSquitCriceto": {
     "name": "Squit Squit Criceto", "rarity": "RARE", "gag": "SQUIT!", "bubble": "right", "wave": 4,
+    "dropped": "D-011: Steal a Brainrot already has a spinning hamster (Spinny Hammy). Its reel gag moved to Tonf Tonf Scarabeo.",
     "line": "Hamster whose wheel is a film reel: its running plays the film. One snack, full power... SQUIT! Flung round, upside down.",
     "before": ""
   },

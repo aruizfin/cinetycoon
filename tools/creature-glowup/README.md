@@ -121,16 +121,16 @@ The 8 cards take about 40 seconds on the GPU, the 17-figure lineup about 50. The
 
 ## Wave 4 (2026-12-23)
 
-Four more builders: `build_canguro`, `build_criceto`, `build_pipistrello` and `build_tricheco` (ids `FiuFiuCanguro`, `SquitSquitCriceto`, `OpsOpsPipistrello`, `GluGluTricheco`, listed in `WAVE4`; `ORDER_ALL` is now the 20-creature lineup order). New helpers: `lathe()` (revolves a radius/height profile into a cup, bucket or bottle; its `warp(r, z, angle)` callback moves each vertex, and a warped lathe is flat-shaded so the dents read), `crumple()` (a warp that pinches a cup into lobes: the walrus's sucked-flat slushies), `membrane()` (a thin skin through a ring of points: the bat's open wing), `holed_disc()` (the film reel with its round cut-outs), `box_batch()` (many boxes in one mesh: the film frames and sprocket holes), `frame_zx()`, `music_note()`, `snowflake()`, `ice_crystal()` and `icicle()`. `compose.ps1` gives gags longer than 7 letters a smaller font, so "GLU GLU!" fits its burst.
+Four more builders: `build_lontra`, `build_scarabeo`, `build_pipistrello` and `build_tricheco` (ids `FiuFiuLontra`, `TonfTonfScarabeo`, `OpsOpsPipistrello`, `GluGluTricheco`, listed in `WAVE4`; `ORDER_ALL` is now the 20-creature lineup order). `build_canguro` and `build_criceto` (a kangaroo and a hamster) were dropped because Steal a Brainrot already has both animals; they stay in the file, listed in `DROPPED`, so their cards can still be rebuilt. `film_ribbon()` lays a strip of film (dark panels, lit frames, sprocket holes) along a path as three meshes: the beetle's unspooled film. New helpers: `lathe()` (revolves a radius/height profile into a cup, bucket or bottle; its `warp(r, z, angle)` callback moves each vertex, and a warped lathe is flat-shaded so the dents read), `crumple()` (a warp that pinches a cup into lobes: the walrus's sucked-flat slushies), `membrane()` (a thin skin through a ring of points: the bat's open wing), `holed_disc()` (the film reel with its round cut-outs), `box_batch()` (many boxes in one mesh: the film frames and sprocket holes), `frame_zx()`, `music_note()`, `snowflake()`, `ice_crystal()` and `icicle()`. `compose.ps1` gives gags longer than 7 letters a smaller font, so "GLU GLU!" fits its burst.
 
 ```powershell
-$ids4 = @("FiuFiuCanguro", "SquitSquitCriceto", "OpsOpsPipistrello", "GluGluTricheco")
+$ids4 = @("FiuFiuLontra", "TonfTonfScarabeo", "OpsOpsPipistrello", "GluGluTricheco")
 $job = @{ mode = "cards"; tag = "p7"; only = $ids4; res = 1100; samples = 96; out = "$w\renders\p7"; blend = "$w\blend\p7"; funnier = $true } | ConvertTo-Json -Compress
 & "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
-$all = @("CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "PlinPlinCoccinella", "BuBuOpossum", "PufPufBinturong", "FiuFiuCanguro", "SquitSquitCriceto", "TadaTadaFalena", "HopHopScoiattolo", "MahMahVolpe", "SsstSsstLemure", "ZapZapMantide", "OpsOpsPipistrello", "MuahMuahStellina", "SlurpSlurpFormichiere", "GrrGrrGeco", "GluGluTricheco")
+$all = @("CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "PlinPlinCoccinella", "BuBuOpossum", "PufPufBinturong", "FiuFiuLontra", "TonfTonfScarabeo", "TadaTadaFalena", "HopHopScoiattolo", "MahMahVolpe", "SsstSsstLemure", "ZapZapMantide", "OpsOpsPipistrello", "MuahMuahStellina", "SlurpSlurpFormichiere", "GrrGrrGeco", "GluGluTricheco")
 $job = @{ mode = "lineup"; tag = "p7"; ids = $all; res_x = 7800; res_y = 1500; samples = 96; out = "$w\renders\p7"; blend = "$w\blend\p7"; funnier = $true } | ConvertTo-Json -Compress
 & "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
 & "$w\scripts\compose.ps1" -Tag p7 -PassLabel "wave 4" -Root $w -NoBeforeAfter
 ```
 
-The 4 cards take about 25 seconds on the GPU, the 21-figure lineup about 70.
+The 4 cards take about 25 seconds on the GPU, the 21-figure lineup about 60 to 70.

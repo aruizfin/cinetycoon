@@ -19,7 +19,7 @@ Funnier pass on wave 1, a second comic beat on every reveal card (spiral-eyed Lu
 
 Wave 3 concepts, 4 more creatures, plus the second comic beat on wave 2 (a sound-crew lemur whose ringed tail is a boom mic, a green-screen mantis that gets keyed out, a binturong whose tail puffs popcorn scent, a rubber monster suit with a tiny gecko inside; PROPOSED D-052, all [Release], concept art only): [WAVE-3.md](WAVE-3.md).
 
-Wave 4 concepts, 4 more creatures whose joke lands at first sight (a kangaroo sneaking its own snacks in, a hamster whose wheel is a film reel, an upside-down bat whose popcorn pours out, a walrus whose tusks are bendy straws in two mega slushies; PROPOSED D-057, all [Release], concept art only): [WAVE-4.md](WAVE-4.md).
+Wave 4 concepts, 4 more creatures whose joke lands at first sight (a sea otter sneaking its own snacks in under its arms, a dung beetle that rolls a film reel instead of a dung ball, an upside-down bat whose popcorn pours out, a walrus whose tusks are bendy straws in two mega slushies; PROPOSED D-057, all [Release], concept art only): [WAVE-4.md](WAVE-4.md).
 
 ## In one minute
 
