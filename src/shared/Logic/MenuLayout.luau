@@ -157,6 +157,32 @@ function MenuLayout.upgrades(width: number, height: number, snackCount: number):
 	}
 end
 
+-- The smallest body height at which the Upgrades menu at `width` shows
+-- every card whole, so nothing scrolls; nil when its layout at `height` (the
+-- body's height now) is rows (a phone held sideways: rows scroll by design,
+-- two whole rows in view). Otherwise it doesn't depend on `height`, so a
+-- board grown to it asks for the same again. Kit's panel grows to it where
+-- the screen has room (playtest 2026-12-09, finding 9: on a 1530 x 607
+-- window two rows of cards at their smallest were 40 px taller than the
+-- board, which cut off the ticket card's BUY and the bottom row's ADD).
+function MenuLayout.upgradesFit(width: number, height: number, snackCount: number): number?
+	if MenuLayout.upgrades(width, height, snackCount).mode == "rows" then
+		return nil
+	end
+	-- From the shortest body a card fits in, under the smallest header. A
+	-- taller body only grows the header (a few px), so this settles in a
+	-- few steps; the cap is a guard.
+	local h = MenuLayout.headerHeight(0) + MenuLayout.MIN_CARD_HEIGHT
+	for _ = 1, 32 do
+		local need = MenuLayout.upgrades(width, h, snackCount).height
+		if need <= h then
+			return h
+		end
+		h = need
+	end
+	return h
+end
+
 -- The Staff menu for a body `width` x `height` px with `count` staff cards.
 function MenuLayout.staff(width: number, height: number, count: number): StaffLayout
 	local gap = MenuLayout.GAP

@@ -22,7 +22,9 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local TAG = "StaffWorker" -- Staff.luau tags every worker model
-local IDLE_ANIMATION = "rbxassetid://507766666" -- Roblox's default R15 idle
+-- Roblox's main R15 idle, as guests use (GuestNpcs): its look-around variant
+-- 507766666 swings the arms like a stride.
+local IDLE_ANIMATION = "rbxassetid://507766388"
 local WALK_ANIMATION = "rbxassetid://507777826" -- Roblox's default R15 walk
 local SAMPLE_SECONDS = 0.05 -- how often the speed is measured: a stop shows within about this
 local WALKING_SPEED = 1 -- studs a second: faster than this is a walk
