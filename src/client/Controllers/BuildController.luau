@@ -301,8 +301,16 @@ local selectionBox: SelectionBox? = nil
 -- The request the server hasn't answered yet; `target` is where a placed,
 -- moved or turned item should land (its placedId is 0 for a new one).
 -- A paint or undo request has no item: its itemId is "". A drag's request
--- keeps what it builds in `batch`.
-local pending: { id: number, kind: RequestKind, itemId: string, target: Placement?, batch: { Placement }? }? =
+-- keeps what it builds in `batch`; a sell remembers whether it was a starter
+-- piece (`gift`, D-056) so the answer says "removed", not "sold".
+local pending: {
+	id: number,
+	kind: RequestKind,
+	itemId: string,
+	target: Placement?,
+	batch: { Placement }?,
+	gift: boolean?,
+}? =
 	nil
 local nextRequestId = 0
 local sellAsking = false -- SELL's question is open: the bar shows KEEP and SELL +$X (5.5)
@@ -2336,7 +2344,8 @@ function Undo.text(info: unknown): string
 	elseif kind == "move" then
 		what = "Moved it back"
 	elseif kind == "sell" then
-		what = "Bought it back"
+		-- A starter piece came back for nothing: it was never sold (D-056).
+		what = if type(amount) == "number" and amount == 0 then "Put it back" else "Bought it back"
 	elseif kind == "paint" then
 		what = if many then `Paint taken back on {count} things` else "Paint taken back"
 	elseif kind == "swap" then
@@ -2629,6 +2638,10 @@ local function sell()
 	end
 	stopAsking()
 	send("sell", placed.itemId, nil, "RequestSell", placed.placedId)
+	local asked = pending
+	if asked and asked.kind == "sell" and placed.gift then
+		asked.gift = true -- the answer says "removed": nothing was paid (D-056)
+	end
 end
 
 -- KEEP on SELL's question.
@@ -5207,7 +5220,7 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown, info: 
 	elseif waiting.kind == "rotate" then
 		status(`{name} turned!`, COLORS.ok)
 	elseif waiting.kind == "sell" then
-		status(`{name} sold!`, COLORS.ok)
+		status(if waiting.gift then `{name} removed!` else `{name} sold!`, COLORS.ok)
 		selectItem(nil)
 		setMode("Browse")
 	elseif waiting.kind == "paint" then
