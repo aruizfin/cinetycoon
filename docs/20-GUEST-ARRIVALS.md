@@ -113,7 +113,7 @@ one (`Logic/Audience`, unit tested; `Systems/SeatedFigures` builds it):
 
 | Rule | Detail |
 | --- | --- |
-| A figure in every sold seat | A guest sitting on a seat with no person drawn (the limit held them back, or they made room) shows as a seated figure: 6 plain blocks (torso, head, arms, thighs, shins) in their skin and clothes colours, with a face. The server builds it, anchored and still: no Humanoid, no joints, no animation, nothing to collide with |
+| A figure in every sold seat | A guest sitting on a seat with no person drawn (the limit held them back, or they made room) shows as a seated figure: 9 plain parts (head, torso, upper arms, forearms, thighs, shins, feet) in their skin and clothes colours, with a face, sitting as a person sits: forearms reaching forward, hands beside the thighs, feet forward (where the PR 57 Studio test found a sitting guest's hands and feet). The server builds it, anchored and still: no Humanoid, no joints, no animation, nothing to collide with |
 | Same guest, same look | A guest's colours and size come from their id (`Audience.lookFor`), for their person and their figure alike, so a figure looks like the guest it stands for. A figure holds the snacks its guest bought (popcorn in the right hand, a second item in the left) |
 | Sitting down unseen | A guest the limit held back fades in on their seat as they sit down, with the usual guest fade (`GuestFadeController`) |
 | Making room | A drawn guest who has sat 20 s makes room by turning into their figure at once: same seat, same colours, the snacks they held, no fade. Their place goes to the lines and the street. Their person stays 2 s more, and each screen hides it in the frame the figure arrives there (`GuestFadeController`): a new model can reach a screen frames after a removal does (PR 57 Studio test: up to 0.9 s, on 1 swap in 3), so removing the person at once left the seat empty that long |
@@ -122,7 +122,7 @@ one (`Logic/Audience`, unit tested; `Systems/SeatedFigures` builds it):
 | Hidden with the guests | Figures live in the plot's Guests folder with the guest tag, so build mode's floor view hides the ones above the floor you look at, and Settings "Other cinemas: Hide" hides other players' |
 | Stars stay stars | A Legendary or a Mythic is never a figure: it is drawn as it arrives (rule "Stars always show"), and on the rare day even it can't be, its seat stays empty rather than show a plain figure |
 
-What it costs: a figure is 6 parts and a face (plus 2 to 4 parts for each
+What it costs: a figure is 9 parts and a face (plus 2 to 4 parts for each
 snack), against an avatar's 186 instances and 15 animated joints, and it
 never moves, so it sends nothing over the network after it appears. A
 4-screen cinema has 96 seats: at most 96 figures and the 20 people. That
@@ -133,8 +133,8 @@ figure per ticket sold.
 
 Limits, to look at after a playtest:
 
-- A figure is plainer than a person: no hair, a plain cylinder head, arms
-  at its sides. From the tycoon camera it reads as a guest; close up you
+- A figure is plainer than a person: no hair, a plain cylinder head,
+  square hands. From the tycoon camera it reads as a guest; close up you
   can tell. If the team adds shirts, pants or hair to
   `Config.GuestOutfits`, figures still show only their colours.
 - At the end of a big film, the figures fade while the people walk out.
@@ -285,4 +285,4 @@ Studio steps (the PR lists the files to copy):
 
 DECISION: Players walk at 24 studs/s. Guests fade in on the street (sidewalk or zebra crossing), walk in through a door on the plot's front edge, can't buy for 6 s while they do, and leave down the street (D-042, docs/20).
 DECISION: Every avatar is scaled into 5 to 6 studs, applied by the server as each character spawns (AvatarRules, Config.AVATAR_HEIGHT_MIN/MAX), so the cinema keeps its sizes (Andres's card, 2026-12-07).
-DECISION (PROPOSED, D-055): Every sold seat shows someone during its film: a sitting guest with no person drawn shows as a seated figure (6 plain blocks in their colours, holding their snacks), and at the 20-guest limit a guest who has sat 20 s makes room by turning into theirs.
+DECISION (PROPOSED, D-055): Every sold seat shows someone during its film: a sitting guest with no person drawn shows as a seated figure (9 plain parts in their colours, sitting as a person sits, holding their snacks), and at the 20-guest limit a guest who has sat 20 s makes room by turning into theirs.

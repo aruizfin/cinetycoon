@@ -5,11 +5,11 @@
 -- draws at most 20 guests as people (Config.MAX_GUEST_NPCS_PER_PLOT, for
 -- phones), and a busy cinema keeps most of them in its lines and on its
 -- walks. A sitting guest with no person drawn is drawn as a seated figure
--- instead: a still copy of a guest made of 6 plain blocks (head, torso, two
--- arms, thighs, shins) in their colours, with a face. It has no Humanoid,
--- no joints, no animation and nothing that collides, so it costs the server
--- nothing a frame and a phone a few hundred triangles where a person costs
--- about 5,000.
+-- instead: a still copy of a guest sitting, made of 9 plain parts (head,
+-- torso, upper arms, forearms, thighs, shins, feet) in their colours, with a
+-- face. It has no Humanoid, no joints, no animation and nothing that
+-- collides, so it costs the server nothing a frame and a phone a few hundred
+-- triangles where a person costs about 5,000.
 --
 -- The server's GuestNpcs asks (plan), builds figures with SeatedFigures
 -- from figureParts, and dresses its drawn guests in lookFor, so a person and
@@ -47,14 +47,28 @@ local TORSO_WIDTH = 2
 local TORSO_HEIGHT = 2
 local DEPTH = 1 -- torso, arms and legs: R15's depth (DepthScale 1)
 local LIMB_WIDTH = 1
-local ARM_LENGTH = 2
 local HEAD_SIZE = 1.2 -- the head keeps its size at every height and width (HeadScale 1)
 local HIP_TO_KNEE = 1
 local KNEE_TO_SOLE = 1
 local THIGH_PAST = 0.1 -- the thigh reaches this far behind the hip and past the knee
-local HAND_LENGTH = 0.3 -- the end of an arm: what holds a snack
--- Where a held snack sits from the middle of the hand holding it (GuestNpcs'
--- attachSnacks: 0.3 down and 0.45 in front of the hand).
+
+-- The arms and feet in Roblox's sitting pose (GuestNpcs plays its R15 sit
+-- animation): the upper arms hang from the shoulders, the forearms reach
+-- forward and down, so the hands rest beside the thighs, and the feet point
+-- forward under the knees. From the PR 57 Studio test: a sitting guest's
+-- hand is 0.57 in front of their root and 0.63 below it, where an arm
+-- hanging straight ended 0.37 lower and right under the shoulder, and their
+-- feet reach 0.32 past the shins.
+local UPPER_ARM = 1 -- shoulder to elbow
+local FOREARM = 1 -- elbow to the end of the hand
+local FOREARM_TILT = math.rad(42) -- the forearms, turned forward from hanging straight down
+local HAND_AT = 0.85 -- the middle of the hand, along the forearm from the elbow
+local FOOT_HEIGHT = 0.3
+local FOOT_LENGTH = 1
+local FEET_AHEAD = 0.32 -- the middle of the feet, in front of the shins' middle
+-- Where a held snack sits from the middle of the hand holding it, in the
+-- hand's own frame (GuestNpcs' attachSnacks: 0.3 down and 0.45 in front of
+-- the hand), so it turns with the forearm as a person's does.
 local SNACK_DOWN = 0.3
 local SNACK_AHEAD = 0.45
 
@@ -133,6 +147,9 @@ export type Part = {
 	x: number,
 	y: number,
 	z: number,
+	-- turned about the figure's x axis, in radians: more tips its bottom
+	-- forward (-z), as a forearm reaching out
+	pitch: number,
 	paint: Paint,
 	face: boolean, -- wears the face, on its front
 }
@@ -154,23 +171,55 @@ local function part(
 		x = at[1],
 		y = at[2],
 		z = at[3],
+		pitch = 0,
 		paint = paint,
 		face = face == true,
 	}
 end
 
+-- A block `length` long hanging from `joint` (the middle of its top end),
+-- turned forward by `pitch` (0: straight down).
+local function hanging(
+	name: string,
+	width: number,
+	length: number,
+	joint: { number },
+	pitch: number,
+	paint: Paint
+): Part
+	local hung = part(name, "Block", { width, length, DEPTH }, {
+		joint[1],
+		joint[2] - length / 2 * math.cos(pitch),
+		joint[3] - length / 2 * math.sin(pitch),
+	}, paint)
+	hung.pitch = pitch
+	return hung
+end
+
+-- Where a figure's shoulders and elbows are, from its root (x: the right one).
+local function arms(look: Look): (number, number, number)
+	local h, w = look.height, look.width
+	local x = (TORSO_WIDTH + LIMB_WIDTH) * w / 2
+	local shoulder = TORSO_HEIGHT * h / 2 -- the arms' tops, level with the torso's
+	return x, shoulder, shoulder - UPPER_ARM * h
+end
+
 -- A seated figure's parts for `look`, from its root (rule 1): the torso on
--- the root, the head on the torso, the arms hanging at its sides, the
--- thighs forward from the hips and the shins down from the knees. Height
--- scales the torso, arms and legs; width scales the torso and arms and the
--- legs' width; the head keeps its size (as Roblox scales a body).
+-- the root, the head on the torso, the upper arms hanging from the
+-- shoulders and the forearms reaching forward from the elbows, the thighs
+-- forward from the hips, the shins down from the knees and the feet forward
+-- under them. Height scales the torso, arms and legs; width scales the torso
+-- and arms and the legs' width; the head keeps its size (as Roblox scales a
+-- body).
 function Audience.figureParts(look: Look): { Part }
 	local h, w = look.height, look.width
 	local half = TORSO_HEIGHT * h / 2 -- root to shoulders, and root to hips
-	local armX = (TORSO_WIDTH + LIMB_WIDTH) * w / 2
+	local armX, shoulder, elbow = arms(look)
+	local limb = LIMB_WIDTH * w
 	local knee = HIP_TO_KNEE * h -- how far in front of the hips
 	local thigh = knee + 2 * THIGH_PAST * h
 	local shin = KNEE_TO_SOLE * h
+	local sole = -half - shin
 	return {
 		part("Torso", "Block", { TORSO_WIDTH * w, TORSO_HEIGHT * h, DEPTH }, { 0, 0, 0 }, "shirt"),
 		part(
@@ -181,27 +230,43 @@ function Audience.figureParts(look: Look): { Part }
 			"skin",
 			true
 		),
-		part("LeftArm", "Block", { LIMB_WIDTH * w, ARM_LENGTH * h, DEPTH }, { -armX, 0, 0 }, "skin"),
-		part("RightArm", "Block", { LIMB_WIDTH * w, ARM_LENGTH * h, DEPTH }, { armX, 0, 0 }, "skin"),
+		hanging("LeftUpperArm", limb, UPPER_ARM * h, { -armX, shoulder, 0 }, 0, "skin"),
+		hanging("RightUpperArm", limb, UPPER_ARM * h, { armX, shoulder, 0 }, 0, "skin"),
+		hanging("LeftForearm", limb, FOREARM * h, { -armX, elbow, 0 }, FOREARM_TILT, "skin"),
+		hanging("RightForearm", limb, FOREARM * h, { armX, elbow, 0 }, FOREARM_TILT, "skin"),
 		-- Both legs side by side as one block each way: R15 legs touch.
 		part("Thighs", "Block", { TORSO_WIDTH * w, DEPTH, thigh }, { 0, -half, -knee / 2 }, "pants"),
 		part("Shins", "Block", { TORSO_WIDTH * w, shin, DEPTH }, { 0, -half - shin / 2, -knee }, "pants"),
+		part(
+			"Feet",
+			"Block",
+			{ TORSO_WIDTH * w, FOOT_HEIGHT * h, FOOT_LENGTH * h },
+			{ 0, sole + FOOT_HEIGHT * h / 2, -knee - FEET_AHEAD * h },
+			"pants"
+		),
 	}
 end
 
-export type Point = { x: number, y: number, z: number }
+-- Where a figure holds something: its middle, from the root, and its turn
+-- about the figure's x axis (as Part's pitch).
+export type Hold = { x: number, y: number, z: number, pitch: number }
 
--- Where a figure holds what it bought, from its root (as a person holds it:
--- GuestNpcs' attachSnacks): the first item in the right hand, the second in
--- the left. Two hands.
-function Audience.snackSpots(look: Look): { Point }
-	local h, w = look.height, look.width
-	local armX = (TORSO_WIDTH + LIMB_WIDTH) * w / 2
-	local hand = -ARM_LENGTH * h / 2 + HAND_LENGTH * h / 2 -- the middle of the hand, from the root
-	local y = hand - SNACK_DOWN
+-- Where a figure holds what it bought, from its root, as a person holds it
+-- (GuestNpcs' attachSnacks: SNACK_DOWN and SNACK_AHEAD from the middle of
+-- the hand, in the hand's frame): the first item in the right hand, the
+-- second in the left. Two hands.
+function Audience.snackSpots(look: Look): { Hold }
+	local h = look.height
+	local armX, _, elbow = arms(look)
+	local along = HAND_AT * FOREARM * h -- the middle of the hand, from the elbow
+	local cos, sin = math.cos(FOREARM_TILT), math.sin(FOREARM_TILT)
+	-- From the hand's middle: SNACK_DOWN along the forearm, SNACK_AHEAD out
+	-- in front of it, both turned with it.
+	local y = elbow - along * cos - SNACK_DOWN * cos + SNACK_AHEAD * sin
+	local z = -along * sin - SNACK_DOWN * sin - SNACK_AHEAD * cos
 	return {
-		{ x = armX, y = y, z = -SNACK_AHEAD },
-		{ x = -armX, y = y, z = -SNACK_AHEAD },
+		{ x = armX, y = y, z = z, pitch = FOREARM_TILT },
+		{ x = -armX, y = y, z = z, pitch = FOREARM_TILT },
 	}
 end
 

@@ -65,7 +65,7 @@ test log, with numbers from `tools/perf-probe.luau` (section 4).
 | Frame rate in Studio, window in front, full cinema | 60 fps, no frame over 33 ms in a 45 s run | 60 fps, max 24 ms |
 | Our client scripts | under 1 ms a frame, build mode included | about 0.1 ms |
 | Server, per busy plot (scripts + physics) | under 1.5 ms a frame, so 6 full plots stay under 9 ms | about 0.9 ms |
-| Guests drawn per plot | 20 people (`Config.MAX_GUEST_NPCS_PER_PLOT`); raise it only with a cheaper guest (section 5). Seated figures (D-055: 6 still parts each, one per sold seat with no person) are on top of it, up to the plot's seats (96 with 4 screens) | 20 people; figures measured in the D-055 PR's Studio test |
+| Guests drawn per plot | 20 people (`Config.MAX_GUEST_NPCS_PER_PLOT`); raise it only with a cheaper guest (section 5). Seated figures (D-055: 9 still parts each, one per sold seat with no person) are on top of it, up to the plot's seats (96 with 4 screens) | 20 people; figures measured in the D-055 PR's Studio test |
 | Triangles in view, one full cinema | under 200k | 135k |
 | Triangles in view, the busiest view of the map | under 350k | 265k with six busy plots |
 | Map scenery (the island) | under 1,500 parts, merged meshes over many small parts, CastShadow off on small props, no more than a few lights | Greybox island: 776 parts, at most +12k triangles and +26 draw calls in view ([13-CITY-ISLAND-MAP.md](13-CITY-ISLAND-MAP.md), measured 2026-12-06). With round 2 (PR 29): 1,329 parts; round 2 adds at most +7.6k triangles and +12 draw calls in view, no change in frame time, clouds cost nothing measurable |
@@ -134,7 +134,7 @@ When something goes over budget:
    counting the guests who aren't drawn.
 2. **A cheaper guest**: a seated guest is anchored and only needs to be seen.
    Done for sitting guests (D-055, docs/20 "Full rooms"): a guest sitting
-   with no person drawn is a seated figure of 6 plain parts, so a 4-screen
+   with no person drawn is a seated figure of 9 plain parts, so a 4-screen
    cinema looks full while the limit stays at 20 people. Next, if a phone
    needs it: fewer people (lever 1) and more figures, since a guest can
    turn into a figure sooner than 20 s after sitting down

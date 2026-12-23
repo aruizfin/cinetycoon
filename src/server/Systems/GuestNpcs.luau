@@ -21,15 +21,15 @@
 --
 -- Full rooms (D-055, Logic/Audience): every guest sitting on a seat shows. A
 -- sitting guest with no person drawn (the cap held them back, or they made
--- room for someone coming in) is drawn as a seated figure: a still copy of a
--- guest, 6 plain blocks in their colours with a face, holding what they
--- bought (SeatedFigures builds it). A drawn guest who has sat a while makes
--- room that way when someone comes in: their figure takes their place on
--- the seat at once, with what they carry, so the room looks the same and
+-- room for someone coming in) is drawn as a seated figure: a still copy of
+-- a guest sitting, 9 plain parts in their colours with a face, holding what
+-- they bought (SeatedFigures builds it). A drawn guest who has sat a while
+-- makes room that way when someone comes in: their figure takes their place
+-- on the seat at once, with what they carry, so the room looks the same and
 -- the cap's people go to the lines and the walks (each client swaps the
--- person for the figure in the frame the figure arrives). A guest who sits down
--- unseen fades in on their seat; figures fade out there when their film
--- ends, as their trash appears. A star (Legendary, Mythic) is never a
+-- person for the figure in the frame the figure arrives). A guest who sits
+-- down unseen fades in on their seat; figures fade out there when their
+-- film ends, as their trash appears. A star (Legendary, Mythic) is never a
 -- figure. The economy never hears of figures.
 --
 -- Lifecycle: street -> entrance -> ticket line -> snack line -> seat ->
@@ -1443,7 +1443,10 @@ local function holdInFigure(figure: Model, root: CFrame, look: Audience.Look, it
 		local build = SNACK_BUILDERS[id] or SNACK_BUILDERS.Popcorn
 		local snack = build(1)
 		local spot = spots[index]
-		local at = root * CFrame.new(spot.x, spot.y, spot.z) * (HOLD_TURNS[id] or CFrame.identity)
+		local at = root
+			* CFrame.new(spot.x, spot.y, spot.z)
+			* CFrame.Angles(spot.pitch, 0, 0) -- turned with the hand, as a person holds it
+			* (HOLD_TURNS[id] or CFrame.identity)
 		local fromBase = snack.CFrame:Inverse()
 		local pieces: { BasePart } = { snack }
 		for _, thing in snack:GetDescendants() do

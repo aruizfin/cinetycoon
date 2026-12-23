@@ -2,12 +2,12 @@
 -- SeatedFigures: builds a seated figure (D-055, Logic/Audience): a still
 -- copy of a guest sitting on a seat, drawn for a guest who has no person
 -- drawn, so every seat with someone on it shows them. Logic/Audience says
--- which parts and where; this makes them: 6 anchored blocks (a cylinder for
--- the head) in the guest's colours, with Roblox's classic face. No Humanoid,
--- no joints, no animation, and nothing a ray, a touch or a collision can
--- hit, so a figure costs the server nothing a frame and a phone a few
--- hundred triangles (a drawn guest is about 5,000, 186 instances and 15
--- animated joints).
+-- which parts and where; this makes them: 9 anchored parts (blocks, and a
+-- cylinder for the head) in the guest's colours, sitting as a person sits,
+-- with Roblox's classic face. No Humanoid, no joints, no animation, and
+-- nothing a ray, a touch or a collision can hit, so a figure costs the
+-- server nothing a frame and a phone a few hundred triangles (a drawn guest
+-- is about 5,000, 186 instances and 15 animated joints).
 --
 -- A helper of GuestNpcs, which owns the figures (when they come and go, what
 -- they hold), not a system: Main doesn't start it.
@@ -59,7 +59,7 @@ function SeatedFigures.build(look: Audience.Look, name: string, root: CFrame, gr
 		part.Material = Enum.Material.SmoothPlastic
 		part.Color = colorOf(look, spec.paint)
 		part.CollisionGroup = group
-		local at = root * CFrame.new(spec.x, spec.y, spec.z)
+		local at = root * CFrame.new(spec.x, spec.y, spec.z) * CFrame.Angles(spec.pitch, 0, 0)
 		if spec.shape == "Cylinder" then
 			part.Shape = Enum.PartType.Cylinder
 			part.Size = Vector3.new(spec.sy, spec.sx, spec.sz) -- its length (here its height) first
