@@ -65,10 +65,11 @@ local function factsOf(player: Player, profile: Profile): GoalChain.Facts?
 	if screens == 0 then
 		return nil
 	end
+	-- Decorations the player bought: the starter cinema's are gifts (D-056).
 	local decor = 0
 	for _, entry in profile.layout do
 		local def = BuildCatalog.byId[entry.itemId]
-		if def and (def.category == "Decor" or def.category == "Lights") then
+		if def and (def.category == "Decor" or def.category == "Lights") and not entry.gift then
 			decor += 1
 		end
 	end

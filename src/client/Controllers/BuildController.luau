@@ -583,6 +583,7 @@ local function readLayout(folder: Instance?): { Placement }
 				level = if type(level) == "number" and level ~= 0 then level else nil,
 				lift = if type(raised) == "number" and raised ~= 0 then raised else nil,
 				tall = if type(tall) == "number" then tall else nil,
+				gift = if child:GetAttribute("Gift") == true then true else nil, -- a starter piece (D-056)
 			})
 		end
 	end
@@ -2580,10 +2581,8 @@ local function confirm()
 end
 
 -- Half back, as the server works it out (Build.luau).
-local function refundFor(current: View, def: ItemDef): number
-	local count = BuildGrid.countKind(catalog, current.layout, def.id)
-	local paid = BuildGrid.priceFor(def, math.max(count - 1, 0)) or def.price
-	return math.floor(paid * settings.sellRefund)
+local function refundFor(current: View, placed: Placement): number
+	return BuildGrid.sellRefund(catalog, current.layout, placed, settings.sellRefund) -- $0 for a starter piece (D-056)
 end
 
 local function sell()
@@ -2611,7 +2610,9 @@ local function sell()
 		-- 5.5: selling asks once, because it can't be undone. The question
 		-- shows above the catalog and the bar turns into KEEP and SELL +$X.
 		sellAsking = true
-		local question = `Sell your {string.lower(def.name)} for {money(refundFor(current, def))}?`
+		local question = if placed.gift
+			then `Remove your {string.lower(def.name)}? Starter pieces give no cash back.`
+			else `Sell your {string.lower(def.name)} for {money(refundFor(current, placed))}?`
 		local idle = BuildGrid.seatsWithoutFilmIfSold(catalog, current.layout, def.id)
 		if idle > 0 then
 			local seats = if idle == 1 then "seat has" else "seats have"
@@ -2856,8 +2857,10 @@ refreshActions = function()
 			if canSell and FloorTool.drops(current, placed.placedId, nil) then
 				canSell, sellReason = false, "HoldsFloor"
 			end
-			refund = refundFor(current, def)
+			refund = refundFor(current, placed)
 		end
+		-- A starter piece is removed, not sold (D-056): SELL +$0 would look broken.
+		local sellLabel = if placed and placed.gift then "REMOVE" else `SELL +{money(refund)}`
 		if sellAsking and canSell then
 			-- SELL's question: KEEP and SELL +$X take the two bottom spots,
 			-- so a quick second tap where SELL was can't sell by accident.
@@ -2865,7 +2868,7 @@ refreshActions = function()
 				{ id = "keep", text = "KEEP", style = "plain", enabled = true, onPress = whenFree(keep) },
 				{
 					id = "sure",
-					text = `SELL +{money(refund)}`,
+					text = sellLabel,
 					style = "danger",
 					enabled = true,
 					onPress = whenFree(sell),
@@ -2873,7 +2876,7 @@ refreshActions = function()
 			})
 			return
 		end
-		local sellText = if canSell then `SELL +{money(refund)}` else "SELL"
+		local sellText = if canSell then sellLabel else "SELL"
 		local copyId = if def then def.id else ""
 		-- A wall, doorway, window or pillar gets UP instead of ROTATE: the
 		-- same piece on the floor above (D-044). R still turns it.

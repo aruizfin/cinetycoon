@@ -55,7 +55,7 @@ its rarest guest on every screen.
 | Footprint | 2 x 2 cells (4 x 4 studs), 11 studs tall: a stand, a housing, a lens at the front, two reels on top |
 | Limit | Up to 4 a cinema (one per screen) |
 | Paint | The stand and the housing take paint (D-030); the lens and reels stay |
-| Starter cinema | One in the lobby, in line with the screen and facing it (cells 31, 10), clear of both lines and of the cells in front of the seats where a doorway goes when players wall the seats in (the guests' path tests check it). Saves from before it have none: buy one in the Screens tab |
+| Starter cinema | One facing the screen. Until D-056 it stood in the lobby in line with the screen (cells 31, 10), which put its stand across the picture in the spawn view (playtest finding 4); new saves have it beside the seats (cells 40, 17), where from the spawn it stands beside the picture and still lights it ([25-STARTER-CINEMA.md](25-STARTER-CINEMA.md)). Saves from before D-033 have none: buy one in the Screens tab |
 | What it aims at | The nearest screen in front of it (within 60 degrees of where it faces, with its picture towards the projector), up to 140 studs away. Turn it like a seat. With floors (D-037): a screen on its own floor first, else one on a floor below (a booth over a balcony), never one above or down in the basement |
 
 **Looks only.** A screen plays its film with or without a projector; the
