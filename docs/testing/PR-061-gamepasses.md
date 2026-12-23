@@ -1,8 +1,8 @@
-# PR #60: The first gamepasses, 2x Cash, Star Paint and the Shop
+# PR #61: The first gamepasses, 2x Cash, Star Paint and the Shop
 
 | | |
 | --- | --- |
-| PR | [#60](https://github.com/aruizfin/cinetycoon/pull/60) |
+| PR | [#61](https://github.com/aruizfin/cinetycoon/pull/61) |
 | Decision | D-059 PROPOSED ([docs/26-GAMEPASSES.md](../26-GAMEPASSES.md)): 2x Cash (249 Robux) and Star Paint (149 Robux), Andres's pick on the decision card. Save v14 on the branch (Star Paint's finish ids), renumbered to v16 at merge |
 | Code to test | `claude/project-thread-q37oih` on main `e00ffe1`. 4 new scripts: `Systems/Passes`, `Logic/PassState`, `Logic/ShopCards`, `Ui/ShopPanel`. 13 changed: `Config`, `Main.server`, `Systems/BoxOffice`, `Systems/DevCommands`, `Systems/Build`, `BuildCatalog`, `Logic/BuildPaint`, `Logic/PayoutText`, `Logic/ProfileSchema`, `Controllers/ServiceFxController`, `Controllers/HudController`, `Controllers/BuildController`, `Ui/PaintPalette` |
 | Tested | Not yet. Needs Andres's card for the Studio test, a new test store (`PlayerData_passes1`, never his own save) and the coordinator's handover |
