@@ -122,20 +122,25 @@ one (`Logic/Audience`, unit tested; `Systems/SeatedFigures` builds it):
 | Hidden with the guests | Figures live in the plot's Guests folder with the guest tag, so build mode's floor view hides the ones above the floor you look at, and Settings "Other cinemas: Hide" hides other players' |
 | Stars stay stars | A Legendary or a Mythic is never a figure: it is drawn as it arrives (rule "Stars always show"), and on the rare day even it can't be, its seat stays empty rather than show a plain figure |
 
-What it costs: a figure is 9 parts and a face (plus 2 to 4 parts for each
-snack), against an avatar's 186 instances and 15 animated joints, and it
-never moves, so it sends nothing over the network after it appears. A
-4-screen cinema has 96 seats: at most 96 figures and the 20 people. That
-should stay under the budget of 200k triangles for one full cinema
-(docs/15); the PR's Studio test measures it with `tools/perf-probe.luau`,
-which counts people and figures apart. The server builds at most one
-figure per ticket sold.
+What it costs (PR 57 Studio test): a figure is 9 parts and a face (plus 2
+to 4 parts for each snack), against an avatar's 186 instances and 15
+animated joints, and it never moves, so it sends nothing over the network
+after it appears. A phone draws a figure in about 230 triangles (about 450
+with its snacks) against a drawn guest's 5,100. Its head is a cylinder mesh
+(108 triangles): Roblox's classic head mesh (1,692) looked closer to a
+guest's but would have put a full cinema over budget. A 4-screen cinema has
+96 seats: with every seat taken, about 76 figures and the 20 people come to
+about 170k triangles in view with the building, under the budget of 200k
+for one full cinema (docs/15). In a busy showcase our scripts took 0.15 ms
+a frame on the client and 0.10 ms on the server. The server builds at most
+one figure per ticket sold.
 
 Limits, to look at after a playtest:
 
-- A figure is plainer than a person: no hair, square hands. From the
-  tycoon camera it reads as a guest; close up you can tell. If the team adds shirts, pants or hair to
-  `Config.GuestOutfits`, figures still show only their colours.
+- A figure is plainer than a person: no hair, square hands, a flat-topped
+  head. From the tycoon camera it reads as a guest; close up you can tell.
+  If the team adds shirts, pants or hair to `Config.GuestOutfits`, figures
+  still show only their colours.
 - At the end of a big film, the figures fade while the people walk out.
   [Release]: the figures nearest the exit could stand up as people when
   places free up.
