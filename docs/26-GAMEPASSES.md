@@ -135,9 +135,13 @@ paint).
 | `/pass` (Studio only) | `/pass` lists the passes; `/pass DoubleCash on` or `off` switches one for a test; `/pass DoubleCash` goes back to what Roblox says |
 
 **What Andres does on the Creator Hub** (only after his yes): create each
-pass (Monetization > Passes: icon, name, description, price), leave free
-trials off, then paste the pass ids into `Config.Passes`. The icons come
-ready: 512 x 512, everything inside the circle Roblox crops to.
+pass (Monetization > Passes > Create pass: icon, name, description and a
+category for the Roblox Shop), set its price in the pass's sales settings,
+leave free trials off, then paste the pass ids into `Config.Passes`. The
+icons are ready in [art/passes/png](../art/passes/README.md): 512 x 512,
+everything inside the circle Roblox cuts them to. The descriptions can be
+the cards' words: "Every ticket and snack pays double, star guests too."
+and "Foil, neon, glass and hologram paint for your cinema."
 
 ## 5. Order
 
