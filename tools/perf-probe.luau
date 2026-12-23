@@ -162,10 +162,24 @@ local function guestsDrawn(): string
 	for _, plot in list do
 		local guests = plot:FindFirstChild("Guests")
 		local staff = plot:FindFirstChild("Staff")
-		local guestCount = if guests then #guests:GetChildren() else 0
+		-- Seated figures (D-055) share the Guests folder; count them apart,
+		-- since a figure costs a few parts, not a whole avatar.
+		local guestCount, figureCount = 0, 0
+		if guests then
+			for _, child in guests:GetChildren() do
+				if string.sub(child.Name, 1, 6) == "Seated" then
+					figureCount += 1
+				else
+					guestCount += 1
+				end
+			end
+		end
 		local staffCount = if staff then #staff:GetChildren() else 0
-		if guestCount + staffCount > 0 then
-			table.insert(parts, `{plot.Name}: {guestCount} guests, {staffCount} staff`)
+		if guestCount + figureCount + staffCount > 0 then
+			table.insert(
+				parts,
+				`{plot.Name}: {guestCount} guests, {figureCount} seated figures, {staffCount} staff`
+			)
 		end
 	end
 	return if #parts > 0 then table.concat(parts, "; ") else "no guests or staff drawn"

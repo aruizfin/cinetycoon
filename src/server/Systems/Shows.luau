@@ -205,6 +205,23 @@ function Shows.ticket(owner: Player, guestId: number): (string?, Showtimes.Statu
 	return ticket.seat, ticket.status
 end
 
+-- Who is sitting on each seat now: seat id -> guest id (a new table each
+-- time). GuestNpcs shows every one of them, as their own person or, with
+-- none drawn, as a seated figure (D-055).
+function Shows.sitting(owner: Player): { [string]: number }
+	local state = cinemas[owner]
+	local sitting: { [string]: number } = {}
+	if state then
+		for id, seat in state.seats do
+			local viewer = seat.viewer
+			if viewer ~= nil then
+				sitting[id] = viewer
+			end
+		end
+	end
+	return sitting
+end
+
 -- The ids of the seats with trash, in layout order (Cleaning draws them).
 function Shows.trashSeats(owner: Player): { string }
 	local state = cinemas[owner]
