@@ -255,7 +255,9 @@ skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 **Art cost.** Rares and Epics can ship as their blocky stand-ins: they match
 the game's blocky look, cost no Blender time and stay under 50 Parts. Spend
 Blender time on Legendaries only (the Vision's art rule): Muah Muah Stellina
-is the next Blender job after the Pellicano.
+is the second game-ready model after the Pellicano (v01 built 2026-12-23,
+[STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), D-060), and Glu Glu Tricheco
+(wave 4) is the next Blender job.
 
 **Collection pace (for the Guestbook, D-013).** A starter cinema (about 9.6
 guests a minute) meets all 4 Rares in about 8 minutes on average, both Epics

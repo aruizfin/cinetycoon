@@ -1,12 +1,22 @@
 # Preview sheet for a game-ready creature: concept card on the left, four views of the game model,
 # a phone-size thumbnail and the budget line. Windows PowerShell 5.1 + System.Drawing.
 #   & .\compose_gameready.ps1 -Dir ..\gameready\v01 -Version v01 -Concept ..\renders\p3\cards\CiakCiakPellicano_card_p3.jpg
+# The defaults make the Pellicano sheet. Another creature passes its own file prefix and labels, e.g.
+#   & .\compose_gameready.ps1 -Dir ..\gameready\stellina\v01 -Version v01 -Prefix Stellina -Bones 10 -ConceptTris 33488 `
+#       -Concept ..\renders\p5\cards\MuahMuahStellina_card_p5.jpg -Title "Muah Muah Stellina - game-ready" `
+#       -ConceptLabel "CONCEPT (funnier pass)" -PhoneText "still reads: heart shades, lips, boa"
 param(
     [Parameter(Mandatory = $true)][string]$Dir,
     [Parameter(Mandatory = $true)][string]$Version,
     [Parameter(Mandatory = $true)][string]$Concept,
     [string]$Title = "Ciak Ciak Pellicano - game-ready",
-    [string]$ConceptLabel = "CONCEPT (glow-up pass 3)"
+    [string]$ConceptLabel = "CONCEPT (glow-up pass 3)",
+    [string]$Prefix = "Pellicano",       # render files are <Prefix>_<Version>_<view>.png
+    [int]$ConceptTris = 28840,
+    [int]$Bones = 11,
+    [string]$PhoneText = "still reads: beak, eyes, beret",
+    [string]$Note = "Bone names and pivots from the Blender brief. FBX re-imported and checked. Not tested in Studio yet.",
+    [string]$Out = ""                    # default: <Dir>\<Prefix>_<Version>_preview.jpg
 )
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Drawing
@@ -79,7 +89,7 @@ Add-Label $g ("{0} {1}" -f $Title, $Version) 0 22 $W $fTitle "#FFC93C"
 $con = [System.Drawing.Image]::FromFile($Concept)
 Add-Fit $g $con (New-Object System.Drawing.Rectangle(0, 0, $con.Width, $con.Height)) 40 110 720 1080
 Add-Label $g $ConceptLabel 40 1195 720 $fLab "#C9CEDC"
-Add-Label $g ("{0:N0} triangles, many parts" -f 28840) 40 1235 720 $fSmall "#8E93A8"
+Add-Label $g ("{0:N0} triangles, many parts" -f $ConceptTris) 40 1235 720 $fSmall "#8E93A8"
 
 # game model views
 $views = @(
@@ -90,7 +100,7 @@ $views = @(
 )
 foreach ($v in $views) {
     Add-Panel $g $v.x $v.y $v.w $v.h
-    $im = New-Object System.Drawing.Bitmap((Join-Path $Dir ("Pellicano_{0}_{1}.png" -f $Version, $v.f)))
+    $im = New-Object System.Drawing.Bitmap((Join-Path $Dir ("{0}_{1}_{2}.png" -f $Prefix, $Version, $v.f)))
     $box = Get-AlphaBox $im
     $clip = New-Object System.Drawing.Rectangle($v.x, $v.y, $v.w, ($v.h - 50))
     Add-FitWhole $g $im $box ($v.x + 20) ($v.y + 20) ($v.w - 40) ($v.h - 90) $clip
@@ -101,20 +111,20 @@ foreach ($v in $views) {
 $br = New-Object System.Drawing.SolidBrush (Get-Col "#3A3F55"); $g.FillRectangle($br, 2010, 660, 360, 530); $br.Dispose()
 $br = New-Object System.Drawing.SolidBrush (Get-Col "#111118"); $g.FillRectangle($br, 2085, 690, 210, 360); $br.Dispose()
 Add-Panel $g 2097 712 186 316
-$im = New-Object System.Drawing.Bitmap((Join-Path $Dir ("Pellicano_{0}_34.png" -f $Version)))
+$im = New-Object System.Drawing.Bitmap((Join-Path $Dir ("{0}_{1}_34.png" -f $Prefix, $Version)))
 $box = Get-AlphaBox $im
 Add-FitWhole $g $im $box 2140 860 100 110 (New-Object System.Drawing.Rectangle(2097, 712, 186, 316))
 $im.Dispose()
 Add-Label $g "PHONE SIZE" 2010 1070 360 $fSmall "#FFFFFF"
-Add-Label $g "still reads: beak, eyes, beret" 2010 1110 360 $fSmall "#C9CEDC"
+Add-Label $g $PhoneText 2010 1110 360 $fSmall "#C9CEDC"
 
-Add-Label $g ("GAME-READY {0}: {1:N0} triangles (budget 5,000) - 1 mesh - 1 material - 1024 texture - 11 bones - {2:N1} studs tall" -f $Version.ToUpper(), [int]$st.tris, [double]$st.height) 800 1205 1570 $fStat "#FFFFFF"
-Add-Label $g "Bone names and pivots from the Blender brief. FBX re-imported and checked. Not tested in Studio yet." 800 1255 1570 $fSmall "#C9CEDC"
+Add-Label $g ("GAME-READY {0}: {1:N0} triangles (budget 5,000) - 1 mesh - 1 material - 1024 texture - {3} bones - {2:N1} studs tall" -f $Version.ToUpper(), [int]$st.tris, [double]$st.height, $Bones) 800 1205 1570 $fStat "#FFFFFF"
+Add-Label $g $Note 800 1255 1570 $fSmall "#C9CEDC"
 Add-Label $g "Render preview in Blender; Roblox lighting will look a little flatter." 800 1295 1570 $fSmall "#8E93A8"
 
 $con.Dispose()
 $g.Dispose()
-$outFile = Join-Path $Dir ("Pellicano_{0}_preview.jpg" -f $Version)
+$outFile = if ($Out) { $Out } else { Join-Path $Dir ("{0}_{1}_preview.jpg" -f $Prefix, $Version) }
 $enc = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }
 $ep = New-Object System.Drawing.Imaging.EncoderParameters(1)
 $ep.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter([System.Drawing.Imaging.Encoder]::Quality, [long]90)
