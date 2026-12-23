@@ -2,8 +2,8 @@
 -- SeatedFigures: builds a seated figure (D-055, Logic/Audience): a still
 -- copy of a guest sitting on a seat, drawn for a guest who has no person
 -- drawn, so every seat with someone on it shows them. Logic/Audience says
--- which parts and where; this makes them: 9 anchored parts (blocks, and a
--- cylinder for the head) in the guest's colours, sitting as a person sits,
+-- which parts and where; this makes them: 9 anchored parts (blocks, and
+-- Roblox's classic head) in the guest's colours, sitting as a person sits,
 -- with Roblox's classic face. No Humanoid, no joints, no animation, and
 -- nothing a ray, a touch or a collision can hit, so a figure costs the
 -- server nothing a frame and a phone a few hundred triangles (a drawn guest
@@ -26,9 +26,6 @@ local FACE_TEXTURE = "rbxasset://textures/face.png"
 local DEFAULT_SKIN = Color3.fromRGB(234, 192, 134)
 local DEFAULT_SHIRT = Color3.fromRGB(13, 105, 172)
 local DEFAULT_PANTS = Color3.fromRGB(27, 42, 53)
--- A cylinder lies along its X axis: turned a quarter about Z it stands up,
--- and its front (-Z, where the face goes) still faces forward.
-local UPRIGHT = CFrame.Angles(0, 0, math.rad(90))
 
 local function colorOf(look: Audience.Look, paint: Audience.Paint): Color3
 	local outfits = Config.GuestOutfits
@@ -43,8 +40,9 @@ end
 -- A figure wearing `look`, named `name`, with its root at `root`: where a
 -- person sitting on that seat has theirs (seat * SIT_HEIGHT up). Its parts
 -- go in `group` (the guests' collision group, though nothing collides with
--- them). The torso is its PrimaryPart, on the root, so PivotTo moves it like
--- a person. Not parented: GuestNpcs puts it in the plot's Guests folder.
+-- them). The torso is its PrimaryPart, and the model's pivot is the root, so
+-- PivotTo moves it like a person. Not parented: GuestNpcs puts it in the
+-- plot's Guests folder.
 function SeatedFigures.build(look: Audience.Look, name: string, root: CFrame, group: string): Model
 	local model = Instance.new("Model")
 	model.Name = name
@@ -59,14 +57,14 @@ function SeatedFigures.build(look: Audience.Look, name: string, root: CFrame, gr
 		part.Material = Enum.Material.SmoothPlastic
 		part.Color = colorOf(look, spec.paint)
 		part.CollisionGroup = group
-		local at = root * CFrame.new(spec.x, spec.y, spec.z) * CFrame.Angles(spec.pitch, 0, 0)
-		if spec.shape == "Cylinder" then
-			part.Shape = Enum.PartType.Cylinder
-			part.Size = Vector3.new(spec.sy, spec.sx, spec.sz) -- its length (here its height) first
-			part.CFrame = at * UPRIGHT
-		else
-			part.Size = Vector3.new(spec.sx, spec.sy, spec.sz)
-			part.CFrame = at
+		part.Size = Vector3.new(spec.sx, spec.sy, spec.sz)
+		part.CFrame = root * CFrame.new(spec.x, spec.y, spec.z) * CFrame.Angles(spec.pitch, 0, 0)
+		if spec.shape == "Head" then
+			-- Roblox's classic head, filling the part, like a plain avatar's:
+			-- its face stands upright on its front.
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Head
+			mesh.Parent = part
 		end
 		if spec.face then
 			local face = Instance.new("Decal")
@@ -78,6 +76,7 @@ function SeatedFigures.build(look: Audience.Look, name: string, root: CFrame, gr
 		part.Parent = model
 		if spec.name == "Torso" then
 			model.PrimaryPart = part
+			part.PivotOffset = part.CFrame:ToObjectSpace(root) -- the torso leans; the pivot stays on the root
 		end
 	end
 	return model

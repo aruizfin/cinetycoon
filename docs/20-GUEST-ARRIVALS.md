@@ -113,7 +113,7 @@ one (`Logic/Audience`, unit tested; `Systems/SeatedFigures` builds it):
 
 | Rule | Detail |
 | --- | --- |
-| A figure in every sold seat | A guest sitting on a seat with no person drawn (the limit held them back, or they made room) shows as a seated figure: 9 plain parts (head, torso, upper arms, forearms, thighs, shins, feet) in their skin and clothes colours, with a face, sitting as a person sits: forearms reaching forward, hands beside the thighs, feet forward (where the PR 57 Studio test found a sitting guest's hands and feet). The server builds it, anchored and still: no Humanoid, no joints, no animation, nothing to collide with |
+| A figure in every sold seat | A guest sitting on a seat with no person drawn (the limit held them back, or they made room) shows as a seated figure: 9 plain parts (head, torso, upper arms, forearms, thighs, shins, feet) in their skin and clothes colours, with Roblox's classic head and face, sitting as a person sits: leaning back a little, forearms reaching forward, hands beside the thighs, shins slanting forward (the pose measured on 16 sitting guests in the PR 57 Studio test, every joint within 0.05 studs). The server builds it, anchored and still: no Humanoid, no joints, no animation, nothing to collide with |
 | Same guest, same look | A guest's colours and size come from their id (`Audience.lookFor`), for their person and their figure alike, so a figure looks like the guest it stands for. A figure holds the snacks its guest bought (popcorn in the right hand, a second item in the left) |
 | Sitting down unseen | A guest the limit held back fades in on their seat as they sit down, with the usual guest fade (`GuestFadeController`) |
 | Making room | A drawn guest who has sat 20 s makes room by turning into their figure at once: same seat, same colours, the snacks they held, no fade. Their place goes to the lines and the street. Their person stays 2 s more, and each screen hides it in the frame the figure arrives there (`GuestFadeController`): a new model can reach a screen frames after a removal does (PR 57 Studio test: up to 0.9 s, on 1 swap in 3), so removing the person at once left the seat empty that long |
@@ -133,9 +133,8 @@ figure per ticket sold.
 
 Limits, to look at after a playtest:
 
-- A figure is plainer than a person: no hair, a plain cylinder head,
-  square hands. From the tycoon camera it reads as a guest; close up you
-  can tell. If the team adds shirts, pants or hair to
+- A figure is plainer than a person: no hair, square hands. From the
+  tycoon camera it reads as a guest; close up you can tell. If the team adds shirts, pants or hair to
   `Config.GuestOutfits`, figures still show only their colours.
 - At the end of a big film, the figures fade while the people walk out.
   [Release]: the figures nearest the exit could stand up as people when

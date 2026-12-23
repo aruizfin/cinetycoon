@@ -38,37 +38,36 @@ local Audience = {}
 Audience.SIT_HEIGHT = 1.6
 
 -- A Roblox R15 guest of height and width scale 1 (GuestNpcs' avatars are
--- the plain block body, about 5.2 studs tall): legs 2 studs from the hips
--- to the soles (the knees halfway), torso 2 x 2 x 1, arms 1 x 2 x 1, head
--- 1.2. Sitting, the thighs point forward from the hips at the bottom of the
--- torso and the shins hang from the knees. First numbers from the rig's
--- sizes: the Studio test lines a figure up with a sitting guest.
+-- the plain block body, about 5.2 studs tall): torso 2 x 2 x 1, limbs 1
+-- wide and 1 deep, head 1.2. Its sitting pose (GuestNpcs plays Roblox's R15
+-- sit animation), measured on 16 sitting guests in the PR 57 Studio test
+-- (their joints in their root's frame, scaled to height and width 1): the
+-- upper body leans back a little from the hips, the upper arms hang a little
+-- forward and the forearms reach forward and down, so the hands rest beside
+-- the thighs; the thighs point forward, the shins slant forward from the
+-- knees and the feet sit under the ankles.
 local TORSO_WIDTH = 2
 local TORSO_HEIGHT = 2
-local DEPTH = 1 -- torso, arms and legs: R15's depth (DepthScale 1)
+local DEPTH = 1 -- torso, limbs and feet: R15's depth (DepthScale 1)
 local LIMB_WIDTH = 1
 local HEAD_SIZE = 1.2 -- the head keeps its size at every height and width (HeadScale 1)
-local HIP_TO_KNEE = 1
-local KNEE_TO_SOLE = 1
-local THIGH_PAST = 0.1 -- the thigh reaches this far behind the hip and past the knee
-
--- The arms and feet in Roblox's sitting pose (GuestNpcs plays its R15 sit
--- animation): the upper arms hang from the shoulders, the forearms reach
--- forward and down, so the hands rest beside the thighs, and the feet point
--- forward under the knees. From the PR 57 Studio test: a sitting guest's
--- hand is 0.57 in front of their root and 0.63 below it, where an arm
--- hanging straight ended 0.37 lower and right under the shoulder, and their
--- feet reach 0.32 past the shins.
-local UPPER_ARM = 1 -- shoulder to elbow
-local FOREARM = 1 -- elbow to the end of the hand
-local FOREARM_TILT = math.rad(42) -- the forearms, turned forward from hanging straight down
-local HAND_AT = 0.85 -- the middle of the hand, along the forearm from the elbow
+local LEAN = math.rad(3.7) -- the upper body, back from upright (shoulders 0.12 behind the hips)
+local NECK = 0.07 -- between the top of the torso and the head
+local UPPER_ARM = 0.88 -- the top of the shoulder to the elbow
+local UPPER_ARM_TILT = math.rad(12) -- forward from hanging straight down
+local FOREARM = 1.1 -- the elbow to the end of the hand
+local FOREARM_TILT = math.rad(36) -- the forearm and hand, forward from hanging straight down
+local HAND_AT = 0.84 -- the middle of the hand, along the forearm from the elbow
+local HIP_TO_KNEE = 0.91 -- how far in front of the hips the knees are
+local THIGH_PAST = 0.1 -- the thighs reach this far behind the hips and past the knees
+local KNEE_TO_ANKLE = 0.95
+local SHIN_TILT = math.rad(22) -- the shins, forward from hanging straight down
 local FOOT_HEIGHT = 0.3
-local FOOT_LENGTH = 1
-local FEET_AHEAD = 0.32 -- the middle of the feet, in front of the shins' middle
+local FOOT_DROP = 0.1 -- the middle of the foot, below the ankle
+local FOOT_AHEAD = 0.04 -- and in front of it
 -- Where a held snack sits from the middle of the hand holding it, in the
 -- hand's own frame (GuestNpcs' attachSnacks: 0.3 down and 0.45 in front of
--- the hand), so it turns with the forearm as a person's does.
+-- the hand), so it turns with the hand as a person's does.
 local SNACK_DOWN = 0.3
 local SNACK_AHEAD = 0.45
 
@@ -138,8 +137,10 @@ export type Paint = "skin" | "shirt" | "pants"
 
 export type Part = {
 	name: string,
-	shape: "Block" | "Cylinder", -- a cylinder stands upright
-	-- size, in studs (a cylinder: sx and sz its width, sy its height)
+	-- "Head": Roblox's classic head (GuestNpcs' avatars wear it), the size of
+	-- the block it fills
+	shape: "Block" | "Head",
+	-- size, in studs
 	sx: number,
 	sy: number,
 	sz: number,
@@ -156,7 +157,7 @@ export type Part = {
 
 local function part(
 	name: string,
-	shape: "Block" | "Cylinder",
+	shape: "Block" | "Head",
 	size: { number },
 	at: { number },
 	paint: Paint,
@@ -196,52 +197,110 @@ local function hanging(
 	return hung
 end
 
--- Where a figure's shoulders and elbows are, from its root (x: the right one).
-local function arms(look: Look): (number, number, number)
-	local h, w = look.height, look.width
-	local x = (TORSO_WIDTH + LIMB_WIDTH) * w / 2
-	local shoulder = TORSO_HEIGHT * h / 2 -- the arms' tops, level with the torso's
-	return x, shoulder, shoulder - UPPER_ARM * h
+-- (y, z) `length` along from (y, z), turned forward by `pitch` from straight
+-- down (straight up, for a negative length).
+local function along(y: number, z: number, length: number, pitch: number): (number, number)
+	return y - length * math.cos(pitch), z - length * math.sin(pitch)
 end
 
--- A seated figure's parts for `look`, from its root (rule 1): the torso on
--- the root, the head on the torso, the upper arms hanging from the
--- shoulders and the forearms reaching forward from the elbows, the thighs
--- forward from the hips, the shins down from the knees and the feet forward
--- under them. Height scales the torso, arms and legs; width scales the torso
--- and arms and the legs' width; the head keeps its size (as Roblox scales a
--- body).
+export type Point = { x: number, y: number, z: number }
+
+-- Where a seated figure's joints are for `look`, from its root (the right
+-- side's x; the left one is its mirror): the points its parts hang from,
+-- and the middles of its head, hands and feet.
+export type Joints = {
+	hips: Point, -- the middle of the bottom of the torso
+	shoulder: Point, -- the top of the right upper arm
+	elbow: Point,
+	hand: Point, -- the middle of the right hand
+	knee: Point, -- the middle of the knees, both legs together
+	ankle: Point,
+	foot: Point, -- the middle of the feet
+	head: Point, -- the middle of the head
+}
+
+function Audience.joints(look: Look): Joints
+	local h, w = look.height, look.width
+	local armX = (TORSO_WIDTH + LIMB_WIDTH) * w / 2
+	local hipY = -TORSO_HEIGHT * h / 2
+	-- The upper body leans back, turned about the hips (its bottom ahead of its top).
+	local shoulderY, shoulderZ = along(hipY, 0, -TORSO_HEIGHT * h, LEAN)
+	local headY, headZ = along(hipY, 0, -(TORSO_HEIGHT * h + NECK * h + HEAD_SIZE / 2), LEAN)
+	local elbowY, elbowZ = along(shoulderY, shoulderZ, UPPER_ARM * h, UPPER_ARM_TILT)
+	local handY, handZ = along(elbowY, elbowZ, HAND_AT * FOREARM * h, FOREARM_TILT)
+	local kneeZ = -HIP_TO_KNEE * h
+	local ankleY, ankleZ = along(hipY, kneeZ, KNEE_TO_ANKLE * h, SHIN_TILT)
+	return {
+		hips = { x = 0, y = hipY, z = 0 },
+		shoulder = { x = armX, y = shoulderY, z = shoulderZ },
+		elbow = { x = armX, y = elbowY, z = elbowZ },
+		hand = { x = armX, y = handY, z = handZ },
+		knee = { x = 0, y = hipY, z = kneeZ },
+		ankle = { x = 0, y = ankleY, z = ankleZ },
+		foot = { x = 0, y = ankleY - FOOT_DROP * h, z = ankleZ - FOOT_AHEAD * h },
+		head = { x = 0, y = headY, z = headZ },
+	}
+end
+
+-- A seated figure's parts for `look`, from its root (rule 1), hung on its
+-- joints (Audience.joints): the torso up from the hips, leaning back a
+-- little, and the head on it; the upper arms from the shoulders and the
+-- forearms from the elbows; the thighs forward from the hips, the shins from
+-- the knees and the feet under them. Height scales the torso, arms and legs;
+-- width scales the torso and arms and the legs' width; the head keeps its
+-- size (as Roblox scales a body).
 function Audience.figureParts(look: Look): { Part }
 	local h, w = look.height, look.width
-	local half = TORSO_HEIGHT * h / 2 -- root to shoulders, and root to hips
-	local armX, shoulder, elbow = arms(look)
+	local j = Audience.joints(look)
 	local limb = LIMB_WIDTH * w
-	local knee = HIP_TO_KNEE * h -- how far in front of the hips
-	local thigh = knee + 2 * THIGH_PAST * h
-	local shin = KNEE_TO_SOLE * h
-	local sole = -half - shin
+	local torsoY, torsoZ = along(j.hips.y, 0, -TORSO_HEIGHT * h / 2, LEAN)
+	local torso = part(
+		"Torso",
+		"Block",
+		{ TORSO_WIDTH * w, TORSO_HEIGHT * h, DEPTH },
+		{ 0, torsoY, torsoZ },
+		"shirt"
+	)
+	torso.pitch = LEAN -- its top back, its bottom on the hips
+	local head = part(
+		"Head",
+		"Head",
+		{ HEAD_SIZE, HEAD_SIZE, HEAD_SIZE },
+		{ 0, j.head.y, j.head.z },
+		"skin",
+		true
+	)
+	head.pitch = LEAN
+	local thigh = -j.knee.z + 2 * THIGH_PAST * h
 	return {
-		part("Torso", "Block", { TORSO_WIDTH * w, TORSO_HEIGHT * h, DEPTH }, { 0, 0, 0 }, "shirt"),
-		part(
-			"Head",
-			"Cylinder",
-			{ HEAD_SIZE, HEAD_SIZE, HEAD_SIZE },
-			{ 0, half + HEAD_SIZE / 2, 0 },
-			"skin",
-			true
+		torso,
+		head,
+		hanging(
+			"LeftUpperArm",
+			limb,
+			UPPER_ARM * h,
+			{ -j.shoulder.x, j.shoulder.y, j.shoulder.z },
+			UPPER_ARM_TILT,
+			"skin"
 		),
-		hanging("LeftUpperArm", limb, UPPER_ARM * h, { -armX, shoulder, 0 }, 0, "skin"),
-		hanging("RightUpperArm", limb, UPPER_ARM * h, { armX, shoulder, 0 }, 0, "skin"),
-		hanging("LeftForearm", limb, FOREARM * h, { -armX, elbow, 0 }, FOREARM_TILT, "skin"),
-		hanging("RightForearm", limb, FOREARM * h, { armX, elbow, 0 }, FOREARM_TILT, "skin"),
+		hanging(
+			"RightUpperArm",
+			limb,
+			UPPER_ARM * h,
+			{ j.shoulder.x, j.shoulder.y, j.shoulder.z },
+			UPPER_ARM_TILT,
+			"skin"
+		),
+		hanging("LeftForearm", limb, FOREARM * h, { -j.elbow.x, j.elbow.y, j.elbow.z }, FOREARM_TILT, "skin"),
+		hanging("RightForearm", limb, FOREARM * h, { j.elbow.x, j.elbow.y, j.elbow.z }, FOREARM_TILT, "skin"),
 		-- Both legs side by side as one block each way: R15 legs touch.
-		part("Thighs", "Block", { TORSO_WIDTH * w, DEPTH, thigh }, { 0, -half, -knee / 2 }, "pants"),
-		part("Shins", "Block", { TORSO_WIDTH * w, shin, DEPTH }, { 0, -half - shin / 2, -knee }, "pants"),
+		part("Thighs", "Block", { TORSO_WIDTH * w, DEPTH, thigh }, { 0, j.hips.y, j.knee.z / 2 }, "pants"),
+		hanging("Shins", TORSO_WIDTH * w, KNEE_TO_ANKLE * h, { 0, j.knee.y, j.knee.z }, SHIN_TILT, "pants"),
 		part(
 			"Feet",
 			"Block",
-			{ TORSO_WIDTH * w, FOOT_HEIGHT * h, FOOT_LENGTH * h },
-			{ 0, sole + FOOT_HEIGHT * h / 2, -knee - FEET_AHEAD * h },
+			{ TORSO_WIDTH * w, FOOT_HEIGHT * h, DEPTH },
+			{ 0, j.foot.y, j.foot.z },
 			"pants"
 		),
 	}
@@ -256,17 +315,15 @@ export type Hold = { x: number, y: number, z: number, pitch: number }
 -- the hand, in the hand's frame): the first item in the right hand, the
 -- second in the left. Two hands.
 function Audience.snackSpots(look: Look): { Hold }
-	local h = look.height
-	local armX, _, elbow = arms(look)
-	local along = HAND_AT * FOREARM * h -- the middle of the hand, from the elbow
+	local hand = Audience.joints(look).hand
 	local cos, sin = math.cos(FOREARM_TILT), math.sin(FOREARM_TILT)
 	-- From the hand's middle: SNACK_DOWN along the forearm, SNACK_AHEAD out
 	-- in front of it, both turned with it.
-	local y = elbow - along * cos - SNACK_DOWN * cos + SNACK_AHEAD * sin
-	local z = -along * sin - SNACK_DOWN * sin - SNACK_AHEAD * cos
+	local y = hand.y - SNACK_DOWN * cos + SNACK_AHEAD * sin
+	local z = hand.z - SNACK_DOWN * sin - SNACK_AHEAD * cos
 	return {
-		{ x = armX, y = y, z = z, pitch = FOREARM_TILT },
-		{ x = -armX, y = y, z = z, pitch = FOREARM_TILT },
+		{ x = hand.x, y = y, z = z, pitch = FOREARM_TILT },
+		{ x = -hand.x, y = y, z = z, pitch = FOREARM_TILT },
 	}
 end
 

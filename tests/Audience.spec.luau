@@ -111,7 +111,7 @@ return function(t: TestKit.Kit)
 			for _, name in { "Head", "Torso", "Thighs", "Shins", "Feet", table.unpack(ARMS) } do
 				expect(named[name] ~= nil).toBe(true)
 			end
-			expect(named.Head.shape).toBe("Cylinder")
+			expect(named.Head.shape).toBe("Head") -- Roblox's classic head: its face stands upright
 			for _, part in parts do
 				if part.name ~= "Head" then
 					expect(part.shape).toBe("Block")
@@ -145,62 +145,92 @@ return function(t: TestKit.Kit)
 				expect(gap >= 0 and gap <= 0.25).toBe(true)
 			end
 		end)
-		it(
-			"stacks like a person: head on the torso, arms from the shoulders, thighs from the hips",
-			function()
-				local named = byName(Audience.figureParts(look(1, 1)))
-				expect(math.abs(bottom(named.Head) - top(named.Torso)) < 1e-9).toBe(true)
-				expect(math.abs(named.Thighs.y - bottom(named.Torso)) < 1e-9).toBe(true) -- the hips
-				expect(named.Thighs.z < 0 and named.Shins.z < named.Thighs.z).toBe(true) -- forward, toward the screen
-				expect(bottom(named.Shins) < bottom(named.Thighs)).toBe(true) -- hanging down
-				-- Standing up, that's a 5.2-stud guest: hips to knees and knees to
-				-- soles 1 each, torso 2, head 1.2.
-				local hipToKnee = -named.Shins.z
-				local kneeToSole = named.Thighs.y - bottom(named.Shins)
-				local standing = hipToKnee + kneeToSole + named.Torso.sy + named.Head.sy
-				expect(math.abs(standing - 5.2) < 1e-9).toBe(true)
-			end
-		)
-		it("hangs the upper arms from the shoulders and the forearms from the elbows", function()
-			for _, size in { { 0.92, 0.9 }, { 1.05, 1 } } do
-				local named = byName(Audience.figureParts(look(size[1], size[2])))
-				for _, side in { "Left", "Right" } do
-					local upper, fore = named[side .. "UpperArm"], named[side .. "Forearm"]
-					expect(upper.pitch).toBe(0) -- straight down
-					expect(math.abs(top(upper) - top(named.Torso)) < 1e-9).toBe(true) -- level with the shoulders
-					local elbowY, elbowZ = bottomEnd(upper)
-					local jointY, jointZ = topEnd(fore)
-					expect(math.abs(jointY - elbowY) < 1e-9 and math.abs(jointZ - elbowZ) < 1e-9).toBe(true)
-					expect(fore.x).toBe(upper.x)
-					-- Reaching forward and down, not up, not flat.
-					expect(fore.pitch > 0 and fore.pitch < math.pi / 2).toBe(true)
-					local endY, endZ = bottomEnd(fore)
-					expect(endY < elbowY and endZ < elbowZ).toBe(true)
+		it("lines up with the guests measured sitting in Studio", function()
+			-- The PR 57 Studio test: 16 sitting guests' joints, in their root's
+			-- frame, scaled to height and width 1 (y up, z forward negative).
+			local measured = {
+				elbow = { 1.54, 0.13, -0.03 },
+				hand = { 1.52, -0.63, -0.57 },
+				knee = { nil, -0.95, -0.91 },
+				ankle = { nil, -1.88, -1.28 },
+				foot = { nil, -1.98, -1.32 },
+				head = { 0, 1.67, 0.19 },
+			}
+			local joints = Audience.joints(look(1, 1)) :: any
+			for name, want in measured do
+				local got = joints[name]
+				if want[1] then
+					expect(math.abs(got.x - want[1]) < 0.1).toBe(true)
 				end
+				expect(math.abs(got.y - want[2]) < 0.08).toBe(true)
+				expect(math.abs(got.z - want[3]) < 0.08).toBe(true)
 			end
 		end)
-		it("rests the hands where a sitting guest's are, beside the thighs, never in them", function()
-			-- The PR 57 Studio test: a sitting guest's hand is 0.57 in front of
-			-- their root and 0.63 below it.
+		it("hangs every part on its joints, at every size", function()
 			for _, size in { { 0.92, 0.9 }, { 1, 1 }, { 1.05, 1 } } do
-				local h = size[1]
+				local l = look(size[1], size[2])
+				local j = Audience.joints(l)
+				local named = byName(Audience.figureParts(l))
+				-- Whether a part's top or bottom end is on a joint (side view).
+				local function on(
+					part: Audience.Part,
+					which: "top" | "bottom",
+					point: Audience.Point
+				): boolean
+					local y, z
+					if which == "top" then
+						y, z = topEnd(part)
+					else
+						y, z = bottomEnd(part)
+					end
+					return math.abs(y - point.y) < 1e-9 and math.abs(z - point.z) < 1e-9
+				end
+				-- The torso stands on the hips, leaning back a little, up to the shoulders.
+				expect(on(named.Torso, "bottom", j.hips)).toBe(true)
+				expect(on(named.Torso, "top", { x = 0, y = j.shoulder.y, z = j.shoulder.z })).toBe(true)
+				local topY = topEnd(named.Torso)
+				expect(named.Torso.pitch > 0 and named.Torso.pitch < math.rad(10)).toBe(true)
+				-- The head sits on the torso, leaning with it.
+				expect(named.Head.y).toBe(j.head.y)
+				expect(named.Head.y - named.Head.sy / 2 > topY).toBe(true)
+				expect(named.Head.y - named.Head.sy / 2 - topY < 0.15).toBe(true)
+				expect(named.Head.pitch).toBe(named.Torso.pitch)
+				for _, side in { "Left", "Right" } do
+					local sign = if side == "Right" then 1 else -1
+					local upper, fore = named[side .. "UpperArm"], named[side .. "Forearm"]
+					expect(upper.x).toBe(sign * j.shoulder.x)
+					expect(fore.x).toBe(sign * j.elbow.x)
+					expect(on(upper, "top", j.shoulder)).toBe(true)
+					expect(on(upper, "bottom", j.elbow)).toBe(true)
+					expect(on(fore, "top", j.elbow)).toBe(true)
+					expect(offAxis(fore, j.hand.y, j.hand.z) < 1e-9).toBe(true) -- the hand on the forearm
+					-- Reaching forward and down, more than the upper arm.
+					expect(fore.pitch > upper.pitch and fore.pitch < math.pi / 2).toBe(true)
+				end
+				-- Thighs from the hips to the knees, shins from the knees to the ankles.
+				expect(named.Thighs.y).toBe(j.hips.y)
+				expect(
+					named.Thighs.z + named.Thighs.sz / 2 > 0
+						and named.Thighs.z - named.Thighs.sz / 2 < j.knee.z
+				).toBe(true)
+				expect(on(named.Shins, "top", j.knee)).toBe(true)
+				expect(on(named.Shins, "bottom", j.ankle)).toBe(true)
+				-- The feet under the ankles, joined to the shins.
+				expect(named.Feet.y).toBe(j.foot.y)
+				expect(named.Feet.z).toBe(j.foot.z)
+				expect(math.abs(j.ankle.y - (named.Feet.y + named.Feet.sy / 2)) < 0.1).toBe(true)
+				expect(named.Feet.sx).toBe(named.Shins.sx)
+			end
+		end)
+		it("rests the hands beside the thighs, over the cushion, never in the thighs", function()
+			for _, size in { { 0.92, 0.9 }, { 1, 1 }, { 1.05, 1 } } do
 				local named = byName(Audience.figureParts(look(size[1], size[2])))
 				for _, name in { "LeftForearm", "RightForearm" } do
 					local fore = named[name]
-					expect(offAxis(fore, -0.63 * h, -0.57 * h) < 0.15).toBe(true)
 					expect(math.abs(fore.x) - fore.sx / 2 >= named.Thighs.sx / 2 - 1e-9).toBe(true)
 					local endY = bottomEnd(fore)
-					expect(endY - fore.sz / 2 > -Audience.SIT_HEIGHT).toBe(true) -- over the cushion
+					expect(endY - fore.sz / 2 > -Audience.SIT_HEIGHT).toBe(true)
 				end
-			end
-		end)
-		it("puts the feet in front of the shins, soles level with theirs", function()
-			for _, size in { { 0.92, 0.9 }, { 1.05, 1 } } do
-				local named = byName(Audience.figureParts(look(size[1], size[2])))
-				expect(math.abs(bottom(named.Feet) - bottom(named.Shins)) < 1e-9).toBe(true)
-				expect(named.Feet.z < named.Shins.z).toBe(true)
-				expect(named.Feet.z + named.Feet.sz / 2 > named.Shins.z - named.Shins.sz / 2).toBe(true) -- joined
-				expect(named.Feet.sx).toBe(named.Shins.sx)
 			end
 		end)
 		it("fits a seat: no wider than the 4 studs between two seats' middles", function()
