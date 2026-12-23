@@ -223,6 +223,22 @@ local function trim(most: number)
 	end
 end
 
+-- Toasts still fading out go at once, so a new toast takes its place in the
+-- stack now. Otherwise it showed a place lower for a moment, over an open
+-- menu's title plate (PR 56 Studio test: 41 px for 0.15 s).
+local function dropLeaving(list: Frame)
+	local current: { [Instance]: boolean } = {}
+	for _, toast in toasts do
+		current[toast.frame] = true
+	end
+	for _, child in list:GetChildren() do
+		if child.Name == "Toast" and not current[child] then
+			Kit.forget(child)
+			child:Destroy()
+		end
+	end
+end
+
 local function schedule(toast: Toast)
 	toast.token += 1
 	local token = toast.token
@@ -247,6 +263,7 @@ function ToastController.show(text: string, kind: string?)
 		return
 	end
 	trim(maxToasts() - 1)
+	dropLeaving(list)
 
 	nextOrder += 1
 	-- A CanvasGroup, so the toast fades as one; it clips, so the card sits
