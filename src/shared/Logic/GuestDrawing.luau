@@ -8,17 +8,19 @@
 -- phones). A busy cinema holds more than that, so some guests are never
 -- drawn. The rules:
 --   1. Every guest you see walked in from the street. A guest is drawn as
---      they arrive, where a way in starts. At the limit, someone fades out
---      to make room (whoFades): the guest who set off home first; with
---      nobody on the way home, while more guests are at their seats than
---      stand in the lines, the one who has waited longest by their seat,
---      then the one who sat down first, once they have sat
---      SEAT_MIN_SECONDS. Nobody fades on the way to their seat. The lines
---      come before the rooms: they are where a busy cinema shows it; but a
---      guest who sits down keeps their seat a while.
+--      they arrive, where a way in starts. At the limit, someone makes room
+--      (whoFades): the guest who set off home first fades out; with nobody
+--      on the way home, the one who sat down first, once they have sat
+--      SEAT_MIN_SECONDS, stays on their seat as a seated figure (D-055,
+--      Logic/Audience), so the room looks the same; with nobody sat that
+--      long, while more guests are at their seats than stand in the lines,
+--      the one who has waited longest by their seat fades out. Nobody makes
+--      room on the way to their seat. The 20 people a plot draws go where
+--      people move: the lines, the walks, and the moment a guest sits down.
 --   2. A guest still not drawn when their walk in is over (by now they are
 --      in the line) stays unseen for that whole visit: nobody fades in at
---      the door or inside the cinema.
+--      the door or inside the cinema, except as a seated figure once they
+--      sit down (Logic/Audience: every guest sitting on a seat shows).
 --   3. A star (a tier that announces, like the Legendary) is always drawn as
 --      it arrives, up to STAR_EXTRA past the limit, so it never goes unseen.
 --   4. A guest added already in (dev commands: no walk in) is drawn at the
@@ -44,19 +46,19 @@ GuestDrawing.STAR_EXTRA = 2
 GuestDrawing.PASSERBY_ROOM = 3
 GuestDrawing.PASSERBY_MAX = 1
 
--- Seconds a guest keeps their seat after sitting down before they may fade
--- to make room. Counted from sitting down: PR #44 counted from setting off
+-- Seconds a guest sits as a person before they may make room (as a seated
+-- figure: D-055). Counted from sitting down: PR #44 counted from setting off
 -- for the seat, and at a top Cashier's pace the walk there and the wait by
 -- it took about 18 s of the 20, so guests faded about 7 s after sitting
--- down, some as they sat (its Studio re-check). At a level-3 Cashier's pace
--- guests had sat about 24 s by the time they faded, so it holds few back.
+-- down, some as they sat (its Studio re-check). Now nobody leaves the room
+-- when they make room, but a guest you just watched sit down stays the
+-- person you watched for a while.
 GuestDrawing.SEAT_MIN_SECONDS = 20
 
 -- Seconds a guest stands by their seat before they may fade: not the moment
 -- they get there, when the seat may be theirs at once. Guests who bought a
--- ticket while the film before theirs is on wait there until it ends, and
--- they go before anyone sitting: a guest fading in the aisle is easier on
--- the eye than one fading from a seat in the middle of a film.
+-- ticket while the film before theirs is on wait there until it ends; they
+-- fade only when nobody has sat long enough to make room as a figure.
 GuestDrawing.WAIT_MIN_SECONDS = 2
 
 export type Arrival = "street" | "door"
@@ -104,17 +106,28 @@ export type Drawn = {
 	star: boolean, -- their tier announces: never faded to make room
 }
 
--- At the limit, who fades out so a guest coming in can be drawn (rule 1):
--- the guest who set off home first. With nobody on the way home, while more
--- guests are at their seats (walking there, waiting by them or sitting) than
--- stand in the lines: the one who has waited longest by their seat, once
--- they have waited WAIT_MIN_SECONDS; else the one who sat down first, once
--- they have sat SEAT_MIN_SECONDS by `now` (the clock `since` is on). Never a
--- star, and never a guest still walking to their seat. Nil: nobody, and the
--- guest coming in stays unseen. Without the seat steps a busy cinema kept
--- its rooms full and its lines nearly empty (PR #44 Studio test: 1.3 people
--- shown of 10 in a full ticket line).
-function GuestDrawing.whoFades(drawn: { Drawn }, now: number): number?
+-- How a guest makes room (whoFades): "fade" out where they are, or stay on
+-- their seat as a seated "figure" (D-055: their person goes, a still copy of
+-- them in their colours takes its place, and the room looks the same).
+export type Leave = "fade" | "figure"
+
+-- At the limit, who makes room so a guest coming in can be drawn (rule 1):
+--   1. the guest who set off home first: they fade out on the street;
+--   2. with nobody on the way home, the one who sat down first, once they
+--      have sat SEAT_MIN_SECONDS by `now` (the clock `since` is on): they
+--      stay as a seated figure, so this costs the room nothing and the
+--      lines and walks gain a person;
+--   3. with nobody sat that long, while more guests are at their seats
+--      (walking there, waiting by them or sitting) than stand in the lines,
+--      the one who has waited longest by their seat, once they have waited
+--      WAIT_MIN_SECONDS: they fade out (and show as a figure once they sit).
+-- Never a star, and never a guest still walking to their seat. Returns the
+-- guest and how they go, or nil: nobody, and the guest coming in stays
+-- unseen. Without the seat steps a busy cinema kept its rooms full and its
+-- lines nearly empty (PR #44 Studio test: 1.3 people shown of 10 in a full
+-- ticket line); before figures (D-055), step 2 emptied the rooms instead
+-- (the playtest of 2026-12-09: a room played its film to 16 empty seats).
+function GuestDrawing.whoFades(drawn: { Drawn }, now: number): (number?, Leave?)
 	local homeward: Drawn? = nil
 	local waiting: Drawn? = nil
 	local sitting: Drawn? = nil
@@ -128,33 +141,32 @@ function GuestDrawing.whoFades(drawn: { Drawn }, now: number): number?
 		elseif role == "seat" or role == "wait" or role == "sit" then
 			atSeats += 1
 			if guest.star then
-				continue -- counts at the seats, never fades from them
+				continue -- counts at the seats, never makes room
 			end
 			if role == "wait" then
 				local ready = now - guest.since >= GuestDrawing.WAIT_MIN_SECONDS
 				if ready and (waiting == nil or guest.since < waiting.since) then
 					waiting = guest
 				end
-			elseif role == "sit" and (sitting == nil or guest.since < sitting.since) then
-				sitting = guest
+			elseif role == "sit" and now - guest.since >= GuestDrawing.SEAT_MIN_SECONDS then
+				if sitting == nil or guest.since < sitting.since then
+					sitting = guest -- the first to sit down is the one who has sat longest
+				end
 			end
 		elseif role == "line" then
 			inLines += 1
 		end
 	end
 	if homeward then
-		return homeward.id
+		return homeward.id, "fade"
 	end
-	if atSeats <= inLines then
-		return nil -- the lines hold as many: the rooms keep theirs
+	if sitting then
+		return sitting.id, "figure"
 	end
-	if waiting then
-		return waiting.id
+	if waiting and atSeats > inLines then
+		return waiting.id, "fade"
 	end
-	if sitting and now - sitting.since >= GuestDrawing.SEAT_MIN_SECONDS then
-		return sitting.id -- the first to sit down is the one who has sat longest
-	end
-	return nil
+	return nil, nil -- the lines hold as many: the guests by their seats stay
 end
 
 -- Whether a guest who found the line full is drawn walking up to the door

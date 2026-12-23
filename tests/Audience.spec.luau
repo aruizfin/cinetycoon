@@ -1,0 +1,224 @@
+--!strict
+local TestKit = require("./TestKit")
+local Audience = require("../src/shared/Logic/Audience")
+
+local SKINS, COLORS = 5, 8 -- Config.GuestOutfits: 5 skin tones, 8 clothing colours
+
+local function look(height: number, width: number): Audience.Look
+	return { skin = 1, shirt = 1, pants = 1, height = height, width = width }
+end
+
+local function byName(parts: { Audience.Part }): { [string]: Audience.Part }
+	local found: { [string]: Audience.Part } = {}
+	for _, part in parts do
+		found[part.name] = part
+	end
+	return found
+end
+
+local function bottom(part: Audience.Part): number
+	return part.y - part.sy / 2
+end
+
+local function top(part: Audience.Part): number
+	return part.y + part.sy / 2
+end
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("lookFor: a guest's colours and size", function()
+		it("is the same every time for the same guest", function()
+			for _, id in { 1, 2, 77, 12345, -1, -40 } do
+				expect(Audience.lookFor(id, SKINS, COLORS)).toEqual(Audience.lookFor(id, SKINS, COLORS))
+			end
+		end)
+		it("picks from the lists and keeps the scales in the avatars' range", function()
+			for id = -50, 400 do
+				local l = Audience.lookFor(id, SKINS, COLORS)
+				expect(l.skin >= 1 and l.skin <= SKINS and l.skin % 1 == 0).toBe(true)
+				expect(l.shirt >= 1 and l.shirt <= COLORS and l.shirt % 1 == 0).toBe(true)
+				expect(l.pants >= 1 and l.pants <= COLORS and l.pants % 1 == 0).toBe(true)
+				expect(l.height >= Audience.HEIGHT_MIN and l.height <= Audience.HEIGHT_MAX).toBe(true)
+				expect(l.width >= Audience.WIDTH_MIN and l.width <= Audience.WIDTH_MAX).toBe(true)
+			end
+		end)
+		it("gives guests one after another different looks, using every colour", function()
+			local skins, shirts, pants = {}, {}, {}
+			local sameAsNext = 0
+			local tall, short = 0, 0
+			for id = 1, 400 do
+				local l = Audience.lookFor(id, SKINS, COLORS)
+				local nextLook = Audience.lookFor(id + 1, SKINS, COLORS)
+				skins[l.skin] = (skins[l.skin] or 0) + 1
+				shirts[l.shirt] = (shirts[l.shirt] or 0) + 1
+				pants[l.pants] = (pants[l.pants] or 0) + 1
+				if l.skin == nextLook.skin and l.shirt == nextLook.shirt and l.pants == nextLook.pants then
+					sameAsNext += 1
+				end
+				local middle = (Audience.HEIGHT_MIN + Audience.HEIGHT_MAX) / 2
+				if l.height > middle then
+					tall += 1
+				else
+					short += 1
+				end
+			end
+			for index = 1, SKINS do
+				expect((skins[index] or 0) > 400 / SKINS / 2).toBe(true) -- each tone at least half its share
+			end
+			for index = 1, COLORS do
+				expect((shirts[index] or 0) > 400 / COLORS / 2).toBe(true)
+				expect((pants[index] or 0) > 400 / COLORS / 2).toBe(true)
+			end
+			expect(sameAsNext < 10).toBe(true) -- 1 in 320 by chance: about 1 of 400
+			expect(tall > 120 and short > 120).toBe(true)
+		end)
+		it("gives index 0 when a list is empty (the caller's own default)", function()
+			local l = Audience.lookFor(9, 0, 0)
+			expect(l.skin).toBe(0)
+			expect(l.shirt).toBe(0)
+			expect(l.pants).toBe(0)
+		end)
+	end)
+
+	describe("figureParts: a seated figure", function()
+		it("is 6 plain parts: head, torso, two arms, thighs and shins", function()
+			local parts = Audience.figureParts(look(1, 1))
+			expect(#parts).toBe(6)
+			local named = byName(parts)
+			for _, name in { "Head", "Torso", "LeftArm", "RightArm", "Thighs", "Shins" } do
+				expect(named[name] ~= nil).toBe(true)
+			end
+			expect(named.Head.shape).toBe("Cylinder")
+			for _, part in parts do
+				if part.name ~= "Head" then
+					expect(part.shape).toBe("Block")
+				end
+			end
+		end)
+		it(
+			"wears the guest's colours: skin on the head and arms, shirt on the torso, trousers on the legs",
+			function()
+				local named = byName(Audience.figureParts(look(1, 1)))
+				expect(named.Head.paint).toBe("skin")
+				expect(named.LeftArm.paint).toBe("skin")
+				expect(named.RightArm.paint).toBe("skin")
+				expect(named.Torso.paint).toBe("shirt")
+				expect(named.Thighs.paint).toBe("pants")
+				expect(named.Shins.paint).toBe("pants")
+			end
+		)
+		it("only the head wears the face", function()
+			for _, part in Audience.figureParts(look(1, 1)) do
+				expect(part.face).toBe(part.name == "Head")
+			end
+		end)
+		it("sits on the cushion at every size: thighs just over it, never in it", function()
+			local cushion = -Audience.SIT_HEIGHT -- the cushion's top, from the root
+			for _, size in { { 0.92, 0.9 }, { 1, 1 }, { 1.05, 1 }, { 0.92, 1 }, { 1.05, 0.9 } } do
+				local named = byName(Audience.figureParts(look(size[1], size[2])))
+				local gap = bottom(named.Thighs) - cushion
+				expect(gap >= 0 and gap <= 0.25).toBe(true)
+			end
+		end)
+		it(
+			"stacks like a person: head on the torso, arms from the shoulders, thighs from the hips",
+			function()
+				local named = byName(Audience.figureParts(look(1, 1)))
+				expect(math.abs(bottom(named.Head) - top(named.Torso)) < 1e-9).toBe(true)
+				expect(math.abs(top(named.LeftArm) - top(named.Torso)) < 1e-9).toBe(true)
+				expect(math.abs(named.Thighs.y - bottom(named.Torso)) < 1e-9).toBe(true) -- the hips
+				expect(named.Thighs.z < 0 and named.Shins.z < named.Thighs.z).toBe(true) -- forward, toward the screen
+				expect(bottom(named.Shins) < bottom(named.Thighs)).toBe(true) -- hanging down
+				-- Standing up, that's a 5.2-stud guest: hips to knees and knees to
+				-- soles 1 each, torso 2, head 1.2.
+				local hipToKnee = -named.Shins.z
+				local kneeToSole = named.Thighs.y - bottom(named.Shins)
+				local standing = hipToKnee + kneeToSole + named.Torso.sy + named.Head.sy
+				expect(math.abs(standing - 5.2) < 1e-9).toBe(true)
+			end
+		)
+		it("fits a seat: no wider than the 4 studs between two seats' middles", function()
+			for _, width in { 0.9, 1 } do
+				for _, part in Audience.figureParts(look(1, width)) do
+					expect(math.abs(part.x) + part.sx / 2 <= 2 + 1e-9).toBe(true)
+				end
+			end
+		end)
+		it("grows with height and width, but keeps the head's size", function()
+			local small = byName(Audience.figureParts(look(0.92, 0.9)))
+			local big = byName(Audience.figureParts(look(1.05, 1)))
+			expect(small.Torso.sy < big.Torso.sy and small.Torso.sx < big.Torso.sx).toBe(true)
+			expect(small.Shins.sy < big.Shins.sy).toBe(true)
+			expect(small.Head.sy).toBe(big.Head.sy)
+			expect(small.Head.sx).toBe(big.Head.sx)
+		end)
+	end)
+
+	describe("snackSpots: what a figure holds", function()
+		it("the first item in the right hand, the second in the left, in front of the hands", function()
+			local spots = Audience.snackSpots(look(1, 1))
+			expect(#spots).toBe(2)
+			expect(spots[1].x > 0).toBe(true) -- x is the guest's right
+			expect(spots[2].x).toBe(-spots[1].x)
+			expect(spots[1].z < 0).toBe(true)
+			local named = byName(Audience.figureParts(look(1, 1)))
+			local hand = bottom(named.RightArm) + 0.15
+			expect(math.abs(spots[1].y - (hand - 0.3)) < 1e-9).toBe(true)
+		end)
+		it("follows the hands at every size", function()
+			for _, size in { { 0.92, 0.9 }, { 1.05, 1 } } do
+				local l = look(size[1], size[2])
+				local named = byName(Audience.figureParts(l))
+				expect(Audience.snackSpots(l)[1].x).toBe(named.RightArm.x)
+			end
+		end)
+	end)
+
+	describe("plan: who shows as a figure", function()
+		local function drawnOf(ids: { number }): (number) -> boolean
+			local set: { [number]: boolean } = {}
+			for _, id in ids do
+				set[id] = true
+			end
+			return function(guest: number): boolean
+				return set[guest] == true
+			end
+		end
+		it("gives every sitting guest with no person drawn a figure on their seat", function()
+			local plan = Audience.plan({ ["5:1"] = 10, ["5:2"] = 11, ["7:1"] = 12 }, drawnOf({ 11 }), {})
+			expect(plan.show).toEqual({ { seat = "5:1", guest = 10 }, { seat = "7:1", guest = 12 } })
+			expect(plan.hide).toEqual({})
+		end)
+		it("changes nothing while the same guests sit there", function()
+			local plan = Audience.plan(
+				{ ["5:1"] = 10, ["7:1"] = 12 },
+				drawnOf({}),
+				{ ["5:1"] = 10, ["7:1"] = 12 }
+			)
+			expect(plan).toEqual({ show = {}, hide = {} })
+		end)
+		it("takes a figure away when its film ends or its seat goes", function()
+			local plan = Audience.plan(
+				{ ["7:1"] = 12 },
+				drawnOf({}),
+				{ ["5:1"] = 10, ["7:1"] = 12, ["9:3"] = 4 }
+			)
+			expect(plan.hide).toEqual({ "5:1", "9:3" })
+			expect(plan.show).toEqual({})
+		end)
+		it("swaps the figure when someone else sits on that seat", function()
+			local plan = Audience.plan({ ["5:1"] = 20 }, drawnOf({}), { ["5:1"] = 10 })
+			expect(plan.hide).toEqual({ "5:1" })
+			expect(plan.show).toEqual({ { seat = "5:1", guest = 20 } })
+		end)
+		it("never doubles a guest whose own person is drawn: theirs shows", function()
+			local plan = Audience.plan({ ["5:1"] = 10 }, drawnOf({ 10 }), { ["5:1"] = 10 })
+			expect(plan.hide).toEqual({ "5:1" })
+			expect(plan.show).toEqual({})
+		end)
+		it("shows nobody in an empty cinema", function()
+			expect(Audience.plan({}, drawnOf({}), {})).toEqual({ show = {}, hide = {} })
+		end)
+	end)
+end

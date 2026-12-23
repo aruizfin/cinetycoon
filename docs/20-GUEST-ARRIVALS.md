@@ -86,21 +86,62 @@ street (`Logic/GuestDrawing`, unit tested):
 | Rule | Detail |
 | --- | --- |
 | Drawn as they arrive | A guest is drawn at the start of a way in, as they arrive. At the limit, someone fades out to make room and the newcomer shows a moment later, still at the start of the way: first the guest who set off home first, on the street |
-| Lines before rooms | With nobody on the way home, while more guests are at their seats (walking there, waiting by them or sitting) than stand in the lines, one of them fades out to make room (never a star): first the one who has waited longest by their seat (after 2 seconds there, `GuestDrawing.WAIT_MIN_SECONDS`, as the seat may be theirs at once), then the one who sat down first, once they have sat for 20 seconds (`GuestDrawing.SEAT_MIN_SECONDS`). Nobody fades on the way to their seat. A busy cinema's lines are where it shows it is busy: without this rule the PR #44 Studio test showed 1.3 people in a full ticket line of 10, and with a top Cashier 64% of tickets flew to nobody. It evens out: the rooms give way until the lines hold as many guests as the seats. The 20 seconds came from the re-tests: with a top Cashier selling a ticket every 1.2 s, each guest faded about 2 s after sitting down and the rooms showed 2 guests; counted from setting off for the seat, the walk there and the wait by it used most of the 20 s, so guests still faded about 7 s after sitting down and the rooms showed 3.7. Counted from sitting down, and with the guests waiting in the aisle going first, a guest who sits keeps their seat. At a level-3 Cashier's pace it holds few back: guests there had sat about 24 s by the time they faded |
+| Lines before rooms | With nobody on the way home, the guest who sat down first makes room once they have sat for 20 seconds (`GuestDrawing.SEAT_MIN_SECONDS`, never a star): since D-055 they stay in their seat as a seated figure ("Full rooms" below), so the room looks the same and their place goes to the lines. If nobody has sat that long, and more guests are at their seats (walking there or waiting by them) than stand in the lines, the one who has waited longest by their seat fades out (after 2 seconds there, `GuestDrawing.WAIT_MIN_SECONDS`, as the seat may be theirs at once). Nobody fades on the way to their seat. Before D-055 a sitter faded out too, and only while the seats held more guests than the lines; turning into a figure costs the room nothing, so that condition is kept only for the guests waiting by a seat. A busy cinema's lines are where it shows it is busy: without this rule the PR #44 Studio test showed 1.3 people in a full ticket line of 10, and with a top Cashier 64% of tickets flew to nobody. It evens out: the rooms give way until the lines hold as many guests as the seats. The 20 seconds came from the re-tests: with a top Cashier selling a ticket every 1.2 s, each guest faded about 2 s after sitting down and the rooms showed 2 guests; counted from setting off for the seat, the walk there and the wait by it used most of the 20 s, so guests still faded about 7 s after sitting down and the rooms showed 3.7. Counted from sitting down, and with the guests waiting in the aisle going first, a guest who sits keeps their seat. At a level-3 Cashier's pace it holds few back: guests there had sat about 24 s by the time they faded |
 | Missed it: unseen | A guest still not drawn when their walk in is over stays unseen for that whole visit: they queue, buy, watch and leave like everyone else, you just don't see them. Nobody fades in at the door or inside the cinema |
 | Stars always show | A guest whose tier announces (the Legendary and the Mythic) is drawn as it arrives even at the limit, up to 2 past it, and someone on the way home fades out if anyone is |
 | Lines close up | The guests you see in a line stand from its front with no gaps where unseen guests are |
 | Lines keep moving | When an unseen guest buys a ticket, the first person you see in the ticket line who looks the same (the same tier) walks off as the buyer (the ticket flies to them), and the unseen guest stays in the line in their place. At the snack bar, only someone waiting for the same order stands in, so nobody walks off with food their bubble didn't ask for. Every sale you see moves the line, like a real one |
 | Dev commands | A guest `/guests` or `/legendary` adds is already in, so they still step in at the door when there is room |
 
-What it costs: in a busy cinema some guests are never seen, so some sold
-seats look empty during a film (that was already so at the limit), and
-now and then a seated guest fades out to make room for the lines. The
-snack line you see can still wait for a sale when nobody in it ordered the
-same as the unseen buyer. Money and timing don't change: this is looks
-only (`GuestNpcs`); a stand-in only changes which person on screen plays
-which guest. [Release]: a cheaper way to draw seated guests far from the
-camera would let the limit rise.
+What it costs: in a busy cinema some guests are never seen in the lines
+or on the street, and a guest waiting by their seat can fade out to make
+room. The snack line you see can still wait for a sale when nobody in it
+ordered the same as the unseen buyer. Money and timing don't change: this
+is looks only (`GuestNpcs`); a stand-in only changes which person on
+screen plays which guest. In the seats, every guest shows: see "Full
+rooms".
+
+### Full rooms: every sold seat shows someone [MVP]
+
+**PROPOSED (D-055), 2026-12-23.** From Claude's new-player playtest
+(finding 2): a sold-out second screen played its film to empty seats,
+because a plot draws 20 guests and the first screen's audience had them
+all. A drawn guest is a full Roblox avatar (about 5,000 triangles, 186
+instances, 15 animated joints: docs/15), too heavy to draw 96 of on a
+phone. A guest sitting through a film doesn't move, so it doesn't need
+one (`Logic/Audience`, unit tested; `Systems/SeatedFigures` builds it):
+
+| Rule | Detail |
+| --- | --- |
+| A figure in every sold seat | A guest sitting on a seat with no person drawn (the limit held them back, or they made room) shows as a seated figure: 6 plain blocks (torso, head, arms, thighs, shins) in their skin and clothes colours, with a face. The server builds it, anchored and still: no Humanoid, no joints, no animation, nothing to collide with |
+| Same guest, same look | A guest's colours and size come from their id (`Audience.lookFor`), for their person and their figure alike, so a figure looks like the guest it stands for. A figure holds the snacks its guest bought (popcorn in the right hand, a second item in the left) |
+| Sitting down unseen | A guest the limit held back fades in on their seat as they sit down, with the usual guest fade (`GuestFadeController`) |
+| Making room | A drawn guest who has sat 20 s makes room by turning into their figure at once: same seat, same colours, the very snacks they held, no fade. Their place goes to the lines and the street |
+| End of the film | When the film ends, its figures fade out on their seats as the trash appears; the guests drawn as people stand up and walk out as before |
+| Seats that move | A figure follows its seat when the player moves it; a seat that goes takes its figure with it (fading) |
+| Hidden with the guests | Figures live in the plot's Guests folder with the guest tag, so build mode's floor view hides the ones above the floor you look at, and Settings "Other cinemas: Hide" hides other players' |
+| Stars stay stars | A Legendary or a Mythic is never a figure: it is drawn as it arrives (rule "Stars always show"), and on the rare day even it can't be, its seat stays empty rather than show a plain figure |
+
+What it costs: a figure is 6 parts and a face (plus 2 to 4 parts for each
+snack), against an avatar's 186 instances and 15 animated joints, and it
+never moves, so it sends nothing over the network after it appears. A
+4-screen cinema has 96 seats: at most 96 figures and the 20 people. That
+should stay under the budget of 200k triangles for one full cinema
+(docs/15); the PR's Studio test measures it with `tools/perf-probe.luau`,
+which counts people and figures apart. The server builds at most one
+figure per ticket sold.
+
+Limits, to look at after a playtest:
+
+- A figure is plainer than a person: no hair, a plain cylinder head, arms
+  at its sides. From the tycoon camera it reads as a guest; close up you
+  can tell. If the team adds shirts, pants or hair to
+  `Config.GuestOutfits`, figures still show only their colours.
+- At the end of a big film, the figures fade while the people walk out.
+  [Release]: the figures nearest the exit could stand up as people when
+  places free up.
+- [Release]: Rare and Epic guests (off in the MVP) would lose their tint
+  on a figure; give figures a tint when those tiers come on.
 
 ### A full line: guests walk away [MVP]
 
@@ -232,6 +273,14 @@ Studio steps (the PR lists the files to copy):
    them the notice says "Sell tickets, or hire a Cashier", and not again
    for 2 minutes. With a Cashier hired it says to train them; with seats
    all taken and a full-length line, no notice.
+10. Full rooms (D-055): a cinema with 2 screens and a top Cashier, sold
+    out. During each film every sold seat shows someone, people or
+    figures; a guest who sat 20 s becomes a figure without a blink and
+    keeps their snacks; the figures fade out at the film's end as the
+    trash appears; moving a seat row moves its figures; figures hide with
+    the guests (floors, "Other cinemas: Hide"). `tools/perf-probe.luau`
+    reports the triangles with every seat taken.
 
 DECISION: Players walk at 24 studs/s. Guests fade in on the street (sidewalk or zebra crossing), walk in through a door on the plot's front edge, can't buy for 6 s while they do, and leave down the street (D-042, docs/20).
 DECISION: Every avatar is scaled into 5 to 6 studs, applied by the server as each character spawns (AvatarRules, Config.AVATAR_HEIGHT_MIN/MAX), so the cinema keeps its sizes (Andres's card, 2026-12-07).
+DECISION (PROPOSED, D-055): Every sold seat shows someone during its film: a sitting guest with no person drawn shows as a seated figure (6 plain blocks in their colours, holding their snacks), and at the 20-guest limit a guest who has sat 20 s makes room by turning into theirs.
