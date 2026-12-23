@@ -45,6 +45,13 @@ local OTHER_FLOOR_STUDS = 200 -- of one film's trash, one a floor away counts as
 local WALK_SLACK = 3 -- seconds past the time a walk should take; a cleaner still on the way then steps there
 local RETRY_SECONDS = 30 -- after a worker failed to load
 local TAG_CLEARANCE = 0.4 -- studs between a counter's top and its worker's name tag
+-- A worker's name tag is sized in studs, so it shrinks with distance like a
+-- sign, up to TAG_MAX_PIXELS up close, and shows within TAG_MAX_DISTANCE
+-- (playtest 2026-12-09, finding 8: 150 x 30 px at any distance, up to 60
+-- studs away, "CLEANER Lv 2" covered a screen's "15 SEATS TO CLEAN").
+local TAG_STUDS = Vector2.new(4, 0.8)
+local TAG_MAX_PIXELS = Vector2.new(130, 26)
+local TAG_MAX_DISTANCE = 40
 
 local STAFF_TAG = "StaffWorker" -- each client walks and idles these (StaffAnimationController)
 local POINT_ANIMATION = "rbxassetid://507770453" -- Roblox's built-in "point" emote: hands over a sale
@@ -157,11 +164,18 @@ end
 local function nameTag(model: Model, title: string): TextLabel
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "StaffTag"
-	billboard.Size = UDim2.fromOffset(150, 30)
+	billboard.Size = UDim2.fromScale(TAG_STUDS.X, TAG_STUDS.Y) -- studs (a BillboardGui's scale)
 	billboard.StudsOffset = Vector3.new(0, 3, 0)
-	billboard.MaxDistance = 60
+	billboard.MaxDistance = TAG_MAX_DISTANCE
 	local label = Instance.new("TextLabel")
+	-- Up close the tag would grow past TAG_MAX_PIXELS: the label stops
+	-- there, centred over the worker's head.
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.Position = UDim2.fromScale(0.5, 0.5)
 	label.Size = UDim2.fromScale(1, 1)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = TAG_MAX_PIXELS
+	limit.Parent = label
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true

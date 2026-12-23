@@ -96,7 +96,7 @@ Rules:
 | Screen | Body | Upgrades | Staff |
 | --- | --- | --- | --- |
 | 1080p monitor | 692 x 452 px | Hero: ticket card 191 px wide, snack cards 157 x 194 px; no scrolling | 3 cards of 224 x 313 px |
-| PC window 1278 x 607 | 692 x 346 px | Hero: snack cards 157 x 168 px; scrolls 41 px | 3 cards |
+| PC window 1278 x 607 (1530 x 607 too) | 692 x 346 px, grown to 394 | Hero: snack cards 157 x 168 px. The board grows 47 px to show them whole (it used to scroll 41 px, which read as buttons cut off: playtest 2026-12-09, finding 9) | 3 cards |
 | iPhone SE sideways (Studio measured 173 px; 202 with a thinner top bar) | 439 x 173-202 px | Rows: 439 x 63-76 px, 2 in view, scrolls 4 rows | Rows: 3 of 439 x 63-76 px, 2 in view |
 | Narrow but taller body | 439 x 260 px | Flat: 3 columns of 139 x 168 px; scrolls one row | 3 cards of 139 x 210 px |
 

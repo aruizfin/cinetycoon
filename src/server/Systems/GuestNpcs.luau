@@ -88,6 +88,12 @@ local SNACK_TAG = "SnackCounter"
 local SIT_HEIGHT = 1.6 -- studs from the top of a seat cushion to a seated guest's root; tweak if guests float or sink
 local MOVE_TIMEOUT = 8 -- seconds per MoveTo attempt
 local MOVE_ATTEMPTS = 3
+-- Seconds after a walk ends before the idle pose: a stop reaches clients a
+-- little before the last of the movement does (replicated movement is
+-- smoothed, an animation change is not), so idle at once would slide the
+-- guest into place (the staff's 1.3 to 2.4 stud glide at 16 studs a second,
+-- docs/testing/PR-017-staff.md finding 2).
+local IDLE_AFTER_WALK_SECONDS = 0.15
 local LEAVE_TIMEOUT = 45 -- seconds: a guest still not gone after this (stuck on the way out) is removed
 local GUEST_TAG = "CinemaGuest" -- each client fades these in and out (GuestFadeController)
 local VANISHING = "Vanishing" -- set on a guest about to be removed: clients fade it out
@@ -360,6 +366,19 @@ local function play(npc: Npc, which: "idle" | "walk" | "sit")
 	setPlaying(npc.sitTrack, which == "sit")
 end
 
+-- Walk and idle follow the walks this module starts (walkTo, walkStreet),
+-- not Humanoid.Running: guests waiting in a line stood frozen mid-step in
+-- the walk pose (playtest 2026-12-09, finding 10). Back to idle a moment
+-- after the walk with `token` ends, unless something newer (another walk,
+-- a seat) has taken over by then.
+local function idleAfterWalk(npc: Npc, token: number)
+	task.delay(IDLE_AFTER_WALK_SECONDS, function()
+		if npc.token == token and not npc.walking and not npc.root.Anchored and npc.model.Parent then
+			play(npc, "idle")
+		end
+	end)
+end
+
 -- Root height above the floor for a standing guest of any size.
 local function standingOffset(npc: Npc): number
 	return npc.humanoid.HipHeight + npc.root.Size.Y / 2
@@ -407,6 +426,7 @@ local function walkTo(entry: PlotNpcs, npc: Npc, position: Vector3, onArrive: ((
 			npc.root:SetNetworkOwner(nil)
 		end)
 	end
+	play(npc, "walk")
 	-- Around what the player built: its corners first, then the spot itself.
 	local route = Build.route(entry.owner, npc.root.Position, position)
 	npc.route = route
@@ -415,6 +435,7 @@ local function walkTo(entry: PlotNpcs, npc: Npc, position: Vector3, onArrive: ((
 	local function finish()
 		npc.walking = false
 		arrive()
+		idleAfterWalk(npc, myToken)
 	end
 	task.spawn(function()
 		for index = 1, #route - 1 do
@@ -466,6 +487,7 @@ local function walkStreet(npc: Npc, street: { Vector3 }, from: number, done: () 
 			npc.root:SetNetworkOwner(nil)
 		end)
 	end
+	play(npc, "walk")
 	task.spawn(function()
 		for index = from, #street do
 			if npc.token ~= myToken or not npc.model.Parent then
@@ -478,6 +500,7 @@ local function walkStreet(npc: Npc, street: { Vector3 }, from: number, done: () 
 		if npc.token == myToken and npc.model.Parent then
 			npc.walking = false
 			done()
+			idleAfterWalk(npc, myToken)
 		end
 	end)
 end
@@ -945,13 +968,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 				else nil,
 			emoteTracks = {},
 		}
-		humanoid.Running:Connect(function(speed)
-			if npc.root.Anchored then
-				return -- seated
-			end
-			play(npc, if speed > 0.5 then "walk" else "idle")
-		end)
-		play(npc, "idle")
+		play(npc, "idle") -- walks switch to walk and back (walkTo, walkStreet)
 		entry.npcs[guest.id] = npc
 		if passerby then
 			-- Up to the door, where the line is full: a frown, a moment, and

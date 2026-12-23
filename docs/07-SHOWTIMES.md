@@ -38,9 +38,11 @@ with the economy plan.
 5. Hold **E** on a seat (about 0.4 s): a swish, a sparkle, clean. Guests whose
    seat still has trash on it stand behind it, so you can see which seat to
    clean first; they sit down as soon as it is clean.
-6. Trash you leave keeps seats empty. If every seat has trash and a ticket
-   holder, the booth shows **SOLD OUT · Clean seats to sell more** and the
-   line backs up.
+6. Trash you leave keeps seats empty. If every seat has a ticket holder and
+   some still have trash, the booth shows **DIRTY SEATS · Clean them to sell
+   more**, in the orange of SEATS TO CLEAN (a chore, not a full house), and
+   the line backs up. Each seat you clean sits its guest down and sells
+   another ticket.
 7. Every screen runs its own show, spread over the cycle, so the trash comes
    one screen at a time. Later the cleaner (D-022) does it for you, seats with
    a waiting guest first, like the servers clearing dishes in Restaurant
@@ -57,7 +59,7 @@ with the economy plan.
 | 5 | A guest sits only on a clean, empty seat. Sitting before the film starts means the whole film; during it, the rest of it, but nobody sits down in a film's last 10 s (`LATE_SEATING_SECONDS`): they wait for the next show. Until they sit they wait standing behind their seat: while someone still watches from it, while it has trash, or while its film is nearly over. | Nobody sits on trash, and a guest standing by a seat shows which one to clean. A seat cleaned as a film ends stays clean: in the Studio test of option A, guests who sat for the last few seconds left trash at once, so cleaning felt wasted. |
 | 6 | When a film ends, the whole audience of that screen leaves together and leaves trash on their seats. | The rush hour: a burst of trash, and a lobby waiting for those seats. |
 | 7 | Cleaning: hold E on a seat with trash for about 0.4 s (`CLEAN_HOLD_SECONDS`), owner only. The cleaner cleans seats with a waiting guest first, then seats a guest holds a ticket for, then the rest. Among those it cleans up after the films in the order they ended (the oldest trash first), and of one film's seats the nearest first, its own floor before another (D-037). A waiting guest who is not drawn (the cap on drawn guests) counts as holding a ticket, so the cleaner never rushes past guests standing there to a seat nobody stands by. | A second hands-on job between sales ("Busy hands"). A hold, not a walk-over: walking over a row would clean it in a second and make the cleaner worth about a third as much. The hold time is a playtest knob. Oldest first: with the nearest first alone, a cleaner that never quite keeps up stayed where the newest trash was and left the rest (PR #37 Studio test: the balcony's piled up while the ground always had some). |
-| 8 | Signs in the world, not the HUD: over each screen NEXT SHOW or NOW SHOWING with the title, a countdown and the seats to clean; SOLD OUT on the booth with the reason ("Clean seats to sell more" or "Full house: build more seats"). | You always know what to do next, and the HUD stays clear (D-020). |
+| 8 | Signs in the world, not the HUD: over each screen NEXT SHOW or NOW SHOWING with the title, a countdown and the seats to clean; on the booth SOLD OUT in red with the reason ("Full house: build more seats"), or DIRTY SEATS in orange ("Clean them to sell more") when trash holds it up. | You always know what to do next, and the HUD stays clear (D-020). Trash once read SOLD OUT too, and looked like a full house (playtest 2026-12-09, finding 5). |
 
 **Not changed:** arrivals (steady, one guest per seat per 75 s, D-021), the
 line's room (D-027), the 30 s snack patience, prices (D-022), and money: a
