@@ -8,6 +8,7 @@ icon kit (thick plum outline, flat colours, a white shine).
 | Pass | Picture | File |
 | --- | --- | --- |
 | 2x Cash | Two dollar coins and a gold **2X** | `png/double_cash.png` |
+| Star Paint | A palette with the four Star finishes (neon, foil, glass, hologram) and a gold star | `png/star_paint.png` |
 
 Roblox takes a pass icon of 512 x 512 at most and shows it cut to a circle,
 so everything that matters sits inside the circle (the outer gold ring ends

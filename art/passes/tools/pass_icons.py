@@ -108,7 +108,65 @@ def double_cash():
     return page(shapes, defs=GOLD_TEXT, over=big_text("2X", 262, 388, 176, -7))
 
 
-PASSES = {"double_cash": double_cash}
+# ---------------------------------------------------------------- Star Paint
+FINISH_DEFS = (
+    '<linearGradient id="foil" x1="0" y1="0" x2="1" y2="1">'
+    '<stop offset="0" stop-color="#FFF6C2"/><stop offset="0.35" stop-color="#FFC23A"/>'
+    '<stop offset="0.6" stop-color="#FFF0A0"/><stop offset="1" stop-color="#C77A00"/></linearGradient>'
+    '<linearGradient id="holo" x1="0" y1="0" x2="1" y2="1">'
+    '<stop offset="0" stop-color="#FF7AD9"/><stop offset="0.33" stop-color="#8AF2FF"/>'
+    '<stop offset="0.66" stop-color="#C6FF7A"/><stop offset="1" stop-color="#FFE36B"/></linearGradient>'
+    '<radialGradient id="neonGlow"><stop offset="0.45" stop-color="#FF3DB8" stop-opacity="0.9"/>'
+    '<stop offset="1" stop-color="#FF3DB8" stop-opacity="0"/></radialGradient>'
+)
+
+
+def star_palette():
+    """The kit's palette, its paint dots swapped for the four Star finishes,
+    and a gold star on its rim."""
+    body = (
+        "M 64 14 Q 112 14 118 56 Q 122 86 96 90 Q 84 92 86 104 Q 88 118 70 118 "
+        "Q 22 118 10 76 Q 2 40 30 22 Q 44 14 64 14 Z"
+    )
+    shade = (
+        "M 118 56 Q 122 86 96 90 Q 84 92 86 104 Q 88 118 70 118 Q 52 118 40 110 "
+        "Q 80 112 80 98 Q 78 84 92 82 Q 112 80 118 56 Z"
+    )
+    return [
+        kit.S("path", d=body, fill="#F5C98B"),
+        kit.SH("path", "#E3A862", d=shade),
+        kit.S("ellipse", cx=74, cy=100, rx=8, ry=7, fill="#5E3B9E", line=3),
+        # neon: a hot pink dot in its own glow
+        kit.SH("circle", "url(#neonGlow)", cx=40, cy=42, r=21),
+        kit.S("circle", cx=40, cy=42, r=12.5, fill="#FF3DB8", line=3.5),
+        kit.HL("circle", opacity=0.85, cx=36, cy=38, r=4),
+        # foil: gold with a bright streak
+        kit.S("circle", cx=70, cy=32, r=12.5, fill="url(#foil)", line=3.5),
+        kit.HL("path", opacity=0.9, d="M 61 30 Q 66 22 75 23 Q 68 26 64 33 Z"),
+        # glass: pale blue, see-through, two white glints
+        kit.S("circle", cx=96, cy=50, r=12.5, fill="#BFEFFF", line=3.5, fill_opacity=0.75),
+        kit.HL("line", opacity=0.95, x1=90, y1=45, x2=96, y2=40, stroke="#FFFFFF", stroke_width=3.5),
+        kit.HL("line", opacity=0.8, x1=92, y1=55, x2=101, y2=46, stroke="#FFFFFF", stroke_width=2.5),
+        # hologram: rainbow
+        kit.S("circle", cx=32, cy=74, r=12.5, fill="url(#holo)", line=3.5),
+        kit.HL("circle", opacity=0.7, cx=28, cy=70, r=3.5),
+        # a gold star on its rim: Star Paint
+        kit.S("polygon", points=kit.star_points(101, 95, 21, 9.5), fill="#FFD23F", line=3.5),
+        kit.SH("polygon", "#F5A500", points=kit.star_points(103, 98, 12, 5.5)),
+        kit.HL("circle", opacity=0.8, cx=96, cy=88, r=3),
+    ]
+
+
+def star_paint():
+    shapes = [
+        place(star_palette(), 248, 270, 2.6, -8),
+        place(kit.sparkle(), 372, 150, 0.72, 0),
+        place(kit.sparkle(), 128, 160, 0.48, 0),
+    ]
+    return page(shapes, defs=FINISH_DEFS)
+
+
+PASSES = {"double_cash": double_cash, "star_paint": star_paint}
 
 
 if __name__ == "__main__":
