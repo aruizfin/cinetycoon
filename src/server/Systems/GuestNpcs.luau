@@ -108,9 +108,13 @@ local HELD_NAME = "HeldSnack" -- what a served guest carries (one per item)
 local BUBBLE_TAG = "SnackBubble" -- each client draws this guest's SnackOrder / SnackMissed
 local MISSED_SECONDS = 3 -- how long "🌭?" stays over a guest who wanted what you don't sell
 
--- Roblox's default R15 animations, usable in any game.
+-- Roblox's default R15 animations, usable in any game. The idle is the main
+-- one (Roblox's Animate script plays it 9 times in 11). Its look-around
+-- variant 507766666 turns the body and swings the arms like a stride: guests
+-- waiting in a line looked frozen mid-step in it (playtest 2026-12-09,
+-- finding 10).
 local ANIMATION_IDS = {
-	idle = "rbxassetid://507766666",
+	idle = "rbxassetid://507766388",
 	walk = "rbxassetid://507777826",
 	sit = "rbxassetid://2506281703",
 }
@@ -367,10 +371,9 @@ local function play(npc: Npc, which: "idle" | "walk" | "sit")
 end
 
 -- Walk and idle follow the walks this module starts (walkTo, walkStreet),
--- not Humanoid.Running: guests waiting in a line stood frozen mid-step in
--- the walk pose (playtest 2026-12-09, finding 10). Back to idle a moment
--- after the walk with `token` ends, unless something newer (another walk,
--- a seat) has taken over by then.
+-- not Humanoid.Running. Back to idle a moment after the walk with `token`
+-- ends (IDLE_AFTER_WALK_SECONDS), unless something newer (another walk, a
+-- seat) has taken over by then.
 local function idleAfterWalk(npc: Npc, token: number)
 	task.delay(IDLE_AFTER_WALK_SECONDS, function()
 		if npc.token == token and not npc.walking and not npc.root.Anchored and npc.model.Parent then
