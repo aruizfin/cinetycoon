@@ -231,6 +231,9 @@ local function build(): Card
 	hintRow.LayoutOrder = 2
 	hintRow.BackgroundTransparency = 1
 	hintRow.Size = UDim2.new(1, 0, 0, 30)
+	local hintLimits = Instance.new("UISizeConstraint")
+	hintLimits.MaxSize = signLimits.MaxSize -- as wide as the sign, so the line starts under its edge
+	hintLimits.Parent = hintRow
 	hintRow.Parent = body
 	local hint = Kit.label(hintRow, {
 		name = "Hint",
