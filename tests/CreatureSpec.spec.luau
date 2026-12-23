@@ -1,6 +1,7 @@
 --!strict
 local fs = require("@lune/fs")
 local TestKit = require("./TestKit")
+local Audience = require("../src/shared/Logic/Audience")
 local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
 local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
 local GoldenPellicano = require("../src/shared/Creatures/GoldenPellicano")
@@ -68,11 +69,13 @@ return function(t: TestKit.Kit)
 			expect(near(seatedBottom, cushion, 0.05)).toBe(true)
 		end)
 
-		it("uses the same seat height as GuestNpcs", function()
+		it("uses the same seat height as GuestNpcs (Logic/Audience, which seated figures use too)", function()
 			local source = fs.readFile("src/server/Systems/GuestNpcs.luau")
-			local value = string.match(source, "local SIT_HEIGHT = ([%d%.]+)")
-			assert(value, "SIT_HEIGHT not found in GuestNpcs.luau")
-			expect(tonumber(value)).toBe(species.seatHeight)
+			assert(
+				string.find(source, "local SIT_HEIGHT = Audience.SIT_HEIGHT", 1, true),
+				"GuestNpcs' SIT_HEIGHT is not Audience.SIT_HEIGHT"
+			)
+			expect(Audience.SIT_HEIGHT).toBe(species.seatHeight)
 		end)
 
 		it("puts every hinge where its two parts meet", function()
