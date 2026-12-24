@@ -104,7 +104,7 @@ Another thread is fixing lag, so the films have a hard budget:
 | --- | --- | --- |
 | A projector whirr near the projector and a music sting as each film starts | [Release] | Andres picks sounds by ear (studio-testing rule) |
 | Trailers and "please silence your phone" while the doors are open | [Release] | Already in docs/07-SHOWTIMES.md section 8 |
-| Guests react to the film: jump at "BOO!", laugh at "SPLASH!" | [Release] | Needs guest animations; sitting guests are cheap today |
+| Guests react to the film: jump at "BOO!", laugh at "SPLASH!" | [MVP] since D-064 | Built: [docs/30-AUDIENCE-REACTIONS.md](30-AUDIENCE-REACTIONS.md), client only, no guest animations needed |
 | Projection booth wall (a wall piece with a window and a projector behind it) | [Release] | Fits players who wall in their auditoriums |
 | Dust drifting in the beam | [Release] | Particles cost; only if the lag budget allows |
 | More films, unlocked as the cinema grows | [Release] | Each film is about 60 lines of data |
