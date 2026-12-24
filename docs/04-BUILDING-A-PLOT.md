@@ -45,7 +45,7 @@ matters to the code, so make the street and the outside look however you like.
 | --- | --- | --- |
 | The plot | A **Model** in Workspace with the tag `Plot` | Optional number attribute `PlotIndex` (1 to 6) sets the order plots are given out |
 | `Base` | A Part named `Base`, set as the plot Model's **PrimaryPart** | Flat, 128 x 128 studs (4 x 4 land tiles of 32), 0.2 thick, its bottom on the ground (y = 0 on the island), centred on the plot. Its **Front face points at the street** (on the island: at the plaza). Make it invisible with CanCollide off: the code lays the land tiles on top of it, and they are the ground. Build mode's grid (2-stud cells) is measured from it too |
-| Sign (optional) | A Part named `Sign` with a SurfaceGui and a TextLabel inside, one per face if you like. Keep it off the land the plot may grow into: the greybox puts it on a pylon on the sidewalk at the lot's front corner | The code writes "Andres's Cinema" or "Free plot" on every label in it |
+| Sign (optional) | A Part named `Sign` with a SurfaceGui and a TextLabel inside, one per face if you like. Keep it off the land the plot may grow into: the greybox puts it on a pylon on the sidewalk at the lot's front corner | The code writes the cinema's name (its own, D-058, else "Andres's Cinema") or "Free plot" on every label in it |
 | Markers | A Folder named `Markers` directly inside the plot | Holds the invisible marker parts below |
 | `OwnerSpawn` | Marker | Where the owner appears. Its front face points where they look |
 | `GuestEntrance` | Marker, on the floor, on the plot's front edge | Where the street's ways in were made to end. Since D-049 guests step in at the front-edge square in front of the way into the cinema the player built (`Build.doors`, [docs/22-BUILDING-PASS.md](22-BUILDING-PASS.md)); this marker is the fallback, the tie-break and the floor height for walking. The greybox puts it 30 studs left of the middle, 1 stud in from the street edge (build cell 17, 0) |
@@ -140,7 +140,7 @@ Play, then check and report anything that fails:
 
 - [ ] You spawn on your own plot, facing the cinema, with your name on the sign
 - [ ] The 4 start tiles are cinema floor, the rest is grass, and the 6 tiles next to the floor have FOR SALE signs
-- [ ] The starter cinema stands on the floor tiles: ticket booth, snack bar, a screen, 3 rows of 4 seats, 2 plants
+- [ ] The starter cinema stands on the floor tiles (a new save): ticket booth, snack bar, a screen, 3 rows of 4 seats and a projector, on a tiled lobby and red carpet, walled in with posters and marquee posts, open at the front's middle (D-056, docs/25-STARTER-CINEMA.md)
 - [ ] Guests walk from the entrance into the ticket line without getting stuck
 - [ ] After a ticket sale the guest walks to the snack line
 - [ ] After popcorn the guest sits in a seat facing the screen, then leaves through the exit

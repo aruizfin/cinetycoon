@@ -84,7 +84,7 @@ local PROPOSED = {
 	cashier = { hire = 750, base = 10, perLevel = 5 }, -- tickets per minute (base 6 until D-054)
 	snackWorker = { hire = 1000, base = 5, perLevel = 4 }, -- snacks per minute
 	cleaner = { hire = 400, base = 10, perLevel = 6 }, -- guests' trash per minute
-	decorPrice = 30, -- a typical decoration (goals mode: "Place 3 more decorations")
+	decorPrice = 30, -- a typical decoration (goals mode: "Buy 3 decorations")
 
 	-- The snack menu (D-032, docs/11-SNACK-MENU.md). Not every guest buys a
 	-- snack: some aren't hungry, and each hungry guest wants one food (their
@@ -153,7 +153,7 @@ local function newState(): State
 		snackWorker = 0,
 		cleaner = 0,
 		menu = {},
-		decor = 2, -- the starter cinema's 2 plants
+		decor = 0, -- the starter cinema's decorations are gifts: the goal counts bought ones (D-056)
 		log = {},
 	}
 end
@@ -461,6 +461,7 @@ local function goalFacts(s: State): GoalChain.Facts
 			Soda = s.menu["Soda"] or 0,
 			HotDog = s.menu["Hot dog"] or 0,
 		},
+		named = true, -- the first goal (D-058): a player names the cinema when the guide ends
 	}
 end
 

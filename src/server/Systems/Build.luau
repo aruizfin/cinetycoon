@@ -350,6 +350,7 @@ local function setAttributes(model: Model, placement: Placement)
 	model:SetAttribute("Level", placement.level) -- nil on the ground (docs/16-FLOORS.md)
 	model:SetAttribute("Lift", placement.lift) -- studs raised (D-049); nil where it stands
 	model:SetAttribute("Tall", placement.tall) -- a wall piece's height (D-053); nil = its own
+	model:SetAttribute("Gift", placement.gift) -- a starter piece: sells for $0 (D-056); nil = bought
 	-- Its paint (D-030), for build mode's Paint tab; nil = its own look.
 	model:SetAttribute("Color", placement.color)
 	model:SetAttribute("Finish", placement.finish)
@@ -1271,6 +1272,7 @@ local function onRequestMove(
 		level = onLevel, -- the level the player is building on, maybe another one
 		lift = if height == nil then current.lift else raised, -- nil: as high as it was (D-049)
 		tall = if tall == nil then current.tall else stands, -- nil: as tall as it was (D-053)
+		gift = current.gift, -- a starter piece moved is still one (D-056)
 	}
 	local context = contextFor(request.state, profile.layout, Land.ownedTiles(player))
 	local fits, reason = BuildGrid.check(params, catalog, context, moved, current.placedId)
@@ -1413,10 +1415,10 @@ local function onRequestSell(player: Player, requestId: unknown, placedId: unkno
 		reply(player, request.id, false, Reasons.HoldsFloor)
 		return
 	end
+	-- Half of what the last one bought cost (the same price for most items);
+	-- nothing for a starter piece, which cost nothing (D-056).
+	local refund = BuildGrid.sellRefund(catalog, profile.layout, current, settings.sellRefund)
 	table.remove(profile.layout, index)
-	-- Half of what the last one bought cost (the same price for most items).
-	local paid = BuildGrid.priceFor(def, BuildGrid.countKind(catalog, profile.layout, def.id)) or def.price
-	local refund = math.floor(paid * settings.sellRefund)
 	if refund > 0 then
 		Cash.add(player, refund, `sell:{def.id}`)
 	end
@@ -2126,10 +2128,19 @@ function Build.refresh(player: Player)
 		warn(`[Build] {left} saved item(s) no longer fit and were left out of {player.Name}'s cinema`)
 	end
 	if #layout == 0 then
-		-- A new player (or a reset): the starter cinema (D-017, D-022).
+		-- A new player (or a reset): the starter cinema (D-017, D-022), every
+		-- piece a gift and in its own paint (D-056).
 		local starter = BuildGrid.fromStarter(BuildCatalog.starter, nextId)
-		layout, nextId =
-			BuildGrid.sanitize(params, catalog, starter, owned, state.reserved, settings.maxItems)
+		layout, nextId = BuildGrid.sanitize(
+			params,
+			catalog,
+			starter,
+			owned,
+			state.reserved,
+			settings.maxItems,
+			cleanPaint,
+			state.upper
+		)
 	end
 	-- Never hand out an id again, even one of a sold item.
 	local storedNext: any = profile.nextPlacedId

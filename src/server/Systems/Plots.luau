@@ -12,8 +12,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
-local Slots = require(Shared:WaitForChild("Logic"):WaitForChild("Slots"))
+local CinemaName = require(Logic:WaitForChild("CinemaName"))
+local Slots = require(Logic:WaitForChild("Slots"))
 
 local PLOT_TAG = "Plot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
@@ -23,6 +25,9 @@ local Plots = {}
 local plotList: { Model } = {} -- sorted by PlotIndex
 local plotByPlayer: { [Player]: Model } = {}
 local ownerByPlot: { [Model]: Player } = {}
+-- Names players gave their cinemas, once Roblox's text filter passed them
+-- (CinemaNames, D-058). A player missing here has the default name.
+local ownNames: { [Player]: string } = {}
 local assignedCallbacks: { (Player, Model) -> () } = {}
 local releasedCallbacks: { (Player, Model) -> () } = {}
 
@@ -114,7 +119,7 @@ local function assign(player: Player)
 	plotByPlayer[player] = plot
 	ownerByPlot[plot] = player
 	plot:SetAttribute(OWNER_ATTRIBUTE, player.UserId)
-	setSign(plot, `{player.DisplayName}'s Cinema`)
+	setSign(plot, Plots.cinemaName(player))
 
 	for _, callback in assignedCallbacks do
 		task.spawn(callback, player, plot)
@@ -125,6 +130,7 @@ local function assign(player: Player)
 end
 
 local function release(player: Player)
+	ownNames[player] = nil
 	local plot: Model? = plotByPlayer[player]
 	if plot == nil then
 		return
@@ -166,6 +172,29 @@ end
 
 function Plots.getPlot(player: Player): Model?
 	return plotByPlayer[player]
+end
+
+-- The name on `player`'s sign: the one they gave their cinema, or
+-- "<DisplayName>'s Cinema" (D-058). Safe to show anyone.
+function Plots.cinemaName(player: Player): string
+	return ownNames[player] or CinemaName.default(player.DisplayName)
+end
+
+-- Puts `name` on `player`'s sign, or with nil the default name. Only for a
+-- name Roblox's text filter passed for everyone (CinemaNames).
+function Plots.setCinemaName(player: Player, name: string?)
+	if player.Parent == nil then
+		return -- left: their plot is free again
+	end
+	if name then
+		ownNames[player] = name
+	else
+		ownNames[player] = nil
+	end
+	local plot = plotByPlayer[player]
+	if plot then
+		setSign(plot, Plots.cinemaName(player))
+	end
 end
 
 -- Returns the player who owns the plot that `instance` is inside, if any.

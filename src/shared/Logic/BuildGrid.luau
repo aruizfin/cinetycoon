@@ -94,6 +94,22 @@ export type Placement = {
 	level: number?, -- the floor it stands on: nil or 0 = the ground, 1 = Floor 2, -1 = the basement (docs/16-FLOORS.md)
 	lift: number?, -- studs it is raised (below 0: lowered) from where it stands (D-049); nil = 0
 	tall: number?, -- how tall a wall piece stands, whole studs (D-053); nil = its own height
+	-- Came with the starter cinema (D-056): sells for $0 and is worth nothing
+	-- in a swap, so a free cinema can't be sold for cash. Nil = bought. Kept
+	-- through a move, a turn, paint, a height change and undo; never on a copy.
+	gift: boolean?,
+}
+
+-- One piece of the starter cinema (BuildCatalog.starter): where it stands,
+-- and the paint and height it comes in.
+export type StarterEntry = {
+	itemId: string,
+	x: number,
+	z: number,
+	rotation: number,
+	color: string?,
+	finish: string?,
+	tall: number?,
 }
 
 -- Cleans a saved item's paint (Build passes BuildPaint.clean with the
@@ -1559,6 +1575,25 @@ function BuildGrid.priceFor(item: ItemShape, owned: number): number?
 	return item.price
 end
 
+-- What selling `placed` gives back: `share` (settings.sellRefund) of what
+-- the last one of its kind bought cost, `layout` still holding it (the
+-- same price for most items). Nothing for a starter piece, which cost
+-- nothing (D-056). The server pays it; build mode shows it on SELL.
+function BuildGrid.sellRefund(
+	catalog: Catalog,
+	layout: { Placement },
+	placed: Placement,
+	share: number
+): number
+	local item = catalog[placed.itemId]
+	if item == nil or placed.gift then
+		return 0
+	end
+	local others = math.max(BuildGrid.countKind(catalog, layout, placed.itemId) - 1, 0)
+	local paid = BuildGrid.priceFor(item, others) or item.price
+	return math.floor(paid * share)
+end
+
 -- Seats in the layout (a row counts each of its seats).
 function BuildGrid.seatCount(catalog: Catalog, layout: { Placement }): number
 	local total = 0
@@ -1730,6 +1765,7 @@ function BuildGrid.rotatedInPlace(item: ItemShape, placement: Placement, turns: 
 		level = placement.level,
 		lift = placement.lift,
 		tall = placement.tall,
+		gift = placement.gift,
 	}
 end
 
@@ -1948,6 +1984,7 @@ function BuildGrid.sanitize(
 			lift = lift,
 			-- A height it can't be any more (D-053) gives it its own.
 			tall = if BuildGrid.isTall(item, entry.tall, lift) then entry.tall else nil,
+			gift = if entry.gift == true then true else nil, -- a starter piece stays one (D-056)
 		}
 		if not BuildGrid.check(params, catalog, context, placement, nil) then
 			-- On top of a wall that isn't there any more (D-053): down on the floor, if it fits.
@@ -1981,11 +2018,9 @@ function BuildGrid.sanitize(
 	return clean, maxId + 1
 end
 
--- Turns a starter layout into placements with ids firstId, firstId + 1, ...
-function BuildGrid.fromStarter(
-	starter: { { itemId: string, x: number, z: number, rotation: number } },
-	firstId: number
-): ({ Placement }, number)
+-- Turns a starter layout into placements with ids firstId, firstId + 1, ...,
+-- in the paint and height each comes in. Every one is a gift (D-056).
+function BuildGrid.fromStarter(starter: { StarterEntry }, firstId: number): ({ Placement }, number)
 	local layout: { Placement } = {}
 	local nextId = firstId
 	for _, entry in starter do
@@ -1995,6 +2030,10 @@ function BuildGrid.fromStarter(
 			x = entry.x,
 			z = entry.z,
 			rotation = entry.rotation,
+			color = entry.color,
+			finish = entry.finish,
+			tall = entry.tall,
+			gift = true,
 		})
 		nextId += 1
 	end
@@ -2010,7 +2049,7 @@ function BuildGrid.ensureRequired(
 	catalog: Catalog,
 	layout: { Placement },
 	requiredIds: { string },
-	starter: { { itemId: string, x: number, z: number, rotation: number } },
+	starter: { StarterEntry },
 	owned: { [string]: boolean },
 	reserved: { [number]: boolean },
 	nextId: number
@@ -2472,7 +2511,9 @@ end
 -- What a swap costs: the new piece's price less the old one's full price
 -- (below zero: money back). nil when there is no next one of `itemId`.
 -- Two styles of one kind are priced at the same place on its ladder (the
--- count stays), so swapping back always gives back what it cost.
+-- count stays), so swapping back always gives back what it cost. A starter
+-- piece (D-056) was free, so it takes nothing off: the new one costs its
+-- full price, and it is bought, not a gift.
 function BuildGrid.swapPrice(
 	catalog: Catalog,
 	layout: { Placement },
@@ -2490,6 +2531,9 @@ function BuildGrid.swapPrice(
 	local newPrice = BuildGrid.priceFor(to, newCount)
 	if newPrice == nil then
 		return nil
+	end
+	if placed.gift then
+		return newPrice
 	end
 	local oldPrice = BuildGrid.priceFor(from, others)
 	return newPrice - (oldPrice or from.price)
@@ -2568,6 +2612,7 @@ local function copyPlacement(placement: Placement): Placement
 		level = placement.level,
 		lift = placement.lift,
 		tall = placement.tall,
+		gift = placement.gift, -- a starter piece taken back is still one (D-056)
 	}
 end
 

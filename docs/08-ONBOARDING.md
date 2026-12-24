@@ -69,7 +69,7 @@ while build mode or a panel is open, to the very end.
 
 | What | Tag | Why not now |
 | --- | --- | --- |
-| Name your cinema (first join) | [MVP] | Needs a new save field (save v4) and text filtering (`TextService`). Save changes wait until the open PRs merge, because older code refuses a newer save and kicks the player. Its own PR after that. |
+| Name your cinema | [MVP] | Built by D-058 ([27-CINEMA-NAMES.md](27-CINEMA-NAMES.md), save v15): not at first join, so nothing blocks the first sale; the first NEXT GOAL after the guide ("Name your cinema", +$50) opens a naming card, Roblox's text filter runs on the server, and SETTINGS > CINEMA NAME renames it. |
 | Remembering the guide across a rejoin | [MVP] | Also needs the save. Today a player who leaves after step 1 does not get the guide again (they sold a ticket). |
 | A sound for each step done | [MVP] | Picked by ear with the toast chime and the Legendary fanfare. |
 | Funnel analytics: where new players stop | [MVP], playtest phase | Roblox's onboarding funnel (`AnalyticsService:LogOnboardingFunnelStepEvent`, server only, published games only) would show how many new players reach each step. The server can see steps 1 to 4 itself; step 5 needs build mode to tell it. Worth adding before the closed playtest (step 10 of the plan). |
