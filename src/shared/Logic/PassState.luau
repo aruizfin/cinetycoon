@@ -5,8 +5,10 @@
 -- tests (tests/PassState.spec.luau) run them in Lune.
 --
 --   * A pass counts while Roblox's last answer said the player owns it, or
---     once Roblox reported a purchase in this session: its ownership check
---     can lag behind a purchase, and never sees Studio's test purchases.
+--     once a purchase was reported in this session (`bought`). Systems/
+--     Passes reports one only in Studio, whose test purchases Roblox's
+--     check never sees; live servers wait for the check itself, as the
+--     purchase event alone can be faked.
 --   * A check that failed (Roblox down, a timeout) changes nothing: it
 --     never grants a pass and never takes one away. The next check decides.
 --   * A free trial (Roblox, 2 December 2026) is "owned" while it runs and
