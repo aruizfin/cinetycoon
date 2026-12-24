@@ -24,14 +24,14 @@ Two more problems the playtest saw from the same spot:
 
 The same working cinema as before (counters where the greybox had them,
 the screen, 3 rows of 4 seats, D-022), dressed in pieces from the catalog,
-57 in all ($3,402 at catalog prices). Cells: 16 to 47 across, 0 (the street)
+57 in all ($3,412 at catalog prices). Cells: 16 to 47 across, 0 (the street)
 to 31 deep (BuildCatalog.starter).
 
 | Where | Pieces | Why |
 | --- | --- | --- |
 | Lobby floor (rows 0 to 15) | 8 Big Tile Floors, Charcoal | A dark floor makes the yellow and red counters pop; compared with marble, cream tiles and a red runner in renders |
 | Auditorium floor (rows 16 to 31) | 8 Big Carpets, their own red | Says "seats here" at a glance |
-| Lobby sides | 8 Window Walls, Cream | Closes the room without hiding the street |
+| Lobby sides | 6 Window Walls and 2 Doorways, Cream | Closes the room without hiding the street; a doorway each side leads to the land next door, where a second screen goes (D-065, [docs/31-SECOND-SCREEN.md](31-SECOND-SCREEN.md)) |
 | Auditorium sides | 4 Poster Walls and 4 Film Walls, Wine | The classic cinema look |
 | Front corners | 2 Poster Walls and 2 Short Walls, Cream, posters to the street | A facade seen from the street; the middle stays open |
 | Way in | 2 Marquee Posts by the street | Lit bulbs where guests walk in |
@@ -100,13 +100,16 @@ docs/24-GOALS.md). Saves from before count their 2 old plants as bought
 - Every seat reached from both counters in clear lines, and left again.
 - Room for 3 more rows of seats beside the first three (24 seats: what the
   first screen shows to).
+- A Doorway in each side of the lobby (cells 16 and 47, rows 4 to 7, clear
+  of both lines): a second screen needs two tiles side by side, the tiles
+  beside the lobby make that room, and guests walk into it at once (D-065).
 
 ## 4. Costs, said plainly
 
 | Cost | How big | What to do |
 | --- | --- | --- |
 | The pieces use 57 of the 200-item cap (floors count) | 143 left for the player | REMOVE pieces to make room. [Release] idea: floors don't count toward the cap |
-| The side walls stand where the next land tile joins | Every player who buys land next to the start tiles | MOVE them out (free) or REMOVE them |
+| The side walls stand where the next land tile joins | Every player who buys land next to the start tiles | A Doorway in each lobby side leads there (D-065); MOVE the walls out (free) or REMOVE them for a bigger room |
 | One look for everyone | | [Release]: pick a starter style, as in Restaurant Tycoon 3 |
 | 57 more models to draw on each plot | 220 parts, 4 lights and 14 GUIs. Studio test: still 60 fps, render CPU about 0.3 ms a frame more | Nothing now; watch it in the phone check |
 
