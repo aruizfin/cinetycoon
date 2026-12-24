@@ -270,6 +270,27 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		it("gives the words over one audience different words", function()
+			for _, act in { "laugh", "gasp", "boo", "aww", "cheer" } :: { Act } do
+				for seed = 1, 50 do
+					local said: { [string]: boolean } = {}
+					local plain = 0
+					for nth = 0, #CrowdReactions.WORDS[act] - 1 do
+						-- Guests 1000+: high ids whose rare word can still turn up.
+						local word = CrowdReactions.word(act, 1000 + nth, seed, 2, nth)
+						if word ~= CrowdReactions.RARE_WORDS[act] then
+							plain += 1
+							if said[word] then
+								error(`{act}: "{word}" twice over one audience (seed {seed})`)
+							end
+							said[word] = true
+						end
+					end
+					expect(plain > 0).toBe(true)
+				end
+			end
+		end)
+
 		it("picks the same dozers whatever order the guests come in", function()
 			local guests = { 41, 7, 13, 99, 2, 58, 77, 31 }
 			local backwards = table.clone(guests)
@@ -310,7 +331,7 @@ return function(t: TestKit.Kit)
 			expect(#velocities).toBe(CrowdReactions.KERNELS)
 			expect(CrowdReactions.kernelVelocities(CrowdReactions.KERNELS, 2024)).toEqual(velocities)
 			for _, velocity in velocities do
-				expect(velocity.y >= 20 and velocity.y <= 30).toBe(true)
+				expect(velocity.y >= 24 and velocity.y <= 34).toBe(true)
 				local side = math.sqrt(velocity.x ^ 2 + (velocity.z + 2.5) ^ 2)
 				expect(side >= 3 - 1e-9 and side <= 8 + 1e-9).toBe(true)
 			end

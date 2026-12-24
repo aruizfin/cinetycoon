@@ -86,8 +86,8 @@ CrowdReactions.RARE_ONE_IN = 8
 
 -- The popcorn spill: kernels that fly out of the bucket, when, how fast
 -- (studs a second, in the guest's frame) and how long they stay.
-CrowdReactions.KERNELS = 10
-CrowdReactions.KERNELS_LOW = 4 -- Settings, Effects: Low
+CrowdReactions.KERNELS = 14
+CrowdReactions.KERNELS_LOW = 6 -- Settings, Effects: Low
 CrowdReactions.SPILL_LAUNCH = 0.1 -- seconds into the spill: the bucket flies up
 CrowdReactions.KERNEL_SECONDS = 2.4
 
@@ -149,8 +149,10 @@ function CrowdReactions.delay(guestId: number, seed: number, index: number): num
 	return CrowdReactions.chance(guestId, seed, SALT_DELAY * 1000 + index) * CrowdReactions.MAX_DELAY
 end
 
--- The word over this guest's head for `act`.
-function CrowdReactions.word(act: Act, guestId: number, seed: number, index: number): string
+-- The word over this guest's head for `act`. `nth` (0, 1, 2...): the
+-- moment's nth word, so the words over one audience differ ("HAHA",
+-- "LOL", "HEHEHE"), not three "HAHA"s; nil picks by the guest alone.
+function CrowdReactions.word(act: Act, guestId: number, seed: number, index: number, nth: number?): string
 	local rare = CrowdReactions.RARE_WORDS[act]
 	if
 		rare
@@ -163,7 +165,14 @@ function CrowdReactions.word(act: Act, guestId: number, seed: number, index: num
 	if words == nil or #words == 0 then
 		return ""
 	end
-	local pick = math.floor(CrowdReactions.chance(guestId, seed, SALT_WORD * 1000 + index) * #words) + 1
+	local pick
+	if nth then
+		-- One start for the whole moment, then the next word for each.
+		local start = math.floor(CrowdReactions.chance(0, seed, SALT_WORD * 1000 + index) * #words)
+		pick = (start + math.floor(nth)) % #words + 1
+	else
+		pick = math.floor(CrowdReactions.chance(guestId, seed, SALT_WORD * 1000 + index) * #words) + 1
+	end
 	return words[math.min(pick, #words)]
 end
 
@@ -194,7 +203,7 @@ function CrowdReactions.kernelVelocities(count: number, seed: number): { Velocit
 	for index = 1, count do
 		local angle = CrowdReactions.chance(index, seed, 11) * 2 * math.pi
 		local spread = 3 + CrowdReactions.chance(index, seed, 12) * 5
-		local up = 20 + CrowdReactions.chance(index, seed, 13) * 10 -- 1 to 2.3 studs high
+		local up = 24 + CrowdReactions.chance(index, seed, 13) * 10 -- 1.5 to 2.9 studs high
 		table.insert(list, {
 			x = math.cos(angle) * spread,
 			y = up,

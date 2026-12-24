@@ -74,16 +74,20 @@ local MAX_MOVERS = 24
 local MAX_MOVERS_LOW = 10
 local MAX_BUBBLES = 3
 local MAX_BUBBLES_LOW = 2
+local BUBBLE_SPACING = 6 -- studs between two heads that say something at once (a word is 5 wide)
 local PROFILE_LABEL = "Audience" -- MicroProfiler (docs/15-PERFORMANCE.md)
 
 -- Words over heads.
 local BUBBLE_NAME = "CrowdWord"
+local Z_NAME = "CrowdZ"
 local BUBBLE_SIZE = Vector2.new(5, 1.7) -- studs
 local BUBBLE_RISE = 1.2 -- studs it floats up
 local BUBBLE_SECONDS = 1.5
 local Z_SIZE = Vector2.new(1.6, 1.1)
 local Z_EVERY = 1.6 -- seconds between a dozer's Z's
 local Z_SECONDS = 2.2
+local KERNEL_SIZE = 0.45 -- studs: chunky cartoon popcorn, seen from across the room
+local KERNEL_SIZE_SPREAD = 0.15
 local KERNEL_COLORS =
 	{ Color3.fromRGB(255, 250, 230), Color3.fromRGB(255, 236, 170), Color3.fromRGB(255, 214, 120) }
 
@@ -512,7 +516,7 @@ local function showWord(head: BasePart, text: string, color: Color3, z: boolean?
 	local size = if z then Z_SIZE else BUBBLE_SIZE
 	local seconds = if z then Z_SECONDS else BUBBLE_SECONDS
 	local gui = Instance.new("BillboardGui")
-	gui.Name = BUBBLE_NAME
+	gui.Name = if z then Z_NAME else BUBBLE_NAME
 	gui.Size = UDim2.fromScale(size.X, size.Y) -- studs: it shrinks with distance, like a sign
 	local start = if z
 		then Vector3.new(0.5, head.Size.Y / 2 + 0.4, 0)
@@ -588,7 +592,7 @@ local function throwKernels(rig: Rig, seed: number)
 		local kernel = Instance.new("Part")
 		kernel.Name = "Kernel"
 		kernel.Shape = Enum.PartType.Ball
-		local size = 0.36 + 0.12 * ((index * 7) % 5) / 4
+		local size = KERNEL_SIZE + KERNEL_SIZE_SPREAD * ((index * 7) % 5) / 4
 		kernel.Size = Vector3.new(size, size, size)
 		kernel.Color = KERNEL_COLORS[(index % #KERNEL_COLORS) + 1]
 		kernel.Material = Enum.Material.SmoothPlastic
@@ -835,6 +839,11 @@ local function trigger(screen: Screen, moment: FilmMoments.Moment, index: number
 				reaction.act = "wake"
 				reaction.started = now
 				setTag(reaction, nil)
+				for _, child in reaction.rig.head:GetChildren() do
+					if child.Name == Z_NAME then
+						child:Destroy() -- no more Z's over someone wide awake
+					end
+				end
 				showWord(
 					reaction.rig.head,
 					CrowdReactions.word("wake", guestId, seed, index),
@@ -873,6 +882,7 @@ local function trigger(screen: Screen, moment: FilmMoments.Moment, index: number
 	local act: CrowdReactions.Act = moment.kind
 	local movers = 0
 	local words = 0
+	local spoken: { Vector3 } = {} -- heads with a word over them
 	local maxMovers = if low then MAX_MOVERS_LOW else MAX_MOVERS
 	local maxWords = if low then MAX_BUBBLES_LOW else MAX_BUBBLES
 	for _, watcher in watchers do
@@ -886,9 +896,18 @@ local function trigger(screen: Screen, moment: FilmMoments.Moment, index: number
 			if reaction then
 				movers += 1
 				local head = reaction.rig.head
-				if words < maxWords and watcher.distance <= BUBBLE_DISTANCE and onScreen(head) then
+				local roomy = true
+				for _, other in spoken do
+					local gap = head.Position - other
+					if Vector2.new(gap.X, gap.Z).Magnitude < BUBBLE_SPACING then
+						roomy = false
+						break
+					end
+				end
+				if words < maxWords and roomy and watcher.distance <= BUBBLE_DISTANCE and onScreen(head) then
+					table.insert(spoken, head.Position)
+					local word = CrowdReactions.word(act, guestId, seed, index, words)
 					words += 1
-					local word = CrowdReactions.word(act, guestId, seed, index)
 					local color = ACT_COLORS[act] or ACT_COLORS.wake
 					task.delay(delay, function()
 						showWord(head, word, color)
