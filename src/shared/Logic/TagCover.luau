@@ -17,8 +17,9 @@ export type Point = { x: number, y: number, z: number }
 export type Box = { x0: number, y0: number, x1: number, y1: number }
 
 TagCover.MARGIN = 6 -- px: a tag this close to a picture counts as on it
-TagCover.CLEAR = 16 -- px: a hidden tag shows again only this far from every picture, so it never flickers at an edge
+TagCover.CLEAR = 40 -- px: a hidden tag shows again only this far from every picture, so it never flickers at an edge
 TagCover.NEAR = 0.1 -- studs: a picture passing the camera is cut this far in front of it (inFront)
+TagCover.SHOW_AFTER = 0.5 -- s: a hidden tag shows again only once it has been clear this long (settle)
 
 -- The part of a flat shape in front of the camera: `points` in order round
 -- it (any space, as {x, y, z}), `depths` how far in front of the camera each
@@ -118,6 +119,37 @@ function TagCover.hidden(tag: Box, pictures: { Box }, wasHidden: boolean): boole
 		end
 	end
 	return false
+end
+
+-- Whether a tag is hidden after this check, and when it was first seen clear
+-- while hidden (nil once it shows, or while it is covered). `hidden`: hidden
+-- now; `covered`: what TagCover.hidden says for it now; `clearSince`: the
+-- time this returned last; `now`: seconds, any clock. A covered tag hides at
+-- once, so a title is never covered; a hidden one shows again only after
+-- SHOW_AFTER seconds clear in a row. Up close a worker's walk moves its tag
+-- more than the MARGIN-to-CLEAR gap in one check, and a tag showed and hid
+-- again 0.1 s apart (PR 66 Studio test, twice in 45 minutes). With a 6-to-16
+-- px gap and 0.3 s, a tag swinging 40 px across the picture's edge once a
+-- second still came back for 0.1 to 0.25 s each swing (PR 71 Studio test);
+-- 6 to 40 px and 0.5 s keep it hidden until it is well clear.
+function TagCover.settle(
+	hidden: boolean,
+	covered: boolean,
+	clearSince: number?,
+	now: number
+): (boolean, number?)
+	if covered then
+		return true, nil
+	elseif not hidden then
+		return false, nil
+	end
+	local since = clearSince or now
+	-- A millisecond of slack: checks 0.1 s apart don't add up to exactly 0.3
+	-- in floating point, and a tag shouldn't wait a fourth check for that.
+	if now - since >= TagCover.SHOW_AFTER - 0.001 then
+		return false, nil
+	end
+	return true, since
 end
 
 return TagCover

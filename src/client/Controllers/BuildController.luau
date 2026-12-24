@@ -1446,17 +1446,12 @@ local function drawLand()
 	local inset = GuiService:GetGuiInset()
 	local huge = math.huge
 	local keepOut: { BuildView.ScreenBox } = {
-		-- The top bar's row (< > DONE; the cash pill and the notes share it).
-		{
-			x0 = -huge,
-			y0 = -huge,
-			x1 = huge,
-			y1 = topBar.AbsolutePosition.Y + topBar.AbsoluteSize.Y + inset.Y + Theme.PADDING,
-		},
 		-- The catalog, open or down to its tabs, from its top edge down. A tag
 		-- just under its edge rises over it instead of hiding (BuildView.tagLifts).
 		{ x0 = -huge, y0 = drawer.frame.AbsolutePosition.Y + inset.Y, x1 = huge, y1 = huge, lift = true },
 	}
+	-- The top row is BuildLand's: only its buttons, the cash pill and
+	-- Roblox's own buttons, so on a short window the tags between them show.
 	-- The action bar, the floor switch on the left (D-037) and the height
 	-- switch beside the bar (D-049).
 	local boxes: { Rect } = {}
@@ -5356,6 +5351,13 @@ local function buildTopBar()
 			toggle()
 		end
 	end)
+	-- Land price tags keep clear of these buttons, not of the bar's whole
+	-- width (BuildLand.keepTagsClear).
+	for _, child in topBar:GetChildren() do
+		if child:IsA("GuiObject") then
+			BuildLand.keepTagsClear(child)
+		end
+	end
 end
 
 local function buildGui()
@@ -5447,6 +5449,12 @@ end
 -- shakes the cash pill, as it does for the Upgrades panel).
 function BuildController.onTooExpensive(listener: () -> ())
 	table.insert(tooExpensiveListeners, listener)
+end
+
+-- Land price tags keep clear of `object` while it is drawn in build mode:
+-- for other scripts' GUI in the screen's top row (the HUD's cash pill).
+function BuildController.keepTagsClear(object: GuiObject)
+	BuildLand.keepTagsClear(object)
 end
 
 function BuildController.init() end

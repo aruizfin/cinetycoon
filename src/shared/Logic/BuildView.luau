@@ -299,6 +299,37 @@ function BuildView.tagLifts(spots: { TagSpot }, keepOut: { ScreenBox }, most: nu
 	return lifts
 end
 
+-- Where the screen's top row keeps land price tags out, in window pixels:
+-- each thing drawn there (`drawn`: build mode's UNDO, turn and DONE buttons,
+-- the cash pill) grown by `margin` and reaching up to the window's top
+-- edge, and the two ends of Roblox's top bar outside its free stretch `free`
+-- (where Roblox's own buttons sit), down to the bar's bottom edge `barBottom`,
+-- and the window's top edge: a tag reaching past it showed cut in half, its
+-- price above the window (PR 71 Studio test). Nil `free` (not measured yet):
+-- all of Roblox's bar. Nothing else in the row: a band the window's whole
+-- width hid 4 of 6 tags on a 416-pixel window, about as short as a phone held
+-- sideways (PR 66 Studio test).
+function BuildView.topRow(
+	drawn: { ScreenBox },
+	free: { x0: number, x1: number }?,
+	barBottom: number,
+	margin: number
+): { ScreenBox }
+	local huge = math.huge
+	local out: { ScreenBox } = {}
+	for _, box in drawn do
+		table.insert(out, { x0 = box.x0 - margin, y0 = -huge, x1 = box.x1 + margin, y1 = box.y1 + margin })
+	end
+	if free and free.x1 > free.x0 then
+		table.insert(out, { x0 = -huge, y0 = -huge, x1 = free.x0 + margin, y1 = barBottom + margin })
+		table.insert(out, { x0 = free.x1 - margin, y0 = -huge, x1 = huge, y1 = barBottom + margin })
+		table.insert(out, { x0 = -huge, y0 = -huge, x1 = huge, y1 = 0 })
+	else
+		table.insert(out, { x0 = -huge, y0 = -huge, x1 = huge, y1 = barBottom + margin })
+	end
+	return out
+end
+
 -- Which land price tags to show, one boolean per spot in the spots' order
 -- (placing test, finding 2: far tags piled up and ran under the HUD). From
 -- the nearest tag out, a tag hides when it is off screen, overlaps one of

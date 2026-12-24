@@ -62,6 +62,7 @@ local StaffAnimationController = {}
 
 local workers: { [Model]: Worker } = {}
 local hiddenTags: { [BillboardGui]: boolean } = {} -- tags this client hid, so it shows them again
+local clearSince: { [BillboardGui]: number? } = {} -- when a hidden tag was first seen clear (TagCover.settle)
 local sinceTagCheck = 0
 
 local function loadTrack(animator: Animator, id: string, priority: Enum.AnimationPriority): AnimationTrack?
@@ -192,6 +193,7 @@ end
 
 local function showTag(billboard: BillboardGui, shown: boolean)
 	if shown then
+		clearSince[billboard] = nil
 		if hiddenTags[billboard] then
 			hiddenTags[billboard] = nil
 			billboard.Enabled = true
@@ -202,13 +204,15 @@ local function showTag(billboard: BillboardGui, shown: boolean)
 	end
 end
 
--- Each worker's tag is hidden while it would sit on a picture behind it
--- (Logic/TagCover). The tag's size is read off the tag: its Size in studs
--- and its text's UISizeConstraint.
+-- Each worker's tag is hidden while it would sit on a picture behind it,
+-- and shows again once it has been clear for a moment (Logic/TagCover). The
+-- tag's size is read off the tag: its Size in studs and its text's
+-- UISizeConstraint.
 local function checkTags(camera: Camera)
 	for billboard in hiddenTags do
 		if billboard.Parent == nil then
 			hiddenTags[billboard] = nil
+			clearSince[billboard] = nil
 		end
 	end
 	local view = camera.ViewportSize
@@ -258,7 +262,15 @@ local function checkTags(camera: Camera)
 				table.insert(behind, picture.box) -- the tag is in front of it
 			end
 		end
-		showTag(billboard, not TagCover.hidden(box, behind, hiddenTags[billboard] == true))
+		local wasHidden = hiddenTags[billboard] == true
+		local hidden, since = TagCover.settle(
+			wasHidden,
+			TagCover.hidden(box, behind, wasHidden),
+			clearSince[billboard],
+			os.clock()
+		)
+		showTag(billboard, not hidden)
+		clearSince[billboard] = since
 	end
 end
 
