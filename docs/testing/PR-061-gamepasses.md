@@ -39,21 +39,37 @@ Also checked: a fresh join on the combined build (store `PlayerData_playtest0`, 
    for a material that shows on solid pieces (Ice or Glacier, which keep a
    frosted sheen, are the candidates to LOOK at), or make glass pieces
    partly see-through (costs: build mode's tint highlights only draw on fully
-   solid parts, and see-through parts cost more to draw). Not fixed yet:
-   waits on Andres's pass pick and his playtest.
+   solid parts, and see-through parts cost more to draw).
+   Follow-up: fixed in d59b24a (not in Studio yet: Studio is Andres's for his
+   playtest): a placed item's parts painted Glass are 50% see-through, as the
+   catalog's own glass doors are, with Reflectance 0.2; build mode's
+   previews stay solid so their tint still shows; a laid floor only takes
+   the gloss. Mock-up and colours: `/mnt/project-files/gamepasses/screens/starpaint-fix-glass-hologram.jpg`.
+   Re-check R1 below.
 2. **Hologram vanishes on dark colours.** ForceField on a marquee post in its
    own wine colour left only the bulbs floating in the air (picture
    `combined-11-foil-neon-holo-dark.jpg`); painted Sky Blue + Hologram it read
    as a see-through glowing post (`combined-12-holo-sky.jpg`). Fix: lift a
    dark colour toward white when the finish is Hologram (or say "Hologram
-   shines brightest on light colours" in the status line). Not fixed yet,
-   same reason.
+   shines brightest on light colours" in the status line).
+   Follow-up: fixed in d59b24a (not in Studio yet): Hologram draws its colour
+   at full brightness in its own hue, mixed with white until it is at least
+   60% light (`BuildPaint.lift`; Wine becomes pink, Black a pale lilac, Sky
+   Blue stays as it was). Re-check R2 below.
 3. Note: Neon on a light colour (Sky Blue floor tile) glows almost white.
    That is what Neon does; keep it, but a player may expect the colour to
    stay visible.
 4. Note: from some close camera angles the "N waiting" pill (a billboard over
    the ticket booth in the world) sits behind the cash pill and the 2X chip.
    It is a world billboard, not part of the chip; no change.
+
+Re-checks after Andres's playtest (Studio is his until the coordinator hands
+it back):
+
+| # | Re-check | Result |
+| --- | --- | --- |
+| R1 | `/pass StarPaint on`. Paint a wall Wine + Glass, a seat row Glass, a floor upstairs Glass: the wall and the cushions are see-through (you see the room behind them), glossy, posters and frames solid; the floor is glossy, not see-through. MOVE the glass wall: its ghost is solid and tinted green or red. Paint it Original: solid again. LOOK in daylight from the play and build cameras: keep 0.5, or tune `seeThrough` and `shine` | |
+| R2 | Paint marquee posts Hologram in Original (Wine), Black and Royal Blue: each post glows (pink, pale lilac, light blue) instead of leaving its bulbs in the air; Sky Blue looks as before. Paint one back to Neon: its colour is the plain colour again. LOOK: keep 0.6, or tune `light` | |
 
 Not tried: a real purchase (no pass exists yet; the one purchase check waits
 for Andres after he creates the passes, on a phone, docs/26 section 5), phone
