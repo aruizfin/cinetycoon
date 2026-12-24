@@ -268,6 +268,8 @@ local REASON_TEXT: { [string]: string } = {
 	HoldsUp = "Something stands on top of it. Move or sell that first.",
 	NotOnWall = "On top, it needs a wall under all of it, all one height.",
 	TooTall = "Too tall to fit on top of that wall. Make the wall shorter, or use a smaller piece.",
+	-- Gamepasses (D-059).
+	NeedsPass = "That paint comes with Star Paint, in the Shop.",
 }
 
 local player = Players.LocalPlayer
@@ -4137,9 +4139,9 @@ function FloorTool.showPaint()
 						top + 0.035,
 						((z0 + z1) / 2 - params.rows / 2) * size
 					)
-				part.Material = PaintLook.material(look.finish) or Enum.Material.SmoothPlastic
-				-- The slab's own colour (Build.luau's SLAB_COLOR) when it has none.
-				part.Color = PaintLook.color(look.color) or Color3.fromRGB(91, 93, 105)
+				-- As the server paints the slab: its own colour (Build.luau's
+				-- SLAB_COLOR) when it has none, and the finish's shine and lift.
+				PaintLook.floor(part, look.color, look.finish, Color3.fromRGB(91, 93, 105))
 				part.TopSurface = Enum.SurfaceType.Smooth
 				local box = Instance.new("SelectionBox")
 				box.Color3 = Theme.Colors.gold
@@ -5316,7 +5318,13 @@ local function buildGui()
 		onCard = onCard,
 		onChip = Chips.pick,
 	})
-	paintPalette = PaintPalette.mount(drawer.body, { onColor = pickColor, onFinish = pickFinish })
+	paintPalette = PaintPalette.mount(drawer.body, {
+		onColor = pickColor,
+		onFinish = pickFinish,
+		onLocked = function(text: string)
+			status(text) -- a Star Paint finish without the pass (D-059)
+		end,
+	})
 
 	bar = ActionBar.mount(gui, drawer.frame)
 	Floors.switch = FloorSwitch.mount(gui, Floors.go) -- ▲ the floor ▼ (D-037)

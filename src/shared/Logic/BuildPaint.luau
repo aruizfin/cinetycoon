@@ -74,6 +74,38 @@ function BuildPaint.clean(palette: Palette, color: unknown, finish: unknown): Pa
 	}
 end
 
+-- The gamepass `finish` comes with (Star Paint, D-059: its `pass`), or nil
+-- when anyone can paint with it or the palette doesn't know it.
+function BuildPaint.passFor(palette: Palette, finish: unknown): string?
+	if type(finish) ~= "string" then
+		return nil
+	end
+	local def = palette.finishes[finish]
+	local pass = if type(def) == "table" then def.pass else nil
+	return if type(pass) == "string" then pass else nil
+end
+
+-- The palette a player may paint with now: every colour, and every finish
+-- but those whose pass `has` says the player lacks. New paint is checked
+-- against this one; paint already on an item stays (BuildPaint.clean with
+-- the whole palette), so an item keeps its look if a pass goes away.
+function BuildPaint.unlocked(palette: Palette, has: (pass: string) -> boolean): Palette
+	local finishes: { [string]: any } = {}
+	local locked = false
+	for id, def in palette.finishes do
+		local pass = BuildPaint.passFor(palette, id)
+		if pass and not has(pass) then
+			locked = true
+		else
+			finishes[id] = def
+		end
+	end
+	if not locked then
+		return palette
+	end
+	return { colors = palette.colors, finishes = finishes }
+end
+
 function BuildPaint.same(a: Paint, b: Paint): boolean
 	return a.color == b.color and a.finish == b.finish
 end
@@ -129,6 +161,28 @@ function BuildPaint.forNew(itemId: string, remembered: { [string]: Paint }, layo
 		return { color = newest.color, finish = newest.finish }
 	end
 	return { color = nil, finish = nil }
+end
+
+-- Hologram's colour (D-059; Studio test of PR 61, finding 2). A hologram
+-- glows only as brightly as its colour: as Roblox's ForceField, a marquee
+-- post in its own Wine left only its bulbs in the air, and as see-through
+-- Neon (what it is now) a dark colour is a dim smudge. So a hologram is drawn
+-- in its colour's own hue at full brightness, then mixed with white until
+-- its luma (Rec. 709 weights) is at least `light`. Channels run 0 to 1;
+-- black has no hue and comes out white. Colours already that light keep
+-- their mix of red, green and blue.
+function BuildPaint.lift(r: number, g: number, b: number, light: number): (number, number, number)
+	local top = math.max(r, g, b)
+	if top <= 0 then
+		return 1, 1, 1
+	end
+	r, g, b = r / top, g / top, b / top
+	local luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+	if luma < light then
+		local mix = math.min(1, (light - luma) / (1 - luma))
+		r, g, b = r + (1 - r) * mix, g + (1 - g) * mix, b + (1 - b) * mix
+	end
+	return r, g, b
 end
 
 return BuildPaint
