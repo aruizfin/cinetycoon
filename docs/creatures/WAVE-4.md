@@ -247,6 +247,13 @@ bat/batto/pipistr/murci, walrus/tricheco/morsa.
 | Walrus | No walrus found, and no other tusked sea animal | Kept |
 | Goat, whale, koala, seal (bench ideas) | Steal a Brainrot has Blackhole Goat, whales, an orca, a beluga, Cupcake Koala and Sealo Regalo | Not used |
 
+**Corrected 2026-12-23 (wave 5 check):** the bat and walrus rows above are
+wrong. Steal a Brainrot already had three bats (Burrito Bat, Draculino,
+Bat-in-the-Box) and a submarine with a walrus face (Marino Submarino), all
+added between August and October 2026. Their ideas differ from ours; see
+[WAVE-5.md](WAVE-5.md) section 3, which also asks Andres to settle the rule
+for creatures already drawn.
+
 Animals we tried for the two swaps and turned down: a wombat (its pouch faces
 backwards and reads as a poop joke), a chinchilla (round ears in a reel look
 like Mickey Mouse), a hedgehog (Sonic), a sugar glider (too close to our own

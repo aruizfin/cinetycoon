@@ -1,0 +1,24 @@
+{
+  "comment": "Texture atlas layout for the game-ready Muah Muah Stellina. Pixel rects, origin top-left. Read by paint_atlas.ps1 (paints the PNG) and lowpoly_stellina.py (maps the UVs). Gold, ruby and violet, never pink.",
+  "size": 1024,
+  "swatch": { "x": 0, "y": 0, "cell": 32, "cols": 16 },
+  "names":  ["GOLD",    "GOLD_DEEP", "GOLD_LIGHT", "RUBY",    "RUBY_DARK", "LENS",    "LIPS",    "PEARL",   "GLOVE",   "HEEL",    "HEEL_DARK", "BLUSH",   "MOLE",    "BOA",     "BOA_DEEP", "WHITE"],
+  "colors": ["#EDB01E", "#C98A0C",   "#FFD047",    "#C2112F", "#7E0A20",   "#2A0710", "#CC1030", "#FFF6EA", "#FFFFFF", "#C8102E", "#8A0B1F",   "#FF8A6A", "#3A1A10", "#8A5CFF", "#5530C8",  "#FFFFFF"],
+  "strips": {
+    "x": 512, "y": 0, "w": 32, "h": 512, "margin": 6,
+    "list": [
+      { "name": "GOLD", "stops": [[0.0, "#B8790C"], [0.30, "#D99A12"], [0.62, "#EDB01E"], [1.0, "#FFD047"]] },
+      { "name": "BOA",  "stops": [[0.0, "#3C1D99"], [0.35, "#6A3FD8"], [0.70, "#9466FF"], [1.0, "#D2BDFF"]] }
+    ]
+  },
+  "dotted": ["leg", "arm", "crown"],
+  "leg":   { "x": 576, "y": 0,   "w": 128, "h": 288, "stops": [[0.0, "#C98A0C"], [0.55, "#EDB01E"], [1.0, "#FFD047"]],
+             "dot": "#FFE08A", "shade": "#A8700A", "dots": [[0.5, 0.36, 10, 9], [0.5, 0.58, 9, 8], [0.5, 0.78, 8, 7]] },
+  "arm":   { "x": 704, "y": 0,   "w": 128, "h": 160, "stops": [[0.0, "#D99A12"], [0.6, "#F0B421"], [1.0, "#FFD34F"]],
+             "dot": "#FFE08A", "shade": "#A8700A", "dots": [[0.5, 0.40, 10, 10], [0.5, 0.68, 8, 8]] },
+  "crown": { "x": 704, "y": 160, "w": 128, "h": 224, "stops": [[0.0, "#D99A12"], [0.45, "#EDB01E"], [1.0, "#FFD75A"]],
+             "dot": "#FFE08A", "shade": "#A8700A", "dots": [[0.5, 0.74, 7, 6], [0.5, 0.87, 6, 5]] },
+  "heart": { "x": 832, "y": 0, "w": 192, "h": 192, "rim": "#C2112F", "rim_dark": "#7E0A20", "inset": 0.8,
+             "lens": "#2A0710", "lens_edge": "#5A0F1E",
+             "glints": [[0.33, 0.66, 0.11, 0.075, 235], [0.47, 0.73, 0.035, 0.03, 220], [0.68, 0.40, 0.05, 0.03, 90]] }
+}

@@ -80,6 +80,7 @@ local DASH_STUDS = 0.3
 local TAG_LIFT = 8.5 -- studs over the tile: above the FOR SALE board (its top is at 6.3)
 local WASH_TRANSPARENCY = 0.6
 local TAG_GAP = 4 -- px: a tag closer than this to a nearer tag hides
+local TAG_RISE_MOST = 2 -- tag heights: a tag this far under the catalog drawer still rises over it (BuildView.tagLifts)
 local CHAT_CHECK_SECONDS = 0.5
 local SIGN_SHARE = 0.55 -- the screen sign's height, of the tag's height (D-065)
 local SIGN_WIDTH = 2.8 -- and its width: wider than the tag (2.2), so its words can be read
@@ -436,7 +437,10 @@ end
 
 -- Shows only the tags that can be read and clicked (placing test, finding
 -- 2; the rule is BuildView.visibleTags). A hidden tag's tile keeps its gold
--- dashes, and a tap on its floor still asks about it.
+-- dashes, and a tap on its floor still asks about it. A tag just under the
+-- catalog drawer first rises over its top edge (BuildView.tagLifts; playtest
+-- 2026-12-24, finding 6), moved up on screen by its StudsOffset, which is
+-- turned with the camera.
 local function placeTags(keepOut: { BuildView.ScreenBox })
 	local camera = Workspace.CurrentCamera
 	if camera == nil or #shownTags == 0 then
@@ -459,11 +463,21 @@ local function placeTags(keepOut: { BuildView.ScreenBox })
 			height = tag.height,
 		})
 	end
+	local lifts = BuildView.tagLifts(spots, boxes, tagHeight() * TAG_RISE_MOST, TAG_GAP)
+	for index, spot in spots do
+		spot.y -= lifts[index]
+	end
 	local shown = BuildView.visibleTags(spots, boxes, TAG_GAP)
+	-- Studs one pixel covers one stud in front of the camera.
+	local perPixel = 2 * math.tan(math.rad(camera.FieldOfView) / 2) / math.max(camera.ViewportSize.Y, 1)
 	for index, tag in shownTags do
 		local show = shown[index] == true
 		if tag.gui.Enabled ~= show then
 			tag.gui.Enabled = show
+		end
+		local rise = if show then lifts[index] * perPixel * spots[index].depth else 0
+		if math.abs(tag.gui.StudsOffset.Y - rise) > 0.01 then
+			tag.gui.StudsOffset = Vector3.new(0, rise, 0)
 		end
 	end
 end

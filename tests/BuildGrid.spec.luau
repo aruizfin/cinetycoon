@@ -328,6 +328,31 @@ return function(t: TestKit.Kit)
 			expect(spots[6].z).toBe(-30 - 1.75)
 			expect(spots[7].x - spots[6].x).toBe(-3.5)
 		end)
+		it("stands folded rows a guest's width apart (settings.lineFold)", function()
+			-- Guests in two rows stand side by side: 3.5 studs apart they overlapped
+			-- at the booth (playtest 2026-12-24, finding 6). Along a row nothing moves.
+			local booth = BuildCatalog.byId.ticket_booth
+			local fold = BuildCatalog.settings.lineFold
+			expect(fold >= 4).toBe(true)
+			local spots =
+				BuildGrid.lineSpots(PARAMS, booth, place("ticket_booth", 23, 5, 2), 24, 3.5, 2, fold)
+			expect(spots[1]).toEqual({ x = -14, z = -48 })
+			expect(spots[12]).toEqual({ x = -14 - fold, z = -48 }) -- the 12th guest, beside the 1st
+			expect(spots[13]).toEqual({ x = -14 - 2 * fold, z = -48 })
+			expect(spots[24]).toEqual({ x = -14 - 3 * fold, z = -48 })
+			expect(spots[7].z).toBe(spots[6].z)
+			-- Without it, the rows stand `spacing` apart as before.
+			local close = BuildGrid.lineSpots(PARAMS, booth, place("ticket_booth", 23, 5, 2), 12, 3.5, 2)
+			expect(close[12]).toEqual({ x = -17.5, z = -48 })
+		end)
+		it("folds inward with the wider rows when the outside has no room", function()
+			-- At the -X edge of the plot; this counter's lane holds 2 a row.
+			local spots =
+				BuildGrid.lineSpots(PARAMS, CATALOG.counter, place("counter", 0, 21, 2), 6, 3.5, 2, 4)
+			expect(spots[1].x).toBe(-60)
+			expect(spots[3].x).toBe(-56)
+			expect(spots[6].x).toBe(-52)
+		end)
 		it("gives no line to items without a lane", function()
 			expect(#BuildGrid.lineSpots(PARAMS, CATALOG.box, place("box", 20, 4), 3, 3.5, 2)).toBe(0)
 		end)

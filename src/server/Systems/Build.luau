@@ -859,7 +859,8 @@ local function recompute(state: PlotState, layout: { Placement })
 				placement,
 				settings.lineSpots,
 				settings.lineSpacing,
-				settings.lineGap
+				settings.lineGap,
+				settings.lineFold
 			)
 			local world: { Vector3 } = {}
 			for _, spot in spots do

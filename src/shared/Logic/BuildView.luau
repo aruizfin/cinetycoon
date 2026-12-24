@@ -256,10 +256,47 @@ export type TagSpot = {
 }
 
 -- A box on screen, in pixels; math.huge for an edge that runs off screen.
-export type ScreenBox = { x0: number, y0: number, x1: number, y1: number }
+-- `lift`: a tag it would cover from below its top edge moves up over that
+-- edge instead of hiding (BuildView.tagLifts: the catalog drawer).
+export type ScreenBox = { x0: number, y0: number, x1: number, y1: number, lift: boolean? }
 
 local function overlaps(a: ScreenBox, b: ScreenBox, gap: number): boolean
 	return a.x0 < b.x1 + gap and b.x0 < a.x1 + gap and a.y0 < b.y1 + gap and b.y0 < a.y1 + gap
+end
+
+-- How far up, in pixels, each land price tag moves to stay over the boxes
+-- marked `lift` (the catalog drawer at the bottom): a tag whose bottom edge
+-- reaches into one by no more than `most` px rises until it sits `gap` px
+-- over its top edge, so it can still be read and tapped; one further down
+-- stays put (and visibleTags hides it). Before this, every tag the drawer
+-- touched hid, and the playtest tapped the tile's floor instead (playtest
+-- 2026-12-24, finding 6). One number per spot in the spots' order, 0 for
+-- most; visibleTags then judges the tags where they moved to.
+function BuildView.tagLifts(spots: { TagSpot }, keepOut: { ScreenBox }, most: number, gap: number): { number }
+	local lifts: { number } = {}
+	for index, spot in spots do
+		local lift = 0
+		if spot.onScreen then
+			local left, right = spot.x - spot.width / 2, spot.x + spot.width / 2
+			local bottom = spot.y + spot.height / 2
+			for _, box in keepOut do
+				if
+					box.lift
+					and left < box.x1
+					and box.x0 < right
+					and bottom + gap > box.y0
+					and spot.y < box.y1
+				then
+					lift = math.max(lift, bottom + gap - box.y0)
+				end
+			end
+			if lift > most then
+				lift = 0
+			end
+		end
+		lifts[index] = lift
+	end
+	return lifts
 end
 
 -- Which land price tags to show, one boolean per spot in the spots' order
