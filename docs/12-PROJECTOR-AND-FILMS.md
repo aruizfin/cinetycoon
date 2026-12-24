@@ -102,7 +102,8 @@ Another thread is fixing lag, so the films have a hard budget:
 
 | Idea | Tag | Note |
 | --- | --- | --- |
-| A projector whirr near the projector and a music sting as each film starts | [Release] | Andres picks sounds by ear (studio-testing rule) |
+| A music sting as each film starts, and a score under it | [MVP] | **Built** (D-063, [29-SOUND-AND-MUSIC.md](29-SOUND-AND-MUSIC.md)): each film's sting over the title card and its bed under the scenes, from the screen, on the show clock. Andres keeps or swaps each by ear |
+| A projector whirr near the projector | [Release] | Andres picks it by ear (studio-testing rule) |
 | Trailers and "please silence your phone" while the doors are open | [Release] | Already in docs/07-SHOWTIMES.md section 8 |
 | Guests react to the film: jump at "BOO!", laugh at "SPLASH!" | [Release] | Needs guest animations; sitting guests are cheap today |
 | Projection booth wall (a wall piece with a window and a projector behind it) | [Release] | Fits players who wall in their auditoriums |

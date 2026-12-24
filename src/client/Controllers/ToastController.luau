@@ -22,14 +22,24 @@
 -- Server messages arrive on the "Announce" remote as (text, kind?, topic?);
 -- kind defaults to "info". A message with a topic that is muted (mute) is
 -- dropped: the guide keeps "turnedAway" quiet while it runs. Client code
--- calls ToastController.show(text, kind). Sales never make toasts: the
--- "+$5" pop-ups are their feedback.
+-- calls ToastController.show(text, kind, topic?). Sales never make toasts:
+-- the "+$5" pop-ups are their feedback.
+--
+-- Sounds (D-063, shared/Audio): a success chimes, an error buzzes, topic
+-- "land" (land bought, a floor unlocked, a basement dug) plays a short
+-- fanfare; info, warnings and rarity toasts are quiet, and so is topic
+-- "goal" (GoalController's ka-ching is its sound). A chime keeps quiet
+-- right after the sound of what you did (a hire's bell, the coins of
+-- something you sold in build mode): one action, one sound. All the menu
+-- sounds load at start, here.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 
+local Audio = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Audio"))
+local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
 local Panels = require(Ui:WaitForChild("Panels"))
@@ -47,6 +57,9 @@ local BANNER_TITLE = "LEGENDARY GUEST!"
 local MYTHIC_TITLE = "MYTHIC GUEST!"
 local ICON_SHARE = 1.7 -- a toast's icon, per px of its text size
 local GOLD_HEX = "#FFC828"
+local SOUND_GAP = 0.15 -- seconds: toasts closer together than this make one sound
+local LAND_TOPIC = "land" -- Systems/Land: land bought, a floor unlocked, a basement dug
+local GOAL_TOPIC = "goal" -- GoalController: its ka-ching is the sound
 local KINDS: { [string]: true } = {
 	info = true,
 	success = true,
@@ -84,6 +97,7 @@ local offsets: { [string]: number } = {} -- by source: "build" (under build mode
 local nextOrder = 0
 local textSize = 16
 local muted: { [string]: boolean? } = {} -- topics whose server messages are dropped (mute)
+local lastSoundAt = -math.huge -- os.clock() of the last toast sound
 
 type Banner = {
 	root: CanvasGroup,
@@ -249,11 +263,33 @@ local function schedule(toast: Toast)
 	end)
 end
 
+-- A toast's sound (see the top).
+local function sound(kind: string, topic: string?)
+	if topic == GOAL_TOPIC then
+		return
+	end
+	local cue: Audio.Cue? = nil
+	if topic == LAND_TOPIC then
+		cue = Audio.ui.land
+	elseif kind == "error" then
+		cue = Audio.ui.error
+	elseif kind == "success" and SoundBank.sinceUi() >= Audio.mix.uiGap then
+		cue = Audio.ui.success
+	end
+	local now = os.clock()
+	if cue == nil or now - lastSoundAt < SOUND_GAP then
+		return
+	end
+	lastSoundAt = now
+	SoundBank.playCue(cue)
+end
+
 -- Shows a toast. `kind`: "info" (default), "success", "warning", "error" or
--- "rarity".
-function ToastController.show(text: string, kind: string?)
+-- "rarity". `topic`: what it is about, for its sound ("land", "goal").
+function ToastController.show(text: string, kind: string?, topic: string?)
 	local list = ensureStack()
 	local k = if kind and Theme.TOAST_SECONDS[kind] then kind else "info"
+	sound(k, topic)
 	local newest = toasts[#toasts]
 	if newest and not newest.leaving and newest.text == text and newest.kind == k then
 		newest.count += 1
@@ -563,9 +599,15 @@ function ToastController.start()
 			showInChat(message)
 			ToastController.show(message, "rarity")
 		else
-			ToastController.show(message, k)
+			ToastController.show(message, k, if type(topic) == "string" then topic else nil)
 		end
 	end)
+	-- Every menu sound, loaded now so the first of each plays on time.
+	local ids: { string } = {}
+	for _, cue in Audio.ui do
+		table.insert(ids, cue.id)
+	end
+	task.spawn(SoundBank.preload, ids)
 end
 
 return ToastController

@@ -20,9 +20,11 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Audio = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Audio"))
 local IconAtlas =
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("IconAtlas"))
 
+local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Kit = {}
@@ -384,7 +386,7 @@ end
 
 -- A rounded "candy" button: a gradient face with a gloss, a darker 3D lip
 -- at the bottom and a plum outline, with outlined text (and an icon). It
--- squashes when pressed (Press, 0.1 s).
+-- squashes when pressed (Press, 0.1 s) and clicks quietly (Audio.ui.tap).
 function Kit.button(parent: Instance, props: ButtonProps): TextButton
 	local maxText = props.maxText or Theme.TEXT_MAX
 	local button = Instance.new("TextButton")
@@ -497,6 +499,7 @@ function Kit.button(parent: Instance, props: ButtonProps): TextButton
 
 	button.Activated:Connect(function()
 		Kit.press(button)
+		SoundBank.playClick(Audio.ui.tap) -- a quiet click (D-063)
 	end)
 	button.Parent = parent
 	return button
