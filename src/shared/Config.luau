@@ -29,13 +29,47 @@ export type RarityTier = {
 	announce: boolean, -- a star: tell the whole server and roll out the red carpet (D-045)
 }
 
+-- Common guests' outfits (D-012, D-062): free Marketplace items made by
+-- Roblox (docs/28-GUEST-OUTFITS.md), each guest a mix of them that is
+-- theirs for the whole visit (Logic/Audience lookFor). Classic shirts and
+-- pants are pictures on the body, so they add no triangles; a hair adds its
+-- mesh. A seated figure (D-055) is painted in the colours given here.
+export type ShirtItem = {
+	id: number, -- its Marketplace asset id (a classic shirt)
+	name: string, -- its Marketplace name, for people reading this file
+	color: Color3, -- its main colour, as seen from behind: a figure's torso and upper arms
+	long: boolean, -- long sleeves: a figure's forearms are `color` too, not skin
+}
+
+export type PantsItem = {
+	id: number, -- its Marketplace asset id (classic pants)
+	name: string,
+	color: Color3, -- its main colour: a figure's thighs and shins
+	shoes: Color3, -- a figure's feet
+	shorts: boolean, -- a figure's shins are skin
+}
+
+export type FaceItem = {
+	id: number, -- its Marketplace asset id (a classic face)
+	name: string,
+}
+
+export type HairItem = {
+	id: number, -- its Marketplace asset id (a hair accessory)
+	name: string,
+	color: Color3, -- its colour on top: a figure's cap of hair
+	long: boolean, -- reaches the shoulders: a figure's hair goes down its back too
+	back: Color3?, -- that hair's colour, if not `color` (a beanie over black hair)
+}
+
 export type GuestOutfits = {
-	-- Marketplace asset IDs picked by the team (see docs/04-BUILDING-A-PLOT.md).
-	-- Empty lists are fine: guests then wear plain coloured "clothes".
-	shirts: { number },
-	pants: { number },
-	faces: { number },
-	hair: { number },
+	-- Empty lists are fine: guests then wear plain coloured "clothes"
+	-- (clothingColors), the default face and no hair.
+	shirts: { ShirtItem },
+	pants: { PantsItem },
+	faces: { FaceItem },
+	hair: { HairItem }, -- a guest's one accessory (the Vision's section 6: 1 or 2 at most)
+	hairShare: number, -- guests who wear hair; the rest are bald
 	skinTones: { Color3 },
 	clothingColors: { Color3 },
 }
@@ -342,11 +376,114 @@ local RarityTiers: { RarityTier } = {
 	{ id = "Mythic", weight = 1, payMultiplier = 50, announce = true },
 }
 
+-- D-062 (docs/28-GUEST-OUTFITS.md): 30 free items made by Roblox, all
+-- checked on Roblox's catalog (creator Roblox, price 0): the classic clothes
+-- new Roblox accounts wore, four classic faces and ten hairstyles. Colours
+-- are each item's main colours, read from its catalog picture: they paint
+-- seated figures (D-055), so a guest who turns into one looks the same.
+-- No brands or characters (D-011).
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
 local GuestOutfits: GuestOutfits = {
-	shirts = {},
-	pants = {},
-	faces = {},
-	hair = {},
+	shirts = {
+		{
+			id = 398634295,
+			name = "Pastel Starburst Top with Gray Jacket",
+			color = rgb(111, 112, 119),
+			long = true,
+		},
+		{ id = 382537085, name = "I <3 Pizza Shirt", color = rgb(46, 61, 75), long = true },
+		{ id = 382538059, name = "Green Jersey", color = rgb(28, 58, 35), long = false },
+		{ id = 398633584, name = "Denim Jacket with White Hoodie", color = rgb(116, 137, 156), long = true },
+		{ id = 382538295, name = "Guitar Tee with Black Jacket", color = rgb(30, 30, 30), long = true },
+		{
+			id = 144076436,
+			name = "Grey Striped Shirt with Denim Jacket",
+			color = rgb(15, 54, 73),
+			long = true,
+		},
+		{ id = 382537702, name = "Teal Shirt", color = rgb(14, 166, 130), long = false },
+		{ id = 398635081, name = "Blue Plaid Shirt", color = rgb(53, 60, 108), long = false },
+		{ id = 144076358, name = "Blue and Black Motorcycle Shirt", color = rgb(26, 26, 25), long = false },
+	},
+	pants = {
+		{
+			id = 398633812,
+			name = "Black Jeans with White Shoes",
+			color = rgb(20, 20, 20),
+			shoes = rgb(210, 210, 210),
+			shorts = false,
+		},
+		{
+			id = 398635338,
+			name = "Ripped Skater Pants",
+			color = rgb(18, 18, 18),
+			shoes = rgb(21, 197, 207),
+			shorts = false,
+		},
+		{
+			id = 398634487,
+			name = "Beautiful You Jeans",
+			color = rgb(44, 57, 72),
+			shoes = rgb(190, 190, 190),
+			shorts = true,
+		},
+		{
+			id = 382537950,
+			name = "Jean Shorts with White Shoes",
+			color = rgb(36, 41, 51),
+			shoes = rgb(220, 215, 225),
+			shorts = true,
+		},
+		{
+			id = 382538503,
+			name = "Black Jeans with Sneakers",
+			color = rgb(34, 34, 34),
+			shoes = rgb(36, 66, 60),
+			shorts = false,
+		},
+		{
+			id = 382537806,
+			name = "Jean Shorts",
+			color = rgb(54, 78, 106),
+			shoes = rgb(20, 20, 20),
+			shorts = true,
+		},
+		{
+			id = 144076760,
+			name = "Dark Green Jeans",
+			color = rgb(24, 32, 28),
+			shoes = rgb(18, 18, 18),
+			shorts = false,
+		},
+	},
+	faces = {
+		{ id = 144075659, name = "Smile" },
+		{ id = 86487700, name = "Man Face" },
+		{ id = 86487766, name = "Woman Face" },
+		{ id = 7699174, name = "Silly Fun" },
+	},
+	hair = {
+		{ id = 62234425, name = "Brown Hair", color = rgb(90, 74, 51), long = false },
+		{ id = 63690008, name = "Pal Hair", color = rgb(122, 71, 22), long = false },
+		{ id = 376524487, name = "Blonde Spiked Hair", color = rgb(192, 154, 48), long = false },
+		{ id = 376526888, name = "Straight Blonde Hair", color = rgb(200, 176, 74), long = true },
+		{ id = 376527350, name = "Black Ponytail", color = rgb(38, 38, 46), long = true },
+		{ id = 2956239660, name = "Belle Of Belfast Long Red Hair", color = rgb(200, 64, 31), long = true },
+		{
+			id = 1103003368,
+			name = "Orange Beanie with Black Hair",
+			color = rgb(176, 83, 42),
+			long = true,
+			back = rgb(30, 29, 26),
+		},
+		{ id = 7193450455, name = "Curly Afro - Black", color = rgb(43, 42, 43), long = false },
+		{ id = 3814476174, name = "Colorful Braids", color = rgb(74, 62, 52), long = true },
+		{ id = 451221329, name = "True Blue Hair", color = rgb(42, 55, 120), long = false },
+	},
+	hairShare = 0.9, -- 1 guest in 10 is bald
 	skinTones = {
 		Color3.fromRGB(255, 224, 189),
 		Color3.fromRGB(234, 192, 134),
@@ -354,6 +491,7 @@ local GuestOutfits: GuestOutfits = {
 		Color3.fromRGB(141, 85, 36),
 		Color3.fromRGB(96, 57, 32),
 	},
+	-- Plain "clothes" for guests if the shirt or pants list above is empty.
 	clothingColors = {
 		Color3.fromRGB(196, 40, 28),
 		Color3.fromRGB(13, 105, 172),
@@ -512,10 +650,16 @@ for _, tier in RarityTiers do
 end
 table.freeze(RarityTiers)
 table.freeze(Config.LegendaryLuck)
-table.freeze(GuestOutfits.shirts)
-table.freeze(GuestOutfits.pants)
-table.freeze(GuestOutfits.faces)
-table.freeze(GuestOutfits.hair)
+local function freezeItems(list: { any })
+	for _, item in list do
+		table.freeze(item)
+	end
+	table.freeze(list)
+end
+freezeItems(GuestOutfits.shirts)
+freezeItems(GuestOutfits.pants)
+freezeItems(GuestOutfits.faces)
+freezeItems(GuestOutfits.hair)
 table.freeze(GuestOutfits.skinTones)
 table.freeze(GuestOutfits.clothingColors)
 table.freeze(GuestOutfits)

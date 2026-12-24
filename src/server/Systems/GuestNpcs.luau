@@ -1,6 +1,7 @@
 --!strict
 -- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012, D-024).
---   Common guests  -> Roblox-avatar people with random outfits.
+--   Common guests  -> Roblox-avatar people, each in a mix of free Roblox
+--                     clothes, a face and hair (D-062), theirs for the visit.
 --   Legendary      -> Ciak Ciak Pellicano, built by Shared/Creatures and
 --                     animated on each client by CreatureController, which
 --                     also lights it with its projector light (D-047). It
@@ -219,6 +220,7 @@ type PlotNpcs = {
 	seated: { [string]: Figure }, -- the seated figures (D-055), by seat id
 	bought: { [number]: { string } }, -- what each ticket holder bought at the snack bar, for their figure to hold
 	stars: { [number]: boolean }, -- ticket holders whose tier announces: never a figure (their look is their own)
+	plain: { [number]: boolean }, -- guests whose outfit didn't load (in plain colours): their figure too
 }
 
 local GuestNpcs = {}
@@ -232,39 +234,55 @@ local refresh: (owner: Player) -> ()
 local syncSeated: (entry: PlotNpcs) -> ()
 local seatAsFigure: (entry: PlotNpcs, npc: Npc) -> ()
 
-local function pick<T>(list: { T }): T?
-	if #list == 0 then
-		return nil
-	end
-	return list[random:NextInteger(1, #list)]
-end
-
--- A guest's colours and size, the same every time for the same id
--- (Logic/Audience): their person wears it, and so does the seated figure
--- that may take their seat (D-055).
+-- A guest's outfit and size, the same every time for the same id
+-- (Logic/Audience): their person wears it, and the seated figure that may
+-- take their seat wears its colours (D-055, D-062).
 local function lookFor(guestId: number): Audience.Look
 	local outfits = Config.GuestOutfits
-	return Audience.lookFor(guestId, #outfits.skinTones, #outfits.clothingColors)
+	return Audience.lookFor(guestId, {
+		skins = #outfits.skinTones,
+		shirts = #outfits.shirts,
+		pants = #outfits.pants,
+		colors = #outfits.clothingColors,
+		faces = #outfits.faces,
+		hair = #outfits.hair,
+		hairShare = outfits.hairShare,
+	})
 end
 
-local function makeDescription(look: Audience.Look): HumanoidDescription
+-- The face each face in Config.GuestOutfits shows (its picture), by its index
+-- there, read off the first person who wears it: a seated figure wears the
+-- same one (SeatedFigures). Until then, a figure smiles Roblox's classic smile.
+local faceTextures: { [number]: string } = {}
+
+-- What `look` wears: its shirt, trousers, face and hair (D-062). Skin shows
+-- wherever the clothes leave the body bare (short sleeves, shorts). With
+-- `plain`, or when a list is empty, plain coloured "clothes" instead, the
+-- default face and no hair: what a guest wears if Roblox can't load the
+-- outfit's items.
+local function makeDescription(look: Audience.Look, plain: boolean): HumanoidDescription
 	local outfits = Config.GuestOutfits
 	local skin = outfits.skinTones[look.skin] or Color3.fromRGB(234, 192, 134)
+	local shirt = if plain then nil else outfits.shirts[look.shirt]
+	local pants = if plain then nil else outfits.pants[look.pants]
+	local face = if plain then nil else outfits.faces[look.face]
+	local hair = if plain then nil else outfits.hair[look.hair]
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = skin
 	description.LeftArmColor = skin
 	description.RightArmColor = skin
-	-- Coloured torso and legs read as clothes when no shirt or pants IDs are set.
-	description.TorsoColor = outfits.clothingColors[look.shirt] or Color3.fromRGB(13, 105, 172)
-	local legs = outfits.clothingColors[look.pants] or Color3.fromRGB(27, 42, 53)
+	-- Coloured torso and legs read as clothes when they wear no shirt or pants.
+	description.TorsoColor = if shirt
+		then skin
+		else outfits.clothingColors[look.shirt] or Color3.fromRGB(13, 105, 172)
+	local legs = if pants then skin else outfits.clothingColors[look.pants] or Color3.fromRGB(27, 42, 53)
 	description.LeftLegColor = legs
 	description.RightLegColor = legs
-	description.Shirt = pick(outfits.shirts) or 0
-	description.Pants = pick(outfits.pants) or 0
-	description.Face = pick(outfits.faces) or 0
-	local hair = pick(outfits.hair)
+	description.Shirt = if shirt then shirt.id else 0
+	description.Pants = if pants then pants.id else 0
+	description.Face = if face then face.id else 0
 	if hair then
-		description.HairAccessory = tostring(hair)
+		description.HairAccessory = tostring(hair.id) -- their one accessory (the Vision's section 6)
 	end
 	description.HeightScale = look.height
 	description.WidthScale = look.width
@@ -349,37 +367,54 @@ local function decorate(model: Model, rarity: string)
 end
 
 -- Builds a guest model, or returns nil if Roblox could not load it. An
--- avatar comes with its look (a creature: nil).
-local function createModel(guestId: number, rarity: string): (Model?, Audience.Look?)
+-- avatar comes with its look (a creature: nil), and true when it wears plain
+-- colours because its outfit didn't load.
+local function createModel(guestId: number, rarity: string): (Model?, Audience.Look?, boolean)
 	local species = Creatures.speciesFor(rarity) -- nil for Common, and for now Rare and Epic
 	if species then
 		local creature = Creatures.build(species) -- nil (and a warning) if its sheet is broken
 		if creature then
 			creature.Name = `Guest{guestId}`
 			decorate(creature, rarity)
-			return creature, nil
+			return creature, nil, false
 		end
 	end
 	local look = lookFor(guestId)
-	local ok, result = pcall(function()
-		return Players:CreateHumanoidModelFromDescriptionAsync(
-			makeDescription(look),
-			Enum.HumanoidRigType.R15
-		)
-	end)
+	local function build(plain: boolean): (boolean, any)
+		return pcall(function()
+			return Players:CreateHumanoidModelFromDescriptionAsync(
+				makeDescription(look, plain),
+				Enum.HumanoidRigType.R15
+			)
+		end)
+	end
+	local plain = false
+	local ok, result = build(false)
+	if not ok then
+		-- An item of the outfit failed to load (Roblox down, an item taken
+		-- off sale): the guest comes in plain clothes rather than not at all.
+		warn(`[GuestNpcs] could not dress guest {guestId}: {result}`)
+		plain = true
+		ok, result = build(true)
+	end
 	if not ok then
 		warn(`[GuestNpcs] could not create guest {guestId}: {result}`)
-		return nil, nil
+		return nil, nil, false
 	end
-	local model = result
+	local model = result :: Model
 	model.Name = `Guest{guestId}`
+	local head = model:FindFirstChild("Head")
+	local face = if head then head:FindFirstChild("face") else nil
+	if not plain and face and face:IsA("Decal") and faceTextures[look.face] == nil then
+		faceTextures[look.face] = face.Texture
+	end
 	-- The player Animate script does nothing on a server NPC; we animate below.
 	local animate = model:FindFirstChild("Animate")
 	if animate then
 		animate:Destroy()
 	end
 	decorate(model, rarity)
-	return model, look
+	return model, look, plain
 end
 
 local function loadTrack(
@@ -912,7 +947,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 	entry.spawning[guest.id] = true
 
 	task.spawn(function()
-		local model, look = createModel(guest.id, guest.rarity)
+		local model, look, plain = createModel(guest.id, guest.rarity)
 		entry.spawning[guest.id] = nil
 		if model == nil then
 			return
@@ -1044,6 +1079,9 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 		}
 		play(npc, "idle") -- walks switch to walk and back (walkTo, walkStreet)
 		entry.npcs[guest.id] = npc
+		if plain then
+			entry.plain[guest.id] = true
+		end
 		if passerby then
 			-- Up to the door, where the line is full: a frown, a moment, and
 			-- back the way they came (leave turns a guest still arriving round).
@@ -1507,6 +1545,15 @@ local function removeFigure(entry: PlotNpcs, seatId: string, fade: boolean)
 	end
 end
 
+-- A seated figure for `guestId`, wearing `look`, with its root at `root`:
+-- their outfit's colours and the face their person wears, or plain colours
+-- and Roblox's smile if their person came in plain (their outfit didn't load).
+local function buildFigure(entry: PlotNpcs, guestId: number, look: Audience.Look, root: CFrame): Model
+	local plain = entry.plain[guestId] == true
+	local texture = if plain then nil else faceTextures[look.face]
+	return SeatedFigures.build(look, Audience.figureName(guestId), root, GUEST_GROUP, texture, plain)
+end
+
 -- A drawn guest who has sat a while makes room (GuestDrawing whoFades,
 -- "figure"): their figure takes their place on the seat at once, in their
 -- colours, holding the very snacks they held, and a guest coming in can be
@@ -1522,7 +1569,7 @@ seatAsFigure = function(entry: PlotNpcs, npc: Npc)
 	end
 	removeFigure(entry, seatId, false)
 	local root = seatedRoot(seat)
-	local figure = SeatedFigures.build(look, Audience.figureName(npc.guestId), root, GUEST_GROUP)
+	local figure = buildFigure(entry, npc.guestId, look, root)
 	-- A still copy of each snack, where it is: the person keeps theirs until
 	-- each client hides them (moved, it would leave their hand while the
 	-- figure is on its way).
@@ -1542,7 +1589,8 @@ end
 -- Makes the figures match who is sitting (Logic/Audience plan): a figure for
 -- each guest sitting with no person drawn, fading in; none where nobody sits
 -- now, fading out; a seat that moved takes its figure along. A star never
--- gets one. Then forgets what guests no longer holding a ticket bought.
+-- gets one. Then forgets what guests no longer holding a ticket bought,
+-- and who came in plain once they are gone.
 syncSeated = function(entry: PlotNpcs)
 	local owner = entry.owner
 	local shown: { [string]: number } = {}
@@ -1560,7 +1608,7 @@ syncSeated = function(entry: PlotNpcs)
 		if seat then
 			local look = lookFor(show.guest)
 			local root = seatedRoot(seat)
-			local figure = SeatedFigures.build(look, Audience.figureName(show.guest), root, GUEST_GROUP)
+			local figure = buildFigure(entry, show.guest, look, root)
 			local items = entry.bought[show.guest]
 			if items then
 				holdInFigure(figure, root, look, items)
@@ -1583,6 +1631,11 @@ syncSeated = function(entry: PlotNpcs)
 	for guestId in entry.stars do
 		if Shows.ticket(owner, guestId) == nil then
 			entry.stars[guestId] = nil
+		end
+	end
+	for guestId in entry.plain do
+		if Shows.ticket(owner, guestId) == nil and entry.npcs[guestId] == nil then
+			entry.plain[guestId] = nil
 		end
 	end
 end
@@ -1755,6 +1808,7 @@ local function onAssigned(owner: Player, plot: Model)
 		seated = {},
 		bought = {},
 		stars = {},
+		plain = {},
 	}
 	refresh(owner)
 end

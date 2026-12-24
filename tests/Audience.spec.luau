@@ -2,10 +2,27 @@
 local TestKit = require("./TestKit")
 local Audience = require("../src/shared/Logic/Audience")
 
-local SKINS, COLORS = 5, 8 -- Config.GuestOutfits: 5 skin tones, 8 clothing colours
+-- Config.GuestOutfits (D-062): 5 skin tones, 9 shirts, 7 pants, 8 plain
+-- clothing colours, 4 faces, 10 hairstyles, 9 guests in 10 with hair.
+local SIZES: Audience.Sizes = {
+	skins = 5,
+	shirts = 9,
+	pants = 7,
+	colors = 8,
+	faces = 4,
+	hair = 10,
+	hairShare = 0.9,
+}
+
+-- The same lists with a different share wearing hair.
+local function withHair(share: number): Audience.Sizes
+	local sizes = table.clone(SIZES)
+	sizes.hairShare = share
+	return sizes
+end
 
 local function look(height: number, width: number): Audience.Look
-	return { skin = 1, shirt = 1, pants = 1, height = height, width = width }
+	return { skin = 1, shirt = 1, pants = 1, height = height, width = width, face = 1, hair = 1 }
 end
 
 local function byName(parts: { Audience.Part }): { [string]: Audience.Part }
@@ -49,33 +66,39 @@ local ARMS = { "LeftUpperArm", "RightUpperArm", "LeftForearm", "RightForearm" }
 return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
 
-	describe("lookFor: a guest's colours and size", function()
+	describe("lookFor: a guest's outfit and size", function()
 		it("is the same every time for the same guest", function()
 			for _, id in { 1, 2, 77, 12345, -1, -40 } do
-				expect(Audience.lookFor(id, SKINS, COLORS)).toEqual(Audience.lookFor(id, SKINS, COLORS))
+				expect(Audience.lookFor(id, SIZES)).toEqual(Audience.lookFor(id, SIZES))
 			end
 		end)
 		it("picks from the lists and keeps the scales in the avatars' range", function()
+			local function inList(index: number, count: number): boolean
+				return index >= 1 and index <= count and index % 1 == 0
+			end
 			for id = -50, 400 do
-				local l = Audience.lookFor(id, SKINS, COLORS)
-				expect(l.skin >= 1 and l.skin <= SKINS and l.skin % 1 == 0).toBe(true)
-				expect(l.shirt >= 1 and l.shirt <= COLORS and l.shirt % 1 == 0).toBe(true)
-				expect(l.pants >= 1 and l.pants <= COLORS and l.pants % 1 == 0).toBe(true)
+				local l = Audience.lookFor(id, SIZES)
+				expect(inList(l.skin, SIZES.skins)).toBe(true)
+				expect(inList(l.shirt, SIZES.shirts)).toBe(true)
+				expect(inList(l.pants, SIZES.pants)).toBe(true)
+				expect(inList(l.face, SIZES.faces)).toBe(true)
+				expect(l.hair == 0 or inList(l.hair, SIZES.hair)).toBe(true)
 				expect(l.height >= Audience.HEIGHT_MIN and l.height <= Audience.HEIGHT_MAX).toBe(true)
 				expect(l.width >= Audience.WIDTH_MIN and l.width <= Audience.WIDTH_MAX).toBe(true)
 			end
 		end)
-		it("gives guests one after another different looks, using every colour", function()
-			local skins, shirts, pants = {}, {}, {}
+		it("gives guests one after another different looks, using every item", function()
+			local counts =
+				{ skin = {}, shirt = {}, pants = {}, face = {}, hair = {} } :: { [string]: { [number]: number } }
 			local sameAsNext = 0
 			local tall, short = 0, 0
-			for id = 1, 400 do
-				local l = Audience.lookFor(id, SKINS, COLORS)
-				local nextLook = Audience.lookFor(id + 1, SKINS, COLORS)
-				skins[l.skin] = (skins[l.skin] or 0) + 1
-				shirts[l.shirt] = (shirts[l.shirt] or 0) + 1
-				pants[l.pants] = (pants[l.pants] or 0) + 1
-				if l.skin == nextLook.skin and l.shirt == nextLook.shirt and l.pants == nextLook.pants then
+			for id = 1, 1000 do
+				local l = Audience.lookFor(id, SIZES) :: any
+				local nextLook = Audience.lookFor(id + 1, SIZES)
+				for field, seen in counts do
+					seen[l[field]] = (seen[l[field]] or 0) + 1
+				end
+				if l.shirt == nextLook.shirt and l.pants == nextLook.pants and l.hair == nextLook.hair then
 					sameAsNext += 1
 				end
 				local middle = (Audience.HEIGHT_MIN + Audience.HEIGHT_MAX) / 2
@@ -85,21 +108,75 @@ return function(t: TestKit.Kit)
 					short += 1
 				end
 			end
-			for index = 1, SKINS do
-				expect((skins[index] or 0) > 400 / SKINS / 2).toBe(true) -- each tone at least half its share
+			-- Each item at least half its share.
+			local function everyItem(seen: { [number]: number }, count: number, share: number)
+				for index = 1, count do
+					expect((seen[index] or 0) > 1000 * share / count / 2).toBe(true)
+				end
 			end
-			for index = 1, COLORS do
-				expect((shirts[index] or 0) > 400 / COLORS / 2).toBe(true)
-				expect((pants[index] or 0) > 400 / COLORS / 2).toBe(true)
+			everyItem(counts.skin, SIZES.skins, 1)
+			everyItem(counts.shirt, SIZES.shirts, 1)
+			everyItem(counts.pants, SIZES.pants, 1)
+			everyItem(counts.face, SIZES.faces, 1)
+			everyItem(counts.hair, SIZES.hair, SIZES.hairShare)
+			expect(sameAsNext < 10).toBe(true) -- 1 in 630 by chance: about 2 of 1,000
+			expect(tall > 300 and short > 300).toBe(true)
+		end)
+		it("leaves about hairShare of guests with hair, and the rest bald", function()
+			local bald = 0
+			for id = 1, 2000 do
+				if Audience.lookFor(id, SIZES).hair == 0 then
+					bald += 1
+				end
 			end
-			expect(sameAsNext < 10).toBe(true) -- 1 in 320 by chance: about 1 of 400
-			expect(tall > 120 and short > 120).toBe(true)
+			expect(bald > 140 and bald < 260).toBe(true) -- 10% of 2,000 is 200
+			for id = 1, 300 do
+				expect(Audience.lookFor(id, withHair(1)).hair > 0).toBe(true)
+				expect(Audience.lookFor(id, withHair(0)).hair).toBe(0)
+			end
+		end)
+		it("keeps the rest of a guest's look whatever share wears hair", function()
+			for id = 1, 50 do
+				local a, b = Audience.lookFor(id, withHair(1)), Audience.lookFor(id, withHair(0))
+				expect({ a.skin, a.shirt, a.pants, a.face, a.height, a.width }).toEqual({
+					b.skin,
+					b.shirt,
+					b.pants,
+					b.face,
+					b.height,
+					b.width,
+				})
+			end
+		end)
+		it("picks plain colours for the clothes when there are no shirts or pants", function()
+			local sizes = table.clone(SIZES)
+			sizes.shirts, sizes.pants = 0, 0
+			local colors = {}
+			for id = 1, 400 do
+				local l = Audience.lookFor(id, sizes)
+				expect(l.shirt >= 1 and l.shirt <= SIZES.colors).toBe(true)
+				expect(l.pants >= 1 and l.pants <= SIZES.colors).toBe(true)
+				colors[l.shirt] = true
+			end
+			for index = 1, SIZES.colors do
+				expect(colors[index]).toBe(true)
+			end
 		end)
 		it("gives index 0 when a list is empty (the caller's own default)", function()
-			local l = Audience.lookFor(9, 0, 0)
+			local l = Audience.lookFor(9, {
+				skins = 0,
+				shirts = 0,
+				pants = 0,
+				colors = 0,
+				faces = 0,
+				hair = 0,
+				hairShare = 1,
+			})
 			expect(l.skin).toBe(0)
 			expect(l.shirt).toBe(0)
 			expect(l.pants).toBe(0)
+			expect(l.face).toBe(0)
+			expect(l.hair).toBe(0)
 		end)
 	end)
 
@@ -118,23 +195,69 @@ return function(t: TestKit.Kit)
 				end
 			end
 		end)
-		it(
-			"wears the guest's colours: skin on the head and arms, shirt on the torso, trousers on the legs",
-			function()
-				local named = byName(Audience.figureParts(look(1, 1)))
-				expect(named.Head.paint).toBe("skin")
-				for _, name in ARMS do
-					expect(named[name].paint).toBe("skin")
-				end
-				expect(named.Torso.paint).toBe("shirt")
-				expect(named.Thighs.paint).toBe("pants")
-				expect(named.Shins.paint).toBe("pants")
-				expect(named.Feet.paint).toBe("pants")
-			end
-		)
+		it("wears the outfit's colours: shirt on the torso and upper arms, trousers on the legs", function()
+			local named = byName(Audience.figureParts(look(1, 1)))
+			expect(named.Head.paint).toBe("skin")
+			expect(named.Torso.paint).toBe("shirt")
+			expect(named.LeftUpperArm.paint).toBe("shirt")
+			expect(named.RightUpperArm.paint).toBe("shirt")
+			-- The forearms are the shirt's under long sleeves, else skin;
+			-- the shins are skin under shorts; the feet are the shoes.
+			expect(named.LeftForearm.paint).toBe("sleeves")
+			expect(named.RightForearm.paint).toBe("sleeves")
+			expect(named.Thighs.paint).toBe("pants")
+			expect(named.Shins.paint).toBe("shins")
+			expect(named.Feet.paint).toBe("shoes")
+		end)
 		it("only the head wears the face", function()
-			for _, part in Audience.figureParts(look(1, 1)) do
+			for _, part in Audience.figureParts(look(1, 1), "long") do
 				expect(part.face).toBe(part.name == "Head")
+			end
+		end)
+		it("adds a cap of hair for a guest with hair, and a panel down the back for long hair", function()
+			expect(#Audience.figureParts(look(1, 1), nil)).toBe(9)
+			expect(#Audience.figureParts(look(1, 1), "short")).toBe(10)
+			expect(#Audience.figureParts(look(1, 1), "long")).toBe(11)
+			local short = byName(Audience.figureParts(look(1, 1), "short"))
+			local long = byName(Audience.figureParts(look(1, 1), "long"))
+			expect(short.Hair.shape).toBe("Cap") -- round, like the head
+			expect(short.Hair.paint).toBe("hair")
+			expect(short.HairBack).toBeNil()
+			expect(long.HairBack.shape).toBe("Block")
+			expect(long.HairBack.paint).toBe("hairBack")
+			expect(long.Hair).toEqual(short.Hair)
+		end)
+		it("sits the cap on top of the head and the long hair down its back, the face showing", function()
+			for _, size in { { 0.92, 0.9 }, { 1, 1 }, { 1.05, 1 } } do
+				local named = byName(Audience.figureParts(look(size[1], size[2]), "long"))
+				local head, cap, back = named.Head, named.Hair, named.HairBack
+				expect(cap.pitch).toBe(head.pitch) -- leaning back with the head
+				expect(back.pitch).toBe(head.pitch)
+				-- A part's middle in the head's own frame: up from its middle, and back.
+				local function inHead(part: Audience.Part): (number, number)
+					local dy, dz = part.y - head.y, part.z - head.z
+					local a = head.pitch
+					return dy * math.cos(a) + dz * math.sin(a), -dy * math.sin(a) + dz * math.cos(a)
+				end
+				local top = head.sy / 2
+				local up, behind = inHead(cap)
+				expect(cap.x).toBe(0)
+				-- Its top just over the head's, its bottom on the head: the top
+				-- third of the head at most, so the eyes show.
+				expect(up + cap.sy / 2 > top and up + cap.sy / 2 - top <= 0.15).toBe(true)
+				expect(up - cap.sy / 2 < top).toBe(true)
+				expect(top - (up - cap.sy / 2) <= head.sy / 3).toBe(true)
+				expect(cap.sx > head.sx and cap.sz > head.sz).toBe(true) -- a little wider all round
+				expect(cap.sx - head.sx <= 0.2).toBe(true)
+				expect(behind >= 0 and behind < 0.1).toBe(true) -- the forehead shows
+				-- The panel: against the back of the head, from the cap's top down past the neck.
+				local panelUp, panelBehind = inHead(back)
+				expect(back.x).toBe(0)
+				expect(panelBehind - back.sz / 2 < head.sz / 2).toBe(true)
+				expect(panelBehind + back.sz / 2 > head.sz / 2).toBe(true)
+				expect(panelBehind - back.sz / 2 > 0).toBe(true) -- never over the face
+				expect(math.abs((panelUp + back.sy / 2) - (up + cap.sy / 2)) < 1e-9).toBe(true)
+				expect(panelUp - back.sy / 2 < -top).toBe(true)
 			end
 		end)
 		it("sits on the cushion at every size: thighs just over it, never in it", function()
@@ -235,7 +358,7 @@ return function(t: TestKit.Kit)
 		end)
 		it("fits a seat: no wider than the 4 studs between two seats' middles", function()
 			for _, width in { 0.9, 1 } do
-				for _, part in Audience.figureParts(look(1, width)) do
+				for _, part in Audience.figureParts(look(1, width), "long") do
 					expect(math.abs(part.x) + part.sx / 2 <= 2 + 1e-9).toBe(true)
 				end
 			end

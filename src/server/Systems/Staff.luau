@@ -148,9 +148,16 @@ end
 
 -- WORKERS (cosmetic) ---------------------------------------------------------
 
-local function makeDescription(uniform: Uniform): HumanoidDescription
-	local skins = Config.GuestOutfits.skinTones
-	local skin = if #skins > 0 then skins[random:NextInteger(1, #skins)] else Color3.fromRGB(234, 192, 134)
+local function pick<T>(list: { T }): T?
+	return if #list > 0 then list[random:NextInteger(1, #list)] else nil
+end
+
+-- A worker in their uniform's plain colours, with a face and hair from the
+-- guests' outfits (D-062), so they look like people too. With `plain`, no
+-- face or hair: what they wear if Roblox can't load those items.
+local function makeDescription(uniform: Uniform, plain: boolean): HumanoidDescription
+	local outfits = Config.GuestOutfits
+	local skin = pick(outfits.skinTones) or Color3.fromRGB(234, 192, 134)
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = skin
 	description.LeftArmColor = skin
@@ -158,6 +165,12 @@ local function makeDescription(uniform: Uniform): HumanoidDescription
 	description.TorsoColor = uniform.shirt
 	description.LeftLegColor = uniform.pants
 	description.RightLegColor = uniform.pants
+	local face = if plain then nil else pick(outfits.faces)
+	local hair = if plain then nil else pick(outfits.hair)
+	description.Face = if face then face.id else 0
+	if hair then
+		description.HairAccessory = tostring(hair.id)
+	end
 	return description
 end
 
@@ -233,19 +246,26 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 	entry.loading[role] = true
 	task.spawn(function()
 		local uniform = UNIFORMS[role]
-		local ok, result = pcall(function()
-			return Players:CreateHumanoidModelFromDescriptionAsync(
-				makeDescription(uniform),
-				Enum.HumanoidRigType.R15
-			)
-		end)
+		local function build(plain: boolean): (boolean, any)
+			return pcall(function()
+				return Players:CreateHumanoidModelFromDescriptionAsync(
+					makeDescription(uniform, plain),
+					Enum.HumanoidRigType.R15
+				)
+			end)
+		end
+		local ok, result = build(false)
+		if not ok then
+			warn(`[Staff] could not give the {role} their hair or face: {result}`)
+			ok, result = build(true)
+		end
 		entry.loading[role] = nil
 		if not ok then
 			warn(`[Staff] could not create the {role}: {result}`)
 			entry.retryAt[role] = os.clock() + RETRY_SECONDS
 			return
 		end
-		local model = result
+		local model: Model = result
 		if byOwner[entry.owner] ~= entry or entry.workers[role] then
 			model:Destroy() -- the owner left while it loaded
 			return
