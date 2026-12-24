@@ -272,5 +272,44 @@ return function(t: TestKit.Kit)
 			expect(low[2]).toBe(true) -- its bottom edge at 440 stays above it
 			expect(low[3]).toBe(false) -- on the action bar
 		end)
+
+		it("lifts land price tags over the catalog drawer instead of hiding them", function()
+			-- Playtest 2026-12-24, finding 6: tags hid under the drawer.
+			local function spot(x: number, y: number, depth: number, onScreen: boolean?): BuildView.TagSpot
+				return { x = x, y = y, depth = depth, onScreen = onScreen ~= false, width = 100, height = 40 }
+			end
+			local huge = math.huge
+			local topRow: BuildView.ScreenBox = { x0 = -huge, y0 = -huge, x1 = huge, y1 = 100 }
+			local drawer: BuildView.ScreenBox = { x0 = -huge, y0 = 450, x1 = huge, y1 = huge, lift = true }
+			local actions: BuildView.ScreenBox = { x0 = 900, y0 = 250, x1 = 1000, y1 = 440 }
+			local keepOut = { topRow, drawer, actions }
+			local spots = {
+				spot(200, 300, 50), -- well above the drawer: stays
+				spot(400, 440, 60), -- its bottom edge at 460, 10 into the drawer
+				spot(600, 490, 70), -- its bottom edge at 510, 60 in
+				spot(800, 560, 80), -- 130 in: too far down to follow
+				spot(950, 470, 90), -- would rise onto the action bar
+				spot(1100, 500, 95, false), -- off screen
+			}
+			local lifts = BuildView.tagLifts(spots, keepOut, 80, 4)
+			-- Each lifted one sits 4 px over the drawer's top edge.
+			expect(lifts).toEqual({ 0, 14, 64, 0, 44, 0 })
+			-- Moved, they show unless something else is in the way: the fourth
+			-- stays under the drawer, the fifth rose onto the action bar.
+			for index, lift in lifts do
+				spots[index].y -= lift
+			end
+			local shown = BuildView.visibleTags(spots, keepOut, 4)
+			expect(shown).toEqual({ true, true, true, false, false, false })
+		end)
+		it("lifts only over boxes marked to lift", function()
+			local tag: BuildView.TagSpot =
+				{ x = 200, y = 440, depth = 50, onScreen = true, width = 100, height = 40 }
+			local plain: BuildView.ScreenBox = { x0 = -math.huge, y0 = 450, x1 = math.huge, y1 = math.huge }
+			expect(BuildView.tagLifts({ tag }, { plain }, 80, 4)).toEqual({ 0 })
+			-- A box beside the tag doesn't lift it either.
+			local aside: BuildView.ScreenBox = { x0 = 400, y0 = 450, x1 = 600, y1 = math.huge, lift = true }
+			expect(BuildView.tagLifts({ tag }, { aside }, 80, 4)).toEqual({ 0 })
+		end)
 	end)
 end
