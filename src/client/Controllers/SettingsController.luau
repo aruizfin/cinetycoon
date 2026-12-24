@@ -3,6 +3,8 @@
 -- (docs/05-UI.md section 8; the panel is Ui/SettingsPanel, opened from the
 -- gear at the top right):
 --   Sounds        -> SoundBank's volume (every sound of ours plays through it).
+--   Music         -> SoundBank's music volume (MusicController's tracks; at 0
+--                    MusicController stops them all).
 --   Effects: Low  -> every particle emitter in the world stops on this screen
 --                    (ScreenOff, reason "low"), and the effects skip their own
 --                    bursts (PlayerSettings.lowEffects).
@@ -51,10 +53,13 @@ function SettingsController.init() end
 
 function SettingsController.start()
 	SoundBank.setVolume(PlayerSettings.volume())
+	SoundBank.setMusicVolume(PlayerSettings.musicVolume())
 	applyEffects()
 	PlayerSettings.onChanged(function(key: string)
 		if key == "sounds" then
 			SoundBank.setVolume(PlayerSettings.volume())
+		elseif key == "music" then
+			SoundBank.setMusicVolume(PlayerSettings.musicVolume())
 		elseif key == "effects" then
 			applyEffects()
 		end

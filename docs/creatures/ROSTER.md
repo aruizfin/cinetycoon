@@ -21,6 +21,8 @@ Wave 3 concepts, 4 more creatures, plus the second comic beat on wave 2 (a sound
 
 Wave 4 concepts, 4 more creatures whose joke lands at first sight (a sea otter sneaking its own snacks in under its arms, a dung beetle that rolls a film reel instead of a dung ball, an upside-down bat whose popcorn pours out, a walrus whose tusks are bendy straws in two mega slushies; PROPOSED D-057, all [Release], concept art only): [WAVE-4.md](WAVE-4.md).
 
+Wave 5 concepts, 4 more creatures whose joke reads at a glance (a frigatebird whose throat pouch is a bubble-gum bubble, a blue-tongued skink that goes BLEAH at the kiss scene, an alpaca whose hairdo springs back up twice as tall, a hyena that laughs its soda out of its nose; PROPOSED D-061, all [Release], concept art only). Its check found six of our earlier animals already in Steal a Brainrot or Plants vs Brainrots, with different ideas: [WAVE-5.md](WAVE-5.md).
+
 ## In one minute
 
 1. **The starter roster in the Game Vision (section 6) has to go.** All five
@@ -255,7 +257,9 @@ skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 **Art cost.** Rares and Epics can ship as their blocky stand-ins: they match
 the game's blocky look, cost no Blender time and stay under 50 Parts. Spend
 Blender time on Legendaries only (the Vision's art rule): Muah Muah Stellina
-is the next Blender job after the Pellicano.
+is the second game-ready model after the Pellicano (v01 built 2026-12-23,
+[STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), D-060), and Glu Glu Tricheco
+(wave 4) is the next Blender job.
 
 **Collection pace (for the Guestbook, D-013).** A starter cinema (about 9.6
 guests a minute) meets all 4 Rares in about 8 minutes on average, both Epics

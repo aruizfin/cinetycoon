@@ -4,13 +4,16 @@
 --
 --   sounds        how loud the game's sounds are, 0 (off) to 10 (as the game
 --                 is mixed), in steps of 10%. Default 10.
+--   music         how loud the music is (the lobby's tracks and each film's
+--                 sting and score, D-063), the same 0 to 10. Default 10. At
+--                 0 no music plays at all (players who stream or play their
+--                 own music).
 --   effects       "full", or "low": no particles and no coin bursts.
 --   otherCinemas  "show", or "hide": other players' guests are not drawn on
 --                 your screen (the cheapest big win on a weak phone).
 --
--- Music joins the list once the game has music. A new setting needs no save
--- version: `clean` keeps the known ones and the rest come from their
--- defaults.
+-- A new setting needs no save version: `clean` keeps the known ones and
+-- the rest come from their defaults (music came that way, without one).
 --
 -- Pure and shared: the server checks every RequestSetting with `check`, the
 -- client reads values through `value`. Settings change only what one
@@ -30,10 +33,11 @@ export type Rule = {
 SettingsRules.STEPS = 10
 
 -- The panel's rows, top to bottom.
-SettingsRules.ORDER = table.freeze({ "sounds", "effects", "otherCinemas" })
+SettingsRules.ORDER = table.freeze({ "sounds", "music", "effects", "otherCinemas" })
 
 local RULES: { [string]: Rule } = {
 	sounds = { kind = "volume", default = 10 },
+	music = { kind = "volume", default = 10 },
 	effects = { kind = "choice", default = "full", choices = table.freeze({ "full", "low" }) },
 	otherCinemas = { kind = "choice", default = "show", choices = table.freeze({ "show", "hide" }) },
 }

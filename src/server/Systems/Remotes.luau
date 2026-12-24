@@ -14,7 +14,7 @@ local folder: Folder? = nil
 
 local REMOTE_NAMES = {
 	"RequestUpgrade", -- client -> server: (upgradeId: string)
-	"Announce", -- server -> clients (everyone, or one player): (text: string, kind: string?, topic: string?), kind = "info" (default), "success", "warning", "error", "rarity" (gold toast), "legendary" (the banner) or "mythic" (the banner, titled MYTHIC GUEST!); topic names a kind of notice the client may keep quiet (ToastController.mute: "turnedAway" during the guide); docs/05-UI.md section 9. The server never listens to it.
+	"Announce", -- server -> clients (everyone, or one player): (text: string, kind: string?, topic: string?), kind = "info" (default), "success", "warning", "error", "rarity" (gold toast), "legendary" (the banner) or "mythic" (the banner, titled MYTHIC GUEST!); topic names a kind of notice the client may keep quiet (ToastController.mute: "turnedAway" during the guide) or one with its own sound ("land": land bought, a floor unlocked, a basement dug; D-063); docs/05-UI.md section 9. The server never listens to it.
 	"StarArrival", -- server -> all clients: { cframe: CFrame (a cinema's guest entrance, looking out to the street), rarity: string, ownerUserId: number }, a star guest is walking in: roll out the red carpet (D-045). Never listened to.
 	"ServiceFx", -- server -> all clients: a confirmed sale to animate (see BoxOffice). Never listened to.
 	-- Build mode (Build.luau; contract in docs/05-UI.md section 9):
