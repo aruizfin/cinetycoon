@@ -116,6 +116,45 @@ return function(t: TestKit.Kit)
 		return out
 	end
 
+	describe("settle", function()
+		it("hides a covered tag at once, whatever it was", function()
+			expect(TagCover.settle(false, true, nil, 10)).toBe(true)
+			local hidden, since = TagCover.settle(true, true, 9.5, 10)
+			expect(hidden).toBe(true)
+			expect(since).toBeNil()
+		end)
+		it("keeps a shown tag shown while it is clear", function()
+			local hidden, since = TagCover.settle(false, false, nil, 10)
+			expect(hidden).toBe(false)
+			expect(since).toBeNil()
+		end)
+		it("shows a hidden tag only after SHOW_AFTER seconds clear in a row", function()
+			local hidden, since = TagCover.settle(true, false, nil, 10)
+			expect(hidden).toBe(true)
+			expect(since).toBe(10)
+			hidden, since = TagCover.settle(true, false, since, 10 + TagCover.SHOW_AFTER / 2)
+			expect(hidden).toBe(true)
+			expect(since).toBe(10)
+			hidden, since = TagCover.settle(true, false, since, 10 + TagCover.SHOW_AFTER)
+			expect(hidden).toBe(false)
+			expect(since).toBeNil()
+		end)
+		it("doesn't blink a tag that is clear for one check (PR 66 Studio test)", function()
+			-- Checks every 0.1 s, as StaffAnimationController does: covered,
+			-- clear for one check (the walk took it past the picture's edge),
+			-- covered again. Before, it showed at the clear check and hid 0.1 s
+			-- later.
+			local hidden, since = true, nil :: number?
+			local seen: { boolean } = {}
+			for i, covered in { true, false, true, false, false, false, false } do
+				hidden, since = TagCover.settle(hidden, covered, since, 79 + i / 10)
+				table.insert(seen, hidden)
+			end
+			-- Clear again from the 4th check: it shows at the 7th, 0.3 s later.
+			expect(seen).toEqual({ true, true, true, true, true, true, false })
+		end)
+	end)
+
 	describe("inFront", function()
 		it("keeps a shape wholly in front as it is", function()
 			local square: { Point } = {

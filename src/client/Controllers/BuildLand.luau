@@ -10,8 +10,9 @@
 -- rules as the FOR SALE signs) and calls `update` every frame: it redraws
 -- only when something it shows changes. A tile that becomes yours while you
 -- build flashes gold (BuildFx). Every frame it hides the tags that can't be
--- read or clicked: under the top bars, Roblox's chat window, the catalog or
--- the action bar, or behind a nearer tag (placing test, finding 2).
+-- read or clicked: under the top row's buttons or the cash pill, Roblox's
+-- own buttons or chat window, the catalog or the action bar, or behind a
+-- nearer tag (placing test, finding 2).
 --
 -- Floors (docs/16-FLOORS.md, D-037): building on Floor 2, 3 or 4 (or in
 -- the basement), the same things show on that floor: the grid on the floor
@@ -115,6 +116,12 @@ local shownTags: { ShownTag } = {}
 local chatCheckedAt = -math.huge
 local chatBottom: number? = nil -- Roblox's chat window, in screen pixels; nil when closed
 local chatRight = 0
+-- Roblox's own top bar, measured as often as the chat window: the stretch
+-- between its buttons (nil until measured) and its bottom edge, in window
+-- pixels.
+local bar: { checkedAt: number, free: { x0: number, x1: number }?, bottom: number } =
+	{ checkedAt = -math.huge, bottom = 0 }
+local keepClearOf: { GuiObject } = {} -- GUI in the screen's top row (BuildLand.keepTagsClear)
 -- The tiles whose tag wears the screen sign, worked out again only when the
 -- land or the layout changes (`key`); `grid` is the view it was checked for.
 -- `showing`: the tags drawn last wear a sign.
@@ -435,6 +442,60 @@ local function chatBox(now: number): BuildView.ScreenBox?
 	return { x0 = -math.huge, y0 = -math.huge, x1 = chatRight, y1 = bottom }
 end
 
+-- Whether `object` is drawn now: it and every frame above it visible, its
+-- ScreenGui on, and some size to it.
+local function drawnNow(object: GuiObject): boolean
+	if object.AbsoluteSize.X <= 0 or object.AbsoluteSize.Y <= 0 then
+		return false
+	end
+	local at: Instance? = object
+	while at do
+		if at:IsA("GuiObject") and not at.Visible then
+			return false
+		elseif at:IsA("LayerCollector") then
+			return at.Enabled
+		end
+		at = at.Parent
+	end
+	return false -- not under a ScreenGui
+end
+
+-- Where the screen's top row keeps tags out (BuildView.topRow): the GUI
+-- given to keepTagsClear that is drawn now (build mode's UNDO, turn and
+-- DONE buttons, the HUD's cash pill) and the two ends of Roblox's own top
+-- bar, where its buttons are. Not the rest of the row: a band the window's
+-- whole width hid 4 of 6 tags on a 416-pixel window (PR 66 Studio test).
+local function topRowBoxes(now: number): { BuildView.ScreenBox }
+	local inset = GuiService:GetGuiInset()
+	if now - bar.checkedAt >= CHAT_CHECK_SECONDS then
+		bar.checkedAt = now
+		-- Counted from under the bar, like GUI positions.
+		local ok, area = pcall(function(): Rect
+			return GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+		end)
+		if ok and area.Width > 0 then
+			bar.free = { x0 = area.Min.X + inset.X, x1 = area.Max.X + inset.X }
+			bar.bottom = math.max(inset.Y, area.Max.Y + inset.Y)
+		else
+			bar.free = nil
+			bar.bottom = inset.Y
+		end
+	end
+	local drawn: { BuildView.ScreenBox } = {}
+	for _, object in keepClearOf do
+		if drawnNow(object) then
+			local at, size = object.AbsolutePosition, object.AbsoluteSize
+			table.insert(drawn, {
+				x0 = at.X + inset.X,
+				y0 = at.Y + inset.Y,
+				x1 = at.X + size.X + inset.X,
+				y1 = at.Y + size.Y + inset.Y,
+			})
+		end
+	end
+	return BuildView.topRow(drawn, bar.free, bar.bottom, Theme.PADDING)
+end
+
 -- Shows only the tags that can be read and clicked (placing test, finding
 -- 2; the rule is BuildView.visibleTags). A hidden tag's tile keeps its gold
 -- dashes, and a tap on its floor still asks about it. A tag just under the
@@ -446,8 +507,12 @@ local function placeTags(keepOut: { BuildView.ScreenBox })
 	if camera == nil or #shownTags == 0 then
 		return
 	end
+	local now = os.clock()
 	local boxes = table.clone(keepOut)
-	local chat = chatBox(os.clock())
+	for _, box in topRowBoxes(now) do
+		table.insert(boxes, box)
+	end
+	local chat = chatBox(now)
 	if chat then
 		table.insert(boxes, chat)
 	end
@@ -618,6 +683,15 @@ function BuildLand.nextPrice(ownedCount: number): number
 end
 
 -- `callback(tile)` runs when a price tag is tapped.
+-- Tags keep clear of `object` while it is drawn: GUI in the screen's top
+-- row (build mode's buttons, the HUD's cash pill). Only what is drawn there
+-- counts, not the row's whole width (BuildView.topRow).
+function BuildLand.keepTagsClear(object: GuiObject)
+	if not table.find(keepClearOf, object) then
+		table.insert(keepClearOf, object)
+	end
+end
+
 function BuildLand.onTag(callback: (tile: Tile) -> ())
 	onTag = callback
 end

@@ -401,6 +401,7 @@ function HudController.init() end
 function HudController.start()
 	local pill, amount, top = buildCashPill()
 	cashPill = pill
+	BuildController.keepTagsClear(pill) -- build mode's land price tags stay out from under it
 	task.spawn(watchCash, pill, amount)
 	watchCashPass(pill)
 	local gear = buildGear(top)
