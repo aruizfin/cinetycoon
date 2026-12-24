@@ -88,7 +88,8 @@ type FxEvent = {
 	kind: "ticket" | "snack",
 	counter: BasePart,
 	amount: number,
-	multiplier: number,
+	multiplier: number, -- the guest's rarity: above 1 is a star's sale
+	boost: number, -- the owner's cash pass (2 with 2x Cash, D-059), else 1
 	guestId: number,
 	actorUserId: number,
 	items: { string }, -- a snack sale's order (D-032); empty for a ticket
@@ -137,6 +138,7 @@ local function parse(payload: unknown): FxEvent?
 	local counter = data.counter
 	local amount = data.amount
 	local multiplier = data.multiplier
+	local boost = if type(data.boost) == "number" then data.boost else 1 -- an older server sends none
 	local guestId = data.guestId
 	local actorUserId = data.actorUserId
 	local items = parseItems(data.items)
@@ -157,6 +159,7 @@ local function parse(payload: unknown): FxEvent?
 		counter = counter :: BasePart,
 		amount = amount :: number,
 		multiplier = multiplier :: number,
+		boost = boost,
 		guestId = guestId :: number,
 		actorUserId = actorUserId :: number,
 		items = items :: { string },
@@ -388,7 +391,7 @@ local function onServiceFx(event: FxEvent)
 	if seen then
 		floatText(
 			counter,
-			PayoutText.format(event.amount, event.multiplier),
+			PayoutText.format(event.amount, event.multiplier, event.boost),
 			if isLegendary then GOLD else GREEN
 		)
 	end

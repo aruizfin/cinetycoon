@@ -2177,7 +2177,8 @@ function BuildItems.create(
 	end
 	PaintLook.remember(model) -- before any paint: "Original" goes back to this
 	if def.paintable then
-		PaintLook.apply(model, color, finish)
+		-- A preview stays solid: its tint is a Highlight (BuildPreview).
+		PaintLook.apply(model, color, finish, preview == true)
 	end
 	if preview then
 		-- No hitbox: an invisible part could still show a Highlight's tint.

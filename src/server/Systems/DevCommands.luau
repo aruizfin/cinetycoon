@@ -12,7 +12,10 @@
 -- (the NEXT GOAL chain from goal 5: the goals before it done, the rest
 -- not, D-054; "/goals" = from goal 1), "/namefilter" (Roblox's text
 -- filter hides every cinema name you ask for, as it would a bad one: Studio
--- does not filter; again to turn it off, D-058), "/resetdata". They save
+-- does not filter; again to turn it off, D-058), "/pass DoubleCash on"
+-- (a gamepass on for this session, "off" takes it away, "/pass
+-- DoubleCash" goes back to what Roblox says; "/pass" lists them, D-059),
+-- "/resetdata". They save
 -- hours of grinding when testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
@@ -42,6 +45,7 @@ local Shows = require(Systems:WaitForChild("Shows"))
 local Onboarding = require(Systems:WaitForChild("Onboarding"))
 local Goals = require(Systems:WaitForChild("Goals"))
 local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
+local Passes = require(Systems:WaitForChild("Passes"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 
 -- TODO(team): add each teammate's Roblox UserId (profile URL number).
@@ -218,6 +222,29 @@ local COMMANDS: { [string]: Handler } = {
 		)
 	end,
 	showcase = showcase,
+	-- "/pass DoubleCash on": a gamepass on for this session, without buying
+	-- it (Studio can't own a pass that is not on Roblox yet). "off" takes
+	-- it away; nothing after the name goes back to Roblox's answer.
+	pass = function(player, args)
+		local name = args[1]
+		if name == nil or name == "" then
+			local keys: { string } = {}
+			for _, def in Config.Passes do
+				table.insert(keys, `{def.key} ({if Passes.has(player, def.key) then "on" else "off"})`)
+			end
+			announce(player, `Passes: {table.concat(keys, ", ")}. Type /pass <name> on or off.`, "info")
+			return
+		end
+		local switch = string.lower(args[2] or "")
+		local on: boolean? = if switch == "on" then true elseif switch == "off" then false else nil
+		local key = Passes.setForTesting(player, name, on)
+		if key == nil then
+			announce(player, `No pass called {name}. Type /pass to see them.`, "warning")
+			return
+		end
+		local state = if on == nil then "back to what Roblox says" elseif on then "on" else "off"
+		announce(player, `{key}: {state}.`, "success")
+	end,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then
 			Cash.refresh(player)

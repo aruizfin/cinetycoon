@@ -24,9 +24,18 @@ local BuildGrid = require("../../src/shared/Logic/BuildGrid")
 local Instance = roblox.Instance
 local CFrame = roblox.CFrame
 
-local modules: { [string]: any } = { BuildCatalog = BuildCatalog }
+local modules: { [string]: any } = {
+	BuildCatalog = BuildCatalog,
+	BuildPaint = require("../../src/shared/Logic/BuildPaint"), -- PaintLook's Hologram lift
+}
 local function moduleRef(name: string)
-	return { __module = name }
+	-- A folder too: Shared:WaitForChild("Logic"):WaitForChild("BuildPaint").
+	local ref = { __module = name }
+	function ref.WaitForChild(_, child: string)
+		return moduleRef(child)
+	end
+	ref.FindFirstChild = ref.WaitForChild
+	return ref
 end
 local sharedFolder = {
 	WaitForChild = function(_, name)
