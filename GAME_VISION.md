@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.52 DRAFT, 2026-12-24.** This file is the design source of truth.
+**Version 0.54 DRAFT, 2026-12-24.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -87,7 +87,7 @@ effect, so nobody sees a sale that did not happen.
 | Feature | Tag | Status |
 | --- | --- | --- |
 | Player plots: each player owns a cinema on a shared server (6 plots) | [MVP] | In code; plot count PROPOSED (D-015) |
-| City island map: 6 lots of 192 x 192 studs around a plaza, a ring road, town streets with shops, a beach and the sea | [MVP] | DECIDED (D-034, [docs/13-CITY-ISLAND-MAP.md](docs/13-CITY-ISLAND-MAP.md)). A greybox island is in code (776 parts); the team builds the real map over it |
+| City island map: 6 lots of 192 x 192 studs around a plaza, a ring road, town streets with shops, a beach and the sea | [MVP] | DECIDED (D-034, [docs/13-CITY-ISLAND-MAP.md](docs/13-CITY-ISLAND-MAP.md)). A greybox island is in code (776 parts); the team builds the real map over it. PROPOSED (D-074, [docs/13-CITY-ISLAND-MAP.md](docs/13-CITY-ISLAND-MAP.md) section 11): round 3 makes the greybox's town and plaza look less like boxes, still plain parts from code: windows on the backs of the town's buildings and on the ends the plaza sees, brick, sandstone and tiled roofs, shop fronts on the corners, a park plaza with 24 trees and low hedges; about 1,470 parts of the 1,500 budget. The team can still build the real map over it, or keep it |
 | Box office: sell tickets by hand | [MVP] | In code; the ticket booth is an item you place in build mode (D-027) |
 | Snack bar: a small menu served by hand (popcorn, soda, hot dogs, nachos, wings) | [MVP] | DECIDED (D-032, [docs/11-SNACK-MENU.md](docs/11-SNACK-MENU.md)): 1 guest in 4 buys no snack; each hungry guest wants one food and buys it if you sell it; half of food orders add a soda. You add each item in the Upgrades panel ($150 soda to $25,000 wings), then raise its price in 4 levels; its machine appears on your snack bar. Built on branch `claude/project-thread-caesqi`. The snack bar is an item you place in build mode (D-027) |
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes, and sounds from the Creator Store's partner libraries: a cash register, a cork pop and a Legendary fanfare; the Pellicano honks when it arrives and claps "CIAK!" |

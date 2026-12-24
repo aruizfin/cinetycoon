@@ -222,3 +222,55 @@ studs and a screen 14). Upper floors need nothing from the map: nothing
 stands on a lot, the town is at most 64 studs tall and the CINE tower
 about 85.
 
+## 11. Round 3: the town and the plaza (2026-12-24)
+
+The playtest gap list of 2026-12-24 (item 10) found the island still looks
+like boxes in flat colours (PRs 25 and 29 scored 6). This round is a
+code-built art pass on what players see most: the plaza (where everyone
+starts), the town's backs (what you see from your plot) and the ends of the
+first buildings of each street (what the plaza sees). **PROPOSED (D-074).**
+
+It is still the greybox: plain parts from code, the same layout, the same
+dice for storeys and colours. Section 7 stands: the team can bake the island
+into the place and build the real map over it, or keep this town if they like
+it (Andres's call). Plots, the guests' street ways, markers and the basement
+pits don't change.
+
+| Change | Tag | Parts | Why |
+| --- | --- | --- | --- |
+| **Windows on the back too:** each building above its shop storey is a glass core set behind bands of wall that wrap all four sides between the rows of windows; piers through the building split each row into windows about 9 studs wide on the front and the back at once. Glass in 3 tints that mirror the sky a little (Reflectance 0.22) | [MVP] | +16 (the old front-only windows and columns cost about as much) | From your plot you see the backs of the town's buildings: they were blank walls |
+| **Windows on the ends the plaza sees:** the first building of each row (a small corner shop) and the first big one behind it (it stands up over the corner shop; 7 of the 12 carry the films' billboards) get piers across them too, so their ends have windows | [MVP] | +32 | These are the faces the plaza and the ring road look at; without piers they read as stripes |
+| **Brick and sandstone:** 3 buildings in 10 brick (red, brown or cream) over a pale stone shop storey, about 1 in 8 sandstone, the rest plaster and concrete as before, a shade darker at the shop storey | [MVP] | 0 | Flat colours were the complaint; Roblox's materials add texture for free |
+| **Tiled roofs:** about 2 in 3 small shops of 1 or 2 storeys get a pitched roof of clay tiles or shingles, with gables in the wall's material | [MVP] | about +13 | A skyline that isn't all flat boxes |
+| **Corner shops:** the first building of each row also has a shop window and awning on the end facing the plaza | [MVP] | +24 | The plaza sees these ends first |
+| **A park plaza:** a bigger tree and a small one in each of the 12 lawns (24 trees, was 12), a low hedge just inside each lawn's edge (players walk through it), terracotta tiles on the square round the tower | [MVP] | +36 | The first thing a new player sees |
+| **Fan boxes off the roofs** (the water tanks stay) | [MVP] | -14 | Nobody saw them from the ground; the parts went into windows |
+| **Total** | | **about +110** | See the measure below |
+
+**Measured offline.** `tools/island-render` builds the island from the map
+code in Lune (Roblox's parts, but other dice, so the storeys and colours in
+its pictures differ from the game's) and draws it with three.js. Over 60
+sets of dice the island has 1,347 parts on average on main (1,332 to 1,367)
+and 1,457 with round 3 (1,437 to 1,479), plots included; the statue's model
+adds about 14 in Studio. So Studio's count (the `[Greybox] built the island`
+line) should be about 1,470, under the 1,500 budget even with unlucky dice.
+New material and shape pairs: 26 to 33, so at most about 7 more draw calls
+in a view. Studio's count, frame time and draw calls go in the PR's test
+log.
+
+**For Studio to show.** Roblox glass on a solid part looks almost like plain
+paint (PR #61's test, [finding 1](testing/PR-061-gamepasses.md)), so the
+windows rely on their tint and the Reflectance: check they read as windows
+in daylight, not grey plastic. Check the Brick, Sandstone, Limestone,
+ClayRoofTiles, RoofShingles and CeramicTiles textures, the roofs' fit,
+billboards standing on their roofs, and that nothing floats.
+
+**Drawing the island without Studio:**
+
+```sh
+lune run tools/island-render/export /tmp/island.json
+lune run tools/layout-render/export /tmp/starter.json
+THREE_DIR=<three@0.170 build folder> node tools/island-render/render.mjs /tmp/island.json /tmp/starter.json <out folder> spawn,back,plaza,mouth,street,aerial,overview
+```
+
+`ISLAND_DICE=<n>` throws other dice (for the spread of part counts).
