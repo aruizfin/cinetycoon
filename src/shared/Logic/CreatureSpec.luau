@@ -57,6 +57,53 @@ export type Sounds = {
 	snap: string, -- the "CIAK!" when served
 }
 
+-- THE GAME-READY MODEL (D-046, D-066). A sheet can name its Blender model: one
+-- skinned mesh and its texture, uploaded to Roblox, on the shared skeleton:
+-- a bone per joint, with the joint's name and pivot, under a "Root" bone on
+-- the floor. Creatures/init.luau then shows the mesh instead of the blocky
+-- parts. It keeps the bone parts and the hands (MESH_KEEP), invisible, moving
+-- with the bones, so everything that follows a part still follows the body:
+-- the nametag on "Head", snacks in the hands, the effect points. If Roblox
+-- can't load the mesh, the blocky parts are built as before.
+
+-- An effect point on the mesh (an Attachment, like PointSpec).
+export type MeshPoint = {
+	name: string,
+	part: string, -- the bone part it rides on, so it follows that bone
+	position: Vec3, -- model space, rest pose
+}
+
+-- How a variant looks on the same mesh (the Golden Pellicano: gold).
+export type MeshLook = {
+	textureId: number?, -- another texture with the same layout; nil keeps the base's
+	material: string?, -- a key of MATERIALS; nil = SmoothPlastic
+	tint: string?, -- hex: washes the whole creature in this colour (its Highlight's fill)
+	tintTransparency: number?, -- 0 = a solid tint, 1 = none
+}
+
+export type MeshSpec = {
+	meshId: number, -- asset id of the skinned mesh
+	textureId: number, -- asset id of its texture
+	size: Vec3, -- the mesh's box, studs (Studio's 3D Importer reads it)
+	center: Vec3, -- the box's centre in model space: feet on y = 0, facing -Z
+	-- Degrees round Y that every bone's frame is turned in the mesh. An FBX
+	-- from Blender comes in with its Root bone turned 180 and the bones under
+	-- it not turned, so each bone's own axes point back and to the left.
+	boneTurn: number,
+	seatHeight: number, -- like Species.seatHeight, for this body's belly
+	points: { MeshPoint }, -- the effect points on this body (instead of Species.points)
+	material: string?, -- MeshLook's fields, for the base look
+	tint: string?,
+	tintTransparency: number?,
+}
+
+-- A bone of the mesh, as Creatures/init.luau makes it.
+export type MeshBone = {
+	name: string,
+	parent: string?, -- nil for the Root, which hangs from the MeshPart
+	position: Vec3, -- its pivot, model space
+}
+
 export type Species = {
 	id: string, -- also the Model's name, e.g. "CiakCiakPellicano"
 	displayName: string,
@@ -70,6 +117,7 @@ export type Species = {
 	labels: { LabelSpec },
 	points: { PointSpec },
 	sounds: Sounds,
+	mesh: MeshSpec?, -- the game-ready model, if it has one
 }
 
 local CreatureSpec = {}
@@ -95,6 +143,13 @@ CreatureSpec.OPTIONAL_BONES = table.freeze({ Mouth = true, Tail = true } :: { [s
 -- Parts other code looks for by name: nametags and effects on "Head", the
 -- popcorn bucket in "RightHand" (GuestNpcs, D-018).
 CreatureSpec.REQUIRED_PARTS = table.freeze({ "Head", "RightHand" })
+
+-- The game-ready model's top bone, on the floor under the model's origin.
+CreatureSpec.ROOT_BONE = "Root"
+
+-- Parts that are not bones but stay (invisible) when the mesh shows: GuestNpcs
+-- puts a guest's snacks in them. Every bone part stays too.
+CreatureSpec.MESH_KEEP = table.freeze({ "LeftHand", "RightHand" })
 
 CreatureSpec.MATERIALS =
 	table.freeze({ "SmoothPlastic", "Plastic", "Metal", "Fabric", "Neon", "Wood", "Glass", "Foil" })
@@ -222,6 +277,56 @@ function CreatureSpec.body(species: Species)
 	}
 end
 
+-- The parts a creature shown as its mesh keeps, in sheet order: every bone
+-- part (the joints move them, and the mesh's bones move the same way) and
+-- MESH_KEEP's parts. Code finds them by name; they are never seen.
+function CreatureSpec.meshParts(species: Species): { PartSpec }
+	local kept: { PartSpec } = {}
+	for _, part in species.parts do
+		if CreatureSpec.findJoint(species, part.name) or table.find(CreatureSpec.MESH_KEEP, part.name) then
+			table.insert(kept, part)
+		end
+	end
+	return kept
+end
+
+-- The mesh's bones, parents before children: the Root on the floor, then a
+-- bone for each joint at its pivot. A joint hung from the root part hangs
+-- from the Root bone. Call only on a sheet that passes validate().
+function CreatureSpec.meshBones(species: Species): { MeshBone }
+	local bones: { MeshBone } = { { name = CreatureSpec.ROOT_BONE, parent = nil, position = { 0, 0, 0 } } }
+	local placed: { [string]: string } = { [CreatureSpec.ROOT] = CreatureSpec.ROOT_BONE }
+	local left = #species.joints
+	for _ = 1, #species.joints do
+		for _, joint in species.joints do
+			local parent = placed[joint.parent]
+			if placed[joint.bone] == nil and parent ~= nil then
+				table.insert(
+					bones,
+					{ name = joint.bone, parent = parent, position = table.clone(joint.pivot) }
+				)
+				placed[joint.bone] = joint.bone
+				left -= 1
+			end
+		end
+		if left == 0 then
+			break
+		end
+	end
+	return bones
+end
+
+-- The top of the creature standing, as it is drawn: the mesh's box when it
+-- has a mesh, else its highest part.
+function CreatureSpec.top(species: Species): number
+	local mesh = species.mesh
+	if mesh then
+		return mesh.center[2] + mesh.size[2] / 2
+	end
+	local _, high = CreatureSpec.height(species)
+	return high
+end
+
 -- Every problem with a species sheet, as readable sentences. Empty = valid.
 function CreatureSpec.validate(species: Species): { string }
 	local problems: { string } = {}
@@ -343,20 +448,75 @@ function CreatureSpec.validate(species: Species): { string }
 			problem(`point {point.name}: part {point.part} does not exist`)
 		end
 	end
+
+	local mesh = species.mesh
+	if mesh then
+		local function isAssetId(value: number): boolean
+			return value > 0 and value == math.floor(value)
+		end
+		if not isAssetId(mesh.meshId) or not isAssetId(mesh.textureId) then
+			problem("mesh: meshId and textureId must be asset ids")
+		end
+		if not isVec3(mesh.size) or not isVec3(mesh.center) then
+			problem("mesh: size and center need 3 numbers")
+		elseif mesh.size[1] <= 0 or mesh.size[2] <= 0 or mesh.size[3] <= 0 then
+			problem("mesh: size must be above 0")
+		end
+		if mesh.seatHeight <= 0 then
+			problem("mesh: seatHeight must be above 0")
+		end
+		if mesh.material and not contains(CreatureSpec.MATERIALS, mesh.material) then
+			problem(`mesh: unknown material "{mesh.material}"`)
+		end
+		if mesh.tint and not isHex(mesh.tint) then
+			problem(`mesh: tint "{mesh.tint}" is not a 6-digit hex colour`)
+		end
+		local tintTransparency = mesh.tintTransparency
+		if tintTransparency and (tintTransparency < 0 or tintTransparency > 1) then
+			problem("mesh: tintTransparency must be 0 to 1")
+		end
+		-- The kept parts must hang off the root by themselves (a hand from its arm).
+		local kept: { [string]: boolean } = {}
+		for _, part in CreatureSpec.meshParts(species) do
+			kept[part.name] = true
+		end
+		for name in kept do
+			local attachTo = byName[name].attachTo
+			if attachTo and not kept[attachTo] then
+				problem(`mesh: {name} is kept but hangs from {attachTo}, which is not`)
+			end
+		end
+		local seen: { [string]: boolean } = {}
+		for _, point in mesh.points do
+			if seen[point.name] then
+				problem(`mesh point {point.name}: two points have this name`)
+			end
+			seen[point.name] = true
+			if not kept[point.part] then
+				problem(`mesh point {point.name}: {point.part} is not a bone part or a kept part`)
+			end
+			if not isVec3(point.position) then
+				problem(`mesh point {point.name}: position needs 3 numbers`)
+			end
+		end
+	end
 	return problems
 end
 
 -- A recoloured copy of a species (D-045: the Mythic Golden Pellicano is the
 -- Pellicano in gold). `recolor` maps a colour of the base sheet (hex) to its
 -- new colour, and optionally a new material; parts and labels in any other
--- colour keep theirs. Same parts, joints, points, sizes and sounds, so every
--- rule the base passes still holds. Nothing in `base` changes.
+-- colour keep theirs. `mesh` restyles the base's game-ready model (D-066):
+-- the same mesh and bones, with its own texture, material or tint. Same
+-- parts, joints, points, sizes and sounds, so every rule the base passes
+-- still holds. Nothing in `base` changes.
 export type Recolor = { color: string, material: string? }
 export type Variant = {
 	id: string,
 	displayName: string,
 	rarity: string,
 	recolor: { [string]: Recolor }, -- base colour, upper case, e.g. "F5F3EC"
+	mesh: MeshLook?,
 }
 
 function CreatureSpec.variant(base: Species, variant: Variant): Species
@@ -385,6 +545,15 @@ function CreatureSpec.variant(base: Species, variant: Variant): Species
 	species.rarity = variant.rarity
 	species.parts = parts
 	species.labels = labels
+	local look = variant.mesh
+	if base.mesh and look then
+		local mesh = table.clone(base.mesh)
+		mesh.textureId = look.textureId or mesh.textureId
+		mesh.material = look.material or mesh.material
+		mesh.tint = look.tint or mesh.tint
+		mesh.tintTransparency = look.tintTransparency or mesh.tintTransparency
+		species.mesh = mesh
+	end
 	return species
 end
 

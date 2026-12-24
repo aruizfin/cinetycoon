@@ -148,6 +148,9 @@ local EMOTE_IDS: { [Emote]: string } = {
 	cheer = "rbxassetid://507770677",
 }
 local GRUMPY_SECONDS = 3
+-- How long a star may wait for its game-ready mesh while Roblox still loads it
+-- (only in a server's first seconds); after that it walks in as the stand-in.
+local MESH_WAIT_SECONDS = 8
 local PASSERBY_PAUSE = 1.2 -- seconds a guest who found the line full stands at the door, frowning, before turning back
 
 local RARITY_COLORS: { [string]: Color3 } = {
@@ -315,6 +318,16 @@ local function decorate(model: Model, rarity: string)
 	-- A creature keeps its own colours (just the outline); a placeholder
 	-- avatar is tinted so it reads as special.
 	highlight.FillTransparency = if creature then 1 else 0.6
+	-- A creature whose look washes it in a colour gets that fill instead: the
+	-- Golden Pellicano's gold over the game-ready model (D-066). Only where it
+	-- is seen, so no gold bird shows through walls.
+	local tint = model:GetAttribute("TintColor")
+	local tintTransparency = model:GetAttribute("TintTransparency")
+	if creature and typeof(tint) == "Color3" and type(tintTransparency) == "number" then
+		highlight.FillColor = tint
+		highlight.FillTransparency = tintTransparency
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	end
 	highlight.OutlineColor = color
 	highlight.Parent = model
 
@@ -364,7 +377,9 @@ end
 local function createModel(guestId: number, rarity: string): (Model?, Audience.Look?, boolean)
 	local species = Creatures.speciesFor(rarity) -- nil for Common, and for now Rare and Epic
 	if species then
-		local creature = Creatures.build(species) -- nil (and a warning) if its sheet is broken
+		-- Its game-ready model if loaded (Creatures.preload at start), else the
+		-- blocky stand-in; nil (and a warning) if its sheet is broken.
+		local creature = Creatures.build(species, MESH_WAIT_SECONDS)
 		if creature then
 			creature.Name = `Guest{guestId}`
 			decorate(creature, rarity)
@@ -1846,6 +1861,7 @@ function GuestNpcs.init()
 end
 
 function GuestNpcs.start()
+	Creatures.preload() -- the game-ready creature meshes, before the first star
 	for _, plot in CollectionService:GetTagged("Plot") do
 		removeLeftovers(plot)
 	end

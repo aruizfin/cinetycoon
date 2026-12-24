@@ -3,17 +3,23 @@
 -- (Decisions D-010 to D-012). MVP: one Legendary, Ciak Ciak Pellicano, and
 -- its gold version, the Golden Pellicano, as the Mythic (D-045).
 --
--- Until each species has its Blender model, build() assembles a blocky
--- stand-in from Parts with a Motor6D rig on the shared skeleton
--- (Logic/CreatureSpec.luau). The model works like an avatar guest: it has a
--- Humanoid, a HumanoidRootPart (the PrimaryPart), a "Head" for nametags and a
--- "RightHand" that holds the popcorn bucket.
+-- build() makes a Model with a Motor6D rig on the shared skeleton
+-- (Logic/CreatureSpec.luau). A species with a game-ready Blender model (its
+-- sheet's `mesh`, D-066) shows that skinned mesh: the server loads it once
+-- with AssetService:CreateMeshPartAsync, gives it its bones and clones it for
+-- every guest, and the rig's bone parts stay, invisible, moving with the same
+-- poses. A species without one, or whose mesh Roblox can't load, gets the
+-- blocky stand-in built from its Parts. Either way the model works like an
+-- avatar guest: it has a Humanoid, a HumanoidRootPart (the PrimaryPart), a
+-- "Head" for nametags and a "RightHand" that holds the popcorn bucket.
 --
 -- HOOK POINTS, used by GuestNpcs (server; docs/creatures/PELLICANO-DESIGN.md,
 -- "In the guest line"):
 --   Creatures.speciesFor(rarity)       -> species id, or nil for Common
 --   Creatures.nameFor(rarity)          -> the name to announce, if only one species fits
---   Creatures.build(speciesId)         -> a ready Model, or nil if it failed
+--   Creatures.preload()                -> starts loading the meshes (server start)
+--   Creatures.build(speciesId, wait?)  -> a ready Model, or nil if it failed;
+--                                         waits up to `wait` s for a mesh still loading
 --   Creatures.isCreature(model)        -> true for a built creature
 --   Creatures.playAction(model, "Snap") -> the served "CIAK!" (every client)
 -- Clients animate tagged models in Controllers/CreatureController.luau.
@@ -22,6 +28,7 @@
 -- Studio preview (Play, switch the command bar to Server, paste):
 --   require(game.ReplicatedStorage.Shared.Creatures).preview()
 
+local AssetService = game:GetService("AssetService")
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -82,6 +89,13 @@ local FACES: { [string]: Enum.NormalId } = {
 
 local validated: { [string]: boolean } = {}
 local actionSerial = 0
+
+-- The game-ready meshes, by mesh asset id: loaded once, then cloned. A
+-- variant (the Golden Pellicano) shares its base's mesh and bones.
+type MeshStatus = "loading" | "ready" | "failed"
+type MeshState = { status: MeshStatus, template: MeshPart? }
+local meshes: { [number]: MeshState } = {}
+local MESH_RETRY_SECONDS = { 3, 15 } -- waits between tries; one more try than waits
 
 local function vector(value: { number }): Vector3
 	return Vector3.new(value[1], value[2], value[3])
@@ -161,6 +175,104 @@ local function addLabel(part: BasePart, label: CreatureSpec.LabelSpec)
 	gui.Parent = part
 end
 
+-- GAME-READY MESHES (D-066) ---------------------------------------------------
+
+-- Loads a species' mesh from Roblox and gives it its bones in their rest pose:
+-- each at its pivot, its frame turned like the mesh's (boneTurn), the Root
+-- under the MeshPart and every other bone under its parent bone. Yields while
+-- Roblox loads it; errors if it can't.
+local function makeTemplate(species: Species, mesh: CreatureSpec.MeshSpec): MeshPart
+	local body = AssetService:CreateMeshPartAsync(Content.fromAssetId(mesh.meshId), {
+		CollisionFidelity = Enum.CollisionFidelity.Box, -- it never collides: the cheapest
+		RenderFidelity = Enum.RenderFidelity.Automatic,
+	})
+	body.Name = "Body"
+	cosmetic(body)
+	local turn = CFrame.Angles(0, math.rad(mesh.boneTurn), 0)
+	local bodyFrame = CFrame.new(vector(mesh.center)) -- the MeshPart sits at its box's centre
+	local frames: { [string]: CFrame } = {} -- each bone's rest frame, model space
+	local made: { [string]: Bone } = {}
+	for _, spec in CreatureSpec.meshBones(species) do
+		local frame = CFrame.new(vector(spec.position)) * turn
+		local bone = Instance.new("Bone")
+		bone.Name = spec.name
+		local parentName = spec.parent
+		if parentName then
+			bone.CFrame = frames[parentName]:Inverse() * frame
+			bone.Parent = made[parentName]
+		else
+			bone.CFrame = bodyFrame:Inverse() * frame
+			bone.Parent = body
+		end
+		frames[spec.name] = frame
+		made[spec.name] = bone
+	end
+	return body
+end
+
+local function loadMesh(species: Species, mesh: CreatureSpec.MeshSpec, state: MeshState)
+	for try = 1, #MESH_RETRY_SECONDS + 1 do
+		local ok, result = pcall(makeTemplate, species, mesh)
+		if ok then
+			if result.HasSkinnedMesh then
+				state.template = result
+				state.status = "ready"
+				return
+			end
+			-- Unskinned, its bones would move nothing: a stiff statue sliding
+			-- along. The stand-in at least waddles and snaps.
+			warn(`[Creatures] the {species.id} mesh came without skinning: using the blocky stand-in`)
+			result:Destroy()
+			break
+		end
+		warn(`[Creatures] could not load the {species.id} mesh (try {try}): {result}`)
+		local pause = MESH_RETRY_SECONDS[try]
+		if pause == nil then
+			break
+		end
+		task.wait(pause)
+	end
+	state.status = "failed"
+end
+
+-- A species' mesh state, loading it on first ask (server only, once a mesh).
+local function meshState(species: Species): MeshState?
+	local mesh = species.mesh
+	if mesh == nil or not RunService:IsServer() then
+		return nil
+	end
+	local state = meshes[mesh.meshId]
+	if state == nil then
+		local fresh: MeshState = { status = "loading", template = nil }
+		meshes[mesh.meshId] = fresh
+		task.spawn(loadMesh, species, mesh, fresh)
+		return fresh
+	end
+	return state
+end
+
+-- A species' loaded mesh, waiting up to `seconds` while it is still loading;
+-- nil if it has none, it failed, or it is not loaded in time.
+local function meshTemplate(species: Species, seconds: number): MeshPart?
+	local state = meshState(species)
+	if state == nil then
+		return nil
+	end
+	local deadline = os.clock() + seconds
+	while state.status == "loading" and os.clock() < deadline do
+		task.wait(0.1)
+	end
+	return state.template
+end
+
+-- Server: starts loading every species' game-ready mesh, so the first star of
+-- a session finds it ready. Safe to call more than once.
+function Creatures.preload()
+	for _, species in SPECIES do
+		meshState(species)
+	end
+end
+
 -- The species sheet for an id, or nil.
 function Creatures.getSpecies(speciesId: string): Species?
 	return SPECIES[speciesId]
@@ -210,10 +322,11 @@ function Creatures.isCreature(instance: Instance): boolean
 end
 
 -- Builds a creature Model standing on y = 0 at the origin, facing -Z, not
--- parented. Pivot it into place, then parent it. Returns nil (and warns) if
--- the species is unknown or its sheet is broken, so callers can fall back to
--- the avatar placeholder.
-function Creatures.build(speciesId: string): Model?
+-- parented. Pivot it into place, then parent it. Shows the species' mesh if
+-- it is loaded, waiting up to `waitSeconds` (default 0) while it loads; else
+-- the blocky stand-in. Returns nil (and warns) if the species is unknown or
+-- its sheet is broken, so callers can fall back to the avatar placeholder.
+function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 	local species = SPECIES[speciesId]
 	if species == nil then
 		warn(`[Creatures] unknown species "{speciesId}"`)
@@ -228,6 +341,9 @@ function Creatures.build(speciesId: string): Model?
 		validated[speciesId] = true
 	end
 
+	local mesh = species.mesh
+	local template = if mesh then meshTemplate(species, waitSeconds or 0) else nil
+
 	local model = Instance.new("Model")
 	model.Name = species.id
 
@@ -240,9 +356,19 @@ function Creatures.build(speciesId: string): Model?
 	root.Massless = false -- the one part with mass
 	root.Parent = model
 
+	-- With the mesh, only the bone parts and the hands, never seen: the joints
+	-- move them like the mesh's bones, so what other code puts on them (the
+	-- nametag, snacks, effect points) follows the body.
+	local partSpecs: { CreatureSpec.PartSpec } = if template
+		then CreatureSpec.meshParts(species)
+		else species.parts
 	local byName: { [string]: BasePart } = { [CreatureSpec.ROOT] = root }
-	for _, spec in species.parts do
+	for _, spec in partSpecs do
 		local part = makePart(spec)
+		if template then
+			part.Transparency = 1
+			part.CastShadow = false
+		end
 		byName[spec.name] = part
 		part.Parent = model
 	end
@@ -262,7 +388,7 @@ function Creatures.build(speciesId: string): Model?
 	end
 
 	-- Decorations: welded to their part in the rest pose.
-	for _, spec in species.parts do
+	for _, spec in partSpecs do
 		local attachTo = spec.attachTo
 		if attachTo then
 			local part0 = byName[attachTo]
@@ -276,14 +402,48 @@ function Creatures.build(speciesId: string): Model?
 		end
 	end
 
-	for _, label in species.labels do
-		addLabel(byName[label.part], label)
-	end
-	for _, point in species.points do
-		local attachment = Instance.new("Attachment")
-		attachment.Name = point.name
-		attachment.Position = vector(point.offset)
-		attachment.Parent = byName[point.part]
+	local _, high = CreatureSpec.height(species)
+	local top = high
+	local seatHeight = species.seatHeight
+	if template and mesh then
+		-- The game-ready model: a clone of the loaded mesh with its bones,
+		-- welded to the root where its box sits. Clients pose its bones.
+		local body = template:Clone()
+		body.TextureContent = Content.fromAssetId(mesh.textureId)
+		body.Material = MATERIALS[mesh.material or "SmoothPlastic"] or Enum.Material.SmoothPlastic
+		body.CFrame = CFrame.new(vector(mesh.center))
+		local weld = Instance.new("Weld")
+		weld.Name = "Attach"
+		weld.Part0 = root
+		weld.Part1 = body
+		weld.C0 = root.CFrame:Inverse() * body.CFrame
+		weld.Parent = body
+		body.Parent = model
+		for _, point in mesh.points do
+			local part = byName[point.part]
+			local attachment = Instance.new("Attachment")
+			attachment.Name = point.name
+			attachment.Position = part.CFrame:PointToObjectSpace(vector(point.position))
+			attachment.Parent = part
+		end
+		local tint = mesh.tint
+		if tint then
+			-- GuestNpcs washes it in this colour with its Highlight.
+			model:SetAttribute("TintColor", Color3.fromHex(tint))
+			model:SetAttribute("TintTransparency", mesh.tintTransparency or 1)
+		end
+		top = CreatureSpec.top(species)
+		seatHeight = mesh.seatHeight
+	else
+		for _, label in species.labels do
+			addLabel(byName[label.part], label)
+		end
+		for _, point in species.points do
+			local attachment = Instance.new("Attachment")
+			attachment.Name = point.name
+			attachment.Position = vector(point.offset)
+			attachment.Parent = byName[point.part]
+		end
 	end
 
 	local humanoid = Instance.new("Humanoid")
@@ -298,7 +458,9 @@ function Creatures.build(speciesId: string): Model?
 
 	model.PrimaryPart = root
 	model:SetAttribute("Species", species.id)
-	model:SetAttribute("SitHeight", species.seatHeight) -- GuestNpcs: root height above the seat
+	model:SetAttribute("Look", if template then "Mesh" else "Blocky")
+	model:SetAttribute("SitHeight", seatHeight) -- GuestNpcs: root height above the seat
+	model:SetAttribute("Height", top) -- its top above its feet: CreatureController hangs lights from it
 	-- How far it sticks out in front of its root (the beak) and behind it, in
 	-- the rest pose: GuestNpcs gives it that much room in a line.
 	local box, size = model:GetBoundingBox()
@@ -344,10 +506,12 @@ function Creatures.preview(speciesId: string?): Model?
 	end
 	local id = speciesId or "CiakCiakPellicano"
 	local species = SPECIES[id]
-	local model = Creatures.build(id)
+	local model = Creatures.build(id, 10)
 	if model == nil or species == nil then
 		return nil
 	end
+	local sitHeight = model:GetAttribute("SitHeight")
+	local seatHeight = if type(sitHeight) == "number" then sitHeight else species.seatHeight
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
 
@@ -423,7 +587,7 @@ function Creatures.preview(speciesId: string?): Model?
 			at = 10.5, -- sit on the test seat, like GuestNpcs does
 			run = function()
 				root.Anchored = true
-				model:PivotTo(seat.CFrame * CFrame.new(0, 0.75 + species.seatHeight, 0))
+				model:PivotTo(seat.CFrame * CFrame.new(0, 0.75 + seatHeight, 0))
 			end,
 		},
 		{
