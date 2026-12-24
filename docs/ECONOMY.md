@@ -264,6 +264,13 @@ same with `oldstaff` for before):
   counters, level 10 adds nothing it counts. A real player buys level 10 for
   the cinema that runs itself (AFK, and offline earnings at [Release]).
 - A second ticket booth or snack bar stays [Release] (docs/21 section 4).
+- **Studio found a wall the sims don't model** (2026-12-24,
+  [PR 67's test](testing/PR-067-staff-four-screens.md)). On the 4-screen
+  showcase with level 10 staff only about 51 guests a minute got in, not
+  76.8: the 12-guest ticket line also counts guests still walking in from
+  the street (about 12 s there), so it reads as full while about 2 stand at
+  the booth. The staff were never the holdup. The sims' line holds only the
+  guests at the booth. The fix, counting only those, is D-070 (its own PR).
 
 ## 6. Offline earnings [Release]
 
