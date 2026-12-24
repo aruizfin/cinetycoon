@@ -35,6 +35,10 @@
 -- square. After each change, Build.doors works out the front row's square
 -- with the shortest walk to the ticket line (and from the seats, for the
 -- way out) and aims the street's ways at it (Logic/GuestEntry).
+--
+-- Star Paint (D-059, docs/26-GAMEPASSES.md): its four finishes go on only
+-- with the pass (paletteFor, checked on each paint and placement; a paint
+-- request answers NeedsPass). Paint already on an item stays as it is.
 
 local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -63,6 +67,7 @@ local Cash = require(Systems:WaitForChild("Cash"))
 local Plots = require(Systems:WaitForChild("Plots"))
 local Land = require(Systems:WaitForChild("Land"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
+local Passes = require(Systems:WaitForChild("Passes"))
 local BuildItems = require(Shared:WaitForChild("BuildItems"))
 local PaintLook = require(Shared:WaitForChild("PaintLook"))
 
@@ -91,6 +96,14 @@ local tools = BuildCatalog.tools -- drags, swaps and undo (D-031)
 local Reasons = BuildCatalog.Reasons
 -- Every colour and finish there is (D-030): paint ids are checked against these.
 local palette: BuildPaint.Palette = { colors = BuildCatalog.colorById, finishes = BuildCatalog.finishById }
+
+-- The paint `player` may put on now (D-059): Star Paint's finishes only
+-- with its pass. Paint already on an item stays whatever happens (cleanPaint).
+local function paletteFor(player: Player): BuildPaint.Palette
+	return BuildPaint.unlocked(palette, function(pass: string): boolean
+		return Passes.has(player, pass)
+	end)
+end
 
 -- Keeps a saved item's paint when the palette still knows it (BuildGrid.sanitize).
 local function cleanPaint(color: unknown, finish: unknown): (string?, string?)
@@ -534,8 +547,7 @@ local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 		slab.CastShadow = false -- the floor below stays light
 		if piece.layer then
 			slab.CanCollide = false -- feet, items and guests stand on the slab
-			slab.Material = PaintLook.material(piece.finish) or Enum.Material.SmoothPlastic
-			slab.Color = PaintLook.color(piece.color) or SLAB_COLOR
+			PaintLook.floor(slab, piece.color, piece.finish, SLAB_COLOR)
 		else
 			slab.Material = Enum.Material.SmoothPlastic
 			slab.Color = SLAB_COLOR -- the ceiling under it too: paint is on top
@@ -1192,8 +1204,11 @@ local function onRequestPlace(
 	end
 	-- ...then the spot (BuildGrid.check rejects fractions, NaN and bad turns)...
 	-- The paint it comes in (D-030): ids the server doesn't know are dropped,
-	-- so a stale client still places the item, in its own look.
-	local paint: BuildPaint.Paint = if def.paintable then BuildPaint.clean(palette, color, finish) else {}
+	-- so a stale client still places the item, in its own look. So is a
+	-- Star Paint finish without the pass (D-059).
+	local paint: BuildPaint.Paint = if def.paintable
+		then BuildPaint.clean(paletteFor(player), color, finish)
+		else {}
 	local placement: Placement = {
 		placedId = profile.nextPlacedId,
 		itemId = def.id,
@@ -1314,7 +1329,11 @@ local function onRequestPaint(
 	if request == nil then
 		return
 	end
-	local brush = BuildPaint.brush(palette, color, finish)
+	local brush = BuildPaint.brush(paletteFor(player), color, finish)
+	if brush == nil and BuildPaint.passFor(palette, finish) ~= nil then
+		reply(player, request.id, false, Reasons.NeedsPass) -- a Star Paint finish without the pass (D-059)
+		return
+	end
 	local rects: { FloorAreas.LevelRect }? = if floors == nil
 		then {}
 		else FloorAreas.readRects(floors, params, settings.topLevel)
@@ -1530,7 +1549,7 @@ local function onRequestPlaceMany(
 		return
 	end
 	-- The paint they come in (D-030), on the items that take paint.
-	local brush = BuildPaint.clean(palette, color, finish)
+	local brush = BuildPaint.clean(paletteFor(player), color, finish)
 	local built: { Placement } = {}
 	for _, entry in fit.ok do
 		local def = BuildCatalog.byId[entry.itemId]

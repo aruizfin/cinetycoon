@@ -91,6 +91,23 @@ export type LegendaryLuck = {
 	cap: number,
 }
 
+-- A gamepass sold in the Shop (D-059, docs/26-GAMEPASSES.md). Same shape as
+-- PassState.Def (shared/Logic/PassState.luau), which holds the rules.
+export type PassDef = {
+	key: string, -- "DoubleCash": the Player attribute Pass_DoubleCash, and /pass DoubleCash in Studio
+	-- The pass's id on Roblox (Creator Hub > Monetization > Passes), pasted
+	-- in once Andres has made it. 0 = not on Roblox yet: nobody owns it, and
+	-- its BUY says the Shop opens soon.
+	id: number,
+	name: string, -- on its Shop card, in capitals
+	pitch: string, -- one line on its card: what you get
+	icon: string, -- an IconAtlas name: the card's picture
+	mark: string?, -- big letters stamped on the picture ("2X")
+	badge: string?, -- a small IconAtlas icon on the picture's corner ("sparkle")
+	price: number, -- Robux, the price set on Roblox. Shown only when Roblox can't be asked: the card shows Roblox's price for that player (regional prices)
+	cashMultiplier: number?, -- every ticket and snack sale is multiplied by this while you have it
+}
+
 export type Config = {
 	-- Economy
 	TICKET_BASE_PRICE: number,
@@ -147,6 +164,10 @@ export type Config = {
 	AUTOSAVE_INTERVAL_SECONDS: number,
 
 	Upgrades: { [string]: UpgradeDef },
+
+	-- Gamepasses (D-059, docs/26-GAMEPASSES.md): the Shop's cards, in order.
+	Passes: { PassDef },
+	PASS_CHECK_SECONDS: number, -- the server asks Roblox again this often whether each player owns each pass
 }
 
 local Upgrades: { [string]: UpgradeDef } = {
@@ -382,6 +403,31 @@ local FILM_TITLES: { string } = {
 	"Revenge of the Nachos",
 }
 
+-- The gamepasses (D-059, PROPOSED: Andres picks the passes and prices).
+-- Ids are 0 until each pass exists on Roblox. Prices are Robux defaults.
+local Passes: { PassDef } = {
+	{
+		key = "DoubleCash",
+		id = 0,
+		name = "2x Cash",
+		pitch = "Every ticket and snack pays double, star guests too.",
+		icon = "coin",
+		mark = "2X",
+		price = 249,
+		cashMultiplier = 2,
+	},
+	{
+		-- Its finishes are the ones marked pass = "StarPaint" in BuildCatalog.
+		key = "StarPaint",
+		id = 0,
+		name = "Star Paint",
+		pitch = "Foil, neon, glass and hologram paint for your cinema.",
+		icon = "palette",
+		badge = "sparkle",
+		price = 149,
+	},
+}
+
 local Config: Config = {
 	TICKET_BASE_PRICE = 5,
 	TICKET_PRICE_PER_LEVEL = 2,
@@ -443,9 +489,19 @@ local Config: Config = {
 	AUTOSAVE_INTERVAL_SECONDS = 60,
 
 	Upgrades = Upgrades,
+
+	Passes = Passes,
+	-- Cheap: Roblox keeps its own answers. Also how soon a free trial that
+	-- ended stops counting (no event says so) and a purchase made in
+	-- Roblox's own Shop menu starts.
+	PASS_CHECK_SECONDS = 60,
 }
 
 table.freeze(Upgrades)
+for _, pass in Passes do
+	table.freeze(pass)
+end
+table.freeze(Passes)
 for _, item in SnackItems do
 	table.freeze(item)
 end
