@@ -97,7 +97,12 @@ end
 -- What the owner can change that the advice is about, as one string: the
 -- Cashier's and the Cleaner's levels (a hire or a training), the room in
 -- front of the booth and the cinema's name. More seats change the advice
--- itself when they matter (no seats to sell).
+-- itself when they matter (no seats to sell). The name is here because
+-- naming is goal 1, right after the guide: the notices sent during the
+-- guide were kept quiet on the client (TutorialController) but counted
+-- here, so the advice starts afresh as the player starts playing. A player
+-- who never names their cinema hears that advice again after their next
+-- hire or training instead.
 function TurnedAway.situation(facts: Facts): string
 	return `{facts.cashierLevel}|{facts.cleanerLevel}|{facts.lineMax}|{facts.cinemaName or ""}`
 end
