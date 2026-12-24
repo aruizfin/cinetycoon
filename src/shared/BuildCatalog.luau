@@ -1484,7 +1484,12 @@ end
 --   the spawn it sits beside the picture, not in it, and still lights it
 --   (FilmReel.aim);
 -- * room beside and in front of the seats for the next 12 (the first screen
---   shows to 24).
+--   shows to 24);
+-- * a doorway in each side of the lobby (cells 16 and 47, rows 4 to 7, its
+--   opening rows 5 and 6), clear of both lines: a second screen needs two
+--   tiles side by side (a screen is wider than a tile), and the tiles beside
+--   the lobby make that room, so guests walk into it at once, with no wall to
+--   swap first (D-065, docs/31-SECOND-SCREEN.md).
 local starter: { StarterItem } = {
 	{ itemId = "ticket_booth", x = 23, z = 5, rotation = 2 }, -- customers on the +Z side
 	{ itemId = "snack_bar", x = 37, z = 5, rotation = 2 },
@@ -1510,13 +1515,14 @@ local starter: { StarterItem } = {
 	{ itemId = "carpet_big", x = 24, z = 24, rotation = 0 },
 	{ itemId = "carpet_big", x = 32, z = 24, rotation = 0 },
 	{ itemId = "carpet_big", x = 40, z = 24, rotation = 0 },
-	-- The lobby's sides: cream window walls (turned to face in).
+	-- The lobby's sides: cream window walls (turned to face in), each with a
+	-- doorway to the land beside it (D-065).
 	{ itemId = "window_wall", x = 16, z = 0, rotation = 3, color = "cream" },
-	{ itemId = "window_wall", x = 16, z = 4, rotation = 3, color = "cream" },
+	{ itemId = "doorway", x = 16, z = 4, rotation = 3, color = "cream" },
 	{ itemId = "window_wall", x = 16, z = 8, rotation = 3, color = "cream" },
 	{ itemId = "window_wall", x = 16, z = 12, rotation = 3, color = "cream" },
 	{ itemId = "window_wall", x = 47, z = 0, rotation = 1, color = "cream" },
-	{ itemId = "window_wall", x = 47, z = 4, rotation = 1, color = "cream" },
+	{ itemId = "doorway", x = 47, z = 4, rotation = 1, color = "cream" },
 	{ itemId = "window_wall", x = 47, z = 8, rotation = 1, color = "cream" },
 	{ itemId = "window_wall", x = 47, z = 12, rotation = 1, color = "cream" },
 	-- The auditorium's sides: wine walls, posters and film strips in turn.

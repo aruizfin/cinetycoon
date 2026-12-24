@@ -18,6 +18,10 @@
 -- tiles bought there, and a price tag on each tile you can unlock up there
 -- (or dig) next ("$1,000, TAP TO UNLOCK"; "$1,500, TAP TO DIG"). Up there,
 -- unlocking lays no floor: the floor tool does (D-044).
+--
+-- A second screen (D-065, docs/31-SECOND-SCREEN.md): a screen is wider than
+-- a tile, so while nothing you own has room for one, the tag of each tile
+-- that would make room (Logic/ScreenRoom) wears a gold "FITS A SCREEN" sign.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -30,9 +34,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
 local BuildView = require(Logic:WaitForChild("BuildView"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
+local ScreenRoom = require(Logic:WaitForChild("ScreenRoom"))
 
 local BuildFx = require(script.Parent:WaitForChild("BuildFx"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
@@ -40,6 +46,14 @@ local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
 export type Tile = { col: number, row: number }
+
+-- What stands on the plot, for the screen sign (D-065).
+export type ScreenAsk = {
+	grid: BuildGrid.Context, -- the land you own and what stands on it (BuildController's view)
+	layout: { BuildGrid.Placement },
+}
+
+export type ScreenSpot = ScreenRoom.Spot
 
 export type State = {
 	base: BasePart, -- the plot's base part: its top is the floor
@@ -52,6 +66,9 @@ export type State = {
 	touch: boolean, -- "TAP TO BUY" instead of "CLICK TO BUY"
 	asked: Tile?, -- the tile whose question is open
 	keepOut: { BuildView.ScreenBox }, -- screen pixels where build mode's UI would hide a tag or take its tap
+	-- Set while another screen can go in (D-065): tags of tiles that make
+	-- room for it get a sign. Nil: no signs.
+	screens: ScreenAsk?,
 }
 
 local LINE_STUDS = 0.08 -- grid line width
@@ -64,6 +81,8 @@ local TAG_LIFT = 8.5 -- studs over the tile: above the FOR SALE board (its top i
 local WASH_TRANSPARENCY = 0.6
 local TAG_GAP = 4 -- px: a tag closer than this to a nearer tag hides
 local CHAT_CHECK_SECONDS = 0.5
+local SIGN_SHARE = 0.55 -- the screen sign's height, of the tag's height (D-065)
+local SIGN_WIDTH = 2.8 -- and its width: wider than the tag (2.2), so its words can be read
 
 local params = Config.Land
 local cellStuds = BuildCatalog.settings.cellSize -- the grid you build on (2 studs)
@@ -72,6 +91,13 @@ local topLevel = BuildCatalog.settings.topLevel
 local bottomLevel = BuildCatalog.settings.bottomLevel
 local cellsPerTile = params.tileSize // cellStuds
 local player = Players.LocalPlayer
+-- The build grid's squares and the items' shapes, for the screen sign.
+local gridParams = BuildGrid.paramsFor(params.cols, params.rows, params.tileSize, cellStuds)
+local catalog: BuildGrid.Catalog = {}
+for _, def in BuildCatalog.items do
+	catalog[def.id] = def
+end
+local screenDef = BuildCatalog.byId.screen
 
 local BuildLand = {}
 
@@ -88,6 +114,17 @@ local shownTags: { ShownTag } = {}
 local chatCheckedAt = -math.huge
 local chatBottom: number? = nil -- Roblox's chat window, in screen pixels; nil when closed
 local chatRight = 0
+-- The tiles whose tag wears the screen sign, worked out again only when the
+-- land or the layout changes (`key`); `grid` is the view it was checked for.
+-- `showing`: the tags drawn last wear a sign.
+local signs: {
+	grid: BuildGrid.Context?,
+	key: string,
+	tiles: { [string]: boolean },
+	text: string,
+	showing: boolean,
+} =
+	{ grid = nil, key = "", tiles = {}, text = "", showing = false }
 
 local function flatPart(parent: Instance, name: string, color: Color3, transparency: number): Part
 	local part = Instance.new("Part")
@@ -193,15 +230,122 @@ local function tagHeight(): number
 	return math.max(Theme.MIN_TAP, math.floor(Theme.tapSize(screen) * 0.8))
 end
 
+-- SCREEN SIGNS (D-065) ------------------------------------------------------------
+
+-- What ScreenRoom needs to find room for a screen on the land `owned`.
+local function screenRequest(grid: BuildGrid.Context, owned: { [string]: boolean }): ScreenRoom.Request
+	local context: BuildGrid.Context = { owned = owned, occupancy = grid.occupancy, reserved = grid.reserved }
+	return {
+		cols = gridParams.cols,
+		rows = gridParams.rows,
+		codes = BuildGrid.screenCells(gridParams, catalog, context, ScreenRoom.ROOM_DEPTH),
+		width = screenDef.width,
+		depth = screenDef.depth,
+	}
+end
+
+-- Everything the signs depend on: the land you own and where each item stands.
+local function signKey(ask: ScreenAsk): string
+	local bits: { string } = {}
+	for row = 1, params.rows do
+		for col = 1, params.cols do
+			table.insert(bits, if ask.grid.owned[LandGrid.key(col, row)] then "1" else "0")
+		end
+	end
+	for _, placed in ask.layout do
+		table.insert(
+			bits,
+			`{placed.placedId}:{placed.itemId}:{placed.x}:{placed.z}:{placed.rotation}:{placed.level or 0}:{placed.lift or 0}`
+		)
+	end
+	return table.concat(bits, ";")
+end
+
+-- The tiles for sale whose tag wears the sign: each one that, bought, makes
+-- room for a screen; none while the land you own has room already, and none
+-- off the ground. As one string too, for keyOf.
+local function signTiles(state: State): ({ [string]: boolean }, string)
+	local ask = state.screens
+	if ask == nil or state.level ~= 0 then
+		signs.showing = false
+		return {}, ""
+	end
+	signs.showing = signs.text ~= ""
+	if ask.grid == signs.grid then
+		return signs.tiles, signs.text
+	end
+	signs.grid = ask.grid
+	local key = signKey(ask)
+	if key == signs.key then
+		return signs.tiles, signs.text
+	end
+	local tiles: { [string]: boolean } = {}
+	local names: { string } = {}
+	if not ScreenRoom.fits(screenRequest(ask.grid, ask.grid.owned)) then
+		for _, tile in LandGrid.buyable(params, ask.grid.owned) do
+			local name = LandGrid.key(tile.col, tile.row)
+			local owned = table.clone(ask.grid.owned)
+			owned[name] = true
+			if ScreenRoom.fits(screenRequest(ask.grid, owned)) then
+				tiles[name] = true
+				table.insert(names, name)
+			end
+		end
+	end
+	signs.key = key
+	signs.tiles = tiles
+	signs.text = table.concat(names, ";")
+	signs.showing = signs.text ~= ""
+	return tiles, signs.text
+end
+
+-- A gold "FITS A SCREEN" sign across the top of a tag `width` x `height` px.
+local function makeSign(parent: Instance, width: number, height: number)
+	local sign = Instance.new("Frame")
+	sign.Name = "ScreenFits"
+	sign.BackgroundColor3 = Theme.Colors.gold
+	sign.BorderSizePixel = 0
+	sign.Size = UDim2.fromOffset(width, height)
+	sign.Position = UDim2.fromScale(0.5, 0)
+	sign.AnchorPoint = Vector2.new(0.5, 0)
+	sign.ZIndex = 5
+	Kit.corner(sign, UDim.new(0.5, 0))
+	Kit.stroke(sign, Theme.Colors.ink, Theme.OUTLINE)
+	local icon = Kit.icon(sign, "screen", {
+		size = UDim2.fromOffset(height - 4, height - 4),
+		position = UDim2.fromOffset(height // 2, height // 2),
+		anchor = Vector2.new(0.5, 0.5),
+	})
+	icon.ZIndex = 6
+	local label = Kit.label(sign, {
+		name = "Text",
+		text = "FITS A SCREEN",
+		position = UDim2.fromOffset(height, 0),
+		size = UDim2.new(1, -height - 6, 1, 0),
+		color = Theme.Colors.textOnGold,
+		minText = 8,
+		maxText = 24,
+		font = "title",
+	})
+	label.ZIndex = 6
+	sign.Parent = parent
+end
+
 -- "$750" over "TAP TO BUY", floating over the tile; a tap on it calls onTag.
+-- A tile that makes room for a screen wears the sign over its tag (D-065).
 local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: State)
 	local height = tagHeight()
 	local width = math.floor(height * 2.2)
 	local up = state.level * levelHeight -- on another floor, the tag floats over that floor
+	-- The sign is wider than the tag, so its words can be read.
+	local signed = signTiles(state)[LandGrid.key(tile.col, tile.row)] == true
+	local signHeight = if signed then math.floor(height * SIGN_SHARE) else 0
+	local signWidth = if signed then math.floor(height * SIGN_WIDTH) else 0
+	local boxWidth = math.max(width, signWidth)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = `Tag_{tile.col}_{tile.row}`
 	billboard.Adornee = adornee
-	billboard.Size = UDim2.fromOffset(width, height)
+	billboard.Size = UDim2.fromOffset(boxWidth, height + signHeight)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, up + TAG_LIFT, 0)
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
@@ -213,7 +357,16 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 	-- A dark candy tag (D-035), gold while its tile is the one asked about.
 	local asked = state.asked
 	local isAsked = asked ~= nil and asked.col == tile.col and asked.row == tile.row
-	local button = Kit.button(billboard, { name = "Buy", style = if isAsked then "gold" else "dark" })
+	local button = Kit.button(billboard, {
+		name = "Buy",
+		style = if isAsked then "gold" else "dark",
+		size = UDim2.fromOffset(width, height),
+		position = UDim2.new(0.5, 0, 0, signHeight),
+		anchor = Vector2.new(0.5, 0),
+	})
+	if signed then
+		makeSign(billboard, signWidth, signHeight - 2)
+	end
 	local price = Kit.label(button, {
 		name = "Price",
 		text = `${PayoutText.withCommas(state.price)}`,
@@ -249,8 +402,8 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 	table.insert(shownTags, {
 		gui = billboard,
 		anchor = adornee.Position + Vector3.new(0, up + TAG_LIFT, 0),
-		width = width,
-		height = height,
+		width = boxWidth,
+		height = height + signHeight,
 	})
 end
 
@@ -326,7 +479,8 @@ local function keyOf(state: State): string
 	end
 	local asked = state.asked
 	local askedKey = if asked then `{asked.col},{asked.row}` else "-"
-	return `{state.level}|{table.concat(bits)}|{state.price}|{state.canAfford}|{state.touch}|{askedKey}|{tagHeight()}`
+	local _, signed = signTiles(state)
+	return `{state.level}|{table.concat(bits)}|{state.price}|{state.canAfford}|{state.touch}|{askedKey}|{tagHeight()}|{signed}`
 end
 
 local function removeDrawn()
@@ -452,6 +606,25 @@ end
 -- `callback(tile)` runs when a price tag is tapped.
 function BuildLand.onTag(callback: (tile: Tile) -> ())
 	onTag = callback
+end
+
+-- Where a new screen fits on the land you own, with room in front for its
+-- seats (D-065): the best spot near square (nearX, nearZ) that `accept`
+-- (the build rules) takes, or nil.
+function BuildLand.screenSpot(
+	grid: BuildGrid.Context,
+	nearX: number,
+	nearZ: number,
+	accept: (spot: ScreenSpot) -> boolean
+): ScreenSpot?
+	local request = screenRequest(grid, grid.owned)
+	request.nearX, request.nearZ = nearX, nearZ
+	return ScreenRoom.best(request, accept)
+end
+
+-- Does any tag wear the screen sign now?
+function BuildLand.hasSigns(): boolean
+	return signs.showing
 end
 
 return BuildLand

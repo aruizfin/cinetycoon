@@ -518,6 +518,17 @@ function BuildCamera.turn(steps: number)
 	end
 end
 
+-- Glides over to look at (x, z), plot-local studs, keeping the turn and the
+-- zoom: a screen's ghost put where it fits shows in the middle (D-065).
+function BuildCamera.lookAt(x: number, z: number)
+	local view = target
+	if state == "On" and view then
+		view.x, view.z = x, z
+		BuildView.clamp(limits, view)
+		snapPan = false
+	end
+end
+
 -- `listener()` runs on a right click that did not drag, while building.
 function BuildCamera.onRightClick(listener: () -> ())
 	table.insert(rightClickListeners, listener)
