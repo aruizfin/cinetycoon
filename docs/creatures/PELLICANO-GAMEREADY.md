@@ -114,6 +114,22 @@ upwards. The Mythic's wash went from 0.45 to 0.35 there (0.45 read pale,
 0.25 flat yellow). A mesh that can't load gives a warning per try (3, over
 about 18 s), then the stand-in.
 
+The texture is a different matter: the server only names it, and each
+player's client downloads it the first time it draws a Pellicano. Until it
+arrives, or if Roblox can't deliver it (a rejected upload, a delivery outage),
+the mesh is drawn in its part colour. So the body is white underneath, where
+Roblox's default grey made a stone pelican, and clients fetch the texture as
+soon as they join, printing one line in the Output if it doesn't come. The
+blocky stand-in covers only a mesh the server can't load. The Output line
+"ContentId: rbxassetid://85688487839388 failed due to: No asset content
+representation found while do_not_fallback_to_baseline is set to true" at a
+Play's start is Roblox's asset service asking first for a ready-made copy of
+the texture that isn't there yet; the texture itself showed every time in the
+Studio tests. Since 22 December 2026 the Developer Forum has reports of the
+same line with textures failing in live games, which Roblox staff tied to an
+outage (their fix: publish the place again), so look at a star in a live
+server after publishing.
+
 Still to do:
 
 - [Release] The six animations of the brief (Idle, Walk, Sit, Munch, Snap,

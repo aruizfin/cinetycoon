@@ -131,6 +131,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Game Vision v0.2: creatures are the guests ("cinema for monsters"), decision D-007.
 
 ### Fixed
+- The real Pellicano could walk in stone grey: each player downloads its texture the first time one appears, and until it arrived the model showed Roblox's default grey. It is now white underneath, your game fetches the texture as soon as you join, and if Roblox can't deliver it the Output says so once (the Pellicano then stays plain white).
 - The Upgrades menu cut off its bottom row of buttons on a short PC window (1530 x 607). The board now grows to show every card whole, staying on the screen; on a phone the rows still scroll.
 - Guests waiting in a line looked frozen mid-step. Their idle was Roblox's look-around one, which turns the body and swings the arms like a stride. Guests and staff now stand in Roblox's calm main idle, and guests switch from walk to idle a moment after they stop.
 - Build mode's rows of cards now scroll to the end. When a tab had more cards than fit on the screen (the Walls tab has 18), the cards past the edge couldn't be reached. The same went for the chips and the paint chips on a small screen such as a phone.

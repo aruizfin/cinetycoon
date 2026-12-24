@@ -316,6 +316,22 @@ function CreatureSpec.meshBones(species: Species): { MeshBone }
 	return bones
 end
 
+-- The texture asset ids of the game-ready models among these sheets, once
+-- each, smallest first. Clients fetch them when they join (CreatureController),
+-- so the first star of a session isn't drawn untextured while its texture
+-- downloads.
+function CreatureSpec.textureIds(sheets: { Species }): { number }
+	local ids: { number } = {}
+	for _, species in sheets do
+		local mesh = species.mesh
+		if mesh and table.find(ids, mesh.textureId) == nil then
+			table.insert(ids, mesh.textureId)
+		end
+	end
+	table.sort(ids)
+	return ids
+end
+
 -- The top of the creature standing, as it is drawn: the mesh's box when it
 -- has a mesh, else its highest part.
 function CreatureSpec.top(species: Species): number
