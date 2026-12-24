@@ -21,7 +21,8 @@
 -- you had just joined), "/resetdata". They save
 -- hours of grinding when testing late-game states and rare guests.
 --
--- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
+-- Gate: always on in Studio; in live servers only for the team's accounts
+-- (DevAccounts, which the new-player funnel leaves out too: D-069).
 -- The check runs on the SERVER inside every command. Hiding a button on the
 -- client is not security.
 -- Commands go through the same systems as real gameplay (Cash.add, etc.), so
@@ -51,11 +52,7 @@ local Goals = require(Systems:WaitForChild("Goals"))
 local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
-
--- TODO(team): add each teammate's Roblox UserId (profile URL number).
-local DEV_USER_IDS: { [number]: true } = {
-	-- [123456789] = true,
-}
+local DevAccounts = require(Systems:WaitForChild("DevAccounts"))
 
 local DevCommands = {}
 
@@ -63,7 +60,7 @@ local function isAuthorized(player: Player): boolean
 	if RunService:IsStudio() then
 		return true
 	end
-	return DEV_USER_IDS[player.UserId] == true
+	return DevAccounts.isDev(player)
 end
 
 type Handler = (player: Player, args: { string }) -> ()
