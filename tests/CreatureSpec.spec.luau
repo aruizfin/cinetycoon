@@ -482,6 +482,23 @@ return function(t: TestKit.Kit)
 			expect(string.find(problems, "Beret is not a bone part", 1, true) ~= nil).toBe(true)
 		end)
 
+		it("lists its texture once for clients to fetch at join, gold or not", function()
+			local blocky = copy(species)
+			blocky.mesh = nil
+			local ids = CreatureSpec.textureIds({ species, golden, blocky })
+			expect(#ids).toBe(1)
+			expect(ids[1]).toBe(85688487839388)
+			expect(#CreatureSpec.textureIds({ blocky })).toBe(0)
+		end)
+
+		it("is drawn white, not grey, until its texture shows; clients fetch it at join", function()
+			local build = fs.readFile("src/shared/Creatures/init.luau")
+			expect(string.find(build, "body.Color = Color3.new(1, 1, 1)", 1, true) ~= nil).toBe(true)
+			local client = fs.readFile("src/client/Controllers/CreatureController.luau")
+			expect(string.find(client, "task.spawn(preloadTextures)", 1, true) ~= nil).toBe(true)
+			expect(string.find(client, "Creatures.textureIds()", 1, true) ~= nil).toBe(true)
+		end)
+
 		it("measures the stand-in's top when there is no mesh", function()
 			local blocky = copy(species)
 			blocky.mesh = nil
