@@ -116,6 +116,54 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("the cleaner's walk (D-072)", function()
+		-- Studs a second in Config's entry for `id`, one per level (none: {}).
+		local function walkSpeeds(id: string): { number }
+			local block = string.match(configSource(), `\n\t{id} = (%b\{\})`)
+			assert(block, `Config.Upgrades.{id} not found`)
+			local speeds: { number } = {}
+			local list = string.match(block, "walkSpeeds = (%b{})")
+			if list then
+				for number in string.gmatch(list, "[%d%.]+") do
+					table.insert(speeds, tonumber(number) :: number)
+				end
+			end
+			return speeds
+		end
+
+		it("walks at the level's speed, else the default", function()
+			local cleaner = { walkSpeeds = { 16, 16, 20 } }
+			expect(StaffWork.walkSpeed(cleaner, 0, 16)).toBe(16) -- not hired
+			expect(StaffWork.walkSpeed(cleaner, 1, 16)).toBe(16)
+			expect(StaffWork.walkSpeed(cleaner, 3, 16)).toBe(20)
+			expect(StaffWork.walkSpeed(cleaner, 4, 16)).toBe(20) -- past the list: its last speed
+			expect(StaffWork.walkSpeed({ rates = { 10 } }, 3, 16)).toBe(16) -- no list
+			expect(StaffWork.walkSpeed({ walkSpeeds = {} }, 3, 12)).toBe(12)
+		end)
+
+		-- The first hour (levels 1 to 5) walks as before; from level 6 each
+		-- level walks 1.6 studs a second faster, up to a player's walk.
+		it("keeps levels 1 to 5 at the staff speed, then adds 1.6 a level up to a player's walk", function()
+			local speeds = walkSpeeds("Cleaner")
+			local staff = configNumber("STAFF_WALK_SPEED")
+			local player = configNumber("PLAYER_WALK_SPEED")
+			expect(#speeds).toBe(staffEntry("Cleaner").maxLevel :: number) -- one per level
+			for level = 1, 5 do
+				expect(StaffWork.walkSpeed({ walkSpeeds = speeds }, level, staff)).toBe(staff)
+			end
+			for level = 6, 10 do
+				local step = speeds[level] - speeds[level - 1]
+				expect(math.abs(step - 1.6) < 1e-9).toBe(true)
+			end
+			expect(speeds[10]).toBe(player) -- a top cleaner keeps up with you, never outwalks you
+		end)
+
+		it("leaves the Cashier and the Snack Worker at the staff speed (they stand at a counter)", function()
+			expect(#walkSpeeds("Cashier")).toBe(0)
+			expect(#walkSpeeds("SnackWorker")).toBe(0)
+		end)
+	end)
+
 	describe("work", function()
 		it("gets a job ready every 60 / rate seconds", function()
 			local progress = 0

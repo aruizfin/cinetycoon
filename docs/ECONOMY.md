@@ -385,6 +385,56 @@ per minute over 11 minutes. Its "before" matches the Studio test:
   works along its rows, then moves on; it no longer runs to every guest who
   sits down across the cinema. A guest whose seat is in another room waits
   until the cleaner gets there, at most two shows.
+- **Studio (PR 72, run 2).** With D-070 and D-071, 4 full screens and level
+  10 staff sold 75.8 tickets a minute for the first 6.7 minutes, then 58.6
+  from minute 10 (SOLD OUT on trash 27% of the time): the cleaner walked
+  10 studs a seat instead of 34 and cleaned about 57 seats a minute instead
+  of 28 to 34, but it walked 98% of the time. Every guest leaves trash (rule
+  6), so 76.8 guests a minute need 76.8 seats cleaned. Hence D-072.
+
+### The top cleaner walks faster (D-072) [MVP]
+
+D-071 took the cleaner's walk from 34 studs a seat to 10, but at 16 studs a
+second a level 10 cleaner still spends each seat walking to it: Staff ticks
+every 0.25 s, so a seat costs its walk plus about 0.4 s, about 1 s in all,
+and its 94 seats a minute (D-068) come out at about 57. D-072: the cleaner
+walks faster from level 6, 1.6 studs a second a level, up to 24 at level 10
+(a player's walk, D-042); levels 1 to 5 keep 16
+(`Config.Upgrades.Cleaner.walkSpeeds`). Rates, prices and the save don't
+change.
+
+The cleaner sim again, now with Staff's 0.25 s tick and its walks scaled to
+the 10 studs a seat Studio measured: at 16 studs a second it gives what run
+2 got in Studio (75.0, 63.2 and 58.7 tickets a minute in minutes 1 to 6, 6
+to 10 and 10 to 16, against 75.8, about 60 and 58.6). 4 full screens, per
+minute from minute 10 to 16:
+
+| Cleaner | Walk (studs a second) | Tickets | Seats cleaned | SOLD OUT |
+| --- | --- | --- | --- | --- |
+| level 10 (94) | 16 (before) | 58.7 | 60.0 | 23% |
+| level 10 | 20 | 66.3 | 65.0 | 13% |
+| level 10 | 22 | 71.5 | 66.2 | 5% |
+| level 10 | **24 (D-072)** | **75.0** | 72.2 | 0% |
+| level 9 (82) | 16 | 57.3 | 58.0 | 27% |
+| level 9 | **22.4** | **62.8** | 63.5 | 20% |
+| level 8 (70) | 16 | 52.5 | 52.5 | 36% |
+| level 8 | **20.8** | **57.3** | 57.0 | 30% |
+| level 6 (46) | 16 | 39.8 | 39.7 | 55% |
+| level 6 | **17.6** | 39.2 | 39.2 | 59% (its pace is the limit) |
+
+- **The first hour is the same.** Levels 1 to 5 walk at 16 as before, and a
+  young cleaner's own pace, not its walk, limits it anyway (D-071's one
+  screen check). Only a cleaner trained past level 5 walks faster: level 6
+  costs $2,563 ($7,371 with the levels before it), and the economy sim's
+  player gets there at about minute 75. tools/economy-sim and
+  tools/showtimes-sim have no walking cleaner, so they print the same.
+- **Why up to 24.** 22 still slips (71.5, SOLD OUT 5%), 24 holds every
+  guest of 4 full screens, and 24 is how fast a player walks, so a top
+  cleaner looks quick but never outwalks you.
+- **What players see.** A trained cleaner hurries: at level 10 it walks as
+  fast as you do. Its walk animation plays at the same pace as before
+  (the client measures only whether it moves), so its feet may slide a
+  little at 24: to look at in the Studio test.
 
 ## 6. Offline earnings [Release]
 
@@ -490,3 +540,4 @@ DECISION (D-023, DECIDED): Offline earnings [Release] = 20% of staff-only income
 DECISION (D-068): Staff levels 6 to 10 add twice as much as levels 2 to 5 (level 10: cashier 80, snack worker 61, cleaner 94 a minute), so level 10 staff keep up with 4 full screens; levels 1 to 5 and every price unchanged. Changes D-022's staff numbers.
 DECISION (D-070, PROPOSED): Only guests at the booth take the ticket line's places; guests set off from the street as the booth's pace makes room for them (at most 32 on their way), so 4 full screens take in all 76.8 guests a minute. A guest who walks in to a full line walks out (a star never); "Train your Cashier" only while the booth's line is full.
 DECISION (D-071, PROPOSED): The cleaner cleans the seats guests hold nearest first (a guest it can see only breaks ties), a held seat whose trash is two shows old before all, other trash oldest first, so a level 10 cleaner keeps a 4-screen cinema selling. No rate, speed or price change.
+DECISION (D-072, PROPOSED): The cleaner walks faster from level 6, 1.6 studs a second a level up to 24 (a player's walk) at level 10; levels 1 to 5 keep 16, so the first hour is the same. With D-070 and D-071 a level 10 cleaner then keeps 4 full screens selling (sim: 75 tickets a minute after 10 minutes, against 58.6 measured at 16).
