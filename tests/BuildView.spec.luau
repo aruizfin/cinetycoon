@@ -341,5 +341,46 @@ return function(t: TestKit.Kit)
 			local aside: BuildView.ScreenBox = { x0 = 400, y0 = 450, x1 = 600, y1 = math.huge, lift = true }
 			expect(BuildView.tagLifts({ tag }, { aside }, 80, 4)).toEqual({ 0 })
 		end)
+
+		it("keeps the top row's boxes to what is drawn there", function()
+			local huge = math.huge
+			local buttons: BuildView.ScreenBox = { x0 = 1219, y0 = 70, x1 = 1522, y1 = 100 }
+			local boxes = BuildView.topRow({ buttons }, { x0 = 150, x1 = 1470 }, 58, 8)
+			expect(#boxes).toBe(4)
+			-- A drawn thing grows by the margin and reaches the window's top edge.
+			expect(boxes[1]).toEqual({ x0 = 1211, y0 = -huge, x1 = 1530, y1 = 108 })
+			-- Roblox's own buttons at the two ends of its bar.
+			expect(boxes[2]).toEqual({ x0 = -huge, y0 = -huge, x1 = 158, y1 = 66 })
+			expect(boxes[3]).toEqual({ x0 = 1462, y0 = -huge, x1 = huge, y1 = 66 })
+			-- Above the window's top edge, where a tag would be cut in half.
+			expect(boxes[4]).toEqual({ x0 = -huge, y0 = -huge, x1 = huge, y1 = 0 })
+			-- Roblox's bar not measured yet: all of it, and no lower than that.
+			local early = BuildView.topRow({}, nil, 58, 8)
+			expect(early).toEqual({ { x0 = -huge, y0 = -huge, x1 = huge, y1 = 66 } })
+			expect(BuildView.topRow({}, { x0 = 0, x1 = 0 }, 58, 8)).toEqual(early)
+		end)
+		it("shows the tags between the top row's buttons on a short window (PR 66 Studio test)", function()
+			-- Studio's 416-pixel window: build mode's buttons at the top right,
+			-- the cash pill in Roblox's bar, the catalog over the bottom half.
+			-- The old full-width band down to y 108 hid the tags up there.
+			local function spot(x: number, y: number, depth: number): BuildView.TagSpot
+				return { x = x, y = y, depth = depth, onScreen = true, width = 120, height = 40 }
+			end
+			local buttons: BuildView.ScreenBox = { x0 = 1219, y0 = 70, x1 = 1522, y1 = 100 }
+			local pill: BuildView.ScreenBox = { x0 = 736, y0 = 4, x1 = 992, y1 = 54 }
+			local keepOut = BuildView.topRow({ buttons, pill }, { x0 = 150, x1 = 1470 }, 58, 8)
+			table.insert(keepOut, { x0 = -math.huge, y0 = 208, x1 = math.huge, y1 = math.huge, lift = true })
+			local shown = BuildView.visibleTags({
+				spot(596, 99, 40), -- a side tile, under no button: shows (hid before)
+				spot(500, 41, 60), -- a back tile, in Roblox's bar between its buttons: shows (hid before)
+				spot(860, 41, 62), -- under the cash pill: hides
+				spot(1300, 120, 45), -- under build mode's buttons: hides
+				spot(70, 30, 80), -- under Roblox's menu button at the left end: hides
+				spot(300, 180, 50), -- its bottom edge 8 px over the catalog: shows
+				spot(1100, 15, 64), -- its top edge 5 px above the window (PR 71 Studio test): hides
+				spot(1100, 90, 44), -- lower down, all of it in the window: shows
+			}, keepOut, 4)
+			expect(shown).toEqual({ true, true, false, false, false, true, false, true })
+		end)
 	end)
 end
