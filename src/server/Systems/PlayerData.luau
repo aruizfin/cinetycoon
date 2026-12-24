@@ -21,6 +21,11 @@
 -- earlier visit (its load, its play, its final save). Read sooner, the save
 -- would be older than their progress, and the next autosave would write
 -- that older progress back over it.
+--
+-- Test stores: Studio tests point STORE_NAME at a store of their own, so
+-- they never touch real saves. That only counts in Studio and Team Test: a
+-- live server always saves to LIVE_STORE_NAME, so a build published by
+-- mistake with a test store set can't send real players to it.
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -42,7 +47,13 @@ type Record = {
 	lock: Lock?,
 }
 
-local STORE_NAME = "PlayerData_v1" -- change only with a written migration plan
+-- The real saves. Change only with a written migration plan.
+local LIVE_STORE_NAME = "PlayerData_v1"
+-- The store this build saves to in Studio and Team Test. Studio tests point
+-- this line at a test store (never commit one). A live server ignores it and
+-- always saves to LIVE_STORE_NAME, so a build published while a test store
+-- is set still saves to the real one (beta safety review, 2026-12-24).
+local STORE_NAME = "PlayerData_v1"
 local LOAD_ATTEMPTS = 5
 local SAVE_ATTEMPTS = 4
 local LOCK_STALE_SECONDS = Config.AUTOSAVE_INTERVAL_SECONDS * 3
@@ -74,9 +85,29 @@ local function jobId(): string
 	return game.JobId
 end
 
+-- Studio, or a Team Test server: it runs on Roblox, but RunService:IsStudio()
+-- is false there, so it is told apart by its private server with no owner
+-- (the same rule as Logic/Funnel's `sends`). A reserved server looks the
+-- same; the game makes none (a test fails if one appears): revisit this first.
+local function isTestServer(): boolean
+	return RunService:IsStudio() or (game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0)
+end
+
+-- The store this server saves to: STORE_NAME in Studio and Team Test,
+-- LIVE_STORE_NAME on every live server.
+local function storeName(): string
+	if STORE_NAME == LIVE_STORE_NAME or isTestServer() then
+		return STORE_NAME
+	end
+	warn(
+		`[PlayerData] this build is set to the test store {STORE_NAME}; live servers save to {LIVE_STORE_NAME}`
+	)
+	return LIVE_STORE_NAME
+end
+
 local function getStore(): DataStore
 	if store == nil then
-		store = DataStoreService:GetDataStore(STORE_NAME)
+		store = DataStoreService:GetDataStore(storeName())
 	end
 	return store :: DataStore
 end
