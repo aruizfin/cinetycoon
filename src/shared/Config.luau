@@ -491,7 +491,8 @@ local GuestOutfits: GuestOutfits = {
 		Color3.fromRGB(141, 85, 36),
 		Color3.fromRGB(96, 57, 32),
 	},
-	-- Plain "clothes" for guests if the shirt or pants list above is empty.
+	-- Plain "clothes": for guests if the shirt or pants list above is empty,
+	-- or if their outfit can't load (GuestNpcs).
 	clothingColors = {
 		Color3.fromRGB(196, 40, 28),
 		Color3.fromRGB(13, 105, 172),
