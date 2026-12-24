@@ -16,7 +16,9 @@ Simulation: [`tools/showtimes-sim.luau`](../tools/showtimes-sim.luau). Run it
 from the repo root with `lune run tools/showtimes-sim` (add `-- 120` for 120
 minutes per run). It plays one cinema in 0.1 s steps under these rules, at the
 economy plan's checkpoints (minute 5 to minute 240), and compares the income
-with the economy plan.
+with the economy plan. `-- 60 staff afk` plays today's staff alone (no hands
+at the counters) with 2, 3 and 4 full screens, the check behind D-068
+([ECONOMY.md](ECONOMY.md) section 5); `oldstaff` plays the rates before it.
 
 ## 1. What the player sees [MVP]
 

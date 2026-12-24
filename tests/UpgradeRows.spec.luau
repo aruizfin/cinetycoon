@@ -15,8 +15,7 @@ type TestDef = {
 	order: number,
 	section: UpgradeRows.Section,
 	starter: boolean?,
-	rateBase: number?,
-	ratePerLevel: number?,
+	rates: { number }?,
 }
 
 local DEFS: { [string]: TestDef } = {
@@ -65,8 +64,7 @@ local DEFS: { [string]: TestDef } = {
 		maxLevel = 10,
 		order = 3,
 		section = "Staff",
-		rateBase = 6,
-		ratePerLevel = 5,
+		rates = { 10, 15, 20, 25, 30, 40, 50, 60, 70, 80 },
 	},
 	SnackWorker = {
 		id = "SnackWorker",
@@ -76,8 +74,7 @@ local DEFS: { [string]: TestDef } = {
 		maxLevel = 10,
 		order = 4,
 		section = "Staff",
-		rateBase = 5,
-		ratePerLevel = 4,
+		rates = { 5, 9, 13, 17, 21, 29, 37, 45, 53, 61 },
 	},
 	Cleaner = {
 		id = "Cleaner",
@@ -87,8 +84,7 @@ local DEFS: { [string]: TestDef } = {
 		maxLevel = 10,
 		order = 5,
 		section = "Staff",
-		rateBase = 10,
-		ratePerLevel = 6,
+		rates = { 10, 16, 22, 28, 34, 46, 58, 70, 82, 94 },
 	},
 }
 
@@ -224,9 +220,9 @@ return function(t: TestKit.Kit)
 			expect(ticket.levelText).toBe("Lv 3")
 			expect(find(rows, "PopcornMachine").detail).toBe("$3 » $4 each")
 			local cashier = find(rows, "Cashier")
-			expect(cashier.detail).toBe("Sells 11 » 16 tickets a minute")
+			expect(cashier.detail).toBe("Sells 15 » 20 tickets a minute")
 			expect(cashier.effect.lead).toBe("Sells ")
-			expect(cashier.effect.nextValue).toBe("16")
+			expect(cashier.effect.nextValue).toBe("20")
 			expect(cashier.levelText).toBe("Lv 2")
 			expect(cashier.ribbon).toBe(nil)
 		end)
@@ -241,7 +237,7 @@ return function(t: TestKit.Kit)
 		end)
 		it("shows the top level's numbers without a next", function()
 			local rows = UpgradeRows.build(LIST, { Cashier = 10, TicketBooth = 10 }, 0, DEPS)
-			expect(find(rows, "Cashier").detail).toBe("Sells 51 tickets a minute")
+			expect(find(rows, "Cashier").detail).toBe("Sells 80 tickets a minute")
 			expect(find(rows, "TicketBooth").detail).toBe("$25 a ticket")
 		end)
 		it("marks what the cash can buy, including the exact price", function()
