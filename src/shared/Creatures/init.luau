@@ -292,6 +292,20 @@ function Creatures.soundIds(): { string }
 	return ids
 end
 
+-- Every game-ready model's texture, once each, as "rbxassetid://" strings,
+-- for clients to fetch when they join (CreatureController).
+function Creatures.textureIds(): { string }
+	local sheets: { Species } = {}
+	for _, species in SPECIES do
+		table.insert(sheets, species)
+	end
+	local ids: { string } = {}
+	for _, id in CreatureSpec.textureIds(sheets) do
+		table.insert(ids, `rbxassetid://{id}`)
+	end
+	return ids
+end
+
 -- The name to announce for a guest of this rarity: the species' name when
 -- only one species has it (MVP: "Ciak Ciak Pellicano" for Legendary), else
 -- nil (the guest's species is picked later, when its model is built).
@@ -410,6 +424,11 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		-- welded to the root where its box sits. Clients pose its bones.
 		local body = template:Clone()
 		body.TextureContent = Content.fromAssetId(mesh.textureId)
+		-- Each player's client fetches the texture itself, and until it has
+		-- it (or if Roblox can't deliver it) the mesh is drawn in the part's
+		-- colour: white reads as a white pelican, where Roblox's default
+		-- grey made a stone one. The texture covers it once it shows.
+		body.Color = Color3.new(1, 1, 1)
 		body.Material = MATERIALS[mesh.material or "SmoothPlastic"] or Enum.Material.SmoothPlastic
 		body.CFrame = CFrame.new(vector(mesh.center))
 		local weld = Instance.new("Weld")
