@@ -1448,8 +1448,9 @@ local function drawLand()
 			x1 = huge,
 			y1 = topBar.AbsolutePosition.Y + topBar.AbsoluteSize.Y + inset.Y + Theme.PADDING,
 		},
-		-- The catalog, open or down to its tabs, from its top edge down.
-		{ x0 = -huge, y0 = drawer.frame.AbsolutePosition.Y + inset.Y, x1 = huge, y1 = huge },
+		-- The catalog, open or down to its tabs, from its top edge down. A tag
+		-- just under its edge rises over it instead of hiding (BuildView.tagLifts).
+		{ x0 = -huge, y0 = drawer.frame.AbsolutePosition.Y + inset.Y, x1 = huge, y1 = huge, lift = true },
 	}
 	-- The action bar, the floor switch on the left (D-037) and the height
 	-- switch beside the bar (D-049).

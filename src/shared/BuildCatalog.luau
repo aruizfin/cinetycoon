@@ -129,6 +129,7 @@ export type Settings = {
 	sellRefund: number, -- share of the price you get back when you sell
 	lineSpacing: number, -- studs between guests in a line (a little less within a fold of a long lane, BuildGrid.lineSpots)
 	lineGap: number, -- studs from a counter's front to the first guest
+	lineFold: number, -- studs between the rows of a folded line, where guests stand side by side
 	lineSpots: number, -- line spots per counter; past the last one the line keeps going straight
 	seatTop: number, -- studs from the floor to the top of a seat cushion
 	keepClear: number, -- cells kept free around each of `clearMarkers` (in every direction)
@@ -147,6 +148,11 @@ local settings: Settings = {
 	sellRefund = 0.5,
 	lineSpacing = 3.5,
 	lineGap = 2,
+	-- A guest's width with their arms (3.3 to 4 studs), so a folded line's
+	-- rows don't overlap (playtest 2026-12-24, finding 6: at 3.5 they did, at
+	-- the booth). No wider: the starter's snack line, all 24 spots, ends
+	-- beside the plant and the sign at the lobby's side (cell 46).
+	lineFold = 4,
 	lineSpots = 24, -- four folds of six; the ticket line holds at most Config.GUEST_QUEUE_MAX
 	seatTop = 1.5,
 	keepClear = 1,

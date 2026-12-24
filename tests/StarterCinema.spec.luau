@@ -87,7 +87,8 @@ local function lineOf(layout: { Placement }, itemId: string): { Cell }
 		find(layout, itemId),
 		SETTINGS.lineSpots,
 		SETTINGS.lineSpacing,
-		SETTINGS.lineGap
+		SETTINGS.lineGap,
+		SETTINGS.lineFold
 	)
 	local cells: { Cell } = {}
 	for _, spot in spots do
@@ -203,7 +204,8 @@ return function(t: TestKit.Kit)
 					placement,
 					SETTINGS.lineSpots,
 					SETTINGS.lineSpacing,
-					SETTINGS.lineGap
+					SETTINGS.lineGap,
+					SETTINGS.lineFold
 				)
 				expect(#spots).toBe(SETTINGS.lineSpots)
 				expect(BuildGrid.lineRoom(PARAMS, context, spots, placement.placedId)).toBe(

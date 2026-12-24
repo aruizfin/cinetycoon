@@ -1800,13 +1800,19 @@ end
 -- like the ropes in a real cinema, so a long line stays near its counter
 -- instead of running into the seats. It folds toward the outside of the
 -- plot (away from the middle), unless that would leave the plot.
+--
+-- `fold` is how far apart the rows of a folded line stand (default
+-- `spacing`). Guests there stand side by side, shoulder to shoulder, so it
+-- has to be a guest's width with their arms: at 3.5 studs the full ticket
+-- line's two rows overlapped at the booth (playtest 2026-12-24, finding 6).
 function BuildGrid.lineSpots(
 	params: Params,
 	item: ItemShape,
 	placement: Placement,
 	count: number,
 	spacing: number,
-	gap: number
+	gap: number,
+	fold: number?
 ): { Point }
 	local spots: { Point } = {}
 	local lane = item.lane
@@ -1824,11 +1830,12 @@ function BuildGrid.lineSpots(
 		then math.min(spacing, (laneLength - gap - LINE_END_ROOM) / (perFold - 1))
 		else spacing
 	local folds = (math.max(count, 1) - 1) // perFold
+	local apart = fold or spacing
 	-- The counter's own +X, in plot space: the sideways direction of a fold.
 	local sx, sz = BuildGrid.rotate(1, 0, placement.rotation)
 	local side = if cx * sx + cz * sz >= 0 then 1 else -1
 	local function fits(direction: number): boolean
-		local reach = direction * folds * spacing
+		local reach = direction * folds * apart
 		return math.abs(cx + sx * reach) <= params.cols * params.cellSize / 2
 			and math.abs(cz + sz * reach) <= params.rows * params.cellSize / 2
 	end
@@ -1836,13 +1843,13 @@ function BuildGrid.lineSpots(
 		side = -side
 	end
 	for index = 1, count do
-		local fold = (index - 1) // perFold
+		local row = (index - 1) // perFold
 		local step = (index - 1) % perFold
-		if fold % 2 == 1 then
+		if row % 2 == 1 then
 			step = perFold - 1 - step -- odd folds walk back toward the counter
 		end
 		local ox, oz =
-			BuildGrid.rotate(side * fold * spacing, -(frontEdge + gap + step * along), placement.rotation)
+			BuildGrid.rotate(side * row * apart, -(frontEdge + gap + step * along), placement.rotation)
 		table.insert(spots, { x = cx + ox, z = cz + oz })
 	end
 	return spots

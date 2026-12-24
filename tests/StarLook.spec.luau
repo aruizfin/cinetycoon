@@ -132,6 +132,32 @@ return function(t: TestKit.Kit)
 		end
 	end)
 
+	describe("it leaves the guests beside it their colours", function()
+		-- Playtest 2026-12-24, finding 6: seated among guests, the guests next to
+		-- it and its own white head glowed pure white under a spotlight of 16.
+		it("its spotlight is half as bright as it was and reaches further", function()
+			expect(look.spot.brightness <= 8).toBe(true)
+			expect(look.spot.range >= 2 * look.spot.height).toBe(true)
+		end)
+		it("its spotlight dies out before the heads of guests on the floor below", function()
+			-- No shadows: the light goes through the floor. A head on the floor below
+			-- is about 11 studs under this floor (a level is 16, a guest about 5 tall).
+			local below = buildSetting("levelHeight") - 5
+			expect(look.spot.height + below >= look.spot.range).toBe(true)
+		end)
+		for _, sheet in { Pellicano } do
+			it(`its rim light lights {sheet.displayName}'s head but not the next seat's guest`, function()
+				local _, top = CreatureSpec.height(sheet)
+				local rimY = top + look.rim.above
+				-- The next seat is 4 studs over; a seated guest's head about 5 up.
+				local toNeighbour = math.sqrt(4 ^ 2 + (rimY - 5) ^ 2 + look.rim.behind ^ 2)
+				local toOwnHead = math.sqrt(look.rim.above ^ 2 + look.rim.behind ^ 2)
+				expect(look.rim.range > 2 * toOwnHead).toBe(true)
+				expect(look.rim.range <= toNeighbour + 0.5).toBe(true)
+			end)
+		end
+	end)
+
 	describe("Roblox takes every value", function()
 		it("the lights", function()
 			for _, light in { look.spot, look.rim } do

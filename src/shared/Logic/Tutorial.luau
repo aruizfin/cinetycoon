@@ -101,4 +101,32 @@ function Tutorial.finished(state: State): boolean
 	return not state.skipped and Tutorial.current(state) == nil
 end
 
+-- Steps that turn the camera toward your screen as they start. Step 3 is
+-- done on the HUD, so the camera is free to show your cinema; it started
+-- where step 2 left it, behind the snack bar, a wall filling half the view
+-- (playtest 2026-12-24, finding 6).
+Tutorial.LOOK_AT_SCREEN = table.freeze({ upgrade = true } :: { [Step]: boolean })
+
+-- The camera turns only when it looks further away than this.
+Tutorial.TURN_FROM_DEGREES = 45
+
+-- How far to turn a camera that looks along (lookX, lookZ) so it looks
+-- along (toX, toZ), seen from above: the angle CFrame.Angles(0, angle, 0)
+-- turns it by, in radians, the short way. Nil when it already looks within
+-- TURN_FROM_DEGREES of it, or either way is straight up or down.
+function Tutorial.cameraTurn(lookX: number, lookZ: number, toX: number, toZ: number): number?
+	local lookLength = math.sqrt(lookX * lookX + lookZ * lookZ)
+	local toLength = math.sqrt(toX * toX + toZ * toZ)
+	if lookLength < 1e-3 or toLength < 1e-3 then
+		return nil
+	end
+	local lx, lz = lookX / lookLength, lookZ / lookLength
+	local tx, tz = toX / toLength, toZ / toLength
+	local angle = math.atan2(lz * tx - lx * tz, lx * tx + lz * tz)
+	if math.abs(angle) <= math.rad(Tutorial.TURN_FROM_DEGREES) then
+		return nil
+	end
+	return angle
+end
+
 return Tutorial

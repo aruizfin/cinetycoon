@@ -68,4 +68,52 @@ return function(t: TestKit.Kit)
 			expect(Tutorial.hint("upgrade", false) ~= Tutorial.hint("upgrade", true)).toBe(true)
 		end)
 	end)
+
+	describe("camera turn", function()
+		-- CFrame.Angles(0, a, 0) turns a look (x, z) into
+		-- (x cos a + z sin a, -x sin a + z cos a): the test turns it back that way.
+		local function turned(x: number, z: number, angle: number): (number, number)
+			return x * math.cos(angle) + z * math.sin(angle), -x * math.sin(angle) + z * math.cos(angle)
+		end
+
+		it("turns step 3 only, the one done on the HUD", function()
+			expect(Tutorial.LOOK_AT_SCREEN.upgrade).toBe(true)
+			for _, step in Tutorial.STEPS do
+				if step ~= "upgrade" then
+					expect(Tutorial.LOOK_AT_SCREEN[step]).toBeNil()
+				end
+			end
+		end)
+		it("turns the playtest's view along the front toward the screen", function()
+			-- Screen 02: looking west (-X) along the lobby's front, the screen to the
+			-- north-west of the focus, 9 studs west and 29 in.
+			local angle = Tutorial.cameraTurn(-1, 0, -9, 29)
+			assert(angle, "no turn")
+			local x, z = turned(-1, 0, angle)
+			local length = math.sqrt(9 ^ 2 + 29 ^ 2)
+			expect(math.abs(x - -9 / length) < 1e-9).toBe(true)
+			expect(math.abs(z - 29 / length) < 1e-9).toBe(true)
+		end)
+		it("turns the short way, either way", function()
+			local left = Tutorial.cameraTurn(0, -1, 1, 0)
+			local right = Tutorial.cameraTurn(0, -1, -1, 0)
+			assert(left and right, "no turn")
+			expect(math.abs(math.abs(left) - math.pi / 2) < 1e-9).toBe(true)
+			expect(left).toBe(-right)
+			local back = Tutorial.cameraTurn(0, -1, 0.01, 1)
+			assert(back, "no turn")
+			expect(math.abs(back) <= math.pi).toBe(true)
+		end)
+		it("leaves a camera that already looks toward the screen", function()
+			expect(Tutorial.cameraTurn(0, 1, 0, 1)).toBeNil()
+			local within = math.rad(Tutorial.TURN_FROM_DEGREES - 1)
+			expect(Tutorial.cameraTurn(0, 1, math.sin(within), math.cos(within))).toBeNil()
+			local past = math.rad(Tutorial.TURN_FROM_DEGREES + 1)
+			expect(Tutorial.cameraTurn(0, 1, math.sin(past), math.cos(past)) ~= nil).toBe(true)
+		end)
+		it("leaves a camera looking straight down", function()
+			expect(Tutorial.cameraTurn(0, 0, 1, 0)).toBeNil()
+			expect(Tutorial.cameraTurn(1, 0, 0, 0)).toBeNil()
+		end)
+	end)
 end
