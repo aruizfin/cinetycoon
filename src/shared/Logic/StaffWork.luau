@@ -19,6 +19,7 @@ local MAX_PROGRESS = 2 -- one job ready and one more banked, at most
 
 export type RateDef = {
 	rates: { number }?, -- jobs a minute at levels 1, 2, 3 ... (nil: not staff)
+	walkSpeeds: { number }?, -- studs a second at levels 1, 2, 3 ... (nil: `default` at every level)
 }
 
 -- Jobs a minute at `level` (0 = not hired: none). A level past the end of
@@ -29,6 +30,18 @@ function StaffWork.rate(def: RateDef, level: number): number
 		return 0
 	end
 	return rates[math.min(math.floor(level), #rates)]
+end
+
+-- Studs a second a staff member walks at `level` (D-072: the cleaner walks
+-- faster from level 6). `default` when the role has no list (the Cashier and
+-- Snack Worker stand at their counters) or nobody is hired; a level past the
+-- end of the list walks at the last speed in it.
+function StaffWork.walkSpeed(def: RateDef, level: number, default: number): number
+	local speeds = def.walkSpeeds
+	if level < 1 or speeds == nil or #speeds == 0 then
+		return default
+	end
+	return speeds[math.min(math.floor(level), #speeds)]
 end
 
 -- Progress after `dt` seconds of work at `ratePerMinute`. It can pass 1

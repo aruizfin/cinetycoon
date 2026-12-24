@@ -6,10 +6,10 @@
 -- the owner's hands, so money and rules are the same:
 --   Cashier      -> sells tickets at the booth (BoxOffice.staffSellTicket)
 --   Snack worker -> serves popcorn at the snack bar (BoxOffice.staffServeSnack)
---   Cleaner      -> walks to the seat Shows says to clean first (one a guest
---                   you can see waits by, else the oldest trash:
---                   Shows.nextToClean) and cleans it like holding E
---                   (Cleaning.clean)
+--   Cleaner      -> walks to the seat Shows says to clean first (the
+--                   nearest seat a guest holds, else the oldest trash:
+--                   Shows.nextToClean, D-071) and cleans it like holding E
+--                   (Cleaning.clean); from level 6 it walks faster (D-072)
 -- The cashier and the snack worker stand behind their counter in uniform
 -- and point when they make a sale; the cleaner walks around what is built
 -- and up and down stairs (Build.route), to the nearest of the seats it
@@ -100,6 +100,11 @@ local random = Random.new()
 
 local function rateOf(owner: Player, role: Role): number
 	return StaffWork.rate(Config.Upgrades[role], Upgrades.level(owner, role))
+end
+
+-- Studs a second: the cleaner walks faster from level 6 (D-072).
+local function walkSpeedOf(owner: Player, role: Role): number
+	return StaffWork.walkSpeed(Config.Upgrades[role], Upgrades.level(owner, role), Config.STAFF_WALK_SPEED)
 end
 
 local function standingOffset(worker: Worker): number
@@ -281,7 +286,7 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 		model.Name = role
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
-		humanoid.WalkSpeed = Config.STAFF_WALK_SPEED
+		humanoid.WalkSpeed = walkSpeedOf(entry.owner, role)
 		for _, state in
 			{
 				Enum.HumanoidStateType.FallingDown,
@@ -333,6 +338,7 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 	end)
 end
 
+-- A worker's level shows on their tag, and sets how fast they walk (D-072).
 local function updateTags(entry: PlotStaff)
 	for _, role in ROLES do
 		local worker = entry.workers[role]
@@ -340,6 +346,7 @@ local function updateTags(entry: PlotStaff)
 		if worker and entry.levels[role] ~= level then
 			entry.levels[role] = level
 			worker.tag.Text = `{UNIFORMS[role].title} Lv {level}`
+			worker.humanoid.WalkSpeed = walkSpeedOf(entry.owner, role)
 		end
 	end
 end

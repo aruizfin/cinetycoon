@@ -19,6 +19,7 @@ export type UpgradeDef = {
 	-- raise its price.
 	category: ("Counter" | "Menu" | "Staff")?,
 	rates: { number }?, -- staff: jobs a minute at levels 1 to maxLevel
+	walkSpeeds: { number }?, -- the cleaner: studs a second at levels 1 to maxLevel (D-072; else STAFF_WALK_SPEED)
 }
 
 export type RarityTier = {
@@ -156,6 +157,7 @@ export type Config = {
 	SHOW_CYCLE_SECONDS: number, -- each seat brings one guest per cycle: a guest every SHOW_CYCLE_SECONDS / seats
 	MIN_GUEST_SEATS: number, -- walk-ins: a cinema with fewer seats still gets guests as if it had this many
 	GUEST_QUEUE_MAX: number, -- most guests in the ticket line; a crowded lobby holds fewer (Build.lineRoom)
+	GUEST_STREET_MAX: number, -- most guests on their way in from the street at once (D-070; GuestQueue streetMax)
 	SNACK_PATIENCE_SECONDS: number, -- a ticket holder gives up on the snack after this long
 
 	-- Showtimes and cleaning (D-028, PROPOSED; docs/07-SHOWTIMES.md)
@@ -179,7 +181,7 @@ export type Config = {
 	AVATAR_HEIGHT_MAX: number, -- studs: taller ones are scaled down to this; in between, as they are
 	GUEST_WALK_SPEED: number,
 	GUEST_WALK_IN_SECONDS: number, -- a new guest walks in from the street (GuestNpcs) and can't buy a ticket before this
-	STAFF_WALK_SPEED: number, -- the cleaner hurries from seat to seat
+	STAFF_WALK_SPEED: number, -- the cleaner hurries from seat to seat (from level 6, faster: Upgrades.Cleaner.walkSpeeds)
 	MAX_GUEST_NPCS_PER_PLOT: number, -- visual cap for phones; the economy keeps counting
 	LEGENDARY_SCALE: number, -- only for the avatar stand-in if a Legendary creature fails to build
 	RarityTiers: { RarityTier },
@@ -301,6 +303,14 @@ local Upgrades: { [string]: UpgradeDef } = {
 		-- Seats cleaned a minute. The most to spare (22% at level 10): the
 		-- cleaner also walks from room to room and up the stairs.
 		rates = { 10, 16, 22, 28, 34, 46, 58, 70, 82, 94 },
+		-- Studs a second (D-072): levels 1 to 5 walk at STAFF_WALK_SPEED, so
+		-- the first hour is the same; from level 6 each level walks 1.6 faster,
+		-- up to a player's walk (24) at level 10. At 16 a top cleaner spent
+		-- the whole of each seat walking to it and cleaned about 57 seats a
+		-- minute in a 4-screen cinema whose guests leave 76.8 (PR 72's
+		-- Studio test): sales fell to about 59 a minute. At 24 it keeps up
+		-- (tools sim, calibrated to that test: 75 a minute after 10 minutes).
+		walkSpeeds = { 16, 16, 16, 16, 16, 17.6, 19.2, 20.8, 22.4, 24 },
 	},
 	-- "Bigger Lobby" is gone (D-027): the ticket line is as long as the lobby
 	-- you leave free in build mode. Save v3 refunded its levels (ProfileSchema).
@@ -576,6 +586,12 @@ local Config: Config = {
 	SHOW_CYCLE_SECONDS = 75, -- docs/ECONOMY.md: 40 s of film + about 35 s getting in, out and cleaning
 	MIN_GUEST_SEATS = 4,
 	GUEST_QUEUE_MAX = 12,
+	-- Guests walking in don't take the line's places (D-070), so this caps
+	-- them instead: 4 full screens bring a guest every 0.78 s, and a long way
+	-- in from the street to the booth takes up to about 25 s (the showcase:
+	-- about 12). Only a number in the economy: drawing stays capped by
+	-- MAX_GUEST_NPCS_PER_PLOT, so the frame rate doesn't change.
+	GUEST_STREET_MAX = 32,
 	SNACK_PATIENCE_SECONDS = 30,
 
 	FILM_SECONDS = 40, -- docs/ECONOMY.md: so the doors are open for the first 35 s of each show
@@ -649,6 +665,9 @@ local Config: Config = {
 for _, def in Upgrades do
 	if def.rates then
 		table.freeze(def.rates)
+	end
+	if def.walkSpeeds then
+		table.freeze(def.walkSpeeds)
 	end
 end
 table.freeze(Upgrades)

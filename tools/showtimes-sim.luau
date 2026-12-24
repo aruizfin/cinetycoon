@@ -14,6 +14,10 @@
 --                                                 full screens (D-068; see STAFF below)
 --   lune run tools/showtimes-sim -- 60 oldstaff afk  -- the same with the rates before D-068
 --   (afk: nobody at the counters, staff only; it works without "staff" too)
+--   lune run tools/showtimes-sim -- 60 walkin  -- guests walk in from the street first
+--                                                 (8 or 12 s), under today's ticket line
+--                                                 and D-070's (see WALK IN below)
+--   lune run tools/showtimes-sim -- 60 staff afk walkin  -- the same for full screens, staff alone
 --
 -- Pure Luau, no Roblox APIs. The scenarios are the economy sim's cinema at
 -- minutes 5, 15, 30, 60, 120 and 240 (seats, screens, price levels, staff).
@@ -67,10 +71,24 @@ local STAFF_BEFORE_D068: { [string]: StaffDef } = {
 	snackWorker = { rates = { 5, 9, 13, 17, 21, 25, 29, 33, 37, 41 } },
 	cleaner = { rates = { 10, 16, 22, 28, 34, 40, 46, 52, 58, 64 } },
 }
+-- WALK IN (D-070): in the game a new guest first walks in from the street
+-- (Config.GUEST_WALK_IN_SECONDS, longer while a drawn guest really walks to
+-- the booth: about 12 s on the showcase) and only then can buy. Today's line
+-- ("all") counts those guests too, so 12 places fill with guests still on the
+-- street. D-070's ("booth") counts the guests on their way only against the
+-- places the booth will have free when they get there: a guest sets off while
+-- the guests at the booth and on the way are fewer than the line's places
+-- plus the tickets the booth sells during one walk in (its pace over the last
+-- two; none while every seat is taken), and fewer than streetMax are on the
+-- way; one who still finds the line full walks away again (GuestQueue.tick).
+-- "walkin" compares both; without it nobody walks in, as before.
 local mode = {
 	afk = false, -- nobody at the counters: staff only
 	staffWork = false, -- time staff jobs as Logic/StaffWork does
 	orderShare = 1, -- guests who order a snack (every guest bought popcorn in D-028's plan)
+	walkIn = 0, -- seconds from the street to the booth (0: guests appear at the booth)
+	lineRule = "all" :: "all" | "booth", -- what fills the line's 12 places (see WALK IN)
+	streetMax = 32, -- "booth": the most guests on their way in at once (Config.GUEST_STREET_MAX)
 }
 
 export type Rules = {
@@ -312,6 +330,8 @@ export type Result = {
 	late: number, -- share of guests who saw less than 20 s of film
 	wait: number, -- average seconds a guest stood waiting for their seat
 	idle: number, -- share of the player's time with nothing to do
+	walkedAway: number, -- per minute: walked in, found the line full and left ("booth" only)
+	street: number, -- average guests on their way in from the street
 }
 
 local function simulate(sc: Scenario, rules: Rules, minutes: number): Result
@@ -352,6 +372,9 @@ local function simulate(sc: Scenario, rules: Rules, minutes: number): Result
 	local interval = P.cycleSeconds / math.max(seatCount, P.minGuestSeats)
 	local arrivalTimer = 0
 	local line = 0
+	local onWay: { number } = {} -- when each guest on their way in reaches the booth, first first
+	local soldAt: { number } = {} -- when each ticket of the last two walks in was sold ("booth")
+	local walkedAway, streetTotal = 0, 0
 	local orders: { Order } = {}
 	local walkers: { Walker } = {}
 	local lastShow: { number } = {}
@@ -464,6 +487,9 @@ local function simulate(sc: Scenario, rules: Rules, minutes: number): Result
 			return false
 		end
 		line -= 1
+		if mode.walkIn > 0 then
+			table.insert(soldAt, t)
+		end
 		seats[index].booked = true
 		orderRoll += mode.orderShare
 		if orderRoll >= 1 then
@@ -586,12 +612,38 @@ local function simulate(sc: Scenario, rules: Rules, minutes: number): Result
 		else
 			arrivalTimer += P.step / interval
 		end
+		while soldAt[1] and soldAt[1] <= t - 2 * mode.walkIn do
+			table.remove(soldAt, 1)
+		end
+		local perWalk = if mode.walkIn > 0 and pickSeat(t) ~= nil then #soldAt / 2 else 0
 		while arrivalTimer >= 1 do
 			arrivalTimer -= 1
-			if line < P.lineRoom then
-				line += 1
+			if mode.walkIn <= 0 then
+				if line < P.lineRoom then
+					line += 1
+				elseif counted then
+					lost += 1
+				end
+			elseif
+				if mode.lineRule == "all"
+					then line + #onWay < P.lineRoom
+					else line + #onWay < P.lineRoom + perWalk and #onWay < mode.streetMax
+			then
+				table.insert(onWay, t + mode.walkIn)
 			elseif counted then
 				lost += 1
+			end
+		end
+		-- Guests who walked in reach the booth: in line, or ("booth") away
+		-- again when all its places are taken.
+		while onWay[1] and onWay[1] <= t do
+			table.remove(onWay, 1)
+			if mode.lineRule == "booth" and line >= P.lineRoom then
+				if counted then
+					walkedAway += 1
+				end
+			else
+				line += 1
 			end
 		end
 
@@ -669,6 +721,7 @@ local function simulate(sc: Scenario, rules: Rules, minutes: number): Result
 
 		if counted then
 			lineTime += line * P.step
+			streetTotal += #onWay * P.step
 			if line > 0 and pickSeat(t) == nil then
 				soldOutTime += P.step
 			end
@@ -690,6 +743,8 @@ local function simulate(sc: Scenario, rules: Rules, minutes: number): Result
 		late = if watchedCount > 0 then lateCount / watchedCount else 0,
 		wait = if waitCount > 0 then waitTotal / waitCount else 0,
 		idle = idleTime / countedSeconds,
+		walkedAway = walkedAway / minutes,
+		street = streetTotal / countedSeconds,
 	}
 end
 
@@ -728,6 +783,34 @@ if staffSet then
 	rulesList = { RULES[1] }
 end
 
+-- WALK IN (D-070): each scenario under "Proposed", with nobody walking in
+-- (as above), then 8 s and 12 s walks under today's line and D-070's. With
+-- staff, one more cinema whose staff are too slow for it: there D-070's line
+-- has guests walk in and away again where today's turns them away outside.
+local walkin = table.find(args, "walkin") ~= nil
+local WALK_VARIANTS: { { name: string, walkIn: number, rule: "all" | "booth" } } = {
+	{ name = "none (as before)", walkIn = 0, rule = "all" },
+	{ name = "8 s, today's line", walkIn = 8, rule = "all" },
+	{ name = "8 s, D-070's line", walkIn = 8, rule = "booth" },
+	{ name = "12 s, today's line", walkIn = 12, rule = "all" },
+	{ name = "12 s, D-070's line", walkIn = 12, rule = "booth" },
+}
+if walkin then
+	rulesList = { RULES[1] }
+	if staffSet then
+		table.insert(scenarios, {
+			name = "4 full screens, staff level 5 (too slow for them)",
+			seats = 4 * P.seatsPerScreen,
+			screens = 4,
+			ticketLevel = 10,
+			snackLevel = 10,
+			cashier = 5,
+			snackWorker = 5,
+			cleaner = 5,
+		})
+	end
+end
+
 local function money(n: number): string
 	return string.format("$%d", math.floor(n + 0.5))
 end
@@ -736,6 +819,11 @@ print(`Showtimes simulation: {minutes} minutes per run after a 5 minute warm-up.
 print("Rate model = tools/economy-sim.luau (all work spread evenly over the minute).")
 if mode.afk then
 	print("AFK: nobody at the counters, staff only.")
+end
+if walkin then
+	print(
+		`Walk in: guests reach the booth 8 or 12 s after they arrive; today's line counts them on the way, D-070's only at the booth (up to {mode.streetMax} on the way).`
+	)
 end
 if staffSet then
 	print(
@@ -759,6 +847,38 @@ for _, sc in scenarios do
 			money(r.income)
 		)
 	)
+	if walkin then
+		print(
+			"  walk in, line       | guests | snacks | income  | vs no walk | lost/min | walked away | line | on the way | film seen"
+		)
+		local base: Result? = nil
+		for _, v in WALK_VARIANTS do
+			mode.walkIn, mode.lineRule = v.walkIn, v.rule
+			local s = simulate(sc, RULES[1], minutes)
+			local first = base or s
+			base = first
+			print(
+				string.format(
+					"  %-19s | %6.1f | %6.1f | %7s | %10s | %8.1f | %11.1f | %4.1f | %10.1f | %7.0f s",
+					v.name,
+					s.guests,
+					s.snacks,
+					money(s.income),
+					if first.income > 0
+						then string.format("%+.0f%%", (s.income / first.income - 1) * 100)
+						else "n/a",
+					s.lost,
+					s.walkedAway,
+					s.line,
+					s.street,
+					s.watched
+				)
+			)
+		end
+		mode.walkIn, mode.lineRule = 0, "all"
+		print("")
+		continue
+	end
 	print(
 		"  rules               | guests | snacks | income  | vs model | lost/min | sold out | line | film seen | late | wait | idle"
 	)

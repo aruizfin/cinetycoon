@@ -547,7 +547,7 @@ return function(t: TestKit.Kit)
 			expect(Showtimes.nextToClean(state, distance)).toBe("1:2")
 		end)
 
-		it("ranks a waiting guest nobody can see as a ticket holder", function()
+		it("goes to the nearest held seat, a guest who can be seen only breaking ties (D-071)", function()
 			local state = cinema(4)
 			for _, id in { "1:1", "1:2", "1:3", "1:4" } do
 				state.seats[id].trash = true
@@ -569,17 +569,77 @@ return function(t: TestKit.Kit)
 			expect(Showtimes.nextToClean(state, distance, function(_guest: number): boolean
 				return true
 			end)).toBe("1:2")
-			-- Guest 2 not drawn (the cap): seat 2 is only held, so seat 1, where
-			-- guest 1 can be seen waiting, comes first although it is further.
+			-- Guest 2 not drawn (the cap): seat 2 is still the nearer held seat.
+			-- Before D-071 the cleaner walked past it to guest 1, who can be seen.
 			expect(Showtimes.nextToClean(state, distance, function(guest: number): boolean
 				return guest ~= 2
-			end)).toBe("1:1")
-			-- Nobody drawn: both are only held, and held seats still come before
-			-- the nearer empty ones (3 and 4).
+			end)).toBe("1:2")
+			-- Nobody drawn: held seats still come before the nearer empty ones.
 			expect(Showtimes.nextToClean(state, distance, function(_guest: number): boolean
 				return false
 			end)).toBe("1:2")
 		end)
+
+		it(
+			"cleans the held seats where it is before older ones across the cinema, unless they are two shows old (D-071)",
+			function()
+				local state = Showtimes.new(0)
+				Showtimes.setLayout(state, PARAMS, {
+					{ id = "a1", screen = 10 },
+					{ id = "a2", screen = 10 },
+					{ id = "c1", screen = 10 },
+					{ id = "b1", screen = 20 },
+					{ id = "b2", screen = 20 },
+				}, { 10, 20 }, 0)
+				-- Screen 10's film ended at 75 (its trash the oldest), screen 20's at 112.5.
+				for _, id in { "a1", "a2", "c1" } do
+					state.seats[id].trash = true
+					state.seats[id].trashedAt = 75
+				end
+				for _, id in { "b1", "b2" } do
+					state.seats[id].trash = true
+					state.seats[id].trashedAt = 112.5
+				end
+				-- Four guests buy seats with trash: screen 20's first (its doors
+				-- are open), then screen 10's. Nobody holds c1.
+				local sold: { string } = {}
+				for guest = 1, 4 do
+					table.insert(sold, Showtimes.book(state, PARAMS, guest, 120) or "none")
+				end
+				expect(sold).toEqual({ "b1", "b2", "a1", "a2" })
+				-- The cleaner stands in screen 20's room: screen 10's is 40 studs away.
+				local away: { [string]: number } = { a1 = 44, a2 = 42, c1 = 46, b1 = 4, b2 = 2 }
+				local function distance(id: string): number
+					return away[id]
+				end
+				local order: { string } = {}
+				local t = 125
+				while true do
+					local id = Showtimes.nextToClean(state, distance, nil, t - 2 * PARAMS.cycleSeconds)
+					if id == nil then
+						break
+					end
+					table.insert(order, id)
+					Showtimes.clean(state, PARAMS, id, t)
+					t += 1
+				end
+				-- Its own room's guests first, the nearest first, then across for
+				-- the older film's guests, and the seat nobody holds last. Before
+				-- D-071: a2 and a1 first (the oldest trash), then back for b2, b1.
+				expect(order).toEqual({ "b2", "b1", "a2", "a1", "c1" })
+
+				-- A held seat's trash from two shows ago comes first.
+				for _, id in { "a1", "a2", "b1", "b2" } do
+					state.seats[id].trash = true
+				end
+				state.seats.a1.trashedAt = 75
+				state.seats.a2.trashedAt = 75
+				state.seats.b1.trashedAt = 200
+				state.seats.b2.trashedAt = 200
+				expect(Showtimes.nextToClean(state, distance, nil, 230 - 2 * PARAMS.cycleSeconds)).toBe("a2")
+				expect(Showtimes.nextToClean(state, distance, nil, 220 - 2 * PARAMS.cycleSeconds)).toBe("b2")
+			end
+		)
 
 		it("notes when a film left trash on a seat, and forgets it once cleaned", function()
 			local state = cinema(2)
@@ -721,7 +781,9 @@ return function(t: TestKit.Kit)
 					end
 					Showtimes.advance(state, PARAMS, t)
 					if t % 3 == 0 then
-						local id = Showtimes.nextToClean(state, distance)
+						-- As the server asks (Systems/Shows): a held seat's trash from
+						-- two shows ago comes first (D-071).
+						local id = Showtimes.nextToClean(state, distance, nil, t - 2 * PARAMS.cycleSeconds)
 						if id then
 							Showtimes.clean(state, PARAMS, id, t)
 							floor = state.seats[id].level

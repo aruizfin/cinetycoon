@@ -228,6 +228,13 @@ local function rollOutCarpet(player: Player, rarity: string)
 	})
 end
 
+-- A star (a tier that announces: Legendary, Mythic): it gets the banner and
+-- the red carpet as it arrives, so it never walks away from a full line.
+local function isStar(guest: Guest): boolean
+	local tier = Rarity.find(Config.RarityTiers, guest.rarity)
+	return tier ~= nil and tier.announce == true
+end
+
 -- A star guest (a tier that announces: Legendary, Mythic) is on its way. The
 -- owner gets the big banner; everyone else a gold toast, or the banner too
 -- for a Mythic; all see it in the chat (docs/05-UI.md 4.4). Then the carpet.
@@ -268,19 +275,25 @@ local function maxWaiting(player: Player): number
 	return math.min(Config.GUEST_QUEUE_MAX, Build.lineRoom(player, TICKET_TAG))
 end
 
--- `count` guests came to a full ticket line and walked away (GuestQueue
--- turnedAway): the street shows one now and then (GuestNpcs), and the owner
--- hears what would keep them, when anything would (Logic/TurnedAway).
-local function turnedAway(player: Player, count: number)
-	for _, callback in turnedAwayCallbacks do
-		task.spawn(callback, player, count)
+-- `count` guests came to a full ticket line and walked away: from the
+-- street (GuestQueue turnedAway; `passersby`: the street shows one now and
+-- then, GuestNpcs), or at the booth after walking in (walkedAway; they are
+-- drawn already). The owner hears what would keep them, when anything would
+-- (Logic/TurnedAway).
+local function turnedAway(player: Player, count: number, passersby: boolean)
+	if passersby then
+		for _, callback in turnedAwayCallbacks do
+			task.spawn(callback, player, count)
+		end
 	end
 	local tally = awayTallies[player]
-	if tally == nil then
+	local state = queues[player]
+	if tally == nil or state == nil then
 		return
 	end
 	local facts: TurnedAway.Facts = {
 		soldOut = Shows.soldOut(player),
+		waiting = GuestQueue.readyCount(state),
 		lineMax = maxWaiting(player),
 		queueMax = Config.GUEST_QUEUE_MAX,
 		cashierLevel = Upgrades.level(player, "Cashier"),
@@ -599,8 +612,8 @@ function BoxOffice.onTurnedAway(callback: (Player, number) -> ())
 end
 
 -- Runs `callback(player, guests)` when guests leave the ticket line without
--- buying, because the player built into it. Runs before the change that
--- takes them off the line.
+-- buying: the player built into it (runs before the change that takes them
+-- off the line), or they walked in to a line with every place taken (D-070).
 function BoxOffice.onWalkedOut(callback: (Player, { Guest }) -> ())
 	table.insert(walkedOutCallbacks, callback)
 end
@@ -705,6 +718,9 @@ function BoxOffice.start()
 				-- from where it was made to end (D-049).
 				walkInSeconds = Config.GUEST_WALK_IN_SECONDS + (if doors then doors.extraSeconds else 0),
 				maxWaiting = maxWaiting(player),
+				streetMax = Config.GUEST_STREET_MAX,
+				stays = isStar, -- a star who walks in to a full line stays in it (D-070)
+				canSell = Shows.soldOut(player) == nil,
 				snackPatience = Config.SNACK_PATIENCE_SECONDS,
 				rollRarity = function()
 					return rollRarity(player)
@@ -718,10 +734,18 @@ function BoxOffice.start()
 					task.spawn(callback, player, result.gaveUp)
 				end
 			end
-			if result.turnedAway > 0 then
-				turnedAway(player, result.turnedAway)
+			if #result.walkedAway > 0 then
+				-- Walked in, found every place taken: out again, grumpy
+				-- (GuestNpcs, as when the player builds into the line).
+				for _, callback in walkedOutCallbacks do
+					task.spawn(callback, player, result.walkedAway)
+				end
+				turnedAway(player, #result.walkedAway, false)
 			end
-			if #result.arrived > 0 or #result.gaveUp > 0 then
+			if result.turnedAway > 0 then
+				turnedAway(player, result.turnedAway, true)
+			end
+			if #result.arrived > 0 or #result.gaveUp > 0 or #result.walkedAway > 0 then
 				announceArrivals(player, result.arrived)
 				changed(player)
 			elseif GuestQueue.readyCount(state) ~= readyBefore then

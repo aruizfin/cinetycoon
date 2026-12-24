@@ -6,6 +6,10 @@
 --   * Only with something to do about it (`advice`). A full house with a
 --     full-length line, or a booth already selling as fast as a top Cashier
 --     can, is a busy cinema, not a mistake: no notice.
+--   * "Train your Cashier" only while the line at the booth is full
+--     (`waiting`): guests still walking in from the street are no sign of a
+--     slow booth (D-070; the Studio test of PR 67 got that advice with 2
+--     guests at the booth, when the line counted the ones on the street).
 --   * Seats with trash are a chore, not a full house: their guests wait by
 --     them, and each seat cleaned sits one down and sells another ticket. So
 --     the notice says to clean (or to hire or train the Cleaner), whatever
@@ -50,6 +54,7 @@ TurnedAway.TOPIC = "turnedAway"
 
 export type Facts = {
 	soldOut: string?, -- why the booth can't sell now (Shows.soldOut: "noSeats", "trash", "full"), or nil
+	waiting: number?, -- guests at the booth now (GuestQueue.readyCount; nil: not known)
 	lineMax: number, -- how many guests the ticket line holds now (the lobby you left free, up to queueMax)
 	queueMax: number, -- the most it ever holds (Config.GUEST_QUEUE_MAX)
 	cashierLevel: number, -- 0 = no Cashier
@@ -84,7 +89,11 @@ function TurnedAway.advice(facts: Facts): string?
 		-- and only a longer line holds more of them.
 		return if facts.lineMax < facts.queueMax then TurnedAway.TEXT.moreRoom else nil
 	end
-	-- Seats to sell, so the booth is the hold-up.
+	-- Seats to sell, so the booth is the hold-up, if its line is full.
+	local waiting = facts.waiting
+	if waiting ~= nil and waiting < facts.lineMax then
+		return nil
+	end
 	if facts.cashierLevel <= 0 then
 		return TurnedAway.TEXT.hire
 	end
