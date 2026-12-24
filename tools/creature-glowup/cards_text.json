@@ -110,5 +110,25 @@
     "name": "Glu Glu Tricheco", "rarity": "LEGENDARY", "gag": "GLU GLU!", "bubble": "right", "wave": 4,
     "line": "Walrus whose tusks are bendy straws in two mega slushies. GLU GLU! Both gone in one go... and BRAIN FREEZE.",
     "before": ""
+  },
+  "AhAhIena": {
+    "name": "Ah Ah Iena", "rarity": "LEGENDARY", "gag": "AHAHAH!", "gag_size": 42, "bubble": "left", "wave": 5,
+    "line": "Spotted hyena that giggles at everything. AHAHAH! It laughs so hard the soda comes out of its nose... and the whole row catches it.",
+    "before": ""
+  },
+  "CiompCiompFregata": {
+    "name": "Ciomp Ciomp Fregata", "rarity": "RARE", "gag": "POP!", "bubble": "right", "wave": 5,
+    "line": "Frigatebird that chews gum all film long, and its big throat pouch is the bubble. Bigger... bigger... POP! All over its face.",
+    "before": ""
+  },
+  "BleahBleahScinco": {
+    "name": "Bleah Bleah Scinco", "rarity": "RARE", "gag": "BLEAH!", "bubble": "left", "wave": 5,
+    "line": "Chunky skink that hates mushy films. The big kiss scene comes on... BLEAH! Out comes its huge bright blue tongue.",
+    "before": ""
+  },
+  "BoingBoingAlpaca": {
+    "name": "Boing Boing Alpaca", "rarity": "EPIC", "gag": "BOING!", "bubble": "left", "wave": 5,
+    "line": "Fluffy alpaca with a giant springy hairdo. The guest behind can't see, so it pats it down... BOING! Back up twice as tall.",
+    "before": ""
   }
 }

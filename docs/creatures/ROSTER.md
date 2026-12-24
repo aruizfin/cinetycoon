@@ -21,6 +21,8 @@ Wave 3 concepts, 4 more creatures, plus the second comic beat on wave 2 (a sound
 
 Wave 4 concepts, 4 more creatures whose joke lands at first sight (a sea otter sneaking its own snacks in under its arms, a dung beetle that rolls a film reel instead of a dung ball, an upside-down bat whose popcorn pours out, a walrus whose tusks are bendy straws in two mega slushies; PROPOSED D-057, all [Release], concept art only): [WAVE-4.md](WAVE-4.md).
 
+Wave 5 concepts, 4 more creatures whose joke reads at a glance (a frigatebird whose throat pouch is a bubble-gum bubble, a blue-tongued skink that goes BLEAH at the kiss scene, an alpaca whose hairdo springs back up twice as tall, a hyena that laughs its soda out of its nose; PROPOSED D-061, all [Release], concept art only). Its check found six of our earlier animals already in Steal a Brainrot or Plants vs Brainrots, with different ideas: [WAVE-5.md](WAVE-5.md).
+
 ## In one minute
 
 1. **The starter roster in the Game Vision (section 6) has to go.** All five

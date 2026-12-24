@@ -88,7 +88,9 @@ wave 2 with its beat: Bu Bu Opossum, Mah Mah Volpe and Slurp Slurp Formichiere
 Tonf Scarabeo and Ops Ops Pipistrello 7). Game-ready models are not in the
 game until imported either: [#60](https://github.com/aruizfin/cinetycoon/pull/60)
 (Muah Muah Stellina v01, D-060: 7/10 in
-[STELLINA-GAMEREADY.md](creatures/STELLINA-GAMEREADY.md)).
+[STELLINA-GAMEREADY.md](creatures/STELLINA-GAMEREADY.md)); and roster wave 5, D-061: 7/10 in
+[WAVE-5.md](creatures/WAVE-5.md); Boing Boing Alpaca 8, Ciomp Ciomp Fregata,
+Bleah Bleah Scinco and Ah Ah Iena 7).
 
 ## What the score means
 

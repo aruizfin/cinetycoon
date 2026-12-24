@@ -1,9 +1,9 @@
 # Creature glow-up renders (headless Blender)
 
-Scripts that build the 20 concept creatures from primitives and render the
+Scripts that build the 24 concept creatures from primitives and render the
 reveal cards and lineups in [docs/creatures/GLOWUP.md](../../docs/creatures/GLOWUP.md),
 [WAVE-2.md](../../docs/creatures/WAVE-2.md), [FUNNIER-PASS.md](../../docs/creatures/FUNNIER-PASS.md),
-[WAVE-3.md](../../docs/creatures/WAVE-3.md) and [WAVE-4.md](../../docs/creatures/WAVE-4.md).
+[WAVE-3.md](../../docs/creatures/WAVE-3.md), [WAVE-4.md](../../docs/creatures/WAVE-4.md) and [WAVE-5.md](../../docs/creatures/WAVE-5.md).
 Concept art only: the meshes are far over the game's triangle budget.
 
 | File | What it does |
@@ -152,3 +152,19 @@ $job = @{ mode = "lineup"; tag = "p7"; ids = $all; res_x = 7800; res_y = 1500; s
 ```
 
 The 4 cards take about 25 seconds on the GPU, the 21-figure lineup about 60 to 70.
+
+## Wave 5 (2026-12-23)
+
+Four more builders: `build_fregata`, `build_scinco`, `build_alpaca` and `build_iena` (ids `CiompCiompFregata`, `BleahBleahScinco`, `BoingBoingAlpaca`, `AhAhIena`, listed in `WAVE5`; `ORDER_ALL` is now the 24-creature lineup order). New helpers: `screen_axes()` (the screen's right and up for a card camera, so props stick out where they read) and `blade_W()` (lays a `prism()` along a direction with its flat side to the camera: hearts, gum bits), `posed()` (where a rest-pose point ends up after posing), `spot_on()` and `spots_on_path()` (flat spots on an ellipsoid or along a tube: the hyena), `droplet()` (tears and sweat), `sag_strand()` (a sagging string of gum), `patch()` (a smooth skin laid on an ellipsoid with a torn or wavy edge: the gum on the frigatebird's face and its torn pouch), `feather_pts()` and `scalloped_wing()` (feather and bird-wing outlines), `scale_mat()` (glossy reptile skin: optional bands, a Voronoi line round every scale and a little bump), `loft()` (a flat body swept along a path: the skink's tongue) and `fleece()` (a core ellipsoid covered in puffs: the alpaca; it adds hundreds of parts, so it is for concept renders only). `compose.ps1` reads an optional `gag_size` per card from `cards_text.json`, for gags of wide letters ("AHAHAH!" uses 42); the other cards keep the automatic size.
+
+```powershell
+$ids5 = @("CiompCiompFregata", "BleahBleahScinco", "BoingBoingAlpaca", "AhAhIena")
+$job = @{ mode = "cards"; tag = "p8"; only = $ids5; res = 1100; samples = 96; out = "$w\renders\p8"; blend = "$w\blend\p8"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+$all = @("CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "PlinPlinCoccinella", "BuBuOpossum", "PufPufBinturong", "FiuFiuLontra", "TonfTonfScarabeo", "CiompCiompFregata", "BleahBleahScinco", "TadaTadaFalena", "HopHopScoiattolo", "MahMahVolpe", "SsstSsstLemure", "ZapZapMantide", "OpsOpsPipistrello", "BoingBoingAlpaca", "MuahMuahStellina", "SlurpSlurpFormichiere", "GrrGrrGeco", "GluGluTricheco", "AhAhIena")
+$job = @{ mode = "lineup"; tag = "p8"; ids = $all; res_x = 9400; res_y = 1500; samples = 96; out = "$w\renders\p8"; blend = "$w\blend\p8"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+& "$w\scripts\compose.ps1" -Tag p8 -PassLabel "wave 5" -Root $w -NoBeforeAfter
+```
+
+The 4 cards take about 40 seconds on the GPU, the 25-figure lineup about 90.
