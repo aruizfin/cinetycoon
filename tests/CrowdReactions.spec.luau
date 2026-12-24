@@ -291,6 +291,30 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		it("says the odd word at most once a moment, as often as before", function()
+			local odd, moments = 0, 0
+			for _, act in { "laugh", "gasp", "boo", "aww", "cheer" } :: { Act } do
+				for seed = 1, 400 do
+					moments += 1
+					local said = 0
+					for nth = 0, 2 do
+						if
+							CrowdReactions.word(act, 7 + nth, seed, 3, nth) == CrowdReactions.RARE_WORDS[act]
+						then
+							said += 1
+						end
+					end
+					if said > 1 then
+						error(`{act}: {said} odd words in one moment (seed {seed})`)
+					end
+					odd += said
+				end
+			end
+			-- Three words a moment, each odd one time in RARE_ONE_IN.
+			local expected = moments * 3 / CrowdReactions.RARE_ONE_IN
+			expect(odd > expected * 0.8 and odd < expected * 1.2).toBe(true)
+		end)
+
 		it("picks the same dozers whatever order the guests come in", function()
 			local guests = { 41, 7, 13, 99, 2, 58, 77, 31 }
 			local backwards = table.clone(guests)

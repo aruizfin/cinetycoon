@@ -151,15 +151,24 @@ end
 
 -- The word over this guest's head for `act`. `nth` (0, 1, 2...): the
 -- moment's nth word, so the words over one audience differ ("HAHA",
--- "LOL", "HEHEHE"), not three "HAHA"s; nil picks by the guest alone.
+-- "LOL", "HEHEHE"), not three "HAHA"s, and at most one of them is the odd
+-- one out (never two "ENCORE!"s); nil picks by the guest alone.
 function CrowdReactions.word(act: Act, guestId: number, seed: number, index: number, nth: number?): string
 	local rare = CrowdReactions.RARE_WORDS[act]
-	if
-		rare
-		and CrowdReactions.chance(guestId, seed, SALT_RARE * 1000 + index)
-			< 1 / CrowdReactions.RARE_ONE_IN
-	then
-		return rare
+	if rare then
+		local odd
+		if nth then
+			-- One roll for the whole moment picks which of its words, if
+			-- any, is odd: each has the same 1 in RARE_ONE_IN.
+			local roll = CrowdReactions.chance(0, seed, SALT_RARE * 1000 + index)
+			odd = math.floor(roll * CrowdReactions.RARE_ONE_IN) == math.floor(nth)
+		else
+			odd = CrowdReactions.chance(guestId, seed, SALT_RARE * 1000 + index)
+				< 1 / CrowdReactions.RARE_ONE_IN
+		end
+		if odd then
+			return rare
+		end
 	end
 	local words = CrowdReactions.WORDS[act]
 	if words == nil or #words == 0 then

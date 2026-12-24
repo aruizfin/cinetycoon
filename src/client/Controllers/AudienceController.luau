@@ -826,6 +826,28 @@ local function trigger(screen: Screen, moment: FilmMoments.Moment, index: number
 	local watchers = table.clone(watchersOf(screen))
 	table.sort(watchers, byDistance)
 	local taken: { [number]: boolean } = {}
+	-- The words this moment puts over heads (a waking dozer's and a
+	-- spiller's first, then the audience's), at most maxWords, each head
+	-- BUBBLE_SPACING from the others so no two words overlap.
+	local words = 0
+	local spoken: { Vector3 } = {}
+	local maxWords = if low then MAX_BUBBLES_LOW else MAX_BUBBLES
+	local view = camera()
+	local function said(head: BasePart, near: boolean?)
+		if near or (view and (head.Position - view.CFrame.Position).Magnitude <= BUBBLE_DISTANCE) then
+			table.insert(spoken, head.Position)
+			words += 1
+		end
+	end
+	local function roomy(head: BasePart): boolean
+		for _, other in spoken do
+			local gap = head.Position - other
+			if Vector2.new(gap.X, gap.Z).Magnitude < BUBBLE_SPACING then
+				return false
+			end
+		end
+		return true
+	end
 
 	-- The dozers: woken with a start, or left asleep.
 	for guestId, reaction in screen.reactions do
@@ -849,31 +871,50 @@ local function trigger(screen: Screen, moment: FilmMoments.Moment, index: number
 					CrowdReactions.word("wake", guestId, seed, index),
 					ACT_COLORS.wake
 				)
+				said(reaction.rig.head)
 			end
 		end
 	end
 
-	-- The spill: the nearest guest holding popcorn, where you can see them.
+	-- The spill: the nearest guest holding popcorn, where you can see them,
+	-- whose "MY POPCORN!" has room beside a waking dozer's word (else the
+	-- nearest one, without the word).
 	if moment.spill then
+		local spiller: Watcher? = nil
+		local spillerRoomy = false
 		for _, watcher in watchers do
 			if watcher.distance > MOVE_DISTANCE then
 				break
 			end
 			local bucket = if taken[watcher.guestId] then nil else popcornOf(watcher.model)
 			if bucket and onScreen(bucket) then
-				local left = watcher.frame:PointToObjectSpace(bucket.Position).X < 0
-				local reaction = begin(screen, watcher, "spill", 0, left)
-				if reaction then
-					taken[watcher.guestId] = true
-					reaction.kernelSeed = seed
-					setTag(reaction, SPILLING_TAG)
+				local head = watcher.model:FindFirstChild("Head")
+				local hasRoom = head ~= nil and head:IsA("BasePart") and roomy(head)
+				if spiller == nil or hasRoom then
+					spiller = watcher
+					spillerRoomy = hasRoom
+				end
+				if hasRoom then
+					break
+				end
+			end
+		end
+		if spiller then
+			local bucket = popcornOf(spiller.model) :: BasePart
+			local left = spiller.frame:PointToObjectSpace(bucket.Position).X < 0
+			local reaction = begin(screen, spiller, "spill", 0, left)
+			if reaction then
+				taken[spiller.guestId] = true
+				reaction.kernelSeed = seed
+				setTag(reaction, SPILLING_TAG)
+				if spillerRoomy then
 					showWord(
 						reaction.rig.head,
-						CrowdReactions.word("spill", watcher.guestId, seed, index),
+						CrowdReactions.word("spill", spiller.guestId, seed, index),
 						ACT_COLORS.spill
 					)
+					said(reaction.rig.head)
 				end
-				break
 			end
 		end
 	end
@@ -881,10 +922,7 @@ local function trigger(screen: Screen, moment: FilmMoments.Moment, index: number
 	-- Everyone else who reacts, nearest first, up to the budget.
 	local act: CrowdReactions.Act = moment.kind
 	local movers = 0
-	local words = 0
-	local spoken: { Vector3 } = {} -- heads with a word over them
 	local maxMovers = if low then MAX_MOVERS_LOW else MAX_MOVERS
-	local maxWords = if low then MAX_BUBBLES_LOW else MAX_BUBBLES
 	for _, watcher in watchers do
 		if movers >= maxMovers or watcher.distance > MOVE_DISTANCE then
 			break
@@ -896,18 +934,14 @@ local function trigger(screen: Screen, moment: FilmMoments.Moment, index: number
 			if reaction then
 				movers += 1
 				local head = reaction.rig.head
-				local roomy = true
-				for _, other in spoken do
-					local gap = head.Position - other
-					if Vector2.new(gap.X, gap.Z).Magnitude < BUBBLE_SPACING then
-						roomy = false
-						break
-					end
-				end
-				if words < maxWords and roomy and watcher.distance <= BUBBLE_DISTANCE and onScreen(head) then
-					table.insert(spoken, head.Position)
+				if
+					words < maxWords
+					and roomy(head)
+					and watcher.distance <= BUBBLE_DISTANCE
+					and onScreen(head)
+				then
 					local word = CrowdReactions.word(act, guestId, seed, index, words)
-					words += 1
+					said(head, true)
 					local color = ACT_COLORS[act] or ACT_COLORS.wake
 					task.delay(delay, function()
 						showWord(head, word, color)
