@@ -23,6 +23,7 @@
 -- reads the model's tag and attributes and draws effects only this client sees.
 
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -641,10 +642,40 @@ local function step(dt: number)
 	end
 end
 
+-- Fetches the game-ready models' textures now, so the first star of the
+-- session is drawn textured, not plain white (Creatures.build) while its
+-- texture downloads. One line in the Output for a texture that doesn't come:
+-- every star then shows plain white on this client. Yields: own thread.
+local function preloadTextures()
+	local decals: { Instance } = {}
+	for _, textureId in Creatures.textureIds() do
+		local decal = Instance.new("Decal")
+		decal.Texture = textureId
+		table.insert(decals, decal)
+	end
+	if #decals == 0 then
+		return
+	end
+	local ok, err = pcall(function()
+		ContentProvider:PreloadAsync(decals, function(contentId: string, status: Enum.AssetFetchStatus)
+			if status ~= Enum.AssetFetchStatus.Success then
+				warn(`[Creatures] texture {contentId} did not load ({status.Name}): stars show plain white`)
+			end
+		end)
+	end)
+	if not ok then
+		warn(`[Creatures] texture preload failed: {err}`)
+	end
+	for _, decal in decals do
+		decal:Destroy()
+	end
+end
+
 function CreatureController.init() end
 
 function CreatureController.start()
 	task.spawn(SoundBank.preload, Creatures.soundIds())
+	task.spawn(preloadTextures)
 	CollectionService:GetInstanceAddedSignal(Creatures.TAG):Connect(function(instance)
 		task.spawn(addRig, instance)
 	end)
