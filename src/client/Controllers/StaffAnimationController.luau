@@ -169,12 +169,22 @@ local function pictureOf(camera: Camera, model: Instance, view: Vector2): Pictur
 	if (camera.CFrame.Position - centre):Dot(normal) <= 0 then
 		return nil -- seen from behind or edge on: no picture there
 	end
-	local corners: { TagCover.Point } = {}
+	-- The front's corners in order round it, cut where the picture passes
+	-- the camera (TagCover.inFront), then projected.
+	local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
+	local around: { TagCover.Point } = {}
+	local depths: { number } = {}
 	for _, corner in
-		{ Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1), Vector3.new(-1, 1, -1), Vector3.new(1, 1, -1) }
+		{ Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1), Vector3.new(1, 1, -1), Vector3.new(-1, 1, -1) }
 	do
-		local point = camera:WorldToViewportPoint(frame * (corner * size / 2))
-		table.insert(corners, { x = point.X, y = point.Y, z = point.Z })
+		local world = frame * (corner * size / 2)
+		table.insert(around, { x = world.X, y = world.Y, z = world.Z })
+		table.insert(depths, (world - eye):Dot(look))
+	end
+	local corners: { TagCover.Point } = {}
+	for _, point in TagCover.inFront(around, depths, TagCover.NEAR) do
+		local projected = camera:WorldToViewportPoint(Vector3.new(point.x, point.y, point.z))
+		table.insert(corners, { x = projected.X, y = projected.Y, z = projected.Z })
 	end
 	local box = TagCover.pictureBox(corners, view.X, view.Y)
 	return if box then { box = box, centre = centre, normal = normal } else nil

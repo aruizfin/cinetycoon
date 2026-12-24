@@ -99,4 +99,103 @@ return function(t: TestKit.Kit)
 			expect(TagCover.hidden(tag, { picture, other }, false)).toBe(true)
 		end)
 	end)
+
+	-- Points in the camera's own space: x right, y up, z its depth in front.
+	local function project(point: Point): Point
+		return {
+			x = WIDTH / 2 + point.x / point.z * AT_ONE_STUD,
+			y = HEIGHT / 2 - point.y / point.z * AT_ONE_STUD,
+			z = point.z,
+		}
+	end
+	local function depths(points: { Point }): { number }
+		local out = {}
+		for _, point in points do
+			table.insert(out, point.z)
+		end
+		return out
+	end
+
+	describe("inFront", function()
+		it("keeps a shape wholly in front as it is", function()
+			local square: { Point } = {
+				{ x = -1, y = -1, z = 5 },
+				{ x = 1, y = -1, z = 5 },
+				{ x = 1, y = 1, z = 6 },
+				{ x = -1, y = 1, z = 6 },
+			}
+			expect(TagCover.inFront(square, depths(square), TagCover.NEAR)).toEqual(square)
+		end)
+		it("cuts a shape where it passes the camera", function()
+			local square: { Point } = {
+				{ x = -1, y = -1, z = 5 },
+				{ x = 1, y = -1, z = -1 },
+				{ x = 1, y = 1, z = -1 },
+				{ x = -1, y = 1, z = 5 },
+			}
+			local cut = TagCover.inFront(square, depths(square), TagCover.NEAR)
+			expect(#cut).toBe(4)
+			expect(cut[1]).toEqual(square[1])
+			expect(cut[4]).toEqual(square[4])
+			for _, i in { 2, 3 } do
+				expect(math.abs(cut[i].z - TagCover.NEAR) < 1e-9).toBe(true)
+				expect(math.abs(cut[i].x - (-1 + 2 * 4.9 / 6)) < 1e-9).toBe(true)
+			end
+			expect(cut[2].y).toBe(-1)
+			expect(cut[3].y).toBe(1)
+		end)
+		it("adds a corner where only one point is behind", function()
+			local square: { Point } = {
+				{ x = -1, y = -1, z = 5 },
+				{ x = 1, y = -1, z = -1 },
+				{ x = 1, y = 1, z = 5 },
+				{ x = -1, y = 1, z = 5 },
+			}
+			expect(#TagCover.inFront(square, depths(square), TagCover.NEAR)).toBe(5)
+		end)
+		it("is empty when every point is behind", function()
+			local square: { Point } = {
+				{ x = -1, y = -1, z = -5 },
+				{ x = 1, y = -1, z = -5 },
+				{ x = 1, y = 1, z = -5 },
+				{ x = -1, y = 1, z = -5 },
+			}
+			expect(#TagCover.inFront(square, depths(square), TagCover.NEAR)).toBe(0)
+			expect(TagCover.pictureBox({}, WIDTH, HEIGHT)).toBeNil()
+		end)
+		it("lets a picture half behind the camera hide only the tags over it (PR 66 Studio test)", function()
+			-- From beside a 40 x 12 stud screen, looking across its room: two of
+			-- its corners 3.5 studs behind the camera, the other two 35 in front.
+			local front: { Point } = {
+				{ x = 5, y = -3, z = 35 },
+				{ x = 5, y = -3, z = -3.5 },
+				{ x = 5, y = 9, z = -3.5 },
+				{ x = 5, y = 9, z = 35 },
+			}
+			-- The Cleaner's tag across the room, on the left of the view.
+			local tag =
+				TagCover.tagBox(project({ x = -4, y = 2, z = 11 }), TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)
+			assert(tag, "no tag box")
+			local whole = {}
+			for _, point in front do
+				table.insert(whole, if point.z > 0 then project(point) else point)
+			end
+			local counted = TagCover.pictureBox(whole, WIDTH, HEIGHT)
+			assert(counted, "no box")
+			expect(TagCover.hidden(tag, { counted }, false)).toBe(true) -- before: the whole view
+			local cut = {}
+			for _, point in TagCover.inFront(front, depths(front), TagCover.NEAR) do
+				table.insert(cut, project(point))
+			end
+			local shows = TagCover.pictureBox(cut, WIDTH, HEIGHT)
+			assert(shows, "no box")
+			expect(math.floor(shows.x0)).toBe(math.floor(project(front[1]).x))
+			expect(TagCover.hidden(tag, { shows }, false)).toBe(false)
+			-- A tag in front of that part of the picture still hides.
+			local over =
+				TagCover.tagBox(project({ x = 3, y = 2, z = 11 }), TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)
+			assert(over, "no tag box")
+			expect(TagCover.hidden(over, { shows }, false)).toBe(true)
+		end)
+	end)
 end

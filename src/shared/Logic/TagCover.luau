@@ -18,10 +18,42 @@ export type Box = { x0: number, y0: number, x1: number, y1: number }
 
 TagCover.MARGIN = 6 -- px: a tag this close to a picture counts as on it
 TagCover.CLEAR = 16 -- px: a hidden tag shows again only this far from every picture, so it never flickers at an edge
+TagCover.NEAR = 0.1 -- studs: a picture passing the camera is cut this far in front of it (inFront)
 
--- The box a picture covers on the screen, from its 4 corners projected.
--- Nil when they are all behind the camera. When only some are, the picture
--- reaches past the camera's side and fills the view: the whole viewport.
+-- The part of a flat shape in front of the camera: `points` in order round
+-- it (any space, as {x, y, z}), `depths` how far in front of the camera each
+-- one is (studs along the view; 0 or less: behind it). Where an edge passes
+-- `near` studs in front, the shape is cut, and the points there are added
+-- (in the same space). A picture seen from beside its screen, half behind the
+-- camera, then covers only the part of the view it shows in; counted whole,
+-- it hid every tag in front of it (PR 66 Studio test). Empty when every point
+-- is behind.
+function TagCover.inFront(points: { Point }, depths: { number }, near: number): { Point }
+	local out: { Point } = {}
+	local count = #points
+	for i = 1, count do
+		local j = i % count + 1
+		local a, b = points[i], points[j]
+		local da, db = depths[i], depths[j]
+		if da >= near then
+			table.insert(out, a)
+		end
+		if (da >= near) ~= (db >= near) then
+			local t = (near - da) / (db - da)
+			table.insert(
+				out,
+				{ x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t }
+			)
+		end
+	end
+	return out
+end
+
+-- The box a picture covers on the screen, from its corners projected.
+-- Nil when they are all behind the camera (or there are none). When only
+-- some are, the picture reaches past the camera's side and fills the view:
+-- the whole viewport. StaffAnimationController cuts the picture at the
+-- camera first (inFront), so the corners it projects are all in front.
 function TagCover.pictureBox(corners: { Point }, viewWidth: number, viewHeight: number): Box?
 	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
 	local behind = 0
