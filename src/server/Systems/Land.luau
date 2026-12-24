@@ -368,6 +368,42 @@ end
 
 -- PUBLIC API ---------------------------------------------------------------
 
+-- Gives back what bought land and floor tiles cost when an update no longer
+-- allows them (D-076): the plot's grid lost the tile, or a floor lost what
+-- held it. `storedLand` and `storedFloors` are the save's lists before the
+-- clean-up; the profile holds the clean ones. Runs as the save loads, so
+-- each lost tile is paid once: the clean lists are what gets saved.
+local function refundLost(
+	player: Player,
+	profile: ProfileSchema.Profile,
+	storedLand: { any },
+	storedFloors: any
+)
+	local tiles = LandGrid.lostTiles(params, storedLand)
+	local floors, floorCash = LandGrid.lostFloors(
+		if type(storedFloors) == "table" then storedFloors else {},
+		profile.floors,
+		FLOOR_PRICES
+	)
+	if tiles == 0 and floors == 0 then
+		return
+	end
+	local cash = LandGrid.lostTilesRefund(params, #profile.land, tiles) + floorCash
+	local parts: { string } = {}
+	if tiles > 0 then
+		table.insert(parts, `{tiles} land {if tiles == 1 then "tile" else "tiles"}`)
+	end
+	if floors > 0 then
+		table.insert(parts, `{floors} floor {if floors == 1 then "tile" else "tiles"}`)
+	end
+	local what = table.concat(parts, " and ")
+	warn(`[Land] {what} in {player.Name}'s save no longer fit; ${cash} given back (D-076)`)
+	if cash > 0 then
+		Cash.add(player, cash, "update refund")
+	end
+	notify(player, `{what} no longer fit after an update: ${PayoutText.withCommas(cash)} back.`, "success")
+end
+
 -- Redraws a player's land from their save (also after /resetdata).
 function Land.refresh(player: Player)
 	local plot = Plots.getPlot(player)
@@ -381,8 +417,11 @@ function Land.refresh(player: Player)
 	end
 	-- Saves come from outside the code: clean them before trusting them.
 	local stored: any = profile.land
-	profile.land = LandGrid.sanitize(params, if type(stored) == "table" then stored else {})
+	local storedLand: { any } = if type(stored) == "table" then stored else {}
+	local storedFloors: any = profile.floors
+	profile.land = LandGrid.sanitize(params, storedLand)
 	profile.floors = floorsOf(profile) -- after the land: a floor needs land under it
+	refundLost(player, profile, storedLand, storedFloors)
 	paint(plot, profile.land, profile.floors)
 end
 

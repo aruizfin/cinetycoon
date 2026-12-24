@@ -2011,7 +2011,9 @@ end
 -- save order, so earlier items win). Keeps valid placedIds; gives new ones
 -- to entries without. Keeps the paint of items that take paint, cleaned by
 -- `cleanPaint` (without one, every item gets its own look back). Returns
--- the clean layout and the next free placedId.
+-- the clean layout, the next free placedId and the saved items it left out
+-- (entries with an item id; junk is not listed), which `dropRefund` prices
+-- (D-076).
 function BuildGrid.sanitize(
 	params: Params,
 	catalog: Catalog,
@@ -2021,8 +2023,9 @@ function BuildGrid.sanitize(
 	maxItems: number,
 	cleanPaint: PaintCleaner?,
 	upper: Upper?
-): ({ Placement }, number)
+): ({ Placement }, number, { any })
 	local clean: { Placement } = {}
+	local dropped: { any } = {}
 	local needsId: { Placement } = {}
 	local usedIds: { [number]: boolean } = {}
 	local counts: { [string]: number } = {} -- by kind: every style of an item counts as it (D-043)
@@ -2030,7 +2033,7 @@ function BuildGrid.sanitize(
 	local context: Context =
 		{ owned = owned, occupancy = BuildGrid.emptyOccupancy(), reserved = reserved, upper = upper }
 	if type(saved) ~= "table" then
-		return clean, 1
+		return clean, 1, dropped
 	end
 	-- Wall pieces on top of others (D-053) come after the rest, so the
 	-- walls they stand on are in first.
@@ -2050,19 +2053,18 @@ function BuildGrid.sanitize(
 		table.insert(entries, entry)
 	end
 	for _, entry in entries do
-		if #clean >= maxItems then
-			break
-		end
 		if type(entry) ~= "table" or type(entry.itemId) ~= "string" then
-			continue
+			continue -- junk: nothing anyone paid for
 		end
 		local item = catalog[entry.itemId]
-		if item == nil then
+		if item == nil or #clean >= maxItems then
+			table.insert(dropped, entry)
 			continue
 		end
 		local kind = BuildGrid.kindOf(catalog, entry.itemId)
 		local count = counts[kind] or 0
 		if item.maxCount ~= nil and count >= item.maxCount then
+			table.insert(dropped, entry)
 			continue
 		end
 		-- A height it can't stand at any more (D-049) puts it back down.
@@ -2082,10 +2084,12 @@ function BuildGrid.sanitize(
 		if not BuildGrid.check(params, catalog, context, placement, nil) then
 			-- On top of a wall that isn't there any more (D-053): down on the floor, if it fits.
 			if not BuildGrid.isOnTop(item, placement) then
+				table.insert(dropped, entry)
 				continue
 			end
 			placement.lift = nil
 			if not BuildGrid.check(params, catalog, context, placement, nil) then
+				table.insert(dropped, entry)
 				continue
 			end
 		end
@@ -2108,7 +2112,42 @@ function BuildGrid.sanitize(
 		maxId += 1
 		placement.placedId = maxId
 	end
-	return clean, maxId + 1
+	return clean, maxId + 1, dropped
+end
+
+-- What to give back for saved items an update no longer allows (D-076),
+-- `dropped` as `sanitize` returns them and `kept` the layout it kept: what
+-- each cost, counted as if bought again after the ones kept, so an item
+-- whose price rises with each one (screens) gets back its dearest. An item
+-- the catalog no longer has gets back its price in `retired` (an item
+-- taken out of the catalog keeps its price there), or nothing when it has
+-- none. Nothing for a starter piece (a gift, D-056).
+function BuildGrid.dropRefund(
+	catalog: Catalog,
+	kept: { Placement },
+	dropped: { any },
+	retired: { [string]: number }?
+): number
+	local counts: { [string]: number } = {}
+	local total = 0
+	for _, entry in dropped do
+		if entry.gift == true then
+			continue
+		end
+		local item = catalog[entry.itemId]
+		if item == nil then
+			local price = if retired then retired[entry.itemId] else nil
+			if type(price) == "number" and price > 0 then
+				total += price
+			end
+			continue
+		end
+		local kind = BuildGrid.kindOf(catalog, entry.itemId)
+		local owned = counts[kind] or BuildGrid.countKind(catalog, kept, entry.itemId)
+		total += BuildGrid.priceFor(item, owned) or item.price
+		counts[kind] = owned + 1
+	end
+	return total
 end
 
 -- Turns a starter layout into placements with ids firstId, firstId + 1, ...,
