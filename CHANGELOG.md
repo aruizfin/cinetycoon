@@ -135,6 +135,8 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Game Vision v0.2: creatures are the guests ("cinema for monsters"), decision D-007.
 
 ### Fixed
+- Progress could roll back after a quick rejoin. A player who left and came straight back often lands on the same server, and if their last save was still being written (a slow or retried save), the game loaded the older save and wrote it back over the newer one a minute later. The server now waits for that last save before loading them; if it takes more than 30 seconds, it asks them to rejoin instead of loading older progress.
+- The chat no longer suggests the team's test commands (/cash, /setcash, /resetdata and the rest) to players on live servers. They never worked for players; Studio still lists them.
 - The real Pellicano could walk in stone grey: each player downloads its texture the first time one appears, and until it arrived the model showed Roblox's default grey. It is now white underneath, your game fetches the texture as soon as you join, and if Roblox can't deliver it the Output says so once (the Pellicano then stays plain white).
 - The Upgrades menu cut off its bottom row of buttons on a short PC window (1530 x 607). The board now grows to show every card whole, staying on the screen; on a phone the rows still scroll.
 - Guests waiting in a line looked frozen mid-step. Their idle was Roblox's look-around one, which turns the body and swings the arms like a stride. Guests and staff now stand in Roblox's calm main idle, and guests switch from walk to idle a moment after they stop.
