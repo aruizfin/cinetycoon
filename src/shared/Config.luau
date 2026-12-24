@@ -111,14 +111,18 @@ export type SnackMenu = {
 }
 
 -- Logic/Rarity LuckRules: an early first Legendary for new saves and a
--- bad-luck cap (D-039). To test other numbers in Studio, edit this file's
--- line between plays: a require from the command bar gets its own copy of
--- Config, not the running game's.
+-- bad-luck cap (D-039), and a second one for new saves (D-067). To test
+-- other numbers in Studio, edit this file's line between plays (a require
+-- from the command bar gets its own copy of Config, not the running
+-- game's), or use the /luck dev command.
 export type LegendaryLuck = {
 	tier: string,
 	newSaveTickets: number,
 	firstFrom: number,
 	firstBy: number,
+	secondFrom: number,
+	secondBy: number,
+	secondAfterMinutes: number,
 	cap: number,
 }
 
@@ -604,10 +608,22 @@ local Config: Config = {
 	RarityTiers = RarityTiers,
 	-- With a star (Legendary or Mythic) at 1 in 364, 77% of new players would
 	-- meet none in their first 10 minutes. New saves get their first Legendary
-	-- between tickets 30 and 60 (about minutes 3 to 6 in the starter cinema);
-	-- nobody waits more than 1,000 guests for a star (the average gap is about
-	-- 340, so a Legendary comes about 1 in 372 guests: D-045).
-	LegendaryLuck = { tier = "Legendary", newSaveTickets = 100, firstFrom = 30, firstBy = 60, cap = 1000 },
+	-- between tickets 30 and 60 (about minutes 3 to 6 in the starter cinema)
+	-- and their second (D-067) between tickets 270 and 330, or 15 minutes
+	-- after the first if that is sooner: about minute 20 whether you sell
+	-- fast or by hand (the 2026-12-24 playtest met no star from minute 4 to
+	-- 33). Nobody waits more than 1,000 guests for a star (the average gap is
+	-- about 340, so a Legendary comes about 1 in 372 guests: D-045).
+	LegendaryLuck = {
+		tier = "Legendary",
+		newSaveTickets = 100,
+		firstFrom = 30,
+		firstBy = 60,
+		secondFrom = 270,
+		secondBy = 330,
+		secondAfterMinutes = 15,
+		cap = 1000,
+	},
 	GuestOutfits = GuestOutfits,
 
 	PLOT_COUNT = 6, -- on the island map, each on a 192 x 192 lot (D-034, Logic/IslandLayout)

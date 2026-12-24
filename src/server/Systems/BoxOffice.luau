@@ -127,6 +127,7 @@ end
 
 -- The rarity of the next guest for this player: the weighted roll, plus the
 -- luck rules (Config.LegendaryLuck) that need the player's session streak.
+-- os.clock() times the second early star's minutes (D-067).
 local function rollRarity(player: Player): string
 	local streak = streaks[player]
 	if streak == nil then
@@ -134,7 +135,14 @@ local function rollRarity(player: Player): string
 	end
 	local profile = PlayerData.get(player)
 	local ticketsSold = if profile then profile.stats.ticketsSold else math.huge
-	return Rarity.rollWithLuck(Config.RarityTiers, nextNumber, Config.LegendaryLuck, streak, ticketsSold)
+	return Rarity.rollWithLuck(
+		Config.RarityTiers,
+		nextNumber,
+		Config.LegendaryLuck,
+		streak,
+		ticketsSold,
+		os.clock()
+	)
 end
 
 -- GuestsWaiting counts the guests at the booth who can buy now; the ones
@@ -625,6 +633,17 @@ end
 -- workers behind them), or nil.
 function BoxOffice.counter(player: Player, kind: "ticket" | "snack"): BasePart?
 	return counterOf(player, if kind == "ticket" then TICKET_TAG else SNACK_TAG)
+end
+
+-- For the /luck dev command (D-067): this player's luck state for the
+-- session (live: the command changes it to test the rules) and the clock
+-- the rules read. `fresh` starts the state over, as if the player had just
+-- joined.
+function BoxOffice.luckForTesting(player: Player, fresh: boolean?): (Rarity.Streak?, number)
+	if fresh and streaks[player] then
+		streaks[player] = Rarity.newStreak()
+	end
+	return streaks[player], os.clock()
 end
 
 -- For the /guests and /legendary dev commands.
