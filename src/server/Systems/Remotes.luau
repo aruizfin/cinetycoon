@@ -35,6 +35,7 @@ local REMOTE_NAMES = {
 	"GoalDone", -- server -> one client: { id: string, reward: number }, a NEXT GOAL just done and paid (Goals, D-054): the chip celebrates. Never listened to.
 	"RequestCinemaName", -- client -> server: (requestId: number, name: string), the name for your cinema's sign (CinemaNames, D-058): the server cleans it (Logic/CinemaName), runs Roblox's text filter for everyone and saves it
 	"CinemaNameResult", -- server -> one client: (requestId: number, ok: boolean, problem: string?, seconds: number?), problem = a Logic/CinemaName.Problem ("short", "filtered", "wait", ...), seconds = how long until a rename is allowed (problem "wait")
+	"BuildOpened", -- client -> server: (), build mode just opened (FunnelController): a hint for the new-player funnel only (Funnel, D-069). It changes nothing in the game; the server reads no arguments, one a second at most
 }
 
 function Remotes.get(name: string): RemoteEvent
