@@ -85,6 +85,36 @@ return function(t: TestKit.Kit)
 			expect(BuildView.side(view)).toBe(0)
 		end)
 
+		it("turns the short way to a side", function()
+			local view = BuildView.new(limits, 0, 0, 70)
+			BuildView.turnTo(view, 1)
+			expect(view.turns).toBe(1)
+			BuildView.turnTo(view, 1)
+			expect(view.turns).toBe(1) -- already there: no turn
+			BuildView.turnTo(view, 0)
+			expect(view.turns).toBe(0)
+			BuildView.turnTo(view, 3)
+			expect(view.turns).toBe(-1) -- one turn left, not three right
+			BuildView.turnTo(view, 1)
+			expect(view.turns).toBe(1) -- a half turn
+			expect(BuildView.side(view)).toBe(1)
+		end)
+
+		it("looks at the front of a turned item from the side it faces", function()
+			-- PR 65 test, step 4: from the street, a screen facing a side room
+			-- was a thin line. Each turn's camera sits in front of the item.
+			local fronts = { { 0, -1 }, { -1, 0 }, { 0, 1 }, { 1, 0 } } -- rotation 0 to 3 (BuildGrid)
+			for rotation = 0, 3 do
+				local side = BuildView.sideFacing(rotation)
+				local dx, _, dz = BuildView.eyeOffset(BuildView.angle(side), 100, 55)
+				local front = fronts[rotation + 1]
+				expect(near(dx * front[1] + dz * front[2], 100 * math.cos(math.rad(55)))).toBe(true)
+			end
+			expect(BuildView.sideFacing(0)).toBe(0) -- the starter's screen: from the street
+			expect(BuildView.sideFacing(3)).toBe(1) -- a screen on the ticket booth's side room
+			expect(BuildView.sideFacing(7)).toBe(1) -- turns wrap
+		end)
+
 		it("grabs the floor when dragged", function()
 			-- Finger right: the floor follows it, so the camera goes left.
 			local right, forward = BuildView.dragPan(10, 0, 0.5)
