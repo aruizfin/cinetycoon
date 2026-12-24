@@ -88,6 +88,14 @@ at 30 minutes from $185 to $292 a minute, and brings the second screen to
 follow` plays a player who buys what the chip asks for first: 24-GOALS.md
 ("What the sim says") has both.
 
+D-068 (2026-12-24) made staff levels 6 to 10 add twice as much as levels 2
+to 5, so level 10 staff keep up with 4 full screens (section 5, "Training
+keeps up with your screens"). The first hour is the same purchase for
+purchase (63 to 74 minutes, by player); the 4th screen comes about 70
+minutes sooner and fills up.
+`lune run tools/economy-sim -- 240 staff` prints it, and `oldstaff` plays the
+rates before D-068.
+
 | Minute | Income / min | AFK / min | Guests / min | Seats | Screens | Land tiles | Earned so far |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | $92 | $0 | 9.6 | 12 | 1 | 4 | $78 |
@@ -117,7 +125,8 @@ Pacing against the targets we took from Restaurant Tycoon 3 and idle tycoons:
 | A "casual" player (works half the time) is not left far behind | 2 h: $1,723/min vs $1,987/min | Yes |
 
 **Honest limit:** after about 3 hours of active play the curve flattens
-($2.5k a minute) and by about 3.5 hours there is nothing left to buy except the
+($2.5k a minute; $3.5k since D-068, from about 2 h 40, once a 4th full
+screen runs) and by about 3.5 hours there is nothing left to buy except the
 last show-off land tiles. That is enough for an MVP playtest. [Release]
 content (cinema level, star rating, snack sizes, Rare and Epic guests,
 items unlocked by level) is what extends it, not bigger MVP numbers. (A
@@ -140,9 +149,10 @@ buys, which is the order the shop should **sort and highlight** things in.
 | 22 to 33 min | Popcorn Machine levels 1 to 8 | $40 to $683 | Pays once a snack worker serves every guest |
 | 38 min | **Second screen** (needs 6 tiles) + 12 seats | $2,500 | Seats were capped at 24 on one screen |
 | 40 to 80 min | Staff training, land tiles 3 and 4, price levels 9 and 10 | $1k to $6k | Keep service fast enough for 48 seats |
-| 90 min | **Third screen** (needs 10 tiles) | $12,000 | Next big jump |
-| 100 to 160 min | Staff training to level 10, more land | $5k to $28k | |
-| about 3 h 20 | **Fourth screen** (needs 14 tiles) | $40,000 | Last income item in the MVP |
+| 85 to 90 min | **Third screen** (needs 10 tiles) | $12,000 | Next big jump |
+| 70 to 190 min | Staff training to levels 6 to 9, more land, wings | $2.5k to $25k | 3 full screens need level 8 staff, 4 need level 10 (D-068) |
+| about 2 h 40 | **Fourth screen** (needs 14 tiles) | $40,000 | Last income item in the MVP. It came at about 3 h 50 before D-068, and level 10 staff couldn't serve it |
+| after it | Staff level 10 | $11k to $28k | Fills the 4th screen with nobody at the counters (D-068) |
 | any time | The last 2 land tiles, decor | $29k, $43k; decor $5 to $400 | Show-off space |
 
 ### Price list [MVP]
@@ -153,10 +163,10 @@ buys, which is the order the shop should **sort and highlight** things in.
 | Seat row (4) | $200 | 4 seats | Same price per seat, faster to place |
 | Screen | 1st free (starter), 2nd $2,500, 3rd $12,000, 4th $40,000 | Up to 24 seats each | 2nd needs 6 land tiles owned, 3rd 10, 4th 14 |
 | Ticket booth, snack bar | Starter only | | Exactly one each (D-017) |
-| Cashier | Hire $750, then x1.45 per level | 10 tickets/min, +5 per level (55 at level 10). 6 and 51 until D-054: the first hire could not keep the starter's 12 seats (9.6 guests a minute) full | One per role in the MVP |
-| Snack worker | Hire $1,000, then x1.45 per level | 5 orders/min, +4 per level (41 at level 10) | |
+| Cashier | Hire $750, then x1.45 per level | 10 tickets/min, +5 per level to level 5, then +10 (80 at level 10; 55 until D-068). 6 at level 1 until D-054: the first hire could not keep the starter's 12 seats (9.6 guests a minute) full | One per role in the MVP |
+| Snack worker | Hire $1,000, then x1.45 per level | 5 orders/min, +4 per level to level 5, then +8 (61 at level 10; 41 until D-068) | |
 | Snack menu (D-032) | Soda $150, hot dog $500, nachos $3,000, wings $25,000 to add; then x1.6 per level, 5 levels | One more thing guests buy | See [11-SNACK-MENU.md](11-SNACK-MENU.md) |
-| Cleaner | Hire $400, then x1.45 per level | 10 guests' trash/min, +6 per level (64 at level 10) | |
+| Cleaner | Hire $400, then x1.45 per level | 10 guests' trash/min, +6 per level to level 5, then +12 (94 at level 10; 64 until D-068) | |
 | Land tile | $500 x 1.5 per tile bought (today's Config) | Room for about 8 more seats | Must touch land you own |
 | Decor (walls, doors, windows, floor, plants, posters, lights, bins, neon signs) | $5 to $400 | Looks only in the MVP; adds to the star rating at [Release] | |
 
@@ -180,6 +190,87 @@ with a second ticket booth.
 UI: hiring and training go in the Upgrades panel planned in
 [docs/05-UI.md](05-UI.md) (PR #5), as a "Staff" section under the counter
 upgrades, with the same BUY / MAX button.
+
+### Training keeps up with your screens (D-068) [MVP]
+
+**The problem (MVP gap list item 7, 2026-12-24).** 4 full screens (96 seats)
+bring 76.8 guests a minute, about 58 snack orders with the whole menu and 77
+seats to clean. At level 10 the cashier sold 55 tickets a minute, the snack
+worker served 41 orders and the cleaner cleaned 64 seats. So the 4th screen
+($40,000 and 3 or 4 land tiles) earned nothing with nobody at the counters,
+the sim's player bought it at 3 h 49 and filled only 5 of its 24 seats, and
+rooms stayed about half full at `/staff 10` in Studio (PR #57's test).
+
+**The rule.** Levels 1 to 5 stay as D-022 and D-054 set them. From level 6
+each level adds twice as much: the cashier +10 instead of +5, the snack
+worker +8 instead of +4, the cleaner +12 instead of +6. Training costs don't
+change (x1.45 a level), so the later, pricier levels now buy more. Each
+screen past the 2nd needs about two more levels: 2 full screens need level
+6, 3 need level 8 and 4 need level 10 (`tests/StaffWork.spec.luau` checks it).
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cashier, tickets a minute | 10 | 15 | 20 | 25 | 30 | **40** | **50** | **60** | **70** | **80** |
+| Snack worker, orders a minute | 5 | 9 | 13 | 17 | 21 | **29** | **37** | **45** | **53** | **61** |
+| Cleaner, seats a minute | 10 | 16 | 22 | 28 | 34 | **46** | **58** | **70** | **82** | **94** |
+| Before D-068 (cashier / snack / cleaner) | same | same | same | same | same | 35 / 25 / 40 | 40 / 29 / 46 | 45 / 33 / 52 | 50 / 37 / 58 | 55 / 41 / 64 |
+
+The cleaner keeps the most to spare (94 for 77 seats a minute) because it
+also walks from room to room and up the stairs; the cashier (80 for 76.8)
+and the snack worker (61 for 57.6) work at their counters.
+
+**What the sims say** (`lune run tools/economy-sim -- 240 staff`, and the
+same with `oldstaff` for before):
+
+| Minute (active player) | 30 | 60 | 90 | 120 | 180 | 240 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Income a minute, before | $592 | $1,339 | $1,669 | $2,263 | $2,628 | $2,778 |
+| Income a minute, D-068 | $592 | $1,339 | $1,859 | $2,540 | $3,416 | $3,534 |
+| AFK income a minute, before | $292 | $919 | $1,161 | $1,819 | $2,165 | $2,287 |
+| AFK income a minute, D-068 | $292 | $919 | $1,406 | $2,193 | $2,953 | $3,221 |
+| Seats / screens, before | 24 / 1 | 48 / 2 | 63 / 3 | 68 / 3 | 72 / 3 | 77 / 4 |
+| Seats / screens, D-068 | 24 / 1 | 48 / 2 | 68 / 3 | 72 / 3 | 96 / 4 | 96 / 4 |
+
+| Player | First hour | 3rd screen | 4th screen |
+| --- | --- | --- | --- |
+| Active | Same purchases for 72 minutes (then it saves for the 3rd screen); minute 75 within 1% | 88:42 -> 83:49 | 3:49:12 -> 2:37:16 |
+| Active, goal rewards paid (`goals`, as the game plays) | Same purchases for 63 minutes | 79:45 -> 74:52 | 3:38:27 -> 2:26:32 |
+| Follows the NEXT GOAL chip (`goals follow`) | Same purchases for 66 minutes | 54:05 (same) | 3:46:01 -> 2:34:16 |
+| Casual (works half the time) | Same purchases for 74 minutes | 2:05:45 -> 1:38:36 | 3:45:49 -> 2:49:47 |
+
+- **The 4th screen pays.** With level 10 staff and nobody at the counters,
+  4 full screens earn $899 a minute more than 3 (before: $0). The screen and
+  its 24 seats ($41.2k) pay that back in 46 minutes, 97 with the 4 land
+  tiles it needs after the 3rd screen's ($46.3k).
+- **The showtimes model agrees** (`lune run tools/showtimes-sim -- 60 staff
+  afk`: second by second, rooms emptying together, seats cleaned before
+  anyone sits, a 12-guest line, staff alone). 2, 3 and 4 full screens with
+  staff at levels 6, 8 and 10 sell every seat: 38.4, 57.6 and 76.8 tickets a
+  minute, nobody turned away, an empty line, 39 s of each 40 s film seen.
+  Before D-068 (`oldstaff afk`) they sold 35, 45 and 55, turned away 3.4,
+  12.6 and 21.8 guests a minute, kept the line full (11.5 of 12 or more),
+  and 9 to 33% of the audience saw less than half the film.
+
+**Honest limits.**
+
+- The MVP's goals run out sooner: the sim's last purchase (wings level 5)
+  comes at 4 h 51 instead of 5 h 46, and the 4th screen at about 2 h 40
+  instead of 3 h 50. More screens and staff capacity are [Release] (D-034);
+  this only makes the 4th screen worth its price.
+- The longest wait in the first 3 hours is now the save-up for the 4th
+  screen (31 minutes, 2:06 to 2:37; before, the same wait came at 3:19 to
+  3:49). In the first 2 hours it is still about 12 minutes.
+- The sim's player trains staff only to level 9: with its hands at the
+  counters, level 10 adds nothing it counts. A real player buys level 10 for
+  the cinema that runs itself (AFK, and offline earnings at [Release]).
+- A second ticket booth or snack bar stays [Release] (docs/21 section 4).
+- **Studio found a wall the sims don't model** (2026-12-24,
+  [PR 67's test](testing/PR-067-staff-four-screens.md)). On the 4-screen
+  showcase with level 10 staff only about 51 guests a minute got in, not
+  76.8: the 12-guest ticket line also counts guests still walking in from
+  the street (about 12 s there), so it reads as full while about 2 stand at
+  the booth. The staff were never the holdup. The sims' line holds only the
+  guests at the booth. The fix, counting only those, is D-070 (its own PR).
 
 ## 6. Offline earnings [Release]
 
@@ -230,7 +321,7 @@ staff (own PR) and show timers (showtimes PR; plan and simulation in
 | New `ScreenPrices`, `ScreenLandNeeded` | | **{2500, 12000, 40000}, {6, 10, 14}** | 2nd, 3rd, 4th screen |
 | New `MAX_SCREENS` | | **4** | Amends D-001, see below |
 | New `SEAT_PRICE` | | **50** | Flat. Land is the exponential gate, items stay flat (Restaurant Tycoon 3 style) |
-| `Upgrades`: new staff entries | | **Cashier (baseCost 750, rate 6 (10 since D-054), +5 per level), SnackWorker (1000, 5, +4), Cleaner (400, 10, +6); costGrowth 1.45, maxLevel 10; `category = "Staff"`** | Staff are ordinary upgrades: level 1 is the hire, and `Economy.upgradeCost` already gives hire x 1.45^level, so they reuse the `RequestUpgrade` remote and `Upgrade_<id>` attribute with no new remote. `UpgradeDef` gains optional `category` ("Counter" or "Staff"), `rateBase` and `ratePerLevel` (per minute; rate = rateBase + ratePerLevel x (level - 1)). Agreed with the UI plan (PR #5) |
+| `Upgrades`: new staff entries | | **Cashier (baseCost 750, rate 6 (10 since D-054), +5 per level), SnackWorker (1000, 5, +4), Cleaner (400, 10, +6); costGrowth 1.45, maxLevel 10; `category = "Staff"`** | Staff are ordinary upgrades: level 1 is the hire, and `Economy.upgradeCost` already gives hire x 1.45^level, so they reuse the `RequestUpgrade` remote and `Upgrade_<id>` attribute with no new remote. `UpgradeDef` gains optional `category` ("Counter" or "Staff"), `rateBase` and `ratePerLevel` (per minute; rate = rateBase + ratePerLevel x (level - 1)). Agreed with the UI plan (PR #5). Since D-068 one list, `rates`, gives the number for each level |
 | `Land` | 500, x1.5 | Keep | Paced well once land earns money |
 | `RarityTiers` | Legendary 5 per 1000 | Keep | Scales with guests (section 2) |
 
@@ -267,7 +358,7 @@ barely noticed, 4 to 6 needed or nice, 7 to 8 a reason to stay or come back,
 | --- | --- | --- | --- |
 | Seats bring guests (D-021) | [MVP] | **8** | The backbone: without it build mode is decoration and land is a 10-hour grind. It is how Restaurant Tycoon 3 and Retail Tycoon 2 make building pay. Players never see it as a feature; they feel "my cinema grows" |
 | Staff you hire and train, no wages | [MVP] | **7** | Watching your cinema run itself is the tycoon payoff, and many Roblox players leave a tycoon running while they do something else. Freeing your hands is the first big moment (minute 14) |
-| Up to 4 screens | [MVP] | **6** | Gives goals at 38 min, 90 min and about 3 h 20, which keeps a session going. Still "more of the same", not a new reason to play |
+| Up to 4 screens | [MVP] | **6** | Gives goals at 38 min, 90 min and about 3 h 20 (about 2 h 40 since D-068), which keeps a session going. Still "more of the same", not a new reason to play |
 | Offline earnings | [Release] | **6** | A "while you were away" gift brings people back the next day. It is common in idle and simulator games, so it gets nobody to try ours |
 | Flat item prices, land as the expensive gate | [MVP] | **5** | Feels fair and lets players build freely. Invisible when it works, which is the point |
 | Ticket and popcorn price upgrades | [MVP] | **4** | Fine for the first 15 minutes, then a dull "+$2". Already in the game |
@@ -282,3 +373,4 @@ extend it.
 DECISION (D-021, DECIDED): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
 DECISION (D-022, DECIDED): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles; amends D-001), staff hired once and trained to level 10 (x1.45) with no wages, 12 starter seats; land and price upgrades unchanged.
 DECISION (D-023, DECIDED): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
+DECISION (D-068): Staff levels 6 to 10 add twice as much as levels 2 to 5 (level 10: cashier 80, snack worker 61, cleaner 94 a minute), so level 10 staff keep up with 4 full screens; levels 1 to 5 and every price unchanged. Changes D-022's staff numbers.

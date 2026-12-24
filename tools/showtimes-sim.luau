@@ -10,11 +10,18 @@
 -- Usage (from the repo root):
 --   lune run tools/showtimes-sim             -- every scenario, 60 minutes each
 --   lune run tools/showtimes-sim -- 120      -- 120 minutes each
+--   lune run tools/showtimes-sim -- 60 staff afk  -- today's staff alone, with 2, 3 and 4
+--                                                 full screens (D-068; see STAFF below)
+--   lune run tools/showtimes-sim -- 60 oldstaff afk  -- the same with the rates before D-068
+--   (afk: nobody at the counters, staff only; it works without "staff" too)
 --
 -- Pure Luau, no Roblox APIs. The scenarios are the economy sim's cinema at
 -- minutes 5, 15, 30, 60, 120 and 240 (seats, screens, price levels, staff).
 
 local process = require("@lune/process")
+
+-- Jobs a minute: base + perLevel x (level - 1), or one number per level.
+type StaffDef = { base: number?, perLevel: number?, rates: { number }? }
 
 local P = {
 	cycleSeconds = 75, -- one show: doors open (break), then the film
@@ -37,11 +44,33 @@ local P = {
 	handClean = 0.8,
 	tripSeconds = 3,
 	activeShare = 0.8, -- the player works 80% of the time (jobs take 1 / 0.8 longer)
-	cashier = { base = 6, perLevel = 5 }, -- per minute
-	snackWorker = { base = 5, perLevel = 4 },
-	cleaner = { base = 10, perLevel = 6 },
+	cashier = { base = 6, perLevel = 5 } :: StaffDef, -- per minute
+	snackWorker = { base = 5, perLevel = 4 } :: StaffDef,
+	cleaner = { base = 10, perLevel = 6 } :: StaffDef,
 	step = 0.1,
 	warmupSeconds = 300, -- not counted
+}
+
+-- STAFF (D-068): "staff" plays today's staff instead of the D-028 plan's:
+-- Config's jobs a minute per level, 3 guests in 4 ordering a snack (the whole
+-- menu, D-032), and work timed as Logic/StaffWork times it (the time past a
+-- job counts toward the next; with nothing to do, a worker waits ready). Its
+-- scenarios are full screens with the staff level each needs. "oldstaff" is
+-- the same with the rates before D-068 (+5, +4 and +6 a level).
+local STAFF_NOW: { [string]: StaffDef } = {
+	cashier = { rates = { 10, 15, 20, 25, 30, 40, 50, 60, 70, 80 } },
+	snackWorker = { rates = { 5, 9, 13, 17, 21, 29, 37, 45, 53, 61 } },
+	cleaner = { rates = { 10, 16, 22, 28, 34, 46, 58, 70, 82, 94 } },
+}
+local STAFF_BEFORE_D068: { [string]: StaffDef } = {
+	cashier = { rates = { 10, 15, 20, 25, 30, 35, 40, 45, 50, 55 } },
+	snackWorker = { rates = { 5, 9, 13, 17, 21, 25, 29, 33, 37, 41 } },
+	cleaner = { rates = { 10, 16, 22, 28, 34, 40, 46, 52, 58, 64 } },
+}
+local mode = {
+	afk = false, -- nobody at the counters: staff only
+	staffWork = false, -- time staff jobs as Logic/StaffWork does
+	orderShare = 1, -- guests who order a snack (every guest bought popcorn in D-028's plan)
 }
 
 export type Rules = {
@@ -212,11 +241,15 @@ local RULES: { Rules } = {
 -- and adding a screen never moves the others.
 local STAGGER = { 0, 0.5, 0.25, 0.75 }
 
-local function staffRate(def: { base: number, perLevel: number }, level: number): number
+local function staffRate(def: StaffDef, level: number): number
 	if level <= 0 then
 		return 0
 	end
-	return def.base + def.perLevel * (level - 1)
+	local rates = def.rates
+	if rates then
+		return rates[math.min(level, #rates)]
+	end
+	return (def.base or 0) + (def.perLevel or 0) * (level - 1)
 end
 
 local function guestSeats(sc: Scenario): number
@@ -229,7 +262,7 @@ type Rates = { guests: number, snacks: number, income: number }
 
 local function rateModel(sc: Scenario): Rates
 	local demand = guestSeats(sc) * 60 / P.cycleSeconds
-	local hand = 60 * P.activeShare
+	local hand = if mode.afk then 0 else 60 * P.activeShare
 	local cashierRate = staffRate(P.cashier, sc.cashier)
 	local workerRate = staffRate(P.snackWorker, sc.snackWorker)
 	local cleanerRate = staffRate(P.cleaner, sc.cleaner)
@@ -245,7 +278,7 @@ local function rateModel(sc: Scenario): Rates
 	end
 	local guests = lo
 	local handLeft = hand - math.max(0, guests - cashierRate) * 2 - math.max(0, guests - cleanerRate) * 1
-	local snacks = math.min(guests, workerRate + math.max(0, handLeft) / 3)
+	local snacks = math.min(guests * mode.orderShare, workerRate + math.max(0, handLeft) / 3)
 	local ticketPrice = P.ticketBase + P.ticketPerLevel * sc.ticketLevel
 	local snackPrice = P.snackBase + P.snackPerLevel * sc.snackLevel
 	return {
@@ -330,6 +363,7 @@ local function simulate(sc: Scenario, rules: Rules, minutes: number): Result
 	local workerSeconds = 60 / math.max(staffRate(P.snackWorker, sc.snackWorker), 1e-9)
 	local cleanerSeconds = 60 / math.max(staffRate(P.cleaner, sc.cleaner), 1e-9)
 	local cashierFree, workerFree, cleanerFree = 0, 0, 0
+	local orderRoll = 0 -- mode.orderShare: every 4th guest of 4 skips the snack bar, evenly
 	local playerFree = 0
 	local playerAt: "counters" | "seats" = "counters"
 	local cleanSeconds = rules.cleanSeconds or P.handClean
@@ -431,7 +465,13 @@ local function simulate(sc: Scenario, rules: Rules, minutes: number): Result
 		end
 		line -= 1
 		seats[index].booked = true
-		table.insert(orders, { seat = index, at = t })
+		orderRoll += mode.orderShare
+		if orderRoll >= 1 then
+			orderRoll -= 1
+			table.insert(orders, { seat = index, at = t })
+		else
+			table.insert(walkers, { seat = index, arriveAt = t + P.walkToSeat }) -- no snack: to the seat
+		end
 		if counted then
 			tickets += 1
 		end
@@ -556,21 +596,50 @@ local function simulate(sc: Scenario, rules: Rules, minutes: number): Result
 		end
 
 		-- 5. Staff, each at their own job.
-		if sc.cashier > 0 and t >= cashierFree and sell(t) then
-			cashierFree = t + cashierSeconds
-		end
-		if sc.snackWorker > 0 and t >= workerFree and serve(t) then
-			workerFree = t + workerSeconds
-		end
-		if sc.cleaner > 0 and t >= cleanerFree and clean() then
-			cleanerFree = t + cleanerSeconds
+		if mode.staffWork then
+			-- Logic/StaffWork: progress toward the next job (here the *Free
+			-- numbers) grows by step / seconds a job; a ready worker with a job
+			-- does it and keeps the time past it, one with none waits ready.
+			local function work(progress: number, seconds: number, job: () -> boolean): number
+				progress = math.min(2, progress + P.step / seconds)
+				while progress >= 1 do
+					if not job() then
+						return 1
+					end
+					progress -= 1
+				end
+				return progress
+			end
+			if sc.cashier > 0 then
+				cashierFree = work(cashierFree, cashierSeconds, function(): boolean
+					return sell(t)
+				end)
+			end
+			if sc.snackWorker > 0 then
+				workerFree = work(workerFree, workerSeconds, function(): boolean
+					return serve(t)
+				end)
+			end
+			if sc.cleaner > 0 then
+				cleanerFree = work(cleanerFree, cleanerSeconds, clean)
+			end
+		else
+			if sc.cashier > 0 and t >= cashierFree and sell(t) then
+				cashierFree = t + cashierSeconds
+			end
+			if sc.snackWorker > 0 and t >= workerFree and serve(t) then
+				workerFree = t + workerSeconds
+			end
+			if sc.cleaner > 0 and t >= cleanerFree and clean() then
+				cleanerFree = t + cleanerSeconds
+			end
 		end
 
 		-- 6. The player does what pays most first, like the rate model: sell a
 		-- ticket; else clean seats that guests wait for; else serve popcorn;
 		-- else clean what is left. Back to the counters once nobody waits for
 		-- a seat to be cleaned (or nothing is dirty).
-		if t >= playerFree then
+		if t >= playerFree and not mode.afk then
 			local speed = 1 / P.activeShare
 			if playerAt == "counters" then
 				local blocked = guestsWaitingForCleaning() or (line > 0 and pickSeat(t) == nil)
@@ -631,6 +700,33 @@ if args[1] == "--" then
 	table.remove(args, 1)
 end
 local minutes = tonumber(args[1]) or 60
+mode.afk = table.find(args, "afk") ~= nil
+local staffSet = if table.find(args, "oldstaff")
+	then STAFF_BEFORE_D068
+	elseif table.find(args, "staff") then STAFF_NOW
+	else nil
+local scenarios, rulesList = SCENARIOS, RULES
+if staffSet then
+	P.cashier, P.snackWorker, P.cleaner = staffSet.cashier, staffSet.snackWorker, staffSet.cleaner
+	mode.staffWork = true
+	mode.orderShare = 0.75
+	-- Full screens (24 seats each), top prices, and the staff level each
+	-- number of screens needs (D-068), under the rules the game plays.
+	scenarios = {}
+	for _, full in { { screens = 2, level = 6 }, { screens = 3, level = 8 }, { screens = 4, level = 10 } } do
+		table.insert(scenarios, {
+			name = `{full.screens} full screens, staff level {full.level}`,
+			seats = full.screens * P.seatsPerScreen,
+			screens = full.screens,
+			ticketLevel = 10,
+			snackLevel = 10,
+			cashier = full.level,
+			snackWorker = full.level,
+			cleaner = full.level,
+		})
+	end
+	rulesList = { RULES[1] }
+end
 
 local function money(n: number): string
 	return string.format("$%d", math.floor(n + 0.5))
@@ -638,8 +734,16 @@ end
 
 print(`Showtimes simulation: {minutes} minutes per run after a 5 minute warm-up.`)
 print("Rate model = tools/economy-sim.luau (all work spread evenly over the minute).")
+if mode.afk then
+	print("AFK: nobody at the counters, staff only.")
+end
+if staffSet then
+	print(
+		`Staff: {if staffSet == STAFF_NOW then "today's (D-068)" else "before D-068"}; 3 guests in 4 order a snack; prices as in D-028's plan.`
+	)
+end
 print("")
-for _, sc in SCENARIOS do
+for _, sc in scenarios do
 	local r = rateModel(sc)
 	print(
 		string.format(
@@ -658,16 +762,16 @@ for _, sc in SCENARIOS do
 	print(
 		"  rules               | guests | snacks | income  | vs model | lost/min | sold out | line | film seen | late | wait | idle"
 	)
-	for _, rules in RULES do
+	for _, rules in rulesList do
 		local s = simulate(sc, rules, minutes)
 		print(
 			string.format(
-				"  %-19s | %6.1f | %6.1f | %7s | %+7.0f%% | %8.1f | %7.0f%% | %4.1f | %7.0f s | %3.0f%% | %2.0f s | %3.0f%%",
+				"  %-19s | %6.1f | %6.1f | %7s | %8s | %8.1f | %7.0f%% | %4.1f | %7.0f s | %3.0f%% | %2.0f s | %3.0f%%",
 				rules.name,
 				s.guests,
 				s.snacks,
 				money(s.income),
-				(s.income / r.income - 1) * 100,
+				if r.income > 0 then string.format("%+.0f%%", (s.income / r.income - 1) * 100) else "n/a",
 				s.lost,
 				s.soldOut * 100,
 				s.line,
