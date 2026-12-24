@@ -60,6 +60,12 @@ function PlayerSettings.volume(): number
 	return SettingsRules.volume(PlayerSettings.get("sounds"))
 end
 
+-- How loud the music plays (D-063): 0 to 1, 1 being the game's own mix. At
+-- 0 MusicController plays no music at all.
+function PlayerSettings.musicVolume(): number
+	return SettingsRules.volume(PlayerSettings.get("music"))
+end
+
 -- Effects: Low (no particles, no coin bursts). Read from what listeners were
 -- last told (always the same as `get`): effects ask this every frame.
 function PlayerSettings.lowEffects(): boolean

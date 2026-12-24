@@ -37,6 +37,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared:WaitForChild("Audio"))
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local Economy = require(Logic:WaitForChild("Economy"))
@@ -51,12 +52,14 @@ local Ui = script.Parent
 local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local UpgradeCards = require(Ui:WaitForChild("UpgradeCards"))
+local SoundBank = require(Ui.Parent:WaitForChild("SoundBank"))
 
 local player = Players.LocalPlayer
 
 local UpgradesPanel = {}
 
 local WAIT_SECONDS = 3
+local BUY_PITCH = 0.04 -- a buy's pitch moves up to this much either way: holding BUY doesn't drone
 local RELEASE_SECONDS = 0.5 -- a hold's release and its button's tap come this close together
 local STATUS_SECONDS = 0.5 -- how often an open Staff menu reads its live lines
 local TICKET_NOTE = "Every guest pays"
@@ -653,6 +656,14 @@ function UpgradesPanel.mount(options: Options): Menus
 			local level = player:GetAttribute(attribute)
 			local def = Config.Upgrades[id]
 			local snack = SNACKS[id]
+			-- Its sound (D-063): a counter bell for someone hired, a
+			-- register for any other level. Before the toast, which then
+			-- keeps quiet (one action, one sound).
+			if def.category == "Staff" and level == 1 then
+				SoundBank.playCue(Audio.ui.hire)
+			else
+				SoundBank.playCue(Audio.ui.buy, nil, { speed = 1 + (2 * math.random() - 1) * BUY_PITCH })
+			end
 			if def.category == "Staff" and level == 1 then
 				options.toast(`{def.displayName} hired!`, "success")
 			elseif snack and not snack.starter and level == 1 then

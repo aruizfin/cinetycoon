@@ -76,8 +76,9 @@ local function tileName(col: number, row: number): string
 end
 
 -- A toast for one player; kind is "success" or "error" (docs/05-UI.md 4.3).
-local function notify(player: Player, text: string, kind: string)
-	Remotes.get("Announce"):FireClient(player, text, kind)
+-- Topic "land" gives it the land fanfare on their screen (D-063).
+local function notify(player: Player, text: string, kind: string, topic: string?)
+	Remotes.get("Announce"):FireClient(player, text, kind, topic)
 end
 
 local function landFolder(plot: Model): Folder?
@@ -265,7 +266,7 @@ local function tryBuy(player: Player, col: number, row: number)
 	end
 	table.insert(profile.land, LandGrid.key(col, row))
 	Land.refresh(player)
-	notify(player, "Land bought! Your cinema can grow here.", "success")
+	notify(player, "Land bought! Your cinema can grow here.", "success", "land")
 	for _, callback in changedCallbacks do
 		task.spawn(callback, player)
 	end
@@ -313,7 +314,8 @@ local function tryBuyFloor(player: Player, col: number, row: number, level: numb
 		if level < 0
 			then "Basement dug! Put stairs down to it so guests can come."
 			else `Floor {level + 1} unlocked here! Press FLOOR to lay its floor.`, -- it lays none (D-044)
-		"success"
+		"success",
+		"land"
 	)
 	for _, callback in changedCallbacks do
 		task.spawn(callback, player)

@@ -8,11 +8,15 @@
 -- Nothing here changes a model: the server owns them, and with
 -- StreamingEnabled part of a model can still be on its way, so scaling one
 -- could leave it the wrong size. A pop is a Highlight and a flat part that
--- fade away. Sounds come later, picked by ear with the toast sounds.
+-- fade away. Each yes from the server also plays a sound on your screen
+-- (Audio.ui, D-063): something landed, sold, painted or taken back.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Audio = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Audio"))
+local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Theme = require(Ui:WaitForChild("Theme"))
 
@@ -24,6 +28,7 @@ local SPREAD_FROM = 0.3 -- ...starting this see-through
 local LAND_SECONDS = 0.7 -- bought land's gold flash
 local LAND_FROM = 0.35
 local LIFT = 0.12 -- over the floor: above carpets (0.1) and the grid
+local PLACE_PITCH = 0.06 -- a landing's pitch moves up to this much either way, so a row of seats doesn't drone
 
 local BuildFx = {}
 
@@ -101,9 +106,31 @@ function BuildFx.flash(model: Model)
 end
 
 -- Land you just bought flashes gold. `floor` is the middle of the tile on
--- the floor; `size` its side in studs.
+-- the floor; `size` its side in studs. (Its sound comes with the "Land
+-- bought!" toast: Audio.ui.land.)
 function BuildFx.landBought(floor: CFrame, size: number)
 	fadeAway(floorPart("Bought", floor, size, size, LAND_FROM), LAND_SECONDS, { Transparency = 1 })
+end
+
+-- The server said yes to a build request of this kind (BuildController's
+-- request kinds: "place", "many", "move", "rotate", "swap", "floor", "up",
+-- "sell", "paint", "undo"): its sound, on your screen only. `gift`: the
+-- sold item was a starter gift, which pays nothing, so it goes with
+-- UNDO's swish, not coins. A "no" buzzes with its error toast. (These
+-- load at start with the other menu sounds: ToastController.)
+function BuildFx.sound(kind: string, gift: boolean?)
+	local sounds = Audio.ui
+	if kind == "sell" then
+		SoundBank.playCue(if gift then sounds.undo else sounds.sell)
+	elseif kind == "paint" then
+		SoundBank.playCue(sounds.paint)
+	elseif kind == "undo" then
+		SoundBank.playCue(sounds.undo)
+	elseif kind ~= "" then
+		-- A row of seats placed one by one shouldn't drone: each lands a
+		-- little higher or lower.
+		SoundBank.playCue(sounds.place, nil, { speed = 1 + (2 * math.random() - 1) * PLACE_PITCH })
+	end
 end
 
 return BuildFx

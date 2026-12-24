@@ -5,6 +5,8 @@
 --
 --   SOUNDS         a volume bar: tap or drag it, 0% to 100% in steps of 10.
 --                  Letting go plays a sale's "ka-ching" at the new volume.
+--   MUSIC          the same bar for the lobby's and the films' music
+--                  (D-063); the music playing is the sample. 0% = no music.
 --   EFFECTS        FULL | LOW
 --   OTHER CINEMAS  SHOW | HIDE
 --   CINEMA NAME    the name on your sign, and RENAME, which opens the
@@ -50,6 +52,7 @@ type Copy = { title: string, hint: string, choices: { [string]: string }? }
 -- What each row says. A choice's options show in CAPITALS.
 local COPY: { [string]: Copy } = {
 	sounds = { title = "SOUNDS", hint = "How loud the game is" },
+	music = { title = "MUSIC", hint = "Lobby and film music" },
 	effects = {
 		title = "EFFECTS",
 		hint = "LOW: for slow phones",
@@ -182,11 +185,12 @@ local function volumeBar(control: Frame, key: string): () -> ()
 		end
 	end
 
-	-- A sale's "ka-ching" at the new volume (SoundBank plays it in the
-	-- settings' SoundGroup), from the camera so it is heard at full level.
+	-- SOUNDS: a sale's "ka-ching" at the new volume (SoundBank plays it in
+	-- the settings' SoundGroup), from the camera so it is heard at full
+	-- level. MUSIC needs none: the music itself changes.
 	local function sample()
 		local camera = Workspace.CurrentCamera
-		if camera then
+		if camera and key == "sounds" then
 			SoundBank.play(Config.ServiceSounds.ticketSale, camera)
 		end
 	end

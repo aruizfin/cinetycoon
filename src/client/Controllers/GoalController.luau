@@ -437,10 +437,10 @@ end
 
 -- A goal done while the chip is hidden: a toast says it now.
 local function toastDone(entry: Cheer)
-	ToastController.show(`Goal done: {entry.goal.text}! +{Format.price(entry.reward)}`, "success")
+	ToastController.showQuiet(`Goal done: {entry.goal.text}! +{Format.price(entry.reward)}`, "success")
 	ching()
 	if GoalChain.number(entry.goal.id) == #GoalChain.CHAIN then
-		ToastController.show(LAST_TEXT, "success")
+		ToastController.showQuiet(LAST_TEXT, "success")
 	end
 end
 
@@ -463,7 +463,7 @@ local function startCheer(view: Chip, entry: Cheer)
 		-- next goal arrived before this cheer did.
 		lastShownId = entry.goal.id
 		if GoalChain.number(entry.goal.id) == #GoalChain.CHAIN then
-			ToastController.show(LAST_TEXT, "success")
+			ToastController.showQuiet(LAST_TEXT, "success")
 		end
 		update()
 	end)
