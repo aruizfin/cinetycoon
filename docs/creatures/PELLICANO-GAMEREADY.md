@@ -90,7 +90,7 @@ the rig itself, so a new version of the model is a new asset id in the sheet.
 | Rules | `src/shared/Logic/CreatureSpec.luau` | `MeshSpec`, `meshBones` (the 11 bones: `Root` then the joints), `meshParts` (the bone parts and hands that stay, invisible), `top`, the checks in `validate` |
 | Loading | `src/shared/Creatures/init.luau` | `Creatures.preload()` at server start loads it once with `AssetService:CreateMeshPartAsync` (3 tries), adds the bones in their rest pose and keeps it as a template; `build` clones it for each guest. The blocky stand-in walks in if it fails or comes without skinning |
 | Posing | `src/client/Controllers/CreatureController.luau` | The same procedural poses as the stand-in, written to each `Bone.Transform` as well as the joints |
-| Mythic | `src/shared/Creatures/GoldenPellicano.luau`, `GuestNpcs.decorate` | Same mesh and texture in Foil, washed in gold by its Highlight (fill `FFC93C`, 0.45 transparent, only where seen) |
+| Mythic | `src/shared/Creatures/GoldenPellicano.luau`, `GuestNpcs.decorate` | Same mesh and texture in Foil, washed in gold by its Highlight (fill `FFC93C`, 0.35 transparent, only where seen) |
 | Statue | `src/server/Systems/IslandGreybox.luau` | The model at 3 times its size, anchored on the plinth once the mesh has loaded |
 
 Why the rig is built in code: `CreateMeshPartAsync` gives a skinned MeshPart

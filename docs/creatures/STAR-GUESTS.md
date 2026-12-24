@@ -69,7 +69,7 @@ It also gets a rainbow MYTHIC tag with a pink outline, gold sparkles and a
 warm glow the whole visit, a bigger arrival (70 sparks, bigger "CIAK CIAK!"),
 and 80 coins instead of 24 when served. Since D-066 it is the game-ready
 model ([PELLICANO-GAMEREADY.md](PELLICANO-GAMEREADY.md)): the same mesh and
-texture in Foil, washed in gold by its Highlight (fill `FFC93C`, 0.45
+texture in Foil, washed in gold by its Highlight (fill `FFC93C`, 0.35
 transparent, only where it is seen), so the slate, eyes and beret still read.
 The colours above are the blocky stand-in's, which walks in only if the model
 can't load. A gold texture with the same layout is the better gold

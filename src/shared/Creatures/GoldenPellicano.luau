@@ -26,11 +26,13 @@ local recolor: { [string]: Recolor } = {
 	FFC828 = { color = "FFF4C2", material = "Neon" }, -- medallion and chains glow
 }
 
--- Gold over the real model. Tuned in the Studio test (docs/testing).
+-- Gold over the real model, tuned in the Studio test
+-- (docs/testing/PR-070-real-pellicano.md): at 0.35 the gold is rich and the
+-- eyes and the slate still read; 0.25 went flat yellow, 0.45 looked pale.
 local mesh: MeshLook? = {
 	material = "Foil",
 	tint = "FFC93C", -- the stand-in's feather gold
-	tintTransparency = 0.45,
+	tintTransparency = 0.35,
 }
 
 return {
