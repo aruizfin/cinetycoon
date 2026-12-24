@@ -121,18 +121,28 @@ as the greybox does: its grass is one flat part at y = 0
 
 Tags: select a part, then **Properties > Tags > +**, or use **View > Tag Editor**.
 
-## 4. Guest outfits (Common guests, Decision D-012)
+## 4. Guest outfits (Common guests, Decisions D-012 and D-062)
 
-Common guests are Roblox avatars in random outfits. With no outfit IDs they
-wear plain coloured "clothes", which is fine for testing. To dress them:
+Common guests are Roblox avatars dressed from 26 free Roblox items (9 shirts,
+7 pants, 10 hair), listed in `GuestOutfits` in
+`src/shared/Config.luau`; each guest's mix comes from their number, and their
+seated figure wears its colours ([docs/28-GUEST-OUTFITS.md](28-GUEST-OUTFITS.md)).
+To add or swap an item:
 
-1. Pick 20 to 30 items in the Marketplace that fit a cinema crowd: classic
-   shirts, pants, faces and hair. No brand names or famous characters
-   (Decision D-011 applies to outfits too).
+1. Pick it in the Marketplace: made by Roblox, free and on sale; a classic
+   shirt, classic pants or hair. No classic faces (they don't show on
+   Roblox's default head now), no layered clothing (it costs triangles on
+   phones), no brand names or famous characters (Decision D-011 applies to
+   outfits too). Hair: under 2,000 triangles (Claude measures it in Studio).
 2. The number in the item's web address is its asset ID
    (`roblox.com/catalog/123456789/...` means `123456789`).
-3. Send the list to Claude (or add them to `GuestOutfits` in
-   `src/shared/Config.luau`, under `shirts`, `pants`, `faces`, `hair`).
+3. Add it to the right list in `GuestOutfits` with its name and the colour
+   a seated figure paints for it (shirts: sleeves `long` or not; pants: the
+   `shoes` colour and `shorts`; hair: `long`, and `back` if the hair behind
+   is another colour). Take the colour from a guest wearing it in Studio,
+   not from the catalog picture (those come out about a third too dark on a
+   figure). Keep 20 to 30 items in all; the tests check the lists.
+   Or send the IDs to Claude.
 
 ## 5. What to report after building
 
