@@ -47,6 +47,7 @@ type PlotTrash = {
 local Cleaning = {}
 
 local byOwner: { [Player]: PlotTrash } = {}
+local cleanedCallbacks: { (Player, boolean) -> () } = {}
 local limiter = RateLimiter.new(CLEAN_COOLDOWN_SECONDS)
 
 local function cosmeticPart(
@@ -221,7 +222,16 @@ function Cleaning.clean(owner: Player, seatId: string, byStaff: boolean?): boole
 			actorUserId = if byStaff then 0 else owner.UserId, -- 0: the cleaner, nobody's hands
 		})
 	end
+	for _, callback in cleanedCallbacks do
+		task.spawn(callback, owner, byStaff == true)
+	end
 	return true
+end
+
+-- Runs `callback` after every seat cleaned: the cinema's owner, and
+-- whether the hired cleaner did it (the new-player funnel, Funnel).
+function Cleaning.onCleaned(callback: (owner: Player, byStaff: boolean) -> ())
+	table.insert(cleanedCallbacks, callback)
 end
 
 function Cleaning.init() end
