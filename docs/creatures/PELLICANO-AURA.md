@@ -59,6 +59,15 @@ Neon tube, 0.78 transparent, outside the model so the gold outline leaves it alo
 untextured Beam read as a flat white panel). So the budget is 1 part for about 3 s instead
 of the Beam, and about 70 sparkles alive as it arrives, 20 after.
 
+Softened after Claude's playtest of 2026-12-24 (finding 6): seated among guests, the
+guests in the next seats and the Pellicano's own white head glowed pure white. The
+spotlight is now Brightness 8 with a Range of 22 (was 16 and 18): a longer reach lights
+what stands close under it more like the floor, so half the brightness keeps about the
+same pool, and 22 still dies out at the heads of guests on the floor below (it has no
+shadows, so it shines through the floor). The rim light keeps Brightness 4 but reaches 6
+studs, not 10: enough for its own head, short of the next seat's guest about 6 studs away.
+`Logic/StarLook` holds the values; check them in Studio by eye, seated and walking.
+
 ## Honest caveats
 
 - The mock-up gets part of its glow from Blender's bloom and soft area lights.

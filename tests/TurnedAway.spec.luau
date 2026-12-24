@@ -112,4 +112,101 @@ return function(t: TestKit.Kit)
 			expect(TurnedAway.count(tally, 1, 1, TEXT.moreRoom)).toBe(TEXT.moreRoom)
 		end)
 	end)
+
+	-- Playtest 2026-12-24, finding 2: the same notice about every 2 minutes
+	-- all game, about 20 times.
+	describe("repeats", function()
+		local GAP = TurnedAway.NOTICE_SECONDS
+
+		it("shows the same advice twice at most while nothing changes", function()
+			expect(TurnedAway.REPEATS).toBe(2)
+			local tally = TurnedAway.newTally()
+			expect(TurnedAway.count(tally, 3, 0, TEXT.hire, "s")).toBe(TEXT.hire)
+			expect(TurnedAway.count(tally, 3, 2 * GAP, TEXT.hire, "s")).toBe(TEXT.hire)
+			for minute = 5, 60 do
+				expect(TurnedAway.count(tally, 3, minute * 60, TEXT.hire, "s")).toBeNil()
+			end
+		end)
+		it("waits twice as long before saying the same thing again", function()
+			local tally = TurnedAway.newTally()
+			expect(TurnedAway.count(tally, 3, 0, TEXT.hire, "s")).toBe(TEXT.hire)
+			expect(TurnedAway.count(tally, 3, GAP, TEXT.hire, "s")).toBeNil()
+			expect(TurnedAway.count(tally, 3, 2 * GAP - 1, TEXT.hire, "s")).toBeNil()
+			expect(TurnedAway.count(tally, 3, 2 * GAP, TEXT.hire, "s")).toBe(TEXT.hire)
+		end)
+		it("lets another advice through after the usual gap", function()
+			local tally = TurnedAway.newTally()
+			expect(TurnedAway.count(tally, 3, 0, TEXT.hire, "s")).toBe(TEXT.hire)
+			expect(TurnedAway.count(tally, 3, GAP, TEXT.clean, "s")).toBe(TEXT.clean)
+			-- Each keeps its own count: going back and forth doesn't reset them.
+			expect(TurnedAway.count(tally, 3, 2 * GAP, TEXT.hire, "s")).toBe(TEXT.hire)
+			expect(TurnedAway.count(tally, 3, 3 * GAP, TEXT.clean, "s")).toBe(TEXT.clean)
+			expect(TurnedAway.count(tally, 3, 10 * GAP, TEXT.hire, "s")).toBeNil()
+			expect(TurnedAway.count(tally, 3, 11 * GAP, TEXT.clean, "s")).toBeNil()
+		end)
+		it("starts afresh when the owner hires, trains, names the cinema or makes room", function()
+			local tally = TurnedAway.newTally()
+			TurnedAway.count(tally, 3, 0, TEXT.hire, "before")
+			TurnedAway.count(tally, 3, 2 * GAP, TEXT.hire, "before")
+			expect(TurnedAway.count(tally, 3, 5 * GAP, TEXT.hire, "before")).toBeNil()
+			-- The change: quiet for a minute, then it may show twice again.
+			local changed = 5 * GAP + 1
+			expect(TurnedAway.count(tally, 3, changed, TEXT.train, "after")).toBeNil()
+			expect(TurnedAway.count(tally, 3, changed + TurnedAway.QUIET_SECONDS - 1, TEXT.train, "after")).toBeNil()
+			expect(TurnedAway.count(tally, 3, changed + TurnedAway.QUIET_SECONDS, TEXT.train, "after")).toBe(
+				TEXT.train
+			)
+		end)
+		it("keeps quiet for a minute after a change, even with nothing to say before it", function()
+			local tally = TurnedAway.newTally()
+			expect(TurnedAway.count(tally, 1, 0, nil, "unnamed")).toBeNil()
+			-- Named at 30 s: the line-full notice was the first thing seen after naming.
+			expect(TurnedAway.count(tally, 3, 30, TEXT.hire, "named")).toBeNil()
+			expect(TurnedAway.count(tally, 3, 89, TEXT.hire, "named")).toBeNil()
+			expect(TurnedAway.count(tally, 3, 90, TEXT.hire, "named")).toBe(TEXT.hire)
+		end)
+		it("takes the first situation it sees as the start, not as a change", function()
+			local tally = TurnedAway.newTally()
+			expect(TurnedAway.count(tally, 3, 0, TEXT.hire, "first")).toBe(TEXT.hire)
+		end)
+		it("sees a hire, a training, room and a name as changes, but not more seats", function()
+			local base = facts({ cinemaName = "Starlight Cinema" })
+			local start = TurnedAway.situation(base)
+			expect(TurnedAway.situation(facts({ cinemaName = "Starlight Cinema" }))).toBe(start)
+			expect(
+				TurnedAway.situation(facts({ cinemaName = "Starlight Cinema", cashierLevel = 1 })) ~= start
+			).toBe(true)
+			expect(
+				TurnedAway.situation(facts({ cinemaName = "Starlight Cinema", cleanerLevel = 2 })) ~= start
+			).toBe(true)
+			expect(TurnedAway.situation(facts({ cinemaName = "Starlight Cinema", lineMax = 8 })) ~= start).toBe(
+				true
+			)
+			expect(TurnedAway.situation(facts({ cinemaName = "Moon Cinema" })) ~= start).toBe(true)
+			expect(TurnedAway.situation(facts({ cinemaName = "Starlight Cinema", soldOut = "trash" }))).toBe(
+				start
+			)
+		end)
+		it("replays round 2's 49 minutes with a handful of notices instead of about 20", function()
+			-- A guest walks away every 10 s; hire at minute 30:39, as in the
+			-- playtest, named at 5:04. Before: one notice every 2 minutes.
+			local tally = TurnedAway.newTally()
+			local times: { number } = {}
+			for second = 0, 49 * 60, 10 do
+				local named = second >= 304
+				local hired = second >= 30 * 60 + 39
+				local now = facts({
+					cashierLevel = if hired then 1 else 0,
+					cinemaName = if named then "Starlight Cinema" else "Player's Cinema",
+				})
+				if TurnedAway.count(tally, 1, second, TurnedAway.advice(now), TurnedAway.situation(now)) then
+					table.insert(times, second)
+				end
+			end
+			-- Two while the guide still runs (to 4:30; the client keeps those
+			-- quiet), "hire a Cashier" twice after naming, "train" twice after
+			-- the hire: 4 seen in 49 minutes.
+			expect(times).toEqual({ 20, 260, 380, 620, 1900, 2140 })
+		end)
+	end)
 end

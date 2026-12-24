@@ -14,11 +14,21 @@
 --     say nothing).
 --   * Not for one guest: after NOTICE_AFTER have walked away since the last
 --     notice, and at most once every NOTICE_SECONDS.
+--   * Not over and over: the same advice shows at most REPEATS times, each
+--     wait twice the one before, then waits for the owner to change
+--     something it is about: a hire or a training, the room in front of the
+--     booth, the cinema's name (`situation`). After such a change every
+--     advice may show again, but not for QUIET_SECONDS: the owner just acted
+--     (playtest 2026-12-24, finding 2: "Your line is full" came about every
+--     2 minutes all game, about 20 times, right after naming the cinema and
+--     right after hiring the Cashier).
 
 local TurnedAway = {}
 
 TurnedAway.NOTICE_AFTER = 3
-TurnedAway.NOTICE_SECONDS = 120
+TurnedAway.NOTICE_SECONDS = 120 -- between any two notices
+TurnedAway.REPEATS = 2 -- the same advice, until the owner changes something
+TurnedAway.QUIET_SECONDS = 60 -- after the owner changed something
 
 -- What the owner reads (an amber toast). They name the buttons the player
 -- sees: Sell ticket at the booth, Clean on a seat, HIRE and TRAIN on the
@@ -46,6 +56,7 @@ export type Facts = {
 	cashierMaxLevel: number,
 	cleanerLevel: number, -- 0 = no Cleaner
 	cleanerMaxLevel: number,
+	cinemaName: string?, -- the name on the sign: naming the cinema is a change too (situation)
 }
 
 -- What would stop guests walking away, as the notice's text; nil when
@@ -83,28 +94,68 @@ function TurnedAway.advice(facts: Facts): string?
 	return nil
 end
 
+-- What the owner can change that the advice is about, as one string: the
+-- Cashier's and the Cleaner's levels (a hire or a training), the room in
+-- front of the booth and the cinema's name. More seats change the advice
+-- itself when they matter (no seats to sell).
+function TurnedAway.situation(facts: Facts): string
+	return `{facts.cashierLevel}|{facts.cleanerLevel}|{facts.lineMax}|{facts.cinemaName or ""}`
+end
+
+-- How often an advice was shown since the last change, and when last.
+export type Shown = { times: number, at: number }
+
 export type Tally = {
 	away: number, -- guests who walked away since the last notice
 	lastNotice: number, -- when it was (-math.huge: none yet)
+	shown: { [string]: Shown }, -- by advice text, since the owner last changed something
+	situation: string?, -- TurnedAway.situation as last seen (nil: not yet)
+	quietUntil: number, -- no notice before this (the owner just changed something)
 }
 
 function TurnedAway.newTally(): Tally
-	return { away = 0, lastNotice = -math.huge }
+	return { away = 0, lastNotice = -math.huge, shown = {}, situation = nil, quietUntil = -math.huge }
 end
 
 -- Counts `count` more guests who walked away at time `now` (seconds), and
 -- returns the notice to show now, or nil. `advice` is TurnedAway.advice's
--- answer for this moment.
-function TurnedAway.count(tally: Tally, count: number, now: number, advice: string?): string?
+-- answer for this moment and `situation` TurnedAway.situation's (nil: no
+-- change is looked for).
+function TurnedAway.count(
+	tally: Tally,
+	count: number,
+	now: number,
+	advice: string?,
+	situation: string?
+): string?
 	tally.away += count
+	if situation ~= nil and situation ~= tally.situation then
+		if tally.situation ~= nil then
+			-- A hire or a training, more room, a name: every advice may show
+			-- again, once the owner has had a moment.
+			table.clear(tally.shown)
+			tally.quietUntil = now + TurnedAway.QUIET_SECONDS
+		end
+		tally.situation = situation
+	end
 	if advice == nil or tally.away < TurnedAway.NOTICE_AFTER then
 		return nil
 	end
-	if now - tally.lastNotice < TurnedAway.NOTICE_SECONDS then
+	if now < tally.quietUntil or now - tally.lastNotice < TurnedAway.NOTICE_SECONDS then
 		return nil
+	end
+	local seen = tally.shown[advice]
+	if seen then
+		if seen.times >= TurnedAway.REPEATS then
+			return nil -- said enough: it waits for a change
+		end
+		if now - seen.at < TurnedAway.NOTICE_SECONDS * 2 ^ seen.times then
+			return nil -- each repeat waits twice as long
+		end
 	end
 	tally.away = 0
 	tally.lastNotice = now
+	tally.shown[advice] = { times = if seen then seen.times + 1 else 1, at = now }
 	return advice
 end
 

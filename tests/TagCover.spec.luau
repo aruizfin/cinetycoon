@@ -1,0 +1,102 @@
+--!strict
+local TestKit = require("./TestKit")
+local TagCover = require("../src/shared/Logic/TagCover")
+
+type Box = TagCover.Box
+type Point = TagCover.Point
+
+-- The playtest's window (1913 x 745 px, screen 16b) at Roblox's default 70
+-- degree field of view: one stud one stud away covers about 532 px.
+local WIDTH, HEIGHT = 1913, 745
+local AT_ONE_STUD = HEIGHT / (2 * math.tan(math.rad(70) / 2))
+-- Staff.luau's tag: 4 x 0.8 studs, text no bigger than 130 x 26 px.
+local TAG_W, TAG_H, MAX_W, MAX_H = 4, 0.8, 130, 26
+
+local function corners(x0: number, y0: number, x1: number, y1: number, z: number): { Point }
+	return {
+		{ x = x0, y = y0, z = z },
+		{ x = x1, y = y0, z = z },
+		{ x = x0, y = y1, z = z },
+		{ x = x1, y = y1, z = z },
+	}
+end
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("pictureBox", function()
+		it("boxes the corners of a picture in front of the camera", function()
+			-- Screen 16b: the picture spans about x 500 to 1410, y 190 to 460.
+			local box = TagCover.pictureBox(corners(500, 190, 1410, 460, 30), WIDTH, HEIGHT)
+			expect(box).toEqual({ x0 = 500, y0 = 190, x1 = 1410, y1 = 460 })
+		end)
+		it("has no box when the picture is behind the camera", function()
+			expect(TagCover.pictureBox(corners(500, 190, 1410, 460, -5), WIDTH, HEIGHT)).toBeNil()
+		end)
+		it("fills the view when the picture reaches past the camera's side", function()
+			local points = corners(500, 190, 1410, 460, 30)
+			points[2].z = -2
+			expect(TagCover.pictureBox(points, WIDTH, HEIGHT)).toEqual({
+				x0 = 0,
+				y0 = 0,
+				x1 = WIDTH,
+				y1 = HEIGHT,
+			})
+		end)
+	end)
+
+	describe("tagBox", function()
+		it("is as big as its studs far away", function()
+			-- 40 studs away (its MaxDistance) 4 studs cover about 53 px.
+			local box =
+				TagCover.tagBox({ x = 1000, y = 300, z = 40 }, TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)
+			assert(box, "no box")
+			expect(math.abs((box.x1 - box.x0) - 4 * AT_ONE_STUD / 40) < 0.01).toBe(true)
+			expect(math.abs((box.y1 - box.y0) - 0.8 * AT_ONE_STUD / 40) < 0.01).toBe(true)
+			expect(box.x0 + box.x1).toBe(2000) -- centred
+		end)
+		it("stops at the text's size limit up close", function()
+			-- Screen 16b: the Cleaner about 8 studs away; the tag reads 130 x 26.
+			local box = TagCover.tagBox({ x = 1140, y = 306, z = 8 }, TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)
+			expect(box).toEqual({ x0 = 1075, y0 = 293, x1 = 1205, y1 = 319 })
+		end)
+		it("has no box behind the camera", function()
+			expect(TagCover.tagBox({ x = 0, y = 0, z = 0 }, TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)).toBeNil()
+		end)
+	end)
+
+	describe("hidden", function()
+		local picture: Box = { x0 = 500, y0 = 190, x1 = 1410, y1 = 460 }
+
+		it("hides the tag on the film title in screen 16b", function()
+			local tag = TagCover.tagBox({ x = 1140, y = 306, z = 8 }, TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)
+			assert(tag, "no box")
+			expect(TagCover.hidden(tag, { picture }, false)).toBe(true)
+		end)
+		it("shows a tag with no picture near it", function()
+			local tag: Box = { x0 = 100, y0 = 600, x1 = 230, y1 = 626 }
+			expect(TagCover.hidden(tag, { picture }, false)).toBe(false)
+			expect(TagCover.hidden(tag, {}, false)).toBe(false)
+		end)
+		it("hides a tag just outside the picture, within the margin", function()
+			local m = TagCover.MARGIN
+			local tag: Box = { x0 = 1410 + m - 1, y0 = 300, x1 = 1540, y1 = 326 }
+			expect(TagCover.hidden(tag, { picture }, false)).toBe(true)
+			tag = { x0 = 1410 + m, y0 = 300, x1 = 1540, y1 = 326 }
+			expect(TagCover.hidden(tag, { picture }, false)).toBe(false)
+		end)
+		it("keeps a hidden tag hidden until it is clear, so it never flickers", function()
+			local gap = math.floor((TagCover.MARGIN + TagCover.CLEAR) / 2)
+			local tag: Box = { x0 = 1410 + gap, y0 = 300, x1 = 1540 + gap, y1 = 326 }
+			expect(TagCover.hidden(tag, { picture }, false)).toBe(false) -- shown stays shown
+			expect(TagCover.hidden(tag, { picture }, true)).toBe(true) -- hidden stays hidden
+			tag = { x0 = 1410 + TagCover.CLEAR, y0 = 300, x1 = 1540 + TagCover.CLEAR, y1 = 326 }
+			expect(TagCover.hidden(tag, { picture }, true)).toBe(false)
+		end)
+		it("checks every picture", function()
+			local other: Box = { x0 = 1600, y0 = 200, x1 = 1900, y1 = 400 }
+			local tag: Box = { x0 = 1700, y0 = 300, x1 = 1830, y1 = 326 }
+			expect(TagCover.hidden(tag, { picture, other }, false)).toBe(true)
+		end)
+	end)
+end

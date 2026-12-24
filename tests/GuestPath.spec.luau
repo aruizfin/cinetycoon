@@ -775,7 +775,18 @@ return function(t: TestKit.Kit)
 			local spots: { Cell } = {}
 			for _, placement in layout do
 				if placement.itemId == "snack_bar" then
-					for _, spot in BuildGrid.lineSpots(params, snackBar, placement, 12, 3.5, 2) do
+					local settings = BuildCatalog.settings
+					for _, spot in
+						BuildGrid.lineSpots(
+							params,
+							snackBar,
+							placement,
+							12,
+							settings.lineSpacing,
+							settings.lineGap,
+							settings.lineFold
+						)
+					do
 						table.insert(spots, cell(BuildGrid.cellAt(params, spot.x, spot.z)))
 					end
 				end
