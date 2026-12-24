@@ -128,7 +128,11 @@ the texture that isn't there yet; the texture itself showed every time in the
 Studio tests. Since 22 December 2026 the Developer Forum has reports of the
 same line with textures failing in live games, which Roblox staff tied to an
 outage (their fix: publish the place again), so look at a star in a live
-server after publishing.
+server after publishing. In PR 73's Studio check
+([log](../testing/PR-073-pellicano-texture.md)) that line came 3 times while
+the texture still loaded, and our line stayed silent; with the texture id
+broken on purpose, ours printed once and the Pellicano walked in plain white.
+So Roblox's line alone is no alarm; ours is.
 
 Still to do:
 
