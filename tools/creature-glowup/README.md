@@ -1,9 +1,9 @@
 # Creature glow-up renders (headless Blender)
 
-Scripts that build the 20 concept creatures from primitives and render the
+Scripts that build the 24 concept creatures from primitives and render the
 reveal cards and lineups in [docs/creatures/GLOWUP.md](../../docs/creatures/GLOWUP.md),
 [WAVE-2.md](../../docs/creatures/WAVE-2.md), [FUNNIER-PASS.md](../../docs/creatures/FUNNIER-PASS.md),
-[WAVE-3.md](../../docs/creatures/WAVE-3.md) and [WAVE-4.md](../../docs/creatures/WAVE-4.md).
+[WAVE-3.md](../../docs/creatures/WAVE-3.md), [WAVE-4.md](../../docs/creatures/WAVE-4.md) and [WAVE-5.md](../../docs/creatures/WAVE-5.md).
 Concept art only: the meshes are far over the game's triangle budget.
 
 | File | What it does |
@@ -15,9 +15,10 @@ Concept art only: the meshes are far over the game's triangle budget.
 | `cards_text.json` | Names, rarity, gag word and one-line description for each card |
 | `contact.ps1` | Quick review sheet of one pass (for checking, not for sharing) |
 | `lowpoly_pellicano.py` | **Game-ready** Pellicano: low-poly parts on the brief's skeleton, UVs into one atlas, one skinned mesh, FBX export for Roblox, preview renders. Also builds live in an open Blender (`build_live`, `finish_live`) |
-| `paint_atlas.ps1` + `pellicano_atlas.json` | Paints the 1024 texture atlas the game-ready model uses (the JSON is the shared layout) |
+| `lowpoly_stellina.py` | **Game-ready** Muah Muah Stellina: the same method on her species sheet's joints plus a `Mouth` bone; the boa is one fluffy tube and the starfish bumps are painted. Renders a MUAH! pose test from bones alone (`poses`). Imports `lowpoly_pellicano.py` for its helpers and FBX export, so keep the two in the same folder |
+| `paint_atlas.ps1` + `pellicano_atlas.json`, `stellina_atlas.json` | Paints the 1024 texture atlas a game-ready model uses (the JSON is the shared layout). Each section runs only when the layout has it: swatches, gradient strips, the Pellicano's stripes, slate, eye and medal, gradient regions with bumps, the heart lens |
 | `check_fbx.py` | Re-imports an FBX into an empty scene and reports meshes, triangles, bones, weights and embedded textures |
-| `compose_gameready.ps1` | Concept vs game-ready preview sheet with a phone-size thumbnail |
+| `compose_gameready.ps1` | Concept vs game-ready preview sheet with a phone-size thumbnail. Defaults make the Pellicano's; `-Prefix`, `-Bones`, `-ConceptTris` and the label options make another creature's |
 | `aura_mockup.py` | Legendary "epic aura" mock-up on the game-ready model: hero pose, projector-light pillar, floor glow, star sparkles, spinning film ring, Highlight-style gold outline (compositor), lights and bloom. Built live in an open Blender through the MCP add-on; every piece is named after the Roblox effect it stands for |
 | `render_aura.py` | Opens a saved copy of the aura scene in a background Blender and renders stills from several angles plus a short orbit video (MP4) |
 | `compose_aura.ps1` | Review sheet of the aura stills (hero + two angles) and a JPG of the hero still |
@@ -35,6 +36,23 @@ $job = @{ fbx = "$out\Creature_Pellicano_v02.fbx"; out = "$out\fbx_check_v02.jso
 ```
 
 The FBX uses Z Forward / Y Up, so Roblox coordinates are (-x, z, y) of Blender's: the mapping of the brief's pivot table.
+
+## Game-ready model (Stellina v01)
+
+Same steps; see [docs/creatures/STELLINA-GAMEREADY.md](../../docs/creatures/STELLINA-GAMEREADY.md).
+
+```powershell
+$w = "C:\path\to\creature-glowup"; $out = "$w\gameready\stellina\v02"   # new folder per version, never overwrite
+& "$w\scripts\paint_atlas.ps1" -Layout "$w\scripts\stellina_atlas.json" -Out "$out\Stellina_Atlas_v02.png"
+$job = @{ version = "v02"; out = $out; atlas = "$out\Stellina_Atlas_v02.png"; layout = "$w\scripts\stellina_atlas.json"; export = $true; render = $true; res = 1000; samples = 64; views = @("34", "front", "side", "back34", "card"); poses = @("muah") } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\lowpoly_stellina.py" -Job $job -TimeoutSec 600
+$job = @{ fbx = "$out\Creature_Stellina_v02.fbx"; out = "$out\fbx_check_v02.json" } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\check_fbx.py" -Job $job
+& "$w\scripts\compose_gameready.ps1" -Dir $out -Version v02 -Prefix Stellina -Bones 10 -ConceptTris 33488 -Concept "$w\renders\p5\cards\MuahMuahStellina_card_p5.jpg" -Title "Muah Muah Stellina - game-ready" -ConceptLabel "CONCEPT (funnier pass)" -PhoneText "still reads: heart shades, lips, boa"
+```
+
+Her previews use the Standard view transform: AgX bleaches saturated gold to beige. The pose test renders after the
+`.blend` is saved, so the `.blend` and the FBX keep the rest pose.
 
 ## Aura mock-up (live, then headless renders)
 
@@ -134,3 +152,19 @@ $job = @{ mode = "lineup"; tag = "p7"; ids = $all; res_x = 7800; res_y = 1500; s
 ```
 
 The 4 cards take about 25 seconds on the GPU, the 21-figure lineup about 60 to 70.
+
+## Wave 5 (2026-12-23)
+
+Four more builders: `build_fregata`, `build_scinco`, `build_alpaca` and `build_iena` (ids `CiompCiompFregata`, `BleahBleahScinco`, `BoingBoingAlpaca`, `AhAhIena`, listed in `WAVE5`; `ORDER_ALL` is now the 24-creature lineup order). New helpers: `screen_axes()` (the screen's right and up for a card camera, so props stick out where they read) and `blade_W()` (lays a `prism()` along a direction with its flat side to the camera: hearts, gum bits), `posed()` (where a rest-pose point ends up after posing), `spot_on()` and `spots_on_path()` (flat spots on an ellipsoid or along a tube: the hyena), `droplet()` (tears and sweat), `sag_strand()` (a sagging string of gum), `patch()` (a smooth skin laid on an ellipsoid with a torn or wavy edge: the gum on the frigatebird's face and its torn pouch), `feather_pts()` and `scalloped_wing()` (feather and bird-wing outlines), `scale_mat()` (glossy reptile skin: optional bands, a Voronoi line round every scale and a little bump), `loft()` (a flat body swept along a path: the skink's tongue) and `fleece()` (a core ellipsoid covered in puffs: the alpaca; it adds hundreds of parts, so it is for concept renders only). `compose.ps1` reads an optional `gag_size` per card from `cards_text.json`, for gags of wide letters ("AHAHAH!" uses 42); the other cards keep the automatic size.
+
+```powershell
+$ids5 = @("CiompCiompFregata", "BleahBleahScinco", "BoingBoingAlpaca", "AhAhIena")
+$job = @{ mode = "cards"; tag = "p8"; only = $ids5; res = 1100; samples = 96; out = "$w\renders\p8"; blend = "$w\blend\p8"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+$all = @("CiakCiakPellicano", "OcchioOcchioTarsio", "RonfRonfBradipo", "ClicClicLucciola", "BeBePecorcorn", "PlinPlinCoccinella", "BuBuOpossum", "PufPufBinturong", "FiuFiuLontra", "TonfTonfScarabeo", "CiompCiompFregata", "BleahBleahScinco", "TadaTadaFalena", "HopHopScoiattolo", "MahMahVolpe", "SsstSsstLemure", "ZapZapMantide", "OpsOpsPipistrello", "BoingBoingAlpaca", "MuahMuahStellina", "SlurpSlurpFormichiere", "GrrGrrGeco", "GluGluTricheco", "AhAhIena")
+$job = @{ mode = "lineup"; tag = "p8"; ids = $all; res_x = 9400; res_y = 1500; samples = 96; out = "$w\renders\p8"; blend = "$w\blend\p8"; funnier = $true } | ConvertTo-Json -Compress
+& "$w\scripts\run-blender.ps1" -Script "$w\scripts\render_job.py" -Job $job
+& "$w\scripts\compose.ps1" -Tag p8 -PassLabel "wave 5" -Root $w -NoBeforeAfter
+```
+
+The 4 cards take about 40 seconds on the GPU, the 25-figure lineup about 90.
