@@ -57,6 +57,7 @@ local SEA_RADIUS = 1150 -- studs of sea around the centre; the haze hides the ed
 local SEA_FLOOR = -23
 local FLOOR_HEIGHT = 10 -- studs per storey of a town building
 local SEED = 34 -- the same town every time (D-034)
+local STATUE_MESH_WAIT = 20 -- seconds the plaza statue waits for the real Pellicano's mesh (D-066)
 
 local COLORS = {
 	asphalt = Color3.fromRGB(58, 60, 68),
@@ -564,10 +565,12 @@ local function landmark(folder: Folder, facing: number)
 	end
 end
 
--- The Legendary guest, Ciak Ciak Pellicano (D-024), three times life size
--- on a marble plinth: the same model as in the cinemas, frozen and still.
-local function statue(folder: Folder, at: CFrame)
-	local ok, built = pcall(Creatures.build, "CiakCiakPellicano")
+-- The Legendary guest's figure on its plinth: the same model as in the
+-- cinemas, three times life size, frozen and still.
+local function statueFigure(folder: Folder, at: CFrame)
+	-- Its game-ready model (D-066) once Roblox has loaded it; the server has
+	-- just started, so wait a little for it.
+	local ok, built = pcall(Creatures.build, "CiakCiakPellicano", STATUE_MESH_WAIT)
 	local model = if ok then built else nil
 	if model == nil then
 		warn("[IslandGreybox] no Pellicano statue: the creature did not build")
@@ -580,6 +583,34 @@ local function statue(folder: Folder, at: CFrame)
 	end
 	model.Name = "PellicanoStatue"
 	model:ScaleTo(3)
+	-- Stand it on the plinth: its lowest point on the gold top.
+	model:PivotTo(at)
+	local box, size = model:GetBoundingBox()
+	local lift = (at.Y + 3.6) - (box.Position.Y - size.Y / 2)
+	model:PivotTo(at + Vector3.new(0, lift, 0))
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Anchored = true
+			item.CanCollide = false
+			item.CanQuery = false
+			item.CanTouch = false
+			item.CastShadow = item.Transparency < 1 and item.Size.Magnitude > 4
+		elseif item:IsA("JointInstance") then
+			item:Destroy() -- anchored parts need no joints
+		end
+	end
+	if folder.Parent then
+		model.Parent = folder
+	else
+		model:Destroy() -- the map was rebuilt while it loaded
+	end
+end
+
+-- The Legendary guest, Ciak Ciak Pellicano (D-024), three times life size
+-- on a marble plinth. The plinth goes up at once; the figure follows when
+-- its model is ready (deferred, so the plaza's folder is in the map by then).
+local function statue(folder: Folder, at: CFrame)
+	task.defer(statueFigure, folder, at)
 	part(folder, "Plinth", Vector3.new(11, 3, 11), at * CFrame.new(0, 1.5, 0), COLORS.marble, {
 		material = Enum.Material.Marble,
 		shadow = true,
@@ -596,23 +627,6 @@ local function statue(folder: Folder, at: CFrame)
 		{ material = Enum.Material.Metal, collide = false, query = false }
 	)
 	label(plaque, Enum.NormalId.Front, "CIAK CIAK PELLICANO\nLEGENDARY GUEST", COLORS.dark)
-	-- Stand it on the plinth: its lowest point on the gold top.
-	model:PivotTo(at)
-	local box, size = model:GetBoundingBox()
-	local lift = (at.Y + 3.6) - (box.Position.Y - size.Y / 2)
-	model:PivotTo(at + Vector3.new(0, lift, 0))
-	for _, item in model:GetDescendants() do
-		if item:IsA("BasePart") then
-			item.Anchored = true
-			item.CanCollide = false
-			item.CanQuery = false
-			item.CanTouch = false
-			item.CastShadow = item.Size.Magnitude > 4
-		elseif item:IsA("JointInstance") then
-			item:Destroy() -- anchored parts need no joints
-		end
-	end
-	model.Parent = folder
 end
 
 -- A flower bed: a wooden box and three round bushes of flowers.

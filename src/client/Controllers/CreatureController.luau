@@ -1,6 +1,7 @@
 --!strict
 -- CreatureController: brings creature guests to life on this client.
 --   Every frame  -> idle, waddle or sit pose on the creature's Motor6D rig
+--                   and on its game-ready mesh's bones, the same pose
 --                   (procedural, until the Blender animations exist).
 --   Arrival      -> honk pose and sound, "CIAK CIAK!" and a light show: a
 --                   Legendary's sky-blue light pillar and a gush of star
@@ -52,12 +53,23 @@ local MAX_SHORTFALL = 0.5 -- studs; a root lower than this below standing is not
 local GOLD = Color3.fromRGB(255, 200, 40)
 local CHALK = Color3.fromRGB(242, 242, 242)
 
+-- A bone of the game-ready mesh (D-066). Poses are written in the model's
+-- axes (CreaturePose), but a bone turns about its own, which the mesh's
+-- import turned (the Pellicano's: 180 degrees round Y). So its Transform is
+-- the pose turned into the bone's frame: unturn * pose * turn.
+type BonePose = {
+	bone: Bone,
+	turn: CFrame, -- the bone's rest frame against the model's axes, rotation only
+	unturn: CFrame, -- its inverse
+}
+
 type Rig = {
 	model: Model,
 	root: BasePart,
 	species: Creatures.Species,
 	body: CreaturePose.Body,
 	motors: { [string]: Motor6D },
+	bones: { [string]: BonePose },
 	base: CreaturePose.Pose, -- smoothed looping pose
 	target: CreaturePose.Pose, -- scratch: this frame's looping pose
 	out: CreaturePose.Pose, -- scratch: base + action, applied to the motors
@@ -329,8 +341,11 @@ local function addProjectorLight(rig: Rig, look: StarLook.Projector)
 		return
 	end
 	local floor = floorOffset(rig)
+	-- Its highest point, in its root's space: the server says how tall the
+	-- model it built is (the mesh is taller than the stand-in's parts).
+	local height = rig.model:GetAttribute("Height")
 	local _, high = CreatureSpec.height(rig.species)
-	local top = high - CreatureSpec.rootCentreY(rig.species) -- its highest point, in its root's space
+	local top = (if type(height) == "number" then height else high) - CreatureSpec.rootCentreY(rig.species)
 
 	-- Under a room's ceiling, whatever floor it is on (StarLook says why).
 	local spot = Instance.new("SpotLight")
@@ -433,11 +448,36 @@ local function onActionChanged(rig: Rig)
 	startAction(rig, action)
 end
 
+-- A mesh bone's rest frame against the model's axes: the turns of its own
+-- and its parent bones' frames, down from the MeshPart (which the server
+-- welds square to the root).
+local function restTurn(bone: Bone): CFrame
+	local frame = bone.CFrame
+	local parent = bone.Parent
+	while parent ~= nil and parent:IsA("Bone") do
+		frame = parent.CFrame * frame
+		parent = parent.Parent
+	end
+	return frame.Rotation
+end
+
+-- Picks up a joint of the rig: a stand-in Motor6D, or a mesh bone named
+-- after a joint (not the Root, which the poses never move).
+local function addJoint(rig: Rig, thing: Instance)
+	if rig.base[thing.Name] == nil then
+		return
+	end
+	if thing:IsA("Motor6D") then
+		rig.motors[thing.Name] = thing
+	elseif thing:IsA("Bone") then
+		local turn = restTurn(thing)
+		rig.bones[thing.Name] = { bone = thing, turn = turn, unturn = turn:Inverse() }
+	end
+end
+
 local function collectMotors(rig: Rig)
 	for _, descendant in rig.model:GetDescendants() do
-		if descendant:IsA("Motor6D") and rig.base[descendant.Name] ~= nil then
-			rig.motors[descendant.Name] = descendant
-		end
+		addJoint(rig, descendant)
 	end
 end
 
@@ -479,6 +519,7 @@ local function addRig(instance: Instance)
 		species = species,
 		body = CreatureSpec.body(species),
 		motors = {},
+		bones = {},
 		base = CreaturePose.newPose(),
 		target = CreaturePose.newPose(),
 		out = CreaturePose.newPose(),
@@ -499,9 +540,7 @@ local function addRig(instance: Instance)
 	table.insert(
 		rig.connections,
 		model.DescendantAdded:Connect(function(descendant)
-			if descendant:IsA("Motor6D") and rig.base[descendant.Name] ~= nil then
-				rig.motors[descendant.Name] = descendant
-			end
+			addJoint(rig, descendant)
 		end)
 	)
 	table.insert(
@@ -584,10 +623,20 @@ local function step(dt: number)
 		end
 		CreaturePose.overlay(rig.out, rig.base, rig.action, elapsed)
 
-		for joint, motor in rig.motors do
-			local pose = rig.out[joint]
-			motor.Transform = CFrame.new(pose.x, pose.y, pose.z)
-				* CFrame.Angles(pose.pitch, pose.yaw, pose.roll)
+		for _, joint in CreaturePose.JOINTS do
+			local motor = rig.motors[joint]
+			local bone = rig.bones[joint]
+			if motor or bone then
+				local pose = rig.out[joint]
+				local frame = CFrame.new(pose.x, pose.y, pose.z)
+					* CFrame.Angles(pose.pitch, pose.yaw, pose.roll)
+				if motor then
+					motor.Transform = frame
+				end
+				if bone then
+					bone.bone.Transform = bone.unturn * frame * bone.turn
+				end
+			end
 		end
 	end
 end

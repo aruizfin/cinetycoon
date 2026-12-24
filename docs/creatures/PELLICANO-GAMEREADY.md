@@ -1,7 +1,8 @@
 # Ciak Ciak Pellicano: game-ready model v01
 
-**Status:** built and checked in Blender, **not imported into Studio yet**. Tag: [MVP]
-(D-012: the MVP creature work is one Legendary). Keeps the glow-up pass 3 look
+**Status:** built and checked in Blender, imported into Studio and tested on
+2026-12-24 (every check passed), and in the game since D-066 ("In the game"
+below). Tag: [MVP] (D-012: the MVP creature work is one Legendary). Keeps the glow-up pass 3 look
 ([GLOWUP.md](GLOWUP.md)) on the exact skeleton of the
 [Blender brief](PELLICANO-BLENDER-BRIEF.md).
 
@@ -65,6 +66,64 @@ What changed from the concept, on purpose:
 
 Then the code PR from step 4 of the brief switches `Creatures.build` to this
 model. The six animations are still to do.
+
+**Import test, 2026-12-24 (every check passed).** It came in facing -Z like an
+avatar, 8.408 tall, 4.257 wide and 8.262 long with its feet at 0, as one
+skinned MeshPart with its 11 bones. The 10 child bones came in with no
+rotation; the `Root` bone is turned 180 degrees round Y (Blender's axes), so
+each bone's own X and Z point the other way from the model's. Turning the
+`Mouth`, `Head` and wing bones moved their parts rigidly, with no tearing. The
+belly's lowest point is 1.95 above the feet. The importer uploaded the mesh
+and texture to the game's group even with "Upload to Roblox" off; Andres chose
+to keep them.
+
+## In the game (D-066)
+
+Every Legendary and Mythic guest, and the statue on the plaza, is this model.
+Nothing was saved into the place: the code loads the uploaded mesh and builds
+the rig itself, so a new version of the model is a new asset id in the sheet.
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Mesh and texture | Roblox assets `88381187413127` (mesh) and `85688487839388` (texture), owned by the game's group | Uploaded by the import test |
+| Sheet | `src/shared/Creatures/CiakCiakPellicano.luau`, its `mesh` | Asset ids, size and box centre, the bones' 180 degree turn, seat height 1.85, effect points `BeakTip`, `AboveHead`, `ChestFx` |
+| Rules | `src/shared/Logic/CreatureSpec.luau` | `MeshSpec`, `meshBones` (the 11 bones: `Root` then the joints), `meshParts` (the bone parts and hands that stay, invisible), `top`, the checks in `validate` |
+| Loading | `src/shared/Creatures/init.luau` | `Creatures.preload()` at server start loads it once with `AssetService:CreateMeshPartAsync` (3 tries), adds the bones in their rest pose and keeps it as a template; `build` clones it for each guest. The blocky stand-in walks in if it fails or comes without skinning |
+| Posing | `src/client/Controllers/CreatureController.luau` | The same procedural poses as the stand-in, written to each `Bone.Transform` as well as the joints |
+| Mythic | `src/shared/Creatures/GoldenPellicano.luau`, `GuestNpcs.decorate` | Same mesh and texture in Foil, washed in gold by its Highlight (fill `FFC93C`, 0.35 transparent, only where seen) |
+| Statue | `src/server/Systems/IslandGreybox.luau` | The model at 3 times its size, anchored on the plinth once the mesh has loaded |
+
+Why the rig is built in code: `CreateMeshPartAsync` gives a skinned MeshPart
+with no bones, and threads don't save the place (only scripts sync, D-003).
+So `meshBones` puts each bone at its pivot from the brief's table, turned 180
+degrees round Y like the import. The stand-in's bone parts stay (invisible,
+no shadow) on their Motor6Ds, so the nametag on `Head`, the popcorn in
+`RightHand` and the effect points move with the body as before.
+
+How a pose reaches a bone: a pose is a rotation in the model's axes, and the
+bones' axes are turned 180 degrees round Y, so the controller writes
+`turn:Inverse() * pose * turn` to the bone. That flips the X and Z parts,
+which is why the import test's "Mouth +25" dropped the beak: in the game the
+snap still opens it upwards.
+
+Studio test, 2026-12-24 (PR 70, [log](../testing/PR-070-real-pellicano.md)):
+passed. The mesh loads in 0.26 s, a guest's build takes 0.5 ms (the blocky
+one 0.85 ms), four Legendaries in view add about 13,000 triangles and no draw
+calls, the belly sits exactly on the cushion and the snap opens the beak
+upwards. The Mythic's wash went from 0.45 to 0.35 there (0.45 read pale,
+0.25 flat yellow). A mesh that can't load gives a warning per try (3, over
+about 18 s), then the stand-in.
+
+Still to do:
+
+- [Release] The six animations of the brief (Idle, Walk, Sit, Munch, Snap,
+  Honk): the procedural poses stand in for them.
+- [Release] A gold texture with the same layout for the Golden Pellicano (one
+  more upload, Andres's yes first). Its sheet then takes that texture and
+  drops the gold wash.
+- [Release] The floor glow and film ring under the projector light (D-047).
+- [Release] Stellina (D-060) goes in the same way: a `mesh` block in her
+  sheet once her import test passes.
 
 ## Score
 
