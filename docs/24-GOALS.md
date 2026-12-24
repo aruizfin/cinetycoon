@@ -50,7 +50,7 @@ so the first goals can be done during the guide.
 | # | Goal | Reward | Tap goes to | Active | Casual |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Name your cinema (D-058) | $50 | The naming card | 0:01 | 0:01 |
-| 2 | Build 4 more seats (16) | $75 | Seating | 3:00 | 3:54 |
+| 2 | Reach 16 seats (was "Build 4 more seats": the guide's seat already counts, so the bar started at 13/16; playtest 2026-12-24, finding 4) | $75 | Seating | 3:00 | 3:54 |
 | 3 | Upgrade Ticket Booth to Lv 3 | $75 | Ticket Booth card | 4:27 | 6:01 |
 | 4 | Buy 3 decorations (bought ones only: the starter's are gifts, D-056; was "Place 3 more decorations", 5 in the cinema) | $100 | Decor | 4:33 | 6:09 |
 | 5 | Hire a Cleaner | $100 | Cleaner card | 6:22 | 8:44 |
