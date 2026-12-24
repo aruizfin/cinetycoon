@@ -88,8 +88,9 @@ crowd sounds and the dip in the music under them.
 - **Guests who can't see**: a seat turned away from every screen still
   sells (Showtimes rule 3: the nearest screen on its floor), and the new
   player playtest (2026-12-24, finding 8) saw its guests watch the wall
-  without a word. Now a guest sees their screen only when the way they face
-  crosses its picture, or an end of it is within 45 degrees of that
+  without a word. Now a guest sees their screen only when they face its
+  picture's front within 70 degrees (not along it, edge on) and the way they
+  face crosses the picture or an end of it is within 45 degrees of that
   (`CrowdReactions.sees`, flat on the floor). The others never laugh, doze
   or spill; at each of the film's moments one of them (the nearest you can
   see, another one each moment when there are several) stands half up,

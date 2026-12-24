@@ -634,9 +634,9 @@ end
 -- whether they can see it. The nearest one ahead of them, with them on its
 -- picture side, not on a floor above (Shows gives each seat its screen the
 -- same way, first of all); else the nearest on their own floor (a seat
--- facing away from every screen still sells: Showtimes rule 3). They see
--- it when some of its picture is within CrowdReactions.SEE_DEGREES of the
--- way they face.
+-- facing away from every screen still sells: Showtimes rule 3). Whether
+-- they see it: CrowdReactions.sees (facing its front, and some of it in
+-- front of them).
 local function watched(frame: CFrame, list: { Screen }): (Screen?, boolean)
 	local best: Screen? = nil
 	local bestDistance = math.huge
@@ -666,9 +666,9 @@ local function watched(frame: CFrame, list: { Screen }): (Screen?, boolean)
 	end
 	local picture = screen.picture
 	local toScreen = picture.Position - at
-	local right = picture.CFrame.RightVector
+	local front = picture.CFrame.LookVector
 	return screen,
-		CrowdReactions.sees(toScreen.X, toScreen.Z, look.X, look.Z, right.X, right.Z, picture.Size.X / 2)
+		CrowdReactions.sees(toScreen.X, toScreen.Z, look.X, look.Z, front.X, front.Z, picture.Size.X / 2)
 end
 
 -- Who watches each screen of `plot` right now (worked out once a tick): the

@@ -94,12 +94,14 @@ CrowdReactions.KERNELS_LOW = 6 -- Settings, Effects: Low
 CrowdReactions.SPILL_LAUNCH = 0.1 -- seconds into the spill: the bucket flies up
 CrowdReactions.KERNEL_SECONDS = 2.4
 
--- A seated guest sees their screen when the way they face crosses its
--- picture, or one end of it is within this many degrees of that, flat on
--- the floor. A seat turned further away (sideways to the room, or facing
--- the wall behind it) still sells (Showtimes rule 3), but its guest can't
--- see the film: at the film's moments they look round for it and say so.
+-- A seated guest sees their screen when they face its picture's front
+-- within FACE_DEGREES (not along it, edge on) and the way they face crosses
+-- the picture or one end of it is within SEE_DEGREES of that, flat on the
+-- floor. A seat turned further away (sideways to the room, or facing the
+-- wall behind it) still sells (Showtimes rule 3), but its guest can't see
+-- the film: at the film's moments they look round for it and say so.
 CrowdReactions.SEE_DEGREES = 45
+CrowdReactions.FACE_DEGREES = 70
 
 -- HASHING ---------------------------------------------------------------------
 
@@ -196,30 +198,33 @@ function CrowdReactions.word(act: Act, guestId: number, seed: number, index: num
 end
 
 -- Whether a guest facing (lookX, lookZ) sees a picture whose middle is
--- (dx, dz) from them, (rightX, rightZ) along its width, halfWidth studs to
--- each end: the way they face crosses the picture, or one of its ends is
--- within SEE_DEGREES of it. Flat: heights are left out. The directions need
--- not be unit length.
+-- (dx, dz) from them, facing (frontX, frontZ) (its LookVector), halfWidth
+-- studs to each end: they face its front within FACE_DEGREES (not along it,
+-- edge on), and the way they face crosses it or one of its ends is within
+-- SEE_DEGREES of that. Flat: heights are left out. The directions need not
+-- be unit length.
 function CrowdReactions.sees(
 	dx: number,
 	dz: number,
 	lookX: number,
 	lookZ: number,
-	rightX: number,
-	rightZ: number,
+	frontX: number,
+	frontZ: number,
 	halfWidth: number
 ): boolean
 	local lookLength = math.sqrt(lookX * lookX + lookZ * lookZ)
-	if lookLength == 0 then
+	local frontLength = math.sqrt(frontX * frontX + frontZ * frontZ)
+	if lookLength == 0 or frontLength == 0 then
 		return false
 	end
 	local ux, uz = lookX / lookLength, lookZ / lookLength
-	local rightLength = math.sqrt(rightX * rightX + rightZ * rightZ)
-	local wx, wz = 0, 0
-	if rightLength > 0 then
-		wx, wz = rightX / rightLength * halfWidth, rightZ / rightLength * halfWidth
+	local fx, fz = frontX / frontLength, frontZ / frontLength
+	if ux * fx + uz * fz > -math.cos(math.rad(CrowdReactions.FACE_DEGREES)) then
+		return false -- facing along the picture, or away from its front
 	end
-	-- The picture's two ends, from the guest.
+	-- The picture's two ends, from the guest (its right is its front turned
+	-- a quarter, as Roblox's RightVector).
+	local wx, wz = -fz * halfWidth, fx * halfWidth
 	local ax, az = dx - wx, dz - wz
 	local bx, bz = dx + wx, dz + wz
 	-- Which side of the way they face each end is on: on both sides (or on

@@ -169,12 +169,15 @@ return function(t: TestKit.Kit)
 		-- A screen 40 studs wide, its picture facing -z, its middle 30
 		-- studs up the room (+z) from a guest at the origin.
 		local function seen(lookX: number, lookZ: number, dx: number?, dz: number?): boolean
-			return CrowdReactions.sees(dx or 0, dz or 30, lookX, lookZ, 1, 0, 20)
+			return CrowdReactions.sees(dx or 0, dz or 30, lookX, lookZ, 0, -1, 20)
+		end
+		local function turned(degrees: number): (number, number)
+			return math.sin(math.rad(degrees)), math.cos(math.rad(degrees))
 		end
 
 		it("sees a screen in front, and turned a little toward one end", function()
 			expect(seen(0, 1)).toBe(true)
-			expect(seen(math.sin(math.rad(50)), math.cos(math.rad(50)))).toBe(true)
+			expect(seen(turned(50))).toBe(true)
 			-- 30 studs off to one side, facing up the room: the near end is ahead.
 			expect(seen(0, 1, 30, 30)).toBe(true)
 		end)
@@ -183,28 +186,40 @@ return function(t: TestKit.Kit)
 			expect(seen(1, 0)).toBe(false)
 			expect(seen(-1, 0)).toBe(false)
 			expect(seen(0, -1)).toBe(false)
-			expect(seen(math.sin(math.rad(150)), math.cos(math.rad(150)))).toBe(false)
+			expect(seen(turned(150))).toBe(false)
+		end)
+
+		it("can't see it sitting right in front of it, facing along it", function()
+			-- 11 studs in front, near one end, facing the far end (16 degrees off
+			-- the way they face, but seen edge on).
+			expect(CrowdReactions.sees(-17, 11, -1, 0, 0, -1, 20)).toBe(false)
+			expect(CrowdReactions.sees(-17, 11, 0, 1, 0, -1, 20)).toBe(true)
 		end)
 
 		it("counts the ends of a wide screen, not just its middle", function()
 			-- Facing 65 degrees off the middle: past SEE_DEGREES from it, but
 			-- the near end of the picture is within it.
-			local look = math.rad(65)
-			expect(CrowdReactions.sees(0, 30, math.sin(look), math.cos(look), 1, 0, 0)).toBe(false)
-			expect(seen(math.sin(look), math.cos(look))).toBe(true)
+			local x, z = turned(65)
+			expect(CrowdReactions.sees(0, 30, x, z, 0, -1, 0)).toBe(false)
+			expect(seen(x, z)).toBe(true)
 			-- A seat in a straight row, 10 studs past the picture's end.
-			expect(CrowdReactions.sees(-30, 20, 0, 1, 1, 0, 20)).toBe(true)
+			expect(CrowdReactions.sees(-30, 20, 0, 1, 0, -1, 20)).toBe(true)
 			-- A picture along the other axis: in front, then sideways to it.
-			expect(CrowdReactions.sees(30, 0, 1, 0, 0, 1, 20)).toBe(true)
-			expect(CrowdReactions.sees(30, 0, 0, 1, 0, 1, 20)).toBe(false)
+			expect(CrowdReactions.sees(30, 0, 1, 0, -1, 0, 20)).toBe(true)
+			expect(CrowdReactions.sees(30, 0, 0, 1, -1, 0, 20)).toBe(false)
+		end)
+
+		it("can't see the back of a picture", function()
+			expect(CrowdReactions.sees(0, 30, 0, 1, 0, 1, 20)).toBe(false)
 		end)
 
 		it("takes directions of any length, and never sees with no way to face", function()
-			expect(CrowdReactions.sees(0, 30, 0, 5, 3, 0, 20)).toBe(true)
-			expect(CrowdReactions.sees(0, 30, 7, 0, 0.5, 0, 20)).toBe(false)
-			expect(CrowdReactions.sees(0, 30, 0, 0, 1, 0, 20)).toBe(false)
-			-- Standing on the picture's middle: it fills the view.
-			expect(CrowdReactions.sees(0, 0, 1, 0, 1, 0, 20)).toBe(true)
+			expect(CrowdReactions.sees(0, 30, 0, 5, 0, -3, 20)).toBe(true)
+			expect(CrowdReactions.sees(0, 30, 7, 0, 0, -0.5, 20)).toBe(false)
+			expect(CrowdReactions.sees(0, 30, 0, 0, 0, -1, 20)).toBe(false)
+			expect(CrowdReactions.sees(0, 30, 0, 1, 0, 0, 20)).toBe(false)
+			-- On the picture's middle, facing it: it fills the view.
+			expect(CrowdReactions.sees(0, 0, 0, 1, 0, -1, 20)).toBe(true)
 		end)
 	end)
 
