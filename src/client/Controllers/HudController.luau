@@ -5,8 +5,8 @@
 --     comes in (with a pop and a green flash), down when you spend.
 --   * Left rail: Build (opens build mode, and the rail hides until you
 --     leave it: build mode has its own DONE), Upgrades (the ticket price and
---     the snack menu), Staff (hire and train, D-041) and Shop (greyed out
---     until the gamepasses exist). Upgrades and Staff get a red dot when you
+--     the snack menu), Staff (hire and train, D-041) and Shop (the
+--     gamepasses, D-059: Ui/ShopPanel). Upgrades and Staff get a red dot when you
 --     can afford something inside. While Roblox's chat window is open, the
 --     rail starts below it, and its buttons shrink when the room left is
 --     short (never under a 44 px tap).
@@ -15,6 +15,9 @@
 --   * The settings gear, at the right end of Roblox's top bar row (section
 --     2: rarely used, so the far corner): opens SETTINGS (Ui/SettingsPanel).
 --     It hides in build mode, like the rail.
+--
+--   * A gold "2X" on the cash pill's corner while you have 2x Cash (D-059):
+--     the server's Pass_<key> attribute says so.
 --
 -- Toasts and the Legendary banner: ToastController. "N waiting" over your
 -- counters: CounterBubbleController. The new-player guide points at rail
@@ -33,6 +36,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local Format = require(Logic:WaitForChild("Format"))
 local MenuLayout = require(Logic:WaitForChild("MenuLayout"))
+local PassState = require(Logic:WaitForChild("PassState"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
@@ -43,11 +47,13 @@ local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local Panels = require(Ui:WaitForChild("Panels"))
 local SettingsPanel = require(Ui:WaitForChild("SettingsPanel"))
+local ShopPanel = require(Ui:WaitForChild("ShopPanel"))
 local UpgradesPanel = require(Ui:WaitForChild("UpgradesPanel"))
 
 local UPGRADES = "Upgrades"
 local STAFF = "Staff"
 local SETTINGS = "Settings"
+local SHOP = "Shop"
 -- Over the panels' dark backdrop (3), with the guide's card (4, bottom
 -- centre, clear of both); under toasts (5).
 local HUD_ORDER = 4
@@ -66,6 +72,7 @@ local pointer: GuiObject? = nil
 local pointedAt: string? = nil
 local openStaffMenu: ((focusId: string?) -> ())? = nil -- set once the menus exist
 local openCardMenu: ((id: string) -> ())? = nil -- set once the menus exist
+local openShopMenu: ((focusKey: string?) -> ())? = nil -- set once the Shop exists
 
 -- "Can't afford": the pill shakes and flashes red (docs/05-UI.md 4.1).
 function HudController.shakeCash()
@@ -99,6 +106,15 @@ function HudController.openCard(id: string)
 	local open = openCardMenu
 	if open then
 		open(id)
+	end
+end
+
+-- Opens the Shop (D-059), with a gold ring round pass `focusKey`'s card
+-- ("StarPaint") when given. Leaves build mode first.
+function HudController.openShop(focusKey: string?)
+	local open = openShopMenu
+	if open then
+		open(focusKey)
 	end
 end
 
@@ -185,6 +201,57 @@ local function buildCashPill(): (Frame, TextLabel, ScreenGui)
 	pill.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return pill, amount, gui
+end
+
+-- A gold "2X" on the cash pill's top right corner while you have a cash
+-- pass (2x Cash, D-059). The server's Pass_<key> attribute says so.
+local function watchCashPass(pill: Frame)
+	local def: Config.PassDef? = nil
+	for _, each in Config.Passes do
+		if each.cashMultiplier then
+			def = each
+			break
+		end
+	end
+	if def == nil then
+		return
+	end
+	local chip = Instance.new("Frame")
+	chip.Name = "CashPass"
+	chip.AnchorPoint = Vector2.new(0.5, 0.5)
+	chip.Position = UDim2.fromScale(0.96, 0.3) -- low enough that the screen's top edge never cuts it
+	chip.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	chip.Size = UDim2.fromScale(0.95, 0.62)
+	chip.Rotation = 8
+	chip.ZIndex = 3
+	chip.Visible = false
+	local gold = Theme.Buttons.gold
+	Kit.surface(chip, gold.top, gold.bottom, UDim.new(0.5, 0), 2)
+	local text = Kit.label(chip, {
+		name = "Text",
+		text = `{def.cashMultiplier}X`,
+		size = UDim2.fromScale(0.84, 0.8),
+		position = UDim2.fromScale(0.5, 0.55),
+		anchor = Vector2.new(0.5, 0.5),
+		minText = 9,
+		maxText = 22,
+		stroke = true,
+		font = "title",
+	})
+	text.ZIndex = 4
+	chip.Parent = pill
+	local attribute = PassState.attribute(def.key)
+	local function show()
+		local has = player:GetAttribute(attribute) == true
+		if has and not chip.Visible then
+			chip.Visible = true
+			Kit.pop(chip, 1.3)
+		elseif not has then
+			chip.Visible = false
+		end
+	end
+	player:GetAttributeChangedSignal(attribute):Connect(show)
+	show()
 end
 
 -- The settings gear: a square candy button at the right end of the top bar
@@ -321,8 +388,6 @@ local function buildRail(gui: ScreenGui): Rail
 		staff = Kit.iconButton(rail, "staff", "Staff", 3),
 		shop = Kit.iconButton(rail, "shop", "Shop", 4),
 	}
-	buttons.shop.setEnabled(false)
-	buttons.shop.setLocked(true)
 	railButtons.Build = buttons.build
 	railButtons.Upgrades = buttons.upgrades
 	railButtons.Staff = buttons.staff
@@ -337,6 +402,7 @@ function HudController.start()
 	local pill, amount, top = buildCashPill()
 	cashPill = pill
 	task.spawn(watchCash, pill, amount)
+	watchCashPass(pill)
 	local gear = buildGear(top)
 
 	local gui = Kit.screenGui("Hud", HUD_ORDER)
@@ -355,6 +421,10 @@ function HudController.start()
 		end,
 	})
 	SettingsPanel.mount(Panels.add(SETTINGS, "SETTINGS"))
+	local shop = ShopPanel.mount({
+		panel = Panels.add(SHOP, "SHOP"),
+		toast = ToastController.show,
+	})
 
 	rail.build.button.Activated:Connect(function()
 		local reason = BuildController.blockedReason()
@@ -387,7 +457,7 @@ function HudController.start()
 		openMenu(STAFF)
 	end)
 	rail.shop.button.Activated:Connect(function()
-		ToastController.show("The shop opens soon!", "info")
+		openMenu(SHOP)
 	end)
 	gear.Activated:Connect(function()
 		openMenu(SETTINGS)
@@ -402,6 +472,15 @@ function HudController.start()
 		end
 		Panels.open(if def.category == "Staff" then STAFF else UPGRADES)
 		menus.focus(id)
+	end
+	openShopMenu = function(focusKey: string?)
+		if BuildController.isOpen() then
+			BuildController.toggle() -- one thing at a time: leave build mode first
+		end
+		Panels.open(SHOP) -- stays open if it already is
+		if focusKey then
+			shop.focus(focusKey)
+		end
 	end
 	openStaffMenu = function(focusId: string?)
 		if BuildController.isOpen() then
@@ -426,6 +505,10 @@ function HudController.start()
 	Panels.onChanged(function(name: string?)
 		rail.upgrades.setActive(name == UPGRADES)
 		rail.staff.setActive(name == STAFF)
+		rail.shop.setActive(name == SHOP)
+		if name == SHOP then
+			shop.opened() -- asks Roblox for prices it hasn't said yet
+		end
 		Kit.styleButton(gear, if name == SETTINGS then "gold" else "plain")
 	end)
 end
