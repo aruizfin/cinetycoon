@@ -24,7 +24,9 @@
 -- Gate: always on in Studio; in live servers only for the team's accounts
 -- (DevAccounts, which the new-player funnel leaves out too: D-069).
 -- The check runs on the SERVER inside every command. Hiding a button on the
--- client is not security.
+-- client is not security. Team Test servers count as live here (IsStudio is
+-- false there). Do not open the gate with the funnel's test-server rule
+-- (a private server with no owner): a reserved server looks the same.
 -- Commands go through the same systems as real gameplay (Cash.add, etc.), so
 -- testing with them tests the real code paths.
 
@@ -291,6 +293,10 @@ local function register(name: string, handler: Handler)
 	local command = Instance.new("TextChatCommand")
 	command.Name = `Dev_{name}`
 	command.PrimaryAlias = `/{name}`
+	-- Live servers keep these out of chat's command suggestions, so players
+	-- are not offered "/cash" or "/resetdata" (typed by anyone but the team,
+	-- they do nothing). Studio lists them, for testing.
+	command.AutocompleteVisible = RunService:IsStudio()
 	command.Parent = TextChatService
 	command.Triggered:Connect(function(source: TextSource, text: string)
 		local player = Players:GetPlayerByUserId(source.UserId)
