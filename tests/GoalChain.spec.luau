@@ -142,7 +142,9 @@ return function(t: TestKit.Kit)
 			local seats, screens, decor = starterCounts()
 			local first = GoalChain.CHAIN[2] -- the first after naming the cinema
 			expect(first.kind).toBe("seats")
-			expect(first.target).toBe(seats + 4) -- "Build 4 more seats"
+			expect(first.target).toBe(seats + 4)
+			-- Said as a total: the guide's build step adds a seat before it shows.
+			expect(first.text).toBe("Reach 16 seats")
 			expect(decor).toBe(0) -- the starter's decorations are gifts (D-056)
 			expect(GoalChain.byId.decor5.target).toBe(decor + 3) -- "Buy 3 decorations"
 			local new = facts(seats, screens, 4, decor, ProfileSchema.new().upgrades)

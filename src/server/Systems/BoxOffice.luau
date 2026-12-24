@@ -271,7 +271,7 @@ local function turnedAway(player: Player, count: number)
 	if tally == nil then
 		return
 	end
-	local advice = TurnedAway.advice({
+	local facts: TurnedAway.Facts = {
 		soldOut = Shows.soldOut(player),
 		lineMax = maxWaiting(player),
 		queueMax = Config.GUEST_QUEUE_MAX,
@@ -279,8 +279,12 @@ local function turnedAway(player: Player, count: number)
 		cashierMaxLevel = Config.Upgrades.Cashier.maxLevel,
 		cleanerLevel = Upgrades.level(player, "Cleaner"),
 		cleanerMaxLevel = Config.Upgrades.Cleaner.maxLevel,
-	})
-	local text = TurnedAway.count(tally, count, os.clock(), advice)
+		cinemaName = Plots.cinemaName(player),
+	}
+	-- The same advice twice at most, then not until the owner changes what
+	-- it is about, and never in the minute after they did (Logic/TurnedAway).
+	local text =
+		TurnedAway.count(tally, count, os.clock(), TurnedAway.advice(facts), TurnedAway.situation(facts))
 	if text then
 		-- Under its topic: the client keeps it quiet during the guide.
 		Remotes.get("Announce"):FireClient(player, text, "warning", TurnedAway.TOPIC)

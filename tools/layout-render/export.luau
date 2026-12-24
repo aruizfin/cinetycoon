@@ -210,7 +210,7 @@ local spots = {}
 for _, placement in layout do
 	local def = BuildCatalog.byId[placement.itemId]
 	if def.lane then
-		for index, spot in BuildGrid.lineSpots(params, def, placement, settings.lineSpots, settings.lineSpacing, settings.lineGap) do
+		for index, spot in BuildGrid.lineSpots(params, def, placement, settings.lineSpots, settings.lineSpacing, settings.lineGap, settings.lineFold) do
 			table.insert(spots, { kind = "line", x = spot.x, z = spot.z, n = index })
 		end
 	end

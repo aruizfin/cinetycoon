@@ -1,7 +1,7 @@
 --!strict
 -- Goals: the NEXT GOAL chain after the new-player guide (D-054,
 -- docs/24-GOALS.md). One goal at a time from Logic/GoalChain's fixed list
--- ("Name your cinema", "Build 4 more seats" ... "Open a 3rd screen"), each
+-- ("Name your cinema", "Reach 16 seats" ... "Open a 3rd screen"), each
 -- paying a cash reward the moment it is done.
 --
 -- The server decides everything: it reads the player's own cinema and
