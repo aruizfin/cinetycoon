@@ -146,12 +146,47 @@ return function(t: TestKit.Kit)
 			-- later.
 			local hidden, since = true, nil :: number?
 			local seen: { boolean } = {}
-			for i, covered in { true, false, true, false, false, false, false } do
+			for i, covered in { true, false, true, false, false, false, false, false, false } do
 				hidden, since = TagCover.settle(hidden, covered, since, 79 + i / 10)
 				table.insert(seen, hidden)
 			end
-			-- Clear again from the 4th check: it shows at the 7th, 0.3 s later.
-			expect(seen).toEqual({ true, true, true, true, true, true, false })
+			-- Clear again from the 4th check: it shows at the 9th, 0.5 s later.
+			expect(seen).toEqual({ true, true, true, true, true, true, true, true, false })
+		end)
+		it("keeps a tag hidden while it swings across a picture's edge (PR 71 Studio test)", function()
+			-- A 130-pixel tag whose middle is 76 +- 20 px beside the picture's
+			-- right edge, once and twice a second, checked every 0.1 s: the
+			-- Studio test held the camera so. With a 16 px CLEAR and 0.3 s the
+			-- once-a-second swing brought the tag back for 0.1 to 0.25 s each time.
+			local picture: Box = { x0 = 500, y0 = 190, x1 = 1410, y1 = 460 }
+			for _, perSecond in { 1, 2 } do
+				local hidden, since = false, nil :: number?
+				local hides, shows = 0, 0
+				for check = 0, 200 do
+					local now = check / 10
+					local d = 76 + 20 * math.sin(2 * math.pi * perSecond * now)
+					local tag: Box = { x0 = 1410 + d - 65, y0 = 300, x1 = 1410 + d + 65, y1 = 326 }
+					local was = hidden
+					hidden, since =
+						TagCover.settle(hidden, TagCover.hidden(tag, { picture }, hidden), since, now)
+					if hidden and not was then
+						hides += 1
+					elseif was and not hidden then
+						shows += 1
+					end
+				end
+				expect(hides).toBe(1)
+				expect(shows).toBe(0)
+			end
+			-- Swung further out, past CLEAR for longer than SHOW_AFTER, it comes back.
+			local hidden, since = true, nil :: number?
+			for check = 0, 10 do
+				local tag: Box =
+					{ x0 = 1410 + TagCover.CLEAR, y0 = 300, x1 = 1540 + TagCover.CLEAR, y1 = 326 }
+				hidden, since =
+					TagCover.settle(hidden, TagCover.hidden(tag, { picture }, hidden), since, check / 10)
+			end
+			expect(hidden).toBe(false)
 		end)
 	end)
 

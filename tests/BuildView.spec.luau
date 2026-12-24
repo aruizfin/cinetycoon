@@ -346,12 +346,14 @@ return function(t: TestKit.Kit)
 			local huge = math.huge
 			local buttons: BuildView.ScreenBox = { x0 = 1219, y0 = 70, x1 = 1522, y1 = 100 }
 			local boxes = BuildView.topRow({ buttons }, { x0 = 150, x1 = 1470 }, 58, 8)
-			expect(#boxes).toBe(3)
+			expect(#boxes).toBe(4)
 			-- A drawn thing grows by the margin and reaches the window's top edge.
 			expect(boxes[1]).toEqual({ x0 = 1211, y0 = -huge, x1 = 1530, y1 = 108 })
 			-- Roblox's own buttons at the two ends of its bar.
 			expect(boxes[2]).toEqual({ x0 = -huge, y0 = -huge, x1 = 158, y1 = 66 })
 			expect(boxes[3]).toEqual({ x0 = 1462, y0 = -huge, x1 = huge, y1 = 66 })
+			-- Above the window's top edge, where a tag would be cut in half.
+			expect(boxes[4]).toEqual({ x0 = -huge, y0 = -huge, x1 = huge, y1 = 0 })
 			-- Roblox's bar not measured yet: all of it, and no lower than that.
 			local early = BuildView.topRow({}, nil, 58, 8)
 			expect(early).toEqual({ { x0 = -huge, y0 = -huge, x1 = huge, y1 = 66 } })
@@ -375,8 +377,10 @@ return function(t: TestKit.Kit)
 				spot(1300, 120, 45), -- under build mode's buttons: hides
 				spot(70, 30, 80), -- under Roblox's menu button at the left end: hides
 				spot(300, 180, 50), -- its bottom edge 8 px over the catalog: shows
+				spot(1100, 15, 64), -- its top edge 5 px above the window (PR 71 Studio test): hides
+				spot(1100, 90, 44), -- lower down, all of it in the window: shows
 			}, keepOut, 4)
-			expect(shown).toEqual({ true, true, false, false, false, true })
+			expect(shown).toEqual({ true, true, false, false, false, true, false, true })
 		end)
 	end)
 end

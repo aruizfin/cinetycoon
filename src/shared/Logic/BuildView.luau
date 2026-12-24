@@ -303,10 +303,12 @@ end
 -- each thing drawn there (`drawn`: build mode's UNDO, turn and DONE buttons,
 -- the cash pill) grown by `margin` and reaching up to the window's top
 -- edge, and the two ends of Roblox's top bar outside its free stretch `free`
--- (where Roblox's own buttons sit), down to the bar's bottom edge `barBottom`.
--- Nil `free` (not measured yet): all of Roblox's bar. Nothing else in the
--- row: a band the window's whole width hid 4 of 6 tags on a 416-pixel window,
--- about as short as a phone held sideways (PR 66 Studio test).
+-- (where Roblox's own buttons sit), down to the bar's bottom edge `barBottom`,
+-- and the window's top edge: a tag reaching past it showed cut in half, its
+-- price above the window (PR 71 Studio test). Nil `free` (not measured yet):
+-- all of Roblox's bar. Nothing else in the row: a band the window's whole
+-- width hid 4 of 6 tags on a 416-pixel window, about as short as a phone held
+-- sideways (PR 66 Studio test).
 function BuildView.topRow(
 	drawn: { ScreenBox },
 	free: { x0: number, x1: number }?,
@@ -321,6 +323,7 @@ function BuildView.topRow(
 	if free and free.x1 > free.x0 then
 		table.insert(out, { x0 = -huge, y0 = -huge, x1 = free.x0 + margin, y1 = barBottom + margin })
 		table.insert(out, { x0 = free.x1 - margin, y0 = -huge, x1 = huge, y1 = barBottom + margin })
+		table.insert(out, { x0 = -huge, y0 = -huge, x1 = huge, y1 = 0 })
 	else
 		table.insert(out, { x0 = -huge, y0 = -huge, x1 = huge, y1 = barBottom + margin })
 	end
