@@ -22,7 +22,7 @@ end
 
 local function configLuck(): Rarity.LuckRules
 	local source = fs.readFile("src/shared/Config.luau")
-	local line = string.match(source, "LegendaryLuck = ({ tier = [^}]*})") -- the value, not the type
+	local line = string.match(source, "LegendaryLuck = ({%s*tier = [^}]*})") -- the value, not the type
 	assert(line, "LegendaryLuck not found in Config.luau")
 	local function number(key: string): number
 		return tonumber(string.match(line, `{key} = ([%d%.]+)`)) :: number
@@ -32,6 +32,9 @@ local function configLuck(): Rarity.LuckRules
 		newSaveTickets = number("newSaveTickets"),
 		firstFrom = number("firstFrom"),
 		firstBy = number("firstBy"),
+		secondFrom = number("secondFrom"),
+		secondBy = number("secondBy"),
+		secondAfterMinutes = number("secondAfterMinutes"),
 		cap = number("cap"),
 	}
 end
@@ -46,6 +49,16 @@ local TIERS: { Rarity.Tier } = {
 local function fixed(value: number): () -> number
 	return function()
 		return value
+	end
+end
+
+-- Returns the values in order, then the last one forever: tests pick each
+-- roll (the first one's ticket, the second one's ticket, then the guests).
+local function sequence(values: { number }): () -> number
+	local index = 0
+	return function()
+		index = math.min(index + 1, #values)
+		return values[index]
 	end
 end
 
@@ -111,8 +124,16 @@ return function(t: TestKit.Kit)
 	end)
 
 	describe("rollWithLuck", function()
-		local RULES: Rarity.LuckRules =
-			{ tier = "Legendary", newSaveTickets = 100, firstFrom = 30, firstBy = 60, cap = 400 }
+		local RULES: Rarity.LuckRules = {
+			tier = "Legendary",
+			newSaveTickets = 100,
+			firstFrom = 30,
+			firstBy = 60,
+			secondFrom = 270,
+			secondBy = 330,
+			secondAfterMinutes = 15,
+			cap = 400,
+		}
 		local MVP: { Rarity.Tier } = {
 			{ id = "Common", weight = 995, payMultiplier = 1, announce = false },
 			{ id = "Legendary", weight = 5, payMultiplier = 15, announce = true },
@@ -161,9 +182,10 @@ return function(t: TestKit.Kit)
 			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 45)).toBe("Common")
 		end)
 		it("leaves saves past newSaveTickets alone", function()
-			local streak = Rarity.newStreak()
-			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 100)).toBe("Common")
-			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, math.huge)).toBe("Common")
+			-- No first one forced. (A session starting from 100 to 329 tickets
+			-- still gets D-067's second one later: tested below.)
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, Rarity.newStreak(), 100)).toBe("Common")
+			expect(Rarity.rollWithLuck(MVP, fixed(0), RULES, Rarity.newStreak(), math.huge)).toBe("Common")
 		end)
 		it("never forces a tier that is switched off", function()
 			local off: { Rarity.Tier } = {
@@ -192,6 +214,222 @@ return function(t: TestKit.Kit)
 			-- (this generator gives about 0.4% without the cap, 0.47% with it).
 			local share = count / rolls
 			expect(share > 0.003 and share < 0.0065).toBeTruthy()
+		end)
+	end)
+
+	describe("the second early star (D-067)", function()
+		local RULES: Rarity.LuckRules = {
+			tier = "Legendary",
+			newSaveTickets = 100,
+			firstFrom = 30,
+			firstBy = 60,
+			secondFrom = 270,
+			secondBy = 330,
+			secondAfterMinutes = 15,
+			cap = 1000,
+		}
+		local LADDER: { Rarity.Tier } = {
+			{ id = "Common", weight = 3989, payMultiplier = 1, announce = false },
+			{ id = "Legendary", weight = 10, payMultiplier = 15, announce = true },
+			{ id = "Mythic", weight = 1, payMultiplier = 50, announce = true },
+		}
+		local MINUTE = 60
+		local COMMON = 0 -- an rng value that rolls a Common
+		local LEGENDARY = 0.9975 -- one that rolls a Legendary by luck (3,989 to 3,999 of 4,000)
+		local MYTHIC = 0.99999
+
+		-- A new save's first star, forced at ticket 30 (rng 0), at clock `now`.
+		local function firstStar(streak: Rarity.Streak, now: number?)
+			local rng = fixed(COMMON)
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 0, 0)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 30, now)).toBe("Legendary")
+		end
+
+		it("comes at a ticket between secondFrom and secondBy", function()
+			local streak = Rarity.newStreak()
+			firstStar(streak, 60)
+			-- rng 0: due at ticket 270 exactly.
+			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 269, 120)).toBe("Common")
+			expect(streak.secondAt).toBe(270)
+			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 270, 130)).toBe("Legendary")
+			-- Only one: after it, the luck is normal again, minutes or not.
+			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 271, 140)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 400, 60 * MINUTE)).toBe("Common")
+			expect(streak.seen).toBe(2)
+			for _, value in { 0.5, 0.99999 } do
+				local other = Rarity.newStreak()
+				firstStar(other, 0)
+				Rarity.rollWithLuck(LADDER, sequence({ value, COMMON }), RULES, other, 31, 1)
+				local due = other.secondAt :: number
+				expect(due >= 270 and due <= 330).toBeTruthy()
+			end
+		end)
+		it("comes secondAfterMinutes after the first one when that is sooner", function()
+			local streak = Rarity.newStreak()
+			firstStar(streak, 4 * MINUTE) -- the first one at minute 4
+			local rng = fixed(COMMON)
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 150, 19 * MINUTE - 1)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 151, 19 * MINUTE)).toBe("Legendary")
+			-- Its ticket does not bring another one later.
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 300, 25 * MINUTE)).toBe("Common")
+		end)
+		it("counts the minutes from the last star, not from the session's start", function()
+			local streak = Rarity.newStreak()
+			firstStar(streak, 10 * MINUTE) -- a slow start: the first one at minute 10
+			local rng = fixed(COMMON)
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 100, 15 * MINUTE)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 120, 25 * MINUTE)).toBe("Legendary")
+		end)
+		it("is not forced when a second star came by luck", function()
+			local streak = Rarity.newStreak()
+			firstStar(streak, 0)
+			expect(Rarity.rollWithLuck(LADDER, fixed(LEGENDARY), RULES, streak, 120, 5 * MINUTE)).toBe(
+				"Legendary"
+			)
+			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 300, 20 * MINUTE)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 330, 40 * MINUTE)).toBe("Common")
+		end)
+		it("counts a Mythic as the second star", function()
+			local streak = Rarity.newStreak()
+			firstStar(streak, 0)
+			expect(Rarity.rollWithLuck(LADDER, fixed(MYTHIC), RULES, streak, 120, 5 * MINUTE)).toBe("Mythic")
+			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 300, 20 * MINUTE)).toBe("Common")
+		end)
+		it("waits for the first star: no second one before it", function()
+			local streak = Rarity.newStreak()
+			-- First due at ticket 60 (rng 0.99999); 20 minutes pass before it.
+			local rng = sequence({ 0.99999, COMMON })
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 0, 0)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 59, 20 * MINUTE)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 60, 21 * MINUTE)).toBe("Legendary")
+			-- The second one counts its minutes from there: no star right after.
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 61, 21 * MINUTE + 1)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 200, 36 * MINUTE)).toBe("Legendary")
+		end)
+		it("gives a save that comes back past the first-star rule its second", function()
+			-- It sold 150 tickets in an earlier session, so it met its first.
+			local streak = Rarity.newStreak()
+			local rng = fixed(COMMON)
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 150, 0)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 200, 15 * MINUTE - 1)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 201, 15 * MINUTE)).toBe("Legendary")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 270, 16 * MINUTE)).toBe("Common")
+		end)
+		it("never brings one at the first guest of a save that comes back past its ticket", function()
+			local streak = Rarity.newStreak()
+			local rng = fixed(COMMON) -- due at ticket 270, already behind a save at 300
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 300, 0)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 320, 10 * MINUTE)).toBe("Common")
+			-- The minutes still bring it.
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 400, 15 * MINUTE)).toBe("Legendary")
+		end)
+		it("still comes after D-039's welcome-back star", function()
+			-- Back at ticket 70 without a star this session: D-039 forces one at
+			-- the first guest; that is the first, so the second still comes.
+			local streak = Rarity.newStreak()
+			local rng = fixed(COMMON)
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 70, 0)).toBe("Legendary")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 269, 10 * MINUTE)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 270, 11 * MINUTE)).toBe("Legendary")
+		end)
+		it("leaves sessions that start at secondBy tickets or more alone", function()
+			for _, start in { 330, 5000 } do
+				local streak = Rarity.newStreak()
+				local rng = fixed(COMMON)
+				expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, start, 0)).toBe("Common")
+				expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, start + 1, 60 * MINUTE)).toBe("Common")
+			end
+		end)
+		it("uses only the ticket when there is no clock", function()
+			local streak = Rarity.newStreak()
+			firstStar(streak, nil)
+			local rng = fixed(COMMON)
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 269, nil)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 270, nil)).toBe("Legendary")
+		end)
+		it("never forces a tier that is switched off", function()
+			local off: { Rarity.Tier } = {
+				{ id = "Common", weight = 1000, payMultiplier = 1, announce = false },
+				{ id = "Legendary", weight = 0, payMultiplier = 15, announce = true },
+			}
+			local streak = Rarity.newStreak()
+			local rng = fixed(COMMON)
+			Rarity.rollWithLuck(off, rng, RULES, streak, 150, 0)
+			expect(Rarity.rollWithLuck(off, rng, RULES, streak, 300, 30 * MINUTE)).toBe("Common")
+		end)
+
+		-- A new save at a steady pace, minute by minute, with the real ladder:
+		-- the minute its second star comes (nil: none by `horizon`).
+		local function secondStarMinute(rng: () -> number, perMinute: number, horizon: number): number?
+			local streak = Rarity.newStreak()
+			local tickets = 0
+			local stars = 0
+			while tickets / perMinute < horizon do
+				local now = tickets / perMinute * MINUTE
+				if
+					Rarity.atLeast(
+						LADDER,
+						Rarity.rollWithLuck(LADDER, rng, RULES, streak, tickets, now),
+						"Legendary"
+					)
+				then
+					stars += 1
+					if stars == 2 then
+						return now / MINUTE
+					end
+				end
+				tickets += 1
+			end
+			return nil
+		end
+		it("brings every new player a second star by about minute 21, fast or slow", function()
+			local rng = seeded(31)
+			-- 19 a minute: a cinema that sells every guest (the economy sim at
+			-- minute 15); 8.6: the playtest's pace selling by hand; 6: slower.
+			for _, pace in { { 19, 330 / 19 }, { 8.6, 60 / 8.6 + 15 }, { 6, 60 / 6 + 15 } } do
+				local perMinute, latest = pace[1], pace[2]
+				for _ = 1, 200 do
+					local minute = secondStarMinute(rng, perMinute, 40)
+					expect(minute ~= nil and minute <= latest + 0.01).toBeTruthy()
+				end
+			end
+		end)
+	end)
+
+	describe("describeLuck (the /luck dev command)", function()
+		local RULES: Rarity.LuckRules = {
+			tier = "Legendary",
+			newSaveTickets = 100,
+			firstFrom = 30,
+			firstBy = 60,
+			secondFrom = 270,
+			secondBy = 330,
+			secondAfterMinutes = 15,
+			cap = 1000,
+		}
+		local MVP: { Rarity.Tier } = {
+			{ id = "Common", weight = 995, payMultiplier = 1, announce = false },
+			{ id = "Legendary", weight = 5, payMultiplier = 15, announce = true },
+		}
+		local function has(text: string, part: string): boolean
+			return string.find(text, part, 1, true) ~= nil
+		end
+		it("says what comes next at each stage", function()
+			local streak = Rarity.newStreak()
+			expect(has(Rarity.describeLuck(RULES, streak, 0, 0), "no guest rolled yet")).toBe(true)
+			Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 0, 0)
+			expect(has(Rarity.describeLuck(RULES, streak, 0, 0), "first star due at ticket 30")).toBe(true)
+			Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 30, 60)
+			Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 31, 120)
+			local text = Rarity.describeLuck(RULES, streak, 31, 6 * 60)
+			expect(has(text, "second star due at ticket 270 or in 10.0 min")).toBe(true)
+			Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 270, 7 * 60)
+			expect(has(Rarity.describeLuck(RULES, streak, 271, 8 * 60), "early stars done")).toBe(true)
+		end)
+		it("calls a session that starts late an older save", function()
+			local streak = Rarity.newStreak()
+			Rarity.rollWithLuck(MVP, fixed(0), RULES, streak, 5000, 0)
+			expect(has(Rarity.describeLuck(RULES, streak, 5000, 0), "an older save")).toBe(true)
 		end)
 	end)
 
@@ -229,8 +467,16 @@ return function(t: TestKit.Kit)
 	end)
 
 	describe("a Mythic and the luck rules (D-045)", function()
-		local RULES: Rarity.LuckRules =
-			{ tier = "Legendary", newSaveTickets = 100, firstFrom = 30, firstBy = 60, cap = 1000 }
+		local RULES: Rarity.LuckRules = {
+			tier = "Legendary",
+			newSaveTickets = 100,
+			firstFrom = 30,
+			firstBy = 60,
+			secondFrom = 270,
+			secondBy = 330,
+			secondAfterMinutes = 15,
+			cap = 1000,
+		}
 		local LADDER: { Rarity.Tier } = {
 			{ id = "Common", weight = 3989, payMultiplier = 1, announce = false },
 			{ id = "Legendary", weight = 10, payMultiplier = 15, announce = true },
@@ -293,6 +539,19 @@ return function(t: TestKit.Kit)
 			expect(luck.firstFrom).toBe(30)
 			expect(luck.firstBy).toBe(60)
 		end)
+		it(
+			"gives new saves a second star at tickets 270 to 330 or 15 minutes after the first (D-067)",
+			function()
+				expect(luck.secondFrom).toBe(270)
+				expect(luck.secondBy).toBe(330)
+				expect(luck.secondAfterMinutes).toBe(15)
+				-- In order: the first one's window ends before its rule does, and
+				-- the second one's window starts after it.
+				expect(luck.firstBy < luck.newSaveTickets).toBeTruthy()
+				expect(luck.newSaveTickets < luck.secondFrom).toBeTruthy()
+				expect(luck.secondFrom <= luck.secondBy).toBeTruthy()
+			end
+		)
 		it("gives about 1 Legendary in 372 guests and 1 Mythic in 4,000 with the luck rules", function()
 			local streak = Rarity.newStreak()
 			local rng = seeded(23)

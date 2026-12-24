@@ -15,10 +15,14 @@
 -- does not filter; again to turn it off, D-058), "/pass DoubleCash on"
 -- (a gamepass on for this session, "off" takes it away, "/pass
 -- DoubleCash" goes back to what Roblox says; "/pass" lists them, D-059),
--- "/resetdata". They save
+-- "/luck" (what the star luck rules will do next for you, D-039 and
+-- D-067; "/luck tickets 330" sets your tickets sold, "/luck minutes 15"
+-- makes your last star that long ago, "/luck new" starts them over as if
+-- you had just joined), "/resetdata". They save
 -- hours of grinding when testing late-game states and rare guests.
 --
--- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
+-- Gate: always on in Studio; in live servers only for the team's accounts
+-- (DevAccounts, which the new-player funnel leaves out too: D-069).
 -- The check runs on the SERVER inside every command. Hiding a button on the
 -- client is not security.
 -- Commands go through the same systems as real gameplay (Cash.add, etc.), so
@@ -32,6 +36,7 @@ local TextChatService = game:GetService("TextChatService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local ShowcaseCinema = require(Shared:WaitForChild("ShowcaseCinema"))
+local Rarity = require(Shared:WaitForChild("Logic"):WaitForChild("Rarity"))
 
 local Systems = script.Parent
 local PlayerData = require(Systems:WaitForChild("PlayerData"))
@@ -47,11 +52,7 @@ local Goals = require(Systems:WaitForChild("Goals"))
 local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
-
--- TODO(team): add each teammate's Roblox UserId (profile URL number).
-local DEV_USER_IDS: { [number]: true } = {
-	-- [123456789] = true,
-}
+local DevAccounts = require(Systems:WaitForChild("DevAccounts"))
 
 local DevCommands = {}
 
@@ -59,7 +60,7 @@ local function isAuthorized(player: Player): boolean
 	if RunService:IsStudio() then
 		return true
 	end
-	return DEV_USER_IDS[player.UserId] == true
+	return DevAccounts.isDev(player)
 end
 
 type Handler = (player: Player, args: { string }) -> ()
@@ -244,6 +245,34 @@ local COMMANDS: { [string]: Handler } = {
 		end
 		local state = if on == nil then "back to what Roblox says" elseif on then "on" else "off"
 		announce(player, `{key}: {state}.`, "success")
+	end,
+	-- "/luck": the star luck rules' state for you (D-039, D-067), in a
+	-- notice and in the Output. "/luck tickets N" sets the save's tickets
+	-- sold (the rules read it at each guest), "/luck minutes M" makes the
+	-- last star (or the session's start) M minutes ago, "/luck new" starts
+	-- the session's luck over, as if you had just joined.
+	luck = function(player, args)
+		local profile = PlayerData.get(player)
+		if profile == nil then
+			return
+		end
+		local action = string.lower(args[1] or "")
+		local amount = tonumber(args[2])
+		local streak, now = BoxOffice.luckForTesting(player, action == "new")
+		if streak == nil then
+			return
+		end
+		if action == "tickets" and amount then
+			profile.stats.ticketsSold = math.max(0, math.floor(amount))
+		elseif action == "minutes" and amount then
+			-- Taken now if no guest came yet, so the first one keeps it.
+			streak.startTickets = streak.startTickets or profile.stats.ticketsSold
+			streak.lastAt = now - math.max(0, amount) * 60
+		end
+		local text =
+			`Luck: {Rarity.describeLuck(Config.LegendaryLuck, streak, profile.stats.ticketsSold, now)}.`
+		print(`[DevCommands] {text}`)
+		announce(player, text, "info")
 	end,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then

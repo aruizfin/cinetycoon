@@ -29,6 +29,10 @@ Luck rules (`Config.LegendaryLuck`, per session on the server, no save change):
 
 - D-039's early first Legendary stays: a save under 100 tickets meets its
   first Legendary between its 30th and 60th ticket.
+- D-067 (2026-12-24) adds a second early star: a save that has met one star
+  gets a Legendary between its 270th and 330th ticket, or 15 minutes after
+  its first star if that is sooner, unless a second came by luck. A session
+  that starts at 330 tickets or more gets none.
 - Nobody goes more than **1,000** guests without a star (it was 400). At
   1 in 400 a 400 cap would fire about one time in three; at 1,000 it fires
   about one time in sixteen, so stars stay mostly luck.
@@ -67,8 +71,13 @@ and sounds, so it costs no new model and every Pellicano fix reaches it.
 
 It also gets a rainbow MYTHIC tag with a pink outline, gold sparkles and a
 warm glow the whole visit, a bigger arrival (70 sparks, bigger "CIAK CIAK!"),
-and 80 coins instead of 24 when served. When the game-ready mesh (D-046)
-replaces the blocky Pellicano, the Mythic needs a gold texture of it.
+and 80 coins instead of 24 when served. Since D-066 it is the game-ready
+model ([PELLICANO-GAMEREADY.md](PELLICANO-GAMEREADY.md)): the same mesh and
+texture in Foil, washed in gold by its Highlight (fill `FFC93C`, 0.35
+transparent, only where it is seen), so the slate, eyes and beret still read.
+The colours above are the blocky stand-in's, which walks in only if the model
+can't load. A gold texture with the same layout is the better gold
+[Release]; it is one more upload, so it waits for Andres's yes.
 
 ## 5. The red carpet (star arrival)
 

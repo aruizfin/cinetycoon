@@ -238,7 +238,7 @@ not promises.
 | Day-30 retention | 0.5% | 4.7% (top 1%) | 1.5% or more | Same |
 | Session length (per game) | 9.8 min | 14.7 min (top 10%) | 14 minutes or more | Creator Analytics > Engagement |
 | Bounce in the first 60 s | Not published | | Better than our benchmark games | Analytics > Acquisition > Home Recommendations |
-| Guide funnel: sell, serve, upgrade, clean, build | | | 90% or more do step 1, 70% or more step 5 | Analytics > Funnels (section 8) |
+| Guide funnel: sell, serve, upgrade, clean, build | | | 90% or more do step 1, 70% or more step 5 | Analytics > Funnels: steps 2 and 6 of the onboarding funnel (section 8.1) |
 | Players who buy anything | 3.8% (average) | | Track it; no target until the passes exist | Creator Analytics > Monetization |
 
 ## 6. Settings and small fixes before anyone outside the team plays [MVP]
@@ -249,7 +249,7 @@ not promises.
 | Content Ratings Questionnaire | Needed for Kids and Select, and for CaptureService uploads (section 8) | Group owner | 15 minutes |
 | Owner verification and 2-Step Verification | Kids and Select | Group owner | 15 minutes |
 | A unique name | Section 4 | Andres | |
-| Onboarding funnel events | So we see where strangers quit (section 8) | Claude (a small PR) | |
+| Onboarding funnel events | So we see where strangers quit (section 8) | Claude (a small PR) | Built: section 8.1 (D-069) |
 
 ## 7. Phones
 
@@ -368,6 +368,92 @@ This extends [15-PERFORMANCE.md](15-PERFORMANCE.md) section 5.
 
 Don'ts: no rewards that require turning on notifications; no links or URLs
 inside the game; don't reward likes (Roblox can't tell us who liked anyway).
+
+### 8.1 The onboarding funnel, as built (D-069)
+
+**Status: built** (D-069, PROPOSED: Andres can change the steps before the
+beta starts). Code: [`Logic/Funnel`](../src/shared/Logic/Funnel.luau) (the
+steps and rules, unit tested) and
+[`Systems/Funnel`](../src/server/Systems/Funnel.luau) (sends the events).
+Roblox's rules read on 2026-12-24:
+[funnel events](https://create.roblox.com/docs/production/analytics/funnel-events),
+[limits](https://create.roblox.com/docs/production/analytics/event-types),
+[AnalyticsService](https://create.roblox.com/docs/reference/engine/classes/AnalyticsService).
+
+One **onboarding funnel**: Roblox counts each player in it once, for good.
+The server logs each step with
+`AnalyticsService:LogOnboardingFunnelStepEvent(player, step, name, fields)`
+when the player has done it. Creator Hub > the game > Analytics > Funnels
+draws it, about 24 hours after the first events.
+
+| Step | Name on the dashboard | Done when (the server checks) | Beta target (section 5) |
+| --- | --- | --- | --- |
+| 1 | Joined | A save that has done nothing yet loads and its cinema is drawn | The base: 100% |
+| 2 | Guide 1: sold a ticket | A ticket sold (hiring a Cashier counts, as it does in the guide) | 90% of step 1 |
+| 3 | Guide 2: served a snack | A snack served (or a Snack Worker hired) | |
+| 4 | Guide 3: bought an upgrade | Any upgrade or staff level bought | |
+| 5 | Guide 4: cleaned a seat | A seat cleaned by the player's own hands this session (or a Cleaner hired) | |
+| 6 | Guide 5: opened build mode | Build mode opened (only the client sees it, so it tells the server) or an item bought in it | 70% of step 1: "finished the guide" |
+| 7 | Built an item | An item bought in build mode stands in the cinema (the starter cinema's gifts don't count, D-056) | |
+| 8 | Hired staff | A Cashier, Snack Worker or Cleaner hired (the goal chain asks for the Cleaner at goal 5) | |
+| 9 | Bought land | A land tile bought (goal 9 of the chain) | |
+| 10 | Opened a 2nd screen | Two screens placed (goal 17) | |
+
+How the steps are counted:
+
+- **In order.** A step counts only once every step before it is done too,
+  so "reached step 8" always means "did steps 1 to 8". Roblox counts a
+  skipped step as done, so without this a player who buys land before hiring
+  would show as having hired. A step done early waits and is logged with the
+  ones before it (that player stays at step 7 until they hire, then steps 8
+  and 9 are logged together).
+- **Hire before land.** Section 8 named land, hire, screen; the NEXT GOAL
+  chain (D-054), which came later, asks for the Cleaner (goal 5) before the
+  first land tile (goal 9), so the funnel follows the chain. Step 7 is new
+  since section 8: it splits "opened build mode" from "managed to build
+  something", the step most likely to fail on a phone (section 7).
+- **Once each.** Steps reached in an earlier session are not sent again:
+  the save shows them. A clean and build mode opening leave no mark in the
+  save, so a player who comes back before step 7 can send step 5 or 6 a
+  second time; Roblox counts a step once per player.
+
+What is sent, and what is never counted:
+
+- **Nothing about the player.** Each event carries the step's number, its
+  name and one custom field: the place version (`v42`), so the chart can be
+  split by the build a player joined on (Roblox breaks a funnel down by the
+  first step's fields). Roblox ties the event to the Player itself and adds
+  its own age, platform and country breakdowns.
+- **No test run counts.** No event leaves Studio (our check; Roblox drops
+  Studio events anyway) or a Team Test server (it runs on Roblox's servers,
+  where `RunService:IsStudio()` is false; it is told apart by its private
+  server with no owner, which a reserved server also has, and the game makes
+  none). There, each step prints `[Funnel] step N/10 "name"` in the Output
+  and sets the player's `FunnelStep` attribute instead, for tests.
+- **Not the team.** In live servers the team's own accounts are never
+  counted: put each teammate's user id in `Systems/DevAccounts`, and any
+  spare account used to test the live game as a new player (the same list
+  lets them use the dev commands there).
+- **Not saves from before the funnel.** A save that has done anything past
+  joining is not sent the steps it already has. It is sent the steps it
+  reaches from then on, which brings it into that day's chart with the
+  earlier steps counted done. Only the team's and early testers' saves can
+  do this, so read the beta from its first day (pick the date range).
+
+Roblox's limits, all far off: 120 + 20 x players events a minute per server
+(the funnel sends at most 10 per player, plus "Joined" again for someone who
+comes back without having sold a ticket); 10 funnels; 100 steps a funnel;
+3 custom fields; a player's place in the funnel is forgotten after 180 days
+without an event. Never rename or reorder the steps once the beta has
+started: the dashboard warns and splits the chart. New steps go at the end.
+
+What it can't tell: why a player stopped (watch the friends test for that,
+section 5 phase 1), whether they pressed Skip on the guide's card (they
+still do the steps), and anything before their save loads (the first 60
+seconds' bounce is on Roblox's Acquisition page). Worth adding after the MVP
+[Release]: a second funnel for the 25 NEXT GOAL chain goals (they come in a
+fixed order, so the first hour fits a funnel), and economy events for where
+cash comes from and goes (`LogEconomyEvent`).
 
 ## 9. Ads: when to spend
 

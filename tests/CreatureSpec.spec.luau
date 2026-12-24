@@ -5,6 +5,7 @@ local Audience = require("../src/shared/Logic/Audience")
 local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
 local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
 local GoldenPellicano = require("../src/shared/Creatures/GoldenPellicano")
+local CreaturePose = require("../src/shared/Logic/CreaturePose")
 
 type Species = CreatureSpec.Species
 
@@ -340,6 +341,152 @@ return function(t: TestKit.Kit)
 			expect(string.find(source, "CreatureSpec.variant(Pellicano, GoldenPellicano)", 1, true) ~= nil).toBe(
 				true
 			)
+		end)
+	end)
+	describe("the game-ready model (D-046, D-066)", function()
+		local mesh = species.mesh
+		assert(mesh, "the Pellicano has no mesh")
+		local golden = CreatureSpec.variant(species, GoldenPellicano)
+		-- Measured in the Studio import test (2026-12-24): the belly's lowest
+		-- point above the feet (an EditableMesh read of the uploaded mesh).
+		local BELLY = 1.95
+
+		it("uses the mesh and texture uploaded by the import test", function()
+			expect(mesh.meshId).toBe(88381187413127)
+			expect(mesh.textureId).toBe(85688487839388)
+		end)
+
+		it("stands on the floor and is Legendary-sized", function()
+			expect(near(mesh.center[2] - mesh.size[2] / 2, 0, 0.01)).toBe(true)
+			expect(mesh.size[2] >= 6.5 and mesh.size[2] <= 8.5).toBe(true)
+			expect(near(CreatureSpec.top(species), 8.408, 0.01)).toBe(true)
+		end)
+
+		it("is about as big as the stand-in, so lines, seats and lights still fit", function()
+			local low, high = CreatureSpec.height(species)
+			expect(math.abs(mesh.size[2] - (high - low)) < 0.6).toBe(true)
+			expect(mesh.size[1] <= 5.2).toBe(true) -- the brief's widest
+		end)
+
+		it("has a bone for every joint, named and placed like the stand-in's, under a Root", function()
+			local bones = CreatureSpec.meshBones(species)
+			expect(#bones).toBe(#species.joints + 1) -- 11 for the Pellicano
+			expect(bones[1].name).toBe("Root")
+			expect(bones[1].parent).toBeNil()
+			local seen: { [string]: boolean } = {}
+			for _, bone in bones do
+				local parent = bone.parent
+				if parent then
+					expect(seen[parent]).toBe(true) -- parents come first
+				end
+				seen[bone.name] = true
+			end
+			for _, joint in species.joints do
+				local found: CreatureSpec.MeshBone? = nil
+				for _, bone in bones do
+					if bone.name == joint.bone then
+						found = bone
+					end
+				end
+				assert(found, `no bone {joint.bone}`)
+				expect(found.parent).toBe(if joint.parent == CreatureSpec.ROOT then "Root" else joint.parent)
+				for axis = 1, 3 do
+					expect(found.position[axis]).toBe(joint.pivot[axis])
+				end
+			end
+		end)
+
+		it("names its bones after the joints the client poses", function()
+			for _, bone in CreatureSpec.meshBones(species) do
+				if bone.name ~= "Root" then
+					expect(table.find(CreaturePose.JOINTS, bone.name) ~= nil).toBe(true)
+				end
+			end
+		end)
+
+		it("has every bone inside its box (a wrong centre would push them out)", function()
+			for _, bone in CreatureSpec.meshBones(species) do
+				for axis = 1, 3 do
+					local away = math.abs(bone.position[axis] - mesh.center[axis])
+					expect(away <= mesh.size[axis] / 2 + 0.01).toBe(true)
+				end
+			end
+		end)
+
+		it("keeps only the bone parts and the hands under the mesh", function()
+			local kept = CreatureSpec.meshParts(species)
+			expect(#kept).toBe(#species.joints + 2)
+			local names: { [string]: boolean } = {}
+			for _, part in kept do
+				names[part.name] = true
+			end
+			for _, name in { "Head", "Mouth", "Spine", "LeftHand", "RightHand" } do
+				expect(names[name]).toBe(true)
+			end
+			expect(names.Beret).toBeNil()
+			expect(names.Slate).toBeNil()
+		end)
+
+		it("rests its belly on the cushion when seated", function()
+			-- Seated, the root is seatHeight over the cushion and the body
+			-- drops sitDrop: the belly ends up on the cushion.
+			local belly = mesh.seatHeight - species.sitDrop - (CreatureSpec.rootCentreY(species) - BELLY)
+			expect(near(belly, 0, 0.01)).toBe(true)
+		end)
+
+		it("puts the effect points on its beak tip, over its beret and on its film reel", function()
+			local byName: { [string]: CreatureSpec.MeshPoint } = {}
+			for _, point in mesh.points do
+				byName[point.name] = point
+			end
+			for _, point in species.points do
+				expect(byName[point.name] ~= nil).toBe(true) -- every point the client looks for
+			end
+			local tip = byName.BeakTip
+			expect(tip.part).toBe("Mouth")
+			expect(tip.position[3] <= mesh.center[3] - mesh.size[3] / 2 + 0.2).toBe(true)
+			expect(byName.AboveHead.position[2] > CreatureSpec.top(species)).toBe(true)
+			expect(byName.ChestFx.part).toBe("Spine")
+		end)
+
+		it("turns its bones like the import (the Root turned round, Blender's axes)", function()
+			expect(mesh.boneTurn).toBe(180)
+		end)
+
+		it("makes the Golden Pellicano gold on the same mesh and bones", function()
+			local goldMesh = golden.mesh
+			assert(goldMesh, "the Golden Pellicano has no mesh")
+			expect(goldMesh.meshId).toBe(mesh.meshId)
+			expect(goldMesh.center).toBe(mesh.center)
+			expect(goldMesh.points).toBe(mesh.points)
+			expect(goldMesh.material).toBe("Foil")
+			local tint = goldMesh.tint
+			assert(tint, "no gold tint")
+			expect(string.match(tint, "^%x%x%x%x%x%x$") ~= nil).toBe(true)
+			local amount = goldMesh.tintTransparency
+			assert(amount, "no tint transparency")
+			expect(amount > 0 and amount < 1).toBe(true)
+			expect(mesh.tint).toBeNil() -- the Pellicano itself stays white
+			expect(mesh.material).toBeNil()
+		end)
+
+		it("validate catches a broken mesh", function()
+			local broken = copy(species)
+			local bad = broken.mesh :: CreatureSpec.MeshSpec
+			bad.meshId = 0
+			bad.tint = "gold"
+			table.insert(bad.points, { name = "Hat", part = "Beret", position = { 0, 8, 0 } })
+			local problems = table.concat(CreatureSpec.validate(broken), "\n")
+			expect(string.find(problems, "asset ids", 1, true) ~= nil).toBe(true)
+			expect(string.find(problems, "tint", 1, true) ~= nil).toBe(true)
+			expect(string.find(problems, "Beret is not a bone part", 1, true) ~= nil).toBe(true)
+		end)
+
+		it("measures the stand-in's top when there is no mesh", function()
+			local blocky = copy(species)
+			blocky.mesh = nil
+			local _, high = CreatureSpec.height(species)
+			expect(CreatureSpec.top(blocky)).toBe(high)
 		end)
 	end)
 end
