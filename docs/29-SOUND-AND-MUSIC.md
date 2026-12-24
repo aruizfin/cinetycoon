@@ -202,6 +202,15 @@ on time; the long tracks load when asked for and are let go after.
 
 ## 9. Studio test
 
+`tools/sound-check.luau` is the probe for it: run it on the client during
+Play (Studio MCP `execute_luau` in the client, or the client's command
+bar). `probe()` loads and plays every cue once and reports what loaded, its
+length and whether it made a sound; `census()` lists our sounds playing
+now and the SoundGroups' volumes; `screens()`, `goNear()`, `log()` and
+`dump()` follow one film second by second. Claude can't hear Studio: these
+are the engine's numbers, and whether a sound is right is for a person to
+hear (step 10). Run `probe()` again after swapping any sound in `Audio`.
+
 1. Join on a fresh test store: the lobby plays; MUSIC appears under SOUNDS.
 2. Walk into the auditorium as a film starts: the lobby fades during the
    3-2-1; the sting plays over the title; the score fades in at scene 1;
