@@ -5238,6 +5238,9 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown, info: 
 	if target then
 		popLanded(waiting.itemId, target)
 	end
+	-- Taking a floor up gives nothing back: it swishes like UNDO (D-063).
+	local erased = waiting.kind == "floor" and FloorTool.sent ~= nil and FloorTool.sent.erase
+	BuildFx.sound(if erased then "undo" else waiting.kind, waiting.gift)
 	if waiting.kind == "many" then
 		local batch = waiting.batch
 		local count = if batch then #batch else 0

@@ -11,6 +11,10 @@
 -- else's cinema (its star is not drawn there), but keeps the searchlights:
 -- they are how you see a star came to another cinema.
 --
+-- Sounds (D-063, shared/Audio): the crowd cheers as the carpet rolls out,
+-- and each flash clicks a camera shutter (the click stays when Reduced
+-- Motion skips the flash's light). Both come from the carpet.
+--
 -- COSMETIC ONLY. The server decides who is a star and when; this reads the
 -- StarArrival remote's { cframe, rarity, ownerUserId } and draws effects that
 -- only this client sees. Camera flashes stay under three a second and are
@@ -24,7 +28,9 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local Audio = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Audio"))
 local PlayerSettings = require(script.Parent.Parent:WaitForChild("PlayerSettings"))
+local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
 local StarArrivalController = {}
 
@@ -77,6 +83,20 @@ local BEAM_SWEEP = math.rad(24) -- how far each searchlight swings to each side
 local BEAM_SPEED = 0.8 -- radians a second of the swing
 local NEAR_STUDS = 300 -- the carpet, flashes and confetti only this close; searchlights from anywhere
 local MAX_VISITS = 4 -- carpets at once; the oldest goes first
+
+-- How the carpet's sounds carry: full within the first distance, gone at
+-- the second (studs). The cheer reaches into your cinema; a shutter's click
+-- only the people near the carpet.
+local CHEER_SOUND: SoundBank.Options = {
+	rollOffMode = Enum.RollOffMode.Linear,
+	minDistance = 40,
+	maxDistance = 180,
+}
+local SHUTTER_SOUND: SoundBank.Options = {
+	rollOffMode = Enum.RollOffMode.Linear,
+	minDistance = 20,
+	maxDistance = 90,
+}
 
 local CONFETTI = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 80)),
@@ -211,6 +231,7 @@ local function rollOut(visit: Visit)
 			CFrame = stripCFrame(visit.origin, strip.x, CARPET_LENGTH, strip.lift),
 		}):Play()
 	end
+	SoundBank.playCue(Audio.star.cheer, carpet, CHEER_SOUND)
 end
 
 -- The carpet rolls back up to the door.
@@ -402,6 +423,10 @@ local function step()
 		if visit.near and not visit.ending and now >= visit.nextFlash then
 			if not GuiService.ReducedMotionEnabled then
 				flash(visit)
+			end
+			local carpet = visit.strips[1]
+			if carpet then
+				SoundBank.playCue(Audio.star.shutter, carpet.part, SHUTTER_SOUND)
 			end
 			visit.nextFlash = now + random:NextNumber(visit.style.flashGap.Min, visit.style.flashGap.Max)
 		end
