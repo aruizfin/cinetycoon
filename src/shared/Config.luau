@@ -11,15 +11,14 @@ export type UpgradeDef = {
 	maxLevel: number,
 	order: number, -- where its row goes in its section of the Upgrades panel
 	-- Staff (D-022, docs/ECONOMY.md section 5): level 1 hires them, levels 2
-	-- to 10 train them. They work at rateBase jobs a minute, plus
-	-- ratePerLevel for each level past the first. No wages.
+	-- to 10 train them. They work at rates[level] jobs a minute (D-068: one
+	-- number per level). No wages.
 	-- Menu (D-032, docs/11-SNACK-MENU.md): level 1 puts the snack on the
 	-- menu, each level after it raises its price (SnackMenu below). Popcorn
 	-- (the Popcorn Machine) is on the menu from the start: its levels only
 	-- raise its price.
 	category: ("Counter" | "Menu" | "Staff")?,
-	rateBase: number?,
-	ratePerLevel: number?,
+	rates: { number }?, -- staff: jobs a minute at levels 1 to maxLevel
 }
 
 export type RarityTier = {
@@ -263,6 +262,11 @@ local Upgrades: { [string]: UpgradeDef } = {
 		category = "Menu",
 	},
 	-- Staff (D-022): docs/ECONOMY.md section 4 has the numbers and why.
+	-- Jobs a minute at levels 1 to 10 (D-068): levels 1 to 5 as D-022 and
+	-- D-054 set them, then each level adds twice as much, so level 10 keeps
+	-- up with 4 full screens (96 seats: 76.8 guests and, with the whole
+	-- menu, 57.6 snack orders a minute). Each full screen past the 2nd
+	-- needs about 2 more levels; tests/StaffWork.spec.luau checks it.
 	Cashier = {
 		id = "Cashier",
 		displayName = "Cashier",
@@ -271,11 +275,10 @@ local Upgrades: { [string]: UpgradeDef } = {
 		maxLevel = 10,
 		order = 3,
 		category = "Staff",
-		-- Tickets a minute (55 at level 10). 10 since D-054: the first
-		-- hire keeps the starter cinema's 12 seats full (9.6 a minute);
-		-- at D-022's 6 a cinema left alone kept over a third of them empty.
-		rateBase = 10,
-		ratePerLevel = 5,
+		-- Tickets a minute. Level 1 sells 10 since D-054: the first hire
+		-- keeps the starter cinema's 12 seats full (9.6 a minute); at
+		-- D-022's 6 a cinema left alone kept over a third of them empty.
+		rates = { 10, 15, 20, 25, 30, 40, 50, 60, 70, 80 },
 	},
 	SnackWorker = {
 		id = "SnackWorker",
@@ -285,8 +288,7 @@ local Upgrades: { [string]: UpgradeDef } = {
 		maxLevel = 10,
 		order = 4,
 		category = "Staff",
-		rateBase = 5, -- popcorn a minute (41 at level 10)
-		ratePerLevel = 4,
+		rates = { 5, 9, 13, 17, 21, 29, 37, 45, 53, 61 }, -- snack orders a minute
 	},
 	Cleaner = {
 		id = "Cleaner",
@@ -296,8 +298,9 @@ local Upgrades: { [string]: UpgradeDef } = {
 		maxLevel = 10,
 		order = 5,
 		category = "Staff",
-		rateBase = 10, -- seats cleaned a minute (64 at level 10)
-		ratePerLevel = 6,
+		-- Seats cleaned a minute. The most to spare (22% at level 10): the
+		-- cleaner also walks from room to room and up the stairs.
+		rates = { 10, 16, 22, 28, 34, 46, 58, 70, 82, 94 },
 	},
 	-- "Bigger Lobby" is gone (D-027): the ticket line is as long as the lobby
 	-- you leave free in build mode. Save v3 refunded its levels (ProfileSchema).
@@ -643,6 +646,11 @@ local Config: Config = {
 	PASS_CHECK_SECONDS = 60,
 }
 
+for _, def in Upgrades do
+	if def.rates then
+		table.freeze(def.rates)
+	end
+end
 table.freeze(Upgrades)
 for _, pass in Passes do
 	table.freeze(pass)

@@ -17,10 +17,15 @@
 --                                             pays its rewards; prints when each goal is met
 --   lune run tools/economy-sim -- 120 goals follow  -- and the player buys what the goal
 --                                             on the chip asks for first, saving up for it
+--   lune run tools/economy-sim -- 240 staff   -- also print what staff alone earn with every
+--                                             seat full, by staff level and screens (D-068)
+--   lune run tools/economy-sim -- 240 oldstaff  -- the staff rates before D-068 (+5, +4 and
+--                                             +6 a level up to level 10)
 --
 -- Pure Luau, no Roblox APIs. The numbers in PROPOSED are copied from
 -- docs/ECONOMY.md; when the team accepts them they move into Config.luau and
--- this table should read from there instead.
+-- this table should read from there instead. The staff rates are Config's
+-- (tests/StaffWork.spec.luau checks Config against the same lists).
 
 local process = require("@lune/process")
 local GoalChain = require("../src/shared/Logic/GoalChain")
@@ -28,6 +33,9 @@ local GoalChain = require("../src/shared/Logic/GoalChain")
 -- PROPOSED NUMBERS ---------------------------------------------------------
 
 type Ladder = { number } -- price of the 1st, 2nd, 3rd ... purchase
+
+-- A staff role: what hiring costs, and jobs a minute at levels 1 to 10.
+type StaffDef = { hire: number, rates: { number } }
 
 -- A snack on the menu. Popcorn has no unlock (it is always sold).
 type MenuItem = {
@@ -79,11 +87,13 @@ local PROPOSED = {
 
 	-- Staff: one of each role, hired once, then trained level by level.
 	-- Level 1 is the hire. Training to level n costs hire * growth^(n-1).
+	-- Jobs a minute at each level, as Config.Upgrades (D-068: levels 1 to 5
+	-- as D-022 and D-054 set them, then each level adds twice as much).
 	staffMaxLevel = 10,
 	staffGrowth = 1.45,
-	cashier = { hire = 750, base = 10, perLevel = 5 }, -- tickets per minute (base 6 until D-054)
-	snackWorker = { hire = 1000, base = 5, perLevel = 4 }, -- snacks per minute
-	cleaner = { hire = 400, base = 10, perLevel = 6 }, -- guests' trash per minute
+	cashier = { hire = 750, rates = { 10, 15, 20, 25, 30, 40, 50, 60, 70, 80 } } :: StaffDef, -- tickets
+	snackWorker = { hire = 1000, rates = { 5, 9, 13, 17, 21, 29, 37, 45, 53, 61 } } :: StaffDef, -- snack orders
+	cleaner = { hire = 400, rates = { 10, 16, 22, 28, 34, 46, 58, 70, 82, 94 } } :: StaffDef, -- guests' trash
 	decorPrice = 30, -- a typical decoration (goals mode: "Buy 3 decorations")
 
 	-- The snack menu (D-032, docs/11-SNACK-MENU.md). Not every guest buys a
@@ -181,13 +191,19 @@ local function seatCap(s: State): number
 	return math.min(room(s), P.seatsPerScreen * s.screens)
 end
 
-type StaffDef = { hire: number, base: number, perLevel: number }
+-- "oldstaff": the rates before D-068, +5, +4 and +6 jobs a minute every
+-- level (the Cashier's level 1 is D-054's 10).
+local OLD_STAFF: { [string]: StaffDef } = {
+	cashier = { hire = 750, rates = { 10, 15, 20, 25, 30, 35, 40, 45, 50, 55 } },
+	snackWorker = { hire = 1000, rates = { 5, 9, 13, 17, 21, 25, 29, 33, 37, 41 } },
+	cleaner = { hire = 400, rates = { 10, 16, 22, 28, 34, 40, 46, 52, 58, 64 } },
+}
 
 local function staffRate(def: StaffDef, level: number): number
 	if level <= 0 then
 		return 0
 	end
-	return def.base + def.perLevel * (level - 1)
+	return def.rates[math.min(level, #def.rates)]
 end
 
 local function staffCost(def: StaffDef, owned: number): number
@@ -514,12 +530,17 @@ noMenu = table.find(args, "nomenu") ~= nil
 eager = table.find(args, "eager") ~= nil
 goalsOn = table.find(args, "goals") ~= nil
 follow = goalsOn and table.find(args, "follow") ~= nil
+local showStaff = table.find(args, "staff") ~= nil
+if table.find(args, "oldstaff") then
+	P.cashier, P.snackWorker, P.cleaner = OLD_STAFF.cashier, OLD_STAFF.snackWorker, OLD_STAFF.cleaner
+end
 
 local s = newState()
 local checkpoints = { 1, 2, 5, 10, 15, 20, 30, 45, 60, 75, 90, 105, 120, 180, 240, 300, 360 }
 local nextCheckpoint = 1
 local lastBuy = 0
 local longestGap = { from = 0, to = 0 }
+local buyTimes: { number } = {}
 local milestones: { [string]: number } = {}
 
 print(
@@ -559,6 +580,7 @@ while s.t < minutes * 60 do
 		if s.t - lastBuy > longestGap.to - longestGap.from then
 			longestGap = { from = lastBuy, to = s.t }
 		end
+		table.insert(buyTimes, s.t)
 		lastBuy = s.t
 		local key = string.match(best.name, "^(%a+)") or best.name
 		if milestones[key] == nil then
@@ -646,6 +668,82 @@ if goalsOn then
 				"+" .. fmtMoney(goal.reward),
 				if t then fmtTime(t) else "  not yet"
 			)
+		)
+	end
+end
+-- "staff" (D-068): a cinema with `screens` full screens, every price and
+-- menu level bought and all three staff at `level`.
+local function fullCinema(screens: number, level: number): State
+	local x = newState()
+	x.seats = P.seatsPerScreen * screens
+	x.screens = screens
+	x.tiles = P.landTiles
+	x.ticketLevel = P.priceLevels
+	x.snackLevel = P.priceLevels
+	x.cashier, x.snackWorker, x.cleaner = level, level, level
+	for _, item in P.menu.items do
+		if item.unlock then
+			x.menu[item.id] = item.levels :: number
+		end
+	end
+	return x
+end
+
+if showStaff then
+	print("")
+	print("Staff alone (AFK), every seat full, prices and menu maxed: income a minute (guests a minute)")
+	print("staff lv |       1 screen |      2 screens |      3 screens |      4 screens")
+	for level = 5, P.staffMaxLevel do
+		local line = string.format("%8d", level)
+		for screens = 1, 4 do
+			local r = rates(fullCinema(screens, level), false)
+			line ..= string.format(" | %7s (%4.1f)", fmtMoney(r.income), r.guests)
+		end
+		print(line)
+	end
+	-- The 4th screen with level 10 staff: the screen and its seats, and the
+	-- land it needs past the 3rd screen's (screenLandNeeded, start tiles in).
+	local top = P.staffMaxLevel
+	local gain = rates(fullCinema(4, top), false).income - rates(fullCinema(3, top), false).income
+	local screen = P.screenPrices[3] + P.seatsPerScreen * P.seatPrice
+	local land = 0
+	for bought = P.screenLandNeeded[2] - 4, P.screenLandNeeded[3] - 5 do
+		land += landCost(bought)
+	end
+	if gain > 0.5 then
+		print(
+			string.format(
+				"4th screen with level %d staff: +%s a minute with nobody at the counters. The screen and its %d seats (%s) pay back in %.0f minutes, %.0f with the land it needs after the 3rd screen's (%s).",
+				top,
+				fmtMoney(gain),
+				P.seatsPerScreen,
+				fmtMoney(screen),
+				screen / gain,
+				(screen + land) / gain,
+				fmtMoney(land)
+			)
+		)
+	else
+		print(
+			`4th screen with level {top} staff: nothing more with nobody at the counters, so it never pays back.`
+		)
+	end
+	for _, hours in { 2, 3 } do
+		local gap = { from = 0, to = 0 }
+		local last = 0
+		for _, t in buyTimes do
+			if t > hours * 3600 then
+				break
+			end
+			if t - last > gap.to - gap.from then
+				gap = { from = last, to = t }
+			end
+			last = t
+		end
+		print(
+			`Longest wait between purchases in the first {hours} hours: {fmtTime(gap.from)} to {fmtTime(
+				gap.to
+			)}`
 		)
 	end
 end
