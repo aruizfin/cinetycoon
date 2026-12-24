@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.41 DRAFT, 2026-12-24.** This file is the design source of truth.
+**Version 0.43 DRAFT, 2026-12-24.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -50,8 +50,18 @@ Guests queue    -> sell ticket -> they order snacks -> serve popcorn/drinks
 showtimes give natural rush hours: when a film ends, its whole audience walks
 out together and leaves trash on every seat, and the guests waiting in the
 lobby need those seats cleaned before the next film. During the film guests
-sit still (cheap NPCs, good for phones). Guests still arrive steadily (D-021);
-waves of arrivals would cost income (the plan's section 3).
+stay in their seats (cheap NPCs, good for phones). Guests still arrive
+steadily (D-021); waves of arrivals would cost income (the plan's section 3).
+
+**PROPOSED (D-064, [docs/30-AUDIENCE-REACTIONS.md](docs/30-AUDIENCE-REACTIONS.md)),
+replacing D-028's "sit still":** the audience acts out its film. At each
+film's 3 or 4 big moments most of the room laughs, gasps, boos, goes "aww"
+or cheers, and a few guests say it over their heads ("HAHA", "OOH!",
+"BOO!"); in most films one guest nods off and wakes with a start, and
+someone spills their popcorn. A guest whose seat faces away from the screen
+looks round and says "CAN'T SEE!" instead. It runs on each player's device only, near
+them and for a few seconds per moment, so the server and the network pay
+nothing (pillar "Creature chaos").
 
 ### Service feel (D-018)
 
@@ -87,6 +97,7 @@ effect, so nobody sees a sale that did not happen.
 | Rarity roll on the server (Common, Legendary, Mythic) with payout multiplier | [MVP] | In code: x15 Legendary at 1 in 400 guests, x50 Mythic at 1 in 4,000 (D-045), server-wide announcement, and a red carpet with camera flashes and searchlights at the door while a star walks in ([docs/creatures/STAR-GUESTS.md](docs/creatures/STAR-GUESTS.md)) |
 | Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Screens are items you place, and the 2nd to 4th need more land (in code, D-022, D-027). Show timers DECIDED (D-028, option A): 75 s shows (35 s doors open, 40 s film) spread over the cycle; a ticket is a seat at the next show. Plan: [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md). Built on branch `feature/showtimes` (option A), PR after the team's yes |
 | Films on the screens and a projector item | [MVP] | DECIDED (D-033, [docs/12-PROJECTOR-AND-FILMS.md](docs/12-PROJECTOR-AND-FILMS.md)) and in code (PR #28): during each film a short original cartoon drawn in code plays on the picture (7 films, one per title), with the sign's facts in a strip under it; a Projector item ($150, looks only, one in the starter cinema) throws a beam onto the screen it faces. Films move on the 2 nearest screens in view, 15 frames a second. Real video films (VideoFrame) are a [Release] candidate |
+| Audiences react to their film: laugh, gasp, boo, "aww" or cheer at its big moments, words over a few heads, a dozer, a popcorn spill, and "CAN'T SEE!" from a seat turned away from the screen | [MVP] | PROPOSED (D-064, [docs/30-AUDIENCE-REACTIONS.md](docs/30-AUDIENCE-REACTIONS.md)) and built on its PR: client only, the same guests react on every player's screen, people through their joints and seated figures by their parts; at most 24 guests move per moment (10 on Effects: Low) |
 | Cleaning trash between showings | [MVP] | DECIDED (D-028): the audience leaves together and leaves trash on its seats; nobody sits on trash; hold E to clean a seat, the cleaner cleans seats with a waiting guest first. Hold-E cleaning built on branch `feature/showtimes`; the cleaner comes with staff |
 | Build mode: place, move, rotate and sell counters, seats, screens, walls and decor on a grid; layout saved | [MVP] | DECIDED (D-016); scope PROPOSED (D-017); rules DECIDED and in code (D-027): the server checks every placement, the layout saves (save v3). Placeholder controls until the build mode UI (D-020) |
 | Floors: build up to 3 floors over the ground and 1 basement under it, joined by stairs | [MVP] | DECIDED (D-037, [docs/16-FLOORS.md](docs/16-FLOORS.md)): bought tile by tile over land you own (Floor 2 $1,000, Floor 3 $2,000, Floor 4 $4,000, basement $1,500), 16 studs a level, Stairs $250; guests and staff take the stairs, the counters stay on the ground. Built in slices F1 to F4 (the basement last: it needs a pit under each plot). DECIDED (D-044, Andres's playtest): upstairs a bought tile only unlocks; you lay the floor with a free FLOOR tool (a tap floors a room, a drag any shape), it rests on the walls, pillars or stairs below (3 squares out at most) or over a walled room, and UP or + WALLS puts walls on walls (slice F5). DECIDED (D-049, [docs/22-BUILDING-PASS.md](docs/22-BUILDING-PASS.md), Andres's playtest #2): walls, doorways, windows and pillars stand upstairs on a bought tile with no floor laid, so walls stack floor after floor (a wall with one on top grows to meet it); lights and decor go to any height you pick and may float; floors are 1 stud thick. DECIDED (D-053, [docs/23-WALL-HEIGHTS.md](docs/23-WALL-HEIGHTS.md), Andres 2026-12-10): every wall piece stands as tall as you make it (▲ ▼, up to the top of its floor: "1.5 walls" is 15 studs), a wall, window or pillar pointed at a wall sits on top of it up to the ceiling, lights and decor hang over a wall whose top is under them, and a wall with something on top can't be sold or moved from under it |

@@ -49,6 +49,10 @@ local ordered: { { name: string, controller: Controller } } = {
 		controller = require(Controllers:WaitForChild("ProjectorController")) :: Controller,
 	},
 	{
+		name = "AudienceController",
+		controller = require(Controllers:WaitForChild("AudienceController")) :: Controller,
+	},
+	{
 		name = "BuildController",
 		controller = require(Controllers:WaitForChild("BuildController")) :: Controller,
 	},
