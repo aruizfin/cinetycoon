@@ -460,6 +460,28 @@ local function drawnNow(object: GuiObject): boolean
 	return false -- not under a ScreenGui
 end
 
+-- `object`'s box on screen, in window pixels (`inset`: GuiService's
+-- top-left inset), grown to take in the parts of it drawn outside it (the
+-- cash pill's coin and 2X); nil while it isn't drawn.
+local function drawnBox(object: GuiObject, inset: Vector2): BuildView.ScreenBox?
+	if not drawnNow(object) then
+		return nil
+	end
+	local at, size = object.AbsolutePosition, object.AbsoluteSize
+	local x0: number, y0: number = at.X, at.Y
+	local x1: number, y1: number = at.X + size.X, at.Y + size.Y
+	for _, part in object:GetDescendants() do
+		if part:IsA("GuiObject") and drawnNow(part) then
+			local partAt, partSize = part.AbsolutePosition, part.AbsoluteSize
+			x0 = math.min(x0, partAt.X)
+			y0 = math.min(y0, partAt.Y)
+			x1 = math.max(x1, partAt.X + partSize.X)
+			y1 = math.max(y1, partAt.Y + partSize.Y)
+		end
+	end
+	return { x0 = x0 + inset.X, y0 = y0 + inset.Y, x1 = x1 + inset.X, y1 = y1 + inset.Y }
+end
+
 -- Where the screen's top row keeps tags out (BuildView.topRow): the GUI
 -- given to keepTagsClear that is drawn now (build mode's UNDO, turn and
 -- DONE buttons, the HUD's cash pill) and the two ends of Roblox's own top
@@ -483,14 +505,9 @@ local function topRowBoxes(now: number): { BuildView.ScreenBox }
 	end
 	local drawn: { BuildView.ScreenBox } = {}
 	for _, object in keepClearOf do
-		if drawnNow(object) then
-			local at, size = object.AbsolutePosition, object.AbsoluteSize
-			table.insert(drawn, {
-				x0 = at.X + inset.X,
-				y0 = at.Y + inset.Y,
-				x1 = at.X + size.X + inset.X,
-				y1 = at.Y + size.Y + inset.Y,
-			})
+		local box = drawnBox(object, inset)
+		if box then
+			table.insert(drawn, box)
 		end
 	end
 	return BuildView.topRow(drawn, bar.free, bar.bottom, Theme.PADDING)
