@@ -1,8 +1,9 @@
 --!strict
 -- WalkPace: which of Roblox's default R15 strides (its walk or its run) a
 -- walker shows, and how fast it plays, so the feet keep pace with the ground
--- instead of sliding over it. Pure: StaffAnimationController plays it, and
--- the unit tests (tests/WalkPace.spec.luau) check it.
+-- instead of sliding over it. Pure: StaffAnimationController (staff) and
+-- GuestNpcs (guests) play it, and the unit tests (tests/WalkPace.spec.luau)
+-- check it.
 --
 -- Roblox's own Animate script makes its walk (507777826) cover 6.4 studs a
 -- second at 1x and its run (507767714) 12.8, on a rig with a hip height of
@@ -12,7 +13,8 @@
 -- walker takes the stride Roblox's blend shows more of at its speed (the run
 -- from 9.6 studs a second) and plays it as fast as the body moves: a cleaner
 -- at 16 runs at 1.25x and one at 24 at 1.875x, as a player's own avatar does
--- at the same speed.
+-- at the same speed. Guests keep the walk (a stroll suits them better than a
+-- run) and play it as fast as they walk: 1.5625x at 10 studs a second.
 
 local WalkPace = {}
 

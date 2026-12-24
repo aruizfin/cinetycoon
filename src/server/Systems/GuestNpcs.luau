@@ -87,6 +87,7 @@ local GuestDrawing = require(Logic:WaitForChild("GuestDrawing"))
 local Audience = require(Logic:WaitForChild("Audience"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 local StarLook = require(Logic:WaitForChild("StarLook"))
+local WalkPace = require(Logic:WaitForChild("WalkPace"))
 
 local Systems = script.Parent
 local Plots = require(Systems:WaitForChild("Plots"))
@@ -439,20 +440,26 @@ local function loadTrack(
 	return track
 end
 
-local function setPlaying(track: AnimationTrack?, playing: boolean)
+local function setPlaying(track: AnimationTrack?, playing: boolean, speed: number?)
 	if track == nil then
 		return
 	end
 	if playing and not track.IsPlaying then
-		track:Play(0.2)
+		track:Play(0.2, 1, speed or 1)
 	elseif not playing and track.IsPlaying then
 		track:Stop(0.2)
 	end
 end
 
 local function play(npc: Npc, which: "idle" | "walk" | "sit")
+	-- Roblox's walk, played as fast as the guest walks (Logic/WalkPace): at
+	-- 1x it covers 6.4 studs a second and guests walk GUEST_WALK_SPEED (10),
+	-- so their feet slid. Guests keep the walk, a brisk one; staff run
+	-- (StaffAnimationController).
+	local humanoid = npc.humanoid
+	local pace = WalkPace.playback("walk", humanoid.WalkSpeed, WalkPace.heightScale(humanoid.HipHeight))
 	setPlaying(npc.idleTrack, which == "idle")
-	setPlaying(npc.walkTrack, which == "walk")
+	setPlaying(npc.walkTrack, which == "walk", pace)
 	setPlaying(npc.sitTrack, which == "sit")
 end
 

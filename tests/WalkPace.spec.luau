@@ -113,7 +113,7 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
-	describe("the staff (D-072)", function()
+	describe("the staff (D-072) and the guests", function()
 		it("runs the Cleaner at every level, its feet covering exactly its walk speed", function()
 			local speeds = cleanerWalkSpeeds()
 			expect(#speeds).toBe(10)
@@ -129,6 +129,20 @@ return function(t: TestKit.Kit)
 			local staff = configNumber("STAFF_WALK_SPEED")
 			expect(WalkPace.stride(staff, 1)).toBe("run")
 			expect(near(WalkPace.playback("run", staff, 1) * WalkPace.RUN_SPEED, staff)).toBe(true)
+		end)
+
+		-- Guests keep Roblox's walk (GuestNpcs asks for it), played as fast as
+		-- they walk: their feet cover exactly GUEST_WALK_SPEED.
+		it("walks guests at their speed", function()
+			local guest = configNumber("GUEST_WALK_SPEED")
+			expect(near(WalkPace.playback("walk", guest, 1) * WalkPace.WALK_SPEED, guest)).toBe(true)
+			expect(near(WalkPace.playback("walk", 10, 1), 1.5625)).toBe(true)
+			-- a star avatar is scaled up (LEGENDARY_SCALE): longer legs, slower steps
+			local star = configNumber("LEGENDARY_SCALE")
+			expect(WalkPace.playback("walk", guest, star) < WalkPace.playback("walk", guest, 1)).toBe(true)
+			expect(near(WalkPace.playback("walk", guest, star) * WalkPace.WALK_SPEED * star, guest)).toBe(
+				true
+			)
 		end)
 
 		-- Roblox's Animate plays a player's run at speed / 16 x 1.25 (its
