@@ -179,7 +179,7 @@ reads MUSIC at its default and no save version is needed.
 | The moments | `src/shared/FilmMoments.luau` (D-064) | Shared with the reactions; byte-identical on both branches |
 | Music and audience | `src/client/Controllers/MusicController.luau` (new) | The lobby, the nearest film's music, the audience, snores, snorts and spills; 10 updates a second |
 | Playing | `src/client/SoundBank.luau` | Two SoundGroups and their volumes; `playUi` / `playClick` / `playCue` on your screen; `track` for music (a Sound of its own, so tracks don't stay in memory) and loops; fades a sound cut short |
-| Menus | `Ui/Kit.luau`, `Ui/UpgradesPanel.luau`, `ToastController.luau` | The click, buy and hire, the toasts' sounds (topic `land`, `goal`); loads the menu sounds at start |
+| Menus | `Ui/Kit.luau`, `Ui/UpgradesPanel.luau`, `ToastController.luau` | The click, buy and hire, the toasts' sounds (topic `land`; `showQuiet` for the goal toasts); loads the menu sounds at start |
 | Build mode | `BuildFx.luau`, `BuildController.luau` | A sound per yes from the server |
 | Land | `src/server/Systems/Land.luau` | The land and floor toasts carry topic `land` |
 | The carpet | `StarArrivalController.luau` | The cheer and the shutters |

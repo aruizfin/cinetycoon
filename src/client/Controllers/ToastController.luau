@@ -22,14 +22,15 @@
 -- Server messages arrive on the "Announce" remote as (text, kind?, topic?);
 -- kind defaults to "info". A message with a topic that is muted (mute) is
 -- dropped: the guide keeps "turnedAway" quiet while it runs. Client code
--- calls ToastController.show(text, kind, topic?). Sales never make toasts:
--- the "+$5" pop-ups are their feedback.
+-- calls ToastController.show(text, kind), or showQuiet for a toast whose
+-- sound plays elsewhere. Sales never make toasts: the "+$5" pop-ups are
+-- their feedback.
 --
 -- Sounds (D-063, shared/Audio): a success chimes, an error buzzes, topic
 -- "land" (land bought, a floor unlocked, a basement dug) plays a short
--- fanfare; info, warnings and rarity toasts are quiet, and so is topic
--- "goal" (GoalController's ka-ching is its sound). A chime keeps quiet
--- right after the sound of what you did (a hire's bell, the coins of
+-- fanfare; info, warnings and rarity toasts are quiet, and so are
+-- showQuiet's (the NEXT GOAL chip's ka-ching is its sound). A chime keeps
+-- quiet right after the sound of what you did (a hire's bell, the coins of
 -- something you sold in build mode): one action, one sound. All the menu
 -- sounds load at start, here.
 
@@ -59,7 +60,7 @@ local ICON_SHARE = 1.7 -- a toast's icon, per px of its text size
 local GOLD_HEX = "#FFC828"
 local SOUND_GAP = 0.15 -- seconds: toasts closer together than this make one sound
 local LAND_TOPIC = "land" -- Systems/Land: land bought, a floor unlocked, a basement dug
-local GOAL_TOPIC = "goal" -- GoalController: its ka-ching is the sound
+local QUIET = "quiet" -- showQuiet: the toast's sound plays elsewhere
 local KINDS: { [string]: true } = {
 	info = true,
 	success = true,
@@ -265,7 +266,7 @@ end
 
 -- A toast's sound (see the top).
 local function sound(kind: string, topic: string?)
-	if topic == GOAL_TOPIC then
+	if topic == QUIET then
 		return
 	end
 	local cue: Audio.Cue? = nil
@@ -284,9 +285,8 @@ local function sound(kind: string, topic: string?)
 	SoundBank.playCue(cue)
 end
 
--- Shows a toast. `kind`: "info" (default), "success", "warning", "error" or
--- "rarity". `topic`: what it is about, for its sound ("land", "goal").
-function ToastController.show(text: string, kind: string?, topic: string?)
+-- A toast. `topic`: what it is about, for its sound ("land"), or QUIET.
+local function present(text: string, kind: string?, topic: string?)
 	local list = ensureStack()
 	local k = if kind and Theme.TOAST_SECONDS[kind] then kind else "info"
 	sound(k, topic)
@@ -340,6 +340,18 @@ function ToastController.show(text: string, kind: string?, topic: string?)
 	}
 	table.insert(toasts, toast)
 	schedule(toast)
+end
+
+-- Shows a toast. `kind`: "info" (default), "success", "warning", "error" or
+-- "rarity".
+function ToastController.show(text: string, kind: string?)
+	present(text, kind, nil)
+end
+
+-- The same, without a sound: for a toast whose sound plays elsewhere (the
+-- NEXT GOAL chip's ka-ching).
+function ToastController.showQuiet(text: string, kind: string?)
+	present(text, kind, QUIET)
 end
 
 -- Moves the toasts `pixels` lower, or back up with 0, for `source`
@@ -599,7 +611,7 @@ function ToastController.start()
 			showInChat(message)
 			ToastController.show(message, "rarity")
 		else
-			ToastController.show(message, k, if type(topic) == "string" then topic else nil)
+			present(message, k, if type(topic) == "string" then topic else nil)
 		end
 	end)
 	-- Every menu sound, loaded now so the first of each plays on time.

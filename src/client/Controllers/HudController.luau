@@ -346,9 +346,7 @@ function HudController.start()
 	local menus = UpgradesPanel.mount({
 		upgrades = Panels.add(UPGRADES, "UPGRADES"),
 		staff = Panels.add(STAFF, "STAFF"),
-		toast = function(text: string, kind: string)
-			ToastController.show(text, kind)
-		end,
+		toast = ToastController.show,
 		onTooExpensive = HudController.shakeCash,
 		onAffordable = function(upgrades: boolean, staff: boolean)
 			affordable = upgrades
