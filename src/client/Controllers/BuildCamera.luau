@@ -518,12 +518,16 @@ function BuildCamera.turn(steps: number)
 	end
 end
 
--- Glides over to look at (x, z), plot-local studs, keeping the turn and the
--- zoom: a screen's ghost put where it fits shows in the middle (D-065).
-function BuildCamera.lookAt(x: number, z: number)
+-- Glides over to look at (x, z), plot-local studs, keeping the zoom, and
+-- with `side` (BuildView.side) turns the short way to look from there: a
+-- screen's ghost put where it fits shows in the middle, facing you (D-065).
+function BuildCamera.lookAt(x: number, z: number, side: number?)
 	local view = target
 	if state == "On" and view then
 		view.x, view.z = x, z
+		if side then
+			BuildView.turnTo(view, side)
+		end
 		BuildView.clamp(limits, view)
 		snapPan = false
 	end

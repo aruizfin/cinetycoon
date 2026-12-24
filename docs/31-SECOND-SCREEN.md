@@ -28,7 +28,7 @@ Round 2 of Claude's new-player playtest
 | Fix | What the player sees | Code |
 | --- | --- | --- |
 | Doorways in the starter's lobby | New cinemas have a cream Doorway in each side wall of the lobby (cells 16 and 47, rows 4 to 7). A room built next door works at once: guests walk in through the lobby. Behind the cinema works too, round the outside | `BuildCatalog.starter` (2 Window Walls became Doorways) |
-| The screen's ghost finds a spot | Pick a Cinema Screen where it doesn't fit and its ghost goes where one does, already turned to face its room, and the camera glides over. With no room anywhere: "No room for a screen yet: it needs 2 land tiles side by side, with space in front for seats." | `BuildController` pick(), `Logic/ScreenRoom`, `BuildCamera.lookAt` |
+| The screen's ghost finds a spot | Pick a Cinema Screen where it doesn't fit and its ghost goes where one does, already turned to face its room, and the camera glides over and turns to look at its front (the shortest way; Q and E turn it back). From the street a screen facing a side room is only a thin line, so without the turn the jump was easy to miss (Studio test, step 4). With no room anywhere: "No room for a screen yet: it needs 2 land tiles side by side, with space in front for seats." | `BuildController` pick(), `Logic/ScreenRoom`, `BuildCamera.lookAt`, `BuildView.sideFacing` and `turnTo` |
 | FITS A SCREEN on land tags | While nothing you own has room for another screen, the price tag of each tile that would make room wears a gold FITS A SCREEN sign with the screen icon. Then the toast says "No room for a screen yet. Buy a land tile marked FITS A SCREEN." | `BuildLand` (makeTag, keyOf), `Logic/ScreenRoom` |
 | "Fixed!" | When the walled-off warning clears while building: "Fixed! Guests can walk everywhere again." | `BuildController` Warning.update |
 
@@ -110,6 +110,6 @@ On fresh test stores (never `PlayerData_v1`):
 DECISION: D-065 (PROPOSED): a second screen is easy to place. The starter
 cinema (new saves) has a Doorway in each lobby side wall; picking a screen
 where it doesn't fit moves its ghost, turned, to the best spot with 10 rows
-of room for seats in front, and the camera follows; land tags show FITS A
+of room for seats in front, and the camera follows it round to its front; land tags show FITS A
 SCREEN on tiles that would make room; build mode says "Fixed!" when the
 walled-off warning clears. No save, server or rule change.

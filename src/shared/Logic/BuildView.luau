@@ -113,6 +113,22 @@ function BuildView.turn(view: View, steps: number)
 	view.turns += steps
 end
 
+-- Turns `view` the short way (at most a half turn) to look from `side`.
+-- Changes `view`.
+function BuildView.turnTo(view: View, side: number)
+	local steps = (side - BuildView.side(view)) % 4
+	view.turns += if steps == 3 then -1 else steps
+end
+
+-- The side to look from to see the front of an item turned `rotation`
+-- (BuildGrid's turns: 0 faces the street, -Z; 1 faces -X; 2 the back, +Z;
+-- 3 +X), as the street side sees the starter's screen. From any other side
+-- a screen is a thin line: a ghost put on a side room's edge was easy to
+-- miss (PR 65 test, step 4; D-065).
+function BuildView.sideFacing(rotation: number): number
+	return (4 - rotation % 4) % 4
+end
+
 -- The camera's turn in radians, for animating between sides.
 function BuildView.angle(turns: number): number
 	return turns * math.pi / 2

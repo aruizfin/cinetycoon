@@ -2471,8 +2471,8 @@ local function pick(itemId: string)
 	selectItem(nil)
 	aimAtMiddle()
 	-- A screen that doesn't fit there goes where one does, turned to face its
-	-- room, and the camera glides over; with room nowhere, say what it needs
-	-- (D-065: a screen is wider than a tile).
+	-- room, and the camera glides over to its front; with room nowhere, say
+	-- what it needs (D-065: a screen is wider than a tile).
 	local def = BuildCatalog.byId[itemId]
 	local current = if def and def.audience and Floors.level == 0 and hasAim then getView() else nil
 	if
@@ -2496,7 +2496,10 @@ local function pick(itemId: string)
 				aimX, aimZ = spot.x + w // 2, spot.z + d // 2
 				local placement: Placement =
 					{ placedId = 0, itemId = itemId, x = spot.x, z = spot.z, rotation = spot.rotation }
-				BuildCamera.lookAt(BuildGrid.centreStuds(params, def, placement))
+				-- Turned to see the screen's front: from the street, one facing
+				-- a side room is a thin line (PR 65 test, step 4).
+				local lookX, lookZ = BuildGrid.centreStuds(params, def, placement)
+				BuildCamera.lookAt(lookX, lookZ, BuildView.sideFacing(spot.rotation))
 			else
 				ToastController.show(
 					if BuildLand.hasSigns()
