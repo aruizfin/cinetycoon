@@ -53,6 +53,11 @@ export type Profile = {
 	-- goals its cinema already meets done WITHOUT their rewards, then
 	-- clears this (Systems/Goals). Nil on every save made since.
 	goalsCatchUp: boolean?,
+	-- v15 (D-058): the name the player gave their cinema, as they typed it
+	-- (cleaned by Logic/CinemaName) and Roblox's text filter passed it. The
+	-- server filters it again on every join before the sign shows it
+	-- (Systems/CinemaNames). Nil: the sign says "<DisplayName>'s Cinema".
+	cinemaName: string?,
 }
 
 function ProfileSchema.new(): Profile
@@ -237,9 +242,11 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	[13] = function(data)
 		return data
 	end,
-	-- v14 -> v15 (D-058, docs/27-CINEMA-NAMES.md): cinema names' step, a
-	-- no-op stand-in on this branch until that PR brings its own (also a
-	-- no-op: no cinema has a name yet), so the chain has no gap.
+	-- v14 -> v15 (D-058, docs/27-CINEMA-NAMES.md): a cinema may have a name
+	-- (`cinemaName`), and the NEXT GOAL chain starts with "Name your
+	-- cinema". Nothing to change: no cinema has a name yet. The bump makes an
+	-- older server refuse the save instead of dropping the "name" goal from
+	-- the goals done, which a newer server would then pay again.
 	[14] = function(data)
 		return data
 	end,

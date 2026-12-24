@@ -74,8 +74,9 @@ decorations" (5 in the cinema: the starter had 2 plants). The new starter
 has 8 decorations and lights of its own, which would finish it at once, so
 it is now "Buy 3 decorations" (3 bought Decor or Lights pieces; gifts left
 out). That is the same 3 purchases as before, so the chain's timing does not
-change (`lune run tools/economy-sim -- 120 goals follow`: goal 3 at 5:17, as
-in docs/24-GOALS.md). Saves from before count their 2 old plants as bought
+change (`lune run tools/economy-sim -- 120 goals follow`: goal 3 at 5:17;
+since D-058 put "Name your cinema" first it is goal 4, at 4:33, as in
+docs/24-GOALS.md). Saves from before count their 2 old plants as bought
 (2 of 3). The guide's five steps don't depend on the layout.
 
 **Kept clear on purpose** (tests/StarterCinema.spec.luau checks each one):
@@ -129,7 +130,7 @@ On a fresh test store (`PlayerData_starter1`), never `PlayerData_v1`:
 5. Swap a starter wall into a Doorway: it costs the Doorway's full price.
    Sell the Doorway: half its price back.
 6. Move a starter plant, then remove it: $0.
-7. NEXT GOAL, once at goal 3: "Buy 3 decorations" 0/3; a bought plant counts,
+7. NEXT GOAL, once at goal 3 (goal 4 since D-058): "Buy 3 decorations" 0/3; a bought plant counts,
    a moved starter plant doesn't.
 8. Rejoin: the cinema is the same, and starter pieces still say REMOVE.
 9. Frame rate on the starter plot, compared with the old one.

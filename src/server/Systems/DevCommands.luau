@@ -10,9 +10,12 @@
 -- land tiles, with a balcony on Floor 2, to test building on; "/showcase
 -- off" puts your own cinema and floors back, until you leave), "/goals 5"
 -- (the NEXT GOAL chain from goal 5: the goals before it done, the rest
--- not, D-054; "/goals" = from goal 1), "/pass DoubleCash on" (a gamepass
--- on for this session, "off" takes it away, "/pass DoubleCash" goes back to
--- what Roblox says; "/pass" lists them, D-059), "/resetdata". They save
+-- not, D-054; "/goals" = from goal 1), "/namefilter" (Roblox's text
+-- filter hides every cinema name you ask for, as it would a bad one: Studio
+-- does not filter; again to turn it off, D-058), "/pass DoubleCash on"
+-- (a gamepass on for this session, "off" takes it away, "/pass
+-- DoubleCash" goes back to what Roblox says; "/pass" lists them, D-059),
+-- "/resetdata". They save
 -- hours of grinding when testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
@@ -41,6 +44,7 @@ local Build = require(Systems:WaitForChild("Build"))
 local Shows = require(Systems:WaitForChild("Shows"))
 local Onboarding = require(Systems:WaitForChild("Onboarding"))
 local Goals = require(Systems:WaitForChild("Goals"))
+local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 
@@ -207,6 +211,16 @@ local COMMANDS: { [string]: Handler } = {
 	goals = function(player, args)
 		Goals.setForTesting(player, math.max(1, math.floor(tonumber(args[1]) or 1)))
 	end,
+	namefilter = function(player)
+		local blocked = CinemaNames.toggleBlockForTesting(player)
+		announce(
+			player,
+			if blocked
+				then "Test: the text filter now hides every cinema name you ask for."
+				else "Test: the text filter works as usual again.",
+			"info"
+		)
+	end,
 	showcase = showcase,
 	-- "/pass DoubleCash on": a gamepass on for this session, without buying
 	-- it (Studio can't own a pass that is not on Roblox yet). "off" takes
@@ -239,6 +253,7 @@ local COMMANDS: { [string]: Handler } = {
 			Land.refresh(player) -- back to the start tiles
 			Build.refresh(player) -- back to the starter cinema
 			Goals.refresh(player) -- back to the first goal
+			CinemaNames.refresh(player) -- back to "<DisplayName>'s Cinema"
 		end
 	end,
 }

@@ -482,6 +482,36 @@ return function(t: TestKit.Kit)
 			expect((result :: any).layout[2].gift).toBeNil() -- the old starter's plant still sells as before
 			expect(ProfileSchema.CURRENT_VERSION).toBe(16)
 		end)
+		it("v14 -> v15 keeps everything and names no cinema: the sign says whose it is (D-058)", function()
+			local v14 = {
+				version = 14,
+				cash = 812,
+				upgrades = { Cleaner = 1 },
+				land = { "2,1" },
+				floors = {},
+				floorAreas = {},
+				layout = {},
+				nextPlacedId = 1,
+				stats = { ticketsSold = 12, snacksSold = 9 },
+				settings = { effects = "low" },
+				goals = { "seats16", "booth3" },
+			}
+			local ok, result = ProfileSchema.migrate(table.clone(v14))
+			expect(ok).toBe(true)
+			local expected = table.clone(v14)
+			expected.version = 16
+			expect(result).toEqual(expected)
+			expect((result :: ProfileSchema.Profile).cinemaName).toBeNil()
+			expect(ProfileSchema.CURRENT_VERSION).toBe(16)
+			expect(ProfileSchema.new().cinemaName).toBeNil() -- a new cinema has no name of its own yet
+		end)
+		it("keeps a cinema's name through a load: a v15 save with a name comes back as it was", function()
+			local named = ProfileSchema.new()
+			named.cinemaName = "Popcorn Palace"
+			local ok, result = ProfileSchema.migrate(named)
+			expect(ok).toBe(true)
+			expect((result :: ProfileSchema.Profile).cinemaName).toBe("Popcorn Palace")
+		end)
 		it("v15 -> v16 keeps everything as it was: Star Paint only adds finishes (D-059)", function()
 			local v15 = {
 				version = 15,

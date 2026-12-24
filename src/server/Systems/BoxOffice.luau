@@ -233,9 +233,12 @@ local function announceArrivals(player: Player, guests: { Guest })
 			local name = Creatures.nameFor(guest.rarity)
 			local ownerText = `{name or `A {upper} guest`} is arriving! It pays x{tier.payMultiplier}.`
 			announce:FireClient(player, ownerText, if mythic then "mythic" else "legendary")
+			-- The cinema by the name on its sign (D-058): its own, which
+			-- Roblox's text filter passed for everyone, or "<DisplayName>'s Cinema".
+			local cinema = Plots.cinemaName(player)
 			local text = if name
-				then `{upper}! {name} is arriving at {player.DisplayName}'s cinema!`
-				else `A {upper} guest is arriving at {player.DisplayName}'s cinema!`
+				then `{upper}! {name} is arriving at {cinema}!`
+				else `A {upper} guest is arriving at {cinema}!`
 			for _, other in Players:GetPlayers() do
 				if other ~= player then
 					announce:FireClient(other, text, if mythic then "mythic" else "rarity")
