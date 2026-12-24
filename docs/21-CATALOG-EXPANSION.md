@@ -105,7 +105,10 @@ a level-10 snack worker serves 41 orders a minute (Config). A full cinema
 (4 screens, 96 seats) brings about 77 guests and about 58 snack orders a
 minute. So one Snack Bar becomes the limit once a cinema has 3 or 4 full
 screens and the whole menu (about 2 to 4 hours in), and the Ticket Booth a
-little after that. Before then, training your staff is the limit, as
+little after that. (Since D-068, level 10 staff sell 80 tickets and serve 61
+orders a minute, so one counter of each keeps up with 4 full screens; a 2nd
+counter matters again when screens 5 and 6 come at [Release].) Before then,
+training your staff is the limit, as
 planned.
 
 | Option | What it means | Tag | Cost | Changes |
