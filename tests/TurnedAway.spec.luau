@@ -71,6 +71,20 @@ return function(t: TestKit.Kit)
 			expect(TurnedAway.advice(facts({ cashierLevel = 1 }))).toBe(TEXT.train)
 			expect(TurnedAway.advice(facts({ cashierLevel = 9 }))).toBe(TEXT.train)
 		end)
+		it("leaves the Cashier out while the line at the booth has room (D-070)", function()
+			-- Guests still walking in from the street are no sign of a slow
+			-- booth (Studio test of PR 67: "Train your Cashier" with 2 there).
+			expect(TurnedAway.advice(facts({ cashierLevel = 8, waiting = 2 }))).toBeNil()
+			expect(TurnedAway.advice(facts({ cashierLevel = 0, waiting = 11 }))).toBeNil()
+			expect(TurnedAway.advice(facts({ cashierLevel = 8, waiting = 12 }))).toBe(TEXT.train)
+			expect(TurnedAway.advice(facts({ cashierLevel = 0, waiting = 13 }))).toBe(TEXT.hire)
+			expect(TurnedAway.advice(facts({ cashierLevel = 8, waiting = 5, lineMax = 5 }))).toBe(TEXT.train)
+			-- Every seat taken: the line at the booth doesn't matter.
+			expect(TurnedAway.advice(facts({ soldOut = "trash", waiting = 0 }))).toBe(TEXT.clean)
+			expect(TurnedAway.advice(facts({ soldOut = "full", lineMax = 5, waiting = 0 }))).toBe(
+				TEXT.moreRoom
+			)
+		end)
 		it("says nothing when a top Cashier sells as fast as a booth can", function()
 			expect(TurnedAway.advice(facts({ cashierLevel = 10 }))).toBeNil()
 			expect(TurnedAway.advice(facts({ cashierLevel = 10, lineMax = 5 }))).toBeNil()

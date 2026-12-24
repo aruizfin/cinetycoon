@@ -270,7 +270,67 @@ same with `oldstaff` for before):
   76.8: the 12-guest ticket line also counts guests still walking in from
   the street (about 12 s there), so it reads as full while about 2 stand at
   the booth. The staff were never the holdup. The sims' line holds only the
-  guests at the booth. The fix, counting only those, is D-070 (its own PR).
+  guests at the booth. The fix, counting only those, is D-070 (below).
+
+### The ticket line holds the booth, not the street (D-070) [MVP]
+
+Since D-042 a guest walks in from the street before they can buy: 6 s, or
+as long as the walk GuestNpcs draws (about 12 s on the showcase). The line's
+12 places counted them from the moment they set off, so a busy cinema's line
+read as full with most of it outside. D-070 (rules in
+[20-GUEST-ARRIVALS.md](20-GUEST-ARRIVALS.md), "Guests on their way in don't
+fill the line"): only guests at the booth take its places; a new guest sets
+off while the guests at the booth and on their way are fewer than the places
+plus the tickets the booth sells during one walk in (its pace over the last
+two walks; none while SOLD OUT), with at most 32 on their way; one who walks
+in to a full line walks out (a star never does).
+
+The real `GuestQueue` code, before (main 85801c0) against D-070, with a
+modeled Cashier: StaffWork progress, the box office's 0.5 s ticks, every
+guest held for a drawn walk. Per minute, after 2 minutes, over 18 (the probe
+is in the project files, `staff-four-screens/line-probe/`):
+
+| Cinema (guests a minute) | Cashier | Line places, walk | Tickets before | Tickets D-070 | Walked out at the door, D-070 |
+| --- | --- | --- | --- | --- | --- |
+| 4 full screens (76.8) | level 10 (80) | 12, 12 s | 55.4 | **76.8** | 0 |
+| 4 full screens | level 10 | 12, 6 s (not drawn) | 76.8 | 76.8 | 0 |
+| 4 full screens | level 10 | 12, 20 s | 34.2 | **76.8** | 0 |
+| 4 full screens | level 10 | 3, 12 s | 13.8 | **76.0** | 0 |
+| 4 full screens | level 8 (60) | 12, 12 s | 55.4 | 60.0 | 0 |
+| 4 full screens | level 5 (30) | 12, 12 s | 30.0 | 30.0 | 0 |
+| 4 full screens, SOLD OUT 30 s of every 90 | level 10 | 12, 12 s | 38.0 | 48.0 | 2.0 |
+| 4 full screens, SOLD OUT 10 s of every 40 | level 10 | 12, 12 s | 42.0 | 54.0 | 3.0 |
+| 2 full screens (38.4) | level 10 | 4, 12 s | 17.1 | **38.4** | 0 |
+| 2 full screens | none: sold by hand 10 s of every 40 | 12, 12 s | 18.0 | 18.0 | 6.0 |
+| 1 full screen (19.2) | level 3 (20) | 2, 12 s | 7.8 | **19.2** | 0 |
+| 1 full screen | none: sold by hand 5 s of every 30 | 12, 12 s | 18.7 | 18.7 | 0 |
+
+- **The first hour doesn't move.** `lune run tools/showtimes-sim -- 60
+  walkin` plays the economy sim's cinemas with the player at the counters
+  and guests walking 8 or 12 s: minutes 5, 15, 30 and 60 earn the same
+  within 1% either way (minute 60, 12 s: $1,218 before, $1,205 after), with
+  0.1 or fewer guests a minute walking out. Later it pays: minute 120 earns
+  $1,932 instead of $1,866 and minute 240 $2,394 instead of $2,176 (12 s).
+  tools/economy-sim never had a line (it serves every guest the staff and
+  hands can), so its output is byte for byte the same.
+- **Staff alone** (`-- 60 staff afk walkin`): 4 full screens with level 10
+  staff and a 12 s walk sell 76.8 tickets a minute, as with no walk; before
+  D-070 57.6, 19.2 turned away.
+
+**Honest limits.**
+
+- Guests walking out are new and visible (grumpy, from the line to the
+  cinema's way out). They come when selling stops while guests are on their
+  way: SOLD OUT spells (2 to 3 a minute at 4 screens, of guests the line
+  turned away on the street before), and a player without a Cashier who
+  sells by hand in bursts with 2 screens (6 a minute, of the same 20 a
+  minute lost there before). The notice then says to hire a Cashier, which
+  is right.
+- The booth's pace is a forecast: a player who stops selling by hand
+  lets guests set off for up to two walks who then find no place.
+- A star who walks in to a full line makes it one longer for a moment.
+- The Studio test (4 screens, level 8 and 10) is still to come: the
+  numbers above are the code run outside Roblox.
 
 ## 6. Offline earnings [Release]
 
@@ -374,3 +434,4 @@ DECISION (D-021, DECIDED): Guests per minute come from seats (one guest per seat
 DECISION (D-022, DECIDED): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles; amends D-001), staff hired once and trained to level 10 (x1.45) with no wages, 12 starter seats; land and price upgrades unchanged.
 DECISION (D-023, DECIDED): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
 DECISION (D-068): Staff levels 6 to 10 add twice as much as levels 2 to 5 (level 10: cashier 80, snack worker 61, cleaner 94 a minute), so level 10 staff keep up with 4 full screens; levels 1 to 5 and every price unchanged. Changes D-022's staff numbers.
+DECISION (D-070, PROPOSED): Only guests at the booth take the ticket line's places; guests set off from the street as the booth's pace makes room for them (at most 32 on their way), so 4 full screens take in all 76.8 guests a minute. A guest who walks in to a full line walks out (a star never); "Train your Cashier" only while the booth's line is full.

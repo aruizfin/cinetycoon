@@ -1731,8 +1731,8 @@ local function onGaveUp(owner: Player, guests: { GuestQueue.Guest })
 	end
 end
 
--- The player built into the ticket line: these guests no longer fit, so
--- they walk out grumpy without a ticket.
+-- The player built into the ticket line, or these guests walked in to a
+-- line with every place taken (D-070): they walk out grumpy without a ticket.
 local function onWalkedOut(owner: Player, guests: { GuestQueue.Guest })
 	local entry = byOwner[owner]
 	if entry == nil then

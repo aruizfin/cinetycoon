@@ -152,6 +152,7 @@ export type Config = {
 	SHOW_CYCLE_SECONDS: number, -- each seat brings one guest per cycle: a guest every SHOW_CYCLE_SECONDS / seats
 	MIN_GUEST_SEATS: number, -- walk-ins: a cinema with fewer seats still gets guests as if it had this many
 	GUEST_QUEUE_MAX: number, -- most guests in the ticket line; a crowded lobby holds fewer (Build.lineRoom)
+	GUEST_STREET_MAX: number, -- most guests on their way in from the street at once (D-070; GuestQueue streetMax)
 	SNACK_PATIENCE_SECONDS: number, -- a ticket holder gives up on the snack after this long
 
 	-- Showtimes and cleaning (D-028, PROPOSED; docs/07-SHOWTIMES.md)
@@ -572,6 +573,12 @@ local Config: Config = {
 	SHOW_CYCLE_SECONDS = 75, -- docs/ECONOMY.md: 40 s of film + about 35 s getting in, out and cleaning
 	MIN_GUEST_SEATS = 4,
 	GUEST_QUEUE_MAX = 12,
+	-- Guests walking in don't take the line's places (D-070), so this caps
+	-- them instead: 4 full screens bring a guest every 0.78 s, and a long way
+	-- in from the street to the booth takes up to about 25 s (the showcase:
+	-- about 12). Only a number in the economy: drawing stays capped by
+	-- MAX_GUEST_NPCS_PER_PLOT, so the frame rate doesn't change.
+	GUEST_STREET_MAX = 32,
 	SNACK_PATIENCE_SECONDS = 30,
 
 	FILM_SECONDS = 40, -- docs/ECONOMY.md: so the doors are open for the first 35 s of each show

@@ -21,6 +21,14 @@ end
 
 local POPCORN = { "Popcorn" }
 
+local function ids(guests: { GuestQueue.Guest }): { number }
+	local result = {}
+	for _, guest in guests do
+		table.insert(result, guest.id)
+	end
+	return result
+end
+
 return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
 
@@ -163,12 +171,12 @@ return function(t: TestKit.Kit)
 			GuestQueue.tick(state, 2, params({ walkInSeconds = 6, arrivalSeconds = 100 }))
 			expect(GuestQueue.readyCount(state)).toBe(2)
 		end)
-		it("counts only the walked-in front of the line", function()
+		it("counts every guest who has walked in, wherever they stand (D-070)", function()
 			local state = GuestQueue.new()
 			GuestQueue.tick(state, 4, params({ walkInSeconds = 6 }))
 			GuestQueue.addGuest(state, "Common") -- a dev command's guest: here at once, but behind
 			expect(GuestQueue.isReady(state, state.waiting[2])).toBe(true)
-			expect(GuestQueue.readyCount(state)).toBe(0)
+			expect(GuestQueue.readyCount(state)).toBe(1)
 		end)
 		it("has every guest in at once without a walk", function()
 			local state = GuestQueue.new()
@@ -201,24 +209,170 @@ return function(t: TestKit.Kit)
 			GuestQueue.holdFor(state, added, 9)
 			expect(added.readyAt).toBeNil()
 		end)
-		it("holds the guests behind a held guest too (the line keeps its order)", function()
+		it("sells to the first guest who is in, past one still walking (D-070)", function()
 			local state = GuestQueue.new()
-			GuestQueue.tick(state, 8, params({ walkInSeconds = 1 })) -- in at 5 and 9
-			GuestQueue.holdFor(state, state.waiting[1], 6) -- the first one walks a long way: in at 14
-			GuestQueue.tick(state, 2, params({ walkInSeconds = 1, arrivalSeconds = 100 }))
-			expect(GuestQueue.isReady(state, state.waiting[2])).toBe(true)
-			expect(GuestQueue.readyCount(state)).toBe(0)
-			GuestQueue.tick(state, 4, params({ walkInSeconds = 1, arrivalSeconds = 100 }))
-			expect(GuestQueue.readyCount(state)).toBe(2)
-		end)
-		it("sends the ones still walking in away first when the line gets shorter", function()
-			local state = GuestQueue.new()
-			GuestQueue.tick(state, 4, params())
-			GuestQueue.tick(state, 4, params({ walkInSeconds = 6 }))
-			local gone = GuestQueue.trimWaiting(state, 1)
-			expect(#gone).toBe(1)
-			expect(gone[1].readyAt ~= nil).toBe(true)
+			GuestQueue.tick(state, 8, params({ walkInSeconds = 6 })) -- arrived at 4 and 8: in at 10 and 14
+			GuestQueue.holdFor(state, state.waiting[1], 10) -- the first one walks a long way: in at 18
+			GuestQueue.tick(state, 6, params({ walkInSeconds = 6, arrivalSeconds = 100 }))
 			expect(GuestQueue.readyCount(state)).toBe(1)
+			local sold = GuestQueue.sellTicket(state, POPCORN)
+			expect(sold and sold.id).toBe(2)
+			expect(GuestQueue.sellTicket(state, POPCORN)).toBeNil() -- the first one is still walking
+			GuestQueue.tick(state, 4, params({ walkInSeconds = 6, arrivalSeconds = 100 }))
+			expect(GuestQueue.readyCount(state)).toBe(1)
+		end)
+		it(
+			"keeps the ones still walking in when the line gets shorter: they find it when they get there",
+			function()
+				local state = GuestQueue.new()
+				GuestQueue.tick(state, 8, params()) -- two at the booth
+				GuestQueue.tick(state, 4, params({ walkInSeconds = 6 })) -- a third on the way: in at 18
+				local gone = GuestQueue.trimWaiting(state, 1)
+				expect(ids(gone)).toEqual({ 2 }) -- the back of the line at the booth
+				expect(ids(state.waiting)).toEqual({ 1, 3 })
+				expect(GuestQueue.readyCount(state)).toBe(1)
+				local result = GuestQueue.tick(
+					state,
+					6,
+					params({ walkInSeconds = 6, maxWaiting = 1, arrivalSeconds = 100 })
+				)
+				expect(ids(result.walkedAway)).toEqual({ 3 })
+				expect(ids(state.waiting)).toEqual({ 1 })
+			end
+		)
+	end)
+
+	describe("guests on their way in (D-070)", function()
+		-- 2 places, a 6 s walk in, a guest a second. The first two walk in
+		-- and are sold at 8 s: 2 tickets over the last two walks in, so the
+		-- booth sells 1 a walk. Guests 3 to 5 set off: two for the places
+		-- those sales freed, one for the place the booth frees while they
+		-- walk. The rarity is rolled in arrival order: `stars[n]` makes
+		-- guest n a Legendary.
+		local function busyLine(stars: { [number]: boolean }?): (GuestQueue.State, GuestQueue.TickParams)
+			local rolled = 0
+			local p = params({
+				walkInSeconds = 6,
+				maxWaiting = 2,
+				arrivalSeconds = 1,
+				rollRarity = function()
+					rolled += 1
+					return if stars ~= nil and stars[rolled] then "Legendary" else "Common"
+				end,
+				stays = function(guest: GuestQueue.Guest): boolean
+					return guest.rarity == "Legendary"
+				end,
+			})
+			local state = GuestQueue.new()
+			GuestQueue.tick(state, 2, p) -- arrived at 1 and 2: in at 7 and 8
+			GuestQueue.tick(state, 6, p)
+			GuestQueue.sellTicket(state, POPCORN)
+			GuestQueue.sellTicket(state, POPCORN)
+			GuestQueue.tick(state, 4, p) -- 3 to 5 arrive at 9 to 11: in at 15 to 17
+			return state, p
+		end
+
+		it("counts guests on their way as places taken while nothing sells (the old line)", function()
+			local state = GuestQueue.new()
+			local p = params({ walkInSeconds = 12, maxWaiting = 3 })
+			expect(#GuestQueue.tick(state, 12, p).arrived).toBe(3)
+			expect(GuestQueue.readyCount(state)).toBe(0)
+			expect(GuestQueue.tick(state, 4, p).turnedAway).toBe(1)
+		end)
+		it("lets as many more set off as the booth sells during a walk in", function()
+			local state = busyLine()
+			expect(ids(state.waiting)).toEqual({ 3, 4, 5 })
+			expect(GuestQueue.readyCount(state)).toBe(0)
+			-- 14 s, nothing more sold: every place they can count on is spoken for
+			local result =
+				GuestQueue.tick(state, 2, params({ walkInSeconds = 6, maxWaiting = 2, arrivalSeconds = 1 }))
+			expect(#result.arrived).toBe(0)
+			expect(result.turnedAway).toBe(2)
+		end)
+		it("gives guests on their way only the line's places while the booth can't sell", function()
+			local state = GuestQueue.new()
+			local p = params({ walkInSeconds = 6, maxWaiting = 2, arrivalSeconds = 1 })
+			GuestQueue.tick(state, 2, p)
+			GuestQueue.tick(state, 6, p)
+			GuestQueue.sellTicket(state, POPCORN)
+			GuestQueue.sellTicket(state, POPCORN)
+			p.canSell = false -- SOLD OUT
+			expect(#GuestQueue.tick(state, 4, p).arrived).toBe(2)
+		end)
+		it("keeps the street, not the line, full for a booth that sells as fast as guests come", function()
+			-- A guest every 2 s, a 12 s walk in, a 2-place line, a sale as soon
+			-- as a guest is in. Once it has run 2 minutes: every guest gets in,
+			-- six on their way, never more than one at the booth. (Today's line
+			-- let in 9 a minute of the 30 here: 2 places, both on the street.)
+			local state = GuestQueue.new()
+			local p = params({ walkInSeconds = 12, maxWaiting = 2, arrivalSeconds = 2 })
+			local arrived, away, walkedAway, sold, mostOnWay, mostAtBooth = 0, 0, 0, 0, 0, 0
+			for step = 1, 480 do
+				local result = GuestQueue.tick(state, 0.5, p)
+				local counting = step > 240
+				if counting then
+					arrived += #result.arrived
+					away += result.turnedAway
+					walkedAway += #result.walkedAway
+					mostOnWay = math.max(mostOnWay, #state.waiting - GuestQueue.readyCount(state))
+					mostAtBooth = math.max(mostAtBooth, GuestQueue.readyCount(state))
+				end
+				while GuestQueue.sellTicket(state, POPCORN) do
+					sold += if counting then 1 else 0
+				end
+			end
+			expect(arrived).toBe(60)
+			expect(sold).toBe(60)
+			expect(away).toBe(0)
+			expect(walkedAway).toBe(0)
+			expect(mostOnWay).toBe(6)
+			expect(mostAtBooth).toBe(1)
+		end)
+		it("sends a guest who walks in to a full line away again", function()
+			local state, p = busyLine()
+			local result = GuestQueue.tick(state, 6, p) -- they walk in at 15, 16 and 17
+			expect(ids(result.walkedAway)).toEqual({ 5 })
+			expect(ids(state.waiting)).toEqual({ 3, 4 })
+			expect(GuestQueue.readyCount(state)).toBe(2)
+			expect(state.nextId).toBe(6) -- and nobody new set off meanwhile
+		end)
+		it("never sends a star away: it had its banner and red carpet", function()
+			local state, p = busyLine({ [5] = true })
+			local result = GuestQueue.tick(state, 6, p)
+			expect(#result.walkedAway).toBe(0)
+			expect(ids(state.waiting)).toEqual({ 3, 4, 5 })
+			expect(GuestQueue.readyCount(state)).toBe(3)
+		end)
+		it("keeps no more than the street limit on their way", function()
+			local state = GuestQueue.new()
+			local p = params({ walkInSeconds = 30, maxWaiting = 12, streetMax = 5, arrivalSeconds = 1 })
+			expect(#GuestQueue.tick(state, 10, p).arrived).toBe(5)
+			expect(#state.waiting).toBe(5)
+			expect(GuestQueue.tick(state, 3, p).turnedAway).toBe(3) -- full: they come and walk away
+		end)
+		it("learns how long the walk in takes from the tickets it sells", function()
+			local state = GuestQueue.new()
+			local slow = params({ walkInSeconds = 6, arrivalSeconds = 100 })
+			GuestQueue.tick(state, 100, slow) -- arrived at 100: in at 106
+			GuestQueue.holdFor(state, state.waiting[1], 16) -- drawn walking a long way: in at 116
+			GuestQueue.tick(state, 16, slow)
+			GuestQueue.sellTicket(state, POPCORN)
+			expect(state.walkSeconds).toBe(16)
+			-- the sale counts for two walks of 16 s, not of 6 s
+			GuestQueue.tick(state, 31, slow)
+			expect(#state.sales).toBe(1)
+			GuestQueue.tick(state, 1, slow)
+			expect(#state.sales).toBe(0)
+		end)
+		it("keeps the old line without a walk in: a sale frees only its own place", function()
+			local state = GuestQueue.new()
+			local p = params({ maxWaiting = 2, arrivalSeconds = 1 })
+			GuestQueue.tick(state, 2, p)
+			GuestQueue.sellTicket(state, POPCORN)
+			GuestQueue.sellTicket(state, POPCORN)
+			expect(#GuestQueue.tick(state, 5, p).arrived).toBe(2)
+			expect(#state.waiting).toBe(2)
+			expect(state.walkSeconds).toBe(0)
 		end)
 	end)
 
@@ -304,14 +458,6 @@ return function(t: TestKit.Kit)
 	end)
 
 	describe("building into a line", function()
-		local function ids(guests: { GuestQueue.Guest }): { number }
-			local result = {}
-			for _, guest in guests do
-				table.insert(result, guest.id)
-			end
-			return result
-		end
-
 		it("sends the back of the ticket line away, in line order", function()
 			local state = GuestQueue.new()
 			for _ = 1, 8 do

@@ -19,6 +19,9 @@ economy plan's checkpoints (minute 5 to minute 240), and compares the income
 with the economy plan. `-- 60 staff afk` plays today's staff alone (no hands
 at the counters) with 2, 3 and 4 full screens, the check behind D-068
 ([ECONOMY.md](ECONOMY.md) section 5); `oldstaff` plays the rates before it.
+`walkin` makes guests walk in from the street first (8 or 12 s) and compares
+the ticket line before and after D-070, which stopped guests on their way in
+from filling it ([20-GUEST-ARRIVALS.md](20-GUEST-ARRIVALS.md)).
 
 ## 1. What the player sees [MVP]
 

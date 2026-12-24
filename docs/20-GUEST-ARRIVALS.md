@@ -49,7 +49,7 @@ grid cells.
 | The door | Since D-049 ([docs/22-BUILDING-PASS.md](22-BUILDING-PASS.md)): guests step on at the front-edge square with the shortest walk to the ticket line, in front of the way into the cinema the player built, and off at the one with the shortest walk from the seats; the ways in and out are aimed there. `GuestEntrance` (grid cell 17, 0) and `GuestExit` (cell 47, 0) are the fallback when nothing can be walked to, and no longer kept clear. (Before: guests always used those two squares, and the cells round each stayed clear, so the front wall of a cinema always had its two doors.) |
 | No ticket before they are in | The booth can't sell to a guest until `Config.GUEST_WALK_IN_SECONDS` (6 s, about the walk) after they arrive, plus however much longer the ways aimed at the door are (D-049); the counter bubble counts only guests who are in. The cashier waits the same way |
 | Leaving | Out of the exit, then right along the sidewalk or back over the crossing to the plaza, and they fade out at the end |
-| Turned away on the street | A guest who has to leave while still walking in (the line got shorter) turns round and walks back the way they came |
+| Turned away on the street | A guest who has to leave while still walking in turns round and walks back the way they came. Since D-070 that is rare: a shorter line no longer sends away guests still on their way, and one who finds every place taken is at the booth by then and walks out ("Guests on their way in don't fill the line" below) |
 | The 20-guest limit | At the limit of drawn guests per plot (phones), the guest who set off down the street first fades out early, so a guest who has just come shows. A guest who can't be drawn before their walk in is over stays unseen for that visit instead of stepping in at the door (see "Busy cinemas" below) |
 | Legendary arrivals | The Pellicano walks in from the street like everyone; its honk stays at full volume 60 studs out (it appears 55 to 60 studs from the counters) |
 | A plot with no street | A plot built by hand without the street markers works as before: guests appear at the entrance and vanish at the exit, with the fades |
@@ -174,8 +174,8 @@ away, and the player sees it (`GuestQueue` counts them as `turnedAway`;
 | Every seat taken, some dirty, no Cleaner | "Dirty seats stop sales, so guests walk away. Clean seats, or hire a Cleaner." (each seat cleaned sits its guest down and sells another ticket, whatever room the line has) |
 | Every seat taken, some dirty, Cleaner below level 10 | "Dirty seats stop sales, so guests walk away. Clean seats, or train your Cleaner." |
 | Every seat taken and clean, lobby cramped | "Your line is full, so guests walk away. Leave more room in front of the booth." (a longer line holds more of the next film's audience) |
-| Seats free, no Cashier | "Your line is full, so guests walk away. Sell tickets, or hire a Cashier." |
-| Seats free, Cashier below level 10 | "Your line is full, so guests walk away. Train your Cashier to sell faster." |
+| Seats free, every place at the booth taken, no Cashier | "Your line is full, so guests walk away. Sell tickets, or hire a Cashier." |
+| Seats free, every place at the booth taken, Cashier below level 10 | "Your line is full, so guests walk away. Train your Cashier to sell faster." |
 
 Why: a full line is how a cinema shows it has outgrown its booth, and the
 showtimes simulation (docs/07) already loses guests there in big cinemas,
@@ -183,6 +183,36 @@ because of how fast the counters work. Until now nothing showed it. The
 notice names the button that fixes it (Sell ticket, Clean, HIRE, TRAIN), which
 ties the street to the core loop: more guests come than you serve, so you
 hire and train.
+
+### Guests on their way in don't fill the line (D-070) [MVP]
+
+The Studio test of PR 67 (D-068) found a 4-screen cinema (96 seats, so 76.8
+guests a minute) taking in only about 51 a minute with level 10 staff
+standing idle and about 2 guests at the booth. The line's 12 places were
+counted with the guests still walking in from the street, and a drawn guest
+can't buy until they could have walked to the booth (about 12 s on the
+showcase), so the line read as full with most of it outside. At level 8 the
+notice even said "Train your Cashier".
+
+| Rule | Detail |
+| --- | --- |
+| The line is the booth | Only guests who have walked in take the line's places (`GuestQueue`; the counter bubble counts the same guests) |
+| Guests on their way | A new guest sets off while the guests at the booth and on the way are fewer than the line's places plus the tickets the booth sells during one walk in: the places it frees while they walk. The pace is counted over the last two walks in (over one, it jumps with the bunches guests come in, and a small line let in 13 of 19 guests a minute); a walk in is as long as the guests' lately took, measured at each sale (it includes the walk GuestNpcs draws) |
+| Nothing sold | A booth that sells nothing, or can't (SOLD OUT), lets guests on their way have only the line's places, as before D-070 |
+| A street limit | At most `GUEST_STREET_MAX` (32) on their way at once: 4 full screens bring one every 0.78 s and a long way in takes up to about 25 s. Only a number in the economy: drawing stays capped at 20 a plot, so the frame rate doesn't change |
+| Walked in to a full line | When selling stops while guests are on their way (SOLD OUT, or the player stops selling by hand), the ones who find every place taken walk out grumpy, like guests the player built out of the line, and count toward the notice. A star (Legendary, Mythic) never does: it had its banner and red carpet, so it joins the line even when full |
+| No holding up | The booth sells to the first guest who is in, even if one ahead of them is still on the street |
+| A shorter line | Building into the line sends away the guests at the booth past its new end; guests on their way keep coming and find it when they get there |
+| The notice | "Train your Cashier" (or hire one) only while every place at the booth is taken: guests outside are no sign of a slow booth |
+
+The real `GuestQueue` code, today's against D-070's, with a modeled Cashier
+(numbers per minute; docs/ECONOMY.md section 5 has the whole table): 4 full
+screens with a level 10 Cashier and a 12 s walk sell 76.8 tickets instead of
+55.4; with 3 places in a cramped lobby 76.0 instead of 13.8; a level 5
+Cashier sells its 30 either way. The first hour's income moves by 1% or less
+(`lune run tools/showtimes-sim -- 60 walkin`), and tools/economy-sim never
+modelled the line (it serves every guest the staff and hands can), so its
+numbers don't change.
 
 ## 3. The map and plot contract
 
