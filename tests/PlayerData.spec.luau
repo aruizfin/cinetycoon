@@ -30,11 +30,13 @@ local function deepCopy(value: any): any
 end
 
 -- Fake DataStore: UpdateAsync takes `delay` real seconds, copies values like
--- a real store serializes them, and counts writes still in flight.
+-- a real store serializes them, and counts writes still in flight. Set
+-- `failNext` to make that many calls fail, as a DataStore having trouble does.
 type Store = {
 	records: { [string]: any },
 	delay: number,
 	inFlight: number,
+	failNext: number,
 	UpdateAsync: (self: Store, key: string, transform: (any) -> any) -> any,
 }
 
@@ -43,7 +45,12 @@ local function newStore(): Store
 	store.records = {}
 	store.delay = 0
 	store.inFlight = 0
+	store.failNext = 0
 	function store.UpdateAsync(self: Store, key: string, transform: (any) -> any): any
+		if self.failNext > 0 then
+			self.failNext -= 1
+			error("502: API Services rejected request (fake)")
+		end
 		self.inFlight += 1
 		if self.delay > 0 then
 			realTask.wait(self.delay)
@@ -314,6 +321,98 @@ return function(t: TestKit.Kit)
 			expect(store.records[KEY].lock.jobId).toBe("server-B")
 			serverA.stop()
 			serverB.stop()
+		end)
+	end)
+
+	describe("coming back to the same server", function()
+		-- A quick rejoin often lands on the server the player just left. Our
+		-- own lock does not stop that load, so it must wait for the earlier
+		-- visit to finish with the save, or it reads older progress and the
+		-- next autosave writes that older progress back over the newer.
+		it("waits for the last visit's final save, retried after a failure, then loads it", function()
+			local store = newStore()
+			local server = startServer(store, "server-A")
+			local first = server.join(101)
+			waitUntil(function()
+				return server.PlayerData.get(first) ~= nil
+			end)
+			server.PlayerData.get(first).cash = 50
+
+			store.failNext = 1 -- the final save's first try fails; it is tried again a moment later
+			server.leave(first)
+			local again = server.join(101) -- straight back, same server
+			expect(waitUntil(function()
+				return server.PlayerData.get(again) ~= nil
+			end, 5)).toBe(true)
+			expect(server.PlayerData.get(again).cash).toBe(50)
+			-- The final save handed the lock back first, then this visit claimed it.
+			expect(waitUntil(function()
+				return store.inFlight == 0
+			end)).toBe(true)
+			expect(store.records[KEY].lock.jobId).toBe("server-A")
+			expect(store.records[KEY].data.cash).toBe(50)
+			server.stop()
+		end)
+
+		it("waits for a last visit that left while still loading, then claims the save", function()
+			local store = newStore()
+			store.delay = 0.2
+			local server = startServer(store, "server-A")
+			local first = server.join(101)
+			realTask.wait(0.02) -- its load (and lock claim) is in flight
+			server.leave(first)
+			local again = server.join(101)
+			expect(waitUntil(function()
+				return server.PlayerData.get(again) ~= nil and store.inFlight == 0
+			end, 5)).toBe(true)
+			expect(server.PlayerData.get(first)).toBeNil()
+			-- Not handed back by the first visit's late release after this one claimed it.
+			expect(store.records[KEY].lock.jobId).toBe("server-A")
+			server.stop()
+		end)
+
+		it("a player who leaves again while waiting is not loaded", function()
+			local store = newStore()
+			local server = startServer(store, "server-A")
+			local first = server.join(101)
+			waitUntil(function()
+				return server.PlayerData.get(first) ~= nil
+			end)
+			store.delay = 0.2 -- the final save is in flight below
+			server.leave(first)
+			local again = server.join(101)
+			realTask.wait(0.05)
+			server.leave(again) -- gone again before the first visit let go
+			expect(waitUntil(function()
+				return store.inFlight == 0
+			end, 5)).toBe(true)
+			realTask.wait(0.05)
+			expect(server.PlayerData.get(again)).toBeNil()
+			expect(store.records[KEY].lock).toBeNil()
+			expect(#server.warnings).toBe(0)
+			server.stop()
+		end)
+
+		it("waits when the same account joins before its last visit has left", function()
+			-- Joining from a second device removes the first one, and the new
+			-- Player can come in before the old one's PlayerRemoving.
+			local store = newStore()
+			local server = startServer(store, "server-A")
+			local first = server.join(101)
+			waitUntil(function()
+				return server.PlayerData.get(first) ~= nil
+			end)
+			server.PlayerData.get(first).cash = 50
+			local again = server.join(101) -- the old device is still in the game
+			realTask.wait(0.05)
+			expect(server.PlayerData.get(again)).toBeNil()
+			server.leave(first)
+			expect(waitUntil(function()
+				return server.PlayerData.get(again) ~= nil and store.inFlight == 0
+			end, 5)).toBe(true)
+			expect(server.PlayerData.get(again).cash).toBe(50)
+			expect(store.records[KEY].lock.jobId).toBe("server-A")
+			server.stop()
 		end)
 	end)
 
