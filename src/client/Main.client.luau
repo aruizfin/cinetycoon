@@ -84,6 +84,10 @@ local ordered: { { name: string, controller: Controller } } = {
 		name = "SprintController",
 		controller = require(Controllers:WaitForChild("SprintController")) :: Controller,
 	},
+	{
+		name = "MusicController",
+		controller = require(Controllers:WaitForChild("MusicController")) :: Controller,
+	},
 }
 
 for _, entry in ordered do
