@@ -19,8 +19,9 @@
 local CrowdReactions = {}
 
 -- What a guest does: a film moment's kind (FilmMoments.Kind), or nodding
--- off, waking with a start, or spilling their popcorn.
-export type Act = "laugh" | "gasp" | "boo" | "aww" | "cheer" | "doze" | "wake" | "spill"
+-- off, waking with a start, spilling their popcorn, or (a guest whose seat
+-- faces away from the screen) looking round for the film everyone else saw.
+export type Act = "laugh" | "gasp" | "boo" | "aww" | "cheer" | "doze" | "wake" | "spill" | "lost"
 
 export type Pose = {
 	lift: number, -- studs: the body bounces up in its seat
@@ -45,6 +46,7 @@ CrowdReactions.SECONDS = table.freeze({
 	cheer = 1.7,
 	wake = 1.4,
 	spill = 1.7,
+	lost = 1.8,
 } :: { [string]: number })
 CrowdReactions.DOZE_IN_SECONDS = 1.5 -- nodding off
 CrowdReactions.DOZE_OUT_SECONDS = 0.5 -- the film ends: they sit up
@@ -73,6 +75,7 @@ CrowdReactions.WORDS = table.freeze({
 	cheer = table.freeze({ "YAY!", "WOO!", "YEAH!" }),
 	wake = table.freeze({ "!?", "HUH?!", "WHA-?" }),
 	spill = table.freeze({ "OOPS!", "MY POPCORN!" }),
+	lost = table.freeze({ "CAN'T SEE!", "WHERE?!" }),
 	doze = table.freeze({ "Z" }),
 } :: { [string]: { string } })
 CrowdReactions.RARE_WORDS = table.freeze({
@@ -90,6 +93,13 @@ CrowdReactions.KERNELS = 14
 CrowdReactions.KERNELS_LOW = 6 -- Settings, Effects: Low
 CrowdReactions.SPILL_LAUNCH = 0.1 -- seconds into the spill: the bucket flies up
 CrowdReactions.KERNEL_SECONDS = 2.4
+
+-- A seated guest sees their screen when the way they face crosses its
+-- picture, or one end of it is within this many degrees of that, flat on
+-- the floor. A seat turned further away (sideways to the room, or facing
+-- the wall behind it) still sells (Showtimes rule 3), but its guest can't
+-- see the film: at the film's moments they look round for it and say so.
+CrowdReactions.SEE_DEGREES = 45
 
 -- HASHING ---------------------------------------------------------------------
 
@@ -183,6 +193,54 @@ function CrowdReactions.word(act: Act, guestId: number, seed: number, index: num
 		pick = math.floor(CrowdReactions.chance(guestId, seed, SALT_WORD * 1000 + index) * #words) + 1
 	end
 	return words[math.min(pick, #words)]
+end
+
+-- Whether a guest facing (lookX, lookZ) sees a picture whose middle is
+-- (dx, dz) from them, (rightX, rightZ) along its width, halfWidth studs to
+-- each end: the way they face crosses the picture, or one of its ends is
+-- within SEE_DEGREES of it. Flat: heights are left out. The directions need
+-- not be unit length.
+function CrowdReactions.sees(
+	dx: number,
+	dz: number,
+	lookX: number,
+	lookZ: number,
+	rightX: number,
+	rightZ: number,
+	halfWidth: number
+): boolean
+	local lookLength = math.sqrt(lookX * lookX + lookZ * lookZ)
+	if lookLength == 0 then
+		return false
+	end
+	local ux, uz = lookX / lookLength, lookZ / lookLength
+	local rightLength = math.sqrt(rightX * rightX + rightZ * rightZ)
+	local wx, wz = 0, 0
+	if rightLength > 0 then
+		wx, wz = rightX / rightLength * halfWidth, rightZ / rightLength * halfWidth
+	end
+	-- The picture's two ends, from the guest.
+	local ax, az = dx - wx, dz - wz
+	local bx, bz = dx + wx, dz + wz
+	-- Which side of the way they face each end is on: on both sides (or on
+	-- it), that line crosses the picture, ahead of them or behind.
+	local sideA = ux * az - uz * ax
+	local sideB = ux * bz - uz * bx
+	if sideA * sideB <= 0 then
+		local across = sideA - sideB
+		local k = if across ~= 0 then sideA / across else 0
+		local px, pz = ax + (bx - ax) * k, az + (bz - az) * k
+		if px * ux + pz * uz >= 0 then
+			return true
+		end
+	end
+	local limit = math.cos(math.rad(CrowdReactions.SEE_DEGREES))
+	local lengthA = math.sqrt(ax * ax + az * az)
+	local lengthB = math.sqrt(bx * bx + bz * bz)
+	return lengthA == 0
+		or lengthB == 0
+		or (ax * ux + az * uz) / lengthA >= limit
+		or (bx * ux + bz * uz) / lengthB >= limit
 end
 
 -- The `count` guests of `candidates` (ids) who doze off this show: the same
@@ -389,6 +447,17 @@ function CrowdReactions.pose(act: Act, t: number, pose: Pose, mirror: boolean?, 
 			pose.leftOut = 30 * RAD * e
 			-- A look up at it, then down at the mess in their lap.
 			pose.headPitch = 8 * RAD * (1 - ramp(t, 0.5, 0.8)) * e - 24 * RAD * ramp(t, 0.6, 0.9) * e
+		elseif act == "lost" then
+			-- Half up out of the seat, craning round for the screen, then a shrug.
+			local e = envelope(t, 0.2, 1.2, 1.8)
+			pose.lift = 0.12 * e
+			pose.lean = -6 * RAD * e -- forward, peering
+			pose.headTurn = 32 * RAD * wave(t, 1.4) * e -- this way, that way
+			pose.headPitch = 6 * RAD * e
+			pose.rightOut = 40 * RAD * e -- palms out
+			pose.leftOut = 40 * RAD * e
+			pose.rightUp = 25 * RAD * e
+			pose.leftUp = 25 * RAD * e
 		end
 	end
 	if mirror then

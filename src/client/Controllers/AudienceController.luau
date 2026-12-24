@@ -4,8 +4,10 @@
 -- (FilmMoments) most of the guests watching it laugh, gasp, boo, go "aww" or
 -- cheer, and a few say so over their heads ("HAHA", "OOH!", "BOO!"); during
 -- most films one guest nods off ("Z") and wakes with a start at a big
--- moment, and one spills their popcorn. Who does what is CrowdReactions':
--- the same guests on every client.
+-- moment, and one spills their popcorn. A guest whose seat faces away from
+-- the screen (it still sells) looks round for what everyone else saw and
+-- says "CAN'T SEE!". Who does what is CrowdReactions': the same guests on
+-- every client.
 --
 -- How guests move: a person (a drawn avatar) through their joints, an
 -- offset on top of the sit animation each frame (waist, neck, shoulders,
@@ -74,6 +76,7 @@ local MAX_MOVERS = 24
 local MAX_MOVERS_LOW = 10
 local MAX_BUBBLES = 3
 local MAX_BUBBLES_LOW = 2
+local LOST_DELAY = 0.35 -- seconds: a guest who can't see reacts to the room's noise, a beat late
 local BUBBLE_SPACING = 6 -- studs between two heads that say something at once (a word is 5 wide)
 local PROFILE_LABEL = "Audience" -- MicroProfiler (docs/15-PERFORMANCE.md)
 
@@ -99,6 +102,7 @@ local ACT_COLORS: { [string]: Color3 } = {
 	cheer = Color3.fromRGB(120, 235, 120),
 	wake = Color3.new(1, 1, 1),
 	spill = Color3.fromRGB(255, 176, 31),
+	lost = Color3.fromRGB(205, 180, 255),
 	doze = Color3.fromRGB(170, 205, 255),
 }
 
@@ -211,8 +215,10 @@ local screens: { [Model]: Screen } = {}
 local stepping: RBXScriptConnection? = nil
 local broken = false -- the step failed once: warned, and every reaction let go
 local fxFolder: Folder? = nil
--- What one tick learned of each plot's guests: who watches which screen.
+-- What one tick learned of each plot's guests: who watches which screen,
+-- and who has a seat at it but can't see it (their seat faces away).
 local watchersByPlot: { [Instance]: { [Screen]: { Watcher } } } = {}
+local lostByPlot: { [Instance]: { [Screen]: { Watcher } } } = {}
 -- Reused each frame for the figures' BulkMoveTo.
 local bulkParts: { BasePart } = {}
 local bulkFrames: { CFrame } = {}
@@ -624,26 +630,45 @@ end
 
 -- WHO WATCHES WHAT ------------------------------------------------------------
 
--- The screen a guest sitting at `frame` watches, of `list`: the nearest one
--- ahead of them, with them on its picture side, not on a floor above
--- (Shows gives each seat its screen the same way, first of all).
-local function watched(frame: CFrame, list: { Screen }): Screen?
+-- The screen a guest sitting at `frame` has a seat at, of `list`, and
+-- whether they can see it. The nearest one ahead of them, with them on its
+-- picture side, not on a floor above (Shows gives each seat its screen the
+-- same way, first of all); else the nearest on their own floor (a seat
+-- facing away from every screen still sells: Showtimes rule 3). They see
+-- it when some of its picture is within CrowdReactions.SEE_DEGREES of the
+-- way they face.
+local function watched(frame: CFrame, list: { Screen }): (Screen?, boolean)
 	local best: Screen? = nil
 	local bestDistance = math.huge
+	local sameFloor: Screen? = nil
+	local sameFloorDistance = math.huge
 	local at, look = frame.Position, frame.LookVector
 	for _, screen in list do
 		local picture = screen.picture
 		local toScreen = picture.Position - at
+		local bottom = picture.Position.Y - picture.Size.Y / 2
 		local ahead = toScreen:Dot(look) > 0
 		local facing = picture.CFrame.LookVector:Dot(-toScreen) > 0
-		local below = picture.Position.Y - picture.Size.Y / 2 <= at.Y + FLOOR_GAP
+		local below = bottom <= at.Y + FLOOR_GAP
 		local distance = toScreen.Magnitude
 		if ahead and facing and below and distance < bestDistance then
 			best = screen
 			bestDistance = distance
 		end
+		if math.abs(bottom - at.Y) <= FLOOR_GAP and distance < sameFloorDistance then
+			sameFloor = screen
+			sameFloorDistance = distance
+		end
 	end
-	return best
+	local screen = best or sameFloor
+	if screen == nil then
+		return nil, false
+	end
+	local picture = screen.picture
+	local toScreen = picture.Position - at
+	local right = picture.CFrame.RightVector
+	return screen,
+		CrowdReactions.sees(toScreen.X, toScreen.Z, look.X, look.Z, right.X, right.Z, picture.Size.X / 2)
 end
 
 -- Who watches each screen of `plot` right now (worked out once a tick): the
@@ -655,12 +680,15 @@ local function watchersIn(plot: Instance): { [Screen]: { Watcher } }
 		return known
 	end
 	local result: { [Screen]: { Watcher } } = {}
+	local lost: { [Screen]: { Watcher } } = {}
 	watchersByPlot[plot] = result
+	lostByPlot[plot] = lost
 	local list: { Screen } = {}
 	for _, screen in screens do
 		if screen.plot == plot then
 			table.insert(list, screen)
 			result[screen] = {}
+			lost[screen] = {}
 		end
 	end
 	local folder = plot:FindFirstChild(GUESTS_FOLDER)
@@ -683,9 +711,9 @@ local function watchersIn(plot: Instance): { [Screen]: { Watcher } }
 				frame = child:GetPivot()
 			end
 			if frame and guestId and head and head:IsA("BasePart") and shown(head) then
-				local screen = watched(frame, list)
+				local screen, sees = watched(frame, list)
 				if screen then
-					table.insert(result[screen], {
+					table.insert(if sees then result[screen] else lost[screen], {
 						guestId = guestId,
 						model = child,
 						frame = frame,
@@ -704,6 +732,17 @@ local function watchersOf(screen: Screen): { Watcher }
 		return {}
 	end
 	return watchersIn(plot)[screen] or {}
+end
+
+-- The guests with a seat at `screen` who can't see it.
+local function lostOf(screen: Screen): { Watcher }
+	local plot = screen.plot
+	if plot == nil then
+		return {}
+	end
+	watchersIn(plot)
+	local lost = lostByPlot[plot]
+	return if lost then lost[screen] or {} else {}
 end
 
 local function byDistance(a: Watcher, b: Watcher): boolean
@@ -915,6 +954,39 @@ local function trigger(screen: Screen, moment: FilmMoments.Moment, index: number
 					)
 					said(reaction.rig.head)
 				end
+			end
+		end
+	end
+
+	-- A guest whose seat faces away from the screen looks round for what
+	-- everyone else saw, and says so: one a moment (another one each moment
+	-- when there are several), only where their word can show.
+	if words < maxWords then
+		local lost: { Watcher } = {}
+		for _, watcher in lostOf(screen) do
+			local head = watcher.model:FindFirstChild("Head")
+			if
+				watcher.distance <= BUBBLE_DISTANCE
+				and screen.reactions[watcher.guestId] == nil
+				and head
+				and head:IsA("BasePart")
+				and roomy(head)
+				and onScreen(head)
+			then
+				table.insert(lost, watcher)
+			end
+		end
+		if #lost > 0 then
+			table.sort(lost, byDistance)
+			local watcher = lost[(index - 1) % #lost + 1]
+			local reaction = begin(screen, watcher, "lost", LOST_DELAY)
+			if reaction then
+				local head = reaction.rig.head
+				local word = CrowdReactions.word("lost", watcher.guestId, seed, index)
+				said(head, true)
+				task.delay(LOST_DELAY, function()
+					showWord(head, word, ACT_COLORS.lost)
+				end)
 			end
 		end
 	end
@@ -1207,6 +1279,7 @@ function AudienceController.start()
 		local ok, problem = pcall(function()
 			debug.profilebegin(PROFILE_LABEL)
 			table.clear(watchersByPlot)
+			table.clear(lostByPlot)
 			local t = Workspace:GetServerTimeNow()
 			local view = camera()
 			local from = if view then view.CFrame.Position else nil

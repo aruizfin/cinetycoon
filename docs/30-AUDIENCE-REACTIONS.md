@@ -42,6 +42,7 @@ room in a browser, not a Studio capture).
 | Doze | during a slow stretch | chin on the chest, head tipped, slumped, breathing | Z's drifting up every 1.6 s | until woken or the film ends | 1 guest (2 in The Last Usher) |
 | Wake | a big moment | a jolt out of the doze: jump, arms flung out, looks round | !?, HUH?!, WHA-? | 1.4 s | the dozers |
 | Spill | one moment a film | the popcorn hand flings up, then a look down at the lap | OOPS!, MY POPCORN! | 1.7 s | 1 guest holding popcorn |
+| Can't see | every moment, a beat late | half up out of the seat, head turning this way and that, palms out | CAN'T SEE!, WHERE?! | 1.8 s | 1 guest whose seat faces away from the screen |
 
 Each guest starts up to 0.25 s after the moment, so a room ripples instead
 of moving as one. At most 3 guests say a word at a moment (2 on Effects:
@@ -84,6 +85,19 @@ crowd sounds and the dip in the music under them.
   whose picture faces them and isn't on a floor above. Stars (Legendary,
   Mythic) are left out: CreatureController poses them. So are guests on
   their way out (Vanishing) and guests hidden by the settings.
+- **Guests who can't see**: a seat turned away from every screen still
+  sells (Showtimes rule 3: the nearest screen on its floor), and the new
+  player playtest (2026-12-24, finding 8) saw its guests watch the wall
+  without a word. Now a guest sees their screen only when the way they face
+  crosses its picture, or an end of it is within 45 degrees of that
+  (`CrowdReactions.sees`, flat on the floor). The others never laugh, doze
+  or spill; at each of the film's moments one of them (the nearest you can
+  see, another one each moment when there are several) stands half up,
+  looks round and says CAN'T SEE! or WHERE?!, 0.35 s after the room. That
+  word comes after a dozer's and a spiller's and before the room's, so a
+  badly turned seat is easy to spot. A seat facing away from its own room
+  but toward a screen in another room, through the walls, counts as seeing
+  that one (rule 3 has no walls).
 - **Movers**: the nearest reacting guests first, up to 24 a moment (10 on
   Low), within 130 studs of the camera.
 - **Dozers**: picked when the film reaches its doze time, from the guests
@@ -166,6 +180,8 @@ in docs/FEATURE_SCORES.md.
    the `Spilling` tag for 1.6 s.
 6. A dozer caught by the person-to-figure swap keeps dozing as the figure.
 7. Effects: Low and Other cinemas: Hide do what section 7 says.
+7b. Seats turned sideways and backwards: their guests say CAN'T SEE! at the
+   moments and never react with the room; a row facing the screen never does.
 8. Cost: the `Audience` label in the MicroProfiler during a moment in a full
    room; `Audience` attribute counts against the room.
 9. Andres: a phone, and two players seeing the same guests react.
