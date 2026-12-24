@@ -2,7 +2,8 @@
 -- Config.GuestOutfits (D-062, docs/28-GUEST-OUTFITS.md): the free Roblox items
 -- Common guests wear. Roblox itself can't be asked from a test, so this checks
 -- the lists' shape: 20 to 30 items (the Vision's section 6), each once, each
--- with the colours a seated figure (D-055) is painted in.
+-- with the colours a seated figure (D-055) is painted in, and keeps out what
+-- the PR 64 Studio test found doesn't work in the game.
 local fs = require("@lune/fs")
 local TestKit = require("./TestKit")
 
@@ -72,7 +73,7 @@ return function(t: TestKit.Kit)
 	describe("Config.GuestOutfits: what Common guests wear", function()
 		it("holds 20 to 30 items in all, a few of each kind", function()
 			local total = 0
-			for _, kind in { "shirts", "pants", "faces", "hair" } do
+			for _, kind in { "shirts", "pants", "hair" } do
 				local items = list(kind)
 				expect(#items >= 4).toBe(true)
 				total += #items
@@ -81,7 +82,7 @@ return function(t: TestKit.Kit)
 		end)
 		it("lists each item once, by its asset id and its Marketplace name", function()
 			local seen: { [number]: boolean } = {}
-			for _, kind in { "shirts", "pants", "faces", "hair" } do
+			for _, kind in { "shirts", "pants", "hair" } do
 				for _, item in list(kind) do
 					expect(item.id > 0 and item.id % 1 == 0).toBe(true)
 					expect(seen[item.id]).toBeNil()
@@ -110,17 +111,28 @@ return function(t: TestKit.Kit)
 				expect(item.back == nil or isColor(item.back)).toBe(true)
 			end
 		end)
-		it("faces need nothing but their id", function()
-			for _, item in list("faces") do
-				expect(item.color).toBeNil()
-			end
+		it("lists no classic faces: they don't show on Roblox's default (dynamic) head", function()
+			expect(string.find(outfitsBlock(), "faces%s*=")).toBeNil()
 		end)
+		it(
+			"keeps out the hair the Studio test swapped: a missing texture, or over 2,000 triangles",
+			function()
+				local out = {
+					[62234425] = "Brown Hair: its texture is gone from Roblox",
+					[3814476174] = "Colorful Braids: 2,460 triangles",
+					[1103003368] = "Orange Beanie with Black Hair: 2,220 triangles",
+				}
+				for _, item in list("hair") do
+					expect(out[item.id]).toBeNil()
+				end
+			end
+		)
 		it("leaves most guests with hair", function()
 			local share = tonumber(string.match(outfitsBlock(), "hairShare = ([%d%.]+)"))
 			expect(share ~= nil and (share :: number) > 0.5 and (share :: number) <= 1).toBe(true)
 		end)
 		it("wears no logos (D-011: no brands on the crowd)", function()
-			for _, kind in { "shirts", "pants", "faces", "hair" } do
+			for _, kind in { "shirts", "pants", "hair" } do
 				for _, item in list(kind) do
 					local name = string.lower(item.name or "")
 					expect(string.find(name, "roblox", 1, true)).toBeNil()

@@ -14,8 +14,8 @@
 -- The server's GuestNpcs asks (plan), builds figures with SeatedFigures
 -- from figureParts, and dresses its drawn guests in lookFor, so a person and
 -- the figure that later takes their place on a seat wear the same outfit:
--- the person its shirt, trousers, face and hair (D-062), the figure their
--- main colours, a cap of hair in the hair's colour and the same face.
+-- the person its shirt, trousers and hair (D-062), the figure their main
+-- colours and a shell of hair in the hair's colour.
 -- Looks only: who sits where, and when, stays Shows'. No Roblox APIs: runs
 -- in CI tests.
 --
@@ -72,17 +72,22 @@ local FOOT_AHEAD = 0.04 -- and in front of it
 -- the hand), so it turns with the hand as a person's does.
 local SNACK_DOWN = 0.3
 local SNACK_AHEAD = 0.45
--- A figure's hair (D-062): a cap a little wider than the head on its top, in
--- the hair's colour, as the hair seen from behind and above reads in a
--- room; long hair adds a panel down the back of the head to the shoulders.
--- In the head's frame (it leans back with the upper body).
-local CAP_WIDTH = 1.32 -- across: 0.06 past the head all round
-local CAP_HEIGHT = 0.42
-local CAP_RISE = 0.1 -- its top, over the top of the head
-local CAP_BACK = 0.05 -- its middle, behind the head's: the forehead shows
-local LONG_WIDTH = 1.2
-local LONG_DEPTH = 0.3
-local LONG_LENGTH = 1.6 -- from the cap's top down past the neck
+-- A figure's hair (D-062): a shell of hair over the top and back of the
+-- head, in the hair's colour: the head's own round shape (a cylinder lying
+-- across it, ear to ear), a little bigger and set up and back, so the face
+-- shows from the eyebrows down and the hair covers the top, the back and
+-- the sides. Long hair adds a panel down the back of the head to the
+-- shoulders. In the head's frame (it leans back with the upper body). The
+-- PR 64 Studio test tried a flat cap on top first: it read as a hat, not
+-- as hair, from every side.
+local CAP_WIDTH = 1.28 -- ear to ear: 0.04 past the head each side
+local CAP_ROUND = 1.3 -- across its round ends: a little over the head's 1.2
+local CAP_UP = 0.12 -- its middle, over the head's middle
+local CAP_BACK = 0.12 -- and behind it
+local LONG_WIDTH = 1.1
+local LONG_DEPTH = 0.25
+local LONG_LENGTH = 1.25 -- from under the shell down past the neck
+local LONG_UP = -0.4 -- its middle, below the head's middle
 local LONG_BACK = 0.62 -- its middle, behind the head's middle (the head's back is at 0.6)
 
 -- A guest's look: indexes into Config.GuestOutfits' lists, and the body's
@@ -95,7 +100,6 @@ export type Look = {
 	pants: number, -- pants: their trousers and shoes (or clothingColors: the legs' colour)
 	height: number, -- HeightScale
 	width: number, -- WidthScale
-	face: number, -- faces (0: Roblox's default smile)
 	hair: number, -- hair (0: none): their one accessory (the Vision's section 6)
 }
 
@@ -107,7 +111,6 @@ export type Sizes = {
 	shirts: number, -- 0: a plain top in one of `colors`
 	pants: number, -- 0: plain legs in one of `colors`
 	colors: number,
-	faces: number,
 	hair: number,
 	hairShare: number, -- 0 to 1
 }
@@ -141,7 +144,7 @@ end
 -- The look of guest `guestId` (any whole number; passers-by count down from
 -- -1), the same every time, from lists of `sizes`: a skin tone, a shirt and
 -- trousers (from `shirts` and `pants`, or plain colours when those lists are
--- empty), the scales, a face, and hair for `hairShare` of guests. A list of
+-- empty), the scales, and hair for `hairShare` of guests. A list of
 -- 0 gives index 0 (the caller's own default).
 function Audience.lookFor(guestId: number, sizes: Sizes): Look
 	local h = mix(math.floor(guestId) % TWO_32)
@@ -158,7 +161,6 @@ function Audience.lookFor(guestId: number, sizes: Sizes): Look
 	local pants = pickOf(if sizes.pants > 0 then sizes.pants else sizes.colors)
 	local height = between(Audience.HEIGHT_MIN, Audience.HEIGHT_MAX)
 	local width = between(Audience.WIDTH_MIN, Audience.WIDTH_MAX)
-	local face = pickOf(sizes.faces)
 	local hair = pickOf(sizes.hair)
 	h = mix(h)
 	if h / TWO_32 >= sizes.hairShare then -- 0 up to (not quite) 1: a share of 1 is everyone
@@ -170,7 +172,6 @@ function Audience.lookFor(guestId: number, sizes: Sizes): Look
 		pants = pants,
 		height = height,
 		width = width,
-		face = face,
 		hair = hair,
 	}
 end
@@ -182,14 +183,14 @@ end
 -- "hairBack" is long hair's colour down the back (a beanie's hair under it).
 export type Paint = "skin" | "shirt" | "sleeves" | "pants" | "shins" | "shoes" | "hair" | "hairBack"
 
--- A figure's hair: a cap on the head, or a cap and a panel down the back.
+-- A figure's hair: a shell on the head, or a shell and a panel down the back.
 export type HairStyle = "short" | "long"
 
 export type Part = {
 	name: string,
-	-- "Head": a round head, standing up, the size of the block it fills (an
-	-- upright cylinder: SeatedFigures), with the face upright on its front;
-	-- "Cap": the same round shape, for hair
+	-- "Head": a round head, the size of the block it fills (a cylinder
+	-- lying across it, ear to ear: SeatedFigures), with the face upright on
+	-- its front; "Cap": the same round shape, for hair
 	shape: "Block" | "Head" | "Cap",
 	-- size, in studs
 	sx: number,
@@ -319,9 +320,9 @@ end
 -- forearms from the elbows; the thighs forward from the hips, the shins from
 -- the knees and the feet under them. Height scales the torso, arms and legs;
 -- width scales the torso and arms and the legs' width; the head keeps its
--- size (as Roblox scales a body). A guest with hair (D-062) also gets a cap
--- of it on their head ("Hair"), and long hair a panel down the back of the
--- head ("HairBack").
+-- size (as Roblox scales a body). A guest with hair (D-062) also gets a
+-- shell of it over the top and back of their head ("Hair"), and long hair a
+-- panel down the back of the head ("HairBack").
 function Audience.figureParts(look: Look, hair: HairStyle?): { Part }
 	local h, w = look.height, look.width
 	local j = Audience.joints(look)
@@ -392,15 +393,11 @@ function Audience.figureParts(look: Look, hair: HairStyle?): { Part }
 		),
 	}
 	if hair then
-		local top = HEAD_SIZE / 2 + CAP_RISE
-		local cap = { CAP_WIDTH, CAP_HEIGHT, CAP_WIDTH }
-		table.insert(parts, onHead("Hair", "Cap", cap, j.head, top - CAP_HEIGHT / 2, CAP_BACK, "hair"))
+		local shell = { CAP_WIDTH, CAP_ROUND, CAP_ROUND }
+		table.insert(parts, onHead("Hair", "Cap", shell, j.head, CAP_UP, CAP_BACK, "hair"))
 		if hair == "long" then
 			local panel = { LONG_WIDTH, LONG_LENGTH, LONG_DEPTH }
-			table.insert(
-				parts,
-				onHead("HairBack", "Block", panel, j.head, top - LONG_LENGTH / 2, LONG_BACK, "hairBack")
-			)
+			table.insert(parts, onHead("HairBack", "Block", panel, j.head, LONG_UP, LONG_BACK, "hairBack"))
 		end
 	end
 	return parts

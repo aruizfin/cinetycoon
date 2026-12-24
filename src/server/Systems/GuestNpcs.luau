@@ -1,7 +1,7 @@
 --!strict
 -- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012, D-024).
 --   Common guests  -> Roblox-avatar people, each in a mix of free Roblox
---                     clothes, a face and hair (D-062), theirs for the visit.
+--                     clothes and hair (D-062), theirs for the visit.
 --   Legendary      -> Ciak Ciak Pellicano, built by Shared/Creatures and
 --                     animated on each client by CreatureController, which
 --                     also lights it with its projector light (D-047). It
@@ -244,28 +244,21 @@ local function lookFor(guestId: number): Audience.Look
 		shirts = #outfits.shirts,
 		pants = #outfits.pants,
 		colors = #outfits.clothingColors,
-		faces = #outfits.faces,
 		hair = #outfits.hair,
 		hairShare = outfits.hairShare,
 	})
 end
 
--- The face each face in Config.GuestOutfits shows (its picture), by its index
--- there, read off the first person who wears it: a seated figure wears the
--- same one (SeatedFigures). Until then, a figure smiles Roblox's classic smile.
-local faceTextures: { [number]: string } = {}
-
--- What `look` wears: its shirt, trousers, face and hair (D-062). Skin shows
--- wherever the clothes leave the body bare (short sleeves, shorts). With
--- `plain`, or when a list is empty, plain coloured "clothes" instead, the
--- default face and no hair: what a guest wears if Roblox can't load the
--- outfit's items.
+-- What `look` wears: its shirt, trousers and hair (D-062), with the default
+-- head's face. Skin shows wherever the clothes leave the body bare (short
+-- sleeves, shorts). With `plain`, or when a list is empty, plain coloured
+-- "clothes" instead and no hair: what a guest wears if Roblox can't load
+-- the outfit's items.
 local function makeDescription(look: Audience.Look, plain: boolean): HumanoidDescription
 	local outfits = Config.GuestOutfits
 	local skin = outfits.skinTones[look.skin] or Color3.fromRGB(234, 192, 134)
 	local shirt = if plain then nil else outfits.shirts[look.shirt]
 	local pants = if plain then nil else outfits.pants[look.pants]
-	local face = if plain then nil else outfits.faces[look.face]
 	local hair = if plain then nil else outfits.hair[look.hair]
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = skin
@@ -280,7 +273,6 @@ local function makeDescription(look: Audience.Look, plain: boolean): HumanoidDes
 	description.RightLegColor = legs
 	description.Shirt = if shirt then shirt.id else 0
 	description.Pants = if pants then pants.id else 0
-	description.Face = if face then face.id else 0
 	if hair then
 		description.HairAccessory = tostring(hair.id) -- their one accessory (the Vision's section 6)
 	end
@@ -403,11 +395,6 @@ local function createModel(guestId: number, rarity: string): (Model?, Audience.L
 	end
 	local model = result :: Model
 	model.Name = `Guest{guestId}`
-	local head = model:FindFirstChild("Head")
-	local face = if head then head:FindFirstChild("face") else nil
-	if not plain and face and face:IsA("Decal") and faceTextures[look.face] == nil then
-		faceTextures[look.face] = face.Texture
-	end
 	-- The player Animate script does nothing on a server NPC; we animate below.
 	local animate = model:FindFirstChild("Animate")
 	if animate then
@@ -1546,12 +1533,16 @@ local function removeFigure(entry: PlotNpcs, seatId: string, fade: boolean)
 end
 
 -- A seated figure for `guestId`, wearing `look`, with its root at `root`:
--- their outfit's colours and the face their person wears, or plain colours
--- and Roblox's smile if their person came in plain (their outfit didn't load).
+-- their outfit's colours, or plain colours if their person came in plain
+-- (their outfit didn't load).
 local function buildFigure(entry: PlotNpcs, guestId: number, look: Audience.Look, root: CFrame): Model
-	local plain = entry.plain[guestId] == true
-	local texture = if plain then nil else faceTextures[look.face]
-	return SeatedFigures.build(look, Audience.figureName(guestId), root, GUEST_GROUP, texture, plain)
+	return SeatedFigures.build(
+		look,
+		Audience.figureName(guestId),
+		root,
+		GUEST_GROUP,
+		entry.plain[guestId] == true
+	)
 end
 
 -- A drawn guest who has sat a while makes room (GuestDrawing whoFades,

@@ -3,13 +3,12 @@ local TestKit = require("./TestKit")
 local Audience = require("../src/shared/Logic/Audience")
 
 -- Config.GuestOutfits (D-062): 5 skin tones, 9 shirts, 7 pants, 8 plain
--- clothing colours, 4 faces, 10 hairstyles, 9 guests in 10 with hair.
+-- clothing colours, 10 hairstyles, 9 guests in 10 with hair.
 local SIZES: Audience.Sizes = {
 	skins = 5,
 	shirts = 9,
 	pants = 7,
 	colors = 8,
-	faces = 4,
 	hair = 10,
 	hairShare = 0.9,
 }
@@ -22,7 +21,7 @@ local function withHair(share: number): Audience.Sizes
 end
 
 local function look(height: number, width: number): Audience.Look
-	return { skin = 1, shirt = 1, pants = 1, height = height, width = width, face = 1, hair = 1 }
+	return { skin = 1, shirt = 1, pants = 1, height = height, width = width, hair = 1 }
 end
 
 local function byName(parts: { Audience.Part }): { [string]: Audience.Part }
@@ -81,7 +80,6 @@ return function(t: TestKit.Kit)
 				expect(inList(l.skin, SIZES.skins)).toBe(true)
 				expect(inList(l.shirt, SIZES.shirts)).toBe(true)
 				expect(inList(l.pants, SIZES.pants)).toBe(true)
-				expect(inList(l.face, SIZES.faces)).toBe(true)
 				expect(l.hair == 0 or inList(l.hair, SIZES.hair)).toBe(true)
 				expect(l.height >= Audience.HEIGHT_MIN and l.height <= Audience.HEIGHT_MAX).toBe(true)
 				expect(l.width >= Audience.WIDTH_MIN and l.width <= Audience.WIDTH_MAX).toBe(true)
@@ -89,7 +87,7 @@ return function(t: TestKit.Kit)
 		end)
 		it("gives guests one after another different looks, using every item", function()
 			local counts =
-				{ skin = {}, shirt = {}, pants = {}, face = {}, hair = {} } :: { [string]: { [number]: number } }
+				{ skin = {}, shirt = {}, pants = {}, hair = {} } :: { [string]: { [number]: number } }
 			local sameAsNext = 0
 			local tall, short = 0, 0
 			for id = 1, 1000 do
@@ -117,7 +115,6 @@ return function(t: TestKit.Kit)
 			everyItem(counts.skin, SIZES.skins, 1)
 			everyItem(counts.shirt, SIZES.shirts, 1)
 			everyItem(counts.pants, SIZES.pants, 1)
-			everyItem(counts.face, SIZES.faces, 1)
 			everyItem(counts.hair, SIZES.hair, SIZES.hairShare)
 			expect(sameAsNext < 10).toBe(true) -- 1 in 630 by chance: about 2 of 1,000
 			expect(tall > 300 and short > 300).toBe(true)
@@ -138,11 +135,10 @@ return function(t: TestKit.Kit)
 		it("keeps the rest of a guest's look whatever share wears hair", function()
 			for id = 1, 50 do
 				local a, b = Audience.lookFor(id, withHair(1)), Audience.lookFor(id, withHair(0))
-				expect({ a.skin, a.shirt, a.pants, a.face, a.height, a.width }).toEqual({
+				expect({ a.skin, a.shirt, a.pants, a.height, a.width }).toEqual({
 					b.skin,
 					b.shirt,
 					b.pants,
-					b.face,
 					b.height,
 					b.width,
 				})
@@ -168,14 +164,12 @@ return function(t: TestKit.Kit)
 				shirts = 0,
 				pants = 0,
 				colors = 0,
-				faces = 0,
 				hair = 0,
 				hairShare = 1,
 			})
 			expect(l.skin).toBe(0)
 			expect(l.shirt).toBe(0)
 			expect(l.pants).toBe(0)
-			expect(l.face).toBe(0)
 			expect(l.hair).toBe(0)
 		end)
 	end)
@@ -214,7 +208,7 @@ return function(t: TestKit.Kit)
 				expect(part.face).toBe(part.name == "Head")
 			end
 		end)
-		it("adds a cap of hair for a guest with hair, and a panel down the back for long hair", function()
+		it("adds a shell of hair for a guest with hair, and a panel down the back for long hair", function()
 			expect(#Audience.figureParts(look(1, 1), nil)).toBe(9)
 			expect(#Audience.figureParts(look(1, 1), "short")).toBe(10)
 			expect(#Audience.figureParts(look(1, 1), "long")).toBe(11)
@@ -227,39 +221,54 @@ return function(t: TestKit.Kit)
 			expect(long.HairBack.paint).toBe("hairBack")
 			expect(long.Hair).toEqual(short.Hair)
 		end)
-		it("sits the cap on top of the head and the long hair down its back, the face showing", function()
-			for _, size in { { 0.92, 0.9 }, { 1, 1 }, { 1.05, 1 } } do
-				local named = byName(Audience.figureParts(look(size[1], size[2]), "long"))
-				local head, cap, back = named.Head, named.Hair, named.HairBack
-				expect(cap.pitch).toBe(head.pitch) -- leaning back with the head
-				expect(back.pitch).toBe(head.pitch)
-				-- A part's middle in the head's own frame: up from its middle, and back.
-				local function inHead(part: Audience.Part): (number, number)
-					local dy, dz = part.y - head.y, part.z - head.z
-					local a = head.pitch
-					return dy * math.cos(a) + dz * math.sin(a), -dy * math.sin(a) + dz * math.cos(a)
+		it(
+			"puts the hair over the top and back of the head, the face showing, long hair down the back",
+			function()
+				for _, size in { { 0.92, 0.9 }, { 1, 1 }, { 1.05, 1 } } do
+					local named = byName(Audience.figureParts(look(size[1], size[2]), "long"))
+					local head, shell, back = named.Head, named.Hair, named.HairBack
+					expect(shell.pitch).toBe(head.pitch) -- leaning back with the head
+					expect(back.pitch).toBe(head.pitch)
+					-- A part's middle in the head's own frame: up from its middle, and back.
+					local function inHead(part: Audience.Part): (number, number)
+						local dy, dz = part.y - head.y, part.z - head.z
+						local a = head.pitch
+						return dy * math.cos(a) + dz * math.sin(a), -dy * math.sin(a) + dz * math.cos(a)
+					end
+					local half = head.sy / 2
+					local up, behind = inHead(shell)
+					expect(shell.x).toBe(0)
+					-- The head's round shape, a little bigger: ear to ear and across.
+					expect(shell.sy).toBe(shell.sz)
+					expect(shell.sx > head.sx and shell.sx - head.sx <= 0.2).toBe(true)
+					expect(shell.sy > head.sy and shell.sy - head.sy <= 0.2).toBe(true)
+					-- Set up and back: over the top of the head and behind its back.
+					expect(up > 0 and behind > 0).toBe(true)
+					expect(up + shell.sy / 2 > half).toBe(true)
+					expect(behind + shell.sz / 2 > head.sz / 2).toBe(true)
+					-- Seen from the side (round ends): is a point of the head's
+					-- front, `y` up from its middle, under the hair?
+					local radius = shell.sy / 2
+					local function covered(y: number): boolean
+						local z = -math.sqrt(half * half - y * y) -- the head's front, at that height
+						return (y - up) ^ 2 + (z - behind) ^ 2 < radius * radius
+					end
+					-- The face shows from the eyebrows down; the hair covers the top of the forehead.
+					for _, k in { -0.8, -0.5, 0, 0.3, 0.5 } do
+						expect(covered(k * half)).toBe(false)
+					end
+					expect(covered(0.7 * half)).toBe(true)
+					-- The panel: behind the head (never over the face), from under
+					-- the shell down past the neck.
+					local panelUp, panelBehind = inHead(back)
+					expect(back.x).toBe(0)
+					expect(panelBehind - back.sz / 2 > 0).toBe(true)
+					expect(panelBehind + back.sz / 2 > head.sz / 2).toBe(true)
+					expect(panelUp + back.sy / 2 < up + shell.sy / 2).toBe(true) -- never over the top
+					expect(panelUp - back.sy / 2 < -half).toBe(true)
 				end
-				local top = head.sy / 2
-				local up, behind = inHead(cap)
-				expect(cap.x).toBe(0)
-				-- Its top just over the head's, its bottom on the head: the top
-				-- third of the head at most, so the eyes show.
-				expect(up + cap.sy / 2 > top and up + cap.sy / 2 - top <= 0.15).toBe(true)
-				expect(up - cap.sy / 2 < top).toBe(true)
-				expect(top - (up - cap.sy / 2) <= head.sy / 3).toBe(true)
-				expect(cap.sx > head.sx and cap.sz > head.sz).toBe(true) -- a little wider all round
-				expect(cap.sx - head.sx <= 0.2).toBe(true)
-				expect(behind >= 0 and behind < 0.1).toBe(true) -- the forehead shows
-				-- The panel: against the back of the head, from the cap's top down past the neck.
-				local panelUp, panelBehind = inHead(back)
-				expect(back.x).toBe(0)
-				expect(panelBehind - back.sz / 2 < head.sz / 2).toBe(true)
-				expect(panelBehind + back.sz / 2 > head.sz / 2).toBe(true)
-				expect(panelBehind - back.sz / 2 > 0).toBe(true) -- never over the face
-				expect(math.abs((panelUp + back.sy / 2) - (up + cap.sy / 2)) < 1e-9).toBe(true)
-				expect(panelUp - back.sy / 2 < -top).toBe(true)
 			end
-		end)
+		)
 		it("sits on the cushion at every size: thighs just over it, never in it", function()
 			local cushion = -Audience.SIT_HEIGHT -- the cushion's top, from the root
 			for _, size in { { 0.92, 0.9 }, { 1, 1 }, { 1.05, 1 }, { 0.92, 1 }, { 1.05, 0.9 } } do

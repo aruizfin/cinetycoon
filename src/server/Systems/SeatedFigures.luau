@@ -4,8 +4,9 @@
 -- drawn, so every seat with someone on it shows them. Logic/Audience says
 -- which parts and where; this makes them: 9 anchored parts (blocks, and a
 -- round head) in the colours of the guest's outfit (D-062: their shirt's,
--- their trousers' and shoes', skin where the clothes leave it), with their
--- face, and a cap of their hair (two parts for long hair). No Humanoid, no
+-- their trousers' and shoes', skin where the clothes leave it), with
+-- Roblox's classic smile, and a shell of their hair over the head (two parts
+-- for long hair). No Humanoid, no
 -- joints, no animation, and nothing a ray, a touch or a collision can hit,
 -- so a figure costs the server nothing a frame and a phone about 230
 -- triangles, 350 with hair (a drawn guest is about 5,100 without hair, 186
@@ -75,9 +76,8 @@ end
 -- A figure wearing `look`, named `name`, with its root at `root`: where a
 -- person sitting on that seat has theirs (seat * SIT_HEIGHT up). Its parts
 -- go in `group` (the guests' collision group, though nothing collides with
--- them). `face` is the texture of the face their person wears (nil: Roblox's
--- classic smile); `plain`, that their person came in plain colours (their
--- outfit didn't load), so the figure does too. The torso is its PrimaryPart,
+-- them). `plain`: their person came in plain colours (their outfit didn't
+-- load), so the figure does too. The torso is its PrimaryPart,
 -- and the model's pivot is the root, so PivotTo moves it like a person. Not
 -- parented: GuestNpcs puts it in the plot's Guests folder.
 function SeatedFigures.build(
@@ -85,7 +85,6 @@ function SeatedFigures.build(
 	name: string,
 	root: CFrame,
 	group: string,
-	face: string?,
 	plain: boolean?
 ): Model
 	local isPlain = plain == true
@@ -105,12 +104,13 @@ function SeatedFigures.build(
 		part.Size = Vector3.new(spec.sx, spec.sy, spec.sz)
 		part.CFrame = root * CFrame.new(spec.x, spec.y, spec.z) * CFrame.Angles(spec.pitch, 0, 0)
 		if spec.shape == "Head" or spec.shape == "Cap" then
-			-- An upright cylinder filling the part: a plain avatar's head
+			-- A cylinder filling the part, lying across it ear to ear (a
+			-- cylinder runs along x): a plain avatar's head from the front,
 			-- without its rounded edges, its face upright on its front (and
-			-- the cap of hair on it the same shape). 108 triangles; Roblox's
+			-- the shell of hair over it the same shape). Stood up, the face
+			-- would turn sideways with the part. 108 triangles; Roblox's
 			-- classic head mesh is 1,692, which would put a full 4-screen
-			-- cinema over the phone budget (PR 57 Studio test). (A Cylinder
-			-- part lies along x: stood up, its face turns sideways.)
+			-- cinema over the phone budget (PR 57 Studio test).
 			local mesh = Instance.new("SpecialMesh")
 			mesh.MeshType = Enum.MeshType.Cylinder
 			mesh.Parent = part
@@ -118,7 +118,7 @@ function SeatedFigures.build(
 		if spec.face then
 			local decal = Instance.new("Decal")
 			decal.Name = "face"
-			decal.Texture = face or FACE_TEXTURE
+			decal.Texture = FACE_TEXTURE
 			decal.Face = Enum.NormalId.Front
 			decal.Parent = part
 		end

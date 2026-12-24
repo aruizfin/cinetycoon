@@ -152,9 +152,9 @@ local function pick<T>(list: { T }): T?
 	return if #list > 0 then list[random:NextInteger(1, #list)] else nil
 end
 
--- A worker in their uniform's plain colours, with a face and hair from the
--- guests' outfits (D-062), so they look like people too. With `plain`, no
--- face or hair: what they wear if Roblox can't load those items.
+-- A worker in their uniform's plain colours, with a hair from the guests'
+-- outfits (D-062), so they look like people too. With `plain`, no hair:
+-- what they wear if Roblox can't load it.
 local function makeDescription(uniform: Uniform, plain: boolean): HumanoidDescription
 	local outfits = Config.GuestOutfits
 	local skin = pick(outfits.skinTones) or Color3.fromRGB(234, 192, 134)
@@ -165,9 +165,7 @@ local function makeDescription(uniform: Uniform, plain: boolean): HumanoidDescri
 	description.TorsoColor = uniform.shirt
 	description.LeftLegColor = uniform.pants
 	description.RightLegColor = uniform.pants
-	local face = if plain then nil else pick(outfits.faces)
 	local hair = if plain then nil else pick(outfits.hair)
-	description.Face = if face then face.id else 0
 	if hair then
 		description.HairAccessory = tostring(hair.id)
 	end
@@ -256,7 +254,7 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 		end
 		local ok, result = build(false)
 		if not ok then
-			warn(`[Staff] could not give the {role} their hair or face: {result}`)
+			warn(`[Staff] could not give the {role} their hair: {result}`)
 			ok, result = build(true)
 		end
 		entry.loading[role] = nil
