@@ -255,12 +255,24 @@ return function(t: TestKit.Kit)
 			local seeThrough, shine = glass.seeThrough, glass.shine
 			expect(type(seeThrough) == "number" and seeThrough > 0 and seeThrough < 1).toBe(true)
 			expect(type(shine) == "number" and shine > 0 and shine < 1).toBe(true)
+			expect(glass.light).toBeNil()
 			for id, finish in BuildCatalog.finishById do
 				if finish.pass == nil then
 					-- free paint looks exactly as before Star Paint
 					expect({ id, finish.seeThrough, finish.shine, finish.light }).toEqual({ id })
 				end
 			end
+		end)
+		it("draws Hologram as see-through Neon and keeps Neon solid (re-check R2)", function()
+			-- ForceField hardly showed in daylight; see-through Neon glows
+			local hologram, neon = BuildCatalog.finishById.hologram, BuildCatalog.finishById.neon
+			expect(hologram.material).toBe("Neon")
+			local seeThrough = hologram.seeThrough
+			expect(type(seeThrough) == "number" and seeThrough > 0 and seeThrough < 1).toBe(true)
+			expect(hologram.shine).toBeNil()
+			-- the two stay apart: Neon is solid and keeps its colour as it is
+			expect(neon.material).toBe("Neon")
+			expect({ neon.seeThrough, neon.shine, neon.light }).toEqual({})
 		end)
 	end)
 end

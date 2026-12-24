@@ -81,7 +81,7 @@ export type ColorDef = { id: string, name: string, r: number, g: number, b: numb
 -- it the Paint tab shows the finish locked and the server refuses it.
 -- Three more say how a finish shows beyond its material (PaintLook; Studio
 -- test of PR 61: Roblox draws Glass on a solid part much like plain paint,
--- and ForceField in a dark colour all but vanishes):
+-- and its ForceField, Hologram's first material, hardly shows in daylight):
 --   `seeThrough`: a placed item's painted parts are at least this
 --     see-through (0 to 1). Not on previews (build mode's tint Highlights
 --     draw only on solid parts) or laid floors (under the paint layer is
@@ -1432,9 +1432,18 @@ local finishes: { FinishDef } = {
 	{ id = "foil", name = "Foil", material = "Foil", pass = "StarPaint" },
 	{ id = "neon", name = "Neon", material = "Neon", pass = "StarPaint" },
 	-- Glass is see-through and glossy, as the catalog's own glass is (doors
-	-- 0.5); Hologram glows in a light colour even when painted Wine or Black.
+	-- 0.5). Hologram is see-through light: Neon at half, in a light colour
+	-- even when painted Wine or Black (Studio re-check of PR 61: ForceField
+	-- left a post a faint ghost in daylight, even lifted to a light colour).
 	{ id = "glass", name = "Glass", material = "Glass", pass = "StarPaint", seeThrough = 0.5, shine = 0.2 },
-	{ id = "hologram", name = "Hologram", material = "ForceField", pass = "StarPaint", light = 0.6 },
+	{
+		id = "hologram",
+		name = "Hologram",
+		material = "Neon",
+		pass = "StarPaint",
+		seeThrough = 0.5,
+		light = 0.6,
+	},
 }
 
 local byId: { [string]: ItemDef } = {}

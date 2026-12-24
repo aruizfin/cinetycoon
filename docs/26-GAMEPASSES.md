@@ -110,20 +110,23 @@ No [+] on the cash pill: there is no cash for sale. No pop-ups that sell:
 the Shop opens only when the player taps it.
 
 **Star Paint.** Four finishes join the Paint tab after the nine free ones:
-Foil, Neon, Glass and Hologram (Roblox's Foil, Neon, Glass and ForceField
-materials), each with a sparkle. Two of them need more than the material to
-show (Studio test of PR 61): Roblox draws Glass on a solid part much like
-plain paint, so a placed item's painted parts turn 50% see-through and a
-little glossy (Reflectance 0.2), like the catalog's own glass doors; and
-ForceField adds light in the part's colour, so in Wine or Black a hologram
-all but vanished. Hologram therefore draws its colour at full brightness in
-its own hue and mixes in white until it is at least 60% light
+Foil, Neon, Glass and Hologram (Roblox's Foil, Neon and Glass materials;
+Hologram is see-through Neon), each with a sparkle. Two of them need more
+than the material to show (Studio test of PR 61): Roblox draws Glass on a
+solid part much like plain paint, so a placed item's painted parts turn 50%
+see-through and a little glossy (Reflectance 0.2), like the catalog's own
+glass doors; and Hologram's first material, Roblox's ForceField, all but
+vanished in daylight (in Wine a post left only its bulbs in the air, and
+even lifted to a light colour it stayed a faint ghost, re-check R2). So a
+hologram is Neon at 50% see-through, in its colour at full brightness in its
+own hue with white mixed in until it is at least 60% light
 (`BuildPaint.lift`): Wine glows pink, Black a pale lilac, Sky Blue stays Sky
-Blue. Build mode's previews stay solid (their tint is a Highlight, which
-Roblox draws only on solid parts) and laid floors only take the gloss (under
-the paint layer is just the bare slab). The numbers live on the finishes in
-`BuildCatalog` (`seeThrough`, `shine`, `light`) and get their final look in
-Studio. Without the pass they are dark with a lock
+Blue. Neon stays solid and keeps its colour as it is. Build mode's previews
+stay solid (their tint is a Highlight, which Roblox draws only on solid
+parts), and laid floors are never see-through (under the paint layer is just
+the bare slab): Glass only shines there and Hologram is solid light. The
+numbers live on the finishes in `BuildCatalog` (`seeThrough`, `shine`,
+`light`) and got their look in Studio. Without the pass they are dark with a lock
 in place of the sparkle, and a tap opens Roblox's purchase window for Star
 Paint (or says it is coming soon while the pass id is 0); they unlock the
 moment the server says the pass is yours. The server only lets a player

@@ -163,10 +163,10 @@ function BuildPaint.forNew(itemId: string, remembered: { [string]: Paint }, layo
 	return { color = nil, finish = nil }
 end
 
--- Hologram's colour (D-059; Studio test of PR 61, finding 2). Roblox's
--- ForceField adds light in the part's colour, so a dark colour all but
--- vanishes: a marquee post in its own Wine left only its bulbs in the air,
--- while Sky Blue read as a see-through glowing post. So a hologram is drawn
+-- Hologram's colour (D-059; Studio test of PR 61, finding 2). A hologram
+-- glows only as brightly as its colour: as Roblox's ForceField, a marquee
+-- post in its own Wine left only its bulbs in the air, and as see-through
+-- Neon (what it is now) a dark colour is a dim smudge. So a hologram is drawn
 -- in its colour's own hue at full brightness, then mixed with white until
 -- its luma (Rec. 709 weights) is at least `light`. Channels run 0 to 1;
 -- black has no hue and comes out white. Colours already that light keep
