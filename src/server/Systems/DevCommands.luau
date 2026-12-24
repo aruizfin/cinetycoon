@@ -10,8 +10,10 @@
 -- land tiles, with a balcony on Floor 2, to test building on; "/showcase
 -- off" puts your own cinema and floors back, until you leave), "/goals 5"
 -- (the NEXT GOAL chain from goal 5: the goals before it done, the rest
--- not, D-054; "/goals" = from goal 1), "/resetdata". They save hours of
--- grinding when testing late-game states and rare guests.
+-- not, D-054; "/goals" = from goal 1), "/namefilter" (Roblox's text
+-- filter hides every cinema name you ask for, as it would a bad one: Studio
+-- does not filter; again to turn it off, D-058), "/resetdata". They save
+-- hours of grinding when testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for DEV_USER_IDS.
 -- The check runs on the SERVER inside every command. Hiding a button on the
@@ -39,6 +41,7 @@ local Build = require(Systems:WaitForChild("Build"))
 local Shows = require(Systems:WaitForChild("Shows"))
 local Onboarding = require(Systems:WaitForChild("Onboarding"))
 local Goals = require(Systems:WaitForChild("Goals"))
+local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 
 -- TODO(team): add each teammate's Roblox UserId (profile URL number).
@@ -204,6 +207,16 @@ local COMMANDS: { [string]: Handler } = {
 	goals = function(player, args)
 		Goals.setForTesting(player, math.max(1, math.floor(tonumber(args[1]) or 1)))
 	end,
+	namefilter = function(player)
+		local blocked = CinemaNames.toggleBlockForTesting(player)
+		announce(
+			player,
+			if blocked
+				then "Test: the text filter now hides every cinema name you ask for."
+				else "Test: the text filter works as usual again.",
+			"info"
+		)
+	end,
 	showcase = showcase,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then
@@ -213,6 +226,7 @@ local COMMANDS: { [string]: Handler } = {
 			Land.refresh(player) -- back to the start tiles
 			Build.refresh(player) -- back to the starter cinema
 			Goals.refresh(player) -- back to the first goal
+			CinemaNames.refresh(player) -- back to "<DisplayName>'s Cinema"
 		end
 	end,
 }

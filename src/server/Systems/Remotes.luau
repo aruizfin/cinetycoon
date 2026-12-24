@@ -33,6 +33,8 @@ local REMOTE_NAMES = {
 	"CleanFx", -- server -> all clients: { position: Vector3, actorUserId: number (0 = the hired cleaner) }, a seat just cleaned (Cleaning). Never listened to.
 	"RequestSetting", -- client -> server: (key: string, value: number | string), one of the player's settings (Settings, SettingsRules; docs/05-UI.md section 8)
 	"GoalDone", -- server -> one client: { id: string, reward: number }, a NEXT GOAL just done and paid (Goals, D-054): the chip celebrates. Never listened to.
+	"RequestCinemaName", -- client -> server: (requestId: number, name: string), the name for your cinema's sign (CinemaNames, D-058): the server cleans it (Logic/CinemaName), runs Roblox's text filter for everyone and saves it
+	"CinemaNameResult", -- server -> one client: (requestId: number, ok: boolean, problem: string?, seconds: number?), problem = a Logic/CinemaName.Problem ("short", "filtered", "wait", ...), seconds = how long until a rename is allowed (problem "wait")
 }
 
 function Remotes.get(name: string): RemoteEvent

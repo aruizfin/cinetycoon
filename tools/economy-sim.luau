@@ -461,6 +461,7 @@ local function goalFacts(s: State): GoalChain.Facts
 			Soda = s.menu["Soda"] or 0,
 			HotDog = s.menu["Hot dog"] or 0,
 		},
+		named = true, -- the first goal (D-058): a player names the cinema when the guide ends
 	}
 end
 

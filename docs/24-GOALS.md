@@ -5,6 +5,11 @@ findings 1, 3 and 6) and Andres's card "Yes, and Cashier sells 10/min"
 (2026-12-10 08:25 UTC). One PR, one Studio test log on a test store. Save
 format v13.
 
+**Amended by D-058 (PROPOSED, 2026-12-23):** "Name your cinema" (+$50) is
+now goal 1, so the chain has 25 goals and pays $8,975
+([27-CINEMA-NAMES.md](27-CINEMA-NAMES.md)). The table and the sim numbers
+below include it.
+
 ## Why
 
 - **Nothing to aim for after the guide (finding 1).** The 5-step guide
@@ -44,31 +49,32 @@ so the first goals can be done during the guide.
 
 | # | Goal | Reward | Tap goes to | Active | Casual |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Build 4 more seats (16) | $75 | Seating | 3:44 | 4:52 |
-| 2 | Upgrade Ticket Booth to Lv 3 | $75 | Ticket Booth card | 5:12 | 6:59 |
-| 3 | Buy 3 decorations (bought ones only: the starter's are gifts, D-056; was "Place 3 more decorations", 5 in the cinema) | $100 | Decor | 5:17 | 7:07 |
-| 4 | Hire a Cleaner | $100 | Cleaner card | 7:07 | 9:42 |
-| 5 | Add Soda to the menu | $75 | Soda card | 7:24 | 10:02 |
-| 6 | Reach 20 seats | $100 | Seating | 7:48 | 10:31 |
-| 7 | Upgrade Popcorn to Lv 3 | $100 | Popcorn card | 8:14 | 11:06 |
-| 8 | Buy a land tile (5 owned) | $150 | Land | 11:03 | 15:00 |
-| 9 | Hire a Cashier | $200 | Cashier card | 13:45 | 18:54 |
-| 10 | Fill your screen: 24 seats | $150 | Seating | 13:45 | 18:54 |
-| 11 | Upgrade Ticket Booth to Lv 5 | $200 | Ticket Booth card | 14:19 | 19:35 |
-| 12 | Hire a Snack Worker | $250 | Snack Worker card | 16:33 | 22:10 |
-| 13 | Add Hot Dogs to the menu | $150 | Hot Dog card | 17:11 | 22:53 |
-| 14 | Train your Cashier to Lv 2 | $250 | Cashier card | 19:22 | 25:28 |
-| 15 | Own 6 land tiles (the 2nd screen needs 6) | $250 | Land | 20:31 | 26:43 |
-| 16 | Open a 2nd screen | $750 | Screens | 25:40 | 32:20 |
-| 17 | Reach 36 seats | $300 | Seating | 25:41 | 32:21 |
-| 18 | Upgrade Ticket Booth to Lv 8 | $400 | Ticket Booth card | 29:24 | 36:53 |
-| 19 | Upgrade Popcorn to Lv 6 | $400 | Popcorn card | 29:45 | 37:18 |
-| 20 | Train your Cleaner to Lv 3 | $500 | Cleaner card | 31:09 | 38:58 |
-| 21 | Own 8 land tiles | $600 | Land | 34:52 | 43:20 |
-| 22 | Fill 2 screens: 48 seats | $750 | Seating | 34:52 | 43:20 |
-| 23 | Own 10 land tiles (the 3rd screen needs 10) | $1,000 | Land | 41:05 | 50:47 |
-| 24 | Open a 3rd screen | $2,000 | Screens | 54:50 | 67:16 |
-| | **All 24** | **$8,925** | | | |
+| 1 | Name your cinema (D-058) | $50 | The naming card | 0:01 | 0:01 |
+| 2 | Build 4 more seats (16) | $75 | Seating | 3:00 | 3:54 |
+| 3 | Upgrade Ticket Booth to Lv 3 | $75 | Ticket Booth card | 4:27 | 6:01 |
+| 4 | Buy 3 decorations (bought ones only: the starter's are gifts, D-056; was "Place 3 more decorations", 5 in the cinema) | $100 | Decor | 4:33 | 6:09 |
+| 5 | Hire a Cleaner | $100 | Cleaner card | 6:22 | 8:44 |
+| 6 | Add Soda to the menu | $75 | Soda card | 6:39 | 9:04 |
+| 7 | Reach 20 seats | $100 | Seating | 7:03 | 9:33 |
+| 8 | Upgrade Popcorn to Lv 3 | $100 | Popcorn card | 7:29 | 10:08 |
+| 9 | Buy a land tile (5 owned) | $150 | Land | 10:18 | 14:02 |
+| 10 | Hire a Cashier | $200 | Cashier card | 13:00 | 17:56 |
+| 11 | Fill your screen: 24 seats | $150 | Seating | 13:00 | 17:56 |
+| 12 | Upgrade Ticket Booth to Lv 5 | $200 | Ticket Booth card | 13:35 | 18:37 |
+| 13 | Hire a Snack Worker | $250 | Snack Worker card | 15:48 | 21:12 |
+| 14 | Add Hot Dogs to the menu | $150 | Hot Dog card | 16:26 | 21:55 |
+| 15 | Train your Cashier to Lv 2 | $250 | Cashier card | 18:38 | 24:30 |
+| 16 | Own 6 land tiles (the 2nd screen needs 6) | $250 | Land | 19:46 | 25:45 |
+| 17 | Open a 2nd screen | $750 | Screens | 24:56 | 31:22 |
+| 18 | Reach 36 seats | $300 | Seating | 24:57 | 31:23 |
+| 19 | Upgrade Ticket Booth to Lv 8 | $400 | Ticket Booth card | 28:40 | 35:55 |
+| 20 | Upgrade Popcorn to Lv 6 | $400 | Popcorn card | 29:00 | 36:20 |
+| 21 | Train your Cleaner to Lv 3 | $500 | Cleaner card | 30:24 | 38:00 |
+| 22 | Own 8 land tiles | $600 | Land | 34:07 | 42:22 |
+| 23 | Fill 2 screens: 48 seats | $750 | Seating | 34:07 | 42:22 |
+| 24 | Own 10 land tiles (the 3rd screen needs 10) | $1,000 | Land | 40:21 | 49:49 |
+| 25 | Open a 3rd screen | $2,000 | Screens | 54:06 | 66:18 |
+| | **All 25** | **$8,975** | | | |
 
 A goal every 1 to 4 minutes for the first 35 minutes (active), then two
 long ones: 10 land tiles and the 3rd screen ($12,000) take 6 and 14
@@ -81,24 +87,24 @@ other things meanwhile; the bar shows the saving.
 | --- | --- | --- | --- |
 | Active, Cashier at 6 (before) | $384 / $574 / $1,253 | $35.7k / $138.9k | 40:02 |
 | Active, Cashier at 10, no goals | $447 / $592 / $1,339 | $38.1k / $145.3k | 37:27 |
-| Active, goals paid, buys by payback | $527 / $643 / $1,508 | $49.9k / $168.3k | 33:43 |
-| Active, follows the chip | $437 / $733 / $1,013 | $43.2k / $150.9k | 25:40 |
+| Active, goals paid, buys by payback | $527 / $643 / $1,521 | $51.1k / $170.1k | 32:59 |
+| Active, follows the chip | $437 / $733 / $1,044 | $44.0k / $152.6k | 24:56 |
 | Casual, Cashier at 6 (before) | $290 / $424 / $831 | $25.3k / $111.0k | 56:20 |
 | Casual, Cashier at 10, no goals | $288 / $427 / $974 | $26.2k / $114.5k | 48:48 |
-| Casual, follows the chip | $309 / $400 / $668 | $31.6k / $112.0k | 32:20 |
+| Casual, follows the chip | $309 / $400 / $668 | $32.2k / $113.9k | 31:22 |
 
 - The faster Cashier lifts idle (AFK) income at 30 minutes from $185 to
   $292 a minute, and the whole first two hours by about 5%.
-- The rewards ($8,925) are about a fifth of what an active player earns in
+- The rewards ($8,975) are about a fifth of what an active player earns in
   the first hour: they speed the first hour up without replacing the loop.
 - A player who only follows the chip gets the 2nd screen 12 minutes
   sooner, but earns less a minute at the 1-hour mark while saving for the
   last two goals (the 3rd screen). By 2 hours they have earned a little
-  more than a player who never saw the chip ($150.9k against $145.3k). An
+  more than a player who never saw the chip ($152.6k against $145.3k). An
   earlier version of the chain (17 goals, no popcorn or late price goals)
   left that player at $504 a minute from minute 26 to 60 and $109k by 2
-  hours: the price goals (7, 18, 19) and the later staff and seat goals
-  (20 to 22) are there for that.
+  hours: the price goals (8, 19, 20 since D-058) and the later staff and
+  seat goals (21 to 23) are there for that.
 
 ## Rules
 
@@ -107,7 +113,7 @@ other things meanwhile; the bar shows the saving.
   id goes into the save (`profile.goals`), its reward is paid through Cash
   ("goal:<id>") and the client is told (`GoalDone`). At most one goal a
   tick. Nothing a client sends can finish a goal.
-- What counts: seats placed (`Build.seatPlaces`, over 24 a screen too),
+- What counts: a name saved (`profile.cinemaName`, D-058), seats placed (`Build.seatPlaces`, over 24 a screen too),
   screens placed, land tiles owned (the 4 start tiles count), decorations
   bought (items from the Decor and Lights tabs in the saved layout, the
   starter cinema's gifts left out: D-056), and upgrade levels (the
@@ -124,7 +130,7 @@ other things meanwhile; the bar shows the saving.
   first look clears it.)
 - The chip shows nothing until the server has looked at the cinema (it
   waits until the cinema is drawn).
-- After all 24 the chip goes away for good. More goals (Floor 2, star
+- After all 25 the chip goes away for good. More goals (Floor 2, star
   guests, the 4th screen, the snack menu's last items) are [Release].
 
 ## Build mode and the menus
@@ -154,7 +160,7 @@ other things meanwhile; the bar shows the saving.
 
 | Where | What |
 | --- | --- |
-| `src/shared/Logic/GoalChain.luau` | The 24 goals, progress, the chip's bar text, cleaning a save, catching up. Pure, unit tested (`tests/GoalChain.spec.luau`) |
+| `src/shared/Logic/GoalChain.luau` | The 25 goals (24 + "Name your cinema", D-058), progress, the chip's bar text, cleaning a save, catching up. Pure, unit tested (`tests/GoalChain.spec.luau`) |
 | `src/server/Systems/Goals.luau` | The half-second judge: facts from Build, Land and the save, rewards, attributes, the old-save catch-up. `/goals N` (DevCommands) starts the chain at goal N |
 | `src/client/Controllers/GoalController.luau` | The chip: layout, bar, gold outline, cheers and coins, toasts while hidden, tap, chat dodge |
 | `src/client/Controllers/TutorialController.luau` | `isRunning()`: the chip hides while the guide's steps show |
