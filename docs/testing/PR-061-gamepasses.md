@@ -5,8 +5,8 @@
 | PR | [#61](https://github.com/aruizfin/cinetycoon/pull/61) |
 | Decision | D-059 PROPOSED ([docs/26-GAMEPASSES.md](../26-GAMEPASSES.md)): 2x Cash (249 Robux) and Star Paint (149 Robux), Andres's pick on the decision card. Save v16 (Star Paint's finish ids; v14 is the starter cinema, D-056, and v15 cinema names, D-058) |
 | Code to test | The build Andres will playtest: main `ad355db` (PRs 57 and 58) + PR 59 at `f272629` + this PR at `eb07e76`, merged as scratch commit `9f76cf7` (save v16; 1,247 Lune tests pass). In Studio: 116 scripts, listing hash 3597161686 with `PlayerData_v1`, copied with the segmented kit (`/mnt/project-files/gamepasses/studio-kit/to-combined-9f76cf7-from-e00ffe1/`). This PR's own scripts: 4 new (`Systems/Passes`, `Logic/PassState`, `Logic/ShopCards`, `Ui/ShopPanel`) and 13 changed (`Config`, `Main.server`, `Systems/BoxOffice`, `Systems/DevCommands`, `Systems/Build`, `BuildCatalog`, `Logic/BuildPaint`, `Logic/PayoutText`, `Logic/ProfileSchema`, `Controllers/ServiceFxController`, `Controllers/HudController`, `Controllers/BuildController`, `Ui/PaintPalette`) |
-| Tested | 2026-12-23 23:38 to 23:59 UTC, on Andres's card "Test in Studio, then show me" (22:53 UTC), after the coordinator handed Studio over (23:32 UTC). New test store `PlayerData_passes1` (empty before the first Play), 2 Plays, then one fresh join on the throwaway store `PlayerData_playtest0`. Andres's save `PlayerData_v1` was never loaded, read or written. No purchase window was opened |
-| Score | **5/10** (6 once Glass and Hologram show in daylight, findings 1 and 2) |
+| Tested | 2026-12-23 23:38 to 23:59 UTC, on Andres's card "Test in Studio, then show me" (22:53 UTC), after the coordinator handed Studio over (23:32 UTC). New test store `PlayerData_passes1` (empty before the first Play), 2 Plays, then one fresh join on the throwaway store `PlayerData_playtest0`. Andres's save `PlayerData_v1` was never loaded, read or written. No purchase window was opened. Re-checks R1 and R2: 2026-12-24 01:27 to 01:43 UTC, after the coordinator handed Studio back (01:24 UTC; it held the playtest build untouched, store `PlayerData_playtest2` still empty), on combined build 2 (`1401c85`: + the Glass and Hologram fix d59b24a) and then 3 (`4035f41`: + 128c0a6, game code equal to this PR's head), on the first test's store `PlayerData_passes1`, 2 Plays |
+| Score | **6/10** (5 at the first test; 6 after re-checks R1 and R2 on 2026-12-24 showed Glass and the reworked Hologram in daylight) |
 | Expected score | 6/10: the Shop is clean and never pushy, 2x Cash is the pass tycoon players look for and Star Paint gives every player something to show off, but passes add no fun for a free player, and none of it earns or is tried for real until the passes exist on Roblox (from the plan, before the test) |
 
 No purchase window is opened in this test: the pass ids are 0 (SOON), and
@@ -56,24 +56,42 @@ Also checked: a fresh join on the combined build (store `PlayerData_playtest0`, 
    at full brightness in its own hue, mixed with white until it is at least
    60% light (`BuildPaint.lift`; Wine becomes pink, Black a pale lilac, Sky
    Blue stays as it was). Re-check R2 below.
+   Re-check R2 (2026-12-24): the lift worked (Wine 255,122,155, Black
+   223,223,255, Royal Blue 118,152,255), so a dark post no longer vanished
+   more than a light one, but ForceField itself stayed a faint ghost in
+   daylight in every colour: over the red carpet only the bulbs showed
+   (`recheck-r2-forcefield-lifted.jpg`). A client-only look test (the server
+   never saw it) drew the same posts as Neon at 50% see-through with the same
+   lifted colours: they glowed pink and light blue, from inside the room and
+   from the street, next to a ForceField post that still all but vanished
+   (`recheck-r2-test-neon-client-only.jpg`, `recheck-r2-test-ab-street-client-only.jpg`).
+   Fixed in 128c0a6: Hologram is material Neon, `seeThrough` 0.5, `light`
+   0.6; Neon stays solid and keeps its colour. Loaded in Studio as combined
+   build 3 and seen in the game: `recheck-r2-neon-hologram.jpg`,
+   `recheck-r2-neon-hologram-street.jpg`.
 3. Note: Neon on a light colour (Sky Blue floor tile) glows almost white.
    That is what Neon does; keep it, but a player may expect the colour to
    stay visible.
 4. Note: from some close camera angles the "N waiting" pill (a billboard over
    the ticket booth in the world) sits behind the cash pill and the 2X chip.
    It is a world billboard, not part of the chip; no change.
+5. Note (re-check R1): Glass shines on walls, where the room shows through
+   (`recheck-r1-glass-wall-outside.jpg`). On seat cushions it reads more as
+   dark tinted cushions than as glass, because the dark seat frame shows
+   through (`recheck-r1-glass-seats.jpg`). Fine for a cosmetic; no change.
 
 Re-checks after Andres's playtest (Studio is his until the coordinator hands
 it back):
 
 | # | Re-check | Result |
 | --- | --- | --- |
-| R1 | `/pass StarPaint on`. Paint a wall Wine + Glass, a seat row Glass, a floor upstairs Glass: the wall and the cushions are see-through (you see the room behind them), glossy, posters and frames solid; the floor is glossy, not see-through. MOVE the glass wall: its ghost is solid and tinted green or red. Paint it Original: solid again. LOOK in daylight from the play and build cameras: keep 0.5, or tune `seeThrough` and `shine` | |
-| R2 | Paint marquee posts Hologram in Original (Wine), Black and Royal Blue: each post glows (pink, pale lilac, light blue) instead of leaving its bulbs in the air; Sky Blue looks as before. Paint one back to Neon: its colour is the plain colour again. LOOK: keep 0.6, or tune `light` | |
+| R1 | `/pass StarPaint on`. Paint a wall Wine + Glass, a seat row Glass, a floor upstairs Glass: the wall and the cushions are see-through (you see the room behind them), glossy, posters and frames solid; the floor is glossy, not see-through. MOVE the glass wall: its ghost is solid and tinted green or red. Paint it Original: solid again. LOOK in daylight from the play and build cameras: keep 0.5, or tune `seeThrough` and `shine` | PASS, keep 0.5 and 0.2. The first test's Wine + Glass poster wall loaded see-through (Glass, Transparency 0.5, Reflectance 0.2), its poster and frame solid; a second wall piece painted Wine + Glass the same (`ok=true`). From outside the room you see the seats, carpet and far wall through both pieces, next to a plain piece that stays opaque (`recheck-r1-glass-wall-outside.jpg`). A seat row painted Glass: its 8 cushions see-through and glossy (finding 5). Selected in build mode, the glass wall shows its gold selection box (a SelectionBox, which draws on see-through parts); MOVE: the ghost is solid (Transparency 0, Reflectance 0.2) with its tint Highlight on, red over a spot it can't go (`recheck-r1-move-ghost.jpg`); CANCEL left the wall where it was. Painted Original: back to its own art (SmoothPlastic, cream), Transparency 0, Reflectance 0. Floor upstairs: on `/showcase` (Floor 2 balcony), all of level 1's laid floor painted Glass (`ok=true`): its 5 paint layers are Glass, Transparency 0, Reflectance 0.2, glossy and never see-through (`recheck-r1-floor-upstairs.jpg`); `/showcase off` put the test cinema back. After Stop and Play the paint was all still there, with the pass off |
+| R2 | Paint marquee posts Hologram in Original (Wine), Black and Royal Blue: each post glows (pink, pale lilac, light blue) instead of leaving its bulbs in the air; Sky Blue looks as before. Paint one back to Neon: its colour is the plain colour again. LOOK: keep 0.6, or tune `light` | FAIL on ForceField, then PASS on see-through Neon (128c0a6). Painted (all `ok=true`): Original (Wine), Black and Royal Blue posts, next to the first test's Sky Blue one. The colours came out lifted as planned, but ForceField stayed a faint ghost in daylight in every colour (finding 2's follow-up). With Hologram as Neon at 50% see-through (combined build 3, after a Stop and Play that kept every finish): Wine glows pink, Sky Blue light cyan, Royal Blue light blue, Black a white-lilac, all clearly visible from inside the room and from the street. A Wine hologram post painted Neon: Neon, solid, plain Wine (105,25,45), not lifted. Keep 0.6 |
 
 Not tried: a real purchase (no pass exists yet; the one purchase check waits
 for Andres after he creates the passes, on a phone, docs/26 section 5), phone
-in hand and 2 players (step 9, Andres), painting a floor upstairs.
+in hand and 2 players (step 9, Andres). (Painting a floor upstairs was done in
+re-check R1, on the `/showcase` balcony.)
 
 ## Studio after the test
 
@@ -86,4 +104,12 @@ switched with `/pass` in chat (Studio only, not saved): `/pass` lists them,
 back to what Roblox says. Kit back to main `ad355db` with `PlayerData_v1`:
 `/mnt/project-files/gamepasses/studio-kit/README.md`, section "Combined
 playtest build".
+
+After re-checks R1 and R2 (2026-12-24 ~01:43 UTC), as the coordinator asked:
+combined build 3 (`4035f41`: main `ad355db` + PR 59 + this PR at 128c0a6,
+whose game code is the same as this PR's head on main `96ab512`), 116
+scripts, Edit mode, no Play, unsaved, pointed at `PlayerData_playtest2`,
+checked EMPTY again (0 saves; listing hash 1340105220). `PlayerData_passes1`
+holds the test save (lock released). Kits to the main `96ab512` with
+`PlayerData_v1`: the README's section "Re-checks done: combined build 3".
 
