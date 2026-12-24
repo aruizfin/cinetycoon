@@ -46,7 +46,7 @@
    the camera saw it edge-on: a green line 2 studs thick along the plot's
    edge (pictures 03, 03b). The glide drew the eye there, PLACE turned
    green and the label floated over it, but this jump is the whole point of
-   the PR. **Fixed after the test** (commit after `362bd70`): the camera
+   the PR. **Fixed after the test** (`3927172`): the camera
    also turns, the short way, to look at the screen's front
    (`BuildView.sideFacing`, `BuildView.turnTo`, `BuildCamera.lookAt`'s new
    `side`). A spot on the back tiles faces the street already, so it doesn't
@@ -61,7 +61,7 @@
 3. **The 5-tile note doesn't point at the sign** [MVP polish]. With 5
    tiles, a tap on Cinema Screen says "Own 6 land tiles to add Cinema
    Screen #2 (you own 5)." while one tile's tag says FITS A SCREEN.
-   **Fixed after the test** too: one tile short, with a tag wearing the
+   **Fixed after the test** too (`601babd`): one tile short, with a tag wearing the
    sign, the note now says "Buy the land tile marked FITS A SCREEN to add
    Cinema Screen #2." And a sign now shows only when that one tile also
    meets the screen's land rule: before, with 8 tiles and 2 screens, a sign
