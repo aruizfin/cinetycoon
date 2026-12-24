@@ -87,7 +87,8 @@ local function lineOf(layout: { Placement }, itemId: string): { Cell }
 		find(layout, itemId),
 		SETTINGS.lineSpots,
 		SETTINGS.lineSpacing,
-		SETTINGS.lineGap
+		SETTINGS.lineGap,
+		SETTINGS.lineFold
 	)
 	local cells: { Cell } = {}
 	for _, spot in spots do
@@ -203,7 +204,8 @@ return function(t: TestKit.Kit)
 					placement,
 					SETTINGS.lineSpots,
 					SETTINGS.lineSpacing,
-					SETTINGS.lineGap
+					SETTINGS.lineGap,
+					SETTINGS.lineFold
 				)
 				expect(#spots).toBe(SETTINGS.lineSpots)
 				expect(BuildGrid.lineRoom(PARAMS, context, spots, placement.placedId)).toBe(
@@ -282,6 +284,108 @@ return function(t: TestKit.Kit)
 				assert(GuestPath.canReach(grid, reach, approach), `seat {index}`)
 			end
 		end)
+
+		it(
+			"opens into the land beside the lobby: guests reach a second screen's seats built there",
+			function()
+				-- D-065, playtest round 2 finding 1: a screen is wider than a tile, so
+				-- the second goes on two tiles side by side; on the tiles beside the
+				-- lobby, or behind the cinema, its seats are reached through the
+				-- lobby's side doorways, with no wall to swap first.
+				local rooms = {
+					{ -- tiles (1,1) and (1,2), on the ticket booth's side
+						tiles = { "1,1", "1,2" },
+						screen = { x = 0, z = 6, rotation = 3 },
+						seats = { { x = 3, z = 8 }, { x = 6, z = 8 }, { x = 9, z = 8 } },
+						seatTurn = 1,
+					},
+					{ -- tiles (4,1) and (4,2), on the snack bar's side
+						tiles = { "4,1", "4,2" },
+						screen = { x = 63, z = 6, rotation = 1 },
+						seats = { { x = 59, z = 8 }, { x = 56, z = 8 }, { x = 53, z = 8 } },
+						seatTurn = 3,
+					},
+					{ -- tiles (2,3) and (3,3), behind the cinema: round by a side doorway
+						tiles = { "2,3", "3,3" },
+						screen = { x = 22, z = 47, rotation = 0 },
+						seats = { { x = 24, z = 43 }, { x = 24, z = 40 }, { x = 24, z = 37 } },
+						seatTurn = 2,
+					},
+				}
+				-- The same with the old lobby's window walls where the doorways are.
+				local function walled(): { Placement }
+					local layout = starter()
+					for _, placement in layout do
+						if placement.itemId == "doorway" then
+							placement.itemId = "window_wall"
+						end
+					end
+					return layout
+				end
+				for _, room in rooms do
+					local owned = table.clone(START_TILES)
+					for _, key in room.tiles do
+						owned[key] = true
+					end
+					local function withRoom(layout: { Placement }): { Placement }
+						local context: BuildGrid.Context = {
+							owned = owned,
+							occupancy = BuildGrid.occupancy(PARAMS, CATALOG, layout),
+							reserved = reserved(),
+						}
+						local added: { Placement } = {
+							{
+								placedId = 200,
+								itemId = "screen",
+								x = room.screen.x,
+								z = room.screen.z,
+								rotation = room.screen.rotation,
+							},
+						}
+						for index, seat in room.seats do
+							table.insert(added, {
+								placedId = 200 + index,
+								itemId = "seat_row_8",
+								x = seat.x,
+								z = seat.z,
+								rotation = room.seatTurn,
+							})
+						end
+						for _, placement in added do
+							local ok, reason = BuildGrid.check(PARAMS, CATALOG, context, placement, nil)
+							assert(
+								ok,
+								`{room.tiles[1]}: {placement.itemId} at {placement.x},{placement.z}: {reason}`
+							)
+							BuildGrid.occupy(PARAMS, CATALOG, context.occupancy, placement)
+							table.insert(layout, placement)
+						end
+						return layout
+					end
+					local function unreached(layout: { Placement }): number
+						local grid = gridFor(layout)
+						local door = frontDoor(grid, { lineOf(layout, "ticket_booth")[1] }, ENTRANCE_X)
+						assert(door, "no way in")
+						expect(door >= FRONT_OPEN_FROM and door <= FRONT_OPEN_TO).toBe(true)
+						local reach = GuestPath.reachable(grid, { x = door, z = 0 })
+						local _, approaches = seatsOf(layout)
+						local missed = 0
+						for _, approach in approaches do
+							if not GuestPath.canReach(grid, reach, approach) then
+								missed += 1
+							end
+						end
+						return missed
+					end
+					local opened = withRoom(starter())
+					local _, approaches = seatsOf(opened)
+					expect(#approaches).toBe(36)
+					expect(unreached(opened)).toBe(0)
+					-- Behind the old window walls the new room's 24 seats were cut off.
+					expect(unreached(withRoom(walled()))).toBe(24)
+				end
+			end
+		)
 
 		it("is worth $0: no piece sells for cash, though the same pieces bought would", function()
 			local layout = starter()

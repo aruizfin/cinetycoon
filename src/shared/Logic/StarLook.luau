@@ -81,14 +81,22 @@ export type Projector = {
 
 -- The aura sheet's values (PELLICANO-AURA.md), tuned in the Studio test of
 -- PR 45 (docs/testing/PR-045-legendary-aura.md) on the island's sunny
--- afternoon, where the sheet's lights did not show at all.
+-- afternoon, where the sheet's lights did not show at all. Then softened
+-- up close: seated among guests, the guests next to it and its own white
+-- head glowed pure white (playtest 2026-12-24, finding 6).
 StarLook.PROJECTOR = table.freeze({
 	text = StarLook.WARM,
 	spot = table.freeze({
 		color = StarLook.WARM,
-		-- The sheet's 3 is lost in daylight; 10 is a faint pool, 20 a bright one.
-		brightness = 16,
-		range = 18,
+		-- The sheet's 3 is lost in daylight; 10 is a faint pool, 20 a bright
+		-- one. At 16 with a range of 18 what stood close under it (its head 3
+		-- studs down, a neighbour's arm 7) got about twice the light of the
+		-- floor 11 down, and glowed white. A longer reach lights them more
+		-- evenly, so half the brightness keeps about the same pool on the
+		-- floor. No longer than 22: it shines through the floor (no shadows)
+		-- and dies out there, at the heads of guests on the floor below.
+		brightness = 8,
+		range = 22,
 		angle = 50,
 		height = 11,
 		shadows = false,
@@ -96,7 +104,9 @@ StarLook.PROJECTOR = table.freeze({
 	rim = table.freeze({
 		color = StarLook.SKY,
 		brightness = 4, -- the sheet's 1.5 did not show
-		range = 10,
+		-- Enough for its own head, just under it; at 10 it also lit the heads
+		-- of the guests in the next seats, about 6 studs away.
+		range = 6,
 		above = 1,
 		behind = 1.5,
 	}),

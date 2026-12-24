@@ -10,7 +10,8 @@
 --   * For the Upgrades and Build steps, a hand next to that rail button
 --     (HudController.point).
 --
--- The guide only points; it changes nothing. A step ends when the server
+-- The guide only points; it changes nothing (step 3 turns the camera
+-- toward your screen, Tutorial.LOOK_AT_SCREEN). A step ends when the server
 -- says you did it: the ServiceFx and CleanFx remotes name who did a sale or
 -- a clean, and Upgrade_<id> attributes go up when you buy. It starts when the
 -- server sets the "TutorialRun" attribute on your Player (Systems/Onboarding:
@@ -23,6 +24,7 @@ local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -48,6 +50,10 @@ local ITEM_ATTRIBUTE = "ItemId" -- on each build item's model (Systems/Build)
 local UPDATE_SECONDS = 0.5
 local DONE_SECONDS = 6 -- the last card ("You're running a cinema!") stays this long
 local NEAR_STUDS = 8 -- the floor line hides when you are this close
+local SCREEN_TAG = "CinemaScreen" -- on each screen model (Systems/Shows)
+local PICTURE_NAME = "Screen" -- a screen model's picture part
+local TURN_SECONDS = 0.8 -- the camera's turn toward your screen (Tutorial.LOOK_AT_SCREEN)
+local TURN_BIND = "TutorialLookAtScreen"
 local HAND_LIFT = 2.5 -- studs between the top of the target (see topOf) and the hand
 local LINE_LIFT = 0.3 -- studs over the floor
 
@@ -384,6 +390,68 @@ local function pointAt(target: BasePart?)
 	current.line.Enabled = far and from ~= nil
 end
 
+-- The middle of the picture of your screen nearest to you.
+local function nearestScreen(): Vector3?
+	local root = rootPart()
+	local best: Vector3? = nil
+	local bestDistance = math.huge
+	for _, model in CollectionService:GetTagged(SCREEN_TAG) do
+		local picture = model:FindFirstChild(PICTURE_NAME)
+		if picture and picture:IsA("BasePart") and picture:IsDescendantOf(Workspace) and isMine(picture) then
+			local distance = if root then (picture.Position - root.Position).Magnitude else 0
+			if distance < bestDistance then
+				best = picture.Position
+				bestDistance = distance
+			end
+		end
+	end
+	return best
+end
+
+-- Turns the camera, over TURN_SECONDS, to look toward your nearest screen
+-- (Tutorial.LOOK_AT_SCREEN says when). Only the game's own camera, not in
+-- first person, and only its heading: a little each frame round the point
+-- it looks at, right after Roblox's camera moved it. That camera starts
+-- each frame from where it looks now, so the turn stays, and your own
+-- turning still works while it happens.
+local turning = false
+local function lookAtScreen()
+	local camera = Workspace.CurrentCamera
+	local screen = nearestScreen()
+	if turning or camera == nil or screen == nil or camera.CameraType ~= Enum.CameraType.Custom then
+		return
+	end
+	local focus = camera.Focus.Position
+	if (camera.CFrame.Position - focus).Magnitude < 1 then
+		return -- first person
+	end
+	local look = camera.CFrame.LookVector
+	local angle = Tutorial.cameraTurn(look.X, look.Z, screen.X - focus.X, screen.Z - focus.Z)
+	if angle == nil then
+		return
+	end
+	turning = true
+	local elapsed, turned = 0, 0
+	RunService:BindToRenderStep(TURN_BIND, Enum.RenderPriority.Camera.Value + 1, function(dt: number)
+		elapsed += dt
+		local t = math.min(elapsed / TURN_SECONDS, 1)
+		local step = angle * (1 - (1 - t) ^ 3) - turned -- eases out
+		turned += step
+		local current = Workspace.CurrentCamera
+		if current and current.CameraType == Enum.CameraType.Custom then
+			local pivot = current.Focus.Position
+			current.CFrame = CFrame.new(pivot)
+				* CFrame.Angles(0, step, 0)
+				* CFrame.new(-pivot)
+				* current.CFrame
+		end
+		if t >= 1 then
+			RunService:UnbindFromRenderStep(TURN_BIND)
+			turning = false
+		end
+	end)
+end
+
 -- STEPS -------------------------------------------------------------------------------
 
 -- Whether the player can do `step` right now.
@@ -462,10 +530,14 @@ local function update()
 		showDone(busy)
 		return
 	end
-	if lastStep ~= nil and lastStep ~= step and card then
+	local entered = lastStep ~= step
+	if lastStep ~= nil and entered and card then
 		Kit.flash(card.frame, Theme.Colors.go) -- the last step is done
 	end
 	lastStep = step
+	if entered and not busy and Tutorial.LOOK_AT_SCREEN[step] then
+		lookAtScreen()
+	end
 
 	local tag = WORLD_TAG[step]
 	local target = if tag then nearestMine(tag) else nil

@@ -1265,6 +1265,92 @@ function BuildGrid.blockedForGuests(
 	return blocked
 end
 
+-- What each square of the ground holds, for finding room for a screen
+-- (D-065, docs/31-SECOND-SCREEN.md; Logic/ScreenRoom reads it), by cell
+-- index: 3 = not your land; 2 = taken (an item, a counter's line, a
+-- stairwell or a landing, kept clear for the doors, or the `room` rows in
+-- front of a screen already there, as wide as it: its audience's); 1 = room
+-- for seats but not for the screen itself (seats, things raised overhead,
+-- and the square on each side of a doorway's opening, so a screen never
+-- shuts a door); nil = empty land of yours.
+function BuildGrid.screenCells(
+	params: Params,
+	catalog: Catalog,
+	context: Context,
+	room: number
+): { [number]: number }
+	local codes: { [number]: number } = {}
+	local size = params.cols * params.rows
+	local function mark(cell: number, code: number)
+		if cell >= 0 and cell < size and (codes[cell] or 0) < code then
+			codes[cell] = code
+		end
+	end
+	local tiles = params.cellsPerTile
+	for row = 1, params.rows // tiles do
+		for col = 1, params.cols // tiles do
+			if not context.owned[`{col},{row}`] then
+				for z = (row - 1) * tiles, row * tiles - 1 do
+					for x = (col - 1) * tiles, col * tiles - 1 do
+						codes[BuildGrid.cellIndex(params, x, z)] = 3
+					end
+				end
+			end
+		end
+	end
+	local occupancy = context.occupancy
+	for cell, placedId in occupancy.items do
+		local placed = occupancy.placed[placedId]
+		local item = if placed then catalog[placed.itemId] else nil
+		mark(cell, if item and item.seats then 1 else 2)
+	end
+	for _, map in { occupancy.lanes, occupancy.wells, occupancy.landings } do
+		for cell in map do
+			mark(cell, 2)
+		end
+	end
+	for cell in context.reserved do
+		mark(cell, 2)
+	end
+	for cell in occupancy.overhead do
+		mark(cell, 1)
+	end
+	local function markRect(rect: Rect, code: number)
+		for z = math.max(rect.z0, 0), math.min(rect.z1, params.rows) - 1 do
+			for x = math.max(rect.x0, 0), math.min(rect.x1, params.cols) - 1 do
+				mark(BuildGrid.cellIndex(params, x, z), code)
+			end
+		end
+	end
+	for _, placed in occupancy.placed do
+		local item = catalog[placed.itemId]
+		local onGround = item ~= nil and BuildGrid.levelOf(placed) == 0
+		if item and onGround and item.audience then
+			-- A screen's audience sits in front of it (it faces -Z at turn 0).
+			local foot = BuildGrid.footprint(item, placed)
+			local fx, fz = BuildGrid.rotate(0, -1, placed.rotation)
+			markRect({
+				x0 = if fx < 0 then foot.x0 - room elseif fx > 0 then foot.x1 else foot.x0,
+				z0 = if fz < 0 then foot.z0 - room elseif fz > 0 then foot.z1 else foot.z0,
+				x1 = if fx < 0 then foot.x0 elseif fx > 0 then foot.x1 + room else foot.x1,
+				z1 = if fz < 0 then foot.z0 elseif fz > 0 then foot.z1 + room else foot.z1,
+			}, 2)
+		end
+		local opening = if item and onGround then BuildGrid.walkwayRect(item, placed) else nil
+		if opening then
+			-- Its depth runs along z when it faces the street or the back.
+			local alongZ = placed.rotation % 2 == 0
+			markRect({
+				x0 = if alongZ then opening.x0 else opening.x0 - 1,
+				z0 = if alongZ then opening.z0 - 1 else opening.z0,
+				x1 = if alongZ then opening.x1 else opening.x1 + 1,
+				z1 = if alongZ then opening.z1 + 1 else opening.z1,
+			}, 1)
+		end
+	end
+	return codes
+end
+
 -- Can wall piece `placement` go on top of the wall pieces under it (D-053)?
 -- Every square under it holds a piece standing on the floor that takes
 -- one on top (`holdsTop`) and is exactly as tall as its lift ("NotOnWall"
@@ -1800,13 +1886,19 @@ end
 -- like the ropes in a real cinema, so a long line stays near its counter
 -- instead of running into the seats. It folds toward the outside of the
 -- plot (away from the middle), unless that would leave the plot.
+--
+-- `fold` is how far apart the rows of a folded line stand (default
+-- `spacing`). Guests there stand side by side, shoulder to shoulder, so it
+-- has to be a guest's width with their arms: at 3.5 studs the full ticket
+-- line's two rows overlapped at the booth (playtest 2026-12-24, finding 6).
 function BuildGrid.lineSpots(
 	params: Params,
 	item: ItemShape,
 	placement: Placement,
 	count: number,
 	spacing: number,
-	gap: number
+	gap: number,
+	fold: number?
 ): { Point }
 	local spots: { Point } = {}
 	local lane = item.lane
@@ -1824,11 +1916,12 @@ function BuildGrid.lineSpots(
 		then math.min(spacing, (laneLength - gap - LINE_END_ROOM) / (perFold - 1))
 		else spacing
 	local folds = (math.max(count, 1) - 1) // perFold
+	local apart = fold or spacing
 	-- The counter's own +X, in plot space: the sideways direction of a fold.
 	local sx, sz = BuildGrid.rotate(1, 0, placement.rotation)
 	local side = if cx * sx + cz * sz >= 0 then 1 else -1
 	local function fits(direction: number): boolean
-		local reach = direction * folds * spacing
+		local reach = direction * folds * apart
 		return math.abs(cx + sx * reach) <= params.cols * params.cellSize / 2
 			and math.abs(cz + sz * reach) <= params.rows * params.cellSize / 2
 	end
@@ -1836,13 +1929,13 @@ function BuildGrid.lineSpots(
 		side = -side
 	end
 	for index = 1, count do
-		local fold = (index - 1) // perFold
+		local row = (index - 1) // perFold
 		local step = (index - 1) % perFold
-		if fold % 2 == 1 then
+		if row % 2 == 1 then
 			step = perFold - 1 - step -- odd folds walk back toward the counter
 		end
 		local ox, oz =
-			BuildGrid.rotate(side * fold * spacing, -(frontEdge + gap + step * along), placement.rotation)
+			BuildGrid.rotate(side * row * apart, -(frontEdge + gap + step * along), placement.rotation)
 		table.insert(spots, { x = cx + ox, z = cz + oz })
 	end
 	return spots

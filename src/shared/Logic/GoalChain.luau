@@ -73,7 +73,10 @@ local CHAIN: { Goal } = {
 	}),
 	goal({
 		id = "seats16",
-		text = "Build 4 more seats",
+		-- The starter cinema has 12 and the guide's build step adds one, so
+		-- "Build 4 more seats" over a bar at 13/16 read like a bug (playtest
+		-- 2026-12-24, finding 4). Said like goal 7, "Reach 20 seats".
+		text = "Reach 16 seats",
 		icon = "seat_row",
 		kind = "seats",
 		target = 16, -- the starter cinema has 12
