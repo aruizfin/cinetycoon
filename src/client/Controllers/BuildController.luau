@@ -829,6 +829,11 @@ local function explain(reason: string?, itemId: string?): string
 		local landNeeded = def.landNeeded
 		local needed = if landNeeded then landNeeded[count + 1] else nil
 		if reason == "NeedsMoreLand" and needed then
+			-- One tile short, and a tag wears FITS A SCREEN: that tile is
+			-- the one to buy (PR 65 test, finding 3; D-065).
+			if def.audience and needed == current.ownedTiles + 1 and BuildLand.hasSigns() then
+				return `Buy the land tile marked FITS A SCREEN to add {def.name} #{count + 1}.`
+			end
 			return `Own {needed} land tiles to add {def.name} #{count + 1} (you own {current.ownedTiles}).`
 		end
 		if reason == "NotSellable" and def.audience and def.sellable then
@@ -1481,6 +1486,12 @@ local function drawLand()
 	if mode == "Floor" then
 		table.insert(keepOut, { x0 = -huge, y0 = -huge, x1 = huge, y1 = huge })
 	end
+	-- While another screen can go in once one more tile is bought, tags of
+	-- tiles that would make room for it wear a sign (D-065). One more tile
+	-- must also meet the screen's land rule (landNeeded), so a sign never
+	-- promises a screen that "Own 10 land tiles" would then refuse.
+	local moreScreens =
+		BuildGrid.canAdd(catalog, current.layout, "screen", current.ownedTiles + 1, settings.maxItems)
 	BuildLand.update({
 		base = basePart,
 		land = plotModel:FindFirstChild("Land"),
@@ -1492,6 +1503,7 @@ local function drawLand()
 		touch = touchOnly(),
 		asked = landAsk,
 		keepOut = keepOut,
+		screens = if moreScreens then { grid = current.grid, layout = current.layout } else nil,
 	})
 end
 
@@ -1599,11 +1611,16 @@ function Warning.update()
 	if text == warningShown then
 		return
 	end
+	local cleared = warningShown ~= nil and text == nil and mode ~= "Off" and plotModel ~= nil
 	warningShown = text
 	if text then
 		ToastController.stick(WARNING_ID, text, "warning", Warning.flash)
 	else
 		ToastController.unstick(WARNING_ID)
+	end
+	if cleared then
+		-- Said out loud, so a fix (a doorway, a wall moved) feels like one (D-065).
+		ToastController.show("Fixed! Guests can walk everywhere again.", "success")
 	end
 end
 
@@ -2460,6 +2477,46 @@ local function pick(itemId: string)
 	hasAim = false
 	selectItem(nil)
 	aimAtMiddle()
+	-- A screen that doesn't fit there goes where one does, turned to face its
+	-- room, and the camera glides over to its front; with room nowhere, say
+	-- what it needs (D-065: a screen is wider than a tile).
+	local def = BuildCatalog.byId[itemId]
+	local current = if def and def.audience and Floors.level == 0 and hasAim then getView() else nil
+	if
+		def
+		and current
+		and BuildGrid.canAdd(catalog, current.layout, itemId, current.ownedTiles, settings.maxItems)
+	then
+		local grid = current.grid
+		local function fits(x: number, z: number, turn: number): boolean
+			local placement: Placement = { placedId = 0, itemId = itemId, x = x, z = z, rotation = turn }
+			return (BuildGrid.check(params, catalog, grid, placement, nil))
+		end
+		local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
+		if not fits(x, z, rotation) then
+			local spot = BuildLand.screenSpot(grid, aimX, aimZ, function(found: BuildLand.ScreenSpot): boolean
+				return fits(found.x, found.z, found.rotation)
+			end)
+			if spot then
+				local w, d = BuildGrid.size(def, spot.rotation)
+				rotation = spot.rotation
+				aimX, aimZ = spot.x + w // 2, spot.z + d // 2
+				local placement: Placement =
+					{ placedId = 0, itemId = itemId, x = spot.x, z = spot.z, rotation = spot.rotation }
+				-- Turned to see the screen's front: from the street, one facing
+				-- a side room is a thin line (PR 65 test, step 4).
+				local lookX, lookZ = BuildGrid.centreStuds(params, def, placement)
+				BuildCamera.lookAt(lookX, lookZ, BuildView.sideFacing(spot.rotation))
+			else
+				ToastController.show(
+					if BuildLand.hasSigns()
+						then "No room for a screen yet. Buy a land tile marked FITS A SCREEN."
+						else "No room for a screen yet: it needs 2 land tiles side by side, with space in front for seats.",
+					"info"
+				)
+			end
+		end
+	end
 	mouseAnchor = UserInputService:GetMouseLocation()
 	Rest.forget()
 	setMode("Place") -- shows what to do (placeHint)

@@ -453,6 +453,15 @@ return function(t: TestKit.Suite)
 			end
 			error(`no {itemId}`)
 		end
+		-- The one at (x, z): the starter has doorways of its own (D-065).
+		local function findAt(sim: Sim, itemId: string, x: number, z: number): Placement
+			for _, p in sim.layout do
+				if p.itemId == itemId and p.x == x and p.z == z then
+					return p
+				end
+			end
+			error(`no {itemId} at {x},{z}`)
+		end
 
 		it("sell for $0, and an undone sale brings back a gift for $0", function()
 			local sim = starterSim(0)
@@ -490,7 +499,7 @@ return function(t: TestKit.Suite)
 			expect(BuildGrid.swapPrice(CATALOG, sim.layout, wall, "doorway")).toBe(doorway)
 			expect(swap(sim, wall.placedId, "doorway")).toBe(true)
 			expect(sim.cash).toBe(1000 - doorway)
-			local door = find(sim, "doorway")
+			local door = findAt(sim, "doorway", wall.x, wall.z)
 			expect(door.gift).toBeNil()
 			-- Undone: the gift is back, and the money with it.
 			expect(undo(sim)).toBe(true)
@@ -499,7 +508,7 @@ return function(t: TestKit.Suite)
 			-- Swapped again and the doorway sold: half its price back, never more than was paid.
 			wall = find(sim, "wall")
 			expect(swap(sim, wall.placedId, "doorway")).toBe(true)
-			expect(sell(sim, find(sim, "doorway").placedId)).toBe(true)
+			expect(sell(sim, findAt(sim, "doorway", wall.x, wall.z).placedId)).toBe(true)
 			expect(sim.cash).toBe(1000 - doorway + math.floor(doorway * SETTINGS.sellRefund))
 		end)
 		it("stay gifts when moved, painted, turned and moved back", function()
