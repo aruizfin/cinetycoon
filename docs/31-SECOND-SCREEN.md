@@ -29,7 +29,7 @@ Round 2 of Claude's new-player playtest
 | --- | --- | --- |
 | Doorways in the starter's lobby | New cinemas have a cream Doorway in each side wall of the lobby (cells 16 and 47, rows 4 to 7). A room built next door works at once: guests walk in through the lobby. Behind the cinema works too, round the outside | `BuildCatalog.starter` (2 Window Walls became Doorways) |
 | The screen's ghost finds a spot | Pick a Cinema Screen where it doesn't fit and its ghost goes where one does, already turned to face its room, and the camera glides over and turns to look at its front (the shortest way; Q and E turn it back). From the street a screen facing a side room is only a thin line, so without the turn the jump was easy to miss (Studio test, step 4). With no room anywhere: "No room for a screen yet: it needs 2 land tiles side by side, with space in front for seats." | `BuildController` pick(), `Logic/ScreenRoom`, `BuildCamera.lookAt`, `BuildView.sideFacing` and `turnTo` |
-| FITS A SCREEN on land tags | While nothing you own has room for another screen, the price tag of each tile that would make room wears a gold FITS A SCREEN sign with the screen icon. Then the toast says "No room for a screen yet. Buy a land tile marked FITS A SCREEN." | `BuildLand` (makeTag, keyOf), `Logic/ScreenRoom` |
+| FITS A SCREEN on land tags | While nothing you own has room for another screen, the price tag of each tile that would make room wears a gold FITS A SCREEN sign with the screen icon. Then the toast says "No room for a screen yet. Buy a land tile marked FITS A SCREEN." A sign shows only when that one tile also meets the screen's land rule (6 tiles for the 2nd, 10 for the 3rd), so buying it always lets the screen in. One tile short, the screen's note points at it: "Buy the land tile marked FITS A SCREEN to add Cinema Screen #2." instead of "Own 6 land tiles to add Cinema Screen #2 (you own 5).", which pointed nowhere (Studio test, step 3) | `BuildLand` (makeTag, keyOf), `Logic/ScreenRoom`, `BuildController` (explain, the sign ask) |
 | "Fixed!" | When the walled-off warning clears while building: "Fixed! Guests can walk everywhere again." | `BuildController` Warning.update |
 
 Picture of the plan: `/mnt/project-files/second-screen/rough1-side-doors-before-after.jpg`.
@@ -95,7 +95,8 @@ On fresh test stores (never `PlayerData_v1`):
 1. New save: each lobby side wall has a Doorway; guests still come in at
    the front, both lines fold as before, every seat is reached.
 2. Build mode, land: no tag wears the sign. Buy tile (1,1) (beside the
-   lobby, the ticket booth's side): the tag of (1,2) wears FITS A SCREEN.
+   lobby, the ticket booth's side): the tag of (1,2) wears FITS A SCREEN,
+   and picking Cinema Screen says to buy the tile marked FITS A SCREEN.
 3. Buy (1,2). Pick Cinema Screen while looking at the starter: the ghost
    goes to the plot's edge on those tiles, facing in, and the camera glides
    there. Place it, then 3 Rows of 8 Seats facing it.

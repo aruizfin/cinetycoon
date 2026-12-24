@@ -829,6 +829,11 @@ local function explain(reason: string?, itemId: string?): string
 		local landNeeded = def.landNeeded
 		local needed = if landNeeded then landNeeded[count + 1] else nil
 		if reason == "NeedsMoreLand" and needed then
+			-- One tile short, and a tag wears FITS A SCREEN: that tile is
+			-- the one to buy (PR 65 test, finding 3; D-065).
+			if def.audience and needed == current.ownedTiles + 1 and BuildLand.hasSigns() then
+				return `Buy the land tile marked FITS A SCREEN to add {def.name} #{count + 1}.`
+			end
 			return `Own {needed} land tiles to add {def.name} #{count + 1} (you own {current.ownedTiles}).`
 		end
 		if reason == "NotSellable" and def.audience and def.sellable then
@@ -1480,11 +1485,12 @@ local function drawLand()
 	if mode == "Floor" then
 		table.insert(keepOut, { x0 = -huge, y0 = -huge, x1 = huge, y1 = huge })
 	end
-	-- While another screen can go in, tags of tiles that would make room for
-	-- it wear a sign (D-065).
-	local screens = BuildGrid.countKind(catalog, current.layout, "screen")
-	local moreScreens = BuildGrid.priceFor(catalog.screen, screens) ~= nil
-		and #current.layout < settings.maxItems
+	-- While another screen can go in once one more tile is bought, tags of
+	-- tiles that would make room for it wear a sign (D-065). One more tile
+	-- must also meet the screen's land rule (landNeeded), so a sign never
+	-- promises a screen that "Own 10 land tiles" would then refuse.
+	local moreScreens =
+		BuildGrid.canAdd(catalog, current.layout, "screen", current.ownedTiles + 1, settings.maxItems)
 	BuildLand.update({
 		base = basePart,
 		land = plotModel:FindFirstChild("Land"),

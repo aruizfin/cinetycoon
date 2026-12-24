@@ -60,8 +60,13 @@
    checking whether its land tag lift helps.
 3. **The 5-tile note doesn't point at the sign** [MVP polish]. With 5
    tiles, a tap on Cinema Screen says "Own 6 land tiles to add Cinema
-   Screen #2 (you own 5)." while one tile's tag says FITS A SCREEN. Adding
-   "The tile marked FITS A SCREEN makes room for it." would join the two.
+   Screen #2 (you own 5)." while one tile's tag says FITS A SCREEN.
+   **Fixed after the test** too: one tile short, with a tag wearing the
+   sign, the note now says "Buy the land tile marked FITS A SCREEN to add
+   Cinema Screen #2." And a sign now shows only when that one tile also
+   meets the screen's land rule: before, with 8 tiles and 2 screens, a sign
+   could promise a third screen that "Own 10 land tiles" then refused.
+   **Studio re-check pending** (a fresh store, buy (1,1), pick the screen).
 4. Seen, as built: a mouse that rests over the floor on its way to PLACE
    takes the ghost with it, as with any item (a quick move kept it). A
    wall outside a side Doorway doesn't wall off an open side room: guests
