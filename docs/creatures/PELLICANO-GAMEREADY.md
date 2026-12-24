@@ -106,6 +106,14 @@ bones' axes are turned 180 degrees round Y, so the controller writes
 which is why the import test's "Mouth +25" dropped the beak: in the game the
 snap still opens it upwards.
 
+Studio test, 2026-12-24 (PR 70, [log](../testing/PR-070-real-pellicano.md)):
+passed. The mesh loads in 0.26 s, a guest's build takes 0.5 ms (the blocky
+one 0.85 ms), four Legendaries in view add about 13,000 triangles and no draw
+calls, the belly sits exactly on the cushion and the snap opens the beak
+upwards. The Mythic's wash went from 0.45 to 0.35 there (0.45 read pale,
+0.25 flat yellow). A mesh that can't load gives a warning per try (3, over
+about 18 s), then the stand-in.
+
 Still to do:
 
 - [Release] The six animations of the brief (Idle, Walk, Sit, Munch, Snap,
