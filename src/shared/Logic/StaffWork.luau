@@ -3,30 +3,32 @@
 -- sections 4 and 5). Pure: the server (Systems/Staff) runs it, the HUD shows
 -- the same rate, and the unit tests (tests/StaffWork.spec.luau) check it.
 --
--- A staff member at level L (1 = just hired) does rateBase + ratePerLevel x
--- (L - 1) jobs a minute: tickets for the cashier, popcorn for the snack
--- worker, seats for the cleaner. Their progress toward the next job grows
--- by rate / 60 every second. At 1 the next job is ready and is done as soon
--- as there is one; the time past 1 counts toward the job after it, so the
--- rate the HUD shows is the rate they work at, however long a server tick
--- is. A staff member with nothing to do waits ready (idle), without saving
--- up work for later (no burst of ten sales when the line comes back).
+-- A staff member at level L (1 = just hired) does rates[L] jobs a minute
+-- (Config.Upgrades: one number per level; D-068): tickets for the cashier,
+-- snack orders for the snack worker, seats for the cleaner. Their progress
+-- toward the next job grows by rate / 60 every second. At 1 the next job is
+-- ready and is done as soon as there is one; the time past 1 counts toward
+-- the job after it, so the rate the HUD shows is the rate they work at,
+-- however long a server tick is. A staff member with nothing to do waits
+-- ready (idle), without saving up work for later (no burst of ten sales
+-- when the line comes back).
 
 local StaffWork = {}
 
 local MAX_PROGRESS = 2 -- one job ready and one more banked, at most
 
 export type RateDef = {
-	rateBase: number?,
-	ratePerLevel: number?,
+	rates: { number }?, -- jobs a minute at levels 1, 2, 3 ... (nil: not staff)
 }
 
--- Jobs a minute at `level` (0 = not hired: none).
+-- Jobs a minute at `level` (0 = not hired: none). A level past the end of
+-- the list works at the last rate in it.
 function StaffWork.rate(def: RateDef, level: number): number
-	if level < 1 then
+	local rates = def.rates
+	if level < 1 or rates == nil or #rates == 0 then
 		return 0
 	end
-	return (def.rateBase or 0) + (def.ratePerLevel or 0) * (level - 1)
+	return rates[math.min(math.floor(level), #rates)]
 end
 
 -- Progress after `dt` seconds of work at `ratePerMinute`. It can pass 1

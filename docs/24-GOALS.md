@@ -34,7 +34,7 @@ below include it.
 | 4. When it hides | While the guide's steps show, in build mode, while a menu is open, and once every goal is done ("Every goal done! Keep growing your cinema."). Toasts sit under it while it shows. It slides right, clear of Roblox's chat window, when they would meet (the chat takes clicks) | [MVP] |
 | 5. The guide hands over | The guide's last card: "You're running a cinema! Your next goal is up top, under your cash." The chip appears with it | [MVP] |
 | 6. Build mode opens on Seating | Was Counters (finding 6) | [MVP] |
-| 7. Cashier sells 10 a minute | Level 1 sells 10 tickets a minute (was 6), +5 a level as before: 55 at level 10 (was 51). Replaces D-022's number | [MVP] |
+| 7. Cashier sells 10 a minute | Level 1 sells 10 tickets a minute (was 6), +5 a level as before: 55 at level 10 (was 51). Replaces D-022's number. Since D-068 levels 6 to 10 add +10 each: 80 at level 10 | [MVP] |
 
 ## The chain
 
