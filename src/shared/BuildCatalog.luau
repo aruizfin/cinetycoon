@@ -79,7 +79,25 @@ export type ColorDef = { id: string, name: string, r: number, g: number, b: numb
 -- Enum.Material name (PaintLook turns it into the material). `pass`: the
 -- gamepass it comes with (a Config.Passes key: Star Paint, D-059); without
 -- it the Paint tab shows the finish locked and the server refuses it.
-export type FinishDef = { id: string, name: string, material: string, pass: string? }
+-- Three more say how a finish shows beyond its material (PaintLook; Studio
+-- test of PR 61: Roblox draws Glass on a solid part much like plain paint,
+-- and ForceField in a dark colour all but vanishes):
+--   `seeThrough`: a placed item's painted parts are at least this
+--     see-through (0 to 1). Not on previews (build mode's tint Highlights
+--     draw only on solid parts) or laid floors (under the paint layer is
+--     only the bare slab).
+--   `shine`: their Reflectance, laid floors' too (0 to 1).
+--   `light`: the colour is drawn at full brightness in its own hue, and
+--     mixed with white until it is at least this light (BuildPaint.lift).
+export type FinishDef = {
+	id: string,
+	name: string,
+	material: string,
+	pass: string?,
+	seeThrough: number?,
+	shine: number?,
+	light: number?,
+}
 
 export type StarterItem = {
 	itemId: string,
@@ -1413,8 +1431,10 @@ local finishes: { FinishDef } = {
 	-- keep it if the pass ever goes away; only new paint needs the pass.
 	{ id = "foil", name = "Foil", material = "Foil", pass = "StarPaint" },
 	{ id = "neon", name = "Neon", material = "Neon", pass = "StarPaint" },
-	{ id = "glass", name = "Glass", material = "Glass", pass = "StarPaint" },
-	{ id = "hologram", name = "Hologram", material = "ForceField", pass = "StarPaint" },
+	-- Glass is see-through and glossy, as the catalog's own glass is (doors
+	-- 0.5); Hologram glows in a light colour even when painted Wine or Black.
+	{ id = "glass", name = "Glass", material = "Glass", pass = "StarPaint", seeThrough = 0.5, shine = 0.2 },
+	{ id = "hologram", name = "Hologram", material = "ForceField", pass = "StarPaint", light = 0.6 },
 }
 
 local byId: { [string]: ItemDef } = {}

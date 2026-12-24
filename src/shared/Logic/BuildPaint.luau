@@ -163,4 +163,26 @@ function BuildPaint.forNew(itemId: string, remembered: { [string]: Paint }, layo
 	return { color = nil, finish = nil }
 end
 
+-- Hologram's colour (D-059; Studio test of PR 61, finding 2). Roblox's
+-- ForceField adds light in the part's colour, so a dark colour all but
+-- vanishes: a marquee post in its own Wine left only its bulbs in the air,
+-- while Sky Blue read as a see-through glowing post. So a hologram is drawn
+-- in its colour's own hue at full brightness, then mixed with white until
+-- its luma (Rec. 709 weights) is at least `light`. Channels run 0 to 1;
+-- black has no hue and comes out white. Colours already that light keep
+-- their mix of red, green and blue.
+function BuildPaint.lift(r: number, g: number, b: number, light: number): (number, number, number)
+	local top = math.max(r, g, b)
+	if top <= 0 then
+		return 1, 1, 1
+	end
+	r, g, b = r / top, g / top, b / top
+	local luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+	if luma < light then
+		local mix = math.min(1, (light - luma) / (1 - luma))
+		r, g, b = r + (1 - r) * mix, g + (1 - g) * mix, b + (1 - b) * mix
+	end
+	return r, g, b
+end
+
 return BuildPaint

@@ -4139,9 +4139,9 @@ function FloorTool.showPaint()
 						top + 0.035,
 						((z0 + z1) / 2 - params.rows / 2) * size
 					)
-				part.Material = PaintLook.material(look.finish) or Enum.Material.SmoothPlastic
-				-- The slab's own colour (Build.luau's SLAB_COLOR) when it has none.
-				part.Color = PaintLook.color(look.color) or Color3.fromRGB(91, 93, 105)
+				-- As the server paints the slab: its own colour (Build.luau's
+				-- SLAB_COLOR) when it has none, and the finish's shine and lift.
+				PaintLook.floor(part, look.color, look.finish, Color3.fromRGB(91, 93, 105))
 				part.TopSurface = Enum.SurfaceType.Smooth
 				local box = Instance.new("SelectionBox")
 				box.Color3 = Theme.Colors.gold

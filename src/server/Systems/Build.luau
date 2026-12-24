@@ -547,8 +547,7 @@ local function drawSlabs(state: PlotState, occupancy: BuildGrid.Occupancy)
 		slab.CastShadow = false -- the floor below stays light
 		if piece.layer then
 			slab.CanCollide = false -- feet, items and guests stand on the slab
-			slab.Material = PaintLook.material(piece.finish) or Enum.Material.SmoothPlastic
-			slab.Color = PaintLook.color(piece.color) or SLAB_COLOR
+			PaintLook.floor(slab, piece.color, piece.finish, SLAB_COLOR)
 		else
 			slab.Material = Enum.Material.SmoothPlastic
 			slab.Color = SLAB_COLOR -- the ceiling under it too: paint is on top

@@ -212,4 +212,55 @@ return function(t: TestKit.Kit)
 			})
 		end)
 	end)
+	describe("how Star Paint shows (Studio test of PR 61)", function()
+		local function luma(r: number, g: number, b: number): number
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b
+		end
+		local function close(a: number, b: number): boolean
+			return math.abs(a - b) < 1e-9
+		end
+
+		it("draws a dark Hologram colour light enough to see, in its own hue", function()
+			-- Wine: the marquee post that left only its bulbs in the air
+			local r, g, b = BuildPaint.lift(105 / 255, 25 / 255, 45 / 255, 0.6)
+			expect(luma(r, g, b) >= 0.6 - 1e-9).toBe(true)
+			expect(close(r, 1)).toBe(true) -- still red at the top...
+			expect(r > b and b > g).toBe(true) -- ...with more blue than green, as Wine has
+		end)
+		it("turns black and charcoal a pale glow, and no colour at all white", function()
+			local r, g, b = BuildPaint.lift(28 / 255, 28 / 255, 32 / 255, 0.6)
+			expect(math.min(r, g, b) > 0.85).toBe(true)
+			expect(close(b, 1)).toBe(true)
+			expect({ BuildPaint.lift(0, 0, 0, 0.6) }).toEqual({ 1, 1, 1 })
+		end)
+		it("keeps a light colour's mix: Sky Blue only goes to full brightness", function()
+			local r, g, b = BuildPaint.lift(110 / 255, 175 / 255, 235 / 255, 0.6)
+			expect(close(b, 1)).toBe(true)
+			expect(close(r, 110 / 235)).toBe(true)
+			expect(close(g, 175 / 235)).toBe(true)
+		end)
+		it("brings every colour on the palette up to Hologram's light", function()
+			local light = BuildCatalog.finishById.hologram.light
+			expect(type(light) == "number" and light > 0 and light < 1).toBe(true)
+			for _, color in BuildCatalog.colorById do
+				local r, g, b = BuildPaint.lift(color.r / 255, color.g / 255, color.b / 255, light :: number)
+				for _, channel in { r, g, b } do
+					expect(channel >= 0 and channel <= 1).toBe(true)
+				end
+				expect(luma(r, g, b) >= (light :: number) - 1e-9).toBe(true)
+			end
+		end)
+		it("makes Glass see-through and glossy, and leaves the free finishes as they were", function()
+			local glass = BuildCatalog.finishById.glass
+			local seeThrough, shine = glass.seeThrough, glass.shine
+			expect(type(seeThrough) == "number" and seeThrough > 0 and seeThrough < 1).toBe(true)
+			expect(type(shine) == "number" and shine > 0 and shine < 1).toBe(true)
+			for id, finish in BuildCatalog.finishById do
+				if finish.pass == nil then
+					-- free paint looks exactly as before Star Paint
+					expect({ id, finish.seeThrough, finish.shine, finish.light }).toEqual({ id })
+				end
+			end
+		end)
+	end)
 end
