@@ -431,12 +431,14 @@ minute from minute 10 to 16:
 - **Why up to 24.** 22 still slips (71.5, SOLD OUT 5%), 24 holds every
   guest of 4 full screens, and 24 is how fast a player walks, so a top
   cleaner looks quick but never outwalks you.
-- **What players see.** A trained cleaner hurries: at level 10 it walks as
-  fast as you do. Its walk animation plays at the same pace as before
-  (the client measures only whether it moves), so its feet may slide a
-  little at 24. The Studio test measured speeds only, so nobody has looked
-  at it in motion yet: if it shows, play the walk faster with the speed
-  (client only).
+- **What players see.** A trained cleaner hurries: at level 10 it moves as
+  fast as you do, and since PR 74 it also runs like you do. Before, every
+  level played Roblox's walk at 1x. Roblox makes that walk cover 6.4 studs
+  a second, so even at 16 the feet slid over most of the ground. Now
+  `Logic/WalkPace` plays Roblox's run as fast as the staff member walks:
+  1.25x at 16 and 1.875x at 24. That is what Roblox's Animate does for your
+  own avatar at the same speed (client only, from the WalkSpeed the server
+  sets for the level). PR 74's Studio check measures the feet.
 - **Studio (PR 72's third test).** 4 full screens with level 10 staff held
   75.2 tickets a minute from minute 10 to 16 and were never SOLD OUT (the
   sim said 75.0); the cleaner kept up at about 71 seats a minute, 9 studs a
