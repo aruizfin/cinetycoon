@@ -329,8 +329,62 @@ is in the project files, `staff-four-screens/line-probe/`):
 - The booth's pace is a forecast: a player who stops selling by hand
   lets guests set off for up to two walks who then find no place.
 - A star who walks in to a full line makes it one longer for a moment.
-- The Studio test (4 screens, level 8 and 10) is still to come: the
-  numbers above are the code run outside Roblox.
+- **The Studio test (2026-12-24) found the next wall: the cleaner.** With
+  D-070 the showcase sold 76.3 tickets a minute for its first 3 minutes
+  (60 fps, booth line 4 on average, nobody walking out), then its level 10
+  cleaner fell behind: 34 studs walked a seat, 28 to 40 seats a minute,
+  dirty seats near 90 of 96 and SOLD OUT spells, so sales fell to about
+  30 a minute. Main's code slid the same way after about 8 minutes. D-070
+  alone only gets there sooner; it needs D-071 (below).
+
+### The cleaner cleans where guests wait (D-071) [MVP]
+
+A guest holds a ticket for a seat with trash and stands by it until it is
+clean (D-028). The cleaner went to those seats first, the oldest trash
+first, and to a guest it could see before anyone else. In a busy cinema
+that sent it across the building for nearly every seat: guests come to
+the room whose film starts next, a balcony shares its room's guests with
+the ground below it, and each new guest at a seat outranked the rest. D-071
+([07-SHOWTIMES.md](07-SHOWTIMES.md), rule 7): of the seats guests hold, the
+nearest first (a guest it can see only breaks ties); a held seat whose
+trash is two shows old (150 s) before all, the oldest first; other trash as
+before. No rate, speed or price changes.
+
+A walking-cleaner sim of the showcase (the real `Showtimes` rules, the 96
+seats at about the places `ShowcaseCinema` puts them, walks round the rows
+and through the doors and stairs at 16 studs a second; project files,
+`staff-four-screens/cleaner-sim/`), 4 full screens (76.8 guests a minute),
+per minute over 11 minutes. Its "before" matches the Studio test:
+
+| Cleaner | Order | Tickets | Seats cleaned | Studs walked a seat | SOLD OUT |
+| --- | --- | --- | --- | --- | --- |
+| level 10 (94) | before (Studio: 28 to 39 tickets, 34 studs a seat) | 35.5 | 24.8 | 35.8 | 57% |
+| level 10 | **D-071** (a guest waited at most 187 s) | **66.7** | 56.4 | 12.4 | 12% |
+| level 10 | nearest first, guard at one show (at most 155 s) | 64.3 | 54.0 | 13.3 | 15% |
+| level 10 | nearest first, no guard | 68.2 | 57.5 | 12.1 | 10% (the balcony's trash waited up to 9 minutes) |
+| level 8 (70) | before | 31.9 | 21.3 | 41.3 | 62% |
+| level 8 | **D-071** | **57.0** | 46.4 | 13.7 | 27% |
+| level 6 (46) | before | 30.7 | 20.1 | 41.5 | 64% |
+| level 6 | **D-071** | **46.8** | 36.3 | 13.4 | 49% |
+
+- **The first hour doesn't move.** One screen of 24 seats (19.2 guests a
+  minute): tickets and seats cleaned are the same before and after at
+  every cleaner level from 1 to 5 (10.9, 16.8, 18.8, 18.8, 18.8 a minute):
+  a young cleaner's own pace is the limit there, not its walk. The new
+  order only walks less (4.9 instead of 10.8 studs a seat at level 1) and
+  guests wait less (worst 247 s instead of 276 s). tools/economy-sim and
+  tools/showtimes-sim have no walking cleaner, so they print the same.
+- **Not all the way.** 66.7 of 76.8 at level 10 in the sim: the walk is
+  still the limit. A cleaner walking 20 studs a second (players walk 24)
+  would sell 72.0, at 24 all of them (75.0); that is a follow-up if the
+  Studio test falls short, not part of D-071. The guard at two shows, not
+  one, sells more at every level (66.7 against 64.3 at level 10, 57.0
+  against 51.1 at level 8) for a longest wait of about 3 minutes instead
+  of 2.5, in a cinema whose cleaner can't keep up anyway.
+- **What players see.** The cleaner stays in the room where guests wait and
+  works along its rows, then moves on; it no longer runs to every guest who
+  sits down across the cinema. A guest whose seat is in another room waits
+  until the cleaner gets there, at most two shows.
 
 ## 6. Offline earnings [Release]
 
@@ -435,3 +489,4 @@ DECISION (D-022, DECIDED): MVP prices per docs/ECONOMY.md: flat $50 seats, scree
 DECISION (D-023, DECIDED): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
 DECISION (D-068): Staff levels 6 to 10 add twice as much as levels 2 to 5 (level 10: cashier 80, snack worker 61, cleaner 94 a minute), so level 10 staff keep up with 4 full screens; levels 1 to 5 and every price unchanged. Changes D-022's staff numbers.
 DECISION (D-070, PROPOSED): Only guests at the booth take the ticket line's places; guests set off from the street as the booth's pace makes room for them (at most 32 on their way), so 4 full screens take in all 76.8 guests a minute. A guest who walks in to a full line walks out (a star never); "Train your Cashier" only while the booth's line is full.
+DECISION (D-071, PROPOSED): The cleaner cleans the seats guests hold nearest first (a guest it can see only breaks ties), a held seat whose trash is two shows old before all, other trash oldest first, so a level 10 cleaner keeps a 4-screen cinema selling. No rate, speed or price change.

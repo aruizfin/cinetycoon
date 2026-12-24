@@ -6,9 +6,9 @@
 -- the owner's hands, so money and rules are the same:
 --   Cashier      -> sells tickets at the booth (BoxOffice.staffSellTicket)
 --   Snack worker -> serves popcorn at the snack bar (BoxOffice.staffServeSnack)
---   Cleaner      -> walks to the seat Shows says to clean first (one a guest
---                   you can see waits by, else the oldest trash:
---                   Shows.nextToClean) and cleans it like holding E
+--   Cleaner      -> walks to the seat Shows says to clean first (the
+--                   nearest seat a guest holds, else the oldest trash:
+--                   Shows.nextToClean, D-071) and cleans it like holding E
 --                   (Cleaning.clean)
 -- The cashier and the snack worker stand behind their counter in uniform
 -- and point when they make a sale; the cleaner walks around what is built

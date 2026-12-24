@@ -329,43 +329,67 @@ function Showtimes.trashCount(state: State, screen: number): number
 	return count
 end
 
--- The seat to clean first (rule 7, for the cleaner): one a guest stands
--- waiting by, else one a guest holds a ticket for, else any. Among those,
--- the oldest trash (the film that ended first), so the cleaner cleans up
--- after the shows in turn and no seat's trash waits forever, however much
--- newer trash comes up nearer by (the PR #37 Studio test: with four rooms
--- the ground always had some, and the balcony's piled up). Of one film's
--- trash, the one with the smallest `distance` (how far the cleaner is from
--- it, a seat on another floor counting as further), so the cleaner works
--- along a row instead of across the room, and finishes its floor before it
--- climbs; without `distance`, or on a tie, the first in layout order.
--- `seen(guest)` says whether a guest is drawn: a waiting guest nobody can
--- see (the cap on drawn guests) counts as a ticket holder, so the cleaner
--- never rushes past guests standing there to a seat with nobody by it. Nil
--- when no seat has trash.
+-- The seat to clean first (rule 7, for the cleaner): one a guest holds a
+-- ticket for, else any.
+-- * Seats a guest holds: the nearest first (`distance`: how far the cleaner
+--   is from it, a seat on another floor counting as further), so the
+--   cleaner works along the rows where guests wait and finishes its floor
+--   before it climbs, instead of crossing the cinema for each guest (D-071).
+--   Of seats as near, one a guest can be seen standing by (`seen(guest)`:
+--   drawn; one hidden by the cap on drawn guests is no reason to hurry),
+--   then the oldest trash. Before D-071 the oldest trash came first here
+--   too, and a guest standing by a seat before anyone else: in a 4-screen
+--   cinema the cleaner walked about 34 studs a seat between rooms and
+--   floors and cleaned 24 to 45 seats a minute of the 76.8 its guests left
+--   (Studio test of PR 72). A held seat whose trash came before
+--   `staleBefore` (two shows ago, Systems/Shows) comes before all of them,
+--   the oldest first, so no guest waits for ever, upstairs or not.
+-- * Other seats: the oldest trash first (the film that ended first), so the
+--   cleaner cleans up after the shows in turn and no seat's trash waits
+--   forever, however much newer trash comes up nearer by (the PR #37 Studio
+--   test: with four rooms the ground always had some, and the balcony's
+--   piled up); of one film's trash the nearest first.
+-- Without `distance`, or on a tie, the first in layout order. Nil when no
+-- seat has trash.
 function Showtimes.nextToClean(
 	state: State,
 	distance: ((seatId: string) -> number)?,
-	seen: ((guest: number) -> boolean)?
+	seen: ((guest: number) -> boolean)?,
+	staleBefore: number?
 ): string?
 	local best: string? = nil
-	local bestRank, bestSince, bestDistance = math.huge, math.huge, math.huge
+	local bestRank, bestFirst, bestThen, bestLast = math.huge, math.huge, math.huge, math.huge
 	for _, id in state.order do
 		local seat = state.seats[id]
 		if seat.trash then
-			local holder = seat.holder
-			local ticket = if holder then state.tickets[holder] else nil
-			local waiting = ticket ~= nil
-				and ticket.status == "Waiting"
-				and (seen == nil or seen(ticket.guest))
-			local rank = if waiting then 1 elseif holder then 2 else 3
 			-- Trash nobody timed (set by hand, as tests do) counts as the oldest.
 			local since = seat.trashedAt or -math.huge
 			local far = if distance then distance(id) else 0
+			local holder = seat.holder
+			-- Its place in line, compared number by number. Nobody holds it
+			-- (rank 3): the oldest trash, then the nearest.
+			local rank, first, after, last = 3, since, far, 0
+			if holder ~= nil and staleBefore ~= nil and since < staleBefore then
+				rank = 1 -- held, its trash from before the last two shows
+			elseif holder ~= nil then
+				local ticket = state.tickets[holder]
+				local waiting = ticket ~= nil
+					and ticket.status == "Waiting"
+					and (seen == nil or seen(ticket.guest))
+				rank, first, after, last = 2, far, if waiting then 0 else 1, since
+			end
 			local better = rank < bestRank
-				or (rank == bestRank and (since < bestSince or (since == bestSince and far < bestDistance)))
+			if rank == bestRank then
+				if first ~= bestFirst then
+					better = first < bestFirst
+				elseif after ~= bestThen then
+					better = after < bestThen
+				else
+					better = last < bestLast
+				end
+			end
 			if better then
-				best, bestRank, bestSince, bestDistance = id, rank, since, far
+				best, bestRank, bestFirst, bestThen, bestLast = id, rank, first, after, last
 			end
 		end
 	end
