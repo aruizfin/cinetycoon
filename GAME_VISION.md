@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.44 DRAFT, 2026-12-24.** This file is the design source of truth.
+**Version 0.47 DRAFT, 2026-12-24.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -222,6 +222,14 @@ Rules that keep it healthy:
   (`Config.LegendaryLuck`), so the save format does not change. D-045 keeps
   the first one and moves the cap to 1,000 guests without a star (a Mythic
   counts as one); the average gap is now about 340.
+- **Second early star [MVP] (DECIDED, D-067, changes D-039 and D-045):** a
+  new save meets a second star too: a Legendary at a random ticket from its
+  270th to its 330th, or 15 minutes after its first star, whichever comes
+  first, so about minute 20 whether the player sells every guest or sells
+  by hand. If a second star already came by luck, nothing is forced. Still
+  per session on the server with no save change; a session that starts at
+  330 tickets or more gets none. Without it, the 2026-12-24 playtest met no
+  creature from minute 4 to minute 33.
 - **Star arrivals [MVP] (DECIDED, D-045):** when a Legendary or Mythic is
   rolled, every player sees a red carpet roll out of that cinema's door
   toward the street, camera flashes pop beside it and searchlights sweep the
