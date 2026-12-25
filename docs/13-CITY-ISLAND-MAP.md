@@ -2,9 +2,10 @@
 
 > **Status:** D-034 **DECIDED** (Andres, decision card, 2026-12-06 00:28
 > UTC). The greybox island is in code (`Greybox`, `IslandGreybox`,
-> `Logic/IslandLayout`); the team builds the real map over it. Bigger
-> cinemas are [Release]. Round 2 (more detail, light, the lot signs) is
-> section 10.
+> `Logic/IslandLayout`). Bigger cinemas are [Release]. Round 2 (more
+> detail, light, the lot signs) is section 10. Round 3 (the town and the
+> plaza, D-074 **DECIDED** 2026-12-25) is section 11: for now this
+> code-built island is the map, and the team can still build over it.
 
 ## 1. What Andres asked
 
@@ -140,7 +141,7 @@ props.
 | Work | Who | Tag |
 | --- | --- | --- |
 | Greybox island: layout, plots on their lots, roads, town boxes, beach, sea | Claude (this PR) | [MVP] |
-| The real map over the greybox: shop fronts, street furniture, the landmark, the beach | The team in Studio and Blender, with the greybox as the guide | [MVP], before the playtest |
+| The real map over the greybox: shop fronts, street furniture, the landmark, the beach | The team in Studio and Blender, with the greybox as the guide | Not needed for now: D-074 (2026-12-25) makes the code-built island the map; the team can still build over it later |
 | Lighting and Atmosphere for the island | Claude (round 2, section 10); the team tunes it | [MVP] |
 | Max Players = 6 in Game Settings (Andres's place says 60) | Andres, 1 minute (D-015) | [MVP] |
 | Something alive in town: cars on the ring road, people on the sidewalks | Later, if the budget allows | [Release] |
@@ -228,12 +229,14 @@ The playtest gap list of 2026-12-24 (item 10) found the island still looks
 like boxes in flat colours (PRs 25 and 29 scored 6). This round is a
 code-built art pass on what players see most: the plaza (where everyone
 starts), the town's backs (what you see from your plot) and the ends of the
-first buildings of each street (what the plaza sees). **PROPOSED (D-074).**
+first buildings of each street (what the plaza sees). **DECIDED (D-074,
+Andres's card "Merge each one that passes" (PRs 74 to 77), 2026-12-25 00:19 UTC).**
 
 It is still the greybox: plain parts from code, the same layout, the same
-dice for storeys and colours. Section 7 stands: the team can bake the island
-into the place and build the real map over it, or keep this town if they like
-it (Andres's call). Plots, the guests' street ways, markers and the basement
+dice for storeys and colours. Andres's card approved it knowing the plan had
+the team build this map by hand: for now this town is the map. Section 7
+still says how the team can bake the island into the place and build over it
+later. Plots, the guests' street ways, markers and the basement
 pits don't change.
 
 | Change | Tag | Parts | Why |

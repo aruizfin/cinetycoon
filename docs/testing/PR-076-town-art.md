@@ -5,7 +5,7 @@
 | PR | [#76](https://github.com/aruizfin/cinetycoon/pull/76) |
 | Follows | The 2026-12-24 MVP gap list, item 10: the island still looks like boxes in flat colours (PR #25 and PR #29 scored 6). Design: [docs/13-CITY-ISLAND-MAP.md](../13-CITY-ISLAND-MAP.md) section 11 |
 | Code tested | `claude/project-thread-1yx0u3` (main `63403e9` + this PR): one game script, `Server.Systems.IslandGreybox` (main 50040 bytes, this PR 59976) |
-| Decision | D-074, PROPOSED. No save change, no remote, no uploads |
+| Decision | D-074, DECIDED 2026-12-25 (Andres's card "Merge each one that passes" (PRs 74 to 77), 2026-12-25 00:19 UTC: each PR merges once its Studio test passes). No save change, no remote, no uploads |
 | Tested | **Pending.** Waits for the coordinator's hand-over (Andres may be playing in Studio) |
 | Result | Pending |
 | Score | After the Studio test |
