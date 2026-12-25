@@ -10,8 +10,8 @@
 --   * how long they were away: "You were away 3 h 12 min. Your staff kept
 --     the cinema running!", or past the cap "You were away 9 h. Your staff
 --     earned for 4 h, the most that counts."
---   * the money, big and gold, with a coin: "+$13,300", and a 2X stamp when
---     2x Cash doubled it
+--   * the money, big and gold, with a coin: "+$13,300", and a gold 2X tag
+--     (the cash pill's) when 2x Cash doubled it
 --   * the rule, small: "Staff earn 20% of their sales while you're away,
 --     for up to 4 h. Train them to earn more!"
 --   * COLLECT (green), which closes it.
@@ -58,7 +58,8 @@ local COIN_ORDER = 5 -- the flying coins: over the HUD's cash pill (4)
 local COINS = 8
 local COIN_SECONDS = 0.6
 local ROW_MAX_WIDTH = 600
-local STAMP_ROTATION = -8
+local STAMP_ROTATION = 8 -- the 2X tag leans like the one on the cash pill
+local STAMP_GAP = 0.16 -- between the amount and the 2X tag, of the money row's height
 
 -- What the server paid (the WelcomeBack remote), checked.
 type Payment = {
@@ -77,7 +78,8 @@ type Card = {
 	money: Frame,
 	coin: GuiObject,
 	amount: TextLabel,
-	stamp: TextLabel,
+	stamp: Frame,
+	stampText: TextLabel,
 	rule: TextLabel,
 	collect: TextButton,
 }
@@ -132,16 +134,20 @@ local function ruleText(payment: Payment): string
 	return `Staff earn {percent}% of their sales while you're away, for up to {most}. Train them to earn more!`
 end
 
--- The coin left of the money and the 2X stamp right of it, wherever the
--- text ends up (its width changes with the amount and the screen).
+-- The coin left of the money and the 2X tag right of it, wherever the
+-- text ends up (its width changes with the amount and the screen). The tag
+-- sits a clear gap away and a little above the middle, so it reads as a
+-- tag and not as more digits ("+$1,512 2X", not "+$1,5122X").
 local function place(view: Card)
 	local rowHeight = view.money.AbsoluteSize.Y
 	local textWidth = view.amount.TextBounds.X
 	local coinSize = math.floor(rowHeight * 0.62)
 	view.coin.Size = UDim2.fromOffset(coinSize, coinSize)
 	view.coin.Position = UDim2.new(0.5, -(textWidth / 2 + 8), 0.5, 0)
-	view.stamp.Size = UDim2.fromOffset(math.floor(rowHeight * 0.9), math.floor(rowHeight * 0.5))
-	view.stamp.Position = UDim2.new(0.5, textWidth / 2 + 6, 0.5, 0)
+	local tagHeight = math.floor(rowHeight * 0.42)
+	view.stamp.Size = UDim2.fromOffset(math.floor(tagHeight * 1.5), tagHeight)
+	view.stamp.Position =
+		UDim2.new(0.5, textWidth / 2 + math.floor(rowHeight * STAMP_GAP), 0.5, -math.floor(rowHeight * 0.14))
 end
 
 -- Sizes from the body's height, like the naming card: the money as big as
@@ -152,10 +158,16 @@ local function fit(view: Card)
 		return
 	end
 	local room = height - 16 - 3 * Theme.PADDING -- the body's padding and the list's gaps
-	view.away.Size = UDim2.new(1, 0, 0, math.floor(math.clamp(room * 0.2, 28, 56)))
-	view.money.Size = UDim2.new(1, 0, 0, math.floor(math.clamp(room * 0.36, 56, 140)))
-	view.rule.Size = UDim2.new(1, 0, 0, math.floor(math.clamp(room * 0.16, 24, 44)))
-	view.collect.Size = UDim2.new(0.5, 0, 0, math.floor(math.clamp(room * 0.22, Theme.MIN_TAP, 64)))
+	local away = math.floor(math.clamp(room * 0.2, 24, 56))
+	local rule = math.floor(math.clamp(room * 0.16, 20, 44))
+	local collect = math.floor(math.clamp(room * 0.22, Theme.MIN_TAP, 64))
+	-- The money takes what is left, up to its share, so a phone's short
+	-- card needs no scroll bar.
+	local money = math.floor(math.clamp(math.min(room * 0.36, room - away - rule - collect), 40, 140))
+	view.away.Size = UDim2.new(1, 0, 0, away)
+	view.money.Size = UDim2.new(1, 0, 0, money)
+	view.rule.Size = UDim2.new(1, 0, 0, rule)
+	view.collect.Size = UDim2.new(0.5, 0, 0, collect)
 	place(view)
 end
 
@@ -202,21 +214,29 @@ local function build(): Card
 		position = UDim2.fromScale(0.2, 0.5),
 		size = UDim2.fromOffset(56, 56),
 	})
-	local stamp = Kit.label(money, {
-		name = "Boost",
+	-- The 2X tag: the gold chip the cash pill wears with 2x Cash
+	-- (HudController), so the two read as the same thing.
+	local stamp = Instance.new("Frame")
+	stamp.Name = "Boost"
+	stamp.AnchorPoint = Vector2.new(0, 0.5)
+	stamp.Position = UDim2.fromScale(0.8, 0.5)
+	stamp.Size = UDim2.fromOffset(60, 40)
+	stamp.Rotation = STAMP_ROTATION
+	stamp.Visible = false
+	local gold = Theme.Buttons.gold
+	Kit.surface(stamp, gold.top, gold.bottom, UDim.new(0.5, 0), 2)
+	stamp.Parent = money
+	local stampText = Kit.label(stamp, {
+		name = "Text",
 		text = "2X",
-		anchor = Vector2.new(0, 0.5),
-		position = UDim2.fromScale(0.8, 0.5),
-		size = UDim2.fromOffset(80, 48),
-		color = Theme.Colors.gold,
-		align = Enum.TextXAlignment.Left,
-		minText = 14,
-		maxText = 64,
+		size = UDim2.fromScale(0.84, 0.8),
+		position = UDim2.fromScale(0.5, 0.55),
+		anchor = Vector2.new(0.5, 0.5),
+		minText = 9,
+		maxText = 40,
 		stroke = true,
 		font = "title",
 	})
-	stamp.Rotation = STAMP_ROTATION
-	stamp.Visible = false
 
 	local rule = Kit.label(body, {
 		name = "Rule",
@@ -246,6 +266,7 @@ local function build(): Card
 		coin = coin,
 		amount = amount,
 		stamp = stamp,
+		stampText = stampText,
 		rule = rule,
 		collect = collect,
 	}
@@ -270,7 +291,7 @@ end
 local function fill(view: Card, payment: Payment)
 	view.away.Text = awayText(payment)
 	view.amount.Text = `+${PayoutText.withCommas(payment.amount)}`
-	view.stamp.Text = `{PayoutText.withCommas(payment.boost)}X`
+	view.stampText.Text = `{PayoutText.withCommas(payment.boost)}X`
 	view.stamp.Visible = payment.boost > 1
 	view.rule.Text = ruleText(payment)
 	place(view)
