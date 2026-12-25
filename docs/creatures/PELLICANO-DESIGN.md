@@ -177,7 +177,7 @@ like this:
 | `decorate` | No `ScaleTo` (the pelican is built at Legendary size). Gold outline only, no gold tint, so its own colours show. LEGENDARY nametag and gold light as before |
 | `spawnNpc` | Loads no avatar animations: `CreatureController` poses it on every client |
 | `sit` | Sits at the model's `SitHeight` attribute (1.6 studs above the cushion), anchored; `CreatureController` reads the anchored root as "seated" |
-| `onSale` | `Creatures.playServed(model)`: its sheet's served gag ("CIAK!"; Stellina's kiss, D-081) instead of the cheer emote. The popcorn bucket (white with red bands, so it shows against the red seats) goes in its `RightHand` (right wingtip) |
+| `onSale` | `Creatures.playServed(model)`: its sheet's served gag ("CIAK!"; Stellina's kiss, D-081) instead of the cheer emote. It stays at the counter until the gag ends (D-087), then the popcorn bucket (white with red bands, so it shows against the red seats) goes in its `RightHand` (right wingtip; on top of it, on a mesh with a `Palm` point there) |
 | `refresh` (the lines) | Stands back by its beak: `Creatures.build` sets the model attributes `FrontReach` and `BackReach` (studs it sticks out in front of and behind its root), and the line gives it that much more room than a person, so the beak never pokes into the counter or the guest ahead. The guests behind it move back too. Every guest who reaches their line spot turns to face the guest ahead (`lineFacing`), so the Pellicano no longer stands sideways at the snack bar |
 
 To add a species later: add its sheet to `SPECIES` and its rarity to

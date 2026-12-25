@@ -181,7 +181,7 @@ Her sheet's `mesh` entry, in `src/shared/Creatures/MuahMuahStellina.luau`:
 | `size`, `center` | 4.971, 7.849, 2.348 and 0, 3.924, -0.2 |
 | `boneTurn` | 180: the client turns the model-axes poses, the peek included, into the bones' frames |
 | `seatHeight` | 1.685: the belly is 2.015 above the feet, 1.085 below the root centre (3.1), plus `sitDrop` 0.6 |
-| `points` | `BeakTip` 0, 5.032, -1.184 on `Mouth`; `AboveHead` 0, 8.779, 0 on `Head`; `ChestFx` 0, 4.0, -1.25 on `Spine` |
+| `points` | `BeakTip` 0, 5.032, -1.184 on `Mouth`; `AboveHead` 0, 8.779, 0 on `Head`; `ChestFx` 0, 4.0, -1.25 on `Spine`; `Palm` 2.105, 5.76, 0 on `RightHand`, the top of her glove, where her popcorn stands |
 | `shown` | `Photo`, `Picture`: her signed photo, which the mesh leaves out, stays in her left glove from the stand-in |
 
 Diamond Stellina's `mesh` look is `textureId` `76414947529163` and `material`
@@ -204,6 +204,7 @@ statue (D-024). No save change.
 | Her stand-in | The same sheet, `parts` | 69 blocky parts: 7.90 tall, 5.13 wide, on the model's 10 joints (the 8, `Mouth` at 0, 5.03, -0.72, and `Shades` at v02's 0, 5.78, -0.862), belly on the cushion. The game shows it only if Roblox can't load the mesh |
 | Diamond Stellina | `src/shared/Creatures/DiamondStellina.luau` | The Mythic: the same mesh in her diamond texture, on Glass; shades, lips, pearls, boa, gloves and heels stay, so she still reads as Stellina. Not gold, which is the Golden Pellicano's. Her stand-in turns the gold to ice-blue glass and the freckles to glowing white |
 | Gags | Each sheet's `gags`; `Logic/CreatureSpec` (rules), `Logic/CreaturePose` (poses), `CreatureController` (words, sounds, bursts) | A creature's two moments are data now: the pose, the word, its colour, where it pops up and a burst. The Pellicano's are its honk and CIAK! as before. A new creature with existing poses needs no client code |
+| A served star's moment | `GuestNpcs` (`starMoment`), `Creatures.playServed` | A served star stays at the snack counter until its gag ends (the length of its pose: 0.6 s for CIAK!, 1.2 s for the kiss), the line waiting behind it; then it takes its snacks and walks to its seat. A gag with `atYou` (the kiss) is played facing the cinema's owner, if they are within 30 studs |
 | Which one comes | `Logic/SpeciesPick`, `BoxOffice` | Picked when the guest is rolled, so the banner names it ("Muah Muah Stellina is arriving!"): a save's very first star is the headliner, then the creatures this session hasn't met, never the same one twice in a row. Each rarity keeps its own list |
 | Dev commands | `DevCommands` | `/legendary stellina`, `/legendary 3 pellicano`, `/mythic diamond` (any part of a name); `/luck new` forgets who came |
 
@@ -214,10 +215,13 @@ and tip out, her chin dips, and her eyes show over them: the left one open,
 the right one winking. They slide back up by 1.85 s. The red carpet's
 flashes and cheer play as for every star.
 
-**Served (Kiss, 1.2 s).** Her glove goes to her puckered lips (the `Mouth`
-bone pushes them out), then she throws the kiss to you: "MUAH!" in pink from
-her lips, five hearts float out toward you, a second lip smack. Her left glove
-holds the signed photo out at the same time. EFFECTS LOW skips the hearts.
+**Served (Kiss, 1.2 s).** At the counter she turns to you, her glove goes to
+her puckered lips (the `Mouth` bone pushes them out), then she throws the kiss
+to you: "MUAH!" in pink from her lips, five hearts float out toward you, a
+second lip smack. Her left glove holds the signed photo out at the same time.
+Only then does she take her popcorn, standing on top of her right glove like
+on a waiter's tray, and walk to her seat with it. EFFECTS LOW skips the
+hearts.
 
 **Sounds** (Pro Sound Effects, picked by name: swap them if they sound
 wrong): arrival "Mouth Pop Thudding Airy Lip Smacks 6" (0.6 s), served
@@ -252,4 +256,5 @@ Diamond Stellina texture on the same layout; seated, her belly sits 1.085 below
 the root centre (mesh `seatHeight` 1.685). Imported on 2026-12-25 with Andres's
 yes (one mesh, two textures, owned by the game's group) and in the game: her
 signed photo stays a Part in her glove, and Diamond Stellina is the same mesh in
-the diamond texture on Glass.
+the diamond texture on Glass. A served star (every creature) stays at the
+counter for its gag, then takes its snacks; Stellina turns to you for her kiss.
