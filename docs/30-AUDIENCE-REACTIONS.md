@@ -69,6 +69,9 @@ something happens on screen within 0.6 s of it). Times are seconds into the
 | Love in Row F | 14 | 12.0 aww (hearts over the pier), 21.5 boo + spill (two heads lean together), 34.6 cheer (fireworks) |
 | Revenge of the Nachos | nobody dozes | 12.0 gasp + spill (the nacho rises, CRUNCH!), 31.0 cheer (salsa from the sky), 34.0 boo ("TO BE CONTINUED?") |
 
+The 7 films added by D-073 have 5 or 6 moments each (their jokes come
+faster): [32-MORE-FILMS.md](32-MORE-FILMS.md) section 3.
+
 Moments are at least 2.5 s apart and every reaction ends before THE END.
 The film's sound (D-063, "Add sound and music") reads the same list for its
 crowd sounds and the dip in the music under them.
