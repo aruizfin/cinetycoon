@@ -4,12 +4,16 @@
 -- Logic/CinemaLight).
 --
 -- Lights down: while a screen's film is on (its ShowEpoch, Logic/Showtimes)
--- and this player's camera is in that screen's room (the box over its
--- picture and its seats, under its walls' tops), the room goes dark: a dark
--- ceiling with skirts appears over it, the light around the camera goes down
--- and the picture lights the seats. The camera leaving the room, the film
--- ending or build mode opening brings the lights back up. Build mode's work
--- light: the look's sun, the sky's light lifted and the orange taken out.
+-- and this player is in that screen's room (the box over its picture and its
+-- seats, out to its walls) with the camera under the room's ceiling, the
+-- room goes dark: a dark ceiling with skirts appears over it, the light
+-- around the camera goes down and the picture lights the seats. Walking out,
+-- zooming out over the walls, the film ending or build mode opening brings
+-- the lights back up. The player is what counts, not the camera: it hangs
+-- about 13 studs behind them, outside the room when they stand in its back
+-- row, so the ceiling reaches past the room (CinemaLight.COVER). Build
+-- mode's work light: the look's sun, the sky's light lifted and the orange
+-- taken out.
 --
 -- LOOKS ONLY and local to this client: Lighting changed here stays here, the
 -- ceiling and the film's light are parts and lights only this client has,
@@ -17,13 +21,14 @@
 -- films run at other times, are not touched. With the "classic" look
 -- (CinemaLight.ACTIVE) this controller does nothing.
 --
--- Budget: rooms of plots near the camera are worked out every
--- ROOMS_SECONDS, the camera's room every UPDATE_SECONDS; Lighting is written
+-- Budget: the rooms of the plot the player is on are worked out every
+-- ROOMS_SECONDS, the player's room every UPDATE_SECONDS; Lighting is written
 -- only while the light changes. One SurfaceLight and five parts at most.
 -- MicroProfiler label "CinemaLight".
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -44,13 +49,14 @@ local PICTURE_NAME = "Screen" -- a screen's picture part (docs/06-BUILD-ITEMS.md
 local COLOR_NAME = "IslandColor" -- the island's colour correction (IslandGreybox)
 local RENDER_NAME = "CinemaLight"
 local PROFILE_LABEL = "CinemaLight" -- MicroProfiler (docs/15-PERFORMANCE.md)
-local UPDATE_SECONDS = 0.2 -- how often the camera's room is looked for
+local UPDATE_SECONDS = 0.2 -- how often the player's room is looked for
 local ROOMS_SECONDS = 2 -- how long a plot's rooms are kept before they are worked out again
 local BASE_SECONDS = 1 -- how often the light as the server set it is read again, lights up
-local PLOT_MARGIN = 8 -- studs past a plot's base edge a room can still reach (CinemaLight.PAD)
-local BELOW_FLOOR = 2 -- studs under a room's floor the camera still counts as in it
+local BELOW_FLOOR = 2 -- studs under a room's floor the player and the camera still count as in it
+local WALL_EDGE = 1 -- studs outside the room's box a wall still counts as its own (the box ends at walls)
 local MIN_ROOM = 10 -- studs: the ceiling is at least this far over the top floor of its room
 local LEVEL = BuildCatalog.settings.levelHeight
+local CELL = BuildCatalog.settings.cellSize
 
 local PARAMS: Showtimes.Params = {
 	cycleSeconds = Config.SHOW_CYCLE_SECONDS,
@@ -65,6 +71,7 @@ type Room = {
 	picture: BasePart,
 	frame: CinemaLight.Screen,
 	box: CinemaLight.Box,
+	cover: CinemaLight.Box, -- what its ceiling covers
 	floorY: number, -- the screen's floor
 	roofY: number, -- the ceiling's underside
 }
@@ -75,7 +82,7 @@ local CinemaLightController = {}
 
 local look = CinemaLight.active()
 local roomsByPlot: { [Instance]: PlotRooms } = {}
-local current: Room? = nil -- the room the camera is in
+local current: Room? = nil -- the room the player is in
 local filmOn = false -- its film is on
 local shown: Room? = nil -- the room whose ceiling and film light are out
 local ceiling: { BasePart } = {}
@@ -167,10 +174,9 @@ local function levelOf(item: Instance): number
 	return if type(level) == "number" then level else 0
 end
 
-local function categoryOf(item: Instance): string?
+local function defOf(item: Instance): BuildCatalog.ItemDef?
 	local id = item:GetAttribute("ItemId")
-	local def = if type(id) == "string" then BuildCatalog.byId[id] else nil
-	return if def then def.category else nil
+	return if type(id) == "string" then BuildCatalog.byId[id] else nil
 end
 
 -- The screens of `plot`, its seats and its walls, worked out into rooms.
@@ -205,31 +211,40 @@ local function roomsOf(plot: Instance, basePart: BasePart): { Room }
 		return {}
 	end
 	local seats: { CinemaLight.Seat } = {}
-	local walls: { { top: number, x: number, z: number, level: number } } = {}
+	local walls: { CinemaLight.Wall } = {}
+	local tops: { number } = {} -- each wall's top, as `walls`
 	local layout = plot:FindFirstChild("Layout")
 	if layout then
 		for _, item in layout:GetChildren() do
-			if item:IsA("Model") then
-				local category = categoryOf(item)
-				if category == "Seating" then
-					-- the model's pivot turns as its seats do (Build: itemCFrame)
-					local pivot = item:GetPivot()
+			local def = defOf(item)
+			if def and item:IsA("Model") then
+				-- The model's pivot is its footprint's middle, turned as the item
+				-- is: its seats face its LookVector, its width runs along its
+				-- RightVector (Build: itemCFrame).
+				local pivot = item:GetPivot()
+				local spot = pivot.Position
+				if def.category == "Seating" then
 					local facing = pivot.LookVector
 					table.insert(seats, {
-						x = pivot.Position.X,
-						z = pivot.Position.Z,
+						x = spot.X,
+						z = spot.Z,
 						level = levelOf(item),
 						dx = facing.X,
 						dz = facing.Z,
+						half = def.width * CELL / 2,
 					})
-				elseif category == "Walls" then
-					local frame, size = item:GetBoundingBox()
+				elseif def.category == "Walls" then
+					local along = if def.width >= def.depth then pivot.RightVector else pivot.LookVector
 					table.insert(walls, {
-						top = frame.Position.Y + size.Y / 2,
-						x = frame.Position.X,
-						z = frame.Position.Z,
+						x = spot.X,
+						z = spot.Z,
+						dx = along.X,
+						dz = along.Z,
+						half = math.max(def.width, def.depth) * CELL / 2,
 						level = levelOf(item),
 					})
+					local frame, size = item:GetBoundingBox()
+					table.insert(tops, frame.Position.Y + size.Y / 2)
 				end
 			end
 		end
@@ -238,7 +253,7 @@ local function roomsOf(plot: Instance, basePart: BasePart): { Room }
 	for _, screen in screens do
 		table.insert(frames, screen.frame)
 	end
-	local boxes = CinemaLight.rooms(frames, seats)
+	local boxes = CinemaLight.rooms(frames, seats, walls)
 	local rooms: { Room } = {}
 	for index, screen in screens do
 		local box = boxes[index]
@@ -252,11 +267,11 @@ local function roomsOf(plot: Instance, basePart: BasePart): { Room }
 				local middle, size = model:GetBoundingBox()
 				highest = math.max(highest, middle.Position.Y + size.Y / 2)
 			end
-			for _, wall in walls do
+			for wallIndex, wall in walls do
 				if wall.level >= frame.level and wall.level <= box.top then
 					local s, a = CinemaLight.toScreen(frame, wall.x, wall.z)
-					if CinemaLight.inside(box, s, a) then
-						highest = math.max(highest, wall.top)
+					if CinemaLight.inside(box, s, a, WALL_EDGE) then
+						highest = math.max(highest, tops[wallIndex])
 					end
 				end
 			end
@@ -270,6 +285,7 @@ local function roomsOf(plot: Instance, basePart: BasePart): { Room }
 				picture = screen.picture,
 				frame = frame,
 				box = box,
+				cover = CinemaLight.cover(box),
 				floorY = floorY,
 				roofY = roofY,
 			})
@@ -288,14 +304,24 @@ local function plotRooms(plot: Instance, basePart: BasePart, now: number): { Roo
 	return rooms
 end
 
--- The room the camera at `at` is in, or nil.
+-- Where the player is: their character, or the camera at `eye` while they
+-- have none.
+local function standing(eye: Vector3): Vector3
+	local player = Players.LocalPlayer
+	local character = player and player.Character
+	local root = character and character.PrimaryPart
+	return if root then root.Position else eye
+end
+
+-- The room somebody at `at` is in, or nil (off a plot, on the street by its
+-- side say, nobody is in a room).
 local function roomAt(at: Vector3, now: number): Room?
 	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
 		local basePart = plotBase(plot)
 		if basePart then
 			local onBase = basePart.CFrame:PointToObjectSpace(at)
-			local overX = math.abs(onBase.X) <= basePart.Size.X / 2 + PLOT_MARGIN
-			if overX and math.abs(onBase.Z) <= basePart.Size.Z / 2 + PLOT_MARGIN then
+			local overX = math.abs(onBase.X) <= basePart.Size.X / 2
+			if overX and math.abs(onBase.Z) <= basePart.Size.Z / 2 then
 				for _, room in plotRooms(plot, basePart, now) do
 					if
 						room.picture.Parent ~= nil
@@ -312,6 +338,15 @@ local function roomAt(at: Vector3, now: number): Room?
 		end
 	end
 	return nil
+end
+
+-- Whether the camera at `eye` is under `room`'s ceiling (or would be).
+local function isUnder(room: Room, eye: Vector3, dark: boolean): boolean
+	if eye.Y < room.floorY - BELOW_FLOOR then
+		return false
+	end
+	local s, a = CinemaLight.toScreen(room.frame, eye.X, eye.Z)
+	return CinemaLight.under(room.cover, s, a, room.roofY - eye.Y, dark)
 end
 
 local function isFilmOn(room: Room): boolean
@@ -376,7 +411,7 @@ end
 local function show(room: Room)
 	clearShown()
 	shown = room
-	local f, box = room.frame, room.box
+	local f, box = room.frame, room.cover
 	local right = Vector3.new(-f.dz, 0, f.dx)
 	local ahead = Vector3.new(f.dx, 0, f.dz)
 	local turn = CFrame.fromMatrix(Vector3.zero, right, Vector3.yAxis, -ahead)
@@ -414,9 +449,9 @@ local function show(room: Room)
 end
 
 -- Fades the ceiling in with the lights going down; hides it at once when
--- the camera is out of its room (from above it would be a lid).
-local function fadeShown(inRoom: boolean)
-	local seen = if inRoom then 1 - down else 1
+-- the camera isn't under it (from above it would be a lid).
+local function fadeShown(under: boolean)
+	local seen = if under then 1 - down else 1
 	for _, part in ceiling do
 		part.Transparency = seen
 	end
@@ -433,16 +468,17 @@ local function step(dt: number)
 		return
 	end
 	debug.profilebegin(PROFILE_LABEL)
-	local now = os.clock()
+	local eye = camera.CFrame.Position
 	sinceUpdate += dt
 	if sinceUpdate >= UPDATE_SECONDS then
 		sinceUpdate = 0
-		current = roomAt(camera.CFrame.Position, now)
+		current = roomAt(standing(eye), os.clock())
 		filmOn = if current then isFilmOn(current) else false
 	end
 	local building = BuildController.isOpen()
 	local room = current
-	local wantDown = room ~= nil and CinemaLight.wantsDown(look, filmOn, true, building)
+	local under = room ~= nil and filmOn and isUnder(room, eye, down > 0)
+	local wantDown = CinemaLight.wantsDown(look, filmOn, room ~= nil, under, building)
 	if wantDown and room then
 		local other = shown ~= nil and not sameScreen(shown, room)
 		if other and down > 0 then
@@ -463,7 +499,7 @@ local function step(dt: number)
 		if down <= 0 and not wantDown then
 			clearShown()
 		else
-			fadeShown(sameScreen(room, shown))
+			fadeShown(isUnder(shown, eye, true))
 		end
 	end
 

@@ -1,8 +1,10 @@
 --!strict
 local fs = require("@lune/fs")
 local TestKit = require("./TestKit")
+local BuildCatalog = require("../src/shared/BuildCatalog")
 local BuildGrid = require("../src/shared/Logic/BuildGrid")
 local CinemaLight = require("../src/shared/Logic/CinemaLight")
+local ShowcaseCinema = require("../src/shared/ShowcaseCinema")
 
 local MIX_NUMBERS = {
 	"brightness",
@@ -65,6 +67,85 @@ end
 
 local function seat(x: number, z: number, level: number?, dx: number?, dz: number?): CinemaLight.Seat
 	return { x = x, z = z, level = level or 0, dx = dx, dz = dz }
+end
+
+-- A wall piece 8 studs long (a catalog wall), running along x or along z.
+local function wall(x: number, z: number, along: "x" | "z", level: number?): CinemaLight.Wall
+	local alongX = along == "x"
+	return {
+		x = x,
+		z = z,
+		dx = if alongX then 1 else 0,
+		dz = if alongX then 0 else 1,
+		half = 4,
+		level = level or 0,
+	}
+end
+
+-- A finished cinema (the starter, the showcase) as the controller reads it:
+-- its screens, seats and walls in studs, 2 to a cell, x across the plot and
+-- z from the street.
+local CELL = BuildCatalog.settings.cellSize
+local FACING = { [0] = { 0, -1 }, [1] = { -1, 0 }, [2] = { 0, 1 }, [3] = { 1, 0 } } -- quarter turns
+type Entry = { itemId: string, x: number, z: number, rotation: number, level: number? }
+type Plan = { screens: { CinemaLight.Screen }, seats: { CinemaLight.Seat }, walls: { CinemaLight.Wall } }
+
+local function planOf(entries: { Entry }): Plan
+	local plan: Plan = { screens = {}, seats = {}, walls = {} }
+	for _, entry in entries do
+		local def = BuildCatalog.byId[entry.itemId]
+		local turned = entry.rotation % 2 == 1
+		local x = (entry.x + (if turned then def.depth else def.width) / 2) * CELL
+		local z = (entry.z + (if turned then def.width else def.depth) / 2) * CELL
+		local facing = FACING[entry.rotation]
+		local level = entry.level or 0
+		if entry.itemId == "screen" then
+			table.insert(plan.screens, {
+				x = x,
+				z = z,
+				dx = facing[1],
+				dz = facing[2],
+				halfWidth = def.width * CELL / 2,
+				level = level,
+			})
+		elseif def.category == "Seating" then
+			table.insert(plan.seats, {
+				x = x,
+				z = z,
+				level = level,
+				dx = facing[1],
+				dz = facing[2],
+				half = def.width * CELL / 2,
+			})
+		elseif def.category == "Walls" then
+			local wide = def.width >= def.depth
+			table.insert(plan.walls, {
+				x = x,
+				z = z,
+				dx = if wide then -facing[2] else facing[1],
+				dz = if wide then facing[1] else facing[2],
+				half = math.max(def.width, def.depth) * CELL / 2,
+				level = level,
+			})
+		end
+	end
+	return plan
+end
+
+-- The screen whose room the middle of cell (x, z) is in, or 0.
+local function roomOfCell(plan: Plan, boxes: { [number]: CinemaLight.Box }, x: number, z: number): number
+	local found = 0
+	for index, spot in plan.screens do
+		local box = boxes[index]
+		local s, a = CinemaLight.toScreen(spot, (x + 0.5) * CELL, (z + 0.5) * CELL)
+		if box and CinemaLight.inside(box, s, a) then
+			if found > 0 then
+				error(`cell {x},{z} is in two rooms`)
+			end
+			found = index
+		end
+	end
+	return found
 end
 
 return function(t: TestKit.Kit)
@@ -292,6 +373,13 @@ return function(t: TestKit.Kit)
 			expect(boxes[1].left).toBe(-20 - CinemaLight.PAD.side)
 			expect(boxes[1].right).toBe(30 + CinemaLight.PAD.side)
 		end)
+		it("a row reaches to its ends, not its middle", function()
+			local row = seat(-10, 10, 0, 0, -1)
+			row.half = 16 -- 8 seats
+			local boxes = CinemaLight.rooms({ screen(0, 0, 0, 1) }, { row })
+			expect(boxes[1].right).toBe(26 + CinemaLight.PAD.side)
+			expect(boxes[1].left).toBe(-20 - CinemaLight.PAD.side)
+		end)
 		it("no seats, no room", function()
 			expect(CinemaLight.rooms({ screen(0, 0, 0, 1) }, {})[1]).toBeNil()
 		end)
@@ -357,6 +445,124 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("a room ends at its walls", function()
+		-- a picture at the origin facing +Z, rows of seats 7, 13 and 19 ahead
+		-- (the starter's); a wall at x is on the picture's side -x
+		local near = { screen(0, 0, 0, 1) }
+		local seats = { seat(0, 7, 0, 0, -1), seat(0, 13, 0, 0, -1), seat(0, 19, 0, 0, -1) }
+		local pad = CinemaLight.PAD
+		local function boxWith(walls: { CinemaLight.Wall }): CinemaLight.Box
+			return CinemaLight.rooms(near, seats, walls)[1]
+		end
+
+		it("a side wall closes it, further out or nearer than the padding", function()
+			local far = boxWith({ wall(-34, 4, "z"), wall(-34, 12, "z"), wall(-34, 20, "z") })
+			expect(far.right).toBe(34)
+			expect(far.left).toBe(-20 - pad.side)
+			local close = boxWith({ wall(22, 4, "z"), wall(22, 12, "z") })
+			expect(close.left).toBe(-22)
+			expect(close.right).toBe(20 + pad.side)
+		end)
+		it("a wall behind the last row closes it, a doorway in it too", function()
+			local row = { wall(-12, 40, "x"), wall(-4, 40, "x"), wall(4, 40, "x"), wall(12, 40, "x") }
+			expect(boxWith(row).front).toBe(40)
+			table.remove(row, 2) -- an opening
+			expect(boxWith(row).front).toBe(40)
+		end)
+		it("a short piece in the aisle doesn't, the wall behind it does", function()
+			expect(boxWith({ wall(24, 12, "z") }).left).toBe(-20 - pad.side)
+			local both = { wall(24, 12, "z"), wall(30, 4, "z"), wall(30, 12, "z"), wall(30, 20, "z") }
+			expect(boxWith(both).left).toBe(-30)
+		end)
+		it("a wall that jogs closes it at its outer part", function()
+			local jog = { wall(24, 4, "z"), wall(26, 12, "z") }
+			expect(boxWith(jog).left).toBe(-26)
+		end)
+		it("walls too far, across the way, past the last row or on another floor don't", function()
+			local reach = CinemaLight.WALL_REACH
+			local open = boxWith({})
+			local far = 20 + reach.side + 1
+			expect(boxWith({ wall(far, 4, "z"), wall(far, 12, "z"), wall(far, 20, "z") })).toEqual(open)
+			expect(boxWith({ wall(30, 4, "x"), wall(30, 12, "x") })).toEqual(open)
+			expect(boxWith({ wall(30, 30, "z"), wall(30, 38, "z") })).toEqual(open)
+			expect(boxWith({ wall(30, 4, "z", 1), wall(30, 12, "z", 1) })).toEqual(open)
+			local behind = 19 + reach.front + 1
+			expect(boxWith({ wall(-8, behind, "x"), wall(0, behind, "x"), wall(8, behind, "x") })).toEqual(
+				open
+			)
+		end)
+		it("no walls: the same as before walls counted", function()
+			expect(boxWith({})).toEqual(CinemaLight.rooms(near, seats)[1])
+		end)
+		it("turns with the screen", function()
+			-- facing +X: its side walls run along x
+			local side = { screen(0, 0, 1, 0) }
+			local box = CinemaLight.rooms(side, { seat(12, 0, 0, -1, 0) }, {
+				wall(4, 30, "x"),
+				wall(12, 30, "x"),
+			})[1]
+			expect(box.right).toBe(30)
+			expect(box.left).toBe(-20 - pad.side)
+		end)
+	end)
+
+	describe("the cinemas we ship", function()
+		it("the starter: the whole auditorium is the room, the lobby and both lines are not", function()
+			local plan = planOf(BuildCatalog.starter)
+			local boxes = CinemaLight.rooms(plan.screens, plan.seats, plan.walls)
+			expect(#plan.screens).toBe(1)
+			for x = 17, 46 do -- between the wine walls (cells 16 and 47)
+				for z = 18, 29 do -- up to the screen
+					expect(roomOfCell(plan, boxes, x, z)).toBe(1)
+				end
+				for z = 0, 16 do -- the lobby, its lines end in row 16
+					expect(roomOfCell(plan, boxes, x, z)).toBe(0)
+				end
+			end
+			for z = 18, 29 do -- the land outside its walls
+				expect(roomOfCell(plan, boxes, 15, z)).toBe(0)
+				expect(roomOfCell(plan, boxes, 48, z)).toBe(0)
+			end
+		end)
+		it("the showcase: four rooms wall to wall, none in the lobby or the corridor", function()
+			local plan = planOf(ShowcaseCinema.layout)
+			local boxes = CinemaLight.rooms(plan.screens, plan.seats, plan.walls)
+			expect(#plan.screens).toBe(4)
+			local function whole(room: number, x0: number, x1: number, z0: number, z1: number)
+				for x = x0, x1 do
+					for z = z0, z1 do
+						if roomOfCell(plan, boxes, x, z) ~= room then
+							error(`cell {x},{z}: room {roomOfCell(plan, boxes, x, z)}, not {room}`)
+						end
+					end
+				end
+			end
+			whole(1, 0, 30, 33, 61) -- the Red Room, stairs and all
+			whole(2, 32, 63, 33, 61) -- the VIP Lounge
+			whole(3, 1, 14, 1, 31) -- the Love Room
+			whole(4, 50, 62, 1, 31) -- the Blue Room
+			whole(0, 16, 48, 0, 31) -- the lobby and the corridor
+			expect(boxes[1].top).toBe(1) -- its balcony
+		end)
+		it("in both, the ceiling is over a camera 13 studs behind you, wherever you stand", function()
+			for _, entries in { BuildCatalog.starter :: { Entry }, ShowcaseCinema.layout :: { Entry } } do
+				local plan = planOf(entries)
+				for _, box in CinemaLight.rooms(plan.screens, plan.seats, plan.walls) do
+					local cover = CinemaLight.cover(box)
+					for _, s in { box.left, 0, box.right } do
+						for _, a in { 0, box.front } do
+							for turn = 0, 7 do
+								local angle = turn * math.pi / 4
+								local cs, ca = s + 13 * math.cos(angle), a + 13 * math.sin(angle)
+								expect(CinemaLight.under(cover, cs, ca, 5, false)).toBe(true)
+							end
+						end
+					end
+				end
+			end
+		end)
+	end)
+
 	describe("in the room or not", function()
 		local box = { left = -24, right = 24, back = -3, front = 30, top = 0 }
 		it("inside, edges included", function()
@@ -369,19 +575,60 @@ return function(t: TestKit.Kit)
 			expect(CinemaLight.inside(box, 0, -4)).toBe(false)
 			expect(CinemaLight.inside(box, 0, 31)).toBe(false)
 		end)
+		it("a few studs past it, or short of it", function()
+			expect(CinemaLight.inside(box, 25, 10, 1)).toBe(true)
+			expect(CinemaLight.inside(box, 25.5, 10, 1)).toBe(false)
+			expect(CinemaLight.inside(box, 23, 10, -2)).toBe(false)
+			expect(CinemaLight.inside(box, 22, 10, -2)).toBe(true)
+		end)
+	end)
+
+	describe("the camera under the ceiling", function()
+		local box = { left = -24, right = 24, back = -3, front = 30, top = 0 }
+		local cover = CinemaLight.cover(box)
+		it("the ceiling covers the room and COVER studs round it", function()
+			local past = CinemaLight.COVER
+			expect(cover).toEqual({
+				left = -24 - past,
+				right = 24 + past,
+				back = -3 - past,
+				front = 30 + past,
+				top = 0,
+			})
+		end)
+		it("in the room, or just outside it behind a player in the back row", function()
+			expect(CinemaLight.under(cover, 0, 10, 5, false)).toBe(true)
+			expect(CinemaLight.under(cover, 0, 30 + 13, 5, false)).toBe(true)
+			expect(CinemaLight.under(cover, 24 + 13, 10, 5, false)).toBe(true)
+		end)
+		it("not over it, nor far outside it", function()
+			expect(CinemaLight.under(cover, 0, 10, -1, false)).toBe(false)
+			expect(CinemaLight.under(cover, 0, 10, 0, true)).toBe(false)
+			expect(CinemaLight.under(cover, 0, 30 + CinemaLight.COVER + 1, 5, true)).toBe(false)
+			expect(CinemaLight.under(cover, -24 - CinemaLight.COVER - 1, 10, 5, true)).toBe(false)
+		end)
+		it("near an edge the lights stay down, but don't start to", function()
+			local between = (CinemaLight.UNDER.start + CinemaLight.UNDER.stay) / 2
+			expect(CinemaLight.under(cover, 0, 10, between, true)).toBe(true)
+			expect(CinemaLight.under(cover, 0, 10, between, false)).toBe(false)
+			local edge = 30 + CinemaLight.COVER - between
+			expect(CinemaLight.under(cover, 0, edge, 5, true)).toBe(true)
+			expect(CinemaLight.under(cover, 0, edge, 5, false)).toBe(false)
+		end)
 	end)
 
 	describe("when the lights go down", function()
-		it("the film is on, the camera is in its room and the player isn't building", function()
-			expect(CinemaLight.wantsDown(evening, true, true, false)).toBe(true)
+		it("the film is on, you're in its room under its ceiling, and not building", function()
+			expect(CinemaLight.wantsDown(evening, true, true, true, false)).toBe(true)
 		end)
-		it("not between films, not outside the room, not in build mode", function()
-			expect(CinemaLight.wantsDown(evening, false, true, false)).toBe(false)
-			expect(CinemaLight.wantsDown(evening, true, false, false)).toBe(false)
-			expect(CinemaLight.wantsDown(evening, true, true, true)).toBe(false)
+		it("not between films, outside the room, looking from over it, or in build mode", function()
+			expect(CinemaLight.wantsDown(evening, false, true, true, false)).toBe(false)
+			expect(CinemaLight.wantsDown(evening, true, false, true, false)).toBe(false)
+			expect(CinemaLight.wantsDown(evening, true, true, false, false)).toBe(false)
+			expect(CinemaLight.wantsDown(evening, true, true, true, true)).toBe(false)
 		end)
 		it("never with the classic look", function()
-			expect(CinemaLight.wantsDown(classic, true, true, false)).toBe(false)
+			expect(CinemaLight.wantsDown(classic, true, true, true, false)).toBe(false)
 		end)
 	end)
 

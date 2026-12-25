@@ -38,12 +38,12 @@ their time. So the card's default stands: evening.
 1. **Evening outside.** A warm sun about 11 degrees up, long shadows, a pink
    haze and warm clouds. The clock is 6.75 at latitude 41.73: the clock only
    places the sun, nobody sees it. It does not change during play.
-2. **The lights go down for the film.** While a screen's film plays and your
-   camera is in that screen's room, the room goes dark over 1.5 s: a dark
-   ceiling appears over the room, the light around you goes down, and the
-   picture lights the seats in a soft blue-white. When the film ends, you
-   walk out, or you open build mode, the lights come up in 0.8 s. Seats,
-   guests and the room stay easy to see.
+2. **The lights go down for the film.** While a screen's film plays and you
+   are in that screen's room, the room goes dark over 1.5 s: a dark ceiling
+   appears over it, the light around you goes down, and the picture lights
+   the seats in a soft blue-white. When the film ends, you walk out, you open
+   build mode or you zoom out over the walls, the lights come up in 0.8 s.
+   Seats, guests and the room stay easy to see.
 3. **Build mode is always bright.** Opening build mode keeps the same sun
    but lifts the light and takes the orange out (0.5 s), so paint colours
    read as they did in the afternoon.
@@ -57,7 +57,7 @@ their time. So the card's default stands: evening.
 | --- | --- | --- |
 | The looks | `Logic/CinemaLight` (pure, unit tested) | `LOOKS.classic` (the afternoon, value for value) and `LOOKS.evening`; `ACTIVE` picks one |
 | The island's light | `Systems/IslandGreybox` (server) | Sets Lighting, Atmosphere, Bloom, SunRays, the `IslandColor` colour correction and the clouds from `CinemaLight.active()` |
-| Lights down and work light | `Controllers/CinemaLightController` (client) | Finds the room the camera is in, mixes the light, shows the ceiling and the film's light |
+| Lights down and work light | `Controllers/CinemaLightController` (client) | Finds the room the player is in, mixes the light, shows the ceiling and the film's light |
 
 **Going back to today's look** is one line: `CinemaLight.ACTIVE = "classic"`.
 The island gets the afternoon again, and the client controller does nothing
@@ -67,10 +67,16 @@ The island gets the afternoon again, and the client controller does nothing
 do: each seat (a Seating item, facing the picture) goes to the nearest
 screen in front of it, on the screen's floor or on a balcony above it, up to
 90 studs ahead and 16 studs past the picture's sides. The room's box is the
-picture's width and its seats, padded (4 studs at the sides, 3 behind the
-picture, 6 past the last row). A screen with no seats has no room. The
-ceiling sits 0.7 studs over the room's highest wall or screen top, at least
-10 studs over its top floor and under the next floor's slab.
+picture's width and its seats, out to the walls around them: a side wall up
+to 16 studs past the seats, a wall behind the last row up to 24 (each once
+its pieces cover half of that side, so doors are fine and a short piece by
+the aisle isn't a wall). Where there is no wall, the box is padded: 12 studs
+at the sides, 6 past the last row. So the aisles are in the room, and the
+lobby, both lines and the corridor behind a wall are not: the unit tests check
+every square of the starter and the showcase cinema. A screen with no seats
+has no room. The ceiling sits 0.7 studs over the room's highest wall or
+screen top, at least 10 studs over its top floor and under the next floor's
+slab.
 
 **Why a ceiling.** Rooms have no roofs. Tested in Studio: dimming the light
 alone leaves the room lit by the sky, and an invisible roof casts no shadow
@@ -78,8 +84,16 @@ alone leaves the room lit by the sky, and an invisible roof casts no shadow
 ForceField one gives a weak shadow). Only a solid ceiling seen from under it
 makes the room dark. So the ceiling (and a skirt down each side to 8 studs
 over the floor, so a low sun can't slip in over a wall) exists only while
-your camera is inside the room: step out or zoom out over the walls and it
-vanishes at once, while the light comes back up.
+your camera is under it: zoom out over the walls and it vanishes at once,
+while the light comes back up.
+
+**You count, not your camera.** The camera hangs about 13 studs behind your
+character. Measured in the starter room (Studio, 2026-12-25): standing in the
+middle rows, it is already past the last row. So the lights follow where you
+stand, and the ceiling reaches 18 studs past the room on every side, over the
+camera too. Its edges and its height have 2 studs of slack before the
+lights go down and 0.3 before they come up, so a camera moving along an edge
+doesn't blink.
 
 **Values** (tuned in Studio, 2026-12-25):
 
@@ -100,8 +114,8 @@ lights are all the way down, range 34, angle 85, colour 210, 200, 255. The
 ceiling: colour 26, 20, 36, 0.8 studs thick.
 
 **Budget.** At most one SurfaceLight and five parts, on your screen only.
-Rooms of the plot your camera is over are worked out every 2 s, the room the
-camera is in every 0.2 s; Lighting is written only while the light changes.
+The rooms of the plot you are on are worked out every 2 s, the room you are
+in every 0.2 s; Lighting is written only while the light changes.
 MicroProfiler label "CinemaLight".
 
 ## 4. Known limits and next steps
@@ -114,9 +128,9 @@ MicroProfiler label "CinemaLight".
 - **A real phone is not checked.** The lowest graphics setting in Studio
   stays readable (no shadows or glow, the room still goes dark). Check on a
   phone in the phone hour.
-- **Lights down needs the camera in the room.** A player who watches a film
-  from behind the back row with the camera outside the room's box, or from
-  high above, sees the room lit (from above, a ceiling would be a lid).
+- **Lights down needs the camera under the ceiling.** A player who looks
+  from high above (at the normal zoom, more than about 45 degrees down), or
+  zoomed far out, sees the room lit: from there a ceiling would be a lid.
 - **Roofs** [Release]: a real roof item would make rooms dark for everyone
   and from outside, and would need a see-through view in build mode.
 - **Dusk and night** [Post-release]: a day-night cycle with lit windows and

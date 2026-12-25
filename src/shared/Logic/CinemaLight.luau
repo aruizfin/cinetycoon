@@ -10,15 +10,16 @@
 --   haze, bright enough to build and read from the zoomed-out camera.
 --   "classic" is the sunny afternoon the game had before D-085: set
 --   ACTIVE = "classic" to go back; it also turns off the two parts below.
--- * Lights down: while a screen's film plays, a player whose camera is in
---   that screen's room sees the room go dark: a ceiling over it, the light
---   around them dimmed, and the picture lighting the seats. Rooms have no
---   roofs, and only a solid ceiling seen from under it makes a
---   room dark (an invisible one casts no shadow, and the sky still fills
---   the room), so the ceiling is there only while the camera is under it.
---   All of it is on that player's screen only: Lighting a client changes
---   stays on that client, so cinemas with films at other times, and other
---   players, are not touched.
+-- * Lights down: while a screen's film plays, a player who is in that
+--   screen's room sees the room go dark: a ceiling over it, the light around
+--   them dimmed, and the picture lighting the seats. Rooms have no roofs, and
+--   only a solid ceiling seen from under it makes a room dark (an invisible
+--   one casts no shadow, and the sky still fills the room), so the ceiling
+--   is there only while the camera is under it. It reaches past the room
+--   (COVER): the camera hangs about 13 studs behind the player, outside the
+--   room when they stand in its back row. All of it is on that player's
+--   screen only: Lighting a client changes stays on that client, so cinemas
+--   with films at other times, and other players, are not touched.
 -- * Work light: build mode keeps the look's sun but lifts the light and
 --   takes out the orange, so paint colours read true.
 
@@ -164,6 +165,16 @@ CinemaLight.SCREEN_LIGHT = { brightness = 1.4, range = 34, angle = 85, color = {
 -- to this many studs over the floor, so a low sun can't slip in over a wall.
 CinemaLight.CEILING = { color = { 26, 20, 36 }, thickness = 0.8, skirtDownTo = 8, overWalls = 0.7 }
 
+-- Studs the ceiling reaches past its room on every side: further than the
+-- camera hangs behind a player (about 13), so it is over the camera, and
+-- its skirt behind it, wherever in the room the player stands.
+CinemaLight.COVER = 18
+
+-- How far inside the ceiling's edges, and under it, the camera has to be:
+-- `start` for the lights to go down, `stay` for them to stay down, so a
+-- camera moving along an edge doesn't blink.
+CinemaLight.UNDER = { start = 2, stay = 0.3 }
+
 -- Seconds for the lights to go all the way down, back up, and for the
 -- work light to come on or go.
 CinemaLight.SECONDS = { down = 1.5, up = 0.8, work = 0.5 }
@@ -236,16 +247,28 @@ export type Screen = {
 	halfWidth: number, -- half the picture's width
 	level: number, -- its floor (D-037: -1 the basement, 0 the ground, 1 to 3 up)
 }
--- A seat: where it is, its floor and the way it faces (nil: any way).
-export type Seat = { x: number, z: number, level: number, dx: number?, dz: number? }
+-- A seating item: where its middle is, its floor, the way it faces (nil:
+-- any way) and how far it reaches to each side of its middle (nil: 0).
+export type Seat = { x: number, z: number, level: number, dx: number?, dz: number?, half: number? }
+-- A wall piece: where its middle is, the way it runs (either way along it),
+-- how far it reaches from its middle, and its floor.
+export type Wall = { x: number, z: number, dx: number, dz: number, half: number, level: number }
 export type Box = { left: number, right: number, back: number, front: number, top: number }
 
--- Studs the room reaches past the picture's sides and its seats, behind the
--- picture, and past the last row (towards the way in).
-local PAD = { side = 4, back = 3, front = 6 }
+-- Studs a room reaches where no wall closes it: past the picture's sides
+-- and its seats (a screen fills 40 studs of the two land tiles, 64, its room
+-- takes: 12 each side), and past the last row's middle, towards the way in.
+-- `back` is behind the picture.
+local PAD = { side = 12, back = 3, front = 6 }
+-- A wall up to this far past the seats closes the room there (behind the
+-- last row there is room for stairs or a projector), once the pieces up to
+-- it cover WALL_SHARE of that side.
+local WALL_REACH = { side = 16, front = 24 }
+local WALL_SHARE = 0.5
 local MAX_AHEAD = 90 -- a seat further ahead than this is in another room
 local REACH = 16 -- a seat this far past the picture's side still watches it
 CinemaLight.PAD = PAD
+CinemaLight.WALL_REACH = WALL_REACH
 CinemaLight.MAX_AHEAD = MAX_AHEAD
 CinemaLight.REACH = REACH
 
@@ -255,14 +278,90 @@ function CinemaLight.toScreen(screen: Screen, x: number, z: number): (number, nu
 	return ox * -screen.dz + oz * screen.dx, ox * screen.dx + oz * screen.dz
 end
 
+-- A piece of wall on one side of a room: how far out it stands and how much
+-- of that side it covers.
+type Piece = { at: number, covers: number }
+
+-- How far out the wall that closes one side of a room stands, or nil: from
+-- the nearest piece out, until the pieces cover WALL_SHARE of the side's
+-- `length`. So a wall with a door in it counts, and a short piece by the
+-- aisle doesn't.
+local function wallAt(pieces: { Piece }, length: number): number?
+	table.sort(pieces, function(p: Piece, q: Piece): boolean
+		return p.at < q.at
+	end)
+	local covered = 0
+	for _, piece in pieces do
+		covered += piece.covers
+		if covered >= length * WALL_SHARE then
+			return piece.at
+		end
+	end
+	return nil
+end
+
+-- How much of [from, to] a piece reaching `half` each way from `middle` covers.
+local function covers(middle: number, half: number, from: number, to: number): number
+	return math.max(0, math.min(middle + half, to) - math.max(middle - half, from))
+end
+
+-- The box of `screen`'s room: its picture's width and the seats it got, out
+-- to the walls round them on the screen's floor (WALL_REACH), or padded
+-- where no wall is near.
+local function boxOf(screen: Screen, seats: { Seat }, walls: { Wall }): Box
+	local left: number = -screen.halfWidth
+	local right: number = screen.halfWidth
+	local front: number = 0
+	local top: number = screen.level
+	for _, seat in seats do
+		local s: number, a: number = CinemaLight.toScreen(screen, seat.x, seat.z)
+		local half: number = seat.half or 0
+		left = math.min(left, s - half)
+		right = math.max(right, s + half)
+		front = math.max(front, a)
+		top = math.max(top, seat.level)
+	end
+	local onLeft: { Piece } = {}
+	local onRight: { Piece } = {}
+	local atFront: { Piece } = {}
+	for _, wall in walls do
+		if wall.level == screen.level then
+			local s: number, a: number = CinemaLight.toScreen(screen, wall.x, wall.z)
+			if math.abs(wall.dx * screen.dx + wall.dz * screen.dz) > 0.7 then
+				-- It runs away from the picture: a side wall.
+				local share = covers(a, wall.half, 0, front)
+				if share > 0 and s >= right and s <= right + WALL_REACH.side then
+					table.insert(onRight, { at = s, covers = share })
+				elseif share > 0 and s <= left and s >= left - WALL_REACH.side then
+					table.insert(onLeft, { at = -s, covers = share })
+				end
+			elseif a > front and a <= front + WALL_REACH.front then
+				-- It runs along the picture, behind the last row.
+				local share = covers(s, wall.half, -screen.halfWidth, screen.halfWidth)
+				if share > 0 then
+					table.insert(atFront, { at = a, covers = share })
+				end
+			end
+		end
+	end
+	return {
+		left = -(wallAt(onLeft, front) or PAD.side - left),
+		right = wallAt(onRight, front) or right + PAD.side,
+		back = -PAD.back,
+		front = wallAt(atFront, 2 * screen.halfWidth) or front + PAD.front,
+		top = top,
+	}
+end
+
 -- Gives each seat the nearest screen it watches (in front of the picture,
 -- not too far to the side, on the screen's floor or on a balcony above it,
 -- as Showtimes.assignScreens sees a floor below, and with the picture ahead
 -- of the seat, so a bench facing away is not in it), then makes each screen's
--- box: the picture's width and every seat it got, padded. `top` is the
--- highest floor a seat of it stands on (the screen's own when none is up).
--- A screen with no seats has no room (nil): nobody watches there.
-function CinemaLight.rooms(screens: { Screen }, seats: { Seat }): { [number]: Box }
+-- box. It ends at the room's walls, so an aisle along a wall is in the room
+-- and the corridor behind the wall is not. `top` is the highest floor a seat
+-- of it stands on (the screen's own when none is up). A screen with no seats
+-- has no room (nil): nobody watches there.
+function CinemaLight.rooms(screens: { Screen }, seats: { Seat }, walls: { Wall }?): { [number]: Box }
 	local got: { { Seat } } = {}
 	for index = 1, #screens do
 		got[index] = {}
@@ -288,38 +387,51 @@ function CinemaLight.rooms(screens: { Screen }, seats: { Seat }): { [number]: Bo
 	end
 	local boxes: { [number]: Box } = {}
 	for index, screen in screens do
-		local list = got[index]
-		if #list > 0 then
-			local left: number, right: number = -screen.halfWidth, screen.halfWidth
-			local front: number = 0
-			local top: number = screen.level
-			for _, seat in list do
-				local s: number, a: number = CinemaLight.toScreen(screen, seat.x, seat.z)
-				left, right = math.min(left, s), math.max(right, s)
-				front = math.max(front, a)
-				top = math.max(top, seat.level)
-			end
-			boxes[index] = {
-				left = left - PAD.side,
-				right = right + PAD.side,
-				back = -PAD.back,
-				front = front + PAD.front,
-				top = top,
-			}
+		if #got[index] > 0 then
+			boxes[index] = boxOf(screen, got[index], walls or {})
 		end
 	end
 	return boxes
 end
 
--- Whether a point at (s, a) in a screen's frame is over its room's box.
-function CinemaLight.inside(box: Box, s: number, a: number): boolean
-	return s >= box.left and s <= box.right and a >= box.back and a <= box.front
+-- Whether a point at (s, a) in a screen's frame is over its room's box, or
+-- at most `past` studs outside it.
+function CinemaLight.inside(box: Box, s: number, a: number, past: number?): boolean
+	local p = past or 0
+	return s >= box.left - p and s <= box.right + p and a >= box.back - p and a <= box.front + p
 end
 
--- Whether the lights go down: the film is on, the camera is in the room,
--- the look has lights down, and the player isn't building.
-function CinemaLight.wantsDown(look: Look, filmOn: boolean, inRoom: boolean, building: boolean): boolean
-	return look.lightsDown and filmOn and inRoom and not building
+-- What a room's ceiling covers: the room and COVER studs round it.
+function CinemaLight.cover(box: Box): Box
+	local past = CinemaLight.COVER
+	return {
+		left = box.left - past,
+		right = box.right + past,
+		back = box.back - past,
+		front = box.front + past,
+		top = box.top,
+	}
+end
+
+-- Whether a camera at (s, a) in the screen's frame, `below` studs under the
+-- ceiling, is under it (`cover`: CinemaLight.cover). `dark`: the lights are
+-- down already, or on their way, so the camera may be nearer the edges.
+function CinemaLight.under(cover: Box, s: number, a: number, below: number, dark: boolean): boolean
+	local margin = if dark then CinemaLight.UNDER.stay else CinemaLight.UNDER.start
+	return below >= margin and CinemaLight.inside(cover, s, a, -margin)
+end
+
+-- Whether the lights go down: the film is on, the player is in the room, the
+-- camera is under its ceiling, the look has lights down, and the player isn't
+-- building.
+function CinemaLight.wantsDown(
+	look: Look,
+	filmOn: boolean,
+	inRoom: boolean,
+	under: boolean,
+	building: boolean
+): boolean
+	return look.lightsDown and filmOn and inRoom and under and not building
 end
 
 return CinemaLight

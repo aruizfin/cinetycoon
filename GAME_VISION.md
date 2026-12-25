@@ -347,10 +347,10 @@ count. Our budget and recipe are in [docs/03-ART-PIPELINE.md](docs/03-ART-PIPELI
 **DECIDED (D-085, [docs/35-CINEMA-LIGHTING.md](docs/35-CINEMA-LIGHTING.md)):**
 the island plays in the evening: a warm, low sun with long shadows and a pink
 haze, still easy to read from the zoomed-out camera. While a film plays, a
-player whose camera is in that screen's room sees the lights go down (on
-their screen only) and the picture light the seats; build mode always gets a
-bright, neutral work light so paint reads true. The sunny afternoon of before
-stays in the code as a one-line switch. Dusk, night and a day-night cycle are
+player in that screen's room sees the lights go down (on their screen only)
+and the picture light the seats; build mode always gets a bright, neutral
+work light so paint reads true. The sunny afternoon of before stays in the
+code as a one-line switch. Dusk, night and a day-night cycle are
 [Post-release].
 
 **DECIDED (D-035):** the menus match the theme: "Marquee Night", dark
