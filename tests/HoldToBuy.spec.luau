@@ -1,7 +1,27 @@
 --!strict
 local fs = require("@lune/fs")
 local TestKit = require("./TestKit")
+local Economy = require("../src/shared/Logic/Economy")
 local HoldToBuy = require("../src/shared/Logic/HoldToBuy")
+
+-- Config uses Roblox types (Color3), so its numbers are read from its text.
+local function upgradeBlock(id: string): string
+	local block = string.match(fs.readFile("src/shared/Config.luau"), `\n\t{id} = (%b\{\})`)
+	return assert(block, `Config.Upgrades.{id} not found`)
+end
+
+local function numberIn(block: string, name: string): number
+	return assert(tonumber(string.match(block, `{name} = ([%d%.]+)`)), name)
+end
+
+local function costOf(id: string): Economy.CostParams
+	local block = upgradeBlock(id)
+	return {
+		baseCost = numberIn(block, "baseCost"),
+		costGrowth = numberIn(block, "costGrowth"),
+		maxLevel = numberIn(block, "maxLevel"),
+	}
+end
 
 -- The server's limit on RequestUpgrade (Systems/Upgrades: RateLimiter.new(x)).
 local function serverLimit(): number
@@ -65,6 +85,52 @@ return function(t: TestKit.Kit)
 		end)
 		it("stops when the menu closes", function()
 			expect(HoldToBuy.canRepeat(true, false, false)).toBe(false)
+		end)
+	end)
+
+	describe("withinShare", function()
+		-- A hold on `id` from `level` with `cash`: the levels it buys and what
+		-- it spends, stopping where the menu does.
+		local function hold(id: string, level: number, cash: number): (number, number)
+			local cost = costOf(id)
+			local spent, count = 0, 0
+			while true do
+				local price = Economy.upgradeCost(level + count, cost)
+				if
+					price == nil
+					or price > cash - spent
+					or not HoldToBuy.withinShare(cash, spent, count, price)
+				then
+					return count, spent
+				end
+				spent += price
+				count += 1
+			end
+		end
+
+		it("stops a long hold at half your cash (round 4 run 2: Lv 2 to 8 for $29,063)", function()
+			local levels, spent = hold("Cashier", 2, 30720)
+			expect(levels).toBe(4)
+			expect(spent <= 30720 / 2).toBe(true)
+		end)
+
+		it("goes on with a new press, half of what is left at a time", function()
+			local _, first = hold("Cashier", 2, 30720)
+			local levels, second = hold("Cashier", 6, 30720 - first)
+			expect(levels).toBe(1)
+			expect(first + second < 30720).toBe(true)
+		end)
+
+		it("always buys the first level, as a tap would", function()
+			expect(HoldToBuy.withinShare(1000, 0, 0, 1000)).toBe(true)
+			expect(HoldToBuy.withinShare(1000, 900, 1, 50)).toBe(false)
+			local levels = hold("Cashier", 2, 1600)
+			expect(levels).toBe(1)
+		end)
+
+		it("leaves cheap levels alone: ten in one hold when you are rich", function()
+			local levels = hold("TicketBooth", 0, 50000)
+			expect(levels).toBe(costOf("TicketBooth").maxLevel)
 		end)
 	end)
 

@@ -16,6 +16,14 @@
 --     room the line has; a top Cleaner gets no notice, like a top Cashier
 --     (playtest 2026-12-09, finding 5: it used to ask for more room, or
 --     say nothing).
+--   * A Cleaner who can't keep up is said before guests walk away for it
+--     (`behind`): when the dirty seats would take them longer than a whole
+--     show, the next films end before they are done and the rest piles up.
+--     A Cleaner who keeps up never has that many: with N screens a film
+--     ends every 1/N of a show. Before this the notice waited for a line
+--     full of guests and a ticket for every seat, dirty or not (playtest
+--     2026-12-25, round 4 run 2: 56 of 72 seats dirty, the notice minutes
+--     later).
 --   * Not for one guest: after NOTICE_AFTER have walked away since the last
 --     notice, and at most once every NOTICE_SECONDS.
 --   * Not over and over: the same advice shows at most REPEATS times, each
@@ -119,6 +127,24 @@ function TurnedAway.advice(facts: Facts): string?
 	return nil
 end
 
+-- The Cleaner can't keep up: `toClean` seats have trash and the Cleaner
+-- cleans `rate` a minute, which takes longer than a show (`showSeconds`).
+-- Says so in numbers, or nil: they keep up, nobody is hired (dirty seats are
+-- the player's own chore then, and the goals ask for a Cleaner) or training
+-- is done (`maxLevel`).
+function TurnedAway.behind(
+	toClean: number,
+	rate: number,
+	level: number,
+	maxLevel: number,
+	showSeconds: number
+): string?
+	if level <= 0 or level >= maxLevel or rate <= 0 or toClean * 60 / rate <= showSeconds then
+		return nil
+	end
+	return `{toClean} dirty seats! Your Cleaner cleans {rate} a minute. Train your Cleaner to keep up.`
+end
+
 -- What the owner can change that the advice is about, as one string: the
 -- Cashier's and the Cleaner's levels (a hire or a training), the room in
 -- front of the booth and the cinema's name. More seats change the advice
@@ -164,6 +190,29 @@ function TurnedAway.watch(tally: Tally, now: number, situation: string)
 	tally.situation = situation
 end
 
+-- Whether `advice` (its text, or for one with numbers in it the text it
+-- counts as) may show now: not in the quiet after a change, nor too soon
+-- after any other, and each advice REPEATS times until a change. Counts it
+-- as shown when it may.
+local function allow(tally: Tally, now: number, advice: string): boolean
+	if now < tally.quietUntil or now - tally.lastNotice < TurnedAway.NOTICE_SECONDS then
+		return false
+	end
+	local seen = tally.shown[advice]
+	if seen then
+		if seen.times >= TurnedAway.REPEATS then
+			return false -- said enough: it waits for a change
+		end
+		if now - seen.at < TurnedAway.NOTICE_SECONDS * 2 ^ seen.times then
+			return false -- each repeat waits twice as long
+		end
+	end
+	tally.away = 0
+	tally.lastNotice = now
+	tally.shown[advice] = { times = if seen then seen.times + 1 else 1, at = now }
+	return true
+end
+
 -- Counts `count` more guests who walked away at time `now` (seconds), and
 -- returns the notice to show now, or nil. `advice` is TurnedAway.advice's
 -- answer for this moment and `situation` TurnedAway.situation's (nil: no
@@ -182,22 +231,18 @@ function TurnedAway.count(
 	if advice == nil or tally.away < TurnedAway.NOTICE_AFTER then
 		return nil
 	end
-	if now < tally.quietUntil or now - tally.lastNotice < TurnedAway.NOTICE_SECONDS then
+	return if allow(tally, now, advice) then advice else nil
+end
+
+-- The notice for a Cleaner who can't keep up at time `now`: `text` is
+-- TurnedAway.behind's answer for this moment. It counts as the "train your
+-- Cleaner" advice, so the two never come one after the other. BoxOffice
+-- calls it every tick, after `watch`.
+function TurnedAway.fallingBehind(tally: Tally, now: number, text: string?): string?
+	if text == nil or not allow(tally, now, TurnedAway.TEXT.trainCleaner) then
 		return nil
 	end
-	local seen = tally.shown[advice]
-	if seen then
-		if seen.times >= TurnedAway.REPEATS then
-			return nil -- said enough: it waits for a change
-		end
-		if now - seen.at < TurnedAway.NOTICE_SECONDS * 2 ^ seen.times then
-			return nil -- each repeat waits twice as long
-		end
-	end
-	tally.away = 0
-	tally.lastNotice = now
-	tally.shown[advice] = { times = if seen then seen.times + 1 else 1, at = now }
-	return advice
+	return text
 end
 
 return TurnedAway

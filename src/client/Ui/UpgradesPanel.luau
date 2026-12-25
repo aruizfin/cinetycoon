@@ -23,14 +23,14 @@
 -- to 3 s while it waits, and pops when the level goes up. Holding the
 -- button buys level after level (Logic/HoldToBuy: each next request waits
 -- for the server's answer to the last), until you let go, can't afford the
--- next one or reach MAX. A mouse that slides off the button stops buying
+-- next one, reach MAX or have spent half your cash (a toast says so; a new
+-- press goes on). A mouse that slides off the button stops buying
 -- until it is back on it; a finger that slides is scrolling, and ends the
 -- hold. The release of a hold that bought is not a tap.
 --
 -- `focus(id)` scrolls a card into view and lights it up in gold: a
 -- counter's "7 waiting" bubble opens Staff that way (HudController).
 
-local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -62,10 +62,8 @@ local WAIT_SECONDS = 3
 local BUY_PITCH = 0.04 -- a buy's pitch moves up to this much either way: holding BUY doesn't drone
 local RELEASE_SECONDS = 0.5 -- a hold's release and its button's tap come this close together
 local STATUS_SECONDS = 0.5 -- how often an open Staff menu reads its live lines
+local HALF_SPENT_TEXT = "Holding stops at half your cash. Press again to go on."
 local TICKET_NOTE = "Every guest pays"
-local SCREEN_TAG = "CinemaScreen"
-local PLOT_TAG = "Plot"
-local OWNER_ATTRIBUTE = "OwnerUserId"
 
 export type Options = {
 	upgrades: Kit.Panel,
@@ -81,9 +79,9 @@ export type Menus = {
 	focus: (id: string) -> (), -- scrolls a card into view and lights it up
 }
 
--- A card's button being held: the press that holds it, and how many
--- requests the hold has sent.
-type Hold = { input: InputObject, from: Vector3, sent: number }
+-- A card's button being held: the press that holds it, how many requests the
+-- hold has sent and what they cost, and your cash when you pressed.
+type Hold = { input: InputObject, from: Vector3, sent: number, spent: number, cash: number }
 
 -- Whether the press is still down: the mouse button, or the finger still on
 -- the screen (a touch's state moves to End or Cancel when it lifts) and
@@ -227,32 +225,6 @@ local function numberAttribute(name: string): number
 	return if type(value) == "number" then value else 0
 end
 
-local function ownerUserIdOf(instance: Instance): number?
-	local current: Instance? = instance
-	while current ~= nil do
-		if current:IsA("Model") and CollectionService:HasTag(current, PLOT_TAG) then
-			local owner = current:GetAttribute(OWNER_ATTRIBUTE)
-			return if type(owner) == "number" then owner else nil
-		end
-		current = current.Parent
-	end
-	return nil
-end
-
--- Seats with trash in your cinema: the screens' SeatsToClean (Shows).
-local function seatsToClean(): number
-	local total = 0
-	for _, screen in CollectionService:GetTagged(SCREEN_TAG) do
-		if ownerUserIdOf(screen) == player.UserId then
-			local count = screen:GetAttribute("SeatsToClean")
-			if type(count) == "number" then
-				total += count
-			end
-		end
-	end
-	return total
-end
-
 -- What each staff card's live line counts.
 local STATUS_COUNTS: { [string]: () -> number } = {
 	Cashier = function(): number
@@ -261,7 +233,9 @@ local STATUS_COUNTS: { [string]: () -> number } = {
 	SnackWorker = function(): number
 		return numberAttribute("SnackOrders")
 	end,
-	Cleaner = seatsToClean,
+	Cleaner = function(): number -- every seat with trash (Shows), also those no screen's sign counts
+		return numberAttribute("SeatsToClean")
+	end,
 }
 
 -- A section header: a gold title and a line under it.
@@ -435,7 +409,7 @@ function UpgradesPanel.mount(options: Options): Menus
 	-- Held for HoldToBuy.FIRST_DELAY: buy, wait for the answer and the gap,
 	-- buy again, while the button is held and the next level can be bought.
 	local function startHold(id: string, input: InputObject)
-		local hold: Hold = { input = input, from = input.Position, sent = 0 }
+		local hold: Hold = { input = input, from = input.Position, sent = 0, spent = 0, cash = getCash() }
 		holds[id] = hold
 		task.delay(HoldToBuy.FIRST_DELAY, function()
 			while holds[id] == hold do
@@ -449,10 +423,14 @@ function UpgradesPanel.mount(options: Options): Menus
 					continue
 				end
 				local row = current[id]
-				if
-					row == nil
-					or not HoldToBuy.canRepeat(row.affordable, row.verb == "MAX", menuOf(id).root.Visible)
-				then
+				local price = if row then row.price or 0 else 0
+				local can = row ~= nil
+					and HoldToBuy.canRepeat(row.affordable, row.verb == "MAX", menuOf(id).root.Visible)
+				local within = HoldToBuy.withinShare(hold.cash, hold.spent, hold.sent, price)
+				if can and not within then
+					options.toast(HALF_SPENT_TEXT, "info")
+				end
+				if not can or not within then
 					-- Nothing more to buy: wait for the release, so it isn't a tap.
 					while holds[id] == hold and stillHeld(hold) do
 						task.wait(0.1)
@@ -462,6 +440,7 @@ function UpgradesPanel.mount(options: Options): Menus
 				end
 				if waiting[id] == nil then
 					hold.sent += 1
+					hold.spent += price
 					onPressed(id)
 				end
 				local asked = os.clock()

@@ -123,6 +123,23 @@ return function(t: TestKit.Kit)
 			expect(assigned).toEqual({ near = 1, middle = 1, far = 2 })
 		end)
 
+		it("says which seats see the screen they got (round 4 run 2)", function()
+			-- An old row with its back to screen 1 stands by the new screen 2,
+			-- behind it: the nearest with room, but it sees neither.
+			local screens: { Showtimes.ScreenSpot } = {
+				{ id = 1, x = 0, z = 40, dx = 0, dz = -1, room = 1 },
+				{ id = 2, x = 30, z = 20, dx = 1, dz = 0, room = 24 },
+			}
+			local seats: { Showtimes.SeatSpot } = {
+				{ id = "front", x = 0, z = 20, dx = 0, dz = 1 },
+				{ id = "backwards", x = 10, z = 20, dx = 0, dz = -1 },
+				{ id = "balcony", x = 50, z = 20, dx = -1, dz = 0, level = 1 },
+			}
+			local assigned, sees = Showtimes.assignScreens(seats, screens)
+			expect(assigned).toEqual({ front = 1, backwards = 2, balcony = 2 })
+			expect(sees).toEqual({ front = true, backwards = false, balcony = true })
+		end)
+
 		it("leaves out seats past every screen's room", function()
 			local screens: { Showtimes.ScreenSpot } = { { id = 1, x = 0, z = 30, dx = 0, dz = -1, room = 2 } }
 			local assigned = Showtimes.assignScreens(row("s", 20, 1, 3), screens)
@@ -365,6 +382,25 @@ return function(t: TestKit.Kit)
 			expect(state.seats["1:1"].viewer).toBeNil()
 			expect(Showtimes.ticketOf(state, 1)).toBeNil()
 			expect(Showtimes.trashCount(state, 10)).toBe(1)
+		end)
+
+		it("a screen's sign counts only the seats that see it; the total counts all", function()
+			local state = Showtimes.new(0)
+			local function layout(blindSees: boolean?)
+				Showtimes.setLayout(state, PARAMS, {
+					{ id = "own", screen = 10 },
+					{ id = "backwards", screen = 10, sees = blindSees },
+				}, { 10 }, 0)
+			end
+			layout(false)
+			state.seats["own"].trash = true
+			state.seats["backwards"].trash = true
+			expect(Showtimes.trashCount(state, 10)).toBe(1)
+			expect(Showtimes.trashTotal(state)).toBe(2)
+			layout(true) -- turned around: it counts again, its trash still there
+			expect(Showtimes.trashCount(state, 10)).toBe(2)
+			layout(nil)
+			expect(Showtimes.trashCount(state, 10)).toBe(2)
 		end)
 
 		it("counts the most guests sitting in one screen (D-083: a packed show)", function()
