@@ -39,6 +39,10 @@
 -- Star Paint (D-059, docs/26-GAMEPASSES.md): its four finishes go on only
 -- with the pass (paletteFor, checked on each paint and placement; a paint
 -- request answers NeedsPass). Paint already on an item stays as it is.
+--
+-- Awards (D-093, docs/24-GOALS.md): the golden statues late goals win. One
+-- can be placed only once its goal is done (lockedAward, checked on every
+-- placement: NeedsGoal), free, and removed for $0 as often as you like.
 
 local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -59,6 +63,7 @@ local GuestEntry = require(Logic:WaitForChild("GuestEntry"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
 local BuildJournal = require(Logic:WaitForChild("BuildJournal"))
+local GoalChain = require(Logic:WaitForChild("GoalChain"))
 local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 
@@ -1158,6 +1163,12 @@ local function readLevel(value: unknown): (boolean, number?)
 	return true, value
 end
 
+-- An award (D-093) the player has not won: its goal is not done yet.
+local function lockedAward(profile: Profile, itemId: string): boolean
+	local def = BuildCatalog.byId[itemId]
+	return def ~= nil and def.award == true and not GoalChain.hasAward(profile.goals, itemId)
+end
+
 local function onRequestPlace(
 	player: Player,
 	requestId: unknown,
@@ -1196,6 +1207,10 @@ local function onRequestPlace(
 		return
 	end
 	local profile = request.profile
+	if lockedAward(profile, def.id) then
+		reply(player, request.id, false, Reasons.NeedsGoal)
+		return
+	end
 	local owned = Land.ownedTiles(player)
 	-- Limits first (item cap, land the next screen needs, seats per screen)...
 	local canAdd, limitReason =
@@ -1523,6 +1538,12 @@ local function onRequestPlaceMany(
 		return
 	end
 	local profile = request.profile
+	for _, entry in wanted do
+		if lockedAward(profile, entry.itemId) then
+			reply(player, request.id, false, Reasons.NeedsGoal)
+			return
+		end
+	end
 	local owned = Land.ownedTiles(player)
 	local fit = BuildGrid.fitMany(
 		params,

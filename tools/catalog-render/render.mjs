@@ -205,7 +205,9 @@ function wedgeGeometry(sx, sy, sz) {
 		[0, 4, 3], [1, 2, 5], // sides
 	];
 	const pos = [];
-	for (const t of tris) for (const i of t) pos.push(...v[i]);
+	// Each is listed clockwise seen from outside; three.js draws the side
+	// that is counter-clockwise, so the last two corners swap.
+	for (const [a, b, c] of tris) for (const i of [a, c, b]) pos.push(...v[i]);
 	const geo = new THREE.BufferGeometry();
 	geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
 	geo.computeVertexNormals();

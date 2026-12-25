@@ -23,6 +23,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local PaintLook = require(Shared:WaitForChild("PaintLook"))
+local CreatureSpec = require(Shared:WaitForChild("Logic"):WaitForChild("CreatureSpec"))
+-- The three Legendary creatures' part sheets (plain data): the golden
+-- statues late goals win (D-093) are made of them.
+local Creatures = Shared:WaitForChild("Creatures")
+local Pellicano: CreatureSpec.Species = require(Creatures:WaitForChild("CiakCiakPellicano"))
+local Stellina: CreatureSpec.Species = require(Creatures:WaitForChild("MuahMuahStellina"))
+local Tricheco: CreatureSpec.Species = require(Creatures:WaitForChild("GluGluTricheco"))
 
 type ItemDef = BuildCatalog.ItemDef
 
@@ -105,6 +112,10 @@ local COLORS = {
 	neonCyan = Color3.fromRGB(70, 230, 255),
 	bottle = Color3.fromRGB(45, 80, 62),
 	purple = Color3.fromRGB(95, 55, 150),
+	-- The awards (D-093): a creature's darkest and lightest gold.
+	goldDark = Color3.fromRGB(150, 100, 24),
+	goldLight = Color3.fromRGB(255, 212, 92),
+	diamond = Color3.fromRGB(150, 235, 255),
 }
 
 -- Items whose whole model carries a tag a client controller looks for. A
@@ -340,6 +351,94 @@ local function star(model: Model, at: Vector3, size: number, thick: number, colo
 		end
 	end
 	return metal(facing(model, "Middle", thick, 2 * inner, at, color))
+end
+
+-- AWARDS (D-093, docs/24-GOALS.md): what late goals win. Each stands on the
+-- same black marble plinth with gold edges and a brass plaque; the plinth
+-- takes paint, the gold stays gold.
+
+-- The plinth, the award's words on its plaque. Returns how high its top is,
+-- in studs.
+local function awardStand(model: Model, def: ItemDef): number
+	local plinth =
+		paintable(part(model, "Plinth", Vector3.new(3, 1.6, 3), Vector3.new(0, 0.8, 0), COLORS.screen))
+	plinth.Material = Enum.Material.Marble
+	metal(part(model, "Foot", Vector3.new(3.4, 0.2, 3.4), Vector3.new(0, 0.1, 0), COLORS.gold))
+	local rim = metal(part(model, "Rim", Vector3.new(3.3, 0.2, 3.3), Vector3.new(0, 1.7, 0), COLORS.gold))
+	bulb(rim, 8, 0.8, COLORS.light)
+	local plaque =
+		metal(part(model, "Plaque", Vector3.new(2.6, 0.9, 0.1), Vector3.new(0, 0.9, -1.55), COLORS.brass))
+	text(plaque, Enum.NormalId.Front, def.plaque or "", COLORS.screen)
+	return 1.8
+end
+
+-- A creature in gold on the plinth, from its part sheet: the parts it shows
+-- at rest, smaller. Its own colours only make the gold lighter or darker,
+-- so its face and props still read.
+local function awardStatue(model: Model, def: ItemDef, species: CreatureSpec.Species)
+	local scale, floor = 0.6, awardStand(model, def)
+	for _, spec in species.parts do
+		if spec.hidden then
+			continue
+		end
+		local made: BasePart
+		if spec.shape == "Wedge" then
+			made = Instance.new("WedgePart")
+		else
+			local block = Instance.new("Part")
+			if spec.shape == "Ball" then
+				block.Shape = Enum.PartType.Ball
+			elseif spec.shape == "Cylinder" then
+				block.Shape = Enum.PartType.Cylinder
+			end
+			made = block
+		end
+		made.Name = "Statue"
+		made.Size = Vector3.new(spec.size[1], spec.size[2], spec.size[3]) * scale
+		local at = Vector3.new(spec.position[1], spec.position[2], spec.position[3]) * scale
+		local turn = spec.rotation
+		made.CFrame = CFrame.new(at + Vector3.new(0, floor, 0))
+			* (
+				if turn
+					then CFrame.Angles(math.rad(turn[1]), math.rad(turn[2]), math.rad(turn[3]))
+					else CFrame.identity
+			)
+		local own = Color3.fromHex(spec.color)
+		made.Color = COLORS.goldDark:Lerp(COLORS.goldLight, 0.3 * own.R + 0.59 * own.G + 0.11 * own.B)
+		made.TopSurface = Enum.SurfaceType.Smooth
+		made.BottomSurface = Enum.SurfaceType.Smooth
+		metal(made).Parent = model
+	end
+end
+
+-- A big cinema ticket standing in a holder, its notched ends like a real
+-- one's, `count` on both sides.
+local function awardTicket(
+	model: Model,
+	def: ItemDef,
+	count: string,
+	color: Color3,
+	material: Enum.Material,
+	ink: Color3
+)
+	local top = awardStand(model, def)
+	metal(part(model, "Holder", Vector3.new(2.2, 0.5, 0.9), Vector3.new(0, top + 0.25, 0), COLORS.gold))
+	local middle = top + 0.4 + 1.1
+	local function plate(name: string, size: Vector3, at: Vector3): Part
+		local made = part(model, name, size, at, color)
+		made.Material = material
+		return made
+	end
+	plate("Ticket", Vector3.new(3, 2.2, 0.3), Vector3.new(0, middle, 0))
+	for _, x in { -1, 1 } do
+		for _, y in { -1, 1 } do
+			plate("Corner", Vector3.new(0.4, 0.75, 0.3), Vector3.new(x * 1.7, middle + y * 0.725, 0))
+		end
+		part(model, "Tear", Vector3.new(0.08, 2.2, 0.32), Vector3.new(x * 1.3, middle, 0), ink)
+	end
+	local face = part(model, "Face", Vector3.new(2.3, 1.3, 0.4), Vector3.new(0, middle, 0), COLORS.cream)
+	text(face, Enum.NormalId.Front, count, ink)
+	text(face, Enum.NormalId.Back, count, ink)
 end
 
 -- A neon booth (D-043 wave 2): a dark counter outlined in glowing tube of
@@ -2068,6 +2167,147 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 		local sign =
 			part(model, "Sign", Vector3.new(2.4, 0.5, 0.1), Vector3.new(0, 5.65, -1.15), COLORS.cream)
 		text(sign, Enum.NormalId.Front, "POPCORN", COLORS.red)
+	end,
+	-- AWARDS (D-093), in the order their goals come.
+	-- A broom leaning proudly, for a Cleaner at level 6.
+	award_broom = function(model, def)
+		local top = awardStand(model, def)
+		local lean = CFrame.new(0, top, 0) * CFrame.Angles(0, 0, math.rad(-10))
+		local function set(target: BasePart, at: CFrame)
+			target.CFrame = lean * at
+		end
+		local straw = Vector3.new(1.5, 1.3, 0.8)
+		set(metal(part(model, "Bristles", straw, Vector3.zero, COLORS.gold)), CFrame.new(0, 0.65, 0))
+		for _, side in { -1, 1 } do
+			-- The bristles spread toward the floor.
+			local flare = metal(
+				triangle(
+					model,
+					"Bristles",
+					Vector3.new(side * 0.75, 0, 0),
+					Vector3.new(0, 1.3, 0),
+					Vector3.new(side * 0.45, 0, 0),
+					0.8,
+					COLORS.gold
+				)
+			)
+			set(flare, flare.CFrame)
+		end
+		for _, x in { -0.8, -0.4, 0, 0.4, 0.8 } do
+			local line = part(model, "Straw", Vector3.new(0.08, 0.95, 0.86), Vector3.zero, COLORS.goldDark)
+			set(line, CFrame.new(x, 0.5, 0))
+		end
+		set(
+			part(model, "Band", Vector3.new(1.56, 0.25, 0.86), Vector3.zero, COLORS.velvet),
+			CFrame.new(0, 1.35, 0)
+		)
+		set(
+			metal(part(model, "Neck", Vector3.new(1.1, 0.4, 0.66), Vector3.zero, COLORS.gold)),
+			CFrame.new(0, 1.65, 0)
+		)
+		set(
+			metal(rod(model, "Stick", 3, 0.36, Vector3.zero, COLORS.gold)),
+			CFrame.new(0, 3.3, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		)
+		local knob = metal(part(model, "Knob", Vector3.one * 0.55, Vector3.zero, COLORS.goldLight))
+		knob.Shape = Enum.PartType.Ball
+		set(knob, CFrame.new(0, 4.85, 0))
+	end,
+	-- A chip on its edge under melted cheese, for Nachos on the menu.
+	award_nacho = function(model, def)
+		local top = awardStand(model, def)
+		for _, side in { -1, 1 } do
+			local out = Vector3.new(side, 0, 0)
+			metal(
+				triangle(
+					model,
+					"Chip",
+					Vector3.new(0, top, 0),
+					Vector3.yAxis * 3.5,
+					out * 1.95,
+					0.5,
+					COLORS.gold
+				)
+			)
+			triangle(
+				model,
+				"Cheese",
+				Vector3.new(0, top + 1.7, 0),
+				Vector3.yAxis * 1.95,
+				out * 1.15,
+				0.72,
+				COLORS.yellow
+			)
+		end
+		-- The cheese runs down in drips, each with a round drop at its end.
+		for _, drip in { { -0.8, 0.55 }, { -0.27, 1.1 }, { 0.3, 0.65 }, { 0.83, 0.9 } } do
+			local x, length = drip[1], drip[2]
+			upright(model, "Drip", length, 0.6, Vector3.new(x, top + 1.8 - length / 2, 0), COLORS.yellow)
+			local drop =
+				part(model, "Drop", Vector3.one * 0.6, Vector3.new(x, top + 1.8 - length, 0), COLORS.yellow)
+			drop.Shape = Enum.PartType.Ball
+		end
+		for _, spot in { { 0.05, 2.75 }, { -0.4, 2.1 }, { 0.42, 2.15 } } do
+			facing(model, "Pepper", 0.84, 0.5, Vector3.new(spot[1], top + spot[2], 0), COLORS.leaves)
+			facing(model, "Seeds", 0.88, 0.22, Vector3.new(spot[1], top + spot[2], 0), COLORS.cream)
+		end
+	end,
+	-- The creature whose beak is a clapperboard, for the 4th screen.
+	award_pellicano = function(model, def)
+		awardStatue(model, def, Pellicano)
+	end,
+	-- A crispy drumstick held up by its bone, for Wings on the menu.
+	award_wing = function(model, def)
+		local top = awardStand(model, def)
+		local lean = CFrame.new(0, top, 0) * CFrame.Angles(0, 0, math.rad(-16))
+		local function ball(name: string, size: number, at: Vector3, color: Color3): Part
+			local made = part(model, name, Vector3.one * size, Vector3.zero, color)
+			made.Shape = Enum.PartType.Ball
+			made.CFrame = lean * CFrame.new(at)
+			return made
+		end
+		for _, knob in { -0.26, 0.26 } do
+			ball("Bone", 0.68, Vector3.new(knob, 0.3, 0), COLORS.cream)
+		end
+		local bone = rod(model, "Bone", 1.5, 0.46, Vector3.zero, COLORS.cream)
+		bone.CFrame = lean * CFrame.new(0, 1, 0) * CFrame.Angles(0, 0, math.pi / 2)
+		metal(ball("Meat", 1.15, Vector3.new(0, 1.7, 0), COLORS.gold))
+		metal(ball("Meat", 1.75, Vector3.new(0.08, 2.35, 0), COLORS.gold))
+		metal(ball("Meat", 2.15, Vector3.new(-0.05, 3.15, 0), COLORS.gold))
+		metal(ball("Meat", 1.7, Vector3.new(0.35, 3.75, 0), COLORS.gold))
+		-- Crispy bits all over it.
+		for _, bit in
+			{
+				{ -0.75, 2.55, -0.55 },
+				{ 0.55, 2.7, -0.75 },
+				{ -0.35, 3.3, -0.98 },
+				{ 0.5, 3.45, -0.85 },
+				{ -0.9, 3.5, -0.35 },
+				{ 1.05, 3.6, -0.3 },
+				{ 0.1, 4.15, -0.65 },
+				{ -0.45, 4.05, -0.3 },
+				{ 0.1, 2.05, -0.72 },
+			}
+		do
+			metal(ball("Crisp", 0.5, Vector3.new(bit[1], bit[2], bit[3]), COLORS.goldLight))
+		end
+	end,
+	-- The starfish movie star, for all 5 cinema stars.
+	award_stellina = function(model, def)
+		awardStatue(model, def, Stellina)
+	end,
+	-- The walrus, for all the land there is.
+	award_tricheco = function(model, def)
+		awardStatue(model, def, Tricheco)
+	end,
+	award_silver = function(model, def)
+		awardTicket(model, def, "10,000", COLORS.chrome, Enum.Material.Metal, COLORS.frame)
+	end,
+	award_gold = function(model, def)
+		awardTicket(model, def, "25,000", COLORS.gold, Enum.Material.Metal, COLORS.wine)
+	end,
+	award_diamond = function(model, def)
+		awardTicket(model, def, "100,000", COLORS.diamond, Enum.Material.Glass, COLORS.stadium)
 	end,
 }
 

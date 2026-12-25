@@ -185,6 +185,16 @@ local ITEM_ALIASES: { [string]: string } = {
 	star_trophy = "star",
 	arcade = "screen",
 	popcorn_cart = "popcorn",
+	-- Awards (D-093): what each is won for.
+	award_broom = "broom",
+	award_nacho = "nachos",
+	award_pellicano = "screen",
+	award_wing = "wings",
+	award_stellina = "star",
+	award_silver = "ticket",
+	award_tricheco = "pin",
+	award_gold = "ticket",
+	award_diamond = "ticket",
 }
 
 -- Build mode's tabs, by BuildCatalog category (and the Paint tab).

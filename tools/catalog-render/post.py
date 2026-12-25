@@ -1,6 +1,6 @@
 """catalog-render/post: turns the item renders into card pictures.
 
-    python3 -I tools/catalog-render/post.py <raw dir> <items.json> <art/cards dir>
+    python3 -I tools/catalog-render/post.py <raw dir> <items.json> <art/cards dir> [new-page]
 
 Each render (render.mjs: <id>.png, transparent, any size) is cropped to the
 item, scaled into the middle 232 px of a 256 px cell and given the icon
@@ -15,9 +15,12 @@ picture such as a row of seats fills the card's width instead of a square.
 The index only grows: an item keeps its cell for good (an uploaded page
 keeps its id until it changes), and new items take the next free cells, in
 the catalog's order. A page that changes is uploaded again (a new id in
-Logic/CardPictures.PAGES). Prints the Logic/CardPictures.CELLS lines of
-every item (a redrawn picture can change its box). Also writes preview.jpg,
-every picture on a card colour, for a quick look. Needs Pillow.
+Logic/CardPictures.PAGES); with "new-page" the new items start a page of
+their own instead, so the pages already uploaded stay as they are. A page
+none of whose items is in <raw dir> is left alone too: render only what is
+new. Prints the Logic/CardPictures.CELLS lines of every item (a redrawn
+picture can change its box). Also writes preview.jpg, every picture on a
+card colour, for a quick look. Needs Pillow.
 """
 
 import json
@@ -86,6 +89,8 @@ def main():
         ids = [item["id"] for item in json.load(f)]
     used = set(index.values())
     slot = 0
+    if "new-page" in sys.argv[4:]:
+        slot = max((cell[0] for cell in used), default=0) * GRID * GRID
     added = []
     for item_id in ids:
         if item_id in index:
@@ -100,14 +105,21 @@ def main():
         index[item_id] = cell
         used.add(cell)
     pages = {}
-    for item_id, (page, col, row) in index.items():
-        path = os.path.join(raw, item_id + ".png")
-        if not os.path.exists(path):
-            raise SystemExit(f"no render for {item_id}")
-        sheet = pages.setdefault(page, Image.new("RGBA", (CELL * GRID, CELL * GRID), (0, 0, 0, 0)))
-        sheet.alpha_composite(picture(path), (col * CELL, row * CELL))
-    for page, sheet in sorted(pages.items()):
-        sheet.save(os.path.join(atlas, f"cinetycoon-cards-{page}.png"), optimize=True)
+    for page in sorted({cell[0] for cell in index.values()}):
+        here = [(item_id, cell) for item_id, cell in index.items() if cell[0] == page]
+        renders = {i: os.path.join(raw, i + ".png") for i, _ in here}
+        missing = [i for i, path in renders.items() if not os.path.exists(path)]
+        file = os.path.join(atlas, f"cinetycoon-cards-{page}.png")
+        if len(missing) == len(here) and os.path.exists(file):
+            pages[page] = Image.open(file).convert("RGBA")  # nothing new on it: its file stays
+            continue
+        if missing:
+            raise SystemExit("no render for " + ", ".join(missing))
+        sheet = Image.new("RGBA", (CELL * GRID, CELL * GRID), (0, 0, 0, 0))
+        for item_id, (_, col, row) in here:
+            sheet.alpha_composite(picture(renders[item_id]), (col * CELL, row * CELL))
+        sheet.save(file, optimize=True)
+        pages[page] = sheet
     # Page by page, row by row, like the pictures read.
     ordered = dict(sorted(index.items(), key=lambda kv: (kv[1][0], kv[1][2], kv[1][1])))
     boxes = {k: box(pages[page], col, row) for k, (page, col, row) in ordered.items()}

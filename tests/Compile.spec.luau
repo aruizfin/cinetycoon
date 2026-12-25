@@ -6,10 +6,15 @@
 -- of 200 locals in one function, and the whole client stopped loading
 -- (docs/testing/PR-024-easier-building.md, finding 1). Lune's compiler is a
 -- little stricter about that limit than Studio's, so this fails first.
+-- And no script comes near the most Roblox lets a script's text hold when
+-- Luau sets it (a plugin, the command bar, the test kits' backups): 199,999
+-- characters. BuildController was 1,000 short of it in PR 96.
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local TestKit = require("./TestKit")
+
+local MOST_CHARACTERS = 199999
 
 local function luauFiles(dir: string, into: { string })
 	for _, name in fs.readDir(dir) do
@@ -32,6 +37,14 @@ return function(t: TestKit.Kit)
 	describe("every file under src compiles", function()
 		it("finds the source files", function()
 			expect(#files >= 50).toBe(true)
+		end)
+		it("no script is too long for Roblox: split it before it gets there", function()
+			for _, path in files do
+				local characters = #fs.readFile(path)
+				if characters > MOST_CHARACTERS then
+					error(`{path} has {characters} characters, the most is {MOST_CHARACTERS}`, 0)
+				end
+			end
 		end)
 		for _, path in files do
 			it(path, function()

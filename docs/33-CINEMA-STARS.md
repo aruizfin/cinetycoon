@@ -49,12 +49,14 @@ Sources: [Sportskeeda, "How to increase atmosphere in Restaurant Tycoon 3"](http
    | $251 to $400 | 40 | Popcorn Cart |
    | $401 to $600 | 50 | Arcade |
    | over $600 | 100 | Star Trophy ($2,500) |
+   | not for sale: won from a goal (D-093, [24-GOALS.md](24-GOALS.md)) | 100 | The nine awards (Golden Broom, The Pellicano ...), one of each |
 
 3. **Only the first 4 of each item count.** More look nice and add nothing,
    so 200 bins are worth 4 bins. Styles of one item count together.
 4. **Stars.** Appeal 140, 350, 650, 1,000 and 1,400 give stars 1 to 5. The
    starter cinema's gifts are worth 130, so any 2 decorations that still
-   count earn the first star. Every item 4 times is 2,140.
+   count earn the first star. Every item 4 times is 2,140; the nine awards
+   add 900 more, so five stars never need one.
 5. **Each star: +5% on every ticket and snack sale**, by hand or by staff,
    with the guest's rarity and 2x Cash: x1.25 at five stars. Offline
    earnings get it too (the staff's sales are sales). Cash stays in whole
