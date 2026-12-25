@@ -309,15 +309,16 @@ local V01: Mesh = {
 -- a round pear body with a cream bib, plump folded wings, a five-feather
 -- tail fan, a rounder head, big round brown eyes; 3,768 triangles (v01
 -- 3,988). Same exporter and import settings as v01, so the same bones and
--- bone turn. Its box (from the FBX, Pellicano_specs_v02_eyesB.json): 3.83
--- wide (the wings sit closer), 8.408 tall, 8.43 long (the tail fan reaches
--- 0.17 further back), the beak front at z = -5.67 like v01's, so its centre
--- is 0.085 further back. The belly is 1.95 above the feet, like v01's, and
--- the beak, the beret and the medallion did not move.
+-- bone turn (its Studio import on 2026-12-25 showed both). Its box, the same
+-- in the FBX and in that import: 3.83 wide (the wings sit closer), 8.408
+-- tall, 8.43 long (the tail fan reaches 0.17 further back), the beak front
+-- at z = -5.67 like v01's, so its centre is 0.085 further back. The belly is
+-- 1.95 above the feet, like v01's, and the beak, the beret and the medallion
+-- did not move.
 local V02: Mesh = {
 	version = "v02",
-	meshId = 0, -- "Pellicano_v02_eyesB", uploaded by its Studio import (id to come)
-	textureId = 0, -- its texture: v01's layout with the eye square repainted (id to come)
+	meshId = 91315539401119, -- "Pellicano" (v02), private to the game's group
+	textureId = 126114899951688, -- its own texture: v01's layout with the eye square repainted
 	size = { 3.83, 8.408, 8.43 },
 	center = { 0, 4.204, -1.455 },
 	boneTurn = 180,

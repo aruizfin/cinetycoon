@@ -375,12 +375,9 @@ return function(t: TestKit.Kit)
 			expect(v01.textureId).toBe(V01_TEXTURE)
 		end)
 
-		it("gives v02 its own uploaded mesh and texture (the eyes are repainted)", function()
-			for _, id in { mesh.meshId, mesh.textureId } do
-				expect(id > 0 and id == math.floor(id)).toBe(true)
-				expect(id ~= V01_MESH and id ~= V01_TEXTURE).toBe(true)
-			end
-			expect(mesh.meshId ~= mesh.textureId).toBe(true)
+		it("gives v02 the mesh and texture its own import uploaded (the eyes are repainted)", function()
+			expect(mesh.meshId).toBe(91315539401119)
+			expect(mesh.textureId).toBe(126114899951688)
 		end)
 
 		it("picks the model with one setting in the sheet", function()

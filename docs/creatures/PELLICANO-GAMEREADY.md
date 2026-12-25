@@ -183,7 +183,7 @@ nothing that follows the body moved: the nametag, the popcorn, the effect points
 
 | | v01 | v02 with eyes B |
 | --- | --- | --- |
-| Assets (the game's group, private) | mesh `88381187413127`, texture `85688487839388` | mesh and texture from its Studio import, 2026-12-25 (ids in the sheet) |
+| Assets (the game's group, private) | mesh `88381187413127`, texture `85688487839388` | mesh `91315539401119`, texture `126114899951688` |
 | Box (studs) | 4.257 wide, 8.408 tall, 8.262 long | 3.83 wide, 8.408 tall, 8.43 long |
 | Box centre in the model | 0, 4.204, -1.54 | 0, 4.204, -1.455 (the beak front stays at z = -5.67; the tail fan reaches 0.17 further back) |
 | Belly bottom, seat height | 1.95 above the feet, seat height 1.85 | the same |
@@ -191,8 +191,8 @@ nothing that follows the body moved: the nametag, the popcorn, the effect points
 | Triangles | 3,988 | 3,768 |
 
 The box centre matters: the server puts the MeshPart at it and the bones at their pivots, so a wrong centre shifts the
-whole skin off its bones. v02's was measured from its FBX (and is what the creature thread's specs say); the import's
-own box in Studio is the check.
+whole skin off its bones. v02's was measured from its FBX, and its Studio import on 2026-12-25 measured the same: 3.830
+x 8.408 x 8.430, centre 0, 4.204, -1.455, 11 bones on their joints, the Root turned 180 degrees and the others not.
 
 **One setting.** `local MODEL: string = "v02"` in `CiakCiakPellicano.luau` picks the model. `"v01"` puts the old
 Pellicano back on its own, with no other change.
