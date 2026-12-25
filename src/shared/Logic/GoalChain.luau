@@ -49,7 +49,7 @@ export type Bar = "count" | "cash"
 export type Goal = {
 	id: string, -- saved in profile.goals once done: never rename one
 	text: string, -- what the chip says: "Hire a Cleaner"
-	icon: string, -- an IconAtlas name, or an emoji (the icon set has no plain star)
+	icon: string, -- an IconAtlas name
 	kind: Kind,
 	upgrade: string?, -- kind "level": its Config.Upgrades id
 	-- Seats, screens, land tiles owned, decorations, the upgrade's level,
@@ -481,7 +481,7 @@ local CHAIN: { Goal } = {
 	goal({
 		id = "stars3",
 		text = "Earn 3 cinema stars",
-		icon = "⭐", -- as in the stars chip
+		icon = "star",
 		kind = "stars",
 		target = 3,
 		reward = 1000,
@@ -557,7 +557,7 @@ local CHAIN: { Goal } = {
 	goal({
 		id = "stars5",
 		text = "Earn all 5 cinema stars",
-		icon = "⭐", -- as in the stars chip
+		icon = "star",
 		kind = "stars",
 		target = 5,
 		reward = 0,

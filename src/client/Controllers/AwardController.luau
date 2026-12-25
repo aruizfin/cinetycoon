@@ -74,6 +74,7 @@ local SWING_SECONDS = 5 -- there and back
 local LOOK_DOWN = 12 -- degrees
 local GLOWS = { { share = 1, clear = 0.88 }, { share = 0.68, clear = 0.8 } } -- the light behind it, in two rings
 local OUTLINE = 4 -- px: the CanvasGroup cuts off what is outside it, so the outlines go inside
+local STAR = 0.6 -- studs from the middle of a ticket's star to its points
 
 -- `goal` won the award `def`; `at`: os.clock() when, or when its cheer began.
 type Entry = { goal: string, def: ItemDef, at: number }
@@ -325,21 +326,27 @@ end
 
 -- A window like the banner's (a ViewportFrame) draws no words, so a ticket
 -- award would show an empty face where it says how many tickets: here it
--- gets a star, like the ticket icon's, of two squares in the ticket's ink.
+-- gets a star, like the ticket icon's, in the ticket's ink. Each of its five
+-- points is two wedges, back to back from the middle of the star.
 local function starOnTicket(model: Model)
 	local face, ink = model:FindFirstChild("Face"), model:FindFirstChild("Tear")
 	if not (face and ink and face:IsA("BasePart") and ink:IsA("BasePart")) then
 		return -- not a ticket
 	end
-	for _, turn in { 0, 45 } do
-		local square = Instance.new("Part")
-		square.Name = "Star"
-		square.Size = Vector3.new(0.72, 0.72, face.Size.Z + 0.1)
-		square.CFrame = face.CFrame * CFrame.Angles(0, 0, math.rad(turn))
-		square.Color = ink.Color
-		square.Material = Enum.Material.SmoothPlastic
-		square.Anchored = true
-		square.Parent = model
+	for point = 0, 4 do
+		local toPoint = face.CFrame * CFrame.Angles(0, 0, math.rad(72 * point))
+		for _, side in { -1, 1 } do
+			local half = Instance.new("WedgePart")
+			half.Name = "Star"
+			half.Size = Vector3.new(face.Size.Z + 0.1, STAR, STAR / 2)
+			half.CFrame = toPoint
+				* CFrame.new(side * STAR / 4, STAR / 2, 0)
+				* CFrame.Angles(0, math.rad(-90 * side), 0)
+			half.Color = ink.Color
+			half.Material = Enum.Material.SmoothPlastic
+			half.Anchored = true
+			half.Parent = model
+		end
 	end
 end
 

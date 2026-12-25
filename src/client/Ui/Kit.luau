@@ -35,7 +35,6 @@ local OUTLINE = "Outline"
 local GLOSS = "Gloss"
 local LABEL = "Label"
 local ICON = "Icon"
-local ICON_TEXT = "IconText" -- an emoji in a picture's place (setIcon)
 local STYLE_ATTRIBUTE = "KitStyle"
 
 local ICON_WITH_TEXT = 0.62 -- an icon beside text: its side, per pixel of the button's height
@@ -273,17 +272,6 @@ export type IconProps = {
 	rotation: number?, -- degrees, clockwise ("arrow" points down; 90 points it left)
 }
 
--- Icon `icon` as text: its emoji stand-in (Theme.Emoji), or as it is.
-local function iconText(icon: string): TextLabel
-	local text = Instance.new("TextLabel")
-	text.BackgroundTransparency = 1
-	text.Font = Theme.FONT
-	text.Text = Theme.Emoji[icon] or icon
-	text.TextColor3 = Theme.Colors.text
-	text.TextScaled = true
-	return text
-end
-
 -- Icon `icon` (an IconAtlas name): an ImageLabel cut from its atlas page, or,
 -- until that page is uploaded, its emoji stand-in (Theme.Emoji) as text. A
 -- name with no icon shows as it is, so an emoji works too.
@@ -300,7 +288,13 @@ function Kit.icon(parent: Instance, icon: string, props: IconProps?): GuiObject
 		picture.ScaleType = Enum.ScaleType.Fit
 		object = picture
 	else
-		object = iconText(icon)
+		local text = Instance.new("TextLabel")
+		text.BackgroundTransparency = 1
+		text.Font = Theme.FONT
+		text.Text = Theme.Emoji[icon] or icon
+		text.TextColor3 = Theme.Colors.text
+		text.TextScaled = true
+		object = text
 	end
 	object.Name = options.name or ICON
 	object.Size = options.size or UDim2.fromScale(1, 1)
@@ -313,28 +307,17 @@ function Kit.icon(parent: Instance, icon: string, props: IconProps?): GuiObject
 	return object
 end
 
--- Changes the icon an object from Kit.icon shows. Where it shows pictures, an
--- icon with none (an emoji) comes as text in the picture's place.
+-- Changes the icon an object from Kit.icon shows.
 function Kit.setIcon(object: GuiObject, icon: string)
 	if object:GetAttribute(ICON) == icon then
 		return
 	end
 	object:SetAttribute(ICON, icon)
+	local image, x, y = IconAtlas.find(icon)
 	if object:IsA("ImageLabel") then
-		local image, x, y = IconAtlas.find(icon)
-		local picture = image or ""
-		object.Image = picture
-		object.ImageRectOffset = Vector2.new(x, y)
-		local old = object:FindFirstChild(ICON_TEXT)
-		if old then
-			old:Destroy()
-		end
-		if picture == "" then
-			local text = iconText(icon)
-			text.Name = ICON_TEXT
-			text.Size = UDim2.fromScale(1, 1)
-			text.ZIndex = object.ZIndex
-			text.Parent = object
+		if image ~= nil and image ~= "" then
+			object.Image = image
+			object.ImageRectOffset = Vector2.new(x, y)
 		end
 	elseif object:IsA("TextLabel") then
 		object.Text = Theme.Emoji[icon] or icon
