@@ -48,7 +48,8 @@ src/
 │   ├── BuildCatalog.luau      everything you can build: prices, sizes, limits, the starter cinema
 │   ├── Creatures/             creature guests: species sheets + the blocky model builder
 │   │   ├── init.luau             build(), speciesFor(), playAction(), Studio preview()
-│   │   └── CiakCiakPellicano.luau  the MVP Legendary (docs/creatures/)
+│   │   ├── CiakCiakPellicano.luau  the MVP Legendary (docs/creatures/)
+│   │   └── ...                     a sheet each: 2 more Legendaries, 2 Mythics, 2 Rares, 1 Epic
 │   └── Logic/                 PURE rules, no Roblox APIs, unit tested
 │       ├── Economy.luau          prices, upgrade costs, safe money math
 │       ├── GuestQueue.luau       guest line and snack orders
@@ -92,7 +93,7 @@ src/
 │       ├── Staff.luau            hired staff: cashier, snack worker, cleaner
 │       ├── GuestNpcs.luau        draws guests as avatars walking the lines
 │       ├── Onboarding.luau       starts the new-player guide (TutorialRun attribute)
-│       └── DevCommands.luau      /cash /setcash /guests /legendary /skip /staff /tutorial /resetdata
+│       └── DevCommands.luau      /cash /setcash /guests /rare /epic /legendary /skip /staff /tutorial /resetdata
 └── client/                 -> ReplicatedStorage > Client
     ├── Main.client.luau       boots client controllers (RunContext = Client)
     ├── SoundBank.luau         every sale and creature sound, loaded once
@@ -148,5 +149,6 @@ lune run tests/run         # unit tests
 | --- | --- |
 | `/cash 500` | Add 500 cash |
 | `/guests 10` | Add 10 guests to your line |
+| `/rare`, `/epic` | Add a Rare or an Epic guest to your line (`/rare 2 opossum`: how many, and any part of its name) |
 | `/legendary` | Add a Legendary guest to your line (`/legendary 3` for three) |
 | `/resetdata` | Reset your save to a new player |

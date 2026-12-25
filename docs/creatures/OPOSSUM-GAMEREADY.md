@@ -151,7 +151,7 @@ a seat's backrest unless the seated pose swings `Tail` up; and the flying
 popcorn and the unspooling ticket roll have to come from effects. It gets an
 **8** once it is in Studio playing BU! on a phone.
 
-DECISION (D-091, PROPOSED, with the [Tarsio](TARSIO-GAMEREADY.md)): Game-ready Bu Bu
+DECISION (D-091, DECIDED, with the [Tarsio](TARSIO-GAMEREADY.md)): Game-ready Bu Bu
 Opossum v02 (1,948 tris, under the roster's 2,000 for a Rare; the creature bone
 set at its concept pivots times 1.12) is one of the first two Rare models, [Release], with BU! from bones plus
 a play-dead face texture; it goes into Studio only after Andres approves

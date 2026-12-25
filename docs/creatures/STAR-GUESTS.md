@@ -17,12 +17,16 @@ stopped feeling special, and nothing sat above it to chase.
 
 | Tier | Weight (per 4,000) | Chance | Pays | Who | On arrival |
 | --- | --- | --- | --- | --- | --- |
-| Common | 3,989 | 99.7% | x1 | A Roblox-avatar person | Nothing |
+| Common | 3,989 (3,699 since D-094) | 99.7% (92.5%) | x1 | A Roblox-avatar person | Nothing |
 | Legendary | 10 | 1 in 400 (about 1 in 372 with the cap) | x15 | Ciak Ciak Pellicano | Red carpet, 2 searchlights, camera flashes; banner for the owner, gold toast for everyone else |
 | Mythic | 1 | 1 in 4,000 | x50 | Golden Pellicano | Gold carpet, 4 gold searchlights, flashes, confetti; "MYTHIC GUEST!" banner for everyone |
 
-At [Release], Rare (440, 11%) and Epic (140, 3.5%) come on with their
-creatures and Common drops to 3,409. Keep `RarityTiers` ordered from the most
+At [Release], Rare and Epic come on with their creatures. This page planned
+440 (11%) and 140 (3.5%), with Common at 3,409; **D-094 (PROPOSED, built early)
+turns them on at half that, Rare 220 (5.5%) and Epic 70 (1.75%)**, with Common
+at 3,699: at the planned odds the average guest would pay x1.30, and a late
+player already runs out of things to buy ([ROSTER.md](ROSTER.md), section 8).
+The Legendary and the Mythic keep their weights and their show. Keep `RarityTiers` ordered from the most
 common to the rarest: `Rarity.atLeast` reads a later tier as at least as good.
 
 Luck rules (`Config.LegendaryLuck`, per session on the server, no save change):
@@ -50,7 +54,8 @@ Luck rules (`Config.LegendaryLuck`, per session on the server, no save change):
 | 96 | 76.8 | 5 min | 52 min | 2.3 min |
 
 The average rarity bonus goes from x1.08 to x1.05: about 3% less earned in the
-first two hours (`tools/economy-sim`). Research for the numbers: Restaurant
+first two hours (`tools/economy-sim`). (D-094's Rares and Epic bring it to
+x1.17.) Research for the numbers: Restaurant
 Tycoon 3's VIP guest is about 1 in 250 and its Celebrity about 1 in 800 (only
 with 3 stars); Steal a Brainrot's ladder runs Common, Rare, Epic, Legendary,
 Mythic, Brainrot God, Secret, OG. "Mythic" is the name players already know

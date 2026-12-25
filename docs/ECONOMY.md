@@ -96,7 +96,7 @@ minutes sooner and fills up.
 `lune run tools/economy-sim -- 240 staff` prints it, and `oldstaff` plays the
 rates before D-068.
 
-D-093 (2026-12-25, PROPOSED) carries the goals on past the 3rd screen
+D-093 (2026-12-25) carries the goals on past the 3rd screen
 ([24-GOALS.md](24-GOALS.md), "The late goals"): $33,500 more over about five
 hours of play, under 5% of the $750,000 those goals cost, and nine awards
 that cost nothing. The first 27 goals and their minutes don't change. A goal follower
@@ -118,8 +118,8 @@ planned. Played 40 minutes a day, with the goals' rewards and the late goals
 | Casual, 2X Cash | Day 2 both | The end of day 2 both |
 | Active, 2X Cash | 45:51 and 43:19 of play, day 2 both | The end of day 2 both |
 
-So a player who comes every day meets each milestone on the same day, up to
-15 minutes of play sooner. The casual player's second screen comes at 28:33
+So a player who comes every day reaches both on the same day, up to 15
+minutes of play sooner. The casual player's second screen comes at 28:33
 instead of 31:57. D-093's command above plays it with today's odds (`pass` adds
 2X Cash). The table below was run before D-094.
 

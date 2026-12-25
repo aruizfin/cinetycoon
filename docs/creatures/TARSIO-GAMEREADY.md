@@ -194,7 +194,7 @@ streak, nothing more; and the best part of the card (the springs, the scream,
 the burst) has to come from effects. It gets an **8** once it is in Studio with
 OCCHIO! playing on a phone, springs included.
 
-DECISION (D-091, PROPOSED, with the [Opossum](OPOSSUM-GAMEREADY.md)): Game-ready Occhio
+DECISION (D-091, DECIDED, with the [Opossum](OPOSSUM-GAMEREADY.md)): Game-ready Occhio
 Occhio Tarsio v02 (1,952 tris, under the roster's 2,000 for a Rare; the
 creature bone set plus `Glasses` at 0, 3.72, -1.093) is one of the first two Rare models, [Release], with OCCHIO!
 from bones and effects; it goes into Studio only after Andres approves

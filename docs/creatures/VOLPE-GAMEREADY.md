@@ -158,7 +158,7 @@ to -Z.
 D-010 and D-012 keep the MVP to one Legendary, the Pellicano. Putting the fox
 in the game goes ahead of that; Andres said yes on 2026-12-25.
 
-DECISION (PROPOSED, D-092): Mah Mah Volpe v01 is the game model for the fox,
+DECISION (D-092, DECIDED): Mah Mah Volpe v01 is the game model for the fox,
 [Release], 2,943 triangles at most. It goes into Studio only on Andres's yes,
 because the import uploads it.
 

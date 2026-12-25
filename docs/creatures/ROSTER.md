@@ -2,11 +2,13 @@
 
 **Status: PROPOSED, 2026-12-06, waiting for the team.** In the game so far: the
 MVP Legendary, Ciak Ciak Pellicano (DECIDED, D-024), and, built early, Muah
-Muah Stellina (D-081) and wave 4's Glu Glu Tricheco (D-090). The rest are
+Muah Stellina (D-081), wave 4's Glu Glu Tricheco (D-090) and, since D-094
+(PROPOSED), the first Rares and the first Epic: Occhio Occhio Tarsio and wave
+2's Bu Bu Opossum and Mah Mah Volpe ([section 8](#8-in-the-game-the-first-rares-and-the-first-epic-d-094)). The rest are
 concepts. Research behind this page, including every name and idea checked:
 [ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
 
-![The creatures in the game (the Pellicano, Stellina, Diamond Stellina and the walrus, all as blocky stand-ins) and wave 1's concepts next to a 5-stud avatar](img/roster/LINEUP.jpg)
+![The creatures in the game (the Pellicano, Stellina, Diamond Stellina, the walrus, the tarsier, the opossum and the fox, all as blocky stand-ins) and wave 1's concepts next to a 5-stud avatar](img/roster/LINEUP.jpg)
 
 Concept art pass 3, the glow-up (rounder, brighter, one readable gag each; PROPOSED): [GLOWUP.md](GLOWUP.md).
 
@@ -38,7 +40,7 @@ Wave 5 concepts, 4 more creatures whose joke reads at a glance (a frigatebird wh
    object**. Each one is already a working species sheet in the Pellicano's
    format (`tools/creature-render/concepts/`), passes every check a game
    creature must pass, and has a concept sheet in `img/roster/`.
-3. **All of wave 1 is [Release].** D-010 says the MVP is Common guests plus
+3. **All of wave 1 is [Release]** (the tarsier is in early, D-094). D-010 says the MVP is Common guests plus
    one Legendary, and the scope rule (Vision section 4) says nothing [Release]
    gets built before the MVP is done and playtested. A second creature in game
    code does not fit the MVP.
@@ -62,26 +64,29 @@ Wave 5 concepts, 4 more creatures whose joke reads at a glance (a frigatebird wh
 | Blocky stand-in: at most 80 Parts (about 12 triangles a block) | checked by `export.luau` |
 | Blender model, if any: Rare under 2,000 triangles, Epic under 3,000, Legendary under 5,000, one material, texture 1024 or less | Pellicano brief, scaled by how many can be on screen |
 
-**What each tier is for.** At the [Release] weights (Rare 11%, Epic 3.5%,
-Legendary 0.5%), a busy cinema of 38 guests a minute sees about 4 Rares a
-minute, 1 Epic and a Legendary every 5 minutes. So:
+**What each tier is for.** At today's weights (Rare 5.5%, Epic 1.75%, D-094;
+Legendary 0.25%, D-045), a busy cinema of 38 guests a minute sees about 2
+Rares a minute, an Epic every minute and a half and a Legendary every 10
+minutes. So:
 
 | Tier | Its job | Gag length | Sound | Effect |
 | --- | --- | --- | --- | --- |
-| Rare | Variety in the crowd | under 1 second | short and quiet | small, on the creature only |
-| Epic | A little moment | 1 to 2 seconds | its own sound | sparkle, a small burst |
+| Rare | Variety in the crowd | under 1 second (the opossum's is 1.6 s: playing dead needs a beat on its back) | short and quiet | small, on the creature only |
+| Epic | A little moment | 1 to 2 seconds (the fox's is 2.5 s: "MAH!", then the secret tear) | its own sound | sparkle, a small burst |
 | Legendary | An event players film | 2 to 3 seconds, plus the arrival | fanfare | spotlight, server-wide message, the crowd reacts |
 
 ## 2. Wave 1 at a glance
 
 | Creature | Tier | The cinema object | Served gag | Seated | Favourite film / snack | Size (studs), Parts |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Occhio Occhio Tarsio](#occhio-occhio-tarsio-rare) | Rare | its huge eyes are 3D glasses | "OCCHIO!": the glasses pop out at you | ducks what flies out of the screen | Popcorn Planet 3 / Soda | 6.3 x 3.1, 32 |
+| [Occhio Occhio Tarsio](#occhio-occhio-tarsio-rare) (in game, D-094) | Rare | its huge eyes are 3D glasses | "OCCHIO!": the glasses pop out at you | its snacks up on its hands (ducking what flies out of the screen: [Release]) | Popcorn Planet 3 / Soda | 5.4 x 3.0, 39 |
+| [Bu Bu Opossum](#bu-bu-opossum-rare-from-wave-2) (in game, D-094) | Rare | its tail is a roll of ADMIT ONE tickets | "BU!": plays dead on its back | hugs its popcorn (hiding behind it at scary moments: [Release]) | Night of the Sticky Floor / Popcorn | 4.4 x 2.2, 57 |
 | [Ronf Ronf Bradipo](#ronf-ronf-bradipo-rare) | Rare | its eye stripes are strips of film | a huge yawn, "RONF..." | asleep before the film starts | Love in Row F / Popcorn | 5.8 x 3.5, 44 |
 | [Clic Clic Lucciola](#clic-clic-lucciola-rare) | Rare | its glowing tail is a camera flash | "CLIC!": the flash goes off | snaps the screen | whatever a star is in / Soda | 6.5 x 2.4, 33 |
 | [Bè Bè Pecorcorn](#bè-bè-pecorcorn-rare) | Rare | its wool is popcorn | "BÈÈ!": shakes a few kernels loose | snacks on its own wool | Revenge of the Nachos / Nachos | 6.2 x 3.4, 41 |
 | [Tada Tada Falena](#tada-tada-falena-epic) | Epic | its wings are red velvet theatre curtains | "TADÀ!": the curtains swing open | turns to the projector's light | Night of the Sticky Floor / Wings | 7.5 x 3.1, 34 |
 | [Hop Hop Scoiattolo](#hop-hop-scoiattolo-epic) | Epic | its gliding skin is a pull-down cinema screen | "HOP!": a backflip | front row, always | The Popcorn Heist / Hot Dog | 6.9 x 4.3, 35 |
+| [Mah Mah Volpe](#mah-mah-volpe-epic-from-wave-2) (in game, D-094) | Epic | its ears are rating cards: 5 stars and 1 star | "MAH!": a shrug, a dropped five-star review, a secret tear | its snacks on its paw and its notepad (holding up its ears at the end: [Release]) | Popcorn Planet 3 / Popcorn | 6.3 x 3.2, 75 |
 | [Muah Muah Stellina](#muah-muah-stellina-legendary) (in game, D-081) | Legendary | it is a movie STAR (a starfish) | "MUAH!": an air kiss and hearts | the middle seat, sunglasses on | Love in Row F / Soda | 7.9 x 5.1, 69 |
 | [Glu Glu Tricheco](#glu-glu-tricheco-legendary-from-wave-4) (in game, D-090) | Legendary | its tusks are bendy straws in two mega slushies | "GLU GLU!": both gone in one go... BRAIN FREEZE | on its rump, its slushies in front of it | not picked yet / Soda | 6.9 x 5.0, 74 |
 | Ciak Ciak Pellicano (in game) | Legendary | its beak is a clapperboard | "CIAK!": the beak snaps | munches popcorn | Action / Nachos (docs/03) | 8.0 x 4.0, 44 |
@@ -98,7 +103,13 @@ the way the Pellicano's were.
 
 ### Occhio Occhio Tarsio (Rare)
 
-![Occhio Occhio Tarsio concept sheet](img/roster/OcchioOcchioTarsio.jpg)
+**In the game since D-094 (PROPOSED)**, as its game-ready model v02 with the blocky
+stand-in below behind it: [TARSIO-GAMEREADY.md](TARSIO-GAMEREADY.md), "In the
+game". As built, it blinks its lenses at the door ("BLINK!") and its glasses
+spring out on two coils when served; the tip for its favourite film waits for
+[Release].
+
+![Occhio Occhio Tarsio in the game (blocky stand-in)](img/roster/OcchioOcchioTarsio.jpg)
 
 - **Look:** a tiny tarsier, mostly head. Its huge eyes ARE a pair of white
   cardboard 3D glasses, red lens on the left, cyan on the right, a little
@@ -253,6 +264,26 @@ on its belly, and the +20% slushie sales wait for [Release].
 
 ![Glu Glu Tricheco in the game (blocky stand-in)](img/roster/GluGluTricheco.jpg)
 
+### Bu Bu Opossum (Rare, from wave 2)
+
+**In the game since D-094 (PROPOSED)**, as its game-ready model v02 with the blocky
+stand-in below behind it: [OPOSSUM-GAMEREADY.md](OPOSSUM-GAMEREADY.md), "In the
+game". Its card, look and why it is safe: [WAVE-2.md](WAVE-2.md). As built, it
+tiptoes in, plays dead when served and gets up as if nothing happened; the
+popcorn box it clutches is its own, so a popcorn order adds nothing to its hands.
+
+![Bu Bu Opossum in the game (blocky stand-in)](img/roster/BuBuOpossum.jpg)
+
+### Mah Mah Volpe (Epic, from wave 2)
+
+**In the game since D-094 (PROPOSED)** as the first Epic, as its game-ready model
+with three props: [VOLPE-GAMEREADY.md](VOLPE-GAMEREADY.md), "In the game". Its
+card, look and why it is safe: [WAVE-2.md](WAVE-2.md). As built, it takes notes
+at the door; served, it shrugs, drops its notepad (five stars!) and dabs a
+secret tear. A review that counts double waits for [Release].
+
+![Mah Mah Volpe in the game (blocky stand-in)](img/roster/MahMahVolpe.jpg)
+
 ## 4. Bench (ideas not drawn yet)
 
 Four bench ideas became wave 2 on 2026-12-09 (PROPOSED D-050): Plin Plin Coccinella, Bu Bu Opossum, Mah Mah Volpe and Slurp Slurp Formichiere, see [WAVE-2.md](WAVE-2.md). The gecko in a rubber monster suit became wave 3's Grr Grr Geco the same night (PROPOSED D-052, [WAVE-3.md](WAVE-3.md)). The bench is empty.
@@ -271,12 +302,13 @@ skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 | Move each concept sheet from `tools/creature-render/concepts/` into `src/shared/Creatures/` and list it in `init.luau` (`SPECIES`, `BY_RARITY`) | minutes each |
 | ~~Pick the species when the server rolls the guest (BoxOffice), so the arrival message names it~~ | DONE in D-081 (`Logic/SpeciesPick`) |
 | ~~Per-species texts and effects in the sheet~~: each sheet's `gags` names its arrival and served pose, word, colour, point and burst (`chalk`, `hearts`), and with `atYou` the star turns to you for it (D-087) | DONE in D-081; a new burst is a few lines in `CreatureController` |
-| Per-species actions in `CreaturePose`: D-081 added Stellina's `Kiss` and `StarPose` beside Snap and Honk, D-090 the walrus's `Brrr` and `BrainFreeze`; each new creature's gag adds its own curve; the numbers in `tools/creature-render/poses.luau` are the peaks | medium each |
+| Per-species actions in `CreaturePose`: D-081 added Stellina's `Kiss` and `StarPose` beside Snap and Honk, D-090 the walrus's `Brrr` and `BrainFreeze`, D-094 `Blink`, `Occhio`, `Tiptoe`, `PlayDead`, `Review` and `Mah`; each new creature's gag adds its own curve; the numbers in `tools/creature-render/poses.luau` are the peaks | medium each |
 | ~~Props that come and go in a gag~~ (cups that crumple, an ice cap) and more than one beat per gag: `MeshSpec.props` and `Gag.cues` in the sheet | DONE in D-090 |
 | ~~Per-species seat height~~: `GuestNpcs` seats each creature at its sheet's `seatHeight` (the model's `SitHeight`) | DONE |
-| `ServiceFxController` treats any multiplier above 1 as Legendary (gold coins): give Rare and Epic their own smaller effect | small |
+| ~~`ServiceFxController` treats any multiplier above 1 as Legendary (gold coins): give Rare and Epic their own smaller effect~~: 6 coins for a Rare, 15 for an Epic, no fanfare | DONE in D-094 |
+| ~~A second face, a prop that falls, a prop picked up again in one gag~~: `MeshSpec.faces` and the cues' `drop` and `pick` | DONE in D-094 |
 | The shared favourite-film rule: a creature tips 10% more when its favourite film plays on its screen | small, needs D-033's films |
-| Turn on the weights in `Config.RarityTiers`: Rare 110, Epic 35 (Common 850, Legendary 5) | one line |
+| ~~Turn on the weights in `Config.RarityTiers`~~: Common 3,699, Rare 220, Epic 70, Legendary 10, Mythic 1 (per 4,000), half of what D-045 had planned for Rare and Epic | DONE in D-094 (PROPOSED) |
 
 **Art cost.** Rares and Epics can ship as their blocky stand-ins: they match
 the game's blocky look, cost no Blender time and stay under 50 Parts. Spend
@@ -285,11 +317,14 @@ is the second game-ready model after the Pellicano (v01 built 2026-12-23,
 D-060; v02 with the beauty-pass look and a `Shades` bone for her wink,
 2026-12-25, D-087: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md)), and Glu Glu
 Tricheco (wave 4) the third (v01, 2026-12-25, D-090:
-[TRICHECO-GAMEREADY.md](TRICHECO-GAMEREADY.md)).
+[TRICHECO-GAMEREADY.md](TRICHECO-GAMEREADY.md)). The tarsier, the opossum and the
+fox are the exception (D-091, D-092): they were made when Andres asked for every
+creature to look better, and more Rare or Epic models wait for his call.
 
-**Collection pace (for the Guestbook, D-013).** A starter cinema (about 9.6
-guests a minute) meets all 4 Rares in about 8 minutes on average, both Epics
-in about 9, and all three Legendaries in about an hour (a new save's first two
+**Collection pace (for the Guestbook, D-013).** At D-094's odds a starter cinema
+(about 9.6 guests a minute) meets both of today's Rares in about 4 minutes on
+average (they take turns) and the Epic in about 6, and all three Legendaries in
+about an hour (a new save's first two
 come by minute 20, D-067, and none repeats before all are met, D-081); a
 38-guest cinema needs a quarter of that. More Legendaries can join when the
 hour gets too short: they share the same chance, so each makes the set longer to
@@ -327,3 +362,52 @@ with existing brainrots) with wave 1: Occhio Occhio Tarsio, Ronf Ronf Bradipo,
 Clic Clic Lucciola and Bè Bè Pecorcorn (Rare), Tada Tada Falena and Hop Hop
 Scoiattolo (Epic), Muah Muah Stellina (Legendary), all [Release]; the MVP keeps
 only the Pellicano.
+
+## 8. In the game: the first Rares and the first Epic (D-094)
+
+**PROPOSED, 2026-12-25, [Release] built early**, after Andres tapped "Upload all
+three". It is not needed for the MVP (D-010, D-012), and it goes ahead of the
+Vision's scope rule, as Stellina and the walrus did.
+
+| | Occhio Occhio Tarsio | Bu Bu Opossum | Mah Mah Volpe |
+| --- | --- | --- | --- |
+| Tier, pays | Rare, x2 | Rare, x2 | Epic, x5 |
+| How often | 1 guest in 18 is a Rare; the two take turns | the same | 1 guest in 57 |
+| At the door | blinks its glasses twice | tiptoes in, a glance over each shoulder | "HMM...", takes notes |
+| At the counter | "OCCHIO!": the glasses spring at you on two coils | "BU!": plays dead, its ghost slips out and back in | "MAH!", drops a five-star review, dabs a secret tear |
+| What marks it | a small tag, RARE in blue | the same | EPIC in violet, a few violet glints |
+| A sale | gold "+$ (x2)", 6 coins | the same | gold "+$ (x5)", 15 coins |
+| Page | [TARSIO-GAMEREADY.md](TARSIO-GAMEREADY.md) | [OPOSSUM-GAMEREADY.md](OPOSSUM-GAMEREADY.md) | [VOLPE-GAMEREADY.md](VOLPE-GAMEREADY.md) |
+
+**How often you see one**, at 75-second shows:
+
+| Seats | Guests a minute | A Rare | An Epic |
+| --- | --- | --- | --- |
+| 12 (starter) | 9.6 | every 2 minutes | every 6 minutes |
+| 48 | 38.4 | 2 a minute | every minute and a half |
+| 96 | 76.8 | 4 a minute | every 45 seconds |
+
+**Why half of D-045's odds.** With Rare 440 and Epic 140 the average guest
+would pay x1.30. A late player already has more cash than things to buy
+(D-093), so a flood of extra money brings the end closer and nothing else. At
+220 and 70 the average is x1.17, and someone who plays 40 minutes a day still
+opens the 4th screen and buys the last thing on the same days
+([ECONOMY.md](../ECONOMY.md), section 3). If playtests say they are too rare,
+raise the odds and lower what they pay, not only the first.
+
+**Why no banner.** The UI plan ([05-UI.md](../05-UI.md)) had a small banner for
+each Rare and Epic. At 2 a minute that is noise, and it would dull the
+Legendary's. You find them by looking at your line, which is the point.
+
+**A full room keeps them.** A plain guest who has sat a while becomes a still
+figure (D-055); a Rare or an Epic stays itself, without a Humanoid. In a full
+96-seat cinema that is about 5 Rares and 2 Epics, some 16,000 triangles more
+(about 186k of the 200k budget, [15-PERFORMANCE.md](../15-PERFORMANCE.md)).
+
+Not built, all [Release]: favourite films and snacks, the release quirks in the
+cards above, more demanding Rares, and the Guestbook (D-013).
+
+DECISION (D-094, PROPOSED): Occhio Occhio Tarsio and Bu Bu Opossum (Rare, x2,
+220 in 4,000) and Mah Mah Volpe (Epic, x5, 70 in 4,000) are guests, with their
+own gags and a small name tag, no star's show. Replaces D-045's planned 440 and
+140. No save change.
