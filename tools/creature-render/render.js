@@ -455,8 +455,9 @@ window.lineup = (entries) => {
 		const p = new THREE.Vector3(x, 0, -2.5).project(camera);
 		const sx = (p.x * 0.5 + 0.5) * w, sy = 190 + (-p.y * 0.5 + 0.5) * h;
 		const words = name.split(" ");
-		text(ctx, words.slice(0, 2).join(" "), sx, sy + 70, 30, "#FFFFFF", 700, "center");
-		text(ctx, words.slice(2).join(" "), sx, sy + 106, 30, "#FFFFFF", 700, "center");
+		const top = words.length > 2 ? 2 : 1; // two lines, so a two-word name stays clear of its neighbours
+		text(ctx, words.slice(0, top).join(" "), sx, sy + 70, 30, "#FFFFFF", 700, "center");
+		text(ctx, words.slice(top).join(" "), sx, sy + 106, 30, "#FFFFFF", 700, "center");
 		text(ctx, tier, sx, sy + 144, 26, color, 800, "center");
 	};
 	label(0, "Avatar (for scale)", "COMMON", "#B9AED6");

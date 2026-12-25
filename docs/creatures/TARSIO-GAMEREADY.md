@@ -1,12 +1,13 @@
 # Occhio Occhio Tarsio: game-ready model v02
 
-**Status:** built and checked in Blender, **not imported into Studio**. Tag: [Release]
-(the MVP creature is the Pellicano, D-012). It is one of the first two Rare
-game models; the other is [Bu Bu Opossum](OPOSSUM-GAMEREADY.md).
+**Status:** in the game's code (D-094), built early: [In the game](#in-the-game-d-094)
+below. Tag: [Release] (the MVP creature is the Pellicano, D-012). It is one of
+the first two Rare game models; the other is [Bu Bu Opossum](OPOSSUM-GAMEREADY.md).
 
-**Not imported, not uploaded.** In Studio the import is the upload (the
-Pellicano's import test, 2026-12-24), and Andres hasn't approved uploading
-Rares. D-046 asked for the Pellicano to pass in Studio first; it did on
+**Not imported yet.** In Studio the import is the upload (the Pellicano's import
+test, 2026-12-24). Andres said yes to uploading it on 2026-12-25 (his card
+"Upload all three"); until it is done, the game shows its blocky stand-in.
+D-046 asked for the Pellicano to pass in Studio first; it did on
 2026-12-24. The Tarsio uses its exporter, axes, bone roll and texture setup, so
 the same import settings should work.
 
@@ -133,7 +134,11 @@ real eyes turn out to be tiny.
 - **Munch:** `Mouth` sits behind the muzzle and holds the lower muzzle; it
   drops 10 degrees to munch, `CFrame.Angles(math.rad(-10), 0, 0)` in model axes.
 
-## Into Studio (only when Andres approves uploading Rares)
+## Into Studio (approved by Andres on 2026-12-25)
+
+Since D-066 the game loads each model by its ids when a server starts and adds
+the points itself, so steps 4 and 5 below are not needed any more: write down
+the ids and the boxes, then delete the model from the place.
 
 1. **File > Import 3D**, pick the FBX, with the settings that worked in the
    Pellicano's import test (2026-12-24): Import Only as a Model ON, Add to
@@ -194,3 +199,51 @@ Occhio Tarsio v02 (1,952 tris, under the roster's 2,000 for a Rare; the
 creature bone set plus `Glasses` at 0, 3.72, -1.093) is one of the first two Rare models, [Release], with OCCHIO!
 from bones and effects; it goes into Studio only after Andres approves
 uploading Rares, because the import is the upload.
+
+## In the game (D-094)
+
+**Status: PROPOSED, [Release] built early.** One of the game's first two Rare
+guests, with the [Opossum](OPOSSUM-GAMEREADY.md): 1 guest in 18 is a Rare, the
+two take turns, and each pays twice what a person pays. **Scope, said plainly:
+D-010 and D-012 keep the MVP to people and one Legendary. That still stands;
+nothing here is needed for it.** No save change.
+
+![Its moments on its blocky stand-in: idle, the glasses hop, OCCHIO!, the glasses fly back](img/roster/OcchioOcchioTarsio_MOMENTS.jpg)
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Its sheet | `src/shared/Creatures/OcchioOcchioTarsio.luau` | The model's ids, box and points, and the blocky stand-in behind it: 39 parts on the model's exact joints, 5.39 tall, 2.99 wide, `Glasses` a joint of its own. Ids at 0 show the stand-in on purpose; it also walks in if Roblox can't load the model |
+| Its habits | the sheet's `habits` | New for every creature: how it munches (a jaw drops, a beak's top half lifts), how it sits (its tail swings to its right, out of the backrest) and how its arms come up for the snacks it bought |
+| Poses | `Logic/CreaturePose` | `Blink` and `Occhio`, the model's own key: 0.9 to its right, 0.55 up, 1.3 out, turned 24 degrees and tipped 12 |
+| Effect | `Controllers/CreatureFx` | `pop3d`: a red and a cyan burst, and a spring behind each lens until the glasses are back |
+| Dev command | `DevCommands` | `/rare tarsio` (`/rare 3` adds three Rares) |
+
+**Arrival (Blink, 0.8 s).** As it comes in your door, its glasses hop on its
+face, twice, with a hollow little bonk: they are far too big for it. No word.
+
+**Served (Occhio, 0.95 s)**, at the counter, turned to you if you are within 30
+studs:
+
+| At | What happens |
+| --- | --- |
+| 0.12 s | "OCCHIO!": the glasses jump at you on two springs in a red and cyan flash, its arms fly up, it hops, and its real eyes turn out to be tiny. A springy boink |
+| 0.68 s | The glasses fly back... |
+| 0.86 s | ...and are on its face again |
+
+**Seated** it is itself for the whole film. A person at the 20-guest limit turns
+into a plain figure (D-055); a Rare or an Epic keeps its own model in its seat.
+Its snacks stand on its raised hands, like a waiter's.
+
+**No star.** A small tag with its name and RARE in blue, seen from 60 studs and
+gone once it sits; no outline, no light, no carpet, no banner. Its word is three
+quarters of a star's and its sounds are heard from 60 studs, not 140.
+
+**Sounds**: [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
+
+Still to do: the Studio import and test, its Blender animations (procedural
+poses stand in), ducking what flies out of the screen, and its favourite film's
+tip ([Release], ROSTER.md).
+
+DECISION (D-094, PROPOSED): Occhio Occhio Tarsio and Bu Bu Opossum are the first
+Rare guests, 220 in 4,000 between them (half of D-045's 440), x2, with their
+game-ready models and the blocky stand-ins behind them.

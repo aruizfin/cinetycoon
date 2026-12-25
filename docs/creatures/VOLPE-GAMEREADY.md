@@ -1,9 +1,12 @@
 # Mah Mah Volpe: game-ready model v01
 
-**Status:** built and checked in Blender on 2026-12-25, **not imported into
-Studio and not uploaded**. Tag: [Release]. The Epic critic fox
-([WAVE-2.md](WAVE-2.md)) with the second beat of its joke from
-[FUNNIER-PASS.md](FUNNIER-PASS.md).
+**Status:** in the game's code (D-094), built early: [In the game](#in-the-game-d-094)
+below. Tag: [Release]. The Epic critic fox ([WAVE-2.md](WAVE-2.md)) with the
+second beat of its joke from [FUNNIER-PASS.md](FUNNIER-PASS.md).
+
+**Not imported yet.** Andres said yes to uploading it on 2026-12-25 (his card
+"Upload all three"); until the Studio import is done, the game shows its blocky
+stand-in.
 
 ![The game model from four sides](img/gameready/Volpe_v01_preview.jpg)
 
@@ -122,7 +125,7 @@ cheek, and the notepad sank 0.02 into the floor. Both are fixed here.
 seat. Seated, the tail reaches 1.28 behind the hips and 2.32 to its left, so
 look for the backrest and the armrest first.
 
-## Into Studio (only after Andres's yes: the import is the upload)
+## Into Studio (Andres's yes: 2026-12-25; the import is the upload)
 
 Same settings as the walrus: Import Only as a Model ON, Add to Workspace ON,
 Insert Using Scene Position ON, Keep Zero Influence Bones OFF, Set Pivot to
@@ -153,8 +156,57 @@ to -Z.
 ## Scope and decision
 
 D-010 and D-012 keep the MVP to one Legendary, the Pellicano. Putting the fox
-in the game now would go ahead of that, so it needs Andres's yes.
+in the game goes ahead of that; Andres said yes on 2026-12-25.
 
 DECISION (PROPOSED, D-092): Mah Mah Volpe v01 is the game model for the fox,
 [Release], 2,943 triangles at most. It goes into Studio only on Andres's yes,
 because the import uploads it.
+
+## In the game (D-094)
+
+**Status: PROPOSED, [Release] built early.** The game's first Epic: 1 guest in
+57, paying five times what a person pays. **D-010 and D-012 keep the MVP to
+people and one Legendary; that still stands.** No save change.
+
+![Its moments on its blocky stand-in: idle, HMM..., MAH!, the secret sniffle](img/roster/MahMahVolpe_MOMENTS.jpg)
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Its sheet | `src/shared/Creatures/MahMahVolpe.luau` | The model's ids, boxes, points and three props, and the blocky stand-in: 75 parts on the model's exact joints, 6.28 tall, 3.15 wide, its props named like the model's. If the model or one prop can't load, the whole stand-in walks in with the same moments |
+| Props that fall | `Logic/CreatureSpec` (`Cue.drop`, `Cue.pick`), `CreatureController` | New for every creature: a cue lets a prop fall to a spot on the floor and another picks it up. If the gag stops half way, it goes back to the paw at once |
+| Poses | `Logic/CreaturePose` | `Review` and `Mah`, from the model's keys, only along the path its maker checked (rest, shrug, sniffle, and back the same way) |
+| Effect | `Controllers/CreatureFx` | `stars`: five gold stars float up from the pencil, and later from its one-star ear |
+| Dev command | `DevCommands` | `/epic volpe` |
+
+**Arrival (Review, 2.4 s).** It comes in your door already judging: "HMM...",
+notepad up, it scribbles, looks up at your lobby, scribbles again. Gold stars fly
+off the pencil: nobody sees what it wrote.
+
+**Served (Mah, 2.5 s)**, at the counter, turned to you if you are within 30
+studs. **Half a second longer than ROSTER.md's "1 to 2 seconds" for an Epic**:
+the joke needs both halves, and the snack line waits for it.
+
+| At | What happens |
+| --- | --- |
+| 0.2 s | "MAH!": the big shrug, with a grunt |
+| 0.5 s | The notepad slips out of its paw... |
+| 0.8 s | ...and slaps the floor, face up: five stars |
+| 1.19 s | It turns out it loved the film: a hanky, wet eyes, five gold stars on its ear, a sniff |
+| 1.91 s | Nothing happened. The hanky and the tears are gone |
+| 2.15 s | It picks up the notepad |
+
+**Seated** its big tail swings out past the backrest and its forearms rise over
+its legs. Its snacks stand on its paw and on the notepad, its tray.
+
+**No star.** A small tag with its name and EPIC in purple, seen from 60 studs
+and gone once it sits, and a few violet glints round it; no outline, no light,
+no carpet, no banner, no fanfare. Its sounds are heard from 90 studs, not 140.
+
+**Sounds**: [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
+
+Still to do: the Studio import and test, its Blender animations (procedural
+poses stand in), and its release quirk ([Release], WAVE-2.md).
+
+DECISION (D-094, PROPOSED): Mah Mah Volpe is the first Epic guest, 70 in 4,000
+(half of D-045's 140), x5, with its game-ready model v01 and the blocky stand-in
+behind it.

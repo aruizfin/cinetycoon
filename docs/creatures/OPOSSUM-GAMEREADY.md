@@ -1,13 +1,15 @@
 # Bu Bu Opossum: game-ready model v02
 
-**Status:** built and checked in Blender, **not imported into Studio**. Tag: [Release]
-(the MVP creature is the Pellicano, D-012). It is one of the first two Rare
-game models; the other is [Occhio Occhio Tarsio](TARSIO-GAMEREADY.md), which
-also explains how the two were picked (how they read at guest size on a phone).
+**Status:** in the game's code (D-094), built early: [In the game](#in-the-game-d-094)
+below. Tag: [Release] (the MVP creature is the Pellicano, D-012). It is one of
+the first two Rare game models; the other is
+[Occhio Occhio Tarsio](TARSIO-GAMEREADY.md), which also explains how the two
+were picked (how they read at guest size on a phone).
 
-**Not imported, not uploaded.** In Studio the import is the upload (the
-Pellicano's import test, 2026-12-24), and Andres hasn't approved uploading
-Rares. D-046 asked for the Pellicano to pass in Studio first; it did on
+**Not imported yet.** In Studio the import is the upload (the Pellicano's import
+test, 2026-12-24). Andres said yes to uploading it on 2026-12-25 (his card
+"Upload all three"); until it is done, the game shows its blocky stand-in.
+D-046 asked for the Pellicano to pass in Studio first; it did on
 2026-12-24. The Opossum uses its exporter, axes, bone roll and texture setup,
 so the same import settings should work.
 
@@ -91,7 +93,11 @@ Its gag: the scary bit gets it, and it plays dead.
   it dips 8 degrees to nibble, `CFrame.Angles(math.rad(-8), 0, 0)` in model
   axes, with a 5-degree nod of `Head`.
 
-## Into Studio (only when Andres approves uploading Rares)
+## Into Studio (approved by Andres on 2026-12-25)
+
+Since D-066 the game loads each model by its ids when a server starts and adds
+the points itself, so steps 4 and 5 below are not needed any more: write down
+the ids and the boxes, then delete the model from the place.
 
 1. **File > Import 3D**, pick the FBX, with the settings that worked in the
    Pellicano's import test (2026-12-24): Import Only as a Model ON, Add to
@@ -150,3 +156,45 @@ Opossum v02 (1,948 tris, under the roster's 2,000 for a Rare; the creature bone
 set at its concept pivots times 1.12) is one of the first two Rare models, [Release], with BU! from bones plus
 a play-dead face texture; it goes into Studio only after Andres approves
 uploading Rares, because the import is the upload.
+
+## In the game (D-094)
+
+**Status: PROPOSED, [Release] built early.** One of the game's first two Rare
+guests, with the [Tarsio](TARSIO-GAMEREADY.md), whose page has what the two
+share: how often they come, what they pay, the scope, the small name tag and
+how a creature sits.
+
+![Its moments on its blocky stand-in: idle, a glance over each shoulder, BU!, playing dead](img/roster/BuBuOpossum_MOMENTS.jpg)
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Its sheet | `src/shared/Creatures/BuBuOpossum.luau` | The model's ids, box and points, the second face's texture, and the blocky stand-in: 57 parts on the model's exact joints, 4.39 tall, 2.20 wide |
+| A second face | `Logic/CreatureSpec` (`MeshSpec.faces`), `CreatureController` | New for every creature: a cue shows a face by its name and each client swaps the body's texture for it, and back when the gag ends. The stand-in has the same X eyes as parts |
+| Poses | `Logic/CreaturePose` | `Tiptoe`, and `PlayDead` from the model's key. The body rolls over its round side on the way down, so it rises up to 0.65 studs and nothing goes through the floor |
+| Effects | `Controllers/CreatureFx` | `popcorn`: kernels fly up, bounce and lie on the floor for a moment (not mess for the cleaner); `ghost`: a small ghost floats out of its mouth and is pulled back in |
+| Its own popcorn | the sheet's `habits.holds` | It hugs its box all its life, so a popcorn it buys isn't drawn again. Its other snacks go on its head and in the curl of its ticket tail |
+| Dev command | `DevCommands` | `/rare opossum` |
+
+**Arrival (Tiptoe, 1.6 s).** It sneaks in your door hunched, looks over each
+shoulder, and squeaks. No word.
+
+**Served (PlayDead, 1.6 s)**, at the counter, turned to you if you are within 30
+studs. **Longer than ROSTER.md's "under 1 second" for a Rare**, because a body
+that falls over and gets up again in less reads as a glitch; the snack line
+waits for it.
+
+| At | What happens |
+| --- | --- |
+| 0.1 s | "BU!": it jumps, with a squeal |
+| 0.38 s | Flat on its back with a thud, legs in the air, X eyes, tongue out; the popcorn flies |
+| 0.55 s | Its ghost floats out of its mouth |
+| 1.2 s | The ghost is pulled back in, and it gets up as if nothing happened |
+| 1.55 s | On its feet |
+
+**Seated** its ticket tail swings to its right, clear of the backrest it would
+otherwise go through (the weak spot named above).
+
+Still to do: the Studio import and test, its Blender animations (procedural
+poses stand in), and its release quirk ([Release], WAVE-2.md).
+
+DECISION (D-094, PROPOSED): see the [Tarsio's page](TARSIO-GAMEREADY.md).
