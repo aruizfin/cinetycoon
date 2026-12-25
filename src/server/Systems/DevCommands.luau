@@ -21,7 +21,10 @@
 -- you had just joined), "/away 60" (pays now what your staff would have
 -- earned in 60 minutes away, card and all, D-023 and D-078; "/away 60
 -- rejoin" makes your save say you left 60 minutes ago instead: Stop and
--- Play again to be paid by a real join), "/resetdata". They save
+-- Play again to be paid by a real join), "/films" (how many films you own,
+-- D-083; "/films next" wins the next one, premiere and banner and all,
+-- "/films all" gives every film, "/films reset" takes back the films won:
+-- "/goals 1" first for a new player's films), "/resetdata". They save
 -- hours of grinding when testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for the team's accounts
@@ -57,6 +60,7 @@ local Goals = require(Systems:WaitForChild("Goals"))
 local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local OfflineEarnings = require(Systems:WaitForChild("OfflineEarnings"))
+local Films = require(Systems:WaitForChild("Films"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local DevAccounts = require(Systems:WaitForChild("DevAccounts"))
 
@@ -308,6 +312,16 @@ local COMMANDS: { [string]: Handler } = {
 		if payout.counted <= 0 then
 			local least = Config.OfflineEarnings.minSeconds // 60
 			announce(player, `Away under {least} min pays nothing: that's a rejoin.`, "info")
+		end
+	end,
+	-- "/films": how many films you own (D-083). "/films next" wins the next
+	-- film you don't own, as a goal would: it premieres on your next show
+	-- and the NEW FILM banner shows. "/films all" gives every film (no
+	-- premieres), "/films reset" takes back every film won.
+	films = function(player, args)
+		local text = Films.setForTesting(player, string.lower(args[1] or ""))
+		if text then
+			announce(player, text, "info")
 		end
 	end,
 	resetdata = function(player)

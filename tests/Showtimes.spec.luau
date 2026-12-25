@@ -75,80 +75,6 @@ return function(t: TestKit.Kit)
 			local filmOn = Showtimes.signAt(PARAMS, Showtimes.epochFor(PARAMS, 1000, 2), 1000)
 			expect(filmOn).toBe(true)
 		end)
-
-		it("plays the next film title every show", function()
-			local titles = { "A", "B", "C" }
-			expect(Showtimes.filmTitle(PARAMS, titles, 0, 1)).toBe("A")
-			expect(Showtimes.filmTitle(PARAMS, titles, 1, 1)).toBe("B")
-			expect(Showtimes.filmTitle(PARAMS, titles, 3, 1)).toBe("A")
-			expect(Showtimes.filmTitle(PARAMS, titles, -1, 1)).toBe("C")
-			expect(Showtimes.filmTitle(PARAMS, {}, 4, 1)).toBe("")
-			expect(Showtimes.filmTitle(PARAMS, { "A" }, 5, 2)).toBe("A")
-		end)
-
-		-- The soonest a film starts on one of these screens after it started
-		-- on another, in seconds: every screen's shows from the cinema's
-		-- opening, a whole loop of the list each way.
-		local function soonestRepeat(titles: { string }, slots: { number }): number
-			local starts: { [string]: { { slot: number, at: number } } } = {}
-			for _, slot in slots do
-				local epoch = Showtimes.epochFor(PARAMS, 0, slot)
-				for show = -#titles, 2 * #titles do
-					local title = Showtimes.filmTitle(PARAMS, titles, show, slot)
-					local list = starts[title] or {}
-					starts[title] = list
-					table.insert(list, { slot = slot, at = epoch + show * PARAMS.cycleSeconds })
-				end
-			end
-			local soonest = math.huge
-			for _, list in starts do
-				for _, a in list do
-					for _, b in list do
-						if a.slot ~= b.slot then
-							soonest = math.min(soonest, math.abs(a.at - b.at))
-						end
-					end
-				end
-			end
-			return soonest
-		end
-
-		it(
-			"spreads the screens over the film list, so a film comes back on another screen minutes later",
-			function()
-				local titles = {}
-				for index = 1, 14 do
-					table.insert(titles, `Film {index}`)
-				end
-				-- The 1st screen plays the list from the top, as it always did.
-				expect(Showtimes.filmTitle(PARAMS, titles, 0, 1)).toBe("Film 1")
-				-- The 2nd starts 7 titles on (half a show later): 8 minutes
-				-- between the two screens playing a film (was 37.5 s).
-				expect(Showtimes.filmOffset(PARAMS, 14, 2)).toBe(7)
-				expect(Showtimes.filmTitle(PARAMS, titles, 0, 2)).toBe("Film 8")
-				expect(soonestRepeat(titles, { 1, 2 })).toBe(487.5)
-				-- 3 and 4 screens: at least 3.25 shows (4 minutes), the most
-				-- their quarter-show stagger allows.
-				expect(soonestRepeat(titles, { 1, 2, 3 })).toBe(243.75)
-				expect(soonestRepeat(titles, { 1, 2, 3, 4 })).toBe(243.75)
-				-- Old and new films take turns (D-073): the 1st and 2nd screens'
-				-- shows play one of each.
-				for show = 0, 13 do
-					local first = Showtimes.filmOffset(PARAMS, 14, 1) + show
-					local second = Showtimes.filmOffset(PARAMS, 14, 2) + show
-					expect((first - second) % 2).toBe(1)
-				end
-				-- Any list length: two screens never show a film within a show of
-				-- each other once there are 3 films or more.
-				for count = 3, 30 do
-					local list = {}
-					for index = 1, count do
-						table.insert(list, `F{index}`)
-					end
-					expect(soonestRepeat(list, { 1, 2 }) >= PARAMS.cycleSeconds).toBe(true)
-				end
-			end
-		)
 	end)
 
 	describe("assignScreens (rule 3)", function()
@@ -439,6 +365,25 @@ return function(t: TestKit.Kit)
 			expect(state.seats["1:1"].viewer).toBeNil()
 			expect(Showtimes.ticketOf(state, 1)).toBeNil()
 			expect(Showtimes.trashCount(state, 10)).toBe(1)
+		end)
+
+		it("counts the most guests sitting in one screen (D-083: a packed show)", function()
+			local state = Showtimes.new(0)
+			local seats: { Showtimes.SeatInfo } = {}
+			for index = 1, 3 do
+				table.insert(seats, { id = `a{index}`, screen = 10 })
+				table.insert(seats, { id = `b{index}`, screen = 20 })
+			end
+			Showtimes.setLayout(state, PARAMS, seats, { 10, 20 }, 0)
+			expect(Showtimes.crowd(state)).toBe(0)
+			state.seats.a1.viewer = 1
+			state.seats.b1.viewer = 2
+			state.seats.b2.viewer = 3
+			state.seats.a2.holder = 4 -- a ticket, not seated yet: not counted
+			expect(Showtimes.crowd(state)).toBe(2)
+			-- The film ends: everyone goes, the count drops (Shows keeps the best).
+			Showtimes.advance(state, PARAMS, 75)
+			expect(Showtimes.crowd(state)).toBe(0)
 		end)
 
 		it("a guest who comes during the film slips in and leaves with everyone", function()

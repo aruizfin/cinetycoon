@@ -176,7 +176,10 @@ export type Config = {
 	WALK_TO_SEAT_SECONDS: number, -- a guest counts as at their seat this long after leaving the snack line, drawn or not
 	LATE_SEATING_SECONDS: number, -- nobody sits down in a film's last seconds: they wait by the seat for the next show
 	CLEAN_HOLD_SECONDS: number, -- hold E this long on a seat with trash to clean it
-	FILM_TITLES: { string }, -- fictional films (D-002): each show plays the next one
+	FILM_TITLES: { string }, -- fictional films (D-002): each screen plays the ones its cinema owns, in this order
+	OPENING_FILMS: { string }, -- the films a new save owns (D-083); the others come with goals (Logic/GoalChain)
+	FILM_COMEBACK_SECONDS: number, -- a film doesn't come back on any screen this soon if another can play (Logic/FilmLoop)
+	FILM_PICK_LEAD_SECONDS: number, -- the server picks each show's film this long before its doors open
 
 	-- Films on the screens and projectors (D-033; docs/12-PROJECTOR-AND-FILMS.md)
 	FILM_FPS: number, -- frames a second of a moving film: a flip-book look, and cheap
@@ -553,8 +556,8 @@ local ServiceSounds: ServiceSounds = {
 }
 
 -- Fictional, D-002. Check them against real films before launch. The
--- second reel (D-073) is shuffled in with the first, so a new player sees
--- a new film every other show: 14 films, 17:30 before any comes back.
+-- second reel (D-073) is shuffled in with the first. They are ids too (a
+-- save lists the films it won by title, D-083): never rename one.
 local FILM_TITLES: { string } = {
 	"Popcorn Planet 3",
 	"Captain Shush",
@@ -570,6 +573,20 @@ local FILM_TITLES: { string } = {
 	"Rescue Me Later",
 	"Revenge of the Nachos",
 	"Granny's Grand Prix",
+}
+
+-- Film unlocks (D-083, PROPOSED; docs/34-FILM-UNLOCKS.md): a new save owns
+-- these 6, each a different kind (space adventure, superhero, dinosaur,
+-- beach film, fairy tale, monster movie) in a different lettering; the
+-- other 8 come with goals in about the first hour (GoalChain, film =).
+-- Saves from before D-083 own all 14 (ProfileSchema, version 18).
+local OPENING_FILMS: { string } = {
+	"Popcorn Planet 3",
+	"Captain Shush",
+	"Rex Can't Reach",
+	"Don't Feed the Shark",
+	"Rescue Me Later",
+	"Revenge of the Nachos",
 }
 
 -- The gamepasses (D-059, PROPOSED: Andres picks the passes and prices).
@@ -622,6 +639,13 @@ local Config: Config = {
 	LATE_SEATING_SECONDS = 10, -- a playtest knob: so a seat cleaned as a film ends stays clean for the next show
 	CLEAN_HOLD_SECONDS = 0.4, -- a playtest knob: long enough to feel like a job, short enough for 24 seats
 	FILM_TITLES = FILM_TITLES,
+	OPENING_FILMS = OPENING_FILMS,
+	-- 4 minutes: a premiere isn't followed by the same film when its
+	-- screen's loop gets to it, and 2 screens never play one film close
+	-- together. Under PR 82's 243.75 s (4 screens, 14 films), so a save with
+	-- every film sees just the films it saw before D-083.
+	FILM_COMEBACK_SECONDS = 240,
+	FILM_PICK_LEAD_SECONDS = 5, -- over a second of replication to spare: no sign shows a gap
 
 	FILM_FPS = 15,
 	FILM_ANIMATED_SCREENS = 2, -- 6 plots x 4 screens could otherwise be 24 films at once
@@ -732,6 +756,7 @@ table.freeze(GuestOutfits.clothingColors)
 table.freeze(GuestOutfits)
 table.freeze(ServiceSounds)
 table.freeze(FILM_TITLES)
+table.freeze(OPENING_FILMS)
 table.freeze(Config.SHOW_STAGGER)
 for _, tile in Land.startTiles do
 	table.freeze(tile)

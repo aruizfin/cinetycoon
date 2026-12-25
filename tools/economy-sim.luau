@@ -24,13 +24,19 @@
 --   lune run tools/economy-sim -- 360 offline   -- also print what offline earnings (D-023,
 --                                             D-078) pay after 1 and 4 hours away, at
 --                                             each checkpoint
+--   lune run tools/economy-sim -- 60 goals follow casual films  -- and which film each show
+--                                             on the 1st screen plays (D-083, Logic/FilmLoop):
+--                                             the films won from goals, then the same with
+--                                             every film owned, as before D-083
 --
 -- Pure Luau, no Roblox APIs. The numbers in PROPOSED are copied from
 -- docs/ECONOMY.md; when the team accepts them they move into Config.luau and
 -- this table should read from there instead. The staff rates are Config's
 -- (tests/StaffWork.spec.luau checks Config against the same lists).
 
+local fs = require("@lune/fs")
 local process = require("@lune/process")
+local FilmLoop = require("../src/shared/Logic/FilmLoop")
 local GoalChain = require("../src/shared/Logic/GoalChain")
 
 -- PROPOSED NUMBERS ---------------------------------------------------------
@@ -143,6 +149,7 @@ type State = {
 	cleaner: number,
 	menu: { [string]: number }, -- menu item id -> level (0 = not on the menu); Popcorn is snackLevel
 	decor: number, -- decorations placed (goals mode only: they earn nothing)
+	tickets: number, -- tickets sold since the start ("Sell 1,000 tickets", D-083)
 	log: { string },
 }
 
@@ -173,6 +180,7 @@ local function newState(): State
 		cleaner = 0,
 		menu = {},
 		decor = 0, -- the starter cinema's decorations are gifts: the goal counts bought ones (D-056)
+		tickets = 0,
 		log = {},
 	}
 end
@@ -470,6 +478,20 @@ end
 
 -- GOALS (D-054) ---------------------------------------------------------------
 
+-- The most guests seated in one show on the 1st screen ("Get 20 guests
+-- into one show", D-083): the guests a show brings that the player and
+-- their staff sell to, serve and clean up after (rates), the 1st screen's
+-- share of them, never more than its seats. Like the server's count, a
+-- show's guests: the sim has no seats to watch fill.
+local function crowdOf(s: State): number
+	local first = math.min(s.seats, P.seatsPerScreen)
+	if s.seats <= 0 then
+		return 0
+	end
+	local perShow = rates(s, true).guests * P.showCycleSeconds / 60
+	return math.min(first, math.floor(perShow * first / s.seats + 1e-6))
+end
+
 -- What the server's Goals system reads from a cinema, for this state.
 local function goalFacts(s: State): GoalChain.Facts
 	return {
@@ -487,6 +509,8 @@ local function goalFacts(s: State): GoalChain.Facts
 			HotDog = s.menu["Hot dog"] or 0,
 		},
 		named = true, -- the first goal (D-058): a player names the cinema when the guide ends
+		crowd = crowdOf(s),
+		tickets = math.floor(s.tickets),
 	}
 end
 
@@ -541,11 +565,13 @@ goalsOn = table.find(args, "goals") ~= nil
 follow = goalsOn and table.find(args, "follow") ~= nil
 local showStaff = table.find(args, "staff") ~= nil
 local showOffline = table.find(args, "offline") ~= nil
+local showFilms = goalsOn and table.find(args, "films") ~= nil
 if table.find(args, "oldstaff") then
 	P.cashier, P.snackWorker, P.cleaner = OLD_STAFF.cashier, OLD_STAFF.snackWorker, OLD_STAFF.cleaner
 end
 
 local s = newState()
+local screenTimes: { number } = { 0 } -- when each screen opened ("films"): the cinema opens with one
 local checkpoints = { 1, 2, 5, 10, 15, 20, 30, 45, 60, 75, 90, 105, 120, 180, 240, 300, 360 }
 local nextCheckpoint = 1
 local lastBuy = 0
@@ -613,9 +639,13 @@ while s.t < minutes * 60 do
 	local r = rates(s, true)
 	s.cash += r.income / 60
 	s.earned += r.income / 60
+	s.tickets += r.guests / 60
 	s.t += 1
 	if goalsOn then
 		payGoals(s)
+	end
+	while #screenTimes < s.screens do
+		table.insert(screenTimes, s.t)
 	end
 
 	if checkpoints[nextCheckpoint] and s.t == checkpoints[nextCheckpoint] * 60 then
@@ -681,11 +711,12 @@ if goalsOn then
 		local t = goalTimes[goal.id]
 		print(
 			string.format(
-				"  %2d %-28s %6s  %s",
+				"  %2d %-28s %6s  %s%s",
 				index,
 				goal.text,
 				"+" .. fmtMoney(goal.reward),
-				if t then fmtTime(t) else "  not yet"
+				if t then fmtTime(t) else "  not yet",
+				if goal.film then `  + film: {goal.film}` else ""
 			)
 		)
 	end
@@ -786,6 +817,164 @@ if showOffline then
 				if row.active > 0 then string.format("%.0f", most / row.active) else "-"
 			)
 		)
+	end
+end
+if showFilms then
+	-- Config.FILM_TITLES and Config.OPENING_FILMS, from Config's text
+	-- (Config uses Roblox types, so the sim can't require it).
+	local function titlesIn(name: string): { string }
+		local source = fs.readFile("src/shared/Config.luau")
+		local block = string.match(source, `local {name}: \{ string \} = (%b\{\})`)
+		assert(block, `{name} not found in Config.luau`)
+		local list = {}
+		for title in string.gmatch(block, '"([^"]+)"') do
+			table.insert(list, title)
+		end
+		return list
+	end
+	local rules: FilmLoop.Rules = {
+		titles = titlesIn("FILM_TITLES"),
+		stagger = { 0, 0.5, 0.25, 0.75 }, -- Config.SHOW_STAGGER
+		comeback = 240, -- Config.FILM_COMEBACK_SECONDS
+	}
+	local LEAD = 5 -- Config.FILM_PICK_LEAD_SECONDS
+	local cycle = P.showCycleSeconds
+	type Show = { slot: number, at: number, title: string, premiere: boolean }
+
+	-- Plays the shows as Systems/Shows picks them: each screen from when it
+	-- opened, each show picked LEAD seconds before its doors open, a film won
+	-- (with its goal, at the goal's time) premiering on the next pick.
+	local function playFilms(opening: { string }, wins: { { at: number, title: string } }): { Show }
+		local owned = FilmLoop.owned(rules.titles, opening, {}, {})
+		local state = FilmLoop.new()
+		type Due = { at: number, slot: number, show: number }
+		local due: { Due } = {}
+		for slot, opened in screenTimes do
+			local epoch = rules.stagger[(slot - 1) % #rules.stagger + 1] * cycle
+			local show = math.floor((opened - epoch) / cycle)
+			while epoch + show * cycle < minutes * 60 do
+				table.insert(
+					due,
+					{ at = math.max(opened, epoch + show * cycle - LEAD), slot = slot, show = show }
+				)
+				show += 1
+			end
+		end
+		table.sort(due, function(a: Due, b: Due)
+			return if a.at == b.at then a.slot < b.slot else a.at < b.at
+		end)
+		local queue = table.clone(wins)
+		table.sort(queue, function(a, b)
+			return a.at < b.at
+		end)
+		local shows: { Show } = {}
+		for _, entry in due do
+			-- A goal is paid on the Goals tick after a screen opens: the new
+			-- screen's first show is picked first (strictly before).
+			while #queue > 0 and queue[1].at < entry.at do
+				local won = table.remove(queue, 1) :: { at: number, title: string }
+				owned[won.title] = true
+				FilmLoop.premiere(state, won.title)
+			end
+			local epoch = rules.stagger[(entry.slot - 1) % #rules.stagger + 1] * cycle
+			local startsAt = epoch + entry.show * cycle
+			local pick =
+				FilmLoop.pick(state, rules, owned, entry.slot, entry.slot, entry.show, startsAt, entry.at)
+			table.insert(
+				shows,
+				{ slot = entry.slot, at = startsAt, title = pick.title, premiere = pick.premiere }
+			)
+		end
+		return shows
+	end
+
+	type Stats = {
+		firstRepeat: number?,
+		shortest: number?,
+		distinct: { number },
+		repeats: { number },
+		premieres: number,
+	}
+	local MARKS = { 10, 20, 30, 60 }
+	local function statsOf(shows: { Show }): Stats
+		local stats: Stats = { distinct = {}, repeats = {}, premieres = 0 }
+		local lastAt: { [string]: number } = {}
+		for _, show in shows do
+			if show.premiere then
+				stats.premieres += 1
+			end
+		end
+		for _, show in shows do
+			if show.slot == 1 and show.at >= 0 then
+				local before = lastAt[show.title]
+				if before then
+					stats.firstRepeat = stats.firstRepeat or show.at
+					stats.shortest = math.min(stats.shortest or math.huge, show.at - before)
+				end
+				lastAt[show.title] = show.at
+			end
+		end
+		for index, mark in MARKS do
+			local seen: { [string]: boolean } = {}
+			local distinct, repeats = 0, 0
+			for _, show in shows do
+				if show.slot == 1 and show.at >= 0 and show.at < mark * 60 then
+					if seen[show.title] then
+						repeats += 1
+					else
+						seen[show.title] = true
+						distinct += 1
+					end
+				end
+			end
+			stats.distinct[index], stats.repeats[index] = distinct, repeats
+		end
+		return stats
+	end
+
+	local wins: { { at: number, title: string } } = {}
+	for _, goal in GoalChain.CHAIN do
+		local t = goalTimes[goal.id]
+		if goal.film and t then
+			table.insert(wins, { at = t, title = goal.film })
+		end
+	end
+	local won = playFilms(titlesIn("OPENING_FILMS"), wins)
+	local before = playFilms(rules.titles, {})
+	print("")
+	print(`Films (D-083) on the 1st screen, first {minutes} minutes (screens opened at:`)
+	local opened = {}
+	for _, t in screenTimes do
+		table.insert(opened, (string.gsub(fmtTime(t), " ", "")))
+	end
+	print(`  {table.concat(opened, ", ")})`)
+	local function row(name: string, stats: Stats)
+		local function mmss(t: number?): string
+			return if t then (string.gsub(fmtTime(t), " ", "")) else "none"
+		end
+		print(
+			string.format(
+				"  %-22s first repeat %6s | shortest comeback %6s | distinct by 10/20/30/60 min %s | repeats %s | premieres %d",
+				name,
+				mmss(stats.firstRepeat),
+				mmss(stats.shortest),
+				table.concat(stats.distinct, "/"),
+				table.concat(stats.repeats, "/"),
+				stats.premieres
+			)
+		)
+	end
+	row("every film owned", statsOf(before))
+	row(`{#titlesIn("OPENING_FILMS")} to start, won`, statsOf(won))
+	for _, show in won do
+		if show.slot == 1 and show.at >= 0 and show.at < math.min(minutes, 40) * 60 then
+			print(`   {fmtTime(show.at)}  {if show.premiere then "PREMIERE " else ""}{show.title}`)
+		end
+	end
+	for _, show in won do
+		if show.slot ~= 1 and show.premiere then
+			print(`   {fmtTime(show.at)}  PREMIERE {show.title} (screen {show.slot})`)
+		end
 	end
 end
 if showLog then

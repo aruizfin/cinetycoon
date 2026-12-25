@@ -6,13 +6,19 @@
 -- goal at a time from Logic/GoalChain ("Hire a Cleaner", "Reach 20
 -- seats"), its reward and how far along it is:
 --
---   * The bar: a count ("13/16 seats", "Lv 1/3") or, for a goal that is
---     one thing to buy, your cash toward its price ("$312 / $400", then
---     "Ready to buy!"). The chip's outline turns gold while you can pay
---     for the next step.
+--   * The bar: a count ("13/16 seats", "Lv 1/3", "Best show: 14/20") or,
+--     for a goal that is one thing to buy, your cash toward its price
+--     ("$312 / $400", then "Ready to buy!"). The chip's outline turns gold
+--     while you can pay for the next step.
+--   * A red NEW FILM pill by the reward when the goal also wins a film the
+--     player doesn't own yet (D-083, docs/34-FILM-UNLOCKS.md); the header
+--     says GOAL 2/27 then, to leave it room. The NEW FILM banner
+--     (NewFilmController) shows the film when it is won.
 --   * A tap takes you there: build mode on the right tab (seats, screens),
 --     on the land's price tags, the Upgrades or Staff menu at the goal's
 --     card, lit up in gold, or the naming card (the first goal, D-058).
+--     "Get 20 guests into one show" has no one place: a tap says how
+--     (sell tickets yourself at the booth, keep the seats clean).
 --   * When the server says a goal is done (the GoalDone remote) the chip
 --     cheers: GOAL DONE!, a green flash, the reward's coins fly to the
 --     cash, a "ka-ching"; then the next goal pops in as NEW GOAL! Done
@@ -27,7 +33,8 @@
 --
 -- Display only: the server judges and pays every goal (Systems/Goals) and
 -- puts the goal shown on Player attributes (GoalId, GoalNumber,
--- GoalProgress, GoalTarget, GoalCost). Nothing here can finish one.
+-- GoalProgress, GoalTarget, GoalCost, GoalFilm). Nothing here can finish
+-- one.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -68,6 +75,8 @@ local COINS = 6
 local COIN_SECONDS = 0.55
 local SOUND_VOLUME = 0.6
 local LAND_HINT = "Tap a price tag on the land for sale to buy that tile."
+local BOOTH_HINT = "Pack a show: sell tickets yourself at the Ticket Booth and keep the seats clean!"
+local FILM_PILL = "NEW FILM"
 local LAST_TEXT = "Every goal done! Keep growing your cinema."
 local GOAL_ATTRIBUTES: { [string]: true } = {
 	GoalId = true,
@@ -75,6 +84,7 @@ local GOAL_ATTRIBUTES: { [string]: true } = {
 	GoalProgress = true,
 	GoalTarget = true,
 	GoalCost = true,
+	GoalFilm = true,
 }
 
 type Chip = {
@@ -86,11 +96,14 @@ type Chip = {
 	goal: TextLabel,
 	reward: Frame,
 	rewardLabel: TextLabel,
+	filmPill: Frame, -- NEW FILM (D-083)
 	track: Frame,
 	fill: Frame,
 	bar: TextLabel,
 	width: number, -- px, set by layout
 	height: number,
+	headerWidth: number, -- px the header has without the NEW FILM pill
+	filmSpace: number, -- px the pill takes from it
 	share: number, -- how full the bar is drawn
 }
 
@@ -199,6 +212,25 @@ local function buildChip(): Chip
 		maxText = 18,
 	})
 
+	-- NEW FILM: red velvet like the theatre's seats, left of the reward.
+	local filmPill = Instance.new("Frame")
+	filmPill.Name = "NewFilm"
+	filmPill.AnchorPoint = Vector2.new(1, 0)
+	filmPill.Visible = false
+	Kit.surface(filmPill, Theme.Colors.velvetTop, Theme.Colors.velvetBottom, UDim.new(0.5, 0), 2)
+	filmPill.Parent = button
+	Kit.label(filmPill, {
+		name = "Label",
+		text = FILM_PILL,
+		size = UDim2.fromScale(0.84, 0.86),
+		position = UDim2.fromScale(0.5, 0.54),
+		anchor = Vector2.new(0.5, 0.5),
+		color = Theme.Colors.creamTop,
+		font = "title",
+		minText = 8,
+		maxText = 16,
+	})
+
 	local track = Instance.new("Frame")
 	track.Name = "Track"
 	Kit.surface(track, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.5, 0), 2)
@@ -235,13 +267,22 @@ local function buildChip(): Chip
 		goal = goal,
 		reward = reward,
 		rewardLabel = rewardLabel,
+		filmPill = filmPill,
 		track = track,
 		fill = fill,
 		bar = bar,
 		width = 0,
 		height = 0,
+		headerWidth = 0,
+		filmSpace = 0,
 		share = 0,
 	}
+end
+
+-- The header's width: less the NEW FILM pill's room while it shows.
+local function fitHeader(view: Chip)
+	local width = view.headerWidth - (if view.filmPill.Visible then view.filmSpace else 0)
+	view.header.Size = UDim2.fromOffset(math.max(width, 0), math.floor(view.height * 0.23))
 end
 
 -- Sizes the chip from the screen: 56 to 72 px tall (a tap target on a
@@ -268,9 +309,17 @@ local function layout(view: Chip)
 	local rewardWidth = math.floor(math.max(width * 0.24, height * 1.2))
 	view.reward.Size = UDim2.fromOffset(rewardWidth, math.floor(height * 0.28))
 	view.reward.Position = UDim2.fromOffset(width - pad, math.floor(height * 0.05))
+	-- NEW FILM: as tall as the reward, 1.4 chip heights wide (its letters
+	-- about 13 px on a phone), a small gap left of it.
+	local gap = math.max(math.floor(pad * 0.8), 3)
+	local filmWidth = math.floor(height * 1.4)
+	view.filmPill.Size = UDim2.fromOffset(filmWidth, math.floor(height * 0.28))
+	view.filmPill.Position = UDim2.fromOffset(width - pad - rewardWidth - gap, math.floor(height * 0.05))
 	-- Rows: header 6-29%, goal 32-63%, bar 65-93% (the bar's words were
 	-- 10 px on a phone at 67-91%).
-	view.header.Size = UDim2.fromOffset(inner - rewardWidth - pad, math.floor(height * 0.23))
+	view.headerWidth = inner - rewardWidth - pad
+	view.filmSpace = filmWidth + gap
+	fitHeader(view)
 	view.header.Position = UDim2.fromOffset(left, math.floor(height * 0.06))
 	view.goal.Size = UDim2.fromOffset(inner, math.floor(height * 0.31))
 	view.goal.Position = UDim2.fromOffset(left, math.floor(height * 0.32))
@@ -354,11 +403,19 @@ local function render()
 		Kit.flash(view.button, Theme.Colors.gold)
 	end
 
-	local header = `NEXT GOAL {number}/{count}`
+	-- The goal wins a film the player doesn't own yet (D-083): the server
+	-- says which (GoalFilm). Not while it cheers: the banner shows it.
+	local film = player:GetAttribute("GoalFilm")
+	local withFilm = entry == nil and type(film) == "string" and film ~= ""
+	if view.filmPill.Visible ~= withFilm then
+		view.filmPill.Visible = withFilm
+		fitHeader(view)
+	end
+	local header = if withFilm then `GOAL {number}/{count}` else `NEXT GOAL {number}/{count}`
 	if entry then
 		header = "GOAL DONE!"
 	elseif os.clock() < newUntil then
-		header = `NEW GOAL! {number}/{count}`
+		header = if withFilm then "NEW GOAL!" else `NEW GOAL! {number}/{count}`
 	end
 	setText(view.header, header)
 	view.header.TextColor3 = if entry then Theme.Cards.nextValue else Theme.Cards.dim
@@ -529,6 +586,8 @@ local function onTap()
 		BuildController.openOnLand(LAND_HINT) -- framed so every price tag shows (round 3, finding 3)
 	elseif go == "Name" then
 		NameCard.open() -- the first goal: name your cinema (D-058)
+	elseif go == "Booth" then
+		ToastController.show(BOOTH_HINT, "info") -- a full show has no one place to go (D-083)
 	else
 		BuildController.openOn(go)
 	end
