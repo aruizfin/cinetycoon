@@ -1,0 +1,8 @@
+[
+  {"name": "thumb_4_key_art", "shot": "evening_street.jpg", "crop": [560, 60, 1777, 745],
+   "hero": {"popcorn": [{"i": 2, "at": [0.445, 0.66], "size": 96, "rot": 20},
+                        {"i": 1, "at": [0.545, 0.83], "size": 74, "rot": 50},
+                        {"i": 3, "at": [0.965, 0.50], "size": 82, "rot": -30},
+                        {"i": 0, "at": [0.915, 0.72], "size": 104, "rot": 10}]},
+   "title": ["CREATURE", "CINEMA TYCOON"], "title_pos": "top-left", "title_size": 130}
+]

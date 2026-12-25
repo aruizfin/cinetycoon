@@ -1,18 +1,21 @@
 # Renders the game-ready Ciak Ciak Pellicano (the same FBX and texture the game
-# loads, D-046/D-066) and the launch art props (a popcorn bucket, kernels) with
+# loads, D-066/D-088) and the launch art props (a popcorn bucket, kernels) with
 # Blender's Cycles on a transparent background, for the icon and thumbnails.
 #
 # Run with Blender's Python module (pip install bpy==5.3.1 on Python 3.13) or
 # with Blender itself:
-#   python render_pellicano.py -- <Creature_Pellicano_v01.fbx> <shots.json> <outdir>
+#   python render_pellicano.py -- <Creature_Pellicano_v02_eyesB.fbx> <shots.json> <outdir>
 #   blender -b -P render_pellicano.py -- <fbx> <shots.json> <outdir>
-# The FBX and its atlas stay out of Git (D-046): they are in the art drive and
-# in the project files (Pellicano_v01_art.zip). Keep the atlas PNG next to the
-# FBX so the importer finds it.
+# The FBX and its atlas stay out of Git (D-046): they are in the project files.
+# Keep the atlas PNG next to the FBX so the importer finds it.
 #
 # A shot (see ../shots/*.json): name, res [w, h], samples, cam [x, y, z],
 # target [x, y, z], lens (mm), pose {bone: [x, y, z] degrees}, lights
-# [{name, kind, loc, energy, size, color}], optional hide_pel, buckets
+# [{name, kind, loc, energy, size, color}], optional world [r, g, b, 1] and
+# world_strength (the light all round), move {bone: [x, y, z] studs} (a wing
+# raised past 100 degrees leaves a thin strip at the shoulder: move it in),
+# hide_bones [bone, ...] (parts shrunk away, such as the legs in a portrait),
+# hide_pel, buckets
 # [{loc, scale, rot, seed, mix {style: weight}, star (true or the degrees it
 # faces)}], kernels [[x, y, z] or
 # {at: [x, y, z], style, seed}, ...], kernel_size.
@@ -348,8 +351,13 @@ for shot in shots:
         pb.rotation_mode = "XYZ"
         pb.rotation_euler = (0, 0, 0)
         pb.location = (0, 0, 0)
+        pb.scale = (1, 1, 1)
     for bone, rot in shot.get("pose", {}).items():
         rig.pose.bones[bone].rotation_euler = tuple(math.radians(v) for v in rot)
+    for bone, offset in shot.get("move", {}).items():
+        rig.pose.bones[bone].location = tuple(offset)
+    for bone in shot.get("hide_bones", []):
+        rig.pose.bones[bone].scale = (0.001, 0.001, 0.001)
     bpy.context.view_layer.update()
     for b in shot.get("buckets", []):
         bucket(b["loc"], b.get("scale", 1.0), math.radians(b.get("rot", 0)), b.get("seed", 3), b.get("mix"), b.get("star", False))

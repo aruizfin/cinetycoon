@@ -4,7 +4,5 @@
   {"name": "thumb_2_full_house", "shot": "full_house.jpg", "crop": null,
    "title": ["PACK EVERY SEAT!"], "title_pos": "top-centre", "title_size": 124},
   {"name": "thumb_3_build", "shot": "four_screens.jpg", "crop": null,
-   "title": ["BUILD YOUR", "DREAM CINEMA"], "title_pos": "top-centre", "title_size": 110},
-  {"name": "thumb_4_key_art", "shot": "plaza.jpg", "crop": null, "hero": true,
-   "title": ["CREATURE", "CINEMA TYCOON"], "title_pos": "top-left", "title_size": 118}
+   "title": ["BUILD YOUR", "DREAM CINEMA"], "title_pos": "top-centre", "title_size": 110}
 ]
