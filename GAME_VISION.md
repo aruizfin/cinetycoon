@@ -1,6 +1,6 @@
 # Game Vision: Creature Cinema Tycoon
 
-**Version 0.71 DRAFT, 2026-12-25.** This file is the design source of truth.
+**Version 0.72 DRAFT, 2026-12-25.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -94,7 +94,7 @@ effect, so nobody sees a sale that did not happen.
 | Service feel: animation, effect and sound on every sale (D-018) | [MVP] | In code with Roblox's built-in emotes, and sounds from the Creator Store's partner libraries: a cash register, a cork pop and a Legendary fanfare; the Pellicano honks when it arrives and claps "CIAK!" |
 | Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices, up to 4 screens) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md). Seats bringing guests and screens 2 to 4 are in code with build mode; the Bigger Lobby upgrade is gone, you build a bigger lobby instead (D-027). Staff built on branch `feature/staff` |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code. DECIDED (D-076): an update that no longer allows a saved item, land tile or floor tile gives back what it costs, once, and never puts the starter cinema over a saved cinema none of whose items fit (the player is asked to come back later; the save stays as it was) |
-| Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species and its gold Mythic version | [MVP] | In code: avatar guests come from the street (D-042), then walk line, snack line, seat, exit, and away down the street. Every Legendary guest is Ciak Ciak Pellicano, the game-ready Blender model (D-046; in the game since D-066, [docs/creatures/PELLICANO-GAMEREADY.md](docs/creatures/PELLICANO-GAMEREADY.md)): one 3,988-triangle skinned mesh whose 11 bones the code poses (the blocky stand-in, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md), only if Roblox can't load the mesh): it queues, snaps "CIAK!" when served, sits and leaves like everyone else. Every Mythic is the Golden Pellicano: the same model in shiny Foil washed in gold, glittering the whole visit (D-045, D-066). Outfits DECIDED (D-062, [docs/28-GUEST-OUTFITS.md](docs/28-GUEST-OUTFITS.md)), in code and Studio-tested (7/10): 26 free Roblox-made items (9 classic shirts, 7 classic pants, 10 hair; no classic faces, which the default dynamic head doesn't show), at most one accessory (the hair) per guest, 1 in 10 bald, the mix from the guest's id; staff keep their uniforms and get hair. PROPOSED (D-055, [docs/20-GUEST-ARRIVALS.md](docs/20-GUEST-ARRIVALS.md) "Full rooms"): every sold seat shows someone during its film: past the 20 guests a plot draws, a sitting guest shows as a seated figure (9 plain parts in their colours, sitting as a person sits, holding their snacks), and a guest who has sat 20 s makes room for the lines by turning into theirs |
+| Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species and its gold Mythic version | [MVP] | In code: avatar guests come from the street (D-042), then walk line, snack line, seat, exit, and away down the street. A Legendary guest is Ciak Ciak Pellicano, the game-ready Blender model (D-046; in the game since D-066, [docs/creatures/PELLICANO-GAMEREADY.md](docs/creatures/PELLICANO-GAMEREADY.md)): one 3,988-triangle skinned mesh whose 11 bones the code poses (the blocky stand-in, [docs/creatures](docs/creatures/PELLICANO-DESIGN.md), only if Roblox can't load the mesh): it queues, snaps "CIAK!" when served, sits and leaves like everyone else. A Mythic is the Golden Pellicano: the same model in shiny Foil washed in gold, glittering the whole visit (D-045, D-066). PROPOSED (D-081, [Release] built early, [docs/creatures/STELLINA-GAMEREADY.md](docs/creatures/STELLINA-GAMEREADY.md) "In the game"): a star can also be Muah Muah Stellina (arrives in a red-carpet pose and winks over her heart shades, "MUAH MUAH!"; served, blows an air kiss with hearts, "MUAH!") or, as a Mythic, Diamond Stellina in ice-blue glass; both are the blocky stand-in until her game-ready model (v02, D-087, PROPOSED) is imported, which uploads to Roblox (Andres said yes on 2026-12-25). A save's first star is always the Pellicano. Outfits DECIDED (D-062, [docs/28-GUEST-OUTFITS.md](docs/28-GUEST-OUTFITS.md)), in code and Studio-tested (7/10): 26 free Roblox-made items (9 classic shirts, 7 classic pants, 10 hair; no classic faces, which the default dynamic head doesn't show), at most one accessory (the hair) per guest, 1 in 10 bald, the mix from the guest's id; staff keep their uniforms and get hair. PROPOSED (D-055, [docs/20-GUEST-ARRIVALS.md](docs/20-GUEST-ARRIVALS.md) "Full rooms"): every sold seat shows someone during its film: past the 20 guests a plot draws, a sitting guest shows as a seated figure (9 plain parts in their colours, sitting as a person sits, holding their snacks), and a guest who has sat 20 s makes room for the lines by turning into theirs |
 | Rarity roll on the server (Common, Legendary, Mythic) with payout multiplier | [MVP] | In code: x15 Legendary at 1 in 400 guests, x50 Mythic at 1 in 4,000 (D-045), server-wide announcement, and a red carpet with camera flashes and searchlights at the door while a star walks in ([docs/creatures/STAR-GUESTS.md](docs/creatures/STAR-GUESTS.md)) |
 | Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Screens are items you place, and the 2nd to 4th need more land (in code, D-022, D-027). Show timers DECIDED (D-028, option A): 75 s shows (35 s doors open, 40 s film) spread over the cycle; a ticket is a seat at the next show. Plan: [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md). Built on branch `feature/showtimes` (option A), PR after the team's yes |
 | Films on the screens and a projector item | [MVP] | DECIDED (D-033, [docs/12-PROJECTOR-AND-FILMS.md](docs/12-PROJECTOR-AND-FILMS.md)) and in code (PR #28): during each film a short original cartoon drawn in code plays on the picture (7 films, one per title), with the sign's facts in a strip under it; a Projector item ($150, looks only, one in the starter cinema) throws a beam onto the screen it faces. Films move on the 2 nearest screens in view, 15 frames a second. DECIDED (D-073, [docs/32-MORE-FILMS.md](docs/32-MORE-FILMS.md), Andres's card of 2026-12-25) and in code on its PR: 7 more films (14 in all) take turns with the first 7, so a title comes back every 17:30 instead of 8:45, each with its own lettering, sting and score and 5 or 6 audience moments, within the same 50 shapes a scene. Real video films (VideoFrame) are a [Release] candidate |
@@ -204,12 +204,15 @@ bigger moment, and they stand out against a normal crowd.
 | Common | about 85% | x1 | A normal Roblox-avatar moviegoer | [MVP] |
 | Rare | about 11% | x2 | Coloured nametag | [Release] |
 | Epic | about 3.5% | x5 | Nametag + sparkle | [Release] |
-| Legendary | 1 in 400 (0.25%): about every 38 minutes with the starter 12 seats, every 10 with 48 | x15 | Red carpet out of your door, camera flashes, searchlights in the sky, banner, fanfare, server-wide chat message | [MVP] (1 species) |
-| Mythic (D-045) | 1 in 4,000: about every 7 hours with 12 seats, every 1 h 45 with 48, every 52 minutes with 96 | x50 | All of the Legendary's, in gold, plus confetti and its banner on every player's screen | [MVP] (the Golden Pellicano) |
+| Legendary | 1 in 400 (0.25%): about every 38 minutes with the starter 12 seats, every 10 with 48 | x15 | Red carpet out of your door, camera flashes, searchlights in the sky, banner, fanfare, server-wide chat message | [MVP] (1 species, the Pellicano); a 2nd, Muah Muah Stellina, [Release] built early (D-081, PROPOSED) |
+| Mythic (D-045) | 1 in 4,000: about every 7 hours with 12 seats, every 1 h 45 with 48, every 52 minutes with 96 | x50 | All of the Legendary's, in gold, plus confetti and its banner on every player's screen | [MVP] (the Golden Pellicano); Diamond Stellina, [Release] built early (D-081, PROPOSED) |
 
 MVP ships three tiers: Common, one Legendary and one Mythic, which prove the
 system works and give the first shareable moments. The Mythic is the
 Legendary in gold (same rig and gags, no new model), so it costs no art.
+D-081 (PROPOSED, [Release] built early) adds a second of each, Muah Muah
+Stellina and Diamond Stellina, so a new player's second star is a new
+creature; it does not change what the MVP needs.
 Rare and Epic come at [Release] as new species (weights per 4,000 guests:
 Common 3,409, Rare 440, Epic 140, Legendary 10, Mythic 1). Numbers live in
 `Config.luau` and will be tuned in playtests.
@@ -235,6 +238,15 @@ Rules that keep it healthy:
   per session on the server with no save change; a session that starts at
   330 tickets or more gets none. Without it, the 2026-12-24 playtest met no
   creature from minute 4 to minute 33.
+- **Which creature comes [Release, built early] (PROPOSED, D-081):** the
+  server picks a star's species when it rolls the guest, so the banner names
+  it. A save's very first star is always the headliner, Ciak Ciak Pellicano
+  (D-024: the icon, the statue); after that, a creature this session hasn't
+  met, and never the same one twice in a row, so the second star (about
+  minute 20, D-067) is Muah Muah Stellina. Each rarity keeps its own list.
+  Per session, no save change. Each species sheet names its two moments
+  (arrival and served: pose, word, colour, burst), so a new creature needs
+  no new client code.
 - **Star arrivals [MVP] (DECIDED, D-045):** when a Legendary or Mythic is
   rolled, every player sees a red carpet roll out of that cinema's door
   toward the street, camera flashes pop beside it and searchlights sweep the
@@ -305,7 +317,7 @@ Commons are people, so the roster starts at Rare. Concept sheets:
 | Epic | Tada Tada Falena | Moth whose wings are red velvet theatre curtains; "TADÀ!" and the curtains open | [Release] |
 | Epic | Hop Hop Scoiattolo | Flying squirrel stunt double whose gliding skin is a pull-down cinema screen; "HOP!" and a backflip | [Release] |
 | Legendary | Ciak Ciak Pellicano | Pelican whose beak is a clapperboard; snaps "CIAK!" and scoops up dropped snacks. **The MVP Legendary** (DECIDED, D-024): [design sheet](docs/creatures/PELLICANO-DESIGN.md); in the game as the game-ready model since D-066 | [MVP] |
-| Legendary | Muah Muah Stellina | Gold starfish movie star: pink sunglasses, pearls, a feather boa; "MUAH!", an air kiss. The next Blender model after the Pellicano | [Release] |
+| Legendary | Muah Muah Stellina | Gold starfish movie star: ruby heart sunglasses, red lips, pearls, a violet feather boa, a signed photo; arrives in a red-carpet pose and winks over her shades, "MUAH MUAH!"; served, "MUAH!", an air kiss with hearts. Game-ready model v02 built (D-087, PROPOSED; replaces v01, D-060), its import approved. In the game since D-081 (PROPOSED) as the blocky stand-in, with Diamond Stellina (ice-blue glass) as a second Mythic | [Release], built early |
 
 Before adding any creature, search its name and look on Roblox and TikTok. If
 it already exists, rename or redesign it. Check the idea, not just the name:

@@ -3,7 +3,8 @@
 -- Logic/CreaturePose yet. Each entry starts from a looping pose ("Walk" at
 -- speed 0 is the idle pose, or "Sit") and moves some joints. When a concept
 -- becomes a game creature, its gag becomes a real action in CreaturePose
--- (like "Snap" for the Pellicano) with these numbers as the peak.
+-- (like "Snap" for the Pellicano, or Stellina's "StarPose" and "Kiss",
+-- D-081) with these numbers as the peak, and its entry here goes.
 --
 -- Angles are radians around each joint's pivot (see CreaturePose):
 --   pitch: + lifts the front up, + swings a limb forward
@@ -78,35 +79,6 @@ poses.TadaTadaFalena = {
 			p.LeftArm.roll -= 1.95
 			p.Head.pitch += 0.15
 			p.Spine.pitch += 0.06
-		end,
-	},
-}
-
-poses.MuahMuahStellina = {
-	{
-		name = "Arrival: the red carpet pose",
-		state = "Walk",
-		time = 1.2,
-		seated = false,
-		edit = function(p)
-			p.Hips.roll += 0.1
-			p.Spine.roll -= 0.12
-			p.Head.roll -= 0.18
-			p.RightArm.roll += 0.55
-			p.LeftArm.roll += 0.85 -- hand on the hip
-		end,
-	},
-	{
-		name = 'Served: "MUAH!" (an air kiss)',
-		state = "Walk",
-		time = 1.2,
-		seated = false,
-		edit = function(p)
-			p.RightArm.roll -= 1.05
-			p.RightArm.pitch += 0.75
-			p.Head.pitch += 0.1
-			p.Head.roll += 0.12
-			p.LeftArm.roll -= 0.35
 		end,
 	},
 }

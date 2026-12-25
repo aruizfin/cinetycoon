@@ -1,7 +1,9 @@
 --!strict
 -- Pure procedural poses for creature rigs: idle, waddle, sit, and the
--- one-shot actions "Snap" (served) and "Honk" (arrival). Stand-in for real
--- Blender animations (docs/creatures/PELLICANO-BLENDER-BRIEF.md).
+-- one-shot actions their gags play (CreatureSpec.Gags): the Pellicano's
+-- "Snap" (served) and "Honk" (arrival), Muah Muah Stellina's "Kiss"
+-- (served) and "StarPose" (arrival, D-081). Stand-in for real Blender
+-- animations (docs/creatures/PELLICANO-BLENDER-BRIEF.md).
 -- No Roblox APIs and no requires, so it runs in Lune tests.
 --
 -- Joint names are the shared skeleton's bones (Logic/CreatureSpec.luau).
@@ -22,7 +24,7 @@ export type JointPose = {
 }
 export type Pose = { [string]: JointPose }
 export type State = "Idle" | "Walk" | "Sit"
-export type Action = "Snap" | "Honk"
+export type Action = "Snap" | "Honk" | "Kiss" | "StarPose"
 
 -- The body measurements the poses need, from CreatureSpec.body(species).
 export type Body = {
@@ -44,6 +46,7 @@ CreaturePose.JOINTS = table.freeze({
 	"Neck",
 	"Head",
 	"Mouth",
+	"Shades",
 	"LeftArm",
 	"RightArm",
 	"LeftLeg",
@@ -51,7 +54,7 @@ CreaturePose.JOINTS = table.freeze({
 	"Tail",
 })
 
-CreaturePose.ACTIONS = table.freeze({ "Snap", "Honk" })
+CreaturePose.ACTIONS = table.freeze({ "Snap", "Honk", "Kiss", "StarPose" })
 
 -- Snap: the beak (a clapperboard) opens, holds, then slams shut. The "CIAK!"
 -- sound and the chalk-dust puff fire at SNAP_SLAM_TIME.
@@ -59,6 +62,26 @@ CreaturePose.SNAP_SECONDS = 0.6
 CreaturePose.SNAP_SLAM_TIME = 0.36
 -- Honk: head up, beak open, wings wide. Plays on arrival.
 CreaturePose.HONK_SECONDS = 1.4
+-- Kiss (Stellina, served): the right glove to the puckered lips, then the
+-- kiss thrown out toward you. "MUAH!", its sound and the hearts fire at
+-- KISS_BLOW_TIME, as the glove leaves the lips.
+CreaturePose.KISS_SECONDS = 1.2
+CreaturePose.KISS_BLOW_TIME = 0.5
+-- StarPose (Stellina, arrival): a red-carpet pose, a hand on the hip and
+-- one up, then she peeks over her heart shades and winks (the Shades bone
+-- slides down her nose: the wink is painted under them). Her lip smack and
+-- "MUAH MUAH!" fire at STARPOSE_HIT_TIME, when the pose lands.
+CreaturePose.STARPOSE_SECONDS = 2.6
+CreaturePose.STARPOSE_HIT_TIME = 0.3
+CreaturePose.STARPOSE_WINK_TIME = 0.95 -- the shades are down: the wink shows
+-- The peek, at its fullest: the Shades bone's Transform is
+-- CFrame.new(0, -PEEK_SLIDE, -PEEK_OUT) * CFrame.Angles(-PEEK_TILT, 0, 0),
+-- the slide the v02 model's clearance test checked (D-087): 0.3 down her
+-- nose, 0.15 out, the top of the frames tipped 20 degrees forward. Keep the
+-- slide between 0.3 and 0.35: at 0.4 the frames touch her top lip.
+CreaturePose.PEEK_SLIDE = 0.3
+CreaturePose.PEEK_OUT = 0.15
+CreaturePose.PEEK_TILT = math.rad(20)
 
 local STRIDE_HZ = 1.7 -- waddle steps per second (each leg)
 local LEG_SWING = 0.45 -- radians each way; the waddle is mostly in the body roll
@@ -114,6 +137,66 @@ function CreaturePose.honkCurve(t: number): number
 		return 1
 	end
 	return 1 - (t - 1) / (CreaturePose.HONK_SECONDS - 1)
+end
+
+local function easeOut(u: number): number
+	local v = math.clamp(u, 0, 1)
+	return 1 - (1 - v) * (1 - v)
+end
+
+local function easeInOut(u: number): number
+	local v = math.clamp(u, 0, 1)
+	return v * v * (3 - 2 * v)
+end
+
+-- How far into a Kiss `t` seconds in: `lips` (0 to 1) brings the glove to
+-- the puckered lips, `throw` (0 to 1) sends the kiss out. Each is 0 outside
+-- the action.
+function CreaturePose.kissCurve(t: number): (number, number)
+	if t < 0 or t >= CreaturePose.KISS_SECONDS then
+		return 0, 0
+	end
+	if t < 0.3 then
+		return easeOut(t / 0.3), 0 -- the glove to the lips
+	end
+	if t < 0.45 then
+		return 1, 0 -- "mmm"
+	end
+	if t < 0.6 then
+		local u = easeOut((t - 0.45) / 0.15) -- thrown: fast
+		return 1 - u, u
+	end
+	if t < 0.85 then
+		return 0, 1 -- holds it out to you
+	end
+	return 0, 1 - easeInOut((t - 0.85) / (CreaturePose.KISS_SECONDS - 0.85))
+end
+
+-- How far into a StarPose `t` seconds in: `pose` (0 to 1) strikes the
+-- red-carpet pose, `peek` (0 to 1) slides the shades down for the wink.
+function CreaturePose.starPoseCurve(t: number): (number, number)
+	if t < 0 or t >= CreaturePose.STARPOSE_SECONDS then
+		return 0, 0
+	end
+	local pose: number
+	if t < CreaturePose.STARPOSE_HIT_TIME then
+		pose = easeOut(t / CreaturePose.STARPOSE_HIT_TIME)
+	elseif t < 2.0 then
+		pose = 1
+	else
+		pose = 1 - easeInOut((t - 2.0) / (CreaturePose.STARPOSE_SECONDS - 2.0))
+	end
+	-- The shades stay up for the landing, slide down from 0.7 s, are back
+	-- up by 1.85 s.
+	local peek = 0
+	if t >= 0.7 and t < CreaturePose.STARPOSE_WINK_TIME then
+		peek = easeOut((t - 0.7) / (CreaturePose.STARPOSE_WINK_TIME - 0.7))
+	elseif t >= CreaturePose.STARPOSE_WINK_TIME and t < 1.6 then
+		peek = 1
+	elseif t >= 1.6 and t < 1.85 then
+		peek = 1 - easeInOut((t - 1.6) / 0.25)
+	end
+	return pose, peek
 end
 
 -- How far below the floor the sole of a stiff leg swung forward by `swing`
@@ -294,6 +377,44 @@ function CreaturePose.overlay(out: Pose, base: Pose, action: string?, elapsed: n
 			out.LeftArm.roll -= spread
 			out.Hips.y += 0.15 * strength
 		end
+	elseif action == "Kiss" then
+		local lips, throw = CreaturePose.kissCurve(elapsed)
+		if lips > 0 or throw > 0 then
+			-- A starfish arm is short: up, across and forward puts the glove
+			-- at the corner of the mouth; forward and out throws the kiss.
+			out.RightArm.roll += 1.2 * lips + 0.24 * throw
+			out.RightArm.pitch += -0.55 * lips - 1.28 * throw
+			out.Mouth.z -= 0.08 * lips + 0.05 * throw -- the pucker, then the "MUAH"
+			out.Head.roll += 0.12 * lips -- leans into the glove
+			out.Head.pitch += 0.1 * throw -- chin up as it flies
+			out.LeftArm.roll -= 0.35 * math.max(lips, throw) -- a flourish...
+			out.LeftArm.pitch -= 0.45 * throw -- ...that holds her signed photo out to you
+			-- A little sway with the throw; the legs stay upright under it, so
+			-- her wide-set heels don't tip into the floor (the client lifts
+			-- the feet for the base pose only).
+			out.Hips.roll += 0.05 * throw
+			out.LeftLeg.roll -= 0.05 * throw
+			out.RightLeg.roll -= 0.05 * throw
+			out.Hips.y += 0.04 * throw
+		end
+	elseif action == "StarPose" then
+		local pose, peek = CreaturePose.starPoseCurve(elapsed)
+		if pose > 0 or peek > 0 then
+			out.Hips.roll += 0.1 * pose -- one hip out, the legs upright under it,
+			out.LeftLeg.roll -= 0.1 * pose -- so her wide-set heels stay flat
+			out.RightLeg.roll -= 0.1 * pose
+			out.Hips.y += 0.07 * pose -- and the lower one stays out of the floor
+			out.Spine.roll -= 0.12 * pose
+			out.Head.roll -= 0.18 * pose
+			out.RightArm.roll += 0.55 * pose -- one point up: ta-da
+			out.LeftArm.roll += 0.85 * pose -- the other on the hip
+			-- The peek: the shades slide down her nose and tip out, her chin
+			-- dips to look over them, and the wink under them shows.
+			out.Shades.y -= CreaturePose.PEEK_SLIDE * peek
+			out.Shades.z -= CreaturePose.PEEK_OUT * peek
+			out.Shades.pitch -= CreaturePose.PEEK_TILT * peek
+			out.Head.pitch -= 0.12 * peek
+		end
 	end
 	return out
 end
@@ -304,6 +425,23 @@ function CreaturePose.actionSeconds(action: string?): number
 		return CreaturePose.SNAP_SECONDS
 	elseif action == "Honk" then
 		return CreaturePose.HONK_SECONDS
+	elseif action == "Kiss" then
+		return CreaturePose.KISS_SECONDS
+	elseif action == "StarPose" then
+		return CreaturePose.STARPOSE_SECONDS
+	end
+	return 0
+end
+
+-- When an action's moment comes, in seconds after it starts: its sound, its
+-- word and its burst fire then (the slam, the thrown kiss, the pose landing).
+function CreaturePose.hitTime(action: string?): number
+	if action == "Snap" then
+		return CreaturePose.SNAP_SLAM_TIME
+	elseif action == "Kiss" then
+		return CreaturePose.KISS_BLOW_TIME
+	elseif action == "StarPose" then
+		return CreaturePose.STARPOSE_HIT_TIME
 	end
 	return 0
 end

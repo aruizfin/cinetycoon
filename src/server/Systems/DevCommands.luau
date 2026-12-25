@@ -1,7 +1,9 @@
 --!strict
 -- DevCommands: chat commands for testing, e.g. "/cash 500" (adds $500),
 -- "/setcash 100" (exactly $100: tests what you can't afford), "/guests 10",
--- "/legendary", "/mythic" (a Golden Pellicano and its red carpet, D-045),
+-- "/legendary" (a star guest; "/legendary stellina" or "/legendary 3
+-- pellicano" names the creature, any part of its name, D-081), "/mythic"
+-- (a Mythic and its red carpet, D-045; "/mythic diamond" = Diamond Stellina),
 -- "/skip" (to the next film's end; "/skip 30" = 30 seconds
 -- ahead), "/staff 3" (every staff member hired and trained to level 3; 0
 -- lets them go), "/menu 2" (every snack on the menu at level 2; 0 takes
@@ -162,6 +164,23 @@ local function showcase(player: Player, args: { string })
 	)
 end
 
+-- "/legendary 3 stellina", "/legendary stellina" or "/legendary 3": how
+-- many (the first number, else 1) and which creature (the first word that
+-- is not a number, else the usual pick: D-081).
+local function countAndName(args: { string }): (number, string?)
+	local count: number? = nil
+	local name: string? = nil
+	for _, arg in args do
+		local number = tonumber(arg)
+		if number ~= nil then
+			count = count or number
+		elseif arg ~= "" then
+			name = name or arg
+		end
+	end
+	return count or 1, name
+end
+
 local COMMANDS: { [string]: Handler } = {
 	cash = function(player, args)
 		local amount = tonumber(args[1]) or 1000
@@ -180,10 +199,12 @@ local COMMANDS: { [string]: Handler } = {
 		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 5)
 	end,
 	legendary = function(player, args)
-		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 1, "Legendary")
+		local count, name = countAndName(args)
+		BoxOffice.addGuestsForTesting(player, count, "Legendary", name)
 	end,
 	mythic = function(player, args)
-		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 1, "Mythic")
+		local count, name = countAndName(args)
+		BoxOffice.addGuestsForTesting(player, count, "Mythic", name)
 	end,
 	staff = function(player, args)
 		local profile = PlayerData.get(player)

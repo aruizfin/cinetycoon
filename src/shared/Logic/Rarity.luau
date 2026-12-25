@@ -100,10 +100,12 @@ end
 -- How many stars this save has met, as far as this session can tell: the
 -- ones that came this session, plus one if it began past the first-one
 -- rule (`newSaveTickets`), which gave every save its first one before that.
-local function starsMet(rules: LuckRules, streak: Streak): number
+-- 1 right after a roll = that star was the save's first (SpeciesPick, D-081).
+function Rarity.starsMet(rules: LuckRules, streak: Streak): number
 	local start = streak.startTickets or 0
 	return streak.seen + (if start >= rules.newSaveTickets then 1 else 0)
 end
+local starsMet = Rarity.starsMet
 
 -- D-067: true when a save that has met exactly one star is owed its second
 -- now: at its `secondAt` ticket, if this session sold its way up to it (so
