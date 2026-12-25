@@ -56,9 +56,16 @@ type Server = {
 	stop: () -> (),
 }
 
-local function startServer(isStudio: boolean): Server
+-- `rememberNo`: seconds Roblox's check keeps a "doesn't own it" answer
+-- before asking its servers again (about 10 on Roblox), nil for none.
+local function startServer(isStudio: boolean, rememberNo: number?): Server
 	local stopped = false
 	local owns: { [number]: boolean } = {}
+	local started = os.clock()
+	local function now(): number -- seconds as the module sees them
+		return (os.clock() - started) / TIME_SCALE
+	end
+	local rememberedNo: { [string]: number } = {}
 	local playersList: { any } = {}
 	local Players = {
 		PlayerAdded = newSignal(),
@@ -70,8 +77,17 @@ local function startServer(isStudio: boolean): Server
 	local purchaseFinished = newSignal()
 	local MarketplaceService = {
 		PromptGamePassPurchaseFinished = purchaseFinished,
-		UserOwnsGamePassAsync = function(_, _userId: number, passId: number): boolean
-			return owns[passId] == true
+		UserOwnsGamePassAsync = function(_, userId: number, passId: number): boolean
+			local key = `{userId}:{passId}`
+			local at = rememberedNo[key]
+			if rememberNo and at and now() - at < rememberNo then
+				return false -- Roblox's remembered answer, not a fresh one
+			end
+			local answer = owns[passId] == true
+			if rememberNo and not answer then
+				rememberedNo[key] = now()
+			end
+			return answer
 		end,
 	}
 
@@ -182,7 +198,7 @@ return function(t: TestKit.Kit)
 			local server = startServer(false)
 			local player = server.join(101)
 			server.buy(player, CASH_PASS, true)
-			realTask.wait(35 * TIME_SCALE) -- past every check after the purchase
+			realTask.wait(50 * TIME_SCALE) -- past every check after the purchase
 			expect(hasCash(server, player)).toBe(false)
 			expect(player.attributes[PassState.attribute("DoubleCash")]).toBe(false)
 			expect(server.Passes.cashMultiplier(player)).toBe(1)
@@ -196,6 +212,18 @@ return function(t: TestKit.Kit)
 			expect(hasCash(server, player)).toBe(false)
 			server.owns[CASH_PASS] = true -- Roblox catches up
 			realTask.wait(3 * TIME_SCALE) -- the check 2 s after the purchase
+			expect(hasCash(server, player)).toBe(true)
+			server.stop()
+		end)
+
+		it("count within about 12 s when Roblox still remembers a no from just before", function()
+			local server = startServer(false, 10.5)
+			local player = server.join(101) -- the join's check: "no", remembered
+			server.owns[CASH_PASS] = true -- bought right after joining
+			server.buy(player, CASH_PASS, true)
+			realTask.wait(3 * TIME_SCALE)
+			expect(hasCash(server, player)).toBe(false) -- still the remembered "no"
+			realTask.wait(11 * TIME_SCALE) -- 14 s: the check at 12 s asked afresh
 			expect(hasCash(server, player)).toBe(true)
 			server.stop()
 		end)
