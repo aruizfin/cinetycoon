@@ -58,6 +58,7 @@ local Rarity = require(Logic:WaitForChild("Rarity"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
 local SpeciesPick = require(Logic:WaitForChild("SpeciesPick"))
+local StaffWork = require(Logic:WaitForChild("StaffWork"))
 local TurnedAway = require(Logic:WaitForChild("TurnedAway"))
 
 local Systems = script.Parent
@@ -339,6 +340,19 @@ local function awaySituation(player: Player): string
 		cleanerLevel = Upgrades.level(player, "Cleaner"),
 		cinemaName = Plots.cinemaName(player),
 	})
+end
+
+-- What to tell an owner whose Cleaner can't keep up (TurnedAway.behind).
+local function cleanerBehind(player: Player): string?
+	local def = Config.Upgrades.Cleaner
+	local level = Upgrades.level(player, "Cleaner")
+	return TurnedAway.behind(
+		Shows.toClean(player),
+		StaffWork.rate(def, level),
+		level,
+		def.maxLevel,
+		Config.SHOW_CYCLE_SECONDS
+	)
 end
 
 -- `count` guests came to a full ticket line and walked away: from the
@@ -829,7 +843,12 @@ function BoxOffice.start()
 			if tally then
 				-- A hire, a training, more room or a name starts the notices'
 				-- quiet minute now, not when the next guest walks away.
-				TurnedAway.watch(tally, os.clock(), awaySituation(player))
+				local t = os.clock()
+				TurnedAway.watch(tally, t, awaySituation(player))
+				local late = TurnedAway.fallingBehind(tally, t, cleanerBehind(player))
+				if late then
+					Remotes.get("Announce"):FireClient(player, late, "warning", TurnedAway.TOPIC)
+				end
 			end
 			if #result.arrived > 0 or #result.gaveUp > 0 or #result.walkedAway > 0 then
 				announceArrivals(player, result.arrived)

@@ -7,6 +7,8 @@
 --   * each screen model is tagged "CinemaScreen" and gets the attributes
 --     its sign reads (ShowController): ShowEpoch (the server time its first
 --     show began), ShowSlot (1 = the screen placed first) and SeatsToClean;
+--     (of the seats that see it; the owner's own SeatsToClean attribute
+--     counts every seat with trash, for the Cleaner's card);
 --   * the ticket booth's Counter part gets SoldOut: "" while it can sell,
 --     else "trash", "full" or "noSeats";
 --   * onChanged listeners hear when guests sit or leave, trash appears or
@@ -73,6 +75,7 @@ local function publish(owner: Player, state: Showtimes.State)
 			end
 		end
 	end
+	owner:SetAttribute("SeatsToClean", Showtimes.trashTotal(state))
 	local soldOut: string = Showtimes.soldOut(state) or ""
 	for _, counter in CollectionService:GetTagged(TICKET_TAG) do
 		if Plots.ownerOf(counter) == owner and counter:GetAttribute("SoldOut") ~= soldOut then
@@ -116,12 +119,12 @@ local function relayout(owner: Player)
 		})
 		table.insert(screenIds, screen.id)
 	end
-	local assigned = Showtimes.assignScreens(seatSpots, screenSpots)
+	local assigned, sees = Showtimes.assignScreens(seatSpots, screenSpots)
 	local seats: { Showtimes.SeatInfo } = {}
 	for _, spot in seatSpots do
 		local screen = assigned[spot.id]
 		if screen then
-			table.insert(seats, { id = spot.id, screen = screen, level = spot.level })
+			table.insert(seats, { id = spot.id, screen = screen, level = spot.level, sees = sees[spot.id] })
 		end
 	end
 	-- Guests whose seat went with nothing left to give them lose their
@@ -235,6 +238,12 @@ function Shows.trashSeats(owner: Player): { string }
 		end
 	end
 	return ids
+end
+
+-- How many seats have trash (BoxOffice: whether the Cleaner keeps up).
+function Shows.toClean(owner: Player): number
+	local state = cinemas[owner]
+	return if state then Showtimes.trashTotal(state) else 0
 end
 
 -- Whether a seat has trash (the cleaner checks its next seat still does).
