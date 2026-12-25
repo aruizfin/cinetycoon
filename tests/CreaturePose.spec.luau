@@ -485,6 +485,23 @@ return function(t: TestKit.Kit)
 			expect(out.LeftArm.pitch < 0).toBe(true) -- the signed photo held out too
 		end)
 
+		it("Kiss and StarPose: she looks at you, not around the room", function()
+			local base = CreaturePose.newPose()
+			local out = CreaturePose.newPose()
+			base.Head.yaw = 0.4 -- the idle look-around, at its furthest
+			for step = 30, 85, 5 do
+				CreaturePose.overlay(out, base, "Kiss", step / 100)
+				expect(near(out.Head.yaw, 0, 1e-9)).toBe(true)
+			end
+			CreaturePose.overlay(out, base, "StarPose", 1.2)
+			expect(near(out.Head.yaw, 0, 1e-9)).toBe(true)
+			-- And back to where she was looking, without a jump at the end.
+			CreaturePose.overlay(out, base, "Kiss", CreaturePose.KISS_SECONDS - 0.001)
+			expect(near(out.Head.yaw, 0.4, 0.001)).toBe(true)
+			CreaturePose.overlay(out, base, "StarPose", CreaturePose.STARPOSE_SECONDS - 0.001)
+			expect(near(out.Head.yaw, 0.4, 0.001)).toBe(true)
+		end)
+
 		it("StarPose: one arm up, one on the hip, then the shades slide down", function()
 			local base = CreaturePose.newPose()
 			local out = CreaturePose.newPose()
