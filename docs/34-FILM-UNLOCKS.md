@@ -71,12 +71,12 @@ a player who buys what the chip asks for, from joining.
 | --- | --- | --- | --- | --- | --- |
 | 2 | Reach 16 seats | $75 | Love in Row F (two heads lean together in row F) | 3:00 | 3:54 |
 | 3 | Upgrade Ticket Booth to Lv 3 | $75 | The Last Usher ("TICKET, PLEASE.") | 4:27 | 6:01 |
-| 5 | Hire a Cleaner | $100 | Night of the Sticky Floor (the usher's shoes stick) | 6:22 | 8:44 |
-| 8 | Upgrade Popcorn to Lv 3 | $100 | The Popcorn Heist (a golden popcorn bucket) | 7:29 | 10:08 |
-| 10 | Hire a Cashier | $200 | One Adult, Please (three kids in a coat at the box office) | 13:00 | 17:56 |
-| 13 | **Get 20 guests into one show** (new) | $250 | The Butter Did It (a packed house, everyone a suspect) | 16:40 | 22:22 |
-| 19 | Open a 2nd screen | $750 | Ciak Ciak in Space (the Pellicano's own film) | 27:16 | 33:29 |
-| 26 | **Sell 1,000 tickets** (new) | $500 | Granny's Grand Prix (a race to the finish) | 43:56 | 51:25 |
+| 5 | Hire a Cleaner | $100 | Night of the Sticky Floor (the usher's shoes stick) | 6:06 | 8:22 |
+| 8 | Upgrade Popcorn to Lv 3 | $100 | The Popcorn Heist (a golden popcorn bucket) | 7:10 | 9:42 |
+| 10 | Hire a Cashier | $200 | One Adult, Please (three kids in a coat at the box office) | 12:25 | 17:07 |
+| 13 | **Get 20 guests into one show** (new) | $250 | The Butter Did It (a packed house, everyone a suspect) | 15:55 | 21:21 |
+| 19 | Open a 2nd screen | $750 | Ciak Ciak in Space (the Pellicano's own film) | 26:01 | 31:57 |
+| 26 | **Sell 1,000 tickets** (new) | $500 | Granny's Grand Prix (a race to the finish) | 43:14 | 50:38 |
 
 The chain goes from 25 goals to 27 and its rewards from $8,975 to $9,725
 ([24-GOALS.md](24-GOALS.md) has the whole chain). The sim's casual player
@@ -96,22 +96,23 @@ every show. "Repeats" counts shows of a film already seen on that screen.
 | Casual, D-083 | 12:30 | 8 / 11 / 12 / 14 | 0 / 5 / 12 / 34 | 8 |
 | Active, D-083 | 10:00 | 8 / 12 / 13 / 14 | 0 / 4 / 11 / 34 | 8 |
 
-And the money (same sim, main's code before and this PR's after):
+And the money (same sim, main's code with the cinema stars (D-082)
+before, and this PR's after):
 
 | Player | Income at 20 / 30 / 60 min | Earned by 60 / 120 min | 2nd screen |
 | --- | --- | --- | --- |
-| Active, follows the chip, before | $437 / $677 / $1,013 | $42.5k / $158.4k | 27:56 |
-| Active, follows the chip, D-083 | $437 / $677 / $1,082 | $44.9k / $164.3k | 27:16 |
-| Casual, follows the chip, before | $245 / $433 / $668 | $31.8k / $119.8k | 34:15 |
-| Casual, follows the chip, D-083 | $245 / $433 / $741 | $33.5k / $126.9k | 33:29 |
+| Active, follows the chip, before | $458 / $789 / $1,244 | $45.9k / $194.5k | 26:38 |
+| Active, follows the chip, D-083 | $458 / $797 / $1,306 | $50.0k / $204.7k | 26:00 |
+| Casual, follows the chip, before | $258 / $455 / $701 | $33.7k / $146.9k | 32:39 |
+| Casual, follows the chip, D-083 | $258 / $455 / $852 | $36.4k / $158.7k | 31:56 |
 
 - **Not poorer in money:** the two new goals pay $750 more, and the 2nd
-  screen comes about 45 s sooner; 4 to 6% more earned by 2 hours.
+  screen comes about 40 s sooner; 5 to 8% more earned by 2 hours.
 - **The first 10 minutes look the same:** 8 different films either way
   (a screen shows 8 shows by then), 4 of them premieres.
 - **The cost:** from minute 12 a screen repeats a little sooner (5 repeats
   by minute 20 instead of 2), until the films won catch up by minute 60.
-  In exchange the player gets 8 "new film" moments, one every 1 to 15
+  In exchange the player gets 8 "new film" moments, one every 1 to 19
   minutes in the first hour.
 - **Softer option** (Andres's call): start with 8 films (add The Popcorn
   Heist and The Last Usher to the opening reel; goals 3 and 8 then win

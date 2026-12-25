@@ -68,30 +68,30 @@ so the first goals can be done during the guide.
 | 1 | Name your cinema (D-058) | $50 | | The naming card | 0:01 | 0:01 |
 | 2 | Reach 16 seats (was "Build 4 more seats": the guide's seat already counts, so the bar started at 13/16; playtest 2026-12-24, finding 4) | $75 | Love in Row F | Seating | 3:00 | 3:54 |
 | 3 | Upgrade Ticket Booth to Lv 3 | $75 | The Last Usher | Ticket Booth card | 4:27 | 6:01 |
-| 4 | Buy 3 decorations (bought ones only: the starter's are gifts, D-056; was "Place 3 more decorations", 5 in the cinema) | $100 | | Decor | 4:33 | 6:09 |
-| 5 | Hire a Cleaner | $100 | Night of the Sticky Floor | Cleaner card | 6:22 | 8:44 |
-| 6 | Add Soda to the menu | $75 | | Soda card | 6:39 | 9:04 |
-| 7 | Reach 20 seats | $100 | | Seating | 7:03 | 9:33 |
-| 8 | Upgrade Popcorn to Lv 3 | $100 | The Popcorn Heist | Popcorn card | 7:29 | 10:08 |
-| 9 | Buy a land tile (5 owned) | $150 | | Land | 10:18 | 14:02 |
-| 10 | Hire a Cashier | $200 | One Adult, Please | Cashier card | 13:00 | 17:56 |
-| 11 | Fill your screen: 24 seats | $150 | | Seating | 13:00 | 17:56 |
-| 12 | Train your Cleaner to Lv 3 | $500 | | Cleaner card | 16:40 | 22:22 |
-| 13 | Get 20 guests into one show (D-083: the most seated in one screen at once this session; "Best show: 14/20") | $250 | The Butter Did It | A hint: sell tickets yourself at the booth, keep the seats clean | 16:40 | 22:22 |
-| 14 | Upgrade Ticket Booth to Lv 5 | $200 | | Ticket Booth card | 16:41 | 22:23 |
-| 15 | Hire a Snack Worker | $250 | | Snack Worker card | 18:11 | 24:07 |
-| 16 | Add Hot Dogs to the menu | $150 | | Hot Dog card | 18:50 | 24:47 |
-| 17 | Train your Cashier to Lv 2 | $250 | | Cashier card | 20:59 | 27:08 |
-| 18 | Own 6 land tiles (the 2nd screen needs 6) | $250 | | Land | 22:07 | 28:18 |
-| 19 | Open a 2nd screen | $750 | Ciak Ciak in Space | Screens | 27:16 | 33:29 |
-| 20 | Reach 36 seats | $300 | | Seating | 27:17 | 33:30 |
-| 21 | Upgrade Ticket Booth to Lv 8 | $400 | | Ticket Booth card | 30:45 | 37:26 |
-| 22 | Upgrade Popcorn to Lv 6 | $400 | | Popcorn card | 31:05 | 37:48 |
-| 23 | Own 8 land tiles | $600 | | Land | 34:55 | 42:19 |
-| 24 | Fill 2 screens: 48 seats | $750 | | Seating | 34:55 | 42:19 |
-| 25 | Own 10 land tiles (the 3rd screen needs 10) | $1,000 | | Land | 41:09 | 49:46 |
-| 26 | Sell 1,000 tickets (D-083: every ticket ever sold, the Cashier's too) | $500 | Granny's Grand Prix | Ticket Booth card | 43:56 | 51:25 |
-| 27 | Open a 3rd screen | $2,000 | | Screens | 55:02 | 66:09 |
+| 4 | Buy 3 decorations (bought ones only: the starter's are gifts, D-056; was "Place 3 more decorations", 5 in the cinema) | $100 | | Decor | 4:28 | 6:02 |
+| 5 | Hire a Cleaner | $100 | Night of the Sticky Floor | Cleaner card | 6:06 | 8:22 |
+| 6 | Add Soda to the menu | $75 | | Soda card | 6:23 | 8:41 |
+| 7 | Reach 20 seats | $100 | | Seating | 6:46 | 9:08 |
+| 8 | Upgrade Popcorn to Lv 3 | $100 | The Popcorn Heist | Popcorn card | 7:10 | 9:42 |
+| 9 | Buy a land tile (5 owned) | $150 | | Land | 9:52 | 13:24 |
+| 10 | Hire a Cashier | $200 | One Adult, Please | Cashier card | 12:25 | 17:07 |
+| 11 | Fill your screen: 24 seats | $150 | | Seating | 12:25 | 17:07 |
+| 12 | Train your Cleaner to Lv 3 | $500 | | Cleaner card | 15:55 | 21:21 |
+| 13 | Get 20 guests into one show (D-083: the most seated in one screen at once this session; "Best show: 14/20") | $250 | The Butter Did It | A hint: sell tickets yourself at the booth, keep the seats clean | 15:55 | 21:21 |
+| 14 | Upgrade Ticket Booth to Lv 5 | $200 | | Ticket Booth card | 15:56 | 21:22 |
+| 15 | Hire a Snack Worker | $250 | | Snack Worker card | 17:22 | 23:01 |
+| 16 | Add Hot Dogs to the menu | $150 | | Hot Dog card | 17:58 | 23:39 |
+| 17 | Train your Cashier to Lv 2 | $250 | | Cashier card | 20:01 | 25:54 |
+| 18 | Own 6 land tiles (the 2nd screen needs 6) | $250 | | Land | 21:07 | 27:00 |
+| 19 | Open a 2nd screen | $750 | Ciak Ciak in Space | Screens | 26:01 | 31:57 |
+| 20 | Reach 36 seats | $300 | | Seating | 26:02 | 31:58 |
+| 21 | Upgrade Ticket Booth to Lv 8 | $400 | | Ticket Booth card | 29:20 | 35:42 |
+| 22 | Upgrade Popcorn to Lv 6 | $400 | | Popcorn card | 29:39 | 36:03 |
+| 23 | Own 8 land tiles | $600 | | Land | 33:18 | 40:21 |
+| 24 | Fill 2 screens: 48 seats | $750 | | Seating | 33:18 | 40:21 |
+| 25 | Own 10 land tiles (the 3rd screen needs 10) | $1,000 | | Land | 39:14 | 47:27 |
+| 26 | Sell 1,000 tickets (D-083: every ticket ever sold, the Cashier's too) | $500 | Granny's Grand Prix | Ticket Booth card | 43:14 | 50:38 |
+| 27 | Open a 3rd screen | $2,000 | | Screens | 52:49 | 63:29 |
 | | **All 27** | **$9,725** | **8 films** | | | |
 
 A goal every 1 to 5 minutes for the first 35 minutes (active), then the
