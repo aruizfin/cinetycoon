@@ -8,8 +8,8 @@
 -- Where the answers come from (rules in Logic/PassState):
 --   * MarketplaceService:UserOwnsGamePassAsync, when the player joins (tried
 --     again after 5 and 15 s if Roblox can't answer), every
---     Config.PASS_CHECK_SECONDS after that, and a few times in the half
---     minute after any of their purchase windows closes. Roblox keeps its
+--     Config.PASS_CHECK_SECONDS after that, and six times in the 45
+--     seconds after any of their purchase windows closes. Roblox keeps its
 --     own answers, so asking often is cheap. The regular check is also what
 --     ends a free trial (no event says so) and what picks up a purchase made
 --     in Roblox's own Shop menu.
@@ -35,7 +35,12 @@ local Config = require(Shared:WaitForChild("Config"))
 local PassState = require(Shared:WaitForChild("Logic"):WaitForChild("PassState"))
 
 local JOIN_RETRIES = { 5, 15 } -- seconds after joining to ask again while Roblox can't answer
-local AFTER_PURCHASE = { 2, 10, 30 } -- seconds after a purchase window closes to ask again
+-- Seconds after a purchase window closes to ask Roblox again. Roblox keeps
+-- a "doesn't own it" answer for about 10 seconds before it asks its servers
+-- again (its 2018 notes on the ownership check), so a "no" from just before
+-- the purchase can hide it until then: the checks at 12 and 20 s catch it
+-- (the old 2/10/30 could leave a buyer waiting 30 s).
+local AFTER_PURCHASE = { 2, 6, 12, 20, 30, 45 }
 
 local Passes = {}
 

@@ -1,22 +1,24 @@
 # Gamepasses: the first Shop
 
-**PROPOSED (D-059), [MVP].** The Vision's last open monetization row: "2 to
+**DECIDED (D-059, 2026-12-25), [MVP].** The Vision's last open monetization row: "2 to
 3 convenience gamepasses (2x Cash, Auto Collect)" (section 4) and section 8
 ("2x Cash, Auto Collect, maybe a VIP Lounge decor pack"). The UI plan has
 the Shop screen since D-020 ([05-UI.md](05-UI.md) section 7). Which passes
 and which prices is Andres's call; this is the recommendation and the plan.
-Nothing is created or priced on Roblox until he says so: the code uses
-placeholder pass ids (0) until then.
+He picked both passes at these prices, and both passes exist on Roblox
+since 2026-12-25, created on his card and not on sale yet (section 6).
 
-**Status:** built on its PR with placeholder ids: the ownership checks, 2x
-Cash, the Shop screen and Star Paint (the recommended second pass), waiting
-for Andres's pick and a Studio test.
+**Status:** built and in the game (PR 61, Studio test 6/10): the ownership
+checks, 2x Cash, the Shop screen and Star Paint. Both passes are on Roblox,
+not on sale yet, and PR 84 puts their ids in the game (section 6). Putting
+them on sale waits for Andres's yes, after the update with the ids is
+published.
 
 ## 1. Recommendation
 
 | Pass | What it does | Price | Economy | Pay-to-win check | Tag |
 | --- | --- | --- | --- | --- | --- |
-| **2x Cash** | Every sale pays double: tickets and snacks, by hand or by staff, star guests too (a Legendary pays x30). Goal rewards, refunds and prices stay the same | **249 Robux** | Buyers earn twice as fast, so the MVP's ~3.5 hours of things to buy take under 2 (D-022) | Paying to go faster. Fair here: no PvP, no leaderboard, no trading, so nobody loses because someone else paid. The real cost is ours: buyers run out of goals sooner | [MVP] |
+| **2x Cash** | Every sale pays double: tickets and snacks, by hand or by staff, star guests too (a Legendary pays x30), and the money earned while offline (D-078). Goal rewards, refunds and prices stay the same | **249 Robux** | Buyers earn twice as fast, so the MVP's ~3.5 hours of things to buy take under 2 (D-022) | Paying to go faster. Fair here: no PvP, no leaderboard, no trading, so nobody loses because someone else paid. The real cost is ours: buyers run out of goals sooner | [MVP] |
 | **Star Paint** | Four finishes for the Paint tab: Foil, Neon, Glass and Hologram, on any item that takes paint, in any of the 16 colours ("Popcorn Gold" with Foil is gold foil) | **149 Robux** | None: looks only | None. Every player on the server sees it, which is the point (pillar "Your cinema") | [MVP] |
 | VIP (optional 3rd) | A gold VIP tag over your head and a gold [VIP] in chat | 99 Robux | None | None, but a looks-only VIP sells little on its own | [MVP] if picked |
 
@@ -155,14 +157,16 @@ paint).
 | `BuildCatalog.finishes`, `Logic/BuildPaint`, `Systems/Build`, `Ui/PaintPalette` | Star Paint: finishes marked `pass = "StarPaint"`, the palette a player may use, the server's check, the locked chips |
 | `/pass` (Studio only) | `/pass` lists the passes; `/pass DoubleCash on` or `off` switches one for a test; `/pass DoubleCash` goes back to what Roblox says |
 
-**What Andres does on the Creator Hub** (only after his yes): create each
-pass (Monetization > Passes > Create pass: icon, name, description and a
-category for the Roblox Shop), set its price in the pass's sales settings,
-leave free trials off, then paste the pass ids into `Config.Passes`. The
-icons are ready in [art/passes/png](../art/passes/README.md): 512 x 512,
-everything inside the circle Roblox cuts them to. The descriptions can be
-the cards' words: "Every ticket and snack pays double, star guests too."
-and "Foil, neon, glass and hologram paint for your cinema."
+**After a purchase** the card keeps its "..." until the server says the
+pass is yours: in Studio at once, on live servers when Roblox's ownership
+check agrees. Roblox remembers a "doesn't own it" answer for about 10
+seconds, so the server asks again 2, 6, 12, 20, 30 and 45 seconds after
+the purchase window closes, then every minute: a buyer waits 12 seconds at
+worst. A "Thanks! ... turns on in a moment." toast shows if it takes over
+1.5 seconds, and after 50 the card stops waiting and says Roblox is still
+confirming it (it turns on by itself, or on rejoin).
+
+**Putting the passes on Roblox:** section 6.
 
 ## 5. Order
 
@@ -170,11 +174,91 @@ and "Foil, neon, glass and hologram paint for your cinema."
    ids (no decision needed: 2x Cash is in every option).
 2. Star Paint or VIP, whichever Andres picks.
 3. Studio test on a test store, with `/pass` to switch passes on.
-4. After his yes: create the passes, paste the ids, then one purchase
-   window check in Studio with Andres watching. Studio purchases are meant
-   to be free test purchases, but in July 2026 a developer reported one
-   that charged real Robux (Roblox refunded it and shipped a fix), so the
-   Studio test itself switches passes on with `/pass` instead of buying.
+4. After his yes: create the passes, paste the ids, put them on sale
+   (section 6). Studio purchases are meant to be free test purchases, but
+   in July 2026 a developer reported one that charged real Robux (Roblox
+   refunded it and shipped a fix), so Studio tests switch passes on with
+   `/pass` instead of buying.
+
+## 6. Putting the passes on sale
+
+**Created, not on sale yet.** Creating a pass and putting it on sale are
+public steps with real money, so each waits for Andres's yes to that exact
+step. He chose "Create both now, not on sale" (2026-12-25, 08:07 UTC), and
+both were made from Studio at 08:34 UTC with the names, descriptions and
+icons below. Until a pass is on sale the Shop's card says OFF SALE (SOON
+while its id is 0).
+
+### What goes on Roblox
+
+| | 2x Cash | Star Paint |
+| --- | --- | --- |
+| Pass id | 2132961525 | 2133069019 |
+| Icon (512 x 512) | [double_cash.png](../art/passes/png/double_cash.png) (asset 114354821087889, approved) | [star_paint.png](../art/passes/png/star_paint.png) (asset 92034584061034, approved) |
+| Name | 2x Cash | Star Paint |
+| Description | Every ticket and snack your cinema sells pays double, whether you serve it or your staff do, star guests too. Money earned while you're offline doubles as well. Goal rewards and prices stay the same. A one-time buy: yours to keep. | Paint your cinema in four Star finishes: shiny Foil, glowing Neon, clear Glass and see-through Hologram, in any of the 16 colors. Use them on walls, seats, signs and laid floors as often as you like. A one-time buy: yours to keep. |
+| Category (Roblox's Shop; the API has none, set it on the Creator Hub) | Boosts | Cosmetics |
+| Price | 249 Robux | 149 Robux |
+| Regional pricing | On (Roblox's default) | On |
+| Free trial | Off for now (section 1) | Off, always |
+
+The descriptions are for players of 9 to 14 and their parents: what you
+get, what stays the same, and that it is a one-time buy, not a
+subscription. They use the game's own words (US spelling, as the Paint tab
+does). The names are 7 and 10 characters and the descriptions about 230,
+far inside Roblox's limits (50 and 1,000, from `GET
+/game-passes/v1/metadata`).
+
+### Way 1: Andres on the Creator Hub (about 10 minutes)
+
+The game has to be published on Roblox first (it is: Team Test runs on it).
+
+1. **Create** each pass: [create.roblox.com](https://create.roblox.com) >
+   Creations > Creature Cinema Tycoon > Monetization > Passes > Create pass.
+   Upload its icon, type its name and description, pick its category, then
+   Create pass. A new pass is not for sale.
+2. **Copy each pass id** (the pass's ... menu > Copy Asset ID, or the number
+   in its page's address) and send both to the team.
+3. **Put each on sale** when ready: open the pass > Sales, switch Item for
+   Sale on, type its price, save. Leave free trials off.
+
+### Way 2: Claude from Studio, with Open Cloud (how they were made)
+
+Studio's assistant calls Roblox's game pass API (`POST
+/game-passes/v1/universes/10781347774/game-passes`, multipart: `name`,
+`description`, `imageFile`, `isForSale`), which answers with the new pass
+id. It needs the game pass read and write permissions (Assistant Settings >
+MCP Permissions; both were already allowed) and the PNGs in a folder on the
+approved upload list (the ui-icons folder on Andres's computer). Creating
+sent `isForSale = false` and no price. Putting a pass on sale is its own
+call (`PATCH .../game-passes/{gamePassId}` with `isForSale = true` and
+`price`), its own step on Andres's card.
+
+### From ids to sales
+
+1. PR 84 puts the ids in `Config.Passes` (`src/shared/Config.luau`).
+   `PassState.problem` checks them when the server starts (whole numbers,
+   not shared). Tests, then a Studio check: both cards OFF SALE (passed
+   2026-12-25: docs/testing/PR-084-passes-ready-to-sell.md).
+2. Andres merges PR 84 and publishes the update. Selling before that would
+   take a buyer's Robux with nothing in the game to give them.
+3. On his yes: each pass on sale at its price (Way 1 step 3, or the PATCH
+   above), categories set on the Creator Hub if he wants them.
+4. The first real purchase on the live game, by a tester whose account
+   doesn't own the passes: the card shows "...", then "is yours!" within
+   about 12 seconds. Not Andres's own account: Roblox already counts it as
+   owning both (it said yes without a purchase in the Studio check), so his
+   Shop shows OWNED.
+
+### A third pass
+
+Not at launch. Two passes are enough for a game with no players yet, and
+we can't tell what sells until players come. If few players buy in the
+first weeks, add **VIP at 99 Robux** as the cheap first buy: a gold VIP
+tag over your head and a gold [VIP] in chat (section 1), about 3 hours of
+work. Runner-up: **Night Shift**, offline earnings for 12 hours instead of
+4, a convenience pass that fits the Vision, but it changes D-023's numbers.
+[Release]
 
 Sources: [Passes](https://create.roblox.com/docs/production/monetization/passes),
 [Regional pricing](https://create.roblox.com/docs/production/monetization/regional-pricing),

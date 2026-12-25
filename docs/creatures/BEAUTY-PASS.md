@@ -152,6 +152,55 @@ clumps as lumps and big haunches as bloomers; a dark eye band reads as a raccoon
 and muzzle). Rebuilds pay off where the old shape was boxy or misread the animal; a face that already reads right
 gains little.
 
+## Rare hand rebuilds (p12, 2026-12-25, D-089 PROPOSED) [Release]
+
+The 11 Rares averaged 6.6 after the livelier pass, the lowest group, so each got a hand rebuild, weakest first. Same
+job key as p11 (`"alive": true, "rebuild": true`), render tag p12. A rebuild was kept only if its honest score clearly
+went up; all 11 did, by half a point to a point, so the Rares now average 7.2 (p9 5.9, p10 6.6). Without `"rebuild"`
+every Rare rebuilds p10 and p9 exactly: a fingerprint of every Rare's parts, vertex counts, positions and materials,
+hero and game pose, matches the p11 scripts, and the p11 Volpe and Scoiattolo rebuilds are unchanged. Renders
+`creature-glowup/renders/p12/`, sheets `renders/p12/ba/Rebuilt_Rares_current_livelier_rebuilt_1.jpg` to `_3.jpg`
+(current, livelier and rebuilt cards side by side, each with its score), scenes `blend/p12/`.
+
+| Creature | What changed | p9 | p10 | p12 | Kept |
+|---|---|---|---|---|---|
+| Tonf Tonf Scarabeo | a jewel scarab instead of two green balls with pins stuck in: an iridescent shell (emerald to blue-violet, fine ribs), a copper shield, a bronze belly in plates with dark seams, six real insect legs (thick femur, toothed tibia, beaded foot, hooked claws) kicking in the air, copper clubbed antennae, bigger dizzy eyes, the beetle 1.2x bigger against its reel | 5.5 | 6 | 7 | yes |
+| Ronf Ronf Bradipo | a round sloth head with a painted pale face mask instead of a rounded box, the film-strip eye patches bent round it, hooked claws | 5.5 | 6.5 | 7 | yes |
+| Bè Bè Pecorcorn | a lamb's face with a long cream muzzle and an open bleat, knees and split hooves | 5.5 | 6.5 | 7 | yes |
+| Ciomp Ciomp Fregata | one feathered body with a full chest and a neck flowing into the head, a frigatebird's oil-slick purple-green sheen, five long primaries fanning off each raised wing, feathered thighs | 6 | 6.5 | 7 | yes (the smallest gain) |
+| Puf Puf Binturong | a shaggy grizzled coat and head, a painted grey face and white muzzle, pale claws | 6 | 6.5 | 7 | yes (the smallest gain) |
+| Fiù Fiù Lontra | one pear body with heavy shoulders, the pale sea-otter head flowing into a pale neck and chest | 6 | 6.5 | 7 | yes |
+| Plin Plin Coccinella | a candy-apple shell that deepens to dark red at its rim, bigger spots (still bulbs in gold sockets), chaser bulbs down the seam, a cream belly painted on in plates, a sculpted head with a short snout and cream muzzle, jointed legs with gold claws | 5.5 | 6.5 | 7 | yes |
+| Occhio Occhio Tarsio | a round head and a pear body with a painted belly instead of boxes, long tarsier toes with round pink pads | 6 | 7 | 7.5 | yes |
+| Bu Bu Opossum | a scruffy grey coat with a white belly and a ring of tufts on its outline, a white face, dark legs, little pink hands and feet stuck up in the air | 6 | 7 | 7.5 | yes |
+| Bleah Bleah Scinco | one body with banded scales and its cream belly scales painted on, haunches, a sculpted head with jowls and brow ridges, long splayed clawed toes, clawed fingers on the STOP paw | 6.5 | 7 | 7.5 | yes |
+| Clic Clic Lucciola | a round bug head and a round body with an orange belly, knees, and on the card the wing cases flicked open with see-through rainbow wings buzzing out | 6.5 | 7 | 7.5 | yes |
+
+New kit in `glowup.py` (section "Rare hand rebuilds (p12) kit", after the p11 sculpt helpers): `jewel_mat()` (a
+jewel beetle's colour-shifting, clear-coated shell, optional ribs), `fur_strokes()` (combed fur streaks in a bump),
+`scale_belly_mat()` (banded scales with a painted belly through `vmask`), `wing_mat()` (a see-through iridescent insect
+wing), `claw_tip()`, `displace_mesh()` (grooves such as belly-plate seams), `surface_box()` (a flat strip bent onto a
+sculpted head), `surface_frame()` (a frame seated on the skin, facing out) and `insect_leg()`. Tools:
+`compose_three.ps1` makes the three-way sheets; `run-blender-own.ps1` waits for, and on timeout stops, only the
+Blender process it started (`run-blender.ps1` takes any new blender.exe for its own, so with two threads rendering on
+one laptop it could wait for or kill the other thread's job).
+
+What did not work, so later rebuilds skip it:
+
+- Fur clumps all over a body with paler tips read as bubble wrap or polka dots; a ring of tufts on the outline reads
+  as fur.
+- A painted streak on the forehead reads as a crease or a headband.
+- Pale patches beside a bug's eyes read as a second pair of eyes.
+- Black fan-shaped antenna tips read as little gloved hands at card size; one glossy club reads as a beetle's.
+- A limb tube that starts at the body's surface shows its round cap at the hip: start it deep inside the body.
+- A marking on the side away from the camera is wasted: widen the mask toward the camera.
+- `soapfilm_mat()` is nearly invisible on a flat wing (hence `wing_mat()`), and a wing spread behind the head is
+  hidden, so the far wing goes out sideways under the head's edge.
+- `sculpt_r()` needs lobe directions that are already normalized (`sculpt_mesh()` normalizes its own).
+
+All 11 gained, but none reaches 8: with the bodies fixed, the faces, props and jokes (kept as they were) now cap these
+cards.
+
 ## In-game Pellicano v02 [MVP]
 
 `tools/creature-glowup/lowpoly_pellicano_v02.py` (imports `lowpoly_pellicano.py`), output `gameready/v02/`:
@@ -175,6 +224,7 @@ import test is an upload and needs Andres's yes. Score 8/10 (the head is still a
 | Ah Ah Iena | 6.5 | real hyena blotches instead of polka dots, a cream ruff up to the chin; the laugh reads well |
 | Epics (kit + plush) | 6 | aura, sparkles and seamless bodies add a lot; shapes and poses unchanged |
 | Rares (kit + plush) | 5.5 | the blue Rare aura is still weak on the blue card |
+| Rares, hand rebuilt (p12) | 7.2 on average | real anatomy (one sculpted body and head, knees, claws, toes, wings) on top of the livelier pass; faces and jokes unchanged |
 | Pellicano game model v02 | 8 | reads as a bird from every side; the head is still a rounded box |
 
 Legendary hand rebuilds (2026-12-25) add shape parts that the plush step fuses into the body: the anteater's shoulder
@@ -206,14 +256,17 @@ Sources: [SurfaceAppearance reference](https://create.roblox.com/docs/reference/
 ## How to run
 
 ```
-run-blender.ps1 -Script render_job.py -Job '{"mode":"cards","tag":"p9","only":[...],"beauty":true,"cpu":true,"threads":4,"low_priority":true,"res":1100,"samples":64,"noise":0.03,"out":"...","blend":"..."}'
+run-blender-own.ps1 -Script render_job.py -Job '{"mode":"cards","tag":"p9","only":[...],"beauty":true,"cpu":true,"threads":4,"low_priority":true,"res":1100,"samples":64,"noise":0.03,"out":"...","blend":"..."}'
 compose_beauty.ps1 -Tag p9 -Ids A,B,C -Group Legendaries
+compose_three.ps1 -Tag p12 -Root <creature-glowup> -Ids A,B -Scores "A:5.5:6:7,B:6:7:7.5" -Title "..." -Out <jpg>
 ```
 
 `cpu`/`threads`/`low_priority` keep the GPU free for Studio (about 100 s a card on 4 threads). `frame_only` frames a
 close-up for checking a face. One failing creature no longer stops a batch, and `cards_<tag>.json` keeps the cards of
-earlier jobs. Add `"alive": true` (tag p10) for the livelier cards, `"alive": true, "rebuild": true` (tag p11) for the
-hand-rebuilt Epics, and `"pell_eyes": "bright"` (or `button`, `stars`, `cool`) for a Pellicano eye option.
+earlier jobs. Add `"alive": true` (tag p10) for the livelier cards, `"alive": true, "rebuild": true` for the
+hand-rebuilt Epics (tag p11) and Rares (tag p12), and `"pell_eyes": "bright"` (or `button`, `stars`, `cool`) for a
+Pellicano eye option. `run-blender-own.ps1` works like `run-blender.ps1` but only waits for (and on timeout stops) its
+own Blender process, so it is safe when another job is rendering on the same machine.
 `low_priority` really lowers the priority only since 2026-12-25: the old call failed silently because ctypes cut the
 64-bit process handle; `render_job.py` now declares the handle types and checks the result.
 
@@ -227,3 +280,6 @@ Andres picks per creature and picks the eyes before anything goes in game.
 
 DECISION (D-084, PROPOSED): Epic hand rebuilds (p11) are kept only where they clearly beat p10:
 Mah Mah Volpe and Hop Hop Scoiattolo (7 to 7.5). The p9, p10 and p11 cards stay side by side for Andres to pick.
+
+DECISION (D-089, PROPOSED): Rare hand rebuilds (p12) are kept for all 11 Rares (6.6 to 7.2 on
+average). The p9, p10 and p12 cards stay side by side for Andres to pick per creature.
