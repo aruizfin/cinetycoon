@@ -589,14 +589,16 @@ local OPENING_FILMS: { string } = {
 	"Revenge of the Nachos",
 }
 
--- The gamepasses (D-059, PROPOSED: Andres picks the passes and prices).
--- Ids are 0 until each pass exists on Roblox. Prices are Robux defaults.
+-- The gamepasses (D-059): 2x Cash and Star Paint, Andres's pick. Ids are
+-- the passes on Roblox (created 2026-12-25, not on sale until Andres says
+-- so: the Shop shows OFF SALE until then); 0 would mean "not on Roblox yet"
+-- (SOON). Prices are Robux defaults; the Shop shows Roblox's own price.
 local Passes: { PassDef } = {
 	{
 		key = "DoubleCash",
-		id = 0,
+		id = 2132961525,
 		name = "2x Cash",
-		pitch = "Every ticket and snack pays double, star guests too.",
+		pitch = "Every ticket and snack pays double, offline too.",
 		icon = "coin",
 		mark = "2X",
 		price = 249,
@@ -605,7 +607,7 @@ local Passes: { PassDef } = {
 	{
 		-- Its finishes are the ones marked pass = "StarPaint" in BuildCatalog.
 		key = "StarPaint",
-		id = 0,
+		id = 2133069019,
 		name = "Star Paint",
 		pitch = "Foil, neon, glass and hologram paint for your cinema.",
 		icon = "palette",
