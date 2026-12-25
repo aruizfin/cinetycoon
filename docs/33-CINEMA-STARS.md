@@ -138,17 +138,20 @@ Cash pass. Knobs to try: `stars=150,350,650,1000,1400 bonus=0.04 room=40`.
 - **The stars chip**, right of the cash in Roblox's top bar row, in the cash
   pill's look: five stars (the earned ones lit) and the bonus in green
   ("+15%"). Where the row is too narrow, one star with the count
-  ("⭐3 +15%"), or the count alone. Tap: the CINEMA STARS card. Hidden during
-  the new-player guide.
+  ("⭐3 +15%"), or one star and the count, with thinner ends on the
+  narrowest phones so it stops short of the settings gear. Tap: the CINEMA
+  STARS card. Hidden during the new-player guide.
 - **The CINEMA STARS card**: the five stars big, "+15% ON EVERY TICKET AND
-  SNACK" (or "DECORATE FOR YOUR FIRST STAR"), the appeal with what the next
-  star needs ("280 more: 4 stars (+20%)") over a gold bar, two rules
+  SNACK" (or "DECORATE FOR YOUR FIRST STAR"), what the next star needs
+  ("280 more: 4 stars (+20%)") over a gold bar with the appeal on it and
+  DECORATE beside them (build mode on the Decor tab), then two rules
   ("Lights and decorations add appeal: the pricier, the more." and "Only the
-  first 4 of each one count, so mix them up!") and DECORATE, which opens
-  build mode on the Decor tab. Its rows size to the card, so a phone's card
-  needs no scroll bar.
+  first 4 of each one count, so mix them up!"). Its rows size to the card,
+  and the meter and DECORATE share a row, so a phone held sideways (a body
+  about 175 px tall) needs no scroll bar.
 - **In build mode** the chip becomes the meter: the count and a bar to the
-  next star ("720/1000"), so every decoration placed shows what it did; a
+  next star ("720/1000"), so every decoration placed shows what it did
+  (one star and the count where the row has no room for a useful bar); a
   tap says the rules in a toast.
 - **Catalog cards** in the Lights and Decor tabs carry a gold ribbon with
   what one more adds ("⭐ +15"), grey "⭐ MAX" once 4 count.

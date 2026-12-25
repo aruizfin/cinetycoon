@@ -4,16 +4,17 @@
 --
 --   * The stars chip, right of the cash pill in Roblox's top bar row, in
 --     the cash pill's look: five stars, the ones earned lit, and the sales
---     bonus ("+15%"). Where the row has no room for five, one star and the
---     count ("⭐3 +15%"), or on the narrowest screens the count alone. A tap
---     opens the CINEMA STARS card.
+--     bonus ("+15%"). Where the row has no room for five, one star, the
+--     count and the bonus ("⭐3 +15%"), or on the narrowest screens one star
+--     and the count. A tap opens the CINEMA STARS card.
 --   * In build mode the chip is the appeal meter: the count and a bar to the
 --     next star ("720/1000"), so each decoration placed shows what it did
 --     (the catalog's cards say what each would add: CatalogDrawer). A tap
 --     there says the rules in a toast.
---   * The CINEMA STARS card (Panels): the five stars, the bonus, the appeal
---     and what the next star needs, the two rules and DECORATE (build mode
---     on the Decor tab).
+--   * The CINEMA STARS card (Panels): the five stars, the bonus, what the
+--     next star needs over a bar with the appeal on it, DECORATE beside it
+--     (build mode on the Decor tab) and the two rules. Its rows fit a phone
+--     held sideways without a scroll bar.
 --   * A star earned: the chip pops and flashes gold with a fanfare, and the
 --     banner says "3-STAR CINEMA!" once build mode and the guide are closed
 --     (most stars are earned in build mode, and the banner would cover UNDO
@@ -61,7 +62,8 @@ local BONUS_COLOR = Theme.Buttons.go.top -- a light green that reads on the plum
 
 -- How the chip draws: five stars and the bonus; one star, the count and
 -- the bonus; one star and the count (no room for more); or, in build mode,
--- one star, the count and the bar to the next star.
+-- one star, the count and the bar to the next star (one star and the count
+-- where the bar would be too short to say anything).
 type Face = "full" | "compact" | "mini" | "meter"
 
 type Chip = {
@@ -75,6 +77,7 @@ type Chip = {
 	fill: Frame,
 	bar: TextLabel,
 	face: Face?,
+	building: boolean, -- build mode was open when it was placed
 }
 
 type Card = {
@@ -82,6 +85,7 @@ type Card = {
 	starsRow: Frame,
 	stars: { TextLabel },
 	bonus: TextLabel,
+	meterRow: Frame,
 	meter: Frame,
 	appeal: TextLabel,
 	next: TextLabel,
@@ -239,6 +243,7 @@ local function buildChip(gui: ScreenGui, pill: Frame): Chip
 		fill = fill,
 		bar = words,
 		face = nil,
+		building = false,
 	}
 end
 
@@ -269,17 +274,27 @@ local function place(view: Chip)
 	local full = pad + 5 * star + 4 * starGap + inner + bonusWidth + pad
 	local compact = pad + star + countWidth + inner + bonusWidth + pad
 	local mini = pad + star + countWidth + pad
-	local face: Face = if BuildController.isOpen()
+	local start = mini - pad + inner -- where the meter's bar begins
+	local meterLeast = mini + math.floor(height * 1.8) -- a shorter bar says nothing
+	local building = BuildController.isOpen()
+	local face: Face = if building and room >= meterLeast
 		then "meter"
+		elseif building then "mini"
 		elseif room >= full then "full"
 		elseif room >= compact then "compact"
 		else "mini"
+	if face == "mini" and room < mini then
+		-- The narrowest phones: thinner ends, so the chip stops short of the gear.
+		pad = math.max(math.floor(height * 0.1), math.floor((room - star - countWidth) / 2))
+		mini = pad + star + countWidth + pad
+	end
 	local size = if face == "full"
 		then full
 		elseif face == "compact" then compact
 		elseif face == "mini" then mini
-		else math.clamp(room, mini + math.floor(height * 1.8), mini + inner + math.floor(height * 3.4))
+		else math.clamp(room, meterLeast, mini + inner + math.floor(height * 3.4))
 	view.face = face
+	view.building = building
 	view.button.Position = UDim2.fromOffset(left, math.floor(centre.Y))
 	view.button.Size = UDim2.fromOffset(size, height)
 
@@ -301,7 +316,6 @@ local function place(view: Chip)
 	view.bonus.Size = UDim2.fromOffset(bonusWidth, math.floor(height * 0.62))
 	view.bonus.Position = UDim2.new(UDim.new(1, -pad), middle)
 	view.track.Visible = face == "meter"
-	local start = mini - pad + inner
 	view.track.Position = UDim2.new(UDim.new(0, start), middle)
 	view.track.Size = UDim2.fromOffset(math.max(10, size - start - pad), math.floor(height * 0.56))
 end
@@ -318,7 +332,7 @@ local function renderChip()
 	if stars == nil or not shown then
 		return
 	end
-	if view.face == nil or (view.face == "meter") ~= BuildController.isOpen() then
+	if view.face == nil or view.building ~= BuildController.isOpen() then
 		place(view)
 	end
 	local full = view.face == "full"
@@ -344,34 +358,42 @@ local function widthLimit(object: GuiObject, width: number)
 end
 
 -- Sizes the card's rows from its body's height, like the Welcome Back
--- card, so a phone's short card needs no scroll bar: the stars as big as
--- fit (28 to 84 px).
+-- card, so a phone's short card needs no scroll bar: the stars take what
+-- the other rows leave (24 to 84 px). The rows and their gaps fit a body
+-- 162 px tall; a phone held sideways gives about 175 to 215.
 local function fitCard(view: Card)
-	local height = view.panel.body.AbsoluteSize.Y
+	local body = view.panel.body
+	local height = body.AbsoluteSize.Y
 	if height <= 0 then
 		return
 	end
-	local room = height - 16 - 5 * Theme.PADDING -- the body's padding and the list's gaps
-	local starSize = math.floor(math.clamp(room * 0.22, 28, 84))
-	local bonus = math.floor(math.clamp(room * 0.12, 18, 40))
-	local meter = math.floor(math.clamp(room * 0.2, 36, 72))
-	local rule = math.floor(math.clamp(room * 0.1, 16, 34))
-	local decorate = math.floor(math.clamp(room * 0.18, Theme.MIN_TAP, 60))
+	local room = height - 18 - 4 * Theme.PADDING -- the body's padding, the gaps between 5 rows, 2 px spare
+	local bonus = math.floor(math.clamp(room * 0.12, 16, 40))
+	local meter = math.floor(math.clamp(room * 0.22, Theme.MIN_TAP, 72)) -- DECORATE is as tall
+	local rule = math.floor(math.clamp(room * 0.1, 14, 34))
+	local starSize = math.floor(math.clamp(room - bonus - meter - 2 * rule, 24, 84))
 	view.starsRow.Size = UDim2.new(1, 0, 0, starSize)
 	for _, label in view.stars do
 		label.Size = UDim2.fromOffset(starSize, starSize)
 	end
 	view.bonus.Size = UDim2.new(1, 0, 0, bonus)
-	view.meter.Size = UDim2.new(1, 0, 0, meter)
+	view.meterRow.Size = UDim2.new(1, 0, 0, meter)
+	local width = math.min(body.AbsoluteSize.X - 28, ROW_MAX_WIDTH) -- the body's side padding
+	local button = math.floor(math.clamp(width * 0.36, 120, 220))
+	view.decorate.Size = UDim2.new(0, button, 1, 0)
+	view.meter.Size = UDim2.new(1, -(button + Theme.PADDING), 1, 0)
 	for _, label in view.rules do
 		label.Size = UDim2.new(1, 0, 0, rule)
 	end
-	view.decorate.Size = UDim2.new(0.5, 0, 0, decorate)
 end
 
 local function buildCard(): Card
 	local panel = Panels.add(PANEL, TITLE)
 	local body = panel.body
+	local list = body:FindFirstChildOfClass("UIListLayout")
+	if list then
+		list.VerticalAlignment = Enum.VerticalAlignment.Center -- a tall card's spare room above and below
+	end
 
 	local starsRow = Instance.new("Frame")
 	starsRow.Name = "Stars"
@@ -404,36 +426,43 @@ local function buildCard(): Card
 	})
 	widthLimit(bonus, ROW_MAX_WIDTH)
 
-	-- The appeal and what the next star needs, over a bar.
+	-- What the next star needs, over a bar with the appeal on it, and
+	-- DECORATE beside them (fitCard sizes both): one row, so the card fits
+	-- a phone held sideways.
+	local meterRow = Instance.new("Frame")
+	meterRow.Name = "MeterRow"
+	meterRow.LayoutOrder = 3
+	meterRow.BackgroundTransparency = 1
+	meterRow.Size = UDim2.new(1, 0, 0, 56)
+	widthLimit(meterRow, ROW_MAX_WIDTH)
+	meterRow.Parent = body
 	local meter = Instance.new("Frame")
 	meter.Name = "Meter"
-	meter.LayoutOrder = 3
-	meter.Size = UDim2.new(1, 0, 0, 56)
+	meter.Size = UDim2.fromScale(0.62, 1)
 	Kit.surface(meter, Theme.Colors.rowTop, Theme.Colors.rowBottom, UDim.new(0, 12), 2)
-	widthLimit(meter, ROW_MAX_WIDTH)
-	meter.Parent = body
-	local appeal = Kit.label(meter, {
-		name = "Appeal",
-		size = UDim2.fromScale(0.36, 0.42),
-		position = UDim2.fromScale(0.04, 0.08),
-		align = Enum.TextXAlignment.Left,
-		stroke = true,
-		maxText = 26,
-	})
+	meter.Parent = meterRow
 	local nextLabel = Kit.label(meter, {
 		name = "Next",
-		size = UDim2.fromScale(0.58, 0.42),
-		position = UDim2.fromScale(0.96, 0.08),
-		anchor = Vector2.new(1, 0),
-		align = Enum.TextXAlignment.Right,
-		color = Theme.Colors.textDim,
+		size = UDim2.fromScale(0.92, 0.42),
+		position = UDim2.fromScale(0.5, 0.07),
+		anchor = Vector2.new(0.5, 0),
 		stroke = true,
 		maxText = 22,
 	})
 	local track, fill = bar(meter, "Track", Theme.Colors.pillTop, Theme.Colors.pillBottom)
 	track.AnchorPoint = Vector2.new(0.5, 0)
-	track.Position = UDim2.fromScale(0.5, 0.6)
-	track.Size = UDim2.fromScale(0.92, 0.26)
+	track.Position = UDim2.fromScale(0.5, 0.54)
+	track.Size = UDim2.fromScale(0.92, 0.36)
+	local appeal = Kit.label(track, {
+		name = "Appeal",
+		size = UDim2.fromScale(0.94, 0.86),
+		position = UDim2.fromScale(0.5, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+		stroke = true,
+		minText = 8,
+		maxText = 20,
+	})
+	appeal.ZIndex = fill.ZIndex + 1 -- over the gold
 
 	local ruleTexts = {
 		`{STAR} Lights and decorations add appeal: the pricier, the more.`,
@@ -454,22 +483,23 @@ local function buildCard(): Card
 		table.insert(ruleLabels, label)
 	end
 
-	local decorate = Kit.button(body, {
+	local decorate = Kit.button(meterRow, {
 		name = "Decorate",
 		text = "DECORATE",
 		style = "go",
 		icon = "plant",
-		size = UDim2.new(0.5, 0, 0, 52),
-		order = 10,
+		anchor = Vector2.new(1, 0.5),
+		position = UDim2.fromScale(1, 0.5),
+		size = UDim2.fromScale(0.36, 1),
 		maxText = 30,
 	})
-	widthLimit(decorate, 320)
 
 	local view: Card = {
 		panel = panel,
 		starsRow = starsRow,
 		stars = stars,
 		bonus = bonus,
+		meterRow = meterRow,
 		meter = meter,
 		appeal = appeal,
 		next = nextLabel,
