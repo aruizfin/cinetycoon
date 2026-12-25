@@ -1,0 +1,84 @@
+[
+ {
+  "name": "final_face",
+  "res": [1720, 1720],
+  "samples": 72,
+  "cam": [11.54, -22.18, 12.22],
+  "target": [0.0, -2.2, 5.6],
+  "lens": 96,
+  "pose": {"Mouth": [7, 0, 0], "Head": [-10, -5, 24], "LeftArm": [0, 0, -30]},
+  "hide_bones": ["LeftLeg", "RightLeg", "RightArm", "Tail"],
+  "lights": [
+   {"name": "key", "kind": "AREA", "loc": [-2, -13, 13], "energy": 2500, "size": 7, "color": [1, 0.96, 0.9]},
+   {"name": "rimL", "kind": "AREA", "loc": [-7, 6, 9], "energy": 3800, "size": 4, "color": [1, 0.78, 0.3]},
+   {"name": "rimR", "kind": "AREA", "loc": [9, 5, 10], "energy": 2400, "size": 4, "color": [1, 0.45, 0.75]},
+   {"name": "fill", "kind": "AREA", "loc": [12, -6, 3], "energy": 500, "size": 6, "color": [0.72, 0.62, 1]},
+   {"name": "top", "kind": "AREA", "loc": [-2, 2, 18], "energy": 900, "size": 5, "color": [1, 0.85, 0.6]},
+   {"name": "low", "kind": "AREA", "loc": [2, -15, 1.5], "energy": 900, "size": 8, "color": [1, 0.9, 0.94]}
+  ]
+ },
+ {
+  "name": "final_bucket",
+  "res": [1024, 1024],
+  "samples": 64,
+  "hide_pel": true,
+  "cam": [6.5, -12.5, 7.5],
+  "target": [0, 0, 2.4],
+  "lens": 50,
+  "buckets": [
+   {"loc": [0, 0, 0], "scale": 1.0, "rot": 5, "seed": 11, "star": true}
+  ],
+  "lights": [
+   {"name": "key", "kind": "AREA", "loc": [-3, -12, 12], "energy": 2200, "size": 7, "color": [1, 0.96, 0.9]},
+   {"name": "rimL", "kind": "AREA", "loc": [-7, 6, 9], "energy": 2500, "size": 4, "color": [1, 0.78, 0.3]},
+   {"name": "rimR", "kind": "AREA", "loc": [8, 5, 10], "energy": 2000, "size": 4, "color": [1, 0.45, 0.75]},
+   {"name": "fill", "kind": "AREA", "loc": [12, -8, 3], "energy": 600, "size": 6, "color": [0.75, 0.65, 1]}
+  ],
+  "world": [1, 0.78, 0.45, 1],
+  "world_strength": 0.6
+ },
+ {
+  "name": "final_hero_pel",
+  "res": [1720, 1720],
+  "samples": 72,
+  "cam": [13.27, -27.65, 11.35],
+  "target": [0.0, -1.6, 4.6],
+  "lens": 100,
+  "world": [0.34, 0.22, 0.36, 1],
+  "world_strength": 0.7,
+  "pose": {"Mouth": [8, 0, 0], "Head": [-10, -8, 30], "LeftArm": [0, -45, -132], "RightArm": [0, 0, 60]},
+  "move": {"LeftArm": [0.6, -0.3, 0]},
+  "hide_bones": ["Tail"],
+  "lights": [
+   {"name": "sun", "kind": "AREA", "loc": [-6, -17, 7], "energy": 3000, "size": 4, "color": [1, 0.62, 0.3]},
+   {"name": "front", "kind": "AREA", "loc": [2, -18, 10], "energy": 1900, "size": 8, "color": [1, 0.9, 0.8]},
+   {"name": "sky", "kind": "AREA", "loc": [6, 0, 18], "energy": 900, "size": 10, "color": [0.62, 0.6, 1]},
+   {"name": "rimL", "kind": "AREA", "loc": [-7, 7, 10], "energy": 3600, "size": 4, "color": [1, 0.66, 0.22]},
+   {"name": "rimR", "kind": "AREA", "loc": [9, 6, 9], "energy": 4200, "size": 4, "color": [1, 0.42, 0.55]},
+   {"name": "fill", "kind": "AREA", "loc": [14, -10, 4], "energy": 900, "size": 8, "color": [0.66, 0.56, 1]}
+  ]
+ },
+ {
+  "name": "prop_kernels",
+  "res": [1024, 512],
+  "samples": 48,
+  "hide_pel": true,
+  "cam": [0, -14, 0],
+  "target": [0, 0, 0],
+  "lens": 50,
+  "kernels": [
+   {"at": [-4.5, 0, 0], "style": "cream", "seed": 1},
+   {"at": [-2.7, 0, 0.3], "style": "butter", "seed": 2},
+   {"at": [-0.9, 0, -0.2], "style": "caramel", "seed": 3},
+   {"at": [0.9, 0, 0.25], "style": "pink", "seed": 4},
+   {"at": [2.7, 0, -0.1], "style": "cream", "seed": 5},
+   {"at": [4.5, 0, 0.2], "style": "caramel", "seed": 6}
+  ],
+  "kernel_size": 1.6,
+  "lights": [
+   {"name": "key", "kind": "AREA", "loc": [-3, -12, 8], "energy": 2500, "size": 7, "color": [1, 0.96, 0.9]},
+   {"name": "rimL", "kind": "AREA", "loc": [-7, 6, 6], "energy": 1500, "size": 4, "color": [1, 0.78, 0.3]},
+   {"name": "rimR", "kind": "AREA", "loc": [8, 5, 6], "energy": 1200, "size": 4, "color": [1, 0.45, 0.75]}
+  ]
+ }
+]

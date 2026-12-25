@@ -3,22 +3,24 @@
 # beam, out-of-focus marquee bulbs), the Pellicano with a thick plum outline
 # and its aura (projector light outside, gold inside, as a Legendary glows in
 # the game), the striped popcorn bucket, flying popcorn and a few twinkles.
-#   python make_icon.py <renders dir> <out dir> [mix|face|popcorn]
-# Writes icon_1024.png and icon_512.png (Roblox wants a square of at least
-# 512 x 512) and icon_preview.jpg (the icon at 512, 150, 100 and 64 px on the
-# app's dark and light backgrounds, rounded as the app shows it).
+#   python make_icon.py <renders dir> <out dir> [mix|friendly|face|popcorn] [name]
+# "mix" is made for the v01 model's renders (shots/launch.json), "friendly" for
+# the v02 model's (shots/launch-v02.json). Writes <name>_1024.png and
+# <name>_512.png (Roblox wants a square of at least 512 x 512) and
+# <name>_preview.jpg (the icon at 512, 150, 100 and 64 px on the app's dark and
+# light backgrounds, rounded as the app shows it); name is "icon" if left out.
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-import numpy as np
 from artlib import (FREDOKA, LUCKIEST, beam, bokeh, crop_alpha, fit, outlined, place,
-                    place_glow, radial_bg, round_corners, sparkle, sunburst, vignette)
+                    place_glow, radial_bg, round_corners, sparkle, sprites, sunburst, vignette)
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 S = 1024
 renders, out = sys.argv[1], sys.argv[2]
 style = sys.argv[3] if len(sys.argv) > 3 else "mix"
+name = sys.argv[4] if len(sys.argv) > 4 else "icon"
 os.makedirs(out, exist_ok=True)
 
 
@@ -41,19 +43,6 @@ def background():
     return bg
 
 
-def sprites(sheet):
-    # the props' sheet holds pieces side by side: split it at empty columns
-    cols = (np.asarray(sheet.getchannel("A")) > 8).any(axis=0)
-    out, start = [], None
-    for x, on in enumerate(list(cols) + [False]):
-        if on and start is None:
-            start = x
-        elif not on and start is not None:
-            out.append(crop_alpha(sheet.crop((start, 0, x, sheet.height))))
-            start = None
-    return out
-
-
 # prop_kernels: cream, butter, caramel, candy pink, cream, caramel
 kernels = sprites(render("prop_kernels"))
 
@@ -69,6 +58,20 @@ def face_layer(canvas, width, cx):
     place_glow(canvas, face, S * cx, fy, 96, (140, 205, 255), 1.05)  # projector light
     place_glow(canvas, face, S * cx, fy, 44, (255, 210, 110), 1.4)
     place(canvas, face, S * cx, fy)
+
+
+def bust_layer(canvas, span, left, top):
+    # The bird runs off the icon's edges here, so it is placed by the render's
+    # frame (span wide, its corner at left, top), not by its outline. A margin
+    # round the icon keeps the outline and the glows from following the edge.
+    margin = 200
+    big = Image.new("RGBA", (S + 2 * margin, S + 2 * margin), (0, 0, 0, 0))
+    big.paste(render("final_face").resize((span, span), Image.LANCZOS), (left + margin, top + margin))
+    bust = outlined(big, 18)
+    place_glow(canvas, bust, S / 2, S / 2, 96, (140, 205, 255), 1.05)  # projector light
+    place_glow(canvas, bust, S / 2, S / 2, 44, (255, 210, 110), 1.4)
+    cut = (bust.width - S) // 2
+    place(canvas, bust.crop((cut, cut, cut + S, cut + S)), S / 2, S / 2)
 
 
 def bucket_layer(canvas, width, cx, cy):
@@ -87,6 +90,15 @@ if style == "mix":  # the big face with the popcorn bucket in front of its chest
     for x, y, r in ((0.87, 0.12, 30), (0.93, 0.55, 38), (0.23, 0.26, 22), (0.58, 0.93, 18)):
         sparkle(icon, S * x, S * y, r)
     icon.alpha_composite(vignette((S, S), 90))
+elif style == "friendly":  # the same mix with v02's face, seen from a little higher: both eyes clear of the clapper
+    bust_layer(icon, 1520, -206, -252)
+    bucket_layer(icon, 445, 0.78, 0.78)
+    kernel_at(icon, 2, S * 0.12, S * 0.14, 118, 20)
+    kernel_at(icon, 3, S * 0.30, S * 0.065, 92, -30)
+    kernel_at(icon, 1, S * 0.055, S * 0.31, 80, 50)
+    for x, y, r in ((0.90, 0.10, 30), (0.945, 0.50, 36), (0.40, 0.94, 20)):
+        sparkle(icon, S * x, S * y, r)
+    icon.alpha_composite(vignette((S, S), 90))
 elif style == "face":
     face_layer(icon, 900, 0.47)
     kernel_at(icon, 1, S * 0.15, S * 0.17, 120, 20)
@@ -102,8 +114,8 @@ else:  # popcorn: the whole bird beside the bucket
     kernel_at(icon, 1, S * 0.08, S * 0.23, 72, 40)
 
 icon = icon.convert("RGB")
-icon.save(os.path.join(out, "icon_1024.png"))
-icon.resize((512, 512), Image.LANCZOS).save(os.path.join(out, "icon_512.png"))
+icon.save(os.path.join(out, name + "_1024.png"))
+icon.resize((512, 512), Image.LANCZOS).save(os.path.join(out, name + "_512.png"))
 
 prev = Image.new("RGB", (1150, 600), (17, 18, 22))
 d = ImageDraw.Draw(prev)
@@ -118,5 +130,5 @@ for row, y in ((0, 80), (1, 350)):
         prev.paste(small, (610 + j * 180, y), small)
 d.text((610, 250), "150, 100 and 64 px", font=label, fill=(220, 220, 230))
 d.text((610, 520), "150, 100 and 64 px", font=label, fill=(60, 60, 70))
-prev.save(os.path.join(out, "icon_preview.jpg"), quality=88)
-print("icon", style, "->", out)
+prev.save(os.path.join(out, name + "_preview.jpg"), quality=88)
+print(name, style, "->", out)
