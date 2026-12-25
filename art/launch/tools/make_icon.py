@@ -1,6 +1,8 @@
 # Composes the game icon from the renders (render_pellicano.py, shots/launch.json):
-# the Marquee Night background (plum to purple, gold rays), the Pellicano with
-# a thick plum outline and a warm glow, the popcorn bucket and flying kernels.
+# the Marquee Night background (plum to purple, gold rays, the projector's
+# beam, out-of-focus marquee bulbs), the Pellicano with a thick plum outline
+# and its aura (projector light outside, gold inside, as a Legendary glows in
+# the game), the striped popcorn bucket, flying popcorn and a few twinkles.
 #   python make_icon.py <renders dir> <out dir> [mix|face|popcorn]
 # Writes icon_1024.png and icon_512.png (Roblox wants a square of at least
 # 512 x 512) and icon_preview.jpg (the icon at 512, 150, 100 and 64 px on the
@@ -9,8 +11,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-from artlib import (FREDOKA, LUCKIEST, crop_alpha, fit, outlined, place, place_glow,
-                    radial_bg, round_corners, sunburst)
+import numpy as np
+from artlib import (FREDOKA, LUCKIEST, beam, bokeh, crop_alpha, fit, outlined, place,
+                    place_glow, radial_bg, round_corners, sparkle, sunburst, vignette)
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 S = 1024
@@ -29,11 +32,30 @@ def background():
     warm = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     ImageDraw.Draw(warm).ellipse((S * 0.20, S * 0.02, S * 0.92, S * 0.70), fill=(255, 196, 120, 80))
     bg.alpha_composite(warm.filter(ImageFilter.GaussianBlur(100)))
+    # the projector's light, from the top-left corner onto the star
+    bg.alpha_composite(beam((S, S), (-60, -80), (S * 0.56, S * 0.40), 70, 560, (205, 232, 255), 90))
+    bg.alpha_composite(bokeh((S, S), [
+        (S * 0.93, S * 0.08, 30, (255, 214, 92), 120), (S * 0.97, S * 0.30, 22, (255, 120, 190), 100),
+        (S * 0.90, S * 0.46, 16, (150, 210, 255), 90), (S * 0.04, S * 0.60, 24, (255, 214, 92), 90),
+        (S * 0.08, S * 0.95, 32, (255, 120, 190), 90), (S * 0.44, S * 0.98, 22, (150, 210, 255), 80)], blur=9))
     return bg
 
 
-sheet = render("prop_kernels")
-kernels = [crop_alpha(sheet.crop((i * sheet.width // 6 - 10, 0, i * sheet.width // 6 + sheet.width // 6 + 5, sheet.height))) for i in range(1, 5)]
+def sprites(sheet):
+    # the props' sheet holds pieces side by side: split it at empty columns
+    cols = (np.asarray(sheet.getchannel("A")) > 8).any(axis=0)
+    out, start = [], None
+    for x, on in enumerate(list(cols) + [False]):
+        if on and start is None:
+            start = x
+        elif not on and start is not None:
+            out.append(crop_alpha(sheet.crop((start, 0, x, sheet.height))))
+            start = None
+    return out
+
+
+# prop_kernels: cream, butter, caramel, candy pink, cream, caramel
+kernels = sprites(render("prop_kernels"))
 
 
 def kernel_at(canvas, idx, cx, cy, size, rot=0):
@@ -44,6 +66,7 @@ def kernel_at(canvas, idx, cx, cy, size, rot=0):
 def face_layer(canvas, width, cx):
     face = outlined(fit(crop_alpha(render("final_face")), width, width), 18)
     fy = S * 0.06 + face.height / 2
+    place_glow(canvas, face, S * cx, fy, 96, (140, 205, 255), 1.05)  # projector light
     place_glow(canvas, face, S * cx, fy, 44, (255, 210, 110), 1.4)
     place(canvas, face, S * cx, fy)
 
@@ -57,10 +80,13 @@ def bucket_layer(canvas, width, cx, cy):
 icon = background()
 if style == "mix":  # the big face with the popcorn bucket in front of its chest
     face_layer(icon, 860, 0.45)
-    bucket_layer(icon, 480, 0.76, 0.78)
-    kernel_at(icon, 1, S * 0.14, S * 0.17, 112, 20)
-    kernel_at(icon, 3, S * 0.31, S * 0.08, 84, -30)
-    kernel_at(icon, 0, S * 0.07, S * 0.33, 74, 50)
+    bucket_layer(icon, 490, 0.76, 0.752)
+    kernel_at(icon, 2, S * 0.14, S * 0.17, 118, 20)  # caramel
+    kernel_at(icon, 3, S * 0.31, S * 0.075, 92, -30)  # candy pink
+    kernel_at(icon, 1, S * 0.07, S * 0.33, 80, 50)  # butter
+    for x, y, r in ((0.87, 0.12, 30), (0.93, 0.55, 38), (0.23, 0.26, 22), (0.58, 0.93, 18)):
+        sparkle(icon, S * x, S * y, r)
+    icon.alpha_composite(vignette((S, S), 90))
 elif style == "face":
     face_layer(icon, 900, 0.47)
     kernel_at(icon, 1, S * 0.15, S * 0.17, 120, 20)

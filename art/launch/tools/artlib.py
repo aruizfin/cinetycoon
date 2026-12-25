@@ -112,3 +112,60 @@ def place_glow(canvas, im, cx, cy, r, color, strength=1.0):
     sx, sy = max(0, -x), max(0, -y)
     g = g.crop((sx, sy, g.width, g.height))
     canvas.alpha_composite(g, (max(0, x), max(0, y)))
+
+
+def sparkle(canvas, cx, cy, r, color=(255, 246, 214), glow_color=(255, 214, 120)):
+    """A four-pointed twinkle with a soft glow, r = arm length in pixels."""
+    pad = int(r * 1.6)
+    lay = Image.new("RGBA", (pad * 2, pad * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    c = pad
+    w = r * 0.16
+    d.polygon([(c, c - r), (c + w, c - w), (c + r, c), (c + w, c + w), (c, c + r), (c - w, c + w), (c - r, c), (c - w, c - w)], fill=color + (255,))
+    halo = Image.new("RGBA", lay.size, (0, 0, 0, 0))
+    ImageDraw.Draw(halo).ellipse((c - r * 0.55, c - r * 0.55, c + r * 0.55, c + r * 0.55), fill=glow_color + (150,))
+    halo = halo.filter(ImageFilter.GaussianBlur(r * 0.35))
+    halo.alpha_composite(lay)
+    canvas.alpha_composite(halo, (int(cx - pad), int(cy - pad)))
+
+
+def beam(size, src, dst, w0, w1, color, alpha):
+    """A soft cone of light from src (w0 wide) to dst (w1 wide), fading out
+    along its length: the projector's light."""
+    W, H = size
+    q = 4  # drawn at quarter size, then scaled up: a wide blur is cheap there
+    m = Image.new("L", (W // q, H // q), 0)
+    (x0, y0), (x1, y1) = src, dst
+    dx, dy = x1 - x0, y1 - y0
+    n = math.hypot(dx, dy)
+    px, py = -dy / n, dx / n
+    pts = [(x0 + px * w0 / 2, y0 + py * w0 / 2), (x1 + px * w1 / 2, y1 + py * w1 / 2),
+           (x1 - px * w1 / 2, y1 - py * w1 / 2), (x0 - px * w0 / 2, y0 - py * w0 / 2)]
+    ImageDraw.Draw(m).polygon([(x / q, y / q) for x, y in pts], fill=255)
+    yy, xx = np.mgrid[0:H // q, 0:W // q].astype(np.float32)
+    t = np.clip(((xx * q - x0) * dx + (yy * q - y0) * dy) / (n * n), 0, 1)
+    fade = (1 - t) ** 1.3
+    a = (np.asarray(m, np.float32) / 255 * fade * alpha).astype(np.uint8)
+    a = Image.fromarray(a, "L").filter(ImageFilter.GaussianBlur(10)).resize((W, H), Image.BILINEAR)
+    lay = Image.new("RGBA", (W, H), color + (0,))
+    lay.putalpha(a)
+    return lay
+
+
+def bokeh(size, spots, blur=8):
+    """Out-of-focus marquee bulbs: spots = [(x, y, r, (r, g, b), alpha)]."""
+    lay = Image.new("RGBA", size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(lay)
+    for x, y, r, col, a in spots:
+        d.ellipse((x - r, y - r, x + r, y + r), fill=col + (a,))
+    return lay.filter(ImageFilter.GaussianBlur(blur))
+
+
+def vignette(size, strength=110, color=(18, 4, 34)):
+    W, H = size
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    d = np.sqrt(((xx / W - 0.5) * 2) ** 2 + ((yy / H - 0.5) * 2) ** 2) / math.sqrt(2)
+    a = (np.clip((d - 0.55) / 0.45, 0, 1) ** 1.5 * strength).astype(np.uint8)
+    lay = Image.new("RGBA", (W, H), color + (0,))
+    lay.putalpha(Image.fromarray(a, "L"))
+    return lay
