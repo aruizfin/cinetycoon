@@ -34,6 +34,7 @@ type Part = {
 	hidden: boolean?,
 }
 type Joint = { bone: string, parent: string, pivot: Vec3 }
+type Label = { part: string, face: string, title: string, subtitle: string, color: string }
 type Cue = {
 	at: number,
 	show: { string }?,
@@ -525,7 +526,7 @@ return {
 	sitDrop = 0,
 	parts = parts,
 	joints = joints,
-	labels = {},
+	labels = {} :: { Label }, -- nothing written on it
 	points = {
 		{ name = "BeakTip", part = "Mouth", offset = { 0, 0.22, -0.408 } },
 		{ name = "AboveHead", part = "Head", offset = { 0, 2.055, -0.05 } },
