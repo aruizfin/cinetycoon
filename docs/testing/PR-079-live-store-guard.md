@@ -25,7 +25,7 @@ the one Studio is left on between tests.
 | 4 | A Team Test server (a private server nobody owns; `RunService:IsStudio()` is false there) saves to the test store | PASS | Same rule as `Logic/Funnel`'s sends |
 | 5 | A build set to `PlayerData_v1` saves there on every kind of server (Studio, Team Test, live, player-owned private), quietly | PASS | |
 | 6 | The game reserves no servers, which would pass for Team Test | PASS | Fails if `ReserveServer` appears anywhere in `src` |
-| 7 | Whole suite and checks | PASS | 1,504 passed, 0 failed on main `ec77908` (1,498), and 1,507 after main `d8729f2` came in (PRs #76, #77); `Compile.spec` passes; StyLua, Selene (stand-in std), luau-lsp strict on both solvers clean |
+| 7 | Whole suite and checks | PASS | 1,504 passed, 0 failed on main `ec77908` (1,498), and 1,507 after main `d8729f2` came in (PRs #76, #77), 1,524 after main `41892a1` (PR #74); `Compile.spec` passes; StyLua, Selene (stand-in std), luau-lsp strict on both solvers clean |
 | 8 | Studio, a fresh test store (never `PlayerData_v1`): the cinema loads, Output has no "[PlayerData] this build is set to the test store" line, and after Stop the save is in the test store (one key, lock released) | PASS | `PlayerData_guard1` was empty. Play: the starter cinema loaded with $0 (a new save); on the server `RunService:IsStudio()` was true; the Output had no warning or error at all, so no "this build is set to the test store" line. Stop: the test store held one save (v16, $0) with its lock released, and `PlayerData_playtest3` was still empty |
 
 ## Problems and rough edges
