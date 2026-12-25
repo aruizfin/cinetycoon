@@ -5,8 +5,9 @@ asked for "movie unlocks" (2026-12-08: "like in restaurant tycoon that you
 like unblock food [...] maybe also to unblock like productions sets and
 movies"); the coordinator started this on his "put everything to work"
 (2026-12-25 07:32 UTC), and his card "Merge what passes" (07:33 UTC) covers
-merging it after green checks and a passed Studio test. Every number here
-is PROPOSED: Andres can change any of them.
+merging it after green checks and a passed Studio test. It passed that test
+the same day, 6/10 ([test log](testing/PR-087-film-unlocks.md)). Every
+number here is PROPOSED: Andres can change any of them.
 
 **Flag (Game Vision, scope rule):** nothing [Release] is built before the
 MVP is done. Like offline earnings (D-078), this is built early on Andres's
@@ -188,7 +189,7 @@ for a show draws no title (a fraction of a second at most).
 
 | File | What |
 | --- | --- |
-| `src/shared/Logic/FilmLoop.luau` | Pure, unit tested (`tests/FilmLoop.spec.luau`, 21 tests): owned films, clean, offsets (moved from Showtimes), premieres, the loop with the comeback rule, prune, the attribute format |
+| `src/shared/Logic/FilmLoop.luau` | Pure, unit tested (`tests/FilmLoop.spec.luau`, 22 tests): owned films, clean, offsets (moved from Showtimes), premieres, the loop with the comeback rule, prune, the attribute format |
 | `src/shared/Config.luau` | `OPENING_FILMS`, `FILM_COMEBACK_SECONDS`, `FILM_PICK_LEAD_SECONDS` |
 | `src/shared/Logic/GoalChain.luau` | `film` on 8 goals; kinds `crowd` and `tickets`; "Best show: N/20" |
 | `src/shared/Logic/ProfileSchema.luau` | Save v18: `films`, migration 17 |
@@ -207,7 +208,10 @@ every film (no premieres); `/films reset` takes back every film won (the
 opening reel and the films of goals done stay: `/goals 1` first for a new
 player's films).
 
-## 9. Studio test plan (test store only)
+## 9. Studio test (test store only)
+
+Run on 2026-12-25, all steps passed ([test log](testing/PR-087-film-unlocks.md)).
+To run it again:
 
 1. A new save: the screens play the 6 opening films only; the chip's goal
    2 shows NEW FILM.
@@ -234,13 +238,17 @@ player's films).
 | "Sell out a show" (all 24 seats) | With a level 3 Cleaner, 24 seats take 65.5 s to clean against 65 s before the late cut-off, and the SOLD OUT booth would reward dirty seats | Rejected; 20 guests instead |
 | Films that earn more (a hit film draws more guests) | Guests per minute are capped by the seats (one per seat per 75 s), so more draw would be turned away | Rejected |
 
-## 11. Expected score
+## 11. Score
 
-About **6/10**: the films become something you win, with 8 small
-celebrations and premieres in the first hour and two goals that ask the
-player to play, not just buy. It stays a light layer: most players look at
-the films for seconds at a time, and the first 20 minutes repeat a little
-more. The Studio test sets the real score (FEATURE_SCORES.md).
+**6/10** after the Studio test ([log](testing/PR-087-film-unlocks.md),
+[FEATURE_SCORES.md](FEATURE_SCORES.md)): films are something you win, with 8
+small celebrations and premieres in the first hour, and two goals ask the
+player to play, not just buy. Held at 6 because a premiere only changes the
+sign and the music: no guest reacts to it.
+
+Next step to raise it [Release]: **guests who come for the premiere**, such as
+a longer line at the door, a red carpet and confetti when the film ends. Then
+Andres's playtest of the pace (6 films to start, or the softer 8).
 
 DECISION (PROPOSED): D-083 [Release, built early]: new cinemas start with
 6 films and win the other 8 as bonus rewards on goals 2, 3, 5, 8, 10, 13,

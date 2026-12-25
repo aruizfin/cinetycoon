@@ -77,7 +77,7 @@ so the first goals can be done during the guide.
 | 10 | Hire a Cashier | $200 | One Adult, Please | Cashier card | 12:25 | 17:07 |
 | 11 | Fill your screen: 24 seats | $150 | | Seating | 12:25 | 17:07 |
 | 12 | Train your Cleaner to Lv 3 | $500 | | Cleaner card | 15:55 | 21:21 |
-| 13 | Get 20 guests into one show (D-083: the most seated in one screen at once this session; "Best show: 14/20") | $250 | The Butter Did It | A hint: sell tickets yourself at the booth, keep the seats clean | 15:55 | 21:21 |
+| 13 | Get 20 guests into one show (D-083: the most seated in one screen at once this session; "Best show: 14/20") | $250 | The Butter Did It | A hint: sell tickets yourself or train your Cashier, keep the seats clean | 15:55 | 21:21 |
 | 14 | Upgrade Ticket Booth to Lv 5 | $200 | | Ticket Booth card | 15:56 | 21:22 |
 | 15 | Hire a Snack Worker | $250 | | Snack Worker card | 17:22 | 23:01 |
 | 16 | Add Hot Dogs to the menu | $150 | | Hot Dog card | 17:58 | 23:39 |
