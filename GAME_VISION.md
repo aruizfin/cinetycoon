@@ -1,6 +1,6 @@
 # Game Vision: Creature Cinema Tycoon
 
-**Version 0.72 DRAFT, 2026-12-25.** This file is the design source of truth.
+**Version 0.74 DRAFT, 2026-12-25.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -351,6 +351,15 @@ screen.
 
 Cool graphics on Roblox come from art direction and lighting, not polygon
 count. Our budget and recipe are in [docs/03-ART-PIPELINE.md](docs/03-ART-PIPELINE.md).
+
+**DECIDED (D-085, [docs/35-CINEMA-LIGHTING.md](docs/35-CINEMA-LIGHTING.md)):**
+the island plays in the evening: a warm, low sun with long shadows and a pink
+haze, still easy to read from the zoomed-out camera. While a film plays, a
+player in that screen's room sees the lights go down (on their screen only)
+and the picture light the seats; build mode always gets a bright, neutral
+work light so paint reads true. The sunny afternoon of before stays in the
+code as a one-line switch. Dusk, night and a day-night cycle are
+[Post-release].
 
 **DECIDED (D-035):** the menus match the theme: "Marquee Night", dark
 purple boards, a red velvet title plate with gold marquee bulbs, candy
