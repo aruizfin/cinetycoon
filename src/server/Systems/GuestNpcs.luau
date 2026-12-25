@@ -2,12 +2,14 @@
 -- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012, D-024).
 --   Common guests  -> Roblox-avatar people, each in a mix of free Roblox
 --                     clothes and hair (D-062), theirs for the visit.
---   Legendary      -> Ciak Ciak Pellicano or Muah Muah Stellina (D-081: the
---                     guest's species, picked by BoxOffice with its rarity),
---                     built by Shared/Creatures and animated on each client
---                     by CreatureController, which also lights it with its
+--   Legendary      -> Ciak Ciak Pellicano, Muah Muah Stellina (D-081) or
+--                     Glu Glu Tricheco the walrus (D-090): the guest's
+--                     species, picked by BoxOffice with its rarity, built
+--                     by Shared/Creatures and animated on each client by
+--                     CreatureController, which also lights it with its
 --                     projector light (D-047). Served, it plays its gag
---                     instead of cheering: "CIAK!", or Stellina's "MUAH!".
+--                     instead of cheering: "CIAK!", Stellina's "MUAH!" or
+--                     the walrus's "GLU GLU!" and brain freeze.
 --   Mythic         -> the Golden Pellicano or Diamond Stellina: the same
 --                     creatures in gold or diamond, with a rainbow MYTHIC
 --                     tag (D-045).
@@ -1728,7 +1730,7 @@ local function onSale(owner: Player, sale: BoxOffice.Sale)
 	end
 	attachSnacks(npc, items)
 	if Creatures.isCreature(npc.model) then
-		Creatures.playServed(npc.model) -- "CIAK!", "MUAH!": every client plays it
+		Creatures.playServed(npc.model) -- "CIAK!", "MUAH!", "GLU GLU!": every client plays it
 	else
 		playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
 	end
