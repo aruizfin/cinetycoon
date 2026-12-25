@@ -238,13 +238,17 @@ call (`PATCH .../game-passes/{gamePassId}` with `isForSale = true` and
 
 1. PR 84 puts the ids in `Config.Passes` (`src/shared/Config.luau`).
    `PassState.problem` checks them when the server starts (whole numbers,
-   not shared). Tests, then a Studio check: both cards OFF SALE.
+   not shared). Tests, then a Studio check: both cards OFF SALE (passed
+   2026-12-25: docs/testing/PR-084-passes-ready-to-sell.md).
 2. Andres merges PR 84 and publishes the update. Selling before that would
    take a buyer's Robux with nothing in the game to give them.
 3. On his yes: each pass on sale at its price (Way 1 step 3, or the PATCH
    above), categories set on the Creator Hub if he wants them.
-4. The first real purchase on the live game (Andres or a tester): the card
-   shows "...", then "is yours!" within about 12 seconds.
+4. The first real purchase on the live game, by a tester whose account
+   doesn't own the passes: the card shows "...", then "is yours!" within
+   about 12 seconds. Not Andres's own account: Roblox already counts it as
+   owning both (it said yes without a purchase in the Studio check), so his
+   Shop shows OWNED.
 
 ### A third pass
 
