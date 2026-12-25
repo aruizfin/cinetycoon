@@ -549,7 +549,7 @@ local function addMythicAura(rig: Rig)
 	local glow = Instance.new("PointLight")
 	glow.Name = "MythicGlow"
 	glow.Color = GOLD
-	glow.Brightness = 1.5
+	glow.Brightness = 1.5 * StarLook.glowOf(rig.species.id)
 	glow.Range = 10
 	glow.Shadows = false
 	glow.Parent = rig.root

@@ -637,15 +637,29 @@ return function(t: TestKit.Kit)
 			return string.find(npcs, text, 1, true) ~= nil
 		end
 
+		local moment = string.match(npcs, "local function starMoment%(.-\nend\n") or ""
+		-- Where `text` starts in starMoment; an error if it isn't there.
+		local function at(text: string): number
+			local found = string.find(moment, text, 1, true)
+			assert(found, `starMoment has no "{text}"`)
+			return found
+		end
+
 		it("takes its snacks after the gag, so the bucket never covers the kiss", function()
-			local moment = string.match(npcs, "local function starMoment%(.-\nend\n")
-			assert(moment, "no starMoment")
-			local later = string.match(moment, "task%.delay%(seconds, function%(%)(.-)\n\tend%)")
-			assert(later, "nothing waits for the gag")
-			expect(string.find(later, "attachSnacks(npc, items)", 1, true) ~= nil).toBe(true)
-			expect(string.find(later, "refresh(owner)", 1, true) ~= nil).toBe(true) -- then on to its seat
-			local before = string.sub(moment, 1, (string.find(moment, "task.delay", 1, true) :: number) - 1)
-			expect(string.find(before, "attachSnacks", 1, true)).toBeNil()
+			expect(at("Creatures.playServed(npc.model)") < at("task.wait(seconds)")).toBe(true)
+			expect(at("task.wait(seconds)") < at("attachSnacks(npc, items)")).toBe(true)
+			expect(at("attachSnacks(npc, items)") < at("refresh(owner)")).toBe(true) -- then on to its seat
+		end)
+
+		it("gets to the counter first when it is served on the way there", function()
+			expect(at("npc.onStage = true") < at("while npc.walking")).toBe(true) -- the line waits from the sale on
+			expect(at("while npc.walking") < at("Creatures.playServed(npc.model)")).toBe(true)
+			expect(has("local GAG_WAIT_SECONDS = 8")).toBe(true) -- and never waits for ever
+		end)
+
+		it("carries every piece of a snack along with it, bands and popcorn", function()
+			expect(has("moveSnack(snack, holder.CFrame * at * turn)")).toBe(true)
+			expect(has("snack.CFrame = holder")).toBe(false)
 		end)
 
 		it("holds the line and its own walk until the gag ends", function()

@@ -134,6 +134,7 @@ local HELD_NAME = "HeldSnack" -- what a served guest carries (one per item)
 local BUBBLE_TAG = "SnackBubble" -- each client draws this guest's SnackOrder / SnackMissed
 local MISSED_SECONDS = 3 -- how long "🌭?" stays over a guest who wanted what you don't sell
 local GAG_TURN_STUDS = 30 -- a served star whose gag is for you (Stellina's kiss) turns to you if you are this close
+local GAG_WAIT_SECONDS = 8 -- a star served on its way up gets this long to reach the counter before its gag plays anyway
 
 -- Roblox's default R15 animations, usable in any game. The idle is the main
 -- one (Roblox's Animate script plays it 9 times in 11). Its look-around
@@ -370,7 +371,7 @@ local function decorate(model: Model, rarity: string)
 		if projector == nil or not creature then
 			local light = Instance.new("PointLight")
 			light.Color = if projector then Color3.fromHex(projector.spot.color) else color
-			light.Brightness = 2
+			light.Brightness = 2 * StarLook.glowOf(model:GetAttribute("Species"))
 			light.Range = 12
 			light.Parent = head
 		end
@@ -1155,9 +1156,7 @@ local function place(
 	end
 	npc.phase = phase
 	walkTo(entry, npc, position, function()
-		if not npc.onStage then -- served as it got there: it is looking at you
-			face(npc, facing)
-		end
+		face(npc, facing)
 	end)
 end
 
@@ -1461,6 +1460,19 @@ local HOLD_TURNS: { [string]: CFrame } = {
 	Soda = CFrame.Angles(0, 0, math.rad(90)),
 }
 
+-- Puts a snack at `at` before it goes into the Workspace, every piece in its
+-- place round the first one: outside it a weld carries nothing, so the bands
+-- and the popcorn would stay behind and leave a bare white box in the hand.
+local function moveSnack(snack: BasePart, at: CFrame)
+	local fromBase = snack.CFrame:Inverse()
+	for _, piece in snack:GetDescendants() do
+		if piece:IsA("BasePart") then
+			piece.CFrame = at * (fromBase * piece.CFrame)
+		end
+	end
+	snack.CFrame = at
+end
+
 -- Puts the order in the guest's hands until they leave: the first item in
 -- the right hand, the second in the left (the Pellicano: its wing tips). A
 -- hand with a "Palm" point (Stellina's right glove) carries it standing on
@@ -1486,7 +1498,7 @@ local function attachSnacks(npc: Npc, items: { string })
 			local tall = if HOLD_TURNS[id] then snack.Size.X else snack.Size.Y
 			at = palm.CFrame * CFrame.new(0, tall / 2, 0)
 		end
-		snack.CFrame = holder.CFrame * at * turn
+		moveSnack(snack, holder.CFrame * at * turn)
 		snack:SetAttribute("SnackItem", id)
 		local handWeld = Instance.new("WeldConstraint")
 		handWeld.Part0 = holder
@@ -1535,20 +1547,7 @@ local function holdInFigure(figure: Model, root: CFrame, look: Audience.Look, it
 			* CFrame.new(spot.x, spot.y, spot.z)
 			* CFrame.Angles(spot.pitch, 0, 0) -- turned with the hand, as a person holds it
 			* (HOLD_TURNS[id] or CFrame.identity)
-		local fromBase = snack.CFrame:Inverse()
-		local pieces: { BasePart } = { snack }
-		for _, thing in snack:GetDescendants() do
-			if thing:IsA("BasePart") then
-				table.insert(pieces, thing)
-			end
-		end
-		local offsets: { CFrame } = {}
-		for _, piece in pieces do
-			table.insert(offsets, fromBase * piece.CFrame)
-		end
-		for pieceIndex, piece in pieces do
-			piece.CFrame = at * offsets[pieceIndex]
-		end
+		moveSnack(snack, at)
 		holdStill(snack)
 		snack:SetAttribute("SnackItem", id)
 		snack.Parent = figure
@@ -1739,19 +1738,29 @@ end
 -- gag on every client ("CIAK!", "MUAH!"), its hands empty for it, turned to
 -- the owner if it is meant for them and they are close. Then it takes its
 -- snacks and goes to its seat; refresh keeps the line behind it until then.
+-- A quick snack worker serves it while it still walks up from the ticket
+-- booth: it gets to the counter first, so it never plays on the move, or
+-- with its back to you.
 local function starMoment(owner: Player, npc: Npc, items: { string })
-	local seconds, atYou = Creatures.playServed(npc.model)
 	npc.onStage = true
-	local character = owner.Character
-	local you = character and character:FindFirstChild("HumanoidRootPart")
-	if atYou and you and you:IsA("BasePart") then
-		local way = you.Position - npc.root.Position
-		local flat = way * Vector3.new(1, 0, 1)
-		if way.Magnitude < GAG_TURN_STUDS and flat.Magnitude > 1 then
-			face(npc, flat)
+	task.spawn(function()
+		local latest = os.clock() + GAG_WAIT_SECONDS
+		while npc.walking and npc.model.Parent and os.clock() < latest do
+			task.wait()
 		end
-	end
-	task.delay(seconds, function()
+		if npc.model.Parent then
+			local seconds, atYou = Creatures.playServed(npc.model)
+			local character = owner.Character
+			local you = character and character:FindFirstChild("HumanoidRootPart")
+			if atYou and you and you:IsA("BasePart") then
+				local way = you.Position - npc.root.Position
+				local flat = way * Vector3.new(1, 0, 1)
+				if way.Magnitude < GAG_TURN_STUDS and flat.Magnitude > 1 then
+					face(npc, flat)
+				end
+			end
+			task.wait(seconds)
+		end
 		npc.onStage = false
 		if npc.model.Parent then
 			attachSnacks(npc, items)

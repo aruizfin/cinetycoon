@@ -258,4 +258,34 @@ return function(t: TestKit.Kit)
 			expect(look.sparkles.ring / 2 <= body + 1).toBe(true) -- and still close round it
 		end)
 	end)
+
+	describe("glow (how much of its tier's own lights a creature takes)", function()
+		it("is a quarter for Diamond Stellina, whose ice-blue body they washed white", function()
+			expect(StarLook.glowOf("DiamondStellina")).toBe(0.25)
+		end)
+
+		it("is all of it for every other creature, and for a person", function()
+			for _, id in { "CiakCiakPellicano", "GoldenPellicano", "MuahMuahStellina" } do
+				expect(StarLook.glowOf(id)).toBe(1)
+			end
+			expect(StarLook.glowOf(nil)).toBe(1)
+		end)
+
+		it("goes from 0 to 1, for creatures the game has", function()
+			local creatures = fs.readFile("src/shared/Creatures/init.luau")
+			for id, glow in StarLook.GLOW do
+				expect(glow >= 0 and glow <= 1).toBe(true)
+				expect(string.find(creatures, `\t{id} = `, 1, true) ~= nil).toBe(true)
+			end
+		end)
+
+		it("dims both of a Mythic's lights: the server's pink one and the client's gold one", function()
+			local server = fs.readFile("src/server/Systems/GuestNpcs.luau")
+			local pink = 'light.Brightness = 2 * StarLook.glowOf(model:GetAttribute("Species"))'
+			expect(string.find(server, pink, 1, true) ~= nil).toBe(true)
+			local client = fs.readFile("src/client/Controllers/CreatureController.luau")
+			local gold = "glow.Brightness = 1.5 * StarLook.glowOf(rig.species.id)"
+			expect(string.find(client, gold, 1, true) ~= nil).toBe(true)
+		end)
+	end)
 end
