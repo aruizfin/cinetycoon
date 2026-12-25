@@ -3,11 +3,16 @@
 -- docs/24-GOALS.md). One goal at a time, in a fixed order, each paying a
 -- cash reward when it is done: from "Name your cinema" right after the
 -- guide to "Open a 3rd screen" about an hour in. Every goal is
--- something the player does (names, builds, hires, adds, buys), never luck.
+-- something the player does (names, builds, hires, adds, buys, sells),
+-- never luck. Some goals also unlock a film (D-083, docs/34-FILM-UNLOCKS.md):
+-- `film` names it, and Systems/Goals gives it with the cash.
 --
 -- A goal is done when the player's cinema and save reach its target:
 -- seats placed, screens placed, land tiles owned (the 4 start tiles
--- included), decorations placed or an upgrade's level. The first goal is
+-- included), decorations placed, an upgrade's level, the most guests
+-- seated in one screen at once or tickets sold in all (the save's stats;
+-- D-083: goals you do rather than buy, from the playtests of 2026-12-24
+-- and 2026-12-25). The first goal is
 -- to give the cinema a name (D-058): the moment the guide ends, a new
 -- cinema gets its owner's mark on the sign. The goals mix
 -- what grows a cinema (seats, land, screens, staff) with what keeps its
@@ -19,7 +24,7 @@
 
 local GoalChain = {}
 
-export type Kind = "seats" | "screens" | "land" | "decor" | "level" | "name"
+export type Kind = "seats" | "screens" | "land" | "decor" | "level" | "name" | "crowd" | "tickets"
 
 -- What the chip's bar shows: how far along the count is ("13/16"), or
 -- the player's cash toward the price of the one thing left to buy.
@@ -31,13 +36,16 @@ export type Goal = {
 	icon: string, -- an IconAtlas name
 	kind: Kind,
 	upgrade: string?, -- kind "level": its Config.Upgrades id
-	target: number, -- seats, screens, land tiles owned, decorations, or the upgrade's level
+	target: number, -- seats, screens, land tiles owned, decorations, the upgrade's level, guests seated or tickets sold
 	reward: number, -- cash paid when it is done
+	-- A film this goal unlocks, by its title in Config.FILM_TITLES (D-083):
+	-- given with the cash, then it premieres at the next show. Nil: cash only.
+	film: string?,
 	bar: Bar,
 	-- Where a tap on the chip takes you: a build mode tab ("Seating"),
 	-- "Land" (build mode, where the land price tags are), a Config.Upgrades
-	-- id (its card in the Upgrades or Staff menu) or "Name" (the naming
-	-- card, D-058).
+	-- id (its card in the Upgrades or Staff menu), "Name" (the naming
+	-- card, D-058) or "Booth" (a hint: sell tickets yourself, D-083).
 	go: string,
 }
 
@@ -49,6 +57,8 @@ export type Facts = {
 	decor: number, -- items from build mode's Decor and Lights tabs placed, the starter cinema's gifts left out (D-056)
 	upgrades: { [string]: number }, -- Config.Upgrades id -> level owned
 	named: boolean, -- the cinema has a name of its own (profile.cinemaName, D-058)
+	crowd: number, -- the most guests seated in one screen at once since the cinema opened (Systems/Shows, D-083)
+	tickets: number, -- tickets sold in all, by the player or their Cashier (profile.stats.ticketsSold)
 }
 
 -- The longest goal text the chip fits on a phone in one line.
@@ -82,6 +92,7 @@ local CHAIN: { Goal } = {
 		target = 16, -- the starter cinema has 12
 		reward = 75,
 		bar = "count",
+		film = "Love in Row F", -- rows of seats: two heads lean together in row F
 		go = "Seating",
 	}),
 	goal({
@@ -93,6 +104,7 @@ local CHAIN: { Goal } = {
 		target = 3,
 		reward = 75,
 		bar = "count",
+		film = "The Last Usher", -- the box office: "TICKET, PLEASE."
 		go = "TicketBooth",
 	}),
 	goal({
@@ -114,6 +126,7 @@ local CHAIN: { Goal } = {
 		target = 1,
 		reward = 100,
 		bar = "cash",
+		film = "Night of the Sticky Floor", -- the usher's shoes stick to the floor
 		go = "Cleaner",
 	}),
 	goal({
@@ -146,6 +159,7 @@ local CHAIN: { Goal } = {
 		target = 3,
 		reward = 100,
 		bar = "count",
+		film = "The Popcorn Heist", -- a vault with a golden popcorn bucket
 		go = "PopcornMachine",
 	}),
 	goal({
@@ -167,6 +181,7 @@ local CHAIN: { Goal } = {
 		target = 1,
 		reward = 200,
 		bar = "cash",
+		film = "One Adult, Please", -- three kids in a coat at the box office
 		go = "Cashier",
 	}),
 	goal({
@@ -193,6 +208,24 @@ local CHAIN: { Goal } = {
 		reward = 500,
 		bar = "count",
 		go = "Cleaner",
+	}),
+	goal({
+		-- The first goal you do rather than buy (D-083; playtests 2026-12-24
+		-- finding 9, 2026-12-25 finding 7). A screen brings a guest a seat
+		-- every 75 s, 24 a show, but a level 1 Cashier sells 12.5 a show:
+		-- 20 in one show means selling tickets yourself for a minute (or a
+		-- Cashier at level 3). The Cleaner of goal 12 cleans 20 seats in
+		-- time for them to sit. Counts your best show since you joined, so
+		-- the bar only goes up.
+		id = "packedshow",
+		text = "Get 20 guests into one show",
+		icon = "now_showing",
+		kind = "crowd",
+		target = 20,
+		reward = 250,
+		bar = "count",
+		film = "The Butter Did It", -- a packed house where everyone is a suspect
+		go = "Booth",
 	}),
 	goal({
 		id = "booth5",
@@ -256,6 +289,7 @@ local CHAIN: { Goal } = {
 		target = 2,
 		reward = 750,
 		bar = "cash",
+		film = "Ciak Ciak in Space", -- the Pellicano's own film, as the cinema grows
 		go = "Screens",
 	}),
 	goal({
@@ -321,6 +355,21 @@ local CHAIN: { Goal } = {
 		go = "Land",
 	}),
 	goal({
+		-- A milestone you reach by running the cinema (D-083): tickets sold
+		-- by you or your Cashier, since the save began. It comes while you
+		-- save up for the 3rd screen, so it holds nothing up: a player who
+		-- follows the chip has sold about 900 to 1,000 by then.
+		id = "tickets1000",
+		text = "Sell 1,000 tickets",
+		icon = "ticket",
+		kind = "tickets",
+		target = 1000,
+		reward = 500,
+		bar = "count",
+		film = "Granny's Grand Prix", -- a race to the finish: GRANNY WINS!
+		go = "TicketBooth",
+	}),
+	goal({
 		id = "screen3",
 		text = "Open a 3rd screen",
 		icon = "screen",
@@ -353,6 +402,10 @@ function GoalChain.progress(entry: Goal, facts: Facts): number
 		return facts.decor
 	elseif entry.kind == "name" then
 		return if facts.named then 1 else 0
+	elseif entry.kind == "crowd" then
+		return facts.crowd
+	elseif entry.kind == "tickets" then
+		return facts.tickets
 	end
 	local id = entry.upgrade
 	return if id then facts.upgrades[id] or 0 else 0
@@ -438,12 +491,15 @@ local UNITS: { [Kind]: string } = {
 	decor = "decorations",
 	level = "",
 	name = "",
+	crowd = "guests",
+	tickets = "tickets",
 }
 
 -- What the chip's bar says for `entry`, and how full it is (0 to 1). For
 -- a goal that is one thing to buy: your `cash` toward `cost`, the price
 -- of that thing ("$312 / $400", then "Ready to buy!"). Otherwise, or with
--- nothing to buy: the count ("13/16 seats", "Lv 1/3"). `price` writes
+-- nothing to buy: the count ("13/16 seats", "Lv 1/3", "Best show:
+-- 14/20"). `price` writes
 -- money (Logic/Format.price on the client).
 function GoalChain.barOf(
 	entry: Goal,
@@ -465,6 +521,8 @@ function GoalChain.barOf(
 		return share, if count >= entry.target then "Named!" else "Tap to pick a name"
 	elseif entry.kind == "level" then
 		return share, `Lv {count}/{entry.target}`
+	elseif entry.kind == "crowd" then
+		return share, `Best show: {count}/{entry.target}` -- the most so far, not the show on now
 	end
 	return share, `{count}/{entry.target} {UNITS[entry.kind]}`
 end

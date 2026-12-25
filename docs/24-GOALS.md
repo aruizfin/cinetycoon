@@ -17,6 +17,15 @@ finding 1). Same goals, rewards ($8,975) and save; the goals that were 12
 to 20 are now 13 to 21. The table and the sim numbers below have the new
 order; section "D-079" has what it changes.
 
+**Amended by D-083 (PROPOSED, 2026-12-25):** two goals you do instead of
+buy: "Get 20 guests into one show" (goal 13, +$250) and "Sell 1,000
+tickets" (goal 26, +$500), so the chain has 27 goals and pays $9,725; and 8
+goals also win a film (a new cinema starts with 6 of the 14,
+[34-FILM-UNLOCKS.md](34-FILM-UNLOCKS.md)). The goals that were 13 to 24
+are now 14 to 25, the 3rd screen is goal 27. The table and its times below
+are the new chain; the sim tables under it are from before (D-079), and
+34-FILM-UNLOCKS.md section 4 has the new money.
+
 ## Why
 
 - **Nothing to aim for after the guide (finding 1).** The 5-step guide
@@ -54,39 +63,44 @@ follow`: a player who buys what the chip asks for first, saving up for it
 (active: works 80% of each minute; casual: half). They count from joining,
 so the first goals can be done during the guide.
 
-| # | Goal | Reward | Tap goes to | Active | Casual |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Name your cinema (D-058) | $50 | The naming card | 0:01 | 0:01 |
-| 2 | Reach 16 seats (was "Build 4 more seats": the guide's seat already counts, so the bar started at 13/16; playtest 2026-12-24, finding 4) | $75 | Seating | 3:00 | 3:54 |
-| 3 | Upgrade Ticket Booth to Lv 3 | $75 | Ticket Booth card | 4:27 | 6:01 |
-| 4 | Buy 3 decorations (bought ones only: the starter's are gifts, D-056; was "Place 3 more decorations", 5 in the cinema) | $100 | Decor | 4:33 | 6:09 |
-| 5 | Hire a Cleaner | $100 | Cleaner card | 6:22 | 8:44 |
-| 6 | Add Soda to the menu | $75 | Soda card | 6:39 | 9:04 |
-| 7 | Reach 20 seats | $100 | Seating | 7:03 | 9:33 |
-| 8 | Upgrade Popcorn to Lv 3 | $100 | Popcorn card | 7:29 | 10:08 |
-| 9 | Buy a land tile (5 owned) | $150 | Land | 10:18 | 14:02 |
-| 10 | Hire a Cashier | $200 | Cashier card | 13:00 | 17:56 |
-| 11 | Fill your screen: 24 seats | $150 | Seating | 13:00 | 17:56 |
-| 12 | Train your Cleaner to Lv 3 | $500 | Cleaner card | 16:40 | 22:22 |
-| 13 | Upgrade Ticket Booth to Lv 5 | $200 | Ticket Booth card | 16:46 | 22:29 |
-| 14 | Hire a Snack Worker | $250 | Snack Worker card | 18:51 | 24:52 |
-| 15 | Add Hot Dogs to the menu | $150 | Hot Dog card | 19:29 | 25:32 |
-| 16 | Train your Cashier to Lv 2 | $250 | Cashier card | 21:38 | 27:54 |
-| 17 | Own 6 land tiles (the 2nd screen needs 6) | $250 | Land | 22:47 | 29:03 |
-| 18 | Open a 2nd screen | $750 | Screens | 27:56 | 34:15 |
-| 19 | Reach 36 seats | $300 | Seating | 27:57 | 34:16 |
-| 20 | Upgrade Ticket Booth to Lv 8 | $400 | Ticket Booth card | 31:25 | 38:12 |
-| 21 | Upgrade Popcorn to Lv 6 | $400 | Popcorn card | 31:44 | 38:34 |
-| 22 | Own 8 land tiles | $600 | Land | 35:35 | 43:05 |
-| 23 | Fill 2 screens: 48 seats | $750 | Seating | 35:35 | 43:05 |
-| 24 | Own 10 land tiles (the 3rd screen needs 10) | $1,000 | Land | 41:48 | 50:32 |
-| 25 | Open a 3rd screen | $2,000 | Screens | 55:33 | 67:00 |
-| | **All 25** | **$8,975** | | | |
+| # | Goal | Reward | Film it wins (D-083) | Tap goes to | Active | Casual |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Name your cinema (D-058) | $50 | | The naming card | 0:01 | 0:01 |
+| 2 | Reach 16 seats (was "Build 4 more seats": the guide's seat already counts, so the bar started at 13/16; playtest 2026-12-24, finding 4) | $75 | Love in Row F | Seating | 3:00 | 3:54 |
+| 3 | Upgrade Ticket Booth to Lv 3 | $75 | The Last Usher | Ticket Booth card | 4:27 | 6:01 |
+| 4 | Buy 3 decorations (bought ones only: the starter's are gifts, D-056; was "Place 3 more decorations", 5 in the cinema) | $100 | | Decor | 4:28 | 6:02 |
+| 5 | Hire a Cleaner | $100 | Night of the Sticky Floor | Cleaner card | 6:06 | 8:22 |
+| 6 | Add Soda to the menu | $75 | | Soda card | 6:23 | 8:41 |
+| 7 | Reach 20 seats | $100 | | Seating | 6:46 | 9:08 |
+| 8 | Upgrade Popcorn to Lv 3 | $100 | The Popcorn Heist | Popcorn card | 7:10 | 9:42 |
+| 9 | Buy a land tile (5 owned) | $150 | | Land | 9:52 | 13:24 |
+| 10 | Hire a Cashier | $200 | One Adult, Please | Cashier card | 12:25 | 17:07 |
+| 11 | Fill your screen: 24 seats | $150 | | Seating | 12:25 | 17:07 |
+| 12 | Train your Cleaner to Lv 3 | $500 | | Cleaner card | 15:55 | 21:21 |
+| 13 | Get 20 guests into one show (D-083: the most seated in one screen at once this session; "Best show: 14/20") | $250 | The Butter Did It | A hint: sell tickets yourself or train your Cashier, keep the seats clean | 15:55 | 21:21 |
+| 14 | Upgrade Ticket Booth to Lv 5 | $200 | | Ticket Booth card | 15:56 | 21:22 |
+| 15 | Hire a Snack Worker | $250 | | Snack Worker card | 17:22 | 23:01 |
+| 16 | Add Hot Dogs to the menu | $150 | | Hot Dog card | 17:58 | 23:39 |
+| 17 | Train your Cashier to Lv 2 | $250 | | Cashier card | 20:01 | 25:54 |
+| 18 | Own 6 land tiles (the 2nd screen needs 6) | $250 | | Land | 21:07 | 27:00 |
+| 19 | Open a 2nd screen | $750 | Ciak Ciak in Space | Screens | 26:01 | 31:57 |
+| 20 | Reach 36 seats | $300 | | Seating | 26:02 | 31:58 |
+| 21 | Upgrade Ticket Booth to Lv 8 | $400 | | Ticket Booth card | 29:20 | 35:42 |
+| 22 | Upgrade Popcorn to Lv 6 | $400 | | Popcorn card | 29:39 | 36:03 |
+| 23 | Own 8 land tiles | $600 | | Land | 33:18 | 40:21 |
+| 24 | Fill 2 screens: 48 seats | $750 | | Seating | 33:18 | 40:21 |
+| 25 | Own 10 land tiles (the 3rd screen needs 10) | $1,000 | | Land | 39:14 | 47:27 |
+| 26 | Sell 1,000 tickets (D-083: every ticket ever sold, the Cashier's too) | $500 | Granny's Grand Prix | Ticket Booth card | 43:14 | 50:38 |
+| 27 | Open a 3rd screen | $2,000 | | Screens | 52:49 | 63:29 |
+| | **All 27** | **$9,725** | **8 films** | | | |
 
-A goal every 1 to 4 minutes for the first 36 minutes (active; 5 for the
-2nd screen), then two long ones: 10 land tiles and the 3rd screen ($12,000) take 6 and 14
-minutes of saving for a player who buys nothing else. A real player buys
-other things meanwhile; the bar shows the saving.
+A goal every 1 to 5 minutes for the first 35 minutes (active), then the
+long ones: 10 land tiles and the 3rd screen ($12,000) take 6 and 14
+minutes of saving for a player who buys nothing else, with "Sell 1,000
+tickets" done on the way. A real player buys other things meanwhile; the
+bar shows the saving. (The sim's casual player sells by hand half of each
+minute; one who never sells by hand reaches goal 13 later, once the
+Cashier is trained at goal 17.)
 
 ### What the sim says
 
@@ -161,8 +175,13 @@ The same sim, today's code, before and after the move:
 - What counts: a name saved (`profile.cinemaName`, D-058), seats placed (`Build.seatPlaces`, over 24 a screen too),
   screens placed, land tiles owned (the 4 start tiles count), decorations
   bought (items from the Decor and Lights tabs in the saved layout, the
-  starter cinema's gifts left out: D-056), and upgrade levels (the
-  Upgrade_<id> levels; a hire is level 1).
+  starter cinema's gifts left out: D-056), upgrade levels (the
+  Upgrade_<id> levels; a hire is level 1), the most guests seated in one
+  screen at once since the cinema opened this session (`Shows.bestCrowd`,
+  D-083) and tickets ever sold (`profile.stats.ticketsSold`, D-083).
+- A goal with a film (D-083) also wins it when it is paid, if the player
+  doesn't own it yet (`Films.unlock`: the NEW FILM! banner, and the film
+  premieres on the next show).
 - A goal stays done: selling seats or a decoration afterwards takes nothing
   back.
 - A goal done before its turn (you hired the Cashier while the chip still
@@ -175,7 +194,7 @@ The same sim, today's code, before and after the move:
   first look clears it.)
 - The chip shows nothing until the server has looked at the cinema (it
   waits until the cinema is drawn).
-- After all 25 the chip goes away for good. More goals (Floor 2, star
+- After all 27 the chip goes away for good. More goals (Floor 2, star
   guests, the 4th screen, the snack menu's last items) are [Release].
 
 ## Build mode and the menus
@@ -200,13 +219,14 @@ The same sim, today's code, before and after the move:
 | --- | --- | --- |
 | `GoalDone` | server -> one client | `{ id, reward }`: a goal just done and paid. The chip cheers. Never listened to on the server |
 | Player attributes `GoalId`, `GoalNumber`, `GoalProgress`, `GoalTarget`, `GoalCost` | server -> client | The goal shown ("" once every goal is done), its place in the chain, how far along, where it is done, and the price of the next thing to buy for it (0: nothing to buy) |
+| Player attribute `GoalFilm` | server -> client | The film the goal shown wins, if the player doesn't own it yet ("" for none): the chip's NEW FILM pill (D-083) |
 
 ## Code map
 
 | Where | What |
 | --- | --- |
-| `src/shared/Logic/GoalChain.luau` | The 25 goals (24 + "Name your cinema", D-058), progress, the chip's bar text, cleaning a save, catching up. Pure, unit tested (`tests/GoalChain.spec.luau`) |
-| `src/server/Systems/Goals.luau` | The half-second judge: facts from Build, Land and the save, rewards, attributes, the old-save catch-up. `/goals N` (DevCommands) starts the chain at goal N |
+| `src/shared/Logic/GoalChain.luau` | The 27 goals (24 + "Name your cinema", D-058, + 2 of D-083), the films they win, progress, the chip's bar text, cleaning a save, catching up. Pure, unit tested (`tests/GoalChain.spec.luau`) |
+| `src/server/Systems/Goals.luau` | The half-second judge: facts from Build, Land, Shows (best show) and the save, rewards, films won (Films), attributes, the old-save catch-up. `/goals N` (DevCommands) starts the chain at goal N |
 | `src/client/Controllers/GoalController.luau` | The chip: layout, bar, gold outline, cheers and coins, toasts while hidden, tap, chat dodge |
 | `src/client/Controllers/TutorialController.luau` | `isRunning()`: the chip hides while the guide's steps show |
 | `src/client/Controllers/ToastController.luau` | `setTopOffset(px, source)`: toasts sit under the chip ("goal") or build mode's bar ("build"), whichever is lower |

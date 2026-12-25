@@ -36,6 +36,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Audio = require(Shared:WaitForChild("Audio"))
 local Config = require(Shared:WaitForChild("Config"))
 local FilmMoments = require(Shared:WaitForChild("FilmMoments"))
+local FilmLoop = require(Shared:WaitForChild("Logic"):WaitForChild("FilmLoop"))
 local Showtimes = require(Shared:WaitForChild("Logic"):WaitForChild("Showtimes"))
 
 local SCREEN_TAG = "CinemaScreen"
@@ -272,7 +273,6 @@ function check.screens(): string
 		local epoch = screen:GetAttribute("ShowEpoch")
 		if picture and picture:IsA("BasePart") and type(epoch) == "number" then
 			local on, left = Showtimes.signAt(PARAMS, epoch, t)
-			local slot = screen:GetAttribute("ShowSlot")
 			local show = Showtimes.showAt(PARAMS, epoch, t)
 			table.insert(list, {
 				screen = screen,
@@ -280,12 +280,12 @@ function check.screens(): string
 				distance = (picture.Position - at).Magnitude,
 				on = on,
 				left = left,
-				title = Showtimes.filmTitle(
-					PARAMS,
-					Config.FILM_TITLES,
+				-- the server's pick for this show (D-083), "" before it comes
+				title = FilmLoop.titleOf(
 					show,
-					if type(slot) == "number" then slot else 1
-				),
+					screen:GetAttribute(FilmLoop.ATTRIBUTES[1]),
+					screen:GetAttribute(FilmLoop.ATTRIBUTES[2])
+				) or "",
 			})
 		end
 	end

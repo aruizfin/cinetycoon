@@ -156,34 +156,6 @@ function Showtimes.tooLateToSit(state: State, params: Params, screen: number, t:
 	return filmOn and left < params.lateSeconds
 end
 
--- How far down a list of `count` titles a screen's films start: its share
--- of a show (`stagger`) of the way round the list, so the screens spread
--- over the list as they spread over a show, and a film comes back on
--- another screen as late as it can. With 14 films the 2nd screen (half a
--- show after the 1st) starts 7 titles on: a film it plays came on the 1st
--- screen 8 minutes before (6.5 shows), not 37 s (playtest 2026-12-25,
--- finding 2). With 3 or 4 screens a film comes back on another one after
--- at least 3.25 shows, 4 minutes. Fixed by slot, so a screen's films never
--- change when another screen is placed or sold.
-function Showtimes.filmOffset(params: Params, count: number, slot: number): number
-	local shares = #params.stagger
-	if count <= 0 or shares == 0 then
-		return 0
-	end
-	local share = params.stagger[(slot - 1) % shares + 1]
-	return (-math.floor(share * (count - 1) + 0.5)) % count
-end
-
--- The film a show plays: the next title every show, each screen from its
--- own place in the list (filmOffset).
-function Showtimes.filmTitle(params: Params, titles: { string }, show: number, slot: number): string
-	local count = #titles
-	if count == 0 then
-		return ""
-	end
-	return titles[(show + Showtimes.filmOffset(params, count, slot)) % count + 1]
-end
-
 -- SEATS AND SCREENS ---------------------------------------------------------
 
 -- How a seat sees a screen, best first (assignScreens): in front of it on
@@ -333,6 +305,23 @@ function Showtimes.soldOut(state: State): SoldOut?
 		end
 	end
 	return if trash then "trash" else "full"
+end
+
+-- The most guests sitting in one screen right now (a viewer on each seat
+-- counts): "Get 20 guests into one show" (D-083, Systems/Shows keeps the
+-- best). 0 with nobody seated.
+function Showtimes.crowd(state: State): number
+	local seated: { [number]: number } = {}
+	local most = 0
+	for _, id in state.order do
+		local seat = state.seats[id]
+		if seat.viewer ~= nil then
+			local count = (seated[seat.screen] or 0) + 1
+			seated[seat.screen] = count
+			most = math.max(most, count)
+		end
+	end
+	return most
 end
 
 -- How many seats of a screen have trash.
