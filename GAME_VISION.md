@@ -1,6 +1,6 @@
 # Game Vision: Creature Cinema Tycoon
 
-**Version 0.57 DRAFT, 2026-12-25.** This file is the design source of truth.
+**Version 0.59 DRAFT, 2026-12-25.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
