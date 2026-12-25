@@ -18,7 +18,12 @@ def _lin(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
+RECOLOR = {}   # beauty pass: one creature's palette upgrades {"#OLD": "#NEW"}, set by render_job around each build
+
+
 def hexcol(h, a=1.0):
+    if RECOLOR:
+        h = RECOLOR.get("#" + h.lstrip("#").upper(), h)
     h = h.lstrip("#")
     r, g, b = (int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
     return (_lin(r), _lin(g), _lin(b), a)
@@ -3851,6 +3856,14 @@ def build_tricheco(c, hero=False):
     c.ball("body", (2.0, 1.75, 2.6), (0, 0.3, 2.55), SKIN, "spine", seg=40, rings=22)
     c.ball("seat", (1.7, 1.5, 0.75), (0, 0.3, 0.7), SKIN, "hips", seg=32, rings=16)
     c.ball("belly", (1.4, 1.0, 1.85), (0, -0.62, 2.3), BELLY, "spine", seg=40, rings=22)
+    if BEAUTY:   # beauty pass: a walrus is all blubber. Broad shoulders and heavy side rolls (the plush step fuses them
+        # into one fleshy body) and soft horizontal skin folds in the bump
+        for s in (1, -1):
+            c.ball("shoulder%d" % (s + 1), (1.0, 0.95, 0.85), (1.12 * s, 0.42, 3.6), SKIN, "spine", seg=24, rings=14)
+            c.ball("sideroll%d" % (s + 1), (0.95, 0.9, 0.6), (1.32 * s, 0.25, 1.55), SKIN, "spine", seg=24, rings=14)
+        c.ball("backroll", (1.5, 0.8, 0.7), (0, 1.5, 2.0), SKIN, "spine", seg=24, rings=14)
+        for m_, k_ in ((SKIN, 0.3), (SKIND, 0.22), (BELLY, 0.18)):
+            skin_folds(m_, strength=k_)
     for k, (z, R) in enumerate(((4.55, 1.28), (4.05, 1.63))):   # neck folds
         c.torus("fold%d" % k, R, 0.07, None, SKIND, "spine",
                 W=Matrix.Translation(Vector((0, 0.3, z))) @ Matrix.Diagonal((1.0, 0.875, 1.0, 1.0)), seg=48, rseg=8)
@@ -5020,6 +5033,126 @@ def tube_elems(a, b, w0, w1, start=0.0):
         out.append((p.x, p.y, p.z, w * 1.4))
         s += max(0.03, 0.35 * w)
     return out
+
+
+def skin_folds(m, scale=0.7, distortion=3.0, strength=0.3):
+    """Soft horizontal skin folds (fat rolls, wrinkles) in a material's bump, in object space so they stay level after
+    the plush step. Leaves a material alone if something already drives its normal."""
+    nt = m.node_tree
+    p = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if p is None or p.inputs["Normal"].is_linked:
+        return
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    wv = nt.nodes.new("ShaderNodeTexWave")
+    wv.wave_type = "BANDS"
+    wv.bands_direction = "Z"
+    wv.inputs["Scale"].default_value = scale
+    wv.inputs["Distortion"].default_value = distortion
+    wv.inputs["Detail"].default_value = 2.0
+    nt.links.new(tc.outputs["Object"], wv.inputs["Vector"])
+    bp = nt.nodes.new("ShaderNodeBump")
+    bp.inputs["Strength"].default_value = strength
+    bp.inputs["Distance"].default_value = 0.03
+    nt.links.new(wv.outputs["Fac"], bp.inputs["Height"])
+    nt.links.new(bp.outputs["Normal"], p.inputs["Normal"])
+
+
+PLUSH_DONE = ("CiakCiakPellicano", "MuahMuahStellina")   # rebuilt by hand: their bodies are already one smooth mesh
+# beauty-pass palette upgrades, applied through hexcol() while that creature is built (render_job sets RECOLOR)
+BEAUTY_PALETTES = {
+    # the anteater read grey under the card lights: warm sand fur, honey limbs, a lighter hair flag
+    "SlurpSlurpFormichiere": {"#C2AE98": "#CDAE88", "#E3D4C2": "#F2E2C8", "#86705F": "#8C6B4F", "#7D6857": "#8A6A4E",
+                              "#957F6B": "#AE8D6C", "#6A5748": "#7A5B41", "#AA9580": "#C8A882"},
+    # glossy lighter warts read as candy bumps on the pink suit
+    "GrrGrrGeco": {"#C93F86": "#FF86BE"},
+}
+_PLUSH_SKIP = ("lid", "eye", "lash", "brow", "pupil", "iris", "shine", "tooth", "teeth", "fang", "claw", "nail",
+               "whisk", "text", "letter", "aura_", "pop", "sclera", "cornea", "lens")
+
+
+def _plain_surface(m):
+    """True for an ordinary opaque, non-metal, non-glowing surface material (the kind a body is made of)."""
+    nt = m.node_tree if m is not None else None
+    if nt is None or m.get("beauty_done") or m.name.startswith("aura_") or any(k in m.name for k in _BEAUTY_SKIP):
+        return False
+    p = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if p is None or any(n.type == "EMISSION" for n in nt.nodes):
+        return False
+    for key, bad in (("Emission Strength", lambda v: v > 0.01), ("Alpha", lambda v: v < 0.999),
+                     ("Transmission Weight", lambda v: v > 0.01), ("Metallic", lambda v: v >= 0.5)):
+        s = p.inputs.get(key)
+        if s is not None and (bad(s.default_value) or (s.is_linked and key != "Metallic")):
+            return False
+    return True
+
+
+def plush_merge(c, voxel=0.035, iters=8, factor=0.5, min_dim=0.3):
+    """Beauty pass for creatures still built from stacked balls and tubes: each group of big parts that share one plain
+    material becomes ONE seamless mesh (voxel remesh, then smoothed), so the joints read like a single sculpted toy.
+    Runs after posing, in world space; small parts, faces, open shells and special materials are left alone.
+    Returns how many parts were merged."""
+    vl = bpy.context.view_layer
+    vl.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    groups = {}
+    for ob in list(c.objs):
+        if ob.type != "MESH" or len(ob.data.materials) != 1 or ob.data.materials[0] is None:
+            continue
+        if any(k in ob.name.lower() for k in _PLUSH_SKIP) or min(ob.dimensions) < min_dim:
+            continue
+        m = ob.data.materials[0]
+        if _plain_surface(m):
+            groups.setdefault(m.name, []).append(ob)
+    merged = 0
+    for mname, obs in groups.items():
+        if len(obs) < 2:
+            continue
+        bm = bmesh.new()
+        good = []
+        for ob in obs:
+            me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
+            me.transform(ob.matrix_world)
+            tb = bmesh.new()
+            tb.from_mesh(me)
+            closed = len(tb.faces) > 0 and not any(e.is_boundary or not e.is_manifold for e in tb.edges)
+            tb.free()
+            if closed:
+                bm.from_mesh(me)   # appends this part to the group's mesh
+                good.append(ob)
+            bpy.data.meshes.remove(me)
+        if len(good) < 2:
+            bm.free()
+            continue
+        me = bpy.data.meshes.new("%s_plushsrc" % c.cid)
+        bm.to_mesh(me)
+        bm.free()
+        tmp = bpy.data.objects.new("%s_plushtmp" % c.cid, me)
+        bpy.context.scene.collection.objects.link(tmp)
+        rm = tmp.modifiers.new("remesh", "REMESH")
+        rm.mode = "VOXEL"
+        rm.voxel_size = voxel
+        rm.adaptivity = 0.0
+        sm = tmp.modifiers.new("smooth", "SMOOTH")
+        sm.factor = factor
+        sm.iterations = iters
+        vl.update()
+        me2 = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+        bpy.data.objects.remove(tmp, do_unlink=True)
+        bpy.data.meshes.remove(me)
+        if len(me2.polygons) < 50:   # the remesh failed: keep the original parts
+            bpy.data.meshes.remove(me2)
+            continue
+        me2.name = "%s_plush_%s" % (c.cid, mname)
+        me2.polygons.foreach_set("use_smooth", [True] * len(me2.polygons))
+        me2.materials.clear()
+        me2.materials.append(bpy.data.materials[mname])
+        c._link(bpy.data.objects.new(me2.name, me2))   # already posed, so it lives in world space with no parent
+        for ob in good:
+            c.objs.remove(ob)
+            bpy.data.objects.remove(ob, do_unlink=True)
+        merged += len(good)
+    vl.update()
+    return merged
 
 
 def quill_pts(L, w, n=12, asym=0.12, root=0.18):

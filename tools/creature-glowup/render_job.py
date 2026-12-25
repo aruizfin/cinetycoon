@@ -281,9 +281,17 @@ def do_card(cid):
         sc = fresh_scene()
         sc.render.resolution_x = sc.render.resolution_y = JOB.get("res", 1100)
         c = glowup.Creature(cid)
-        info = glowup.BUILDERS[cid](c, hero=True)
+        glowup.RECOLOR = dict(glowup.BEAUTY_PALETTES.get(cid, {})) if glowup.BEAUTY else {}
+        if glowup.RECOLOR:
+            glowup._MATS.clear()   # cached materials from an earlier creature must not skip the new palette
+        try:
+            info = glowup.BUILDERS[cid](c, hero=True)
+        finally:
+            glowup.RECOLOR = {}
         sc.view_settings.exposure = info.get("exposure", 0.0)
         bpy.context.view_layer.update()
+        if glowup.BEAUTY and JOB.get("plush", True) and cid not in glowup.PLUSH_DONE:
+            log(cid, "plush: %d parts merged into seamless bodies" % glowup.plush_merge(c))
         floor(sc)
         cam = camera(sc)
         fobjs = c.objs

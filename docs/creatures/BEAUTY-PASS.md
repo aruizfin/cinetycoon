@@ -31,6 +31,27 @@ Renders: `creature-glowup/renders/p9/` (hero cards), `renders/p9/ba/` (before/af
   white star freckles instead of starfish bumps, gradient heart lenses with star glints, graded
   iridescent pearls on a gold chain with a ruby heart pendant.
 
+## The other 22: plush step and palettes
+
+- `plush_merge(c)` runs in beauty mode for every creature except the two hand rebuilds (`PLUSH_DONE`). After posing,
+  each group of big parts that share one plain material (closed meshes at least 0.3 studs thick; faces, eyes, claws,
+  popcorn, glass, metal and glowing materials excluded) is voxel-remeshed (0.035) and smoothed into ONE mesh, so the
+  joints read like a single sculpted toy instead of stacked balls and tubes. Job key `"plush": false` turns it off.
+- `BEAUTY_PALETTES[cid]` recolours a creature through `hexcol()` while it is built (warmer sand fur for the
+  anteater, candy-pink warts for the gecko suit).
+- `skin_folds(material)` adds soft horizontal fat rolls to a bump; the walrus also gets shoulder and side blubber
+  balls that the plush step fuses into one fleshy body.
+
+## In-game Pellicano v02 [MVP]
+
+`tools/creature-glowup/lowpoly_pellicano_v02.py` (imports `lowpoly_pellicano.py`), output `gameready/v02/`:
+3,880 triangles (v01: 3,988), the same 11 bones and bone heads, height 8.408, the same atlas UV layout and 1024
+texture, so in Roblox only the mesh would change. Round pear body (two lathes and a cream bib) instead of two boxes,
+plump folded wings that wrap the body with four fanned black-tipped primaries and a hem of coverts, a five-feather
+tail fan, a rounder head. The FBX re-imports as 1 mesh, 11 bones, 1 influence per vertex. Not uploaded: Studio's 3D
+Importer uploads the mesh and texture even with "Upload to Roblox" off (import-test log, 2026-12-24), so a Studio
+import test is an upload and needs Andres's yes. Score 8/10 (the head is still a rounded box).
+
 ## Honest scores (Andres's 1-10 "good and popular" rule)
 
 | Group | Score | Why |
