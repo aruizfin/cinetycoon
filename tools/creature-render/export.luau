@@ -3,7 +3,8 @@
 -- (render.js), after the same checks tests/CreatureSpec.spec.luau runs on the
 -- game's creatures. Each creature is posed with Logic/CreaturePose (idle,
 -- walk, sit, and the actions of its gags: the Pellicano's Honk and Snap,
--- Stellina's StarPose and Kiss) and with render-only poses for concept
+-- Stellina's StarPose and Kiss, the walrus's Brrr and BrainFreeze, with its
+-- props as its gag's cues show them) and with render-only poses for concept
 -- gags that have no code yet (poses.luau).
 --
 -- Usage, from the repo root:
@@ -41,6 +42,7 @@ local SHEETS: { { path: string, status: string, base: string? } } = {
 		base = "../../src/shared/Creatures/MuahMuahStellina",
 		status = "in game, blocky stand-in",
 	},
+	{ path = "../../src/shared/Creatures/GluGluTricheco", status = "in game, blocky stand-in" },
 }
 
 -- Height range per tier, in studs (an avatar is about 5; doorways are 8+).
@@ -64,6 +66,12 @@ local ACTION_SHOTS: { [string]: { { name: string, time: number } } } = {
 		{ name = 'Served: "MUAH!" (glove to lips)', time = 0.38 },
 		{ name = "Served: the kiss thrown to you", time = 0.7 },
 	},
+	Brrr = { { name = 'Arrival: "BRRR!"', time = 0.5 } },
+	BrainFreeze = {
+		{ name = "Served: both slushies up the straws", time = 0.5 },
+		{ name = "Served: paddles on their way up", time = 1.05 },
+		{ name = 'Served: "GLU GLU!", then BRAIN FREEZE', time = 1.7 },
+	},
 }
 local MAX_WIDTH = 5.2 -- seats are 4 studs apart; a doorway opening is 6
 local MAX_PARTS = 80
@@ -82,9 +90,14 @@ local function rotate(v: { number }, rotation: { number }?): { number }
 end
 
 -- The box of the whole creature in the rest pose: min and max on each axis.
+-- Parts hidden until a gag shows them (its props) are left out.
 local function bounds(species: Species): ({ number }, { number })
 	local low, high = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	local hidden = CreatureSpec.hiddenParts(species)
 	for _, part in species.parts do
+		if hidden[part.name] then
+			continue
+		end
 		for _, sx in { -0.5, 0.5 } do
 			for _, sy in { -0.5, 0.5 } do
 				for _, sz in { -0.5, 0.5 } do
@@ -180,10 +193,15 @@ local function check(species: Species): { Check }
 	end
 	add("every hinge sits where its two parts meet", #badHinges == 0, table.concat(badHinges, ", "))
 
+	-- On the root when its hands are full (the walrus's slushies, D-090).
 	local hand = CreatureSpec.findPart(species, "RightHand")
 	add(
-		"holds snacks in RightHand, which moves with RightArm",
-		hand ~= nil and CreatureSpec.boneOf(species, "RightHand") == "RightArm",
+		"holds snacks in RightHand, which moves with RightArm or stands on the root",
+		hand ~= nil
+			and (
+				CreatureSpec.boneOf(species, "RightHand") == "RightArm"
+				or hand.attachTo == CreatureSpec.ROOT
+			),
 		""
 	)
 	return checks
@@ -204,7 +222,21 @@ local function copyPose(pose: Pose): { [string]: { [string]: number } }
 	return out
 end
 
-type PoseOut = { name: string, seated: boolean, joints: { [string]: { [string]: number } } }
+type PoseOut = {
+	name: string,
+	seated: boolean,
+	joints: { [string]: { [string]: number } },
+	hidden: { string }, -- parts not drawn: props its gag hasn't shown (or has hidden)
+}
+
+local function namesOf(set: { [string]: boolean }): { string }
+	local names: { string } = {}
+	for name in set do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	return names
+end
 
 local function poses(species: Species): { PoseOut }
 	local body = CreatureSpec.body(species)
@@ -212,8 +244,12 @@ local function poses(species: Species): { PoseOut }
 	local function base(state: CreaturePose.State, time: number, walk: number): Pose
 		return CreaturePose.base(CreaturePose.newPose(), state, time, walk, body)
 	end
-	local function add(name: string, seated: boolean, pose: Pose)
-		table.insert(list, { name = name, seated = seated, joints = copyPose(pose) })
+	local atRest = CreatureSpec.hiddenParts(species)
+	local function add(name: string, seated: boolean, pose: Pose, hidden: { [string]: boolean }?)
+		table.insert(
+			list,
+			{ name = name, seated = seated, joints = copyPose(pose), hidden = namesOf(hidden or atRest) }
+		)
 	end
 
 	add("Idle", false, base("Walk", 1.2, 0))
@@ -236,11 +272,12 @@ local function poses(species: Species): { PoseOut }
 	else
 		-- A game creature's own gags, straight from CreaturePose.
 		local gags = CreatureSpec.gagsOf(species)
-		for _, action in { gags.arrival.action, gags.served.action } do
+		for _, gag in { gags.arrival, gags.served } do
+			local action = gag.action
 			for _, shot in ACTION_SHOTS[action] or {} do
 				local pose =
 					CreaturePose.overlay(CreaturePose.newPose(), base("Walk", 1.2, 0), action, shot.time)
-				add(shot.name, false, pose)
+				add(shot.name, false, pose, CreatureSpec.hiddenAt(species, gag, shot.time))
 			end
 		end
 	end

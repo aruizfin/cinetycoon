@@ -30,8 +30,19 @@ type Part = {
 	material: string?,
 	shape: string?,
 	attachTo: string?,
+	hidden: boolean?,
 }
 type Joint = { bone: string, parent: string, pivot: Vec3 }
+type Cue = {
+	at: number,
+	show: { string }?,
+	hide: { string }?,
+	effect: string?,
+	point: string?,
+	color: string?,
+	sound: string?,
+	play: number?,
+}
 type Gag = {
 	action: string,
 	text: string,
@@ -39,9 +50,11 @@ type Gag = {
 	point: string,
 	effect: string?,
 	atYou: boolean?,
+	cues: { Cue }?,
 }
 type Gags = { arrival: Gag, served: Gag }
 type MeshPoint = { name: string, part: string, position: Vec3 }
+type MeshProp = { name: string, meshId: number, size: Vec3, center: Vec3, part: string, hidden: boolean? }
 type Mesh = {
 	meshId: number,
 	textureId: number,
@@ -54,6 +67,9 @@ type Mesh = {
 	material: string?,
 	tint: string?,
 	tintTransparency: number?,
+	props: { MeshProp }?,
+	version: string?,
+	fallback: Mesh?,
 }
 
 -- Palette (hex). DiamondStellina.luau recolours some of these.

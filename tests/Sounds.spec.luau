@@ -3,8 +3,10 @@
 -- A typo would only show in a game as "Failed to load sound", so check here.
 local fs = require("@lune/fs")
 local TestKit = require("./TestKit")
+local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
 local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
 local Stellina = require("../src/shared/Creatures/MuahMuahStellina")
+local Tricheco = require("../src/shared/Creatures/GluGluTricheco")
 
 local function isSoundId(value: string): boolean
 	return value == "" or string.match(value, "^rbxassetid://%d+$") ~= nil
@@ -67,13 +69,24 @@ return function(t: TestKit.Kit)
 			expect(Stellina.sounds.snap ~= Pellicano.sounds.snap).toBe(true)
 		end)
 
+		it("the walrus's sounds are its own, its gag's cues' too (D-090)", function()
+			local walrus = CreatureSpec.soundIds(Tricheco :: CreatureSpec.Species)
+			expect(#walrus).toBe(4)
+			for _, id in walrus do
+				assert(id ~= "" and isSoundId(id), `Tricheco: "{id}" is not a sound ID`)
+				for _, sheet in { Pellicano, Stellina } do
+					expect(table.find(CreatureSpec.soundIds(sheet :: CreatureSpec.Species), id)).toBeNil()
+				end
+			end
+		end)
+
 		it("every creature sound is in the sound list (docs/29), with its licence", function()
 			local doc = fs.readFile("docs/29-SOUND-AND-MUSIC.md")
-			for _, sheet in { Pellicano, Stellina } do
-				for key, value in sheet.sounds :: { [string]: string } do
-					local id = string.match(value, "%d+")
+			for _, sheet in { Pellicano, Stellina, Tricheco } do
+				for _, sound in CreatureSpec.soundIds(sheet :: CreatureSpec.Species) do
+					local id = string.match(sound, "%d+")
 					if id and not string.find(doc, id, 1, true) then
-						error(`{sheet.id} sounds.{key} ({id}) is not in docs/29-SOUND-AND-MUSIC.md`)
+						error(`{sheet.id}'s sound {id} is not in docs/29-SOUND-AND-MUSIC.md`)
 					end
 				end
 			end

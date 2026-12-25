@@ -1,9 +1,11 @@
 # Creature roster: wave 4 concepts (PROPOSED, D-057)
 
-**Status: PROPOSED, 2026-12-23, for Andres's review.** Concept art only:
-nothing here is in the game, and nothing goes into game code before the MVP is
-done and playtested (D-010 and the scope rule). Everything on this page is
-**[Release]**. Wave 1 and the rules every creature follows:
+**Status: PROPOSED, 2026-12-23, for Andres's review.** Concept art only,
+except the walrus: Andres said on 2026-12-25 that it goes in early if it is
+good enough, and Glu Glu Tricheco is in the game's code as the third Legendary
+(D-090, [TRICHECO-GAMEREADY.md](TRICHECO-GAMEREADY.md)). Nothing else goes into
+game code before the MVP is done and playtested (D-010 and the scope rule).
+Everything on this page is **[Release]**. Wave 1 and the rules every creature follows:
 [ROSTER.md](ROSTER.md). Waves 2 and 3: [WAVE-2.md](WAVE-2.md),
 [WAVE-3.md](WAVE-3.md). The second comic beat on every card:
 [FUNNIER-PASS.md](FUNNIER-PASS.md).
@@ -271,10 +273,10 @@ week, so check the live lists again before any of these is built.
 | Andres keeps, changes or drops each of the four (reply in the thread) | [Release] | minutes |
 | If the otter's rock reads as an egg: drop it, the pouches carry the joke | [Release] | small |
 | If the "instead of... you know" line is too much: change the beetle's card line, the design stays | [Release] | minutes |
-| A game-ready Glu Glu Tricheco under 5,000 triangles like the Pellicano's, with the cups and straws as separate meshes so the crumple and the freeze can play | [Release] | 1 to 2 sessions |
+| ~~A game-ready Glu Glu Tricheco under 5,000 triangles like the Pellicano's, with the cups and straws as separate meshes so the crumple and the freeze can play~~ DONE: v01, 3,886 triangles at rest and 4,619 in the freeze, in the game's code (D-090); the straws bend with the body, so they are part of it | [Release] | done |
 | Re-check the brainrot lists (our own files first, then name stems) before building any creature | [Release] | minutes |
 
-Not done: species sheets and any game code.
+Not done: species sheets and any game code, except the walrus's (D-090).
 
 ## 5. Files
 

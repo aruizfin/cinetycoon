@@ -48,7 +48,7 @@ What we do with them:
 | Build mode | The server says yes: placed, moved, turned, swapped, copied up, a floor laid (a thud, a little higher or lower each time); sold (coins); painted (a spray); UNDO, a starter gift removed, a floor taken up (a swish) | Your screen | SOUNDS |
 | Toasts | A success chimes, an error buzzes, land bought or a floor unlocked plays a short fanfare; info, warnings and the goal toast are quiet | Your screen | SOUNDS |
 | The red carpet | A crowd cheer as it rolls out (6 s), a camera shutter with each flash (also when Reduced Motion skips the flash's light) | From the carpet: the cheer to 180 studs, a shutter to 90 | SOUNDS |
-| A star creature's voice | Its arrival gag (the Pellicano honks in; Stellina's red-carpet pose lands, D-081) and its served gag (the Pellicano's beak slams; Stellina blows a kiss) | From the creature: full within 10 studs (an arrival within 60), gone at 140 | SOUNDS |
+| A star creature's voice | Its arrival gag (the Pellicano honks in; Stellina's red-carpet pose lands, D-081; the walrus's teeth chatter, D-090) and its served gag (the Pellicano's beak slams; Stellina blows a kiss; the walrus slurps, gulps and freezes, each on its own beat) | From the creature: full within 10 studs (an arrival within 60), gone at 140 | SOUNDS |
 
 **One film at a time.** Only the nearest screen with its film on plays its
 music; walking from one room to the next fades one out and the other in
@@ -143,10 +143,16 @@ A Mythic plays its creature's sounds (a variant changes only its look).
 | Ciak Ciak Pellicano | `snap` | Served: the beak slams shut, "CIAK!" | [Wood Impacts 13 (SFX)](https://create.roblox.com/store/asset/9120916820) | 0.5 s |
 | Muah Muah Stellina (D-081) | `arrival` | Her red-carpet pose lands: "MUAH MUAH!" | [Mouth Pop Thudding Airy Lip Smacks 6 (SFX)](https://create.roblox.com/store/asset/9117020115) | 0.6 s |
 | Muah Muah Stellina (D-081) | `snap` | Served: she blows you a kiss, "MUAH!" and hearts | [Mouth Pop Thudding Airy Lip Smacks 4 (SFX)](https://create.roblox.com/store/asset/9117020129) | 0.7 s |
+| Glu Glu Tricheco (D-090) | `arrival` | It shivers in, teeth chattering: "BRRR!" | [Crab Claw Repetitive Clicks 3 (SFX)](https://create.roblox.com/store/asset/9113957245) (fast comic snaps) | 2.1 s |
+| Glu Glu Tricheco (D-090) | a cue, 0 s | Served: both slushies go up its straws | [Comic Slurp 1 (SFX)](https://create.roblox.com/store/asset/9113861348) | 1.4 s, plays 0.8 s |
+| Glu Glu Tricheco (D-090) | `snap` | 0.9 s in, "GLU GLU!": the last gulps, the cups crumple | [Drinking Cu Gulping 7 (SFX)](https://create.roblox.com/store/asset/9114172114) (from a soda can) | 1.1 s |
+| Glu Glu Tricheco (D-090) | a cue, 1.2 s | BRAIN FREEZE: the ice cap freezes on, crackling until it thaws | [Ice Freeze Large Piece Crackles Liquid Nitrogen 2 (SFX)](https://create.roblox.com/store/asset/9125611312) | 6.3 s, plays 0.9 s |
 
 Stellina's arrival is a kiss, not a camera click: the carpet already
-clicks a shutter with every flash. All four were picked by name and length
-(nobody here can listen): swap any that sound wrong in its sheet's `sounds`.
+clicks a shutter with every flash. All of them were picked by name, length
+and description (nobody here can listen): swap any that sounds wrong in its
+sheet's `sounds`. A gag's cues can carry sounds too (D-090), and a cue's
+`play` cuts a long one short, fading out over 0.3 s.
 
 ## 4. The mix (`Audio.mix`)
 

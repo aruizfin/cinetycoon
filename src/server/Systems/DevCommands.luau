@@ -2,7 +2,8 @@
 -- DevCommands: chat commands for testing, e.g. "/cash 500" (adds $500),
 -- "/setcash 100" (exactly $100: tests what you can't afford), "/guests 10",
 -- "/legendary" (a star guest; "/legendary stellina" or "/legendary 3
--- pellicano" names the creature, any part of its name, D-081), "/mythic"
+-- pellicano" names the creature, any part of its name, D-081; the walrus
+-- is "/legendary tricheco", D-090), "/mythic"
 -- (a Mythic and its red carpet, D-045; "/mythic diamond" = Diamond Stellina),
 -- "/skip" (to the next film's end; "/skip 30" = 30 seconds
 -- ahead), "/staff 3" (every staff member hired and trained to level 3; 0
