@@ -369,6 +369,8 @@ only the Pellicano.
 three". It is not needed for the MVP (D-010, D-012), and it goes ahead of the
 Vision's scope rule, as Stellina and the walrus did.
 
+![Each one's moments, at the door, at the counter and in its seat: the finished models in the poses the game plays, drawn outside Roblox](img/gameready/NEW_GUESTS_moments.jpg)
+
 | | Occhio Occhio Tarsio | Bu Bu Opossum | Mah Mah Volpe |
 | --- | --- | --- | --- |
 | Tier, pays | Rare, x2 | Rare, x2 | Epic, x5 |
