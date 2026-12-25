@@ -16,6 +16,11 @@ from bpy_extras.object_utils import world_to_camera_view
 
 JOB = json.load(open(os.path.join(HERE, "job.json"), encoding="utf-8-sig"))
 glowup.FUNNIER = bool(JOB.get("funnier", True))   # "funnier": false rebuilds the pass-3 look of wave 1
+glowup.BEAUTY = bool(JOB.get("beauty", False))    # "beauty": true is the p9 beauty pass (D-077)
+# "cpu": true renders on the CPU with "threads" threads (Studio keeps the GPU for its frame-rate tests);
+# "low_priority": true drops this Blender process to below-normal priority
+CPU = bool(JOB.get("cpu", False))
+THREADS = int(JOB.get("threads", 0))
 for _d in (JOB["out"], JOB.get("blend") or JOB["out"]):
     os.makedirs(_d, exist_ok=True)
 LOG = open(os.path.join(JOB["out"], "_log_%s_%s.txt" % (JOB["mode"], JOB["tag"])), "w", buffering=1, encoding="utf-8")
@@ -26,7 +31,18 @@ def log(*a):
     LOG.flush()
 
 
+if JOB.get("low_priority"):
+    try:
+        import ctypes
+        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000)   # BELOW_NORMAL
+        log("priority: below normal")
+    except Exception as _e:
+        log("priority not changed:", _e)
+
 RIM = {"RARE": "#4FA3FF", "EPIC": "#B36BFF", "LEGENDARY": "#FFC93C", "COMMON": "#C9CEDC"}
+# beauty pass: the Legendary's rims are the warm white of D-047's projector light (FFF4D6). Sky-blue rims turned yellow
+# bodies olive; the sky blue lives in the aura (ring, light shaft, stars) instead.
+RIM_B = {"RARE": "#4FA3FF", "EPIC": "#B36BFF", "LEGENDARY": "#FFF4D6", "COMMON": "#C9CEDC"}
 
 
 def fresh_scene():
@@ -34,20 +50,28 @@ def fresh_scene():
     glowup.reset_materials()
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
-    try:
-        prefs = bpy.context.preferences.addons["cycles"].preferences
-        prefs.compute_device_type = "OPTIX"
-        prefs.get_devices()
-        for d in prefs.devices:
-            d.use = d.type == "OPTIX"
-        sc.cycles.device = "GPU"
-    except Exception as e:
-        log("gpu setup failed, CPU:", e)
+    if CPU:
+        sc.cycles.device = "CPU"
+        if THREADS > 0:
+            sc.render.threads_mode = "FIXED"
+            sc.render.threads = THREADS
+    else:
+        try:
+            prefs = bpy.context.preferences.addons["cycles"].preferences
+            prefs.compute_device_type = "OPTIX"
+            prefs.get_devices()
+            for d in prefs.devices:
+                d.use = d.type == "OPTIX"
+            sc.cycles.device = "GPU"
+        except Exception as e:
+            log("gpu setup failed, CPU:", e)
     sc.cycles.samples = JOB.get("samples", 96)
     sc.cycles.use_adaptive_sampling = True
+    if JOB.get("noise"):
+        sc.cycles.adaptive_threshold = float(JOB["noise"])
     sc.cycles.use_denoising = True
     try:
-        sc.cycles.denoiser = "OPTIX"
+        sc.cycles.denoiser = "OPENIMAGEDENOISE" if CPU else "OPTIX"
     except Exception:
         pass
     sc.render.film_transparent = True
@@ -205,15 +229,21 @@ def frame_camera(sc, cam, objs, direction, lens=55, fill=0.80, iters=4):
     return target, dist
 
 
-def light_rig(sc, target, radius, rarity):
+def light_rig(sc, target, radius, rarity, projector=False):
     t = Vector(target)
     r = max(radius, 3.0)
     k = (r * 3.2) ** 2
+    rims = RIM_B if glowup.BEAUTY else RIM
+    rk = 1.35 if glowup.BEAUTY else 1.0   # beauty pass: stronger coloured rims, the creature's aura in the light
     add_light(sc, "Key", "AREA", t + Vector((-1.1, -1.6, 1.3)) * r * 2.2, t, 9.0 * k / 4, "#FFF1DE", size=r * 1.6)
     add_light(sc, "Fill", "AREA", t + Vector((1.8, -1.2, 0.4)) * r * 2.2, t, 3.0 * k / 4, "#D8E6FF", size=r * 2.0)
-    add_light(sc, "Rim", "AREA", t + Vector((0.6, 2.2, 1.6)) * r * 2.2, t, 11.0 * k / 4, RIM.get(rarity, "#FFFFFF"), size=r * 1.2)
-    add_light(sc, "Rim2", "AREA", t + Vector((-1.6, 1.6, 0.9)) * r * 2.2, t, 6.0 * k / 4, RIM.get(rarity, "#FFFFFF"), size=r * 1.0)
+    add_light(sc, "Rim", "AREA", t + Vector((0.6, 2.2, 1.6)) * r * 2.2, t, 11.0 * k / 4 * rk, rims.get(rarity, "#FFFFFF"), size=r * 1.2)
+    add_light(sc, "Rim2", "AREA", t + Vector((-1.6, 1.6, 0.9)) * r * 2.2, t, 6.0 * k / 4 * rk, rims.get(rarity, "#FFFFFF"), size=r * 1.0)
     add_light(sc, "Top", "AREA", t + Vector((0, 0, 2.6)) * r * 2.2, t, 3.0 * k / 4, "#FFFFFF", size=r * 2.5)
+    if projector:   # D-047: the Legendary's warm white spotlight from straight above
+        sp = add_light(sc, "Projector", "SPOT", t + Vector((0.0, 0.0, 3.0)) * r * 2.2, t, 7.0 * k / 4, "#FFF4D6")
+        sp.data.spot_size = 34 * glowup.D2R
+        sp.data.spot_blend = 0.6
 
 
 def camera(sc, name="Cam"):
@@ -231,7 +261,22 @@ def save_blend(path):
 
 def do_cards():
     meta = {}
+    mpath = os.path.join(JOB["out"], "cards_%s.json" % JOB["tag"])
+    if os.path.exists(mpath):   # several jobs may fill one pass: keep the cards earlier jobs wrote
+        try:
+            meta = json.load(open(mpath, encoding="utf-8"))
+        except Exception:
+            meta = {}
     for cid in JOB.get("only") or glowup.ORDER:
+        try:
+            meta[cid] = do_card(cid)
+        except Exception:   # one broken creature must not stop a long batch
+            log(cid, "FAILED\n" + traceback.format_exc())
+    json.dump(meta, open(mpath, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+
+
+def do_card(cid):
+    if True:
         t0 = time.time()
         sc = fresh_scene()
         sc.render.resolution_x = sc.render.resolution_y = JOB.get("res", 1100)
@@ -241,15 +286,22 @@ def do_cards():
         bpy.context.view_layer.update()
         floor(sc)
         cam = camera(sc)
-        target, dist = frame_camera(sc, cam, c.objs, info.get("cam", (0.62, -1.0, 0.30)), lens=55, fill=0.80)
+        fobjs = c.objs
+        if JOB.get("frame_only"):   # a close-up test: frame only the parts whose names contain these words
+            fobjs = [o for o in c.objs if any(k in o.name for k in JOB["frame_only"])] or c.objs
+        target, dist = frame_camera(sc, cam, fobjs, info.get("cam", (0.62, -1.0, 0.30)), lens=55, fill=0.80)
         lo, hi = bbox(c.objs)
-        light_rig(sc, target, (hi - lo).length / 2, info["rarity"])
+        light_rig(sc, target, (hi - lo).length / 2, info["rarity"],
+                  projector=glowup.BEAUTY and info["rarity"] == "LEGENDARY")
+        if glowup.BEAUTY:
+            nm = glowup.beautify_materials(hi.z)
+            na = glowup.add_aura(c, info["rarity"], info.get("cam", (0.62, -1.0, 0.30)), lo, hi)
+            log(cid, "beauty: %d materials, %d aura pieces" % (nm, na))
         sc.render.filepath = os.path.join(JOB["out"], "%s_hero_%s.png" % (cid, JOB["tag"]))
         bpy.ops.render.render(write_still=True)
         save_blend(os.path.join(JOB["blend"], "%s_glowup_%s.blend" % (cid, JOB["tag"])))
-        meta[cid] = info
         log(cid, "card rendered in %.1fs" % (time.time() - t0))
-    json.dump(meta, open(os.path.join(JOB["out"], "cards_%s.json" % JOB["tag"]), "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+        return info
 
 
 def do_lineup():
@@ -298,6 +350,8 @@ def do_lineup():
     light_rig(sc, center, (hi - lo).length / 3, "LEGENDARY")
     for L in ("Rim", "Rim2"):
         bpy.data.objects[L].data.color = glowup.hexcol("#B9C7FF")[:3]
+    if glowup.BEAUTY:
+        log("beauty: %d materials" % glowup.beautify_materials())
     bpy.context.view_layer.update()
     out = []
     for e in entries:
