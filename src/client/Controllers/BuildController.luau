@@ -76,6 +76,7 @@ local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
 local BuildPaint = require(Logic:WaitForChild("BuildPaint"))
 local BuildView = require(Logic:WaitForChild("BuildView"))
+local BuildWords = require(Logic:WaitForChild("BuildWords"))
 local CatalogCards = require(Logic:WaitForChild("CatalogCards"))
 local FloorAreas = require(Logic:WaitForChild("FloorAreas"))
 local FloorSupport = require(Logic:WaitForChild("FloorSupport"))
@@ -87,6 +88,7 @@ local PaintLook = require(Shared:WaitForChild("PaintLook"))
 local BuildCamera = require(script.Parent:WaitForChild("BuildCamera"))
 local BuildFx = require(script.Parent:WaitForChild("BuildFx"))
 local BuildLand = require(script.Parent:WaitForChild("BuildLand"))
+local PlotReader = require(script.Parent:WaitForChild("PlotReader"))
 local BuildPreview = require(script.Parent:WaitForChild("BuildPreview"))
 local DragPreview = require(script.Parent:WaitForChild("DragPreview"))
 local FloorPreview = require(script.Parent:WaitForChild("FloorPreview"))
@@ -229,51 +231,6 @@ local COLORS = {
 	text = Color3.fromRGB(255, 255, 255),
 }
 
--- One friendly sentence per reason code (BuildCatalog.Reasons); players
--- never see a code. `explain` adds the details for a few of them.
-local REASON_TEXT: { [string]: string } = {
-	NotYourPlot = "You can only build in your own cinema.",
-	LandNotOwned = "Buy this land first.",
-	Overlap = "Something is already there.",
-	BlocksLane = "Keep the space in front of the counters clear for the line.",
-	TooExpensive = "You need more cash for that.",
-	LimitReached = "You already have as many of these as you can.",
-	NeedsMoreLand = "Buy more land first.",
-	NotSellable = "Your cinema needs this. You can move it, not sell it.",
-	OutOfBounds = "That is outside your plot.",
-	RateLimited = "One thing at a time!",
-	Invalid = "That did not work. Try again.",
-	-- Client only: the server answers Overlap for these cells (a kept-clear
-	-- cell is "taken"), but the player sees white squares, not an item.
-	KeepClear = "Keep the white squares clear: guests and players walk in there.",
-	-- Client only: ROTATE on a placed item found no turn that fits there.
-	NoRoomToTurn = "No room to turn it here. Press MOVE, then ROTATE.",
-	-- Client only: the Paint tab (D-030).
-	NotPaintable = "That can't be painted.",
-	NoBrush = "Pick a color or a material first.",
-	-- Undo (D-031).
-	NothingToUndo = "Nothing to undo.",
-	CantUndo = "That can't be undone any more.",
-	-- Floors (D-037) and floors you lay (D-044).
-	NeedsFloor = "Unlock this floor first: tap a price tag on its tiles.",
-	GroundOnly = "Counters stay on the ground floor, where guests come in.",
-	BlocksStairs = "Keep the stairs, their landings and the opening over them clear.",
-	NoFloorAbove = "Stairs need floor laid above where they arrive.",
-	FloorNotLaid = "Lay a floor here first: press FLOOR.",
-	NeedsSupport = "Needs support: build a wall or a pillar under it.",
-	FloorInUse = "Something stands on that floor: move it first.",
-	NotARoom = "That's not a walled room: drag to lay a floor there.",
-	HoldsFloor = "It holds up the floor above. Add a pillar near it first, or take that floor up.",
-	-- Wall heights and pieces on top of walls (D-053).
-	HoldsUp = "Something stands on top of it. Move or sell that first.",
-	NotOnWall = "On top, it needs a wall under all of it, all one height.",
-	TooTall = "Too tall to fit on top of that wall. Make the wall shorter, or use a smaller piece.",
-	-- Gamepasses (D-059).
-	NeedsPass = "That paint comes with Star Paint, in the Shop.",
-	-- Awards (D-093); explain names the goal.
-	NeedsGoal = "That award is still to be won: follow your goals.",
-}
-
 local player = Players.LocalPlayer
 local settings = BuildCatalog.settings
 local tools = BuildCatalog.tools -- drags, swaps and undo (D-031)
@@ -400,8 +357,6 @@ local Swaps = {} :: { -- a wall piece, or a style (D-043), swapped in for the on
 	target: (current: View) -> Placement?,
 	placement: (target: Placement, itemId: string) -> Placement,
 	evaluate: (current: View, target: Placement, itemId: string) -> (boolean, string?, number?),
-	kindName: (def: ItemDef) -> string,
-	partnerName: (def: ItemDef?) -> string,
 	styleCost: (layout: { Placement }, def: ItemDef) -> number?,
 }
 local Chips = {} :: { -- the chips under the tabs (D-043, docs/21 section 6)
@@ -438,7 +393,6 @@ local Floors = {} :: { -- the floor you build on (D-037, docs/16-FLOORS.md)
 	lift: (level: number?) -> number,
 	name: (level: number) -> string,
 	range: () -> (number, number),
-	read: (folder: Instance?) -> { [string]: boolean },
 	price: (current: View) -> number,
 	go: (delta: number) -> (),
 	refresh: () -> (),
@@ -553,108 +507,7 @@ local function findMyPlot(): (Model?, BasePart?)
 	return nil, nil
 end
 
--- An item's paint as the server last set it (the model's attributes; none
--- means its own look).
-local function paintOf(model: Instance): BuildPaint.Paint
-	local color, finish = model:GetAttribute("Color"), model:GetAttribute("Finish")
-	return {
-		color = if type(color) == "string" then color else nil,
-		finish = if type(finish) == "string" then finish else nil,
-	}
-end
-
--- The placed items, from the attributes the server puts on each model.
-local function readLayout(folder: Instance?): { Placement }
-	local layout: { Placement } = {}
-	if folder == nil then
-		return layout
-	end
-	for _, child in folder:GetChildren() do
-		local itemId, placedId = child:GetAttribute("ItemId"), child:GetAttribute("PlacedId")
-		local x, z, turn =
-			child:GetAttribute("GridX"), child:GetAttribute("GridZ"), child:GetAttribute("Rotation")
-		if
-			type(itemId) == "string"
-			and type(placedId) == "number"
-			and type(x) == "number"
-			and type(z) == "number"
-			and type(turn) == "number"
-		then
-			local paint = paintOf(child)
-			local level = child:GetAttribute("Level") -- nil on the ground (D-037)
-			local raised = child:GetAttribute("Lift") -- nil where it stands (D-049)
-			local tall = child:GetAttribute("Tall") -- nil: its own height (D-053)
-			table.insert(layout, {
-				placedId = placedId,
-				itemId = itemId,
-				x = x,
-				z = z,
-				rotation = turn,
-				color = paint.color,
-				finish = paint.finish,
-				level = if type(level) == "number" and level ~= 0 then level else nil,
-				lift = if type(raised) == "number" and raised ~= 0 then raised else nil,
-				tall = if type(tall) == "number" then tall else nil,
-				gift = if child:GetAttribute("Gift") == true then true else nil, -- a starter piece (D-056)
-			})
-		end
-	end
-	return layout
-end
-
--- Owned land, from the tiles' "Owned" attributes (Land.luau).
-local function readOwned(folder: Instance?): ({ [string]: boolean }, number)
-	local owned: { [string]: boolean } = {}
-	local count = 0
-	if folder == nil then
-		return owned, count
-	end
-	for _, tile in folder:GetChildren() do
-		local col, row = tile:GetAttribute("Col"), tile:GetAttribute("Row")
-		if tile:GetAttribute("Owned") == true and type(col) == "number" and type(row) == "number" then
-			owned[LandGrid.key(col, row)] = true
-			count += 1
-		end
-	end
-	return owned, count
-end
-
--- The floor tiles bought over and under each land tile, from its "TopFloor"
--- and "BottomFloor" attributes (Land.luau): "col,row,level" keys.
-function Floors.read(folder: Instance?): { [string]: boolean }
-	local bought: { [string]: boolean } = {}
-	if folder == nil then
-		return bought
-	end
-	for _, tile in folder:GetChildren() do
-		local col, row = tile:GetAttribute("Col"), tile:GetAttribute("Row")
-		local top, bottom = tile:GetAttribute("TopFloor"), tile:GetAttribute("BottomFloor")
-		if type(col) == "number" and type(row) == "number" then
-			for level = 1, if type(top) == "number" then math.min(top, settings.topLevel) else 0 do
-				bought[LandGrid.floorKey(col, row, level)] = true
-			end
-			for level = -1, if type(bottom) == "number" then math.max(bottom, settings.bottomLevel) else 0, -1 do
-				bought[LandGrid.floorKey(col, row, level)] = true
-			end
-		end
-	end
-	return bought
-end
-
--- Cells kept clear around the plot's markers (the same rule as Build.luau).
-local function readReserved(plotModel: Model, basePart: BasePart): { [number]: boolean }
-	local reserved: { [number]: boolean } = {}
-	local markers = plotModel:FindFirstChild("Markers")
-	for _, name in settings.clearMarkers do
-		local marker = markers and markers:FindFirstChild(name)
-		if marker and marker:IsA("BasePart") then
-			local spot = basePart.CFrame:PointToObjectSpace(marker.Position)
-			local x, z = BuildGrid.cellAt(params, spot.X, spot.Z)
-			BuildGrid.reserveAround(params, reserved, x, z, settings.keepClear)
-		end
-	end
-	return reserved
-end
+local paintOf = PlotReader.paintOf
 
 local function getView(): View?
 	local plotModel, basePart = plot, base
@@ -666,9 +519,9 @@ local function getView(): View?
 	if current and now - current.madeAt < VIEW_MAX_AGE_SECONDS then
 		return current
 	end
-	local layout = readLayout(plotModel:FindFirstChild("Layout"))
-	local owned, ownedTiles = readOwned(plotModel:FindFirstChild("Land"))
-	Floors.bought = Floors.read(plotModel:FindFirstChild("Land"))
+	local layout = PlotReader.layout(plotModel:FindFirstChild("Layout"))
+	local owned, ownedTiles = PlotReader.owned(plotModel:FindFirstChild("Land"))
+	Floors.bought = PlotReader.floorTiles(plotModel:FindFirstChild("Land"))
 	local tiles: { string } = {}
 	for tile in Floors.bought do
 		table.insert(tiles, tile)
@@ -690,7 +543,7 @@ local function getView(): View?
 		grid = {
 			owned = owned,
 			occupancy = BuildGrid.occupancy(params, catalog, layout),
-			reserved = readReserved(plotModel, basePart),
+			reserved = PlotReader.reserved(plotModel, basePart, params),
 			upper = {
 				land = Floors.bought,
 				top = settings.topLevel,
@@ -790,70 +643,32 @@ local function evaluate(current: View, placement: Placement, movingId: number?):
 	return true, nil
 end
 
--- What a style's kind is called (D-043): "ticket booth" for every style
--- of the Ticket Booth.
-function Swaps.kindName(def: ItemDef): string
-	local plain = if def.styleOf then BuildCatalog.byId[def.styleOf] else nil
-	return string.lower(if plain then plain.name else def.name)
-end
-
--- What a wall piece can be swapped in for (D-031, D-043): a piece swaps
--- only with one as wide, so a Slim Window goes into a short wall and an
--- Arch Doorway into another wide doorway.
-function Swaps.partnerName(def: ItemDef?): string
-	local width = if def then def.width else 4
-	if width == 2 then
-		return "a short wall"
-	elseif width == 6 then
-		return "a wide doorway"
+-- What BuildWords needs to say why something can't be done, about `itemId`.
+local function wordFacts(itemId: string?): BuildWords.Facts
+	local def = if itemId then BuildCatalog.byId[itemId] else nil
+	local plain = if def and def.styleOf then BuildCatalog.byId[def.styleOf] else nil
+	local screen = BuildCatalog.byId.screen
+	local current = getView()
+	local layout: { Placement } = if current then current.layout else {}
+	local facts: BuildWords.Facts = {
+		def = def,
+		kindName = if plain then plain.name else nil,
+		count = if def then BuildGrid.countKind(catalog, layout, def.id) else 0,
+		ownedTiles = if current then current.ownedTiles else 0,
+		items = #layout,
+		maxItems = settings.maxItems,
+		swaps = itemId ~= nil and tools.swap[itemId] == true,
+		perScreen = if screen and screen.audience then screen.audience else 24,
+		fitsSign = def ~= nil and def.audience ~= nil and BuildLand.hasSigns(),
+	}
+	if def and def.award then
+		facts.goalNumber, facts.goalText = BuildController.awardGoal(def.id)
 	end
-	return "a wall"
+	return facts
 end
 
 local function explain(reason: string?, itemId: string?): string
-	local def = if itemId then BuildCatalog.byId[itemId] else nil
-	if reason == "NeedsGoal" and def then
-		local number, goal = BuildController.awardGoal(def.id)
-		if number and goal then
-			return `Goal {number} wins {def.name}: {goal}.`
-		end
-	end
-	local current = getView()
-	if reason == "LimitReached" and current and #current.layout >= settings.maxItems then
-		local full = `Your cinema holds at most {settings.maxItems} things.`
-		-- A wall piece or a style can still take another's place (D-031, D-043): say how.
-		if def and def.styleOf then
-			return `{full} Aim at your {Swaps.kindName(def)} to swap this in.`
-		end
-		return if itemId and tools.swap[itemId]
-			then `{full} Aim at {Swaps.partnerName(def)} to swap this in.`
-			else full
-	end
-	if reason == "LimitReached" and def and def.styleOf then
-		return `Aim at your {Swaps.kindName(def)} to swap in the {def.name}.`
-	end
-	if def and current then
-		local count = BuildGrid.countKind(catalog, current.layout, def.id)
-		local landNeeded = def.landNeeded
-		local needed = if landNeeded then landNeeded[count + 1] else nil
-		if reason == "NeedsMoreLand" and needed then
-			-- One tile short, and a tag wears FITS A SCREEN: that tile is
-			-- the one to buy (PR 65 test, finding 3; D-065).
-			if def.audience and needed == current.ownedTiles + 1 and BuildLand.hasSigns() then
-				return `Buy the land tile marked FITS A SCREEN to add {def.name} #{count + 1}.`
-			end
-			return `Own {needed} land tiles to add {def.name} #{count + 1} (you own {current.ownedTiles}).`
-		end
-		if reason == "NotSellable" and def.audience and def.sellable then
-			return "Your cinema needs at least one screen. You can move it, not sell it."
-		end
-		if reason == "LimitReached" and def.seats then
-			local screen = BuildCatalog.byId.screen
-			local perScreen = if screen and screen.audience then screen.audience else 24
-			return `Each screen seats {perScreen}. Add a screen for more seats.`
-		end
-	end
-	return REASON_TEXT[reason or "Invalid"] or REASON_TEXT.Invalid
+	return BuildWords.explain(reason, wordFacts(itemId))
 end
 
 -- STATUS LINE ------------------------------------------------------------------
@@ -1927,7 +1742,9 @@ local function toggleMark(model: Model)
 		local def = BuildCatalog.byId[itemId]
 		if def == nil or not def.paintable then
 			status(
-				if def then `The {string.lower(def.name)} can't be painted.` else REASON_TEXT.NotPaintable,
+				if def
+					then `The {string.lower(def.name)} can't be painted.`
+					else BuildWords.REASONS.NotPaintable,
 				COLORS.bad
 			)
 			return
@@ -1979,7 +1796,7 @@ end
 -- again; paint is free).
 local function applyPaint()
 	if not brushSet() then
-		status(REASON_TEXT.NoBrush, COLORS.bad)
+		status(BuildWords.REASONS.NoBrush, COLORS.bad)
 		return
 	end
 	local ids: { number } = {}
@@ -2542,9 +2359,9 @@ local function rotate()
 		if current and placed and def then
 			local turned = BuildGrid.nextTurnThatFits(params, catalog, current.grid, def, placed)
 			if turned and BuildGrid.holdsUp(params, catalog, current.grid.occupancy, placed, turned) then
-				status(REASON_TEXT.HoldsUp, COLORS.bad) -- a wall piece on top of it (D-053)
+				status(BuildWords.REASONS.HoldsUp, COLORS.bad) -- a wall piece on top of it (D-053)
 			elseif turned and FloorTool.drops(current, placed.placedId, turned) then
-				status(REASON_TEXT.HoldsFloor, COLORS.bad)
+				status(BuildWords.REASONS.HoldsFloor, COLORS.bad)
 				FloorTool.showKeeps(placed.placedId, turned)
 			elseif turned then
 				send(
@@ -2559,7 +2376,7 @@ local function rotate()
 					turned.level -- where it stands (nil: the ground would move it down there)
 				)
 			else
-				status(REASON_TEXT.NoRoomToTurn, COLORS.bad)
+				status(BuildWords.REASONS.NoRoomToTurn, COLORS.bad)
 			end
 		end
 		return
@@ -2826,7 +2643,7 @@ function Undo.run()
 		return
 	end
 	if not Undo.can() then
-		status(REASON_TEXT.NothingToUndo)
+		status(BuildWords.REASONS.NothingToUndo)
 		return
 	end
 	Drags.clear()
@@ -3140,26 +2957,6 @@ local function cardFor(def: ItemDef, noSwap: boolean?, appeal: number?): Catalog
 	})
 end
 
--- Why a card at its limit can't be added ("1/1", "4/4", "FULL").
-local function limitText(def: ItemDef): string
-	local current = getView()
-	local count = if current then BuildGrid.countKind(catalog, current.layout, def.id) else 0
-	local max = def.maxCount
-	if max and count >= max then
-		if max == 1 and def.styleOf then
-			return `You have the {def.name}. Tap another style to swap it in, or tap yours to move it.`
-		end
-		if def.award then
-			return `{def.name} is on show already. Tap it to move it.`
-		end
-		if max == 1 then
-			return `Your cinema has its {string.lower(def.name)}. Tap it to move it.`
-		end
-		return `{def.name}: {count} of {max}, the most a cinema can have.`
-	end
-	return explain("LimitReached", def.id)
-end
-
 local function refreshTabs()
 	drawer.setTab(currentTab)
 end
@@ -3292,7 +3089,7 @@ local function onCard(cardId: string)
 	elseif card.kind == "goal" then
 		ToastController.show(explain("NeedsGoal", itemId), "info") -- an award to win (D-093)
 	else
-		ToastController.show(limitText(def), "info")
+		ToastController.show(BuildWords.limit(wordFacts(itemId)), "info")
 	end
 end
 
@@ -5041,7 +4838,7 @@ end
 
 -- Flies the build camera over the land you own (BuildView.frame).
 local function enterCamera(plotModel: Model, basePart: BasePart)
-	local owned = readOwned(plotModel:FindFirstChild("Land"))
+	local owned = PlotReader.owned(plotModel:FindFirstChild("Land"))
 	local centres: { { x: number, z: number } } = {}
 	for key in owned do
 		local col, row = LandGrid.parseKey(key)
