@@ -44,6 +44,7 @@ local DIM = 0.5 -- transparency of a card you can't place now (land, limit)
 local DOT = 0.17 -- the paint dot's size, per pixel of the card's height
 local DOT_TOP = 0.25 -- where it starts, per pixel of the card's height: under the badge's ribbon
 local RIBBON = 0.16 -- the badge's ribbon across the top, per pixel of the card's height
+local RIBBON_LETTERS = 1.25 -- its letters' box, per pixel of its height: capitals and digits have no tails, so they fill it
 -- The picture's box, per pixel of the card's height: its top and height,
 -- above the name (at 0.53). Under a ribbon it starts below the ribbon.
 local PICTURE_TOP, PICTURE_HEIGHT = 0.06, 0.46
@@ -221,7 +222,7 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 		name = "Text",
 		anchor = Vector2.new(0.5, 0.5),
 		position = UDim2.fromScale(0.5, 0.5),
-		size = UDim2.fromScale(0.92, 0.84),
+		size = UDim2.fromScale(0.92, RIBBON_LETTERS),
 		minText = 9,
 		maxText = 16,
 		stroke = true,
@@ -487,16 +488,12 @@ function CatalogDrawer.mount(options: Options): Drawer
 			local pill = if kind == "expensive" then Theme.Buttons.stop else Theme.Buttons.go
 			Kit.gradient(view.pill, pill.top, pill.bottom)
 		end
-		-- Cinema stars (D-082): a decoration's ribbon says what one more adds,
-		-- in gold ("⭐ +15"), or grey once enough of it count ("⭐ MAX").
-		-- Another badge's ribbon comes first.
+		-- Cinema stars (D-082): a decoration's ribbon says what one more adds
+		-- ("⭐ +15"), or in grey that enough of it count ("⭐ MAX"). Another
+		-- badge's ribbon comes first.
 		local appealText = if ribbon then nil else CatalogCards.appealText(card.appeal)
-		local face = if appealText == nil
-			then nil
-			elseif (card.appeal or 0) > 0 then Theme.Buttons.gold
-			else Theme.Buttons.disabled
-		if face then
-			Kit.gradient(view.badge, face.top, face.bottom)
+		if appealText and (card.appeal or 0) <= 0 then
+			Kit.gradient(view.badge, Theme.Buttons.disabled.top, Theme.Buttons.disabled.bottom)
 		else
 			Kit.gradient(view.badge, Theme.Colors.pillTop, Theme.Colors.pillBottom)
 		end
@@ -511,7 +508,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 		view.pin.Visible = land
 		-- With the pin, the text moves right of it.
 		view.badgeText.Position = if land then UDim2.fromScale(0.58, 0.5) else UDim2.fromScale(0.5, 0.5)
-		view.badgeText.Size = if land then UDim2.fromScale(0.76, 0.84) else UDim2.fromScale(0.92, 0.84)
+		view.badgeText.Size = UDim2.fromScale(if land then 0.76 else 0.92, RIBBON_LETTERS)
 		local dim = kind == "land" or kind == "limit"
 		view.button.BackgroundTransparency = if dim then DIM else 0
 		setPictureTransparency(view.picture, if dim then DIM elseif kind == "expensive" then 0.4 else 0)

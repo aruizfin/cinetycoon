@@ -4,9 +4,10 @@
 --
 --   * The stars chip, right of the cash pill in Roblox's top bar row, in
 --     the cash pill's look: five stars, the ones earned lit, and the sales
---     bonus ("+15%"). Where the row has no room for five, one star, the
---     count and the bonus ("⭐3 +15%"), or on the narrowest screens one star
---     and the count. A tap opens the CINEMA STARS card.
+--     bonus ("+15%"). Where the row has no room for five (a phone), one
+--     star, the count and the bonus ("⭐3 +15%"), or on the narrowest screens
+--     one star and the count (Logic/TopRow, which also moves the pill). A
+--     tap opens the CINEMA STARS card.
 --   * In build mode the chip is the appeal meter: the count and a bar to the
 --     next star ("720/1000"), so each decoration placed shows what it did
 --     (the catalog's cards say what each would add: CatalogDrawer). A tap
@@ -36,6 +37,7 @@ local Audio = require(Shared:WaitForChild("Audio"))
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local Appeal = require(Logic:WaitForChild("Appeal"))
+local TopRow = require(Logic:WaitForChild("TopRow"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
@@ -60,15 +62,8 @@ local CHECK_SECONDS = 0.5 -- how often it looks at the guide and build mode
 local ROW_MAX_WIDTH = 600
 local BONUS_COLOR = Theme.Buttons.go.top -- a light green that reads on the plum pill
 
--- How the chip draws: five stars and the bonus; one star, the count and
--- the bonus; one star and the count (no room for more); or, in build mode,
--- one star, the count and the bar to the next star (one star and the count
--- where the bar would be too short to say anything).
-type Face = "full" | "compact" | "mini" | "meter"
-
 type Chip = {
 	gui: ScreenGui,
-	pill: Frame,
 	button: TextButton,
 	stars: { TextLabel },
 	count: TextLabel,
@@ -76,7 +71,7 @@ type Chip = {
 	track: Frame,
 	fill: Frame,
 	bar: TextLabel,
-	face: Face?,
+	face: TopRow.Face?, -- how it draws now
 	building: boolean, -- build mode was open when it was placed
 }
 
@@ -175,7 +170,7 @@ end
 
 -- CHIP ---------------------------------------------------------------------------------
 
-local function buildChip(gui: ScreenGui, pill: Frame): Chip
+local function buildChip(gui: ScreenGui): Chip
 	local button = Instance.new("TextButton")
 	button.Name = "CinemaStars"
 	button.Text = ""
@@ -234,7 +229,6 @@ local function buildChip(gui: ScreenGui, pill: Frame): Chip
 
 	return {
 		gui = gui,
-		pill = pill,
 		button = button,
 		stars = stars,
 		count = count,
@@ -247,77 +241,45 @@ local function buildChip(gui: ScreenGui, pill: Frame): Chip
 	}
 end
 
--- Sizes the chip from the cash pill (as tall, a clear gap right of it and
--- of its 2X tag) and the room left before the settings gear, and picks how
--- it draws. The pill's own size, not its popped one: it pops on every sale.
+-- Puts the chip in the top bar row (TopRow: right of the cash pill and as
+-- tall, clear of its 2X tag and of the settings gear), drawn the way the
+-- room there allows.
 local function place(view: Chip)
-	local pill = view.pill
-	local scale = pill:FindFirstChild("KitScale")
-	local factor = if scale and scale:IsA("UIScale") and scale.Scale > 0 then scale.Scale else 1
-	local height = math.floor(pill.AbsoluteSize.Y / factor)
-	local width = pill.AbsoluteSize.X / factor
-	if height <= 0 then
-		return
+	local strip = view.gui.AbsoluteSize
+	if strip.X <= 0 or strip.Y <= 0 then
+		return -- not on screen yet
 	end
-	local gui = view.gui
-	local centre = pill.AbsolutePosition + pill.AbsoluteSize / 2 - gui.AbsolutePosition
-	local gap = math.max(8, math.floor(height * 0.42)) -- the 2X tag sticks out of the pill's right end
-	local left = math.floor(centre.X + width / 2 + gap)
-	local room = gui.AbsoluteSize.X - left - (gui.AbsoluteSize.Y + 12) -- the settings gear and its margin
-
-	local pad = math.floor(height * 0.28)
-	local star = math.floor(height * 0.74)
-	local starGap = math.max(1, math.floor(height * 0.04))
-	local countWidth = math.floor(height * 0.5)
-	local inner = math.floor(height * 0.14)
-	local bonusWidth = math.floor(height * 1.8)
-	local full = pad + 5 * star + 4 * starGap + inner + bonusWidth + pad
-	local compact = pad + star + countWidth + inner + bonusWidth + pad
-	local mini = pad + star + countWidth + pad
-	local start = mini - pad + inner -- where the meter's bar begins
-	local meterLeast = mini + math.floor(height * 1.8) -- a shorter bar says nothing
+	local row = TopRow.place(strip.X, strip.Y)
 	local building = BuildController.isOpen()
-	local face: Face = if building and room >= meterLeast
-		then "meter"
-		elseif building then "mini"
-		elseif room >= full then "full"
-		elseif room >= compact then "compact"
-		else "mini"
-	if face == "mini" and room < mini then
-		-- The narrowest phones: thinner ends, so the chip stops short of the gear.
-		pad = math.max(math.floor(height * 0.1), math.floor((room - star - countWidth) / 2))
-		mini = pad + star + countWidth + pad
-	end
-	local size = if face == "full"
-		then full
-		elseif face == "compact" then compact
-		elseif face == "mini" then mini
-		else math.clamp(room, meterLeast, mini + inner + math.floor(height * 3.4))
+	local face: TopRow.Face, width = TopRow.chip(row, building)
+	local height = row.pillHeight
+	local sizes = TopRow.chipSizes(height)
 	view.face = face
 	view.building = building
-	view.button.Position = UDim2.fromOffset(left, math.floor(centre.Y))
-	view.button.Size = UDim2.fromOffset(size, height)
+	view.button.Position = UDim2.new(0, row.chipLeft, 0.5, 0)
+	view.button.Size = UDim2.fromOffset(width, height)
 
 	local middle = UDim.new(0.5, 0)
-	local x = pad
+	local x = sizes.pad
 	for index, label in view.stars do
 		local shown = index == 1 or face == "full"
 		label.Visible = shown
 		if shown then
-			label.Size = UDim2.fromOffset(star, star)
+			label.Size = UDim2.fromOffset(sizes.star, sizes.star)
 			label.Position = UDim2.new(UDim.new(0, x), middle)
-			x += star + starGap
+			x += sizes.star + sizes.starGap
 		end
 	end
 	view.count.Visible = face ~= "full"
-	view.count.Size = UDim2.fromOffset(countWidth, math.floor(height * 0.66))
+	view.count.Size = UDim2.fromOffset(sizes.count, math.floor(height * 0.66))
 	view.count.Position = UDim2.new(UDim.new(0, x), middle)
 	view.bonus.Visible = face == "full" or face == "compact"
-	view.bonus.Size = UDim2.fromOffset(bonusWidth, math.floor(height * 0.62))
-	view.bonus.Position = UDim2.new(UDim.new(1, -pad), middle)
+	view.bonus.Size = UDim2.fromOffset(sizes.bonus, math.floor(height * 0.62))
+	view.bonus.Position = UDim2.new(UDim.new(1, -sizes.pad), middle)
 	view.track.Visible = face == "meter"
-	view.track.Position = UDim2.new(UDim.new(0, start), middle)
-	view.track.Size = UDim2.fromOffset(math.max(10, size - start - pad), math.floor(height * 0.56))
+	view.track.Position = UDim2.new(UDim.new(0, sizes.mini - sizes.pad + sizes.inner), middle)
+	view.track.Size =
+		UDim2.fromOffset(math.max(0, width - sizes.mini - sizes.inner), math.floor(height * 0.56))
 end
 
 -- What the chip says now; hidden during the guide and before the count.
@@ -538,7 +500,10 @@ local function renderCard()
 	setText(view.appeal, `Appeal {points}`)
 	local nextAt = Appeal.nextStar(rules(), points)
 	if nextAt then
-		setText(view.next, `{nextAt - points} more: {plural(stars + 1, "star")} (+{percentText(stars + 1)})`)
+		setText(
+			view.next,
+			`{nextAt - points} more for {plural(stars + 1, "star")} (+{percentText(stars + 1)})`
+		)
 	else
 		setText(view.next, "Top star: the best cinema in town!")
 	end
@@ -635,7 +600,7 @@ function StarsController.start()
 		warn("[StarsController] no cash pill: the stars chip is off")
 		return
 	end
-	local view = buildChip(gui, pill)
+	local view = buildChip(gui)
 	chip = view
 	BuildController.keepTagsClear(view.button) -- build mode's land price tags stay out from under it
 	view.button.Activated:Connect(function()
@@ -647,7 +612,6 @@ function StarsController.start()
 		renderChip()
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(replace)
-	gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(replace)
 
 	known = starsNow()
 	player:GetAttributeChangedSignal(STARS_ATTRIBUTE):Connect(function()

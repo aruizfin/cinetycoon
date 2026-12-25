@@ -47,7 +47,7 @@ export type Card = {
 	badge: string?, -- "1/1", "4/4", "FULL", "6 tiles"
 	short: number?, -- "expensive": the cash still missing
 	swapOnly: boolean?, -- "buy" only to swap into a wall: the cinema is full
-	appeal: number?, -- Facts.appeal: the card's gold ribbon ("⭐ +15"; "⭐ MAX" at 0)
+	appeal: number?, -- Facts.appeal: the card's stars ribbon ("⭐ +15"; "⭐ MAX" at 0)
 }
 
 local function cardOf(facts: Facts): Card
@@ -104,7 +104,7 @@ function CatalogCards.card(facts: Facts): Card
 	return card
 end
 
--- The gold ribbon's words on a decoration's card (D-082): "⭐ +15", or
+-- The stars ribbon's words on a decoration's card (D-082): "⭐ +15", or
 -- "⭐ MAX" once one more adds nothing; nil for a card without appeal.
 function CatalogCards.appealText(appeal: number?): string?
 	if appeal == nil then
