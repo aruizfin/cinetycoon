@@ -31,6 +31,7 @@ const PITCH = {
 	HopHopScoiattolo: "A flying squirrel stunt double whose gliding skin is a cinema screen. Served: HOP!",
 	MuahMuahStellina: "A gold starfish movie star in heart shades. Arrives: peeks over them and winks. Served: an air kiss, MUAH!",
 	DiamondStellina: "The Mythic Stellina, cut from diamond: ice-blue glass and glowing white sparkles.",
+	GluGluTricheco: "A walrus whose tusks are two slushie straws. Served: GLU GLU! Both slushies in one go, then BRAIN FREEZE.",
 };
 
 const PAGE = `<!doctype html><html><body style="margin:0;background:#000">
@@ -191,7 +192,11 @@ function buildCreature(entry, pose, rootY) {
 		return m;
 	};
 	const group = new THREE.Group();
+	// Props its gag hasn't shown yet, or has hidden (an empty Luau table
+	// comes out of serde as {} rather than []).
+	const hidden = pose && Array.isArray(pose.hidden) ? pose.hidden : [];
 	for (const p of s.parts) {
+		if (hidden.includes(p.name)) continue;
 		const mesh = new THREE.Mesh(geometryOf(p), materialOf(p));
 		mesh.castShadow = true;
 		mesh.receiveShadow = true;

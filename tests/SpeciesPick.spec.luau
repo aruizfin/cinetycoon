@@ -204,4 +204,75 @@ return function(t: TestKit.Kit)
 			expect((firsts.MuahMuahStellina or 0) > 50).toBe(true)
 		end)
 	end)
+
+	describe("three Legendaries: the Pellicano, Stellina and the walrus (D-090)", function()
+		local THREE = { "CiakCiakPellicano", "MuahMuahStellina", "GluGluTricheco" }
+
+		it(
+			"still opens a new save with the Pellicano, then brings both new ones before any repeat",
+			function()
+				local seconds: { [string]: boolean } = {}
+				for seed = 1, 100 do
+					local rng = seeded(seed)
+					local memory = SpeciesPick.new()
+					local first = SpeciesPick.pick(memory, "Legendary", THREE, true, rng)
+					local second = SpeciesPick.pick(memory, "Legendary", THREE, false, rng)
+					local third = SpeciesPick.pick(memory, "Legendary", THREE, false, rng)
+					assert(first and second and third, "no pick")
+					expect(first).toBe("CiakCiakPellicano")
+					expect(second ~= first and third ~= first and third ~= second).toBe(true)
+					seconds[second] = true
+				end
+				-- The second star (about minute 20) is one of the two, at random.
+				expect(seconds.MuahMuahStellina).toBe(true)
+				expect(seconds.GluGluTricheco).toBe(true)
+			end
+		)
+
+		it("never brings one twice in a row, and shares the visits about evenly", function()
+			local rng = seeded(90)
+			local memory = SpeciesPick.new()
+			local count: { [string]: number } = {}
+			local last: string? = nil
+			for _ = 1, 3000 do
+				local species = SpeciesPick.pick(memory, "Legendary", THREE, false, rng)
+				assert(species, "no pick")
+				expect(species ~= last).toBe(true)
+				count[species] = (count[species] or 0) + 1
+				last = species
+			end
+			for _, species in THREE do
+				if count[species] < 850 or count[species] > 1150 then
+					error(`{species} came {count[species]} times in 3,000`)
+				end
+			end
+		end)
+
+		it("shares the Legendary chance: with the same dice, the same guests are stars", function()
+			local tiers = configTiers()
+			local luck = configLuck()
+			-- The rarity of each guest in turn, as BoxOffice rolls them.
+			local function rarities(seed: number, legendaries: { string }): string
+				local rng = seeded(seed)
+				local streak = Rarity.newStreak()
+				local memory = SpeciesPick.new()
+				local list: { string } = {}
+				for tickets = 0, 2500 do
+					local rarity = Rarity.rollWithLuck(tiers, rng, luck, streak, tickets, tickets * 4)
+					if rarity == "Legendary" or rarity == "Mythic" then
+						local species = if rarity == "Mythic" then MYTHIC else legendaries
+						local first = Rarity.starsMet(luck, streak) == 1
+						SpeciesPick.pick(memory, rarity, species, first, rng)
+						table.insert(list, `{tickets}:{rarity}`)
+					end
+				end
+				return table.concat(list, " ")
+			end
+			for seed = 1, 20 do
+				local two, three = rarities(seed, LEGENDARY), rarities(seed, THREE)
+				expect(#two > 0).toBe(true)
+				expect(three).toBe(two)
+			end
+		end)
+	end)
 end

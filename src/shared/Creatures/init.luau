@@ -4,20 +4,25 @@
 -- its gold version, the Golden Pellicano, as the Mythic (D-045). [Release,
 -- built early] D-081: a second Legendary, Muah Muah Stellina, and her
 -- Mythic, Diamond Stellina, so a new player's second star (about minute 20,
--- D-067) is a new creature. Which one comes is picked when the guest is
--- rolled (Logic/SpeciesPick, in BoxOffice), so its banner can name it.
+-- D-067) is a new creature. [Release, built early] D-090: a third
+-- Legendary, Glu Glu Tricheco, the walrus with slushie straws. They share
+-- the Legendary chance: which one comes is picked after the rarity roll,
+-- when the guest is rolled (Logic/SpeciesPick, in BoxOffice), so its banner
+-- can name it.
 --
 -- build() makes a Model with a Motor6D rig on the shared skeleton
 -- (Logic/CreatureSpec.luau). A species with a game-ready Blender model (its
 -- sheet's `mesh`, D-066) shows that skinned mesh: the server loads it once
 -- with AssetService:CreateMeshPartAsync, gives it its bones and clones it for
 -- every guest, and the rig's bone parts stay, invisible, moving with the same
--- poses. If Roblox can't load the mesh, the model's fallback shows instead
--- (D-088: the Pellicano's v02, then v01). A species without one, or whose
--- models all fail to load, gets the blocky stand-in built from its Parts.
--- Either way the model works like an avatar guest: it has a Humanoid, a
--- HumanoidRootPart (the PrimaryPart), a "Head" for nametags and a
--- "RightHand" that holds the popcorn bucket.
+-- poses; its rigid props (the walrus's cups and ice cap) load with it and
+-- are welded on. If Roblox can't load the mesh, the model's fallback shows
+-- instead (D-088: the Pellicano's v02, then v01). A species without one,
+-- whose models aren't uploaded yet (their ids all 0) or all fail to load,
+-- gets the blocky stand-in built from its Parts. Either way the model works
+-- like an avatar guest: it has a Humanoid, a HumanoidRootPart (the
+-- PrimaryPart), a "Head" for nametags and a "RightHand" that holds the
+-- popcorn bucket.
 --
 -- HOOK POINTS, used by BoxOffice and GuestNpcs (server;
 -- docs/creatures/PELLICANO-DESIGN.md, "In the guest line"):
@@ -30,8 +35,9 @@
 --                                         waits up to `wait` s for a mesh still loading
 --   Creatures.isCreature(model)        -> true for a built creature
 --   Creatures.playServed(model)        -> its served gag: the Pellicano's "CIAK!",
---                                         Stellina's "MUAH!" (every client);
---                                         returns its seconds and if it is for you
+--                                         Stellina's "MUAH!", the walrus's
+--                                         "GLU GLU!" (every client); returns
+--                                         its seconds and if it is for you
 --   Creatures.playAction(model, action) -> any one-shot action (every client)
 -- Clients animate tagged models in Controllers/CreatureController.luau.
 -- Nothing here touches money or rules; the server rolls rarity elsewhere.
@@ -63,20 +69,24 @@ local Pellicano: Species = require(script:WaitForChild("CiakCiakPellicano"))
 local GoldenPellicano: CreatureSpec.Variant = require(script:WaitForChild("GoldenPellicano"))
 local Stellina: Species = require(script:WaitForChild("MuahMuahStellina"))
 local DiamondStellina: CreatureSpec.Variant = require(script:WaitForChild("DiamondStellina"))
+local Tricheco: Species = require(script:WaitForChild("GluGluTricheco"))
 local SPECIES: { [string]: Species } = {
 	CiakCiakPellicano = Pellicano,
 	GoldenPellicano = CreatureSpec.variant(Pellicano, GoldenPellicano),
 	MuahMuahStellina = Stellina,
 	DiamondStellina = CreatureSpec.variant(Stellina, DiamondStellina),
+	GluGluTricheco = Tricheco,
 }
 
 -- Which species can walk in for each rarity, the headliner first: a save's
 -- very first star is always it (Logic/SpeciesPick), the face of the game's
 -- icon, thumbnails and plaza statue. MVP: Legendary and Mythic (D-010,
--- D-045); D-081 adds Stellina to both. [Release]: the wave 1 Rares and Epics
--- (D-038), and so on.
+-- D-045); D-081 adds Stellina to both, D-090 the walrus to Legendary (no
+-- Mythic walrus). Adding a species here doesn't make stars more common: the
+-- rarity roll comes first, then a species of that rarity. [Release]: the
+-- wave 1 Rares and Epics (D-038), and so on.
 local BY_RARITY: { [string]: { string } } = {
-	Legendary = { "CiakCiakPellicano", "MuahMuahStellina" },
+	Legendary = { "CiakCiakPellicano", "MuahMuahStellina", "GluGluTricheco" },
 	Mythic = { "GoldenPellicano", "DiamondStellina" },
 }
 
@@ -199,8 +209,9 @@ end
 
 -- Loads a species' mesh from Roblox and gives it its bones in their rest pose:
 -- each at its pivot, its frame turned like the mesh's (boneTurn), the Root
--- under the MeshPart and every other bone under its parent bone. Yields while
--- Roblox loads it; errors if it can't.
+-- under the MeshPart and every other bone under its parent bone. Its props
+-- (D-090) load with it and wait under it until build() places them. Yields
+-- while Roblox loads them; errors if it can't load any one of them.
 local function makeTemplate(species: Species, mesh: CreatureSpec.MeshSpec): MeshPart
 	local body = AssetService:CreateMeshPartAsync(Content.fromAssetId(mesh.meshId), {
 		CollisionFidelity = Enum.CollisionFidelity.Box, -- it never collides: the cheapest
@@ -226,6 +237,15 @@ local function makeTemplate(species: Species, mesh: CreatureSpec.MeshSpec): Mesh
 		end
 		frames[spec.name] = frame
 		made[spec.name] = bone
+	end
+	for _, prop in CreatureSpec.propsOf(mesh) do
+		local piece = AssetService:CreateMeshPartAsync(Content.fromAssetId(prop.meshId), {
+			CollisionFidelity = Enum.CollisionFidelity.Box,
+			RenderFidelity = Enum.RenderFidelity.Automatic,
+		})
+		piece.Name = prop.name
+		cosmetic(piece)
+		piece.Parent = body
 	end
 	return body
 end
@@ -262,7 +282,7 @@ local function loadMesh(species: Species, mesh: CreatureSpec.MeshSpec, state: Me
 	end
 	state.status = "failed"
 	local fallback = mesh.fallback
-	if fallback then
+	if fallback and CreatureSpec.meshReady(fallback) then
 		-- Load the next model now, so the next star finds it ready.
 		warn(`[Creatures] {meshName(species, mesh)} failed: trying {meshName(species, fallback)}`)
 		meshState(species, fallback)
@@ -294,6 +314,9 @@ local function meshTemplate(species: Species, seconds: number): (MeshPart?, Crea
 	end
 	local deadline = os.clock() + seconds
 	for _, mesh in CreatureSpec.meshChain(species) do
+		if not CreatureSpec.meshReady(mesh) then
+			continue -- not uploaded yet (D-090: its ids all 0)
+		end
 		local state = meshState(species, mesh)
 		while state.status == "loading" and os.clock() < deadline do
 			task.wait(0.1)
@@ -315,7 +338,7 @@ function Creatures.preload()
 		return
 	end
 	for _, species in SPECIES do
-		local mesh = species.mesh
+		local mesh = CreatureSpec.shownMesh(species)
 		if mesh then
 			meshState(species, mesh)
 		end
@@ -328,12 +351,13 @@ function Creatures.getSpecies(speciesId: string): Species?
 end
 
 -- Every sound ID the species use, once each, for the client's SoundBank to
--- keep loaded. A new key in CreatureSpec.Sounds must be added here too.
+-- keep loaded: their arrival and served sounds and their gags' cues'
+-- (CreatureSpec.soundIds, where a new kind of sound must be added too).
 function Creatures.soundIds(): { string }
 	local ids: { string } = {}
 	for _, species in SPECIES do
-		for _, soundId in { species.sounds.arrival, species.sounds.snap } do
-			if soundId ~= "" and table.find(ids, soundId) == nil then
+		for _, soundId in CreatureSpec.soundIds(species) do
+			if table.find(ids, soundId) == nil then
 				table.insert(ids, soundId)
 			end
 		end
@@ -455,11 +479,16 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		then CreatureSpec.meshParts(species, mesh)
 		else species.parts
 	local byName: { [string]: BasePart } = { [CreatureSpec.ROOT] = root }
+	-- The stand-in's prop parts hidden until a gag's cue shows them (D-090:
+	-- the walrus's crumpled cups and ice cap).
+	local hidden = if template then {} else CreatureSpec.hiddenParts(species)
 	for _, spec in partSpecs do
 		local part = makePart(spec)
 		if template and not CreatureSpec.showsPart(mesh, spec.name) then
 			part.Transparency = 1
 			part.CastShadow = false
+		elseif hidden[spec.name] then
+			part.Transparency = 1
 		end
 		byName[spec.name] = part
 		part.Parent = model
@@ -528,6 +557,28 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 			attachment.Name = point.name
 			attachment.Position = part.CFrame:PointToObjectSpace(vector(point.position))
 			attachment.Parent = part
+		end
+		-- Its props (D-090), on the body's texture, welded where they sit in
+		-- the rest pose to their part: the walrus's cups to the root, which
+		-- never moves, its ice cap to the head. One hidden at rest waits for
+		-- a gag's cue (CreatureController shows it).
+		for _, prop in CreatureSpec.propsOf(mesh) do
+			local piece = body:FindFirstChild(prop.name)
+			if piece and piece:IsA("MeshPart") then
+				piece.TextureContent = body.TextureContent
+				piece.Color = Color3.new(1, 1, 1) -- until its texture shows: white cups, white ice
+				piece.Material = body.Material
+				piece.CFrame = CFrame.new(vector(prop.center))
+				piece.Transparency = if prop.hidden then 1 else 0
+				local part0 = byName[prop.part]
+				local propWeld = Instance.new("Weld")
+				propWeld.Name = "Attach"
+				propWeld.Part0 = part0
+				propWeld.Part1 = piece
+				propWeld.C0 = part0.CFrame:Inverse() * piece.CFrame
+				propWeld.Parent = piece
+				piece.Parent = model
+			end
 		end
 		local tint = mesh.tint
 		if tint then

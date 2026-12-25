@@ -550,8 +550,12 @@ return function(t: TestKit.Kit)
 			table.remove(behind.points) -- ChestFx
 			local problems = table.concat(CreatureSpec.validate(broken), "\n")
 			expect(
-				string.find(problems, "mesh fallback v01: meshId and textureId must be asset ids", 1, true)
-					~= nil
+				string.find(
+					problems,
+					"mesh fallback v01: meshId, textureId and the props' meshIds must be asset ids",
+					1,
+					true
+				) ~= nil
 			).toBe(true)
 			expect(string.find(problems, "mesh fallback v01: no point ChestFx", 1, true) ~= nil).toBe(true)
 

@@ -12,7 +12,8 @@ creature: hero view, front, side, walk, seated and its gags) and `LINEUP.jpg`
 - `export.luau` (Lune): runs the checks every game creature must pass
   (`CreatureSpec.validate`, stands on the floor, tier height, at most 5.2
   studs wide, at most 80 parts, sits on the cushion, every hinge where its
-  two parts meet, popcorn in `RightHand`), poses each sheet with
+  two parts meet, popcorn in `RightHand`: on its arm, or on the root when its
+  hands are full), poses each sheet with
   `Logic/CreaturePose` and writes JSON. It exits with an error if a check fails.
 - `poses.luau`: render-only poses for gags that have no code yet. When a
   concept becomes a game creature, its gag becomes a real CreaturePose action

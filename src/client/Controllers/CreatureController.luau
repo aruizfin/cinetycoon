@@ -6,7 +6,8 @@
 --   Arrival      -> its arrival gag (the species sheet's `gags`, D-081):
 --                   the Pellicano's honk, "CIAK CIAK!"; Stellina's
 --                   red-carpet pose, a kiss, "MUAH MUAH!", then she peeks
---                   over her shades and winks. And a light show: a
+--                   over her shades and winks; the walrus's shiver,
+--                   "BRRR!", under a flurry of snow (D-090). And a light show: a
 --                   Legendary's sky-blue light pillar and a gush of star
 --                   sparkles (D-047), a Mythic's gold pillar and gold sparks.
 --   Legendary    -> "projector light" the whole visit (D-047, Logic/StarLook):
@@ -18,9 +19,14 @@
 --                   the clapperboard beak slams, "CIAK!", chalk dust; or
 --                   Stellina's air kiss, "MUAH!", floating hearts. Its sound,
 --                   word and burst come at the pose's moment (CreaturePose.hitTime).
+--                   A gag's cues (D-090) add more steps on its timeline:
+--                   the walrus slurps its slushies up its straws, "GLU GLU!",
+--                   the cups crumple, an ice cap freezes on its head and
+--                   thaws. Cues show and hide its props on this client only,
+--                   and the props go back as they were when the action ends.
 --
--- Settings (docs/05-UI.md section 8): Effects: Low skips the sparkle, dust
--- and heart bursts (the sparkles that keep rising stop with every other emitter,
+-- Settings (docs/05-UI.md section 8): Effects: Low skips the sparkle, dust,
+-- heart and snow bursts and the slurps, not the props (the sparkles that keep rising stop with every other emitter,
 -- SettingsController); Other cinemas: Hide skips another cinema's creatures
 -- altogether: no pose, sound or show (GuestFadeController hides them).
 --
@@ -61,6 +67,9 @@ local CHALK = Color3.fromRGB(242, 242, 242)
 local HEART_COLORS =
 	{ Color3.fromRGB(255, 79, 123), Color3.fromRGB(255, 140, 180), Color3.fromRGB(226, 33, 62) }
 local HEARTS = 5 -- per kiss
+local SNOW = Color3.fromRGB(235, 248, 255)
+local PUFF = Color3.fromRGB(250, 250, 250)
+local SLURP_DROPS = 8 -- per straw
 
 -- A bone of the game-ready mesh (D-066). Poses are written in the model's
 -- axes (CreaturePose), but a bone turns about its own, which the mesh's
@@ -93,6 +102,8 @@ type Rig = {
 	lastSerial: number,
 	sparkles: ParticleEmitter?, -- a Legendary's star sparkles (its projector light)
 	pillar: BasePart?, -- a Legendary's arrival pillar while it glows
+	cueGag: CreatureSpec.Gag?, -- the gag whose cues are running (its props may be out)
+	cueToken: number, -- counts timelines, so a replaced gag's cues don't fire
 	connections: { RBXScriptConnection },
 }
 
@@ -115,14 +126,16 @@ local function findPoint(rig: Rig, name: string): Attachment?
 end
 
 -- From the creature, fading out by 140 studs. `fullVolumeStuds` keeps it at
--- full volume that far out (default 10). SoundBank keeps the sound loaded, so
--- the clap lands with the slam instead of 0.3 s after it.
-local function playSound(rig: Rig, soundId: string, fullVolumeStuds: number?)
+-- full volume that far out (default 10); `stopAfter` cuts it short, faded.
+-- SoundBank keeps the sound loaded, so the clap lands with the slam instead
+-- of 0.3 s after it.
+local function playSound(rig: Rig, soundId: string, fullVolumeStuds: number?, stopAfter: number?)
 	SoundBank.play(soundId, rig.root, {
 		volume = 0.8,
 		rollOffMode = Enum.RollOffMode.InverseTapered,
 		minDistance = fullVolumeStuds,
 		maxDistance = 140,
+		stopAfter = stopAfter,
 	})
 end
 
@@ -299,6 +312,165 @@ local function hearts(rig: Rig, pointName: string, count: number)
 	end
 end
 
+-- Snowflakes that burst out of a point and drift down (the walrus, D-090).
+local function snowfall(at: Attachment, color: Color3)
+	if PlayerSettings.lowEffects() then
+		return
+	end
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Enabled = false
+	emitter.Color = ColorSequence.new(color)
+	emitter.LightEmission = 0.3
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(1, 0.1),
+	})
+	emitter.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.7, 0.2),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	emitter.Lifetime = NumberRange.new(1, 1.6)
+	emitter.Speed = NumberRange.new(3, 6)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Acceleration = Vector3.new(0, -6, 0)
+	emitter.Drag = 2
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-90, 90)
+	emitter.Parent = at
+	emitter:Emit(26)
+	task.delay(2, function()
+		emitter:Destroy()
+	end)
+end
+
+-- Drops of slushie going up a straw, from a cup's point into the mouth's,
+-- one after another for most of a second (the walrus's slurp, D-090).
+local function slurp(rig: Rig, fromName: string, toName: string, color: Color3)
+	if PlayerSettings.lowEffects() then
+		return
+	end
+	local from, to = findPoint(rig, fromName), findPoint(rig, toName)
+	if from == nil or to == nil then
+		return
+	end
+	for index = 1, SLURP_DROPS do
+		task.delay((index - 1) * 0.09, function()
+			if from.Parent == nil or to.Parent == nil then
+				return
+			end
+			local drop = Instance.new("Part")
+			drop.Name = "SlurpDrop"
+			drop.Shape = Enum.PartType.Ball
+			drop.Size = Vector3.new(0.28, 0.28, 0.28)
+			drop.Material = Enum.Material.Neon
+			drop.Color = color
+			drop.Anchored = true
+			drop.CanCollide = false
+			drop.CanQuery = false
+			drop.CanTouch = false
+			drop.CastShadow = false
+			drop.CFrame = CFrame.new(from.WorldPosition)
+			drop.Parent = Workspace
+			TweenService:Create(drop, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				CFrame = CFrame.new(to.WorldPosition),
+				Size = Vector3.new(0.12, 0.12, 0.12),
+			}):Play()
+			task.delay(0.32, function()
+				drop:Destroy()
+			end)
+		end)
+	end
+end
+
+-- A burst at one of the creature's points (CreatureSpec.EFFECTS), in
+-- `color` (hex) or its own colours. A slurp goes from the point to `toPoint`.
+local function playEffect(rig: Rig, effect: string?, pointName: string, color: string?, toPoint: string)
+	if effect == nil then
+		return
+	end
+	local tint = if color then Color3.fromHex(color) else nil
+	if effect == "hearts" then
+		hearts(rig, pointName, HEARTS)
+		return
+	elseif effect == "slurp" then
+		slurp(rig, pointName, toPoint, tint or SNOW)
+		return
+	end
+	local at = findPoint(rig, pointName)
+	if at == nil then
+		return
+	end
+	if effect == "chalk" then
+		burst(at, tint or CHALK, 14, NumberRange.new(5, 9), 70) -- chalk dust off the slate
+	elseif effect == "snow" then
+		snowfall(at, tint or SNOW)
+	elseif effect == "puff" then
+		burst(at, tint or PUFF, 12, NumberRange.new(2, 4), 180)
+	end
+end
+
+-- Shows the creature's props as they are `time` seconds into a gag (D-090),
+-- on this client: a game-ready model's props, or the stand-in's parts of the
+-- same names with what is welded to them. A negative time: as at rest.
+local function setProps(rig: Rig, gag: CreatureSpec.Gag, time: number)
+	local hidden = CreatureSpec.hiddenAt(rig.species, gag, time)
+	for _, name in CreatureSpec.cueParts(rig.species, gag) do
+		local part = rig.model:FindFirstChild(name)
+		if part and part:IsA("BasePart") then
+			part.Transparency = if hidden[name] then 1 else 0
+		end
+	end
+end
+
+-- Ends the timeline of the creature's gag, if one is running: its props go
+-- back as they are at rest, and its cues still to come don't fire.
+local function endCues(rig: Rig)
+	local gag = rig.cueGag
+	if gag then
+		rig.cueGag = nil
+		setProps(rig, gag, -1)
+	end
+	rig.cueToken += 1
+end
+
+-- A step of a gag's timeline (CreatureSpec.Cue): its props, then its burst
+-- and its sound if the creature is near enough to see.
+local function playCue(rig: Rig, gag: CreatureSpec.Gag, cue: CreatureSpec.Cue)
+	setProps(rig, gag, cue.at)
+	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE or PlayerSettings.hidden(rig.model) then
+		return
+	end
+	local sound = cue.sound
+	if sound then
+		playSound(rig, sound, nil, cue.play) -- SoundBank skips ""
+	end
+	playEffect(rig, cue.effect, cue.point or gag.point, cue.color, gag.point)
+end
+
+-- Starts a gag's timeline: each cue at its time, and the end of it when the
+-- action ends (or, through startAction, when another starts).
+local function startCues(rig: Rig, gag: CreatureSpec.Gag, seconds: number)
+	local cues = CreatureSpec.cuesOf(gag)
+	if #cues == 0 then
+		return
+	end
+	rig.cueGag = gag
+	local token = rig.cueToken
+	for _, cue in cues do
+		task.delay(cue.at, function()
+			if rig.cueToken == token then
+				playCue(rig, gag, cue)
+			end
+		end)
+	end
+	task.delay(seconds, function()
+		if rig.cueToken == token then
+			endCues(rig)
+		end
+	end)
+end
+
 -- A gag's moment, as the creature plays it: its word in this colour, its
 -- sound and its burst (CreatureSpec.Gag).
 type Moment = {
@@ -312,13 +484,16 @@ type Moment = {
 
 -- Starts a one-shot action on the creature. With a gag's `moment`, its
 -- sound, word and burst come at the action's moment (CreaturePose.hitTime:
--- the beak's slam, the kiss leaving the glove, the pose landing).
+-- the beak's slam, the kiss leaving the glove, the pose landing), and its
+-- cues at their times; the props they change go back when it ends.
 local function startAction(rig: Rig, action: CreaturePose.Action, moment: Moment?)
+	endCues(rig) -- the last gag's props go back first
 	rig.action = action
 	rig.actionStart = os.clock()
 	if moment == nil then
 		return
 	end
+	startCues(rig, moment.gag, CreaturePose.actionSeconds(action))
 	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE or PlayerSettings.hidden(rig.model) then
 		return -- still animate, but skip sound and effects far away (or not drawn here)
 	end
@@ -331,14 +506,7 @@ local function startAction(rig: Rig, action: CreaturePose.Action, moment: Moment
 		if gag.text ~= "" then
 			popText(rig, gag.point, gag.text, moment.color, moment.scale, moment.lift)
 		end
-		if gag.effect == "chalk" then
-			local at = findPoint(rig, gag.point)
-			if at then
-				burst(at, CHALK, 14, NumberRange.new(5, 9), 70) -- chalk dust off the slate
-			end
-		elseif gag.effect == "hearts" then
-			hearts(rig, gag.point, HEARTS)
-		end
+		playEffect(rig, gag.effect, gag.point, nil, gag.point)
 	end
 	local delay = CreaturePose.hitTime(action)
 	if delay > 0 then
@@ -618,6 +786,7 @@ local function removeRig(model: Model)
 		return
 	end
 	rigs[model] = nil
+	endCues(rig)
 	for _, connection in rig.connections do
 		connection:Disconnect()
 	end
@@ -664,6 +833,8 @@ local function addRig(instance: Instance)
 		actionStart = 0,
 		lastSerial = 0,
 		sparkles = nil,
+		cueGag = nil,
+		cueToken = 0,
 		connections = {},
 	}
 	collectMotors(rig)

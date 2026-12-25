@@ -690,8 +690,9 @@ return function(t: TestKit.Kit)
 		local source = fs.readFile("src/shared/Creatures/init.luau")
 
 		it("comes as a Legendary after the Pellicano, the headliner", function()
+			-- (The walrus comes after her, D-090: tests/Tricheco.spec.luau.)
 			expect(
-				string.find(source, 'Legendary = { "CiakCiakPellicano", "MuahMuahStellina" }', 1, true) ~= nil
+				string.find(source, 'Legendary = { "CiakCiakPellicano", "MuahMuahStellina"', 1, true) ~= nil
 			).toBe(true)
 			expect(string.find(source, 'Mythic = { "GoldenPellicano", "DiamondStellina" }', 1, true) ~= nil).toBe(
 				true
