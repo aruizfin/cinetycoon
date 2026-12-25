@@ -36,7 +36,7 @@ local function swapPiece(width: number): string
 	error(`no wall piece {width} wide`)
 end
 
-return function(t: TestKit.Suite)
+return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
 
 	describe("the sentences for the reason codes", function()

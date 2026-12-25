@@ -660,6 +660,18 @@ function GoalController.bottom(): number
 	return view.gui.AbsolutePosition.Y + Theme.PADDING + view.height
 end
 
+-- Whether a done goal still waits for its GOAL DONE!: goals done together
+-- cheer one after the other, and an award's banner comes after its own
+-- (AwardController).
+function GoalController.cheersLater(goalId: string): boolean
+	for _, entry in cheers do
+		if entry.goal.id == goalId then
+			return true
+		end
+	end
+	return false
+end
+
 function GoalController.init() end
 
 function GoalController.start()

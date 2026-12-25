@@ -350,11 +350,12 @@ The same sim, today's code, before and after the move:
 | `src/server/Systems/Goals.luau` | The half-second judge: facts from Build, Land, Appeal, Shows (best show) and the save, rewards, films won (Films), attributes, the old-save catch-up. `/goals N` (DevCommands) starts the chain at goal N. `tests/GoalsSystem.spec.luau` runs it |
 | `src/server/Systems/Build.luau` | `lockedAward`: refuses an award not won |
 | `src/shared/BuildCatalog.luau`, `src/shared/BuildItems.luau` | The nine awards (`award`, `plaque`, `wonFor`) and their models: a shared plinth, the creatures' own part sheets in gold (`awardStatue`), the tickets, the broom, the nacho and the wing |
-| `src/client/Controllers/AwardController.luau` | The YOU WON AN AWARD! banner |
+| `src/client/Controllers/AwardController.luau` | The YOU WON AN AWARD! banner: after its goal's cheer on the chip, one at a time |
+| `src/shared/Logic/AwardCard.luau` | Where the banner and its pieces go: a tall card on a PC or tablet, a wide one on a phone, never over the chip. Pure, unit tested (`tests/AwardCard.spec.luau`) |
 | `src/client/Controllers/BuildController.luau` | Locked award cards, `openOnAward` (PLACE IT), `openUpstairs` (goal 40's tap) |
-| `src/client/Controllers/GoalController.luau` | The chip: layout, bar, gold outline, cheers and coins, toasts while hidden, tap, chat dodge |
+| `src/client/Controllers/GoalController.luau` | The chip: layout, bar, gold outline, cheers and coins, toasts while hidden, tap, chat dodge. `cheersLater(goalId)`: a done goal still waiting for its cheer (the award banner waits too) |
 | `src/client/Controllers/TutorialController.luau` | `isRunning()`: the chip hides while the guide's steps show |
-| `src/client/Controllers/ToastController.luau` | `setTopOffset(px, source)`: toasts sit under the chip ("goal") or build mode's bar ("build"), whichever is lower |
+| `src/client/Controllers/ToastController.luau` | `setTopOffset(px, source)`: toasts sit under the chip ("goal"), build mode's bar ("build") or the award banner ("award"), whichever is lowest. `showing()`: the award banner lets them finish first |
 | `src/shared/Config.luau` | Cashier `rateBase` 10 |
 | `tools/economy-sim.luau` | `goals` and `goals follow` modes; `day=40` (a night after every 40 minutes, with offline earnings) and `pass` (2x Cash), D-093 |
 

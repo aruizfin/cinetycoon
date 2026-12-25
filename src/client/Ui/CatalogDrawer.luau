@@ -368,6 +368,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 	local views: { [string]: CardView } = {}
 	local chips: { [string]: TextButton } = {} -- by group ("All" for ALL)
 	local chipGroups: { string }? = nil -- the groups the chips show, nil: no chips
+	local goldChip = ALL_CHIP -- the picked one
 	local state: State = "hidden"
 	local content: Content = "cards"
 	local sliding = false
@@ -377,6 +378,24 @@ function CatalogDrawer.mount(options: Options): Drawer
 		cards.Visible = on and content == "cards"
 		chipRow.Visible = on and content == "cards" and chipGroups ~= nil
 		body.Visible = on and content == "body"
+	end
+
+	-- Brings the picked chip into view. On a phone it may be past the row's
+	-- edge when no tap picked it: an award's PLACE IT picks AWARDS, the last
+	-- one (D-093).
+	local function revealChip()
+		task.delay(0, function() -- once the row is laid out
+			local chip: TextButton? = chips[goldChip]
+			if chip == nil or chip.AbsoluteSize.X <= 0 then
+				return
+			end
+			local left = chip.AbsolutePosition.X - chipRow.AbsolutePosition.X - INSET
+			local past = left + chip.AbsoluteSize.X + 2 * INSET - chipRow.AbsoluteSize.X
+			local move = if left < 0 then left elseif past > 0 then past else 0
+			if move ~= 0 then
+				chipRow.CanvasPosition += Vector2.new(move, 0)
+			end
+		end)
 	end
 
 	-- What it shows, as Logic/BuildHud counts its height.
@@ -547,10 +566,11 @@ function CatalogDrawer.mount(options: Options): Drawer
 			layout()
 			showContent(state == "open")
 		end
+		goldChip = picked or ALL_CHIP
 		for group, chip in chips do
-			local on = if picked == nil then group == ALL_CHIP else group == picked
-			Kit.styleButton(chip, if on then "gold" else "plain")
+			Kit.styleButton(chip, if group == goldChip then "gold" else "plain")
 		end
+		revealChip()
 	end
 
 	function drawer.tops(): (BuildHud.Screen, BuildHud.Drawer)
