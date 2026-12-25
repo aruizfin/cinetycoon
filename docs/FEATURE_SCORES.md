@@ -117,7 +117,9 @@ and Iena 6.5 (hand rebuilds), other Epics 6, Rares 5.5 (kit + plush bodies
 and palettes); Pellicano game model v02 8, not imported; and the livelier
 "more alive" cards, D-080, on all 23 other creatures: about +0.7 a card,
 Legendaries 7.2, Epics 6.9, Rares 6.6 on average, plus five Pellicano eye
-options, B "big and friendly" 7.5, waiting on Andres's pick).
+options, B "big and friendly" 7.5, waiting on Andres's pick; and Epic hand
+rebuilds, D-084: Mah Mah Volpe and Hop Hop Scoiattolo 7.5, kept; Lemure and
+Falena tried and dropped).
 
 ## What the score means
 

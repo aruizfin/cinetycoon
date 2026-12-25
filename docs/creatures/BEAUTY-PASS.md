@@ -127,6 +127,31 @@ needs hand-rebuilt shapes. What did not work, so later builders skip it:
 - `plush_merge` fuses plain-material parts into the body: give effect parts an emissive material or a name with
   `pop`, `eye`, `aura_` and so on in it.
 
+## Epic hand rebuilds (p11, 2026-12-25, D-084 PROPOSED) [Release]
+
+One Epic first as a pilot, then the others one at a time, each kept only if its honest score clearly went up. Job key
+`"rebuild": true` (`glowup.REBUILD`, on top of `"alive": true`); without it every builder rebuilds p10 (and p9)
+exactly, so the current, livelier and rebuilt cards all stay available and Andres can choose per creature. Renders
+`creature-glowup/renders/p11/`, sheets `renders/p11/ba/`, scenes `blend/p11/`.
+
+New kit in `glowup.py`: `sculpt_mesh()` sculpts a head or body as one dense mesh (an ellipsoid or a soft box pushed out
+by smooth lobes, oval lobes for snouts) and `mask_mat()` paints markings into it through per-vertex `vmask`
+attributes, with crisp edges and up to four colours. Its `on_surface()` seats eyes, mouths and tears on the sculpted
+skin. `plush_merge` leaves painted meshes alone.
+
+| Creature | What changed | p10 | p11 | Kept |
+|---|---|---|---|---|
+| Mah Mah Volpe (pilot) | one sculpted head with painted fox markings (orange mask, white cheeks and muzzle) instead of a ball head with a cream muzzle that read as a raccoon; haunches, tapered legs and toed paws; a fuller brush tail with a flame-shaped white tip | 7 | 7.5 | yes |
+| Hop Hop Scoiattolo | the beveled boxes are gone: a smooth body with a painted cream belly, a sculpted head with stuffed cheeks, upright tufted squirrel ears (they were round bear ears), round haunches with toed feet, one bushy tail with a cream tip instead of a string of beads | 7 | 7.5 | yes |
+| Ssst Ssst Lemure | a sculpted head with a long dark snout and painted teardrop eye patches, thicker legs | 7 | 7 to 7.25 | no: at card size it looks almost the same |
+| Tada Tada Falena | a round body with a painted belly, the ruff fused into one ring, a sculpted head | 7 | 7 | no: the curtains and the ruff hide the body |
+| Boing Boing Alpaca, Ops Ops Pipistrello, Zap Zap Mantide | not tried: the fleece, the cinema seat and the green-screen dissolve carry these cards, and most of the Mantide is keyed out by design | 6.5, 7, 6.5 | | |
+
+What did not work, so later rebuilds skip it: cheek tufts read as floppy spaniel ears, chest tufts as a diaper, tail
+clumps as lumps and big haunches as bloomers; a dark eye band reads as a raccoon mask (a fox needs the white cheeks
+and muzzle). Rebuilds pay off where the old shape was boxy or misread the animal; a face that already reads right
+gains little.
+
 ## In-game Pellicano v02 [MVP]
 
 `tools/creature-glowup/lowpoly_pellicano_v02.py` (imports `lowpoly_pellicano.py`), output `gameready/v02/`:
@@ -154,7 +179,8 @@ import test is an upload and needs Andres's yes. Score 8/10 (the head is still a
 
 Legendary hand rebuilds (2026-12-25) add shape parts that the plush step fuses into the body: the anteater's shoulder
 hump, haunches and cheek; jowls and soft head and back bumps on the gecko suit; satellite spots that turn the hyena's
-polka dots into irregular blotches, plus a cream ruff. Next: the Epics the same way, one at a time, while usage allows.
+polka dots into irregular blotches, plus a cream ruff. The Epics followed with sculpted heads and bodies (p11, above):
+Volpe and Scoiattolo kept, Lemure and Falena not.
 These cards are [Release]; the [MVP] creature work is the Pellicano v02, which waits on Andres's yes and a Studio import.
 
 ## What Roblox can and cannot show
@@ -186,10 +212,10 @@ compose_beauty.ps1 -Tag p9 -Ids A,B,C -Group Legendaries
 
 `cpu`/`threads`/`low_priority` keep the GPU free for Studio (about 100 s a card on 4 threads). `frame_only` frames a
 close-up for checking a face. One failing creature no longer stops a batch, and `cards_<tag>.json` keeps the cards of
-earlier jobs. Add `"alive": true` (tag p10) for the livelier cards and `"pell_eyes": "bright"` (or `button`, `stars`,
-`cool`) for a Pellicano eye option. `low_priority` really lowers the priority only since 2026-12-25: the old call
-failed silently because ctypes cut the 64-bit process handle; `render_job.py` now declares the handle types and checks
-the result.
+earlier jobs. Add `"alive": true` (tag p10) for the livelier cards, `"alive": true, "rebuild": true` (tag p11) for the
+hand-rebuilt Epics, and `"pell_eyes": "bright"` (or `button`, `stars`, `cool`) for a Pellicano eye option.
+`low_priority` really lowers the priority only since 2026-12-25: the old call failed silently because ctypes cut the
+64-bit process handle; `render_job.py` now declares the handle types and checks the result.
 
 DECISION (D-077, PROPOSED): creature cards use the shared beauty kit (six-flavour popped popcorn, living eyes, star
 sparkles, painted materials, rarity aura with no gold below Mythic, warm-white Legendary rims). Shape rebuilds go
@@ -198,3 +224,6 @@ creature by creature, Pellicano and Stellina first.
 DECISION (D-080, PROPOSED): the "more alive" pass (p10: bigger face, pose mid-joke, one strong
 effect) is offered for all 23 cards beside the p9 versions, and the Pellicano gets five eye options (B recommended);
 Andres picks per creature and picks the eyes before anything goes in game.
+
+DECISION (D-084, PROPOSED): Epic hand rebuilds (p11) are kept only where they clearly beat p10:
+Mah Mah Volpe and Hop Hop Scoiattolo (7 to 7.5). The p9, p10 and p11 cards stay side by side for Andres to pick.

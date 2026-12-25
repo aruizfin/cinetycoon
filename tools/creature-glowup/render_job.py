@@ -18,6 +18,7 @@ JOB = json.load(open(os.path.join(HERE, "job.json"), encoding="utf-8-sig"))
 glowup.FUNNIER = bool(JOB.get("funnier", True))   # "funnier": false rebuilds the pass-3 look of wave 1
 glowup.BEAUTY = bool(JOB.get("beauty", False))    # "beauty": true is the p9 beauty pass (D-077)
 glowup.ALIVE = bool(JOB.get("alive", False))      # "alive": true adds the "more alive" poses and effects (tag p10)
+glowup.REBUILD = bool(JOB.get("rebuild", False))  # "rebuild": true swaps in the hand-rebuilt Epic shapes (tag p11)
 glowup.PELL_EYES = str(JOB.get("pell_eyes", "amber"))   # Pellicano eye option: amber, bright, button, stars, cool
 # "cpu": true renders on the CPU with "threads" threads (Studio keeps the GPU for its frame-rate tests);
 # "low_priority": true drops this Blender process to below-normal priority
