@@ -1,0 +1,105 @@
+{
+ "size": 1024,
+ "names": [
+  "FUR",
+  "FUR_DARK",
+  "BELLY",
+  "FACE",
+  "EAR",
+  "EARIN",
+  "FURL",
+  "PINK",
+  "PAD",
+  "NOSE",
+  "LIMB",
+  "TICKET",
+  "TINK",
+  "BOXRED",
+  "BOXWHITE",
+  "POP_CREAM",
+  "POP_BUTTER",
+  "POP_CARAMEL",
+  "POP_PINK",
+  "POP_BLUE",
+  "SWEAT",
+  "MOUTH",
+  "WHITE",
+  "BLUSH",
+  "TICKET_DARK"
+ ],
+ "swatch": {
+  "x": 0,
+  "y": 0,
+  "cell": 32,
+  "cols": 32
+ },
+ "strips": {
+  "x": 0,
+  "y": 40,
+  "w": 32,
+  "h": 440,
+  "margin": 6,
+  "list": [
+   {
+    "name": "FURG"
+   },
+   {
+    "name": "LIMBG"
+   }
+  ]
+ },
+ "box": {
+  "x": 72,
+  "y": 40,
+  "w": 240,
+  "h": 120
+ },
+ "popbed": {
+  "x": 72,
+  "y": 168,
+  "w": 112,
+  "h": 112
+ },
+ "ear_front": {
+  "x": 192,
+  "y": 168,
+  "w": 96,
+  "h": 156
+ },
+ "ear_back": {
+  "x": 296,
+  "y": 168,
+  "w": 96,
+  "h": 156
+ },
+ "face": {
+  "x": 400,
+  "y": 40,
+  "w": 520,
+  "h": 448
+ },
+ "body_front": {
+  "x": 8,
+  "y": 496,
+  "w": 336,
+  "h": 457
+ },
+ "body_back": {
+  "x": 352,
+  "y": 496,
+  "w": 336,
+  "h": 457
+ },
+ "ticket_text": {
+  "x": 700,
+  "y": 496,
+  "w": 200,
+  "h": 144
+ },
+ "ticket_plain": {
+  "x": 700,
+  "y": 648,
+  "w": 200,
+  "h": 144
+ }
+}
