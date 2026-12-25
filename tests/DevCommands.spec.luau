@@ -1,0 +1,242 @@
+--!strict
+-- Runs the REAL server/Systems/DevCommands.luau against fake Roblox services:
+-- the chat commands must do nothing for players outside the team on live
+-- servers, and live servers must not offer them in chat's suggestions.
+-- The systems the commands call are spies that note each call.
+
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local realTask = require("@lune/task")
+local TestKit = require("./TestKit")
+
+local SOURCE_PATH = "src/server/Systems/DevCommands.luau"
+local TEAM_USER_ID = 7
+
+type Command = {
+	ClassName: string,
+	Name: string,
+	PrimaryAlias: string,
+	AutocompleteVisible: boolean,
+	Parent: any,
+	handlers: { (source: any, text: string) -> () },
+	Triggered: any,
+}
+
+type Server = {
+	commands: { [string]: Command }, -- by PrimaryAlias, e.g. "/cash"
+	calls: { string }, -- "Cash.add", ... in call order
+	textChatService: any,
+	join: (userId: number) -> any,
+	say: (userId: number, text: string) -> (),
+}
+
+-- Loads a fresh copy of DevCommands as one game server.
+local function startServer(isStudio: boolean): Server
+	local calls: { string } = {}
+	local playersByUserId: { [number]: any } = {}
+	local commands: { [string]: Command } = {}
+
+	-- Any function on a spy module notes "<Module>.<function>" and returns nil.
+	local function spy(moduleName: string): any
+		return setmetatable({}, {
+			__index = function(_, key: string): any
+				return function(...: any): any
+					table.insert(calls, `{moduleName}.{key}`)
+					return nil
+				end
+			end,
+		})
+	end
+
+	local modules: { [any]: any } = {}
+	local function folder(children: { [string]: any }): any
+		return {
+			WaitForChild = function(_, name: string): any
+				return assert(children[name], `fake instance has no child {name}`)
+			end,
+		}
+	end
+	local function token(name: string, module: any): any
+		local key = { name = name }
+		modules[key] = module
+		return key
+	end
+
+	local systemNames = {
+		"PlayerData",
+		"Cash",
+		"Upgrades",
+		"Settings",
+		"BoxOffice",
+		"Land",
+		"Build",
+		"Shows",
+		"Onboarding",
+		"Goals",
+		"CinemaNames",
+		"Passes",
+		"Remotes",
+	}
+	local systems: { [string]: any } = {}
+	for _, name in systemNames do
+		systems[name] = token(name, spy(name))
+	end
+	systems.DevAccounts = token("DevAccounts", {
+		isDev = function(player: any): boolean
+			return player.UserId == TEAM_USER_ID
+		end,
+	})
+	local logic = folder({ Rarity = token("Rarity", spy("Rarity")) })
+	local shared = folder({
+		Config = token("Config", {}),
+		ShowcaseCinema = token("ShowcaseCinema", {}),
+		Logic = logic,
+	})
+
+	local textChatService = { Name = "TextChatService" }
+	local services = {
+		Players = {
+			GetPlayerByUserId = function(_, userId: number): any
+				return playersByUserId[userId]
+			end,
+			PlayerRemoving = {
+				Connect = function() end,
+			},
+		},
+		ReplicatedStorage = folder({ Shared = shared }),
+		RunService = {
+			IsStudio = function()
+				return isStudio
+			end,
+		},
+		TextChatService = textChatService,
+	}
+	local game = {
+		GetService = function(_, name: string): any
+			return assert((services :: any)[name], `no fake service {name}`)
+		end,
+	}
+	local Instance = {
+		new = function(className: string): any
+			assert(className == "TextChatCommand", `unexpected Instance.new("{className}")`)
+			local command = {
+				ClassName = className,
+				Name = className,
+				PrimaryAlias = "",
+				AutocompleteVisible = true, -- Roblox's default
+				Parent = nil,
+				handlers = {},
+			} :: Command
+			command.Triggered = {
+				Connect = function(_, handler: (source: any, text: string) -> ())
+					table.insert(command.handlers, handler)
+				end,
+			}
+			-- Noted by alias once registering is done (Parent is set last).
+			return setmetatable({}, {
+				__index = command,
+				__newindex = function(_, key: string, value: any)
+					(command :: any)[key] = value
+					if key == "Parent" and value ~= nil then
+						commands[command.PrimaryAlias] = command
+					end
+				end,
+			})
+		end,
+	}
+
+	local chunk = luau.load(fs.readFile(SOURCE_PATH), {
+		debugName = "DevCommands",
+		environment = {
+			game = game,
+			script = { Parent = folder(systems) },
+			Instance = Instance,
+			task = realTask,
+			require = function(key: any): any
+				return assert(modules[key], "unexpected require")
+			end,
+		},
+	})
+	local DevCommands = chunk()
+	DevCommands.init()
+	DevCommands.start()
+
+	return {
+		commands = commands,
+		calls = calls,
+		textChatService = textChatService,
+		join = function(userId: number): any
+			local player = { UserId = userId, Name = `Player{userId}` }
+			playersByUserId[userId] = player
+			return player
+		end,
+		-- Chat runs a command the way Roblox does: its Triggered handlers get
+		-- the speaker's TextSource and the whole message.
+		say = function(userId: number, text: string)
+			local alias = string.split(text, " ")[1]
+			local command = assert(commands[alias], `no command {alias}`)
+			for _, handler in command.handlers do
+				handler({ UserId = userId }, text)
+			end
+		end,
+	}
+end
+
+local function aliases(server: Server): { string }
+	local list = {}
+	for alias in server.commands do
+		table.insert(list, alias)
+	end
+	table.sort(list)
+	return list
+end
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("Dev commands on a live server", function()
+		it("do nothing for a player who is not on the team, whatever they type", function()
+			local server = startServer(false)
+			server.join(101)
+			expect(#aliases(server) >= 10).toBe(true)
+			for _, alias in aliases(server) do
+				server.say(101, `{alias} 999999`)
+			end
+			expect(#server.calls).toBe(0)
+		end)
+
+		it("work for the team's accounts (DevAccounts)", function()
+			local server = startServer(false)
+			server.join(TEAM_USER_ID)
+			server.say(TEAM_USER_ID, "/cash 500")
+			expect(server.calls).toEqual({ "Cash.add" })
+		end)
+
+		it("are not offered in chat's command suggestions", function()
+			local server = startServer(false)
+			for _, alias in aliases(server) do
+				expect(server.commands[alias].AutocompleteVisible).toBe(false)
+			end
+		end)
+	end)
+
+	describe("Dev commands in Studio", function()
+		it("work for anyone, and chat suggests them", function()
+			local server = startServer(true)
+			server.join(101)
+			server.say(101, "/cash 500")
+			expect(server.calls).toEqual({ "Cash.add" })
+			for _, alias in aliases(server) do
+				expect(server.commands[alias].AutocompleteVisible).toBe(true)
+			end
+		end)
+
+		it("are one command per name, each a chat command under TextChatService", function()
+			local server = startServer(true)
+			for alias, command in server.commands do
+				expect(command.Name).toBe(`Dev_{string.sub(alias, 2)}`)
+				expect(command.Parent).toBe(server.textChatService)
+			end
+		end)
+	end)
+end

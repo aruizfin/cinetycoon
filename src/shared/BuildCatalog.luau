@@ -1770,6 +1770,13 @@ for _, def in items do
 	end
 end
 
+-- Items taken out of the catalog, by id, with what each cost (its first
+-- price): a save that still holds one gets that back as it loads (D-076).
+-- Never delete an item or change its id without moving it here: the test
+-- "every item id shipped so far still has a price" (UpdateRefund.spec)
+-- fails until you do. None so far.
+local retiredPrices: { [string]: number } = {}
+
 local BuildCatalog = {
 	settings = table.freeze(settings),
 	categories = table.freeze(categories),
@@ -1785,6 +1792,7 @@ local BuildCatalog = {
 	Reasons = table.freeze(Reasons),
 	roomHeight = roomHeight,
 	wallHeight = wallHeight,
+	retiredPrices = table.freeze(retiredPrices),
 }
 
 -- A style shares its base's tables (`style`): each is frozen once.
