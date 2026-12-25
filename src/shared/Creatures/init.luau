@@ -8,7 +8,10 @@
 -- Legendary, Glu Glu Tricheco, the walrus with slushie straws. They share
 -- the Legendary chance: which one comes is picked after the rarity roll,
 -- when the guest is rolled (Logic/SpeciesPick, in BoxOffice), so its banner
--- can name it.
+-- can name it. [Release, built early] D-094: the first Rares, Occhio Occhio
+-- Tarsio and Bu Bu Opossum, and the first Epic, Mah Mah Volpe. They are no
+-- stars (a tier's `announce`): no banner, no red carpet and no lights, only
+-- a small name tag, and their gags are quieter.
 --
 -- build() makes a Model with a Motor6D rig on the shared skeleton
 -- (Logic/CreatureSpec.luau). A species with a game-ready Blender model (its
@@ -16,7 +19,8 @@
 -- with AssetService:CreateMeshPartAsync, gives it its bones and clones it for
 -- every guest, and the rig's bone parts stay, invisible, moving with the same
 -- poses; its rigid props (the walrus's cups and ice cap) load with it and
--- are welded on. If Roblox can't load the mesh, the model's fallback shows
+-- are welded on, and its faces (the opossum's play-dead one, D-094) wait as
+-- attributes on it. If Roblox can't load the mesh, the model's fallback shows
 -- instead (D-088: the Pellicano's v02, then v01). A species without one,
 -- whose models aren't uploaded yet (their ids all 0) or all fail to load,
 -- gets the blocky stand-in built from its Parts. Either way the model works
@@ -34,6 +38,10 @@
 --   Creatures.build(speciesId, wait?)  -> a ready Model, or nil if it failed;
 --                                         waits up to `wait` s for a mesh still loading
 --   Creatures.isCreature(model)        -> true for a built creature
+--   Creatures.playArrival(model)       -> its arrival gag (every client), for the
+--                                         Rares and the Epic as they reach the
+--                                         door: a star's starts by itself as it
+--                                         appears; returns its seconds
 --   Creatures.playServed(model)        -> its served gag: the Pellicano's "CIAK!",
 --                                         Stellina's "MUAH!", the walrus's
 --                                         "GLU GLU!" (every client); returns
@@ -70,22 +78,32 @@ local GoldenPellicano: CreatureSpec.Variant = require(script:WaitForChild("Golde
 local Stellina: Species = require(script:WaitForChild("MuahMuahStellina"))
 local DiamondStellina: CreatureSpec.Variant = require(script:WaitForChild("DiamondStellina"))
 local Tricheco: Species = require(script:WaitForChild("GluGluTricheco"))
+local Tarsio: Species = require(script:WaitForChild("OcchioOcchioTarsio"))
+local Opossum: Species = require(script:WaitForChild("BuBuOpossum"))
+local Volpe: Species = require(script:WaitForChild("MahMahVolpe"))
 local SPECIES: { [string]: Species } = {
 	CiakCiakPellicano = Pellicano,
 	GoldenPellicano = CreatureSpec.variant(Pellicano, GoldenPellicano),
 	MuahMuahStellina = Stellina,
 	DiamondStellina = CreatureSpec.variant(Stellina, DiamondStellina),
 	GluGluTricheco = Tricheco,
+	OcchioOcchioTarsio = Tarsio,
+	BuBuOpossum = Opossum,
+	MahMahVolpe = Volpe,
 }
 
 -- Which species can walk in for each rarity, the headliner first: a save's
 -- very first star is always it (Logic/SpeciesPick), the face of the game's
 -- icon, thumbnails and plaza statue. MVP: Legendary and Mythic (D-010,
 -- D-045); D-081 adds Stellina to both, D-090 the walrus to Legendary (no
--- Mythic walrus). Adding a species here doesn't make stars more common: the
--- rarity roll comes first, then a species of that rarity. [Release]: the
+-- Mythic walrus), D-094 the first two Rares and the first Epic. Adding a
+-- species here doesn't make its tier more common: the rarity roll comes
+-- first, then a species of that rarity. A tier with no species here must keep
+-- weight 0 in Config.RarityTiers (tests/Rarity.spec.luau). [Release]: the other
 -- wave 1 Rares and Epics (D-038), and so on.
 local BY_RARITY: { [string]: { string } } = {
+	Rare = { "OcchioOcchioTarsio", "BuBuOpossum" },
+	Epic = { "MahMahVolpe" },
 	Legendary = { "CiakCiakPellicano", "MuahMuahStellina", "GluGluTricheco" },
 	Mythic = { "GoldenPellicano", "DiamondStellina" },
 }
@@ -539,6 +557,11 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		body.Color = Color3.fromHex(CreatureSpec.bodyColor(species))
 		body.Material = MATERIALS[mesh.material or "SmoothPlastic"] or Enum.Material.SmoothPlastic
 		body.CFrame = CFrame.new(vector(mesh.center))
+		-- Its other textures (D-094: the opossum's play-dead face), for the
+		-- clients to swap in when a gag's cue shows one (CreatureController).
+		for _, face in CreatureSpec.facesOf(mesh) do
+			body:SetAttribute(CreatureSpec.faceAttribute(face.name), `rbxassetid://{face.textureId}`)
+		end
 		local weld = Instance.new("Weld")
 		weld.Name = "Attach"
 		weld.Part0 = root
@@ -641,6 +664,18 @@ function Creatures.playAction(model: Model, action: Action)
 	actionSerial += 1
 	-- One attribute, so the name and the counter always arrive together.
 	model:SetAttribute("Action", `{action}:{actionSerial}`)
+end
+
+-- Server: a creature's arrival gag on every client: a Rare or an Epic plays
+-- it as it reaches the door (GuestNpcs), walking on. The client adds its
+-- word, sound and burst. A star needs no call: each client starts its arrival
+-- as it appears on the street. Returns how long it lasts, in seconds.
+function Creatures.playArrival(model: Model): number
+	local speciesId = model:GetAttribute("Species")
+	local species = if type(speciesId) == "string" then SPECIES[speciesId] else nil
+	local arrival = (if species then CreatureSpec.gagsOf(species) else CreatureSpec.DEFAULT_GAGS).arrival
+	Creatures.playAction(model, arrival.action :: Action)
+	return CreaturePose.actionSeconds(arrival.action)
 end
 
 -- Server: a creature's served gag on every client, when its order is

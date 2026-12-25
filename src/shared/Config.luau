@@ -411,15 +411,20 @@ local SnackMenu: SnackMenu = {
 	items = SnackItems,
 }
 
--- Decisions D-010 and D-045. Weights per 4,000 guests. MVP: Common,
--- Legendary (10: 1 in 400) and Mythic (1: 1 in 4,000, the Golden Pellicano)
--- are on. At [Release] Rare 440 and Epic 140 come on (11% and 3.5%) and
--- Common drops to 3,409. Keep the list from the most common to the rarest:
--- the luck rules count a later tier as at least as good (Logic/Rarity).
+-- Decisions D-010, D-045 and D-094. Weights per 4,000 guests: Legendary 10
+-- (1 in 400), Mythic 1 (1 in 4,000). D-094 [Release, built early] turns on
+-- Rare (220: 1 in 18) and Epic (70: 1 in 57) at half of D-045's weights (440
+-- and 140): a full screen brings about one Rare a minute and one Epic every
+-- three, four full screens four times as many, and only two Rares and one
+-- Epic exist of the seven and five planned: at full weight you would tire
+-- of them. Common gives up their share, never the stars. A tier with a
+-- weight needs a creature in Creatures/init.luau (tests/Rarity.spec). Keep
+-- the list from the most common to the rarest: the luck rules count a later
+-- tier as at least as good (Logic/Rarity).
 local RarityTiers: { RarityTier } = {
-	{ id = "Common", weight = 3989, payMultiplier = 1, announce = false },
-	{ id = "Rare", weight = 0, payMultiplier = 2, announce = false },
-	{ id = "Epic", weight = 0, payMultiplier = 5, announce = false },
+	{ id = "Common", weight = 3699, payMultiplier = 1, announce = false },
+	{ id = "Rare", weight = 220, payMultiplier = 2, announce = false },
+	{ id = "Epic", weight = 70, payMultiplier = 5, announce = false },
 	{ id = "Legendary", weight = 10, payMultiplier = 15, announce = true },
 	{ id = "Mythic", weight = 1, payMultiplier = 50, announce = true },
 }

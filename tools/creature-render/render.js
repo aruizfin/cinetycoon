@@ -23,7 +23,9 @@ const threePath = path.join(
 // One line under each name. The full design cards are in docs/creatures/ROSTER.md.
 const PITCH = {
 	CiakCiakPellicano: "A pelican whose beak is a clapperboard. Served: CIAK!",
-	OcchioOcchioTarsio: "A tarsier whose huge eyes are 3D cinema glasses. Served: OCCHIO!",
+	OcchioOcchioTarsio: "A tarsier whose huge eyes are 3D cinema glasses. Served: OCCHIO! They jump off its face at you.",
+	BuBuOpossum: "A nervous opossum hugging its popcorn, with a tail of cinema tickets. Served: BU! It plays dead.",
+	MahMahVolpe: "A film critic fox nobody can please. Served: MAH! Then a secret sniffle: it loved it.",
 	RonfRonfBradipo: "A sleepy sloth whose eye stripes are strips of film. Served: a huge yawn.",
 	ClicClicLucciola: "A firefly paparazzo whose glowing tail is a camera flash. Served: CLIC!",
 	BeBePecorcorn: "A sheep whose wool is popcorn. Served: BÈÈ!",
@@ -172,6 +174,14 @@ function buildCreature(entry, pose, rootY) {
 	const rest = { HumanoidRootPart: new THREE.Matrix4().makeTranslation(0, entry.rootCentreY, 0) };
 	for (const p of s.parts) rest[p.name] = restMatrix(p);
 	const world = { HumanoidRootPart: new THREE.Matrix4().makeTranslation(0, rootY, 0) };
+	// Props its gag let fall (CreatureSpec.Drop) lie on the floor.
+	for (const [name, drop] of Object.entries((pose && pose.dropped) || {})) {
+		const r = drop.rotation;
+		world[name] = new THREE.Matrix4()
+			.makeRotationFromEuler(new THREE.Euler(r[0] * deg, r[1] * deg, r[2] * deg, "XYZ"))
+			.multiply(new THREE.Matrix4().extractRotation(rest[name]))
+			.setPosition(v3(drop.position));
+	}
 	const resolve = (name) => {
 		if (world[name]) return world[name];
 		const joint = joints[name];

@@ -75,9 +75,10 @@ local PROPOSED = {
 	priceLevels = 10,
 	ticketUpgrade = { baseCost = 50, growth = 1.6 },
 	snackUpgrade = { baseCost = 40, growth = 1.5 },
-	-- MVP (D-045): Common x1, Legendary x15 at about 1 in 372 (1 in 400, plus
-	-- D-039's no-star cap), Mythic x50 at 1 in 4,000 = x1.05
-	rarityAverage = 1 + 14 / 372 + 49 / 4000,
+	-- Common x1, Rare x2 at 220 in 4,000 and Epic x5 at 70 (D-094), Legendary
+	-- x15 at about 1 in 372 (1 in 400, plus D-039's no-star cap), Mythic x50
+	-- at 1 in 4,000 (D-045) = x1.17. It was x1.05 before D-094.
+	rarityAverage = 1 + 220 / 4000 + 4 * 70 / 4000 + 14 / 372 + 49 / 4000,
 
 	-- Guests: each seat brings one guest per show cycle (film + turnover)
 	showCycleSeconds = 75,

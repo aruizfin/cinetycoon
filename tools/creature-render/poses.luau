@@ -3,8 +3,9 @@
 -- Logic/CreaturePose yet. Each entry starts from a looping pose ("Walk" at
 -- speed 0 is the idle pose, or "Sit") and moves some joints. When a concept
 -- becomes a game creature, its gag becomes a real action in CreaturePose
--- (like "Snap" for the Pellicano, or Stellina's "StarPose" and "Kiss",
--- D-081) with these numbers as the peak, and its entry here goes.
+-- (like "Snap" for the Pellicano, Stellina's "StarPose" and "Kiss", D-081,
+-- or the tarsier's "Occhio", D-094) with these numbers as the peak, and its
+-- entry here goes.
 --
 -- Angles are radians around each joint's pivot (see CreaturePose):
 --   pitch: + lifts the front up, + swings a limb forward
@@ -23,38 +24,6 @@ type Entry = {
 }
 
 local poses: { [string]: { Entry } } = {}
-
-poses.OcchioOcchioTarsio = {
-	{
-		name = 'Served: "OCCHIO!" (the 3D eyes pop out)',
-		state = "Walk",
-		time = 1.2,
-		seated = false,
-		edit = function(p)
-			p.Mouth.z = -0.9 -- the glasses (Mouth bone) jump toward you
-			p.Head.pitch += 0.12
-			p.RightArm.roll += 0.9
-			p.LeftArm.roll -= 0.9
-			p.RightArm.pitch += 0.5
-			p.LeftArm.pitch += 0.5
-		end,
-	},
-	{
-		name = "Seated: ducks what flies out of the screen",
-		state = "Sit",
-		time = 3,
-		seated = true,
-		edit = function(p)
-			p.Spine.roll -= 0.25
-			p.Head.roll -= 0.3
-			p.Head.yaw += 0.35
-			p.RightArm.pitch += 2.1
-			p.LeftArm.pitch += 1.8
-			p.LeftArm.roll += 0.3
-			p.Mouth.z = -0.35
-		end,
-	},
-}
 
 poses.TadaTadaFalena = {
 	{

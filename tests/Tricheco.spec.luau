@@ -870,9 +870,14 @@ return function(t: TestKit.Kit)
 		end)
 
 		it("draws every burst a sheet can ask for", function()
+			local effects = fs.readFile("src/client/Controllers/CreatureFx.luau")
 			for _, effect in CreatureSpec.EFFECTS do
-				expect(string.find(client, `effect == "{effect}"`, 1, true) ~= nil).toBe(true)
+				if not string.find(effects, `effect == "{effect}"`, 1, true) then
+					error(`CreatureFx.play has no "{effect}"`)
+				end
 			end
+			expect(string.find(client, "CreatureFx.play(rig, cue.effect", 1, true) ~= nil).toBe(true)
+			expect(string.find(client, "CreatureFx.play(rig, gag.effect", 1, true) ~= nil).toBe(true)
 		end)
 	end)
 end

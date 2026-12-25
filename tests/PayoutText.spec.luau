@@ -43,4 +43,19 @@ return function(t: TestKit.Kit)
 			expect(PayoutText.format(5, 1, nil)).toBe("+$5")
 		end)
 	end)
+
+	describe("coins", function()
+		it("bursts none for a person, more for each tier up to the Mythic", function()
+			expect(PayoutText.coins(1)).toBe(0)
+			expect(PayoutText.coins(2)).toBe(6) -- Rare
+			expect(PayoutText.coins(5)).toBe(15) -- Epic
+			expect(PayoutText.coins(15)).toBe(24) -- Legendary
+			expect(PayoutText.coins(50)).toBe(80) -- Mythic
+		end)
+		it("never bursts more than a Mythic's, or for a number that isn't one", function()
+			expect(PayoutText.coins(1000)).toBe(80)
+			expect(PayoutText.coins(0)).toBe(0)
+			expect(PayoutText.coins(0 / 0)).toBe(0)
+		end)
+	end)
 end

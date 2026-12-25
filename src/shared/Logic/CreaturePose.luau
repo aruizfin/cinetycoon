@@ -3,8 +3,11 @@
 -- one-shot actions their gags play (CreatureSpec.Gags): the Pellicano's
 -- "Snap" (served) and "Honk" (arrival), Muah Muah Stellina's "Kiss"
 -- (served) and "StarPose" (arrival, D-081), Glu Glu Tricheco's
--- "BrainFreeze" (served) and "Brrr" (arrival, D-090). Stand-in for real
--- Blender animations (docs/creatures/PELLICANO-BLENDER-BRIEF.md).
+-- "BrainFreeze" (served) and "Brrr" (arrival, D-090). The Rares and the Epic
+-- (D-094), served and arrival: Occhio Occhio Tarsio's "Occhio" and "Blink",
+-- Bu Bu Opossum's "PlayDead" and "Tiptoe", Mah Mah Volpe's "Mah" and
+-- "Review". Stand-in for real Blender animations
+-- (docs/creatures/PELLICANO-BLENDER-BRIEF.md).
 -- No Roblox APIs and no requires, so it runs in Lune tests.
 --
 -- Joint names are the shared skeleton's bones (Logic/CreatureSpec.luau).
@@ -25,7 +28,34 @@ export type JointPose = {
 }
 export type Pose = { [string]: JointPose }
 export type State = "Idle" | "Walk" | "Sit"
-export type Action = "Snap" | "Honk" | "Kiss" | "StarPose" | "Brrr" | "BrainFreeze"
+export type Action =
+	"Snap"
+	| "Honk"
+	| "Kiss"
+	| "StarPose"
+	| "Brrr"
+	| "BrainFreeze"
+	| "Blink"
+	| "Occhio"
+	| "Tiptoe"
+	| "PlayDead"
+	| "Review"
+	| "Mah"
+
+-- What a creature does in its own way (CreatureSpec.Habits, which says what
+-- each field is).
+export type Habits = {
+	armsStill: boolean?,
+	munch: { mouth: number, head: number }?,
+	sit: { Turn }?,
+	holds: string?,
+	carry: { Turn }?,
+}
+export type Turn = { bone: string, axis: { number }, degrees: number }
+
+-- A joint's turn in a key pose: `angle` radians about the axis (x, y, z), in
+-- the model's axes.
+export type Key = { x: number, y: number, z: number, angle: number }
 
 -- The body measurements the poses need, from CreatureSpec.body(species).
 export type Body = {
@@ -38,6 +68,7 @@ export type Body = {
 	hipSpread: number, -- sideways distance from the Hips pivot to each hip joint
 	hipDepth: number, -- how far the hip joints sit below the Hips pivot
 	hipForward: number, -- how far the hip joints sit behind the Hips pivot (+Z)
+	habits: Habits?, -- what it does in its own way (D-094)
 }
 
 local CreaturePose = {}
@@ -49,6 +80,7 @@ CreaturePose.JOINTS = table.freeze({
 	"Head",
 	"Mouth",
 	"Shades",
+	"Glasses",
 	"LeftArm",
 	"RightArm",
 	"LeftLeg",
@@ -56,7 +88,20 @@ CreaturePose.JOINTS = table.freeze({
 	"Tail",
 })
 
-CreaturePose.ACTIONS = table.freeze({ "Snap", "Honk", "Kiss", "StarPose", "Brrr", "BrainFreeze" })
+CreaturePose.ACTIONS = table.freeze({
+	"Snap",
+	"Honk",
+	"Kiss",
+	"StarPose",
+	"Brrr",
+	"BrainFreeze",
+	"Blink",
+	"Occhio",
+	"Tiptoe",
+	"PlayDead",
+	"Review",
+	"Mah",
+})
 
 -- Snap: the beak (a clapperboard) opens, holds, then slams shut. The "CIAK!"
 -- sound and the chalk-dust puff fire at SNAP_SLAM_TIME.
@@ -111,6 +156,93 @@ CreaturePose.FREEZE_HEAD_JOLT = math.rad(6) -- the head jolts back as the cold h
 CreaturePose.FREEZE_SHIVER = math.rad(2) -- then shivers, side to side
 CreaturePose.FREEZE_SHIVER_HZ = 10
 
+local function key(x: number, y: number, z: number, degrees: number): Key
+	return { x = x, y = y, z = z, angle = math.rad(degrees) }
+end
+
+-- Blink (Occhio Occhio Tarsio, arrival, D-094): its 3D glasses hop on its
+-- face, twice, as it walks in. The first hop's top is BLINK_HIT_TIME.
+CreaturePose.BLINK_SECONDS = 0.8
+CreaturePose.BLINK_HIT_TIME = 0.2
+CreaturePose.BLINK_UP = 0.3 -- studs, the first hop; the second is half of it
+CreaturePose.BLINK_OUT = 0.25
+-- Occhio (Occhio Occhio Tarsio, served, D-094;
+-- docs/creatures/TARSIO-GAMEREADY.md): "OCCHIO!", Italian for "watch out!".
+-- The glasses spring off its face at you, its arms fly up, it hops, and its
+-- real eyes turn out to be tiny. The glasses' key is the model's: they move
+-- 0.9 to its right, 0.55 up and 1.3 out, turned 24 degrees and tipped 12.
+CreaturePose.OCCHIO_SECONDS = 0.95
+CreaturePose.OCCHIO_HIT_TIME = 0.12 -- the glasses are out
+CreaturePose.OCCHIO_BACK_TIME = 0.68 -- they fly back...
+CreaturePose.OCCHIO_LAND_TIME = 0.86 -- ...and are on its face again
+CreaturePose.OCCHIO_MOVE = table.freeze({ 0.9, 0.55, -1.3 })
+CreaturePose.OCCHIO_TURN = math.rad(24) -- about the up axis
+CreaturePose.OCCHIO_TIP = math.rad(-12) -- then about the front one
+CreaturePose.OCCHIO_ARMS = math.rad(140) -- each arm up and out
+CreaturePose.OCCHIO_HOP = 0.3 -- studs
+-- Tiptoe (Bu Bu Opossum, arrival, D-094): it sneaks in hunched, with a
+-- glance over each shoulder.
+CreaturePose.TIPTOE_SECONDS = 1.6
+CreaturePose.TIPTOE_HIT_TIME = 0.3 -- the first glance
+-- PlayDead (Bu Bu Opossum, served, D-094;
+-- docs/creatures/OPOSSUM-GAMEREADY.md): "BU!" scares it, and it plays dead:
+-- flat on its back, legs in the air, then up again as if nothing happened.
+-- The sheet's cues give it its X eyes while it lies there.
+CreaturePose.DEAD_SECONDS = 1.6
+CreaturePose.DEAD_HIT_TIME = 0.1 -- the fright: "BU!"
+CreaturePose.DEAD_DOWN_TIME = 0.38 -- it hits the floor
+CreaturePose.DEAD_UP_TIME = 1.2 -- it gets up...
+CreaturePose.DEAD_BACK_TIME = 1.55 -- ...and is on its feet
+-- The model's play-dead key: every joint turns by the same share of its
+-- turn on the way down and up.
+CreaturePose.DEAD_KEYS = table.freeze({
+	Hips = key(0.5598, -0.6109, 0.5598, 117.16), -- on its back, its head to its left
+	Neck = key(0, 1, 0, 12),
+	Head = key(0, 1, 0, 23),
+	LeftArm = key(1, 0, 0, 80),
+	RightArm = key(1, 0, 0, 80),
+	LeftLeg = key(0.9898, -0.0866, -0.1129, 75.57),
+	RightLeg = key(0.9898, 0.0866, 0.1129, 75.57),
+	Tail = key(0, -1, 0, 86), -- the ticket tail flops on the floor beside it
+} :: { [string]: Key })
+-- How far the body has to rise at each tenth of the fall so nothing goes
+-- through the floor (measured on the model, tests/Opossum.spec.luau): it
+-- rolls over its round side, and at the end sinks a little onto its back.
+CreaturePose.DEAD_LIFT = table.freeze({ 0, 0, 0, 0.09, 0.33, 0.52, 0.65, 0.65, 0.5, 0.23, -0.14 })
+-- Review (Mah Mah Volpe, arrival, D-094): the critic studies the lobby and
+-- writes something down as it walks in: "HMM...".
+CreaturePose.REVIEW_SECONDS = 2.4
+CreaturePose.REVIEW_HIT_TIME = 0.45 -- pencil on paper
+CreaturePose.REVIEW_ARMS = math.rad(30) -- both arms forward: the pad comes up
+CreaturePose.REVIEW_REACH = math.rad(24) -- the pencil's arm in, over the pad
+-- Mah (Mah Mah Volpe, served, D-094; docs/creatures/VOLPE-GAMEREADY.md):
+-- "MAH!", the Italian "meh". A big shrug, its notepad falls out of its paw
+-- (five stars on it), then a secret sniffle into a hanky: it loved the film.
+-- And back the same way. The sheet's cues drop the pad and show the hanky
+-- and the wet eyes.
+CreaturePose.MAH_SECONDS = 2.5
+CreaturePose.MAH_HIT_TIME = 0.2 -- the shrug: "MAH!"
+CreaturePose.MAH_SNIFFLE_TIME = 0.95 -- it moves on to the sniffle...
+CreaturePose.MAH_SNIFFLE_SECONDS = 0.3 -- ...in this long
+CreaturePose.MAH_BACK_TIME = 1.85 -- back to the shrug (the same time)...
+CreaturePose.MAH_DOWN_TIME = 2.15 -- ...and from there to rest
+-- The model's keys for the two poses. Its paw goes from one to the other the
+-- short way round, which the maker checked: nothing crosses.
+CreaturePose.MAH_SHRUG = table.freeze({
+	Head = key(0.485, -0.038, -0.874, 10.3),
+	Mouth = key(-1, 0, 0, 26), -- its lower jaw drops
+	LeftArm = key(0.681, 0.705, 0.197, 110.6),
+	RightArm = key(0.681, -0.705, -0.197, 110.6),
+	Tail = key(0, -1, 0, 12),
+} :: { [string]: Key })
+CreaturePose.MAH_SNIFFLE = table.freeze({
+	Head = key(0.919, -0.024, -0.393, 7.6),
+	Mouth = key(-1, 0, 0, 5),
+	LeftArm = key(0.963, -0.058, 0.262, 98.4), -- the hanky to its eye
+	RightArm = key(0.681, -0.705, -0.197, 110.6),
+	Tail = key(0, -1, 0, 12),
+} :: { [string]: Key })
+
 local STRIDE_HZ = 1.7 -- waddle steps per second (each leg)
 local LEG_SWING = 0.45 -- radians each way; the waddle is mostly in the body roll
 local WADDLE_ROLL = 0.14 -- radians
@@ -125,6 +257,8 @@ local SIT_LEGS = 1.35 -- radians: legs forward over the seat edge
 local RUMP_LEGS = 0.15 -- on its rump: the flippers in front of it, toes a little up
 local MUNCH_EVERY = 7 -- seconds between popcorn munches while seated
 local MUNCH_SECONDS = 1.2
+local MUNCH_MOUTH = 0.18 -- radians, at the widest (a beak: the top half lifts)
+local MUNCH_HEAD = 0.05
 
 local TAU = 2 * math.pi
 
@@ -282,6 +416,140 @@ function CreaturePose.brainFreezeCurve(t: number): (number, number, number)
 	return slurp, arms, shiver
 end
 
+-- Goes up fast to 1 over `rise` seconds, stays there, and comes down softly
+-- from `down` to `finish`. 0 outside.
+local function envelope(t: number, rise: number, down: number, finish: number): number
+	if t < 0 or t >= finish then
+		return 0
+	elseif t < rise then
+		return easeOut(t / rise)
+	elseif t < down then
+		return 1
+	end
+	return 1 - easeInOut((t - down) / (finish - down))
+end
+
+-- How high the glasses are `t` seconds into a Blink: 1 at the top of the
+-- first hop, 0.5 at the top of the second, 0 on its face.
+function CreaturePose.blinkCurve(t: number): number
+	local first = CreaturePose.BLINK_HIT_TIME * 2
+	if t < 0 or t >= CreaturePose.BLINK_SECONDS then
+		return 0
+	elseif t < first then
+		return math.sin(math.pi * t / first)
+	end
+	return 0.5 * math.sin(math.pi * (t - first) / (CreaturePose.BLINK_SECONDS - first))
+end
+
+-- How far into an Occhio `t` seconds in: `out` takes the glasses off its
+-- face (1 = at their key, a little past it as they bounce on their springs),
+-- `arms` (0 to 1) throws its arms up, `hop` (0 to 1) lifts it off the floor.
+function CreaturePose.occhioCurve(t: number): (number, number, number)
+	if t < 0 or t >= CreaturePose.OCCHIO_SECONDS then
+		return 0, 0, 0
+	end
+	local hit = CreaturePose.OCCHIO_HIT_TIME
+	local back, land = CreaturePose.OCCHIO_BACK_TIME, CreaturePose.OCCHIO_LAND_TIME
+	local out = 0
+	if t < hit then
+		out = easeOut(t / hit)
+	elseif t < back then
+		local after = t - hit
+		out = 1 + 0.14 * math.sin(after * TAU * 4.5) * math.exp(-after * 6)
+	elseif t < land then
+		local u = (t - back) / (land - back)
+		out = 1 - u * u -- snaps back: faster and faster
+	end
+	local arms = envelope(t, hit, back, CreaturePose.OCCHIO_SECONDS)
+	local hop = if t < 0.36 then 4 * (t / 0.36) * (1 - t / 0.36) else 0
+	return out, arms, hop
+end
+
+-- How far into a Tiptoe `t` seconds in: `sneak` (0 to 1) hunches it,
+-- `glance` looks over its left shoulder (1), then its right (-1).
+function CreaturePose.tiptoeCurve(t: number): (number, number)
+	if t < 0 or t >= CreaturePose.TIPTOE_SECONDS then
+		return 0, 0
+	end
+	local sneak = envelope(t, 0.2, 1.3, CreaturePose.TIPTOE_SECONDS)
+	local glance = 0
+	if t < 0.7 then
+		glance = easeInOut((t - 0.1) / 0.2)
+	elseif t < 0.95 then
+		glance = 1 - 2 * easeInOut((t - 0.7) / 0.25) -- a quick look round to the other side
+	elseif t < 1.3 then
+		glance = -1
+	else
+		glance = -1 + easeInOut((t - 1.3) / 0.25)
+	end
+	return sneak, glance
+end
+
+-- How far into a PlayDead `t` seconds in: `fright` (0 to 1) makes it jump,
+-- `fall` (0 on its feet, 1 on its back) topples it, with a small bounce.
+function CreaturePose.playDeadCurve(t: number): (number, number)
+	if t < 0 or t >= CreaturePose.DEAD_SECONDS then
+		return 0, 0
+	end
+	local hit, down = CreaturePose.DEAD_HIT_TIME, CreaturePose.DEAD_DOWN_TIME
+	local up, back = CreaturePose.DEAD_UP_TIME, CreaturePose.DEAD_BACK_TIME
+	local fright = if t < hit
+		then easeOut(t / hit)
+		elseif t < down then 1 - easeInOut((t - hit) / (down - hit))
+		else 0
+	local fall = 0
+	if t >= hit and t < down then
+		local u = (t - hit) / (down - hit)
+		fall = u * u -- like anything that falls: faster and faster
+	elseif t >= down and t < down + 0.14 then
+		fall = 1 - 0.06 * math.sin(math.pi * (t - down) / 0.14)
+	elseif t >= down and t < up then
+		fall = 1
+	elseif t >= up then
+		fall = 1 - easeInOut((t - up) / (back - up))
+	end
+	return fright, fall
+end
+
+-- How far the body rises with `fall` (0 to 1) of a PlayDead done: DEAD_LIFT,
+-- in straight lines between its tenths.
+function CreaturePose.deadLift(fall: number): number
+	local lifts = CreaturePose.DEAD_LIFT
+	local at = math.clamp(fall, 0, 1) * (#lifts - 1)
+	local index = math.min(math.floor(at), #lifts - 2)
+	return lifts[index + 1] + (lifts[index + 2] - lifts[index + 1]) * (at - index)
+end
+
+-- How far into a Review `t` seconds in: `hold` (0 to 1) brings the pad up,
+-- `write` (0 or 1) while the pencil moves, `study` (0 to 1) looks up from it.
+function CreaturePose.reviewCurve(t: number): (number, number, number)
+	if t < 0 or t >= CreaturePose.REVIEW_SECONDS then
+		return 0, 0, 0
+	end
+	local hold = envelope(t, 0.35, 2.0, CreaturePose.REVIEW_SECONDS)
+	local study = if t >= 0.95 and t < 1.5 then math.sin(math.pi * (t - 0.95) / 0.55) else 0
+	local write = if t >= CreaturePose.REVIEW_HIT_TIME and t < 1.9 and study == 0 then 1 else 0
+	return hold, write, study
+end
+
+-- How far into a Mah `t` seconds in: `shrug` (0 to 1) from rest to the
+-- shrug, `sniffle` (0 to 1) from the shrug on to the sniffle.
+function CreaturePose.mahCurve(t: number): (number, number)
+	if t < 0 or t >= CreaturePose.MAH_SECONDS then
+		return 0, 0
+	end
+	local shrug = envelope(t, CreaturePose.MAH_HIT_TIME, CreaturePose.MAH_DOWN_TIME, CreaturePose.MAH_SECONDS)
+	local start, back = CreaturePose.MAH_SNIFFLE_TIME, CreaturePose.MAH_BACK_TIME
+	local move = CreaturePose.MAH_SNIFFLE_SECONDS
+	local sniffle = 0
+	if t >= start and t < back then
+		sniffle = easeInOut((t - start) / move)
+	elseif t >= back then
+		sniffle = 1 - easeInOut((t - back) / move)
+	end
+	return shrug, sniffle
+end
+
 -- Turns a joint by `angle` radians about the axis (ax, ay, az), in model
 -- axes, after the turn it already has (the breath, the waddle): the
 -- paddles' path to the temples, which adding to pitch, yaw and roll can't
@@ -321,6 +589,56 @@ function CreaturePose.turnAbout(joint: JointPose, ax: number, ay: number, az: nu
 	else
 		joint.pitch = math.atan2(m32, m22) -- yaw a quarter turn: one angle is enough
 		joint.roll = 0
+	end
+end
+
+-- Turns a joint by a turn that is `share` (0 to 1) of the way from one key to
+-- another, the short way round between them, after the turn it already has.
+-- Two keys about different axes can't be mixed by their angles alone.
+function CreaturePose.turnBetween(joint: JointPose, from: Key, to: Key, share: number)
+	-- Each key as a quaternion (w, x, y, z).
+	local function quaternion(turn: Key): (number, number, number, number)
+		local length = math.sqrt(turn.x * turn.x + turn.y * turn.y + turn.z * turn.z)
+		local s = math.sin(turn.angle / 2) / math.max(length, 1e-9)
+		return math.cos(turn.angle / 2), turn.x * s, turn.y * s, turn.z * s
+	end
+	local aw, ax, ay, az = quaternion(from)
+	local bw, bx, by, bz = quaternion(to)
+	local dot = aw * bw + ax * bx + ay * by + az * bz
+	if dot < 0 then -- the same turn, the short way
+		dot, bw, bx, by, bz = -dot, -bw, -bx, -by, -bz
+	end
+	local u = math.clamp(share, 0, 1)
+	local wa, wb = 1 - u, u
+	if dot < 0.9995 then
+		local angle = math.acos(dot)
+		wa, wb = math.sin((1 - u) * angle) / math.sin(angle), math.sin(u * angle) / math.sin(angle)
+	end
+	local w = aw * wa + bw * wb
+	local x, y, z = ax * wa + bx * wb, ay * wa + by * wb, az * wa + bz * wb
+	local sine = math.sqrt(x * x + y * y + z * z)
+	if sine > 1e-9 then
+		CreaturePose.turnAbout(joint, x, y, z, 2 * math.atan2(sine, w))
+	end
+end
+
+-- Turns the joints of a key pose by `share` of each one's turn.
+local function applyKeys(pose: Pose, keys: { [string]: Key }, share: number)
+	for name, turn in keys do
+		CreaturePose.turnAbout(pose[name], turn.x, turn.y, turn.z, turn.angle * share)
+	end
+end
+
+-- Fades what the looping pose does to every joint (looking around, breathing,
+-- a step) to `left` of it, for a key pose that has to be exact.
+local function calm(pose: Pose, left: number)
+	for _, joint in pose do
+		joint.pitch *= left
+		joint.yaw *= left
+		joint.roll *= left
+		joint.x *= left
+		joint.y *= left
+		joint.z *= left
 	end
 end
 
@@ -372,19 +690,45 @@ function CreaturePose.liftFeet(pose: Pose, body: Body, shortfall: number?)
 	end
 end
 
+-- The arms that carry snacks come up, and stay still (Habits.carry).
+local function raiseArms(out: Pose, habits: Habits?, carrying: number)
+	local turns = if habits then habits.carry else nil
+	if turns == nil then
+		return
+	end
+	for index = 1, math.min(carrying, #turns) do
+		local turn = turns[index]
+		local arm = out[turn.bone]
+		arm.pitch, arm.yaw, arm.roll = 0, 0, 0
+		CreaturePose.turnAbout(arm, turn.axis[1], turn.axis[2], turn.axis[3], math.rad(turn.degrees))
+	end
+end
+
 -- Writes the looping pose for `state` at `time` seconds into `out`.
 -- `walk` is 0 to 1 (how fast it moves compared to normal walking speed);
 -- "Walk" at 0 is the same pose as "Idle", so the two blend without a jump.
-function CreaturePose.base(out: Pose, state: State, time: number, walk: number, body: Body): Pose
+-- `carrying` is how many snacks it holds (0 to 2; nil: none).
+function CreaturePose.base(
+	out: Pose,
+	state: State,
+	time: number,
+	walk: number,
+	body: Body,
+	carrying: number?
+): Pose
 	reset(out)
 	local breath = math.sin(time * 2)
+	local habits = body.habits
+	local armsStill = habits ~= nil and habits.armsStill == true
 
 	-- Breathing and looking around, under every state. The chest rises and
 	-- falls, not the hips, so the feet stay on the floor.
 	out.Spine.pitch = 0.03 * breath
 	out.Spine.y = 0.03 * (1 + breath)
-	out.LeftArm.roll = -0.04 * breath
-	out.RightArm.roll = 0.04 * breath
+	if not armsStill then
+		out.LeftArm.roll = -0.04 * breath
+		out.RightArm.roll = 0.04 * breath
+	end
 	out.Tail.yaw = 0.18 * math.sin(time * 3.2)
 
 	if state == "Sit" then
@@ -402,9 +746,19 @@ function CreaturePose.base(out: Pose, state: State, time: number, walk: number, 
 		local munch = time % MUNCH_EVERY
 		if munch < MUNCH_SECONDS then
 			local chew = math.abs(math.sin(munch * math.pi * 2.5))
-			out.Mouth.pitch = 0.18 * chew
-			out.Head.pitch += 0.05 * chew
+			local jaw = if habits then habits.munch else nil
+			out.Mouth.pitch = (if jaw then math.rad(jaw.mouth) else MUNCH_MOUTH) * chew
+			out.Head.pitch += (if jaw then math.rad(jaw.head) else MUNCH_HEAD) * chew
 		end
+		-- What this body does to fit in a seat: its tail out of the backrest.
+		local turns = if habits then habits.sit else nil
+		if turns then
+			for _, turn in turns do
+				local axis = turn.axis
+				CreaturePose.turnAbout(out[turn.bone], axis[1], axis[2], axis[3], math.rad(turn.degrees))
+			end
+		end
+		raiseArms(out, habits, carrying or 0)
 		return out
 	end
 
@@ -438,11 +792,14 @@ function CreaturePose.base(out: Pose, state: State, time: number, walk: number, 
 		out.Neck.pitch += 0.12 * w * math.sin(2 * phase) - 0.05 * w -- head bob
 		out.Head.pitch -= 0.08 * w * math.sin(2 * phase)
 		out.Head.yaw *= 1 - w -- looks ahead while walking
-		local flap = w * (0.22 + 0.1 * math.sin(2 * phase)) * (if body.carries then CARRY_FLAP else 1)
-		out.RightArm.roll += flap -- wings out for balance
-		out.LeftArm.roll -= flap
+		if not armsStill then
+			local flap = w * (0.22 + 0.1 * math.sin(2 * phase)) * (if body.carries then CARRY_FLAP else 1)
+			out.RightArm.roll += flap -- wings out for balance
+			out.LeftArm.roll -= flap
+		end
 		out.Tail.yaw = out.Tail.yaw * (1 - w) + 0.35 * w * swing -- wag turns into a sway
 	end
+	raiseArms(out, habits, carrying or 0)
 	return out
 end
 
@@ -585,44 +942,110 @@ function CreaturePose.overlay(out: Pose, base: Pose, action: string?, elapsed: n
 				out.Mouth.pitch += 0.04 * math.abs(math.sin(elapsed * TAU * 12)) -- chattering teeth
 			end
 		end
+	elseif action == "Blink" then
+		local hop = CreaturePose.blinkCurve(elapsed)
+		if hop > 0 then
+			out.Glasses.y += CreaturePose.BLINK_UP * hop
+			out.Glasses.z -= CreaturePose.BLINK_OUT * hop
+			out.Glasses.roll += 0.16 * hop * math.sin(elapsed * TAU * 5)
+			out.Head.pitch += 0.08 * hop -- a little toss
+		end
+	elseif action == "Occhio" then
+		local away, arms, hop = CreaturePose.occhioCurve(elapsed)
+		if away ~= 0 or arms > 0 then
+			local move = CreaturePose.OCCHIO_MOVE
+			out.Glasses.x += move[1] * away
+			out.Glasses.y += move[2] * away
+			out.Glasses.z += move[3] * away
+			out.Glasses.yaw += CreaturePose.OCCHIO_TURN * away
+			out.Glasses.roll += CreaturePose.OCCHIO_TIP * away
+			out.LeftArm.roll -= CreaturePose.OCCHIO_ARMS * arms
+			out.RightArm.roll += CreaturePose.OCCHIO_ARMS * arms
+			out.Head.yaw *= 1 - arms -- straight at you
+			out.Head.pitch += math.rad(4) * arms
+			out.Hips.y += CreaturePose.OCCHIO_HOP * hop
+		end
+	elseif action == "Tiptoe" then
+		local sneak, glance = CreaturePose.tiptoeCurve(elapsed)
+		if sneak > 0 then
+			out.Spine.pitch -= 0.1 * sneak -- hunched over its popcorn
+			out.Head.yaw *= 1 - sneak
+			out.Neck.yaw += math.rad(12) * glance -- the glance, shared like the model's head roll
+			out.Head.yaw += math.rad(23) * glance
+			out.Hips.y += 0.05 * sneak * math.abs(math.sin(elapsed * TAU * 2.5)) -- quick little steps
+		end
+	elseif action == "PlayDead" then
+		local fright, fall = CreaturePose.playDeadCurve(elapsed)
+		if fright > 0 or fall > 0 then
+			calm(out, 1 - fall)
+			out.Hips.y += 0.16 * fright -- it jumps out of its skin
+			out.Head.pitch += 0.14 * fright
+			applyKeys(out, CreaturePose.DEAD_KEYS, fall)
+			out.Hips.y += CreaturePose.deadLift(fall)
+		end
+	elseif action == "Review" then
+		local hold, write, study = CreaturePose.reviewCurve(elapsed)
+		if hold > 0 then
+			CreaturePose.turnAbout(out.LeftArm, 1, 0, 0, CreaturePose.REVIEW_ARMS * hold)
+			CreaturePose.turnAbout(out.RightArm, 1, 0, 0, CreaturePose.REVIEW_ARMS * hold)
+			local scribble = write * math.sin(elapsed * TAU * 6)
+			CreaturePose.turnAbout(out.RightArm, 0, 1, 0, CreaturePose.REVIEW_REACH * hold + 0.05 * scribble)
+			-- Nose in its notes, then a long look round the lobby.
+			out.Head.yaw *= 1 - hold
+			out.Head.pitch += (-0.14 * (1 - study) + 0.06 * study) * hold
+			out.Head.yaw += (0.12 * (1 - study) - 0.35 * study) * hold
+			out.Head.roll -= 0.14 * study * hold
+		end
+	elseif action == "Mah" then
+		local shrug, sniffle = CreaturePose.mahCurve(elapsed)
+		if shrug > 0 then
+			calm(out, 1 - shrug)
+			if sniffle > 0 then
+				for name, from in CreaturePose.MAH_SHRUG do
+					CreaturePose.turnBetween(out[name], from, CreaturePose.MAH_SNIFFLE[name], sniffle)
+				end
+				-- A sob or two.
+				local sob = math.abs(math.sin(elapsed * TAU * 2.2)) * sniffle
+				out.Spine.y += 0.05 * sob
+				out.Head.pitch += 0.04 * sob
+			else
+				applyKeys(out, CreaturePose.MAH_SHRUG, shrug)
+			end
+			out.Spine.y += 0.07 * shrug -- shoulders up
+		end
 	end
 	return out
 end
 
+-- How long each action lasts, and when its moment comes, in seconds after it
+-- starts: its sound, its word and its burst fire then (the slam, the thrown
+-- kiss, the pose landing, the walrus's last gulp).
+type Timing = { seconds: number, hit: number }
+local TIMINGS: { [string]: Timing } = {
+	Snap = { seconds = CreaturePose.SNAP_SECONDS, hit = CreaturePose.SNAP_SLAM_TIME },
+	Honk = { seconds = CreaturePose.HONK_SECONDS, hit = 0 },
+	Kiss = { seconds = CreaturePose.KISS_SECONDS, hit = CreaturePose.KISS_BLOW_TIME },
+	StarPose = { seconds = CreaturePose.STARPOSE_SECONDS, hit = CreaturePose.STARPOSE_HIT_TIME },
+	Brrr = { seconds = CreaturePose.BRRR_SECONDS, hit = CreaturePose.BRRR_HIT_TIME },
+	BrainFreeze = { seconds = CreaturePose.FREEZE_SECONDS, hit = CreaturePose.FREEZE_GULP_TIME },
+	Blink = { seconds = CreaturePose.BLINK_SECONDS, hit = CreaturePose.BLINK_HIT_TIME },
+	Occhio = { seconds = CreaturePose.OCCHIO_SECONDS, hit = CreaturePose.OCCHIO_HIT_TIME },
+	Tiptoe = { seconds = CreaturePose.TIPTOE_SECONDS, hit = CreaturePose.TIPTOE_HIT_TIME },
+	PlayDead = { seconds = CreaturePose.DEAD_SECONDS, hit = CreaturePose.DEAD_HIT_TIME },
+	Review = { seconds = CreaturePose.REVIEW_SECONDS, hit = CreaturePose.REVIEW_HIT_TIME },
+	Mah = { seconds = CreaturePose.MAH_SECONDS, hit = CreaturePose.MAH_HIT_TIME },
+}
+
 -- How long an action lasts, in seconds (0 for none).
 function CreaturePose.actionSeconds(action: string?): number
-	if action == "Snap" then
-		return CreaturePose.SNAP_SECONDS
-	elseif action == "Honk" then
-		return CreaturePose.HONK_SECONDS
-	elseif action == "Kiss" then
-		return CreaturePose.KISS_SECONDS
-	elseif action == "StarPose" then
-		return CreaturePose.STARPOSE_SECONDS
-	elseif action == "Brrr" then
-		return CreaturePose.BRRR_SECONDS
-	elseif action == "BrainFreeze" then
-		return CreaturePose.FREEZE_SECONDS
-	end
-	return 0
+	local timing = if action then TIMINGS[action] else nil
+	return if timing then timing.seconds else 0
 end
 
--- When an action's moment comes, in seconds after it starts: its sound, its
--- word and its burst fire then (the slam, the thrown kiss, the pose landing,
--- the walrus's last gulp).
+-- When an action's moment comes, in seconds after it starts (0 for none).
 function CreaturePose.hitTime(action: string?): number
-	if action == "Snap" then
-		return CreaturePose.SNAP_SLAM_TIME
-	elseif action == "Kiss" then
-		return CreaturePose.KISS_BLOW_TIME
-	elseif action == "StarPose" then
-		return CreaturePose.STARPOSE_HIT_TIME
-	elseif action == "Brrr" then
-		return CreaturePose.BRRR_HIT_TIME
-	elseif action == "BrainFreeze" then
-		return CreaturePose.FREEZE_GULP_TIME
-	end
-	return 0
+	local timing = if action then TIMINGS[action] else nil
+	return if timing then timing.hit else 0
 end
 
 -- True for action names a client should play.

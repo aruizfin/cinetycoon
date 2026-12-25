@@ -5,6 +5,7 @@ local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
 local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
 local Stellina = require("../src/shared/Creatures/MuahMuahStellina")
 local Tricheco = require("../src/shared/Creatures/GluGluTricheco")
+local Volpe = require("../src/shared/Creatures/MahMahVolpe")
 
 local SPECIES: CreatureSpec.Species = Pellicano
 local BODY: CreaturePose.Body = CreatureSpec.body(SPECIES)
@@ -868,6 +869,99 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("key poses and arms that carry (D-094)", function()
+		-- Where a joint's turn takes a direction.
+		local function turned(joint: CreaturePose.JointPose, direction: Vec): Vec
+			return rotate(direction, joint.pitch, joint.yaw, joint.roll)
+		end
+		local function key(x: number, y: number, z: number, degrees: number): CreaturePose.Key
+			return { x = x, y = y, z = z, angle = math.rad(degrees) }
+		end
+		local function angleBetween(a: Vec, b: Vec): number
+			return math.deg(math.acos(math.clamp(a.x * b.x + a.y * b.y + a.z * b.z, -1, 1)))
+		end
+		local UP = { x = 0, y = 1, z = 0 }
+
+		it("turnBetween starts at one key, ends at the other, and goes there evenly", function()
+			local from, to = key(1, 0, 0, 30), key(1, 0, 0, 110)
+			for step = 0, 4 do
+				local joint = CreaturePose.newPose().LeftArm
+				CreaturePose.turnBetween(joint, from, to, step / 4)
+				expect(near(angleBetween(turned(joint, UP), UP), 30 + 20 * step, 1e-4)).toBe(true)
+			end
+		end)
+
+		it("turnBetween takes the short way between turns about different axes", function()
+			-- The fox's left arm, from its shrug to the hanky at its eye.
+			local from, to = CreaturePose.MAH_SHRUG.LeftArm, CreaturePose.MAH_SNIFFLE.LeftArm
+			local last: Vec? = nil
+			local total = 0
+			for step = 0, 40 do
+				local joint = CreaturePose.newPose().LeftArm
+				CreaturePose.turnBetween(joint, from, to, step / 40)
+				local down = turned(joint, { x = 0, y = -1, z = 0 }) -- along the hanging arm
+				if last then
+					total += angleBetween(last, down)
+				end
+				last = down
+			end
+			local first = CreaturePose.newPose().LeftArm
+			CreaturePose.turnBetween(first, from, to, 0)
+			local straight = angleBetween(turned(first, { x = 0, y = -1, z = 0 }), last :: Vec)
+			expect(total < 120 and total >= straight - 1e-3).toBe(true)
+			-- The same turn written the other way round is the same place.
+			local joint, other = CreaturePose.newPose().LeftArm, CreaturePose.newPose().LeftArm
+			CreaturePose.turnBetween(joint, from, to, 0.5)
+			CreaturePose.turnBetween(other, from, key(-to.x, -to.y, -to.z, 360 - math.deg(to.angle)), 0.5)
+			expect(angleBetween(turned(joint, UP), turned(other, UP)) < 1e-3).toBe(true)
+		end)
+
+		it("raises an arm for each snack it carries, first the right one, and keeps it still", function()
+			local body = CreatureSpec.body(Volpe :: CreatureSpec.Species)
+			for _, state in { "Idle", "Walk", "Sit" } :: { CreaturePose.State } do
+				for snacks = 0, 2 do
+					local early = CreaturePose.base(CreaturePose.newPose(), state, 0.4, 1, body, snacks)
+					local late = CreaturePose.base(CreaturePose.newPose(), state, 0.9, 1, body, snacks)
+					local habits = body.habits
+					local carry = if habits then habits.carry else nil
+					assert(carry)
+					for index, name in { "RightArm", "LeftArm" } do
+						local arm = early[name]
+						if index <= snacks then
+							expect(arm).toEqual(late[name])
+							-- Exactly its turn: GuestNpcs leans the snack back by
+							-- the same one, so it stands up straight.
+							local turn = carry[index]
+							local wanted = CreaturePose.newPose().LeftArm
+							CreaturePose.turnAbout(
+								wanted,
+								turn.axis[1],
+								turn.axis[2],
+								turn.axis[3],
+								math.rad(turn.degrees)
+							)
+							expect(angleBetween(turned(arm, UP), turned(wanted, UP)) < 1e-3).toBe(true)
+							expect(turn.bone).toBe(name)
+						elseif state == "Walk" then
+							expect(arm.roll ~= late[name].roll).toBe(true)
+						end
+					end
+				end
+			end
+		end)
+
+		it("leaves a creature with no habits as it was, whatever it carries", function()
+			for _, sheet in { Pellicano, Stellina, Tricheco } do
+				local body = CreatureSpec.body(sheet :: CreatureSpec.Species)
+				for _, state in { "Idle", "Walk", "Sit" } :: { CreaturePose.State } do
+					local plain = CreaturePose.base(CreaturePose.newPose(), state, 0.7, 1, body)
+					local carrying = CreaturePose.base(CreaturePose.newPose(), state, 0.7, 1, body, 2)
+					expect(carrying).toEqual(plain)
+				end
+			end
+		end)
+	end)
+
 	describe("smooth", function()
 		it("alpha 1 jumps to the target, alpha 0 stays", function()
 			local current = CreaturePose.newPose()
@@ -913,6 +1007,13 @@ return function(t: TestKit.Kit)
 			expect((CreaturePose.parseAction("Brrr:5"))).toBe("Brrr")
 			expect((CreaturePose.parseAction("BrainFreeze:6"))).toBe("BrainFreeze")
 		end)
+		it("parses the Rares' and the Epic's actions too (D-094)", function()
+			for index, action in { "Blink", "Occhio", "Tiptoe", "PlayDead", "Review", "Mah" } do
+				local name, serial = CreaturePose.parseAction(`{action}:{index}`)
+				expect(name).toBe(action)
+				expect(serial).toBe(index)
+			end
+		end)
 		it("knows how long each action lasts", function()
 			expect(CreaturePose.actionSeconds("Snap")).toBe(CreaturePose.SNAP_SECONDS)
 			expect(CreaturePose.actionSeconds("Honk")).toBe(CreaturePose.HONK_SECONDS)
@@ -920,6 +1021,12 @@ return function(t: TestKit.Kit)
 			expect(CreaturePose.actionSeconds("StarPose")).toBe(CreaturePose.STARPOSE_SECONDS)
 			expect(CreaturePose.actionSeconds("Brrr")).toBe(CreaturePose.BRRR_SECONDS)
 			expect(CreaturePose.actionSeconds("BrainFreeze")).toBe(CreaturePose.FREEZE_SECONDS)
+			expect(CreaturePose.actionSeconds("Blink")).toBe(CreaturePose.BLINK_SECONDS)
+			expect(CreaturePose.actionSeconds("Occhio")).toBe(CreaturePose.OCCHIO_SECONDS)
+			expect(CreaturePose.actionSeconds("Tiptoe")).toBe(CreaturePose.TIPTOE_SECONDS)
+			expect(CreaturePose.actionSeconds("PlayDead")).toBe(CreaturePose.DEAD_SECONDS)
+			expect(CreaturePose.actionSeconds("Review")).toBe(CreaturePose.REVIEW_SECONDS)
+			expect(CreaturePose.actionSeconds("Mah")).toBe(CreaturePose.MAH_SECONDS)
 			expect(CreaturePose.actionSeconds(nil)).toBe(0)
 		end)
 		it("knows each action's moment: the slam, the thrown kiss, the pose landing", function()
@@ -928,6 +1035,10 @@ return function(t: TestKit.Kit)
 			expect(CreaturePose.hitTime("StarPose")).toBe(CreaturePose.STARPOSE_HIT_TIME)
 			expect(CreaturePose.hitTime("Brrr")).toBe(CreaturePose.BRRR_HIT_TIME)
 			expect(CreaturePose.hitTime("BrainFreeze")).toBe(CreaturePose.FREEZE_GULP_TIME) -- the last gulp
+			for _, action in CreaturePose.ACTIONS do
+				local hit = CreaturePose.hitTime(action)
+				expect(hit >= 0 and hit < CreaturePose.actionSeconds(action)).toBe(true)
+			end
 			expect(CreaturePose.hitTime(nil)).toBe(0)
 		end)
 	end)

@@ -4,6 +4,8 @@ local TestKit = require("./TestKit")
 local Audience = require("../src/shared/Logic/Audience")
 local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
 local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
+local Volpe = require("../src/shared/Creatures/MahMahVolpe")
+local Opossum = require("../src/shared/Creatures/BuBuOpossum")
 local GoldenPellicano = require("../src/shared/Creatures/GoldenPellicano")
 local CreaturePose = require("../src/shared/Logic/CreaturePose")
 
@@ -660,6 +662,154 @@ return function(t: TestKit.Kit)
 			blocky.mesh = nil
 			local _, high = CreatureSpec.height(species)
 			expect(CreatureSpec.top(blocky)).toBe(high)
+		end)
+	end)
+
+	describe("props that fall, faces and habits (D-094)", function()
+		local fox: CreatureSpec.Species = Volpe
+		local opossum: CreatureSpec.Species = Opossum
+		local function problems(sheet: CreatureSpec.Species, edit: (any) -> ()): string
+			local broken = copy(sheet)
+			edit(broken)
+			return table.concat(CreatureSpec.validate(broken), "\n")
+		end
+		local function expectProblem(sheet: CreatureSpec.Species, wanted: string, edit: (any) -> ())
+			local found = problems(sheet, edit)
+			if string.find(found, wanted, 1, true) == nil then
+				error(`no "{wanted}" in: {found}`)
+			end
+		end
+
+		it("droppedAt: on the floor from its drop to its pick, as often as it is dropped", function()
+			local function drop(prop: string): CreatureSpec.Drop
+				return { prop = prop, position = { 0, 0, 0 }, rotation = { 0, 0, 0 }, seconds = 0.2 }
+			end
+			local gag: CreatureSpec.Gag = {
+				action = "Mah",
+				text = "",
+				point = "ChestFx",
+				cues = {
+					{ at = 0.2, drop = drop("Hat") },
+					{ at = 0.4, drop = drop("Cane") },
+					{ at = 0.6, pick = { prop = "Hat", seconds = 0.1 } },
+					{ at = 0.8, drop = drop("Hat") },
+				},
+			}
+			local function lying(time: number): string
+				local names: { string } = {}
+				for name in CreatureSpec.droppedAt(gag, time) do
+					table.insert(names, name)
+				end
+				table.sort(names)
+				return table.concat(names, " ")
+			end
+			expect(lying(-1)).toBe("")
+			expect(lying(0.1)).toBe("")
+			expect(lying(0.2)).toBe("Hat")
+			expect(lying(0.5)).toBe("Cane Hat")
+			expect(lying(0.7)).toBe("Cane")
+			expect(lying(9)).toBe("Cane Hat")
+			expect(next(CreatureSpec.droppedAt({ action = "Snap", text = "", point = "BeakTip" }, 1))).toBeNil()
+		end)
+
+		it("carried: two snacks at most, without the one that is part of its body", function()
+			expect(CreatureSpec.carried(nil, { "Popcorn", "Soda" })).toEqual({ "Popcorn", "Soda" })
+			expect(CreatureSpec.carried(nil, { "HotDog", "Soda", "Nachos" })).toEqual({ "HotDog", "Soda" })
+			expect(CreatureSpec.carried({ holds = "Popcorn" }, { "Popcorn", "Soda" })).toEqual({ "Soda" })
+			expect(CreatureSpec.carried({ holds = "Popcorn" }, { "Popcorn" })).toEqual({})
+			expect(CreatureSpec.carried({}, {})).toEqual({})
+		end)
+
+		it(
+			"validate wants a drop a cue can make: a prop, with numbers, that is picked up only once down",
+			function()
+				expectProblem(
+					fox,
+					"gags.served.cues[1]: LeftArm is a bone or a part other code holds on to",
+					function(s)
+						s.gags.served.cues[1].drop.prop = "LeftArm"
+					end
+				)
+				expectProblem(fox, "gags.served.cues[1]: Hat is not a part of the sheet", function(s)
+					s.gags.served.cues[1].drop.prop = "Hat"
+				end)
+				expectProblem(fox, "a drop's position and rotation need 3 numbers", function(s)
+					s.gags.served.cues[1].drop.position = { 1, 2 }
+				end)
+				expectProblem(fox, "a drop's seconds must be above 0", function(s)
+					s.gags.served.cues[1].drop.seconds = 0
+				end)
+				expectProblem(fox, "a pick's seconds must be above 0", function(s)
+					s.gags.served.cues[4].pick.seconds = 0
+				end)
+				expectProblem(
+					fox,
+					"gags.served.cues[4]: Hanky is picked up, but no cue before it dropped it",
+					function(s)
+						s.gags.served.cues[4].pick.prop = "Hanky"
+					end
+				)
+				expectProblem(fox, "mesh: no prop Bib for a cue to drop", function(s)
+					s.gags.served.cues[1].drop.prop = "Bib" -- a part of the stand-in only
+					s.gags.served.cues[4].pick.prop = "Bib"
+				end)
+			end
+		)
+
+		it("validate wants a face with a name of its own, hidden at rest on the stand-in", function()
+			expectProblem(
+				opossum,
+				"mesh face Body: another part, prop or face of the model has this name",
+				function(s)
+					s.mesh.faces[1].name = "Body"
+				end
+			)
+			expectProblem(opossum, "mesh face DeadFace: another part, prop or face", function(s)
+				table.insert(s.mesh.faces, { name = "DeadFace", textureId = 0 })
+			end)
+			expectProblem(opossum, "the stand-in's DeadFace must be hidden at rest", function(s)
+				for _, part in s.parts do
+					if part.name == "DeadFace" then
+						part.hidden = nil
+					end
+				end
+			end)
+			expectProblem(opossum, "mesh: no prop DeadFace for a cue", function(s)
+				s.mesh.faces = nil
+			end)
+			expectProblem(opossum, "must be asset ids (or all 0", function(s)
+				s.mesh.meshId, s.mesh.textureId = 101, 102 -- and the face's still 0
+				s.mesh.faces[1].textureId = 0
+			end)
+			expect(#CreatureSpec.facesOf((species :: any).mesh)).toBe(0) -- the Pellicano has none
+		end)
+
+		it("validate wants habits about bones it has, each turned once about a real axis", function()
+			expectProblem(fox, "habits.sit Shades: not a bone of this creature", function(s)
+				s.habits.sit[1].bone = "Shades"
+			end)
+			expectProblem(fox, "habits.carry RightArm: turned twice", function(s)
+				s.habits.carry[2].bone = "RightArm"
+			end)
+			expectProblem(fox, "habits.carry LeftArm: axis needs 3 numbers, not all 0", function(s)
+				s.habits.carry[2].axis = { 0, 0, 0 }
+			end)
+			expectProblem(fox, "habits.munch: it has no Mouth bone", function(s)
+				for index, joint in s.joints do
+					if joint.bone == "Mouth" then
+						table.remove(s.joints, index)
+						break
+					end
+				end
+			end)
+			expect(problems(fox, function(s)
+				s.habits = {} -- nothing of its own is fine too
+			end)).toBe("")
+		end)
+
+		it("gives the poses its habits with its measurements", function()
+			expect(CreatureSpec.body(fox).habits).toBe(fox.habits)
+			expect(CreatureSpec.body(species).habits).toBeNil()
 		end)
 	end)
 end

@@ -108,7 +108,7 @@ export type Sale = {
 	kind: "ticket" | "snack",
 	guest: Guest,
 	amount: number, -- cash paid, after the rarity multiplier, any cash pass and the cinema's stars
-	multiplier: number, -- the guest's rarity multiplier (1 for a Common): above 1 is a star's sale
+	multiplier: number, -- the guest's rarity multiplier (1 for a Common): above 1 is a creature's sale
 	boost: number, -- the owner's cash pass multiplier (2 with 2x Cash, else 1)
 	counter: BasePart,
 	byStaff: boolean, -- the cashier or the snack worker made it, not the owner's hands
@@ -751,9 +751,9 @@ function BoxOffice.luckForTesting(player: Player, fresh: boolean?): (Rarity.Stre
 	return streaks[player], os.clock()
 end
 
--- For the /guests, /legendary and /mythic dev commands. `species` names a
--- creature for each of them ("stellina", "diamond"), else they are picked
--- as usual.
+-- For the /guests, /rare, /epic, /legendary and /mythic dev commands.
+-- `species` names a creature for each of them ("stellina", "diamond"), else
+-- they are picked as usual.
 function BoxOffice.addGuestsForTesting(player: Player, count: number, rarity: string?, species: string?)
 	local state = queues[player]
 	if state == nil then

@@ -54,7 +54,7 @@ local SCREEN_TAG = "CinemaScreen" -- Shows tags each screen model
 local PICTURE_NAME = "Screen" -- the picture part of a screen model (docs/06-BUILD-ITEMS.md)
 local PLOT_TAG = "Plot"
 local GUESTS_FOLDER = "Guests" -- GuestNpcs' folder in each plot
-local CREATURE_TAG = "Creature" -- Creatures.TAG: a star, posed by CreatureController
+local CREATURE_TAG = "Creature" -- Creatures.TAG: a creature (Rare and up), posed by CreatureController
 local VANISHING = "Vanishing" -- GuestNpcs: about to be removed
 local HELD_NAME = "HeldSnack" -- GuestNpcs: what a guest holds
 local POPCORN = "Popcorn" -- Config.SnackMenu's id, on a held snack's "SnackItem"
@@ -673,8 +673,9 @@ local function watched(frame: CFrame, list: { Screen }): (Screen?, boolean)
 end
 
 -- Who watches each screen of `plot` right now (worked out once a tick): the
--- seated guests drawn here, people and figures, but not stars, nobody
--- leaving and nobody hidden.
+-- seated guests drawn here, people and figures, but no creatures (a Rare or
+-- an Epic can be a seated figure too, D-094), nobody leaving and nobody
+-- hidden.
 local function watchersIn(plot: Instance): { [Screen]: { Watcher } }
 	local known = watchersByPlot[plot]
 	if known then
@@ -699,11 +700,15 @@ local function watchersIn(plot: Instance): { [Screen]: { Watcher } }
 	end
 	local from = view.CFrame.Position
 	for _, child in folder:GetChildren() do
-		if child:IsA("Model") and child:GetAttribute(VANISHING) ~= true then
+		if
+			child:IsA("Model")
+			and child:GetAttribute(VANISHING) ~= true
+			and not CollectionService:HasTag(child, CREATURE_TAG)
+		then
 			local kind, guestId = idOf(child.Name)
 			local head = child:FindFirstChild("Head")
 			local frame: CFrame? = nil
-			if kind == "person" and not CollectionService:HasTag(child, CREATURE_TAG) then
+			if kind == "person" then
 				local root = child.PrimaryPart
 				if root and root.Anchored then -- sitting (GuestNpcs anchors a seated guest)
 					frame = root.CFrame
