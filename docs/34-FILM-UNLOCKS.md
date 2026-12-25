@@ -144,7 +144,9 @@ And the money (same sim, main's code before and this PR's after):
   saved. After a rejoin each screen starts its loop again, and "Best show"
   counts from 0.
 - **Best show** (`Shows.bestCrowd`): the most guests seated in one screen
-  at once since the cinema opened this session.
+  at once since the cinema opened this session. Checked on every change
+  the signs hear of, so guests who sit when the Cleaner frees their seat
+  count too.
 - **Tickets sold:** `profile.stats.ticketsSold` (saved since v1), so
   tickets sold before the goal count.
 

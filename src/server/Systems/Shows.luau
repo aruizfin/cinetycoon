@@ -137,8 +137,10 @@ local function noteCrowd(owner: Player, state: Showtimes.State)
 end
 
 -- Sets what the signs show: each screen's clock, film and trash, and the
--- booth's SOLD OUT.
+-- booth's SOLD OUT. Every change goes through here (guests sat, left, were
+-- seated by a clean, a seat booked), so the best crowd is kept here too.
 local function publish(owner: Player, state: Showtimes.State)
+	noteCrowd(owner, state)
 	for _, screen in Build.screens(owner) do
 		local model = Build.itemModel(owner, screen.id)
 		if model then
@@ -220,9 +222,6 @@ local function advanceAll()
 	local t = now()
 	for owner, state in cinemas do
 		local events = Showtimes.advance(state, PARAMS, t)
-		if #events.sat > 0 then
-			noteCrowd(owner, state)
-		end
 		if #events.left > 0 or #events.sat > 0 or events.trashed > 0 then
 			publish(owner, state)
 			changed(owner)
@@ -279,7 +278,6 @@ function Shows.arrived(owner: Player, guestId: number): boolean
 	if state == nil or not Showtimes.arrive(state, PARAMS, guestId, now()) then
 		return false
 	end
-	noteCrowd(owner, state)
 	publish(owner, state) -- the seat has no ticket holder now: maybe not SOLD OUT any more
 	changed(owner)
 	return true
