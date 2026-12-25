@@ -506,7 +506,7 @@ local Height = {} :: { -- ▲ ▼ (T, G): height for lights and decor (D-049), w
 	onTop: boolean, -- ▲ on a wall the picked piece would swap with: on top of it instead (D-053)
 	shown: string, -- what the ghost does now: "floor", "top" (on a wall) or "swap" (D-053)
 	wall: number?, -- the wall piece the pointer is on, when the ghost aims there (D-053)
-	switch: FloorSwitch.Switch?, -- ▲ HEIGHT ▼, left of the action bar
+	switch: FloorSwitch.Switch?, -- ▲ HEIGHT ▼, left of the action bar (over it on a phone)
 	itemId: () -> string?,
 	clamp: (itemId: string, value: number) -> number,
 	start: (itemId: string, value: number?) -> (),
@@ -518,6 +518,7 @@ local Height = {} :: { -- ▲ ▼ (T, G): height for lights and decor (D-049), w
 	stack: (current: View, def: ItemDef, placement: Placement, movingId: number?) -> Placement?,
 	wallAim: (ray: Ray) -> (number?, number?),
 	topHint: () -> string,
+	clearHint: () -> (),
 }
 Height.value = 0
 Height.byItem = {}
@@ -3465,7 +3466,9 @@ end
 
 -- The switch shows the floor and where you can go; it sits on the left,
 -- under the top bar and Roblox's chat, over the open catalog (it stays put
--- while the catalog slides down to its tabs and back).
+-- while the catalog slides down to its tabs and back, and on every tab).
+-- Where it doesn't fit there standing up (a phone), it lies in the top
+-- bar's row, so it is never over the hint line.
 function Floors.refresh()
 	local switch = Floors.switch
 	if switch == nil then
@@ -3481,10 +3484,15 @@ function Floors.refresh()
 	local name = if level == 0 then "GROUND" else string.upper(Floors.name(level))
 	switch.set(string.gsub(name, "^THE ", ""), level < high, level > low)
 	local origin = gui.AbsolutePosition.Y
+	local _, tops = drawer.tops()
 	switch.place(
 		topBar.AbsolutePosition.Y + topBar.AbsoluteSize.Y - origin + Theme.PADDING,
-		drawer.openTop() - Theme.PADDING
+		tops.cards - Theme.PADDING,
+		nil,
+		topBar.AbsolutePosition.Y - origin
 	)
+	bar.place() -- it stands on the catalog
+	Height.clearHint()
 end
 
 -- FREE HEIGHT (D-049, docs/22-BUILDING-PASS.md) AND WALL HEIGHTS (D-053) -----
@@ -3784,9 +3792,25 @@ function Height.topHint(): string
 	return if touchOnly() then " (▲ on top)" else " (T: on top)"
 end
 
+-- The hint line goes where nothing stands in its rows (Logic/BuildHud).
+function Height.clearHint()
+	local boxes: { FloorSwitch.Box } = {}
+	local function add(box: FloorSwitch.Box?)
+		if box then
+			table.insert(boxes, box)
+		end
+	end
+	add(bar.box())
+	for _, switch in { Floors.switch, Height.switch } do
+		add(if switch then switch.box() else nil)
+	end
+	drawer.placeStatus(boxes)
+end
+
 -- ▲ HEIGHT ▼ shows while you place or move something that goes up and
 -- down or a wall piece, left of the action bar and level with it, near the
--- right thumb. On a wall it says ON TOP (D-053).
+-- right thumb. Where the bar is two columns (a phone), it lies in a row
+-- over it. On a wall it says ON TOP (D-053).
 function Height.refresh()
 	local switch = Height.switch
 	if switch == nil then
@@ -3796,6 +3820,7 @@ function Height.refresh()
 	local def = if itemId then BuildCatalog.byId[itemId] else nil
 	switch.frame.Visible = def ~= nil
 	if def == nil then
+		Height.clearHint()
 		return
 	end
 	local value = Height.value
@@ -3816,7 +3841,13 @@ function Height.refresh()
 	local origin = gui.AbsolutePosition
 	local column = bar.frame -- the bar's column, as tall as its most buttons
 	local top = column.AbsolutePosition.Y - origin.Y
-	switch.place(top, top + column.AbsoluteSize.Y, column.AbsolutePosition.X - origin.X - Theme.PADDING)
+	if bar.columns() == 1 then
+		switch.place(top, top + column.AbsoluteSize.Y, column.AbsolutePosition.X - origin.X - Theme.PADDING)
+	else
+		local from, to = bar.over()
+		switch.place(from, to, gui.AbsoluteSize.X - Theme.PADDING)
+	end
+	Height.clearHint()
 end
 
 -- Hides `instance` (an item, a slab, a land tile, a guest) on this screen,
@@ -5363,7 +5394,9 @@ local function buildTopBar()
 	topBar.Name = "TopBar"
 	topBar.AnchorPoint = Vector2.new(1, 0)
 	topBar.Position = UDim2.new(1, -Theme.PADDING, 0, Theme.PADDING)
-	topBar.Size = UDim2.fromScale(1, Theme.BUTTON_HEIGHT)
+	Kit.onHeight(gui, function(height: number)
+		topBar.Size = UDim2.new(1, 0, 0, Theme.tapSize(height)) -- its buttons' height, as Logic/BuildHud counts it
+	end)
 	topBar.BackgroundTransparency = 1
 	topBar.Visible = false
 	topBar.Parent = gui
@@ -5443,7 +5476,7 @@ local function buildGui()
 		end,
 	})
 
-	bar = ActionBar.mount(gui, drawer.frame)
+	bar = ActionBar.mount(gui, drawer.frame, drawer.tops, Height.clearHint)
 	Floors.switch = FloorSwitch.mount(gui, Floors.go) -- ▲ the floor ▼ (D-037)
 	Height.switch = FloorSwitch.mount(gui, Height.step, "HeightSwitch") -- ▲ HEIGHT ▼ (D-049)
 	-- It stays beside the action bar while the catalog slides up and down.

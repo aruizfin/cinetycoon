@@ -24,6 +24,7 @@ local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
+local BuildHud = require(Logic:WaitForChild("BuildHud"))
 local CardPictures = require(Logic:WaitForChild("CardPictures"))
 local CatalogCards = require(Logic:WaitForChild("CatalogCards"))
 local Format = require(Logic:WaitForChild("Format"))
@@ -32,14 +33,8 @@ local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local DRAWER_HEIGHT = 0.3 -- share of the screen's height, open (section 5.3)
-local MIN_HEIGHT = 144 -- px: on a phone's 340 px of game, room for 44 px tabs and readable cards
-local CONTENT_MIN_HEIGHT = 168 -- px: the tab strip plus two rows of 44 px chips (the Paint tab)
-local MAX_HEIGHT = 240 -- px: a big monitor does not get huge cards
-local TABS_SHARE = 0.3 -- of the drawer's height: the tab strip...
-local TABS_MAX = 60 -- ...at most this, in px, and at least 44 px buttons plus INSET above and below
 local CARD_WIDTH = 0.9 -- a card's width, per pixel of its height
-local INSET = 6 -- px inside the drawer
+local INSET = BuildHud.INSET -- px inside the drawer
 local DIM = 0.5 -- transparency of a card you can't place now (land, limit)
 local DOT = 0.17 -- the paint dot's size, per pixel of the card's height
 local DOT_TOP = 0.25 -- where it starts, per pixel of the card's height: under the badge's ribbon
@@ -51,10 +46,10 @@ local PICTURE_TOP, PICTURE_HEIGHT = 0.06, 0.46
 local RIBBON_PICTURE_TOP, RIBBON_PICTURE_HEIGHT = 0.2, 0.33
 local COMPACT_TAB = 2.6 -- a tab narrower than this many times its height shows only its icon
 local BULBS = 0.045 -- the marquee bulbs on the drawer's top edge, per pixel of its height
-local CHIP_ROW = Theme.MIN_TAP + 2 * INSET -- px: the chip row, 44 px chips with a gap above and below
 local CHIP_LETTER = 0.34 -- a chip's width per letter of its name, per pixel of its height...
 local CHIP_ENDS = 0.8 -- ...plus this for its rounded ends
 local ALL_CHIP = "All"
+local STATUS_HEIGHT = 0.22 -- the hint line's height, per pixel of the drawer's
 
 export type Item = {
 	id: string,
@@ -91,9 +86,12 @@ export type Drawer = {
 	-- The open tab's chips (`groups`, after ALL) with `picked` gold (nil:
 	-- ALL), or none (nil groups): the row goes and the drawer shrinks back.
 	setChips: (groups: { string }?, picked: string?) -> (),
-	-- Its top edge's GUI pixel row when open, wherever it is now (sliding,
-	-- down to its tabs): the floor switch keeps above it without moving.
-	openTop: () -> number,
+	-- The screen, and its top edge's GUI pixel rows in each state and where it
+	-- is going now: what stands above it is laid out from these
+	-- (Logic/BuildHud).
+	tops: () -> (BuildHud.Screen, BuildHud.Drawer),
+	-- Puts the hint line just above it, clear of `boxes` (GUI pixels).
+	placeStatus: (boxes: { BuildHud.Box }) -> (),
 }
 
 type CardView = {
@@ -266,24 +264,16 @@ function CatalogDrawer.mount(options: Options): Drawer
 	frame.Name = "Catalog"
 	frame.Active = true -- a tap on the drawer never reaches the floor behind it
 	frame.AnchorPoint = Vector2.new(0.5, 1)
-	frame.Size = UDim2.new(1, -2 * Theme.PADDING, DRAWER_HEIGHT, 0)
 	frame.Visible = false
 	Kit.surface(frame, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0, 14), 3)
 	-- Marquee bulbs along the top edge (they chase while the drawer shows).
 	Kit.bulbs(frame, { count = 32, y = 0, size = BULBS, from = 0.02, to = 0.98 })
-	local limits = Instance.new("UISizeConstraint")
-	limits.MinSize = Vector2.new(0, MIN_HEIGHT) -- CONTENT_MIN_HEIGHT while `body` shows
-	limits.MaxSize = Vector2.new(math.huge, MAX_HEIGHT)
-	limits.Parent = frame
 
 	-- The hint line rides on top of the drawer, so it stays just above it
-	-- when the drawer slides down. Narrow enough to clear the action bar on
-	-- the right.
+	-- when the drawer slides down (placeStatus).
 	local status = Kit.label(frame, {
 		name = "Status",
-		anchor = Vector2.new(0.5, 1),
-		position = UDim2.new(0.5, 0, 0, -4),
-		size = UDim2.fromScale(0.6, 0.22),
+		anchor = Vector2.new(0, 1),
 		maxText = 24,
 		stroke = true,
 	})
@@ -389,22 +379,15 @@ function CatalogDrawer.mount(options: Options): Drawer
 		body.Visible = on and content == "body"
 	end
 
-	local function minHeight(): number
-		return if content == "body" then CONTENT_MIN_HEIGHT else MIN_HEIGHT
-	end
-
-	-- The chip row's height while it shows (with the cards), else 0.
-	local function chipHeight(): number
-		return if chipGroups ~= nil and content == "cards" then CHIP_ROW else 0
+	-- What it shows, as Logic/BuildHud counts its height.
+	local function look(): "cards" | "chips" | "paint"
+		return if content == "body" then "paint" elseif chipGroups ~= nil then "chips" else "cards"
 	end
 
 	-- The drawer's height and its tab strip's, in px, from the screen's
-	-- height (the size constraint's rule, worked out here so a slide's goal
-	-- never waits for a layout pass). The chip row adds to it.
+	-- height (so a slide's goal never waits for a layout pass).
 	local function heights(): (number, number)
-		local height = math.clamp(gui.AbsoluteSize.Y * DRAWER_HEIGHT, minHeight(), MAX_HEIGHT)
-		local strip = math.floor(math.clamp(height * TABS_SHARE, Theme.MIN_TAP + 2 * INSET, TABS_MAX))
-		return height + chipHeight(), strip
+		return BuildHud.drawerHeight(gui.AbsoluteSize.Y, look())
 	end
 
 	-- Where the drawer's bottom edge goes for `wanted`: open, pushed down
@@ -420,9 +403,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 
 	local function layout()
 		local height, strip = heights()
-		local chipsTall = chipHeight()
-		limits.MinSize = Vector2.new(0, minHeight() + chipsTall)
-		limits.MaxSize = Vector2.new(math.huge, MAX_HEIGHT + chipsTall)
+		local chipsTall = if look() == "chips" then BuildHud.CHIP_ROW else 0
 		frame.Size = UDim2.new(1, -2 * Theme.PADDING, 0, height)
 		tabs.Size = UDim2.new(1, 0, 0, strip)
 		chipRow.Position = UDim2.fromOffset(0, strip)
@@ -572,9 +553,19 @@ function CatalogDrawer.mount(options: Options): Drawer
 		end
 	end
 
-	function drawer.openTop(): number
+	function drawer.tops(): (BuildHud.Screen, BuildHud.Drawer)
+		local size = gui.AbsoluteSize
+		local screen: BuildHud.Screen =
+			{ width = size.X, height = size.Y, tap = Theme.tapSize(size.Y), pad = Theme.PADDING }
+		return screen, BuildHud.drawer(screen, look(), state == "tabs")
+	end
+
+	function drawer.placeStatus(boxes: { BuildHud.Box })
+		local screen, tops = drawer.tops()
 		local height = heights()
-		return gui.AbsoluteSize.Y - Theme.PADDING - height
+		local box = BuildHud.hint(screen, tops, math.floor(height * STATUS_HEIGHT), boxes)
+		status.Position = UDim2.fromOffset(box.x0 - Theme.PADDING, box.y1 - tops.now)
+		status.Size = UDim2.fromOffset(box.x1 - box.x0, box.y1 - box.y0)
 	end
 
 	-- Cards or other content under the tabs. Takes effect at once.
