@@ -431,12 +431,18 @@ minute from minute 10 to 16:
 - **Why up to 24.** 22 still slips (71.5, SOLD OUT 5%), 24 holds every
   guest of 4 full screens, and 24 is how fast a player walks, so a top
   cleaner looks quick but never outwalks you.
-- **What players see.** A trained cleaner hurries: at level 10 it walks as
-  fast as you do. Its walk animation plays at the same pace as before
-  (the client measures only whether it moves), so its feet may slide a
-  little at 24. The Studio test measured speeds only, so nobody has looked
-  at it in motion yet: if it shows, play the walk faster with the speed
-  (client only).
+- **What players see.** A trained cleaner hurries: at level 10 it moves as
+  fast as you do, and since PR 74 it also runs like you do: Roblox's run,
+  played as fast as it moves (on a staff rig 1.14x at 16 studs a second,
+  1.71x at 24; `Logic/WalkPace`, client only, from the WalkSpeed the server
+  sets for the level). Before, every level played Roblox's walk at 1x, which covers about
+  13.8 studs a second on a staff rig, so the feet slid 12% of the ground at
+  16 and about 43% at 24. Most of the glide you could see came from the
+  point after each clean: that Roblox emote poses the legs too and kept
+  playing into the next walk, holding the legs still (PR 74's Studio check:
+  61% of the cleaner's walking at level 5). The server now stops it as the
+  cleaner walks off. PR 74's re-check: the feet slide 5% at 16 and -1% to
+  +4% at 24, and the fading point holds them over about 3% of the ground.
 - **Studio (PR 72's third test).** 4 full screens with level 10 staff held
   75.2 tickets a minute from minute 10 to 16 and were never SOLD OUT (the
   sim said 75.0); the cleaner kept up at about 71 seats a minute, 9 studs a

@@ -118,6 +118,16 @@ and leave PR 72 out of the build). Same scene and probes as run 2.
    the ground. Studio's video capture saves to the laptop, so this run
    couldn't look at it in motion. Fix if it shows: play the walk at
    `speed / 16` in `StaffAnimationController` (client only, a few lines).
+
+   **Follow-up: PR 74.** Measured in Studio, the feet slid 12% at 16
+   studs a second while only the walk played (Roblox's walk covers about
+   13.8 studs a second at 1x on a staff rig), and 91% while the point after
+   each clean played on into the next walk: that was 61% of the cleaner's
+   walking. PR 74 stops the point as the cleaner walks off and plays
+   Roblox's run as fast as the staff member walks (`Logic/WalkPace`: 1.14x
+   at 16 and 1.71x at 24 on a staff rig), as Roblox does for a player's own
+   avatar. Its re-check passed: the feet slide 5% at 16 and -1% to +4% at 24
+   ([PR-074](PR-074-staff-stride.md)).
 3. **The cleaner stands still about a third of the time at 24** [Release,
    only if guests per minute rise]. Staff works in 0.25 s ticks: up to a
    tick to see the cleaner got there, then a tick to pick the next seat.
