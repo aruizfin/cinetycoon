@@ -114,3 +114,35 @@ where it doesn't fit moves its ghost, turned, to the best spot with 10 rows
 of room for seats in front, and the camera follows it round to its front; land tags show FITS A
 SCREEN on tiles that would make room; build mode says "Fixed!" when the
 walled-off warning clears. No save, server or rule change.
+
+## 7. New seats face the screen (round 4 playtest) [MVP]
+
+Claude's round 4 playtest (2026-12-25, `/mnt/project-files/playtest-2026-12-25-round4/`)
+placed the 2nd screen first try, on the tiles beside the lobby, turned 3
+(facing in, +X). A Row of 8's ghost by it started sideways (seats started
+at turn 2, toward the back of the plot, where the starter screen is); one R
+made it turn 3, the screen's own turn, so the seats had their backs to the
+picture; it went in green, and its guests said CAN'T SEE! (it still sold:
+Showtimes rule 3). Facing the screen took R three times. PR #88 (client
+only: no save, server, remote or rule change):
+
+| | Before | Now |
+| --- | --- | --- |
+| A seat's ghost | Starts at turn 2 (or the last turn R gave that card) | Faces the nearest screen it can see, and turns again as it moves: of the screens whose picture it is in front of, on its own floor first (else a floor below that isn't the basement), the nearest it would see facing it squarely (`CrowdReactions.sees`, the rule behind CAN'T SEE!), else the nearest. In front of none: turn 2, as before |
+| R / ROTATE | Turns it | Turns it, and the ghost keeps the player's turn until another card is picked. COPY keeps the copied seats' turn; a drag keeps the turn it began with |
+| Seats that see no screen | Green, no word | Amber (placing, moving, or each seat in a dragged line), PLACE still on. The label: "Not facing a screen: R turns it" ("ROTATE" without a keyboard) when a turn would let some of them see one, else "Can't see a screen from here". A row that partly sees says nothing |
+
+Where: `Logic/SeatFacing` (the rule, pure; `tests/SeatFacing.spec`),
+`Controllers/SeatAim` (build mode's side: the hand-turn flag, the screens of
+the layout, the texts) and small hooks in `BuildController` (`ghostPlacement`,
+`drawGhost`, `Drags`, `pick`, `rotate`, `Copy.start`). The screens are the
+layout's Cinema Screens (`audience`), with the plain screen's picture width
+(a style's is a little narrower, so the warning never fires for seats that
+do see). Walls are left out, as for CAN'T SEE! and Showtimes. Each screen is
+judged from the item's middle at the turn that faces it, not at the ghost's
+own turn: a recliner's middle moves half a cell as it turns, and halfway
+between two screens that would flip it back and forth.
+
+Not done: turning a placed row where it stands (select it, ROTATE) gives no
+hint; the select outline and the seats themselves show which way it faces.
+
