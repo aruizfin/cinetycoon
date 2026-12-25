@@ -52,7 +52,9 @@ local function facts(
 	land: number,
 	decor: number,
 	upgrades: { [string]: number },
-	named: boolean?
+	named: boolean?,
+	crowd: number?,
+	tickets: number?
 ): GoalChain.Facts
 	return {
 		seats = seats,
@@ -61,7 +63,22 @@ local function facts(
 		decor = decor,
 		upgrades = upgrades,
 		named = named == true,
+		crowd = crowd or 0,
+		tickets = tickets or 0,
 	}
+end
+
+-- Config.FILM_TITLES and Config.OPENING_FILMS, read from Config's text
+-- (Config uses Roblox types).
+local function titlesIn(name: string): { string }
+	local source = fs.readFile("src/shared/Config.luau")
+	local block = string.match(source, `local {name}: \{ string \} = (%b\{\})`)
+	assert(block, `{name} not found in Config.luau`)
+	local list = {}
+	for title in string.gmatch(block, '"([^"]+)"') do
+		table.insert(list, title)
+	end
+	return list
 end
 
 return function(t: TestKit.Kit)
@@ -85,11 +102,12 @@ return function(t: TestKit.Kit)
 		end)
 
 		it(
-			"sends every tap somewhere real: an upgrade's card, the land, a build tab or the name card",
+			"sends every tap somewhere real: an upgrade's card, the land, a build tab, the name card or the booth hint",
 			function()
 				for _, goal in GoalChain.CHAIN do
 					local ok = goal.go == "Land"
 						or goal.go == "Name"
+						or goal.go == "Booth"
 						or table.find(BuildCatalog.categories, goal.go) ~= nil
 						or upgradeEntry(goal.go) ~= nil
 					assert(ok, `{goal.id} goes to {goal.go}`)
@@ -103,6 +121,10 @@ return function(t: TestKit.Kit)
 						expect(goal.go).toBe("Seating")
 					elseif goal.kind == "decor" then
 						expect(goal.go).toBe("Decor")
+					elseif goal.kind == "crowd" then
+						expect(goal.go).toBe("Booth") -- sell tickets yourself (D-083)
+					elseif goal.kind == "tickets" then
+						expect(goal.go).toBe("TicketBooth")
 					else
 						expect(goal.go).toBe("Screens")
 					end
@@ -187,7 +209,7 @@ return function(t: TestKit.Kit)
 			expect(GoalChain.byId.seats24.target).toBe(audience) -- "Fill your screen"
 		end)
 
-		it("pays what the docs say: $8,975 in all, the most for the last goal", function()
+		it("pays what the docs say: $9,725 in all, the most for the last goal", function()
 			local total, firstHalf = 0, 0
 			local count = #GoalChain.CHAIN
 			for index, goal in GoalChain.CHAIN do
@@ -198,8 +220,54 @@ return function(t: TestKit.Kit)
 				assert(goal.reward <= GoalChain.CHAIN[count].reward, `{goal.id} pays more than the last goal`)
 			end
 			expect(GoalChain.totalReward()).toBe(total)
-			expect(total).toBe(8975)
+			expect(total).toBe(9725)
 			expect(total - firstHalf > firstHalf * 2).toBe(true) -- later goals pay more
+		end)
+	end)
+
+	describe("films (D-083)", function()
+		it("gives each film not in the opening reel with exactly one goal", function()
+			local titles = titlesIn("FILM_TITLES")
+			local opening = titlesIn("OPENING_FILMS")
+			expect(#titles).toBe(14)
+			expect(#opening).toBe(6)
+			local given: { [string]: string } = {}
+			for _, goal in GoalChain.CHAIN do
+				local film = goal.film
+				if film then
+					assert(table.find(titles, film), `{goal.id} gives "{film}", not a film in Config`)
+					assert(not table.find(opening, film), `{goal.id} gives "{film}", which a new save owns`)
+					assert(given[film] == nil, `"{film}" given by {given[film]} and {goal.id}`)
+					given[film] = goal.id
+				end
+			end
+			for _, title in titles do
+				local owned = table.find(opening, title) ~= nil
+				assert(owned or given[title] ~= nil, `nothing gives "{title}"`)
+			end
+		end)
+
+		it("gives the first films early, one every few goals, and all of them before screen 3", function()
+			local numbers: { number } = {}
+			for index, goal in GoalChain.CHAIN do
+				if goal.film then
+					table.insert(numbers, index)
+				end
+			end
+			expect(numbers).toEqual({ 2, 3, 5, 8, 10, 13, 19, 26 })
+			expect(numbers[#numbers] < #GoalChain.CHAIN).toBe(true)
+		end)
+
+		it("has goals you do rather than buy: a packed show and tickets sold", function()
+			local packed = GoalChain.byId.packedshow
+			expect(packed.kind).toBe("crowd")
+			expect(GoalChain.number("packedshow")).toBe(GoalChain.number("cleaner3") :: number + 1)
+			expect(GoalChain.progress(packed, facts(24, 1, 6, 3, {}, true, 17))).toBe(17)
+			expect(GoalChain.isDone(packed, facts(24, 1, 6, 3, {}, true, 20))).toBe(true)
+			local sold = GoalChain.byId.tickets1000
+			expect(GoalChain.number("tickets1000")).toBe(GoalChain.number("screen3") :: number - 1)
+			expect(GoalChain.progress(sold, facts(48, 2, 10, 3, {}, true, 0, 640))).toBe(640)
+			expect(GoalChain.isDone(sold, facts(48, 2, 10, 3, {}, true, 0, 1000))).toBe(true)
 		end)
 	end)
 
@@ -307,6 +375,14 @@ return function(t: TestKit.Kit)
 			expect(share).toBe(1)
 			expect(GoalChain.progress(GoalChain.byId.name, facts(0, 0, 0, 0, {}, true))).toBe(1)
 			expect(GoalChain.progress(GoalChain.byId.name, facts(0, 0, 0, 0, {}))).toBe(0)
+		end)
+
+		it("shows a packed show as the best one so far, and tickets as a count", function()
+			local share, words = GoalChain.barOf(GoalChain.byId.packedshow, 14, 0, 900, price)
+			expect(words).toBe("Best show: 14/20")
+			expect(share).toBe(0.7)
+			_, words = GoalChain.barOf(GoalChain.byId.tickets1000, 640, 0, 900, price)
+			expect(words).toBe("640/1000 tickets")
 		end)
 
 		it("falls back to the count when there is nothing to buy", function()

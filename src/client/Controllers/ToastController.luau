@@ -574,6 +574,13 @@ function ToastController.banner(text: string, title: string?)
 	showNextBanner()
 end
 
+-- Whether the star banner is on the screen now, or about to be: the NEW
+-- FILM banner (NewFilmController, D-083) waits for it, so on a small screen
+-- they never cover each other.
+function ToastController.bannerOn(): boolean
+	return bannerBusy
+end
+
 -- CHAT ---------------------------------------------------------------------------------
 
 local function escapeRichText(text: string): string

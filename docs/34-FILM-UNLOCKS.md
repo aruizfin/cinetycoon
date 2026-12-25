@@ -1,0 +1,257 @@
+# Film unlocks
+
+**Status: PROPOSED (D-083), [Release] built early, 2026-12-25.** Andres
+asked for "movie unlocks" (2026-12-08: "like in restaurant tycoon that you
+like unblock food [...] maybe also to unblock like productions sets and
+movies"); the coordinator started this on his "put everything to work"
+(2026-12-25 07:32 UTC), and his card "Merge what passes" (07:33 UTC) covers
+merging it after green checks and a passed Studio test. It passed that test
+the same day, 6/10 ([test log](testing/PR-087-film-unlocks.md)). Every
+number here is PROPOSED: Andres can change any of them.
+
+**Flag (Game Vision, scope rule):** nothing [Release] is built before the
+MVP is done. Like offline earnings (D-078), this is built early on Andres's
+own ask. It touches no MVP system's rules: the loop, prices and rewards
+stay as they are (two goals are added).
+
+## 1. Why
+
+- **Every goal is a purchase** (playtests 2026-12-24 finding 9 and
+  2026-12-25 finding 7). The chain says buy, upgrade, hire 25 times; a goal
+  never asks you to *do* something in your cinema.
+- **Nothing to discover.** All 14 films (D-073) play from minute 0. A
+  tycoon's best moments are the new thing you get for growing (Restaurant
+  Tycoon 3's new dishes, Andres's example); our films are the most
+  "content" the game has, and they came for free.
+- **Keep it small** (coordinator's brief): no film shop with prices, no new
+  currency, no new menu. The films come as bonus rewards on goals the
+  player already chases.
+
+## 2. What the player sees [Release]
+
+1. **A new cinema starts with 6 films** (`Config.OPENING_FILMS`), one of
+   each kind: Popcorn Planet 3 (space adventure), Captain Shush
+   (superhero), Rex Can't Reach (dinosaur), Don't Feed the Shark (beach
+   film), Rescue Me Later (fairy tale) and Revenge of the Nachos (monster
+   movie). Each screen plays them in turn.
+2. **8 goals also win a film.** The NEXT GOAL chip shows a red **NEW FILM**
+   pill beside the reward ("GOAL 2/27 · NEW FILM · +$75"). The cash
+   rewards stay as they were.
+3. **NEW FILM!** When the goal is done the chip cheers as before; a moment
+   later a card pops up in the middle of the screen, below the chip, for
+   about 4 seconds (no tap needed, taps go through it): a red velvet
+   ribbon NEW FILM!, the
+   film's own title card playing in a little screen (a still with Reduced
+   Motion or EFFECTS LOW), its title, "Its premiere is your next show!",
+   and a row of 14 film tiles (gold for each film owned, red for the new
+   one) with "7 of 14 films". A short fanfare plays. While the guide,
+   build mode, a menu or a star guest's banner has the screen it waits
+   (on a phone the two would overlap); after 45 s of that a toast says it
+   instead.
+4. **The premiere.** The film plays on the next show whose doors haven't
+   opened yet, on whichever screen opens next. That screen's sign says
+   **PREMIERE** in gold where it says NEXT SHOW, and on the strip under the
+   film where it says NOW SHOWING. Then the film joins the loop.
+5. **Two goals you do, not buy** (the playtests' finding):
+   - **Get 20 guests into one show** (goal 13, +$250, wins The Butter Did
+     It). A level 1 Cashier sells 12.5 tickets a show, so the player sells
+     at the booth themselves (and keeps the seats clean) to pack a show, or
+     trains the Cashier. The bar reads "Best show: 14/20"; a tap says how:
+     "Sell tickets yourself or train your Cashier, and keep the seats
+     clean!"
+   - **Sell 1,000 tickets** (goal 26, +$500, wins Granny's Grand Prix):
+     every ticket counts, the Cashier's too ("640/1000 tickets"). It sits
+     while the player saves up for the 3rd screen, so it holds nothing up.
+
+## 3. The films and the goals
+
+Each film goes with the goal it jokes about. Times: `lune run
+tools/economy-sim -- 120 goals follow` (active) and `... follow casual`:
+a player who buys what the chip asks for, from joining.
+
+| # | Goal | Reward | Film it wins | Active | Casual |
+| --- | --- | --- | --- | --- | --- |
+| 2 | Reach 16 seats | $75 | Love in Row F (two heads lean together in row F) | 3:00 | 3:54 |
+| 3 | Upgrade Ticket Booth to Lv 3 | $75 | The Last Usher ("TICKET, PLEASE.") | 4:27 | 6:01 |
+| 5 | Hire a Cleaner | $100 | Night of the Sticky Floor (the usher's shoes stick) | 6:06 | 8:22 |
+| 8 | Upgrade Popcorn to Lv 3 | $100 | The Popcorn Heist (a golden popcorn bucket) | 7:10 | 9:42 |
+| 10 | Hire a Cashier | $200 | One Adult, Please (three kids in a coat at the box office) | 12:25 | 17:07 |
+| 13 | **Get 20 guests into one show** (new) | $250 | The Butter Did It (a packed house, everyone a suspect) | 15:55 | 21:21 |
+| 19 | Open a 2nd screen | $750 | Ciak Ciak in Space (the Pellicano's own film) | 26:01 | 31:57 |
+| 26 | **Sell 1,000 tickets** (new) | $500 | Granny's Grand Prix (a race to the finish) | 43:14 | 50:38 |
+
+The chain goes from 25 goals to 27 and its rewards from $8,975 to $9,725
+([24-GOALS.md](24-GOALS.md) has the whole chain). The sim's casual player
+sells by hand half of each minute; a real player who never touches the
+booth reaches goal 13 later (about minute 24, once the Cashier is trained
+to level 2 at goal 17, 18.75 tickets a show, plus a few by hand).
+
+## 4. The first hour (sim)
+
+`lune run tools/economy-sim -- 60 goals follow casual films` plays the
+server's own film picks (`Logic/FilmLoop`) for the 1st screen and prints
+every show. "Repeats" counts shows of a film already seen on that screen.
+
+| Player | First repeat | Distinct films by 10 / 20 / 30 / 60 min | Repeats by 10 / 20 / 30 / 60 min | Premieres |
+| --- | --- | --- | --- | --- |
+| Casual, today (all 14) | 17:30 | 8 / 14 / 14 / 14 | 0 / 2 / 10 / 34 | 0 |
+| Casual, D-083 | 12:30 | 8 / 11 / 12 / 14 | 0 / 5 / 12 / 34 | 8 |
+| Active, D-083 | 10:00 | 8 / 12 / 13 / 14 | 0 / 4 / 11 / 34 | 8 |
+
+And the money (same sim, main's code with the cinema stars (D-082)
+before, and this PR's after):
+
+| Player | Income at 20 / 30 / 60 min | Earned by 60 / 120 min | 2nd screen |
+| --- | --- | --- | --- |
+| Active, follows the chip, before | $458 / $789 / $1,244 | $45.9k / $194.5k | 26:38 |
+| Active, follows the chip, D-083 | $458 / $797 / $1,306 | $50.0k / $204.7k | 26:00 |
+| Casual, follows the chip, before | $258 / $455 / $701 | $33.7k / $146.9k | 32:39 |
+| Casual, follows the chip, D-083 | $258 / $455 / $852 | $36.4k / $158.7k | 31:56 |
+
+- **Not poorer in money:** the two new goals pay $750 more, and the 2nd
+  screen comes about 40 s sooner; 5 to 8% more earned by 2 hours.
+- **The first 10 minutes look the same:** 8 different films either way
+  (a screen shows 8 shows by then), 4 of them premieres.
+- **The cost:** from minute 12 a screen repeats a little sooner (5 repeats
+  by minute 20 instead of 2), until the films won catch up by minute 60.
+  In exchange the player gets 8 "new film" moments, one every 1 to 19
+  minutes in the first hour.
+- **Softer option** (Andres's call): start with 8 films (add The Popcorn
+  Heist and The Last Usher to the opening reel; goals 3 and 8 then win
+  nothing). One line in `Config.OPENING_FILMS` and the test that lists
+  which goals win a film.
+
+## 5. Rules
+
+- **What a cinema owns** (`Logic/FilmLoop.owned`): the opening reel, the
+  films won (`profile.films`) and the film of every goal done. Worked out
+  from the save every time: a film once owned stays, even if the opening
+  reel changes. Nothing takes a film away (only `/films reset`, in Studio).
+- **The server picks every show's film** (`Systems/Shows`), a few seconds
+  before its doors open (`Config.FILM_PICK_LEAD_SECONDS`, 5), and never
+  changes a pick. Until now each client worked the film out from the show
+  clock; it can't any more, since the films depend on the save.
+- **Each screen loops over the films its cinema owns** in
+  `Config.FILM_TITLES` order, from its own place in the list (PR 82's
+  offsets: with all 14 owned, the 2nd screen starts 7 titles on). A cinema
+  that owns every film plays exactly what it played before this change
+  (a unit test plays 2, 3 and 4 screens and compares).
+- **Comeback:** a film shown on another screen less than
+  `Config.FILM_COMEBACK_SECONDS` (240) ago waits its turn, if any other film
+  can play; with few films owned it plays anyway (a screen is never dark).
+  240 s is just under the 243.75 s PR 82 keeps between screens with 3 or 4
+  screens, so it never changes a full cinema's order.
+- **Premiere:** a film just won goes in a queue; the next show any screen
+  picks whose doors haven't opened yet plays it (one premiere a show,
+  in the order won). A pick made up to 2 s after the doors opened (a slow
+  server, `/skip`) still counts. The pick carries a premiere flag the
+  signs read.
+- **Session only:** the picks, the loop places and the best crowd are not
+  saved. After a rejoin each screen starts its loop again, and "Best show"
+  counts from 0.
+- **Best show** (`Shows.bestCrowd`): the most guests seated in one screen
+  at once since the cinema opened this session. Checked on every change
+  the signs hear of, so guests who sit when the Cleaner frees their seat
+  count too.
+- **Tickets sold:** `profile.stats.ticketsSold` (saved since v1), so
+  tickets sold before the goal count.
+
+## 6. Save (v18)
+
+- `films`: the titles won, in `Config.FILM_TITLES` order. Cleaned on every
+  load (known titles only, each once): a save is outside data. Film titles
+  are ids now: never rename one (the comment on `Config.FILM_TITLES` says
+  so).
+- A new save starts with `films = {}`.
+- **Every save from before v18 gets all 14** (`MIGRATIONS[17]`): nobody
+  who played before loses a film, sees a NEW FILM pill or a banner.
+- **Old saves and the two new goals:** goals are saved by id and the chip
+  shows the first goal not done (as with D-079), so a player past goal 13
+  or 26 gets the new goal next: "Get 20 guests into one show" is paid as
+  soon as they pack a show, "Sell 1,000 tickets" at once if they have
+  (most have). A player who had done all 25 sees the chip come back for
+  these two. At most $750, once.
+
+## 7. Remotes and attributes
+
+| Name | Way | What |
+| --- | --- | --- |
+| `FilmUnlocked` | Server to one client | `{ title: string, owned: number, total: number }`: a film just won (the NEW FILM! banner) |
+| Screen attributes `ShowFilm0`, `ShowFilm1` | Server, on each screen model | The film of the even and the odd shows: `"<show>\|<1 = premiere, else 0>\|<title>"` (`FilmLoop.encode`); a client reads its show's with `FilmLoop.titleOf(show, ShowFilm0, ShowFilm1)` and ignores a value for another show |
+| Player attribute `GoalFilm` | Server | The film the goal shown wins, if the player doesn't own it yet; `""` for none (the chip's NEW FILM pill) |
+
+Readers of the picks: the signs (`ShowController`), the film's music
+(`MusicController`), the audience's reactions (`AudienceController`) and
+the Studio probe `tools/sound-check.luau`. A client that has no pick yet
+for a show draws no title (a fraction of a second at most).
+
+## 8. Code map
+
+| File | What |
+| --- | --- |
+| `src/shared/Logic/FilmLoop.luau` | Pure, unit tested (`tests/FilmLoop.spec.luau`, 22 tests): owned films, clean, offsets (moved from Showtimes), premieres, the loop with the comeback rule, prune, the attribute format |
+| `src/shared/Config.luau` | `OPENING_FILMS`, `FILM_COMEBACK_SECONDS`, `FILM_PICK_LEAD_SECONDS` |
+| `src/shared/Logic/GoalChain.luau` | `film` on 8 goals; kinds `crowd` and `tickets`; "Best show: N/20" |
+| `src/shared/Logic/ProfileSchema.luau` | Save v18: `films`, migration 17 |
+| `src/server/Systems/Films.luau` | Owned films, `unlock` (save, premiere, remote), `/films` |
+| `src/server/Systems/Shows.luau` | Picks and publishes each show's film; best crowd |
+| `src/server/Systems/Goals.luau` | Facts `crowd` and `tickets`; a goal done wins its film; `GoalFilm` |
+| `src/client/Controllers/NewFilmController.luau` | The NEW FILM! banner |
+| `src/client/Controllers/GoalController.luau` | The NEW FILM pill; the "Booth" tap hint |
+| `src/client/Controllers/ShowController.luau` | Signs read the picks; PREMIERE |
+| `Music`/`AudienceController`, `tools/sound-check.luau` | Read the picks |
+| `tools/economy-sim.luau` | Goal facts `crowd` and `tickets`; the `films` report |
+
+**Dev command:** `/films` says how many films you own; `/films next` wins
+the next film you don't own (premiere, banner and all); `/films all` gives
+every film (no premieres); `/films reset` takes back every film won (the
+opening reel and the films of goals done stay: `/goals 1` first for a new
+player's films).
+
+## 9. Studio test (test store only)
+
+Run on 2026-12-25, all steps passed ([test log](testing/PR-087-film-unlocks.md)).
+To run it again:
+
+1. A new save: the screens play the 6 opening films only; the chip's goal
+   2 shows NEW FILM.
+2. Reach 16 seats: GOAL DONE!, then the NEW FILM! banner (Love in Row F's
+   title card, "7 of 14 films"); the next show's sign says PREMIERE, then
+   the film plays (music and audience match the sign).
+3. `/films next` in build mode: the banner waits for DONE.
+4. Two screens (`/goals 19` and a 2nd screen): the 2nd screen's loop starts
+   at its place; a premiere plays on whichever screen opens next; no film
+   on both screens within 4 minutes while others can play.
+5. Goal 13 (`/goals 13`): "Best show: N/20" goes up as guests sit; a tap
+   shows the hint; selling by hand packs a show and wins The Butter Did It.
+6. Goal 26 (`/goals 26`): "N/1000 tickets"; done at 1,000.
+7. A v17 save: migrates to v18 with all 14 films; no NEW FILM pill.
+8. The chip with the pill and the banner at phone size.
+
+## 10. Not in this change
+
+| Idea | Why not now | Tag |
+| --- | --- | --- |
+| A film shop: buy films with cash | The brief: keep it small; one more price list to balance | [Post-release] |
+| Trilogies and fanbases, making your own films (Andres, 2026-12-08) | Big systems: guests who prefer films, a film editor | [Post-release] (Game Vision: "film licensing") |
+| A goal "Serve a Legendary guest" | Luck, not something the player does: the goals' rule (24-GOALS.md) is never luck | Rejected |
+| "Sell out a show" (all 24 seats) | With a level 3 Cleaner, 24 seats take 65.5 s to clean against 65 s before the late cut-off, and the SOLD OUT booth would reward dirty seats | Rejected; 20 guests instead |
+| Films that earn more (a hit film draws more guests) | Guests per minute are capped by the seats (one per seat per 75 s), so more draw would be turned away | Rejected |
+
+## 11. Score
+
+**6/10** after the Studio test ([log](testing/PR-087-film-unlocks.md),
+[FEATURE_SCORES.md](FEATURE_SCORES.md)): films are something you win, with 8
+small celebrations and premieres in the first hour, and two goals ask the
+player to play, not just buy. Held at 6 because a premiere only changes the
+sign and the music: no guest reacts to it.
+
+Next step to raise it [Release]: **guests who come for the premiere**, such as
+a longer line at the door, a red carpet and confetti when the film ends. Then
+Andres's playtest of the pace (6 films to start, or the softer 8).
+
+DECISION (PROPOSED): D-083 [Release, built early]: new cinemas start with
+6 films and win the other 8 as bonus rewards on goals 2, 3, 5, 8, 10, 13,
+19 and 26 (cash unchanged); a film won premieres on the next show. New
+goals 13 "Get 20 guests into one show" (+$250) and 26 "Sell 1,000 tickets"
+(+$500); the server picks each show's film. Save v18; old saves keep all 14.

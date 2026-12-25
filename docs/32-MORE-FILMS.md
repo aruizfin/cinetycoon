@@ -23,10 +23,12 @@ its own sting and score (D-063) and audience reactions at its big moments
    2 of them three times).
 2. **Old and new take turns** (`Config.FILM_TITLES`): every other show is a
    new film, and the 1st and 2nd screens play one of each. Each screen
-   starts the loop at its own place (`Showtimes.filmOffset`, since the round 3
+   starts the loop at its own place (`FilmLoop.offset`, since the round 3
    playtest, 2026-12-25, finding 2): the 2nd screen 7 titles on, so a film
    comes back on the other screen 8 minutes later, not 37 s; with 3 or 4
-   screens, at least 4 minutes later.
+   screens, at least 4 minutes later. Since D-083
+   ([34-FILM-UNLOCKS.md](34-FILM-UNLOCKS.md)) a new cinema starts with 6 of
+   the 14 and wins the others from goals; saves from before keep all 14.
 3. **Each new film** has its own lettering, a sting over its title card and a
    score under its scenes, and 5 or 6 big moments the audience acts out
    (laughs, gasps, boos, "aww", cheers), with a dozer who wakes at one of
