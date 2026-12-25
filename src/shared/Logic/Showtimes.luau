@@ -47,15 +47,16 @@ export type Seat = {
 	id: string,
 	screen: number, -- the id of the screen it belongs to
 	level: number, -- the floor it stands on (D-037: -1 the basement, 0 the ground, 1 to 3 up)
+	sees: boolean, -- it sees its screen: false for one in front of none (a row with its back to them all)
 	trash: boolean, -- nobody sits on it until it is cleaned
 	trashedAt: number?, -- when its film ended and left the trash: the cleaner cleans the oldest first
 	viewer: number?, -- the guest sitting on it
 	holder: number?, -- the guest with a ticket for it who has not sat down yet
 }
 
--- A seat as the layout has it: its id, the screen it belongs to and its
--- floor (nil = the ground).
-export type SeatInfo = { id: string, screen: number, level: number? }
+-- A seat as the layout has it: its id, the screen it belongs to, its floor
+-- (nil = the ground) and whether it sees that screen (nil = it does).
+export type SeatInfo = { id: string, screen: number, level: number?, sees: boolean? }
 
 export type State = {
 	openedAt: number, -- when the cinema opened: its first screen's first show starts then
@@ -177,7 +178,12 @@ local VIEW_NONE = 3
 -- seat still has a show). The nearest pairs are matched first,
 -- so a screen's room goes to the seats closest to it; ties go to the seat
 -- listed first. A seat past every screen's room gets none.
-function Showtimes.assignScreens(seats: { SeatSpot }, screens: { ScreenSpot }): { [string]: number }
+-- Also returns which seats see the screen they got (by id): the screen's
+-- sign counts the trash of those only (trashCount).
+function Showtimes.assignScreens(
+	seats: { SeatSpot },
+	screens: { ScreenSpot }
+): ({ [string]: number }, { [string]: boolean })
 	type Pair = { seat: number, screen: number, distance: number, view: number }
 	local candidates: { Pair } = {}
 	for seatIndex, seat in seats do
@@ -220,14 +226,16 @@ function Showtimes.assignScreens(seats: { SeatSpot }, screens: { ScreenSpot }): 
 		table.insert(room, screen.room)
 	end
 	local assigned: { [string]: number } = {}
+	local sees: { [string]: boolean } = {}
 	for _, pair in candidates do
 		local id = seats[pair.seat].id
 		if assigned[id] == nil and room[pair.screen] > 0 then
 			assigned[id] = screens[pair.screen].id
+			sees[id] = pair.view <= VIEW_FLOOR_BELOW
 			room[pair.screen] -= 1
 		end
 	end
-	return assigned
+	return assigned, sees
 end
 
 -- A screen's floor as one number (pickSeat): its screen id, then its level
@@ -324,12 +332,28 @@ function Showtimes.crowd(state: State): number
 	return most
 end
 
--- How many seats of a screen have trash.
+-- How many of the seats that see a screen have trash: what its sign asks you
+-- to clean. A row with its back to every screen still belongs to one, for
+-- its show times, but no sign counts it: a screen you had just placed said
+-- "8 SEATS TO CLEAN" for such a row in the next room, before it had a seat of
+-- its own (playtest 2026-12-25, round 4 run 2).
 function Showtimes.trashCount(state: State, screen: number): number
 	local count = 0
 	for _, id in state.order do
 		local seat = state.seats[id]
-		if seat.trash and seat.screen == screen then
+		if seat.trash and seat.sees and seat.screen == screen then
+			count += 1
+		end
+	end
+	return count
+end
+
+-- How many seats have trash in the whole cinema, whatever they see (the
+-- Cleaner's card, and whether the Cleaner keeps up: Logic/TurnedAway).
+function Showtimes.trashTotal(state: State): number
+	local count = 0
+	for _, id in state.order do
+		if state.seats[id].trash then
 			count += 1
 		end
 	end
@@ -472,6 +496,7 @@ function Showtimes.setLayout(
 				id = info.id,
 				screen = info.screen,
 				level = 0,
+				sees = true,
 				trash = false,
 				trashedAt = nil,
 				viewer = nil,
@@ -481,6 +506,7 @@ function Showtimes.setLayout(
 		local present = seat :: Seat
 		present.screen = info.screen
 		present.level = info.level or 0
+		present.sees = info.sees ~= false
 		kept[info.id] = present
 		table.insert(order, info.id)
 	end

@@ -1,8 +1,23 @@
 --!strict
+local fs = require("@lune/fs")
 local TestKit = require("./TestKit")
 local TurnedAway = require("../src/shared/Logic/TurnedAway")
 
 local TEXT = TurnedAway.TEXT
+
+-- Config uses Roblox types (Color3), so the Cleaner's seats a minute at each
+-- level and a show's length are read from its text.
+local CONFIG = fs.readFile("src/shared/Config.luau")
+local SHOW_SECONDS = assert(tonumber(string.match(CONFIG, "SHOW_CYCLE_SECONDS = (%d+)")))
+local CLEANS: { number } = {}
+for rate in
+	string.gmatch(
+		assert(string.match(assert(string.match(CONFIG, "\n\tCleaner = (%b{})")), "rates = (%b{})")),
+		"%d+"
+	)
+do
+	table.insert(CLEANS, assert(tonumber(rate)))
+end
 
 local function facts(overrides: { [string]: any }?): TurnedAway.Facts
 	local base: TurnedAway.Facts = {
@@ -96,6 +111,87 @@ return function(t: TestKit.Kit)
 		end)
 		it("sends them under one topic the guide can keep quiet", function()
 			expect(TurnedAway.TOPIC).toBe("turnedAway")
+		end)
+	end)
+
+	-- Round 4, run 2 (2026-12-25): 56 of 72 seats dirty with a level 3
+	-- Cleaner, and no word until the line was full too.
+	describe("behind", function()
+		local function behind(toClean: number, level: number): string?
+			return TurnedAway.behind(toClean, CLEANS[level] or 0, level, #CLEANS, SHOW_SECONDS)
+		end
+
+		it("says so in numbers when the dirty seats take longer than a show to clean", function()
+			expect(behind(56, 3)).toBe(
+				"56 dirty seats! Your Cleaner cleans 22 a minute. Train your Cleaner to keep up."
+			)
+			expect(behind(28, 3)).toBe(
+				"28 dirty seats! Your Cleaner cleans 22 a minute. Train your Cleaner to keep up."
+			)
+			expect(behind(27, 3)).toBeNil() -- 74 s: done before the next film ends
+			expect(behind(12, 1)).toBeNil() -- the starter cinema, all of it
+			expect(behind(0, 3)).toBeNil()
+		end)
+
+		it("never blames a Cleaner who keeps up, right after a full screen's film", function()
+			-- From level 6, which keeps up with 2 full screens (D-068).
+			for _, level in { 6, 7, 8, 9 } do
+				expect(behind(24, level)).toBeNil()
+			end
+			expect(behind(24, 3)).toBeNil() -- one full screen: goal 12's level
+			expect(behind(24, 1) ~= nil).toBe(true) -- why goal 12 asks for it (D-079)
+		end)
+
+		it("says nothing with no Cleaner, or with one at the top level", function()
+			expect(behind(96, 0)).toBeNil()
+			expect(behind(96, 10)).toBeNil()
+			expect(TurnedAway.behind(96, 10, 10, 10, 75)).toBeNil()
+		end)
+
+		it("fits a phone toast at every level", function()
+			for level = 1, #CLEANS - 1 do
+				local text = behind(96, level)
+				expect(text == nil or #text <= 80).toBe(true)
+			end
+		end)
+	end)
+
+	describe("fallingBehind", function()
+		local LATE = "56 dirty seats! Train your Cleaner."
+
+		it("shows it at once, without waiting for guests to walk away", function()
+			local tally = TurnedAway.newTally()
+			expect(TurnedAway.fallingBehind(tally, 10, nil)).toBeNil()
+			expect(TurnedAway.fallingBehind(tally, 10, LATE)).toBe(LATE)
+			expect(TurnedAway.fallingBehind(tally, 10.5, LATE)).toBeNil() -- every tick asks
+		end)
+
+		it("keeps the quiet minute after a training", function()
+			local tally = TurnedAway.newTally()
+			TurnedAway.watch(tally, 0, "Cashier 2")
+			TurnedAway.watch(tally, 100, "Cashier 8")
+			expect(TurnedAway.fallingBehind(tally, 159, LATE)).toBeNil()
+			expect(TurnedAway.fallingBehind(tally, 160, LATE)).toBe(LATE)
+		end)
+
+		it("counts as the train-your-Cleaner advice: twice in all until a change", function()
+			local tally = TurnedAway.newTally()
+			TurnedAway.watch(tally, 0, "s")
+			expect(TurnedAway.fallingBehind(tally, 0, LATE)).toBe(LATE)
+			expect(TurnedAway.count(tally, 5, 130, TEXT.trainCleaner, "s")).toBeNil() -- said 130 s ago
+			expect(TurnedAway.count(tally, 0, 240, TEXT.trainCleaner, "s")).toBe(TEXT.trainCleaner)
+			for minute = 5, 60 do
+				expect(TurnedAway.fallingBehind(tally, minute * 60, `{minute} dirty seats!`)).toBeNil()
+			end
+			TurnedAway.watch(tally, 3700, "trained")
+			expect(TurnedAway.fallingBehind(tally, 3760, LATE)).toBe(LATE)
+		end)
+
+		it("leaves 2 minutes after any other notice", function()
+			local tally = TurnedAway.newTally()
+			expect(TurnedAway.count(tally, 3, 0, TEXT.train, "s")).toBe(TEXT.train)
+			expect(TurnedAway.fallingBehind(tally, 119, LATE)).toBeNil()
+			expect(TurnedAway.fallingBehind(tally, 120, LATE)).toBe(LATE)
 		end)
 	end)
 

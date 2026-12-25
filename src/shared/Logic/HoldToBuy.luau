@@ -10,6 +10,12 @@
 -- request per 0.25 s, Systems/Upgrades); tests/HoldToBuy.spec checks that no
 -- gap is shorter than it, so a hold never has a request thrown away.
 --
+-- A hold spends at most HOLD_SHARE of the cash you had when you pressed: a
+-- late price is many times an early one, so without it two seconds could
+-- spend everything (playtest 2026-12-25, round 4 run 2: the Cashier went from
+-- Lv 2 to 8 for $29,063 of $30,720). Its first level is always bought, as a
+-- tap's would be; let go and press again to go on.
+--
 -- A mouse that slides off the button stops buying until it is back on it
 -- (`inside`); a finger that slides more than SLOP px is scrolling the menu,
 -- and ends the hold.
@@ -21,6 +27,7 @@ local HoldToBuy = {}
 HoldToBuy.FIRST_DELAY = 0.45 -- seconds held before the first buy (a tap is about 0.1 s)
 HoldToBuy.GAPS = { 0.4, 0.35, 0.3 } -- the wait after the 1st, 2nd and 3rd buy of a hold
 HoldToBuy.MIN_GAP = 0.28 -- the wait after every later buy
+HoldToBuy.HOLD_SHARE = 0.5 -- of the cash at the press: the most one hold spends (its first level aside)
 HoldToBuy.SLOP = 12 -- px a finger may slide and still hold (more: it is scrolling the menu)
 
 -- The wait (seconds) after the `count`-th buy of a hold, once the server has
@@ -33,6 +40,12 @@ end
 -- (not MAX), and the card's menu is still open.
 function HoldToBuy.canRepeat(affordable: boolean, maxed: boolean, open: boolean): boolean
 	return affordable and not maxed and open
+end
+
+-- Whether a hold may buy one more level at `price`: it has bought `count`
+-- levels for `spent` in all, and you had `cash` when you pressed.
+function HoldToBuy.withinShare(cash: number, spent: number, count: number, price: number): boolean
+	return count == 0 or spent + price <= cash * HoldToBuy.HOLD_SHARE
 end
 
 -- Whether the point (x, y) is on a button `width` x `height` px with its top
