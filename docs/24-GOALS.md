@@ -205,6 +205,10 @@ tab, chip "Awards") that no money buys.
   the highest appeal goes from 2,140 to 3,040. Five stars never need one.
 - **Everybody sees them**: visitors walk past your plinths. That is the
   point of a trophy, and what cash can't do.
+- **After the banner** the Build button wears a red "!" until the statue
+  stands, and the first BUILD opens on the Awards shelf (D-095, from run 3 of
+  the round 4 playtest: the banner goes after 9 seconds). A new statue's
+  ghost starts in the lobby, on a spot where it fits.
 - The server keeps no list of its own: an award is won while its goal is
   among `profile.goals`, and `Systems/Build` refuses one that is not
   (`NeedsGoal`), in single placements and in drags.
@@ -368,6 +372,7 @@ The same sim, today's code, before and after the move:
 | Player attributes `GoalId`, `GoalNumber`, `GoalProgress`, `GoalTarget`, `GoalCost` | server -> client | The goal shown ("" once every goal is done), its place in the chain, how far along, where it is done, and the price of the next thing to buy for it (0: nothing to buy) |
 | Player attribute `GoalFilm` | server -> client | The film the goal shown wins, if the player doesn't own it yet ("" for none): the chip's NEW FILM pill (D-083) |
 | Player attribute `AwardsWon` | server -> client | The awards won, their item ids with commas between ("" for none, D-093): build mode shows the others locked |
+| Player attribute `AwardsToPlace` | server -> client | Those of them that don't stand in the cinema: the "!" on BUILD (D-095, 05-UI.md section 4.3b) |
 
 ## Code map
 
