@@ -19,6 +19,7 @@ local Slots = require(Logic:WaitForChild("Slots"))
 
 local PLOT_TAG = "Plot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
+local STAR_BOARD = "SignStars" -- the board over the sign for the cinema's stars
 
 local Plots = {}
 
@@ -45,6 +46,24 @@ local function setSign(plot: Model, text: string)
 	for _, item in sign:GetDescendants() do
 		if item:IsA("TextLabel") then
 			item.Text = text
+		end
+	end
+end
+
+-- The cinema's stars on the board over its sign (D-082), on every label in
+-- it; with no stars ("") the board is hidden. A plot may have no board.
+local function setSignStars(plot: Model, stars: string)
+	local board = plot:FindFirstChild(STAR_BOARD)
+	if board == nil or not board:IsA("BasePart") then
+		return
+	end
+	local shown = stars ~= ""
+	board.Transparency = if shown then 0 else 1
+	for _, item in board:GetDescendants() do
+		if item:IsA("SurfaceGui") then
+			item.Enabled = shown
+		elseif item:IsA("TextLabel") then
+			item.Text = stars
 		end
 	end
 end
@@ -142,6 +161,7 @@ local function release(player: Player)
 	ownerByPlot[plot] = nil
 	plot:SetAttribute(OWNER_ATTRIBUTE, 0)
 	setSign(plot, "Free plot")
+	setSignStars(plot, "")
 end
 
 local function addPlot(instance: Instance)
@@ -159,6 +179,7 @@ local function addPlot(instance: Instance)
 	if not ownerByPlot[instance] then
 		instance:SetAttribute(OWNER_ATTRIBUTE, 0)
 		setSign(instance, "Free plot")
+		setSignStars(instance, "")
 	end
 	-- A new plot may be the one a waiting player needs.
 	for _, player in Players:GetPlayers() do
@@ -194,6 +215,15 @@ function Plots.setCinemaName(player: Player, name: string?)
 	local plot = plotByPlayer[player]
 	if plot then
 		setSign(plot, Plots.cinemaName(player))
+	end
+end
+
+-- Shows `player`'s cinema stars over their sign, for everyone to see:
+-- `stars` holds one star emoji each, "" for none (Systems/Appeal, D-082).
+function Plots.setStars(player: Player, stars: string)
+	local plot = plotByPlayer[player]
+	if plot then
+		setSignStars(plot, stars)
 	end
 end
 
