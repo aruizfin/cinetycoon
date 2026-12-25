@@ -76,6 +76,7 @@ end
 local modules: { [string]: any } = {
 	IslandLayout = require("../../src/shared/Logic/IslandLayout"),
 	BasementPit = require("../../src/shared/Logic/BasementPit"),
+	CinemaLight = require("../../src/shared/Logic/CinemaLight"), -- the island's light (D-085)
 	LandGrid = require("../../src/shared/Logic/LandGrid"),
 	FilmReels = require("../../src/shared/FilmReels"),
 	BuildCatalog = require("../../src/shared/BuildCatalog"),
