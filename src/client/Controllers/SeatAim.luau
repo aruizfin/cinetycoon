@@ -100,10 +100,13 @@ function SeatAim.turn(
 	if handTurned or def.seats == nil then
 		return rotation
 	end
-	local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
-	local placement: Placement = { placedId = 0, itemId = def.id, x = x, z = z, rotation = rotation }
-	local cx, cz = BuildGrid.centreStuds(params, def, placement)
-	return SeatFacing.turnToward(screensOf(params, layout), cx, cz, level, CrowdReactions.sees) or rotation
+	-- Its middle on the cell aimed at, turned `turn` (as ghostPlacement puts it).
+	local function middleAt(turn: number): (number, number)
+		local x, z = BuildGrid.anchorAt(def, turn, aimX, aimZ)
+		local placement: Placement = { placedId = 0, itemId = def.id, x = x, z = z, rotation = turn }
+		return BuildGrid.centreStuds(params, def, placement)
+	end
+	return SeatFacing.turnToward(screensOf(params, layout), middleAt, level, CrowdReactions.sees) or rotation
 end
 
 -- Whether none of the seats of `def` at `placement` would see a screen of

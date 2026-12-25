@@ -44,6 +44,22 @@ local function centreOf(placement: Placement): (number, number)
 	return BuildGrid.centreStuds(PARAMS, BuildCatalog.byId[placement.itemId], placement)
 end
 
+-- An item aimed at one cell, its middle at every turn (as Controllers/SeatAim).
+local function aimedAt(itemId: string, cellX: number, cellZ: number): (turn: number) -> (number, number)
+	local def = BuildCatalog.byId[itemId]
+	return function(turn: number): (number, number)
+		local x, z = BuildGrid.anchorAt(def, turn, cellX, cellZ)
+		return BuildGrid.centreStuds(PARAMS, def, place(itemId, x, z, turn))
+	end
+end
+
+-- A seat whose middle is (x, z) at every turn.
+local function at(x: number, z: number): (turn: number) -> (number, number)
+	return function(): (number, number)
+		return x, z
+	end
+end
+
 -- A test screen: middle (x, z), turned `rotation`, 10 studs to each end.
 local function screen(x: number, z: number, rotation: number, level: number?, halfWidth: number?): Screen
 	return { x = x, z = z, rotation = rotation, level = level or 0, halfWidth = halfWidth or 10 }
@@ -92,51 +108,101 @@ return function(t: TestKit.Kit)
 		it("turns the starter cinema's rows the way they come", function()
 			expect(#starterRows >= 3).toBe(true)
 			for _, row in starterRows do
-				local x, z = centreOf(row)
-				expect(SeatFacing.turnToward({ screen1 }, x, z, 0, sees)).toBe(row.rotation)
+				expect(SeatFacing.turnToward({ screen1 }, at(centreOf(row)), 0, sees)).toBe(row.rotation)
 			end
 		end)
 		it("turns a row by the 2nd screen to face it (round 4: it started sideways)", function()
-			local x, z = centreOf(byScreen2)
-			expect(SeatFacing.turnToward({ screen1, screen2 }, x, z, 0, sees)).toBe(1)
+			expect(SeatFacing.turnToward({ screen1, screen2 }, at(centreOf(byScreen2)), 0, sees)).toBe(1)
 			-- The starter's rows still face the 1st screen, the nearest.
 			for _, row in starterRows do
-				local rx, rz = centreOf(row)
-				expect(SeatFacing.turnToward({ screen1, screen2 }, rx, rz, 0, sees)).toBe(2)
+				expect(SeatFacing.turnToward({ screen1, screen2 }, at(centreOf(row)), 0, sees)).toBe(2)
 			end
 		end)
 		it("picks the nearest of two screens it would see", function()
 			local screens = { screen(0, 0, 0), screen(0, -40, 2) }
-			expect(SeatFacing.turnToward(screens, 0, -12, 0, sees)).toBe(2) -- 12 from the 1st
-			expect(SeatFacing.turnToward(screens, 0, -30, 0, sees)).toBe(0) -- 10 from the 2nd
+			expect(SeatFacing.turnToward(screens, at(0, -12), 0, sees)).toBe(2) -- 12 from the 1st
+			expect(SeatFacing.turnToward(screens, at(0, -30), 0, sees)).toBe(0) -- 10 from the 2nd
 		end)
 		it("picks a screen it would see over a nearer one it wouldn't", function()
 			-- In front of the 1st screen's picture, but far beside it.
 			local beside = screen(0, 0, 0, 0, 5)
 			local ahead = screen(40, -60, 2)
-			expect(SeatFacing.turnToward({ beside }, 40, -5, 0, sees)).toBe(2)
-			expect(SeatFacing.turnToward({ beside, ahead }, 40, -5, 0, sees)).toBe(0)
+			expect(SeatFacing.turnToward({ beside }, at(40, -5), 0, sees)).toBe(2)
+			expect(SeatFacing.turnToward({ beside, ahead }, at(40, -5), 0, sees)).toBe(0)
+		end)
+		it("gives a recliner halfway between two screens one turn, not two in turns", function()
+			-- A recliner's middle moves half a cell as it turns. Judged from the
+			-- middle at the turn it had, this one faced one screen, then the
+			-- other, on every frame.
+			local screens = { screen1, screen2 }
+			local middleAt = aimedAt("recliner", 2, 4)
+			local first = SeatFacing.turnToward(screens, at(middleAt(0)), 0, sees)
+			assert(first)
+			local second = SeatFacing.turnToward(screens, at(middleAt(first)), 0, sees)
+			assert(second)
+			expect(second ~= first).toBe(true)
+			expect(SeatFacing.turnToward(screens, at(middleAt(second)), 0, sees)).toBe(first)
+			-- Each screen judged from the middle at the turn that faces it: one
+			-- answer, and its seat sees that way.
+			local turn = SeatFacing.turnToward(screens, middleAt, 0, sees)
+			assert(turn)
+			local x, z = BuildGrid.anchorAt(BuildCatalog.byId.recliner, turn, 2, 4)
+			expect(SeatFacing.blind(screens, seatsOf(place("recliner", x, z, turn)), 0, sees)).toBe(false)
+		end)
+		it("never starts a seat blind where a turn would see", function()
+			local function check(screens: { Screen }, itemId: string, cellX: number, cellZ: number)
+				local def = BuildCatalog.byId[itemId]
+				local function blindAt(turn: number): boolean
+					local x, z = BuildGrid.anchorAt(def, turn, cellX, cellZ)
+					return SeatFacing.blind(screens, seatsOf(place(itemId, x, z, turn)), 0, sees)
+				end
+				local turn = SeatFacing.turnToward(screens, aimedAt(itemId, cellX, cellZ), 0, sees)
+				if turn == nil or not blindAt(turn) then
+					return
+				end
+				for other = 0, 3 do
+					if not blindAt(other) then
+						error(`{itemId} at {cellX},{cellZ}: turn {turn} is blind, {other} sees`)
+					end
+				end
+			end
+			local around = { -- one on each side, facing the middle
+				screen(0, 50, 0, 0, 20),
+				screen(0, -50, 2, 0, 20),
+				screen(50, 0, 1, 0, 20),
+				screen(-50, 0, 3, 0, 20),
+			}
+			for itemId, def in BuildCatalog.byId do
+				if def.seats then
+					for cellX = 2, PARAMS.cols - 3 do
+						for cellZ = 2, PARAMS.rows - 3 do
+							check({ screen1, screen2 }, itemId, cellX, cellZ)
+							check(around, itemId, cellX, cellZ)
+						end
+					end
+				end
+			end
 		end)
 		it("leaves a seat behind every screen as it is", function()
-			expect(SeatFacing.turnToward({ screen1 }, 0, 10, 0, sees)).toBe(nil)
-			expect(SeatFacing.turnToward({}, 0, -20, 0, sees)).toBe(nil)
+			expect(SeatFacing.turnToward({ screen1 }, at(0, 10), 0, sees)).toBe(nil)
+			expect(SeatFacing.turnToward({}, at(0, -20), 0, sees)).toBe(nil)
 			-- Beside the picture, level with it: not in front of it.
-			expect(SeatFacing.turnToward({ screen(0, 0, 0) }, 30, 0, 0, sees)).toBe(nil)
+			expect(SeatFacing.turnToward({ screen(0, 0, 0) }, at(30, 0), 0, sees)).toBe(nil)
 		end)
 		it("turns a balcony seat to a screen on the floor below", function()
-			expect(SeatFacing.turnToward({ screen(0, 0, 0, 0) }, 0, -30, 1, sees)).toBe(2)
-			expect(SeatFacing.turnToward({ screen(0, 0, 0, 1) }, 0, -30, 3, sees)).toBe(2)
+			expect(SeatFacing.turnToward({ screen(0, 0, 0, 0) }, at(0, -30), 1, sees)).toBe(2)
+			expect(SeatFacing.turnToward({ screen(0, 0, 0, 1) }, at(0, -30), 3, sees)).toBe(2)
 		end)
 		it("prefers a screen on the seat's own floor to one below", function()
 			local below = screen(0, -40, 2, 0) -- 10 studs away, on the ground
 			local own = screen(0, 0, 0, 1) -- 30 studs away, on the balcony
-			expect(SeatFacing.turnToward({ below, own }, 0, -30, 1, sees)).toBe(2)
-			expect(SeatFacing.turnToward({ below, own }, 0, -30, 0, sees)).toBe(0)
+			expect(SeatFacing.turnToward({ below, own }, at(0, -30), 1, sees)).toBe(2)
+			expect(SeatFacing.turnToward({ below, own }, at(0, -30), 0, sees)).toBe(0)
 		end)
 		it("never turns a seat to a screen upstairs, or the ground's to the basement", function()
-			expect(SeatFacing.turnToward({ screen(0, 0, 0, 1) }, 0, -30, 0, sees)).toBe(nil)
-			expect(SeatFacing.turnToward({ screen(0, 0, 0, -1) }, 0, -30, 0, sees)).toBe(nil)
-			expect(SeatFacing.turnToward({ screen(0, 0, 0, -1) }, 0, -30, -1, sees)).toBe(2)
+			expect(SeatFacing.turnToward({ screen(0, 0, 0, 1) }, at(0, -30), 0, sees)).toBe(nil)
+			expect(SeatFacing.turnToward({ screen(0, 0, 0, -1) }, at(0, -30), 0, sees)).toBe(nil)
+			expect(SeatFacing.turnToward({ screen(0, 0, 0, -1) }, at(0, -30), -1, sees)).toBe(2)
 		end)
 	end)
 

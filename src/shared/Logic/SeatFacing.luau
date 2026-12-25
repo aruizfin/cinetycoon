@@ -84,13 +84,16 @@ local function seesScreen(screen: Screen, x: number, z: number, rotation: number
 	return sees(screen.x - x, screen.z - z, lookX, lookZ, frontX, frontZ, screen.halfWidth)
 end
 
--- The turn for a new seat at (x, z) on `level`: facing the nearest screen it
--- would see that way (its own floor first), else the nearest whose picture
--- it is in front of. Nil when it is in front of none: nothing turns it.
+-- The turn for a new seat on `level`: facing the nearest screen it would see
+-- that way (its own floor first), else the nearest whose picture it is in
+-- front of. Nil when it is in front of none: nothing turns it.
+-- `middleAt(turn)` is the seat's middle at that turn. Some middles move half
+-- a cell as they turn (a recliner's), so each screen is judged from the
+-- middle at the turn that faces it, never at the turn the ghost has now:
+-- halfway between two screens that flipped it back and forth for good.
 function SeatFacing.turnToward(
 	screens: { Screen },
-	x: number,
-	z: number,
+	middleAt: (turn: number) -> (number, number),
 	level: number,
 	sees: SeesRule
 ): number?
@@ -98,6 +101,8 @@ function SeatFacing.turnToward(
 	local seenRank, seenDistance = math.huge, math.huge
 	local nearRank, nearDistance = math.huge, math.huge
 	for _, screen in screens do
+		local turn = SeatFacing.facing(screen)
+		local x, z = middleAt(turn)
 		local rank = rankOf(screen, x, z, level)
 		if rank then
 			local dx, dz = screen.x - x, screen.z - z
@@ -106,7 +111,7 @@ function SeatFacing.turnToward(
 				near, nearRank, nearDistance = screen, rank, distance
 			end
 			local better = rank < seenRank or (rank == seenRank and distance < seenDistance)
-			if better and seesScreen(screen, x, z, SeatFacing.facing(screen), sees) then
+			if better and seesScreen(screen, x, z, turn, sees) then
 				seen, seenRank, seenDistance = screen, rank, distance
 			end
 		end

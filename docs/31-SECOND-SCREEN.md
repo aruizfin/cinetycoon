@@ -138,7 +138,10 @@ the layout, the texts) and small hooks in `BuildController` (`ghostPlacement`,
 `drawGhost`, `Drags`, `pick`, `rotate`, `Copy.start`). The screens are the
 layout's Cinema Screens (`audience`), with the plain screen's picture width
 (a style's is a little narrower, so the warning never fires for seats that
-do see). Walls are left out, as for CAN'T SEE! and Showtimes.
+do see). Walls are left out, as for CAN'T SEE! and Showtimes. Each screen is
+judged from the item's middle at the turn that faces it, not at the ghost's
+own turn: a recliner's middle moves half a cell as it turns, and halfway
+between two screens that would flip it back and forth.
 
 Not done: turning a placed row where it stands (select it, ROTATE) gives no
 hint; the select outline and the seats themselves show which way it faces.
