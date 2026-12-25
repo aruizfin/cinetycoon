@@ -13,8 +13,12 @@
 --     own answers, so asking often is cheap. The regular check is also what
 --     ends a free trial (no event says so) and what picks up a purchase made
 --     in Roblox's own Shop menu.
---   * PromptGamePassPurchaseFinished with "bought": the pass counts at once
---     and until the player leaves.
+--   * PromptGamePassPurchaseFinished with "bought". In Studio the pass
+--     counts at once and until the player leaves: Roblox's check never sees
+--     Studio's test purchases. On live servers the event alone is not proof
+--     (exploiters have faked it), so the server asks Roblox right away and
+--     the pass counts once Roblox says the player owns it; if Roblox's
+--     answer lags the purchase, one of the checks after it picks it up.
 -- A failed call changes nothing, and a placeholder pass (id 0) is never
 -- owned. Nothing about passes is saved: Roblox is the record.
 --
@@ -24,6 +28,7 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -54,6 +59,26 @@ local function changed(player: Player, key: string)
 	end
 end
 
+-- Asks Roblox whether `player` owns the pass `def`. Returns whether the
+-- call got an answer (true too when the player left meanwhile).
+local function checkOne(player: Player, def: PassState.Def): boolean
+	local ok, owns = pcall(function()
+		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, def.id)
+	end)
+	local state = states[player]
+	if state == nil then
+		return true -- they left while Roblox answered
+	end
+	if PassState.check(state, def.key, ok, owns) then
+		changed(player, def.key)
+	end
+	if not ok and not warned then
+		warned = true
+		warn(`[Passes] Roblox could not say who owns pass {def.key}: {owns}`)
+	end
+	return ok
+end
+
 -- Asks Roblox about every pass for `player`. Returns whether every call
 -- got an answer.
 local function checkAll(player: Player): boolean
@@ -62,22 +87,11 @@ local function checkAll(player: Player): boolean
 		if PassState.isPlaceholder(def) then
 			continue
 		end
-		local ok, owns = pcall(function()
-			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, def.id)
-		end)
-		local state = states[player]
-		if state == nil then
-			return true -- they left while Roblox answered
-		end
-		if PassState.check(state, def.key, ok, owns) then
-			changed(player, def.key)
-		end
-		if not ok then
+		if not checkOne(player, def) then
 			allAnswered = false
-			if not warned then
-				warned = true
-				warn(`[Passes] Roblox could not say who owns pass {def.key}: {owns}`)
-			end
+		end
+		if states[player] == nil then
+			return true -- they left while Roblox answered
 		end
 	end
 	return allAnswered
@@ -125,11 +139,20 @@ local function onPurchaseFinished(player: Instance, passId: number, wasPurchased
 	if state == nil or def == nil then
 		return
 	end
-	if wasPurchased == true and PassState.bought(state, def.key) then
-		changed(player, def.key)
+	if wasPurchased == true then
+		if RunService:IsStudio() then
+			-- Studio's test purchases never show in Roblox's ownership check.
+			if PassState.bought(state, def.key) then
+				changed(player, def.key)
+			end
+		else
+			-- Live: only Roblox's own answer grants a pass (see the top).
+			checkOne(player, def)
+		end
 	end
-	-- Either way, ask again soon: a free trial started from the purchase
-	-- window may close it as "not bought" (a Roblox bug reported 2026-12-22).
+	-- Either way, ask again soon: Roblox's answer can lag the purchase, and
+	-- a free trial started from the purchase window may close it as "not
+	-- bought" (a Roblox bug reported 2026-12-22).
 	checkLater(player, AFTER_PURCHASE, false)
 end
 

@@ -71,6 +71,43 @@ function LandGrid.sanitize(params: Params, purchased: { any }): { string }
 	return clean
 end
 
+-- How many bought tiles a save holds that the grid no longer has (D-076):
+-- the ones `sanitize` leaves out for being outside it. Junk, repeats and
+-- start tiles don't count: nothing was lost with them.
+function LandGrid.lostTiles(params: Params, purchased: { any }): number
+	local start: Owned = {}
+	for _, tile in params.startTiles do
+		start[LandGrid.key(tile.col, tile.row)] = true
+	end
+	local seen: Owned = {}
+	local lost = 0
+	for _, value in purchased do
+		if type(value) ~= "string" then
+			continue
+		end
+		local col, row = LandGrid.parseKey(value)
+		if col == nil or row == nil then
+			continue
+		end
+		local key = LandGrid.key(col, row)
+		if not seen[key] and not start[key] and not LandGrid.isInside(params, col, row) then
+			lost += 1
+		end
+		seen[key] = true
+	end
+	return lost
+end
+
+-- What `lost` tiles cost (D-076), counted as if bought after the `kept`
+-- ones: each tile costs more than the one before, so these are the dearest.
+function LandGrid.lostTilesRefund(params: Params, kept: number, lost: number): number
+	local total = 0
+	for index = 0, lost - 1 do
+		total += LandGrid.nextCost(params, kept + index)
+	end
+	return total
+end
+
 -- Every tile the player owns: start tiles plus purchased ones.
 function LandGrid.owned(params: Params, purchased: { string }): Owned
 	local owned: Owned = {}
@@ -270,6 +307,35 @@ function LandGrid.sanitizeFloors(
 		end
 	end
 	return clean
+end
+
+-- The floor tiles a save holds that `sanitizeFloors` left out (D-076), as
+-- (how many, what they cost at `prices[level]`). Junk and repeats don't
+-- count; a level with no price any more gives back nothing.
+function LandGrid.lostFloors(
+	saved: { any },
+	clean: { string },
+	prices: { [number]: number }
+): (number, number)
+	local kept: Floors = LandGrid.floorSet(clean)
+	local seen: Floors = {}
+	local count, total = 0, 0
+	for _, value in saved do
+		if type(value) ~= "string" then
+			continue
+		end
+		local col, row, level = LandGrid.parseFloorKey(value)
+		if col == nil or row == nil or level == nil or level == 0 then
+			continue
+		end
+		local key = LandGrid.floorKey(col, row, level)
+		if not seen[key] and not kept[key] then
+			count += 1
+			total += prices[level] or 0
+		end
+		seen[key] = true
+	end
+	return count, total
 end
 
 -- The bought floor keys as a set.
