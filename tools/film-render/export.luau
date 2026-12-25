@@ -154,7 +154,7 @@ for _, film in films do
 	else
 		times = {}
 		for value in string.gmatch(timesArg, "[^,]+") do
-			table.insert(times, assert(tonumber(value), `bad time {value}`))
+			table.insert(times, (assert(tonumber(value), `bad time {value}`)))
 		end
 		table.sort(times)
 	end

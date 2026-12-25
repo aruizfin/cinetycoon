@@ -8,7 +8,10 @@
 --                     on the picture (Ui/FilmPlayer) over a strip with NOW
 --                     SHOWING and the title, the seats to clean and the time
 --                     left. A screen farther than FILM_DRAW_DISTANCE shows
---                     the film's title card instead (NOW SHOWING).
+--                     the film's title card instead (NOW SHOWING). A film's
+--                     first show in this cinema, after the player wins it
+--                     (D-083, docs/34-FILM-UNLOCKS.md), says PREMIERE
+--                     instead of NEXT SHOW and NOW SHOWING.
 --   The ticket booth -> SOLD OUT over it while it cannot sell, with why;
 --                     DIRTY SEATS, in orange, when trash holds it up.
 --
@@ -18,9 +21,11 @@
 -- scene on now, redrawn only when the scene changes.
 --
 -- COSMETIC ONLY. The server (Shows) sets a few attributes when something
--- changes: on each screen model (tagged "CinemaScreen") ShowEpoch, ShowSlot
--- and SeatsToClean, on the booth's Counter part SoldOut. The countdown and
--- the films run here on the server clock (Workspace:GetServerTimeNow()),
+-- changes: on each screen model (tagged "CinemaScreen") ShowEpoch, ShowSlot,
+-- SeatsToClean and the film of each show (ShowFilm0 for even shows,
+-- ShowFilm1 for odd ones: Logic/FilmLoop, set a few seconds before the
+-- show's doors open), on the booth's Counter part SoldOut. The countdown
+-- and the films run here on the server clock (Workspace:GetServerTimeNow()),
 -- with the same rules as the server (Logic/Showtimes): no remote every
 -- second, and every player sees the same moment of the same film.
 -- Everything here is local to this client and goes when its part goes.
@@ -34,6 +39,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local FilmReels = require(Shared:WaitForChild("FilmReels"))
 local Logic = Shared:WaitForChild("Logic")
+local FilmLoop = require(Logic:WaitForChild("FilmLoop"))
 local FilmReel = require(Logic:WaitForChild("FilmReel"))
 local Showtimes = require(Logic:WaitForChild("Showtimes"))
 
@@ -301,22 +307,28 @@ end
 -- film plays (a still unless `sign.moving`).
 local function updateSign(sign: Sign, t: number, near: boolean)
 	local epoch = sign.model:GetAttribute("ShowEpoch")
-	local slot = sign.model:GetAttribute("ShowSlot")
 	local toClean = sign.model:GetAttribute("SeatsToClean")
 	if type(epoch) ~= "number" then
 		return -- the server has not set the clock yet
 	end
 	local filmOn, left = Showtimes.signAt(PARAMS, epoch, t)
 	local show = Showtimes.showAt(PARAMS, epoch, t)
-	local title =
-		Showtimes.filmTitle(PARAMS, Config.FILM_TITLES, show, if type(slot) == "number" then slot else 1)
+	-- "" until the server's pick for this show arrives (it comes a few
+	-- seconds before the doors open).
+	local picked, premiere = FilmLoop.titleOf(
+		show,
+		sign.model:GetAttribute(FilmLoop.ATTRIBUTES[1]),
+		sign.model:GetAttribute(FilmLoop.ATTRIBUTES[2])
+	)
+	local title = picked or ""
 	local count = if type(toClean) == "number" then toClean else 0
 	local reel = if filmOn and near and not brokenFilms[title] then FilmReels.byTitle[title] else nil
 	if reel then
 		setMode(sign, "film")
 		sign.reel = reel
 		sign.epoch = epoch
-		setText(sign.stripFacts, `<font color="#FFCD46">NOW SHOWING</font>   {escape(title)}`)
+		local heading = if premiere then "PREMIERE" else "NOW SHOWING"
+		setText(sign.stripFacts, `<font color="#FFCD46">{heading}</font>   {escape(title)}`)
 		setText(sign.stripTrash, trashText(count))
 		setText(sign.stripTime, clock(left))
 		-- A still is redrawn only when the scene changes.
@@ -326,7 +338,7 @@ local function updateSign(sign: Sign, t: number, near: boolean)
 	end
 	setMode(sign, "sign")
 	setLit(sign, filmOn)
-	setText(sign.header, if filmOn then "NOW SHOWING" else "NEXT SHOW")
+	setText(sign.header, if premiere then "PREMIERE" elseif filmOn then "NOW SHOWING" else "NEXT SHOW")
 	setText(sign.title, title)
 	setText(sign.countdown, clock(left))
 	setText(sign.trash, trashText(count))

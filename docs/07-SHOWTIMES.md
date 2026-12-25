@@ -207,7 +207,11 @@ Build mode during a show:
 - Moving a screen keeps its clock; a new screen joins its slot in the cycle.
 - Each screen plays the next film every show, from its own place in the
   film list: its share of a show of the way down the list
-  (`Showtimes.filmOffset`; with 14 films the 2nd screen starts 7 titles on).
+  (`FilmLoop.offset`; with 14 films the 2nd screen starts 7 titles on).
+  Since D-083 ([34-FILM-UNLOCKS.md](34-FILM-UNLOCKS.md)) the list is the
+  films the cinema owns and the server picks each show's film (screen
+  attributes `ShowFilm0` and `ShowFilm1`); a cinema that owns all 14 plays
+  the same films as before.
   So a film comes back on another screen 8 minutes later with 2 screens and
   at least 4 with 3 or 4 (it was 37 s: round 3 playtest, 2026-12-25,
   finding 2). Its place goes with its slot, so placing or selling another

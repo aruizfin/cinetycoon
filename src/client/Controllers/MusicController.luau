@@ -39,6 +39,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local FilmMoments = require(Shared:WaitForChild("FilmMoments"))
 local Logic = Shared:WaitForChild("Logic")
 local FilmAudio = require(Logic:WaitForChild("FilmAudio"))
+local FilmLoop = require(Logic:WaitForChild("FilmLoop"))
 local FilmReel = require(Logic:WaitForChild("FilmReel"))
 local Showtimes = require(Logic:WaitForChild("Showtimes"))
 
@@ -173,18 +174,21 @@ local function filmOn(screen: Instance, t: number, from: Vector3): Film?
 	if not on then
 		return nil
 	end
-	local slot = screen:GetAttribute("ShowSlot")
 	local show = Showtimes.showAt(PARAMS, epoch, t)
+	-- The server's pick for this show (Shows, D-083: ShowFilm0/ShowFilm1).
+	local title = FilmLoop.titleOf(
+		show,
+		screen:GetAttribute(FilmLoop.ATTRIBUTES[1]),
+		screen:GetAttribute(FilmLoop.ATTRIBUTES[2])
+	)
+	if title == nil then
+		return nil
+	end
 	return {
 		screen = screen,
 		picture = picture,
 		show = show,
-		title = Showtimes.filmTitle(
-			PARAMS,
-			Config.FILM_TITLES,
-			show,
-			if type(slot) == "number" then slot else 1
-		),
+		title = title,
 		filmTime = Config.FILM_SECONDS - left,
 		distance = (picture.Position - from).Magnitude,
 	}

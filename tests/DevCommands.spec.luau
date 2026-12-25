@@ -79,6 +79,7 @@ local function startServer(isStudio: boolean): Server
 		"CinemaNames",
 		"Passes",
 		"OfflineEarnings",
+		"Films",
 		"Appeal",
 		"Remotes",
 	}
