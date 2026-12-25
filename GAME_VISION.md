@@ -1,6 +1,6 @@
 # Game Vision: Cinema Tycoon (working name)
 
-**Version 0.58 DRAFT, 2026-12-25.** This file is the design source of truth.
+**Version 0.61 DRAFT, 2026-12-25.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -119,7 +119,7 @@ effect, so nobody sees a sale that did not happen.
 | Star rating and cinema level unlocks | [Release] | |
 | Rare and Epic tiers, more species with preferences | [Release] | |
 | Visiting other cinemas, likes, featured board | [Release] | |
-| Offline earnings | [Release] | DECIDED (D-023): 20% of staff income, 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) |
+| Offline earnings | [Release] | DECIDED (D-023): 20% of staff income, 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) section 6. Built early: how it is paid is PROPOSED (D-078): on join, once the cinema is drawn and the 2x Cash answer is in (2x Cash doubles it), nothing under 5 minutes away, a WELCOME BACK card with COLLECT, or a toast naming who to hire when the staff earned nothing; save v17 keeps `lastOnline` (the server's clock). The "your cinema earned $X" phone notification is not built (needs an Open Cloud key and a scheduler outside Roblox) |
 | Popcorn and soda sizes, with an upsell the player chooses | [Release] | D-032: sizes the guest picks give the player no choice, so they wait for an upsell mechanic. Snack machines you place yourself in build mode: also [Release] |
 | Weekly update rhythm and short-form video | [Release] | |
 | Creature Guestbook: collect every species you have served, reward per tier | [Release] | PROPOSED (D-013) |

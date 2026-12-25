@@ -18,7 +18,10 @@
 -- "/luck" (what the star luck rules will do next for you, D-039 and
 -- D-067; "/luck tickets 330" sets your tickets sold, "/luck minutes 15"
 -- makes your last star that long ago, "/luck new" starts them over as if
--- you had just joined), "/resetdata". They save
+-- you had just joined), "/away 60" (pays now what your staff would have
+-- earned in 60 minutes away, card and all, D-023 and D-078; "/away 60
+-- rejoin" makes your save say you left 60 minutes ago instead: Stop and
+-- Play again to be paid by a real join), "/resetdata". They save
 -- hours of grinding when testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for the team's accounts
@@ -53,6 +56,7 @@ local Onboarding = require(Systems:WaitForChild("Onboarding"))
 local Goals = require(Systems:WaitForChild("Goals"))
 local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
 local Passes = require(Systems:WaitForChild("Passes"))
+local OfflineEarnings = require(Systems:WaitForChild("OfflineEarnings"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local DevAccounts = require(Systems:WaitForChild("DevAccounts"))
 
@@ -275,6 +279,36 @@ local COMMANDS: { [string]: Handler } = {
 			`Luck: {Rarity.describeLuck(Config.LegendaryLuck, streak, profile.stats.ticketsSold, now)}.`
 		print(`[DevCommands] {text}`)
 		announce(player, text, "info")
+	end,
+	-- "/away 60": pays now as if you had been away 60 minutes (D-023,
+	-- D-078), with the same rules and Welcome Back card as a real join.
+	-- "/away 60 rejoin": your save says you left 60 minutes ago, and stops
+	-- following the clock until you leave: Stop and Play again (or rejoin)
+	-- to be paid by a real join.
+	away = function(player, args)
+		local minutes = math.max(0, tonumber(args[1]) or 60)
+		if string.lower(args[2] or "") == "rejoin" then
+			if OfflineEarnings.leaveForTesting(player, minutes) then
+				announce(
+					player,
+					`Your save says you left {minutes} min ago. Stop and Play again to be paid.`,
+					"info"
+				)
+			end
+			return
+		end
+		local payout = OfflineEarnings.payForTesting(player, minutes)
+		if payout == nil then
+			return
+		end
+		print(
+			`[DevCommands] /away {minutes}: staff ${math.floor(payout.perMinute)}/min, `
+				.. `counted {payout.counted} s, x{payout.boost}, paid ${payout.amount}`
+		)
+		if payout.counted <= 0 then
+			local least = Config.OfflineEarnings.minSeconds // 60
+			announce(player, `Away under {least} min pays nothing: that's a rejoin.`, "info")
+		end
 	end,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then

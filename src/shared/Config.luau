@@ -143,6 +143,16 @@ export type PassDef = {
 	cashMultiplier: number?, -- every ticket and snack sale is multiplied by this while you have it
 }
 
+-- Offline earnings (D-023, DECIDED: 20% of the staff's income for up to 4
+-- hours; D-078, PROPOSED: how it is paid; docs/ECONOMY.md section 6). Same
+-- shape as OfflineEarnings.Rules (shared/Logic/OfflineEarnings.luau), which
+-- holds the rules.
+export type OfflineRules = {
+	share: number, -- of what the staff earn a minute with nobody at the counters
+	maxSeconds: number, -- time away counted at most
+	minSeconds: number, -- away for less pays nothing
+}
+
 export type Config = {
 	-- Economy
 	TICKET_BASE_PRICE: number,
@@ -198,6 +208,9 @@ export type Config = {
 
 	-- Saving
 	AUTOSAVE_INTERVAL_SECONDS: number,
+
+	-- While you're away (D-023, D-078; Systems/OfflineEarnings)
+	OfflineEarnings: OfflineRules,
 
 	Upgrades: { [string]: UpgradeDef },
 
@@ -662,6 +675,16 @@ local Config: Config = {
 
 	AUTOSAVE_INTERVAL_SECONDS = 60,
 
+	-- D-023 (DECIDED): the staff earn 20% of what they sell with nobody at
+	-- the counters, for up to 4 hours away. D-078 (PROPOSED, Andres's to
+	-- change): under 5 minutes away pays nothing (a rejoin is not a welcome
+	-- back). PROPOSED numbers: edit them here only.
+	OfflineEarnings = {
+		share = 0.2,
+		maxSeconds = 4 * 60 * 60,
+		minSeconds = 5 * 60,
+	},
+
 	Upgrades = Upgrades,
 
 	Passes = Passes,
@@ -694,6 +717,7 @@ for _, tier in RarityTiers do
 end
 table.freeze(RarityTiers)
 table.freeze(Config.LegendaryLuck)
+table.freeze(Config.OfflineEarnings)
 local function freezeItems(list: { any })
 	for _, item in list do
 		table.freeze(item)

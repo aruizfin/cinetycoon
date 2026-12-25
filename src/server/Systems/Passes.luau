@@ -169,6 +169,14 @@ function Passes.cashMultiplier(player: Player): number
 	return if state then PassState.cashMultiplier(Config.Passes, state) else 1
 end
 
+-- Whether cashMultiplier(player) is Roblox's answer and not just "nothing
+-- known yet": true once every cash pass on Roblox was answered for since
+-- they joined (PassState.cashKnown). Offline earnings wait for it (D-078).
+function Passes.cashKnown(player: Player): boolean
+	local state = states[player]
+	return state ~= nil and PassState.cashKnown(Config.Passes, state)
+end
+
 -- `listener(player, key, has)` runs whenever a player gets or loses a pass.
 function Passes.onChanged(listener: (player: Player, key: string, has: boolean) -> ())
 	table.insert(listeners, listener)

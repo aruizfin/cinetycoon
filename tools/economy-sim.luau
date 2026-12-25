@@ -21,6 +21,9 @@
 --                                             seat full, by staff level and screens (D-068)
 --   lune run tools/economy-sim -- 240 oldstaff  -- the staff rates before D-068 (+5, +4 and
 --                                             +6 a level up to level 10)
+--   lune run tools/economy-sim -- 360 offline   -- also print what offline earnings (D-023,
+--                                             D-078) pay after 1 and 4 hours away, at
+--                                             each checkpoint
 --
 -- Pure Luau, no Roblox APIs. The numbers in PROPOSED are copied from
 -- docs/ECONOMY.md; when the team accepts them they move into Config.luau and
@@ -95,6 +98,12 @@ local PROPOSED = {
 	snackWorker = { hire = 1000, rates = { 5, 9, 13, 17, 21, 29, 37, 45, 53, 61 } } :: StaffDef, -- snack orders
 	cleaner = { hire = 400, rates = { 10, 16, 22, 28, 34, 46, 58, 70, 82, 94 } } :: StaffDef, -- guests' trash
 	decorPrice = 30, -- a typical decoration (goals mode: "Buy 3 decorations")
+
+	-- Offline earnings (Config.OfflineEarnings; D-023 DECIDED, D-078
+	-- PROPOSED): this share of what the staff earn with nobody at the
+	-- counters, stars left out, for up to this many minutes away.
+	offlineShare = 0.2,
+	offlineMaxMinutes = 240,
 
 	-- The snack menu (D-032, docs/11-SNACK-MENU.md). Not every guest buys a
 	-- snack: some aren't hungry, and each hungry guest wants one food (their
@@ -531,6 +540,7 @@ eager = table.find(args, "eager") ~= nil
 goalsOn = table.find(args, "goals") ~= nil
 follow = goalsOn and table.find(args, "follow") ~= nil
 local showStaff = table.find(args, "staff") ~= nil
+local showOffline = table.find(args, "offline") ~= nil
 if table.find(args, "oldstaff") then
 	P.cashier, P.snackWorker, P.cleaner = OLD_STAFF.cashier, OLD_STAFF.snackWorker, OLD_STAFF.cleaner
 end
@@ -542,6 +552,9 @@ local lastBuy = 0
 local longestGap = { from = 0, to = 0 }
 local buyTimes: { number } = {}
 local milestones: { [string]: number } = {}
+-- "offline": what coming back after an hour or 4 pays, at each checkpoint
+type OfflineRow = { minute: number, afk: number, active: number, earned: number }
+local offlineRows: { OfflineRow } = {}
 
 print(
 	"min | income/min | AFK/min | guests/min | seats | screens | land | ticket/snack lv | staff lv C/S/Cl | menu S/H/N/W | snacks/guest | cash      | earned"
@@ -607,6 +620,12 @@ while s.t < minutes * 60 do
 
 	if checkpoints[nextCheckpoint] and s.t == checkpoints[nextCheckpoint] * 60 then
 		local afk = rates(s, false)
+		table.insert(offlineRows, {
+			minute = checkpoints[nextCheckpoint],
+			afk = afk.income / P.rarityAverage, -- no stars while you're away
+			active = r.income,
+			earned = s.earned,
+		})
 		print(
 			string.format(
 				"%3d | %10s | %7s | %10.1f | %5d | %7d | %4d | %7d/%-7d | %4d/%d/%d       | %3d/%d/%d/%d      | %12.2f | %-9s | %s",
@@ -744,6 +763,28 @@ if showStaff then
 			`Longest wait between purchases in the first {hours} hours: {fmtTime(gap.from)} to {fmtTime(
 				gap.to
 			)}`
+		)
+	end
+end
+if showOffline then
+	print("")
+	print(
+		`Offline earnings (D-023, D-078): {P.offlineShare * 100}% of the staff's income with nobody at the counters, no stars, up to {P.offlineMaxMinutes // 60} h away`
+	)
+	print("min | staff AFK/min | away 1 h | away 4 h | earned so far | 4 h away = minutes of active play")
+	for _, row in offlineRows do
+		local hour = math.floor(row.afk * P.offlineShare * 60)
+		local most = math.floor(row.afk * P.offlineShare * P.offlineMaxMinutes)
+		print(
+			string.format(
+				"%3d | %13s | %8s | %8s | %13s | %s",
+				row.minute,
+				fmtMoney(row.afk),
+				fmtMoney(hour),
+				fmtMoney(most),
+				fmtMoney(row.earned),
+				if row.active > 0 then string.format("%.0f", most / row.active) else "-"
+			)
 		)
 	end
 end

@@ -449,18 +449,65 @@ minute from minute 10 to 16:
   seat. At level 8: 56.5 a minute (the sim said 57.3) with the "train your
   Cleaner" notice. 60 frames a second on the client and the server.
 
-## 6. Offline earnings [Release]
+## 6. Offline earnings [Release, built early]
 
-| Rule | Value | Why |
-| --- | --- | --- |
-| Rate | 20% of your AFK income per minute (staff only, no hands, no Legendaries) | No staff, no offline earnings: it rewards hiring |
-| Cap | 4 hours | At 2 h of play that is about $72k, half of what you earned so far: a welcome-back gift, not a replacement for playing |
-| When | Paid once on join, in a "While you were away" popup with a big "+$" | The welcome-back moment is the point |
-| Gamepass | The 2x Cash pass doubles it too. No separate "offline" pass | Convenience only (GAME_VISION section 8) |
-| Safety | The server computes it from the saved `lastOnline` time and its own clock, never from the client. Clamp to 0 to 4 h, so a clock jump cannot pay out more | Server authority |
+D-023 (DECIDED) set the rate and the cap. How it is paid is D-078
+(PROPOSED: Andres's to change, numbers in `Config.OfflineEarnings` only).
+Code: `Logic/OfflineEarnings` (the rules), `Systems/OfflineEarnings` (the
+payout), `WelcomeBackController` (the card); save v17 (`lastOnline`).
 
-The save needs one new field (`lastOnline`, set on every save) and a schema
-bump. That is a pipeline task when [Release] starts, not now.
+| Rule | Value | Status | Why |
+| --- | --- | --- | --- |
+| Rate | 20% of what your staff earn a minute with nobody at the counters: the AFK model of section 3, with every guest paying like a Common (no stars) | D-023 DECIDED | No Cashier or no Cleaner, no offline earnings: it rewards hiring and training |
+| Cap | 4 hours of time away | D-023 DECIDED | A welcome-back gift, not a replacement for playing |
+| Minimum | Under 5 minutes away pays nothing | D-078 PROPOSED | A rejoin or a dropped connection is not a "welcome back". It can't be farmed anyway: being in the game always earns 5 times more |
+| 2x Cash | Doubles it, like every sale. No separate "offline" pass | D-078 PROPOSED (D-023 planned it) | Convenience only (GAME_VISION section 8) |
+| When | Once on join, as soon as your cinema is drawn and Roblox has said whether you own 2x Cash (25 s at most) | D-078 PROPOSED | Without that wait a 2x Cash owner could be paid single |
+| The card | "WELCOME BACK!": how long you were away, the money big and gold with a 2X stamp when doubled, the rule in one line, COLLECT. Coins fly to the cash as it closes | D-078 PROPOSED | The welcome-back moment is the point. The money is already in when the card shows: closing it any way keeps it |
+| Nothing earned | A toast instead: "Welcome back! Hire a Cashier: with your Cleaner, they keep your cinema earning while you're away." (only once you have sold a ticket) | D-078 PROPOSED | Teaches the rule at the moment it would have paid |
+
+**Safety (server only).** The save keeps `lastOnline`, the server's clock
+(`os.time`) the last time you were in the game. A join pays from the save's
+`lastOnline` to the moment the save loaded, so the seconds spent loading
+count as played. Until that payment, `lastOnline` is left as the save had it:
+a player who leaves (or whose server stops) before being paid is paid on the
+next join, from the same moment. After it, `lastOnline` follows the clock
+every second and as you leave, so every save holds it. Never twice: the cash
+and the new `lastOnline` go into the same save in the same step. A clock that
+ran ahead on another server pays 0, never less; junk in the save pays 0.
+Saves from before v17 have no `lastOnline`, so their first join on the update
+pays nothing (nobody is paid for time before it). The client only shows the
+card.
+
+**What it pays** (`lune run tools/economy-sim -- 360 offline`, the sim's
+player; staff income without stars):
+
+| Played so far | Staff alone a minute | Back after 1 h | Back after 4 h or more | Earned so far | 4 h away is worth |
+| --- | --- | --- | --- | --- | --- |
+| 15 min (no staff yet) | $0 | $0 | $0 | $3,050 | the hire hint toast |
+| 20 min | $190 | $2,279 | $9,119 | $4,924 | 20 min of active play |
+| 30 min | $278 | $3,336 | $13.3k | $10.2k | 23 min |
+| 60 min | $875 | $10.5k | $42.0k | $38.1k | 31 min |
+| 2 h | $2,088 | $25.1k | $100.2k | $154.4k | 39 min |
+| 4 h and on | $3,068 to $3,120 | $37k | about $150k | $531k and up | 42 min |
+
+Honest read: for a first session of 20 to 30 minutes it is generous. Coming
+back the next day pays about as much as the whole first session earned
+(enough for the 3rd screen at $12k). That is the hook D-023 wants for day 2,
+and it only pays players who hired staff. Later it shrinks to about 40
+minutes of play. If playtests find it too much, lower `share` or
+`maxSeconds` in Config; nothing else changes.
+
+**Testing in Studio.** `/away 60` pays now as if you had been away 60
+minutes (card and all); `/away 60 rejoin` makes your save say you left 60
+minutes ago, so Stop and Play pays it through a real join. Test plan:
+docs/testing/PR-081-offline-earnings.md.
+
+**Not built.** A phone notification ("Your cinema earned $X while you were
+away", docs/17 section 7.5): Roblox's experience notifications need an Open
+Cloud API key, a scheduler outside Roblox, players who opt in (13+) and
+100 visits. Andres's call later. A "while you're away: $X a minute" line in
+the Staff menu would also teach the rule before leaving: a small follow-up.
 
 The 2x Cash gamepass halves the time to buy everything (about 3.5 h of
 content becomes under 2 h). That is normal for the genre, but it is one more
@@ -536,7 +583,7 @@ barely noticed, 4 to 6 needed or nice, 7 to 8 a reason to stay or come back,
 | Seats bring guests (D-021) | [MVP] | **8** | The backbone: without it build mode is decoration and land is a 10-hour grind. It is how Restaurant Tycoon 3 and Retail Tycoon 2 make building pay. Players never see it as a feature; they feel "my cinema grows" |
 | Staff you hire and train, no wages | [MVP] | **7** | Watching your cinema run itself is the tycoon payoff, and many Roblox players leave a tycoon running while they do something else. Freeing your hands is the first big moment (minute 14) |
 | Up to 4 screens | [MVP] | **6** | Gives goals at 38 min, 90 min and about 3 h 20 (about 2 h 40 since D-068), which keeps a session going. Still "more of the same", not a new reason to play |
-| Offline earnings | [Release] | **6** | A "while you were away" gift brings people back the next day. It is common in idle and simulator games, so it gets nobody to try ours |
+| Offline earnings | [Release], built early | **6** | A "while you were away" gift brings people back the next day. It is common in idle and simulator games, so it gets nobody to try ours. Built (D-078); its real score goes on the scoreboard after its Studio test |
 | Flat item prices, land as the expensive gate | [MVP] | **5** | Feels fair and lets players build freely. Invisible when it works, which is the point |
 | Ticket and popcorn price upgrades | [MVP] | **4** | Fine for the first 15 minutes, then a dull "+$2". Already in the game |
 | 12 starter seats instead of 10 | [MVP] | **3** | Only changes how busy the first 5 minutes feel |
@@ -550,6 +597,7 @@ extend it.
 DECISION (D-021, DECIDED): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
 DECISION (D-022, DECIDED): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles; amends D-001), staff hired once and trained to level 10 (x1.45) with no wages, 12 starter seats; land and price upgrades unchanged.
 DECISION (D-023, DECIDED): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
+DECISION (D-078, PROPOSED): Offline earnings are paid once on join, after the cinema is drawn and the 2x Cash answer (2x Cash doubles them), from the save's lastOnline (save v17) to the join; under 5 minutes away pays nothing; a WELCOME BACK card shows it, or a toast naming who to hire when the staff earned nothing.
 DECISION (D-068): Staff levels 6 to 10 add twice as much as levels 2 to 5 (level 10: cashier 80, snack worker 61, cleaner 94 a minute), so level 10 staff keep up with 4 full screens; levels 1 to 5 and every price unchanged. Changes D-022's staff numbers.
 DECISION (D-070, DECIDED): Only guests at the booth take the ticket line's places; guests set off from the street as the booth's pace makes room for them (at most 32 on their way), so 4 full screens take in all 76.8 guests a minute. A guest who walks in to a full line walks out (a star never); "Train your Cashier" only while the booth's line is full.
 DECISION (D-071, DECIDED): The cleaner cleans the seats guests hold nearest first (a guest it can see only breaks ties), a held seat whose trash is two shows old before all, other trash oldest first, so a level 10 cleaner keeps a 4-screen cinema selling. No rate, speed or price change.
