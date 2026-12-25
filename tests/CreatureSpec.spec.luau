@@ -343,29 +343,74 @@ return function(t: TestKit.Kit)
 			)
 		end)
 	end)
-	describe("the game-ready model (D-046, D-066)", function()
+	describe("the game-ready models (D-046, D-066, D-088)", function()
 		local mesh = species.mesh
 		assert(mesh, "the Pellicano has no mesh")
+		local v01 = mesh.fallback
+		assert(v01, "the Pellicano's model has no fallback")
+		local chain = CreatureSpec.meshChain(species)
 		local golden = CreatureSpec.variant(species, GoldenPellicano)
-		-- Measured in the Studio import test (2026-12-24): the belly's lowest
-		-- point above the feet (an EditableMesh read of the uploaded mesh).
+		-- The belly's lowest point above the feet: v01's measured in the Studio
+		-- import test (2026-12-24, an EditableMesh read of the uploaded mesh);
+		-- v02's from its FBX (Pellicano_specs_v02_eyesB.json), the same.
 		local BELLY = 1.95
+		local V01_MESH, V01_TEXTURE = 88381187413127, 85688487839388
 
-		it("uses the mesh and texture uploaded by the import test", function()
-			expect(mesh.meshId).toBe(88381187413127)
-			expect(mesh.textureId).toBe(85688487839388)
+		it("shows v02 with the big friendly eyes, with v01 behind it (D-088)", function()
+			expect(mesh.version).toBe("v02")
+			expect(v01.version).toBe("v01")
+			expect(v01.fallback).toBeNil() -- after v01, the blocky stand-in
+			expect(#chain).toBe(2)
+			expect(chain[1]).toBe(mesh)
+			expect(chain[2]).toBe(v01)
 		end)
 
-		it("stands on the floor and is Legendary-sized", function()
-			expect(near(mesh.center[2] - mesh.size[2] / 2, 0, 0.01)).toBe(true)
-			expect(mesh.size[2] >= 6.5 and mesh.size[2] <= 8.5).toBe(true)
+		it("keeps v01's mesh and texture from the import test", function()
+			expect(v01.meshId).toBe(V01_MESH)
+			expect(v01.textureId).toBe(V01_TEXTURE)
+		end)
+
+		it("gives v02 its own uploaded mesh and texture (the eyes are repainted)", function()
+			for _, id in { mesh.meshId, mesh.textureId } do
+				expect(id > 0 and id == math.floor(id)).toBe(true)
+				expect(id ~= V01_MESH and id ~= V01_TEXTURE).toBe(true)
+			end
+			expect(mesh.meshId ~= mesh.textureId).toBe(true)
+		end)
+
+		it("picks the model with one setting in the sheet", function()
+			local sheet = fs.readFile("src/shared/Creatures/CiakCiakPellicano.luau")
+			expect(string.find(sheet, 'local MODEL: string = "v02"', 1, true) ~= nil).toBe(true)
+			expect(string.find(sheet, 'if MODEL == "v01" then V01 else V02', 1, true) ~= nil).toBe(true)
+		end)
+
+		it("measures v02 like its FBX: narrower, a longer tail, the beak where it was", function()
+			expect(near(mesh.size[1], 3.83, 0.001)).toBe(true)
+			expect(near(mesh.size[2], 8.408, 0.001)).toBe(true)
+			expect(near(mesh.size[3], 8.43, 0.001)).toBe(true)
+			-- Both beaks reach z = -5.67; v02's tail fan reaches 0.17 further back.
+			for _, model in chain do
+				expect(near(model.center[3] - model.size[3] / 2, -5.67, 0.01)).toBe(true)
+			end
+			expect(near(mesh.center[3] + mesh.size[3] / 2, 2.76, 0.01)).toBe(true)
+			expect(near(v01.center[3] + v01.size[3] / 2, 2.59, 0.01)).toBe(true)
+		end)
+
+		it("stands every model on the floor, Legendary-sized", function()
+			for _, model in chain do
+				expect(near(model.center[2] - model.size[2] / 2, 0, 0.01)).toBe(true)
+				expect(model.size[2] >= 6.5 and model.size[2] <= 8.5).toBe(true)
+				expect(near(CreatureSpec.meshTop(model), 8.408, 0.01)).toBe(true)
+			end
 			expect(near(CreatureSpec.top(species), 8.408, 0.01)).toBe(true)
 		end)
 
 		it("is about as big as the stand-in, so lines, seats and lights still fit", function()
 			local low, high = CreatureSpec.height(species)
-			expect(math.abs(mesh.size[2] - (high - low)) < 0.6).toBe(true)
-			expect(mesh.size[1] <= 5.2).toBe(true) -- the brief's widest
+			for _, model in chain do
+				expect(math.abs(model.size[2] - (high - low)) < 0.6).toBe(true)
+				expect(model.size[1] <= 5.2).toBe(true) -- the brief's widest
+			end
 		end)
 
 		it("has a bone for every joint, named and placed like the stand-in's, under a Root", function()
@@ -404,11 +449,13 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
-		it("has every bone inside its box (a wrong centre would push them out)", function()
-			for _, bone in CreatureSpec.meshBones(species) do
-				for axis = 1, 3 do
-					local away = math.abs(bone.position[axis] - mesh.center[axis])
-					expect(away <= mesh.size[axis] / 2 + 0.01).toBe(true)
+		it("has every bone inside each model's box (a wrong centre would push them out)", function()
+			for _, model in chain do
+				for _, bone in CreatureSpec.meshBones(species) do
+					for axis = 1, 3 do
+						local away = math.abs(bone.position[axis] - model.center[axis])
+						expect(away <= model.size[axis] / 2 + 0.01).toBe(true)
+					end
 				end
 			end
 		end)
@@ -427,47 +474,59 @@ return function(t: TestKit.Kit)
 			expect(names.Slate).toBeNil()
 		end)
 
-		it("rests its belly on the cushion when seated", function()
+		it("rests either model's belly on the cushion when seated", function()
 			-- Seated, the root is seatHeight over the cushion and the body
 			-- drops sitDrop: the belly ends up on the cushion.
-			local belly = mesh.seatHeight - species.sitDrop - (CreatureSpec.rootCentreY(species) - BELLY)
-			expect(near(belly, 0, 0.01)).toBe(true)
+			for _, model in chain do
+				local belly = model.seatHeight - species.sitDrop - (CreatureSpec.rootCentreY(species) - BELLY)
+				expect(near(belly, 0, 0.01)).toBe(true)
+			end
 		end)
 
 		it("puts the effect points on its beak tip, over its beret and on its film reel", function()
-			local byName: { [string]: CreatureSpec.MeshPoint } = {}
-			for _, point in mesh.points do
-				byName[point.name] = point
+			for _, model in chain do
+				local byName: { [string]: CreatureSpec.MeshPoint } = {}
+				for _, point in model.points do
+					byName[point.name] = point
+				end
+				for _, point in species.points do
+					expect(byName[point.name] ~= nil).toBe(true) -- every point the client looks for
+				end
+				local tip = byName.BeakTip
+				expect(tip.part).toBe("Mouth")
+				expect(tip.position[3] <= model.center[3] - model.size[3] / 2 + 0.2).toBe(true)
+				expect(byName.AboveHead.position[2] > CreatureSpec.meshTop(model)).toBe(true)
+				expect(byName.ChestFx.part).toBe("Spine")
 			end
-			for _, point in species.points do
-				expect(byName[point.name] ~= nil).toBe(true) -- every point the client looks for
-			end
-			local tip = byName.BeakTip
-			expect(tip.part).toBe("Mouth")
-			expect(tip.position[3] <= mesh.center[3] - mesh.size[3] / 2 + 0.2).toBe(true)
-			expect(byName.AboveHead.position[2] > CreatureSpec.top(species)).toBe(true)
-			expect(byName.ChestFx.part).toBe("Spine")
 		end)
 
-		it("turns its bones like the import (the Root turned round, Blender's axes)", function()
-			expect(mesh.boneTurn).toBe(180)
+		it("turns both models' bones like the import (the Root turned round, Blender's axes)", function()
+			for _, model in chain do
+				expect(model.boneTurn).toBe(180)
+			end
 		end)
 
-		it("makes the Golden Pellicano gold on the same mesh and bones", function()
-			local goldMesh = golden.mesh
-			assert(goldMesh, "the Golden Pellicano has no mesh")
-			expect(goldMesh.meshId).toBe(mesh.meshId)
-			expect(goldMesh.center).toBe(mesh.center)
-			expect(goldMesh.points).toBe(mesh.points)
-			expect(goldMesh.material).toBe("Foil")
-			local tint = goldMesh.tint
-			assert(tint, "no gold tint")
-			expect(string.match(tint, "^%x%x%x%x%x%x$") ~= nil).toBe(true)
-			local amount = goldMesh.tintTransparency
-			assert(amount, "no tint transparency")
-			expect(amount > 0 and amount < 1).toBe(true)
-			expect(mesh.tint).toBeNil() -- the Pellicano itself stays white
-			expect(mesh.material).toBeNil()
+		it("makes the Golden Pellicano gold on every model, on the same meshes and bones", function()
+			local goldChain = CreatureSpec.meshChain(golden)
+			expect(#goldChain).toBe(#chain)
+			for index, goldMesh in goldChain do
+				local model = chain[index]
+				expect(goldMesh.meshId).toBe(model.meshId)
+				expect(goldMesh.textureId).toBe(model.textureId)
+				expect(goldMesh.version).toBe(model.version)
+				expect(goldMesh.center).toBe(model.center)
+				expect(goldMesh.points).toBe(model.points)
+				expect(goldMesh.material).toBe("Foil")
+				local tint = goldMesh.tint
+				assert(tint, "no gold tint")
+				expect(string.match(tint, "^%x%x%x%x%x%x$") ~= nil).toBe(true)
+				local amount = goldMesh.tintTransparency
+				assert(amount, "no tint transparency")
+				expect(amount > 0 and amount < 1).toBe(true)
+				expect(model.tint).toBeNil() -- the Pellicano itself stays white
+				expect(model.material).toBeNil()
+			end
+			expect(#CreatureSpec.validate(golden)).toBe(0)
 		end)
 
 		it("validate catches a broken mesh", function()
@@ -482,13 +541,64 @@ return function(t: TestKit.Kit)
 			expect(string.find(problems, "Beret is not a bone part", 1, true) ~= nil).toBe(true)
 		end)
 
-		it("lists its texture once for clients to fetch at join, gold or not", function()
+		it("validate catches a broken fallback, one missing a point, or the same mesh twice", function()
+			local broken = copy(species)
+			local behind = (broken.mesh :: CreatureSpec.MeshSpec).fallback :: CreatureSpec.MeshSpec
+			behind.textureId = 1.5
+			table.remove(behind.points) -- ChestFx
+			local problems = table.concat(CreatureSpec.validate(broken), "\n")
+			expect(
+				string.find(problems, "mesh fallback v01: meshId and textureId must be asset ids", 1, true)
+					~= nil
+			).toBe(true)
+			expect(string.find(problems, "mesh fallback v01: no point ChestFx", 1, true) ~= nil).toBe(true)
+
+			local twice = copy(species)
+			local front = twice.mesh :: CreatureSpec.MeshSpec
+			local back = front.fallback :: CreatureSpec.MeshSpec
+			back.meshId = front.meshId
+			expect(
+				string.find(table.concat(CreatureSpec.validate(twice), "\n"), "a mesh already tried", 1, true)
+					~= nil
+			).toBe(true)
+		end)
+
+		it("follows at most MAX_MESH_CHAIN models, so a loop of fallbacks ends", function()
+			local looped = copy(species)
+			local front = looped.mesh :: CreatureSpec.MeshSpec
+			front.fallback = front -- a loop
+			expect(#CreatureSpec.meshChain(looped)).toBe(CreatureSpec.MAX_MESH_CHAIN)
+			local problems = table.concat(CreatureSpec.validate(looped), "\n")
+			expect(string.find(problems, "(a loop?)", 1, true) ~= nil).toBe(true)
+			local golden2 = CreatureSpec.variant(looped, GoldenPellicano)
+			expect(#CreatureSpec.meshChain(golden2)).toBe(CreatureSpec.MAX_MESH_CHAIN)
+		end)
+
+		it("lists only the shown model's texture, once, for clients to fetch at join", function()
 			local blocky = copy(species)
 			blocky.mesh = nil
 			local ids = CreatureSpec.textureIds({ species, golden, blocky })
 			expect(#ids).toBe(1)
-			expect(ids[1]).toBe(85688487839388)
+			expect(ids[1]).toBe(mesh.textureId) -- v02's; v01's is fetched only if it walks in
 			expect(#CreatureSpec.textureIds({ blocky })).toBe(0)
+			expect(#CreatureSpec.meshChain(blocky)).toBe(0)
+		end)
+
+		it("builds with the model that loaded: its texture, box, points and seat", function()
+			local build = fs.readFile("src/shared/Creatures/init.luau")
+			expect(
+				string.find(build, "local template, mesh = meshTemplate(species, waitSeconds or 0)", 1, true)
+					~= nil
+			).toBe(true)
+			expect(string.find(build, "for _, mesh in CreatureSpec.meshChain(species) do", 1, true) ~= nil).toBe(
+				true
+			)
+			expect(string.find(build, "top = CreatureSpec.meshTop(mesh)", 1, true) ~= nil).toBe(true)
+			expect(
+				string.find(build, 'model:SetAttribute("MeshVersion", mesh.version or "")', 1, true) ~= nil
+			).toBe(true)
+			-- A failed model starts its fallback at once, so the next star finds it ready.
+			expect(string.find(build, "meshState(species, fallback)", 1, true) ~= nil).toBe(true)
 		end)
 
 		it("is drawn white, not grey, until its texture shows; clients fetch it at join", function()

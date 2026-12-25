@@ -4,11 +4,12 @@
 -- upper beak, the black slate is the lower beak and pouch. When served it
 -- snaps "CIAK!". Design: docs/creatures/PELLICANO-DESIGN.md.
 --
--- Players see the game-ready Blender model (`mesh` at the bottom, D-066).
--- The parts are the blocky stand-in, built from Parts by Creatures/init.luau:
--- the game shows it if the mesh can't load, and its bone parts and hands stay,
--- invisible, under the mesh (docs/creatures/PELLICANO-BLENDER-BRIEF.md uses
--- the same measurements).
+-- Players see the game-ready Blender model (`mesh` at the bottom: v02 with
+-- the big friendly eyes, D-088; v01 behind it, D-066). The parts are the
+-- blocky stand-in, built from Parts by Creatures/init.luau: the game shows it
+-- if no model can load, and its bone parts and hands stay, invisible, under
+-- the mesh (docs/creatures/PELLICANO-BLENDER-BRIEF.md uses the same
+-- measurements).
 --
 -- Units: studs, rest pose, the floor at y = 0, facing -Z, right side at +X.
 -- Pure data, no requires (Lune tests read it). The local types below must
@@ -29,6 +30,7 @@ type Part = {
 type Joint = { bone: string, parent: string, pivot: Vec3 }
 type MeshPoint = { name: string, part: string, position: Vec3 }
 type Mesh = {
+	version: string?,
 	meshId: number,
 	textureId: number,
 	size: Vec3,
@@ -39,6 +41,7 @@ type Mesh = {
 	material: string?,
 	tint: string?,
 	tintTransparency: number?,
+	fallback: Mesh?,
 }
 
 -- Palette (hex). The Blender texture uses the same colours.
@@ -264,14 +267,18 @@ local joints: { Joint } = {
 	{ bone = "Tail", parent = "Hips", pivot = { 0, 3.4, 2.0 } },
 }
 
--- THE GAME-READY MODEL (D-046, D-066; docs/creatures/PELLICANO-GAMEREADY.md):
--- what players see. The parts above stay the stand-in if it can't load. Its
--- 11 bones have the joints' names and pivots plus "Root" on the floor.
--- Numbers from the Studio import test of 2026-12-24 (3D Importer, Scale Unit
--- Stud, World Forward Front): it faces -Z, its box is 4.257 wide, 8.408 tall
--- and 8.262 long with the feet on y = 0, and the Root bone came in turned 180
--- degrees round Y, the other bones not turned under it.
-local mesh: Mesh? = {
+-- THE GAME-READY MODELS (docs/creatures/PELLICANO-GAMEREADY.md and
+-- PELLICANO-GAMEREADY-V02.md): what players see. The parts above stay the
+-- stand-in if no model can load. Each model's 11 bones have the joints' names
+-- and pivots plus "Root" on the floor, and both models share them, the belly
+-- height, the effect points and the texture layout.
+
+-- v01 (D-046, D-066). Numbers from the Studio import test of 2026-12-24 (3D
+-- Importer, Scale Unit Stud, World Forward Front): it faces -Z, its box is
+-- 4.257 wide, 8.408 tall and 8.262 long with the feet on y = 0, and the Root
+-- bone came in turned 180 degrees round Y, the other bones not turned under it.
+local V01: Mesh = {
+	version = "v01",
 	meshId = 88381187413127, -- "Pellicano", private to the game's group
 	textureId = 85688487839388, -- "base_color_texture", 1024 x 1024
 	size = { 4.257, 8.408, 8.262 },
@@ -287,6 +294,38 @@ local mesh: Mesh? = {
 		{ name = "ChestFx", part = "Spine", position = { 0, 4.45, -1.6 } }, -- the gold film reel
 	},
 }
+
+-- v02 with eyes B (D-077 beauty pass, Andres's pick on 2026-12-25; D-088):
+-- a round pear body with a cream bib, plump folded wings, a five-feather
+-- tail fan, a rounder head, big round brown eyes; 3,768 triangles (v01
+-- 3,988). Same exporter and import settings as v01, so the same bones and
+-- bone turn. Its box (from the FBX, Pellicano_specs_v02_eyesB.json): 3.83
+-- wide (the wings sit closer), 8.408 tall, 8.43 long (the tail fan reaches
+-- 0.17 further back), the beak front at z = -5.67 like v01's, so its centre
+-- is 0.085 further back. The belly is 1.95 above the feet, like v01's, and
+-- the beak, the beret and the medallion did not move.
+local V02: Mesh = {
+	version = "v02",
+	meshId = 0, -- "Pellicano_v02_eyesB", uploaded by its Studio import (id to come)
+	textureId = 0, -- its texture: v01's layout with the eye square repainted (id to come)
+	size = { 3.83, 8.408, 8.43 },
+	center = { 0, 4.204, -1.455 },
+	boneTurn = 180,
+	seatHeight = 1.85, -- the same belly height as v01
+	points = {
+		{ name = "BeakTip", part = "Mouth", position = { 0, 6.45, -5.75 } },
+		{ name = "AboveHead", part = "Head", position = { 0, 9.45, -0.85 } },
+		{ name = "ChestFx", part = "Spine", position = { 0, 4.45, -1.6 } },
+	},
+	-- If Roblox can't load v02 (say its upload is held in moderation), the
+	-- server shows v01, and the blocky stand-in only if v01 fails too.
+	fallback = V01,
+}
+
+-- THE ONE SETTING (D-088): which model players see. "v02" is the friendlier
+-- Pellicano, with v01 behind it; "v01" puts the old one back on its own.
+local MODEL: string = "v02"
+local mesh: Mesh? = if MODEL == "v01" then V01 else V02
 
 return {
 	id = "CiakCiakPellicano",
