@@ -261,15 +261,23 @@ With 12 films or more (D-073's 14), every one of the 12 first big buildings
 carries a billboard instead of 7 (+15 parts, a few water tanks fewer): 1,469
 on average (1,449 to 1,491), about 1,483 in Studio, still under but close.
 New material and shape pairs: 26 to 33, so at most about 7 more draw calls
-in a view. Studio's count, frame time and draw calls go in the PR's test
-log.
+in a view.
 
-**For Studio to show.** Roblox glass on a solid part looks almost like plain
-paint (PR #61's test, [finding 1](testing/PR-061-gamepasses.md)), so the
-windows rely on their tint and the Reflectance: check they read as windows
-in daylight, not grey plastic. Check the Brick, Sandstone, Limestone,
-ClayRoofTiles, RoofShingles and CeramicTiles textures, the roofs' fit,
-billboards standing on their roofs, and that nothing floats.
+**Measured in Studio** (PR #76's test, 2026-12-25,
+[log](testing/PR-076-town-art.md)): `[Greybox] built the island in 0.09 s:
+1454 parts` (main: 1,344 in 0.08 s), so 46 under the budget; with PR #77's
+14 films at most 1,469. The town and the plaza cost at most about 7,500
+triangles and 7 draw calls more in a view (most of it the 12 new trees).
+Every billboard leg and water tank stands on a roof (on main the billboard
+legs stood 0.5 studs above the cornice), the hedges are walk-through, and
+guests and build mode work as before.
+
+**What Studio showed.** Roblox glass on a solid part looks almost like
+plain paint (PR #61's test, [finding 1](testing/PR-061-gamepasses.md)), so
+the windows rely on their tint: they read as dark blue panes in daylight,
+and the Reflectance adds only a faint sky gradient. Brick, sandstone,
+limestone, clay tiles and the terracotta square show their textures; the
+tiled roofs sit on their walls and nothing floats.
 
 **Drawing the island without Studio:**
 
