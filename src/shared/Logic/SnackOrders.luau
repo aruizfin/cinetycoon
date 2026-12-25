@@ -231,4 +231,27 @@ function SnackOrders.buyShare(menu: Menu, levels: Levels): number
 	return share * menu.hungryShare
 end
 
+-- The snack cash a guest with a ticket brings, on average, with these
+-- levels (Common guests on a save that has served snacks before, like
+-- buyShare): `roll`'s odds times what `total` charges, the drink included.
+-- Offline earnings (D-023, Logic/OfflineEarnings) pay with it.
+function SnackOrders.cashShare(menu: Menu, levels: Levels): number
+	local starter = starterOf(menu)
+	local settles = starter ~= nil and SnackOrders.onMenu(starter, levels)
+	local drink = drinkOf(menu, levels)
+	local addOn = if drink then menu.drinkAddOn * SnackOrders.total(menu, { drink.id }, levels) else 0
+	local cash = 0
+	for _, item in menu.items do
+		if item.craving > 0 then
+			local weight = SnackOrders.cravingShare(menu, item)
+			if SnackOrders.onMenu(item, levels) then
+				cash += weight * (SnackOrders.total(menu, { item.id }, levels) + addOn)
+			elseif settles and starter then
+				cash += weight * menu.settleShare * (SnackOrders.total(menu, { starter.id }, levels) + addOn)
+			end
+		end
+	end
+	return cash * menu.hungryShare
+end
+
 return SnackOrders
