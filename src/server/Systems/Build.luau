@@ -57,6 +57,7 @@ local FloorSupport = require(Logic:WaitForChild("FloorSupport"))
 local GuestPath = require(Logic:WaitForChild("GuestPath"))
 local GuestEntry = require(Logic:WaitForChild("GuestEntry"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
+local PayoutText = require(Logic:WaitForChild("PayoutText"))
 local BuildJournal = require(Logic:WaitForChild("BuildJournal"))
 local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
@@ -2128,9 +2129,10 @@ function Build.refresh(player: Player)
 		end,
 		cleanPaint
 	)
+	local storedAreas: any = profile.floorAreas -- put back if the cinema can't load (below)
 	setAreas(player, state, profile, laid)
 	local stored: any = profile.layout
-	local layout, nextId = BuildGrid.sanitize(
+	local layout, nextId, dropped = BuildGrid.sanitize(
 		params,
 		catalog,
 		stored,
@@ -2142,10 +2144,23 @@ function Build.refresh(player: Player)
 	)
 	-- A saved item the rules no longer allow is left out (for one, on the
 	-- cells kept clear round the guest entrance and exit, which moved to the
-	-- street edge: docs/20-GUEST-ARRIVALS.md). Say so, so a test notices.
+	-- street edge: docs/20-GUEST-ARRIVALS.md), and what it cost is given
+	-- back below (D-076). Say so, so a test notices.
 	local left = (if type(stored) == "table" then #stored else 0) - #layout
 	if left > 0 then
 		warn(`[Build] {left} saved item(s) no longer fit and were left out of {player.Name}'s cinema`)
+	end
+	if #layout == 0 and #dropped > 0 then
+		-- Not one item of a saved cinema fits: an update gone wrong, not a
+		-- new player. Never the starter cinema over it (D-076): the save
+		-- keeps its cinema as it was, and the player is asked to come back
+		-- later, as when a save can't load (PlayerData).
+		profile.floorAreas = storedAreas
+		warn(
+			`[Build] none of the {#dropped} saved item(s) in {player.Name}'s cinema fit; their save is kept as it was (D-076)`
+		)
+		player:Kick("Your cinema could not load with this update. It is safe: please try again later.")
+		return
 	end
 	if #layout == 0 then
 		-- A new player (or a reset): the starter cinema (D-017, D-022), every
@@ -2184,6 +2199,20 @@ function Build.refresh(player: Player)
 	)
 	profile.layout = layout
 	profile.nextPlacedId = nextId
+	if #dropped > 0 then
+		-- What the items left out cost, back (D-076). Once: the layout saved
+		-- from now on is the clean one.
+		local refund = BuildGrid.dropRefund(catalog, layout, dropped, BuildCatalog.retiredPrices)
+		if refund > 0 then
+			Cash.add(player, refund, "update refund")
+		end
+		local back = if refund > 0 then `: ${PayoutText.withCommas(refund)} back` else ""
+		Remotes.get("Announce"):FireClient(
+			player,
+			`{#dropped} {if #dropped == 1 then "item" else "items"} no longer fit after an update{back}.`,
+			"success"
+		)
+	end
 	-- Each wall drawn as tall as the walls stacked on it want (D-049) the
 	-- first time, not again in recompute's fitWalls.
 	state.occupancy = BuildGrid.occupancy(params, catalog, layout)

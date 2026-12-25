@@ -14,6 +14,13 @@
 --
 -- If loading FAILS, we kick. We never let a player play on a blank profile,
 -- because the next save would overwrite their real progress.
+--
+-- Coming back to the SAME server: a quick rejoin often lands on the server
+-- the player just left, as a new Player with the same save. Our own lock
+-- does not stop that load, so it waits until this server is done with the
+-- earlier visit (its load, its play, its final save). Read sooner, the save
+-- would be older than their progress, and the next autosave would write
+-- that older progress back over it.
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -41,6 +48,10 @@ local SAVE_ATTEMPTS = 4
 local LOCK_STALE_SECONDS = Config.AUTOSAVE_INTERVAL_SECONDS * 3
 local SHUTDOWN_WAIT_SECONDS = 25 -- Roblox gives BindToClose 30 seconds in total
 local STUDIO_SHUTDOWN_WAIT_SECONDS = 10 -- so Stop never hangs for long in Studio
+-- How long a player back on this server waits for their earlier visit's
+-- final save: it waits up to 15 s for an autosave, then 4 tries 1, 2 and 4 s
+-- apart. Past this the save is not safe to read yet, and they are kicked.
+local EARLIER_VISIT_WAIT_SECONDS = 30
 
 local PlayerData = {}
 
@@ -48,6 +59,7 @@ local store: DataStore? = nil
 local profiles: { [Player]: Profile } = {}
 local autosaving: { [Player]: boolean } = {} -- an autosave write is in flight
 local releasing: { [Player]: boolean } = {}
+local loading: { [Player]: boolean } = {} -- a load (and lock claim) is running for this Player
 local loadsInFlight = 0 -- players whose load (and lock claim) has not finished yet
 local loadedCallbacks: { (Player, Profile) -> () } = {}
 local releasedCallbacks: { (Player) -> () } = {}
@@ -159,7 +171,46 @@ local function save(userId: number, profile: Profile, release: boolean): boolean
 	return false
 end
 
+-- Whether `visits` holds another Player with this player's UserId.
+local function hasOtherVisit(visits: { [Player]: any }, player: Player): boolean
+	for other in visits do
+		if other ~= player and other.UserId == player.UserId then
+			return true
+		end
+	end
+	return false
+end
+
+-- Whether this server is not done yet with an EARLIER visit of the same user
+-- (another Player with the same UserId): still loading it, still playing it
+-- (the old device, about to be removed) or still writing its final save.
+local function earlierVisitBusy(player: Player): boolean
+	return hasOtherVisit(loading, player)
+		or hasOtherVisit(profiles, player)
+		or hasOtherVisit(releasing, player)
+end
+
+-- Whether the player is still in the game. A call, not an inline check, so
+-- the type checker does not take it as still true after the waits below.
+local function inGame(player: Player): boolean
+	return player.Parent ~= nil
+end
+
 local function loadPlayer(player: Player)
+	-- Back on the server they just left: wait for that visit (see the top).
+	local waited = 0
+	while earlierVisitBusy(player) and waited < EARLIER_VISIT_WAIT_SECONDS do
+		waited += task.wait(0.1)
+	end
+	if not inGame(player) then
+		return -- left again while waiting: nothing loaded, nothing to hand back
+	end
+	if earlierVisitBusy(player) then
+		warn(`[PlayerData] {player.UserId}: the last visit's save is still being written; not loading yet`)
+		player:Kick("Your cinema could not load safely. Please rejoin in a minute.")
+		return
+	end
+
 	local profile, problem = claimAndLoad(player.UserId)
 
 	if profile == nil then
@@ -186,9 +237,11 @@ local function onPlayerAdded(player: Player)
 	-- Counted so a shutdown waits for loads too: a load that finishes after
 	-- the server closed would leave its lock behind for minutes.
 	loadsInFlight += 1
+	loading[player] = true -- until the load is over, its hand-back included
 	xpcall(loadPlayer, function(err)
 		warn(`[PlayerData] load error for {player.UserId}: {err}\n{debug.traceback()}`)
 	end, player)
+	loading[player] = nil
 	loadsInFlight -= 1
 end
 
