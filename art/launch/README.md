@@ -25,6 +25,7 @@ games with a custom thumbnail.
 | `tools/render_pellicano.py` | Renders the Pellicano FBX (bones posed in code), a popcorn bucket and popcorn kernels with Blender's Cycles on a transparent background |
 | `shots/launch.json` | The renders the icon and the hero thumbnail use: camera, lens, pose, lights |
 | `tools/make_icon.py` | Composes the icon (`mix`, the chosen one; `face` and `popcorn` were the other drafts) and a preview at phone sizes |
+| `tools/make_thumbs.py` | Composes the thumbnails from in-game shots taken in Studio with the HUD, chat, name sign and avatar hidden: a 16:9 crop scaled to 1920 x 1080 (lightly sharpened when scaled up), a few words about gameplay at the top, an optional gold burst; the hero thumbnail puts the Pellicano render over a blurred shot. Each file stays under 3 MB |
 | `tools/artlib.py` | Outlines, glows, the background, text in the game's fonts |
 
 The FBX and its atlas stay out of Git (D-046): `Creature_Pellicano_v01.fbx`
