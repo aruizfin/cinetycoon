@@ -145,6 +145,32 @@ Still to do:
 - [Release] Stellina (D-060) goes in the same way: a `mesh` block in her
   sheet once her import test passes.
 
+## v02 (beauty pass, D-077 PROPOSED, 2026-12-25)
+
+![v01 (in game) vs v02, same bones, size and texture](img/gameready/Pellicano_v01_vs_v02.jpg)
+
+Built by `tools/creature-glowup/lowpoly_pellicano_v02.py` (imports `lowpoly_pellicano.py`; keep both in one folder).
+A round pear body instead of two boxes (no more white box from behind), plump folded wings that wrap the body with
+four fanned black-tipped primaries and a scalloped hem, a fanned five-feather tail, a rounder head and a cream bib.
+
+| Check (FBX re-imported into an empty Blender) | v01 | v02 |
+| --- | --- | --- |
+| Triangles | 3,988 | **3,880** |
+| Meshes / materials / texture | 1 / 1 / 1024 | 1 / 1 / the same `Pellicano_Atlas_v01.png` layout |
+| Bones | 11 | the same 11, same pivots; max 1 influence per vertex |
+| Size (studs) | 8.41 tall, 4.26 wide, 8.26 long | 8.41 tall, 3.83 wide, 8.43 long, feet at 0 |
+
+Only the mesh changes, so in the game it is a new mesh asset id in `CiakCiakPellicano.luau`'s `mesh` sheet; bones,
+seat height and effect points stay. The FBX, `.blend` and renders stay out of Git (art drive, and
+`/mnt/project-files/pellicano-gameready-v02.zip`).
+
+**Not in Studio yet, and the import needs Andres's yes:** Studio's 3D Importer uploads the mesh (and texture) to the
+game's group **even with "Upload to Roblox" switched off** (found in the v01 import test, 2026-12-24). So importing
+v02 creates a new private asset; ask before doing it.
+
+**Follow-up once v02 is really in the game:** the game icon and the key-art thumbnail (D-075, PR 78) show
+Pellicano v01. Re-render them with `art/launch/tools` so they match the model players see.
+
 ## Score
 
 **7/10, honestly.** The first creature that is actually game-ready: on budget,

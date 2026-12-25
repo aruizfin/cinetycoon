@@ -110,7 +110,14 @@ game until imported either: [#60](https://github.com/aruizfin/cinetycoon/pull/60
 (Muah Muah Stellina v01, D-060: 7/10 in
 [STELLINA-GAMEREADY.md](creatures/STELLINA-GAMEREADY.md)); and roster wave 5, D-061: 7/10 in
 [WAVE-5.md](creatures/WAVE-5.md); Boing Boing Alpaca 8, Ciomp Ciomp Fregata,
-Bleah Bleah Scinco and Ah Ah Iena 7).
+Bleah Bleah Scinco and Ah Ah Iena 7); and the beauty pass on all 24 cards, D-077, in
+[BEAUTY-PASS.md](creatures/BEAUTY-PASS.md): Pellicano and Stellina 7 (rebuilt
+shapes), Tricheco 7 and Alpaca 6.5 ("more alive" tests), Formichiere, Geco
+and Iena 6.5 (hand rebuilds), other Epics 6, Rares 5.5 (kit + plush bodies
+and palettes); Pellicano game model v02 8, not imported; and the livelier
+"more alive" cards, D-080, on all 23 other creatures: about +0.7 a card,
+Legendaries 7.2, Epics 6.9, Rares 6.6 on average, plus five Pellicano eye
+options, B "big and friendly" 7.5, waiting on Andres's pick).
 
 ## What the score means
 
