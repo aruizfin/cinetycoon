@@ -33,6 +33,12 @@ to the 4th screen, then all a cinema can still grow into, then tickets sold.
 statue for your cinema) instead of cash. Goals 1 to 27 are unchanged.
 Section "The late goals (D-093)" has them.
 
+**Amended by D-095 (PROPOSED, 2026-12-25), [Release]:** one more late goal,
+"Train your Cleaner to Lv 8" (goal 38, +$1,500), right after the 4th
+screen's seats. The chain has 48 goals and pays $44,725; the goals that were
+38 to 47 are now 39 to 48. Section "D-095: the Cleaner before Wings" says
+why.
+
 ## Why
 
 - **Nothing to aim for after the guide (finding 1).** The 5-step guide
@@ -100,7 +106,7 @@ so the first goals can be done during the guide.
 | 26 | Sell 1,000 tickets (D-083: every ticket ever sold, the Cashier's too) | $500 | Granny's Grand Prix | Ticket Booth card | 43:14 | 50:38 |
 | 27 | Open a 3rd screen | $2,000 | | Screens | 52:49 | 63:29 |
 | | **The first 27** | **$9,725** | **8 films** | | | |
-| 28 to 47 | The late goals: the table in "The late goals (D-093)" | $33,500 | 9 awards | | | |
+| 28 to 48 | The late goals: the table in "The late goals (D-093)" | $35,000 | 9 awards | | | |
 
 A goal every 1 to 5 minutes for the first 35 minutes (active), then the
 long ones: 10 land tiles and the 3rd screen ($12,000) take 6 and 14
@@ -131,39 +137,40 @@ done!" showed, the chip went away, and nothing said what comes next: the
 | 35 | Get land for a 4th screen (14 tiles) | $2,500 | Land | 97:58 | 115:35 | 80:01, day 3 | 40:01, day 2 |
 | 36 | Open a 4th screen | **The Pellicano** | Screens | 117:37 | 137:26 | 90:37, day 3 | 45:51, day 2 |
 | 37 | Fill 4 screens: 96 seats | $2,000 | Seating | 118:15 | 138:08 | 91:19, day 3 | 46:03, day 2 |
-| 38 | Add Wings to the menu | **Golden Wing** | Wings card | 130:19 | 151:32 | 104:30, day 3 | 49:52, day 2 |
-| 39 | Earn all 5 cinema stars | **The Stellina** | Decor | 131:58 | 153:22 | 106:19, day 3 | 49:52, day 2 |
-| 40 | Put 10 things on Floor 2 | $2,000 | Build mode on Floor 2 | 132:35 | 154:03 | 106:59, day 3 | 50:05, day 2 |
-| 41 | Train all 3 staff to Lv 8 (enough for 3 full screens, D-068) | $4,000 | The one furthest behind | 153:05 | 176:37 | 120:01, day 4 | 55:24, day 2 |
-| 42 | Own all 16 land tiles | **The Tricheco** | Land | 172:21 | 196:50 | 126:56, day 4 | 55:24, day 2 |
-| 43 | Train all 3 staff to Lv 10 (enough for 4) | $8,000 | The one furthest behind | 200:18 | 225:25 | 141:12, day 4 | 67:31, day 2 |
-| 44 | Upgrade Wings to Lv 5 (the dearest thing in the game) | $10,000 | Wings card | 294:56 | over 300 | 179:19, day 5 | 80:01, day 3 |
-| 45 | Sell 10,000 tickets | **Silver Ticket** | A hint | 294:56 (sold by about 197) | | 194:38, day 5 | 156:07, day 4 |
-| 46 | Sell 25,000 tickets | **Gold Ticket** | A hint | about 6.5 hours of play | | about day 10 | |
-| 47 | Sell 100,000 tickets | **Diamond Ticket** | A hint | about 22 hours of play | | about day 34 | |
-| | **The late 20** | **$33,500 and 9 awards** | | | | | |
+| 38 | Train your Cleaner to Lv 8 (D-095: a full 3rd room needs it, and the 4th gets half its guests) | $1,500 | Cleaner card | 121:52 | 142:17 | 95:23, day 3 | 46:37, day 2 |
+| 39 | Add Wings to the menu | **Golden Wing** | Wings card | 133:41 | 155:58 | 108:52, day 3 | 50:21, day 2 |
+| 40 | Earn all 5 cinema stars | **The Stellina** | Decor | 135:17 | 157:48 | 110:40, day 3 | 50:21, day 2 |
+| 41 | Put 10 things on Floor 2 | $2,000 | Build mode on Floor 2 | 135:52 | 158:29 | 111:20, day 3 | 50:33, day 2 |
+| 42 | Train all 3 staff to Lv 8 (enough for 3 full screens, D-068) | $4,000 | The one furthest behind | 152:30 | 176:43 | 120:01, day 4 | 55:00, day 2 |
+| 43 | Own all 16 land tiles | **The Tricheco** | Land | 171:46 | 196:57 | 127:00, day 4 | 55:00, day 2 |
+| 44 | Train all 3 staff to Lv 10 (enough for 4) | $8,000 | The one furthest behind | 199:42 | 225:32 | 141:16, day 4 | 67:08, day 2 |
+| 45 | Upgrade Wings to Lv 5 (the dearest thing in the game) | $10,000 | Wings card | 294:20 | over 300 | 179:23, day 5 | 80:01, day 3 |
+| 46 | Sell 10,000 tickets | **Silver Ticket** | A hint | 294:20 (sold by about 197) | | 194:58, day 5 | 155:53, day 4 |
+| 47 | Sell 25,000 tickets | **Gold Ticket** | A hint | about 6.5 hours of play | | about day 10 | |
+| 48 | Sell 100,000 tickets | **Diamond Ticket** | A hint | about 22 hours of play | | about day 34 | |
+| | **The late 21** | **$35,000 and 9 awards** | | | | | |
 
 Times count minutes played, by a player who buys what the chip asks for
 first. "Active" and "Casual" are one long sitting (`lune run
 tools/economy-sim -- 300 goals follow`, and `... casual`); "40 min a day"
 stops for a night after every 40 minutes and gets D-023's offline earnings
 (`-- 280 goals follow casual day=40`; with 2x Cash `-- 200 goals follow
-day=40 pass`). Goals 46 and 47 are worked out from the pace of 4 full screens
+day=40 pass`). Goals 47 and 48 are worked out from the pace of 4 full screens
 (about 77 tickets a minute).
 
 - **The 4th screen comes sooner.** One long sitting: 117:37 instead of
   138:25 (active), 137:26 instead of 152:26 (casual). The chip asks for
   what pays for it first: a full 3rd room, a staff that keeps up, Nachos.
 - **A next step every day.** The free player at 40 minutes a day does
-  goals 28 to 34 on day 2, 35 to 40 on day 3, 41 to 43 on day 4, and has
+  goals 28 to 34 on day 2, 35 to 41 on day 3, 42 to 44 on day 4, and has
   bought everything that earns money by minute 184 (day 5). Then come the
   ticket goals, for about a month. A 2x Cash owner is through the shopping
   by day 2 or 3.
 - **The nights pay a lot by then** (free player: $19,000 before day 2,
   $59,000 before day 3, $105,000 before day 4, $197,000 before day 5).
   Offline earnings stay as they are (20%, 4 hours, D-023). That is why the
-  late rewards are things, not more money: buying all of goals 28 to 44
-  takes about $750,000, and they pay $33,500 back, under 5%.
+  late rewards are things, not more money: buying all of goals 28 to 45
+  takes about $750,000, and they pay $35,000 back, under 5%.
 - **Everything to buy comes before the ticket goals.** In a first version
   "Sell 10,000 tickets" stood in the middle: a daily player waited 75
   minutes on it, a 2x Cash owner 100, with things left to buy.
@@ -179,10 +186,10 @@ tab, chip "Awards") that no money buys.
 | Golden Broom | 29 | LEAST STICKY FLOOR |
 | Golden Nacho | 30 | BIGGEST CHEESE |
 | The Pellicano | 36 | BEST PICTURES |
-| Golden Wing | 38 | BEST SUPPORTING WING |
-| The Stellina | 39 | BRIGHTEST STAR |
-| The Tricheco | 42 | THE LANDLORD |
-| Silver, Gold and Diamond Ticket | 45, 46, 47 | TICKETS SOLD (10,000, 25,000, 100,000) |
+| Golden Wing | 39 | BEST SUPPORTING WING |
+| The Stellina | 40 | BRIGHTEST STAR |
+| The Tricheco | 43 | THE LANDLORD |
+| Silver, Gold and Diamond Ticket | 46, 47, 48 | TICKETS SOLD (10,000, 25,000, 100,000) |
 
 - **Locked until won.** The card is dimmed with "GOAL 36", and a tap says
   "Goal 36 wins The Pellicano: Open a 4th screen." Once won it says FREE:
@@ -201,6 +208,23 @@ tab, chip "Awards") that no money buys.
 - The server keeps no list of its own: an award is won while its goal is
   among `profile.goals`, and `Systems/Build` refuses one that is not
   (`NeedsGoal`), in single placements and in drags.
+
+### D-095: the Cleaner before Wings
+
+In run 3 of Claude's playtest (2026-12-25) the 4th screen earned nothing: a
+level 7 Cleaner cleaned after 51 guests a minute, a full 3rd room already
+brings 57.6, and 54 to 59 seats stayed dirty while the chip asked for Wings
+($25,000). The next goal about the staff was 4 goals away. Now the chip asks
+for the Cleaner first: levels 7 and 8 cost $9,109, about a third of Wings,
+and with them a 3rd room fills by itself.
+
+- The Cleaner's own pace changes too: [ECONOMY.md](ECONOMY.md), "Walking
+  counts toward the next seat (D-095)".
+- For the sim's player, who cleans by hand and whose Cleaner never walks,
+  the goal costs up to 4 and a half minutes before Wings, half a minute by
+  "Train all 3 staff to Lv 8" and nothing after that. The playtest's player
+  gains more than that: the sim can't see it.
+- Lv 8 is enough for 3 full rooms, not for 4 (that takes Lv 10, goal 44).
 
 ### Left out
 
@@ -309,10 +333,10 @@ The same sim, today's code, before and after the move:
   first look clears it.)
 - The chip shows nothing until the server has looked at the cinema (it
   waits until the cinema is drawn).
-- After all 47 the chip goes away for good (D-093; it was 27).
+- After all 48 the chip goes away for good (D-093; it was 27).
 - **A save that is already past the late goals** gets them one after the
   other when their turn comes, each paid once, like any goal done before
-  its turn: at most $33,500 and the awards. A save from before the chain
+  its turn: at most $35,000 and the awards. A save from before the chain
   (v12 or older) gets the awards its cinema already earned, without cash.
 
 ## Build mode and the menus
@@ -333,6 +357,8 @@ The same sim, today's code, before and after the move:
 - v19 (D-093) changes nothing in a save. The bump makes an older server
   refuse it instead of dropping the late goals done (a newer server would
   pay them again) and the awards placed.
+- v20 (D-095) changes nothing either, for the same reason: goal 38 is new. A
+  save past it gets it next, once, then goes on where it was.
 
 ## Remotes and attributes (docs/05-UI.md section 9)
 
@@ -347,13 +373,13 @@ The same sim, today's code, before and after the move:
 
 | Where | What |
 | --- | --- |
-| `src/shared/Logic/GoalChain.luau` | The 47 goals (24 + "Name your cinema", D-058, + 2 of D-083 + 20 of D-093), the films and awards they win, progress, the chip's bar text, cleaning a save, catching up. Pure, unit tested (`tests/GoalChain.spec.luau`) |
+| `src/shared/Logic/GoalChain.luau` | The 48 goals (24 + "Name your cinema", D-058, + 2 of D-083 + 20 of D-093 + 1 of D-095), the films and awards they win, progress, the chip's bar text, cleaning a save, catching up. Pure, unit tested (`tests/GoalChain.spec.luau`) |
 | `src/server/Systems/Goals.luau` | The half-second judge: facts from Build, Land, Appeal, Shows (best show) and the save, rewards, films won (Films), attributes, the old-save catch-up. `/goals N` (DevCommands) starts the chain at goal N. `tests/GoalsSystem.spec.luau` runs it |
 | `src/server/Systems/Build.luau` | `lockedAward`: refuses an award not won |
 | `src/shared/BuildCatalog.luau`, `src/shared/BuildItems.luau` | The nine awards (`award`, `plaque`, `wonFor`) and their models: a shared plinth, the creatures' own part sheets in gold (`awardStatue`), the tickets, the broom, the nacho and the wing |
 | `src/client/Controllers/AwardController.luau` | The YOU WON AN AWARD! banner: after its goal's cheer on the chip, one at a time |
 | `src/shared/Logic/AwardCard.luau` | Where the banner and its pieces go: a tall card on a PC or tablet, a wide one on a phone, never over the chip. Pure, unit tested (`tests/AwardCard.spec.luau`) |
-| `src/client/Controllers/BuildController.luau` | Locked award cards, `openOnAward` (PLACE IT), `openUpstairs` (goal 40's tap) |
+| `src/client/Controllers/BuildController.luau` | Locked award cards, `openOnAward` (PLACE IT), `openUpstairs` (goal 41's tap) |
 | `src/client/Controllers/GoalController.luau` | The chip: layout, bar, gold outline, cheers and coins, toasts while hidden, tap, chat dodge. `cheersLater(goalId)`: a done goal still waiting for its cheer (the award banner waits too) |
 | `src/client/Controllers/TutorialController.luau` | `isRunning()`: the chip hides while the guide's steps show |
 | `src/client/Controllers/ToastController.luau` | `setTopOffset(px, source)`: toasts sit under the chip ("goal"), build mode's bar ("build") or the award banner ("award"), whichever is lowest. `showing()`: the award banner lets them finish first |

@@ -543,6 +543,21 @@ local CHAIN: { Goal } = {
 		go = "Seating",
 	}),
 	goal({
+		-- The 4th room is worth nothing while its seats stay dirty (D-095,
+		-- round 4 playtest, run 3): from Lv 6 (cleaner6) to Lv 8, which is
+		-- the Cleaner a full 3rd room needs, and two of the four levels to a
+		-- full 4th.
+		id = "cleaner8",
+		text = "Train your Cleaner to Lv 8",
+		icon = "broom",
+		kind = "level",
+		upgrade = "Cleaner",
+		target = 8,
+		reward = 1500,
+		bar = "count",
+		go = "Cleaner",
+	}),
+	goal({
 		id = "wings",
 		text = "Add Wings to the menu",
 		icon = "wings",
