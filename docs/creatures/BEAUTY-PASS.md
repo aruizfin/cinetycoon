@@ -58,13 +58,18 @@ import test is an upload and needs Andres's yes. Score 8/10 (the head is still a
 |---|---|---|
 | Ciak Ciak Pellicano | 7 | clearly better shape, face and aura; popcorn still a little dull at card size |
 | Muah Muah Stellina | 7 | seamless plush star reads far better; pearls hide behind the boa |
-| Other Legendaries (kit only) | 6 | aura and sparkles add a lot, shapes unchanged |
-| Epics (kit only) | 6 | same |
-| Rares (kit only) | 5 | the blue Rare aura is weak on the blue card |
+| Slurp Slurp Formichiere | 6.5 | shoulder hump, haunches and a head that flows into the snout, warm sand fur; the face is still small |
+| Grr Grr Geco | 6.5 | chunkier, cuter rubber suit with jowls and soft bumps; the tiny gecko is still small at card size |
+| Glu Glu Tricheco | 6 | blubber rolls and skin folds; pose unchanged |
+| Ah Ah Iena | 6.5 | real hyena blotches instead of polka dots, a cream ruff up to the chin; the laugh reads well |
+| Epics (kit + plush) | 6 | aura, sparkles and seamless bodies add a lot; shapes and poses unchanged |
+| Rares (kit + plush) | 5.5 | the blue Rare aura is still weak on the blue card |
+| Pellicano game model v02 | 8 | reads as a bird from every side; the head is still a rounded box |
 
-Next, if Andres wants it: rebuild the other 22 shapes the Pellicano way, one by one (each costs roughly a rebuild's
-worth of usage), and the Pellicano game model v02 (tapered wings with fanned black tips, rounder body, same 11 bones,
-about 4,000 triangles).
+Legendary hand rebuilds (2026-12-25) add shape parts that the plush step fuses into the body: the anteater's shoulder
+hump, haunches and cheek; jowls and soft head and back bumps on the gecko suit; satellite spots that turn the hyena's
+polka dots into irregular blotches, plus a cream ruff. Next: the Epics the same way, one at a time, while usage allows.
+These cards are [Release]; the [MVP] creature work is the Pellicano v02, which waits on Andres's yes and a Studio import.
 
 ## What Roblox can and cannot show
 

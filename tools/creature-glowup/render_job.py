@@ -84,6 +84,12 @@ def fresh_scene():
             break
         except Exception:
             continue
+    if JOB.get("view"):   # e.g. "Khronos PBR Neutral": keeps saturated toy colours that AgX turns beige
+        try:
+            sc.view_settings.view_transform = JOB["view"]
+            sc.view_settings.look = "None"
+        except Exception as _e:
+            log("view transform not set:", _e)
     w = bpy.data.worlds.new("World")
     sc.world = w
     try:

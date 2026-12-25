@@ -1929,6 +1929,12 @@ def build_formichiere(c, hero=False):
     TC, TR = Vector((0, 0.25, 3.1)), (1.25, 1.05, 1.7)
     c.ball("torso", TR, tuple(TC), FUR, "spine", seg=32, rings=18)
     c.ball("belly", (0.85, 0.5, 1.15), (0, -0.42, 2.8), FURL, "spine", seg=28, rings=16)
+    if BEAUTY:   # beauty pass: a giant anteater's real build, fused by the plush step into one body: the big shoulder
+        # hump behind the neck, strong haunches, and a cheek that runs the head smoothly into the snout
+        c.ball("hump", (1.1, 0.85, 0.78), (0, 0.72, 4.02), FUR, "spine", seg=28, rings=16)
+        for s in (1, -1):
+            c.ball("haunch%d" % (s + 1), (0.72, 0.78, 0.82), (0.72 * s, 0.5, 2.08), FUR, "spine", seg=24, rings=14)
+        c.ball("cheek", (0.56, 0.72, 0.5), (0, -1.12, 4.86), FUR, "head", seg=24, rings=14)
 
     # a giant anteater's real black-and-white shoulder band, worn as a tuxedo collar
     def band_loop(z0, slope, push):
@@ -2746,6 +2752,14 @@ def build_geco(c, hero=False):
             c.ball("wart%d_%d" % (i, s + 1), rng.uniform(0.09, 0.15), tuple(p), WART, "spine", seg=12, rings=8)
     HC, HR = Vector((0, -0.3, 5.75)), (1.25, 1.15, 1.0)
     c.ball("head", HR, tuple(HC), SUIT, "head", seg=40, rings=22)
+    if BEAUTY:   # beauty pass: a chunkier, cuter rubber monster: round jowls and a row of soft back bumps (still no
+        # spikes, no horns), all fused into the suit by the plush step
+        for s in (1, -1):
+            c.ball("jowl%d" % (s + 1), (0.45, 0.42, 0.38), (1.0 * s, -0.65, 5.35), SUIT, "head", seg=24, rings=14)
+        for k, (y, z, r) in enumerate(((0.62, 6.3, 0.28), (0.78, 5.6, 0.26))):
+            c.ball("headbump%d" % k, r, (0, y, z), SUIT, "head", seg=20, rings=12)
+        for k, (y, z, r) in enumerate(((1.18, 4.2, 0.32), (1.35, 3.35, 0.34), (1.25, 2.5, 0.3))):
+            c.ball("backbump%d" % k, r, (0, y, z), SUIT, "spine", seg=20, rings=12)
     for i, d in enumerate(((0.8, -0.2, 0.45), (0.95, 0.1, 0.0), (0.4, 0.3, 0.85), (0.0, 0.8, 0.55), (0.7, -0.45, -0.35))):
         for s in ((1, -1) if d[0] else (1,)):
             p, n = on_ellipsoid(HC, HR, (d[0] * s, d[1], d[2]))
@@ -4055,6 +4069,7 @@ def build_iena(c, hero=False):
     c.ball("hump", (1.3, 1.0, 0.9), (0, 0.45, 4.95), FUR, "spine", seg=32, rings=16)
     c.ball("belly", (1.08, 0.7, 1.32), (0, -0.62, 3.55), CREAM, "spine", seg=32, rings=18)
     c.ball("neckfur", (0.92, 0.85, 0.75), (0, -0.15, 5.35), FUR, "neck", seg=28, rings=14)
+    spots_d = []
     k = 0
     while k < 40:
         d = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.8, 0.8)))
@@ -4063,11 +4078,27 @@ def build_iena(c, hero=False):
         dn = d.normalized()
         if dn.y < -0.45 and abs(dn.x) < 0.62:   # the cream belly
             continue
-        spot_on(c, "spot%d" % k, TC, TR, d, rng.uniform(0.15, 0.24), SPOT, "spine")
+        sz = rng.uniform(0.15, 0.24)
+        spot_on(c, "spot%d" % k, TC, TR, d, sz, SPOT, "spine")
+        spots_d.append((dn, sz))
         k += 1
     for k in range(5):
         spot_on(c, "hspot%d" % k, (0, 0.45, 4.95), (1.3, 1.0, 0.9), (rng.uniform(-1, 1), rng.uniform(0.0, 1.0), rng.uniform(0.2, 1)),
                 rng.uniform(0.12, 0.18), SPOT, "spine")
+    if BEAUTY:   # beauty pass: real hyena blotches instead of polka dots (each spot gets one or two smaller satellites
+        # that merge with it into an irregular patch), and a cream ruff that runs from the belly up under the chin
+        r2 = random.Random(151)
+        for i, (dn, sz) in enumerate(spots_d):
+            for j in range(r2.choice((1, 1, 2))):
+                off = Vector((r2.uniform(-1, 1), r2.uniform(-1, 1), r2.uniform(-1, 1)))
+                off -= dn * off.dot(dn)
+                if off.length < 1e-3:
+                    continue
+                dd = (dn + off.normalized() * sz * r2.uniform(0.55, 0.75) / 1.45).normalized()
+                if dd.y < -0.45 and abs(dd.x) < 0.62:
+                    continue
+                spot_on(c, "spotb%d_%d" % (i, j), TC, TR, dd, sz * r2.uniform(0.55, 0.72), SPOT, "spine")
+        c.ball("ruff", (0.74, 0.42, 0.52), (0, -0.8, 4.72), CREAM, "spine", seg=28, rings=16)
     # ---- a bristly dark mane down the back of the neck, and a little fan-shaped tuft on the crown
     for k in range(9):
         t = 0.25 + 0.75 * k / 8.0
