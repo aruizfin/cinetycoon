@@ -13,9 +13,9 @@
 --      reel (Config.OPENING_FILMS), the films it won, and the film of any
 --      goal it has done. A film once owned stays.
 --   2. A film just won goes first (premiere): the next show picked whose
---      doors haven't opened yet plays it as its PREMIERE (not a show
---      already on, as a screen just put down has), then it joins every
---      screen's loop.
+--      doors haven't opened yet, or only just have (LATE_PICK_SECONDS),
+--      plays it as its PREMIERE (not a show well on its way, as a screen
+--      just put down has), then it joins every screen's loop.
 --   3. Otherwise each screen plays the films its cinema owns in
 --      Config.FILM_TITLES order, one after the other, from its own place:
 --      a screen's first film is its share of a show of the way round the
@@ -27,6 +27,11 @@
 --      loop gets there, and 2 screens never play one film close together.
 
 local FilmLoop = {}
+
+-- A pick is made before the doors open, but a server that stalls there (or
+-- the /skip dev command, which jumps to just after) makes it late: up to
+-- this many seconds late, the show still takes a premiere (rule 2).
+local LATE_PICK_SECONDS = 2
 
 -- The numbers the rules use, from Config.
 export type Rules = {
@@ -209,7 +214,7 @@ function FilmLoop.pick(
 
 	local title: string? = nil
 	local premiere = false
-	while title == nil and #state.premieres > 0 and startsAt >= now do
+	while title == nil and #state.premieres > 0 and now - startsAt <= LATE_PICK_SECONDS do
 		local won = table.remove(state.premieres, 1) :: string
 		if owned[won] then
 			title, premiere = won, true

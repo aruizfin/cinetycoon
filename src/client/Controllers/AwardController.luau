@@ -38,6 +38,7 @@ local GoalChain = require(Shared:WaitForChild("Logic"):WaitForChild("GoalChain")
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
+local GoalController = require(Controllers:WaitForChild("GoalController"))
 local NewFilmController = require(Controllers:WaitForChild("NewFilmController"))
 local ToastController = require(Controllers:WaitForChild("ToastController"))
 local TutorialController = require(Controllers:WaitForChild("TutorialController"))
@@ -78,6 +79,7 @@ local COUNT_TOP = 0.706
 local COUNT_TALL = 0.05
 local BUTTONS_TOP = 0.782
 local BUTTONS_TALL = 0.15
+local OUTLINE = 4 -- px: the CanvasGroup cuts off what is outside it, so the outlines go inside
 local WIDTH_SHARE = 0.36 -- of the screen's width
 local HEIGHT_SHARE = 0.76 -- the most of the screen's height it takes
 local MIN_WIDTH, MAX_WIDTH = 250, 420 -- px
@@ -128,6 +130,8 @@ local function y(units: number): number
 	return units / TALL
 end
 
+-- Sizes the banner from the screen and places it: in the middle, but always
+-- below the goal chip, whose cheer may still be on (as the NEW FILM banner).
 local function fit(view: Banner)
 	local size = view.gui.AbsoluteSize
 	if size.X <= 0 or size.Y <= 0 then
@@ -135,7 +139,12 @@ local function fit(view: Banner)
 	end
 	local width = math.min(size.X * WIDTH_SHARE, size.Y * HEIGHT_SHARE / TALL, MAX_WIDTH)
 	width = math.floor(math.max(width, math.min(MIN_WIDTH, size.X - 2 * Theme.PADDING)))
-	view.root.Size = UDim2.fromOffset(width, math.floor(width * TALL))
+	local height = math.floor(width * TALL)
+	local chipEnds = GoalController.bottom() - view.gui.AbsolutePosition.Y
+	local top = math.max((size.Y - height) / 2, chipEnds + Theme.PADDING)
+	top = math.min(top, size.Y - height)
+	view.root.Size = UDim2.fromOffset(width, height)
+	view.root.Position = UDim2.new(0.5, 0, 0, math.floor(top + height / 2))
 end
 
 local function row(parent: Instance, name: string, top: number, tall: number, color: Color3): TextLabel
@@ -165,8 +174,7 @@ local function build(): Banner
 	-- A CanvasGroup, so the card and all on it fade as one.
 	local root = Instance.new("CanvasGroup")
 	root.Name = "Award"
-	root.AnchorPoint = Vector2.new(0.5, 0.5)
-	root.Position = UDim2.fromScale(0.5, 0.5)
+	root.AnchorPoint = Vector2.new(0.5, 0.5) -- it pops in from its middle; fit places it
 	root.BackgroundTransparency = 1
 	root.GroupTransparency = 1
 	root.Visible = false
@@ -177,9 +185,10 @@ local function build(): Banner
 	-- A night-purple card with a gold ring, like the NEW FILM banner's.
 	local card = Instance.new("Frame")
 	card.Name = "Card"
-	card.Position = UDim2.new(0, 4, y(CARD_TOP), 0)
-	card.Size = UDim2.new(1, -8, 1 - y(CARD_TOP), -4)
-	local ring = Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0.07, 0), 4)
+	card.Position = UDim2.new(0, OUTLINE, y(CARD_TOP), 0)
+	card.Size = UDim2.new(1, -2 * OUTLINE, 1 - y(CARD_TOP), -OUTLINE)
+	local ring =
+		Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0.07, 0), OUTLINE)
 	ring.Color = Theme.Colors.gold
 	card.Parent = root
 
@@ -256,10 +265,10 @@ local function build(): Banner
 	local ribbon = Instance.new("Frame")
 	ribbon.Name = "Ribbon"
 	ribbon.AnchorPoint = Vector2.new(0.5, 0)
-	ribbon.Position = UDim2.fromScale(0.5, 0)
-	ribbon.Size = UDim2.fromScale(0.8, y(0.12))
+	ribbon.Position = UDim2.new(0.5, 0, 0, OUTLINE)
+	ribbon.Size = UDim2.new(0.8, 0, y(0.12), -OUTLINE)
 	ribbon.ZIndex = 3
-	Kit.surface(ribbon, Theme.Buttons.gold.top, Theme.Buttons.gold.bottom, UDim.new(0.3, 0), 4)
+	Kit.surface(ribbon, Theme.Buttons.gold.top, Theme.Buttons.gold.bottom, UDim.new(0.3, 0), OUTLINE)
 	ribbon.Parent = root
 	local ribbonLabel = Kit.label(ribbon, {
 		name = "Label",
@@ -322,6 +331,7 @@ local function present(entry: Entry)
 	model.Parent = view.viewport
 	aim(view, def.height, 0)
 
+	fit(view) -- the goal chip may have come or gone since
 	view.root.Visible = true
 	view.root.GroupTransparency = 1
 	local animate = moving()

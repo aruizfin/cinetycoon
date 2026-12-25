@@ -21,9 +21,10 @@
 --     on the land's price tags, the Upgrades or Staff menu at the goal's
 --     card, lit up in gold, or the naming card (the first goal, D-058).
 --     "Get 20 guests into one show" and "Sell 10,000 tickets" have no one
---     place: a tap says how (keep the line moving and the seats clean).
---     "Train all 3 staff" opens the card of the one furthest behind, "Put
---     10 things on Floor 2" build mode up there (D-093).
+--     place: a tap says how (sell tickets yourself or train the Cashier,
+--     keep the seats clean). "Train all 3 staff" opens the card of the one
+--     furthest behind, "Put 10 things on Floor 2" build mode up there
+--     (D-093).
 --   * When the server says a goal is done (the GoalDone remote) the chip
 --     cheers: GOAL DONE!, a green flash, the reward's coins fly to the
 --     cash, a "ka-ching" (an award: no coins, its banner comes after);
@@ -82,9 +83,8 @@ local COINS = 6
 local COIN_SECONDS = 0.55
 local SOUND_VOLUME = 0.6
 local LAND_HINT = "Tap a price tag on the land for sale to buy that tile."
-local BOOTH_HINT = "Pack a show: sell tickets yourself at the Ticket Booth and keep the seats clean!"
-local TICKETS_HINT =
-	"Every ticket counts, yours and your Cashier's: keep the line moving and the seats clean!"
+local BOOTH_HINT = "Sell tickets yourself or train your Cashier, and keep the seats clean!"
+local TICKETS_HINT = "Your tickets and your Cashier's both count. Keep the seats clean!"
 local FILM_PILL = "NEW FILM"
 local AWARD_PILL = "AWARD"
 local LAST_TEXT = "Every goal done! Keep growing your cinema."
@@ -553,7 +553,9 @@ local function startCheer(view: Chip, entry: Cheer)
 		-- Whatever comes next pops in as NEW GOAL!, even if the server's
 		-- next goal arrived before this cheer did.
 		lastShownId = entry.goal.id
-		if GoalChain.number(entry.goal.id) == #GoalChain.CHAIN then
+		-- None left: the chain's last goal, or for a save that had done the
+		-- others before, one of the 2 goals D-083 added.
+		if #cheers == 0 and liveGoal() == nil then
 			ToastController.showQuiet(LAST_TEXT, "success")
 		end
 		update()
@@ -644,6 +646,18 @@ local function watchCash()
 		update()
 	end)
 	update()
+end
+
+-- How far down the chip reaches, in px under the top bar (the space of
+-- AbsolutePosition), whether or not something hides it now; 0 with no goal
+-- to show. The NEW FILM and award banners (NewFilmController,
+-- AwardController) start below it.
+function GoalController.bottom(): number
+	local view = chip
+	if view == nil or (cheering == nil and liveGoal() == nil) then
+		return 0
+	end
+	return view.gui.AbsolutePosition.Y + Theme.PADDING + view.height
 end
 
 function GoalController.init() end

@@ -37,8 +37,9 @@ stay as they are (two goals are added).
    pill beside the reward ("GOAL 2/27 · NEW FILM · +$75"). The cash
    rewards stay as they were.
 3. **NEW FILM!** When the goal is done the chip cheers as before; a moment
-   later a card pops up in the middle of the screen for about 4 seconds
-   (no tap needed, taps go through it): a red velvet ribbon NEW FILM!, the
+   later a card pops up in the middle of the screen, below the chip, for
+   about 4 seconds (no tap needed, taps go through it): a red velvet
+   ribbon NEW FILM!, the
    film's own title card playing in a little screen (a still with Reduced
    Motion or EFFECTS LOW), its title, "Its premiere is your next show!",
    and a row of 14 film tiles (gold for each film owned, red for the new
@@ -55,8 +56,8 @@ stay as they are (two goals are added).
      It). A level 1 Cashier sells 12.5 tickets a show, so the player sells
      at the booth themselves (and keeps the seats clean) to pack a show, or
      trains the Cashier. The bar reads "Best show: 14/20"; a tap says how:
-     "Pack a show: sell tickets yourself at the Ticket Booth and keep the
-     seats clean!"
+     "Sell tickets yourself or train your Cashier, and keep the seats
+     clean!"
    - **Sell 1,000 tickets** (goal 26, +$500, wins Granny's Grand Prix):
      every ticket counts, the Cashier's too ("640/1000 tickets"). It sits
      while the player saves up for the 3rd screen, so it holds nothing up.
@@ -141,7 +142,9 @@ before, and this PR's after):
   screens, so it never changes a full cinema's order.
 - **Premiere:** a film just won goes in a queue; the next show any screen
   picks whose doors haven't opened yet plays it (one premiere a show,
-  in the order won). The pick carries a premiere flag the signs read.
+  in the order won). A pick made up to 2 s after the doors opened (a slow
+  server, `/skip`) still counts. The pick carries a premiere flag the
+  signs read.
 - **Session only:** the picks, the loop places and the best crowd are not
   saved. After a rejoin each screen starts its loop again, and "Best show"
   counts from 0.
