@@ -5,7 +5,9 @@
 -- you get, and one button (Logic/ShopCards says which):
 --
 --   R$ 249 / BUY   opens Roblox's purchase window (PromptGamePassPurchase)
---   ...            while that window is open
+--   ...            while that window is open, and after a purchase until the
+--                  server says the pass is yours (live servers wait for
+--                  Roblox's own check, which can take a few seconds)
 --   OWNED          gold: the server says you have it
 --   SOON           the pass is not on Roblox yet (id 0)
 --
@@ -36,6 +38,12 @@ local Theme = require(Ui:WaitForChild("Theme"))
 local player = Players.LocalPlayer
 
 local BUY_TIMEOUT = 60 -- s: a purchase window still "open" after this is taken as closed
+-- After a purchase: s before "turns on in a moment" (a pass that turns on
+-- sooner gets only its "is yours!"), and s before the card gives up waiting
+-- and says Roblox is still confirming it (Systems/Passes asks Roblox until
+-- 45 s after the purchase, then every minute).
+local THANKS_AFTER = 1.5
+local CONFIRM_TIMEOUT = 50
 local CORNER = 14 -- px: a card's round corners
 local RING = 3 -- px the focus ring stands out past a card's edge
 local RING_PULSES = 3
@@ -333,10 +341,30 @@ function ShopPanel.mount(options: Options): Mounted
 			end
 			buyingSince[def.key] = nil
 			if wasPurchased then
-				justBought[def.key] = true
 				if player:GetAttribute(PassState.attribute(def.key)) == true then
-					justBought[def.key] = nil
 					options.toast(`{def.name} is yours! {def.pitch}`, "success")
+				else
+					-- Paid, and the server is asking Roblox (live servers wait
+					-- for its ownership check): the card stays busy until the
+					-- pass turns on (the attribute's handler above).
+					justBought[def.key] = true
+					local started = os.clock()
+					buyingSince[def.key] = started
+					task.delay(THANKS_AFTER, function()
+						if buyingSince[def.key] == started then
+							options.toast(`Thanks! {def.name} turns on in a moment.`, "info")
+						end
+					end)
+					task.delay(CONFIRM_TIMEOUT, function()
+						if buyingSince[def.key] == started then
+							buyingSince[def.key] = nil
+							draw(card)
+							options.toast(
+								`Roblox is still confirming {def.name}. It turns on by itself, or when you rejoin.`,
+								"info"
+							)
+						end
+					end)
 				end
 			end
 			draw(card)
