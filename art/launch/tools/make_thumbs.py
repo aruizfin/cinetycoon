@@ -5,7 +5,7 @@
 #   python make_thumbs.py <thumbs.json> <shots dir> <renders dir> <out dir>
 # thumbs.json: a list of {name, shot (file in shots dir), crop [x0, y0, x1, y1]
 # or null (largest centred 16:9), title [lines], title_pos "top-left" |
-# "top-centre", title_size, burst {text, x, y, r} (fractions of the frame),
+# "top-centre" | "top-right", title_size, burst {text, x, y, r} (fractions of the frame),
 # hero (true: blur the shot and put the Pellicano render over it)}.
 # Writes <name>.jpg (quality lowered until under 3 MB) and thumbs_preview.jpg.
 import json
@@ -85,6 +85,8 @@ def titles(canvas, lines, pos, size):
         fill = (255, 255, 255) if k == 0 else (255, 201, 60)
         if pos == "top-centre":
             lay = text_layer((W, H), line, LUCKIEST, s, fill, PLUM, 14, anchor="ma", pos=(W // 2, y), shadow=(0, 10, (30, 11, 51, 200)))
+        elif pos == "top-right":
+            lay = text_layer((W, H), line, LUCKIEST, s, fill, PLUM, 14, anchor="ra", pos=(W - 80, y), shadow=(0, 10, (30, 11, 51, 200)))
         else:
             lay = text_layer((W, H), line, LUCKIEST, s, fill, PLUM, 14, anchor="la", pos=(80, y), shadow=(0, 10, (30, 11, 51, 200)))
         canvas.alpha_composite(lay)
