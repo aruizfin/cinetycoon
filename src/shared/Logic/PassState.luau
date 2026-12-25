@@ -89,6 +89,22 @@ function PassState.force(state: State, key: string, on: boolean?): boolean
 	return PassState.has(state, key) ~= before
 end
 
+-- Whether cashMultiplier's answer is final: every pass on Roblox that
+-- multiplies cash has been answered for (by Roblox's check, a purchase or a
+-- test), not just "nothing known yet". Placeholders (id 0) need no answer.
+-- Offline earnings wait for it at a join (D-078), so 2x Cash doubles them
+-- even when Roblox's first answer is slower than the save's load.
+function PassState.cashKnown(defs: { Def }, state: State): boolean
+	for _, def in defs do
+		local key = def.key
+		local known = state.owned[key] ~= nil or state.bought[key] ~= nil or state.forced[key] ~= nil
+		if def.cashMultiplier and not PassState.isPlaceholder(def) and not known then
+			return false
+		end
+	end
+	return true
+end
+
 -- What every sale is multiplied by: the product of the cash multipliers of
 -- the passes the player has (1 with none).
 function PassState.cashMultiplier(defs: { Def }, state: State): number

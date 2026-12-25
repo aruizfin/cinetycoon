@@ -205,6 +205,32 @@ return function(t: TestKit.Kit)
 				expect(math.abs(ordered / count - expected) < 0.02).toBe(true)
 			end
 		end)
+		it(
+			"says the snack cash a guest brings: $1.69 at the start, more with each food and the soda",
+			function()
+				-- Popcorn only: 56.25% of guests buy one at $3.
+				expect(math.abs(SnackOrders.cashShare(MENU, {}) - 1.6875) < 1e-9).toBe(true)
+				-- Soda and hot dog at level 1: half the orders add a $4 soda.
+				-- (0.5 x $5 + 0.24 x $16 + 0.26 x 0.5 x $5) x 0.75 = $5.2425
+				local some = { Soda = 1, HotDog = 1 }
+				expect(math.abs(SnackOrders.cashShare(MENU, some) - 5.2425) < 1e-9).toBe(true)
+				-- Every food: (0.5 x $5 + 0.24 x $16 + 0.16 x $22 + 0.1 x $34) x 0.75
+				local all = { Soda = 1, HotDog = 1, Nachos = 1, Wings = 1 }
+				expect(math.abs(SnackOrders.cashShare(MENU, all) - 9.945) < 1e-9).toBe(true)
+			end
+		)
+		it("rolls orders worth about what cashShare says", function()
+			for _, levels in { {}, { Soda = 2, HotDog = 1, Wings = 3 } :: SnackOrders.Levels } do
+				local nextNumber = seeded(11)
+				local count = 20000
+				local cash = 0
+				for _ = 1, count do
+					cash += SnackOrders.total(MENU, SnackOrders.roll(MENU, levels, nextNumber, false), levels)
+				end
+				local expected = SnackOrders.cashShare(MENU, levels)
+				expect(math.abs(cash / count - expected) / expected < 0.03).toBe(true)
+			end
+		end)
 	end)
 
 	describe("Config.SnackMenu", function()

@@ -143,6 +143,31 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("cashKnown (offline earnings wait for it, D-078)", function()
+		it("is known at once while the cash passes are placeholders", function()
+			local defs = { pass("DoubleCash", 0, 2), pass("StarPaint", 0) }
+			expect(PassState.cashKnown(defs, PassState.new())).toBe(true)
+		end)
+		it("waits for Roblox's answer on a cash pass that is on Roblox, yes or no", function()
+			local defs = { pass("DoubleCash", 1234, 2), pass("StarPaint", 5678) }
+			local state = PassState.new()
+			expect(PassState.cashKnown(defs, state)).toBe(false)
+			PassState.check(state, "DoubleCash", false, "timeout") -- a failed check answers nothing
+			expect(PassState.cashKnown(defs, state)).toBe(false)
+			PassState.check(state, "DoubleCash", true, false) -- "doesn't own it" is an answer
+			expect(PassState.cashKnown(defs, state)).toBe(true) -- Star Paint pays no cash: not waited for
+		end)
+		it("takes a purchase or a test's switch as the answer", function()
+			local defs = { pass("DoubleCash", 1234, 2) }
+			local bought = PassState.new()
+			PassState.bought(bought, "DoubleCash")
+			expect(PassState.cashKnown(defs, bought)).toBe(true)
+			local forced = PassState.new()
+			PassState.force(forced, "DoubleCash", false)
+			expect(PassState.cashKnown(defs, forced)).toBe(true)
+		end)
+	end)
+
 	describe("lookups", function()
 		local defs = { pass("DoubleCash", 1234, 2), pass("StarPaint", 0) }
 

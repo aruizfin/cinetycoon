@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 16
+ProfileSchema.CURRENT_VERSION = 17
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -58,6 +58,13 @@ export type Profile = {
 	-- server filters it again on every join before the sign shows it
 	-- (Systems/CinemaNames). Nil: the sign says "<DisplayName>'s Cinema".
 	cinemaName: string?,
+	-- v17 (D-023, D-078, docs/ECONOMY.md section 6): when the player was
+	-- last in the game, in seconds on the server's clock (os.time). Kept up
+	-- to date while they play, from the moment their time away was paid
+	-- (Systems/OfflineEarnings); the next join pays the staff's share for
+	-- the time since. Nil: no v17 server saved it yet (a new save, or one
+	-- from before v17), so that join pays nothing.
+	lastOnline: number?,
 }
 
 function ProfileSchema.new(): Profile
@@ -255,6 +262,15 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- makes an older server refuse the save instead of dropping the paint
 	-- it does not know.
 	[15] = function(data)
+		return data
+	end,
+	-- v16 -> v17 (D-023, D-078, docs/ECONOMY.md section 6): offline
+	-- earnings. Nothing to change: a save gets `lastOnline` from its first
+	-- save on a v17 server, so nobody is paid for time before the update.
+	-- The bump makes an older server refuse the save instead of keeping a
+	-- `lastOnline` it never updates, which a newer server would then pay
+	-- out, time played on the older server and all, as time away.
+	[16] = function(data)
 		return data
 	end,
 }
