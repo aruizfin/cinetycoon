@@ -62,6 +62,32 @@ return function(t: TestKit.Kit)
 			expect(result.arrived[1].rarity).toBe("Common")
 			expect(result.arrived[2].rarity).toBe("Legendary")
 		end)
+		it("keeps the creature picked with a star's rarity, and none for a person (D-081)", function()
+			local state = GuestQueue.new()
+			local rolls: { { string? } } = { { "Legendary", "MuahMuahStellina" }, { "Common" } }
+			local index = 0
+			local result = GuestQueue.tick(
+				state,
+				8,
+				params({
+					rollRarity = function(): (string, string?)
+						index += 1
+						return rolls[index][1] :: string, rolls[index][2]
+					end,
+				})
+			)
+			expect(result.arrived[1].species).toBe("MuahMuahStellina")
+			expect(result.arrived[2].species).toBeNil()
+			-- It stays with the guest through the ticket and the snack order.
+			local guest = GuestQueue.sellTicket(state, POPCORN)
+			expect(guest and guest.species).toBe("MuahMuahStellina")
+			expect(state.snackOrders[1].species).toBe("MuahMuahStellina")
+		end)
+		it("lets a dev command's guest bring a named creature", function()
+			local state = GuestQueue.new()
+			expect(GuestQueue.addGuest(state, "Mythic", "DiamondStellina").species).toBe("DiamondStellina")
+			expect(GuestQueue.addGuest(state, "Common").species).toBeNil()
+		end)
 		it("never exceeds the max line length", function()
 			local state = GuestQueue.new()
 			GuestQueue.tick(state, 1000, params({ maxWaiting = 5 }))

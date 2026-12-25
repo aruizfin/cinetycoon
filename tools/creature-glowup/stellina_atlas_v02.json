@@ -1,0 +1,47 @@
+{
+  "comment": "Texture atlas layout for the game-ready Muah Muah Stellina v02. Pixel rects, origin top-left. paint_atlas.ps1 paints the swatches, strips and heart lens; paint_stellina_body.ps1 paints the three projected body regions (front, back, face square) for Stellina (gold) and the Diamond Stellina Mythic (diamond); lowpoly_stellina_v02.py maps the UVs with the same projections. Gold, ruby and violet, never pink.",
+  "size": 1024,
+  "swatch": { "x": 0, "y": 0, "cell": 32, "cols": 16 },
+  "names":  ["GOLD",    "GOLD_DEEP", "GOLD_LIGHT", "RUBY",    "RUBY_DARK", "LENS",    "LIPS",    "PEARL",   "GLOVE",   "HEEL",    "HEEL_DARK", "BLUSH",   "MOLE",    "BOA",     "BOA_DEEP", "WHITE"],
+  "colors": ["#E29C22", "#B8620F",   "#EDBC3C",    "#C2112F", "#7E0A20",   "#2A0710", "#CC1030", "#FFF6EA", "#FFFFFF", "#C8102E", "#8A0B1F",   "#FF8A6A", "#3A1A10", "#8A5CFF", "#5530C8",  "#FFFFFF"],
+  "strips": {
+    "x": 512, "y": 0, "w": 32, "h": 512, "margin": 6,
+    "list": [
+      { "name": "GOLD", "stops": [[0.0, "#B8620F"], [0.35, "#D98A1B"], [0.72, "#E7A829"], [1.0, "#EDBC3C"]] },
+      { "name": "BOA",  "stops": [[0.0, "#3C1D99"], [0.35, "#6A3FD8"], [0.70, "#9466FF"], [1.0, "#D2BDFF"]] }
+    ]
+  },
+  "heart": { "x": 832, "y": 0, "w": 192, "h": 192, "rim": "#C2112F", "rim_dark": "#7E0A20", "inset": 0.8,
+             "lens": "#2A0710", "lens_edge": "#5A0F1E",
+             "glints": [[0.33, 0.66, 0.11, 0.075, 235], [0.47, 0.73, 0.035, 0.03, 220], [0.68, 0.40, 0.05, 0.03, 90]] },
+  "body_proj":  { "xmin": -2.6, "xmax": 2.6, "zmin": -0.15, "zmax": 8.15 },
+  "body_front": { "x": 8, "y": 44, "w": 296, "h": 472 },
+  "body_back":  { "x": 8, "y": 536, "w": 296, "h": 472 },
+  "face_rect":  { "xmin": -1.1, "xmax": 1.1, "zmin": 5.0, "zmax": 6.3 },
+  "body_face":  { "x": 584, "y": 8, "w": 240, "h": 142 },
+  "body_pad": 8,
+  "body_styles": {
+    "gold":    { "stops": [[0.0, "#B8620F"], [0.15, "#CC7616"], [0.35, "#D98A1B"], [0.55, "#E29C22"], [0.72, "#E7A829"], [0.88, "#EAB232"], [1.0, "#EDBC3C"]],
+                 "glow": "#FFF4C8", "glow_alpha": 130, "edge": "#C46A0A", "edge_alpha": 150, "facets": 0 },
+    "diamond": { "stops": [[0.0, "#8DBBE8"], [0.30, "#A9D2F3"], [0.60, "#CDE8FB"], [0.85, "#E8F5FF"], [1.0, "#FAFDFF"]],
+                 "glow": "#FFFFFF", "glow_alpha": 160, "edge": "#4F86C6", "edge_alpha": 200,
+                 "facets": 0.42, "facet_light": "#FFFFFF", "facet_light_alpha": 95, "facet_dark": "#6E9FD6", "facet_dark_alpha": 80,
+                 "facet_line": "#FFFFFF", "facet_line_alpha": 70 }
+  },
+  "eyes": { "open": [0.48, 5.66], "wink": [-0.48, 5.66], "rx": 0.145, "ry": 0.155, "white": "#FFFFFF",
+            "iris": "#7B4FD6", "iris_rim": "#4B2A9A", "iris_light": "#B49BF5", "iris_r": 0.1, "pupil": "#1E1A22", "pupil_r": 0.054,
+            "look": [0.01, -0.01], "line": "#1E1A22", "line_w": 0.022, "lid_w": 0.042, "lash": 0.08, "lash_w": 0.026 },
+  "glints": [
+    [0.05, 6.72, 0.18, "front"], [-0.03, 7.2, 0.145, "front"], [0.02, 7.55, 0.11, "front"],
+    [1.214, 4.597, 0.19, "front"], [1.422, 4.785, 0.155, "front"], [1.615, 4.959, 0.13, "front"],
+    [-1.214, 4.597, 0.19, "front"], [-1.422, 4.785, 0.155, "front"], [-1.615, 4.959, 0.13, "front"],
+    [0.771, 2.314, 0.18, "front"], [0.964, 1.799, 0.15, "front"], [1.157, 1.284, 0.12, "front"],
+    [-0.771, 2.314, 0.18, "front"], [-0.964, 1.799, 0.15, "front"], [-1.157, 1.284, 0.12, "front"],
+    [0.0, 6.4, 0.18, "back"], [0.03, 7.0, 0.145, "back"], [-0.02, 7.5, 0.11, "back"],
+    [1.214, 4.597, 0.19, "back"], [1.422, 4.785, 0.155, "back"], [1.615, 4.959, 0.13, "back"],
+    [-1.214, 4.597, 0.19, "back"], [-1.422, 4.785, 0.155, "back"], [-1.615, 4.959, 0.13, "back"],
+    [0.771, 2.314, 0.18, "back"], [0.964, 1.799, 0.15, "back"], [1.157, 1.284, 0.12, "back"],
+    [-0.771, 2.314, 0.18, "back"], [-0.964, 1.799, 0.15, "back"], [-1.157, 1.284, 0.12, "back"],
+    [0.45, 4.5, 0.145, "back"], [-0.4, 3.7, 0.13, "back"]
+  ]
+}
