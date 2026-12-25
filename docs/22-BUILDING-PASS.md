@@ -133,6 +133,13 @@ layout slots.
 - Phones and tablets: a RUN button by the jump button
   (`ContextActionService`, Roblox's own button style), tapped on and off,
   gold while on. Gamepads: the left stick pressed in, on and off.
+- Where RUN goes: `Logic/TouchButtons`, beside the jump button. Left to
+  itself, `ContextActionService` counts its spot from the middle of the
+  screen while the jump button is counted from the corner, so on phones RUN
+  lay under JUMP and a tap on it jumped (Claude's playtest, round 4 run 3;
+  PR #100). RUN is 0.8 of JUMP (56 px on a phone, 96 on a tablet), left of it
+  and a little higher, clear of the guide's card, and it follows the jump
+  button when the screen turns or Roblox makes a new one.
 - Build mode: the RUN button goes away and running stops. Build mode holds
   the character at speed 0 and gives back the speed it took; the sprint
   only ever swaps 24 and 36 (`Sprint.speedFor`), so the two never fight.
@@ -168,7 +175,7 @@ to v11.
 | `Systems/Build` | Heights in requests and models (`Lift` attribute), walls drawn by `wallReach`, `Build.doors` |
 | `Systems/GuestNpcs`, `BoxOffice`, `Staff` | Walk in and out by `Build.doors`, the wait, the carpet, the cleaner |
 | `BuildController` (the `Height` table), `Ui/FloorSwitch` | The HEIGHT switch, T and G, heights in drags, moves and COPY |
-| `Logic/Sprint`, `SprintController`, `Plots.init` | Sprint, the RUN button, Shift Lock off |
+| `Logic/Sprint`, `Logic/TouchButtons`, `SprintController`, `Plots.init` | Sprint, the RUN button and its place, Shift Lock off |
 
 ## Known limits and next steps
 
