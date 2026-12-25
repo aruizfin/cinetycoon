@@ -77,8 +77,8 @@ adds page 6 with 15 (95 items): both were uploaded on 2026-12-07 too
 and the old one is no longer used.
 
 The nine awards (D-093, [docs/24-GOALS.md](../../docs/24-GOALS.md)) have a
-page of their own, page 7, with 7 cells free. It is NOT uploaded yet (that
-needs Andres's OK), so their cards show icons. Drawing them turned up a
-mistake in `render.mjs`: every wedge was drawn inside out, so the ones on
-pages 1 to 6 look a little hollow. Those pages stay as uploaded; the next
-time one is drawn again it comes out right.
+page of their own, page 7, with 7 cells free, uploaded on 2026-12-25
+(Andres's OK on his card). Drawing them turned up a mistake in
+`render.mjs`: every wedge was drawn inside out, so the ones on pages 1 to 6
+look a little hollow. Those pages stay as uploaded; the next time one is
+drawn again it comes out right.
