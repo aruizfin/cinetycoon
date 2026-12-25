@@ -384,16 +384,19 @@ function CatalogDrawer.mount(options: Options): Drawer
 	-- edge when no tap picked it: an award's PLACE IT picks AWARDS, the last
 	-- one (D-093).
 	local function revealChip()
-		task.delay(0, function() -- once the row is laid out
-			local chip: TextButton? = chips[goldChip]
-			if chip == nil or chip.AbsoluteSize.X <= 0 then
-				return
-			end
-			local left = chip.AbsolutePosition.X - chipRow.AbsolutePosition.X - INSET
-			local past = left + chip.AbsoluteSize.X + 2 * INSET - chipRow.AbsoluteSize.X
-			local move = if left < 0 then left elseif past > 0 then past else 0
-			if move ~= 0 then
-				chipRow.CanvasPosition += Vector2.new(move, 0)
+		task.spawn(function()
+			for _ = 1, 3 do -- new chips and their canvas take a frame or two to settle
+				task.wait()
+				local chip: TextButton? = chips[goldChip]
+				if chip == nil then
+					return
+				end
+				local left = chip.AbsolutePosition.X - chipRow.AbsolutePosition.X - INSET
+				local past = left + chip.AbsoluteSize.X + 2 * INSET - chipRow.AbsoluteSize.X
+				local move = if left < 0 then left elseif past > 0 then past else 0
+				if move ~= 0 then
+					chipRow.CanvasPosition += Vector2.new(move, 0)
+				end
 			end
 		end)
 	end

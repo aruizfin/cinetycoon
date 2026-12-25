@@ -256,7 +256,7 @@ local function build(): Banner
 	place.ZIndex = 2
 	place.Activated:Connect(function()
 		local entry = showing
-		if entry then
+		if entry and closeNow then -- once: a double tap's second lands while it fades
 			close()
 			BuildController.openOnAward(entry.def.id)
 		end
@@ -365,7 +365,6 @@ local function present(entry: Entry)
 		end
 		closed = true
 		closeNow = nil
-		ToastController.setTopOffset(0, "award")
 		local out = Kit.tween(view.root, "fade", Theme.Tweens.fade, { GroupTransparency = 1 })
 		out.Completed:Wait()
 		if connection then
@@ -374,6 +373,7 @@ local function present(entry: Entry)
 		view.root.Visible = false
 		model:Destroy()
 		showing = nil
+		ToastController.setTopOffset(0, "award")
 	end
 	closeNow = shut
 	task.delay(SHOW_SECONDS, shut)
