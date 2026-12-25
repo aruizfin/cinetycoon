@@ -71,7 +71,8 @@ layout slots.
   studs tall) fits under a sign whose board starts 8 studs up, not 7. An
   overhead item can't hang in a stairwell.
 - Build mode: the HEIGHT switch (▲ ▼, the same control as the floor switch)
-  sits left of the action bar while the picked or moved item can lift, and
+  sits left of the action bar (on a phone, in a row over it) while the
+  picked or moved item can lift, and
   T and G do the same. In Place mode each item keeps its own height; Move
   starts from the item's height; COPY copies it; a drag carries it. A drop
   line under a raised ghost shows where it stands.

@@ -28,6 +28,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local CinemaName = require(Shared:WaitForChild("Logic"):WaitForChild("CinemaName"))
+local MenuLayout = require(Shared:WaitForChild("Logic"):WaitForChild("MenuLayout"))
 local SettingsRules = require(Shared:WaitForChild("Logic"):WaitForChild("SettingsRules"))
 
 local Ui = script.Parent
@@ -125,8 +126,15 @@ local function volumeBar(control: Frame, key: string): () -> ()
 	local track = Instance.new("Frame")
 	track.Name = "Track"
 	track.AnchorPoint = Vector2.new(0, 0.5)
-	track.Position = UDim2.new(0, 8, 0.5, 0)
-	track.Size = UDim2.new(0.72, -16, 0.34, 0)
+	-- Short of the number by half the knob, so at 100% it doesn't cover it.
+	local function fit()
+		local at = hit.AbsoluteSize
+		local left, width = MenuLayout.volumeTrack(at.X, at.Y, Theme.OUTLINE)
+		track.Position = UDim2.new(0, left, 0.5, 0)
+		track.Size = UDim2.new(0, width, MenuLayout.TRACK_HEIGHT, 0)
+	end
+	hit:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
 	track.BackgroundColor3 = Theme.Colors.ink
 	track.BorderSizePixel = 0
 	Kit.corner(track, UDim.new(0.5, 0))
@@ -146,7 +154,7 @@ local function volumeBar(control: Frame, key: string): () -> ()
 	knob.Name = "Knob"
 	knob.AnchorPoint = Vector2.new(0.5, 0.5)
 	knob.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	knob.Size = UDim2.fromScale(1.7, 1.7)
+	knob.Size = UDim2.fromScale(MenuLayout.KNOB, MenuLayout.KNOB)
 	knob.ZIndex = 2
 	Kit.surface(knob, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0.5, 0))
 	knob.Parent = track
@@ -156,7 +164,7 @@ local function volumeBar(control: Frame, key: string): () -> ()
 		text = "100%",
 		font = "title",
 		stroke = true,
-		size = UDim2.fromScale(0.28, 0.7),
+		size = UDim2.fromScale(MenuLayout.VALUE_SHARE, 0.7),
 		position = UDim2.fromScale(1, 0.5),
 		anchor = Vector2.new(1, 0.5),
 		maxText = 26,

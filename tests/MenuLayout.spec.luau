@@ -272,4 +272,30 @@ return function(t: TestKit.Kit)
 			end
 		end)
 	end)
+
+	describe("volumeTrack", function()
+		local OUTLINE = 2.5
+		-- The knob's reach past the track's end.
+		local function reach(height: number): number
+			return height * MenuLayout.TRACK_HEIGHT * MenuLayout.KNOB / 2 + OUTLINE
+		end
+		it("keeps the knob clear of the number at 100% and of the edge at 0%", function()
+			-- The control on an iPhone 7, an iPad and a PC, and in between.
+			for _, size in { { 196, 44 }, { 230, 44 }, { 320, 68 }, { 330, 64 }, { 420, 72 } } do
+				local width, height = size[1], size[2]
+				local left, track = MenuLayout.volumeTrack(width, height, OUTLINE)
+				expect(left - reach(height) >= 0).toBe(true)
+				local number = width * (1 - MenuLayout.VALUE_SHARE)
+				expect(left + track + reach(height) <= number - 4).toBe(true)
+			end
+		end)
+		it("stays long enough to drag in steps of 10% on the smallest phone", function()
+			local _, track = MenuLayout.volumeTrack(196, 44, OUTLINE)
+			expect(track >= 90).toBe(true)
+		end)
+		it("never gets a length below 1 while the screen has no size yet", function()
+			local _, track = MenuLayout.volumeTrack(0, 0, OUTLINE)
+			expect(track).toBe(1)
+		end)
+	end)
 end
