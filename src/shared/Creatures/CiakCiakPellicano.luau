@@ -27,6 +27,8 @@ type Part = {
 	attachTo: string?,
 }
 type Joint = { bone: string, parent: string, pivot: Vec3 }
+type Gag = { action: string, text: string, color: string?, point: string, effect: string? }
+type Gags = { arrival: Gag, served: Gag }
 type MeshPoint = { name: string, part: string, position: Vec3 }
 type Mesh = {
 	meshId: number,
@@ -264,6 +266,14 @@ local joints: { Joint } = {
 	{ bone = "Tail", parent = "Hips", pivot = { 0, 3.4, 2.0 } },
 }
 
+-- Its two moments (CreatureController plays them; Logic/CreaturePose poses them).
+local gags: Gags? = { -- optional in CreatureSpec.Species, so typed optional here too
+	-- Head up, beak open, wings wide, a toy-horn honk: "CIAK CIAK!"
+	arrival = { action = "Honk", text = "CIAK CIAK!", point = "AboveHead" },
+	-- The clapperboard beak opens and slams: "CIAK!" and chalk dust off the slate.
+	served = { action = "Snap", text = "CIAK!", color = CHALK, point = "BeakTip", effect = "chalk" },
+}
+
 -- THE GAME-READY MODEL (D-046, D-066; docs/creatures/PELLICANO-GAMEREADY.md):
 -- what players see. The parts above stay the stand-in if it can't load. Its
 -- 11 bones have the joints' names and pivots plus "Root" on the floor.
@@ -316,5 +326,6 @@ return {
 		arrival = "rbxassetid://9113438365", -- "Bike Horn Squeeze 2 (SFX)": a few toy-horn honks, 1.3 s
 		snap = "rbxassetid://9120916820", -- "Wood Impacts 13 (SFX)": one wood-on-wood clunk, 0.5 s
 	},
+	gags = gags,
 	mesh = mesh,
 }

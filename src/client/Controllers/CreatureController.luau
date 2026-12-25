@@ -3,7 +3,10 @@
 --   Every frame  -> idle, waddle or sit pose on the creature's Motor6D rig
 --                   and on its game-ready mesh's bones, the same pose
 --                   (procedural, until the Blender animations exist).
---   Arrival      -> honk pose and sound, "CIAK CIAK!" and a light show: a
+--   Arrival      -> its arrival gag (the species sheet's `gags`, D-081):
+--                   the Pellicano's honk, "CIAK CIAK!"; Stellina's
+--                   red-carpet pose, a kiss, "MUAH MUAH!", then she peeks
+--                   over her shades and winks. And a light show: a
 --                   Legendary's sky-blue light pillar and a gush of star
 --                   sparkles (D-047), a Mythic's gold pillar and gold sparks.
 --   Legendary    -> "projector light" the whole visit (D-047, Logic/StarLook):
@@ -11,11 +14,13 @@
 --                   sparkles rising round its feet. No gold light: gold is
 --                   the Mythic's.
 --   Mythic       -> gold, bigger, and it glitters the whole visit (D-045).
---   "Snap"       -> the clapperboard beak opens and slams: "CIAK!", chalk
---                   dust, sound (the server calls Creatures.playAction).
+--   Served       -> its served gag (the server calls Creatures.playServed):
+--                   the clapperboard beak slams, "CIAK!", chalk dust; or
+--                   Stellina's air kiss, "MUAH!", floating hearts. Its sound,
+--                   word and burst come at the pose's moment (CreaturePose.hitTime).
 --
--- Settings (docs/05-UI.md section 8): Effects: Low skips the sparkle and
--- dust bursts (the sparkles that keep rising stop with every other emitter,
+-- Settings (docs/05-UI.md section 8): Effects: Low skips the sparkle, dust
+-- and heart bursts (the sparkles that keep rising stop with every other emitter,
 -- SettingsController); Other cinemas: Hide skips another cinema's creatures
 -- altogether: no pose, sound or show (GuestFadeController hides them).
 --
@@ -53,6 +58,9 @@ local MAX_SHORTFALL = 0.5 -- studs; a root lower than this below standing is not
 
 local GOLD = Color3.fromRGB(255, 200, 40)
 local CHALK = Color3.fromRGB(242, 242, 242)
+local HEART_COLORS =
+	{ Color3.fromRGB(255, 79, 123), Color3.fromRGB(255, 140, 180), Color3.fromRGB(226, 33, 62) }
+local HEARTS = 5 -- per kiss
 
 -- A bone of the game-ready mesh (D-066). Poses are written in the model's
 -- axes (CreaturePose), but a bone turns about its own, which the mesh's
@@ -223,26 +231,120 @@ local function spotlight(rig: Rig)
 	end)
 end
 
-local function startAction(rig: Rig, action: CreaturePose.Action)
+-- Hearts that float out of a point toward the front and up, and fade: a
+-- kiss thrown (Stellina, D-081). Text hearts, so no image to upload.
+local function hearts(rig: Rig, pointName: string, count: number)
+	if PlayerSettings.lowEffects() then
+		return
+	end
+	local anchor = findPoint(rig, pointName)
+	if anchor == nil then
+		return
+	end
+	local frame = rig.root.CFrame
+	for index = 1, count do
+		task.delay((index - 1) * 0.06, function()
+			if anchor.Parent == nil then
+				return
+			end
+			local billboard = Instance.new("BillboardGui")
+			billboard.Name = "CreatureHeart"
+			billboard.Adornee = anchor
+			local size = random:NextNumber(0.9, 1.4)
+			billboard.Size = UDim2.fromScale(size, size)
+			billboard.AlwaysOnTop = true
+			billboard.LightInfluence = 0
+			billboard.MaxDistance = MAX_FX_DISTANCE
+
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Size = UDim2.fromScale(1, 1)
+			label.Font = Enum.Font.FredokaOne
+			label.Text = "♥"
+			label.TextColor3 = HEART_COLORS[random:NextInteger(1, #HEART_COLORS)]
+			label.TextScaled = true
+			label.TextStrokeTransparency = 0.3
+			label.TextStrokeColor3 = Color3.fromRGB(90, 10, 30)
+			label.Rotation = random:NextNumber(-20, 20)
+			label.Parent = billboard
+
+			local uiScale = Instance.new("UIScale")
+			uiScale.Scale = 0.3
+			uiScale.Parent = label
+			billboard.Parent = anchor
+
+			-- Out toward the front (a creature faces its root's -Z), up and a little sideways.
+			local drift = frame.LookVector * random:NextNumber(1.5, 3)
+				+ Vector3.yAxis * random:NextNumber(1.5, 3)
+				+ frame.RightVector * random:NextNumber(-1.3, 1.3)
+			TweenService:Create(
+				uiScale,
+				TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Scale = 1 }
+			):Play()
+			TweenService
+				:Create(billboard, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					StudsOffsetWorldSpace = drift,
+				})
+				:Play()
+			task.delay(0.6, function()
+				TweenService
+					:Create(label, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 })
+					:Play()
+			end)
+			task.delay(1.2, function()
+				billboard:Destroy()
+			end)
+		end)
+	end
+end
+
+-- A gag's moment, as the creature plays it: its word in this colour, its
+-- sound and its burst (CreatureSpec.Gag).
+type Moment = {
+	gag: CreatureSpec.Gag,
+	sound: string,
+	color: Color3,
+	scale: number, -- the word's size
+	lift: number, -- how high over its point the word starts
+	fullVolumeStuds: number?,
+}
+
+-- Starts a one-shot action on the creature. With a gag's `moment`, its
+-- sound, word and burst come at the action's moment (CreaturePose.hitTime:
+-- the beak's slam, the kiss leaving the glove, the pose landing).
+local function startAction(rig: Rig, action: CreaturePose.Action, moment: Moment?)
 	rig.action = action
 	rig.actionStart = os.clock()
+	if moment == nil then
+		return
+	end
 	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE or PlayerSettings.hidden(rig.model) then
 		return -- still animate, but skip sound and effects far away (or not drawn here)
 	end
-	if action == "Snap" then
-		task.delay(CreaturePose.SNAP_SLAM_TIME, function()
-			if rigs[rig.model] ~= rig then
-				return
+	local function fire()
+		if rigs[rig.model] ~= rig then
+			return
+		end
+		local gag = moment.gag
+		playSound(rig, moment.sound, moment.fullVolumeStuds)
+		if gag.text ~= "" then
+			popText(rig, gag.point, gag.text, moment.color, moment.scale, moment.lift)
+		end
+		if gag.effect == "chalk" then
+			local at = findPoint(rig, gag.point)
+			if at then
+				burst(at, CHALK, 14, NumberRange.new(5, 9), 70) -- chalk dust off the slate
 			end
-			playSound(rig, rig.species.sounds.snap)
-			local tip = findPoint(rig, "BeakTip")
-			if tip then
-				burst(tip, CHALK, 14, NumberRange.new(5, 9), 70) -- chalk dust off the slate
-			end
-			popText(rig, "BeakTip", "CIAK!", CHALK, 1, 1)
-		end)
-	elseif action == "Honk" then
-		playSound(rig, rig.species.sounds.arrival, HONK_FULL_VOLUME_STUDS)
+		elseif gag.effect == "hearts" then
+			hearts(rig, gag.point, HEARTS)
+		end
+	end
+	local delay = CreaturePose.hitTime(action)
+	if delay > 0 then
+		task.delay(delay, fire)
+	else
+		fire()
 	end
 end
 
@@ -315,18 +417,32 @@ local function playArrival(rig: Rig)
 	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE or PlayerSettings.hidden(rig.model) then
 		return
 	end
-	startAction(rig, "Honk")
+	local gag = CreatureSpec.gagsOf(rig.species).arrival
 	local projector = StarLook.projectorFor(rig.species.rarity)
+	local mythic = rig.species.rarity == "Mythic"
+	-- Its word in its gag's colour, else the star's own: the projector's sky
+	-- blue, a Mythic's gold. Above the nametag.
+	local color = if gag.color
+		then Color3.fromHex(gag.color)
+		elseif projector then Color3.fromHex(projector.text)
+		elseif mythic then GOLD
+		else Color3.new(1, 1, 1)
+	startAction(rig, gag.action :: CreaturePose.Action, {
+		gag = gag,
+		sound = rig.species.sounds.arrival,
+		color = color,
+		scale = if mythic then 1.6 else 1.3,
+		lift = 2.5,
+		fullVolumeStuds = HONK_FULL_VOLUME_STUDS,
+	})
 	if projector then
 		projectorArrival(rig, projector)
-		popText(rig, "AboveHead", "CIAK CIAK!", Color3.fromHex(projector.text), 1.3, 2.5) -- above the nametag
-	elseif rig.species.rarity == "Mythic" then
+	elseif mythic then
 		spotlight(rig)
 		local chest = findPoint(rig, "ChestFx")
 		if chest then
 			burst(chest, GOLD, 70, NumberRange.new(8, 14), 180)
 		end
-		popText(rig, "AboveHead", "CIAK CIAK!", GOLD, 1.6, 2.5)
 	end
 end
 
@@ -439,6 +555,8 @@ local function addMythicAura(rig: Rig)
 	glow.Parent = rig.root
 end
 
+-- The server played an action (Creatures.playAction): its served gag, with
+-- its word, sound and burst, or just the pose.
 local function onActionChanged(rig: Rig)
 	local action: CreaturePose.Action?, serial: number? =
 		CreaturePose.parseAction(rig.model:GetAttribute("Action"))
@@ -446,7 +564,19 @@ local function onActionChanged(rig: Rig)
 		return
 	end
 	rig.lastSerial = serial
-	startAction(rig, action)
+	local gag = CreatureSpec.gagsOf(rig.species).served
+	if gag.action ~= action then
+		startAction(rig, action)
+		return
+	end
+	startAction(rig, action, {
+		gag = gag,
+		sound = rig.species.sounds.snap,
+		color = if gag.color then Color3.fromHex(gag.color) else CHALK,
+		scale = 1,
+		lift = 1,
+		fullVolumeStuds = nil,
+	})
 end
 
 -- A mesh bone's rest frame against the model's axes: the turns of its own
