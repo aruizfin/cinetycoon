@@ -2,9 +2,10 @@
 
 > **Status:** D-034 **DECIDED** (Andres, decision card, 2026-12-06 00:28
 > UTC). The greybox island is in code (`Greybox`, `IslandGreybox`,
-> `Logic/IslandLayout`); the team builds the real map over it. Bigger
-> cinemas are [Release]. Round 2 (more detail, light, the lot signs) is
-> section 10.
+> `Logic/IslandLayout`). Bigger cinemas are [Release]. Round 2 (more
+> detail, light, the lot signs) is section 10. Round 3 (the town and the
+> plaza, D-074 **DECIDED** 2026-12-25) is section 11: for now this
+> code-built island is the map, and the team can still build over it.
 
 ## 1. What Andres asked
 
@@ -140,7 +141,7 @@ props.
 | Work | Who | Tag |
 | --- | --- | --- |
 | Greybox island: layout, plots on their lots, roads, town boxes, beach, sea | Claude (this PR) | [MVP] |
-| The real map over the greybox: shop fronts, street furniture, the landmark, the beach | The team in Studio and Blender, with the greybox as the guide | [MVP], before the playtest |
+| The real map over the greybox: shop fronts, street furniture, the landmark, the beach | The team in Studio and Blender, with the greybox as the guide | Not needed for now: D-074 (2026-12-25) makes the code-built island the map; the team can still build over it later |
 | Lighting and Atmosphere for the island | Claude (round 2, section 10); the team tunes it | [MVP] |
 | Max Players = 6 in Game Settings (Andres's place says 60) | Andres, 1 minute (D-015) | [MVP] |
 | Something alive in town: cars on the ring road, people on the sidewalks | Later, if the budget allows | [Release] |
@@ -222,3 +223,68 @@ studs and a screen 14). Upper floors need nothing from the map: nothing
 stands on a lot, the town is at most 64 studs tall and the CINE tower
 about 85.
 
+## 11. Round 3: the town and the plaza (2026-12-24)
+
+The playtest gap list of 2026-12-24 (item 10) found the island still looks
+like boxes in flat colours (PRs 25 and 29 scored 6). This round is a
+code-built art pass on what players see most: the plaza (where everyone
+starts), the town's backs (what you see from your plot) and the ends of the
+first buildings of each street (what the plaza sees). **DECIDED (D-074,
+Andres's card "Merge each one that passes" (PRs 74 to 77), 2026-12-25 00:19 UTC).**
+
+It is still the greybox: plain parts from code, the same layout, the same
+dice for storeys and colours. Andres's card approved it knowing the plan had
+the team build this map by hand: for now this town is the map. Section 7
+still says how the team can bake the island into the place and build over it
+later. Plots, the guests' street ways, markers and the basement
+pits don't change.
+
+| Change | Tag | Parts | Why |
+| --- | --- | --- | --- |
+| **Windows on the back too:** each building above its shop storey is a glass core set behind bands of wall that wrap all four sides between the rows of windows; piers through the building split each row into windows about 9 studs wide on the front and the back at once. Glass in 3 tints that mirror the sky a little (Reflectance 0.22) | [MVP] | +16 (the old front-only windows and columns cost about as much) | From your plot you see the backs of the town's buildings: they were blank walls |
+| **Windows on the ends the plaza sees:** the first building of each row (a small corner shop) and the first big one behind it (it stands up over the corner shop, and the films' billboards stand on these, one for each film, up to all 12) get piers across them too, so their ends have windows | [MVP] | +32 | These are the faces the plaza and the ring road look at; without piers they read as stripes |
+| **Brick and sandstone:** 3 buildings in 10 brick (red, brown or cream) over a pale stone shop storey, about 1 in 8 sandstone, the rest plaster and concrete as before, a shade darker at the shop storey | [MVP] | 0 | Flat colours were the complaint; Roblox's materials add texture for free |
+| **Tiled roofs:** about 2 in 3 small shops of 1 or 2 storeys get a pitched roof of clay tiles or shingles, with gables in the wall's material | [MVP] | about +13 | A skyline that isn't all flat boxes |
+| **Corner shops:** the first building of each row also has a shop window and awning on the end facing the plaza | [MVP] | +24 | The plaza sees these ends first |
+| **A park plaza:** a bigger tree and a small one in each of the 12 lawns (24 trees, was 12), a low hedge just inside each lawn's edge (players walk through it), terracotta tiles on the square round the tower | [MVP] | +36 | The first thing a new player sees |
+| **Fan boxes off the roofs** (the water tanks stay) | [MVP] | -14 | Nobody saw them from the ground; the parts went into windows |
+| **Total** | | **about +110** | See the measure below |
+
+**Measured offline.** `tools/island-render` builds the island from the map
+code in Lune (Roblox's parts, but other dice, so the storeys and colours in
+its pictures differ from the game's) and draws it with three.js. Over 60
+sets of dice the island has 1,347 parts on average on main (1,332 to 1,367)
+and 1,457 with round 3 (1,437 to 1,479), plots included; the statue's model
+adds about 14 in Studio. So Studio's count (the `[Greybox] built the island`
+line) should be about 1,470, under the 1,500 budget even with unlucky dice.
+With 12 films or more (D-073's 14), every one of the 12 first big buildings
+carries a billboard instead of 7 (+15 parts, a few water tanks fewer): 1,469
+on average (1,449 to 1,491), about 1,483 in Studio, still under but close.
+New material and shape pairs: 26 to 33, so at most about 7 more draw calls
+in a view.
+
+**Measured in Studio** (PR #76's test, 2026-12-25,
+[log](testing/PR-076-town-art.md)): `[Greybox] built the island in 0.09 s:
+1454 parts` (main: 1,344 in 0.08 s), so 46 under the budget; with PR #77's
+14 films at most 1,469. The town and the plaza cost at most about 7,500
+triangles and 7 draw calls more in a view (most of it the 12 new trees).
+Every billboard leg and water tank stands on a roof (on main the billboard
+legs stood 0.5 studs above the cornice), the hedges are walk-through, and
+guests and build mode work as before.
+
+**What Studio showed.** Roblox glass on a solid part looks almost like
+plain paint (PR #61's test, [finding 1](testing/PR-061-gamepasses.md)), so
+the windows rely on their tint: they read as dark blue panes in daylight,
+and the Reflectance adds only a faint sky gradient. Brick, sandstone,
+limestone, clay tiles and the terracotta square show their textures; the
+tiled roofs sit on their walls and nothing floats.
+
+**Drawing the island without Studio:**
+
+```sh
+lune run tools/island-render/export /tmp/island.json
+lune run tools/layout-render/export /tmp/starter.json
+THREE_DIR=<three@0.170 build folder> node tools/island-render/render.mjs /tmp/island.json /tmp/starter.json <out folder> spawn,back,plaza,mouth,street,aerial,overview
+```
+
+`ISLAND_DICE=<n>` throws other dice (for the spread of part counts).
