@@ -88,8 +88,18 @@ local function newSignal(): Signal
 	return signal
 end
 
+-- What kind of server a test runs, and the store line its build is set to
+-- (as a Studio kit sets it). Left out: a live public server, PlayerData_v1.
+type Place = {
+	isStudio: boolean?,
+	privateServerId: string?,
+	privateServerOwnerId: number?,
+	storeName: string?,
+}
+
 type Server = {
 	PlayerData: any,
+	storesOpened: { string }, -- the DataStore names the module asked for
 	join: (userId: number) -> any,
 	leave: (player: any) -> (),
 	shutdown: () -> (),
@@ -98,8 +108,10 @@ type Server = {
 }
 
 -- Loads a fresh copy of PlayerData as one game server.
-local function startServer(store: Store, jobId: string): Server
+local function startServer(store: Store, jobId: string, place: Place?): Server
+	local where: Place = place or {}
 	local stopped = false
+	local storesOpened: { string } = {}
 	local playersList: { any } = {}
 	local Players = {
 		PlayerAdded = newSignal(),
@@ -133,20 +145,23 @@ local function startServer(store: Store, jobId: string): Server
 	local shared = folder({ Config = tokens.Config, Logic = logic })
 	local services = {
 		DataStoreService = {
-			GetDataStore = function()
+			GetDataStore = function(_, name: string)
+				table.insert(storesOpened, name)
 				return store
 			end,
 		},
 		Players = Players,
 		RunService = {
 			IsStudio = function()
-				return false
+				return where.isStudio == true
 			end,
 		},
 		ReplicatedStorage = folder({ Shared = shared }),
 	}
 	local game = {
 		JobId = jobId,
+		PrivateServerId = where.privateServerId or "",
+		PrivateServerOwnerId = where.privateServerOwnerId or 0,
 		GetService = function(_, name: string): any
 			return assert((services :: any)[name], `no fake service {name}`)
 		end,
@@ -172,7 +187,18 @@ local function startServer(store: Store, jobId: string): Server
 		end,
 	}
 
-	local chunk = luau.load(fs.readFile(SOURCE_PATH), {
+	local source = fs.readFile(SOURCE_PATH)
+	if where.storeName then
+		-- What a Studio kit does: rewrite the one store line.
+		local line = 'local STORE_NAME = "PlayerData_v1"'
+		local first, last = string.find(source, line, 1, true)
+		assert(first and last, "store line not found")
+		assert(string.find(source, "local STORE_NAME = ", last + 1, true) == nil, "store line found twice")
+		source = string.sub(source, 1, first - 1)
+			.. `local STORE_NAME = "{where.storeName}"`
+			.. string.sub(source, last + 1)
+	end
+	local chunk = luau.load(source, {
 		debugName = "PlayerData",
 		environment = {
 			game = game,
@@ -195,6 +221,7 @@ local function startServer(store: Store, jobId: string): Server
 
 	local server: Server = {
 		PlayerData = PlayerData,
+		storesOpened = storesOpened,
 		warnings = warnings,
 		join = function(userId: number): any
 			local player = {
@@ -244,6 +271,44 @@ local function waitUntil(check: () -> boolean, timeout: number?): boolean
 end
 
 local KEY = "player_101"
+
+-- Joins one player and waits for their save to load; returns the stores the
+-- server opened and its warnings.
+local function storesUsed(place: Place): ({ string }, { string })
+	local server = startServer(newStore(), "server-A", place)
+	local player = server.join(101)
+	assert(
+		waitUntil(function()
+			return server.PlayerData.get(player) ~= nil
+		end),
+		"the save did not load"
+	)
+	server.stop()
+	return server.storesOpened, server.warnings
+end
+
+local function mentions(warnings: { string }, text: string): boolean
+	for _, line in warnings do
+		if string.find(line, text, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Every file under `dir`, recursively.
+local function sourceFiles(dir: string, into: { string }?): { string }
+	local files = into or {}
+	for _, name in fs.readDir(dir) do
+		local path = `{dir}/{name}`
+		if fs.isDir(path) then
+			sourceFiles(path, files)
+		else
+			table.insert(files, path)
+		end
+	end
+	return files
+end
 
 return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
@@ -413,6 +478,64 @@ return function(t: TestKit.Kit)
 			expect(server.PlayerData.get(again).cash).toBe(50)
 			expect(store.records[KEY].lock.jobId).toBe("server-A")
 			server.stop()
+		end)
+	end)
+
+	describe("which store a server saves to", function()
+		local TEST_STORE = "PlayerData_playtest3"
+
+		it("a live server saves to PlayerData_v1 even when the build is set to a test store", function()
+			local opened, warnings = storesUsed({ storeName = TEST_STORE })
+			expect(opened).toEqual({ "PlayerData_v1" })
+			expect(mentions(warnings, TEST_STORE)).toBe(true) -- the team can see the mistake
+		end)
+
+		it("so does a private server a player owns: it is live", function()
+			local opened =
+				storesUsed({ storeName = TEST_STORE, privateServerId = "vip-1", privateServerOwnerId = 555 })
+			expect(opened).toEqual({ "PlayerData_v1" })
+		end)
+
+		it("Studio saves to the test store it is set to", function()
+			local opened, warnings = storesUsed({ storeName = TEST_STORE, isStudio = true })
+			expect(opened).toEqual({ TEST_STORE })
+			expect(#warnings).toBe(0)
+		end)
+
+		it("a Team Test server (a private server nobody owns) saves to the test store", function()
+			local opened = storesUsed({
+				storeName = TEST_STORE,
+				privateServerId = "team-test",
+				privateServerOwnerId = 0,
+			})
+			expect(opened).toEqual({ TEST_STORE })
+		end)
+
+		it("a build set to PlayerData_v1 saves there on every kind of server, quietly", function()
+			local places: { Place } = {
+				{},
+				{ isStudio = true },
+				{ privateServerId = "team-test", privateServerOwnerId = 0 },
+				{ privateServerId = "vip-1", privateServerOwnerId = 555 },
+			}
+			for _, place in places do
+				local opened, warnings = storesUsed(place)
+				expect(opened).toEqual({ "PlayerData_v1" })
+				expect(#warnings).toBe(0)
+			end
+		end)
+
+		it("the game reserves no servers, which would pass for Team Test", function()
+			-- A reserved server (TeleportService:ReserveServer) is a private
+			-- server nobody owns, like Team Test, so it would save to a test
+			-- store set by mistake. Before reserving any, tell them apart.
+			local found = {}
+			for _, path in sourceFiles("src") do
+				if string.find(fs.readFile(path), "ReserveServer", 1, true) then
+					table.insert(found, path)
+				end
+			end
+			expect(found).toEqual({})
 		end)
 	end)
 
