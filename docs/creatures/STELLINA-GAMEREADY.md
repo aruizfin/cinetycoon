@@ -77,10 +77,21 @@ them with a wink.
   **0, 5.78, -0.862**. Blender: 0, -0.862, 5.78.
 - **Weights:** the frame, both lenses and their glints are 100% on `Shades`;
   nothing else is on it.
-- **The peek:** `Bone.Transform = CFrame.new(0, -0.3, -0.15) * CFrame.Angles(math.rad(-20), 0, 0)`
-  slides the shades 0.3 down and 0.15 forward and tips the top of the frame
-  20 degrees forward. The bone frame has no rotation in Roblox space, so these
-  are model axes.
+- **The peek, in model axes** (feet at the origin, front at -Z):
+  `CFrame.new(0, -0.3, -0.15) * CFrame.Angles(math.rad(-20), 0, 0)` slides the
+  shades 0.3 down and 0.15 forward and tips the top of the frame 20 degrees
+  forward. **On the imported bone** (corrected 2026-12-25 from the Pellicano's
+  import test) the `Root` comes in turned 180 degrees round Y and the other
+  bones unturned against it, so each bone's own +X is the model's -X and its
+  +Z the model's -Z: in the bone's own axes the same peek is
+  `Shades.Transform = CFrame.new(0, -0.3, 0.15) * CFrame.Angles(math.rad(20), 0, 0)`.
+  The model-axes values written straight into `Transform` would push the
+  shades into her face. The game writes every pose in model axes and turns it
+  into each bone's frame (`unturn * pose * turn`, with the sheet's
+  `boneTurn` 180), so `CreaturePose` keeps the model-axes numbers. For any
+  bone frame: read `r = (model:GetPivot():Inverse() * shades.WorldCFrame).Rotation`
+  with `Transform` at identity, then
+  `shades.Transform = r:Inverse() * CFrame.new(0, -0.3, -0.15) * CFrame.Angles(math.rad(-20), 0, 0) * r`.
 - **Clearance, tested at six steps along that slide** against the face, the
   lips, the cheeks and the beauty mark: nothing cuts in (0.008 studs to spare
   at the bottom of the lenses). At rest the frame stands 0.05 off the face.
@@ -109,7 +120,11 @@ ColorMap), so it is one mesh upload and two texture uploads.
    Forward set to **Back**.
 3. Size check next to a 5-stud avatar: about 1.6 times as tall, feet on the floor.
 4. Name the model `MuahMuahStellina`, put it in `ReplicatedStorage > Assets > Creatures`.
-5. Attachments (Roblox coordinates, model origin = feet):
+5. Attachments (Roblox coordinates, model origin = feet: set them as
+   `WorldPosition` with the model unrotated where it was imported; as local
+   `Position`s on their bones they are `BeakTip` 0, 0.002, 0.464,
+   `AboveHead` 0, 3.729, 0 and `ChestFx` 0, 0.4, 1.25, in the bones' turned
+   axes). The game makes its own from the sheet's model positions:
 
    | Attachment | Position | Parent |
    | --- | --- | --- |
@@ -117,9 +132,10 @@ ColorMap), so it is one mesh upload and two texture uploads.
    | `AboveHead` | 0, 8.779, 0 | `Head` bone |
    | `ChestFx` | 0, 4.0, -1.25 (in front of the boa) | `Spine` bone |
 
-6. Bone frames: every bone is exported pointing up with roll 180 degrees, as on
-   the Pellicano, so each `Bone`, `Shades` included, should come in with no
-   rotation.
+6. Bone frames: as on the Pellicano, the `Root` comes in turned 180 degrees
+   round Y and every other bone, `Shades` included, with no rotation against
+   it. The pivots are model positions and hold. The sheet's `boneTurn` is
+   180: confirm it on the imported model.
 7. **Seated test: the belly bottom is now 2.015 studs above the feet**, 1.085
    below the root centre (3.1). v01 and the stand-in have 2.50, 0.6 below.
    The plush body reaches lower between the legs, as on her card, so the
@@ -139,7 +155,7 @@ the import adds is her `mesh` entry, as the Pellicano's:
 | --- | --- |
 | `meshId`, `textureId` | the asset ids the importer gives the mesh and its gold texture |
 | `size`, `center` | the box Studio reads (in Blender 4.97 wide, 7.85 tall, 2.35 deep, feet at 0, front at -1.37) |
-| `boneTurn` | 180 if her `Root` comes in turned like the Pellicano's |
+| `boneTurn` | 180: her `Root` comes in turned like the Pellicano's (confirm on the import); the client then turns the model-axes peek into the bone's frame |
 | `seatHeight` | 1.685: the belly is 2.015 above the feet, 1.085 below the root centre (3.1), plus `sitDrop` 0.6 |
 | `points` | `BeakTip` 0, 5.032, -1.184 on `Mouth`; `AboveHead` 0, 8.779, 0 on `Head`; `ChestFx` 0, 4.0, -1.25 on `Spine` |
 
