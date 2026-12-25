@@ -205,6 +205,13 @@ Build mode during a show:
 - Selling a seat a ticket holder is waiting for: they get the best seat left,
   or go home (they have already paid).
 - Moving a screen keeps its clock; a new screen joins its slot in the cycle.
+- Each screen plays the next film every show, from its own place in the
+  film list: its share of a show of the way down the list
+  (`Showtimes.filmOffset`; with 14 films the 2nd screen starts 7 titles on).
+  So a film comes back on another screen 8 minutes later with 2 screens and
+  at least 4 with 3 or 4 (it was 37 s: round 3 playtest, 2026-12-25,
+  finding 2). Its place goes with its slot, so placing or selling another
+  screen never changes its films.
 
 Studio test steps (for the PR's test log, D-026):
 

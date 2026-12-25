@@ -526,7 +526,7 @@ local function onTap()
 	if Config.Upgrades[go] then
 		HudController.openCard(go)
 	elseif go == "Land" then
-		BuildController.openOn(nil, LAND_HINT)
+		BuildController.openOnLand(LAND_HINT) -- framed so every price tag shows (round 3, finding 3)
 	elseif go == "Name" then
 		NameCard.open() -- the first goal: name your cinema (D-058)
 	else

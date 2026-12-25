@@ -10,6 +10,13 @@ now goal 1, so the chain has 25 goals and pays $8,975
 ([27-CINEMA-NAMES.md](27-CINEMA-NAMES.md)). The table and the sim numbers
 below include it.
 
+**Amended by D-079 (DECIDED, 2026-12-25):** "Train your Cleaner to Lv 3"
+moved from goal 21 to goal 12, right after "Fill your screen: 24 seats"
+(Andres's card "Move it to after goal 11", from Claude's round 3 playtest,
+finding 1). Same goals, rewards ($8,975) and save; the goals that were 12
+to 20 are now 13 to 21. The table and the sim numbers below have the new
+order; section "D-079" has what it changes.
+
 ## Why
 
 - **Nothing to aim for after the guide (finding 1).** The 5-step guide
@@ -29,7 +36,7 @@ below include it.
 | Part | What the player sees | Tag |
 | --- | --- | --- |
 | 1. NEXT GOAL chip | Top centre, right under the cash: a cream card with the goal's icon in a gold disc, "NEXT GOAL 3/24", the goal ("Hire a Cleaner"), its reward in a gold pill ("+$100") and a bar: a count ("13/16 seats", "Lv 1/3") or, for a goal that is one thing to buy, your cash toward its price ("$312 / $400", then "Ready to buy!"). Its outline turns gold while you can pay for the next step | [MVP] |
-| 2. Tap to go there | Seats, screens, decorations: build mode on that tab. Land: build mode with "Tap a price tag on the land for sale to buy that tile." An upgrade or a hire: the Upgrades or Staff menu at its card, lit up in gold | [MVP] |
+| 2. Tap to go there | Seats, screens, decorations: build mode on that tab. Land: build mode with "Tap a price tag on the land for sale to buy that tile.", the camera framed so every price tag shows, FITS A SCREEN first (round 3 playtest, finding 3; docs/05-UI.md 5.6). An upgrade or a hire: the Upgrades or Staff menu at its card, lit up in gold | [MVP] |
 | 3. Goal done | The moment a goal is done the server pays its reward. The chip cheers: GOAL DONE!, a green flash, a check, the reward's coins fly up to the cash, a "ka-ching"; then the next goal pops in as NEW GOAL! Done while the chip is hidden (in a menu or build mode, where most goals get done): a green toast says it at once ("Goal done: Hire a Cleaner! +$100"), and NEW GOAL! shows when the chip comes back | [MVP] |
 | 4. When it hides | While the guide's steps show, in build mode, while a menu is open, and once every goal is done ("Every goal done! Keep growing your cinema."). Toasts sit under it while it shows. It slides right, clear of Roblox's chat window, when they would meet (the chat takes clicks) | [MVP] |
 | 5. The guide hands over | The guide's last card: "You're running a cinema! Your next goal is up top, under your cash." The chip appears with it | [MVP] |
@@ -60,24 +67,24 @@ so the first goals can be done during the guide.
 | 9 | Buy a land tile (5 owned) | $150 | Land | 10:18 | 14:02 |
 | 10 | Hire a Cashier | $200 | Cashier card | 13:00 | 17:56 |
 | 11 | Fill your screen: 24 seats | $150 | Seating | 13:00 | 17:56 |
-| 12 | Upgrade Ticket Booth to Lv 5 | $200 | Ticket Booth card | 13:35 | 18:37 |
-| 13 | Hire a Snack Worker | $250 | Snack Worker card | 15:48 | 21:12 |
-| 14 | Add Hot Dogs to the menu | $150 | Hot Dog card | 16:26 | 21:55 |
-| 15 | Train your Cashier to Lv 2 | $250 | Cashier card | 18:38 | 24:30 |
-| 16 | Own 6 land tiles (the 2nd screen needs 6) | $250 | Land | 19:46 | 25:45 |
-| 17 | Open a 2nd screen | $750 | Screens | 24:56 | 31:22 |
-| 18 | Reach 36 seats | $300 | Seating | 24:57 | 31:23 |
-| 19 | Upgrade Ticket Booth to Lv 8 | $400 | Ticket Booth card | 28:40 | 35:55 |
-| 20 | Upgrade Popcorn to Lv 6 | $400 | Popcorn card | 29:00 | 36:20 |
-| 21 | Train your Cleaner to Lv 3 | $500 | Cleaner card | 30:24 | 38:00 |
-| 22 | Own 8 land tiles | $600 | Land | 34:07 | 42:22 |
-| 23 | Fill 2 screens: 48 seats | $750 | Seating | 34:07 | 42:22 |
-| 24 | Own 10 land tiles (the 3rd screen needs 10) | $1,000 | Land | 40:21 | 49:49 |
-| 25 | Open a 3rd screen | $2,000 | Screens | 54:06 | 66:18 |
+| 12 | Train your Cleaner to Lv 3 | $500 | Cleaner card | 16:40 | 22:22 |
+| 13 | Upgrade Ticket Booth to Lv 5 | $200 | Ticket Booth card | 16:46 | 22:29 |
+| 14 | Hire a Snack Worker | $250 | Snack Worker card | 18:51 | 24:52 |
+| 15 | Add Hot Dogs to the menu | $150 | Hot Dog card | 19:29 | 25:32 |
+| 16 | Train your Cashier to Lv 2 | $250 | Cashier card | 21:38 | 27:54 |
+| 17 | Own 6 land tiles (the 2nd screen needs 6) | $250 | Land | 22:47 | 29:03 |
+| 18 | Open a 2nd screen | $750 | Screens | 27:56 | 34:15 |
+| 19 | Reach 36 seats | $300 | Seating | 27:57 | 34:16 |
+| 20 | Upgrade Ticket Booth to Lv 8 | $400 | Ticket Booth card | 31:25 | 38:12 |
+| 21 | Upgrade Popcorn to Lv 6 | $400 | Popcorn card | 31:44 | 38:34 |
+| 22 | Own 8 land tiles | $600 | Land | 35:35 | 43:05 |
+| 23 | Fill 2 screens: 48 seats | $750 | Seating | 35:35 | 43:05 |
+| 24 | Own 10 land tiles (the 3rd screen needs 10) | $1,000 | Land | 41:48 | 50:32 |
+| 25 | Open a 3rd screen | $2,000 | Screens | 55:33 | 67:00 |
 | | **All 25** | **$8,975** | | | |
 
-A goal every 1 to 4 minutes for the first 35 minutes (active), then two
-long ones: 10 land tiles and the 3rd screen ($12,000) take 6 and 14
+A goal every 1 to 4 minutes for the first 36 minutes (active; 5 for the
+2nd screen), then two long ones: 10 land tiles and the 3rd screen ($12,000) take 6 and 14
 minutes of saving for a player who buys nothing else. A real player buys
 other things meanwhile; the bar shows the saving.
 
@@ -103,8 +110,46 @@ other things meanwhile; the bar shows the saving.
   more than a player who never saw the chip ($152.6k against $145.3k). An
   earlier version of the chain (17 goals, no popcorn or late price goals)
   left that player at $504 a minute from minute 26 to 60 and $109k by 2
-  hours: the price goals (8, 19, 20 since D-058) and the later staff and
-  seat goals (21 to 23) are there for that.
+  hours: the price goals (8, 20, 21 since D-079) and the later land and
+  seat goals (22, 23) are there for that.
+
+### D-079: the Cleaner's training comes after goal 11
+
+A full screen (24 seats) brings 19.2 guests a minute, and each leaves a
+dirty seat. A level 1 Cleaner cleans 10 a minute, level 2 16 and level 3
+22, so from about 20 seats the Cleaner falls behind and the booth stops
+selling ("Dirty seats!") until the player cleans by hand. The chain asked
+for the training only at goal 21 (minute 30 to 38). In the round 3
+playtest (2026-12-25, finding 1) the seats stayed dirty for minutes at a
+time. Lv 1 to Lv 3 costs $1,421 ($580 + $841).
+
+The same sim, today's code, before and after the move:
+
+| Player | Income at 20 / 30 / 60 min | Idle at 30 min | Earned by 60 / 120 min | 2nd screen |
+| --- | --- | --- | --- | --- |
+| Active, follows the chip, before | $437 / $733 / $1,044 | $396 | $44.0k / $162.1k | 24:56 |
+| Active, follows the chip, D-079 | $437 / $677 / $1,013 | $353 | $42.5k / $158.4k | 27:56 |
+| Casual, follows the chip, before | $309 / $400 / $668 | $211 | $32.2k / $121.5k | 31:22 |
+| Casual, follows the chip, D-079 | $245 / $433 / $668 | $290 | $31.8k / $119.8k | 34:15 |
+| Active, goals paid, buys by payback, before | $527 / $643 / $1,521 | $313 | $51.1k / $182.1k | 32:59 |
+| Active, goals paid, buys by payback, D-079 | $518 / $643 / $1,508 | $313 | $49.7k / $179.7k | 34:14 |
+
+- The sim's players clean every dirty seat by hand the moment they work
+  (80% or half of each minute), so the Cleaner only saves them hand time:
+  for them the $1,421 comes before the Ticket Booth and the Snack Worker,
+  and the 2nd screen comes 3 minutes later (1 to 3.5% less earned by the
+  hour). The playtest's player did not clean like that; the sim can't see
+  what the move gains for them.
+- Goal 12 takes 3:40 of saving (active) and 4:26 (casual), the longest
+  wait before the 2nd screen.
+- A casual player's idle income at 30 minutes goes from $211 to $290 a
+  minute: the Cleaner keeps the seats clean while they are away.
+- Saves: goals are saved by id (`profile.goals`), and the chip shows the
+  first goal in the chain not done. A player past goal 11 without a level
+  3 Cleaner gets this goal next (paid at once if they already have it);
+  one who already did it keeps it done. Nobody loses or repeats a goal.
+  A player who was on goal 21 (this goal) sees its number go from 21 to
+  12 once. No save change.
 
 ## Rules
 

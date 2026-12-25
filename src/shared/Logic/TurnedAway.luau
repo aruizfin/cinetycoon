@@ -25,7 +25,15 @@
 --     advice may show again, but not for QUIET_SECONDS: the owner just acted
 --     (playtest 2026-12-24, finding 2: "Your line is full" came about every
 --     2 minutes all game, about 20 times, right after naming the cinema and
---     right after hiring the Cashier).
+--     right after hiring the Cashier). BoxOffice shows each change to
+--     `watch` as it happens, so the quiet minute starts then, even if no
+--     guest has walked away yet (playtest 2026-12-25, finding 4: the first
+--     notice came 36 s after naming, because nobody had walked away before
+--     it, so the name was never seen as a change).
+--   * The client holds these notices while build mode is open and shows
+--     the newest when the player presses DONE (ToastController.hold,
+--     TutorialController; same finding: all 5 came in build mode, where
+--     nobody sells and the player can't act on them).
 
 local TurnedAway = {}
 
@@ -51,6 +59,14 @@ TurnedAway.TEXT = table.freeze({
 -- value): the client keeps them quiet while the new-player guide runs
 -- (TutorialController; playtest 2026-12-09, finding 7).
 TurnedAway.TOPIC = "turnedAway"
+
+-- What the owner can change that the advice is about (`situation`).
+export type Situation = {
+	lineMax: number,
+	cashierLevel: number,
+	cleanerLevel: number,
+	cinemaName: string?,
+}
 
 export type Facts = {
 	soldOut: string?, -- why the booth can't sell now (Shows.soldOut: "noSeats", "trash", "full"), or nil
@@ -112,7 +128,7 @@ end
 -- here, so the advice starts afresh as the player starts playing. A player
 -- who never names their cinema hears that advice again after their next
 -- hire or training instead.
-function TurnedAway.situation(facts: Facts): string
+function TurnedAway.situation(facts: Situation): string
 	return `{facts.cashierLevel}|{facts.cleanerLevel}|{facts.lineMax}|{facts.cinemaName or ""}`
 end
 
@@ -131,6 +147,23 @@ function TurnedAway.newTally(): Tally
 	return { away = 0, lastNotice = -math.huge, shown = {}, situation = nil, quietUntil = -math.huge }
 end
 
+-- Looks at the owner's `situation` (TurnedAway.situation) at time `now`. A
+-- change from the one seen before (a hire or a training, more room, a
+-- name) lets every advice show again, once the owner has had a moment:
+-- nothing shows for QUIET_SECONDS. The first one seen is the start, not a
+-- change. BoxOffice calls this every tick, so the quiet starts the moment
+-- the owner acts; `count` calls it too.
+function TurnedAway.watch(tally: Tally, now: number, situation: string)
+	if situation == tally.situation then
+		return
+	end
+	if tally.situation ~= nil then
+		table.clear(tally.shown)
+		tally.quietUntil = now + TurnedAway.QUIET_SECONDS
+	end
+	tally.situation = situation
+end
+
 -- Counts `count` more guests who walked away at time `now` (seconds), and
 -- returns the notice to show now, or nil. `advice` is TurnedAway.advice's
 -- answer for this moment and `situation` TurnedAway.situation's (nil: no
@@ -143,14 +176,8 @@ function TurnedAway.count(
 	situation: string?
 ): string?
 	tally.away += count
-	if situation ~= nil and situation ~= tally.situation then
-		if tally.situation ~= nil then
-			-- A hire or a training, more room, a name: every advice may show
-			-- again, once the owner has had a moment.
-			table.clear(tally.shown)
-			tally.quietUntil = now + TurnedAway.QUIET_SECONDS
-		end
-		tally.situation = situation
+	if situation ~= nil then
+		TurnedAway.watch(tally, now, situation)
 	end
 	if advice == nil or tally.away < TurnedAway.NOTICE_AFTER then
 		return nil

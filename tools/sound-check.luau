@@ -281,6 +281,7 @@ function check.screens(): string
 				on = on,
 				left = left,
 				title = Showtimes.filmTitle(
+					PARAMS,
 					Config.FILM_TITLES,
 					show,
 					if type(slot) == "number" then slot else 1

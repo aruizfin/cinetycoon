@@ -1,6 +1,7 @@
 --!strict
 local TestKit = require("./TestKit")
 local BuildView = require("../src/shared/Logic/BuildView")
+local LandGrid = require("../src/shared/Logic/LandGrid")
 
 local function near(a: number, b: number): boolean
 	return math.abs(a - b) < 1e-6
@@ -381,6 +382,197 @@ return function(t: TestKit.Kit)
 				spot(1100, 90, 44), -- lower down, all of it in the window: shows
 			}, keepOut, 4)
 			expect(shown).toEqual({ true, true, false, false, false, true, false, true })
+		end)
+	end)
+
+	describe("framing the land's price tags (round 3 playtest, finding 3)", function()
+		local lens: BuildView.Lens = { fieldOfView = 70, width = 1913, height = 745 }
+		local land = { cols = 4, rows = 4, tileSize = 32, startTiles = {}, baseCost = 500, costGrowth = 1.5 }
+		local TAG = 64 -- px: a tag's height on a 745-pixel window (BuildLand.tagHeight)
+		local huge = math.huge
+		-- The round 3 playtest's screen (picture 05): the cash pill and build
+		-- mode's UNDO, turn and DONE buttons in the top row, the floor switch
+		-- on the left and the catalog from y 460 down.
+		local function hud(): { BuildView.ScreenBox }
+			local keepOut = BuildView.topRow({
+				{ x0 = 920, y0 = 5, x1 = 1240, y1 = 65 },
+				{ x0 = 1345, y0 = 80, x1 = 1905, y1 = 170 },
+			}, { x0 = 120, x1 = 1793 }, 58, 8)
+			table.insert(keepOut, { x0 = 35, y0 = 265, x1 = 130, y1 = 455 })
+			table.insert(keepOut, { x0 = -huge, y0 = 460, x1 = huge, y1 = huge, lift = true })
+			return keepOut
+		end
+		-- The tags BuildLand draws for land `owned` ("col,row" keys): one over
+		-- each tile for sale, 8 studs up; `signed` ones wear FITS A SCREEN.
+		local function tagsFor(
+			owned: { string },
+			signed: { [string]: boolean }?
+		): ({ BuildView.Tag }, { string })
+			local set: { [string]: boolean } = {}
+			for _, key in owned do
+				set[key] = true
+			end
+			local tags: { BuildView.Tag } = {}
+			local names: { string } = {}
+			for _, tile in LandGrid.buyable(land :: any, set) do
+				local x, z = LandGrid.tileCenter(land :: any, tile.col, tile.row)
+				local key = LandGrid.key(tile.col, tile.row)
+				local sign = signed ~= nil and signed[key] == true
+				table.insert(tags, {
+					x = x,
+					y = 8,
+					z = z,
+					width = math.floor(TAG * (if sign then 2.8 else 2.2)),
+					height = TAG + (if sign then math.floor(TAG * 0.55) else 0),
+					first = sign,
+				})
+				table.insert(names, key)
+			end
+			return tags, names
+		end
+		-- Where build mode opens: framed on the land you own (BuildView.frame).
+		local function opening(owned: { string }): BuildView.View
+			local centres = {}
+			for _, key in owned do
+				local col, row = LandGrid.parseKey(key)
+				local x, z = LandGrid.tileCenter(land :: any, col :: number, row :: number)
+				table.insert(centres, { x = x, z = z })
+			end
+			local x, z, distance = BuildView.frame(limits, centres, 32)
+			return BuildView.new(limits, x, z, distance)
+		end
+		local function shownCount(
+			view: BuildView.View,
+			tags: { BuildView.Tag },
+			keepOut: { BuildView.ScreenBox }
+		): (number, number)
+			local _, shown = BuildView.tagSpots(view, lens, tags, keepOut, TAG * 2, 4)
+			local all, first = 0, 0
+			for index, show in shown do
+				if show then
+					all += 1
+					first += if tags[index].first then 1 else 0
+				end
+			end
+			return all, first
+		end
+		local function frame(
+			view: BuildView.View,
+			tags: { BuildView.Tag },
+			keepOut: { BuildView.ScreenBox }
+		): BuildView.View
+			return BuildView.frameTags(
+				limits,
+				view,
+				lens,
+				tags,
+				keepOut,
+				BuildView.tagRoom(keepOut, lens),
+				1.15,
+				TAG * 2,
+				4
+			)
+		end
+		local START = { "2,1", "3,1", "2,2", "3,2" }
+
+		it("projects as the build camera looks: its aim point in the middle of the screen", function()
+			local view = BuildView.new(limits, 10, -20, 80)
+			for turns = 0, 3 do
+				view.turns = turns
+				local angle = BuildView.angle(turns)
+				local ax, az = BuildView.aimPoint(view.x, view.z, angle, view.distance)
+				local x, y, depth = BuildView.project(view, lens, ax, 0, az)
+				expect(near(x, lens.width / 2) and near(y, lens.height / 2)).toBe(true)
+				expect(near(depth, 80)).toBe(true)
+				-- The focus itself sits a little above the middle (LOOK_AHEAD).
+				local _, fy = BuildView.project(view, lens, view.x, 0, view.z)
+				expect(fy < lens.height / 2).toBe(true)
+				-- 10 studs to the screen's right on the floor: right of the
+				-- middle, on the same line, by 10 studs at depth 80.
+				local _, _, rx, rz = BuildView.directions(turns)
+				local px, py = BuildView.project(view, lens, ax + 10 * rx, 0, az + 10 * rz)
+				local scale = (lens.height / 2) / math.tan(math.rad(35))
+				expect(near(px, lens.width / 2 + 10 / 80 * scale)).toBe(true)
+				expect(near(py, lens.height / 2)).toBe(true)
+				-- Up is up on screen; behind the camera is behind.
+				local _, uy = BuildView.project(view, lens, ax, 10, az)
+				expect(uy < lens.height / 2).toBe(true)
+				local eyeX, eyeY, eyeZ = BuildView.eyeOffset(angle, 80)
+				local _, _, behind = BuildView.project(view, lens, ax + 2 * eyeX, 2 * eyeY, az + 2 * eyeZ)
+				expect(behind < 0).toBe(true)
+			end
+		end)
+
+		it("finds the room between the top row and the catalog", function()
+			local room = BuildView.tagRoom(hud(), lens)
+			expect(room.y0).toBe(178) -- under UNDO, the turns and DONE (8 px margin)
+			expect(room.y1).toBe(460) -- over the catalog
+			expect(room.x0).toBe(0)
+			expect(room.x1).toBe(lens.width)
+			-- A tall box from the top (an open chat window) counts down to a
+			-- third of the screen at most.
+			local small: BuildView.Lens = { fieldOfView = 70, width = 900, height = 450 }
+			local chat = BuildView.tagRoom({
+				{ x0 = 0, y0 = -huge, x1 = 100, y1 = 300 },
+				{ x0 = -huge, y0 = 400, x1 = huge, y1 = huge, lift = true },
+			}, small)
+			expect(chat.y0).toBe(150)
+			expect(chat.y1).toBe(400)
+			-- No room left between them: the whole screen.
+			local cramped = BuildView.tagRoom({
+				{ x0 = 0, y0 = -huge, x1 = 100, y1 = 300 },
+				{ x0 = -huge, y0 = 200, x1 = huge, y1 = huge, lift = true },
+			}, small)
+			expect(cramped.y0).toBe(0)
+			expect(cramped.y1).toBe(450)
+		end)
+
+		it("shows every tag the opening view hid under the top row", function()
+			local tags = tagsFor(START)
+			local start = opening(START)
+			local keepOut = hud()
+			local before = shownCount(start, tags, keepOut)
+			expect(before < #tags).toBe(true) -- the back row hid, as in the playtest
+			local framed = frame(start, tags, keepOut)
+			expect((shownCount(framed, tags, keepOut))).toBe(#tags)
+			expect(framed.turns).toBe(start.turns)
+		end)
+
+		it("shows the tags wearing FITS A SCREEN first, even if others then hide", function()
+			for _, case in
+				{
+					{ owned = { "2,1", "3,1", "2,2", "3,2", "4,2" }, signed = { "4,3" } },
+					{ owned = { "2,1", "3,1", "2,2", "3,2", "1,2" }, signed = { "2,3" } },
+					{ owned = { "2,1", "3,1", "2,2", "3,2", "2,3" }, signed = { "3,3", "2,4" } },
+				}
+			do
+				local signed: { [string]: boolean } = {}
+				for _, key in case.signed do
+					signed[key] = true
+				end
+				local tags = tagsFor(case.owned, signed)
+				local keepOut = hud()
+				local framed = frame(opening(case.owned), tags, keepOut)
+				local _, first = shownCount(framed, tags, keepOut)
+				expect(first).toBe(#case.signed)
+			end
+		end)
+
+		it("leaves the camera alone when every tag already shows, and stays in the limits", function()
+			local tags = tagsFor(START)
+			local start = opening(START)
+			local framed = frame(start, tags, {})
+			expect(framed).toEqual(start)
+			expect(frame(start, {}, hud())).toEqual(start)
+			for _, owned in { START, { "1,1", "2,1", "1,2", "2,2", "3,1" } } do
+				local moved = frame(opening(owned), tagsFor(owned), hud())
+				expect(moved.distance >= limits.minDistance and moved.distance <= limits.maxDistance).toBe(
+					true
+				)
+				expect(math.abs(moved.x) <= limits.halfWidth and math.abs(moved.z) <= limits.halfDepth).toBe(
+					true
+				)
+			end
 		end)
 	end)
 end

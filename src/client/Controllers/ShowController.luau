@@ -308,7 +308,8 @@ local function updateSign(sign: Sign, t: number, near: boolean)
 	end
 	local filmOn, left = Showtimes.signAt(PARAMS, epoch, t)
 	local show = Showtimes.showAt(PARAMS, epoch, t)
-	local title = Showtimes.filmTitle(Config.FILM_TITLES, show, if type(slot) == "number" then slot else 1)
+	local title =
+		Showtimes.filmTitle(PARAMS, Config.FILM_TITLES, show, if type(slot) == "number" then slot else 1)
 	local count = if type(toClean) == "number" then toClean else 0
 	local reel = if filmOn and near and not brokenFilms[title] then FilmReels.byTitle[title] else nil
 	if reel then

@@ -23,6 +23,11 @@
 -- A second screen (D-065, docs/31-SECOND-SCREEN.md): a screen is wider than
 -- a tile, so while nothing you own has room for one, the tag of each tile
 -- that would make room (Logic/ScreenRoom) wears a gold "FITS A SCREEN" sign.
+--
+-- frameTags moves the camera out until the tags clear the HUD, the signed
+-- ones first (BuildView.frameTags): when the NEXT GOAL chip opens build mode
+-- for land, and when the game points at the sign (round 3 playtest,
+-- 2026-12-25, finding 3: the back row's tags hid under the top row).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -41,6 +46,7 @@ local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
 local ScreenRoom = require(Logic:WaitForChild("ScreenRoom"))
 
+local BuildCamera = require(script.Parent:WaitForChild("BuildCamera"))
 local BuildFx = require(script.Parent:WaitForChild("BuildFx"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
@@ -85,6 +91,8 @@ local TAG_RISE_MOST = 2 -- tag heights: a tag this far under the catalog drawer 
 local CHAT_CHECK_SECONDS = 0.5
 local SIGN_SHARE = 0.55 -- the screen sign's height, of the tag's height (D-065)
 local SIGN_WIDTH = 2.8 -- and its width: wider than the tag (2.2), so its words can be read
+local FRAME_AFTER = 0.3 -- s from frameTags: the catalog has slid up (0.2 s) and the buttons are laid out
+local FRAME_NOTCH = 1.15 -- each framing try is this much further out: about a mouse wheel notch
 
 local params = Config.Land
 local cellStuds = BuildCatalog.settings.cellSize -- the grid you build on (2 studs)
@@ -110,10 +118,12 @@ local drawnKey: string? = nil
 -- What you had on the floor shown when it was last drawn; nil when not building.
 local seen: { level: number, built: { [string]: boolean } }? = nil
 
--- The tags on screen now: where each floats (world) and its size (px).
-type ShownTag = { gui: BillboardGui, anchor: Vector3, width: number, height: number }
+-- The tags on screen now: where each floats (world), its size (px) and
+-- whether it wears the screen sign.
+type ShownTag = { gui: BillboardGui, anchor: Vector3, width: number, height: number, signed: boolean }
 local shownTags: { ShownTag } = {}
 local chatCheckedAt = -math.huge
+local frameAsked: number? = nil -- os.clock() of frameTags, until the camera is framed
 local chatBottom: number? = nil -- Roblox's chat window, in screen pixels; nil when closed
 local chatRight = 0
 -- Roblox's own top bar, measured as often as the chat window: the stretch
@@ -412,6 +422,7 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 		anchor = adornee.Position + Vector3.new(0, up + TAG_LIFT, 0),
 		width = boxWidth,
 		height = height + signHeight,
+		signed = signed,
 	})
 end
 
@@ -513,18 +524,61 @@ local function topRowBoxes(now: number): { BuildView.ScreenBox }
 	return BuildView.topRow(drawn, bar.free, bar.bottom, Theme.PADDING)
 end
 
+-- Moves the camera out until the tags clear `keepOut` (frameTags), from
+-- where it is going now.
+local function frameCamera(camera: Camera, base: BasePart, keepOut: { BuildView.ScreenBox })
+	local view, lift = BuildCamera.view()
+	if view == nil then
+		return
+	end
+	-- The tags in the camera's floor space (BuildCamera: the base's top,
+	-- raised to the floor being built on).
+	local floorFrame = base.CFrame * CFrame.new(0, base.Size.Y / 2 + lift, 0)
+	local list: { BuildView.Tag } = {}
+	for _, tag in shownTags do
+		local at = floorFrame:PointToObjectSpace(tag.anchor)
+		table.insert(list, {
+			x = at.X,
+			y = at.Y,
+			z = at.Z,
+			width = tag.width,
+			height = tag.height,
+			first = tag.signed,
+		})
+	end
+	local lens: BuildView.Lens =
+		{ fieldOfView = camera.FieldOfView, width = camera.ViewportSize.X, height = camera.ViewportSize.Y }
+	local framed = BuildView.frameTags(
+		BuildView.limits(base.Size.X / 2, base.Size.Z / 2),
+		view,
+		lens,
+		list,
+		keepOut,
+		BuildView.tagRoom(keepOut, lens),
+		FRAME_NOTCH,
+		tagHeight() * TAG_RISE_MOST,
+		TAG_GAP
+	)
+	BuildCamera.frameTo(framed.x, framed.z, framed.distance)
+end
+
 -- Shows only the tags that can be read and clicked (placing test, finding
 -- 2; the rule is BuildView.visibleTags). A hidden tag's tile keeps its gold
 -- dashes, and a tap on its floor still asks about it. A tag just under the
 -- catalog drawer first rises over its top edge (BuildView.tagLifts; playtest
 -- 2026-12-24, finding 6), moved up on screen by its StudsOffset, which is
 -- turned with the camera.
-local function placeTags(keepOut: { BuildView.ScreenBox })
+local function placeTags(keepOut: { BuildView.ScreenBox }, base: BasePart)
 	local camera = Workspace.CurrentCamera
+	local now = os.clock()
+	local asked = frameAsked
+	local frameNow = asked ~= nil and now - asked >= FRAME_AFTER
+	if frameNow then
+		frameAsked = nil -- once: with no tags there is nothing to frame
+	end
 	if camera == nil or #shownTags == 0 then
 		return
 	end
-	local now = os.clock()
 	local boxes = table.clone(keepOut)
 	for _, box in topRowBoxes(now) do
 		table.insert(boxes, box)
@@ -532,6 +586,9 @@ local function placeTags(keepOut: { BuildView.ScreenBox })
 	local chat = chatBox(now)
 	if chat then
 		table.insert(boxes, chat)
+	end
+	if frameNow then
+		frameCamera(camera, base, boxes)
 	end
 	local spots: { BuildView.TagSpot } = {}
 	for _, tag in shownTags do
@@ -596,6 +653,7 @@ end
 function BuildLand.clear()
 	removeDrawn()
 	seen = nil
+	frameAsked = nil
 end
 
 -- Tiles that became yours since the last drawing flash gold (5.6, "pop"),
@@ -631,7 +689,7 @@ function BuildLand.update(state: State)
 	local key = keyOf(state)
 	local floorFolder, tagFolder = floor, tags
 	if key == drawnKey and floorFolder and tagFolder and floorFolder.Parent and tagFolder.Parent then
-		placeTags(state.keepOut)
+		placeTags(state.keepOut, state.base)
 		return
 	end
 	local built = builtOn(state)
@@ -663,7 +721,7 @@ function BuildLand.update(state: State)
 	floor = newFloor
 	tags = newTags
 	drawnKey = key
-	placeTags(state.keepOut)
+	placeTags(state.keepOut, state.base)
 end
 
 -- The tile under local floor point (x, z) if it is for sale now, else nil.
@@ -730,6 +788,15 @@ end
 -- Does any tag wear the screen sign now?
 function BuildLand.hasSigns(): boolean
 	return signs.showing
+end
+
+-- Moves the camera, once and smoothly, out from where it is going until the
+-- price tags on the land for sale clear the HUD, the ones wearing FITS A
+-- SCREEN first (BuildView.frameTags). Waits FRAME_AFTER for build mode's UI
+-- to settle. For the NEXT GOAL chip's land goals and the screen card that
+-- asks for the tile with the sign (round 3 playtest, 2026-12-25, finding 3).
+function BuildLand.frameTags()
+	frameAsked = os.clock()
 end
 
 return BuildLand
