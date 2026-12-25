@@ -335,13 +335,18 @@ return function(t: TestKit.Kit)
 			expect(partOf(species, "Medallion").material).toBe("Metal")
 		end)
 
-		it("is the species Creatures sends for a Mythic guest", function()
-			local source = fs.readFile("src/shared/Creatures/init.luau")
-			expect(string.find(source, 'Mythic = { "GoldenPellicano" }', 1, true) ~= nil).toBe(true)
-			expect(string.find(source, "CreatureSpec.variant(Pellicano, GoldenPellicano)", 1, true) ~= nil).toBe(
-				true
-			)
-		end)
+		it(
+			"is the species Creatures sends for a Mythic guest, its headliner (D-081 adds Diamond Stellina)",
+			function()
+				local source = fs.readFile("src/shared/Creatures/init.luau")
+				expect(
+					string.find(source, 'Mythic = { "GoldenPellicano", "DiamondStellina" }', 1, true) ~= nil
+				).toBe(true)
+				expect(
+					string.find(source, "CreatureSpec.variant(Pellicano, GoldenPellicano)", 1, true) ~= nil
+				).toBe(true)
+			end
+		)
 	end)
 	describe("the game-ready models (D-046, D-066, D-088)", function()
 		local mesh = species.mesh

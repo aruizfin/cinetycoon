@@ -81,7 +81,9 @@ to keep them.
 
 ## In the game (D-066)
 
-Every Legendary and Mythic guest, and the statue on the plaza, is this model.
+Every Pellicano guest (a Legendary, and the Golden Pellicano as a Mythic) and
+the statue on the plaza is this model; since D-081 a star can also be Muah
+Muah Stellina ([STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md)).
 Nothing was saved into the place: the code loads the uploaded mesh and builds
 the rig itself, so a new version of the model is a new asset id in the sheet.
 
@@ -144,8 +146,8 @@ Still to do:
   more upload, Andres's yes first). Its sheet then takes that texture and
   drops the gold wash.
 - [Release] The floor glow and film ring under the projector light (D-047).
-- [Release] Stellina (D-060) goes in the same way: a `mesh` block in her
-  sheet once her import test passes.
+- [Release] Stellina (her v02 model, D-087) goes in the same way: a `mesh`
+  block in her sheet once her import passes (Andres said yes on 2026-12-25).
 
 ## v02 (beauty pass, D-077 PROPOSED, 2026-12-25)
 

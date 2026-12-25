@@ -13,10 +13,14 @@
 -- works for all of them:
 --
 --   HumanoidRootPart
---   +- Hips --+- Spine --+- Neck -- Head -- Mouth (optional)
+--   +- Hips --+- Spine --+- Neck -- Head -+- Mouth (optional)
+--             |          |                +- Shades (optional)
 --             |          +- LeftArm, RightArm
 --             +- LeftLeg, RightLeg
 --             +- Tail (optional)
+--
+-- Shades (D-081) is Muah Muah Stellina's heart sunglasses: they slide down
+-- her nose when she peeks over them and winks.
 
 export type Vec3 = { number } -- { x, y, z }
 
@@ -53,8 +57,24 @@ export type PointSpec = {
 
 export type Sounds = {
 	-- Sound asset IDs ("rbxassetid://123"). Empty string = no sound yet.
-	arrival: string, -- the spawn fanfare
-	snap: string, -- the "CIAK!" when served
+	arrival: string, -- the spawn fanfare, with the arrival gag
+	snap: string, -- the served gag's sound (the Pellicano's "CIAK!")
+}
+
+-- A creature's comic moment (D-081): a one-shot pose from
+-- Logic/CreaturePose, the word that pops up and a little burst. The client
+-- plays it (CreatureController); its sound is in Sounds.
+export type Gag = {
+	action: string, -- a CreaturePose action (CreatureSpec.ACTIONS): "Snap", "Kiss", ...
+	text: string, -- the comic word, e.g. "CIAK!"; "" for none
+	color: string?, -- hex; nil = the star's own colour (the projector's sky blue, a Mythic's gold)
+	point: string, -- the effect point it comes from: "BeakTip", "AboveHead" or "ChestFx"
+	effect: string?, -- a burst there (CreatureSpec.EFFECTS): "chalk", "hearts"; nil for none
+}
+
+export type Gags = {
+	arrival: Gag, -- as it walks in (every client, when the model appears)
+	served: Gag, -- when its order is served (Creatures.playServed)
 }
 
 -- THE GAME-READY MODEL (D-046, D-066). A sheet can name its Blender model: one
@@ -123,6 +143,7 @@ export type Species = {
 	labels: { LabelSpec },
 	points: { PointSpec },
 	sounds: Sounds,
+	gags: Gags?, -- its arrival and served moments; nil = CreatureSpec.DEFAULT_GAGS
 	mesh: MeshSpec?, -- the game-ready model, if it has one
 }
 
@@ -141,10 +162,12 @@ CreatureSpec.SKELETON = table.freeze({
 	LeftLeg = "Hips",
 	RightLeg = "Hips",
 	Mouth = "Head",
+	Shades = "Head",
 	Tail = "Hips",
 } :: { [string]: string })
 
-CreatureSpec.OPTIONAL_BONES = table.freeze({ Mouth = true, Tail = true } :: { [string]: boolean })
+CreatureSpec.OPTIONAL_BONES =
+	table.freeze({ Mouth = true, Shades = true, Tail = true } :: { [string]: boolean })
 
 -- Parts other code looks for by name: nametags and effects on "Head", the
 -- popcorn bucket in "RightHand" (GuestNpcs, D-018).
@@ -164,6 +187,18 @@ CreatureSpec.MATERIALS =
 	table.freeze({ "SmoothPlastic", "Plastic", "Metal", "Fabric", "Neon", "Wood", "Glass", "Foil" })
 CreatureSpec.SHAPES = table.freeze({ "Block", "Ball", "Cylinder", "Wedge" })
 CreatureSpec.FACES = table.freeze({ "Left", "Right", "Front", "Back", "Top", "Bottom" })
+
+-- The one-shot actions a gag can play: the same list as CreaturePose.ACTIONS
+-- (this module has no requires; tests/CreaturePose.spec.luau checks they match).
+CreatureSpec.ACTIONS = table.freeze({ "Snap", "Honk", "Kiss", "StarPose" })
+-- The bursts a gag can make (CreatureController draws them).
+CreatureSpec.EFFECTS = table.freeze({ "chalk", "hearts" })
+
+-- What a sheet without `gags` plays: the pose alone, no word, no burst.
+CreatureSpec.DEFAULT_GAGS = table.freeze({
+	arrival = table.freeze({ action = "Honk", text = "", point = "AboveHead" }),
+	served = table.freeze({ action = "Snap", text = "", point = "BeakTip" }),
+}) :: Gags
 
 local function contains(list: { string }, value: string): boolean
 	return table.find(list, value) ~= nil
@@ -370,6 +405,11 @@ function CreatureSpec.top(species: Species): number
 	return high
 end
 
+-- A species' gags: its own, or DEFAULT_GAGS.
+function CreatureSpec.gagsOf(species: Species): Gags
+	return species.gags or CreatureSpec.DEFAULT_GAGS
+end
+
 -- Every problem with a species sheet, as readable sentences. Empty = valid.
 function CreatureSpec.validate(species: Species): { string }
 	local problems: { string } = {}
@@ -492,6 +532,38 @@ function CreatureSpec.validate(species: Species): { string }
 		end
 	end
 
+	local gags = species.gags
+	if gags then
+		local pointNames: { [string]: boolean } = {}
+		for _, point in species.points do
+			pointNames[point.name] = true
+		end
+		type Entry = { which: string, gag: Gag? }
+		local entries: { Entry } =
+			{ { which = "arrival", gag = gags.arrival }, { which = "served", gag = gags.served } }
+		for _, entry in entries do
+			local which, gag = entry.which, entry.gag
+			if gag == nil then
+				problem(`gags: no {which} gag`)
+				continue
+			end
+			if not contains(CreatureSpec.ACTIONS, gag.action) then
+				problem(`gags.{which}: unknown action "{gag.action}"`)
+			end
+			if not pointNames[gag.point] then
+				problem(`gags.{which}: point {gag.point} is not one of the sheet's points`)
+			end
+			local color = gag.color
+			if color and not isHex(color) then
+				problem(`gags.{which}: color "{color}" is not a 6-digit hex colour`)
+			end
+			local effect = gag.effect
+			if effect and not contains(CreatureSpec.EFFECTS, effect) then
+				problem(`gags.{which}: unknown effect "{effect}"`)
+			end
+		end
+	end
+
 	local chain = CreatureSpec.meshChain(species)
 	if #chain > 0 then
 		local function isAssetId(value: number): boolean
@@ -565,6 +637,15 @@ function CreatureSpec.validate(species: Species): { string }
 				end
 			end
 		end
+		-- The models' points replace the sheet's: every gag needs its point there
+		-- too (each fallback has every point of the shown model).
+		if gags then
+			for _, gag in { gags.arrival, gags.served } do
+				if gag and not firstPoints[gag.point] then
+					problem(`mesh: no point {gag.point} for a gag`)
+				end
+			end
+		end
 	end
 	return problems
 end
@@ -574,8 +655,9 @@ end
 -- new colour, and optionally a new material; parts and labels in any other
 -- colour keep theirs. `mesh` restyles the base's game-ready model (D-066)
 -- and its fallbacks: the same meshes and bones, with its own texture,
--- material or tint. Same parts, joints, points, sizes and sounds, so every
--- rule the base passes still holds. Nothing in `base` changes.
+-- material or tint; a variant without it shows its recoloured stand-in.
+-- Same parts, joints, points, sizes, sounds and gags, so every rule the
+-- base passes still holds. Nothing in `base` changes.
 export type Recolor = { color: string, material: string? }
 export type Variant = {
 	id: string,
@@ -625,10 +707,15 @@ function CreatureSpec.variant(base: Species, variant: Variant): Species
 	species.rarity = variant.rarity
 	species.parts = parts
 	species.labels = labels
+	-- The base's game-ready model only with a look of the variant's own: with
+	-- none, the mesh would show the base's colours under the variant's name,
+	-- so the variant is its recoloured blocky stand-in instead (D-081).
 	local look = variant.mesh
 	local baseMesh = base.mesh
 	if baseMesh and look then
 		species.mesh = restyle(baseMesh, look, CreatureSpec.MAX_MESH_CHAIN)
+	else
+		species.mesh = nil
 	end
 	return species
 end

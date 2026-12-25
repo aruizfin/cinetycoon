@@ -1,7 +1,11 @@
 --!strict
 -- Creatures: builds creature guests (Rare and up) from their species sheets
 -- (Decisions D-010 to D-012). MVP: one Legendary, Ciak Ciak Pellicano, and
--- its gold version, the Golden Pellicano, as the Mythic (D-045).
+-- its gold version, the Golden Pellicano, as the Mythic (D-045). [Release,
+-- built early] D-081: a second Legendary, Muah Muah Stellina, and her
+-- Mythic, Diamond Stellina, so a new player's second star (about minute 20,
+-- D-067) is a new creature. Which one comes is picked when the guest is
+-- rolled (Logic/SpeciesPick, in BoxOffice), so its banner can name it.
 --
 -- build() makes a Model with a Motor6D rig on the shared skeleton
 -- (Logic/CreatureSpec.luau). A species with a game-ready Blender model (its
@@ -15,20 +19,25 @@
 -- HumanoidRootPart (the PrimaryPart), a "Head" for nametags and a
 -- "RightHand" that holds the popcorn bucket.
 --
--- HOOK POINTS, used by GuestNpcs (server; docs/creatures/PELLICANO-DESIGN.md,
--- "In the guest line"):
---   Creatures.speciesFor(rarity)       -> species id, or nil for Common
+-- HOOK POINTS, used by BoxOffice and GuestNpcs (server;
+-- docs/creatures/PELLICANO-DESIGN.md, "In the guest line"):
+--   Creatures.speciesList(rarity)      -> the species that can come, headliner first
+--   Creatures.speciesFor(rarity)       -> one of them at random, or nil for Common
+--   Creatures.findSpecies(rarity, q)   -> the one whose name has `q` in it (dev commands)
 --   Creatures.nameFor(rarity)          -> the name to announce, if only one species fits
 --   Creatures.preload()                -> starts loading the meshes (server start)
 --   Creatures.build(speciesId, wait?)  -> a ready Model, or nil if it failed;
 --                                         waits up to `wait` s for a mesh still loading
 --   Creatures.isCreature(model)        -> true for a built creature
---   Creatures.playAction(model, "Snap") -> the served "CIAK!" (every client)
+--   Creatures.playServed(model)        -> its served gag: the Pellicano's "CIAK!",
+--                                         Stellina's "MUAH!" (every client)
+--   Creatures.playAction(model, action) -> any one-shot action (every client)
 -- Clients animate tagged models in Controllers/CreatureController.luau.
 -- Nothing here touches money or rules; the server rolls rarity elsewhere.
 --
 -- Studio preview (Play, switch the command bar to Server, paste):
 --   require(game.ReplicatedStorage.Shared.Creatures).preview()
+--   require(game.ReplicatedStorage.Shared.Creatures).preview("MuahMuahStellina")
 
 local AssetService = game:GetService("AssetService")
 local CollectionService = game:GetService("CollectionService")
@@ -51,16 +60,23 @@ Creatures.TAG = "Creature"
 -- sheet with CreatureSpec.Species (and a variant sheet with .Variant).
 local Pellicano: Species = require(script:WaitForChild("CiakCiakPellicano"))
 local GoldenPellicano: CreatureSpec.Variant = require(script:WaitForChild("GoldenPellicano"))
+local Stellina: Species = require(script:WaitForChild("MuahMuahStellina"))
+local DiamondStellina: CreatureSpec.Variant = require(script:WaitForChild("DiamondStellina"))
 local SPECIES: { [string]: Species } = {
 	CiakCiakPellicano = Pellicano,
 	GoldenPellicano = CreatureSpec.variant(Pellicano, GoldenPellicano),
+	MuahMuahStellina = Stellina,
+	DiamondStellina = CreatureSpec.variant(Stellina, DiamondStellina),
 }
 
--- Which species can walk in for each rarity. MVP: Legendary and Mythic
--- (D-010, D-045). [Release]: the wave 1 Rares and Epics (D-038), and so on.
+-- Which species can walk in for each rarity, the headliner first: a save's
+-- very first star is always it (Logic/SpeciesPick), the face of the game's
+-- icon, thumbnails and plaza statue. MVP: Legendary and Mythic (D-010,
+-- D-045); D-081 adds Stellina to both. [Release]: the wave 1 Rares and Epics
+-- (D-038), and so on.
 local BY_RARITY: { [string]: { string } } = {
-	Legendary = { "CiakCiakPellicano" },
-	Mythic = { "GoldenPellicano" },
+	Legendary = { "CiakCiakPellicano", "MuahMuahStellina" },
+	Mythic = { "GoldenPellicano", "DiamondStellina" },
 }
 
 local MATERIALS: { [string]: Enum.Material } = {
@@ -350,7 +366,35 @@ function Creatures.nameFor(rarity: string): string?
 	return if species then species.displayName else nil
 end
 
--- A species that can arrive at this rarity, or nil (Common guests are people).
+-- The species that can arrive at this rarity, the headliner first (a copy;
+-- empty for Common guests, who are people).
+function Creatures.speciesList(rarity: string): { string }
+	local list = BY_RARITY[rarity]
+	return if list then table.clone(list) else {}
+end
+
+-- The species of this rarity whose id or name has `query` in it, any case
+-- ("stellina", "diamond"), or nil (also for no query). For dev commands
+-- (/legendary stellina).
+function Creatures.findSpecies(rarity: string, query: string?): string?
+	local list = BY_RARITY[rarity]
+	if list == nil or query == nil or query == "" then
+		return nil
+	end
+	local wanted = string.lower(query)
+	for _, id in list do
+		local species = SPECIES[id]
+		local name = if species then string.lower(species.displayName) else ""
+		if string.find(string.lower(id), wanted, 1, true) or string.find(name, wanted, 1, true) then
+			return id
+		end
+	end
+	return nil
+end
+
+-- A species that can arrive at this rarity, at random, or nil (Common
+-- guests are people). BoxOffice picks one with SpeciesPick's rules as the
+-- guest is rolled; this is for a guest that came without one.
 function Creatures.speciesFor(rarity: string, random: Random?): string?
 	local list = BY_RARITY[rarity]
 	if list == nil or #list == 0 then
@@ -528,7 +572,7 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 	return model
 end
 
--- Server: plays a one-shot action on every client ("Snap" when served).
+-- Server: plays a one-shot action on every client (a served gag's pose).
 -- Cosmetic only; safe to call any time, including on a creature still loading.
 function Creatures.playAction(model: Model, action: Action)
 	if not CreaturePose.isAction(action) then
@@ -540,10 +584,21 @@ function Creatures.playAction(model: Model, action: Action)
 	model:SetAttribute("Action", `{action}:{actionSerial}`)
 end
 
+-- Server: a creature's served gag on every client, when its order is
+-- served: the Pellicano's "CIAK!" snap, Stellina's "MUAH!" kiss. The client
+-- adds its word, sound and burst (CreatureController).
+function Creatures.playServed(model: Model)
+	local speciesId = model:GetAttribute("Species")
+	local species = if type(speciesId) == "string" then SPECIES[speciesId] else nil
+	local gags = if species then CreatureSpec.gagsOf(species) else CreatureSpec.DEFAULT_GAGS
+	Creatures.playAction(model, gags.served.action :: Action)
+end
+
 -- STUDIO PREVIEW ----------------------------------------------------------------
 -- Spawns a creature in front of the first player and runs it through its
--- moves: arrival, waddle, "CIAK!" snaps, sitting on a test seat, leaving.
--- Server only, Studio only. Returns the model (it cleans itself up).
+-- moves: arrival, waddle, its served gag ("CIAK!", "MUAH!"), sitting on a
+-- test seat, leaving. Server only, Studio only. Returns the model (it
+-- cleans itself up).
 function Creatures.preview(speciesId: string?): Model?
 	if not RunService:IsServer() or not RunService:IsStudio() then
 		warn("[Creatures] preview runs only on the server in Studio (Play, then the Server command bar)")
@@ -626,13 +681,13 @@ function Creatures.preview(speciesId: string?): Model?
 		{
 			at = 7.5,
 			run = function()
-				Creatures.playAction(model, "Snap")
+				Creatures.playServed(model)
 			end,
 		},
 		{
-			at = 9,
+			at = 9.2,
 			run = function()
-				Creatures.playAction(model, "Snap")
+				Creatures.playServed(model)
 			end,
 		},
 		{
@@ -645,7 +700,7 @@ function Creatures.preview(speciesId: string?): Model?
 		{
 			at = 15,
 			run = function()
-				Creatures.playAction(model, "Snap")
+				Creatures.playServed(model)
 			end,
 		},
 		{

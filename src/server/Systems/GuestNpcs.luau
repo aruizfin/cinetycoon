@@ -2,12 +2,15 @@
 -- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012, D-024).
 --   Common guests  -> Roblox-avatar people, each in a mix of free Roblox
 --                     clothes and hair (D-062), theirs for the visit.
---   Legendary      -> Ciak Ciak Pellicano, built by Shared/Creatures and
---                     animated on each client by CreatureController, which
---                     also lights it with its projector light (D-047). It
---                     snaps "CIAK!" when served instead of cheering.
---   Mythic         -> the Golden Pellicano: the same creature in gold, with a
---                     rainbow MYTHIC tag (D-045).
+--   Legendary      -> Ciak Ciak Pellicano or Muah Muah Stellina (D-081: the
+--                     guest's species, picked by BoxOffice with its rarity),
+--                     built by Shared/Creatures and animated on each client
+--                     by CreatureController, which also lights it with its
+--                     projector light (D-047). Served, it plays its gag
+--                     instead of cheering: "CIAK!", or Stellina's "MUAH!".
+--   Mythic         -> the Golden Pellicano or Diamond Stellina: the same
+--                     creatures in gold or diamond, with a rainbow MYTHIC
+--                     tag (D-045).
 --   Rare and Epic  -> placeholder: a glowing avatar with a rarity label, until
 --                     their creatures exist. A creature that fails to build
 --                     falls back to this placeholder too (a bigger one for a
@@ -375,8 +378,14 @@ end
 -- Builds a guest model, or returns nil if Roblox could not load it. An
 -- avatar comes with its look (a creature: nil), and true when it wears plain
 -- colours because its outfit didn't load.
-local function createModel(guestId: number, rarity: string): (Model?, Audience.Look?, boolean)
-	local species = Creatures.speciesFor(rarity) -- nil for Common, and for now Rare and Epic
+local function createModel(
+	guestId: number,
+	rarity: string,
+	speciesId: string?
+): (Model?, Audience.Look?, boolean)
+	-- The species BoxOffice picked (D-081); one at random for a guest that
+	-- came without one. Nil for Common, and for now Rare and Epic.
+	local species = speciesId or Creatures.speciesFor(rarity)
 	if species then
 		-- Its game-ready model if loaded (Creatures.preload at start), else the
 		-- blocky stand-in; nil (and a warning) if its sheet is broken.
@@ -957,7 +966,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 	entry.spawning[guest.id] = true
 
 	task.spawn(function()
-		local model, look, plain = createModel(guest.id, guest.rarity)
+		local model, look, plain = createModel(guest.id, guest.rarity, guest.species)
 		entry.spawning[guest.id] = nil
 		if model == nil then
 			return
@@ -1719,7 +1728,7 @@ local function onSale(owner: Player, sale: BoxOffice.Sale)
 	end
 	attachSnacks(npc, items)
 	if Creatures.isCreature(npc.model) then
-		Creatures.playAction(npc.model, "Snap") -- "CIAK!": every client plays it
+		Creatures.playServed(npc.model) -- "CIAK!", "MUAH!": every client plays it
 	else
 		playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
 	end

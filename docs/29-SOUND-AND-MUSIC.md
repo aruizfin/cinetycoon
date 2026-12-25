@@ -48,6 +48,7 @@ What we do with them:
 | Build mode | The server says yes: placed, moved, turned, swapped, copied up, a floor laid (a thud, a little higher or lower each time); sold (coins); painted (a spray); UNDO, a starter gift removed, a floor taken up (a swish) | Your screen | SOUNDS |
 | Toasts | A success chimes, an error buzzes, land bought or a floor unlocked plays a short fanfare; info, warnings and the goal toast are quiet | Your screen | SOUNDS |
 | The red carpet | A crowd cheer as it rolls out (6 s), a camera shutter with each flash (also when Reduced Motion skips the flash's light) | From the carpet: the cheer to 180 studs, a shutter to 90 | SOUNDS |
+| A star creature's voice | Its arrival gag (the Pellicano honks in; Stellina's red-carpet pose lands, D-081) and its served gag (the Pellicano's beak slams; Stellina blows a kiss) | From the creature: full within 10 studs (an arrival within 60), gone at 140 | SOUNDS |
 
 **One film at a time.** Only the nearest screen with its film on plays its
 music; walking from one room to the next fades one out and the other in
@@ -129,6 +130,21 @@ line each (section 8).
 
 The sale sounds stay where they were (`Config.ServiceSounds`), and the
 creatures' in their species sheets.
+
+### The creatures (Pro Sound Effects, in their species sheets)
+
+A Mythic plays its creature's sounds (a variant changes only its look).
+
+| Creature | Sheet key | When | Sound | Length |
+| --- | --- | --- | --- | --- |
+| Ciak Ciak Pellicano | `arrival` | It honks in: "CIAK CIAK!" | [Bike Horn Squeeze 2 (SFX)](https://create.roblox.com/store/asset/9113438365) | 1.3 s |
+| Ciak Ciak Pellicano | `snap` | Served: the beak slams shut, "CIAK!" | [Wood Impacts 13 (SFX)](https://create.roblox.com/store/asset/9120916820) | 0.5 s |
+| Muah Muah Stellina (D-081) | `arrival` | Her red-carpet pose lands: "MUAH MUAH!" | [Mouth Pop Thudding Airy Lip Smacks 6 (SFX)](https://create.roblox.com/store/asset/9117020115) | 0.6 s |
+| Muah Muah Stellina (D-081) | `snap` | Served: she blows you a kiss, "MUAH!" and hearts | [Mouth Pop Thudding Airy Lip Smacks 4 (SFX)](https://create.roblox.com/store/asset/9117020129) | 0.7 s |
+
+Stellina's arrival is a kiss, not a camera click: the carpet already
+clicks a shutter with every flash. All four were picked by name and length
+(nobody here can listen): swap any that sound wrong in its sheet's `sounds`.
 
 ## 4. The mix (`Audio.mix`)
 

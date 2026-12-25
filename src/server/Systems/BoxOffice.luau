@@ -4,7 +4,8 @@
 --   before Config.GUEST_WALK_IN_SECONDS) -> player sells a ticket at the counter ->
 --   the guest orders snacks from the menu, or not (D-032) -> player serves
 --   the order (or the guest gives up) -> cash, multiplied by the guest's
---   rarity (Decision D-010).
+--   rarity (Decision D-010). A creature guest's species is picked with its
+--   rarity (Logic/SpeciesPick, D-081), so its banner names it.
 --
 -- The snack menu (D-032, DECIDED; docs/11-SNACK-MENU.md): with each ticket
 -- the server rolls the guest's order from what this player sells
@@ -54,6 +55,7 @@ local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 local Rarity = require(Logic:WaitForChild("Rarity"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
+local SpeciesPick = require(Logic:WaitForChild("SpeciesPick"))
 local TurnedAway = require(Logic:WaitForChild("TurnedAway"))
 
 local Systems = script.Parent
@@ -124,6 +126,7 @@ local turnedAwayCallbacks: { (Player, number) -> () } = {}
 local awayTallies: { [Player]: TurnedAway.Tally } = {}
 
 local streaks: { [Player]: Rarity.Streak } = {}
+local speciesMemory: { [Player]: SpeciesPick.Memory } = {} -- which creatures came this session (D-081)
 
 local function nextNumber(): number
 	return random:NextNumber()
@@ -147,6 +150,49 @@ local function rollRarity(player: Player): string
 		ticketsSold,
 		os.clock()
 	)
+end
+
+-- The species of a creature guest of this rarity, picked as it is rolled
+-- so its banner can name it (Logic/SpeciesPick, D-081): a save's very first
+-- star is the headliner (Ciak Ciak Pellicano), then the creatures it hasn't
+-- met this session, never the same one twice in a row. Nil for a person.
+local function pickSpecies(player: Player, rarity: string): string?
+	local list = Creatures.speciesList(rarity)
+	if #list == 0 then
+		return nil
+	end
+	local memory = speciesMemory[player]
+	if memory == nil then
+		memory = SpeciesPick.new()
+		speciesMemory[player] = memory
+	end
+	-- Right after its roll, a star that is the save's first has it meeting one.
+	local tier = Rarity.find(Config.RarityTiers, rarity)
+	local streak = streaks[player]
+	local firstStar = tier ~= nil
+		and tier.announce == true
+		and streak ~= nil
+		and Rarity.starsMet(Config.LegendaryLuck, streak) == 1
+	return SpeciesPick.pick(memory, rarity, list, firstStar, nextNumber)
+end
+
+-- A dev command's creature: the species named (any part of its name), or
+-- the usual pick if none is named or nothing matches. Remembered either way.
+local function testSpecies(player: Player, rarity: string, query: string?): string?
+	local named = Creatures.findSpecies(rarity, query)
+	if named == nil then
+		if query ~= nil then
+			warn(`[BoxOffice] no {rarity} creature called "{query}": picking one`)
+		end
+		return pickSpecies(player, rarity)
+	end
+	local memory = speciesMemory[player]
+	if memory == nil then
+		memory = SpeciesPick.new()
+		speciesMemory[player] = memory
+	end
+	SpeciesPick.remember(memory, rarity, named)
+	return named
 end
 
 -- GuestsWaiting counts the guests at the booth who can buy now; the ones
@@ -249,7 +295,9 @@ local function announceArrivals(player: Player, guests: { Guest })
 		if tier and tier.announce then
 			local mythic = Rarity.atLeast(Config.RarityTiers, guest.rarity, "Mythic")
 			local upper = string.upper(guest.rarity)
-			local name = Creatures.nameFor(guest.rarity)
+			-- Its creature by name (D-081), or the tier's only one.
+			local species = if guest.species then Creatures.getSpecies(guest.species) else nil
+			local name = if species then species.displayName else Creatures.nameFor(guest.rarity)
 			local ownerText = `{name or `A {upper} guest`} is arriving! It pays x{tier.payMultiplier}.`
 			announce:FireClient(player, ownerText, if mythic then "mythic" else "legendary")
 			-- The cinema by the name on its sign (D-058): its own, which
@@ -675,23 +723,27 @@ end
 -- For the /luck dev command (D-067): this player's luck state for the
 -- session (live: the command changes it to test the rules) and the clock
 -- the rules read. `fresh` starts the state over, as if the player had just
--- joined.
+-- joined, which creatures came this session too (D-081).
 function BoxOffice.luckForTesting(player: Player, fresh: boolean?): (Rarity.Streak?, number)
 	if fresh and streaks[player] then
 		streaks[player] = Rarity.newStreak()
+		speciesMemory[player] = SpeciesPick.new()
 	end
 	return streaks[player], os.clock()
 end
 
--- For the /guests and /legendary dev commands.
-function BoxOffice.addGuestsForTesting(player: Player, count: number, rarity: string?)
+-- For the /guests, /legendary and /mythic dev commands. `species` names a
+-- creature for each of them ("stellina", "diamond"), else they are picked
+-- as usual.
+function BoxOffice.addGuestsForTesting(player: Player, count: number, rarity: string?, species: string?)
 	local state = queues[player]
 	if state == nil then
 		return
 	end
 	local added: { Guest } = {}
 	for _ = 1, math.clamp(count, 0, 50) do
-		table.insert(added, GuestQueue.addGuest(state, rarity or rollRarity(player)))
+		local tier = rarity or rollRarity(player)
+		table.insert(added, GuestQueue.addGuest(state, tier, testSpecies(player, tier, species)))
 	end
 	announceArrivals(player, added)
 	changed(player)
@@ -707,12 +759,14 @@ function BoxOffice.start()
 	PlayerData.onLoaded(function(player)
 		queues[player] = GuestQueue.new()
 		streaks[player] = Rarity.newStreak()
+		speciesMemory[player] = SpeciesPick.new()
 		awayTallies[player] = TurnedAway.newTally()
 		changed(player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		queues[player] = nil
 		streaks[player] = nil
+		speciesMemory[player] = nil
 		awayTallies[player] = nil
 		limiter:forget(player)
 		soldOutNotice:forget(player)
@@ -743,7 +797,8 @@ function BoxOffice.start()
 				canSell = Shows.soldOut(player) == nil,
 				snackPatience = Config.SNACK_PATIENCE_SECONDS,
 				rollRarity = function()
-					return rollRarity(player)
+					local rarity = rollRarity(player)
+					return rarity, pickSpecies(player, rarity)
 				end,
 			})
 			if #result.gaveUp > 0 then
