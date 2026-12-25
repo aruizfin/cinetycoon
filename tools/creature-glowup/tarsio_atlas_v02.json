@@ -1,0 +1,74 @@
+{
+ "size": 1024,
+ "names": [
+  "FUR",
+  "FUR_DARK",
+  "CREAM",
+  "FACE",
+  "SKIN",
+  "PINK",
+  "CARD",
+  "RED",
+  "CYAN",
+  "RED_DARK",
+  "CYAN_DARK",
+  "WHITE",
+  "EYE",
+  "MOUTH",
+  "BLUSH"
+ ],
+ "swatch": {
+  "x": 0,
+  "y": 0,
+  "cell": 32,
+  "cols": 32
+ },
+ "strips": {
+  "x": 0,
+  "y": 40,
+  "w": 32,
+  "h": 440,
+  "margin": 6,
+  "list": [
+   {
+    "name": "FURG"
+   }
+  ]
+ },
+ "lensL": {
+  "x": 48,
+  "y": 40,
+  "w": 176,
+  "h": 176
+ },
+ "lensR": {
+  "x": 48,
+  "y": 232,
+  "w": 176,
+  "h": 176
+ },
+ "ear": {
+  "x": 240,
+  "y": 40,
+  "w": 120,
+  "h": 200
+ },
+ "face": {
+  "x": 376,
+  "y": 40,
+  "w": 640,
+  "h": 480
+ },
+ "body_front": {
+  "x": 8,
+  "y": 528,
+  "w": 392,
+  "h": 488
+ },
+ "body_back": {
+  "x": 408,
+  "y": 528,
+  "w": 392,
+  "h": 488
+ }
+}
