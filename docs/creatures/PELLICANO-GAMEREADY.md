@@ -204,6 +204,10 @@ own the first time one walks in (it would show white for a moment, then textured
 either model (`CreatureSpec.variant` restyles the whole chain), and both share one texture layout, so a future gold
 texture fits both.
 
+Studio test, 2026-12-25 (PR 90, [log](../testing/PR-090-pellicano-v02.md)): passed. A build takes 0.33 ms, it sits on the
+cushion at v01's seat height, the golden one keeps its eyes and slate readable, and with v02 broken on purpose v01 stood
+there after 18 s.
+
 ## Score
 
 **7/10, honestly.** The first creature that is actually game-ready: on budget,
