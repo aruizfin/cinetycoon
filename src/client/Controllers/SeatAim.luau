@@ -37,6 +37,7 @@ local handTurned = false
 -- a new layout table whenever it changes).
 local screensFor: { Placement }? = nil
 local screens: { SeatFacing.Screen } = {}
+local screenPlacements: { Placement } = {} -- the same screens as placed, in the same order
 
 -- Every Cinema Screen of `layout`, where its picture is.
 local function screensOf(params: Params, layout: { Placement }): { SeatFacing.Screen }
@@ -44,6 +45,7 @@ local function screensOf(params: Params, layout: { Placement }): { SeatFacing.Sc
 		return screens
 	end
 	local list: { SeatFacing.Screen } = {}
+	local placements: { Placement } = {}
 	for _, placement in layout do
 		local def = BuildCatalog.byId[placement.itemId]
 		if def and def.audience then
@@ -58,10 +60,16 @@ local function screensOf(params: Params, layout: { Placement }): { SeatFacing.Sc
 				-- warns about seats that do see.
 				halfWidth = def.width * params.cellSize / 2,
 			})
+			table.insert(placements, placement)
 		end
 	end
-	screensFor, screens = layout, list
+	screensFor, screens, screenPlacements = layout, list, placements
 	return list
+end
+
+-- The screens of `layout`, and each as placed, in the same order (StartAim).
+function SeatAim.screens(params: Params, layout: { Placement }): ({ SeatFacing.Screen }, { Placement })
+	return screensOf(params, layout), screenPlacements
 end
 
 -- Which way a new `itemId` starts, before R or a screen turns it: seats

@@ -30,6 +30,8 @@
 --   AwardsWon     the awards won, their BuildCatalog ids in the chain's
 --                 order with commas between ("" for none, D-093): build
 --                 mode's Awards cards (the others show as locked)
+--   AwardsToPlace those of them not standing in the cinema: the "!" on the
+--                 BUILD button (AwardReminder)
 --
 -- A goal done before its turn (you hired the Cashier while the chip still
 -- said "Hire a Cleaner") is paid when its turn comes, at once, in session
@@ -148,6 +150,12 @@ end
 
 -- Puts the goal shown now, and the awards won, on the player's attributes.
 local function publish(player: Player, profile: Profile, facts: GoalChain.Facts?)
+	-- To place first: read between the two, a new award must not look placed.
+	local standing: { [string]: boolean } = {}
+	for _, entry in profile.layout do
+		standing[entry.itemId] = true
+	end
+	set(player, "AwardsToPlace", table.concat(GoalChain.awardsToPlace(profile.goals, standing), ","))
 	set(player, "AwardsWon", table.concat(GoalChain.awards(profile.goals), ","))
 	local goal, number = GoalChain.current(profile.goals)
 	if goal == nil then

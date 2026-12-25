@@ -8,8 +8,10 @@
 --   * Left rail: Build (opens build mode, and the rail hides until you
 --     leave it: build mode has its own DONE), Upgrades (the ticket price and
 --     the snack menu), Staff (hire and train, D-041) and Shop (the
---     gamepasses, D-059: Ui/ShopPanel). Upgrades and Staff get a red dot when you
---     can afford something inside. While Roblox's chat window is open, the
+--     gamepasses, D-059: Ui/ShopPanel). Upgrades and Staff get a red "!" when
+--     you can afford something inside, and Build while an award you won waits
+--     to be placed (D-093, Logic/AwardReminder): it then opens on the Awards
+--     shelf, the first time. While Roblox's chat window is open, the
 --     rail starts below it, and its buttons shrink when the room left is
 --     short (never under a 44 px tap).
 --   * The rail and the cash pill draw over an open menu's dark backdrop, so
@@ -36,6 +38,7 @@ local TextChatService = game:GetService("TextChatService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
+local AwardReminder = require(Logic:WaitForChild("AwardReminder"))
 local Format = require(Logic:WaitForChild("Format"))
 local MenuLayout = require(Logic:WaitForChild("MenuLayout"))
 local PassState = require(Logic:WaitForChild("PassState"))
@@ -445,10 +448,21 @@ function HudController.start()
 		Panels.close()
 		BuildController.toggle()
 	end)
-	-- Build looks disabled away from your plot (section 4.2).
+	-- Build looks disabled away from your plot (section 4.2), and wears a "!"
+	-- while an award waits to be placed.
+	local reminder = AwardReminder.new()
+	BuildController.shelfFirst = function(): string?
+		return AwardReminder.lead(reminder)
+	end
 	task.spawn(function()
 		while true do
 			rail.build.setEnabled(BuildController.blockedReason() == nil)
+			AwardReminder.update(
+				reminder,
+				player:GetAttribute("AwardsWon"),
+				player:GetAttribute("AwardsToPlace")
+			)
+			rail.build.setBadge(AwardReminder.shows(reminder))
 			task.wait(0.5)
 		end
 	end)

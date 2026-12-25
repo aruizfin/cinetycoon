@@ -801,6 +801,18 @@ function GoalChain.awards(done: { string }): { string }
 	return won
 end
 
+-- Of the awards won, the ones not standing in the cinema: `standing` has the
+-- BuildCatalog ids of everything in it.
+function GoalChain.awardsToPlace(done: { string }, standing: { [string]: boolean }): { string }
+	local missing: { string } = {}
+	for _, award in GoalChain.awards(done) do
+		if not standing[award] then
+			table.insert(missing, award)
+		end
+	end
+	return missing
+end
+
 local UNITS: { [Kind]: string } = {
 	seats = "seats",
 	screens = "screens",

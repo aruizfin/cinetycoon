@@ -347,6 +347,16 @@ return function(t: TestKit.Kit)
 			expect(GoalChain.awards({})).toEqual({})
 		end)
 
+		it("say which awards won are not in the cinema, for the ! on BUILD", function()
+			local done = GoalChain.firstIds(36) -- the broom, the nacho and the Pellicano won
+			expect(GoalChain.awardsToPlace(done, {})).toEqual(GoalChain.awards(done))
+			expect(GoalChain.awardsToPlace(done, { plant = true, award_nacho = true })).toEqual({
+				"award_broom",
+				"award_pellicano",
+			})
+			expect(GoalChain.awardsToPlace({}, {})).toEqual({})
+		end)
+
 		it("put everything there is to buy before the last tickets, so nothing is held up", function()
 			local lastTickets = GoalChain.number("tickets10000") :: number
 			for index = lastTickets, #GoalChain.CHAIN do

@@ -296,10 +296,22 @@ return function(t: TestKit.Kit)
 			cinema.screens = 4
 			server.tick()
 			expect(player:GetAttribute("AwardsWon")).toBe("award_broom,award_nacho,award_pellicano")
+			expect(player:GetAttribute("AwardsToPlace")).toBe("award_broom,award_nacho,award_pellicano")
 			expect(GoalChain.hasAward(profile.goals, "award_pellicano")).toBe(true)
 			expect(server.done).toEqual({ { id = "screen4", reward = 0 } })
 			expect(#server.paid).toBe(0)
 			expect(player:GetAttribute("GoalId")).toBe("seats96")
+			-- Placed, it leaves the list of those to place (the ! on BUILD).
+			table.insert(profile.layout, {
+				placedId = #profile.layout + 1,
+				itemId = "award_pellicano",
+				x = 30,
+				z = 10,
+				rotation = 0,
+			})
+			server.tick()
+			expect(player:GetAttribute("AwardsToPlace")).toBe("award_broom,award_nacho")
+			expect(player:GetAttribute("AwardsWon")).toBe("award_broom,award_nacho,award_pellicano")
 		end)
 
 		it("count only what the player bought: no gift, no award", function()
