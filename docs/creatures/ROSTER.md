@@ -214,12 +214,12 @@ the way the Pellicano's were.
 ### Muah Muah Stellina (Legendary)
 
 **In the game since D-081 (PROPOSED)** as the second Legendary, with Diamond
-Stellina as the second Mythic, shown as the blocky stand-in below until her
-game-ready model (v02, D-087; Andres said yes to its import on 2026-12-25) is
-imported: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), "In the game". As built, her arrival is a red-carpet pose and a wink over her
-shades ("MUAH MUAH!") and her served gag an air kiss with hearts ("MUAH!");
-the Lucciola flashes and the autograph tip wait for the Lucciola and the
-Guestbook.
+Stellina as the second Mythic, and since D-087 (PROPOSED) as her game-ready
+model v02, imported on 2026-12-25; the blocky stand-in below is what the game
+falls back on: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), "In the game".
+As built, her arrival is a red-carpet pose and a wink over her shades ("MUAH
+MUAH!") and her served gag an air kiss with hearts ("MUAH!"); the Lucciola
+flashes and the autograph tip wait for the Lucciola and the Guestbook.
 
 ![Muah Muah Stellina in the game (blocky stand-in)](img/roster/MuahMuahStellina.jpg)
 
@@ -270,7 +270,7 @@ skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 | --- | --- |
 | Move each concept sheet from `tools/creature-render/concepts/` into `src/shared/Creatures/` and list it in `init.luau` (`SPECIES`, `BY_RARITY`) | minutes each |
 | ~~Pick the species when the server rolls the guest (BoxOffice), so the arrival message names it~~ | DONE in D-081 (`Logic/SpeciesPick`) |
-| ~~Per-species texts and effects in the sheet~~: each sheet's `gags` names its arrival and served pose, word, colour, point and burst (`chalk`, `hearts`) | DONE in D-081; a new burst is a few lines in `CreatureController` |
+| ~~Per-species texts and effects in the sheet~~: each sheet's `gags` names its arrival and served pose, word, colour, point and burst (`chalk`, `hearts`), and with `atYou` the star turns to you for it (D-087) | DONE in D-081; a new burst is a few lines in `CreatureController` |
 | Per-species actions in `CreaturePose`: D-081 added Stellina's `Kiss` and `StarPose` beside Snap and Honk, D-090 the walrus's `Brrr` and `BrainFreeze`; each new creature's gag adds its own curve; the numbers in `tools/creature-render/poses.luau` are the peaks | medium each |
 | ~~Props that come and go in a gag~~ (cups that crumple, an ice cap) and more than one beat per gag: `MeshSpec.props` and `Gag.cues` in the sheet | DONE in D-090 |
 | ~~Per-species seat height~~: `GuestNpcs` seats each creature at its sheet's `seatHeight` (the model's `SitHeight`) | DONE |

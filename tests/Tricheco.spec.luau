@@ -264,18 +264,28 @@ return function(t: TestKit.Kit)
 				expect(hand.hidden).toBe(true)
 				return { hand.position[1], hand.position[2] - 0.3, hand.position[3] - 0.45 }
 			end
-			local first, second = middleOf("RightHand"), middleOf("LeftHand")
+			local first = middleOf("RightHand")
+			-- The second stands on its hand's Palm (attachSnacks), just off the floor.
+			expect(middleOf("LeftHand")[1]).toBe(0)
+			local stand: Vec3? = nil
+			for _, point in mesh.points do
+				if point.name == "Palm" then
+					expect(point.part).toBe("LeftHand")
+					stand = point.position
+				end
+			end
+			assert(stand, "no Palm")
+			expect(stand[2] > 0 and stand[2] < 0.1).toBe(true)
 			local strawBend = 3.45 -- under it the straws are 1 stud from the middle, in their cups
 			for _, snack in snacks do
-				for _, middle in { first, second } do
-					expect(math.abs(middle[1]) + snack.side < RIM).toBe(true)
-					expect(middle[3] + snack.side < BELLY).toBe(true) -- in front of its belly
-					expect(middle[2] - snack.down >= 0).toBe(true) -- not in the floor
+				for _, spot in { first, stand } do
+					expect(math.abs(spot[1]) + snack.side < RIM).toBe(true)
+					expect(spot[3] + snack.side < BELLY).toBe(true) -- in front of its belly
 				end
 				expect(first[2] + snack.up < strawBend).toBe(true)
 				-- Any second item fits under any first one.
 				for _, other in snacks do
-					expect(second[2] + other.up < first[2] - snack.down).toBe(true)
+					expect(stand[2] + other.down + other.up < first[2] - snack.down).toBe(true)
 				end
 			end
 		end)
@@ -384,6 +394,14 @@ return function(t: TestKit.Kit)
 			expect(gags.served.action).toBe("BrainFreeze")
 			expect(gags.served.text).toBe("GLU GLU!")
 			expect(gags.served.point).toBe("BeakTip")
+		end)
+
+		it("stays at the counter for the whole freeze, turned to you, then takes its snacks", function()
+			-- GuestNpcs (starMoment) holds it there for as long as its gag lasts
+			-- and turns it to the owner if they are close (Gag.atYou, D-087).
+			expect(gags.served.atYou).toBe(true)
+			expect(CreaturePose.actionSeconds(gags.served.action)).toBe(CreaturePose.FREEZE_SECONDS)
+			expect(gags.arrival.atYou).toBeNil()
 		end)
 
 		it("cues its props when the pose does: gulp, paddles landing, thaw, paddles back", function()
@@ -502,9 +520,31 @@ return function(t: TestKit.Kit)
 			expect(CreatureSpec.top(waiting)).toBe(high)
 			expect(near(CreatureSpec.top(ready), 6.88, 1e-9)).toBe(true)
 			-- The server asks Roblox for no mesh while it waits.
+			expect(CreatureSpec.shownMesh(waiting)).toBeNil()
+			expect(CreatureSpec.shownMesh(ready)).toBe(readyMesh)
 			local build = fs.readFile("src/shared/Creatures/init.luau")
+			expect(string.find(build, "if not CreatureSpec.meshReady(mesh) then", 1, true) ~= nil).toBe(true)
+			expect(string.find(build, "local mesh = CreatureSpec.shownMesh(species)", 1, true) ~= nil).toBe(
+				true
+			)
+		end)
+
+		it("passes over a new model until it is uploaded: the one behind it shows (D-088's chain)", function()
+			local waiting, ready = withIds(species, false), withIds(species, true)
+			local newer, older = waiting.mesh, ready.mesh
+			assert(newer and older)
+			newer.version, older.version = "v02", "v01"
+			newer.fallback = older
+			expect(table.concat(CreatureSpec.validate(waiting), " | ")).toBe("")
+			expect(CreatureSpec.shownMesh(waiting)).toBe(older)
+			expect(CreatureSpec.textureIds({ waiting })).toEqual({ 102 })
+			-- A model behind it needs every prop its cues show or hide.
+			local props2 = CreatureSpec.propsOf(older)
+			table.remove(props2, 3) -- the ice cap
+			local problems = table.concat(CreatureSpec.validate(waiting), " | ")
 			expect(
-				string.find(build, "if mesh == nil or not CreatureSpec.meshReady(mesh) or", 1, true) ~= nil
+				string.find(problems, "mesh fallback v01: no prop Freeze, which the shown model has", 1, true)
+					~= nil
 			).toBe(true)
 		end)
 

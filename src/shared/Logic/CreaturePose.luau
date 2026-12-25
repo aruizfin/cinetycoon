@@ -507,11 +507,13 @@ function CreaturePose.overlay(out: Pose, base: Pose, action: string?, elapsed: n
 	elseif action == "Kiss" then
 		local lips, throw = CreaturePose.kissCurve(elapsed)
 		if lips > 0 or throw > 0 then
-			-- A starfish arm is short: up, across and forward puts the glove
-			-- at the corner of the mouth; forward and out throws the kiss.
-			out.RightArm.roll += 1.2 * lips + 0.24 * throw
-			out.RightArm.pitch += -0.55 * lips - 1.28 * throw
+			-- A starfish arm is short: across and forward puts the glove to
+			-- her lips, on their right half, so the pucker shows beside it;
+			-- then, still forward, it swings out and the kiss flies.
+			out.RightArm.roll += 1.32 * lips + 0.24 * throw
+			out.RightArm.pitch += -1.15 * lips - 1.28 * throw
 			out.Mouth.z -= 0.08 * lips + 0.05 * throw -- the pucker, then the "MUAH"
+			out.Head.yaw *= 1 - (lips + throw) -- looks at you, not around: the glove finds the lips
 			out.Head.roll += 0.12 * lips -- leans into the glove
 			out.Head.pitch += 0.1 * throw -- chin up as it flies
 			out.LeftArm.roll -= 0.35 * math.max(lips, throw) -- a flourish...
@@ -532,6 +534,7 @@ function CreaturePose.overlay(out: Pose, base: Pose, action: string?, elapsed: n
 			out.RightLeg.roll -= 0.1 * pose
 			out.Hips.y += 0.07 * pose -- and the lower one stays out of the floor
 			out.Spine.roll -= 0.12 * pose
+			out.Head.yaw *= 1 - pose -- straight at the cameras
 			out.Head.roll -= 0.18 * pose
 			out.RightArm.roll += 0.55 * pose -- one point up: ta-da
 			out.LeftArm.roll += 0.85 * pose -- the other on the hip

@@ -91,9 +91,10 @@ export type Cue = {
 export type Gag = {
 	action: string, -- a CreaturePose action (CreatureSpec.ACTIONS): "Snap", "Kiss", ...
 	text: string, -- the comic word, e.g. "CIAK!"; "" for none
-	color: string?, -- hex; nil = the star's own colour (the projector's sky blue, a Mythic's gold)
+	color: string?, -- hex; nil = the star's own colour (the projector's warm white, a Mythic's gold)
 	point: string, -- the effect point it comes from: "BeakTip", "AboveHead" or "ChestFx"
 	effect: string?, -- a burst there (CreatureSpec.EFFECTS): "chalk", "hearts"; nil for none
+	atYou: boolean?, -- true: served, it turns to its cinema's owner for it, if they are close
 	cues: { Cue }?, -- more steps on its timeline: props, bursts, sounds (D-090)
 }
 
@@ -108,16 +109,21 @@ export type Gags = {
 -- the floor. Creatures/init.luau then shows the mesh instead of the blocky
 -- parts. It keeps the bone parts and the hands (MESH_KEEP), invisible, moving
 -- with the bones, so everything that follows a part still follows the body:
--- the nametag on "Head", snacks in the hands, the effect points. If Roblox
--- can't load the mesh, the blocky parts are built as before. A model can
--- also have rigid props, meshes of their own on the same texture (D-090:
--- the walrus's slushies and ice cap), and its asset ids can wait for its
--- upload (all 0 until then: the blocky parts show).
+-- the nametag on "Head", snacks in the hands, the effect points. Parts the
+-- sheet lists in `shown` stay visible: what the mesh leaves out (Stellina's
+-- signed photo). If Roblox can't load the mesh, its `fallback` model shows
+-- instead (D-088: the Pellicano's v02 falls back to v01), and if none loads,
+-- the blocky parts are built as before. A model can also have rigid props,
+-- meshes of their own on the same texture (D-090: the walrus's slushies and
+-- ice cap), and its asset ids can wait for its upload (all 0 until then: the
+-- next model, or the blocky parts, show).
 
--- An effect point on the mesh (an Attachment, like PointSpec).
+-- A point on the mesh (an Attachment, like PointSpec): an effect point, or
+-- a hand's "Palm", for a hand that carries like a waiter: a guest's snack
+-- stands on it (GuestNpcs), where it would hang in front of another hand.
 export type MeshPoint = {
 	name: string,
-	part: string, -- the bone part it rides on, so it follows that bone ("HumanoidRootPart": never moves)
+	part: string, -- the bone part or hand it rides on, so it follows that bone ("HumanoidRootPart": never moves)
 	position: Vec3, -- model space, rest pose
 }
 
@@ -144,8 +150,9 @@ export type MeshLook = {
 }
 
 export type MeshSpec = {
+	version: string?, -- which model, e.g. "v02": in warnings and the built model's MeshVersion attribute
 	-- Asset ids of the skinned mesh and its texture. A model not uploaded
-	-- yet has every id 0 (these and its props'): the stand-in shows (D-090).
+	-- yet has every id 0 (these and its props'): it is passed over (D-090).
 	meshId: number,
 	textureId: number,
 	size: Vec3, -- the mesh's box, studs (Studio's 3D Importer reads it)
@@ -155,11 +162,18 @@ export type MeshSpec = {
 	-- it not turned, so each bone's own axes point back and to the left.
 	boneTurn: number,
 	seatHeight: number, -- like Species.seatHeight, for this body's belly
-	points: { MeshPoint }, -- the effect points on this body (instead of Species.points)
+	points: { MeshPoint }, -- the points on this body (instead of Species.points)
+	-- The sheet's parts that stay, visible, with the mesh, labels and all: what
+	-- it leaves out (Stellina's signed photo). Each hangs from a bone part, a
+	-- hand or another shown part, so it moves with the body.
+	shown: { string }?,
 	material: string?, -- MeshLook's fields, for the base look
 	tint: string?,
 	tintTransparency: number?,
 	props: { MeshProp }?, -- its rigid pieces (D-090); they load with the body, or neither shows
+	-- Another model of the same creature (same bones and texture layout),
+	-- shown if Roblox can't load this one; nil = the blocky stand-in.
+	fallback: MeshSpec?,
 }
 
 -- A bone of the mesh, as Creatures/init.luau makes it.
@@ -222,6 +236,9 @@ CreatureSpec.MESH_BODY = "Body"
 -- Parts that are not bones but stay (invisible) when the mesh shows: GuestNpcs
 -- puts a guest's snacks in them. Every bone part stays too.
 CreatureSpec.MESH_KEEP = table.freeze({ "LeftHand", "RightHand" })
+-- The most models a sheet's mesh and its fallbacks may hold (a loop of
+-- fallbacks would never end).
+CreatureSpec.MAX_MESH_CHAIN = 3
 
 CreatureSpec.MATERIALS =
 	table.freeze({ "SmoothPlastic", "Plastic", "Metal", "Fabric", "Neon", "Wood", "Glass", "Foil" })
@@ -403,14 +420,32 @@ end
 -- The parts a creature shown as its mesh keeps, in sheet order: every bone
 -- part (the joints move them, and the mesh's bones move the same way) and
 -- MESH_KEEP's parts. Code finds them by name; they are never seen.
-function CreatureSpec.meshParts(species: Species): { PartSpec }
+function CreatureSpec.meshParts(species: Species, mesh: MeshSpec?): { PartSpec }
+	local model = mesh or species.mesh
 	local kept: { PartSpec } = {}
 	for _, part in species.parts do
-		if CreatureSpec.findJoint(species, part.name) or table.find(CreatureSpec.MESH_KEEP, part.name) then
+		if
+			CreatureSpec.findJoint(species, part.name)
+			or table.find(CreatureSpec.MESH_KEEP, part.name)
+			or CreatureSpec.showsPart(model, part.name)
+		then
 			table.insert(kept, part)
 		end
 	end
 	return kept
+end
+
+-- True for a part that stays visible with this mesh (MeshSpec.shown).
+function CreatureSpec.showsPart(mesh: MeshSpec?, name: string): boolean
+	local shown = if mesh then mesh.shown else nil
+	return shown ~= nil and table.find(shown, name) ~= nil
+end
+
+-- Its body's colour (its Head part's, hex): what its mesh is drawn in until
+-- its texture arrives. Call only on a sheet that passes validate().
+function CreatureSpec.bodyColor(species: Species): string
+	local head = CreatureSpec.findPart(species, "Head")
+	return if head then head.color else "FFFFFF"
 end
 
 -- The mesh's bones, parents before children: the Root on the floor, then a
@@ -439,9 +474,22 @@ function CreatureSpec.meshBones(species: Species): { MeshBone }
 	return bones
 end
 
+-- The models a sheet can show, in the order the server tries them: its mesh,
+-- then each fallback (D-088). Empty without a mesh. Stops at MAX_MESH_CHAIN.
+function CreatureSpec.meshChain(species: Species): { MeshSpec }
+	local chain: { MeshSpec } = {}
+	local mesh = species.mesh
+	while mesh and #chain < CreatureSpec.MAX_MESH_CHAIN do
+		table.insert(chain, mesh)
+		mesh = mesh.fallback
+	end
+	return chain
+end
+
 -- True once a game-ready model's asset ids are in (D-090): its mesh, its
 -- texture and each prop's mesh. A model not uploaded yet has them all 0, and
--- the game shows its blocky stand-in until they are.
+-- the game passes it over until they are: the next model of the chain shows,
+-- or the blocky stand-in.
 function CreatureSpec.meshReady(mesh: MeshSpec): boolean
 	if mesh.meshId <= 0 or mesh.textureId <= 0 then
 		return false
@@ -454,15 +502,27 @@ function CreatureSpec.meshReady(mesh: MeshSpec): boolean
 	return true
 end
 
+-- The model players see: the first of the chain with its asset ids in. Nil =
+-- the blocky stand-in.
+function CreatureSpec.shownMesh(species: Species): MeshSpec?
+	for _, mesh in CreatureSpec.meshChain(species) do
+		if CreatureSpec.meshReady(mesh) then
+			return mesh
+		end
+	end
+	return nil
+end
+
 -- The texture asset ids of the game-ready models among these sheets, once
 -- each, smallest first. Clients fetch them when they join (CreatureController),
 -- so the first star of a session isn't drawn untextured while its texture
--- downloads.
+-- downloads. Only the model each sheet shows: a fallback's texture is fetched
+-- when a fallback first walks in (rare: only when Roblox can't load the model).
 function CreatureSpec.textureIds(sheets: { Species }): { number }
 	local ids: { number } = {}
 	for _, species in sheets do
-		local mesh = species.mesh
-		if mesh and CreatureSpec.meshReady(mesh) and table.find(ids, mesh.textureId) == nil then
+		local mesh = CreatureSpec.shownMesh(species)
+		if mesh and table.find(ids, mesh.textureId) == nil then
 			table.insert(ids, mesh.textureId)
 		end
 	end
@@ -470,12 +530,17 @@ function CreatureSpec.textureIds(sheets: { Species }): { number }
 	return ids
 end
 
+-- The top of a model's box above the feet.
+function CreatureSpec.meshTop(mesh: MeshSpec): number
+	return mesh.center[2] + mesh.size[2] / 2
+end
+
 -- The top of the creature standing, as it is drawn: the mesh's box when it
 -- has a mesh, else its highest part.
 function CreatureSpec.top(species: Species): number
-	local mesh = species.mesh
-	if mesh and CreatureSpec.meshReady(mesh) then
-		return mesh.center[2] + mesh.size[2] / 2
+	local mesh = CreatureSpec.shownMesh(species)
+	if mesh then
+		return CreatureSpec.meshTop(mesh)
 	end
 	local _, high = CreatureSpec.height(species)
 	return high
@@ -800,117 +865,162 @@ function CreatureSpec.validate(species: Species): { string }
 		end
 	end
 
-	local mesh = species.mesh
-	if mesh then
-		-- Its asset ids: every one, or none yet (all 0: not uploaded, so the
-		-- stand-in shows until they are put in).
-		local ids = { mesh.meshId, mesh.textureId }
-		for _, prop in CreatureSpec.propsOf(mesh) do
-			table.insert(ids, prop.meshId)
+	local chain = CreatureSpec.meshChain(species)
+	if #chain > 0 then
+		local last = chain[#chain]
+		if last.fallback then
+			problem(`mesh: more than {CreatureSpec.MAX_MESH_CHAIN} models in its fallbacks (a loop?)`)
 		end
-		local set, unset = 0, 0
-		for _, id in ids do
-			if id > 0 and id == math.floor(id) then
-				set += 1
-			elseif id == 0 then
-				unset += 1
-			end
-		end
-		if set ~= #ids and unset ~= #ids then
-			problem(
-				"mesh: meshId, textureId and the props' meshIds must be asset ids (or all 0 until it is uploaded)"
-			)
-		end
-		if not isVec3(mesh.size) or not isVec3(mesh.center) then
-			problem("mesh: size and center need 3 numbers")
-		elseif mesh.size[1] <= 0 or mesh.size[2] <= 0 or mesh.size[3] <= 0 then
-			problem("mesh: size must be above 0")
-		end
-		if mesh.seatHeight <= 0 then
-			problem("mesh: seatHeight must be above 0")
-		end
-		if mesh.material and not contains(CreatureSpec.MATERIALS, mesh.material) then
-			problem(`mesh: unknown material "{mesh.material}"`)
-		end
-		if mesh.tint and not isHex(mesh.tint) then
-			problem(`mesh: tint "{mesh.tint}" is not a 6-digit hex colour`)
-		end
-		local tintTransparency = mesh.tintTransparency
-		if tintTransparency and (tintTransparency < 0 or tintTransparency > 1) then
-			problem("mesh: tintTransparency must be 0 to 1")
-		end
-		-- The kept parts must hang off the root by themselves (a hand from its
-		-- arm, or right on the root).
-		local kept: { [string]: boolean } = { [CreatureSpec.ROOT] = true }
-		for _, part in CreatureSpec.meshParts(species) do
-			kept[part.name] = true
-		end
-		for _, part in CreatureSpec.meshParts(species) do
-			local attachTo = part.attachTo
-			if attachTo and not kept[attachTo] then
-				problem(`mesh: {part.name} is kept but hangs from {attachTo}, which is not`)
-			end
-		end
-		local seen: { [string]: boolean } = {}
-		for _, point in mesh.points do
-			if seen[point.name] then
-				problem(`mesh point {point.name}: two points have this name`)
-			end
-			seen[point.name] = true
-			if not kept[point.part] then
-				problem(`mesh point {point.name}: {point.part} is not a bone part or a kept part`)
-			end
-			if not isVec3(point.position) then
-				problem(`mesh point {point.name}: position needs 3 numbers`)
-			end
-		end
-		-- Its props (D-090): each its own mesh on a kept part or the root, by
-		-- a name no other part of the model has, hidden at rest exactly when
-		-- the stand-in's part of that name is.
 		local hiddenParts = CreatureSpec.hiddenParts(species)
-		local props: { [string]: MeshProp } = {}
-		for _, prop in CreatureSpec.propsOf(mesh) do
-			local where = `mesh prop {prop.name}`
-			if props[prop.name] then
-				problem(`{where}: two props have this name`)
-			elseif kept[prop.name] or prop.name == CreatureSpec.MESH_BODY then
-				problem(`{where}: another part of the model has this name`)
+		local meshIds: { [number]: boolean } = {}
+		local firstPoints: { [string]: boolean } = {}
+		local firstProps: { [string]: boolean } = {}
+		for index, mesh in chain do
+			-- "mesh" for the model shown, "mesh fallback v01" for the ones behind it.
+			local label = if index == 1 then "mesh" else `mesh fallback {mesh.version or index - 1}`
+			local shown: { string } = mesh.shown or {}
+			local listed: { [string]: boolean } = {}
+			for _, name in shown do
+				if listed[name] then
+					problem(`{label} shown {name}: listed twice`)
+				end
+				listed[name] = true
+				if byName[name] == nil then
+					problem(`{label} shown {name}: not a part`)
+				elseif jointOf[name] or table.find(CreatureSpec.MESH_KEEP, name) then
+					problem(`{label} shown {name}: the mesh draws it, so it stays invisible`)
+				end
 			end
-			props[prop.name] = prop
-			if not isVec3(prop.size) or not isVec3(prop.center) then
-				problem(`{where}: size and center need 3 numbers`)
-			elseif prop.size[1] <= 0 or prop.size[2] <= 0 or prop.size[3] <= 0 then
-				problem(`{where}: size must be above 0`)
+			-- The kept parts must hang off the root by themselves (a hand from
+			-- its arm or right on the root, a shown part from a hand).
+			local kept: { [string]: boolean } = { [CreatureSpec.ROOT] = true }
+			for _, part in CreatureSpec.meshParts(species, mesh) do
+				kept[part.name] = true
 			end
-			if not kept[prop.part] then
-				problem(`{where}: {prop.part} is not a bone part, a kept part or the root`)
+			for _, part in CreatureSpec.meshParts(species, mesh) do
+				local attachTo = part.attachTo
+				if attachTo and not kept[attachTo] then
+					problem(`{label}: {part.name} is kept but hangs from {attachTo}, which is not`)
+				end
 			end
-			if byName[prop.name] and (prop.hidden == true) ~= (hiddenParts[prop.name] == true) then
+			-- Its asset ids: every one, or none yet (all 0: not uploaded, so it
+			-- is passed over until they are put in).
+			local ids = { mesh.meshId, mesh.textureId }
+			for _, prop in CreatureSpec.propsOf(mesh) do
+				table.insert(ids, prop.meshId)
+			end
+			local set, unset = 0, 0
+			for _, id in ids do
+				if id > 0 and id == math.floor(id) then
+					set += 1
+				elseif id == 0 then
+					unset += 1
+				end
+			end
+			if set ~= #ids and unset ~= #ids then
 				problem(
-					`{where}: hidden at rest on one model and not on the other (the stand-in's {prop.name})`
+					`{label}: meshId, textureId and the props' meshIds must be asset ids (or all 0 until it is uploaded)`
 				)
+			elseif set > 0 and meshIds[mesh.meshId] then
+				problem(`{label}: falls back to a mesh already tried`)
+			end
+			meshIds[mesh.meshId] = true
+			if not isVec3(mesh.size) or not isVec3(mesh.center) then
+				problem(`{label}: size and center need 3 numbers`)
+			elseif mesh.size[1] <= 0 or mesh.size[2] <= 0 or mesh.size[3] <= 0 then
+				problem(`{label}: size must be above 0`)
+			end
+			if mesh.seatHeight <= 0 then
+				problem(`{label}: seatHeight must be above 0`)
+			end
+			if mesh.material and not contains(CreatureSpec.MATERIALS, mesh.material) then
+				problem(`{label}: unknown material "{mesh.material}"`)
+			end
+			if mesh.tint and not isHex(mesh.tint) then
+				problem(`{label}: tint "{mesh.tint}" is not a 6-digit hex colour`)
+			end
+			local tintTransparency = mesh.tintTransparency
+			if tintTransparency and (tintTransparency < 0 or tintTransparency > 1) then
+				problem(`{label}: tintTransparency must be 0 to 1`)
+			end
+			local seen: { [string]: boolean } = {}
+			for _, point in mesh.points do
+				if seen[point.name] then
+					problem(`{label} point {point.name}: two points have this name`)
+				end
+				seen[point.name] = true
+				if not kept[point.part] then
+					problem(`{label} point {point.name}: {point.part} is not a bone part or a kept part`)
+				end
+				if not isVec3(point.position) then
+					problem(`{label} point {point.name}: position needs 3 numbers`)
+				end
+			end
+			-- Its props (D-090): each its own mesh on a kept part or the root, by
+			-- a name no other part of the model has, hidden at rest exactly when
+			-- the stand-in's part of that name is.
+			local props: { [string]: boolean } = {}
+			for _, prop in CreatureSpec.propsOf(mesh) do
+				local where = `{label} prop {prop.name}`
+				if props[prop.name] then
+					problem(`{where}: two props have this name`)
+				elseif kept[prop.name] or prop.name == CreatureSpec.MESH_BODY then
+					problem(`{where}: another part of the model has this name`)
+				end
+				props[prop.name] = true
+				if not isVec3(prop.size) or not isVec3(prop.center) then
+					problem(`{where}: size and center need 3 numbers`)
+				elseif prop.size[1] <= 0 or prop.size[2] <= 0 or prop.size[3] <= 0 then
+					problem(`{where}: size must be above 0`)
+				end
+				if not kept[prop.part] then
+					problem(`{where}: {prop.part} is not a bone part, a kept part or the root`)
+				end
+				if byName[prop.name] and (prop.hidden == true) ~= (hiddenParts[prop.name] == true) then
+					problem(
+						`{where}: hidden at rest on one model and not on the other (the stand-in's {prop.name})`
+					)
+				end
+			end
+			-- Effects look for the same points, and cues for the same props,
+			-- whichever model walks in.
+			if index == 1 then
+				firstPoints = seen
+				firstProps = props
+			else
+				for name in firstPoints do
+					if not seen[name] then
+						problem(`{label}: no point {name}, which the shown model has`)
+					end
+				end
+				for name in firstProps do
+					if not props[name] then
+						problem(`{label}: no prop {name}, which the shown model has`)
+					end
+				end
 			end
 		end
-		-- The mesh's points and props replace the sheet's: every gag and cue
-		-- needs its point there too, and every prop a cue shows or hides.
+		-- The models' points and props replace the sheet's: every gag and cue
+		-- needs its point there too, and every prop a cue shows or hides (each
+		-- fallback has every point and prop of the shown model).
 		if gags then
 			for _, gag in { gags.arrival, gags.served } do
 				if gag == nil then
 					continue
 				end
-				if not seen[gag.point] then
+				if not firstPoints[gag.point] then
 					problem(`mesh: no point {gag.point} for a gag`)
 				end
 				for _, cue in CreatureSpec.cuesOf(gag) do
 					local cuePoint = cue.point
-					if cuePoint and not seen[cuePoint] then
+					if cuePoint and not firstPoints[cuePoint] then
 						problem(`mesh: no point {cuePoint} for a cue`)
 					end
 					local shown: { string } = cue.show or {}
 					local hiddenNames: { string } = cue.hide or {}
 					for _, list in { shown, hiddenNames } do
 						for _, name in list do
-							if props[name] == nil then
+							if not firstProps[name] then
 								problem(`mesh: no prop {name} for a cue`)
 							end
 						end
@@ -925,11 +1035,11 @@ end
 -- A recoloured copy of a species (D-045: the Mythic Golden Pellicano is the
 -- Pellicano in gold). `recolor` maps a colour of the base sheet (hex) to its
 -- new colour, and optionally a new material; parts and labels in any other
--- colour keep theirs. `mesh` restyles the base's game-ready model (D-066):
--- the same mesh and bones, with its own texture, material or tint; a
--- variant without it shows its recoloured stand-in. Same parts, joints,
--- points, sizes, sounds and gags, so every rule the base passes still
--- holds. Nothing in `base` changes.
+-- colour keep theirs. `mesh` restyles the base's game-ready model (D-066)
+-- and its fallbacks: the same meshes and bones, with its own texture,
+-- material or tint; a variant without it shows its recoloured stand-in.
+-- Same parts, joints, points, sizes, sounds and gags, so every rule the
+-- base passes still holds. Nothing in `base` changes.
 export type Recolor = { color: string, material: string? }
 export type Variant = {
 	id: string,
@@ -938,6 +1048,20 @@ export type Variant = {
 	recolor: { [string]: Recolor }, -- base colour, upper case, e.g. "F5F3EC"
 	mesh: MeshLook?,
 }
+
+-- A copy of a model and its fallbacks in a variant's look: the Golden
+-- Pellicano is gold whichever model walks in. A look's texture must fit every
+-- model of the chain (the Pellicano's v01 and v02 share one layout).
+local function restyle(mesh: MeshSpec, look: MeshLook, depth: number): MeshSpec
+	local copy = table.clone(mesh)
+	copy.textureId = look.textureId or mesh.textureId
+	copy.material = look.material or mesh.material
+	copy.tint = look.tint or mesh.tint
+	copy.tintTransparency = look.tintTransparency or mesh.tintTransparency
+	local fallback = mesh.fallback
+	copy.fallback = if fallback and depth > 1 then restyle(fallback, look, depth - 1) else nil
+	return copy
+end
 
 function CreatureSpec.variant(base: Species, variant: Variant): Species
 	local parts: { PartSpec } = {}
@@ -969,13 +1093,9 @@ function CreatureSpec.variant(base: Species, variant: Variant): Species
 	-- none, the mesh would show the base's colours under the variant's name,
 	-- so the variant is its recoloured blocky stand-in instead (D-081).
 	local look = variant.mesh
-	if base.mesh and look then
-		local mesh = table.clone(base.mesh)
-		mesh.textureId = look.textureId or mesh.textureId
-		mesh.material = look.material or mesh.material
-		mesh.tint = look.tint or mesh.tint
-		mesh.tintTransparency = look.tintTransparency or mesh.tintTransparency
-		species.mesh = mesh
+	local baseMesh = base.mesh
+	if baseMesh and look then
+		species.mesh = restyle(baseMesh, look, CreatureSpec.MAX_MESH_CHAIN)
 	else
 		species.mesh = nil
 	end

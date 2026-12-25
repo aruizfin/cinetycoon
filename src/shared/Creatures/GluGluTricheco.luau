@@ -45,7 +45,15 @@ type Cue = {
 	sound: string?,
 	play: number?,
 }
-type Gag = { action: string, text: string, color: string?, point: string, effect: string?, cues: { Cue }? }
+type Gag = {
+	action: string,
+	text: string,
+	color: string?,
+	point: string,
+	effect: string?,
+	atYou: boolean?,
+	cues: { Cue }?,
+}
 type Gags = { arrival: Gag, served: Gag }
 type MeshPoint = { name: string, part: string, position: Vec3 }
 type MeshProp = { name: string, meshId: number, size: Vec3, center: Vec3, part: string, hidden: boolean? }
@@ -57,10 +65,13 @@ type Mesh = {
 	boneTurn: number,
 	seatHeight: number,
 	points: { MeshPoint },
+	shown: { string }?,
 	material: string?,
 	tint: string?,
 	tintTransparency: number?,
 	props: { MeshProp }?,
+	version: string?,
+	fallback: Mesh?,
 }
 
 -- Palette (hex), from the model's texture.
@@ -299,7 +310,8 @@ end
 -- ITS SNACKS. Its paddles are full, so its "hands", where GuestNpcs puts what
 -- a guest ordered, are two spots between the slushies that stand still like
 -- them: the first item snug between the two rims, the second under it, on the
--- floor. A snack's middle hangs 0.3 under its hand and 0.45 in front of it.
+-- floor (its "Palm" point). A snack's middle hangs 0.3 under a hand with no
+-- Palm and 0.45 in front of it.
 type Spot = { hand: string, middle: number } -- middle: a snack's middle, over the floor
 local SNACKS: { Spot } = { { hand = "RightHand", middle = 2.4 }, { hand = "LeftHand", middle = 0.55 } }
 for _, spot in SNACKS do
@@ -457,6 +469,7 @@ local gags: Gags? = { -- optional in CreatureSpec.Species, so typed optional her
 		text = "GLU GLU!",
 		color = CHERRY,
 		point = "BeakTip",
+		atYou = true, -- the frozen face, eyes squeezed shut, is on its front
 		cues = freezeCues,
 	},
 }
@@ -485,6 +498,7 @@ local mesh: Mesh? = {
 		{ name = "ChestFx", part = "Spine", position = { 0, 3.0, -1.875 } },
 		{ name = "SlushL", part = ROOT, position = { -1.3, 3.3, -2.45 } }, -- blue raspberry, on its left
 		{ name = "SlushR", part = ROOT, position = { 1.3, 3.3, -2.45 } }, -- cherry, on its right
+		{ name = "Palm", part = "LeftHand", position = { 0, 0.03, -2.65 } }, -- its second snack stands here
 	},
 	props = {
 		{
@@ -533,6 +547,7 @@ return {
 		{ name = "ChestFx", part = "Spine", offset = { 0, -0.4, -2.025 } },
 		{ name = "SlushL", part = ROOT, offset = { -1.3, 1.7, -2.45 } },
 		{ name = "SlushR", part = ROOT, offset = { 1.3, 1.7, -2.45 } },
+		{ name = "Palm", part = "LeftHand", offset = { 0, -0.82, -0.45 } },
 	},
 	sounds = {
 		-- Creator Store, Pro Sound Effects library (free to use in any Roblox

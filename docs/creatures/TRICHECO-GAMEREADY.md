@@ -224,17 +224,19 @@ chattering, under a flurry of snow: "BRRR!".
 | 2.2 s | The thaw: the cap goes in a puff of snow, its paddles go back down the same way |
 | 2.6 s | The cups are full again for the next customer |
 
-The moment starts as its snack is served, so it plays while it waddles off to
-its seat, like the other two creatures' gags. EFFECTS LOW skips the drops, the
-puffs and the snow; the cups and the ice cap still change.
+It has its moment at the snack counter, turned to you if you are within 30
+studs (`atYou`: the frozen face is on its front). The line waits behind it for
+the 2.8 s, then it takes its snacks and waddles to its seat, like every served
+star since D-087. EFFECTS LOW skips the drops, the puffs and the snow; the cups
+and the ice cap still change.
 
 **Seated** it sits on its rump on the cushion (`seatHeight` 1.6), its flippers in
 front of it and its slushies hanging at its paddles.
 
 **Its snacks** go between its slushies, because its paddles are full: the first
-item snug between the two rims, a second under it. The sheet's `RightHand` and
-`LeftHand` are those two spots, on the root like the cups, so nothing swings
-into a cup while it waddles.
+item snug between the two rims, a second under it, standing on the floor (the
+`Palm` point). The sheet's `RightHand` and `LeftHand` are those two spots, on
+the root like the cups, so nothing swings into a cup while it waddles.
 
 **Sounds** (Pro Sound Effects, free in any Roblox game, picked by name and
 description: swap any that sounds wrong): fast comic snaps for its teeth, a
@@ -246,7 +248,7 @@ star is the Pellicano (298) or its golden Mythic (2); the second, about minute
 20, is the walrus (161), Stellina (127) or a Mythic (12); 280 meet the walrus as
 their second or third star.
 
-Still to do: its Studio test (the seat, the walk-off freeze, the stand-in on
+Still to do: its Studio test (the seat, the freeze at the counter, the stand-in on
 purpose), and the six Blender animations (procedural poses stand in, as for the
 Pellicano). It has no favourite genre or snack yet ([Release], ROSTER.md).
 
