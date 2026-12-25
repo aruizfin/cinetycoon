@@ -52,12 +52,21 @@ local LAND: LandGrid.Params = {
 
 local FLOOR_PRICES = { [-1] = 1500, [1] = 1000, [2] = 2000, [3] = 4000 }
 
--- Every build item id that has shipped, as of 2026-12-24 (95; none was ever
+-- Every build item id that has shipped, as of 2026-12-25 (104; none was ever
 -- taken out). Saves hold these ids, so each must stay in the catalog or go
 -- to BuildCatalog.retiredPrices with its price. Add new items here too.
 local SHIPPED_ITEM_IDS = {
 	"aisle_lights",
 	"arcade",
+	"award_broom",
+	"award_diamond",
+	"award_gold",
+	"award_nacho",
+	"award_pellicano",
+	"award_silver",
+	"award_stellina",
+	"award_tricheco",
+	"award_wing",
 	"beanbag",
 	"bench_row",
 	"bin",

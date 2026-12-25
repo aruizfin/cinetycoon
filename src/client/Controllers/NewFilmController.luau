@@ -393,6 +393,12 @@ local function onUnlocked(payload: unknown)
 	table.insert(queue, { title = title, owned = owned, total = total, at = os.clock() })
 end
 
+-- Whether a film won is on the screen now, or waiting to be: the award
+-- banner (AwardController, D-093) goes after it.
+function NewFilmController.isShowing(): boolean
+	return showing or #queue > 0
+end
+
 function NewFilmController.init() end
 
 function NewFilmController.start()

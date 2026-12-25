@@ -509,7 +509,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 		-- With the pin, the text moves right of it.
 		view.badgeText.Position = if land then UDim2.fromScale(0.58, 0.5) else UDim2.fromScale(0.5, 0.5)
 		view.badgeText.Size = UDim2.fromScale(if land then 0.76 else 0.92, RIBBON_LETTERS)
-		local dim = kind == "land" or kind == "limit"
+		local dim = kind == "land" or kind == "limit" or kind == "goal"
 		view.button.BackgroundTransparency = if dim then DIM else 0
 		setPictureTransparency(view.picture, if dim then DIM elseif kind == "expensive" then 0.4 else 0)
 		view.name.TextTransparency = if dim then 0.35 else 0

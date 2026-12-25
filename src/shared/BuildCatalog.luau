@@ -68,6 +68,11 @@ export type ItemDef = {
 	-- its 1 Ticket Booth has no room for a Glass Booth, but either swaps in
 	-- place for the other (BuildGrid.kindOf, BuildGrid.canSwap).
 	styleOf: string?,
+	-- An award (D-093, docs/24-GOALS.md): not for sale. It opens, free, once
+	-- the goal that wins it is done (GoalChain `award`), one to a cinema.
+	award: boolean?,
+	plaque: string?, -- an award: the words on its plaque
+	wonFor: string?, -- an award: what it is for, on the banner as it is won
 	icon: string, -- picture for the catalog card ("rbxassetid://..."), "" until the art exists
 }
 
@@ -207,6 +212,9 @@ local function item(
 		lift: boolean?, -- D-049: raised and lowered like the lights and decor (those always are)
 		tallMin: number?, -- D-053: a wall piece's shortest height (nil: 2 studs)
 		holdsTop: boolean?, -- D-053: a wall piece goes on top of it (every `toCeiling` one does)
+		award: boolean?, -- D-093: won from a goal, not bought
+		plaque: string?,
+		wonFor: string?,
 	}
 ): ItemDef
 	local required = def.required == true
@@ -251,8 +259,34 @@ local function item(
 		tallMax = if wall then settings.levelHeight else nil,
 		stackable = if wall and def.walkway == nil then true else nil,
 		holdsTop = if wall or def.holdsTop then true else nil,
+		award = def.award,
+		plaque = def.plaque,
+		wonFor = def.wonFor,
 		icon = "",
 	}
+end
+
+-- An award (D-093, docs/24-GOALS.md): a golden statue on a plinth, won from
+-- a late goal of the NEXT GOAL chain (GoalChain `award`). It costs nothing
+-- and a cinema has one of each; until its goal is done the card is locked
+-- and the server refuses it. Its appeal is Config.Appeal's `award`.
+local function award(
+	def: { id: string, name: string, height: number, plaque: string, wonFor: string }
+): ItemDef
+	return item({
+		id = def.id,
+		name = def.name,
+		category = "Decor",
+		group = "Awards",
+		price = 0,
+		width = 2,
+		depth = 2,
+		height = def.height,
+		maxCount = 1,
+		award = true,
+		plaque = def.plaque,
+		wonFor = def.wonFor,
+	})
 end
 
 -- Another style of `base` (D-043): the same item in a new look. It takes
@@ -1397,6 +1431,72 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 2.4,
 	}),
+	-- AWARDS (D-093), in the order their goals come. Three things you run a
+	-- cinema with, the three Legendary creatures as film awards ("and The
+	-- Pellicano goes to..."), and three big tickets.
+	award({
+		id = "award_broom",
+		name = "Golden Broom",
+		height = 7,
+		plaque = "LEAST STICKY FLOOR",
+		wonFor = "Your Cleaner is Lv 6!",
+	}),
+	award({
+		id = "award_nacho",
+		name = "Golden Nacho",
+		height = 6,
+		plaque = "BIGGEST CHEESE",
+		wonFor = "Nachos are on the menu!",
+	}),
+	award({
+		id = "award_pellicano",
+		name = "The Pellicano",
+		height = 7,
+		plaque = "BEST PICTURES",
+		wonFor = "You run 4 screens!",
+	}),
+	award({
+		id = "award_wing",
+		name = "Golden Wing",
+		height = 7,
+		plaque = "BEST SUPPORTING WING",
+		wonFor = "Wings are on the menu!",
+	}),
+	award({
+		id = "award_stellina",
+		name = "The Stellina",
+		height = 7,
+		plaque = "BRIGHTEST STAR",
+		wonFor = "All 5 cinema stars!",
+	}),
+	award({
+		id = "award_tricheco",
+		name = "The Tricheco",
+		height = 7,
+		plaque = "THE LANDLORD",
+		wonFor = "All the land is yours!",
+	}),
+	award({
+		id = "award_silver",
+		name = "Silver Ticket",
+		height = 5,
+		plaque = "TICKETS SOLD",
+		wonFor = "10,000 tickets sold!",
+	}),
+	award({
+		id = "award_gold",
+		name = "Gold Ticket",
+		height = 5,
+		plaque = "TICKETS SOLD",
+		wonFor = "25,000 tickets sold!",
+	}),
+	award({
+		id = "award_diamond",
+		name = "Diamond Ticket",
+		height = 5,
+		plaque = "TICKETS SOLD",
+		wonFor = "100,000 tickets sold!",
+	}),
 }
 
 -- Paint (D-030): any colour with any finish on every item that takes paint.
@@ -1721,6 +1821,7 @@ local Reasons = {
 	NotOnWall = "NotOnWall", -- D-053: on top, it needs a wall piece under all of it, as tall as it sits high
 	TooTall = "TooTall", -- D-053: on top of that wall, the piece would poke through the top of its floor
 	NeedsPass = "NeedsPass", -- D-059: that paint finish comes with a gamepass (Star Paint) the player lacks
+	NeedsGoal = "NeedsGoal", -- D-093: an award the player has not won yet (its goal is not done)
 }
 
 table.freeze(settings.clearMarkers)

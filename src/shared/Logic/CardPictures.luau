@@ -17,7 +17,7 @@ local CardPictures = {}
 CardPictures.CELL = 256 -- px per cell
 CardPictures.GRID = 4 -- cells per side of a page
 
--- The 6 pages, Image assets of the game's group ("rbxassetid://<id>"),
+-- The 7 pages, Image assets of the game's group ("rbxassetid://<id>"),
 -- from art/cards/atlas/cinetycoon-cards-N.png, each recorded in
 -- art/cards/atlas/uploaded.json. "" = not uploaded yet: the cards show their
 -- icons. A changed page is a new upload with a new id here.
@@ -28,10 +28,11 @@ CardPictures.PAGES = table.freeze({
 	"rbxassetid://71943700636817",
 	"rbxassetid://139016569939603", -- drawn again for wave 2 (its cells 1 to 15), uploaded again
 	"rbxassetid://107319373171044", -- wave 2 (D-043)
+	"", -- the awards (D-093): not uploaded yet, their cards show icons
 } :: { string })
 
 export type Cell = {
-	page: number, -- 1 to 6, an index into PAGES
+	page: number, -- 1 to 7, an index into PAGES
 	col: number, -- 0 to 3, from the left
 	row: number, -- 0 to 3, from the top
 	-- The picture's box in its cell, in px from the cell's top-left corner.
@@ -152,6 +153,16 @@ CardPictures.CELLS = table.freeze({
 	star_trophy = cell(6, 0, 3, 57, 10, 141, 236),
 	arcade = cell(6, 1, 3, 40, 10, 175, 236),
 	popcorn_cart = cell(6, 2, 3, 54, 10, 147, 236),
+	-- Page 7: the awards (D-093).
+	award_broom = cell(7, 0, 0, 46, 10, 164, 236),
+	award_nacho = cell(7, 1, 0, 34, 10, 188, 236),
+	award_pellicano = cell(7, 2, 0, 44, 10, 167, 236),
+	award_wing = cell(7, 3, 0, 37, 10, 181, 236),
+	award_stellina = cell(7, 0, 1, 46, 10, 164, 236),
+	award_tricheco = cell(7, 1, 1, 42, 10, 172, 236),
+	award_silver = cell(7, 2, 1, 25, 10, 205, 236),
+	award_gold = cell(7, 3, 1, 25, 10, 205, 236),
+	award_diamond = cell(7, 0, 2, 25, 10, 205, 236),
 } :: { [string]: Cell })
 
 -- An item's picture: its page, then the box to show in px on that page (its

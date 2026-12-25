@@ -270,6 +270,8 @@ local REASON_TEXT: { [string]: string } = {
 	TooTall = "Too tall to fit on top of that wall. Make the wall shorter, or use a smaller piece.",
 	-- Gamepasses (D-059).
 	NeedsPass = "That paint comes with Star Paint, in the Shop.",
+	-- Awards (D-093); explain names the goal.
+	NeedsGoal = "That award is still to be won: follow your goals.",
 }
 
 local player = Players.LocalPlayer
@@ -810,6 +812,12 @@ end
 
 local function explain(reason: string?, itemId: string?): string
 	local def = if itemId then BuildCatalog.byId[itemId] else nil
+	if reason == "NeedsGoal" and def then
+		local number, goal = BuildController.awardGoal(def.id)
+		if number and goal then
+			return `Goal {number} wins {def.name}: {goal}.`
+		end
+	end
 	local current = getView()
 	if reason == "LimitReached" and current and #current.layout >= settings.maxItems then
 		local full = `Your cinema holds at most {settings.maxItems} things.`
@@ -2679,6 +2687,7 @@ local function sell()
 		sellAsking = true
 		local question = if placed.gift
 			then `Remove your {string.lower(def.name)}? Starter pieces give no cash back.`
+			elseif def.award then `Put {def.name} away? It stays yours: place it again any time.`
 			else `Sell your {string.lower(def.name)} for {money(refundFor(current, placed))}?`
 		local idle = BuildGrid.seatsWithoutFilmIfSold(catalog, current.layout, def.id)
 		if idle > 0 then
@@ -2697,8 +2706,8 @@ local function sell()
 	stopAsking()
 	send("sell", placed.itemId, nil, "RequestSell", placed.placedId)
 	local asked = pending
-	if asked and asked.kind == "sell" and placed.gift then
-		asked.gift = true -- the answer says "removed": nothing was paid (D-056)
+	if asked and asked.kind == "sell" and (placed.gift or def.award) then
+		asked.gift = true -- the answer says "removed": nothing was paid (D-056, D-093)
 	end
 end
 
@@ -2930,8 +2939,9 @@ refreshActions = function()
 			end
 			refund = refundFor(current, placed)
 		end
-		-- A starter piece is removed, not sold (D-056): SELL +$0 would look broken.
-		local sellLabel = if placed and placed.gift then "REMOVE" else `SELL +{money(refund)}`
+		-- A starter piece (D-056) or an award (D-093) is removed, not sold: SELL +$0 would look broken.
+		local free = (placed and placed.gift) or (def and def.award)
+		local sellLabel = if free then "REMOVE" else `SELL +{money(refund)}`
 		if sellAsking and canSell then
 			-- SELL's question: KEEP and SELL +$X take the two bottom spots,
 			-- so a quick second tap where SELL was can't sell by accident.
@@ -3126,6 +3136,7 @@ local function cardFor(def: ItemDef, noSwap: boolean?, appeal: number?): Catalog
 			and price ~= nil,
 		styleSwap = styleSwap,
 		appeal = appeal,
+		goal = if def.award then (BuildController.awardGoal(def.id)) else nil,
 	})
 end
 
@@ -3137,6 +3148,9 @@ local function limitText(def: ItemDef): string
 	if max and count >= max then
 		if max == 1 and def.styleOf then
 			return `You have the {def.name}. Tap another style to swap it in, or tap yours to move it.`
+		end
+		if def.award then
+			return `{def.name} is on show already. Tap it to move it.`
 		end
 		if max == 1 then
 			return `Your cinema has its {string.lower(def.name)}. Tap it to move it.`
@@ -3275,6 +3289,8 @@ local function onCard(cardId: string)
 		if def.audience and BuildLand.hasSigns() then
 			BuildLand.frameTags() -- it says to buy the tile marked FITS A SCREEN: show the sign
 		end
+	elseif card.kind == "goal" then
+		ToastController.show(explain("NeedsGoal", itemId), "info") -- an award to win (D-093)
 	else
 		ToastController.show(limitText(def), "info")
 	end
@@ -5463,6 +5479,55 @@ function BuildController.openOnLand(hint: string?)
 	end
 end
 
+-- Opens build mode on Floor 2, for the goal that asks for things there
+-- (D-093): the floor switch's own line then says what is next (unlock a
+-- tile, lay its floor, or build).
+function BuildController.openUpstairs()
+	BuildController.openOn(nil)
+	if mode ~= "Off" and Floors.level ~= 1 then
+		Floors.go(1 - Floors.level)
+	end
+end
+
+-- Opens build mode with the award `itemId` in hand, ready to place (the
+-- award banner's PLACE IT, D-093): the Decor tab on its Awards chip. One
+-- that can't be placed now says why, as a tap on its card does.
+function BuildController.openOnAward(itemId: string)
+	local def = BuildCatalog.byId[itemId]
+	if def == nil then
+		return
+	end
+	BuildController.openOn(def.category)
+	if mode == "Off" then
+		return
+	end
+	Chips.pick(def.group)
+	onCard(itemId)
+end
+
+-- The goal an award (D-093) is still to be won with: its number and its
+-- words. nil once it is won (the server keeps the list on the player:
+-- AwardsWon), and for anything that is no award.
+function BuildController.awardGoal(itemId: string): (number?, string?)
+	-- Required here, not at the top: this file is at Luau's 200 locals.
+	local GoalChain = require(Logic:WaitForChild("GoalChain"))
+	local goal = GoalChain.byAward[itemId]
+	if goal == nil then
+		return nil, nil
+	end
+	local won = player:GetAttribute("AwardsWon")
+	if type(won) == "string" and table.find(string.split(won, ","), itemId) then
+		return nil, nil
+	end
+	return GoalChain.number(goal.id), goal.text
+end
+
+-- Whether the player's cinema has an `itemId` standing in it now.
+function BuildController.hasItem(itemId: string): boolean
+	local current = getView()
+	return current ~= nil and BuildGrid.count(current.layout, itemId) > 0
+end
+
 function BuildController.isOpen(): boolean
 	return mode ~= "Off"
 end
@@ -5502,6 +5567,12 @@ function BuildController.start()
 	started = true
 	local result = remotes:WaitForChild("BuildResult") :: RemoteEvent
 	result.OnClientEvent:Connect(onResult)
+	-- An award won while its card shows opens at once (D-093).
+	player:GetAttributeChangedSignal("AwardsWon"):Connect(function()
+		if mode ~= "Off" then
+			refreshCatalog()
+		end
+	end)
 	BuildCamera.start()
 	-- A right click (no drag) cancels or goes back one step; while browsing
 	-- it does nothing, so a stray click never closes build mode.
