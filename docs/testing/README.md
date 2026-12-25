@@ -19,7 +19,27 @@ All scores, and what each score means, are on one scoreboard:
    client (cash, save data, effects, animations, Output).
 3. Andres runs the 2-player check (Studio's local server with 2 players),
    because the extra test windows cannot be driven remotely.
+   A new or moved screen is also checked on phone sizes (next section).
 4. The place is saved after each test. Publishing is always a human decision.
+
+## Phone sizes
+
+Studio's Device Simulator can be switched from code, in Edit or on the client
+in Play (first used for [PR #86](PR-086-cinema-stars.md), where the stars chip
+turned out to cover the settings gear on phones):
+
+```lua
+local devices = game:GetService("StudioDeviceSimulatorService")
+devices:SetDeviceAsync("iphone_7") -- ids: devices:GetDeviceListAsync()
+devices:SetOrientationAsync(Enum.ScreenOrientation.LandscapeRight)
+task.wait(1) -- then look, measure, take a screenshot
+devices:SetDeviceAsync("default") -- always leave Studio on this
+```
+
+Look at least at the smallest phone (`iphone_7`), a new phone and an iPad.
+Skip the VR headsets: after one, the top bar's size is wrong for every later
+device until Play restarts. It is a simulated screen, not a phone: fingers and
+speed still need the real one.
 
 ## Adding a log
 

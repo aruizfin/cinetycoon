@@ -2,7 +2,9 @@
 -- HudController: the HUD (docs/05-UI.md section 4).
 --
 --   * Cash pill, top centre, in Roblox's top bar row: counts up when money
---     comes in (with a pop and a green flash), down when you spend.
+--     comes in (with a pop and a green flash), down when you spend. On a
+--     phone it sits further left, so the stars chip (StarsController) fits
+--     between it and the gear (Logic/TopRow).
 --   * Left rail: Build (opens build mode, and the rail hides until you
 --     leave it: build mode has its own DONE), Upgrades (the ticket price and
 --     the snack menu), Staff (hire and train, D-041) and Shop (the
@@ -37,6 +39,7 @@ local Logic = Shared:WaitForChild("Logic")
 local Format = require(Logic:WaitForChild("Format"))
 local MenuLayout = require(Logic:WaitForChild("MenuLayout"))
 local PassState = require(Logic:WaitForChild("PassState"))
+local TopRow = require(Logic:WaitForChild("TopRow"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
@@ -168,15 +171,8 @@ local function buildCashPill(): (Frame, TextLabel, ScreenGui)
 	local pill = Instance.new("Frame")
 	pill.Name = "Cash"
 	pill.AnchorPoint = Vector2.new(0.5, 0.5)
-	pill.Position = UDim2.fromScale(0.5, 0.5)
-	pill.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	pill.Size = UDim2.fromScale(4.2, 0.78)
 	local ring = Kit.surface(pill, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 3)
 	ring.Color = Theme.Colors.gold
-	local limits = Instance.new("UISizeConstraint")
-	limits.MinSize = Vector2.new(130, 30)
-	limits.MaxSize = Vector2.new(320, 64)
-	limits.Parent = pill
 
 	local coin = Kit.icon(pill, "coin", {
 		name = "Coin",
@@ -198,8 +194,21 @@ local function buildCashPill(): (Frame, TextLabel, ScreenGui)
 		font = "title",
 	})
 
+	-- In the middle of the strip, or further left where the stars chip and
+	-- the gear need the room (TopRow: a phone).
+	local function place()
+		local strip = gui.AbsoluteSize
+		if strip.X <= 0 or strip.Y <= 0 then
+			return -- not on screen yet
+		end
+		local row = TopRow.place(strip.X, strip.Y)
+		pill.Size = UDim2.fromOffset(row.pillWidth, row.pillHeight)
+		pill.Position = UDim2.new(0, row.pillLeft + row.pillWidth / 2, 0.5, 0)
+	end
 	pill.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	place()
 	return pill, amount, gui
 end
 
@@ -262,13 +271,13 @@ local function buildGear(gui: ScreenGui): TextButton
 		icon = "gear",
 		style = "plain",
 		anchor = Vector2.new(1, 0.5),
-		position = UDim2.new(1, -6, 0.5, 0),
-		size = UDim2.fromScale(0.86, 0.86),
+		position = UDim2.new(1, -TopRow.GEAR_MARGIN, 0.5, 0),
+		size = UDim2.fromScale(TopRow.GEAR, TopRow.GEAR),
 	})
 	gear.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	local limits = Instance.new("UISizeConstraint")
-	limits.MinSize = Vector2.new(32, 32)
-	limits.MaxSize = Vector2.new(Theme.MAX_TAP, Theme.MAX_TAP)
+	limits.MinSize = Vector2.new(TopRow.GEAR_MIN, TopRow.GEAR_MIN)
+	limits.MaxSize = Vector2.new(TopRow.GEAR_MAX, TopRow.GEAR_MAX)
 	limits.Parent = gear
 	return gear
 end

@@ -23,7 +23,9 @@
 -- you had just joined), "/away 60" (pays now what your staff would have
 -- earned in 60 minutes away, card and all, D-023 and D-078; "/away 60
 -- rejoin" makes your save say you left 60 minutes ago instead: Stop and
--- Play again to be paid by a real join), "/resetdata". They save
+-- Play again to be paid by a real join), "/stars" (your cinema's appeal,
+-- stars and sales bonus, and each decoration that counts, D-082),
+-- "/resetdata". They save
 -- hours of grinding when testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for the team's accounts
@@ -59,6 +61,7 @@ local Goals = require(Systems:WaitForChild("Goals"))
 local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local OfflineEarnings = require(Systems:WaitForChild("OfflineEarnings"))
+local Appeal = require(Systems:WaitForChild("Appeal"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local DevAccounts = require(Systems:WaitForChild("DevAccounts"))
 
@@ -330,6 +333,27 @@ local COMMANDS: { [string]: Handler } = {
 			local least = Config.OfflineEarnings.minSeconds // 60
 			announce(player, `Away under {least} min pays nothing: that's a rejoin.`, "info")
 		end
+	end,
+	-- "/stars": your cinema's appeal, stars and sales bonus (D-082), and
+	-- how many of each decoration it has (past perKind, more add nothing).
+	stars = function(player)
+		local score = Appeal.score(player)
+		if score == nil then
+			announce(player, "Your cinema isn't counted yet.", "info")
+			return
+		end
+		local rules = Config.Appeal
+		local nextAt = rules.stars[score.stars + 1]
+		local kinds: { string } = {}
+		for kind, count in score.counted do
+			table.insert(kinds, `{kind} {count}/{rules.perKind}`)
+		end
+		table.sort(kinds)
+		local text = `Appeal {score.points}, {score.stars} star{if score.stars == 1 then "" else "s"} `
+			.. `(sales x{string.format("%.2f", Appeal.multiplier(player))}); `
+			.. (if nextAt then `next star at {nextAt}` else "top star")
+		print(`[DevCommands] {text}. Counted: {table.concat(kinds, ", ")}`)
+		announce(player, text, "info")
 	end,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then
