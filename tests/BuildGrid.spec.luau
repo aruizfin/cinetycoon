@@ -760,30 +760,53 @@ return function(t: TestKit.Kit)
 				end
 			end
 		end)
-		it("has the 35 items of D-030, D-033 and the stairs, plus waves 1 and 2 (D-043): 95", function()
-			local perTab: { [string]: number } = {}
-			for _, def in BuildCatalog.items do
-				perTab[def.category] = (perTab[def.category] or 0) + 1
+		it(
+			"has 104: the 35 of D-030, D-033 and the stairs, waves 1 and 2 (D-043), the awards (D-093)",
+			function()
+				local perTab: { [string]: number } = {}
+				for _, def in BuildCatalog.items do
+					perTab[def.category] = (perTab[def.category] or 0) + 1
+				end
+				expect(#BuildCatalog.items).toBe(104)
+				expect(perTab).toEqual({
+					Counters = 9,
+					Seating = 18,
+					Screens = 5,
+					Walls = 24,
+					Floors = 14,
+					Lights = 8,
+					Decor = 26,
+				})
+				expect(BuildCatalog.categories).toEqual({
+					"Counters",
+					"Seating",
+					"Screens",
+					"Walls",
+					"Floors",
+					"Lights",
+					"Decor",
+				})
 			end
-			expect(#BuildCatalog.items).toBe(95)
-			expect(perTab).toEqual({
-				Counters = 9,
-				Seating = 18,
-				Screens = 5,
-				Walls = 24,
-				Floors = 14,
-				Lights = 8,
-				Decor = 17,
-			})
-			expect(BuildCatalog.categories).toEqual({
-				"Counters",
-				"Seating",
-				"Screens",
-				"Walls",
-				"Floors",
-				"Lights",
-				"Decor",
-			})
+		)
+		it("has nine awards: free, one of each, small enough for any corner, with words (D-093)", function()
+			local count = 0
+			for _, def in BuildCatalog.items do
+				if def.award then
+					count += 1
+					expect(def.price).toBe(0)
+					expect(def.maxCount).toBe(1)
+					expect(def.group).toBe("Awards")
+					expect(def.width).toBe(2)
+					expect(def.depth).toBe(2)
+					expect(def.styleOf).toBeNil()
+					expect(#(def.plaque or "") > 0).toBe(true)
+					expect(#(def.wonFor or "") > 0 and #(def.wonFor or "") <= 30).toBe(true)
+				else
+					expect(def.plaque).toBeNil()
+					expect(def.wonFor).toBeNil()
+				end
+			end
+			expect(count).toBe(9)
 		end)
 		it("prices every seat at $50 a seat, whatever it looks like (D-022, D-030)", function()
 			for _, def in BuildCatalog.items do

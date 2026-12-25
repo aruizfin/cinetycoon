@@ -10,6 +10,9 @@
 --     for a goal that is one thing to buy, your cash toward its price
 --     ("$312 / $400", then "Ready to buy!"). The chip's outline turns gold
 --     while you can pay for the next step.
+--   * The reward: cash ("+$750"), or a star and AWARD for a late goal that
+--     wins a golden statue instead (D-093). The YOU WON AN AWARD! banner
+--     (AwardController) shows it when it is won.
 --   * A red NEW FILM pill by the reward when the goal also wins a film the
 --     player doesn't own yet (D-083, docs/34-FILM-UNLOCKS.md); the header
 --     says GOAL 2/27 then, to leave it room. The NEW FILM banner
@@ -17,11 +20,15 @@
 --   * A tap takes you there: build mode on the right tab (seats, screens),
 --     on the land's price tags, the Upgrades or Staff menu at the goal's
 --     card, lit up in gold, or the naming card (the first goal, D-058).
---     "Get 20 guests into one show" has no one place: a tap says how
---     (sell tickets yourself or train the Cashier, keep the seats clean).
+--     "Get 20 guests into one show" and "Sell 10,000 tickets" have no one
+--     place: a tap says how (sell tickets yourself or train the Cashier,
+--     keep the seats clean). "Train all 3 staff" opens the card of the one
+--     furthest behind, "Put 10 things on Floor 2" build mode up there
+--     (D-093).
 --   * When the server says a goal is done (the GoalDone remote) the chip
 --     cheers: GOAL DONE!, a green flash, the reward's coins fly to the
---     cash, a "ka-ching"; then the next goal pops in as NEW GOAL! Done
+--     cash, a "ka-ching" (an award: no coins, its banner comes after);
+--     then the next goal pops in as NEW GOAL! Done
 --     while the chip is hidden (a menu or build mode open, where most
 --     goals get done), a toast says so at once, and the next goal pops in
 --     as NEW GOAL! when the chip comes back.
@@ -43,8 +50,10 @@ local TextChatService = game:GetService("TextChatService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
+local CardPictures = require(Logic:WaitForChild("CardPictures"))
 local Format = require(Logic:WaitForChild("Format"))
 local GoalChain = require(Logic:WaitForChild("GoalChain"))
 local ScreenDodge = require(Logic:WaitForChild("ScreenDodge"))
@@ -76,7 +85,9 @@ local COIN_SECONDS = 0.55
 local SOUND_VOLUME = 0.6
 local LAND_HINT = "Tap a price tag on the land for sale to buy that tile."
 local BOOTH_HINT = "Sell tickets yourself or train your Cashier, and keep the seats clean!"
+local TICKETS_HINT = "Your tickets and your Cashier's both count. Keep the seats clean!"
 local FILM_PILL = "NEW FILM"
+local AWARD_PILL = "AWARD"
 local LAST_TEXT = "Every goal done! Keep growing your cinema."
 local GOAL_ATTRIBUTES: { [string]: true } = {
 	GoalId = true,
@@ -95,6 +106,9 @@ type Chip = {
 	header: TextLabel,
 	goal: TextLabel,
 	reward: Frame,
+	rewardIcon: GuiObject, -- a coin
+	prize: ImageLabel, -- the award itself, in the coin's place (D-093)
+	prizeId: string?, -- the award it shows
 	rewardLabel: TextLabel,
 	filmPill: Frame, -- NEW FILM (D-083)
 	track: Frame,
@@ -124,6 +138,15 @@ local cash = 0
 local function attribute(name: string): number
 	local value = player:GetAttribute(name)
 	return if type(value) == "number" then value else 0
+end
+
+-- The staff's levels, as the server shows them on the player.
+local function staffLevels(): { [string]: number }
+	local levels: { [string]: number } = {}
+	for _, id in GoalChain.STAFF do
+		levels[id] = attribute(`Upgrade_{id}`)
+	end
+	return levels
 end
 
 -- The goal the server shows now: nil before it judged the cinema, and once
@@ -201,6 +224,17 @@ local function buildChip(): Chip
 	})
 	coin.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	coin.ZIndex = 2
+	local prize = Instance.new("ImageLabel")
+	prize.Name = "Prize"
+	prize.BackgroundTransparency = 1
+	prize.AnchorPoint = Vector2.new(0.4, 0.55)
+	prize.Position = UDim2.fromScale(0, 0.5)
+	prize.Size = UDim2.fromScale(1.6, 1.6)
+	prize.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	prize.ScaleType = Enum.ScaleType.Fit
+	prize.ZIndex = 2
+	prize.Visible = false
+	prize.Parent = reward
 	local rewardLabel = Kit.label(reward, {
 		name = "Amount",
 		size = UDim2.fromScale(0.76, 0.9), -- 13 px on a phone (11 at 0.78)
@@ -266,6 +300,9 @@ local function buildChip(): Chip
 		header = header,
 		goal = goal,
 		reward = reward,
+		rewardIcon = coin,
+		prize = prize,
+		prizeId = nil,
 		rewardLabel = rewardLabel,
 		filmPill = filmPill,
 		track = track,
@@ -277,6 +314,24 @@ local function buildChip(): Chip
 		filmSpace = 0,
 		share = 0,
 	}
+end
+
+-- The reward pill's picture: a coin, or the award the goal wins (its card's
+-- picture; the star icon until that is uploaded).
+local function showPrize(view: Chip, award: string?)
+	if view.prizeId ~= award then
+		view.prizeId = award
+		local page: string?, x, y, w, h = nil, 0, 0, 0, 0
+		if award then
+			page, x, y, w, h = CardPictures.find(award)
+		end
+		view.prize.Image = page or ""
+		view.prize.ImageRectOffset = Vector2.new(x, y)
+		view.prize.ImageRectSize = Vector2.new(w, h)
+		view.prize.Visible = page ~= nil
+		view.rewardIcon.Visible = page == nil
+	end
+	Kit.setIcon(view.rewardIcon, if award then "star" else "coin")
 end
 
 -- The header's width: less the NEW FILM pill's room while it shows.
@@ -421,7 +476,11 @@ local function render()
 	view.header.TextColor3 = if entry then Theme.Cards.nextValue else Theme.Cards.dim
 	setText(view.goal, goal.text)
 	Kit.setIcon(view.icon, if entry then "check" else goal.icon)
-	setText(view.rewardLabel, `+{Format.price(if entry then entry.reward else goal.reward)}`)
+	showPrize(view, goal.award)
+	setText(
+		view.rewardLabel,
+		if goal.award then AWARD_PILL else `+{Format.price(if entry then entry.reward else goal.reward)}`
+	)
 
 	local cost = if entry then 0 else attribute("GoalCost")
 	local share, words = 1, "DONE!"
@@ -492,9 +551,16 @@ local function ching()
 	end
 end
 
+-- What a goal done won, in words: "+$750", or "You won The Pellicano!"
+local function wonText(entry: Cheer): string
+	local award = entry.goal.award
+	local def = if award then BuildCatalog.byId[award] else nil
+	return if def then `You won {def.name}!` else `+{Format.price(entry.reward)}`
+end
+
 -- A goal done while the chip is hidden: a toast says it now.
 local function toastDone(entry: Cheer)
-	ToastController.showQuiet(`Goal done: {entry.goal.text}! +{Format.price(entry.reward)}`, "success")
+	ToastController.showQuiet(`Goal done: {entry.goal.text}! {wonText(entry)}`, "success")
 	ching()
 	if GoalChain.number(entry.goal.id) == #GoalChain.CHAIN then
 		ToastController.showQuiet(LAST_TEXT, "success")
@@ -510,7 +576,9 @@ local function startCheer(view: Chip, entry: Cheer)
 	Kit.pop(view.button, 1.1)
 	Kit.pop(view.reward, 1.3)
 	ching()
-	coinBurst(view)
+	if entry.reward > 0 then
+		coinBurst(view)
+	end
 	task.delay(if #cheers > 0 then CHEER_SECONDS_QUEUED else CHEER_SECONDS, function()
 		if cheering ~= entry then
 			return
@@ -589,7 +657,12 @@ local function onTap()
 	elseif go == "Name" then
 		NameCard.open() -- the first goal: name your cinema (D-058)
 	elseif go == "Booth" then
-		ToastController.show(BOOTH_HINT, "info") -- a full show has no one place to go (D-083)
+		-- A full show or tickets sold have no one place to go (D-083).
+		ToastController.show(if goal.kind == "tickets" then TICKETS_HINT else BOOTH_HINT, "info")
+	elseif go == "Staff" then
+		HudController.openCard(GoalChain.behind(staffLevels())) -- the one to train next (D-093)
+	elseif go == "Upstairs" then
+		BuildController.openUpstairs() -- Floor 2 (D-093)
 	else
 		BuildController.openOn(go)
 	end
@@ -611,13 +684,26 @@ end
 
 -- How far down the chip reaches, in px under the top bar (the space of
 -- AbsolutePosition), whether or not something hides it now; 0 with no goal
--- to show. The NEW FILM banner (NewFilmController) starts below it.
+-- to show. The NEW FILM and award banners (NewFilmController,
+-- AwardController) start below it.
 function GoalController.bottom(): number
 	local view = chip
 	if view == nil or (cheering == nil and liveGoal() == nil) then
 		return 0
 	end
 	return view.gui.AbsolutePosition.Y + Theme.PADDING + view.height
+end
+
+-- Whether a done goal still waits for its GOAL DONE!: goals done together
+-- cheer one after the other, and an award's banner comes after its own
+-- (AwardController).
+function GoalController.cheersLater(goalId: string): boolean
+	for _, entry in cheers do
+		if entry.goal.id == goalId then
+			return true
+		end
+	end
+	return false
 end
 
 function GoalController.init() end

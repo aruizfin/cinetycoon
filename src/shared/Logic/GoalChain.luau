@@ -1,19 +1,24 @@
 --!strict
 -- GoalChain: the NEXT GOAL chain that follows the new-player guide (D-054,
 -- docs/24-GOALS.md). One goal at a time, in a fixed order, each paying a
--- cash reward when it is done: from "Name your cinema" right after the
--- guide to "Open a 3rd screen" about an hour in. Every goal is
--- something the player does (names, builds, hires, adds, buys, sells),
--- never luck. Some goals also unlock a film (D-083, docs/34-FILM-UNLOCKS.md):
--- `film` names it, and Systems/Goals gives it with the cash.
+-- reward when it is done: from "Name your cinema" right after the guide to
+-- "Open a 3rd screen" about an hour in, then the late goals (D-093): all it
+-- takes to open the 4th screen and top everything up, and last tickets
+-- sold, so the chip has a next step for weeks. Every goal is something the
+-- player does (names, builds, hires, adds, buys, sells), never luck. Some
+-- goals also unlock a film (D-083, docs/34-FILM-UNLOCKS.md): `film` names
+-- it, and Systems/Goals gives it with the cash. Nine late goals win an
+-- award for the cinema, a golden statue, instead of cash (`award`, D-093):
+-- a player that far has more cash than things to spend it on.
 --
 -- A goal is done when the player's cinema and save reach its target:
 -- seats placed, screens placed, land tiles owned (the 4 start tiles
 -- included), decorations placed, an upgrade's level, the most guests
 -- seated in one screen at once or tickets sold in all (the save's stats;
 -- D-083: goals you do rather than buy, from the playtests of 2026-12-24
--- and 2026-12-25). The first goal is
--- to give the cinema a name (D-058): the moment the guide ends, a new
+-- and 2026-12-25), the cinema's stars (D-082), the levels of the three
+-- staff or the things placed above the ground floor (D-093). The first goal
+-- is to give the cinema a name (D-058): the moment the guide ends, a new
 -- cinema gets its owner's mark on the sign. The goals mix
 -- what grows a cinema (seats, land, screens, staff) with what keeps its
 -- income up (prices, the snack menu): a player who only follows the chip
@@ -24,7 +29,18 @@
 
 local GoalChain = {}
 
-export type Kind = "seats" | "screens" | "land" | "decor" | "level" | "name" | "crowd" | "tickets"
+export type Kind =
+	"seats"
+	| "screens"
+	| "land"
+	| "decor"
+	| "level"
+	| "name"
+	| "crowd"
+	| "tickets"
+	| "stars"
+	| "staff"
+	| "upstairs"
 
 -- What the chip's bar shows: how far along the count is ("13/16"), or
 -- the player's cash toward the price of the one thing left to buy.
@@ -36,16 +52,26 @@ export type Goal = {
 	icon: string, -- an IconAtlas name
 	kind: Kind,
 	upgrade: string?, -- kind "level": its Config.Upgrades id
-	target: number, -- seats, screens, land tiles owned, decorations, the upgrade's level, guests seated or tickets sold
-	reward: number, -- cash paid when it is done
+	-- Seats, screens, land tiles owned, decorations, the upgrade's level,
+	-- guests seated, tickets sold, cinema stars, the three staff's levels
+	-- added up, or things placed above the ground floor.
+	target: number,
+	-- Kind "staff": the level each of the three must reach. Each counts up
+	-- to it, so `target` is three times it and every training moves the bar.
+	each: number?,
+	reward: number, -- cash paid when it is done (0: it wins an award)
 	-- A film this goal unlocks, by its title in Config.FILM_TITLES (D-083):
 	-- given with the cash, then it premieres at the next show. Nil: cash only.
 	film: string?,
+	-- An award this goal wins instead of cash (D-093): the id of a
+	-- BuildCatalog item marked `award`, a free statue only this goal opens.
+	award: string?,
 	bar: Bar,
 	-- Where a tap on the chip takes you: a build mode tab ("Seating"),
-	-- "Land" (build mode, where the land price tags are), a Config.Upgrades
-	-- id (its card in the Upgrades or Staff menu), "Name" (the naming
-	-- card, D-058) or "Booth" (a hint: sell tickets yourself, D-083).
+	-- "Land" (build mode, where the land price tags are), "Upstairs" (build
+	-- mode on Floor 2, D-093), a Config.Upgrades id (its card in the
+	-- Upgrades or Staff menu), "Staff" (the Staff menu), "Name" (the naming
+	-- card, D-058) or "Booth" (a hint: how to sell more tickets, D-083).
 	go: string,
 }
 
@@ -59,7 +85,28 @@ export type Facts = {
 	named: boolean, -- the cinema has a name of its own (profile.cinemaName, D-058)
 	crowd: number, -- the most guests seated in one screen at once since the cinema opened (Systems/Shows, D-083)
 	tickets: number, -- tickets sold in all, by the player or their Cashier (profile.stats.ticketsSold)
+	stars: number, -- the cinema's stars, 0 to 5 (Systems/Appeal, D-082)
+	upstairs: number, -- things placed above the ground floor (D-093)
 }
+
+-- The staff a "staff" goal counts: Config.Upgrades ids. It wants all three
+-- at the same level, a team that keeps up together (a Cashier at level 8
+-- with a Cleaner at 3 left 56 of 72 seats dirty: round 4's playtest,
+-- 2026-12-25).
+GoalChain.STAFF = table.freeze({ "Cashier", "SnackWorker", "Cleaner" } :: { string })
+
+-- The one of them furthest behind, by `levels` (Config.Upgrades id -> level
+-- owned): what a staff goal wants trained next. The first of STAFF on a tie.
+function GoalChain.behind(levels: { [string]: number }): string
+	local lowest, level = GoalChain.STAFF[1], math.huge
+	for _, id in GoalChain.STAFF do
+		local owned = levels[id] or 0
+		if owned < level then
+			lowest, level = id, owned
+		end
+	end
+	return lowest
+end
 
 -- The longest goal text the chip fits on a phone in one line.
 GoalChain.MAX_TEXT_LENGTH = 30
@@ -379,16 +426,255 @@ local CHAIN: { Goal } = {
 		bar = "cash",
 		go = "Screens",
 	}),
+
+	-- THE LATE GOALS (D-093, from round 4's playtest of 2026-12-25: a night's
+	-- offline money finished the list above in under 6 minutes, and nothing
+	-- pointed at the 4th screen). First what pays for it: a full 3rd room
+	-- and a staff that keeps up with it, Nachos, then its land.
+	goal({
+		id = "seats72",
+		text = "Fill 3 screens: 72 seats",
+		icon = "seat_row",
+		kind = "seats",
+		target = 72,
+		reward = 500,
+		bar = "count",
+		go = "Seating",
+	}),
+	goal({
+		-- 72 seats bring 57.6 guests a minute and a level 3 Cleaner cleans
+		-- after 22: the third room makes this the next problem. Lv 6 does 46.
+		id = "cleaner6",
+		text = "Train your Cleaner to Lv 6",
+		icon = "broom",
+		kind = "level",
+		upgrade = "Cleaner",
+		target = 6,
+		reward = 0,
+		award = "award_broom",
+		bar = "count",
+		go = "Cleaner",
+	}),
+	goal({
+		id = "nachos",
+		text = "Add Nachos to the menu",
+		icon = "nachos",
+		kind = "level",
+		upgrade = "Nachos",
+		target = 1,
+		reward = 0,
+		award = "award_nacho",
+		bar = "cash",
+		go = "Nachos",
+	}),
+	goal({
+		id = "booth10",
+		text = "Upgrade Ticket Booth to Lv 10",
+		icon = "ticket",
+		kind = "level",
+		upgrade = "TicketBooth",
+		target = 10,
+		reward = 1000,
+		bar = "count",
+		go = "TicketBooth",
+	}),
+	goal({
+		id = "stars3",
+		text = "Earn 3 cinema stars",
+		icon = "star",
+		kind = "stars",
+		target = 3,
+		reward = 1000,
+		bar = "count",
+		go = "Decor",
+	}),
+	goal({
+		id = "staff5",
+		text = "Train all 3 staff to Lv 5",
+		icon = "staff",
+		kind = "staff",
+		target = 15,
+		each = 5,
+		reward = 1000,
+		bar = "count",
+		go = "Staff",
+	}),
+	goal({
+		id = "land12",
+		text = "Own 12 land tiles",
+		icon = "pin",
+		kind = "land",
+		target = 12,
+		reward = 1500,
+		bar = "cash",
+		go = "Land",
+	}),
+	goal({
+		-- Says what the land is for: the screen itself is the next goal.
+		id = "land14",
+		text = "Get land for a 4th screen",
+		icon = "pin",
+		kind = "land",
+		target = 14, -- the 4th screen needs 14 (BuildCatalog)
+		reward = 2500,
+		bar = "cash",
+		go = "Land",
+	}),
+	goal({
+		id = "screen4",
+		text = "Open a 4th screen",
+		icon = "screen",
+		kind = "screens",
+		target = 4,
+		reward = 0,
+		award = "award_pellicano",
+		bar = "cash",
+		go = "Screens",
+	}),
+	-- Then everything the cinema can still grow into.
+	goal({
+		id = "seats96",
+		text = "Fill 4 screens: 96 seats",
+		icon = "seat_row",
+		kind = "seats",
+		target = 96,
+		reward = 2000,
+		bar = "count",
+		go = "Seating",
+	}),
+	goal({
+		id = "wings",
+		text = "Add Wings to the menu",
+		icon = "wings",
+		kind = "level",
+		upgrade = "Wings",
+		target = 1,
+		reward = 0,
+		award = "award_wing",
+		bar = "cash",
+		go = "Wings",
+	}),
+	goal({
+		id = "stars5",
+		text = "Earn all 5 cinema stars",
+		icon = "star",
+		kind = "stars",
+		target = 5,
+		reward = 0,
+		award = "award_stellina",
+		bar = "count",
+		go = "Decor",
+	}),
+	goal({
+		-- Late enough that the ground floor is full: a whole new storey.
+		id = "upstairs",
+		text = "Put 10 things on Floor 2",
+		icon = "stairs",
+		kind = "upstairs",
+		target = 10,
+		reward = 2000,
+		bar = "count",
+		go = "Upstairs",
+	}),
+	goal({
+		-- 3 full screens run on their own with level 8 staff (D-068).
+		id = "staff8",
+		text = "Train all 3 staff to Lv 8",
+		icon = "staff",
+		kind = "staff",
+		target = 24,
+		each = 8,
+		reward = 4000,
+		bar = "count",
+		go = "Staff",
+	}),
+	goal({
+		id = "land16",
+		text = "Own all 16 land tiles",
+		icon = "pin",
+		kind = "land",
+		target = 16,
+		reward = 0,
+		award = "award_tricheco",
+		bar = "cash",
+		go = "Land",
+	}),
+	goal({
+		-- 4 full screens run on their own with level 10 staff (D-068).
+		id = "staff10",
+		text = "Train all 3 staff to Lv 10",
+		icon = "staff",
+		kind = "staff",
+		target = 30,
+		each = 10,
+		reward = 8000,
+		bar = "count",
+		go = "Staff",
+	}),
+	goal({
+		-- The dearest thing in the game: $370,200 from level 1.
+		id = "wings5",
+		text = "Upgrade Wings to Lv 5",
+		icon = "wings",
+		kind = "level",
+		upgrade = "Wings",
+		target = 5,
+		reward = 10000,
+		bar = "cash",
+		go = "Wings",
+	}),
+	-- Last, tickets sold: the chip's next step once everything is bought.
+	-- A cinema with 4 full screens sells 77 a minute, so these are about 3,
+	-- 7 and 22 hours of play in.
+	goal({
+		id = "tickets10000",
+		text = "Sell 10,000 tickets",
+		icon = "ticket",
+		kind = "tickets",
+		target = 10000,
+		reward = 0,
+		award = "award_silver",
+		bar = "count",
+		go = "Booth",
+	}),
+	goal({
+		id = "tickets25000",
+		text = "Sell 25,000 tickets",
+		icon = "ticket",
+		kind = "tickets",
+		target = 25000,
+		reward = 0,
+		award = "award_gold",
+		bar = "count",
+		go = "Booth",
+	}),
+	goal({
+		id = "tickets100000",
+		text = "Sell 100,000 tickets",
+		icon = "ticket",
+		kind = "tickets",
+		target = 100000,
+		reward = 0,
+		award = "award_diamond",
+		bar = "count",
+		go = "Booth",
+	}),
 }
 GoalChain.CHAIN = table.freeze(CHAIN)
 
 local byId: { [string]: Goal } = {}
+local byAward: { [string]: Goal } = {}
 local indexOf: { [string]: number } = {}
 for index, entry in CHAIN do
 	byId[entry.id] = entry
 	indexOf[entry.id] = index
+	if entry.award then
+		byAward[entry.award] = entry
+	end
 end
 GoalChain.byId = table.freeze(byId)
+-- The goal that wins each award, by the award's BuildCatalog id (D-093).
+GoalChain.byAward = table.freeze(byAward)
 
 -- How far along `entry` is: the count its target is measured in.
 function GoalChain.progress(entry: Goal, facts: Facts): number
@@ -406,6 +692,17 @@ function GoalChain.progress(entry: Goal, facts: Facts): number
 		return facts.crowd
 	elseif entry.kind == "tickets" then
 		return facts.tickets
+	elseif entry.kind == "stars" then
+		return facts.stars
+	elseif entry.kind == "staff" then
+		local each = entry.each or 0
+		local levels = 0
+		for _, id in GoalChain.STAFF do
+			levels += math.min(facts.upgrades[id] or 0, each)
+		end
+		return levels
+	elseif entry.kind == "upstairs" then
+		return facts.upstairs
 	end
 	local id = entry.upgrade
 	return if id then facts.upgrades[id] or 0 else 0
@@ -484,6 +781,26 @@ function GoalChain.number(id: string): number?
 	return indexOf[id]
 end
 
+-- Whether the award `itemId` (a BuildCatalog id) is won: the goal that
+-- gives it is among `done`. The server asks before it lets one be placed
+-- (Systems/Build), so nothing more than the goals done has to be saved.
+function GoalChain.hasAward(done: { string }, itemId: string): boolean
+	local entry = byAward[itemId]
+	return entry ~= nil and table.find(done, entry.id) ~= nil
+end
+
+-- The awards won so far, in the order their goals come.
+function GoalChain.awards(done: { string }): { string }
+	local set = doneSet(done)
+	local won: { string } = {}
+	for _, entry in CHAIN do
+		if entry.award and set[entry.id] then
+			table.insert(won, entry.award)
+		end
+	end
+	return won
+end
+
 local UNITS: { [Kind]: string } = {
 	seats = "seats",
 	screens = "screens",
@@ -493,14 +810,27 @@ local UNITS: { [Kind]: string } = {
 	name = "",
 	crowd = "guests",
 	tickets = "tickets",
+	stars = "stars",
+	staff = "levels",
+	upstairs = "things",
 }
 
+-- 10000 -> "10,000": tickets are the one count that gets that far.
+local function grouped(count: number): string
+	local digits = string.format("%d", count)
+	repeat
+		local cut
+		digits, cut = string.gsub(digits, "^(%d+)(%d%d%d)", "%1,%2")
+	until cut == 0
+	return digits
+end
+
 -- What the chip's bar says for `entry`, and how full it is (0 to 1). For
--- a goal that is one thing to buy: your `cash` toward `cost`, the price
--- of that thing ("$312 / $400", then "Ready to buy!"). Otherwise, or with
--- nothing to buy: the count ("13/16 seats", "Lv 1/3", "Best show:
--- 14/20"). `price` writes
--- money (Logic/Format.price on the client).
+-- a goal with one thing left to buy: your `cash` toward `cost`, the price
+-- of that thing ("$312 / $400", then "Ready to buy!"); with more than one,
+-- the count goes first ("11/12: $3,200 / $8,543", D-093). Otherwise, or
+-- with nothing to buy: the count ("13/16 seats", "Lv 1/3", "Best show:
+-- 14/20"). `price` writes money (Logic/Format.price on the client).
 function GoalChain.barOf(
 	entry: Goal,
 	progress: number,
@@ -508,14 +838,15 @@ function GoalChain.barOf(
 	cash: number,
 	price: (number) -> string
 ): (number, string)
+	local count = math.clamp(progress, 0, entry.target)
 	if entry.bar == "cash" and cost > 0 then
+		local steps = if entry.target - count > 1 then `{count}/{entry.target}: ` else ""
 		if cash >= cost then
-			return 1, "Ready to buy!"
+			return 1, `{steps}Ready to buy!`
 		end
 		local have = math.max(cash, 0)
-		return have / cost, `{price(have)} / {price(cost)}`
+		return have / cost, `{steps}{price(have)} / {price(cost)}`
 	end
-	local count = math.clamp(progress, 0, entry.target)
 	local share = if entry.target > 0 then count / entry.target else 1
 	if entry.kind == "name" then
 		return share, if count >= entry.target then "Named!" else "Tap to pick a name"
@@ -524,7 +855,7 @@ function GoalChain.barOf(
 	elseif entry.kind == "crowd" then
 		return share, `Best show: {count}/{entry.target}` -- the most so far, not the show on now
 	end
-	return share, `{count}/{entry.target} {UNITS[entry.kind]}`
+	return share, `{grouped(count)}/{grouped(entry.target)} {UNITS[entry.kind]}`
 end
 
 -- The rewards of every goal, added up.

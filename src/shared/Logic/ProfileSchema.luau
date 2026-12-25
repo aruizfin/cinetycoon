@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 18
+ProfileSchema.CURRENT_VERSION = 19
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -306,6 +306,14 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- (and showing films the player hasn't won).
 	[17] = function(data)
 		data.films = table.clone(FILMS_V18)
+		return data
+	end,
+	-- v18 -> v19 (D-093, docs/24-GOALS.md): 20 more goals after the first
+	-- 27, and nine awards to place. Nothing to change: the new goals start
+	-- at the first one not done. The bump makes an older server refuse the
+	-- save instead of dropping the new goals from the goals done, which a
+	-- newer server would then pay again, and the awards from the cinema.
+	[18] = function(data)
 		return data
 	end,
 }

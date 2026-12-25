@@ -6,7 +6,7 @@ Each one is drawn from the model the game itself builds, so the card always
 shows the item you get. The icon set's plum outline
 ([art/icons](../icons/README.md)) makes them read like the rest of the UI.
 
-![All 95 card pictures](preview.jpg)
+![All 104 card pictures](preview.jpg)
 
 | Folder | What |
 | --- | --- |
@@ -47,6 +47,13 @@ are in.
    `CardPictures.CELLS` line of every item (its cell, then its picture's
    box): paste in the new items' lines, and the changed boxes of any picture
    drawn again. A new page needs a new entry in `CardPictures.PAGES`.
+
+   Filling a free cell changes a page that is already uploaded, so its id
+   goes back to `""` until the new file is up. With `new-page` after
+   `art/cards`, `post.py` starts a page for the new items instead and leaves
+   the uploaded ones alone. Then only the new items need drawing: give
+   `export` their ids after the file, and give `post.py` an export of all
+   items for the preview.
 4. Upload each page that changed as a new **Image** asset of the game's group
    (the same way as the icons, see [art/icons](../icons/README.md#uploading)),
    put its id in `CardPictures.PAGES` and record the upload in
@@ -68,3 +75,10 @@ Roblox's moderation; their ids are in `CardPictures.PAGES` and
 adds page 6 with 15 (95 items): both were uploaded on 2026-12-07 too
 (Andres's OK on his card) and passed moderation, so page 5 has a new id
 and the old one is no longer used.
+
+The nine awards (D-093, [docs/24-GOALS.md](../../docs/24-GOALS.md)) have a
+page of their own, page 7, with 7 cells free, uploaded on 2026-12-25
+(Andres's OK on his card). Drawing them turned up a mistake in
+`render.mjs`: every wedge was drawn inside out, so the ones on pages 1 to 6
+look a little hollow. Those pages stay as uploaded; the next time one is
+drawn again it comes out right.

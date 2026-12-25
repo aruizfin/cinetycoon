@@ -55,6 +55,18 @@ local function near(a: number, b: number): boolean
 	return math.abs(a - b) < 1e-9
 end
 
+-- The decorations cash buys: all but the awards (D-093), which cost nothing
+-- and are won.
+local function bought(): { Appeal.ItemDef }
+	local list = {}
+	for _, def in decorations() do
+		if not def.award then
+			table.insert(list, def)
+		end
+	end
+	return list
+end
+
 -- A made-up catalog: a $10 decoration, a gold style of it, a $5,000 one
 -- and a seat.
 local TOY: { [string]: Appeal.ItemDef } = {
@@ -186,7 +198,7 @@ return function(t: TestKit.Kit)
 
 		it("keeps a cinema of cheap items ($15 or less, as many as you like) at one star", function()
 			local ids = starterIds()
-			for _, def in decorations() do
+			for _, def in bought() do
 				if def.price <= 15 then
 					for _ = 1, 50 do
 						table.insert(ids, def.id)
@@ -196,14 +208,33 @@ return function(t: TestKit.Kit)
 			expect(Appeal.score(RULES, find, ids).stars).toBe(1)
 		end)
 
-		it("has room for five stars in the catalog", function()
+		it("has room for five stars in the catalog, without an award", function()
 			local ids = {}
-			for _, def in decorations() do
+			for _, def in bought() do
 				for _ = 1, RULES.perKind do
 					table.insert(ids, def.id)
 				end
 			end
-			expect(Appeal.score(RULES, find, ids).stars).toBe(#RULES.stars)
+			local score = Appeal.score(RULES, find, ids)
+			expect(score.points).toBe(2140)
+			expect(score.stars).toBe(#RULES.stars)
+		end)
+
+		it("gives an award as much as the priciest decoration, though it costs nothing (D-093)", function()
+			local awards = {}
+			for _, def in BuildCatalog.items do
+				if def.award then
+					table.insert(awards, def.id)
+					expect(def.price).toBe(0)
+					expect(Appeal.pointsOf(RULES, def)).toBe(100)
+				end
+			end
+			expect(#awards).toBe(9)
+			expect(RULES.award).toBe(Appeal.pointsOf(RULES, BuildCatalog.byId.star_trophy))
+			expect(Appeal.score(RULES, find, awards).points).toBe(900)
+			-- One of each: the second is not even for sale, and its card says MAX.
+			local one = Appeal.score(RULES, find, { awards[1] })
+			expect(Appeal.adds(RULES, one, BuildCatalog.byId[awards[2]])).toBe(100)
 		end)
 	end)
 

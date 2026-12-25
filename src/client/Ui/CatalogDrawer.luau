@@ -368,6 +368,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 	local views: { [string]: CardView } = {}
 	local chips: { [string]: TextButton } = {} -- by group ("All" for ALL)
 	local chipGroups: { string }? = nil -- the groups the chips show, nil: no chips
+	local goldChip = ALL_CHIP -- the picked one
 	local state: State = "hidden"
 	local content: Content = "cards"
 	local sliding = false
@@ -377,6 +378,27 @@ function CatalogDrawer.mount(options: Options): Drawer
 		cards.Visible = on and content == "cards"
 		chipRow.Visible = on and content == "cards" and chipGroups ~= nil
 		body.Visible = on and content == "body"
+	end
+
+	-- Brings the picked chip into view. On a phone it may be past the row's
+	-- edge when no tap picked it: an award's PLACE IT picks AWARDS, the last
+	-- one (D-093).
+	local function revealChip()
+		task.spawn(function()
+			for _ = 1, 3 do -- new chips and their canvas take a frame or two to settle
+				task.wait()
+				local chip: TextButton? = chips[goldChip]
+				if chip == nil then
+					return
+				end
+				local left = chip.AbsolutePosition.X - chipRow.AbsolutePosition.X - INSET
+				local past = left + chip.AbsoluteSize.X + 2 * INSET - chipRow.AbsoluteSize.X
+				local move = if left < 0 then left elseif past > 0 then past else 0
+				if move ~= 0 then
+					chipRow.CanvasPosition += Vector2.new(move, 0)
+				end
+			end
+		end)
 	end
 
 	-- What it shows, as Logic/BuildHud counts its height.
@@ -490,7 +512,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 		-- With the pin, the text moves right of it.
 		view.badgeText.Position = if land then UDim2.fromScale(0.58, 0.5) else UDim2.fromScale(0.5, 0.5)
 		view.badgeText.Size = UDim2.fromScale(if land then 0.76 else 0.92, RIBBON_LETTERS)
-		local dim = kind == "land" or kind == "limit"
+		local dim = kind == "land" or kind == "limit" or kind == "goal"
 		view.button.BackgroundTransparency = if dim then DIM else 0
 		setPictureTransparency(view.picture, if dim then DIM elseif kind == "expensive" then 0.4 else 0)
 		view.name.TextTransparency = if dim then 0.35 else 0
@@ -547,10 +569,11 @@ function CatalogDrawer.mount(options: Options): Drawer
 			layout()
 			showContent(state == "open")
 		end
+		goldChip = picked or ALL_CHIP
 		for group, chip in chips do
-			local on = if picked == nil then group == ALL_CHIP else group == picked
-			Kit.styleButton(chip, if on then "gold" else "plain")
+			Kit.styleButton(chip, if group == goldChip then "gold" else "plain")
 		end
+		revealChip()
 	end
 
 	function drawer.tops(): (BuildHud.Screen, BuildHud.Drawer)

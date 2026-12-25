@@ -54,7 +54,9 @@ local function facts(
 	upgrades: { [string]: number },
 	named: boolean?,
 	crowd: number?,
-	tickets: number?
+	tickets: number?,
+	stars: number?,
+	upstairs: number?
 ): GoalChain.Facts
 	return {
 		seats = seats,
@@ -65,6 +67,8 @@ local function facts(
 		named = named == true,
 		crowd = crowd or 0,
 		tickets = tickets or 0,
+		stars = stars or 0,
+		upstairs = upstairs or 0,
 	}
 end
 
@@ -92,7 +96,12 @@ return function(t: TestKit.Kit)
 				assert(not seen[goal.id], `{goal.id} twice`)
 				seen[goal.id] = true
 				assert(#goal.text > 0 and #goal.text <= GoalChain.MAX_TEXT_LENGTH, `{goal.id}: "{goal.text}"`)
-				assert(goal.reward > 0 and goal.reward == math.floor(goal.reward), `{goal.id} reward`)
+				-- Cash, or an award instead (D-093): never nothing, never both.
+				assert(goal.reward >= 0 and goal.reward == math.floor(goal.reward), `{goal.id} reward`)
+				assert(
+					(goal.reward > 0) == (goal.award == nil),
+					`{goal.id} pays cash and an award, or neither`
+				)
 				assert(IconAtlas.CELLS[goal.icon] ~= nil, `{goal.id} icon {goal.icon}`)
 				assert(goal.target > 0, `{goal.id} target`)
 				expect(GoalChain.byId[goal.id]).toBe(goal)
@@ -102,12 +111,14 @@ return function(t: TestKit.Kit)
 		end)
 
 		it(
-			"sends every tap somewhere real: an upgrade's card, the land, a build tab, the name card or the booth hint",
+			"sends every tap somewhere real: a card, the land, a build tab, Floor 2, the Staff menu or the booth hint",
 			function()
 				for _, goal in GoalChain.CHAIN do
 					local ok = goal.go == "Land"
 						or goal.go == "Name"
 						or goal.go == "Booth"
+						or goal.go == "Staff"
+						or goal.go == "Upstairs"
 						or table.find(BuildCatalog.categories, goal.go) ~= nil
 						or upgradeEntry(goal.go) ~= nil
 					assert(ok, `{goal.id} goes to {goal.go}`)
@@ -119,13 +130,20 @@ return function(t: TestKit.Kit)
 						expect(goal.go).toBe("Land")
 					elseif goal.kind == "seats" then
 						expect(goal.go).toBe("Seating")
-					elseif goal.kind == "decor" then
-						expect(goal.go).toBe("Decor")
+					elseif goal.kind == "decor" or goal.kind == "stars" then
+						expect(goal.go).toBe("Decor") -- decorations are what earns stars (D-082)
 					elseif goal.kind == "crowd" then
 						expect(goal.go).toBe("Booth") -- sell tickets yourself (D-083)
 					elseif goal.kind == "tickets" then
-						expect(goal.go).toBe("TicketBooth")
+						-- The booth has levels left to buy at goal 26, and
+						-- none by the late ones (D-093): they give a hint.
+						expect(goal.go).toBe(if goal.target <= 1000 then "TicketBooth" else "Booth")
+					elseif goal.kind == "staff" then
+						expect(goal.go).toBe("Staff")
+					elseif goal.kind == "upstairs" then
+						expect(goal.go).toBe("Upstairs")
 					else
+						expect(goal.kind).toBe("screens")
 						expect(goal.go).toBe("Screens")
 					end
 				end
@@ -143,6 +161,41 @@ return function(t: TestKit.Kit)
 					assert((entry.maxLevel :: number) >= goal.target, `{goal.id} past {id}'s top level`)
 				else
 					expect(goal.upgrade).toBeNil()
+				end
+				local each = goal.each
+				if goal.kind == "staff" then
+					assert(each, `{goal.id}: no level to train them to`)
+					expect(goal.target).toBe(each * #GoalChain.STAFF)
+					for _, id in GoalChain.STAFF do
+						local entry = upgradeEntry(id)
+						assert(
+							entry and (entry.maxLevel :: number) >= each,
+							`{goal.id} past {id}'s top level`
+						)
+						expect(entry.category).toBe("Staff")
+					end
+				else
+					expect(each).toBeNil()
+				end
+			end
+		end)
+
+		it("only asks for land and stars there are (D-093)", function()
+			local source = fs.readFile("src/shared/Config.luau")
+			local land = string.match(source, "Land: LandParams = (%b{})")
+			assert(land, "the land in Config")
+			local cols, rows = string.match(land, "cols = (%d+)"), string.match(land, "rows = (%d+)")
+			assert(cols and rows, "the land's size in Config")
+			local starSteps = string.match(source, "stars = (%b{})")
+			assert(starSteps, "the stars' steps in Config")
+			local _, starCount = string.gsub(starSteps, "%d+", "")
+			expect(GoalChain.byId.land16.target).toBe((tonumber(cols) :: number) * (tonumber(rows) :: number))
+			expect(GoalChain.byId.stars5.target).toBe(starCount)
+			for _, goal in GoalChain.CHAIN do
+				if goal.kind == "land" then
+					assert(goal.target <= GoalChain.byId.land16.target, goal.id)
+				elseif goal.kind == "stars" then
+					assert(goal.target <= starCount, goal.id)
 				end
 			end
 		end)
@@ -207,21 +260,137 @@ return function(t: TestKit.Kit)
 				end
 			end
 			expect(GoalChain.byId.seats24.target).toBe(audience) -- "Fill your screen"
+			-- "Fill 3 screens" and "Fill 4 screens" mean every seat of them.
+			expect(GoalChain.byId.seats72.target).toBe(audience * 3)
+			expect(GoalChain.byId.seats96.target).toBe(audience * screen.maxCount)
 		end)
 
-		it("pays what the docs say: $9,725 in all, the most for the last goal", function()
-			local total, firstHalf = 0, 0
+		it("pays what the docs say: $43,225 in all, later goals more", function()
+			local total, first27, firstHalf = 0, 0, 0
+			local most = 0
 			local count = #GoalChain.CHAIN
 			for index, goal in GoalChain.CHAIN do
 				total += goal.reward
+				if index <= 27 then
+					first27 += goal.reward
+				end
 				if index <= count / 2 then
 					firstHalf += goal.reward
 				end
-				assert(goal.reward <= GoalChain.CHAIN[count].reward, `{goal.id} pays more than the last goal`)
+				most = math.max(most, goal.reward)
 			end
 			expect(GoalChain.totalReward()).toBe(total)
-			expect(total).toBe(9725)
-			expect(total - firstHalf > firstHalf * 2).toBe(true) -- later goals pay more
+			expect(first27).toBe(9725) -- as it was before the late goals (D-093)
+			expect(total).toBe(43225)
+			expect(total - firstHalf > firstHalf * 2).toBe(true)
+			expect(most).toBe(GoalChain.byId.wings5.reward) -- the last goal that asks for cash
+		end)
+	end)
+
+	describe("the late goals (D-093)", function()
+		it("carry on after the 3rd screen, toward the 4th", function()
+			expect(#GoalChain.CHAIN).toBe(47)
+			expect(GoalChain.number("screen3")).toBe(27)
+			local goal, index = GoalChain.current(GoalChain.firstIds(27))
+			expect(index).toBe(28)
+			expect(goal and goal.id).toBe("seats72")
+			-- Its land comes right before it, and names it.
+			expect(GoalChain.number("screen4")).toBe(36)
+			expect(GoalChain.CHAIN[35].kind).toBe("land")
+			expect(GoalChain.CHAIN[35].text).toBe("Get land for a 4th screen")
+			local landNeeded = BuildCatalog.byId.screen.landNeeded
+			expect(landNeeded and landNeeded[4]).toBe(GoalChain.CHAIN[35].target)
+		end)
+
+		it("give each award with exactly one goal, and only awards the catalog has", function()
+			local given: { [string]: string } = {}
+			for _, goal in GoalChain.CHAIN do
+				local itemId = goal.award
+				if itemId then
+					local def = BuildCatalog.byId[itemId]
+					assert(def and def.award, `{goal.id} gives {itemId}, not an award in the catalog`)
+					assert(given[itemId] == nil, `{itemId} given by {given[itemId]} and {goal.id}`)
+					given[itemId] = goal.id
+					expect(GoalChain.byAward[itemId]).toBe(goal)
+				end
+			end
+			for _, def in BuildCatalog.items do
+				if def.award then
+					assert(given[def.id], `nothing wins {def.id}`)
+				else
+					expect(GoalChain.byAward[def.id]).toBeNil()
+				end
+			end
+		end)
+
+		it("list the awards in build mode in the order they are won", function()
+			local inCatalog = {}
+			for _, def in BuildCatalog.items do
+				if def.award then
+					table.insert(inCatalog, def.id)
+				end
+			end
+			expect(GoalChain.awards(GoalChain.firstIds(#GoalChain.CHAIN))).toEqual(inCatalog)
+		end)
+
+		it("win an award with its goal, and not before", function()
+			local before = GoalChain.firstIds(35)
+			expect(GoalChain.hasAward(before, "award_pellicano")).toBe(false)
+			expect(GoalChain.awards(before)).toEqual({ "award_broom", "award_nacho" })
+			local after = GoalChain.firstIds(36)
+			expect(GoalChain.hasAward(after, "award_pellicano")).toBe(true)
+			expect(GoalChain.hasAward(after, "award_wing")).toBe(false)
+			expect(GoalChain.awards(after)).toEqual({ "award_broom", "award_nacho", "award_pellicano" })
+			-- Not an award, or not anything.
+			expect(GoalChain.hasAward(after, "plant")).toBe(false)
+			expect(GoalChain.hasAward(after, "nope")).toBe(false)
+			expect(GoalChain.awards({})).toEqual({})
+		end)
+
+		it("put everything there is to buy before the last tickets, so nothing is held up", function()
+			local lastTickets = GoalChain.number("tickets10000") :: number
+			for index = lastTickets, #GoalChain.CHAIN do
+				expect(GoalChain.CHAIN[index].kind).toBe("tickets")
+			end
+			expect(#GoalChain.CHAIN - lastTickets).toBe(2)
+		end)
+
+		it("count all three staff up to the level asked, so every training shows", function()
+			local goal = GoalChain.byId.staff5
+			local function levels(cashier: number?, snack: number?, cleaner: number?): number
+				local upgrades: any = { Cashier = cashier, SnackWorker = snack, Cleaner = cleaner }
+				return GoalChain.progress(goal, facts(72, 3, 10, 3, upgrades))
+			end
+			expect(levels(nil, nil, nil)).toBe(0)
+			expect(levels(2, 1, 3)).toBe(6)
+			expect(levels(2, 1, 4)).toBe(7)
+			-- One at level 10 doesn't do the others' part.
+			expect(levels(10, 1, 3)).toBe(9)
+			expect(levels(10, 10, 4)).toBe(14)
+			expect(GoalChain.isDone(goal, facts(72, 3, 10, 3, { Cashier = 5, SnackWorker = 5, Cleaner = 4 }))).toBe(
+				false
+			)
+			expect(GoalChain.isDone(goal, facts(72, 3, 10, 3, { Cashier = 5, SnackWorker = 5, Cleaner = 6 }))).toBe(
+				true
+			)
+		end)
+
+		it("name the staff furthest behind, for the tap", function()
+			expect(GoalChain.behind({})).toBe("Cashier")
+			expect(GoalChain.behind({ Cashier = 5, SnackWorker = 2, Cleaner = 6 })).toBe("SnackWorker")
+			expect(GoalChain.behind({ Cashier = 5, SnackWorker = 5, Cleaner = 3 })).toBe("Cleaner")
+			expect(GoalChain.behind({ Cashier = 4, SnackWorker = 4, Cleaner = 4 })).toBe("Cashier")
+			expect(GoalChain.behind({ Cashier = 1, Cleaner = 1 })).toBe("SnackWorker") -- not hired yet
+		end)
+
+		it("read the stars and what stands upstairs", function()
+			local f = facts(96, 4, 14, 20, {}, true, 24, 9000, 4, 7)
+			expect(GoalChain.progress(GoalChain.byId.stars5, f)).toBe(4)
+			expect(GoalChain.isDone(GoalChain.byId.stars3, f)).toBe(true)
+			expect(GoalChain.isDone(GoalChain.byId.stars5, f)).toBe(false)
+			expect(GoalChain.progress(GoalChain.byId.upstairs, f)).toBe(7)
+			expect(GoalChain.isDone(GoalChain.byId.upstairs, f)).toBe(false)
+			expect(GoalChain.progress(GoalChain.byId.tickets10000, f)).toBe(9000)
 		end)
 	end)
 
@@ -255,7 +424,7 @@ return function(t: TestKit.Kit)
 				end
 			end
 			expect(numbers).toEqual({ 2, 3, 5, 8, 10, 13, 19, 26 })
-			expect(numbers[#numbers] < #GoalChain.CHAIN).toBe(true)
+			expect(numbers[#numbers] < GoalChain.number("screen3") :: number).toBe(true)
 		end)
 
 		it("has goals you do rather than buy: a packed show and tickets sold", function()
@@ -382,7 +551,50 @@ return function(t: TestKit.Kit)
 			expect(words).toBe("Best show: 14/20")
 			expect(share).toBe(0.7)
 			_, words = GoalChain.barOf(GoalChain.byId.tickets1000, 640, 0, 900, price)
-			expect(words).toBe("640/1000 tickets")
+			expect(words).toBe("640/1,000 tickets")
+			_, words = GoalChain.barOf(GoalChain.byId.tickets100000, 25318, 0, 900, price)
+			expect(words).toBe("25,318/100,000 tickets")
+			_, words = GoalChain.barOf(GoalChain.byId.tickets10000, 999, 0, 900, price)
+			expect(words).toBe("999/10,000 tickets")
+		end)
+
+		it("puts the count first when more than one step is left to pay for (D-093)", function()
+			-- 10 tiles owned, 12 asked for: the price is only the next one's.
+			local share, words = GoalChain.barOf(GoalChain.byId.land12, 10, 5695, 3200, price)
+			expect(words).toBe("10/12: $3200 / $5695")
+			expect(share).toBe(3200 / 5695)
+			share, words = GoalChain.barOf(GoalChain.byId.land12, 10, 5695, 6000, price)
+			expect(words).toBe("10/12: Ready to buy!")
+			expect(share).toBe(1)
+			-- The last one: the price is the whole goal.
+			_, words = GoalChain.barOf(GoalChain.byId.land12, 11, 8543, 3200, price)
+			expect(words).toBe("$3200 / $8543")
+			_, words = GoalChain.barOf(GoalChain.byId.wings5, 3, 90000, 4000, price)
+			expect(words).toBe("3/5: $4000 / $90000")
+			-- No goal of the first 27 has two steps on a cash bar: they read as before.
+			for index = 1, 27 do
+				local goal = GoalChain.CHAIN[index]
+				local before = GoalChain.CHAIN[index - 1]
+				if goal.bar == "cash" and before and goal.kind ~= "level" then
+					local last = 0
+					for earlier = 1, index - 1 do
+						if GoalChain.CHAIN[earlier].kind == goal.kind then
+							last = GoalChain.CHAIN[earlier].target
+						end
+					end
+					last = math.max(last, if goal.kind == "land" then 4 else 1)
+					expect(goal.target - last).toBe(1)
+				end
+			end
+		end)
+
+		it("counts stars, staff levels and things upstairs", function()
+			local _, words = GoalChain.barOf(GoalChain.byId.stars5, 3, 0, 900, price)
+			expect(words).toBe("3/5 stars")
+			_, words = GoalChain.barOf(GoalChain.byId.staff8, 21, 4000, 900, price)
+			expect(words).toBe("21/24 levels")
+			_, words = GoalChain.barOf(GoalChain.byId.upstairs, 3, 0, 900, price)
+			expect(words).toBe("3/10 things")
 		end)
 
 		it("falls back to the count when there is nothing to buy", function()
