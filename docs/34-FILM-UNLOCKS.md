@@ -56,8 +56,8 @@ stay as they are (two goals are added).
      It). A level 1 Cashier sells 12.5 tickets a show, so the player sells
      at the booth themselves (and keeps the seats clean) to pack a show, or
      trains the Cashier. The bar reads "Best show: 14/20"; a tap says how:
-     "Pack a show: sell tickets yourself or train your Cashier, and keep
-     the seats clean!"
+     "Sell tickets yourself or train your Cashier, and keep the seats
+     clean!"
    - **Sell 1,000 tickets** (goal 26, +$500, wins Granny's Grand Prix):
      every ticket counts, the Cashier's too ("640/1000 tickets"). It sits
      while the player saves up for the 3rd screen, so it holds nothing up.
