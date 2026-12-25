@@ -1,18 +1,18 @@
 # Gamepasses: the first Shop
 
-**PROPOSED (D-059), [MVP].** The Vision's last open monetization row: "2 to
+**DECIDED (D-059, 2026-12-25), [MVP].** The Vision's last open monetization row: "2 to
 3 convenience gamepasses (2x Cash, Auto Collect)" (section 4) and section 8
 ("2x Cash, Auto Collect, maybe a VIP Lounge decor pack"). The UI plan has
 the Shop screen since D-020 ([05-UI.md](05-UI.md) section 7). Which passes
 and which prices is Andres's call; this is the recommendation and the plan.
-Nothing is created or priced on Roblox until he says so: the code uses
-placeholder pass ids (0) until then.
+He picked both passes at these prices, and both passes exist on Roblox
+since 2026-12-25, created on his card and not on sale yet (section 6).
 
-**Status:** built and in the game with placeholder ids (PR 61, Studio test
-6/10): the ownership checks, 2x Cash, the Shop screen and Star Paint. Ready
-to sell: the names, descriptions, prices and icons for Roblox are in
-section 6. Creating the passes on Roblox, and putting them on sale, each
-wait for Andres's yes.
+**Status:** built and in the game (PR 61, Studio test 6/10): the ownership
+checks, 2x Cash, the Shop screen and Star Paint. Both passes are on Roblox,
+not on sale yet, and PR 84 puts their ids in the game (section 6). Putting
+them on sale waits for Andres's yes, after the update with the ids is
+published.
 
 ## 1. Recommendation
 
@@ -182,18 +182,22 @@ confirming it (it turns on by itself, or on rejoin).
 
 ## 6. Putting the passes on sale
 
-**Ready, waiting for Andres.** Creating a pass and putting it on sale are
-public steps with real money, so each waits for his yes to that exact step.
-Until the ids are in `Config.Passes` the Shop's cards say SOON.
+**Created, not on sale yet.** Creating a pass and putting it on sale are
+public steps with real money, so each waits for Andres's yes to that exact
+step. He chose "Create both now, not on sale" (2026-12-25, 08:07 UTC), and
+both were made from Studio at 08:34 UTC with the names, descriptions and
+icons below. Until a pass is on sale the Shop's card says OFF SALE (SOON
+while its id is 0).
 
 ### What goes on Roblox
 
 | | 2x Cash | Star Paint |
 | --- | --- | --- |
-| Icon (512 x 512) | [double_cash.png](../art/passes/png/double_cash.png) | [star_paint.png](../art/passes/png/star_paint.png) |
+| Pass id | 2132961525 | 2133069019 |
+| Icon (512 x 512) | [double_cash.png](../art/passes/png/double_cash.png) (asset 114354821087889, approved) | [star_paint.png](../art/passes/png/star_paint.png) (asset 92034584061034, approved) |
 | Name | 2x Cash | Star Paint |
 | Description | Every ticket and snack your cinema sells pays double, whether you serve it or your staff do, star guests too. Money earned while you're offline doubles as well. Goal rewards and prices stay the same. A one-time buy: yours to keep. | Paint your cinema in four Star finishes: shiny Foil, glowing Neon, clear Glass and see-through Hologram, in any of the 16 colors. Use them on walls, seats, signs and laid floors as often as you like. A one-time buy: yours to keep. |
-| Category (Roblox's Shop) | Boosts | Cosmetics |
+| Category (Roblox's Shop; the API has none, set it on the Creator Hub) | Boosts | Cosmetics |
 | Price | 249 Robux | 149 Robux |
 | Regional pricing | On (Roblox's default) | On |
 | Free trial | Off for now (section 1) | Off, always |
@@ -202,7 +206,8 @@ The descriptions are for players of 9 to 14 and their parents: what you
 get, what stays the same, and that it is a one-time buy, not a
 subscription. They use the game's own words (US spelling, as the Paint tab
 does). The names are 7 and 10 characters and the descriptions about 230,
-far inside the limits Roblox's form shows.
+far inside Roblox's limits (50 and 1,000, from `GET
+/game-passes/v1/metadata`).
 
 ### Way 1: Andres on the Creator Hub (about 10 minutes)
 
@@ -217,28 +222,29 @@ The game has to be published on Roblox first (it is: Team Test runs on it).
 3. **Put each on sale** when ready: open the pass > Sales, switch Item for
    Sale on, type its price, save. Leave free trials off.
 
-### Way 2: Claude from Studio, with Open Cloud
+### Way 2: Claude from Studio, with Open Cloud (how they were made)
 
-Studio's assistant can call Roblox's game pass API
-(`POST /game-passes/v1/universes/{universeId}/game-passes` with `name`,
-`description`, `imageFile`, `isForSale`, `price`), which answers with the
-new pass id. Andres allows two things in Studio first: the game pass write
-permission (Assistant Settings > MCP Permissions), and Local file access
-to a folder on his computer that holds the two PNGs. Creating sends
-`isForSale = false`; putting a pass on sale is a second call (`PATCH
-.../game-passes/{gamePassId}` with `isForSale = true` and `price`), its own
-step on his card.
+Studio's assistant calls Roblox's game pass API (`POST
+/game-passes/v1/universes/10781347774/game-passes`, multipart: `name`,
+`description`, `imageFile`, `isForSale`), which answers with the new pass
+id. It needs the game pass read and write permissions (Assistant Settings >
+MCP Permissions; both were already allowed) and the PNGs in a folder on the
+approved upload list (the ui-icons folder on Andres's computer). Creating
+sent `isForSale = false` and no price. Putting a pass on sale is its own
+call (`PATCH .../game-passes/{gamePassId}` with `isForSale = true` and
+`price`), its own step on Andres's card.
 
-### When the ids arrive
+### From ids to sales
 
-1. The two `id = 0` lines in `Config.Passes` (`src/shared/Config.luau`) get
-   the ids, on a PR. `PassState.problem` checks them when the server starts
-   (whole numbers, not shared).
-2. Tests, then a Studio check: each card shows its price from Roblox, or
-   OFF SALE until its pass is on sale, and BUY opens Roblox's purchase
-   window, closed without buying (section 5).
-3. After the merge, the first real purchase on the live game (Andres or a
-   tester): the card shows "...", then "is yours!" within about 12 seconds.
+1. PR 84 puts the ids in `Config.Passes` (`src/shared/Config.luau`).
+   `PassState.problem` checks them when the server starts (whole numbers,
+   not shared). Tests, then a Studio check: both cards OFF SALE.
+2. Andres merges PR 84 and publishes the update. Selling before that would
+   take a buyer's Robux with nothing in the game to give them.
+3. On his yes: each pass on sale at its price (Way 1 step 3, or the PATCH
+   above), categories set on the Creator Hub if he wants them.
+4. The first real purchase on the live game (Andres or a tester): the card
+   shows "...", then "is yours!" within about 12 seconds.
 
 ### A third pass
 
