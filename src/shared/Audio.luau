@@ -142,6 +142,36 @@ Audio.films = {
 		sting = cue(1837950656, "Brute Force Sting 3", APM, 6, 0.45),
 		bed = cue(1835323368, "Villain's Lair 60A", APM, 62, 0.4),
 	},
+	-- The second reel (D-073). Picked by name and length like the first:
+	-- Andres keeps or swaps each one by ear (docs/32 section 4).
+	["Captain Shush"] = { -- a superhero who silences phones
+		sting = cue(1842059855, "A Superhero Awakens (sting)", APM, 7, 0.5),
+		bed = cue(1842058024, "A Superhero Awakens (a 60)", APM, 60, 0.4),
+	},
+	["One Adult, Please"] = { -- three kids sneaking in under one coat
+		sting = cue(9045118431, "Sneaky Schemes - Tag1", APM, 5, 0.5),
+		bed = cue(9045117895, "Sneaky Schemes - 60", APM, 61, 0.4),
+	},
+	["Rex Can't Reach"] = { -- a dinosaur comedy: ROAR!, tiny arms, BURP!
+		sting = cue(9048064837, "Funny Bones (Sting)", APM, 6, 0.5),
+		bed = cue(1835780881, "Jungle Adventure", APM, 154, 0.4),
+	},
+	["The Butter Did It"] = { -- a detective film in the rain
+		sting = cue(1842853798, "Case Cracker - Sting", APM, 8, 0.5),
+		bed = cue(1842183430, "Detective Noir", APM, 61, 0.4),
+	},
+	["Rescue Me Later"] = { -- a knight, a dragon, a princess watching a film
+		sting = cue(9045868459, "Medieval (sting b)", APM, 8, 0.5),
+		bed = cue(1836102180, "Medieval Fantasy Cartoon Action", APM, 68, 0.4),
+	},
+	["Don't Feed the Shark"] = { -- a lazy beach day, a fin, a shark in a bib
+		sting = cue(9038648999, "Sea Breeze - Sting 1", APM, 4, 0.5),
+		bed = cue(9038648360, "Sea Breeze - 60", APM, 60, 0.4),
+	},
+	["Granny's Grand Prix"] = { -- a race that Granny wins
+		sting = cue(9043512323, "Move to the Finish Line (sting a)", APM, 4, 0.5),
+		bed = cue(9043511349, "Move to the Finish Line (a 60)", APM, 60, 0.4),
+	},
 } :: { [string]: FilmMusic }
 
 -- THE MIX: when and how loud things play (MusicController, Logic/FilmAudio).
