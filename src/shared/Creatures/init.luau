@@ -28,7 +28,8 @@
 --                                         waits up to `wait` s for a mesh still loading
 --   Creatures.isCreature(model)        -> true for a built creature
 --   Creatures.playServed(model)        -> its served gag: the Pellicano's "CIAK!",
---                                         Stellina's "MUAH!" (every client)
+--                                         Stellina's "MUAH!" (every client);
+--                                         returns its seconds and if it is for you
 --   Creatures.playAction(model, action) -> any one-shot action (every client)
 -- Clients animate tagged models in Controllers/CreatureController.luau.
 -- Nothing here touches money or rules; the server rolls rarity elsewhere.
@@ -416,14 +417,15 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 
 	-- With the mesh, only the bone parts and the hands, never seen: the joints
 	-- move them like the mesh's bones, so what other code puts on them (the
-	-- nametag, snacks, effect points) follows the body.
+	-- nametag, snacks, effect points) follows the body. What the mesh leaves
+	-- out (its `shown` parts: Stellina's signed photo) stays in view.
 	local partSpecs: { CreatureSpec.PartSpec } = if template
 		then CreatureSpec.meshParts(species)
 		else species.parts
 	local byName: { [string]: BasePart } = { [CreatureSpec.ROOT] = root }
 	for _, spec in partSpecs do
 		local part = makePart(spec)
-		if template then
+		if template and not CreatureSpec.showsPart(mesh, spec.name) then
 			part.Transparency = 1
 			part.CastShadow = false
 		end
@@ -470,9 +472,10 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		body.TextureContent = Content.fromAssetId(mesh.textureId)
 		-- Each player's client fetches the texture itself, and until it has
 		-- it (or if Roblox can't deliver it) the mesh is drawn in the part's
-		-- colour: white reads as a white pelican, where Roblox's default
-		-- grey made a stone one. The texture covers it once it shows.
-		body.Color = Color3.new(1, 1, 1)
+		-- colour: the creature's own body colour, so it reads as a white
+		-- pelican or a gold star, where Roblox's default grey made a stone
+		-- one. The texture covers it once it shows.
+		body.Color = Color3.fromHex(CreatureSpec.bodyColor(species))
 		body.Material = MATERIALS[mesh.material or "SmoothPlastic"] or Enum.Material.SmoothPlastic
 		body.CFrame = CFrame.new(vector(mesh.center))
 		local weld = Instance.new("Weld")
@@ -482,6 +485,11 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		weld.C0 = root.CFrame:Inverse() * body.CFrame
 		weld.Parent = body
 		body.Parent = model
+		for _, label in species.labels do
+			if CreatureSpec.showsPart(mesh, label.part) then
+				addLabel(byName[label.part], label)
+			end
+		end
 		for _, point in mesh.points do
 			local part = byName[point.part]
 			local attachment = Instance.new("Attachment")
@@ -553,12 +561,15 @@ end
 
 -- Server: a creature's served gag on every client, when its order is
 -- served: the Pellicano's "CIAK!" snap, Stellina's "MUAH!" kiss. The client
--- adds its word, sound and burst (CreatureController).
-function Creatures.playServed(model: Model)
+-- adds its word, sound and burst (CreatureController). Returns how long it
+-- lasts, in seconds, and whether it is meant for the owner (Gag.atYou):
+-- GuestNpcs keeps the star at the counter for it, turned to them.
+function Creatures.playServed(model: Model): (number, boolean)
 	local speciesId = model:GetAttribute("Species")
 	local species = if type(speciesId) == "string" then SPECIES[speciesId] else nil
-	local gags = if species then CreatureSpec.gagsOf(species) else CreatureSpec.DEFAULT_GAGS
-	Creatures.playAction(model, gags.served.action :: Action)
+	local served = (if species then CreatureSpec.gagsOf(species) else CreatureSpec.DEFAULT_GAGS).served
+	Creatures.playAction(model, served.action :: Action)
+	return CreaturePose.actionSeconds(served.action), served.atYou == true
 end
 
 -- STUDIO PREVIEW ----------------------------------------------------------------

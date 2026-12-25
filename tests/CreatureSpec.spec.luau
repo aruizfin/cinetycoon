@@ -487,6 +487,34 @@ return function(t: TestKit.Kit)
 			expect(string.find(problems, "Beret is not a bone part", 1, true) ~= nil).toBe(true)
 		end)
 
+		it("can keep parts the mesh leaves out in view, hung from a part that stays (D-087)", function()
+			local shown = copy(species)
+			local with = shown.mesh :: CreatureSpec.MeshSpec
+			expect(CreatureSpec.showsPart(mesh, "Beret")).toBe(false) -- the Pellicano's mesh has it all
+			with.shown = { "Beret" } -- hangs from the Head, a bone part
+			expect(#CreatureSpec.validate(shown)).toBe(0)
+			expect(CreatureSpec.showsPart(with, "Beret")).toBe(true)
+			expect(#CreatureSpec.meshParts(shown)).toBe(#CreatureSpec.meshParts(species) + 1)
+		end)
+
+		it("validate catches parts that can't be kept in view", function()
+			local function problemsWith(names: { string }): string
+				local broken = copy(species)
+				local bad = broken.mesh :: CreatureSpec.MeshSpec
+				bad.shown = names
+				return table.concat(CreatureSpec.validate(broken), "\n")
+			end
+			expect(string.find(problemsWith({ "Hat" }), "Hat: not a part", 1, true) ~= nil).toBe(true)
+			expect(string.find(problemsWith({ "Beret", "Beret" }), "listed twice", 1, true) ~= nil).toBe(true)
+			-- A bone part or a hand: the mesh draws those, so they would show twice.
+			expect(string.find(problemsWith({ "Head" }), "Head: the mesh draws it", 1, true) ~= nil).toBe(
+				true
+			)
+			expect(string.find(problemsWith({ "RightHand" }), "RightHand: the mesh draws it", 1, true) ~= nil).toBe(
+				true
+			)
+		end)
+
 		it("lists its texture once for clients to fetch at join, gold or not", function()
 			local blocky = copy(species)
 			blocky.mesh = nil
@@ -496,13 +524,25 @@ return function(t: TestKit.Kit)
 			expect(#CreatureSpec.textureIds({ blocky })).toBe(0)
 		end)
 
-		it("is drawn white, not grey, until its texture shows; clients fetch it at join", function()
-			local build = fs.readFile("src/shared/Creatures/init.luau")
-			expect(string.find(build, "body.Color = Color3.new(1, 1, 1)", 1, true) ~= nil).toBe(true)
-			local client = fs.readFile("src/client/Controllers/CreatureController.luau")
-			expect(string.find(client, "task.spawn(preloadTextures)", 1, true) ~= nil).toBe(true)
-			expect(string.find(client, "Creatures.textureIds()", 1, true) ~= nil).toBe(true)
-		end)
+		it(
+			"is drawn in its body colour, not grey, until its texture shows; clients fetch it at join",
+			function()
+				expect(CreatureSpec.bodyColor(species)).toBe("F5F3EC") -- a white pelican
+				expect(CreatureSpec.bodyColor(golden)).toBe("FFC93C") -- and a gold one
+				local build = fs.readFile("src/shared/Creatures/init.luau")
+				expect(
+					string.find(
+						build,
+						"body.Color = Color3.fromHex(CreatureSpec.bodyColor(species))",
+						1,
+						true
+					) ~= nil
+				).toBe(true)
+				local client = fs.readFile("src/client/Controllers/CreatureController.luau")
+				expect(string.find(client, "task.spawn(preloadTextures)", 1, true) ~= nil).toBe(true)
+				expect(string.find(client, "Creatures.textureIds()", 1, true) ~= nil).toBe(true)
+			end
+		)
 
 		it("measures the stand-in's top when there is no mesh", function()
 			local blocky = copy(species)
