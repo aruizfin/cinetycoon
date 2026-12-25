@@ -28,7 +28,8 @@
 --                                         waits up to `wait` s for a mesh still loading
 --   Creatures.isCreature(model)        -> true for a built creature
 --   Creatures.playServed(model)        -> its served gag: the Pellicano's "CIAK!",
---                                         Stellina's "MUAH!" (every client)
+--                                         Stellina's "MUAH!" (every client);
+--                                         returns its seconds and if it is for you
 --   Creatures.playAction(model, action) -> any one-shot action (every client)
 -- Clients animate tagged models in Controllers/CreatureController.luau.
 -- Nothing here touches money or rules; the server rolls rarity elsewhere.
@@ -560,12 +561,15 @@ end
 
 -- Server: a creature's served gag on every client, when its order is
 -- served: the Pellicano's "CIAK!" snap, Stellina's "MUAH!" kiss. The client
--- adds its word, sound and burst (CreatureController).
-function Creatures.playServed(model: Model)
+-- adds its word, sound and burst (CreatureController). Returns how long it
+-- lasts, in seconds, and whether it is meant for the owner (Gag.atYou):
+-- GuestNpcs keeps the star at the counter for it, turned to them.
+function Creatures.playServed(model: Model): (number, boolean)
 	local speciesId = model:GetAttribute("Species")
 	local species = if type(speciesId) == "string" then SPECIES[speciesId] else nil
-	local gags = if species then CreatureSpec.gagsOf(species) else CreatureSpec.DEFAULT_GAGS
-	Creatures.playAction(model, gags.served.action :: Action)
+	local served = (if species then CreatureSpec.gagsOf(species) else CreatureSpec.DEFAULT_GAGS).served
+	Creatures.playAction(model, served.action :: Action)
+	return CreaturePose.actionSeconds(served.action), served.atYou == true
 end
 
 -- STUDIO PREVIEW ----------------------------------------------------------------

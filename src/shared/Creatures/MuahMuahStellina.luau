@@ -32,7 +32,14 @@ type Part = {
 	attachTo: string?,
 }
 type Joint = { bone: string, parent: string, pivot: Vec3 }
-type Gag = { action: string, text: string, color: string?, point: string, effect: string? }
+type Gag = {
+	action: string,
+	text: string,
+	color: string?,
+	point: string,
+	effect: string?,
+	atYou: boolean?,
+}
 type Gags = { arrival: Gag, served: Gag }
 type MeshPoint = { name: string, part: string, position: Vec3 }
 type Mesh = {
@@ -390,7 +397,14 @@ local gags: Gags? = { -- optional in CreatureSpec.Species, so typed optional her
 	-- The red-carpet pose and a lip smack, then the peek over the shades and the wink.
 	arrival = { action = "StarPose", text = "MUAH MUAH!", point = "AboveHead" },
 	-- An air kiss thrown at you, and hearts.
-	served = { action = "Kiss", text = "MUAH!", color = "FF4F7B", point = "BeakTip", effect = "hearts" },
+	served = {
+		action = "Kiss",
+		text = "MUAH!",
+		color = "FF4F7B",
+		point = "BeakTip",
+		effect = "hearts",
+		atYou = true,
+	},
 }
 
 -- THE GAME-READY MODEL (v02, D-087; docs/creatures/STELLINA-GAMEREADY.md):
@@ -414,6 +428,10 @@ local mesh: Mesh? = {
 		{ name = "BeakTip", part = "Mouth", position = { 0, 5.032, -1.184 } }, -- the front of her lips: the kiss
 		{ name = "AboveHead", part = "Head", position = { 0, 8.779, 0 } }, -- 0.9 studs over her star point
 		{ name = "ChestFx", part = "Spine", position = { 0, 4.0, -1.25 } }, -- in front of the boa
+		-- The top of her right glove, a ball 0.82 wide round (2.105, 5.4, 0):
+		-- her popcorn stands on it, like a waiter's tray. (Her left glove
+		-- holds the photo, so a drink hangs under it.)
+		{ name = "Palm", part = "RightHand", position = { 2.105, 5.76, 0 } },
 	},
 	shown = { "Photo", "Picture" }, -- the mesh leaves out her signed photo: the stand-in's stays
 }

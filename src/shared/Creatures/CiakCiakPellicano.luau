@@ -27,7 +27,14 @@ type Part = {
 	attachTo: string?,
 }
 type Joint = { bone: string, parent: string, pivot: Vec3 }
-type Gag = { action: string, text: string, color: string?, point: string, effect: string? }
+type Gag = {
+	action: string,
+	text: string,
+	color: string?,
+	point: string,
+	effect: string?,
+	atYou: boolean?,
+}
 type Gags = { arrival: Gag, served: Gag }
 type MeshPoint = { name: string, part: string, position: Vec3 }
 type Mesh = {

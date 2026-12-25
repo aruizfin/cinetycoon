@@ -773,9 +773,10 @@ local function step(dt: number)
 end
 
 -- Fetches the game-ready models' textures now, so the first star of the
--- session is drawn textured, not plain white (Creatures.build) while its
--- texture downloads. One line in the Output for a texture that doesn't come:
--- every star then shows plain white on this client. Yields: own thread.
+-- session is drawn textured, not in one plain colour (Creatures.build) while
+-- its texture downloads. One line in the Output for a texture that doesn't
+-- come: that star then shows in its plain body colour on this client.
+-- Yields: own thread.
 local function preloadTextures()
 	local decals: { Instance } = {}
 	for _, textureId in Creatures.textureIds() do
@@ -789,7 +790,9 @@ local function preloadTextures()
 	local ok, err = pcall(function()
 		ContentProvider:PreloadAsync(decals, function(contentId: string, status: Enum.AssetFetchStatus)
 			if status ~= Enum.AssetFetchStatus.Success then
-				warn(`[Creatures] texture {contentId} did not load ({status.Name}): stars show plain white`)
+				warn(
+					`[Creatures] texture {contentId} did not load ({status.Name}): its star shows in a plain colour`
+				)
 			end
 		end)
 	end)

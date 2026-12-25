@@ -70,6 +70,7 @@ export type Gag = {
 	color: string?, -- hex; nil = the star's own colour (the projector's warm white, a Mythic's gold)
 	point: string, -- the effect point it comes from: "BeakTip", "AboveHead" or "ChestFx"
 	effect: string?, -- a burst there (CreatureSpec.EFFECTS): "chalk", "hearts"; nil for none
+	atYou: boolean?, -- true: served, it turns to its cinema's owner for it, if they are close
 }
 
 export type Gags = {
@@ -88,10 +89,12 @@ export type Gags = {
 -- signed photo). If Roblox can't load the mesh, the blocky parts are built as
 -- before.
 
--- An effect point on the mesh (an Attachment, like PointSpec).
+-- A point on the mesh (an Attachment, like PointSpec): an effect point, or
+-- a hand's "Palm", for a hand that carries like a waiter: a guest's snack
+-- stands on it (GuestNpcs), where it would hang in front of another hand.
 export type MeshPoint = {
 	name: string,
-	part: string, -- the bone part it rides on, so it follows that bone
+	part: string, -- the bone part or hand it rides on, so it follows that bone
 	position: Vec3, -- model space, rest pose
 }
 
@@ -113,7 +116,7 @@ export type MeshSpec = {
 	-- it not turned, so each bone's own axes point back and to the left.
 	boneTurn: number,
 	seatHeight: number, -- like Species.seatHeight, for this body's belly
-	points: { MeshPoint }, -- the effect points on this body (instead of Species.points)
+	points: { MeshPoint }, -- the points on this body (instead of Species.points)
 	-- The sheet's parts that stay, visible, with the mesh, labels and all: what
 	-- it leaves out (Stellina's signed photo). Each hangs from a bone part, a
 	-- hand or another shown part, so it moves with the body.
