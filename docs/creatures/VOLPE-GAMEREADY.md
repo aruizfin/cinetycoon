@@ -4,9 +4,9 @@
 below. Tag: [Release]. The Epic critic fox ([WAVE-2.md](WAVE-2.md)) with the
 second beat of its joke from [FUNNIER-PASS.md](FUNNIER-PASS.md).
 
-**Not imported yet.** Andres said yes to uploading it on 2026-12-25 (the card
-"Upload all three"); until the Studio import is done, the game shows its blocky
-stand-in.
+Imported into Studio on 2026-12-25 (23:22 UTC), on Andres's yes (the card
+"Upload all three"): the four meshes and the texture are on Roblox, private to
+the game's group, not for sale.
 
 ![The game model from four sides](img/gameready/Volpe_v01_preview.jpg)
 
@@ -125,14 +125,28 @@ cheek, and the notepad sank 0.02 into the floor. Both are fixed here.
 seat. Seated, the tail reaches 1.28 behind the hips and 2.32 to its left, so
 look for the backrest and the armrest first.
 
-## Into Studio (Andres's yes: 2026-12-25; the import is the upload)
+## The import (2026-12-25)
 
-Same settings as the walrus: Import Only as a Model ON, Add to Workspace ON,
-Insert Using Scene Position ON, Keep Zero Influence Bones OFF, Set Pivot to
-Scene Origin ON, Anchored ON, Uses Cages OFF, World Forward **Front**, World Up
-**Top**, Scale Unit **Stud**. Then the props file the same way, one shared
-texture id for all four meshes, model name `MahMahVolpe`. The face must point
-to -Z.
+Done with the Pellicano's settings: Import Only as a Model ON, Upload to Roblox
+ON, Import as Package OFF, Add to Workspace ON, Insert Using Scene Position ON,
+Keep Zero Influence Bones OFF, Set Pivot to Scene Origin ON, Anchored ON, Uses
+Cages OFF, World Forward **Front**, World Up **Top**, Scale Unit **Stud**, Creator the
+game's group. The code loads the model by its ids when a server starts (D-066)
+and adds its points itself; no model is kept in the place.
+The props file came in the same way, and Roblox gave it the fox's own texture id.
+
+| Mesh | Asset id | Size | Centre from the feet |
+| --- | --- | --- | --- |
+| Body `Volpe` (11 bones) | `120499883457615` | 3.3227 x 6.2897 x 4.4131 | -0.1892, 3.1398, 0.1628 |
+| `Notepad` | `109153809210516` | 0.6246 x 0.7439 x 0.4307 | -0.6548, 1.7027, -1.5135 |
+| `Loved` | `71099296558675` | 2.0949 x 2.5313 x 1.0742 | 0.2581, 4.7612, -0.7990 |
+| `Hanky` | `100571161141627` | 0.8687 x 0.5699 x 1.1060 | -0.7468, 1.6024, -1.2310 |
+| Texture, all four | `95428480580655` | 1024 x 1024 | |
+
+They face -Z with the feet at 0, the boxes match the FBX files, every bone
+stands on its pivot, and the texture shows on all four
+([picture](TARSIO-GAMEREADY.md#the-import-2026-12-25)). `Root` is turned 180
+degrees about Y; the other bones and the props are not turned.
 
 ## Different from the concept
 
@@ -204,7 +218,7 @@ no carpet, no banner, no fanfare. Its sounds are heard from 90 studs, not 140.
 
 **Sounds**: [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
 
-Still to do: the Studio import and test, its Blender animations (procedural
+Still to do: the Studio test, its Blender animations (procedural
 poses stand in), and its release quirk ([Release], WAVE-2.md).
 
 DECISION (D-094, PROPOSED): Mah Mah Volpe is the first Epic guest, 70 in 4,000

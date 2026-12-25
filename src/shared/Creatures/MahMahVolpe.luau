@@ -550,14 +550,16 @@ local habits: Habits? = {
 
 -- THE GAME-READY MODEL v01 (D-092; docs/creatures/VOLPE-GAMEREADY.md): the
 -- fox (2,647 triangles, its pencil part of its skin) and three props, all on
--- one 1024 x 1024 texture. The boxes are the FBX files'; the Root bone is
+-- one 1024 x 1024 texture. Its Studio import on 2026-12-25 uploaded the four
+-- meshes and the texture to the game's group (private), and measured these
+-- boxes, the same as the FBX files': feet on y = 0, facing -Z, the Root bone
 -- turned 180 degrees round Y, like every model from the same exporter, the
--- props are not. The ids are 0 until the Studio import uploads it to the
--- game's group (docs/testing/README.md).
+-- props not turned. To show the stand-in instead, set every id to 0 (all
+-- five, or the sheet is refused).
 local mesh: Mesh? = {
 	version = "v01",
-	meshId = 0,
-	textureId = 0,
+	meshId = 120499883457615,
+	textureId = 95428480580655,
 	size = { 3.323, 6.29, 4.413 },
 	center = { -0.1892, 3.1398, 0.1628 },
 	boneTurn = 180,
@@ -576,14 +578,14 @@ local mesh: Mesh? = {
 	props = {
 		{
 			name = "Notepad",
-			meshId = 0,
+			meshId = 109153809210516,
 			size = { 0.625, 0.744, 0.431 },
 			center = { -0.6548, 1.7027, -1.5135 },
 			part = "LeftArm",
 		},
 		{
 			name = "Loved", -- wet eyes, and five gold stars on its right ear
-			meshId = 0,
+			meshId = 71099296558675,
 			size = { 2.095, 2.531, 1.074 },
 			center = { 0.2581, 4.7612, -0.799 },
 			part = "Head",
@@ -591,7 +593,7 @@ local mesh: Mesh? = {
 		},
 		{
 			name = "Hanky",
-			meshId = 0,
+			meshId = 100571161141627,
 			size = { 0.869, 0.57, 1.106 },
 			center = { -0.7468, 1.6024, -1.231 },
 			part = "LeftArm",

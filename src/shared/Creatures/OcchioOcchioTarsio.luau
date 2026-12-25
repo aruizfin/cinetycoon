@@ -340,14 +340,15 @@ local habits: Habits? = {
 }
 
 -- THE GAME-READY MODEL v02 (D-091; docs/creatures/TARSIO-GAMEREADY.md): one
--- skinned mesh, 1,952 triangles, and one 1024 x 1024 texture. The box is the
--- FBX file's; its Root bone is turned 180 degrees round Y, like every model
--- from the same exporter. The ids are 0 until the Studio import uploads it to
--- the game's group (docs/testing/README.md).
+-- skinned mesh, 1,952 triangles, and one 1024 x 1024 texture. Its Studio
+-- import on 2026-12-25 uploaded both to the game's group (private), and
+-- measured this box, the same as the FBX file's: feet on y = 0, facing -Z, the
+-- Root bone turned 180 degrees round Y, like every model from the same
+-- exporter. To show the stand-in instead, set both ids to 0.
 local mesh: Mesh? = {
 	version = "v02",
-	meshId = 0,
-	textureId = 0,
+	meshId = 105681672940590,
+	textureId = 139264187746265,
 	size = { 3.024, 5.39, 3.591 },
 	center = { 0, 2.7018, 0.3557 },
 	boneTurn = 180,

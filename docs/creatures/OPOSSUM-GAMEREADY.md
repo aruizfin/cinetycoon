@@ -6,12 +6,10 @@ the first two Rare game models; the other is
 [Occhio Occhio Tarsio](TARSIO-GAMEREADY.md), which also explains how the two
 were picked (how they read at guest size on a phone).
 
-**Not imported yet.** In Studio the import is the upload (the Pellicano's import
-test, 2026-12-24). Andres said yes to uploading it on 2026-12-25 (the card
-"Upload all three"); until it is done, the game shows its blocky stand-in.
-D-046 asked for the Pellicano to pass in Studio first; it did on
-2026-12-24. The Opossum uses its exporter, axes, bone roll and texture setup,
-so the same import settings should work.
+Imported into Studio on 2026-12-25 (23:20 UTC), on Andres's yes (the card
+"Upload all three"): the mesh and its two textures are on Roblox, private to
+the game's group, not for sale. D-046 asked for the Pellicano to pass in Studio
+first; it did on 2026-12-24.
 
 ![Concept, game model card, 3/4 and back, and the model at guest size on a phone](img/gameready/Opossum_v02_preview.jpg)
 
@@ -93,50 +91,44 @@ Its gag: the scary bit gets it, and it plays dead.
   it dips 8 degrees to nibble, `CFrame.Angles(math.rad(-8), 0, 0)` in model
   axes, with a 5-degree nod of `Head`.
 
-## Into Studio (approved by Andres on 2026-12-25)
+## The import (2026-12-25)
 
-Since D-066 the game loads each model by its ids when a server starts and adds
-the points itself, so steps 4 and 5 below are not needed any more: write down
-the ids and the boxes, then delete the model from the place.
+Done with the Pellicano's settings: Import Only as a Model ON, Upload to Roblox
+ON, Import as Package OFF, Add to Workspace ON, Insert Using Scene Position ON,
+Keep Zero Influence Bones OFF, Set Pivot to Scene Origin ON, Anchored ON, Uses
+Cages OFF, World Forward **Front**, World Up **Top**, Scale Unit **Stud**, Creator the
+game's group. The code loads the model by its ids when a server starts (D-066)
+and adds the points below itself; no model is kept in the place.
 
-1. **File > Import 3D**, pick the FBX, with the settings that worked in the
-   Pellicano's import test (2026-12-24): Import Only as a Model ON, Add to
-   Workspace ON, Insert Using Scene Position ON, Keep Zero Influence Bones OFF,
-   Set Pivot to Scene Origin ON, Anchored ON, Uses Cages OFF, World Forward
-   **Front**, World Up **Top**, Scale Unit **Stud**. Studio uploads the mesh and
-   the texture even with Upload OFF, so the import is the upload.
-2. **Check the facing.** The snout and the popcorn box must face the same way
-   as a test avatar's face (-Z). If they come in backwards, import again with
-   World Forward set to **Back**.
-3. Size check next to a 5-stud avatar: a little shorter, feet on the floor. Look
-   at the shading too, as on the Tarsio page: v02 carries its own smooth normals.
-4. Name the model `BuBuOpossum`, put it in `ReplicatedStorage > Assets > Creatures`.
-5. Attachments (Roblox coordinates, model origin = feet):
+| What | Asset id | Size | Centre from the feet |
+| --- | --- | --- | --- |
+| Body `Opossum` (11 bones) | `90741404977313` | 2.3628 x 4.3649 x 5.0025 | 0, 2.1936, 0.1558 |
+| Texture | `83118583386959` | 1024 x 1024 | |
+| The BU! face, a second texture | `71975026299616` | 1024 x 1024 | |
 
-   | Attachment | Model position | Parent | Position under the bone (turned 180° about Y) |
-   | --- | --- | --- | --- |
-   | `BeakTip` | 0, 2.834, -2.128 (the mouth, under the pink nose) | `Mouth` bone | 0, -0.134, 0.504 |
-   | `AboveHead` | 0, 4.976, -0.448 | `Head` bone | 0, 1.784, 0.112 |
-   | `ChestFx` | 0, 2.856, -1.434 (just above the popcorn box, which covers the chest) | `Spine` bone | 0, 1.176, 1.434 |
+It faces -Z with the feet at 0, the box matches the FBX file, every bone stands
+on its pivot, and the texture shows ([picture](TARSIO-GAMEREADY.md#the-import-2026-12-25)).
+`Root` is turned 180 degrees about Y; the other bones have no rotation under it.
+The BU! face came in on its own (Properties > a Decal's picture > Add image):
+its id must be an **Image**'s, because a mesh can't wear a Decal's id.
 
-   The model positions are for `WorldPosition` with the model unrotated at its
-   import position; type the last column into `Position`.
-6. Bone frames: the Pellicano's import test found `Root` turned 180° about Y
-   and the other bones with no rotation under it, from the same exporter. So
-   each bone's own axes should be the model's axes turned 180° about Y. Check
-   `Root` after the import; a pose written in model axes converts as on the
-   Tarsio page.
-7. **Seated:** the belly bottom is 0.44 above the feet, 0.73 below the `Hips`
-   pivot. It sits on its round bottom with its short legs forward, so with the
-   root centre at the `Hips` height the seat offset is 0.73.
-8. The BU! face: upload `Opossum_Dead_Atlas_v02.png` with it.
+The points on it (Roblox coordinates, model origin = feet):
 
-Then the code PR adds its species sheet with these joints (pivots in Roblox
-model coordinates, already times 1.12): Hips 0, 1.176, 0; Spine 0, 1.68, 0;
+| Point | Model position | Parent | Position under the bone (turned 180° about Y) |
+| --- | --- | --- | --- |
+| `BeakTip` | 0, 2.834, -2.128 (the mouth, under the pink nose) | `Mouth` bone | 0, -0.134, 0.504 |
+| `AboveHead` | 0, 4.976, -0.448 | `Head` bone | 0, 1.784, 0.112 |
+| `ChestFx` | 0, 2.856, -1.434 (just above the popcorn box, which covers the chest) | `Spine` bone | 0, 1.176, 1.434 |
+
+**Seated:** the belly bottom is 0.44 above the feet, 0.73 below the `Hips`
+pivot. It sits on its round bottom with its short legs forward, so with the
+root centre at the `Hips` height the seat offset is 0.73.
+
+Its joints, in its sheet and in the model (pivots in Roblox model coordinates,
+already times 1.12): Hips 0, 1.176, 0; Spine 0, 1.68, 0;
 Neck 0, 2.912, -0.224; Head 0, 3.192, -0.336; Mouth 0, 2.968, -1.624; LeftArm
 -0.694, 2.576, -0.504; RightArm 0.694, 2.576, -0.504; LeftLeg -0.47, 1.008,
-0.056; RightLeg 0.47, 1.008, 0.056; Tail 0, 1.12, 0.896. The animations are
-still to do.
+0.056; RightLeg 0.47, 1.008, 0.056; Tail 0, 1.12, 0.896.
 
 ## Score
 
@@ -194,7 +186,7 @@ waits for it.
 **Seated** its ticket tail swings to its right, clear of the backrest it would
 otherwise go through (the weak spot named above).
 
-Still to do: the Studio import and test, its Blender animations (procedural
+Still to do: the Studio test, its Blender animations (procedural
 poses stand in), and its release quirk ([Release], WAVE-2.md).
 
 DECISION (D-094, PROPOSED): see the [Tarsio's page](TARSIO-GAMEREADY.md).

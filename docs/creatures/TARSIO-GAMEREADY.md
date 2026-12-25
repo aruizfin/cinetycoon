@@ -4,12 +4,10 @@
 below. Tag: [Release] (the MVP creature is the Pellicano, D-012). It is one of
 the first two Rare game models; the other is [Bu Bu Opossum](OPOSSUM-GAMEREADY.md).
 
-**Not imported yet.** In Studio the import is the upload (the Pellicano's import
-test, 2026-12-24). Andres said yes to uploading it on 2026-12-25 (the card
-"Upload all three"); until it is done, the game shows its blocky stand-in.
-D-046 asked for the Pellicano to pass in Studio first; it did on
-2026-12-24. The Tarsio uses its exporter, axes, bone roll and texture setup, so
-the same import settings should work.
+Imported into Studio on 2026-12-25 (23:19 UTC), on Andres's yes (the card
+"Upload all three"): the mesh and the texture are on Roblox, private to the
+game's group, not for sale. D-046 asked for the Pellicano to pass in Studio
+first; it did on 2026-12-24.
 
 ![Concept, game model card, 3/4 and back, and the model at guest size on a phone](img/gameready/Tarsio_v02_preview.jpg)
 
@@ -134,52 +132,46 @@ real eyes turn out to be tiny.
 - **Munch:** `Mouth` sits behind the muzzle and holds the lower muzzle; it
   drops 10 degrees to munch, `CFrame.Angles(math.rad(-10), 0, 0)` in model axes.
 
-## Into Studio (approved by Andres on 2026-12-25)
+## The import (2026-12-25)
 
-Since D-066 the game loads each model by its ids when a server starts and adds
-the points itself, so steps 4 and 5 below are not needed any more: write down
-the ids and the boxes, then delete the model from the place.
+Done with the Pellicano's settings: Import Only as a Model ON, Upload to Roblox
+ON, Import as Package OFF, Add to Workspace ON, Insert Using Scene Position ON,
+Keep Zero Influence Bones OFF, Set Pivot to Scene Origin ON, Anchored ON, Uses
+Cages OFF, World Forward **Front**, World Up **Top**, Scale Unit **Stud**, Creator the
+game's group. The code loads the model by its ids when a server starts (D-066)
+and adds the points below itself; no model is kept in the place.
 
-1. **File > Import 3D**, pick the FBX, with the settings that worked in the
-   Pellicano's import test (2026-12-24): Import Only as a Model ON, Add to
-   Workspace ON, Insert Using Scene Position ON, Keep Zero Influence Bones OFF,
-   Set Pivot to Scene Origin ON, Anchored ON, Uses Cages OFF, World Forward
-   **Front**, World Up **Top**, Scale Unit **Stud**. Studio uploads the mesh and
-   the texture even with Upload OFF, so the import is the upload.
-2. **Check the facing.** The glasses must face the same way as a test avatar's
-   face (-Z). If they come in backwards, import again with World Forward set
-   to **Back**.
-3. Size check next to a 5-stud avatar: about as tall, feet on the floor. Look at
-   the shading too: v02 carries its own smooth normals, which the Pellicano
-   doesn't, so the Pellicano's test says nothing about them. If Studio
-   recomputes them, the body looks a little more faceted and nothing else changes.
-4. Name the model `OcchioOcchioTarsio`, put it in `ReplicatedStorage > Assets > Creatures`.
-5. Attachments (Roblox coordinates, model origin = feet):
+| What | Asset id | Size | Centre from the feet |
+| --- | --- | --- | --- |
+| Body `Tarsio` (12 bones) | `105681672940590` | 3.0237 x 5.3902 x 3.5915 | 0, 2.7017, 0.3557 |
+| Texture | `139264187746265` | 1024 x 1024 | |
 
-   | Attachment | Model position | Parent | Position under the bone (turned 180° about Y) |
-   | --- | --- | --- | --- |
-   | `BeakTip` | 0, 2.86, -1.161 (the smile, under the nose) | `Mouth` bone | 0, -0.14, 0.461 |
-   | `AboveHead` | 0, 5.997, -0.1 | `Head` bone | 0, 3.397, 0 |
-   | `ChestFx` | 0, 1.85, -0.98 (in front of the belly) | `Spine` bone | 0, 0.05, 0.98 |
-   | `GlassesFx` | 0, 3.72, -1.46 (in front of the bridge) | `Glasses` bone | 0, 0, 0.367 |
+It faces -Z with the feet at 0, the box matches the FBX file, every bone stands
+on its pivot, and the texture shows. `Root` is turned 180 degrees about Y; the
+other bones, `Glasses` included, have no rotation under it, so each bone's own
+axes are the model's turned 180 degrees about Y (the conversion in the OCCHIO!
+section). Its own smooth normals came through: the body looks round, not faceted.
 
-   The model positions are for `WorldPosition` with the model unrotated at its
-   import position; type the last column into `Position`.
-6. Bone frames: the Pellicano's import test found `Root` turned 180° about Y
-   and the other bones with no rotation under it, from the same exporter. So
-   each bone's own axes, `Glasses` included, should be the model's axes turned
-   180° about Y. Check `Root` after the import, and write pose code with the
-   conversion in the OCCHIO! section.
-7. **Seated:** the belly bottom is 1.06 above the feet, 0.29 below the `Hips`
-   pivot. Seated, the legs fold forward and the belly rests on the cushion, so
-   with the root centre at the `Hips` height the seat offset is 0.29.
+![The three models right after the import, in Studio's light: the tarsier, the opossum, the fox and its props](img/gameready/Rares_and_fox_imported.jpg)
 
-Then the code PR adds its species sheet with these joints (pivots in Roblox
-model coordinates): Hips 0, 1.35, 0; Spine 0, 1.8, 0; Neck 0, 2.45, -0.05;
+The points on it (Roblox coordinates, model origin = feet):
+
+| Point | Model position | Parent | Position under the bone (turned 180° about Y) |
+| --- | --- | --- | --- |
+| `BeakTip` | 0, 2.86, -1.161 (the smile, under the nose) | `Mouth` bone | 0, -0.14, 0.461 |
+| `AboveHead` | 0, 5.997, -0.1 | `Head` bone | 0, 3.397, 0 |
+| `ChestFx` | 0, 1.85, -0.98 (in front of the belly) | `Spine` bone | 0, 0.05, 0.98 |
+| `GlassesFx` | 0, 3.72, -1.46 (in front of the bridge) | `Glasses` bone | 0, 0, 0.367 |
+
+**Seated:** the belly bottom is 1.06 above the feet, 0.29 below the `Hips`
+pivot. Seated, the legs fold forward and the belly rests on the cushion, so
+with the root centre at the `Hips` height the seat offset is 0.29.
+
+Its joints, in its sheet and in the model (pivots in Roblox model
+coordinates): Hips 0, 1.35, 0; Spine 0, 1.8, 0; Neck 0, 2.45, -0.05;
 Head 0, 2.6, -0.1; Mouth 0, 3.0, -0.7; LeftArm -0.72, 2.25, -0.1; RightArm
 0.72, 2.25, -0.1; LeftLeg -0.42, 1.25, 0.05; RightLeg 0.42, 1.25, 0.05; Tail
-0, 1.5, 0.6; `Glasses` 0, 3.72, -1.093 (parent `Head`). The animations are
-still to do.
+0, 1.5, 0.6; `Glasses` 0, 3.72, -1.093 (parent `Head`).
 
 ## Score
 
@@ -240,7 +232,7 @@ quarters of a star's and its sounds are heard from 60 studs, not 140.
 
 **Sounds**: [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
 
-Still to do: the Studio import and test, its Blender animations (procedural
+Still to do: the Studio test, its Blender animations (procedural
 poses stand in), ducking what flies out of the screen, and its favourite film's
 tip ([Release], ROSTER.md).
 

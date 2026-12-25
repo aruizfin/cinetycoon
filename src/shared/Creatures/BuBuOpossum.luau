@@ -412,14 +412,15 @@ local habits: Habits? = {
 
 -- THE GAME-READY MODEL v02 (D-091; docs/creatures/OPOSSUM-GAMEREADY.md): one
 -- skinned mesh, 1,948 triangles, one 1024 x 1024 texture, and a second one
--- with its X eyes. The box is the FBX file's; its Root bone is turned 180
--- degrees round Y, like every model from the same exporter. The ids are 0
--- until the Studio import uploads it to the game's group
--- (docs/testing/README.md).
+-- with its X eyes. Its Studio import on 2026-12-25 uploaded all three to the
+-- game's group (private), and measured this box, the same as the FBX file's:
+-- feet on y = 0, facing -Z, the Root bone turned 180 degrees round Y, like
+-- every model from the same exporter. To show the stand-in instead, set every
+-- id to 0 (all three, or the sheet is refused).
 local mesh: Mesh? = {
 	version = "v02",
-	meshId = 0,
-	textureId = 0,
+	meshId = 90741404977313,
+	textureId = 83118583386959,
 	size = { 2.363, 4.365, 5.003 },
 	center = { 0, 2.1936, 0.1558 },
 	boneTurn = 180,
@@ -434,7 +435,7 @@ local mesh: Mesh? = {
 		{ name = "LeftPalm", part = "LeftHand", position = { 0, 1.0, 1.85 } }, -- in the curl of its tail
 	},
 	faces = {
-		{ name = "DeadFace", textureId = 0 }, -- X eyes, tongue out
+		{ name = "DeadFace", textureId = 71975026299616 }, -- X eyes, tongue out
 	},
 }
 
