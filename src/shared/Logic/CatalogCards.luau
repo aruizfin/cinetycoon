@@ -35,6 +35,10 @@ export type Facts = {
 	-- what swapping it in for the one there costs now (below 0: money
 	-- back). nil when there is no other style to swap with.
 	styleSwap: number?,
+	-- Cinema stars (D-082, Logic/Appeal): the appeal one more of it adds,
+	-- 0 once as many as count are placed; nil for an item that adds none
+	-- (anything but a decoration).
+	appeal: number?,
 }
 
 export type Card = {
@@ -43,9 +47,10 @@ export type Card = {
 	badge: string?, -- "1/1", "4/4", "FULL", "6 tiles"
 	short: number?, -- "expensive": the cash still missing
 	swapOnly: boolean?, -- "buy" only to swap into a wall: the cinema is full
+	appeal: number?, -- Facts.appeal: the card's gold ribbon ("⭐ +15"; "⭐ MAX" at 0)
 }
 
-function CatalogCards.card(facts: Facts): Card
+local function cardOf(facts: Facts): Card
 	local reason = facts.addReason
 	local cost = facts.styleSwap
 	if cost ~= nil and (reason == "LimitReached" or reason == "NeedsMoreLand") then
@@ -91,6 +96,21 @@ function CatalogCards.card(facts: Facts): Card
 		return { kind = "expensive", price = price, short = price - facts.cash }
 	end
 	return { kind = "buy", price = price }
+end
+
+function CatalogCards.card(facts: Facts): Card
+	local card = cardOf(facts)
+	card.appeal = facts.appeal
+	return card
+end
+
+-- The gold ribbon's words on a decoration's card (D-082): "⭐ +15", or
+-- "⭐ MAX" once one more adds nothing; nil for a card without appeal.
+function CatalogCards.appealText(appeal: number?): string?
+	if appeal == nil then
+		return nil
+	end
+	return if appeal > 0 then `⭐ +{appeal}` else "⭐ MAX"
 end
 
 return table.freeze(CatalogCards)

@@ -487,12 +487,26 @@ function CatalogDrawer.mount(options: Options): Drawer
 			local pill = if kind == "expensive" then Theme.Buttons.stop else Theme.Buttons.go
 			Kit.gradient(view.pill, pill.top, pill.bottom)
 		end
+		-- Cinema stars (D-082): a decoration's ribbon says what one more adds,
+		-- in gold ("⭐ +15"), or grey once enough of it count ("⭐ MAX").
+		-- Another badge's ribbon comes first.
+		local appealText = if ribbon then nil else CatalogCards.appealText(card.appeal)
+		local face = if appealText == nil
+			then nil
+			elseif (card.appeal or 0) > 0 then Theme.Buttons.gold
+			else Theme.Buttons.disabled
+		if face then
+			Kit.gradient(view.badge, face.top, face.bottom)
+		else
+			Kit.gradient(view.badge, Theme.Colors.pillTop, Theme.Colors.pillBottom)
+		end
+		ribbon = ribbon or appealText ~= nil
 		-- With a ribbon, the picture moves down under it, a little smaller, so
 		-- the ribbon never hides its top (catalog test note 2).
 		view.picture.Position = UDim2.fromScale(0.5, if ribbon then RIBBON_PICTURE_TOP else PICTURE_TOP)
 		view.picture.Size = UDim2.fromScale(0.74, if ribbon then RIBBON_PICTURE_HEIGHT else PICTURE_HEIGHT)
 		view.badge.Visible = ribbon
-		view.badgeText.Text = if ribbon then badge or "" else ""
+		view.badgeText.Text = if appealText then appealText elseif ribbon then badge or "" else ""
 		local land = kind == "land"
 		view.pin.Visible = land
 		-- With the pin, the text moves right of it.

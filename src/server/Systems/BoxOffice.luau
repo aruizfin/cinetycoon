@@ -23,6 +23,8 @@
 -- Gamepasses (D-059, docs/26-GAMEPASSES.md): every sale is paid in one
 -- place (`pay`), by hand or by staff, and 2x Cash doubles it there while
 -- the owner has it (Passes). The effect shows the doubled amount and a 2X.
+-- The cinema's stars (D-082, Systems/Appeal) add their bonus there too:
+-- +5% a star, on every ticket and snack, paid in whole dollars.
 --
 -- How many guests come is set by the cinema the player built (D-021): each
 -- seat brings one guest per show cycle, and the ticket line holds only as
@@ -65,6 +67,7 @@ local Remotes = require(Systems:WaitForChild("Remotes"))
 local Build = require(Systems:WaitForChild("Build"))
 local Shows = require(Systems:WaitForChild("Shows"))
 local Passes = require(Systems:WaitForChild("Passes"))
+local Appeal = require(Systems:WaitForChild("Appeal"))
 
 local TICKET_TAG = "TicketCounter"
 local SNACK_TAG = "SnackCounter"
@@ -101,7 +104,7 @@ export type Guest = GuestQueue.Guest
 export type Sale = {
 	kind: "ticket" | "snack",
 	guest: Guest,
-	amount: number, -- cash paid, after the rarity multiplier and any cash pass
+	amount: number, -- cash paid, after the rarity multiplier, any cash pass and the cinema's stars
 	multiplier: number, -- the guest's rarity multiplier (1 for a Common): above 1 is a star's sale
 	boost: number, -- the owner's cash pass multiplier (2 with 2x Cash, else 1)
 	counter: BasePart,
@@ -382,12 +385,14 @@ local function canInteract(player: Player, part: BasePart): GuestQueue.State?
 end
 
 -- Pays `price` times the guest's rarity multiplier, times the owner's cash
--- pass (2x Cash, D-059). Every ticket and snack sale is paid here, by hand
--- or by staff. Returns (amount paid, rarity multiplier, pass multiplier).
+-- pass (2x Cash, D-059), times the cinema's stars (D-082: 1.15 at three,
+-- in whole dollars: Appeal.withStars keeps the cents for the next sale).
+-- Every ticket and snack sale is paid here, by hand or by staff. Returns
+-- (amount paid, rarity multiplier, pass multiplier).
 local function pay(player: Player, guest: Guest, price: number, reason: string): (number, number, number)
 	local multiplier = Rarity.multiplier(Config.RarityTiers, guest.rarity)
 	local boost = Passes.cashMultiplier(player)
-	local amount = price * multiplier * boost
+	local amount = Appeal.withStars(player, price * multiplier * boost)
 	Cash.add(player, amount, reason)
 	return amount, multiplier, boost
 end
