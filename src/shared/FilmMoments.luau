@@ -117,6 +117,84 @@ FilmMoments.byTitle = {
 			m(34.0, "boo"), -- scene 3 at 0.8: "TO BE CONTINUED?"
 		},
 	},
+	-- The second reel (D-073, docs/32-MORE-FILMS.md): comedies, so more moments.
+	["Captain Shush"] = {
+		dozeAt = 14,
+		moments = {
+			m(8.2, "boo"), -- scene 1 at 0.22: a phone rings in the cinema, RING RING!
+			m(12.6, "laugh"), -- scene 1 at 0.66: its owner answers, "HELLO? I'M AT THE MOVIES!"
+			m(21.2, "laugh"), -- scene 2 at 0.52: the hero overshoots and backs up, BEEP... BEEP...
+			m(27.8, "gasp", SPILL), -- scene 3 at 0.18: he lands in the aisle, THUD!
+			m(30.8, "laugh", nil, WAKE), -- scene 3 at 0.48: one big SHHH! and the phone goes dark
+			m(33.9, "cheer"), -- scene 3 at 0.79: "ENJOY THE SHOW."
+		},
+	},
+	["One Adult, Please"] = {
+		dozeAt = 14,
+		moments = {
+			m(12.4, "laugh"), -- scene 1 at 0.64: the very tall grown-up, "ONE ADULT, PLEASE."
+			m(21.1, "laugh", SPILL), -- scene 2 at 0.51: the coat sneezes from the middle, ACHOO!
+			m(28.1, "gasp", nil, WAKE), -- scene 3 at 0.21: the coat falls, three kids, FLUMP!
+			m(31.0, "laugh"), -- scene 3 at 0.5: "THAT'S THREE KIDS' TICKETS."
+			m(34.1, "cheer"), -- scene 3 at 0.81: YAY!
+		},
+	},
+	["Rex Can't Reach"] = {
+		dozeAt = 16,
+		moments = {
+			m(11.6, "gasp", SPILL), -- scene 1 at 0.56: ROAR!
+			m(14.3, "laugh"), -- scene 1 at 0.83: its tummy, "grumble..."
+			m(21.6, "laugh"), -- scene 2 at 0.56: tiny arms at full stretch, NNNGH!
+			m(24.6, "aww"), -- scene 2 at 0.86: "sniff..." and a tear
+			m(31.1, "cheer", nil, WAKE), -- scene 3 at 0.51: the pelican drops it in, CHOMP!
+			m(34.5, "laugh"), -- scene 3 at 0.85: BURP!
+		},
+	},
+	["The Butter Did It"] = {
+		-- A slow detective film: two guests nod off in the rain.
+		dozeAt = 13,
+		dozers = 2,
+		moments = {
+			m(12.1, "boo"), -- scene 1 at 0.61: "SOMEONE ATE MY POPCORN."
+			m(20.1, "gasp", SPILL), -- scene 2 at 0.41: the line-up, "WHO DID IT?!"
+			m(24.1, "laugh"), -- scene 2 at 0.81: the pelican snaps at the magnifier, CIAK!
+			m(29.1, "gasp", nil, WAKE), -- scene 3 at 0.31: butter on his own coat, "...BUTTER?"
+			m(31.9, "laugh"), -- scene 3 at 0.59: "IT WAS ME."
+			m(34.7, "cheer"), -- scene 3 at 0.87: CASE CLOSED.
+		},
+	},
+	["Rescue Me Later"] = {
+		dozeAt = 15,
+		moments = {
+			m(10.3, "gasp", SPILL), -- scene 1 at 0.43: dragon fire, FWOOSH!
+			m(13.1, "laugh"), -- scene 1 at 0.71: a sooty knight, "...OUCH."
+			m(23.3, "cheer"), -- scene 2 at 0.73: at the window, "I'M HERE TO RESCUE YOU!"
+			m(29.9, "laugh", nil, WAKE), -- scene 3 at 0.39: "NOT NOW! IT'S THE BEST PART!"
+			m(34.1, "aww"), -- scene 3 at 0.81: all three watch together, hearts
+		},
+	},
+	["Don't Feed the Shark"] = {
+		-- A lazy beach day: someone nods off before the fin shows up.
+		dozeAt = 9,
+		moments = {
+			m(14.5, "gasp"), -- scene 1 at 0.85: a fin, DUN DUN...
+			m(24.1, "laugh", nil, WAKE), -- scene 2 at 0.81: it bumps the boat, BONK!
+			m(28.1, "gasp", SPILL), -- scene 3 at 0.21: the shark leaps out, SPLASH!
+			m(30.7, "laugh"), -- scene 3 at 0.47: in a bib, "CAN I HAVE SOME?"
+			m(34.1, "aww"), -- scene 3 at 0.81: popcorn for the shark, hearts
+		},
+	},
+	["Granny's Grand Prix"] = {
+		-- Nobody sleeps through a race.
+		moments = {
+			m(10.3, "cheer"), -- scene 1 at 0.43: GO!
+			m(13.1, "laugh"), -- scene 1 at 0.71: Granny putters, "WAIT FOR ME, DEARS!"
+			m(20.3, "gasp", SPILL), -- scene 2 at 0.43: a spilled slushie, the cars spin out, WHOOPS!
+			m(24.1, "laugh"), -- scene 2 at 0.81: Granny putters past, TOOT TOOT!
+			m(31.1, "cheer"), -- scene 3 at 0.51: GRANNY WINS!
+			m(33.9, "laugh"), -- scene 3 at 0.79: "NOW, WHERE'S MY POPCORN?"
+		},
+	},
 } :: { [string]: Film }
 
 -- The film titled `title`'s moments, or nil (a title with none).
