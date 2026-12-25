@@ -75,8 +75,9 @@ at the sides, 6 past the last row. So the aisles are in the room, and the
 lobby, both lines and the corridor behind a wall are not: the unit tests check
 every square of the starter and the showcase cinema. A screen with no seats
 has no room. The ceiling sits 0.7 studs over the room's highest wall or
-screen top, at least 10 studs over its top floor and under the next floor's
-slab.
+screen top, at least 14.5 studs over its top floor (as in the starter: a
+balcony has no walls of its own, and your camera hangs above you there too)
+and under the next floor's slab.
 
 **Why a ceiling.** Rooms have no roofs. Tested in Studio: dimming the light
 alone leaves the room lit by the sky, and an invisible roof casts no shadow
@@ -133,8 +134,9 @@ MicroProfiler label "CinemaLight".
   phone in the phone hour.
 - **Lights down needs the camera under the ceiling.** A player who looks
   from high above, or zoomed far out, sees the room lit: from there a ceiling
-  would be a lid. At the normal zoom in the starter room the ceiling goes
-  once the camera looks down by 40 degrees, and comes back at 30.
+  would be a lid. At the normal zoom, in the starter room and on a balcony,
+  the ceiling goes once the camera looks down by 40 degrees, and comes back
+  at 30.
 - **Very deep rooms.** The film's light ends 60 studs from the picture, so
   past about 30 cells a room's back is black during a film. The showcase's
   deepest room (59 studs, with a balcony) is still readable.

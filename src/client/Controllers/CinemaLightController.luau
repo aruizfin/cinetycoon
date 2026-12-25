@@ -54,7 +54,10 @@ local ROOMS_SECONDS = 2 -- how long a plot's rooms are kept before they are work
 local BASE_SECONDS = 1 -- how often the light as the server set it is read again, lights up
 local BELOW_FLOOR = 2 -- studs under a room's floor the player and the camera still count as in it
 local WALL_EDGE = 1 -- studs outside the room's box a wall still counts as its own (the box ends at walls)
-local MIN_ROOM = 10 -- studs: the ceiling is at least this far over the top floor of its room
+-- Studs: the ceiling is at least this far over the top floor of its room, as
+-- high as the starter's. A balcony often has no walls of its own, and the
+-- camera hangs above a player standing there too.
+local MIN_ROOM = 14.5
 local LEVEL = BuildCatalog.settings.levelHeight
 local CELL = BuildCatalog.settings.cellSize
 

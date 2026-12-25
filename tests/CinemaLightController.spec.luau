@@ -149,8 +149,18 @@ type Client = {
 	-- The starter's screen on plot 1 or 2: film second -5 is 5 s before its film.
 	film: (plot: number, second: number) -> (),
 	-- You, `s` across and `a` ahead of a plot's picture, the camera behind you:
-	-- turned `yaw` degrees from the screen, `pitch` down, `zoom` studs away.
-	stand: (plot: number, s: number, a: number, yaw: number?, pitch: number?, zoom: number?) -> (),
+	-- turned `yaw` degrees from the screen, `pitch` down, `zoom` studs away,
+	-- on the plot's ground floor or on `level`.
+	stand: (
+		plot: number,
+		s: number,
+		a: number,
+		yaw: number?,
+		pitch: number?,
+		zoom: number?,
+		level: number?
+	) -> (),
+	balcony: (plot: number) -> (), -- a row of seats one floor up, over the starter's last row
 	noCharacter: () -> (),
 	build: (open: boolean) -> (),
 	run: (seconds: number) -> (),
@@ -332,10 +342,19 @@ local function startClient(active: string?): Client
 		film = function(plot: number, second: number)
 			screens[plot]:SetAttribute("ShowEpoch", serverNow - (FILM_AT + second))
 		end,
-		stand = function(plot: number, s: number, a: number, yaw: number?, pitch: number?, zoom: number?)
+		stand = function(
+			plot: number,
+			s: number,
+			a: number,
+			yaw: number?,
+			pitch: number?,
+			zoom: number?,
+			level: number?
+		)
 			local forward, right = ahead(plot)
 			local at = pictures[plot].Position
-			local spot = Vector3.new(at.X, 3.5, at.Z) + right * s + forward * a
+			local up = 3.5 + (level or 0) * BuildCatalog.settings.levelHeight
+			local spot = Vector3.new(at.X, up, at.Z) + right * s + forward * a
 			root.Position = spot
 			player.Character = character
 			-- Behind you as you face the screen, then turned by `yaw`.
@@ -345,6 +364,23 @@ local function startClient(active: string?): Client
 			camera.CFrame = CFrame.new(
 				head + (back * math.cos(tilt) + Vector3.new(0, math.sin(tilt), 0)) * (zoom or 12.5)
 			)
+		end,
+		balcony = function(plot: number)
+			local last: any, furthest = nil, 0
+			local at = pictures[plot].Position
+			for _, item in plots[plot]:FindFirstChild("Layout"):GetChildren() do
+				local def = BuildCatalog.byId[item:GetAttribute("ItemId")]
+				local away = (item.Pivot.Position - at).Magnitude
+				if def.category == "Seating" and away > furthest then
+					last, furthest = item, away
+				end
+			end
+			local row = newInstance("Model", last.Name)
+			row:SetAttribute("ItemId", last:GetAttribute("ItemId"))
+			row:SetAttribute("Level", 1)
+			row.Pivot = last.Pivot + Vector3.new(0, BuildCatalog.settings.levelHeight, 0)
+			row.Size = last.Size
+			row.Parent = last.Parent
 		end,
 		noCharacter = function()
 			player.Character = nil :: any
@@ -502,6 +538,19 @@ return function(t: TestKit.Kit)
 					client.run(seconds.down + 0.5)
 					expectDark(client, 1)
 				end
+			end
+		end)
+		it("on a balcony too, though it has no walls: at the usual camera angles, and steeper", function()
+			for _, pitch in { 5, 15, 20, 30 } do
+				local client = startClient()
+				client.balcony(1)
+				client.film(1, 5)
+				client.stand(1, 4, 19, 0, pitch, nil, 1)
+				client.run(2)
+				expectDark(client, 1)
+				client.stand(1, 4, 19, 0, pitch) -- and in the row under it
+				client.run(2)
+				expectDark(client, 1)
 			end
 		end)
 		it("the ceiling reaches COVER studs past the room, which ends at its own walls", function()
