@@ -33,6 +33,8 @@ local PUFF = Color3.fromRGB(250, 250, 250)
 local WORD_EDGE = Color3.fromRGB(25, 20, 10)
 
 -- A little sign that floats up (hearts, stars): text, so no image to upload.
+-- Emoji only: the game's font has no such signs of its own, and Roblox draws
+-- nothing at all for one that is no emoji (★; PR #26's Studio test, finding 1).
 type Sign = { glyph: string, colors: { Color3 }, edge: Color3 }
 local HEART: Sign = {
 	glyph = "♥",
@@ -40,8 +42,8 @@ local HEART: Sign = {
 	edge = Color3.fromRGB(90, 10, 30),
 }
 local STAR: Sign = {
-	glyph = "★",
-	colors = { Color3.fromRGB(255, 200, 40), Color3.fromRGB(255, 226, 120), Color3.fromRGB(255, 176, 24) },
+	glyph = "⭐",
+	colors = { Color3.new(1, 1, 1), Color3.fromRGB(255, 226, 120) }, -- the emoji is gold already
 	edge = Color3.fromRGB(96, 58, 6),
 }
 local SIGNS = 5 -- at a time: a kiss's hearts, a review's five stars
