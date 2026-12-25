@@ -10,6 +10,9 @@
 -- (GuestNpcs). Gold light and gold sparkles belong to the Mythic alone, whose
 -- gold look stays in CreatureController (D-045).
 --
+-- Glow (D-087): how much of its tier's own lights a creature takes. Diamond
+-- Stellina takes a quarter, or they wash her out to white.
+--
 -- Pure data (colours as hex, sizes in studs), no Roblox types, so the Lune
 -- tests check it. CreatureController draws it on each client; GuestNpcs
 -- leaves a Legendary creature's head light to it.
@@ -146,6 +149,19 @@ local BY_RARITY: { [string]: Projector } = {
 -- Legendary does; the Mythic is gold).
 function StarLook.projectorFor(rarity: string): Projector?
 	return BY_RARITY[rarity]
+end
+
+-- How much of its tier's own glow (a Mythic's pink light, GuestNpcs, and gold
+-- one, CreatureController) a creature takes, by species id, 0 to 1: all of it
+-- unless it is here. In all of it Diamond Stellina's ice-blue body was plain
+-- white, her facets gone (PR 92's Studio check).
+StarLook.GLOW = table.freeze({
+	DiamondStellina = 0.25,
+} :: { [string]: number })
+
+-- `speciesId`: a guest model's Species attribute (a person has none).
+function StarLook.glowOf(speciesId: unknown): number
+	return if type(speciesId) == "string" then StarLook.GLOW[speciesId] or 1 else 1
 end
 
 return StarLook

@@ -146,8 +146,6 @@ Still to do:
   more upload, Andres's yes first). Its sheet then takes that texture and
   drops the gold wash.
 - [Release] The floor glow and film ring under the projector light (D-047).
-- [Release] Stellina (her v02 model, D-087) goes in the same way: a `mesh`
-  block in her sheet once her import passes (Andres said yes on 2026-12-25).
 
 ## v02 (beauty pass, D-077 PROPOSED, 2026-12-25)
 

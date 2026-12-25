@@ -67,9 +67,10 @@ export type Sounds = {
 export type Gag = {
 	action: string, -- a CreaturePose action (CreatureSpec.ACTIONS): "Snap", "Kiss", ...
 	text: string, -- the comic word, e.g. "CIAK!"; "" for none
-	color: string?, -- hex; nil = the star's own colour (the projector's sky blue, a Mythic's gold)
+	color: string?, -- hex; nil = the star's own colour (the projector's warm white, a Mythic's gold)
 	point: string, -- the effect point it comes from: "BeakTip", "AboveHead" or "ChestFx"
 	effect: string?, -- a burst there (CreatureSpec.EFFECTS): "chalk", "hearts"; nil for none
+	atYou: boolean?, -- true: served, it turns to its cinema's owner for it, if they are close
 }
 
 export type Gags = {
@@ -83,15 +84,18 @@ export type Gags = {
 -- the floor. Creatures/init.luau then shows the mesh instead of the blocky
 -- parts. It keeps the bone parts and the hands (MESH_KEEP), invisible, moving
 -- with the bones, so everything that follows a part still follows the body:
--- the nametag on "Head", snacks in the hands, the effect points. If Roblox
--- can't load the mesh, its `fallback` model shows instead (D-088: the
--- Pellicano's v02 falls back to v01), and if none loads, the blocky parts are
--- built as before.
+-- the nametag on "Head", snacks in the hands, the effect points. Parts the
+-- sheet lists in `shown` stay visible: what the mesh leaves out (Stellina's
+-- signed photo). If Roblox can't load the mesh, its `fallback` model shows
+-- instead (D-088: the Pellicano's v02 falls back to v01), and if none loads,
+-- the blocky parts are built as before.
 
--- An effect point on the mesh (an Attachment, like PointSpec).
+-- A point on the mesh (an Attachment, like PointSpec): an effect point, or
+-- a hand's "Palm", for a hand that carries like a waiter: a guest's snack
+-- stands on it (GuestNpcs), where it would hang in front of another hand.
 export type MeshPoint = {
 	name: string,
-	part: string, -- the bone part it rides on, so it follows that bone
+	part: string, -- the bone part or hand it rides on, so it follows that bone
 	position: Vec3, -- model space, rest pose
 }
 
@@ -114,7 +118,11 @@ export type MeshSpec = {
 	-- it not turned, so each bone's own axes point back and to the left.
 	boneTurn: number,
 	seatHeight: number, -- like Species.seatHeight, for this body's belly
-	points: { MeshPoint }, -- the effect points on this body (instead of Species.points)
+	points: { MeshPoint }, -- the points on this body (instead of Species.points)
+	-- The sheet's parts that stay, visible, with the mesh, labels and all: what
+	-- it leaves out (Stellina's signed photo). Each hangs from a bone part, a
+	-- hand or another shown part, so it moves with the body.
+	shown: { string }?,
 	material: string?, -- MeshLook's fields, for the base look
 	tint: string?,
 	tintTransparency: number?,
@@ -324,14 +332,32 @@ end
 -- The parts a creature shown as its mesh keeps, in sheet order: every bone
 -- part (the joints move them, and the mesh's bones move the same way) and
 -- MESH_KEEP's parts. Code finds them by name; they are never seen.
-function CreatureSpec.meshParts(species: Species): { PartSpec }
+function CreatureSpec.meshParts(species: Species, mesh: MeshSpec?): { PartSpec }
+	local model = mesh or species.mesh
 	local kept: { PartSpec } = {}
 	for _, part in species.parts do
-		if CreatureSpec.findJoint(species, part.name) or table.find(CreatureSpec.MESH_KEEP, part.name) then
+		if
+			CreatureSpec.findJoint(species, part.name)
+			or table.find(CreatureSpec.MESH_KEEP, part.name)
+			or CreatureSpec.showsPart(model, part.name)
+		then
 			table.insert(kept, part)
 		end
 	end
 	return kept
+end
+
+-- True for a part that stays visible with this mesh (MeshSpec.shown).
+function CreatureSpec.showsPart(mesh: MeshSpec?, name: string): boolean
+	local shown = if mesh then mesh.shown else nil
+	return shown ~= nil and table.find(shown, name) ~= nil
+end
+
+-- Its body's colour (its Head part's, hex): what its mesh is drawn in until
+-- its texture arrives. Call only on a sheet that passes validate().
+function CreatureSpec.bodyColor(species: Species): string
+	local head = CreatureSpec.findPart(species, "Head")
+	return if head then head.color else "FFFFFF"
 end
 
 -- The mesh's bones, parents before children: the Root on the floor, then a
@@ -569,17 +595,6 @@ function CreatureSpec.validate(species: Species): { string }
 		local function isAssetId(value: number): boolean
 			return value > 0 and value == math.floor(value)
 		end
-		-- The kept parts must hang off the root by themselves (a hand from its arm).
-		local kept: { [string]: boolean } = {}
-		for _, part in CreatureSpec.meshParts(species) do
-			kept[part.name] = true
-		end
-		for name in kept do
-			local attachTo = byName[name].attachTo
-			if attachTo and not kept[attachTo] then
-				problem(`mesh: {name} is kept but hangs from {attachTo}, which is not`)
-			end
-		end
 		local last = chain[#chain]
 		if last.fallback then
 			problem(`mesh: more than {CreatureSpec.MAX_MESH_CHAIN} models in its fallbacks (a loop?)`)
@@ -589,6 +604,31 @@ function CreatureSpec.validate(species: Species): { string }
 		for index, mesh in chain do
 			-- "mesh" for the model shown, "mesh fallback v01" for the ones behind it.
 			local label = if index == 1 then "mesh" else `mesh fallback {mesh.version or index - 1}`
+			local shown: { string } = mesh.shown or {}
+			local listed: { [string]: boolean } = {}
+			for _, name in shown do
+				if listed[name] then
+					problem(`{label} shown {name}: listed twice`)
+				end
+				listed[name] = true
+				if byName[name] == nil then
+					problem(`{label} shown {name}: not a part`)
+				elseif jointOf[name] or table.find(CreatureSpec.MESH_KEEP, name) then
+					problem(`{label} shown {name}: the mesh draws it, so it stays invisible`)
+				end
+			end
+			-- The kept parts must hang off the root by themselves (a hand from
+			-- its arm, a shown part from a hand).
+			local kept: { [string]: boolean } = {}
+			for _, part in CreatureSpec.meshParts(species, mesh) do
+				kept[part.name] = true
+			end
+			for name in kept do
+				local attachTo = byName[name].attachTo
+				if attachTo and not kept[attachTo] then
+					problem(`{label}: {name} is kept but hangs from {attachTo}, which is not`)
+				end
+			end
 			if not isAssetId(mesh.meshId) or not isAssetId(mesh.textureId) then
 				problem(`{label}: meshId and textureId must be asset ids`)
 			elseif meshIds[mesh.meshId] then
