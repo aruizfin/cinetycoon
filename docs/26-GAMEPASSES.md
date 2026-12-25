@@ -77,11 +77,17 @@ fixed, and never for Star Paint (paint put on during a trial would stay).
 asks Roblox whether the player owns it (`UserOwnsGamePassAsync`, in pcall,
 retried) when they join, every 60 seconds after, and a few times in the
 seconds after any purchase window closes. The answer goes on the player as
-an attribute (`Pass_DoubleCash = true`), which the client only reads. A
-purchase reported this session (`PromptGamePassPurchaseFinished`) counts
-until they leave, because Roblox's ownership check can lag behind a
-purchase (and ignores Studio test purchases). An error never grants
-anything and never takes away what an earlier check gave.
+an attribute (`Pass_DoubleCash = true`), which the client only reads. On a
+live server a purchase reported this session
+(`PromptGamePassPurchaseFinished`) is not proof on its own, because
+exploiters have faked that event: the server asks Roblox at once and the
+pass counts as soon as Roblox says the player owns it. Roblox's answer can
+lag a purchase, so the checks 2, 10 and 30 seconds after it pick up a late
+yes. In Studio, whose test purchases Roblox's check never sees, the event
+counts at once and until the player leaves. Team Test servers count as live,
+so a test purchase there doesn't count: switch the pass on with `/pass`. (Changed
+2026-12-24 by the beta safety review, before the passes get real ids.) An
+error never grants anything and never takes away what an earlier check gave.
 
 - Trial-safe: during a free trial the ownership check says yes, and when
   it ends it says no, so the 60-second check turns 2x Cash off. Nothing a
