@@ -112,7 +112,10 @@ Bleah Bleah Scinco and Ah Ah Iena 7); and the beauty pass on all 24 cards, D-077
 [BEAUTY-PASS.md](creatures/BEAUTY-PASS.md): Pellicano and Stellina 7 (rebuilt
 shapes), Tricheco 7 and Alpaca 6.5 ("more alive" tests), Formichiere, Geco
 and Iena 6.5 (hand rebuilds), other Epics 6, Rares 5.5 (kit + plush bodies
-and palettes); Pellicano game model v02 8, not imported).
+and palettes); Pellicano game model v02 8, not imported; and the livelier
+"more alive" cards, D-080, on all 23 other creatures: about +0.7 a card,
+Legendaries 7.2, Epics 6.9, Rares 6.6 on average, plus five Pellicano eye
+options, B "big and friendly" 7.5, waiting on Andres's pick).
 
 ## What the score means
 

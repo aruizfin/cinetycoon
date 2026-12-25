@@ -17,6 +17,8 @@ from bpy_extras.object_utils import world_to_camera_view
 JOB = json.load(open(os.path.join(HERE, "job.json"), encoding="utf-8-sig"))
 glowup.FUNNIER = bool(JOB.get("funnier", True))   # "funnier": false rebuilds the pass-3 look of wave 1
 glowup.BEAUTY = bool(JOB.get("beauty", False))    # "beauty": true is the p9 beauty pass (D-077)
+glowup.ALIVE = bool(JOB.get("alive", False))      # "alive": true adds the "more alive" poses and effects (tag p10)
+glowup.PELL_EYES = str(JOB.get("pell_eyes", "amber"))   # Pellicano eye option: amber, bright, button, stars, cool
 # "cpu": true renders on the CPU with "threads" threads (Studio keeps the GPU for its frame-rate tests);
 # "low_priority": true drops this Blender process to below-normal priority
 CPU = bool(JOB.get("cpu", False))
@@ -34,8 +36,15 @@ def log(*a):
 if JOB.get("low_priority"):
     try:
         import ctypes
-        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x00004000)   # BELOW_NORMAL
-        log("priority: below normal")
+        _k32 = ctypes.windll.kernel32
+        # GetCurrentProcess returns a 64-bit pseudo-handle: ctypes' default int return truncates it and the call then
+        # fails silently (found 2026-12-25: renders were still at normal priority), so declare the real types
+        _k32.GetCurrentProcess.restype = ctypes.c_void_p
+        _k32.SetPriorityClass.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
+        if _k32.SetPriorityClass(_k32.GetCurrentProcess(), 0x00004000):   # BELOW_NORMAL
+            log("priority: below normal")
+        else:
+            log("priority not changed: SetPriorityClass failed")
     except Exception as _e:
         log("priority not changed:", _e)
 

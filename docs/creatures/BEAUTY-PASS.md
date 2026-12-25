@@ -60,6 +60,73 @@ bigger, readable face, a pose caught in the middle of its joke and ONE strong ef
 - `render_job.py` leaves objects named `*_aura_*` out of the camera framing, so a builder's own soft glow doesn't
   zoom the camera out.
 
+## Pellicano eye options (2026-12-25, D-080 PROPOSED)
+
+Andres liked the new Pellicano "but the eyes not so much" and did not know what he would change, so there are five
+eye options side by side, on the card AND on game model v02, with everything else unchanged. He picks one later.
+Sheet: `creature-glowup/renders/pell_eyes/Pellicano_eye_options.jpg` (full cards, face close-ups, game models).
+
+| Option | Look | Score |
+|---|---|---|
+| A amber | the D-077 eyes: amber irises, heavy orange lids | 6.5 |
+| B big and friendly | bigger, rounder, friendlier eyes | 7.5 (recommended) |
+| C plush buttons | glossy black button eyes, like a plush toy | 6.5 |
+| D starstruck | glowing gold star eyes | 7 |
+| E cool director | a teal iris and one raised brow | 6 |
+
+- Card: job key `"pell_eyes"` (`amber`, `bright`, `button`, `stars`, `cool`), built by `pell_eyes_b()` in glowup.py.
+- Game model: `lowpoly_pellicano_eyes.py` (imports `lowpoly_pellicano.py` and `lowpoly_pellicano_v02.py`; `amber` is
+  v02 exactly) and `paint_eye_styles.ps1`, which repaints only the eye square on a copy of the atlas. Options B to E
+  have 3,768 triangles (amber 3,880), the same 11 bones, size and atlas layout. Outputs
+  `gameready/v02_eyes/<style>/` (atlas, FBX, .blend, renders). Nothing is uploaded: a Studio import uploads, so the
+  chosen eyes go in game only after Andres's pick and his yes.
+
+## "More alive" pass, all creatures (p10, 2026-12-25, D-080 PROPOSED) [Release]
+
+After the two-creature test the same recipe went on the other 21 cards (the Pellicano got the eye options instead):
+a bigger face (head x1.12 to x1.42, or a bigger hidden character), the pose caught in the middle of its joke, and ONE
+strong effect built across the camera's picture plane. Job key `"alive": true` (`glowup.ALIVE`); without it every
+builder rebuilds p9 exactly, so the current cards stay available and Andres can choose per creature. Renders
+`creature-glowup/renders/p10/`, before/after sheets `renders/p10/ba/`, scenes `blend/p10/`.
+
+| Creature | Livelier version | p9 | p10 |
+|---|---|---|---|
+| Muah Muah Stellina | shades slid down so she winks over them; a trail of glowing hearts from her lips to a big heart | 7 | 7.5 |
+| Slurp Slurp Formichiere | a bigger, blissful face; a popcorn vortex spinning up off the carpet into its snout | 6.5 | 7 |
+| Grr Grr Geco | the tiny gecko grows 1.55x and pops further out of the zipper; a glowing ray burst behind it | 6.5 | 7.5 |
+| Ah Ah Iena | laughing eyes; glowing soda jets from its nose with splash crowns | 6.5 | 7 |
+| Glu Glu Tricheco | the test above: ice-shard burst, chattering grimace, shiver | 6 | 7 |
+| Tada Tada Falena | a confetti burst round its head | 6.5 | 7 |
+| Ssst Ssst Lemure | the sneeze as a blast with rings and streaks | 6 | 7 |
+| Zap Zap Mantide | its head dissolving into green pixels as it gets keyed out | 6 | 6.5 |
+| Ops Ops Pipistrello | its popcorn pouring out as a waterfall with a splash | 6.5 | 7 |
+| Hop Hop Scoiattolo | the wind of the glide blowing popcorn out of its stuffed cheeks | 6 | 7 |
+| Mah Mah Volpe | gold stars flying off the tip of its pencil as it writes its review | 6 | 7 |
+| Boing Boing Alpaca | the test above: mid-air hop, flying fleece | 6 | 6.5 |
+| Occhio Occhio Tarsio | a red, cyan and cream comic burst behind the 3D glasses | 6 | 7 |
+| Ronf Ronf Bradipo | the snot bubble swells into a big rainbow soap bubble | 5.5 | 6.5 |
+| Clic Clic Lucciola | a camera-flash burst of white rays from its tail light | 6.5 | 7 |
+| Bè Bè Pecorcorn | popcorn shaken out of its fleece, with streaks and shake arcs | 5.5 | 6.5 |
+| Plin Plin Coccinella | the blown bulb bursting, glass shards and sparks | 5.5 | 6.5 |
+| Bu Bu Opossum | playing dead so well that its little ghost floats out, with a halo | 6 | 7 |
+| Puf Puf Binturong | the smell lifts it off the floor; golden scent ribbons curl into its nose | 6 | 6.5 |
+| Fiù Fiù Lontra | the whistle as a glowing music staff curling round its head, notes on it | 6 | 6.5 |
+| Tonf Tonf Scarabeo | dizzy stars circling its head | 5.5 | 6 |
+| Ciomp Ciomp Fregata | torn shreds of the burst bubble flying off in every direction | 6 | 6.5 |
+| Bleah Bleah Scinco | the soppy heart cracks in two on its STOP paw | 6.5 | 7 |
+
+About +0.7 a card: Legendaries 6.5 to 7.2 on average, Epics 6.1 to 6.9, Rares 5.9 to 6.6. None reaches 8; that still
+needs hand-rebuilt shapes. What did not work, so later builders skip it:
+
+- `c.lift()` moves the root, and the floor ring with it: to float a creature, raise the `hips` pivot instead.
+- A Cycles transmission + thin-film bubble renders as a dark crystal ball on a card; `soapfilm_mat()` (rainbow
+  emission on the rim, see-through in the middle) reads as a soap bubble.
+- An effect behind a wing, a shell or the glasses frame is hidden; one that crosses the face hides the joke. Start the
+  effect at its source (pencil tip, lips, cheeks) and keep it beside the face.
+- Full spiral tubes read as a coil spring (short tapered arcs read as a spin); rings round a head read as a target.
+- `plush_merge` fuses plain-material parts into the body: give effect parts an emissive material or a name with
+  `pop`, `eye`, `aura_` and so on in it.
+
 ## In-game Pellicano v02 [MVP]
 
 `tools/creature-glowup/lowpoly_pellicano_v02.py` (imports `lowpoly_pellicano.py`), output `gameready/v02/`:
@@ -78,8 +145,8 @@ import test is an upload and needs Andres's yes. Score 8/10 (the head is still a
 | Muah Muah Stellina | 7 | seamless plush star reads far better; pearls hide behind the boa |
 | Slurp Slurp Formichiere | 6.5 | shoulder hump, haunches and a head that flows into the snout, warm sand fur; the face is still small |
 | Grr Grr Geco | 6.5 | chunkier, cuter rubber suit with jowls and soft bumps; the tiny gecko is still small at card size |
-| Glu Glu Tricheco | 7 | "more alive" test: bigger squeezed face, chattering grimace, a jolt-back shiver and a glowing ice burst (6 with blubber alone) |
-| Boing Boing Alpaca | 6.5 | "more alive" test: caught in mid-air with flying fleece and floor dust, bigger worried face; the tall hair still keeps the body small on the card (6 before) |
+| Glu Glu Tricheco | 6 | blubber rolls; 7 with the "more alive" pass (bigger squeezed face, chattering grimace, a jolt-back shiver and a glowing ice burst) |
+| Boing Boing Alpaca | 6 | 6.5 with the "more alive" pass (caught in mid-air with flying fleece and floor dust, bigger worried face); the tall hair still keeps the body small on the card |
 | Ah Ah Iena | 6.5 | real hyena blotches instead of polka dots, a cream ruff up to the chin; the laugh reads well |
 | Epics (kit + plush) | 6 | aura, sparkles and seamless bodies add a lot; shapes and poses unchanged |
 | Rares (kit + plush) | 5.5 | the blue Rare aura is still weak on the blue card |
@@ -119,8 +186,15 @@ compose_beauty.ps1 -Tag p9 -Ids A,B,C -Group Legendaries
 
 `cpu`/`threads`/`low_priority` keep the GPU free for Studio (about 100 s a card on 4 threads). `frame_only` frames a
 close-up for checking a face. One failing creature no longer stops a batch, and `cards_<tag>.json` keeps the cards of
-earlier jobs.
+earlier jobs. Add `"alive": true` (tag p10) for the livelier cards and `"pell_eyes": "bright"` (or `button`, `stars`,
+`cool`) for a Pellicano eye option. `low_priority` really lowers the priority only since 2026-12-25: the old call
+failed silently because ctypes cut the 64-bit process handle; `render_job.py` now declares the handle types and checks
+the result.
 
 DECISION (D-077, PROPOSED): creature cards use the shared beauty kit (six-flavour popped popcorn, living eyes, star
 sparkles, painted materials, rarity aura with no gold below Mythic, warm-white Legendary rims). Shape rebuilds go
 creature by creature, Pellicano and Stellina first.
+
+DECISION (D-080, PROPOSED): the "more alive" pass (p10: bigger face, pose mid-joke, one strong
+effect) is offered for all 23 cards beside the p9 versions, and the Pellicano gets five eye options (B recommended);
+Andres picks per creature and picks the eyes before anything goes in game.

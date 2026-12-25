@@ -211,8 +211,10 @@ def low_priority():
     try:
         import ctypes
         k32 = ctypes.windll.kernel32
-        k32.SetPriorityClass(k32.GetCurrentProcess(), 0x00004000)   # BELOW_NORMAL
-        return True
+        # a 64-bit pseudo-handle: without these types ctypes truncates it and the call fails silently
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.SetPriorityClass.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
+        return bool(k32.SetPriorityClass(k32.GetCurrentProcess(), 0x00004000))   # BELOW_NORMAL
     except Exception:
         return False
 
