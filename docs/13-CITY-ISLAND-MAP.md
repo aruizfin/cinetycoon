@@ -239,7 +239,7 @@ pits don't change.
 | Change | Tag | Parts | Why |
 | --- | --- | --- | --- |
 | **Windows on the back too:** each building above its shop storey is a glass core set behind bands of wall that wrap all four sides between the rows of windows; piers through the building split each row into windows about 9 studs wide on the front and the back at once. Glass in 3 tints that mirror the sky a little (Reflectance 0.22) | [MVP] | +16 (the old front-only windows and columns cost about as much) | From your plot you see the backs of the town's buildings: they were blank walls |
-| **Windows on the ends the plaza sees:** the first building of each row (a small corner shop) and the first big one behind it (it stands up over the corner shop; 7 of the 12 carry the films' billboards) get piers across them too, so their ends have windows | [MVP] | +32 | These are the faces the plaza and the ring road look at; without piers they read as stripes |
+| **Windows on the ends the plaza sees:** the first building of each row (a small corner shop) and the first big one behind it (it stands up over the corner shop, and the films' billboards stand on these, one a film) get piers across them too, so their ends have windows | [MVP] | +32 | These are the faces the plaza and the ring road look at; without piers they read as stripes |
 | **Brick and sandstone:** 3 buildings in 10 brick (red, brown or cream) over a pale stone shop storey, about 1 in 8 sandstone, the rest plaster and concrete as before, a shade darker at the shop storey | [MVP] | 0 | Flat colours were the complaint; Roblox's materials add texture for free |
 | **Tiled roofs:** about 2 in 3 small shops of 1 or 2 storeys get a pitched roof of clay tiles or shingles, with gables in the wall's material | [MVP] | about +13 | A skyline that isn't all flat boxes |
 | **Corner shops:** the first building of each row also has a shop window and awning on the end facing the plaza | [MVP] | +24 | The plaza sees these ends first |
@@ -254,6 +254,9 @@ sets of dice the island has 1,347 parts on average on main (1,332 to 1,367)
 and 1,457 with round 3 (1,437 to 1,479), plots included; the statue's model
 adds about 14 in Studio. So Studio's count (the `[Greybox] built the island`
 line) should be about 1,470, under the 1,500 budget even with unlucky dice.
+With 12 films or more (D-073's 14), every one of the 12 first big buildings
+carries a billboard instead of 7 (+15 parts, a few water tanks fewer): 1,469
+on average (1,449 to 1,491), about 1,483 in Studio, still under but close.
 New material and shape pairs: 26 to 33, so at most about 7 more draw calls
 in a view. Studio's count, frame time and draw calls go in the PR's test
 log.
