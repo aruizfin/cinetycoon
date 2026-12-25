@@ -63,6 +63,7 @@ local BLACK = Color3.new(0, 0, 0)
 local INK = Color3.fromRGB(34, 30, 38)
 local CREAM = Color3.fromRGB(255, 244, 214)
 local GLASS = Color3.fromRGB(143, 211, 255)
+local USHER_RED = Color3.fromRGB(139, 30, 45) -- the ushers' uniform (FilmReels USHER)
 local STUDIO_NAME = "PELLICANO PICTURES PRESENTS" -- the films' made-up studio, after our Legendary (D-024)
 
 local FilmPlayer = {}
@@ -365,6 +366,23 @@ local FULL: { [string]: FullBuilder } = {
 		end
 		return nil
 	end,
+	rain = function(root, actor, _top, aspect)
+		local color = hex(actor.color, Color3.fromRGB(196, 206, 224))
+		local seed = actor.seed or 1
+		local drops: { { shape: Frame, x: number, start: number } } = {}
+		for index = 1, 12 do
+			local x = FilmReel.noise(index, seed)
+			local shape = strip(root, aspect, x, 0.5, 0.012, 0.16, color, index, 0.5, 0.45)
+			shape.Rotation = 10
+			table.insert(drops, { shape = shape, x = x, start = FilmReel.noise(index, seed + 40) })
+		end
+		return function(_into: number, seconds: number)
+			for _, drop in drops do
+				local y = (drop.start + seconds * 1.7) % 1.3 - 0.15
+				drop.shape.Position = UDim2.fromScale(drop.x - y * 0.04, y)
+			end
+		end
+	end,
 }
 
 -- ACTORS ---------------------------------------------------------------------------
@@ -474,6 +492,13 @@ local BUILDERS: { [string]: Builder } = {
 		local skin = hex(actor.color2, Color3.fromRGB(242, 201, 160))
 		local hat = hex(actor.color3, body)
 		box(ctx, 0.2, 0.68, 0.36, 0.62, body, 0.45)
+		if actor.hat == "knight" then
+			-- The helmet hides the head: its visor slit and plume make the 4 shapes.
+			box(ctx, 0.2, 0.24, 0.32, 0.32, hat, 0.3)
+			box(ctx, 0.25, 0.23, 0.2, 0.045, INK, 0.5)
+			box(ctx, 0.17, 0.05, 0.07, 0.17, Color3.fromRGB(214, 48, 49), 0.5, -15)
+			return nil
+		end
 		disc(ctx, 0.2, 0.24, 0.3, skin)
 		if actor.hat == "cap" then
 			box(ctx, 0.2, 0.12, 0.3, 0.1, hat, 0.4)
@@ -487,7 +512,285 @@ local BUILDERS: { [string]: Builder } = {
 		elseif actor.hat == "helmet" then
 			local glass = disc(ctx, 0.2, 0.24, 0.42, hat, 0.6)
 			outline(glass, WHITE, 2)
+		elseif actor.hat == "fedora" then
+			box(ctx, 0.2, 0.085, 0.24, 0.1, hat, 0.25)
+			box(ctx, 0.2, 0.135, 0.42, 0.045, hat, 0.5)
+		elseif actor.hat == "crown" then
+			-- Long hair down the back, a gold crown on top.
+			box(ctx, 0.11, 0.33, 0.14, 0.34, hat, 0.45)
+			box(ctx, 0.2, 0.09, 0.2, 0.08, Color3.fromRGB(255, 205, 60), 0.15)
+		elseif actor.hat == "bun" then
+			-- A grey bun and reading glasses: a granny.
+			disc(ctx, 0.1, 0.12, 0.15, hat)
+			box(ctx, 0.28, 0.23, 0.13, 0.04, INK, 0.5)
 		end
+		return nil
+	end,
+	-- An usher in a cape and a mask (Captain Shush): an arm up when standing,
+	-- out ahead when the actor is turned to fly. The cape flutters.
+	hero = function(ctx, actor)
+		local suit = hex(actor.color, USHER_RED)
+		local skin = hex(actor.color2, Color3.fromRGB(242, 201, 160))
+		local cape = hex(actor.color3, Color3.fromRGB(255, 196, 50))
+		local mid = ctx.cw / 2
+		local cloak = box(ctx, mid - 0.07, 0.62, 0.3, 0.62, cape, 0.3, 8)
+		box(ctx, mid + 0.11, 0.2, 0.08, 0.42, suit, 0.5) -- the arm up
+		disc(ctx, mid + 0.11, -0.01, 0.11, skin) -- the fist
+		box(ctx, mid, 0.68, 0.32, 0.6, suit, 0.45)
+		box(ctx, mid + 0.03, 0.58, 0.14, 0.09, Color3.fromRGB(255, 216, 74), 0.25) -- a gold ticket on the chest
+		disc(ctx, mid, 0.26, 0.3, skin)
+		box(ctx, mid + 0.03, 0.24, 0.27, 0.07, INK, 0.5) -- the mask
+		box(ctx, mid, 0.13, 0.3, 0.1, suit, 0.4) -- the usher's cap
+		box(ctx, mid + 0.13, 0.165, 0.14, 0.045, suit, 0.4)
+		return function(_into: number, seconds: number)
+			cloak.Rotation = (10 + math.sin(seconds * 16) * 8) * ctx.face
+		end
+	end,
+	-- A phone in the dark: it lights up, buzzes and wiggles from beats[1]
+	-- (nil: from the start) until beats[2], when it is silenced and goes dark.
+	phone = function(ctx, actor)
+		local mid = ctx.cw / 2
+		local light = hex(actor.color2, Color3.fromRGB(143, 227, 255))
+		local dim = darker(light, 0.75)
+		local glow = disc(ctx, mid, 0.5, 1.6, light, 0.8)
+		local shell = box(ctx, mid, 0.5, 0.5, 0.92, hex(actor.color, Color3.fromRGB(34, 32, 42)), 0.18)
+		local screen = box(ctx, mid, 0.47, 0.4, 0.7, light, 0.12)
+		local buzz: { Frame } = {}
+		for _, side in { -1, 1 } do
+			for row = 0, 1 do
+				table.insert(
+					buzz,
+					box(ctx, mid + side * (0.42 + row * 0.13), 0.5, 0.05, 0.4 - row * 0.14, light, 0.5)
+				)
+			end
+		end
+		local beats: { number } = actor.beats or {}
+		local from, upTo = beats[1] or 0, beats[2] or math.huge
+		return function(into: number, _seconds: number, frame: number)
+			local lit = into < upTo
+			local ringing = lit and into >= from
+			local on = ringing and frame % 4 < 2
+			for _, mark in buzz do
+				mark.Visible = on
+			end
+			local wiggle = if ringing then (if frame % 2 == 0 then 9 else -9) else 0
+			shell.Rotation = wiggle
+			screen.Rotation = wiggle
+			glow.Visible = ringing
+			screen.BackgroundColor3 = if lit then light else dim
+		end
+	end,
+	-- A very tall grown-up in a trench coat: a hat, dark glasses, a
+	-- moustache, and three shoes under the coat (one too many).
+	coat = function(ctx, actor)
+		local cloth = hex(actor.color, Color3.fromRGB(176, 136, 80))
+		local skin = hex(actor.color2, Color3.fromRGB(242, 201, 160))
+		local hat = hex(actor.color3, Color3.fromRGB(58, 46, 40))
+		local mid = ctx.cw / 2
+		for _, x in { -0.085, 0, 0.085 } do
+			box(ctx, mid + x + 0.015, 0.97, 0.08, 0.05, INK, 0.4)
+		end
+		box(ctx, mid, 0.58, 0.3, 0.72, cloth, 0.12)
+		box(ctx, mid, 0.62, 0.3, 0.035, darker(cloth, 0.3))
+		box(ctx, mid, 0.26, 0.2, 0.08, darker(cloth, 0.15), 0.4)
+		disc(ctx, mid, 0.16, 0.15, skin)
+		box(ctx, mid + 0.03, 0.15, 0.13, 0.035, INK, 0.3) -- dark glasses
+		box(ctx, mid + 0.035, 0.195, 0.085, 0.024, Color3.fromRGB(70, 45, 30), 0.5) -- moustache
+		box(ctx, mid, 0.075, 0.12, 0.075, hat, 0.25)
+		box(ctx, mid, 0.105, 0.23, 0.026, hat, 0.5)
+		return nil
+	end,
+	-- A tyrannosaur: it faces right, snaps its jaw open at each beat (for
+	-- 0.08 of the scene) and never stops waving its tiny arms.
+	trex = function(ctx, actor)
+		local skin = hex(actor.color, Color3.fromRGB(92, 158, 82))
+		local belly = hex(actor.color2, skin:Lerp(Color3.fromRGB(240, 230, 170), 0.45))
+		box(ctx, 0.27, 0.52, 0.56, 0.15, skin, 0.5, -14) -- tail
+		box(ctx, 0.48, 0.84, 0.12, 0.32, darker(skin, 0.15), 0.35) -- far leg
+		box(ctx, 0.58, 0.52, 0.5, 0.38, skin, 0.5, -22)
+		box(ctx, 0.64, 0.58, 0.28, 0.2, belly, 0.5, -22)
+		box(ctx, 0.66, 0.85, 0.13, 0.3, skin, 0.35) -- near leg
+		local armA = box(ctx, 0.81, 0.45, 0.13, 0.045, darker(skin, 0.2), 0.5)
+		local armB = box(ctx, 0.79, 0.5, 0.12, 0.045, darker(skin, 0.3), 0.5)
+		local jaw = box(ctx, 0.9, 0.31, 0.3, 0.075, darker(skin, 0.08), 0.35)
+		box(ctx, 0.9, 0.22, 0.36, 0.17, skin, 0.3) -- head
+		box(ctx, 0.93, 0.303, 0.26, 0.028, WHITE, 0.2) -- teeth
+		disc(ctx, 0.88, 0.17, 0.075, WHITE)
+		disc(ctx, 0.893, 0.17, 0.038, INK)
+		local beats: { number } = actor.beats or {}
+		local jawX = (if ctx.face < 0 then ctx.cw - 0.9 else 0.9) / ctx.cw
+		return function(into: number, seconds: number)
+			local open = false
+			for _, beat in beats do
+				if into >= beat and into < beat + 0.08 then
+					open = true
+				end
+			end
+			jaw.Rotation = (if open then 24 else 0) * ctx.face
+			jaw.Position = UDim2.fromScale(jawX, if open then 0.37 else 0.31)
+			local flap = math.sin(seconds * 18) * 35
+			armA.Rotation = flap * ctx.face
+			armB.Rotation = -flap * ctx.face
+		end
+	end,
+	-- A volcano: a mountain on its corner (stand it on the ground and list
+	-- the ground after it to hide its bottom half), lava at the top and
+	-- smoke rising.
+	volcano = function(ctx, actor)
+		local rock = hex(actor.color, Color3.fromRGB(92, 64, 58))
+		local lava = hex(actor.color2, Color3.fromRGB(255, 122, 40))
+		local mid = ctx.cw / 2
+		box(ctx, mid, 1.05, 1, 1, rock, 0.05, 45)
+		box(ctx, mid, 0.4, 0.17, 0.1, lava, 0.5)
+		local puffs: { Frame } = {}
+		for index = 1, 3 do
+			table.insert(puffs, disc(ctx, mid, 0.2, 0.14 + index * 0.04, Color3.fromRGB(128, 122, 128), 0.3))
+		end
+		return function(_into: number, seconds: number)
+			for index, puff in puffs do
+				local life = (seconds * 0.3 + index / 3) % 1
+				puff.Position =
+					UDim2.fromScale((mid + math.sin(life * 4 + index) * 0.07) / ctx.cw, 0.3 - life * 0.45)
+				puff.BackgroundTransparency = 0.3 + life * 0.65
+			end
+		end
+	end,
+	palm = function(ctx, actor)
+		local leaf = hex(actor.color, Color3.fromRGB(46, 139, 87))
+		local trunk = hex(actor.color2, Color3.fromRGB(140, 98, 57))
+		local mid = ctx.cw / 2
+		box(ctx, mid, 0.62, 0.06, 0.76, trunk, 0.4, 5)
+		local crownX, crownY = mid + 0.03, 0.24
+		for index, turn in { 160, 215, -35, 20 } do
+			local angle = math.rad(turn)
+			box(
+				ctx,
+				crownX + math.cos(angle) * 0.16,
+				crownY + math.sin(angle) * 0.16,
+				0.36,
+				0.09,
+				if index % 2 == 0 then darker(leaf, 0.12) else leaf,
+				0.5,
+				turn
+			)
+		end
+		disc(ctx, crownX, crownY + 0.04, 0.08, Color3.fromRGB(110, 72, 40))
+		return nil
+	end,
+	-- A street lamp: a glow round the bulb and a pool of light on the
+	-- ground under it.
+	lamp = function(ctx, actor)
+		local post = hex(actor.color, Color3.fromRGB(40, 40, 46))
+		local light = hex(actor.color2, Color3.fromRGB(255, 236, 170))
+		local mid = ctx.cw / 2
+		box(ctx, mid + 0.04, 0.97, 0.56, 0.08, light, 0.5, 0, 0.6) -- the pool
+		box(ctx, mid - 0.07, 0.55, 0.035, 0.9, post)
+		box(ctx, mid, 0.1, 0.2, 0.05, post, 0.4)
+		disc(ctx, mid + 0.05, 0.15, 0.3, light, 0.75) -- the glow
+		disc(ctx, mid + 0.05, 0.14, 0.08, light)
+		return nil
+	end,
+	magnifier = function(ctx, actor)
+		local rim = hex(actor.color, Color3.fromRGB(60, 44, 30))
+		box(ctx, 0.74, 0.74, 0.12, 0.42, rim, 0.4, -45)
+		local glass = disc(ctx, 0.42, 0.42, 0.6, Color3.fromRGB(191, 227, 255), 0.55)
+		outline(glass, rim, 4)
+		box(ctx, 0.34, 0.32, 0.15, 0.05, WHITE, 0.5, -45) -- a glint
+		return nil
+	end,
+	-- A dragon on its feet, facing right, its wings always flapping.
+	dragon = function(ctx, actor)
+		local scales = hex(actor.color, Color3.fromRGB(70, 160, 90))
+		local belly = hex(actor.color2, Color3.fromRGB(240, 214, 120))
+		local wing = darker(scales, 0.25)
+		box(ctx, 0.32, 0.64, 0.6, 0.14, scales, 0.5, 18) -- tail
+		local far = box(ctx, 0.68, 0.3, 0.5, 0.22, wing, 0.3, -30)
+		box(ctx, 0.62, 0.86, 0.12, 0.26, darker(scales, 0.12), 0.35) -- far leg
+		box(ctx, 0.76, 0.6, 0.56, 0.4, scales, 0.5)
+		box(ctx, 0.83, 0.66, 0.34, 0.22, belly, 0.5)
+		box(ctx, 0.9, 0.86, 0.13, 0.28, scales, 0.35) -- near leg
+		box(ctx, 1.05, 0.38, 0.14, 0.42, scales, 0.5, 25) -- neck
+		box(ctx, 1.2, 0.2, 0.34, 0.18, scales, 0.4) -- head
+		disc(ctx, 1.19, 0.15, 0.065, INK)
+		local near = box(ctx, 0.72, 0.32, 0.46, 0.2, wing:Lerp(scales, 0.4), 0.3, -40)
+		return function(_into: number, _seconds: number, frame: number)
+			local up = frame % 6 < 3
+			far.Rotation = (if up then -50 else -15) * ctx.face
+			near.Rotation = (if up then -60 else -20) * ctx.face
+		end
+	end,
+	-- A castle tower: battlements, ivy up one side and a window lit by
+	-- whatever is on the screen inside.
+	tower = function(ctx, actor)
+		local stone = hex(actor.color, Color3.fromRGB(176, 170, 160))
+		local glow = hex(actor.color2, Color3.fromRGB(143, 211, 255))
+		local mid = ctx.cw / 2
+		box(ctx, mid, 0.58, 0.34, 0.84, stone, 0.04)
+		for _, x in { -0.12, 0, 0.12 } do
+			box(ctx, mid + x, 0.135, 0.075, 0.08, stone, 0.1)
+		end
+		box(ctx, mid, 0.34, 0.11, 0.15, glow, 0.3)
+		box(ctx, mid, 0.9, 0.12, 0.17, darker(stone, 0.5), 0.35)
+		box(ctx, mid + 0.155, 0.6, 0.025, 0.74, Color3.fromRGB(60, 140, 70), 0.5) -- ivy
+		return nil
+	end,
+	-- A shield with a gold chevron.
+	shield = function(ctx, actor)
+		local mid = ctx.cw / 2
+		local trim = hex(actor.color2, Color3.fromRGB(255, 216, 74))
+		local face =
+			box(ctx, mid, 0.5, ctx.cw * 0.9, 0.92, hex(actor.color, Color3.fromRGB(52, 101, 196)), 0.35)
+		outline(face, Color3.fromRGB(220, 220, 225), 2)
+		box(ctx, mid - 0.13, 0.5, 0.42, 0.12, trim, 0, -40)
+		box(ctx, mid + 0.13, 0.5, 0.42, 0.12, trim, 0, 40)
+		return nil
+	end,
+	-- A shark, facing right. List the sea after it to show just its fin
+	-- above the water. color3 gives it a bib: it came for a snack.
+	shark = function(ctx, actor)
+		local skin = hex(actor.color, Color3.fromRGB(122, 140, 160))
+		local belly = hex(actor.color2, Color3.fromRGB(235, 240, 245))
+		box(ctx, 0.25, 0.44, 0.34, 0.18, skin, 0.4, -35)
+		box(ctx, 0.25, 0.66, 0.3, 0.16, skin, 0.4, 35)
+		box(ctx, 1.05, 0.4, 0.56, 0.56, skin, 0.12, 45) -- the fin, tip up
+		box(ctx, 1.05, 0.62, 1.5, 0.5, skin, 0.5)
+		box(ctx, 1.15, 0.74, 1.1, 0.22, belly, 0.5)
+		disc(ctx, 1.55, 0.52, 0.09, INK)
+		box(ctx, 1.6, 0.74, 0.32, 0.05, WHITE, 0.4) -- a grin
+		if actor.color3 then
+			local bib = box(ctx, 1.42, 0.9, 0.28, 0.28, WHITE, 0.1, 45)
+			stripes(bib, hex(actor.color3, Color3.fromRGB(214, 48, 49)), WHITE, 6, 45)
+		end
+		return nil
+	end,
+	-- A banner over a road (START, FINISH): two poles, a chequered band and
+	-- its word.
+	banner = function(ctx, actor, _aspect, font)
+		local cloth = hex(actor.color, WHITE)
+		local ink = hex(actor.color2, INK)
+		local mid = ctx.cw / 2
+		for _, side in { -1, 1 } do
+			box(ctx, mid + side * ctx.cw * 0.45, 0.6, 0.05, 0.8, Color3.fromRGB(200, 200, 205))
+		end
+		local chequers = box(ctx, mid, 0.24, ctx.cw * 0.92, 0.3, WHITE, 0.05)
+		stripes(chequers, ink, cloth, 10, 0)
+		box(ctx, mid, 0.24, ctx.cw * 0.46, 0.26, cloth, 0.1)
+		words(ctx, mid, 0.24, ctx.cw * 0.42, 0.22, actor.text or "", font, ink)
+		return nil
+	end,
+	puddle = function(ctx, actor)
+		local color = hex(actor.color, Color3.fromRGB(122, 62, 30))
+		box(ctx, ctx.cw / 2, 0.55, ctx.cw, 0.8, color, 0.5)
+		box(ctx, ctx.cw * 0.4, 0.4, ctx.cw * 0.3, 0.25, color:Lerp(WHITE, 0.35), 0.5)
+		return nil
+	end,
+	-- A soda cup with a lid and a straw.
+	cup = function(ctx, actor)
+		local mid = ctx.cw / 2
+		box(ctx, mid + 0.08, 0.12, 0.05, 0.42, hex(actor.color2, WHITE), 0.3, 12)
+		local body = box(ctx, mid, 0.6, 0.42, 0.74, WHITE, 0.1)
+		stripes(body, hex(actor.color, Color3.fromRGB(214, 64, 69)), WHITE, 3, 0)
+		box(ctx, mid, 0.24, 0.48, 0.07, Color3.fromRGB(230, 230, 235), 0.4)
 		return nil
 	end,
 	pelican = function(ctx, actor)
@@ -593,8 +896,11 @@ local BUILDERS: { [string]: Builder } = {
 		local color = hex(actor.color, Color3.fromRGB(214, 64, 69))
 		local trim = hex(actor.color2, WHITE)
 		local mid = ctx.cw / 2
-		for _, spot in { { -0.14, 0.27 }, { 0, 0.2 }, { 0.15, 0.27 } } do
-			disc(ctx, mid + spot[1], spot[2], 0.28, CREAM)
+		-- `count` puffs of popcorn on top (nil: 3; 0: someone ate it all).
+		for index, spot in { { -0.14, 0.27 }, { 0, 0.2 }, { 0.15, 0.27 } } do
+			if index <= (actor.count or 3) then
+				disc(ctx, mid + spot[1], spot[2], 0.28, CREAM)
+			end
 		end
 		local body = box(ctx, mid, 0.68, 0.62, 0.6, WHITE, 0.08)
 		stripes(body, color, trim, 5, 0)

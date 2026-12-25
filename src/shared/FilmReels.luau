@@ -30,7 +30,7 @@ export type Actor = {
 	color3: string?, -- a third: a hat, a planet's ring
 	text: string?, -- caption, speech bubble or a building's sign
 	face: number?, -- 1 = faces right (default), -1 = left
-	hat: string?, -- person: "cap", "cowboy", "bow" or "helmet"
+	hat: string?, -- person: "cap", "cowboy", "bow", "helmet", "fedora", "knight", "crown" or "bun"
 	helmet: boolean?, -- pelican: a space helmet
 	bob: number?, -- bobs up and down this much (picture heights), twice a second: walking, floating
 	spin: number?, -- turns this many degrees a second
@@ -39,7 +39,7 @@ export type Actor = {
 	to: number?, -- until this moment (nil = 1)
 	w: number?, -- rect: width (picture heights)
 	h: number?, -- rect: height
-	count: number?, -- stars: how many
+	count: number?, -- stars: how many; bucket: puffs of popcorn on top (nil = 3, 0 = all eaten)
 	seed: number?, -- stars, skyline: which layout
 	beats: { number }?, -- moments of the kind's own action: a beak's snap, a rocket's engine stopping
 }
@@ -83,6 +83,7 @@ local kinds: { [string]: Kind } = {
 	sea = kind(1, 1, 0, 0, 4, true),
 	road = kind(1, 1, 0, 0, 9, true),
 	seatrow = kind(1, 1, 0, 0, 7, true),
+	rain = kind(1, 1, 0, 0, 12, true), -- streaks falling across the picture
 	-- In the sky (middle anchored).
 	sun = kind(0.5, 0.5, 0.5, 0.5, 2),
 	moon = kind(0.34, 0.34, 0.5, 0.5, 3),
@@ -103,6 +104,16 @@ local kinds: { [string]: Kind } = {
 	cactus = kind(0.3, 0.5, 0.5, 1, 5),
 	flag = kind(0.3, 0.5, 0.5, 1, 3),
 	jar = kind(0.26, 0.34, 0.5, 0.5, 3),
+	hero = kind(0.3, 0.5, 0.5, 1, 9), -- an usher in a cape: turn it (r about 75) to fly
+	coat = kind(0.3, 0.9, 0.5, 1, 11), -- a "grown-up" in a trench coat
+	trex = kind(0.9, 0.8, 0.5, 1, 12),
+	dragon = kind(0.9, 0.6, 0.5, 1, 10),
+	volcano = kind(1, 0.6, 0.5, 1, 5), -- list the ground after it
+	palm = kind(0.4, 0.6, 0.5, 1, 6),
+	lamp = kind(0.5, 0.75, 0.5, 1, 5),
+	tower = kind(0.45, 0.9, 0.5, 1, 7),
+	banner = kind(1.2, 0.5, 0.5, 1, 5), -- START, FINISH: its text
+	cup = kind(0.12, 0.2, 0.5, 1, 3),
 	-- Props and effects (middle anchored).
 	vault = kind(0.8, 0.8, 0.5, 0.5, 4),
 	nacho = kind(0.9, 0.9, 0.5, 0.5, 7),
@@ -112,6 +123,11 @@ local kinds: { [string]: Kind } = {
 	tumbleweed = kind(0.2, 0.2, 0.5, 0.5, 3),
 	drip = kind(0.045, 0.08, 0.5, 0.5, 1),
 	ticket = kind(0.13, 0.07, 0.5, 0.5, 2),
+	phone = kind(0.12, 0.2, 0.5, 0.5, 7), -- rings from beats[1] until beats[2]
+	magnifier = kind(0.16, 0.16, 0.5, 0.5, 3),
+	shield = kind(0.14, 0.17, 0.5, 0.5, 3),
+	shark = kind(0.8, 0.4, 0.5, 0.5, 8), -- list the sea after it to show just the fin
+	puddle = kind(0.5, 0.07, 0.5, 0.5, 2),
 	torch = kind(1.8, 0.24, 0.5, 0.5, 1), -- a torch's light: the hand is its middle, it shines right
 	rect = kind(1, 1, 0.5, 0.5, 1), -- size from the actor's w and h
 	caption = kind(1.8, 0.28, 0.5, 0.5, 1), -- big comic lettering
@@ -202,6 +218,137 @@ end
 
 local USHER_STUCK = { k(0, -0.05, 0.86), k(0.45, 0.45, 0.86), k(0.78, 0.46, 0.86), k(1, 1.15, 0.86) }
 local USHER_ARRIVES = { k(0, -0.1, 0.9), k(0.65, 0.45, 0.9) }
+
+-- THE SECOND REEL (D-073, docs/32-MORE-FILMS.md): seven more films, so a
+-- new player doesn't see every film twice by minute 20. Same budget, same
+-- three scenes; a few new kinds (hero, phone, coat, trex, dragon...).
+
+local CINEMA_DARK = { "#06040B", "#0D0916", "#161024" }
+local SCREEN_GLOW: Actor = { kind = "rect", keys = still(0.5, 0.15), w = 2.6, h = 0.3, color = "#CFE0FF" }
+local CINEMA_SEATS: Actor = { kind = "seatrow", keys = still(0, 0.78), color = "#5A1424" }
+
+-- Someone in the dark watching a film: a head over the seat backs.
+local function viewer(x: number, body: string, skin: string): Actor
+	return { kind = "person", keys = still(x, 1.08, 1.15), color = body, color2 = skin }
+end
+
+-- Four of them; the one at 0.62 has a phone.
+local function shushCrowd(): { Actor }
+	return {
+		viewer(0.09, "#2A2F45", "#8C6E5A"),
+		viewer(0.27, "#3A2E40", "#5E4636"),
+		viewer(0.45, "#2D3A3A", "#A08068"),
+		viewer(0.62, "#3B3346", "#7A5A48"),
+	}
+end
+
+local KID_NIGHT = { "#101A3A", "#26306A", "#4A3E7A" }
+local KID_COAT = { cloth = "#B08850", skin = "#F2C9A0", hat = "#3A2E28" }
+
+local function cinemaDoor(x: number, scale: number): { Actor }
+	return {
+		{
+			kind = "building",
+			text = "CINEMA",
+			keys = still(x, 0.9, scale),
+			color = "#2A1838",
+			color2 = "#FFD45A",
+		},
+		{ kind = "ground", keys = still(0, 0.88), color = "#2B2B36", color2 = "#3A3A48" },
+	}
+end
+
+local DINO_SKY = { "#F28A5B", "#F7B267", "#FCE3B0" }
+local DINO_GROUND: Actor = { kind = "ground", keys = still(0, 0.82), color = "#6B8E3A", color2 = "#5A7A30" }
+local DINO_SUN: Actor = { kind = "sun", keys = still(0.84, 0.3, 1.1), color = "#FFF0B0", color2 = "#FFB347" }
+local REX = { skin = "#5E9E4A", belly = "#D8D49A" }
+
+local NOIR_SKY = { "#0C0E12", "#1E222A", "#343A44" }
+local BUTTER = "#F7D560"
+
+local function detective(keys: { Key }, extra: UsherExtra?): Actor
+	local more: UsherExtra = extra or {}
+	return {
+		kind = "person",
+		hat = "fedora",
+		keys = keys,
+		color = "#8A7552", -- a trench coat
+		color2 = "#E0B896",
+		color3 = "#3A3A3A",
+		face = more.face,
+		bob = more.bob,
+		from = more.from,
+		to = more.to,
+	}
+end
+
+local CASTLE_DUSK = { "#3A1452", "#B04A7A", "#F7A35C" }
+local DRAGON = { scales = "#3FA34D", belly = "#F2D16B" }
+local TOWER = { stone = "#B7AFA4", window = "#8FD3FF" }
+
+local function knight(keys: { Key }, extra: UsherExtra?): Actor
+	local more: UsherExtra = extra or {}
+	return {
+		kind = "person",
+		hat = "knight",
+		keys = keys,
+		color = "#9AA3AF", -- armour
+		color3 = "#C0C6CF", -- the helmet
+		face = more.face,
+		bob = more.bob,
+		from = more.from,
+		to = more.to,
+	}
+end
+
+local BEACH_SKY = { "#5BC0F0", "#A8E0F7", "#E8F8FF" }
+local BEACH_SUN: Actor = { kind = "sun", keys = still(0.86, 0.2, 0.9), color = "#FFF3B0", color2 = "#FFE38A" }
+local BEACH_SEA: Actor = { kind = "sea", keys = still(0, 0.62), color = "#1F7FC4", color2 = "#BFE8FF" }
+local SHARK = "#7A8CA0"
+
+-- A kid in a popcorn-bucket boat. List the sea after it: the water hides
+-- the bucket's bottom half, so it floats.
+local function boat(x: number): { Actor }
+	return {
+		{
+			kind = "person",
+			hat = "cap",
+			keys = still(x, 0.6, 0.65),
+			bob = 0.012,
+			color = "#F39C12",
+			color2 = "#C99A6B",
+			color3 = "#2E86DE",
+		},
+		{ kind = "bucket", keys = still(x, 0.76, 0.75), bob = 0.012, count = 0, color = "#D64045" },
+	}
+end
+
+local RACE_SKY = { "#4FA3E0", "#9FD3F5", "#E3F4FD" }
+local RACE_HILLS: Actor = { kind = "hills", keys = still(0, 0.52), color = "#7BBF6A" }
+
+-- Granny in her tiny pink car (on `keys`): only her head shows over the
+-- roof, so she is listed first and sits a little lower.
+local function granny(keys: { Key }, extra: UsherExtra?): { Actor }
+	local more: UsherExtra = extra or {}
+	local seat: { Key } = {}
+	for _, key in keys do
+		local size = key.s or 1
+		table.insert(seat, k(key.t, key.x - 0.0095 * size, key.y - 0.05 * size, 0.65 * size, key.r, key.a))
+	end
+	return {
+		{
+			kind = "person",
+			hat = "bun",
+			keys = seat,
+			color = "#9B59B6",
+			color2 = "#F2C9A0",
+			color3 = "#D8D8E0",
+			from = more.from,
+			to = more.to,
+		},
+		{ kind = "car", keys = keys, color = "#FF8FB1", from = more.from, to = more.to },
+	}
+end
 
 local films: { Film } = {
 	{
@@ -1082,6 +1229,1241 @@ local films: { Film } = {
 						color2 = "#7A1010",
 					},
 				},
+			},
+		},
+	},
+	{
+		title = "Captain Shush",
+		font = "Bangers",
+		ink = "#FFD84A",
+		paper = { "#0B1E5B", "#1E50B8" },
+		tagline = "SILENCE IS HIS SUPERPOWER.",
+		scenes = {
+			{ -- A phone rings in the dark, and its owner answers it.
+				sky = CINEMA_DARK,
+				actors = cast(shushCrowd(), {
+					SCREEN_GLOW,
+					CINEMA_SEATS,
+					{
+						kind = "phone",
+						from = 0.18,
+						keys = {
+							k(0.18, 0.672, 0.72),
+							k(0.22, 0.672, 0.6),
+							k(0.62, 0.672, 0.6),
+							k(0.68, 0.645, 0.6),
+						},
+						beats = { 0.2, 0.62 },
+					},
+					{
+						kind = "caption",
+						text = "RING RING!",
+						from = 0.2,
+						to = 0.6,
+						keys = pop(0.2, 0.8, 0.34, 0.75),
+						color = "#FFFFFF",
+						color2 = "#1E50B8",
+					},
+					{ kind = "bubble", text = "SHHH!", from = 0.38, to = 0.6, keys = still(0.33, 0.33, 0.6) },
+					{
+						kind = "bubble",
+						text = "HELLO? I'M AT THE MOVIES!",
+						from = 0.64,
+						to = 0.9,
+						keys = still(0.79, 0.3, 1.05),
+					},
+					{
+						kind = "caption",
+						text = "SHHHHHH!",
+						from = 0.86,
+						keys = pop(0.86, 0.3, 0.3, 1.05),
+						color = "#FFFFFF",
+						color2 = "#0B1E5B",
+					},
+				}),
+			},
+			{ -- Captain Shush flies to the rescue, overshoots and backs up.
+				sky = NIGHT_CITY_SKY,
+				actors = {
+					{ kind = "stars", keys = still(0, 0), count = 8, seed = 5 },
+					{ kind = "moon", keys = still(0.1, 0.22, 0.8), color = "#FFF6D5" },
+					{
+						kind = "skyline",
+						keys = still(0, 0.92),
+						seed = 6,
+						color = "#151B33",
+						color2 = "#F7D774",
+					},
+					{
+						kind = "building",
+						text = "CINEMA",
+						keys = still(0.6, 0.92, 0.85),
+						color = "#2A1838",
+						color2 = "#FFD45A",
+					},
+					{ kind = "ground", keys = still(0, 0.92), color = "#1A1A26", color2 = "#26263A" },
+					{
+						kind = "hero",
+						keys = {
+							k(0, -0.12, 0.55, 1, 75),
+							k(0.34, 0.9, 0.45, 1, 75),
+							k(0.42, 0.9, 0.45, 1, 75),
+							k(0.72, 0.6, 0.5, 1, 75),
+							k(0.8, 0.6, 0.5, 1, 75),
+							k(0.94, 0.62, 1.05, 0.7, 180),
+						},
+					},
+					{
+						kind = "caption",
+						text = "WHOOSH!",
+						from = 0.12,
+						to = 0.36,
+						keys = pop(0.12, 0.32, 0.62, 0.8),
+						color = "#FFD84A",
+						color2 = "#0B1E5B",
+					},
+					{
+						kind = "bubble",
+						text = "OOPS. MISSED IT.",
+						face = -1,
+						from = 0.38,
+						to = 0.52,
+						keys = still(0.66, 0.12, 0.8),
+					},
+					{
+						kind = "caption",
+						text = "BEEP... BEEP... BEEP...",
+						from = 0.5,
+						to = 0.76,
+						keys = still(0.76, 0.66, 0.55),
+						color = "#FFFFFF",
+						color2 = "#0B1E5B",
+					},
+				},
+			},
+			{ -- He lands in the cinema and silences the phone with one SHHH!
+				sky = CINEMA_DARK,
+				shake = { 0.16, 0.24, 0.012 },
+				actors = cast(shushCrowd(), {
+					SCREEN_GLOW,
+					CINEMA_SEATS,
+					{ kind = "phone", keys = still(0.672, 0.6), beats = { 0.3, 0.5 } },
+					{
+						kind = "hero",
+						face = -1,
+						keys = { k(0, 0.86, -0.3, 1.1), k(0.16, 0.86, 0.98, 1.1) },
+					},
+					{
+						kind = "caption",
+						text = "THUD!",
+						from = 0.16,
+						to = 0.34,
+						keys = pop(0.16, 0.86, 0.3, 0.7),
+						color = "#FFD84A",
+						color2 = "#0B1E5B",
+					},
+					{
+						kind = "caption",
+						text = "SHHH!",
+						from = 0.46,
+						to = 0.58,
+						keys = pop(0.46, 0.5, 0.3, 1.3),
+						color = "#FFD84A",
+						color2 = "#1E50B8",
+					},
+					{
+						kind = "caption",
+						text = "sorry...",
+						from = 0.58,
+						to = 0.78,
+						keys = still(0.6, 0.46, 0.4),
+						color = "#D9D9FF",
+						color2 = "#0B1E5B",
+					},
+					{
+						kind = "bubble",
+						text = "ENJOY THE SHOW.",
+						face = -1,
+						from = 0.78,
+						keys = still(0.7, 0.3, 0.9),
+					},
+				}),
+			},
+		},
+	},
+	{
+		title = "One Adult, Please",
+		font = "PermanentMarker",
+		ink = "#FFFFFF",
+		paper = { "#3B2A1A", "#8A5A2B" },
+		tagline = "TOTALLY A GROWN-UP.",
+		scenes = {
+			{ -- A very tall "grown-up" in a trench coat wobbles up to the door.
+				sky = KID_NIGHT,
+				actors = cast(
+					{
+						{ kind = "stars", keys = still(0, 0), count = 6, seed = 3 },
+						{ kind = "lamp", keys = still(0.12, 0.9) },
+					},
+					cinemaDoor(0.84, 1.1),
+					{
+						usher(still(0.66, 0.9), { face = -1 }),
+						{
+							kind = "coat",
+							keys = {
+								k(0, -0.1, 0.92, 1, -4),
+								k(0.2, 0.08, 0.92, 1, 5),
+								k(0.4, 0.26, 0.92, 1, -5),
+								k(0.58, 0.44, 0.92, 1, 3),
+								k(0.68, 0.44, 0.92, 1, 0),
+							},
+							bob = 0.015,
+							color = KID_COAT.cloth,
+							color2 = KID_COAT.skin,
+							color3 = KID_COAT.hat,
+						},
+						{
+							kind = "bubble",
+							text = "ONE ADULT, PLEASE.",
+							from = 0.62,
+							keys = still(0.64, 0.12, 0.8),
+						},
+					}
+				),
+			},
+			{ -- The usher isn't sure. Then the coat sneezes from the middle.
+				sky = KID_NIGHT,
+				shake = { 0.5, 0.56, 0.01 },
+				actors = cast(
+					{
+						{ kind = "stars", keys = still(0, 0), count = 5, seed = 4 },
+					},
+					cinemaDoor(0.9, 0.9),
+					{
+						usher({
+							k(0, 0.66, 0.98, 1.4),
+							k(0.25, 0.64, 0.98, 1.4, -12),
+							k(0.5, 0.64, 0.98, 1.4, -12),
+							k(0.6, 0.66, 0.98, 1.4),
+						}, { face = -1 }),
+						{
+							kind = "coat",
+							keys = {
+								k(0, 0.38, 1, 1.05),
+								k(0.3, 0.38, 1, 1.05, 3),
+								k(0.4, 0.38, 1, 1.05, -3),
+								k(0.48, 0.38, 1, 1.05),
+								k(0.5, 0.39, 0.97, 1.08, -5),
+								k(0.56, 0.38, 1, 1.05),
+							},
+							color = KID_COAT.cloth,
+							color2 = KID_COAT.skin,
+							color3 = KID_COAT.hat,
+						},
+						{
+							kind = "bubble",
+							text = "HMMM...",
+							from = 0.15,
+							to = 0.45,
+							keys = still(0.76, 0.18, 0.7),
+						},
+						{
+							kind = "caption",
+							text = "ACHOO!",
+							from = 0.5,
+							to = 0.74,
+							keys = pop(0.5, 0.33, 0.62, 0.8),
+							color = "#FFFFFF",
+							color2 = "#8A5A2B",
+						},
+						{
+							kind = "bubble",
+							text = "...BLESS YOU?",
+							from = 0.74,
+							keys = still(0.78, 0.18, 0.8),
+						},
+					}
+				),
+			},
+			{ -- The coat falls down: three kids. The usher sells them kids' tickets.
+				sky = KID_NIGHT,
+				actors = cast(
+					{
+						{ kind = "stars", keys = still(0, 0), count = 5, seed = 4 },
+					},
+					cinemaDoor(0.9, 0.9),
+					{
+						usher(still(0.66, 0.98, 1.4), { face = -1 }),
+						{
+							kind = "coat",
+							to = 0.2,
+							keys = {
+								k(0, 0.38, 1, 1.05),
+								k(0.1, 0.38, 1, 1.05, -6),
+								k(0.18, 0.38, 1, 1.05, 8),
+							},
+							color = KID_COAT.cloth,
+							color2 = KID_COAT.skin,
+							color3 = KID_COAT.hat,
+						},
+						{
+							kind = "rect",
+							from = 0.2,
+							keys = still(0.38, 0.97),
+							w = 0.6,
+							h = 0.07,
+							color = KID_COAT.cloth,
+						},
+						{
+							kind = "person",
+							hat = "fedora",
+							from = 0.2,
+							keys = {
+								k(0.2, 0.29, 0.98, 0.78),
+								k(0.8, 0.29, 0.98, 0.78),
+								k(0.85, 0.29, 0.9, 0.78),
+								k(0.9, 0.29, 0.98, 0.78),
+							},
+							color = "#E74C3C",
+							color2 = "#F2C9A0",
+							color3 = KID_COAT.hat,
+						},
+						{
+							kind = "person",
+							hat = "cap",
+							from = 0.2,
+							keys = {
+								k(0.2, 0.38, 0.98, 0.72),
+								k(0.82, 0.38, 0.98, 0.72),
+								k(0.87, 0.38, 0.9, 0.72),
+								k(0.92, 0.38, 0.98, 0.72),
+							},
+							color = "#27AE60",
+							color2 = "#8D5524",
+							color3 = "#F1C40F",
+						},
+						{
+							kind = "person",
+							hat = "bow",
+							from = 0.2,
+							keys = {
+								k(0.2, 0.47, 0.98, 0.75),
+								k(0.84, 0.47, 0.98, 0.75),
+								k(0.89, 0.47, 0.9, 0.75),
+								k(0.94, 0.47, 0.98, 0.75),
+							},
+							color = "#2E86DE",
+							color2 = "#C99A6B",
+							color3 = "#FF6B9A",
+						},
+						{
+							kind = "caption",
+							text = "FLUMP!",
+							from = 0.2,
+							to = 0.42,
+							keys = pop(0.2, 0.3, 0.5, 0.7),
+							color = "#FFFFFF",
+							color2 = "#8A5A2B",
+						},
+						{
+							kind = "bubble",
+							text = "THAT'S THREE KIDS' TICKETS.",
+							from = 0.48,
+							keys = still(0.8, 0.17, 1.05),
+						},
+						{
+							kind = "caption",
+							text = "YAY!",
+							from = 0.8,
+							keys = pop(0.8, 0.38, 0.36, 0.9),
+							color = "#FFD84A",
+							color2 = "#8A5A2B",
+						},
+					}
+				),
+			},
+		},
+	},
+	{
+		title = "Rex Can't Reach",
+		font = "DenkOne",
+		ink = "#FFF1C2",
+		paper = { "#1F4D2B", "#5E9E3A" },
+		tagline = "SO CLOSE. SO TINY.",
+		scenes = {
+			{ -- A tyrannosaur stomps in and roars. Then its tummy rumbles.
+				sky = DINO_SKY,
+				shake = { 0.55, 0.7, 0.012 },
+				actors = {
+					DINO_SUN,
+					{ kind = "volcano", keys = still(0.72, 0.86, 1.2), color = "#6E4A3E" },
+					{ kind = "palm", keys = still(0.1, 0.86, 1.1) },
+					{ kind = "palm", keys = still(0.93, 0.88, 0.9) },
+					{
+						kind = "bat",
+						keys = { k(0, 1.1, 0.24, 1.3), k(1, -0.1, 0.16, 1.3) },
+						linear = true,
+						color = "#8A4B2A",
+					},
+					DINO_GROUND,
+					{
+						kind = "trex",
+						keys = { k(0, -0.2, 0.92), k(0.45, 0.36, 0.92) },
+						bob = 0.012,
+						beats = { 0.55, 0.62 },
+						color = REX.skin,
+						color2 = REX.belly,
+					},
+					{
+						kind = "caption",
+						text = "ROAR!",
+						from = 0.55,
+						to = 0.8,
+						keys = pop(0.55, 0.7, 0.22),
+						color = "#FFF1C2",
+						color2 = "#5A2A10",
+					},
+					{
+						kind = "caption",
+						text = "grumble...",
+						from = 0.82,
+						keys = still(0.42, 0.12, 0.5),
+						color = "#FFF1C2",
+						color2 = "#5A2A10",
+					},
+				},
+			},
+			{ -- Popcorn on a rock, just out of reach of tiny arms.
+				sky = DINO_SKY,
+				actors = {
+					DINO_SUN,
+					{ kind = "palm", keys = still(0.08, 0.86, 1) },
+					DINO_GROUND,
+					{ kind = "rect", keys = still(0.62, 0.61), w = 0.42, h = 0.62, color = "#8A7A6A" },
+					{ kind = "bucket", keys = still(0.62, 0.3, 0.45), color = "#D64045", color2 = "#FFFFFF" },
+					{
+						kind = "trex",
+						keys = {
+							k(0, 0.44, 0.92, 0.8),
+							k(0.25, 0.445, 0.92, 0.8, 6),
+							k(0.55, 0.45, 0.9, 0.8, 16),
+							k(0.75, 0.45, 0.9, 0.8, 16),
+							k(0.85, 0.44, 0.92, 0.8, 2),
+						},
+						beats = { 0.55 },
+						color = REX.skin,
+						color2 = REX.belly,
+					},
+					{
+						kind = "bubble",
+						text = "SO... CLOSE...",
+						face = -1,
+						from = 0.22,
+						to = 0.5,
+						keys = still(0.3, 0.16, 0.8),
+					},
+					{
+						kind = "caption",
+						text = "NNNGH!",
+						from = 0.55,
+						to = 0.8,
+						keys = pop(0.55, 0.3, 0.2, 0.8),
+						color = "#FFF1C2",
+						color2 = "#5A2A10",
+					},
+					{
+						kind = "drip",
+						from = 0.85,
+						keys = { k(0.85, 0.49, 0.4, 1.2), k(1, 0.49, 0.6, 1.2) },
+						color = "#8FD3FF",
+					},
+					{
+						kind = "caption",
+						text = "sniff...",
+						from = 0.85,
+						keys = still(0.3, 0.2, 0.5),
+						color = "#FFF1C2",
+						color2 = "#5A2A10",
+					},
+				},
+			},
+			{ -- Ciak Ciak Pellicano drops the popcorn right in. CHOMP! BURP!
+				sky = DINO_SKY,
+				actors = {
+					DINO_SUN,
+					{ kind = "volcano", keys = still(0.82, 0.86, 1), color = "#6E4A3E" },
+					{ kind = "palm", keys = still(0.08, 0.86, 1) },
+					DINO_GROUND,
+					{
+						kind = "trex",
+						keys = {
+							k(0, 0.36, 0.92),
+							k(0.4, 0.36, 0.92),
+							k(0.48, 0.36, 0.92, 1, -8),
+							k(0.6, 0.36, 0.92),
+						},
+						beats = { 0.42, 0.52, 0.62, 0.84 },
+						color = REX.skin,
+						color2 = REX.belly,
+					},
+					{
+						kind = "pelican",
+						face = -1,
+						keys = {
+							k(0, 1.15, 0.46, 0.7),
+							k(0.32, 0.56, 0.42, 0.7),
+							k(0.42, 0.56, 0.42, 0.7),
+							k(0.75, -0.2, 0.34, 0.7),
+						},
+						bob = 0.02,
+						beats = { 0.36 },
+					},
+					{
+						kind = "bucket",
+						to = 0.5,
+						keys = {
+							k(0, 1.1, 0.44, 0.35),
+							k(0.32, 0.51, 0.4, 0.35),
+							k(0.36, 0.51, 0.4, 0.35),
+							k(0.46, 0.47, 0.45, 0.35, 160),
+						},
+						bob = 0.02,
+						color = "#D64045",
+						color2 = "#FFFFFF",
+					},
+					{
+						kind = "caption",
+						text = "CHOMP!",
+						from = 0.5,
+						to = 0.76,
+						keys = pop(0.5, 0.68, 0.42, 0.9),
+						color = "#FFF1C2",
+						color2 = "#5A2A10",
+					},
+					{
+						kind = "caption",
+						text = "BURP!",
+						from = 0.84,
+						keys = pop(0.84, 0.7, 0.24),
+						color = "#FFF1C2",
+						color2 = "#5A2A10",
+					},
+					{
+						kind = "kernel",
+						from = 0.84,
+						keys = { k(0.84, 0.47, 0.32), k(1, 0.56, 0.1, 1, 200) },
+					},
+					{
+						kind = "kernel",
+						from = 0.84,
+						keys = { k(0.84, 0.47, 0.32), k(1, 0.6, 0.24, 1, -160) },
+					},
+				},
+			},
+		},
+	},
+	{
+		title = "The Butter Did It",
+		font = "SpecialElite",
+		ink = "#F2E6C9",
+		paper = { "#101010", "#3A3A3A" },
+		tagline = "EVERYONE IS A SUSPECT.",
+		scenes = {
+			{ -- Rain, a street lamp, a detective with an empty bucket.
+				sky = NOIR_SKY,
+				flashes = { 0.32 },
+				actors = {
+					{
+						kind = "skyline",
+						keys = still(0, 0.86),
+						seed = 12,
+						color = "#1A1D24",
+						color2 = "#C9B26A",
+					},
+					{ kind = "ground", keys = still(0, 0.86), color = "#22252C", color2 = "#30343D" },
+					{ kind = "lamp", keys = still(0.22, 0.88) },
+					detective({ k(0, 1.1, 0.9), k(0.45, 0.3, 0.9) }, { face = -1, bob = 0.01 }),
+					{
+						kind = "bucket",
+						count = 0,
+						keys = { k(0, 1.07, 0.84, 0.35), k(0.45, 0.27, 0.84, 0.35) },
+						bob = 0.01,
+						color = "#D64045",
+						color2 = "#FFFFFF",
+					},
+					{ kind = "rain", keys = still(0, 0) },
+					{
+						kind = "bubble",
+						text = "SOMEONE ATE MY POPCORN.",
+						from = 0.6,
+						keys = still(0.5, 0.2, 1.05),
+					},
+				},
+			},
+			{ -- The line-up: an alien, a cowboy, a ghost, a pelican.
+				sky = { "#1A1A1A", "#2A2A2A", "#3A3A3A" },
+				actors = {
+					{ kind = "rect", keys = still(0.5, 0.36), w = 4.2, h = 0.012, color = "#5A5A5A" },
+					{ kind = "rect", keys = still(0.5, 0.52), w = 4.2, h = 0.012, color = "#5A5A5A" },
+					{ kind = "rect", keys = still(0.5, 0.68), w = 4.2, h = 0.012, color = "#5A5A5A" },
+					{ kind = "rect", keys = still(0.5, 0.95), w = 4.2, h = 0.12, color = "#141414" },
+					{
+						kind = "caption",
+						text = "SUSPECTS",
+						keys = still(0.13, 0.12, 0.5),
+						color = "#F2E6C9",
+						color2 = "#000000",
+					},
+					{ kind = "alien", keys = still(0.2, 0.9, 1.05), color = "#7BD389", color2 = "#2A2A2A" },
+					{
+						kind = "person",
+						hat = "cowboy",
+						keys = still(0.38, 0.9, 1.1),
+						color = "#4A3423",
+						color2 = "#C99A6B",
+						color3 = "#2A1A0E",
+					},
+					{ kind = "ghost", keys = still(0.56, 0.66, 1.1) },
+					{ kind = "pelican", face = -1, keys = still(0.76, 0.9, 0.95), beats = { 0.8 } },
+					detective(
+						{ k(0, -0.08, 0.99, 1.3), k(0.32, 0.3, 0.99, 1.3), k(0.68, 0.62, 0.99, 1.3) },
+						{ bob = 0.01 }
+					),
+					{
+						kind = "magnifier",
+						keys = { k(0, -0.05, 0.62, 1.3), k(0.32, 0.33, 0.62, 1.3), k(0.68, 0.65, 0.62, 1.3) },
+						bob = 0.01,
+					},
+					{
+						kind = "bubble",
+						text = "WHO DID IT?!",
+						from = 0.4,
+						to = 0.7,
+						keys = { k(0.4, 0.49, 0.26, 0.8), k(0.68, 0.74, 0.26, 0.8) },
+					},
+					{
+						kind = "caption",
+						text = "CIAK!",
+						from = 0.8,
+						keys = pop(0.8, 0.86, 0.3, 0.8),
+						color = "#FFFFFF",
+						color2 = "#E04848",
+					},
+				},
+			},
+			{ -- Butter all over his own coat. Case closed.
+				sky = NOIR_SKY,
+				actors = {
+					{ kind = "rect", keys = still(0.8, 0.36), w = 0.9, h = 0.56, color = "#1E2A3A" },
+					{ kind = "lamp", keys = still(0.62, 0.86, 1.05) },
+					{ kind = "rect", keys = still(0.5, 0.94), w = 4.2, h = 0.16, color = "#3A2A1E" },
+					detective(still(0.36, 1, 1.45)),
+					{ kind = "drip", keys = still(0.348, 0.72, 1.1), color = BUTTER },
+					{ kind = "drip", keys = still(0.37, 0.8, 1.3), color = BUTTER },
+					{ kind = "drip", keys = still(0.352, 0.88, 1.2), color = BUTTER },
+					{ kind = "kernel", keys = still(0.372, 0.66, 0.9, 30) },
+					{ kind = "kernel", keys = still(0.346, 0.84, 0.8, -20) },
+					{
+						kind = "bucket",
+						count = 0,
+						keys = still(0.16, 0.9, 0.5),
+						color = "#D64045",
+						color2 = "#FFFFFF",
+					},
+					{
+						kind = "magnifier",
+						from = 0.12,
+						keys = { k(0.12, 0.56, 0.5, 1.5), k(0.28, 0.39, 0.76, 1.5) },
+					},
+					{
+						kind = "caption",
+						text = "...BUTTER?",
+						from = 0.3,
+						to = 0.56,
+						keys = pop(0.3, 0.62, 0.3, 0.8),
+						color = BUTTER,
+						color2 = "#000000",
+					},
+					{
+						kind = "bubble",
+						text = "IT WAS ME.",
+						from = 0.58,
+						to = 0.84,
+						keys = still(0.52, 0.2, 0.85),
+					},
+					{
+						kind = "caption",
+						text = "CASE CLOSED.",
+						from = 0.86,
+						keys = still(0.62, 0.3, 0.85),
+						color = "#F2E6C9",
+						color2 = "#000000",
+					},
+				},
+			},
+		},
+	},
+	{
+		title = "Rescue Me Later",
+		font = "Fondamento",
+		ink = "#FFE9B0",
+		paper = { "#3A1452", "#8C3A8F" },
+		tagline = "SHE'S AT THE GOOD PART.",
+		scenes = {
+			{ -- A knight charges the dragon at the tower. FWOOSH.
+				sky = CASTLE_DUSK,
+				actors = {
+					{ kind = "sun", keys = still(0.14, 0.64, 1.2), color = "#FFD27A", color2 = "#FF9A4D" },
+					{ kind = "hills", keys = still(0, 0.7), color = "#4A2A5A" },
+					{ kind = "tower", keys = still(0.86, 0.88), color = TOWER.stone, color2 = TOWER.window },
+					{ kind = "ground", keys = still(0, 0.86), color = "#3E5A3A", color2 = "#35503A" },
+					{
+						kind = "dragon",
+						face = -1,
+						keys = still(0.62, 0.9, 0.9),
+						color = DRAGON.scales,
+						color2 = DRAGON.belly,
+					},
+					knight({ k(0, -0.1, 0.9), k(0.38, 0.34, 0.9) }, { bob = 0.015, to = 0.6 }),
+					{ -- after the fire: sooty from helmet to toe
+						kind = "person",
+						hat = "knight",
+						from = 0.6,
+						keys = still(0.34, 0.9),
+						bob = 0.015,
+						color = "#3A3A3A",
+						color3 = "#2A2A2A",
+					},
+					{
+						kind = "shield",
+						keys = { k(0, -0.085, 0.75), k(0.38, 0.355, 0.75) },
+						bob = 0.015,
+						color = "#3465C4",
+					},
+					{
+						kind = "torch",
+						face = -1,
+						from = 0.42,
+						to = 0.62,
+						keys = { k(0.42, 0.53, 0.45, 0.3), k(0.46, 0.53, 0.45, 0.85) },
+						color = "#FF7A1A",
+					},
+					{
+						kind = "caption",
+						text = "FWOOSH!",
+						from = 0.42,
+						to = 0.66,
+						keys = pop(0.42, 0.5, 0.18, 0.9),
+						color = "#FFE9B0",
+						color2 = "#8C2A10",
+					},
+					{
+						kind = "burst",
+						from = 0.62,
+						to = 0.9,
+						keys = {
+							k(0.62, 0.34, 0.5, 0.2, 0, 0),
+							k(0.75, 0.34, 0.46, 0.5, 0, 0.3),
+							k(0.9, 0.34, 0.4, 0.6, 0, 1),
+						},
+						color = "#5A5A5A",
+					},
+					{
+						kind = "bubble",
+						text = "...OUCH.",
+						face = -1,
+						from = 0.7,
+						keys = still(0.24, 0.24, 0.7),
+					},
+				},
+			},
+			{ -- He climbs the ivy to the window. The dragon circles, curious.
+				sky = { "#2A0F40", "#7A3A7A", "#D9825A" },
+				actors = {
+					{ kind = "stars", keys = still(0, 0), count = 6, seed = 8 },
+					{ kind = "hills", keys = still(0, 0.74), color = "#3A1E4A" },
+					{
+						kind = "dragon",
+						face = -1,
+						keys = { k(0, 1.2, 0.32, 0.45), k(0.5, -0.15, 0.24, 0.45) },
+						linear = true,
+						bob = 0.02,
+						color = DRAGON.scales,
+						color2 = DRAGON.belly,
+					},
+					{
+						kind = "tower",
+						keys = still(0.55, 1, 1.2),
+						color = TOWER.stone,
+						color2 = TOWER.window,
+					},
+					{
+						kind = "rect",
+						keys = {
+							k(0, 0.55, 0.287, 1, 0, 0.9),
+							k(0.5, 0.55, 0.287, 1, 0, 0.4),
+							k(1, 0.55, 0.287, 1, 0, 0.9),
+						},
+						w = 0.13,
+						h = 0.16,
+						color = "#FFFFFF",
+					},
+					knight({ k(0, 0.6, 1.3, 0.8), k(0.7, 0.6, 0.62, 0.8) }, { bob = 0.02 }),
+					{
+						kind = "caption",
+						text = "HUFF... PUFF...",
+						from = 0.3,
+						to = 0.62,
+						keys = still(0.82, 0.55, 0.6),
+						color = "#FFE9B0",
+						color2 = "#3A1452",
+					},
+					{
+						kind = "bubble",
+						text = "I'M HERE TO RESCUE YOU!",
+						from = 0.72,
+						keys = still(0.8, 0.2),
+					},
+				},
+			},
+			{ -- Inside: she is watching a film. Not now!
+				sky = { "#1A0E24", "#2A1638", "#3A1E4A" },
+				actors = {
+					{
+						kind = "rect",
+						keys = {
+							k(0, 0.86, 0.42, 1, 0, 0),
+							k(0.5, 0.86, 0.42, 1, 0, 0.2),
+							k(1, 0.86, 0.42, 1, 0, 0),
+						},
+						w = 0.9,
+						h = 0.56,
+						color = "#8FD3FF",
+					},
+					{
+						kind = "dragon",
+						from = 0.62,
+						keys = { k(0.62, -0.25, 0.8, 0.8), k(0.76, 0.02, 0.8, 0.8) },
+						color = DRAGON.scales,
+						color2 = DRAGON.belly,
+					},
+					{ kind = "rect", keys = still(0.5, 0.7), w = 1.3, h = 0.2, color = "#8C3A6A" },
+					knight({ k(0, -0.1, 0.92), k(0.14, 0.24, 0.92), k(0.58, 0.24, 0.92), k(0.7, 0.4, 0.86) }),
+					{
+						kind = "shield",
+						to = 0.6,
+						keys = { k(0, -0.085, 0.77), k(0.14, 0.255, 0.77), k(0.58, 0.255, 0.77) },
+						color = "#3465C4",
+					},
+					{
+						kind = "person",
+						hat = "crown",
+						keys = still(0.5, 0.86),
+						color = "#C0396B",
+						color2 = "#F2C9A0",
+						color3 = "#6B3A1E",
+					},
+					{ kind = "rect", keys = still(0.5, 0.82), w = 1.2, h = 0.2, color = "#7A2E5A" },
+					{
+						kind = "bucket",
+						keys = still(0.55, 0.84, 0.35),
+						color = "#D64045",
+						color2 = "#FFFFFF",
+					},
+					{
+						kind = "caption",
+						text = "TA-DA!",
+						from = 0.14,
+						to = 0.36,
+						keys = pop(0.14, 0.22, 0.3, 0.8),
+						color = "#FFE9B0",
+						color2 = "#3A1452",
+					},
+					{
+						kind = "bubble",
+						text = "NOT NOW! IT'S THE BEST PART!",
+						from = 0.38,
+						to = 0.64,
+						keys = still(0.64, 0.2, 1.1),
+					},
+					{
+						kind = "heart",
+						from = 0.8,
+						keys = { k(0.8, 0.45, 0.5, 0.5, 0, 0), k(1, 0.43, 0.14, 1.2, -10, 0.6) },
+						color = "#FF4D7A",
+					},
+					{
+						kind = "heart",
+						from = 0.86,
+						keys = { k(0.86, 0.12, 0.5, 0.5, 0, 0), k(1, 0.15, 0.2, 1, 12, 0.6) },
+						color = "#FF7AA0",
+					},
+				},
+			},
+		},
+	},
+	{
+		title = "Don't Feed the Shark",
+		font = "LuckiestGuy",
+		ink = "#FFFFFF",
+		paper = { "#0F6FA8", "#38B6D8" },
+		tagline = "HE JUST WANTS A NIBBLE.",
+		scenes = {
+			{ -- A lazy day afloat in a popcorn bucket. Then: a fin.
+				sky = BEACH_SKY,
+				actors = cast(
+					{
+						BEACH_SUN,
+						{
+							kind = "bat",
+							keys = { k(0, -0.1, 0.2, 1.2), k(1, 1.1, 0.14, 1.2) },
+							linear = true,
+							color = "#FFFFFF",
+						},
+						{
+							kind = "shark",
+							from = 0.78,
+							keys = {
+								k(0.78, 1.05, 0.69, 0.6),
+								k(0.86, 0.86, 0.66, 0.6),
+								k(1, 0.8, 0.66, 0.6),
+							},
+							color = SHARK,
+						},
+						{
+							kind = "kernel",
+							from = 0.58,
+							to = 0.74,
+							keys = {
+								k(0.58, 0.56, 0.46),
+								k(0.66, 0.66, 0.4, 1, 120),
+								k(0.74, 0.74, 0.62, 1, 240),
+							},
+						},
+					},
+					boat(0.5),
+					{
+						BEACH_SEA,
+						{ kind = "rect", keys = still(0.06, 0.82), w = 1, h = 0.4, color = "#F2D98C" },
+						{ kind = "palm", keys = still(0.06, 0.76, 0.9) },
+						{
+							kind = "bubble",
+							text = "AHH... PEACE AND QUIET.",
+							from = 0.22,
+							to = 0.56,
+							keys = still(0.72, 0.2),
+						},
+						{
+							kind = "caption",
+							text = "DUN DUN...",
+							from = 0.84,
+							keys = still(0.8, 0.3, 0.6),
+							color = "#FFFFFF",
+							color2 = "#0F3F6A",
+						},
+					}
+				),
+			},
+			{ -- The fin circles closer. BONK.
+				sky = BEACH_SKY,
+				shake = { 0.8, 0.88, 0.012 },
+				actors = cast(
+					{
+						BEACH_SUN,
+						{
+							kind = "bat",
+							keys = { k(0, 1.1, 0.16, 1.2), k(1, -0.1, 0.24, 1.2) },
+							linear = true,
+							color = "#FFFFFF",
+						},
+						{
+							kind = "shark",
+							keys = {
+								k(0, 1.15, 0.66, 0.7),
+								k(0.35, 0.15, 0.66, 0.7),
+								k(0.45, 0.2, 0.66, 0.7),
+								k(0.78, 0.44, 0.66, 0.7),
+								k(0.82, 0.42, 0.66, 0.7),
+							},
+							color = SHARK,
+						},
+					},
+					boat(0.5),
+					{
+						BEACH_SEA,
+						{
+							kind = "caption",
+							text = "DUN DUN... DUN DUN...",
+							from = 0.1,
+							to = 0.48,
+							keys = still(0.5, 0.14, 0.6),
+							color = "#FFFFFF",
+							color2 = "#0F3F6A",
+						},
+						{
+							kind = "bubble",
+							text = "UH-OH.",
+							from = 0.52,
+							to = 0.78,
+							keys = still(0.64, 0.2, 0.6),
+						},
+						{
+							kind = "caption",
+							text = "BONK!",
+							from = 0.8,
+							keys = pop(0.8, 0.42, 0.3, 0.8),
+							color = "#FFFFFF",
+							color2 = "#0F3F6A",
+						},
+					}
+				),
+			},
+			{ -- He leaps out wearing a bib. He only wanted popcorn.
+				sky = BEACH_SKY,
+				actors = cast(
+					{
+						BEACH_SUN,
+						{
+							kind = "shark",
+							face = -1,
+							keys = {
+								k(0, 0.72, 0.9, 1.1, 12),
+								k(0.2, 0.72, 0.36, 1.1, 4),
+								k(0.32, 0.72, 0.38, 1.1),
+							},
+							bob = 0.015,
+							color = SHARK,
+							color3 = "#D64045",
+						},
+					},
+					boat(0.36),
+					{
+						BEACH_SEA,
+						{
+							kind = "caption",
+							text = "SPLASH!",
+							from = 0.2,
+							to = 0.42,
+							keys = pop(0.2, 0.84, 0.8, 0.7),
+							color = "#FFFFFF",
+							color2 = "#0F3F6A",
+						},
+						{
+							kind = "bubble",
+							text = "CAN I HAVE SOME?",
+							face = -1,
+							from = 0.46,
+							to = 0.74,
+							keys = still(0.5, 0.16, 0.85),
+						},
+						{
+							kind = "kernel",
+							from = 0.72,
+							keys = {
+								k(0.72, 0.38, 0.5),
+								k(0.79, 0.5, 0.34, 1, 160),
+								k(0.86, 0.64, 0.48, 1, 300),
+							},
+						},
+						{
+							kind = "kernel",
+							from = 0.76,
+							keys = {
+								k(0.76, 0.38, 0.5),
+								k(0.83, 0.52, 0.32, 1, -160),
+								k(0.9, 0.64, 0.48, 1, -300),
+							},
+						},
+						{
+							kind = "heart",
+							from = 0.8,
+							keys = { k(0.8, 0.6, 0.3, 0.5, 0, 0), k(1, 0.58, 0.06, 1.2, -10, 0.6) },
+							color = "#FF4D7A",
+						},
+						{
+							kind = "heart",
+							from = 0.86,
+							keys = { k(0.86, 0.4, 0.4, 0.5, 0, 0), k(1, 0.42, 0.14, 1, 12, 0.6) },
+							color = "#FF7AA0",
+						},
+						{
+							kind = "caption",
+							text = "YUM!",
+							from = 0.86,
+							keys = pop(0.86, 0.86, 0.24, 0.8),
+							color = "#FFFFFF",
+							color2 = "#0F3F6A",
+						},
+					}
+				),
+			},
+		},
+	},
+	{
+		title = "Granny's Grand Prix",
+		font = "Arcade",
+		ink = "#FFD84A",
+		paper = { "#1A1A1A", "#C0392B" },
+		tagline = "NEVER UNDERESTIMATE GRANNY.",
+		scenes = {
+			{ -- Ready, steady, GO! Two race cars zoom off. Granny putters.
+				sky = RACE_SKY,
+				actors = cast(
+					{
+						RACE_HILLS,
+						{ kind = "road", keys = still(0, 0.74) },
+						{ kind = "banner", text = "START", keys = still(0.3, 0.98) },
+						{
+							kind = "car",
+							keys = { k(0, 0.28, 0.86), k(0.42, 0.28, 0.86), k(0.62, 1.4, 0.86) },
+							color = "#D63031",
+						},
+					},
+					granny({ k(0, 0.08, 0.93, 0.85), k(0.45, 0.08, 0.93, 0.85), k(1, 0.24, 0.93, 0.85) }),
+					{
+						{
+							kind = "car",
+							keys = { k(0, 0.3, 1, 1.1), k(0.44, 0.3, 1, 1.1), k(0.62, 1.5, 1, 1.1) },
+							color = "#0984E3",
+						},
+						{
+							kind = "caption",
+							text = "READY...",
+							from = 0.14,
+							to = 0.4,
+							keys = still(0.66, 0.26, 0.7),
+							color = "#FFD84A",
+							color2 = "#1A1A1A",
+						},
+						{
+							kind = "caption",
+							text = "GO!",
+							from = 0.42,
+							to = 0.68,
+							keys = pop(0.42, 0.66, 0.26, 1.2),
+							color = "#FFFFFF",
+							color2 = "#C0392B",
+						},
+						{
+							kind = "bubble",
+							text = "WAIT FOR ME, DEARS!",
+							from = 0.7,
+							keys = still(0.36, 0.3, 0.9),
+						},
+					}
+				),
+			},
+			{ -- A soda spills on the track. The race cars spin out.
+				sky = RACE_SKY,
+				actors = cast(
+					{
+						RACE_HILLS,
+						{ kind = "road", keys = { k(0, 0, 0.74), k(1, 6, 0.74) }, linear = true },
+						{
+							kind = "cup",
+							from = 0.22,
+							to = 0.36,
+							keys = { k(0.22, 0.86, -0.1), k(0.32, 0.86, 0.9, 1, 120) },
+							color = "#D63031",
+						},
+						{
+							kind = "puddle",
+							from = 0.32,
+							to = 0.6,
+							keys = {
+								k(0.32, 0.86, 0.92, 0.3),
+								k(0.34, 0.84, 0.92, 1.3),
+								k(0.6, -0.4, 0.92, 1.3),
+							},
+							linear = true,
+							color = "#3FA9F5",
+						},
+						{
+							kind = "car",
+							keys = {
+								k(0, 0.34, 0.86),
+								k(0.42, 0.34, 0.86),
+								k(0.6, 0.18, 0.8, 1, 360),
+								k(0.75, -0.4, 0.8, 1, 540),
+							},
+							roll = 2,
+							color = "#D63031",
+						},
+						{
+							kind = "car",
+							keys = {
+								k(0, 0.5, 1, 1.1),
+								k(0.44, 0.5, 1, 1.1),
+								k(0.62, 0.3, 1.04, 1.1, -360),
+								k(0.78, -0.4, 1.04, 1.1, -540),
+							},
+							roll = 2,
+							color = "#0984E3",
+						},
+					},
+					granny({ k(0, -0.4, 0.93, 0.85), k(0.66, -0.3, 0.93, 0.85), k(1, 0.5, 0.93, 0.85) }),
+					{
+						{
+							kind = "caption",
+							text = "WHOOPS!",
+							from = 0.42,
+							to = 0.7,
+							keys = pop(0.42, 0.56, 0.28, 1.1),
+							color = "#FFFFFF",
+							color2 = "#C0392B",
+						},
+						{
+							kind = "caption",
+							text = "TOOT TOOT!",
+							from = 0.8,
+							keys = pop(0.8, 0.6, 0.3, 0.8),
+							color = "#FFD84A",
+							color2 = "#1A1A1A",
+						},
+					}
+				),
+			},
+			{ -- Granny wins. "Now, where's my popcorn?"
+				sky = RACE_SKY,
+				actors = cast(
+					{
+						RACE_HILLS,
+						{ kind = "road", keys = still(0, 0.74) },
+						{ kind = "banner", text = "FINISH", keys = still(0.62, 0.98, 1.1) },
+					},
+					granny({ k(0, -0.2, 0.93, 0.85), k(0.5, 0.62, 0.93, 0.85), k(1, 0.8, 0.93, 0.85) }),
+					{
+						{
+							kind = "burst",
+							from = 0.52,
+							to = 0.76,
+							keys = firework(0.52, 0.84, 0.22),
+							color = "#FF6B9A",
+						},
+						{
+							kind = "car",
+							from = 0.64,
+							keys = { k(0.64, -0.35, 0.98, 1, 8), k(1, 0.22, 0.98, 1, -6) },
+							color = "#D63031",
+						},
+						{
+							kind = "caption",
+							text = "GRANNY WINS!",
+							from = 0.5,
+							to = 0.78,
+							keys = pop(0.5, 0.42, 0.24, 1.1),
+							color = "#FFD84A",
+							color2 = "#C0392B",
+						},
+						{
+							kind = "bubble",
+							text = "NOW, WHERE'S MY POPCORN?",
+							face = -1,
+							from = 0.78,
+							keys = still(0.6, 0.3, 1),
+						},
+					}
+				),
 			},
 		},
 	},

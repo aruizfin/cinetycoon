@@ -26,7 +26,7 @@ What we do with them:
   licensed it to us.
 * **On Roblox only.** Nothing is downloaded. The launch trailer (docs/17)
   needs music of its own.
-* **18 APM tracks** (the lobby's 3, the films' 14 and the land fanfare), far under 250.
+* **32 APM tracks** (the lobby's 3, the films' 28 and the land fanfare), far under 250.
 * **A track can go.** Roblox has taken licensed tracks down before. A sound
   that doesn't load plays nothing and the game goes on (the lobby skips a
   track that hasn't loaded in 15 s), so a takedown costs a swap in
@@ -80,6 +80,7 @@ in `src/shared/Audio.luau`; `tests/Audio.spec.luau` checks every entry.
 | Ciak Ciak in Space (the Pellicano's adventure) | [Victory Fanfare Sting](https://create.roblox.com/store/asset/1836473422) (10 s) | [Into the Blue Sky (b 60)](https://create.roblox.com/store/asset/1842008726) (1:01) |
 | Love in Row F (romance) | [Glistening Harp - Sting](https://create.roblox.com/store/asset/125706237686412) (4 s) | [Hollywood Romance](https://create.roblox.com/store/asset/9045322527) (2:15) |
 | Revenge of the Nachos (monster film) | [Brute Force Sting 3](https://create.roblox.com/store/asset/1837950656) (6 s) | [Villain's Lair 60A](https://create.roblox.com/store/asset/1835323368) (1:02) |
+| The 7 films of D-073 | [32-MORE-FILMS.md](32-MORE-FILMS.md) section 4 | Picked the same way |
 
 A sting and its score come from the same album where the library has one.
 Every score is at least 34 s (scene 1 to the end), and no two films share
