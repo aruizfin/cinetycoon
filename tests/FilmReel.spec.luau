@@ -42,7 +42,7 @@ local FONTS: { [string]: boolean } = {
 	SpecialElite = true,
 }
 
-local TEXT_KINDS: { [string]: boolean } = { caption = true, bubble = true, building = true }
+local TEXT_KINDS: { [string]: boolean } = { caption = true, bubble = true, building = true, banner = true }
 
 local function isColor(value: any): boolean
 	return type(value) == "string" and string.match(value, "^#%x%x%x%x%x%x$") ~= nil

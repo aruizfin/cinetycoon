@@ -27,7 +27,9 @@ the show clock every client already has (ShowEpoch, the server's time).
 
 ## 2. The films [MVP]
 
-Seven films, one for each fictional title the shows already use (D-002).
+Seven films at first, one for each fictional title the shows already use
+(D-002); seven more since D-073 ([32-MORE-FILMS.md](32-MORE-FILMS.md)), so
+14 take turns and a title comes back every 17:30.
 Each is drawn in code from flat shapes, in the style of a paper cut-out
 cartoon: no footage, no uploads, no real films or characters. A film is
 40 s (`FILM_SECONDS`): leader 2.4 s, title 3.6 s, three scenes of 10 s,
@@ -91,7 +93,9 @@ Another thread is fixing lag, so the films have a hard budget:
 | Piece | Where | What it does |
 | --- | --- | --- |
 | Film timing and maths | New `src/shared/Logic/FilmReel.luau` (pure, unit tested) | Which part of a film is on at a time (leader, title, scene N, end), keyframe positions, the flicker, and which screen a projector aims at |
-| The seven films | New `src/shared/FilmReels.luau` (plain data, unit tested) | Each film's lettering, colours and scenes: shapes with keyframes |
+| The films | New `src/shared/FilmReels.luau` (plain data, unit tested) | Each film's lettering, colours and scenes: shapes with keyframes |
+| The shape budget, drawn for real | `tests/FilmShapes.spec.luau` (D-073) | Runs the real FilmPlayer in Lune: no kind makes more shapes than it says, no film more than 50 at any second |
+| A look before Studio | `tools/film-render` (D-073) | Contact sheets or a video of any film from the real drawing code ([README](../tools/film-render/README.md)) |
 | Drawing a film | New `src/client/Ui/FilmPlayer.luau` | Builds a scene's shapes in a frame and moves them; flicker, grain and scratches over it |
 | The screen | `src/client/Controllers/ShowController.luau` | During a film: the film over the picture and the strip under it, within the budget above. Doors open: the sign as today |
 | The projector's light | New `src/client/Controllers/ProjectorController.luau` | Aims each projector, turns the beam, lens and reels on during its screen's film, with the same flicker |
@@ -108,7 +112,7 @@ Another thread is fixing lag, so the films have a hard budget:
 | Guests react to the film: jump at "BOO!", laugh at "SPLASH!" | [MVP] since D-064 | Built: [docs/30-AUDIENCE-REACTIONS.md](30-AUDIENCE-REACTIONS.md), client only, no guest animations needed |
 | Projection booth wall (a wall piece with a window and a projector behind it) | [Release] | Fits players who wall in their auditoriums |
 | Dust drifting in the beam | [Release] | Particles cost; only if the lag budget allows |
-| More films, unlocked as the cinema grows | [Release] | Each film is about 60 lines of data |
+| More films, unlocked as the cinema grows | [Release] | 14 films since D-073 ([32-MORE-FILMS.md](32-MORE-FILMS.md), [MVP]); unlocking them as the cinema grows stays [Release]. A film is 150 to 200 lines of data |
 | Card picture for the projector | [Release] | Same as every card: one Studio screenshot, uploaded with Andres's account |
 | **Real video films** (Roblox `VideoFrame`) | [Release] candidate | Original shorts the team animates in Blender. Roblox's rules today ([video frames docs](https://create.roblox.com/docs/ui/video-frames)): only a 13+ ID-verified account can upload, **2,000 Robux per video**, up to 5 minutes, and **only 2 videos can play at once** on a player's device, so the other screens would still need the drawn films. The newer VideoPlayer API that shows one video on many surfaces was still a Studio beta in October 2025 ([announcement](https://devforum.roblox.com/t/studio-beta-advanced-video-api-synchronize-video-control-3d-audio-and-more/3972775)). Decide after a playtest says films matter |
 | Premieres and special screenings | [Post-release] | Already in the Vision |

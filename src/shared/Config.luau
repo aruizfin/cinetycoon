@@ -539,15 +539,24 @@ local ServiceSounds: ServiceSounds = {
 	cleanSeat = "rbxassetid://9113596014", -- "Brush Scrub Rubbing On Wood 3 (SFX)", Pro Sound Effects, 0.9 s
 }
 
--- Fictional, D-002. Check them against real films before launch.
+-- Fictional, D-002. Check them against real films before launch. The
+-- second reel (D-073) is shuffled in with the first, so a new player sees
+-- a new film every other show: 14 films, 17:30 before any comes back.
 local FILM_TITLES: { string } = {
 	"Popcorn Planet 3",
+	"Captain Shush",
 	"The Popcorn Heist",
+	"Rex Can't Reach",
 	"Night of the Sticky Floor",
+	"One Adult, Please",
 	"The Last Usher",
+	"Don't Feed the Shark",
 	"Ciak Ciak in Space",
+	"The Butter Did It",
 	"Love in Row F",
+	"Rescue Me Later",
 	"Revenge of the Nachos",
+	"Granny's Grand Prix",
 }
 
 -- The gamepasses (D-059, PROPOSED: Andres picks the passes and prices).
