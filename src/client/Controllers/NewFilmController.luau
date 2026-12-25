@@ -18,9 +18,9 @@
 --     one, and "7 of 14 films".
 --
 -- It waits a moment after a goal's own cheer (the chip's GOAL DONE! and
--- its coins go first), and while the guide, build mode or a menu has the
--- screen; still busy after WAIT_SECONDS, a toast says it instead. Films won
--- together (/films next twice) show one after the other.
+-- its coins go first), and while the guide, build mode, a menu or the star
+-- banner has the screen; still busy after WAIT_SECONDS, a toast says it
+-- instead. Films won together (/films next twice) show one after the other.
 --
 -- Display only: the server decides which films a player owns.
 
@@ -105,9 +105,13 @@ local queue: { Entry } = {}
 local banner: Banner? = nil
 local showing = false
 
--- Something else has the screen: the guide's steps, build mode, a menu.
+-- Something else has the screen: the guide's steps, build mode, a menu, or
+-- the star banner at the top (on a phone it would cover this one's ribbon).
 local function busy(): boolean
-	return TutorialController.isRunning() or BuildController.isOpen() or Panels.current() ~= nil
+	return TutorialController.isRunning()
+		or BuildController.isOpen()
+		or Panels.current() ~= nil
+		or ToastController.bannerOn()
 end
 
 local function moving(): boolean
