@@ -1,18 +1,23 @@
 --!strict
 -- FloorSwitch: build mode's floor picker (docs/16-FLOORS.md, D-037). ▲ over
--- the floor's name over ▼ (in a row where the screen is too short), at the
--- left edge where the HUD's rail stands outside build mode (the rail hides
--- while you build). Page Up and Page Down do the same (BuildController). A
+-- the floor's name over ▼, at the left edge where the HUD's rail stands
+-- outside build mode (the rail hides while you build); on a phone, in a row
+-- at the left end of the top bar's. Page Up and Page Down do the same (BuildController). A
 -- button that can't be used now is grey and still says why when tapped.
 --
 -- It only draws. BuildController owns the level, says what to show (`set`)
 -- and where it may go (`place`), and gets the taps back.
 --
 -- Build mode's height switch (D-049) is one too: ▲ HEIGHT ▼ for lights and
--- decor, beside the action bar on the right (`place` with `right`).
+-- decor, beside the action bar on the right, or over it in a row on a
+-- phone (`place` with `right`).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
+
+local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
+local BuildHud = require(Logic:WaitForChild("BuildHud"))
 
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -21,6 +26,8 @@ local NAME_SHARE = 0.6 -- the name pill's height, per button height
 local NAME_WIDTH = 1.9 -- the name pill's width, per button height ("FLOOR 4", "BASEMENT")
 local CHAT_GAP = 8 -- px under Roblox's chat window
 
+export type Box = BuildHud.Box -- in GUI pixels
+
 export type Switch = {
 	frame: Frame,
 	-- Shows the floor's name, and whether ▲ and ▼ can be used now.
@@ -28,11 +35,15 @@ export type Switch = {
 	-- Keeps it between GUI pixel rows `top` and `bottom` (under the top bar,
 	-- over the catalog) and under Roblox's chat window, in the middle of
 	-- that band. Where it doesn't fit standing up, its buttons get smaller,
-	-- down to the smallest tap size, and under that it lies down in a row
-	-- (a phone with the catalog open). Where nothing fits, at the band's top.
+	-- down to the smallest tap size, and under that it lies down in a row (a
+	-- phone). Where nothing fits, at the band's top.
 	-- `right`: its right edge at that GUI pixel column instead of the left
 	-- edge (the chat window is on the left: it doesn't count then).
-	place: (top: number, bottom: number, right: number?) -> (),
+	-- `row`: lying down, its top edge at that GUI pixel row instead of in
+	-- the band (the top bar's row), unless the chat window is over it.
+	place: (top: number, bottom: number, right: number?, row: number?) -> (),
+	-- The box round it in `gui`'s pixels as last placed, nil while hidden.
+	box: () -> Box?,
 	-- The box round it in GUI pixels (as AbsolutePosition), nil while hidden.
 	bounds: () -> Rect?,
 }
@@ -115,7 +126,8 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> (), name: 
 	local full = Theme.MIN_TAP
 	local side, lying = 0, false
 	local placed, bandTop, bandBottom = false, 0, 0 -- the last `place`'s band
-	local bandRight: number? = nil -- ...and its right edge, if it has one
+	local bandRight: number? = nil -- ...its right edge, if it has one
+	local bandRow: number? = nil -- ...and the row it lies down in, if it has one
 
 	local function nameHeight(size: number): number
 		return math.floor(size * NAME_SHARE)
@@ -146,8 +158,8 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> (), name: 
 		end
 	end
 
-	local function place(top: number, bottom: number, right: number?)
-		placed, bandTop, bandBottom, bandRight = true, top, bottom, right
+	local function place(top: number, bottom: number, right: number?, row: number?)
+		placed, bandTop, bandBottom, bandRight, bandRow = true, top, bottom, right, row
 		local below = if right == nil then chatBottom(gui) else nil
 		local from = if below then math.max(top, below + CHAT_GAP) else top
 		local room = bottom - from
@@ -157,13 +169,18 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> (), name: 
 		while size > Theme.MIN_TAP and standing(size) > room do
 			size -= 1
 		end
-		if standing(size) <= room then
+		local lies = standing(size) > room
+		local inRow = lies and row ~= nil and (below == nil or below + CHAT_GAP <= row)
+		if not lies then
 			resize(size, false)
 		else
-			resize(math.clamp(room, Theme.MIN_TAP, full), true)
+			resize(if inRow then full else math.clamp(room, Theme.MIN_TAP, full), true)
 		end
 		local height = frame.Size.Y.Offset
-		local y = if room > height then from + math.floor((room - height) / 2) else from
+		local y = if inRow and row
+			then row
+			elseif room > height then from + math.floor((room - height) / 2)
+			else from
 		local x = right or Theme.PADDING
 		local anchor = if right then Vector2.new(1, 0) else Vector2.zero
 		if frame.AnchorPoint ~= anchor then
@@ -177,7 +194,7 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> (), name: 
 	Kit.onHeight(gui, function(height: number)
 		full = Theme.tapSize(height)
 		if placed then
-			place(bandTop, bandBottom, bandRight)
+			place(bandTop, bandBottom, bandRight, bandRow)
 		else
 			resize(full, false)
 		end
@@ -200,6 +217,15 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> (), name: 
 			end
 		end,
 		place = place,
+		box = function(): Box?
+			if not frame.Visible then
+				return nil
+			end
+			local at, size, anchor = frame.Position, frame.Size, frame.AnchorPoint
+			local x = at.X.Offset - anchor.X * size.X.Offset
+			local y = at.Y.Offset
+			return { x0 = x, y0 = y, x1 = x + size.X.Offset, y1 = y + size.Y.Offset }
+		end,
 		bounds = function(): Rect?
 			if not frame.Visible then
 				return nil

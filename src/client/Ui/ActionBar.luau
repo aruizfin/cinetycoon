@@ -3,17 +3,21 @@
 -- right, just above the catalog's tabs, under the right thumb. It rides on
 -- the catalog drawer, so it is only there while you build. The buttons
 -- change with what you are doing, and the main one (PLACE, MOVE) is always
--- the bottom one, so a thumb learns one spot.
+-- the bottom one, so a thumb learns one spot. Where a column of them is
+-- taller than the room under DONE (most phones), they go in two columns,
+-- the main one at the bottom right (Logic/BuildHud).
 --
 -- It only draws. BuildController says which buttons to show and gets the
 -- taps back. A button is reused while its id stays, so a tap is never lost
 -- to a refresh.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
+local BuildHud = require(Logic:WaitForChild("BuildHud"))
+
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
-
-local SLOTS = 4 -- the most buttons at once (Selected: BACK, SELL, ROTATE, MOVE)
-local WIDTH = 2.4 -- a button's width, per pixel of its height
 
 export type Style = "go" | "plain" | "danger" | "on" -- "on": a toggle that is on
 
@@ -29,6 +33,13 @@ export type Action = {
 export type Bar = {
 	frame: Frame,
 	set: (actions: { Action }) -> (),
+	-- Lays it out again: the catalog went up or down, or changed height.
+	place: () -> (),
+	-- Its columns now, 1 or 2; with 2, the rows free over it (HEIGHT's).
+	columns: () -> number,
+	over: () -> (number, number),
+	-- The box round the buttons where they come to rest, in `gui`'s pixels.
+	box: () -> BuildHud.Box?,
 	-- The box round the buttons shown, gaps between them included, in GUI
 	-- pixels (as AbsolutePosition); nil with no buttons.
 	bounds: () -> Rect?,
@@ -52,36 +63,41 @@ local ActionBar = {}
 
 -- Mounts the bar on `parent` (the catalog drawer's frame), its bottom
 -- right corner just above the parent's top right corner. `gui` is the
--- screen it is on, for sizing.
-function ActionBar.mount(gui: ScreenGui, parent: GuiObject): Bar
+-- screen it is on; `tops` its size and the drawer's top edge in each state.
+-- `onSet` runs after its buttons changed.
+function ActionBar.mount(
+	gui: ScreenGui,
+	parent: GuiObject,
+	tops: () -> (BuildHud.Screen, BuildHud.Drawer),
+	onSet: () -> ()
+): Bar
 	local frame = Instance.new("Frame")
 	frame.Name = "Actions"
 	frame.BackgroundTransparency = 1
 	frame.AnchorPoint = Vector2.new(1, 1)
-	frame.Position = UDim2.new(1, 0, 0, -Theme.PADDING)
 	frame.Parent = parent
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Vertical
-	layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, Theme.PADDING)
-	layout.Parent = frame
 
 	local slots: { [string]: Slot } = {}
-	local tap = Theme.MIN_TAP
+	local order: { string } = {} -- the ids shown, top to bottom
 
-	local function sizeButton(button: TextButton)
-		button.Size = UDim2.fromOffset(math.floor(tap * WIDTH), tap)
-	end
-
-	Kit.onHeight(gui, function(height: number)
-		tap = Theme.tapSize(height)
-		frame.Size = UDim2.fromOffset(math.floor(tap * WIDTH), SLOTS * tap + (SLOTS - 1) * Theme.PADDING)
-		for _, slot in slots do
-			sizeButton(slot.button)
+	-- The frame's corner, and each button's spot in it.
+	local function place()
+		local screen, drawer = tops()
+		local at = BuildHud.actions(screen, drawer, #order)
+		local tap, pad = screen.tap, screen.pad
+		local wide = math.floor(tap * BuildHud.BUTTON_WIDTH)
+		local rows = BuildHud.SLOTS // at.columns
+		frame.Position = UDim2.new(1, at.right - (screen.width - pad), 0, at.bottom - drawer.now)
+		frame.Size =
+			UDim2.fromOffset(at.columns * wide + (at.columns - 1) * pad, rows * tap + (rows - 1) * pad)
+		for index, id in order do
+			local column, row = BuildHud.spot(index, #order, at.columns)
+			local button = slots[id].button
+			button.Size = UDim2.fromOffset(wide, tap)
+			button.Position = UDim2.new(1, -column * (wide + pad), 1, -row * (tap + pad))
 		end
-	end)
+	end
+	Kit.onHeight(gui, place)
 
 	local function paint(slot: Slot)
 		local action = slot.action
@@ -92,10 +108,24 @@ function ActionBar.mount(gui: ScreenGui, parent: GuiObject): Bar
 
 	local bar = {} :: Bar
 	bar.frame = frame
+	bar.place = place
+
+	function bar.columns(): number
+		return BuildHud.columns(tops())
+	end
+
+	function bar.over(): (number, number)
+		return BuildHud.heightBand(tops())
+	end
+
+	function bar.box(): BuildHud.Box?
+		local screen, drawer = tops()
+		return BuildHud.actionsBox(screen, drawer, #order)
+	end
 
 	local function makeSlot(action: Action): Slot
 		local button = Kit.button(frame, { name = action.id, maxText = 24 })
-		sizeButton(button)
+		button.AnchorPoint = Vector2.new(1, 1)
 		local made: Slot = { button = button, action = action }
 		button.Activated:Connect(function()
 			local current = made.action -- the latest set() for this id
@@ -130,11 +160,12 @@ function ActionBar.mount(gui: ScreenGui, parent: GuiObject): Bar
 	-- Shows `actions`, top to bottom (the last one is the main action).
 	function bar.set(actions: { Action })
 		local wanted: { [string]: boolean } = {}
-		for index, action in actions do
+		table.clear(order)
+		for _, action in actions do
 			wanted[action.id] = true
 			local slot = slots[action.id] or makeSlot(action)
 			slot.action = action
-			slot.button.LayoutOrder = index
+			table.insert(order, action.id)
 			paint(slot)
 		end
 		for id, slot in slots do
@@ -143,6 +174,8 @@ function ActionBar.mount(gui: ScreenGui, parent: GuiObject): Bar
 				slots[id] = nil
 			end
 		end
+		place()
+		onSet()
 	end
 
 	return bar
