@@ -453,8 +453,9 @@ end
 
 local function play(npc: Npc, which: "idle" | "walk" | "sit")
 	-- Roblox's walk, played as fast as the guest walks (Logic/WalkPace): at
-	-- 1x it covers 6.4 studs a second and guests walk GUEST_WALK_SPEED (10),
-	-- so their feet slid. Guests keep the walk, a brisk one; staff run
+	-- 1x it covers about 14 studs a second on a guest, and guests walk
+	-- GUEST_WALK_SPEED (10), so their steps ran ahead of the ground. Guests
+	-- keep the walk, a calm one (about 0.7x); staff run
 	-- (StaffAnimationController).
 	local humanoid = npc.humanoid
 	local pace = WalkPace.playback("walk", humanoid.WalkSpeed, WalkPace.heightScale(humanoid.HipHeight))

@@ -43,7 +43,7 @@ return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
 
 	describe("which stride (WalkPace.stride)", function()
-		it("walks when slow and runs from halfway between Roblox's walk and run speeds", function()
+		it("walks when slow and runs from 9.6 studs a second, as a player's own avatar does", function()
 			expect(WalkPace.stride(4, 1)).toBe("walk")
 			expect(WalkPace.stride(9.5, 1)).toBe("walk")
 			expect(WalkPace.stride(9.6, 1)).toBe("run")
@@ -53,20 +53,22 @@ return function(t: TestKit.Kit)
 
 		it("lets longer legs walk faster before they run", function()
 			expect(WalkPace.stride(12, 1)).toBe("run")
-			expect(WalkPace.stride(12, 1.5)).toBe("walk") -- like 8 studs a second on a rig Roblox's speeds are for
+			expect(WalkPace.stride(12, 1.5)).toBe("walk") -- like 8 studs a second on a rig with a hip height of 2
 		end)
 	end)
 
 	describe("how fast it plays (WalkPace.playback)", function()
-		it("plays each stride as made at the speed Roblox made it for", function()
-			expect(near(WalkPace.playback("walk", 6.4, 1), 1)).toBe(true)
+		it("plays each stride as made at the speed it covers at 1x", function()
+			expect(WalkPace.WALK_SPEED).toBe(12.8)
+			expect(WalkPace.RUN_SPEED).toBe(12.8)
+			expect(near(WalkPace.playback("walk", 12.8, 1), 1)).toBe(true)
 			expect(near(WalkPace.playback("run", 12.8, 1), 1)).toBe(true)
 		end)
 
 		it("plays as much faster as the body moves faster", function()
 			expect(near(WalkPace.playback("run", 16, 1), 1.25)).toBe(true)
 			expect(near(WalkPace.playback("run", 24, 1), 1.875)).toBe(true)
-			expect(near(WalkPace.playback("walk", 3.2, 1), 0.5)).toBe(true)
+			expect(near(WalkPace.playback("walk", 6.4, 1), 0.5)).toBe(true)
 		end)
 
 		it("plays a longer stride slower", function()
@@ -74,9 +76,9 @@ return function(t: TestKit.Kit)
 			expect(near(WalkPace.playback("run", 16, 0.8), 1.5625)).toBe(true)
 		end)
 
-		it("keeps the feet with the ground from 2 to 30 studs a second", function()
+		it("keeps the feet with the ground from 4 to 30 studs a second", function()
 			for _, heightScale in { 0.8, 1, 1.25 } do
-				for tenths = 20, 300 do
+				for tenths = 40, 300 do
 					local speed = tenths / 10
 					expect(near(covered(speed, heightScale), speed)).toBe(true)
 				end
@@ -97,7 +99,7 @@ return function(t: TestKit.Kit)
 	end)
 
 	describe("how far a rig's legs reach (WalkPace.heightScale)", function()
-		it("is 1 at the hip height Roblox's speeds are for, and grows with the legs", function()
+		it("is 1 at a hip height of 2, and grows with the legs", function()
 			expect(WalkPace.heightScale(2)).toBe(1)
 			expect(WalkPace.heightScale(3)).toBe(1.5)
 			expect(WalkPace.heightScale(1.6)).toBe(0.8)
@@ -110,6 +112,43 @@ return function(t: TestKit.Kit)
 			expect(WalkPace.playback("run", 16, 0)).toBe(3) -- as a rig a quarter as tall: the fastest pace
 			expect(near(WalkPace.playback("run", 16, 0 / 0), 1.25)).toBe(true)
 			expect(WalkPace.stride(16, 0 / 0)).toBe("run")
+		end)
+	end)
+
+	-- What the foot probe read in Studio (docs/testing/PR-074-staff-stride.md):
+	-- how many studs a second each stride covered at 1x on each rig, from the
+	-- planted foot's speed back relative to the body. Roblox's Animate counts
+	-- 6.4 for a walk; this walk covers twice that, and PR 74's first try
+	-- (6.4) made guests' legs move twice as fast as they walked (-106%).
+	describe("what Studio measured (PR 74's foot probe)", function()
+		local readings = {
+			{ stride = "walk", hipHeight = 2.192, covers = 13.80, rig = "the Cleaner, main's walk at 1x" },
+			{ stride = "walk", hipHeight = 2.277, covers = 14.35, rig = "a guest, main's walk at 1x" },
+			{ stride = "walk", hipHeight = 2.062, covers = 13.12, rig = "a guest, the walk at 1.516x" },
+			{ stride = "walk", hipHeight = 2.141, covers = 14.07, rig = "a guest, the walk at 1.460x" },
+			{ stride = "run", hipHeight = 2.192, covers = 14.49, rig = "the Cleaner, the run at 1.140x" },
+		}
+
+		it("covers each reading's ground within 5%", function()
+			for _, reading in readings do
+				local atOne = if reading.stride == "run" then WalkPace.RUN_SPEED else WalkPace.WALK_SPEED
+				local predicted = atOne * WalkPace.heightScale(reading.hipHeight)
+				local off = math.abs(predicted / reading.covers - 1)
+				if off >= 0.05 then
+					error(`{reading.rig}: {predicted} predicted, {reading.covers} measured`)
+				end
+			end
+		end)
+
+		it("leaves the feet within 5% of planted at the pace it plays", function()
+			for _, reading in readings do
+				for _, speed in { 10, 16, 24 } do
+					local scale = WalkPace.heightScale(reading.hipHeight)
+					local pace = WalkPace.playback(reading.stride :: WalkPace.Stride, speed, scale)
+					local slip = 1 - reading.covers * pace / speed
+					expect(math.abs(slip) < 0.05).toBe(true)
+				end
+			end
 		end)
 	end)
 
@@ -132,11 +171,13 @@ return function(t: TestKit.Kit)
 		end)
 
 		-- Guests keep Roblox's walk (GuestNpcs asks for it), played as fast as
-		-- they walk: their feet cover exactly GUEST_WALK_SPEED.
-		it("walks guests at their speed", function()
+		-- they walk: their feet cover exactly GUEST_WALK_SPEED. At 1x their
+		-- steps ran 40% ahead of the ground, so they now play slower.
+		it("walks guests at their speed, calmer than as made", function()
 			local guest = configNumber("GUEST_WALK_SPEED")
 			expect(near(WalkPace.playback("walk", guest, 1) * WalkPace.WALK_SPEED, guest)).toBe(true)
-			expect(near(WalkPace.playback("walk", 10, 1), 1.5625)).toBe(true)
+			expect(near(WalkPace.playback("walk", 10, 1), 0.78125)).toBe(true)
+			expect(WalkPace.playback("walk", guest, 1) < 1).toBe(true)
 			-- a star avatar is scaled up (LEGENDARY_SCALE): longer legs, slower steps
 			local star = configNumber("LEGENDARY_SCALE")
 			expect(WalkPace.playback("walk", guest, star) < WalkPace.playback("walk", guest, 1)).toBe(true)

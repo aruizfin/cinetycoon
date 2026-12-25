@@ -8,7 +8,9 @@
 -- glide in the idle pose (Studio test of the staff branch,
 -- docs/testing/PR-017-staff.md, finding 2). Judged from this screen's own view of
 -- the worker, the legs stop when the body stops. The "point" on each sale
--- still comes from the server.
+-- or clean still comes from the server, which stops a cleaner's point as it
+-- walks off: the emote poses the legs too, so left playing it held them
+-- still while the body glided on (PR 74's Studio check).
 --
 -- Starting is judged every frame and fades in fast, so the legs move with
 -- the body: measured only every 0.05 s with a 0.15 s fade, the body slid
@@ -17,11 +19,12 @@
 --
 -- The stride keeps pace with the body (Logic/WalkPace): Roblox's run,
 -- played as fast as the worker walks, as a player's own avatar does at the
--- same speed. Roblox's walk covers 6.4 studs a second at 1x, and staff walk
--- at 16 to 24 (D-072): played at 1x, it left the feet sliding over most of
--- the ground. The speed is the worker's WalkSpeed, which the server sets for
--- its level and every client sees, so the pace stays steady and changes
--- when the worker is trained, even mid-walk.
+-- same speed. Roblox's walk covers about 13.8 studs a second at 1x on a
+-- staff rig, and staff walk at 16 to 24 (D-072): played at 1x, it left the
+-- feet sliding over 12% to 43% of the ground. The speed is the worker's
+-- WalkSpeed, which the server sets for its level and every client sees, so
+-- the pace stays steady and changes when the worker is trained, even
+-- mid-walk.
 --
 -- Name tags: a worker's tag (Staff.luau's "StaffTag") hides on this screen
 -- while it would sit on a cinema screen's picture, and shows again once it
@@ -48,8 +51,8 @@ local TAG_CHECK_SECONDS = 0.1 -- how often the tags are checked against the pict
 -- Roblox's main R15 idle, as guests use (GuestNpcs): its look-around variant
 -- 507766666 swings the arms like a stride.
 local IDLE_ANIMATION = "rbxassetid://507766388"
-local WALK_ANIMATION = "rbxassetid://507777826" -- Roblox's default R15 walk: 6.4 studs a second at 1x
-local RUN_ANIMATION = "rbxassetid://507767714" -- Roblox's default R15 run: 12.8 studs a second at 1x
+local WALK_ANIMATION = "rbxassetid://507777826" -- Roblox's default R15 walk (pace: Logic/WalkPace)
+local RUN_ANIMATION = "rbxassetid://507767714" -- Roblox's default R15 run (pace: Logic/WalkPace)
 local SAMPLE_SECONDS = 0.05 -- how often the speed is measured: a stop shows within about this
 local WALKING_SPEED = 1 -- studs a second: faster than this is a walk
 local START_SPEED = 3 -- studs a second within ONE frame: a walk starts (well above a standing worker's jitter)

@@ -55,6 +55,7 @@ local TAG_MAX_DISTANCE = 40
 
 local STAFF_TAG = "StaffWorker" -- each client walks and idles these (StaffAnimationController)
 local POINT_ANIMATION = "rbxassetid://507770453" -- Roblox's built-in "point" emote: hands over a sale
+local POINT_STOP_SECONDS = 0.15 -- the cleaner's point fades this fast as it walks off
 
 -- A staff role: its Config.Upgrades id ("Cashier", "SnackWorker" or "Cleaner").
 type Role = string
@@ -372,6 +373,14 @@ end
 local function walkCleaner(entry: PlotStaff, worker: Worker, target: Vector3)
 	entry.cleanToken += 1
 	local token = entry.cleanToken
+	-- The point after a clean is Roblox's emote, which poses the legs too: it
+	-- outranks the stride, so left playing (1.8 s) it held the legs still
+	-- while the body glided to the next seat (PR 74's Studio check: 61% of
+	-- the cleaner's walking at level 5).
+	local gesture = worker.point
+	if gesture and gesture.IsPlaying then
+		gesture:Stop(POINT_STOP_SECONDS)
+	end
 	local start = worker.root.Position
 	local route = Build.route(entry.owner, start, target)
 	local speed = math.max(worker.humanoid.WalkSpeed, 1)
