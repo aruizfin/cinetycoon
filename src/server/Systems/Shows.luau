@@ -6,9 +6,10 @@
 -- world:
 --   * each screen model is tagged "CinemaScreen" and gets the attributes
 --     its sign reads (ShowController): ShowEpoch (the server time its first
---     show began), ShowSlot (1 = the screen placed first) and SeatsToClean;
---     (of the seats that see it; the owner's own SeatsToClean attribute
---     counts every seat with trash, for the Cleaner's card);
+--     show began), ShowSlot (1 = the screen placed first) and SeatsToClean
+--     (the seats that see it);
+--   * the owner gets SeatsToClean too: every seat with trash, for the
+--     Cleaner's card;
 --   * the ticket booth's Counter part gets SoldOut: "" while it can sell,
 --     else "trash", "full" or "noSeats";
 --   * onChanged listeners hear when guests sit or leave, trash appears or
