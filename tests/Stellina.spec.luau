@@ -1,6 +1,6 @@
 --!strict
 -- Muah Muah Stellina, the second Legendary, and Diamond Stellina, her Mythic
--- (D-081): their sheets, their gags, and the rig her game-ready model needs.
+-- (D-081): their sheets, their gags, and their game-ready model (D-087).
 local fs = require("@lune/fs")
 local TestKit = require("./TestKit")
 local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
@@ -248,10 +248,6 @@ return function(t: TestKit.Kit)
 			end
 		)
 
-		it("has no game-ready mesh until the import (it uploads, so it waits for Andres)", function()
-			expect(species.mesh).toBeNil()
-		end)
-
 		it("is never pink and wears no shorts: gold body, ruby shades, violet boa", function()
 			local colors: { [string]: boolean } = {}
 			for _, part in species.parts do
@@ -331,9 +327,24 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
-		it("shows her recoloured stand-in until she has a diamond texture of her own", function()
-			expect(DiamondStellina.mesh).toBeNil()
-			expect(diamond.mesh).toBeNil()
+		it("is the same model in her own diamond texture, with no wash over it (D-087)", function()
+			local mesh, hers = diamond.mesh, species.mesh
+			assert(mesh and hers, "a Stellina has no mesh")
+			expect(mesh.meshId).toBe(hers.meshId)
+			expect(mesh.textureId).toBe(76414947529163)
+			expect(mesh.material).toBe("Glass")
+			expect(mesh.tint).toBeNil() -- the texture is already diamond
+			expect(mesh.size).toEqual(hers.size)
+			expect(mesh.center).toEqual(hers.center)
+			expect(mesh.boneTurn).toBe(hers.boneTurn)
+			expect(mesh.seatHeight).toBe(hers.seatHeight)
+			expect(mesh.points).toEqual(hers.points)
+			expect(mesh.shown).toEqual(hers.shown)
+		end)
+
+		it("is ice-blue, not white or gold, while her texture is still on its way", function()
+			expect(CreatureSpec.bodyColor(diamond)).toBe("BDEBFF")
+			expect(CreatureSpec.bodyColor(species)).toBe("FFC531")
 		end)
 
 		it("leaves Stellina herself untouched", function()
@@ -341,6 +352,116 @@ return function(t: TestKit.Kit)
 			assert(head, "no Head")
 			expect(head.color).toBe("FFC531")
 			expect(head.material).toBeNil()
+			local mesh = species.mesh
+			assert(mesh, "Stellina has no mesh")
+			expect(mesh.textureId).toBe(139311320497947)
+			expect(mesh.material).toBeNil()
+		end)
+	end)
+
+	describe("Stellina's game-ready model v02 (D-087)", function()
+		local mesh = species.mesh
+		assert(mesh, "Stellina has no mesh")
+		local points: { [string]: CreatureSpec.MeshPoint } = {}
+		for _, point in mesh.points do
+			points[point.name] = point
+		end
+		-- Measured on the model (specs_v02.json and its FBX): her belly's lowest
+		-- point above the feet, and how far forward her left glove reaches
+		-- behind the photo.
+		local BELLY = 2.015
+		local GLOVE_FRONT = -0.449
+
+		it("uses the mesh and gold texture its import uploaded", function()
+			expect(mesh.meshId).toBe(79782465853762)
+			expect(mesh.textureId).toBe(139311320497947)
+		end)
+
+		it("has the size Studio measured: on the floor, Legendary-sized, no wider than the brief", function()
+			expect(mesh.size).toEqual({ 4.971, 7.849, 2.348 })
+			expect(near(mesh.center[1], 0, 0.001)).toBe(true)
+			expect(near(mesh.center[2] - mesh.size[2] / 2, 0, 0.01)).toBe(true)
+			expect(mesh.size[2] >= 6.5 and mesh.size[2] <= 8.5).toBe(true)
+			expect(mesh.size[1] <= 5.2).toBe(true)
+			expect(near(CreatureSpec.top(species), 7.849, 0.01)).toBe(true)
+		end)
+
+		it("is about as big as her stand-in, so lines, seats and lights still fit", function()
+			local low, high = CreatureSpec.height(species)
+			expect(math.abs(mesh.size[2] - (high - low)) < 0.6).toBe(true)
+		end)
+
+		it("has every bone inside its box (a wrong centre would push them out)", function()
+			for _, bone in CreatureSpec.meshBones(species) do
+				for axis = 1, 3 do
+					local away = math.abs(bone.position[axis] - mesh.center[axis])
+					expect(away <= mesh.size[axis] / 2 + 0.01).toBe(true)
+				end
+			end
+		end)
+
+		it("came in with its bones turned 180 degrees, like the Pellicano's", function()
+			expect(mesh.boneTurn).toBe(180)
+		end)
+
+		it("rests its belly on the cushion when seated", function()
+			-- Seated, the root is seatHeight over the cushion and the body
+			-- drops sitDrop: the belly ends up on the cushion.
+			local belly = mesh.seatHeight - species.sitDrop - (CreatureSpec.rootCentreY(species) - BELLY)
+			expect(near(belly, 0, 0.01)).toBe(true)
+		end)
+
+		it("puts the effect points at her lips, over her star point and in front of her boa", function()
+			local front = mesh.center[3] - mesh.size[3] / 2 -- the boa's front, the model's furthest
+			local mouth = CreatureSpec.findJoint(species, "Mouth")
+			assert(mouth, "no Mouth joint")
+			expect(points.BeakTip.part).toBe("Mouth")
+			expect(near(points.BeakTip.position[2], mouth.pivot[2], 0.05)).toBe(true)
+			expect(points.BeakTip.position[3] < mouth.pivot[3]).toBe(true) -- in front of her face
+			expect(points.AboveHead.part).toBe("Head")
+			local over = points.AboveHead.position[2] - CreatureSpec.top(species)
+			expect(over > 0.5 and over < 1.5).toBe(true)
+			expect(points.ChestFx.part).toBe("Spine")
+			expect(points.ChestFx.position[3] - front < 0.2).toBe(true)
+		end)
+
+		it("keeps her signed photo in view, words and all, for the mesh leaves it out", function()
+			local visible: { string } = {}
+			for _, part in CreatureSpec.meshParts(species) do
+				if CreatureSpec.showsPart(mesh, part.name) then
+					table.insert(visible, part.name)
+				end
+			end
+			expect(visible).toEqual({ "Photo", "Picture" }) -- nothing else of the stand-in
+			local words = 0
+			for _, label in species.labels do
+				if CreatureSpec.showsPart(mesh, label.part) then
+					words += 1
+				end
+			end
+			expect(words).toBe(1) -- "xoxo", on the picture
+			expect(CreatureSpec.boneOf(species, "Picture")).toBe("LeftArm") -- it moves with her arm
+		end)
+
+		it("holds the photo against her round glove: touching it, not cut by it", function()
+			local photo = CreatureSpec.findPart(species, "Photo")
+			local picture = CreatureSpec.findPart(species, "Picture")
+			assert(photo and picture, "no Photo or Picture")
+			local half = photo.size[3] / 2
+			expect(photo.position[3] - half < GLOVE_FRONT).toBe(true) -- its front is clear of the glove
+			expect(photo.position[3] + half > GLOVE_FRONT).toBe(true) -- its back touches the glove
+			-- The picture lies on the frame's front.
+			expect(near(picture.position[3] + picture.size[3] / 2, photo.position[3] - half, 0.001)).toBe(
+				true
+			)
+		end)
+
+		it("sends clients her two textures at join, each once, with the Pellicano's", function()
+			local golden = CreatureSpec.variant(Pellicano, GoldenPellicano)
+			local ids = CreatureSpec.textureIds({ Pellicano, golden, species, diamond })
+			expect(#ids).toBe(3)
+			expect(table.find(ids, 139311320497947) ~= nil).toBe(true)
+			expect(table.find(ids, 76414947529163) ~= nil).toBe(true)
 		end)
 	end)
 
@@ -458,6 +579,20 @@ return function(t: TestKit.Kit)
 				string.find(source, 'Legendary = { "CiakCiakPellicano", "MuahMuahStellina" }', 1, true) ~= nil
 			).toBe(true)
 			expect(string.find(source, 'Mythic = { "GoldenPellicano", "DiamondStellina" }', 1, true) ~= nil).toBe(
+				true
+			)
+		end)
+
+		it("builds the parts her mesh leaves out in view, with their words", function()
+			expect(
+				string.find(
+					source,
+					"if template and not CreatureSpec.showsPart(mesh, spec.name) then",
+					1,
+					true
+				) ~= nil
+			).toBe(true)
+			expect(string.find(source, "if CreatureSpec.showsPart(mesh, label.part) then", 1, true) ~= nil).toBe(
 				true
 			)
 		end)

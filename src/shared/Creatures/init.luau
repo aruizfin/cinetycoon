@@ -416,14 +416,15 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 
 	-- With the mesh, only the bone parts and the hands, never seen: the joints
 	-- move them like the mesh's bones, so what other code puts on them (the
-	-- nametag, snacks, effect points) follows the body.
+	-- nametag, snacks, effect points) follows the body. What the mesh leaves
+	-- out (its `shown` parts: Stellina's signed photo) stays in view.
 	local partSpecs: { CreatureSpec.PartSpec } = if template
 		then CreatureSpec.meshParts(species)
 		else species.parts
 	local byName: { [string]: BasePart } = { [CreatureSpec.ROOT] = root }
 	for _, spec in partSpecs do
 		local part = makePart(spec)
-		if template then
+		if template and not CreatureSpec.showsPart(mesh, spec.name) then
 			part.Transparency = 1
 			part.CastShadow = false
 		end
@@ -470,9 +471,10 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		body.TextureContent = Content.fromAssetId(mesh.textureId)
 		-- Each player's client fetches the texture itself, and until it has
 		-- it (or if Roblox can't deliver it) the mesh is drawn in the part's
-		-- colour: white reads as a white pelican, where Roblox's default
-		-- grey made a stone one. The texture covers it once it shows.
-		body.Color = Color3.new(1, 1, 1)
+		-- colour: the creature's own body colour, so it reads as a white
+		-- pelican or a gold star, where Roblox's default grey made a stone
+		-- one. The texture covers it once it shows.
+		body.Color = Color3.fromHex(CreatureSpec.bodyColor(species))
 		body.Material = MATERIALS[mesh.material or "SmoothPlastic"] or Enum.Material.SmoothPlastic
 		body.CFrame = CFrame.new(vector(mesh.center))
 		local weld = Instance.new("Weld")
@@ -482,6 +484,11 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		weld.C0 = root.CFrame:Inverse() * body.CFrame
 		weld.Parent = body
 		body.Parent = model
+		for _, label in species.labels do
+			if CreatureSpec.showsPart(mesh, label.part) then
+				addLabel(byName[label.part], label)
+			end
+		end
 		for _, point in mesh.points do
 			local part = byName[point.part]
 			local attachment = Instance.new("Attachment")

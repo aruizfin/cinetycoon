@@ -420,8 +420,8 @@ local function playArrival(rig: Rig)
 	local gag = CreatureSpec.gagsOf(rig.species).arrival
 	local projector = StarLook.projectorFor(rig.species.rarity)
 	local mythic = rig.species.rarity == "Mythic"
-	-- Its word in its gag's colour, else the star's own: the projector's sky
-	-- blue, a Mythic's gold. Above the nametag.
+	-- Its word in its gag's colour, else the star's own: the projector's warm
+	-- white, a Mythic's gold. Above the nametag.
 	local color = if gag.color
 		then Color3.fromHex(gag.color)
 		elseif projector then Color3.fromHex(projector.text)

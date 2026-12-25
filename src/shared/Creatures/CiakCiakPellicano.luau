@@ -38,6 +38,7 @@ type Mesh = {
 	boneTurn: number,
 	seatHeight: number,
 	points: { MeshPoint },
+	shown: { string }?,
 	material: string?,
 	tint: string?,
 	tintTransparency: number?,
