@@ -9,9 +9,9 @@ fresh in-game shots from Studio. Plan and reasons:
 | File | What | Roblox's rule (checked 2026-12-24) |
 | --- | --- | --- |
 | `png/icon_1024.png`, `png/icon_512.png` | The icon: the Pellicano's face with its big brown eyes above its clapperboard beak, and a red-and-white popcorn bucket (gold bands, a gold star) heaped with popcorn in cream, butter, caramel and candy pink, popcorn flying past, the projector's light and the Pellicano's aura, on the Marquee Night background ([docs/14-UI-STYLE.md](../../docs/14-UI-STYLE.md)) | Square, at least 512 x 512; shown down to about 150 px (it reads at 64); must match the game |
-| `png/thumb_1_legendary.jpg` | The Legendary Ciak Ciak Pellicano in your cinema's line, the plaza's Pellicano statue behind it: "LEGENDARY GUESTS PAY x15!" | 16:9, 1920 x 1080, under 3 MB; text only about gameplay, kept short; nothing that matters at the bottom (the player count covers it); must show the game as it is |
-| `png/thumb_2_full_house.jpg` | A full room watching Revenge of the Nachos from the back row: "PACK EVERY SEAT!" | as above |
-| `png/thumb_3_build.jpg` | A four-screen cinema built from the catalog, seen from above, with its town around it: "BUILD YOUR DREAM CINEMA" | as above |
+| `png/thumb_1_legendary.jpg` | The three Legendary guests in your cinema's ticket line on the red carpet, Glu Glu Tricheco, Muah Muah Stellina and Ciak Ciak Pellicano, a front of gold arches behind them: "LEGENDARY GUESTS PAY x15!" | 16:9, 1920 x 1080, under 3 MB; text only about gameplay, kept short; nothing that matters at the bottom (the player count covers it); must show the game as it is |
+| `png/thumb_2_full_house.jpg` | A full, dark room seen from the screen while Popcorn Planet 3 plays: the three stars in the gold front row, the crowd cheering behind them, popcorn flying: "PACK EVERY SEAT!" | as above |
+| `png/thumb_3_build.jpg` | A four-screen cinema built from the catalog, seen from the street in the evening, guests at both counters and the three stars in line: "BUILD YOUR DREAM CINEMA" | as above |
 | `png/thumb_4_key_art.jpg` | Key art: the Pellicano render (the same model the game loads) waving in front of a player's cinema in the evening light, with the game's name | as above; the only one that is not a straight in-game picture |
 
 The icon and the key art show the Pellicano's v02 model, the one the game

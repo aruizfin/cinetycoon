@@ -1,8 +1,8 @@
 [
-  {"name": "thumb_1_legendary", "shot": "legendary_close.jpg", "crop": null,
-   "title": ["LEGENDARY GUESTS", "PAY x15!"], "title_pos": "top-right", "title_size": 112},
-  {"name": "thumb_2_full_house", "shot": "full_house.jpg", "crop": null,
+  {"name": "thumb_1_legendary", "shot": "legendary_line.jpg", "crop": null,
+   "title": ["LEGENDARY GUESTS", "PAY x15!"], "title_pos": "top-left", "title_size": 112},
+  {"name": "thumb_2_full_house", "shot": "front_row.jpg", "crop": null,
    "title": ["PACK EVERY SEAT!"], "title_pos": "top-centre", "title_size": 124},
-  {"name": "thumb_3_build", "shot": "four_screens.jpg", "crop": null,
-   "title": ["BUILD YOUR", "DREAM CINEMA"], "title_pos": "top-centre", "title_size": 110}
+  {"name": "thumb_3_build", "shot": "evening_cinema.jpg", "crop": null,
+   "title": ["BUILD YOUR", "DREAM CINEMA"], "title_pos": "top-centre", "title_size": 116}
 ]
