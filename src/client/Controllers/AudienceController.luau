@@ -1191,7 +1191,8 @@ local function tickScreen(screen: Screen, t: number, from: Vector3?)
 			followDozer(screen, reaction)
 		end
 	end
-	local title = Showtimes.filmTitle(Config.FILM_TITLES, show, if type(slot) == "number" then slot else 1)
+	local title =
+		Showtimes.filmTitle(PARAMS, Config.FILM_TITLES, show, if type(slot) == "number" then slot else 1)
 	local film = FilmMoments.forTitle(title)
 	local filmTime = Config.FILM_SECONDS - left
 	local last = screen.filmTime

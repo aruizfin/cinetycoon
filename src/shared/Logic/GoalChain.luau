@@ -180,6 +180,21 @@ local CHAIN: { Goal } = {
 		go = "Seating",
 	}),
 	goal({
+		-- A level 1 Cleaner cleans 10 seats a minute, about half of what a
+		-- full screen dirties (24 seats: 19 a minute), so the goal comes once
+		-- the screen is full, not at minute 30 (D-079, playtest 2026-12-25,
+		-- finding 1). Lv 3 cleans 22.
+		id = "cleaner3",
+		text = "Train your Cleaner to Lv 3",
+		icon = "broom",
+		kind = "level",
+		upgrade = "Cleaner",
+		target = 3,
+		reward = 500,
+		bar = "count",
+		go = "Cleaner",
+	}),
+	goal({
 		id = "booth5",
 		text = "Upgrade Ticket Booth to Lv 5",
 		icon = "ticket",
@@ -274,17 +289,6 @@ local CHAIN: { Goal } = {
 		reward = 400,
 		bar = "count",
 		go = "PopcornMachine",
-	}),
-	goal({
-		id = "cleaner3",
-		text = "Train your Cleaner to Lv 3",
-		icon = "broom",
-		kind = "level",
-		upgrade = "Cleaner",
-		target = 3,
-		reward = 500,
-		bar = "count",
-		go = "Cleaner",
 	}),
 	goal({
 		id = "land8",
