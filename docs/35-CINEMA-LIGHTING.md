@@ -57,7 +57,7 @@ their time. So the card's default stands: evening.
 | --- | --- | --- |
 | The looks | `Logic/CinemaLight` (pure, unit tested) | `LOOKS.classic` (the afternoon, value for value) and `LOOKS.evening`; `ACTIVE` picks one |
 | The island's light | `Systems/IslandGreybox` (server) | Sets Lighting, Atmosphere, Bloom, SunRays, the `IslandColor` colour correction and the clouds from `CinemaLight.active()` |
-| Lights down and work light | `Controllers/CinemaLightController` (client) | Finds the room the player is in, mixes the light, shows the ceiling and the film's light |
+| Lights down and work light | `Controllers/CinemaLightController` (client; `tests/CinemaLightController.spec` runs it frame by frame in two starter cinemas) | Finds the room the player is in, mixes the light, shows the ceiling and the film's light |
 
 **Going back to today's look** is one line: `CinemaLight.ACTIVE = "classic"`.
 The island gets the afternoon again, and the client controller does nothing
