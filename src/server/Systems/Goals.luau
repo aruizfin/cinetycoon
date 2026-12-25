@@ -6,8 +6,10 @@
 --
 -- The server decides everything: it reads the player's own cinema and
 -- save (its name, seats, screens and decorations placed, land owned,
--- upgrade levels), pays the reward through Cash and keeps the goals done
--- in the save (v13: profile.goals). The client draws the chip (GoalController) from the
+-- upgrade levels, its best show so far and tickets sold), pays the reward
+-- through Cash, gives a goal's film through Films (D-083: it premieres on
+-- the next show) and keeps the goals done in the save (v13:
+-- profile.goals). The client draws the chip (GoalController) from the
 -- attributes below and plays the celebration the GoalDone remote names.
 -- No request from a client can finish a goal.
 --
@@ -15,9 +17,12 @@
 --   GoalId        the goal shown now ("" once every goal is done)
 --   GoalNumber    its place in the chain, from 1
 --   GoalProgress  how far along it is: seats, screens, land tiles owned,
---                 decorations or the upgrade's level
+--                 decorations, the upgrade's level, guests in the best
+--                 show or tickets sold
 --   GoalTarget    where it is done
 --   GoalCost      what the next thing to buy for it costs (0: nothing to buy)
+--   GoalFilm      the film it gives, if the player doesn't own it yet
+--                 ("" for none, D-083): the chip's NEW FILM pill
 --
 -- A goal done before its turn (you hired the Cashier while the chip still
 -- said "Hire a Cleaner") is paid when its turn comes, at once, in session
@@ -43,6 +48,8 @@ local PlayerData = require(Systems:WaitForChild("PlayerData"))
 local Cash = require(Systems:WaitForChild("Cash"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local Build = require(Systems:WaitForChild("Build"))
+local Films = require(Systems:WaitForChild("Films"))
+local Shows = require(Systems:WaitForChild("Shows"))
 
 local TICK_SECONDS = 0.5 -- at most one goal is done per tick
 
@@ -80,6 +87,8 @@ local function factsOf(player: Player, profile: Profile): GoalChain.Facts?
 		decor = decor,
 		upgrades = profile.upgrades,
 		named = type(profile.cinemaName) == "string", -- D-058 (CinemaNames)
+		crowd = Shows.bestCrowd(player), -- D-083: the best show since the cinema opened
+		tickets = profile.stats.ticketsSold, -- D-083
 	}
 end
 
@@ -120,23 +129,31 @@ local function publish(player: Player, profile: Profile, facts: GoalChain.Facts?
 		set(player, "GoalProgress", 0)
 		set(player, "GoalTarget", 0)
 		set(player, "GoalCost", 0)
+		set(player, "GoalFilm", "")
 		return
 	end
 	set(player, "GoalId", goal.id)
 	set(player, "GoalNumber", number)
 	set(player, "GoalTarget", goal.target)
+	local film = goal.film
+	set(player, "GoalFilm", if film and not Films.owns(player, film) then film else "")
 	if facts then
 		set(player, "GoalProgress", math.min(GoalChain.progress(goal, facts), goal.target))
 		set(player, "GoalCost", costOf(goal, facts))
 	end
 end
 
--- Marks the goal shown now done, pays its reward and tells the client.
+-- Marks the goal shown now done, pays its reward, gives its film (if new
+-- to the player: Films tells the client) and tells the client.
 local function complete(player: Player, profile: Profile, goal: GoalChain.Goal)
 	table.insert(profile.goals, goal.id)
 	profile.goals = GoalChain.clean(profile.goals)
 	Cash.add(player, goal.reward, `goal:{goal.id}`)
 	Remotes.get("GoalDone"):FireClient(player, { id = goal.id, reward = goal.reward })
+	local film = goal.film
+	if film then
+		Films.unlock(player, film)
+	end
 end
 
 local function tick(player: Player, state: State)

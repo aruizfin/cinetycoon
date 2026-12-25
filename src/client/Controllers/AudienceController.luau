@@ -43,6 +43,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local FilmMoments = require(Shared:WaitForChild("FilmMoments"))
 local Logic = Shared:WaitForChild("Logic")
 local CrowdReactions = require(Logic:WaitForChild("CrowdReactions"))
+local FilmLoop = require(Logic:WaitForChild("FilmLoop"))
 local Showtimes = require(Logic:WaitForChild("Showtimes"))
 
 local Client = script.Parent.Parent
@@ -1159,7 +1160,6 @@ end
 local function tickScreen(screen: Screen, t: number, from: Vector3?)
 	local model = screen.model
 	local epoch = model:GetAttribute("ShowEpoch")
-	local slot = model:GetAttribute("ShowSlot")
 	if type(epoch) ~= "number" then
 		return
 	end
@@ -1191,9 +1191,13 @@ local function tickScreen(screen: Screen, t: number, from: Vector3?)
 			followDozer(screen, reaction)
 		end
 	end
-	local title =
-		Showtimes.filmTitle(PARAMS, Config.FILM_TITLES, show, if type(slot) == "number" then slot else 1)
-	local film = FilmMoments.forTitle(title)
+	-- The server's pick for this show (Shows, D-083: ShowFilm0/ShowFilm1).
+	local title = FilmLoop.titleOf(
+		show,
+		model:GetAttribute(FilmLoop.ATTRIBUTES[1]),
+		model:GetAttribute(FilmLoop.ATTRIBUTES[2])
+	)
+	local film = if title then FilmMoments.forTitle(title) else nil
 	local filmTime = Config.FILM_SECONDS - left
 	local last = screen.filmTime
 	screen.filmTime = filmTime

@@ -24,6 +24,9 @@ throws a beam of light onto the screen and a short cartoon plays on it.
 
 Everyone watching a screen sees the same moment of the same film: it runs on
 the show clock every client already has (ShowEpoch, the server's time).
+Which film each show plays is the server's pick since D-083 (a new cinema
+owns 6 films at first and wins the rest: [34-FILM-UNLOCKS.md](34-FILM-UNLOCKS.md)),
+set on the screen a few seconds before its doors open.
 
 ## 2. The films [MVP]
 

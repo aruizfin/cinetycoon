@@ -90,6 +90,7 @@ local BuildLand = require(script.Parent:WaitForChild("BuildLand"))
 local BuildPreview = require(script.Parent:WaitForChild("BuildPreview"))
 local DragPreview = require(script.Parent:WaitForChild("DragPreview"))
 local FloorPreview = require(script.Parent:WaitForChild("FloorPreview"))
+local SeatAim = require(script.Parent:WaitForChild("SeatAim"))
 local ToastController = require(script.Parent:WaitForChild("ToastController"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local ActionBar = require(Ui:WaitForChild("ActionBar"))
@@ -505,7 +506,7 @@ local Height = {} :: { -- ▲ ▼ (T, G): height for lights and decor (D-049), w
 	onTop: boolean, -- ▲ on a wall the picked piece would swap with: on top of it instead (D-053)
 	shown: string, -- what the ghost does now: "floor", "top" (on a wall) or "swap" (D-053)
 	wall: number?, -- the wall piece the pointer is on, when the ghost aims there (D-053)
-	switch: FloorSwitch.Switch?, -- ▲ HEIGHT ▼, left of the action bar
+	switch: FloorSwitch.Switch?, -- ▲ HEIGHT ▼, left of the action bar (over it on a phone)
 	itemId: () -> string?,
 	clamp: (itemId: string, value: number) -> number,
 	start: (itemId: string, value: number?) -> (),
@@ -517,6 +518,7 @@ local Height = {} :: { -- ▲ ▼ (T, G): height for lights and decor (D-049), w
 	stack: (current: View, def: ItemDef, placement: Placement, movingId: number?) -> Placement?,
 	wallAim: (ray: Ray) -> (number?, number?),
 	topHint: () -> string,
+	clearHint: () -> (),
 }
 Height.value = 0
 Height.byItem = {}
@@ -1021,6 +1023,12 @@ local function ghostPlacement(current: View): (Placement?, number?)
 	if def == nil then
 		return nil, nil
 	end
+	-- Seats no R has turned face the nearest screen they can see (round 4
+	-- playtest: a row by the 2nd screen started sideways). Not while a drag
+	-- is held: what it lays keeps the turn it began with.
+	if mode == "Place" and drag == nil then
+		rotation = SeatAim.turn(params, current.layout, def, rotation, aimX, aimZ, Floors.level)
+	end
 	local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
 	-- On the floor you build on: an item being moved goes there too (D-037).
 	local level = if Floors.level ~= 0 then Floors.level else nil
@@ -1129,6 +1137,12 @@ local function drawGhost()
 	end
 	local waiting = pending ~= nil
 		and (pending.kind == "place" or pending.kind == "move" or pending.kind == "swap")
+	-- Seats that would see no screen: amber, and the label says so (round 4
+	-- playtest). PLACE stays on: where seats face is the player's call.
+	local blind = ok
+		and not waiting
+		and swapping == nil
+		and SeatAim.blind(params, current.layout, def, placement)
 	if not waiting and (ok ~= ghostOk or reason ~= ghostReason) then
 		ghostOk, ghostReason = ok, reason
 		refreshActions() -- PLACE turns on or off with the tint
@@ -1163,7 +1177,11 @@ local function drawGhost()
 			color = g.paint.color,
 			finish = g.paint.finish,
 			cframe = floor,
-			tint = if waiting then "wait" elseif not ok then "bad" elseif swapping then "swap" else "ok",
+			tint = if waiting
+				then "wait"
+				elseif not ok then "bad"
+				elseif swapping or blind then "swap"
+				else "ok",
 			ceiling = ceiling,
 		},
 	})
@@ -1190,6 +1208,8 @@ local function drawGhost()
 		g.label.Text = "..."
 	elseif not ok then
 		g.label.Text = explain(reason, def.id)
+	elseif blind then
+		g.label.Text = SeatAim.hint(params, current.layout, def, placement)
 	elseif movingId then
 		g.label.Text = if onTop then "Move here, on top" else "Move here"
 	elseif swapping and swapPrice then
@@ -1207,7 +1227,7 @@ local function drawGhost()
 	g.label.TextColor3 = if waiting
 		then COLORS.front
 		elseif not ok then COLORS.bad
-		elseif swapping then COLORS.swap
+		elseif swapping or blind then COLORS.swap
 		else COLORS.ok
 end
 
@@ -2139,7 +2159,10 @@ function Drags.boxes(d: Drag): { DragPreview.Box }
 					basePart.Size.Y / 2 + Floors.lift(entry.level) + BuildGrid.liftOf(entry),
 					cz
 				) * CFrame.Angles(0, entry.rotation * math.pi / 2, 0),
-				tint = if d.fit.reasons[index] then "bad" else "ok",
+				tint = if d.fit.reasons[index]
+					then "bad"
+					elseif SeatAim.blind(params, current.layout, def, entry) then "swap" -- sees no screen
+					else "ok",
 				ceiling = ceilingOf(current, def, entry),
 			}
 			table.insert(boxes, box)
@@ -2172,6 +2195,19 @@ function Drags.label(d: Drag): (string, Color3)
 	local left = #d.entries - count
 	if left > 0 then
 		text ..= `, {left} can't go`
+	end
+	-- Seats that would see no screen, every one (round 4 playtest).
+	local current = getView()
+	if def and def.seats and current then
+		local blind = 0
+		for _, entry in d.fit.ok do
+			if SeatAim.blind(params, current.layout, def, entry) then
+				blind += 1
+			end
+		end
+		if blind == count then
+			return `{text}. {SeatAim.hint(params, current.layout, def, d.fit.ok[1])}`, COLORS.swap
+		end
 	end
 	return text, COLORS.ok
 end
@@ -2235,6 +2271,7 @@ function Drags.begin(input: InputObject?): boolean
 	if Height.wall ~= nil then
 		return false
 	end
+	rotation = SeatAim.turn(params, current.layout, def, rotation, aimX, aimZ, Floors.level) -- seats face a screen
 	local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
 	local level = if Floors.level ~= 0 then Floors.level else nil
 	local fresh: Drag = {
@@ -2394,13 +2431,6 @@ local function selectItem(placedId: number?)
 	end
 end
 
--- Seats start facing the back of the plot, where the starter screen is;
--- everything else starts facing the street. R turns it.
-local function defaultRotation(itemId: string): number
-	local def = BuildCatalog.byId[itemId]
-	return if def and def.seats then 2 else 0
-end
-
 -- What to do with the ghost, for this device; and how to raise it, for
 -- lights and decor (D-049).
 local function placeHint(): string
@@ -2467,7 +2497,8 @@ local function pick(itemId: string)
 	Drags.room = false -- the Room card sets it again after picking its wall
 	Copy.itemId, Copy.paint = nil, nil -- COPY sets them again after picking
 	pickedId = itemId
-	rotation = lastRotation[itemId] or defaultRotation(itemId)
+	rotation = lastRotation[itemId] or SeatAim.defaultRotation(itemId)
+	SeatAim.picked() -- seats turn to face a screen again (ghostPlacement)
 	Height.start(itemId) -- as high as you last set it (D-049)
 	hasAim = false
 	selectItem(nil)
@@ -2559,6 +2590,7 @@ local function rotate()
 	rotation = (rotation + 1) % 4
 	if mode == "Place" and pickedId then
 		lastRotation[pickedId] = rotation
+		SeatAim.turnedByHand() -- seats keep the turn R gave them (round 4 playtest)
 	end
 	Drags.turn()
 	drawGhost()
@@ -3310,6 +3342,7 @@ function Copy.start()
 	Copy.itemId = def.id
 	Copy.paint = if model then paintOf(model) else nil
 	rotation = placed.rotation
+	SeatAim.turnedByHand() -- seats face the way the ones copied do
 	-- As high as the one copied (D-049); a wall piece as tall (D-053).
 	Height.start(def.id, if BuildGrid.canTall(def) then BuildGrid.tallOf(def, placed) else placed.lift or 0)
 	status(`Copy of the {string.lower(def.name)}. {placeHint()}`, nil, true)
@@ -3433,7 +3466,9 @@ end
 
 -- The switch shows the floor and where you can go; it sits on the left,
 -- under the top bar and Roblox's chat, over the open catalog (it stays put
--- while the catalog slides down to its tabs and back).
+-- while the catalog slides down to its tabs and back, and on every tab).
+-- Where it doesn't fit there standing up (a phone), it lies in the top
+-- bar's row, so it is never over the hint line.
 function Floors.refresh()
 	local switch = Floors.switch
 	if switch == nil then
@@ -3449,10 +3484,15 @@ function Floors.refresh()
 	local name = if level == 0 then "GROUND" else string.upper(Floors.name(level))
 	switch.set(string.gsub(name, "^THE ", ""), level < high, level > low)
 	local origin = gui.AbsolutePosition.Y
+	local _, tops = drawer.tops()
 	switch.place(
 		topBar.AbsolutePosition.Y + topBar.AbsoluteSize.Y - origin + Theme.PADDING,
-		drawer.openTop() - Theme.PADDING
+		tops.cards - Theme.PADDING,
+		nil,
+		topBar.AbsolutePosition.Y - origin
 	)
+	bar.place() -- it stands on the catalog
+	Height.clearHint()
 end
 
 -- FREE HEIGHT (D-049, docs/22-BUILDING-PASS.md) AND WALL HEIGHTS (D-053) -----
@@ -3752,9 +3792,25 @@ function Height.topHint(): string
 	return if touchOnly() then " (▲ on top)" else " (T: on top)"
 end
 
+-- The hint line goes where nothing stands in its rows (Logic/BuildHud).
+function Height.clearHint()
+	local boxes: { FloorSwitch.Box } = {}
+	local function add(box: FloorSwitch.Box?)
+		if box then
+			table.insert(boxes, box)
+		end
+	end
+	add(bar.box())
+	for _, switch in { Floors.switch, Height.switch } do
+		add(if switch then switch.box() else nil)
+	end
+	drawer.placeStatus(boxes)
+end
+
 -- ▲ HEIGHT ▼ shows while you place or move something that goes up and
 -- down or a wall piece, left of the action bar and level with it, near the
--- right thumb. On a wall it says ON TOP (D-053).
+-- right thumb. Where the bar is two columns (a phone), it lies in a row
+-- over it. On a wall it says ON TOP (D-053).
 function Height.refresh()
 	local switch = Height.switch
 	if switch == nil then
@@ -3764,6 +3820,7 @@ function Height.refresh()
 	local def = if itemId then BuildCatalog.byId[itemId] else nil
 	switch.frame.Visible = def ~= nil
 	if def == nil then
+		Height.clearHint()
 		return
 	end
 	local value = Height.value
@@ -3784,7 +3841,13 @@ function Height.refresh()
 	local origin = gui.AbsolutePosition
 	local column = bar.frame -- the bar's column, as tall as its most buttons
 	local top = column.AbsolutePosition.Y - origin.Y
-	switch.place(top, top + column.AbsoluteSize.Y, column.AbsolutePosition.X - origin.X - Theme.PADDING)
+	if bar.columns() == 1 then
+		switch.place(top, top + column.AbsoluteSize.Y, column.AbsolutePosition.X - origin.X - Theme.PADDING)
+	else
+		local from, to = bar.over()
+		switch.place(from, to, gui.AbsoluteSize.X - Theme.PADDING)
+	end
+	Height.clearHint()
 end
 
 -- Hides `instance` (an item, a slab, a land tile, a guest) on this screen,
@@ -5331,7 +5394,9 @@ local function buildTopBar()
 	topBar.Name = "TopBar"
 	topBar.AnchorPoint = Vector2.new(1, 0)
 	topBar.Position = UDim2.new(1, -Theme.PADDING, 0, Theme.PADDING)
-	topBar.Size = UDim2.fromScale(1, Theme.BUTTON_HEIGHT)
+	Kit.onHeight(gui, function(height: number)
+		topBar.Size = UDim2.new(1, 0, 0, Theme.tapSize(height)) -- its buttons' height, as Logic/BuildHud counts it
+	end)
 	topBar.BackgroundTransparency = 1
 	topBar.Visible = false
 	topBar.Parent = gui
@@ -5411,7 +5476,7 @@ local function buildGui()
 		end,
 	})
 
-	bar = ActionBar.mount(gui, drawer.frame)
+	bar = ActionBar.mount(gui, drawer.frame, drawer.tops, Height.clearHint)
 	Floors.switch = FloorSwitch.mount(gui, Floors.go) -- ▲ the floor ▼ (D-037)
 	Height.switch = FloorSwitch.mount(gui, Height.step, "HeightSwitch") -- ▲ HEIGHT ▼ (D-049)
 	-- It stays beside the action bar while the catalog slides up and down.

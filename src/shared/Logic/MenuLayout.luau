@@ -228,4 +228,23 @@ function MenuLayout.railButton(
 	return math.clamp(math.min(wanted, fits), minimum, maximum)
 end
 
+-- The volume bar's parts: per pixel of its control's height, the track, and
+-- per pixel of the track's, the knob; "100%"'s share of the control's width;
+-- and px from the knob to that number's box.
+MenuLayout.TRACK_HEIGHT = 0.34
+MenuLayout.KNOB = 1.7
+MenuLayout.VALUE_SHARE = 0.28
+MenuLayout.VALUE_GAP = 6
+
+-- A volume bar in the Settings menu (docs/05-UI.md section 8), in a control
+-- `width` x `height` px whose right VALUE_SHARE holds "100%": where its
+-- track starts, and how long it is. The knob sits on the track's end at 0%
+-- and at 100%, half of it past the end, so the track stops short of both
+-- the control's edge and the number by that half (its `outline` too).
+function MenuLayout.volumeTrack(width: number, height: number, outline: number): (number, number)
+	local half = math.ceil(height * MenuLayout.TRACK_HEIGHT * MenuLayout.KNOB / 2 + outline)
+	local number = math.floor(width * (1 - MenuLayout.VALUE_SHARE))
+	return half, math.max(1, number - MenuLayout.VALUE_GAP - 2 * half)
+end
+
 return MenuLayout

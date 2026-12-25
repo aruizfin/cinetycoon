@@ -64,7 +64,7 @@ from filling it ([20-GUEST-ARRIVALS.md](20-GUEST-ARRIVALS.md)).
 | 5 | A guest sits only on a clean, empty seat. Sitting before the film starts means the whole film; during it, the rest of it, but nobody sits down in a film's last 10 s (`LATE_SEATING_SECONDS`): they wait for the next show. Until they sit they wait standing behind their seat: while someone still watches from it, while it has trash, or while its film is nearly over. | Nobody sits on trash, and a guest standing by a seat shows which one to clean. A seat cleaned as a film ends stays clean: in the Studio test of option A, guests who sat for the last few seconds left trash at once, so cleaning felt wasted. |
 | 6 | When a film ends, the whole audience of that screen leaves together and leaves trash on their seats. | The rush hour: a burst of trash, and a lobby waiting for those seats. |
 | 7 | Cleaning: hold E on a seat with trash for about 0.4 s (`CLEAN_HOLD_SECONDS`), owner only. The cleaner cleans the seats guests hold a ticket for first, the nearest first, its own floor before another; of seats as near, one a guest can be seen standing by (D-071). A held seat whose trash is two shows old comes before all of them, the oldest first. Then the rest: it cleans up after the films in the order they ended (the oldest trash first), and of one film's seats the nearest first, its own floor before another (D-037). | A second hands-on job between sales ("Busy hands"). A hold, not a walk-over: walking over a row would clean it in a second and make the cleaner worth about a third as much. The hold time is a playtest knob. Oldest first: with the nearest first alone, a cleaner that never quite keeps up stayed where the newest trash was and left the rest (PR #37 Studio test: the balcony's piled up while the ground always had some). Held seats nearest first (D-071): with the oldest first there too, a 4-screen cinema's cleaner crossed the building for each guest who sat down (about 34 studs walked a seat, 24 to 40 seats a minute of 76.8: PR 72 Studio test); the two-show guard keeps the balcony from waiting for ever. |
-| 8 | Signs in the world, not the HUD: over each screen NEXT SHOW or NOW SHOWING with the title, a countdown and the seats to clean; on the booth SOLD OUT in red with the reason ("Full house: build more seats"), or DIRTY SEATS in orange ("Clean them to sell more") when trash holds it up. | You always know what to do next, and the HUD stays clear (D-020). Trash once read SOLD OUT too, and looked like a full house (playtest 2026-12-09, finding 5). |
+| 8 | Signs in the world, not the HUD: over each screen NEXT SHOW or NOW SHOWING with the title, a countdown and the seats to clean (only seats that see that screen: a row with its back to every screen has a show clock by rule 3, but no sign counts it; the Cleaner's card counts every seat); on the booth SOLD OUT in red with the reason ("Full house: build more seats"), or DIRTY SEATS in orange ("Clean them to sell more") when trash holds it up. | You always know what to do next, and the HUD stays clear (D-020). Trash once read SOLD OUT too, and looked like a full house (playtest 2026-12-09, finding 5). A screen placed a moment ago said "8 SEATS TO CLEAN" before it had a seat, for a backwards row in the next room (round 4 playtest, run 2). |
 
 **Not changed:** arrivals (steady, one guest per seat per 75 s, D-021), the
 line's room (D-027), the 30 s snack patience, prices (D-022), and money: a
@@ -207,7 +207,11 @@ Build mode during a show:
 - Moving a screen keeps its clock; a new screen joins its slot in the cycle.
 - Each screen plays the next film every show, from its own place in the
   film list: its share of a show of the way down the list
-  (`Showtimes.filmOffset`; with 14 films the 2nd screen starts 7 titles on).
+  (`FilmLoop.offset`; with 14 films the 2nd screen starts 7 titles on).
+  Since D-083 ([34-FILM-UNLOCKS.md](34-FILM-UNLOCKS.md)) the list is the
+  films the cinema owns and the server picks each show's film (screen
+  attributes `ShowFilm0` and `ShowFilm1`); a cinema that owns all 14 plays
+  the same films as before.
   So a film comes back on another screen 8 minutes later with 2 screens and
   at least 4 with 3 or 4 (it was 37 s: round 3 playtest, 2026-12-25,
   finding 2). Its place goes with its slot, so placing or selling another

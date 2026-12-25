@@ -177,6 +177,17 @@ away, and the player sees it (`GuestQueue` counts them as `turnedAway`;
 | Seats free, every place at the booth taken, no Cashier | "Your line is full, so guests walk away. Sell tickets, or hire a Cashier." |
 | Seats free, every place at the booth taken, Cashier below level 10 | "Your line is full, so guests walk away. Train your Cashier to sell faster." |
 
+| Before any line is full: the dirty seats would take the Cleaner (below level 10) longer than a 75 s show to clean | "56 dirty seats! Your Cleaner cleans 22 a minute. Train your Cleaner to keep up." Nobody has to walk away first. It counts as the "train your Cleaner" advice above: the two together show twice at most until something changes, 2 minutes from any other notice, never in the minute after a hire or a training |
+
+The last row came from the round 4 playtest (run 2, 2026-12-25): with the
+Cashier just trained to level 8, a level 3 Cleaner left 56 of 72 seats dirty,
+and the notice came only once every seat had a ticket and the line was full
+too. A Cleaner who keeps up never has that many: with N screens a film ends
+every 1/N of a show and leaves 24 seats at most. Played through `Showtimes`
+with modeled staff, that cinema's notice comes 94 s after the training instead
+of 200 s, and none comes in cinemas whose Cleaner keeps up (1 to 4 full
+screens).
+
 Why: a full line is how a cinema shows it has outgrown its booth, and the
 showtimes simulation (docs/07) already loses guests there in big cinemas,
 because of how fast the counters work. Until now nothing showed it. The
