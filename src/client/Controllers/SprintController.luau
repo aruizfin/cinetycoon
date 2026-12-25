@@ -11,6 +11,9 @@
 --   * PC: hold Shift (either one) to run.
 --   * Phone or tablet: a RUN button by the jump button (ContextActionService
 --     draws it, in Roblox's own style), tapped on and off; gold while on.
+--     ContextActionService's own spot for it is under the jump button on
+--     phones, so it is placed here (Logic/TouchButtons) and follows the jump
+--     button when the screen turns or changes size.
 --   * Gamepad: press the left stick in, on and off.
 --
 -- Build mode holds the character still (BuildCamera: WalkSpeed 0) and
@@ -25,7 +28,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local Sprint = require(Shared:WaitForChild("Logic"):WaitForChild("Sprint"))
+local Logic = Shared:WaitForChild("Logic")
+local Sprint = require(Logic:WaitForChild("Sprint"))
+local TouchButtons = require(Logic:WaitForChild("TouchButtons"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
@@ -34,12 +39,16 @@ local Ui = Controllers.Parent:WaitForChild("Ui")
 local Theme = require(Ui:WaitForChild("Theme"))
 
 local ACTION = "Sprint"
+local JUMP_BUTTON = "JumpButton" -- Roblox's, in PlayerGui.TouchGui
 local WALK = Config.PLAYER_WALK_SPEED
 local SPRINT = Config.PLAYER_SPRINT_SPEED
 
 local SprintController = {}
 
 local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local bound = false -- the action is on (build mode is closed)
+local following: { RBXScriptConnection } = {} -- what RUN's place depends on
 local held = false -- Shift is down
 local toggled = false -- the RUN button (or the left stick) turned running on
 local humanoid: Humanoid? = nil
@@ -65,6 +74,74 @@ local function showButton()
 	end
 end
 
+local function boxOf(gui: GuiBase2d): TouchButtons.Box
+	local at, size = gui.AbsolutePosition, gui.AbsoluteSize
+	return { x0 = at.X, y0 = at.Y, x1 = at.X + size.X, y1 = at.Y + size.Y }
+end
+
+-- Roblox's jump button, or nil while there is none (a PC, or before
+-- Roblox's touch controls have loaded).
+local function jumpButton(): GuiObject?
+	local touchGui = playerGui:FindFirstChild("TouchGui")
+	local found = if touchGui then touchGui:FindFirstChild(JUMP_BUTTON, true) else nil
+	return if found and found:IsA("GuiObject") then found else nil
+end
+
+-- Puts the RUN button beside the jump button (Logic/TouchButtons).
+local function placeButton()
+	local button = ContextActionService:GetButton(ACTION)
+	local holder = if button then button.Parent else nil
+	local layer = if button then button:FindFirstAncestorWhichIsA("ScreenGui") else nil
+	if button == nil or layer == nil or holder == nil or not holder:IsA("GuiBase2d") then
+		return
+	end
+	local area = boxOf(layer)
+	local jump = jumpButton()
+	local drawn = jump ~= nil and jump.AbsoluteSize.X > 0
+	local box = TouchButtons.run(if jump and drawn then boxOf(jump) else TouchButtons.jump(area), area)
+	local size = box.x1 - box.x0
+	local corner = holder.AbsolutePosition
+	button.AnchorPoint = Vector2.zero
+	button.Size = UDim2.fromOffset(size, size)
+	button.Position = UDim2.fromOffset(box.x0 - corner.X, box.y0 - corner.Y)
+	local title = button:FindFirstChild("ActionTitle")
+	if title and title:IsA("TextLabel") then
+		title.TextSize = TouchButtons.titleSize(size)
+	end
+end
+
+local function unfollow()
+	for _, connection in following do
+		connection:Disconnect()
+	end
+	table.clear(following)
+end
+
+-- Places the RUN button now, and again whenever the jump button or the
+-- screen moves or changes size.
+local function followJump()
+	unfollow()
+	local button = ContextActionService:GetButton(ACTION)
+	if button == nil then
+		return -- no touch screen
+	end
+	local measured: { GuiBase2d } = {}
+	local jump = jumpButton()
+	if jump then
+		table.insert(measured, jump)
+	end
+	local layer = button:FindFirstAncestorWhichIsA("ScreenGui")
+	if layer then
+		table.insert(measured, layer)
+	end
+	for _, gui in measured do
+		for _, property in { "AbsolutePosition", "AbsoluteSize" } do
+			table.insert(following, gui:GetPropertyChangedSignal(property):Connect(placeButton))
+		end
+	end
+	placeButton()
+end
+
 local function onAction(_: string, state: Enum.UserInputState, input: InputObject): Enum.ContextActionResult
 	if Sprint.isHeldKey(input.KeyCode.Name) then
 		held = state == Enum.UserInputState.Begin
@@ -86,10 +163,14 @@ local function bind()
 		Enum.KeyCode.ButtonL3
 	)
 	ContextActionService:SetTitle(ACTION, "RUN")
+	bound = true
 	showButton()
+	followJump()
 end
 
 local function unbind()
+	bound = false
+	unfollow()
 	ContextActionService:UnbindAction(ACTION)
 	held, toggled = false, false
 	apply()
@@ -127,6 +208,13 @@ function SprintController.start()
 	if not BuildController.isOpen() then
 		bind()
 	end
+	-- Roblox's touch controls load after this, and may make a new jump button
+	-- later (another screen size, touch on a laptop).
+	playerGui.DescendantAdded:Connect(function(added: Instance)
+		if bound and added.Name == JUMP_BUTTON then
+			followJump()
+		end
+	end)
 	player.CharacterAdded:Connect(onCharacter)
 	local character = player.Character
 	if character then
