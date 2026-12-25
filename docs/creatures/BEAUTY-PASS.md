@@ -42,6 +42,24 @@ Renders: `creature-glowup/renders/p9/` (hero cards), `renders/p9/ba/` (before/af
 - `skin_folds(material)` adds soft horizontal fat rolls to a bump; the walrus also gets shoulder and side blubber
   balls that the plush step fuses into one fleshy body.
 
+## "More alive" test (2026-12-25) [Release]
+
+New body shapes add only about half a point, so the "more alive" part of Andres's ask was tried on two creatures first
+(the lowest Legendary and the favourite Epic), to be repeated on the rest only after he has seen them. Each gets a
+bigger, readable face, a pose caught in the middle of its joke and ONE strong effect:
+
+- Glu Glu Tricheco: a 12% bigger head, a harder squeeze (bigger chevron eyes, strained ice brows) and a wide
+  chattering grimace. The body jolts back and sways as the freeze hits (spine pose; the straws are now built after
+  the pose, in world space, so they still run from the mouth into the cups). The effect: a crown of glowing ice shards
+  bursting out of the back of its head, fanned in the camera's picture plane, with a cold halo behind and shiver marks
+  at its sides.
+- Boing Boing Alpaca: head x1.42 (was 1.3) and bigger worried eyes. It is caught in mid-air as the hairdo springs
+  back (hips lifted, legs dangling, mouth open), the spring whipping over to one side, which also makes the card less
+  tall so the face stays big. The effect: little clouds of fleece flung off both sides of the spring, and soft dust
+  puffs on the floor where its hooves were.
+- `render_job.py` leaves objects named `*_aura_*` out of the camera framing, so a builder's own soft glow doesn't
+  zoom the camera out.
+
 ## In-game Pellicano v02 [MVP]
 
 `tools/creature-glowup/lowpoly_pellicano_v02.py` (imports `lowpoly_pellicano.py`), output `gameready/v02/`:
@@ -60,7 +78,8 @@ import test is an upload and needs Andres's yes. Score 8/10 (the head is still a
 | Muah Muah Stellina | 7 | seamless plush star reads far better; pearls hide behind the boa |
 | Slurp Slurp Formichiere | 6.5 | shoulder hump, haunches and a head that flows into the snout, warm sand fur; the face is still small |
 | Grr Grr Geco | 6.5 | chunkier, cuter rubber suit with jowls and soft bumps; the tiny gecko is still small at card size |
-| Glu Glu Tricheco | 6 | blubber rolls and skin folds; pose unchanged |
+| Glu Glu Tricheco | 7 | "more alive" test: bigger squeezed face, chattering grimace, a jolt-back shiver and a glowing ice burst (6 with blubber alone) |
+| Boing Boing Alpaca | 6.5 | "more alive" test: caught in mid-air with flying fleece and floor dust, bigger worried face; the tall hair still keeps the body small on the card (6 before) |
 | Ah Ah Iena | 6.5 | real hyena blotches instead of polka dots, a cream ruff up to the chin; the laugh reads well |
 | Epics (kit + plush) | 6 | aura, sparkles and seamless bodies add a lot; shapes and poses unchanged |
 | Rares (kit + plush) | 5.5 | the blue Rare aura is still weak on the blue card |

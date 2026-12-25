@@ -109,9 +109,9 @@ game until imported either: [#60](https://github.com/aruizfin/cinetycoon/pull/60
 [WAVE-5.md](creatures/WAVE-5.md); Boing Boing Alpaca 8, Ciomp Ciomp Fregata,
 Bleah Bleah Scinco and Ah Ah Iena 7); and the beauty pass on all 24 cards, D-077, in
 [BEAUTY-PASS.md](creatures/BEAUTY-PASS.md): Pellicano and Stellina 7 (rebuilt
-shapes), Formichiere, Geco and Iena 6.5 (hand rebuilds), Tricheco and Epics
-6, Rares 5.5 (kit + plush bodies and palettes); Pellicano game model v02 8,
-not imported).
+shapes), Tricheco 7 and Alpaca 6.5 ("more alive" tests), Formichiere, Geco
+and Iena 6.5 (hand rebuilds), other Epics 6, Rares 5.5 (kit + plush bodies
+and palettes); Pellicano game model v02 8, not imported).
 
 ## What the score means
 

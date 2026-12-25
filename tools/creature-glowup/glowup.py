@@ -3865,6 +3865,7 @@ def build_tricheco(c, hero=False):
     RING = mat("#F4F1EA", rough=0.35, coat=0.3)
     LID = clear_mat("#EAF6FF", 0.3, name="walrus_lid")
     rng = random.Random(64)
+    alive = BEAUTY and hero   # "more alive" test (2026-12-25): a bigger face, a pose caught mid-freeze, one strong effect
     Hc, Hr = Vector((0, -0.45, 5.75)), (1.25, 1.15, 1.05)
     # ---- a big soft pear of a body, sitting heavily
     c.ball("body", (2.0, 1.75, 2.6), (0, 0.3, 2.55), SKIN, "spine", seg=40, rings=22)
@@ -3903,7 +3904,10 @@ def build_tricheco(c, hero=False):
             e = p + Vector((0.03 * s * (i + 1), -0.12, -0.3))
             c.tube("bristle%s%d" % (n, i), [tuple(p), tuple(p.lerp(e, 0.5) + Vector((0, -0.03, 0))), tuple(e)], 0.03, BR,
                    "head", radii=[1.0, 0.8, 0.35])
-        if hero:
+        if alive:   # a bigger, harder squeeze and strained brows that read on a phone
+            chevron_eye(c, "eye" + n, (0.62 * s, -1.42, 6.14), 0.38, s, M_PUPIL(), "head", yaw=24 * s, thick=0.075)
+            c.brow("brow" + n, (0.64 * s, -1.13, 6.52), 0.44, 26 * s, 0.09, ICE, "head", yaw=26 * s)
+        elif hero:
             chevron_eye(c, "eye" + n, (0.6 * s, -1.4, 6.12), 0.3, s, M_PUPIL(), "head", yaw=24 * s, thick=0.055)
             c.brow("brow" + n, (0.62 * s, -1.12, 6.46), 0.36, 18 * s, 0.075, ICE, "head", yaw=26 * s)
         else:
@@ -3914,7 +3918,13 @@ def build_tricheco(c, hero=False):
         c.ball("nostril%d" % (s + 1), (0.07, 0.035, 0.045), (0.14 * s, -1.86, 5.74), NOSEM, "head", rot=(0, 0, -20 * s), seg=10,
                rings=6)
     c.ball("chin", (0.5, 0.4, 0.26), (0, -1.35, 4.55), SKIN, "mouth", seg=24, rings=12)
-    if hero:   # teeth chattering
+    if alive:   # a wide, chattering grimace
+        c.box("mouthback", (1.02, 0.05, 0.36), (0, -1.74, 4.68), M_MOUTH(), "mouth", bevel=0.07, segs=2)
+        c.box("teeth", (0.92, 0.06, 0.26), (0, -1.79, 4.68), mat("#FFFDF5", rough=0.3, coat=0.5), "mouth", bevel=0.035, segs=2)
+        for k in range(6):
+            c.box("toothgap%d" % k, (0.014, 0.07, 0.26), (-0.46 + 0.92 * (k + 1) / 7.0, -1.8, 4.68), M_PUPIL(), "mouth", bevel=0.0)
+        c.box("teethline", (0.92, 0.07, 0.014), (0, -1.8, 4.68), M_PUPIL(), "mouth", bevel=0.0)
+    elif hero:   # teeth chattering
         c.box("mouthback", (0.78, 0.05, 0.24), (0, -1.74, 4.73), M_MOUTH(), "mouth", bevel=0.06, segs=2)
         c.box("teeth", (0.68, 0.06, 0.15), (0, -1.79, 4.73), mat("#FFFDF5", rough=0.3, coat=0.5), "mouth", bevel=0.03, segs=2)
         for k in range(5):
@@ -3942,17 +3952,29 @@ def build_tricheco(c, hero=False):
             el, fp = Vector((2.1 * s, -1.1, 3.2)), Vector((2.02 * s, -2.35, 2.25))
             c.tube("arm" + n, [tuple(sh), tuple(el), tuple(fp)], 0.32, SKIN, "arm" + n, radii=[1.0, 0.8, 0.6])
             c.ball("flipper" + n, (0.18, 0.45, 0.6), tuple(fp), SKIND, "arm" + n, rot=(10, 0, 8 * s), seg=24, rings=12)
+    if alive:   # the freeze hits mid-gulp: it jolts back and sways, one back flipper curls up off the cold floor, and a
+        # bigger head keeps the squeezed face readable on a phone (the flippers move out to stay on its temples)
+        c.pose("spine", rx=-5, ry=6)
+        c.pose("head", rx=6)
+        c.scale_pivot("head", 1.12)
+        for nm, s in (("armL", 1), ("armR", -1)):
+            c.move_pivot(nm, dx=0.18 * s, dy=-0.04)
+        bpy.context.view_layer.update()
     # ---- the tusks are bendy straws, each one down into a mega slushie
     H = 2.7
     for s, n, band_hex, slush_hex in ((1, "L", "#2E7DE0", "#36A5FF"), (-1, "R", "#E8213C", "#FF4B5C")):
         P = [(0.36 * s, -1.75, 4.95), (0.4 * s, -1.98, 4.45), (0.5 * s, -2.12, 4.0), (0.8 * s, -2.3, 3.7), (1.12 * s, -2.42, 3.52),
              (1.27 * s, -2.45, 3.15), (1.3 * s, -2.45, 2.2)]
+        spar = "head"
+        if alive:   # after the pose the straws run in world space, from the posed mouth down into the cups
+            P = [tuple(posed(c, "head", P[0])), tuple(posed(c, "head", P[1]))] + P[3:]
+            spar = "root"
         path = catmull(P, 6)
-        c.tube("straw" + n, [tuple(p) for p in path], 0.11, STRAW, "head", order=3)
+        c.tube("straw" + n, [tuple(p) for p in path], 0.11, STRAW, spar, order=3)
         for k in range(7):   # the bendy part
             i = 11 + k
             tng = (path[i + 1] - path[i - 1]).normalized()
-            c.torus("bend%s%d" % (n, k), 0.118, 0.024, None, RING, "head", W=Matrix.Translation(path[i]) @ facing(tng), seg=16,
+            c.torus("bend%s%d" % (n, k), 0.118, 0.024, None, RING, spar, W=Matrix.Translation(path[i]) @ facing(tng), seg=16,
                     rseg=6)
         base = Vector((1.3 * s, -2.45, 0.0))
         band = ramp_mat("walrus_band_" + n, [(0.0, "#FAFAF7"), (0.2, "#FAFAF7"), (0.205, band_hex), (0.8, band_hex),
@@ -3990,6 +4012,34 @@ def build_tricheco(c, hero=False):
         for k, (p, sz) in enumerate((((-1.75, -1.2, 6.95), 0.22), ((1.9, -1.0, 7.0), 0.2), ((-2.1, -1.0, 5.55), 0.16),
                                      ((1.55, -1.6, 7.55), 0.15), ((-1.1, -1.7, 7.5), 0.17))):
             snowflake(c, "flake%d" % k, p, sz, SNOW, "root", rot=(0, 15 * k, 0))
+        if alive:   # ONE strong effect: the freeze bursts out of the back of its head as a wide crown of big glowing ice
+            # shards with a cold halo behind them, plus shiver marks at its sides
+            BURST = mat("#BCEBFF", rough=0.06, coat=1.0, emit=1.6, emit_hex="#5CC6FF", name="walrus_burst")
+            r3 = random.Random(77)
+            bpy.context.view_layer.update()
+            camd = Vector((0.4, -1.0, 0.25)).normalized()   # the card camera; the fan opens in its picture plane
+            rgt = Vector((0, 0, 1)).cross(camd).normalized()
+            upv = camd.cross(rgt).normalized()
+            hcw = posed(c, "head", tuple(Hc))
+            for k in range(11):
+                a = math.radians(-112 + 224 * k / 10.0 + r3.uniform(-5, 5))
+                d = (rgt * math.sin(a) + upv * math.cos(a) - camd * 0.3).normalized()
+                base = hcw + (rgt * math.sin(a) * Hr[0] + upv * math.cos(a) * Hr[2]) * 0.67 - camd * 0.5
+                ln = (1.15 + 0.85 * abs(math.sin(a))) * r3.uniform(0.92, 1.08) * (1.0 if k % 2 == 0 else 0.7)
+                ice_crystal(c, "burst%d" % k, tuple(base), tuple(d), ln, 0.21 if k % 2 == 0 else 0.14, BURST, "root")
+            glow = _glow_mat("aura_freeze", "#8FD8FF", 2.6, [(0.0, 0.85), (0.45, 0.45), (0.8, 0.06), (1.0, 0.0)])
+            gob = _glow_disc(c, "aura_freeze", glow, Matrix.Translation(hcw - camd * 1.6) @ facing(camd) @
+                             Matrix.Diagonal((2.8, 2.8, 1.0, 1.0)))
+            gob.visible_diffuse = False
+            SHIV = mat("#8FD0FF", rough=0.3, emit=0.8, name="walrus_shiver")
+            mid = posed(c, "spine", (0, 0.3, 4.3))
+            for s in (1, -1):
+                for k in range(3):
+                    x0 = mid.x + s * (2.8 + 0.3 * k)
+                    h = 1.0 - 0.22 * k
+                    c.tube("shiver%d_%d" % (s + 1, k), [(x0 + s * 0.14 * math.sin(math.pi * t), mid.y - 0.7, mid.z + h * (t - 0.5))
+                                                        for t in (0.0, 0.25, 0.5, 0.75, 1.0)], 0.035, SHIV, "root",
+                           radii=[0.4, 0.9, 1.0, 0.9, 0.4])
     return {"rarity": "LEGENDARY", "name": "Glu Glu Tricheco", "gag": "GLU GLU!", "cam": (0.4, -1.0, 0.25), "exposure": 0.45}
 
 
@@ -4744,6 +4794,7 @@ def build_alpaca(c, hero=False):
     EARIN = mat("#F0A39C", rough=0.6)
     TOOTH = mat("#FFFDF5", rough=0.25, coat=0.6)
     rng = random.Random(57)
+    alive = BEAUTY and hero   # "more alive" test (2026-12-25): a bigger face, a pose caught mid-BOING, one strong effect
     # ---- a round cloud of crimped fleece for a body, a fluffy neck
     fleece(c, "body", (0, 0.1, 2.25), (1.08, 0.98, 1.1), 96, 0.23, 0.3, "spine", rng, MATS, push=-0.11)
     fleece(c, "neckf", (0, -0.33, 3.6), (0.5, 0.48, 0.8), 44, 0.17, 0.23, "neck", rng, MATS, push=-0.08)
@@ -4772,9 +4823,10 @@ def build_alpaca(c, hero=False):
         yaw = math.degrees(math.atan2(en.x, -en.y))
         pitch = -math.degrees(math.asin(max(-1.0, min(1.0, en.z))))
         if hero:   # wide eyes rolled up at the hair, worried brows: oh no
-            c.eye("eye" + n, tuple(ep - en * 0.05), 0.24, "head", yaw=yaw, pitch=pitch, pupil=0.5, iris="#5A3A26",
+            c.eye("eye" + n, tuple(ep - en * 0.05), 0.28 if alive else 0.24, "head", yaw=yaw, pitch=pitch, pupil=0.5, iris="#5A3A26",
                   look=(-0.12 * s, 0.62), lash="#2A1A10")
-            c.brow("brow" + n, tuple(ep + en * 0.04 + Vector((0, 0.02, 0.3))), 0.24, -22 * s, 0.055, DARK, "head", yaw=yaw)
+            c.brow("brow" + n, tuple(ep + en * 0.04 + Vector((0, 0.02, 0.33 if alive else 0.3))), 0.27 if alive else 0.24,
+                   (-30 if alive else -22) * s, 0.065 if alive else 0.055, DARK, "head", yaw=yaw)
         else:
             c.eye("eye" + n, tuple(ep - en * 0.05), 0.24, "head", yaw=yaw, pitch=pitch, pupil=0.62, iris="#5A3A26",
                   look=(0.05 * s, -0.05), lash="#2A1A10", lid=0.22, lid_mat=FACE)
@@ -4796,7 +4848,7 @@ def build_alpaca(c, hero=False):
         for k in (-1, 1):
             c.ball("hoof%s%d" % (n, k + 1), (0.11, 0.17, 0.1), (0.64 * s + 0.075 * k, -0.33, 0.1), DARK, "leg" + n, seg=14, rings=8)
     fleece(c, "tailf", (0, 1.05, 1.85), (0.3, 0.28, 0.3), 14, 0.15, 0.19, "tail", rng, MATS)
-    c.scale_pivot("head", 1.3)   # a big cartoon head, so the face still reads under all that hair
+    c.scale_pivot("head", 1.42 if alive else 1.3)   # a big cartoon head, so the face still reads under all that hair
     if not hero:
         for s, n in ((1, "L"), (-1, "R")):
             fleece(c, "upper" + n, (0.92 * s, -0.32, 2.72), (0.3, 0.3, 0.36), 14, 0.15, 0.2, "arm" + n, rng, MATS)
@@ -4808,19 +4860,26 @@ def build_alpaca(c, hero=False):
     c.pose("spine", rx=3)
     c.pose("head", rx=-10, rz=-6)
     c.pose("mouth", rx=8)
+    if alive:   # BOING caught mid-air: the hairdo springs back so hard it yanks the alpaca off its hooves, mouth open
+        c.move_pivot("hips", dz=0.45)
+        c.pose("legL", rx=-30, ry=5)
+        c.pose("legR", rx=24, ry=-5)
+        c.pose("mouth", rx=16)
     bpy.context.view_layer.update()
     R, U = screen_axes(CAM)
     camd = Vector(CAM).normalized()
     plane = (0, 0, math.degrees(math.atan2(CAM[0], -CAM[1])))
     INK = mat("#3A2A4A", rough=0.5, name="alpaca_ink")
     B = posed(c, "head", (0, -0.5, 5.55))
-    H, turns = 2.7, 3.5
+    H, turns = (2.5, 3.5) if alive else (2.7, 3.5)
 
     def axis(u):
+        if alive:   # still whipping over to one side: a wobbling spring, and a wider, less tall card
+            return B + Vector((0, 0, H * u)) + R * (1.1 * u * u + 0.1 * math.sin(3 * math.pi * u))
         return B + Vector((0, 0, H * u)) + R * (0.4 * math.sin(math.pi * u) + 0.1 * math.sin(3 * math.pi * u))
 
     c.tube("hair_core", [tuple(axis(i / 10)) for i in range(11)], 0.33, FL, "root", radii=[1.1 - 0.25 * i / 10 for i in range(11)])
-    N = 42
+    N = 40 if alive else 42
     for k in range(N):   # a coil of fleece puffs round the core: the hairdo is a spring
         u = k / (N - 1)
         t = 2 * math.pi * turns * u
@@ -4833,11 +4892,23 @@ def build_alpaca(c, hero=False):
     for s in (1, -1):   # still wobbling at the top, zipping up the sides
         for k in range(2):
             a0, a1 = (-38, 38) if s == 1 else (142, 218)
-            speed_arc(c, "wobble%d_%d" % (s + 1, k), tuple(top), 0.95 + 0.28 * k, a0, a1, 0.035, INK, "root", plane=plane)
+            speed_arc(c, "wobble%d_%d" % (s + 1, k), tuple(top), 0.95 + 0.28 * k, a0, a1, 0.05 if alive else 0.035, INK, "root",
+                      plane=plane)
         for k in range(3):
             p0 = axis(0.42 + 0.12 * k) + R * (s * (0.98 + 0.16 * k))
-            c.tube("zip%d_%d" % (s + 1, k), [tuple(p0), tuple(p0 + Vector((0, 0, 0.35))), tuple(p0 + Vector((0, 0, 0.7)))], 0.03, INK, "root",
-                   radii=[0.3, 1.0, 0.3])
+            c.tube("zip%d_%d" % (s + 1, k), [tuple(p0), tuple(p0 + Vector((0, 0, 0.35))), tuple(p0 + Vector((0, 0, 0.7)))],
+                   0.042 if alive else 0.03, INK, "root", radii=[0.3, 1.0, 0.3])
+    if alive:   # ONE strong effect: the spring-back flings little clouds of fleece off both sides of the hairdo, and soft
+        # puffs of dust stay on the floor where its hooves just were
+        r2 = random.Random(157)
+        for k in range(8):
+            s = 1 if k % 2 == 0 else -1
+            p = axis(r2.uniform(0.45, 0.95)) + R * (s * r2.uniform(1.05, 1.5)) + Vector((0, 0, r2.uniform(-0.2, 0.4)))
+            rr = r2.uniform(0.17, 0.24)
+            fleece(c, "fluff%d" % k, tuple(p), (rr, rr, rr * 0.9), 9, rr * 0.45, rr * 0.6, "root", r2, MATS)
+        DUST = mat("#FFFBF2", rough=0.95, emit=0.12, name="alpaca_dust")
+        for k, (x, y, kk) in enumerate(((0.72, -0.35, 0.5), (-0.68, -0.2, 0.44))):
+            dust_puff(c, "dust%d" % k, (x, y, 0.22), kk, DUST, "root", seed=3 + k)
     # front hooves up and open beside its head: "I didn't touch it!"
     for s, n in ((1, "L"), (-1, "R")):
         sh = posed(c, "spine", (0.88 * s, -0.32, 2.85))

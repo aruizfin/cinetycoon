@@ -300,7 +300,7 @@ def do_card(cid):
             log(cid, "plush: %d parts merged into seamless bodies" % glowup.plush_merge(c))
         floor(sc)
         cam = camera(sc)
-        fobjs = c.objs
+        fobjs = [o for o in c.objs if "_aura_" not in o.name] or c.objs   # a builder's own soft glow doesn't zoom the camera out
         if JOB.get("frame_only"):   # a close-up test: frame only the parts whose names contain these words
             fobjs = [o for o in c.objs if any(k in o.name for k in JOB["frame_only"])] or c.objs
         target, dist = frame_camera(sc, cam, fobjs, info.get("cam", (0.62, -1.0, 0.30)), lens=55, fill=0.80)
