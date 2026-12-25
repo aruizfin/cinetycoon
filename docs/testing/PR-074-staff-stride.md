@@ -6,9 +6,9 @@
 | Follows | Finding 2 of PR #72's Studio test: the cleaner's feet may slide from level 6, where D-072 makes it walk faster than 16 studs a second |
 | Decisions | None. No save change, no new remote. Server: the cleaner's point stops as it walks off. Client: the staff stride's pace. Server: the guests' walk pace |
 | Approval | Studio: the coordinator's handover at 2026-12-25 00:19 UTC, on Andres's message of 00:18 UTC ("use the studio"). Merge: Andres's card "Merge each one that passes" (PRs 74 to 77), 2026-12-25 00:19 UTC |
-| Tested | Run 1: 2026-12-25 00:19 to 00:40 UTC, by Claude, solo, on the fresh test store `PlayerData_pace1` (never `PlayerData_v1`). Re-check: pending |
-| Result | **Run 1: fail**, with two findings, both fixed since. Re-check pending |
-| Score | Pending the re-check |
+| Tested | Run 1: 2026-12-25 00:19 to 00:40 UTC, on main `63403e9`, on the fresh test store `PlayerData_pace1`. Re-check: 01:25 to 01:38 UTC, on main `d8729f2` (PRs 75, 76 and 77 merged), on the fresh test store `PlayerData_pace2`. Both by Claude, solo, never on `PlayerData_v1` |
+| Result | **Run 1: fail**, with two findings, both fixed in `d25e1cb`. **Re-check: pass**, all 8 steps |
+| Score | **4/10** ([scoreboard](../FEATURE_SCORES.md)) |
 | Expected score | **4 to 5/10**, given before the test (in the PR) |
 
 How it was checked:
@@ -66,7 +66,7 @@ Measured on four rigs, the walk (507777826) covers 12.6 to 13.1 studs a
 second at 1x per 2 studs of hip height, and the run (507767714) 13.2. The
 run agrees with Roblox's 12.8 within 3%, so the staff run was right. The
 walk does not, so PR 74 played the guests' walk twice too fast. **Fix:**
-`WalkPace.WALK_SPEED` = 12.8. Guests now play the walk at about 0.7x, and
+`WalkPace.WALK_SPEED` = 12.8. Guests now play the walk at about 0.75x, and
 the staff run is unchanged. Two new tests pin the Studio readings: each
 stride's ground within 5%, and the feet within 5% of planted at the pace
 WalkPace gives, at 10, 16 and 24 studs a second.
@@ -79,8 +79,58 @@ emote as the guest walks off would cut the wave that rewards the sale
 (D-018). The fix is our own wave and cheer that move only the arms
 (D-018's [Release] animations).
 
-## Re-check
+## Re-check: PR 74 at `d25e1cb` on main `d8729f2`
 
-Pending: on top of the build PRs 75 to 77 leave in Studio, the Cleaner at
-levels 5 and 10, a level-up while it walks, guests, the frame rate and the
-Output.
+Studio held main `d8729f2` (PRs 75, 76 and 77 merged), whose staff and guest
+scripts are main `63403e9`'s, so run 1's "before" readings still stand. The
+probe was run 1's. Two read-outs were added on the client for this run: the
+**ground under an emote** (of the ground the walker covers while a stride
+plays, how much it covers with an emote over the legs, also weighted by how
+much the emote still holds as it fades), and a **looser planted test** for
+fast strides (below). Blender was rendering on the same laptop: the
+recordings ran at about 52 frames a second, the 10 s frame check at 60.
+
+| # | Step | Expected | Result |
+| --- | --- | --- | --- |
+| 1 | Start state | Edit, nobody playing; main `d8729f2` on `PlayerData_playtest3`, as the coordinator handed it over | **Pass.** 128 scripts, listing hash 2857057876, `PlayerData_playtest3` 0 keys, `PlayerData_pace2` 0 keys. Switched to `PlayerData_pace2` |
+| 2 | Copy PR 74 `d25e1cb`: WalkPace (new), StaffAnimationController, GuestNpcs, Staff | Listing 129 / 3068144782 | **Pass** |
+| 3 | The Cleaner at level 5 (16 studs a second): the run at 1.14x | Slip within ±15%; the point over almost none of its walking | **Pass: +5%** (33 steps); the run covers 13.52 studs a second at 1x on this rig. The point played over 57 of 2,208 walking frames (2.6%; run 1: 61%) and over none of the planted steps |
+| 4 | The Cleaner at level 10 (24): the run at 1.71x | Slip within ±15% | **Pass, read with the looser test: -1% to +4%** (12 to 96 steps over four settings). The probe's own test found no planted steps: at 1.71x a planted foot stays within 0.08 studs of its lowest point for only 1 to 3 frames, and the test needs 4. Allowing 0.15 or 0.25 studs, or keeping each step's end frames, it finds them, and on step 5's recording it reads +3% to +6% where its own test reads +7%. The point's 0.15 s fade overlapped 75 walk-offs: 14.8% of the ground the cleaner ran, 3.1% weighted by how much the point still held |
+| 5 | Trained from level 5 to 6 while it runs | "WalkSpeed seen" 16 and 17.6; the run keeps playing and speeds up | **Pass.** WalkSpeed went 16 to 17.6 in mid-run, and 3 frames (0.068 s) later the run played at 1.254x instead of 1.140x; it never stopped. Over the recording: +7% (17 steps), the point over 0.6% of the ground, weighted |
+| 6 | Guests (10 studs a second): the walk at about 0.7x | Slip within ±15% | **Pass.** Two guests (hip height 2.095 and 2.096), the walk at 0.746x: **0%** (22 steps) and **+2%** (12 steps); +8% and +9% with the looser test. The walk covers 13.44 and 13.19 studs a second at 1x on them (12.8 × hip height ÷ 2 = 13.4). The second guest's cheer after its snack froze 2 steps (+100%) over 0.5 s: finding 3, as in run 1 |
+| 7 | Frame rate and Output | Steady; 0 errors | **Pass.** 60.0 frames a second over 10 s, the worst frame 31 ms, 30 guests and 3 staff drawn. The Output had only our own info lines and Studio's notes on the probe's camera: 0 errors, 0 warnings |
+| 8 | Hand back with PR 74 in the build | 129 / 1290831598 on `PlayerData_playtest3` | **Pass.** 0 keys there; Edit, never saved |
+
+**Result: pass.** The cleaner now runs in step at every level: its planted
+feet slide 5% at level 5 and -1% to +4% at level 10, where main's slid 12%
+with the walk and 91% under the point, which held its legs on 61% of its
+walking. The point now fades as it walks off, so it holds the legs over
+about 1% to 3% of the ground, in the first 0.15 s of each walk-off. A
+cleaner trained mid-walk keeps running and speeds up within 0.07 s. Guests'
+feet slide 0% to +8%, where main's legs ran 41% ahead of the ground.
+
+## Score: 4/10
+
+**Why:** In Studio (2026-12-25, on main d8729f2 with PRs 75 to 77) the
+cleaner's planted feet slid 5% as far as its body moved at level 5 and -1%
+to +4% at level 10, where on main they slid 12% with the walk and 91% under
+the point, which held its legs on 61% of its walking; a guest's feet slid 0%
+to +8% instead of -41% (legs running ahead), and a cleaner trained mid-walk
+kept running and sped up within 0.07 s, at 60 fps with no errors. Held at 4
+because it fixes a glitch more than it adds fun: players feel a cinema that
+looks finished rather than notice feet, and a guest's wave or cheer after a
+snack still freezes its first steps to the seat.
+
+**What would raise it:** our own wave, cheer and point that move only the
+arms (D-018's [Release] animations), so no emote holds a walker's legs, and
+a real hand-over and wipe for staff: about 5.
+
+## Follow-ups
+
+- [Release] Arms-only wave, cheer and point (finding 3; D-018).
+- [Release] The cleaner stands still about a third of the time at level 10
+  (0.25 s ticks; PR-072 follow-up 3): only if guests per minute ever pass
+  76.8.
+- The probe (`studio-kit-74/probe/`) needs its looser test for strides faster
+  than about 1.5x: a planted foot spends too few frames near its lowest
+  point for the 4-frame test at 50 to 60 frames a second.

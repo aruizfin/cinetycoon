@@ -124,8 +124,9 @@ and leave PR 72 out of the build). Same scene and probes as run 2.
    13.8 studs a second at 1x on a staff rig), and 91% while the point after
    each clean played on into the next walk: that was 61% of the cleaner's
    walking. PR 74 stops the point as the cleaner walks off and plays
-   Roblox's run as fast as the staff member walks (`Logic/WalkPace`: 1.25x
-   at 16, 1.875x at 24), as Roblox does for a player's own avatar
+   Roblox's run as fast as the staff member walks (`Logic/WalkPace`: 1.14x
+   at 16 and 1.71x at 24 on a staff rig), as Roblox does for a player's own
+   avatar. Its re-check passed: the feet slide 5% at 16 and -1% to +4% at 24
    ([PR-074](PR-074-staff-stride.md)).
 3. **The cleaner stands still about a third of the time at 24** [Release,
    only if guests per minute rise]. Staff works in 0.25 s ticks: up to a
