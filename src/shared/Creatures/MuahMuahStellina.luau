@@ -54,6 +54,8 @@ type Mesh = {
 	material: string?,
 	tint: string?,
 	tintTransparency: number?,
+	version: string?,
+	fallback: Mesh?,
 }
 
 -- Palette (hex). DiamondStellina.luau recolours some of these.

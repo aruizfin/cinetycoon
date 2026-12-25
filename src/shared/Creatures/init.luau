@@ -12,10 +12,12 @@
 -- sheet's `mesh`, D-066) shows that skinned mesh: the server loads it once
 -- with AssetService:CreateMeshPartAsync, gives it its bones and clones it for
 -- every guest, and the rig's bone parts stay, invisible, moving with the same
--- poses. A species without one, or whose mesh Roblox can't load, gets the
--- blocky stand-in built from its Parts. Either way the model works like an
--- avatar guest: it has a Humanoid, a HumanoidRootPart (the PrimaryPart), a
--- "Head" for nametags and a "RightHand" that holds the popcorn bucket.
+-- poses. If Roblox can't load the mesh, the model's fallback shows instead
+-- (D-088: the Pellicano's v02, then v01). A species without one, or whose
+-- models all fail to load, gets the blocky stand-in built from its Parts.
+-- Either way the model works like an avatar guest: it has a Humanoid, a
+-- HumanoidRootPart (the PrimaryPart), a "Head" for nametags and a
+-- "RightHand" that holds the popcorn bucket.
 --
 -- HOOK POINTS, used by BoxOffice and GuestNpcs (server;
 -- docs/creatures/PELLICANO-DESIGN.md, "In the guest line"):
@@ -108,7 +110,8 @@ local validated: { [string]: boolean } = {}
 local actionSerial = 0
 
 -- The game-ready meshes, by mesh asset id: loaded once, then cloned. A
--- variant (the Golden Pellicano) shares its base's mesh and bones.
+-- variant (the Golden Pellicano) shares its base's meshes and bones. A model's
+-- fallback starts loading only once the model has failed.
 type MeshStatus = "loading" | "ready" | "failed"
 type MeshState = { status: MeshStatus, template: MeshPart? }
 local meshes: { [number]: MeshState } = {}
@@ -227,6 +230,14 @@ local function makeTemplate(species: Species, mesh: CreatureSpec.MeshSpec): Mesh
 	return body
 end
 
+-- "the CiakCiakPellicano mesh v02", for warnings.
+local function meshName(species: Species, mesh: CreatureSpec.MeshSpec): string
+	local version = mesh.version
+	return if version then `the {species.id} mesh {version}` else `the {species.id} mesh`
+end
+
+local meshState: (species: Species, mesh: CreatureSpec.MeshSpec) -> MeshState
+
 local function loadMesh(species: Species, mesh: CreatureSpec.MeshSpec, state: MeshState)
 	for try = 1, #MESH_RETRY_SECONDS + 1 do
 		local ok, result = pcall(makeTemplate, species, mesh)
@@ -238,11 +249,11 @@ local function loadMesh(species: Species, mesh: CreatureSpec.MeshSpec, state: Me
 			end
 			-- Unskinned, its bones would move nothing: a stiff statue sliding
 			-- along. The stand-in at least waddles and snaps.
-			warn(`[Creatures] the {species.id} mesh came without skinning: using the blocky stand-in`)
+			warn(`[Creatures] {meshName(species, mesh)} came without skinning`)
 			result:Destroy()
 			break
 		end
-		warn(`[Creatures] could not load the {species.id} mesh (try {try}): {result}`)
+		warn(`[Creatures] could not load {meshName(species, mesh)} (try {try}): {result}`)
 		local pause = MESH_RETRY_SECONDS[try]
 		if pause == nil then
 			break
@@ -250,14 +261,18 @@ local function loadMesh(species: Species, mesh: CreatureSpec.MeshSpec, state: Me
 		task.wait(pause)
 	end
 	state.status = "failed"
+	local fallback = mesh.fallback
+	if fallback then
+		-- Load the next model now, so the next star finds it ready.
+		warn(`[Creatures] {meshName(species, mesh)} failed: trying {meshName(species, fallback)}`)
+		meshState(species, fallback)
+	else
+		warn(`[Creatures] {meshName(species, mesh)} failed: using the blocky stand-in`)
+	end
 end
 
--- A species' mesh state, loading it on first ask (server only, once a mesh).
-local function meshState(species: Species): MeshState?
-	local mesh = species.mesh
-	if mesh == nil or not RunService:IsServer() then
-		return nil
-	end
+-- A model's load state, loading it on first ask (server only, once a mesh).
+function meshState(species: Species, mesh: CreatureSpec.MeshSpec): MeshState
 	local state = meshes[mesh.meshId]
 	if state == nil then
 		local fresh: MeshState = { status = "loading", template = nil }
@@ -268,25 +283,42 @@ local function meshState(species: Species): MeshState?
 	return state
 end
 
--- A species' loaded mesh, waiting up to `seconds` while it is still loading;
--- nil if it has none, it failed, or it is not loaded in time.
-local function meshTemplate(species: Species, seconds: number): MeshPart?
-	local state = meshState(species)
-	if state == nil then
-		return nil
+-- The model to show and its loaded mesh: the species' model, or the first of
+-- its fallbacks that loaded, waiting up to `seconds` in all while one is still
+-- loading. nil if it has none, all failed, or the one it waits on is not
+-- loaded in time (then this guest is the blocky stand-in; later ones get the
+-- model once it is ready).
+local function meshTemplate(species: Species, seconds: number): (MeshPart?, CreatureSpec.MeshSpec?)
+	if not RunService:IsServer() then
+		return nil, nil
 	end
 	local deadline = os.clock() + seconds
-	while state.status == "loading" and os.clock() < deadline do
-		task.wait(0.1)
+	for _, mesh in CreatureSpec.meshChain(species) do
+		local state = meshState(species, mesh)
+		while state.status == "loading" and os.clock() < deadline do
+			task.wait(0.1)
+		end
+		local template = state.template
+		if template then
+			return template, mesh
+		elseif state.status == "loading" then
+			return nil, nil
+		end
 	end
-	return state.template
+	return nil, nil
 end
 
 -- Server: starts loading every species' game-ready mesh, so the first star of
 -- a session finds it ready. Safe to call more than once.
 function Creatures.preload()
+	if not RunService:IsServer() then
+		return
+	end
 	for _, species in SPECIES do
-		meshState(species)
+		local mesh = species.mesh
+		if mesh then
+			meshState(species, mesh)
+		end
 	end
 end
 
@@ -400,8 +432,8 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		validated[speciesId] = true
 	end
 
-	local mesh = species.mesh
-	local template = if mesh then meshTemplate(species, waitSeconds or 0) else nil
+	-- The model that loaded (v02, or its fallback v01), else none: blocky.
+	local template, mesh = meshTemplate(species, waitSeconds or 0)
 
 	local model = Instance.new("Model")
 	model.Name = species.id
@@ -420,7 +452,7 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 	-- nametag, snacks, effect points) follows the body. What the mesh leaves
 	-- out (its `shown` parts: Stellina's signed photo) stays in view.
 	local partSpecs: { CreatureSpec.PartSpec } = if template
-		then CreatureSpec.meshParts(species)
+		then CreatureSpec.meshParts(species, mesh)
 		else species.parts
 	local byName: { [string]: BasePart } = { [CreatureSpec.ROOT] = root }
 	for _, spec in partSpecs do
@@ -503,8 +535,9 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 			model:SetAttribute("TintColor", Color3.fromHex(tint))
 			model:SetAttribute("TintTransparency", mesh.tintTransparency or 1)
 		end
-		top = CreatureSpec.top(species)
+		top = CreatureSpec.meshTop(mesh)
 		seatHeight = mesh.seatHeight
+		model:SetAttribute("MeshVersion", mesh.version or "")
 	else
 		for _, label in species.labels do
 			addLabel(byName[label.part], label)

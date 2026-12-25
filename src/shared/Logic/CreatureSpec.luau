@@ -86,8 +86,9 @@ export type Gags = {
 -- with the bones, so everything that follows a part still follows the body:
 -- the nametag on "Head", snacks in the hands, the effect points. Parts the
 -- sheet lists in `shown` stay visible: what the mesh leaves out (Stellina's
--- signed photo). If Roblox can't load the mesh, the blocky parts are built as
--- before.
+-- signed photo). If Roblox can't load the mesh, its `fallback` model shows
+-- instead (D-088: the Pellicano's v02 falls back to v01), and if none loads,
+-- the blocky parts are built as before.
 
 -- A point on the mesh (an Attachment, like PointSpec): an effect point, or
 -- a hand's "Palm", for a hand that carries like a waiter: a guest's snack
@@ -107,6 +108,7 @@ export type MeshLook = {
 }
 
 export type MeshSpec = {
+	version: string?, -- which model, e.g. "v02": in warnings and the built model's MeshVersion attribute
 	meshId: number, -- asset id of the skinned mesh
 	textureId: number, -- asset id of its texture
 	size: Vec3, -- the mesh's box, studs (Studio's 3D Importer reads it)
@@ -124,6 +126,9 @@ export type MeshSpec = {
 	material: string?, -- MeshLook's fields, for the base look
 	tint: string?,
 	tintTransparency: number?,
+	-- Another model of the same creature (same bones and texture layout),
+	-- shown if Roblox can't load this one; nil = the blocky stand-in.
+	fallback: MeshSpec?,
 }
 
 -- A bone of the mesh, as Creatures/init.luau makes it.
@@ -182,6 +187,9 @@ CreatureSpec.ROOT_BONE = "Root"
 -- Parts that are not bones but stay (invisible) when the mesh shows: GuestNpcs
 -- puts a guest's snacks in them. Every bone part stays too.
 CreatureSpec.MESH_KEEP = table.freeze({ "LeftHand", "RightHand" })
+-- The most models a sheet's mesh and its fallbacks may hold (a loop of
+-- fallbacks would never end).
+CreatureSpec.MAX_MESH_CHAIN = 3
 
 CreatureSpec.MATERIALS =
 	table.freeze({ "SmoothPlastic", "Plastic", "Metal", "Fabric", "Neon", "Wood", "Glass", "Foil" })
@@ -324,13 +332,14 @@ end
 -- The parts a creature shown as its mesh keeps, in sheet order: every bone
 -- part (the joints move them, and the mesh's bones move the same way) and
 -- MESH_KEEP's parts. Code finds them by name; they are never seen.
-function CreatureSpec.meshParts(species: Species): { PartSpec }
+function CreatureSpec.meshParts(species: Species, mesh: MeshSpec?): { PartSpec }
+	local model = mesh or species.mesh
 	local kept: { PartSpec } = {}
 	for _, part in species.parts do
 		if
 			CreatureSpec.findJoint(species, part.name)
 			or table.find(CreatureSpec.MESH_KEEP, part.name)
-			or CreatureSpec.showsPart(species.mesh, part.name)
+			or CreatureSpec.showsPart(model, part.name)
 		then
 			table.insert(kept, part)
 		end
@@ -377,10 +386,23 @@ function CreatureSpec.meshBones(species: Species): { MeshBone }
 	return bones
 end
 
+-- The models a sheet can show, in the order the server tries them: its mesh,
+-- then each fallback (D-088). Empty without a mesh. Stops at MAX_MESH_CHAIN.
+function CreatureSpec.meshChain(species: Species): { MeshSpec }
+	local chain: { MeshSpec } = {}
+	local mesh = species.mesh
+	while mesh and #chain < CreatureSpec.MAX_MESH_CHAIN do
+		table.insert(chain, mesh)
+		mesh = mesh.fallback
+	end
+	return chain
+end
+
 -- The texture asset ids of the game-ready models among these sheets, once
 -- each, smallest first. Clients fetch them when they join (CreatureController),
 -- so the first star of a session isn't drawn untextured while its texture
--- downloads.
+-- downloads. Only the model each sheet shows: a fallback's texture is fetched
+-- when a fallback first walks in (rare: only when Roblox can't load the model).
 function CreatureSpec.textureIds(sheets: { Species }): { number }
 	local ids: { number } = {}
 	for _, species in sheets do
@@ -393,12 +415,17 @@ function CreatureSpec.textureIds(sheets: { Species }): { number }
 	return ids
 end
 
+-- The top of a model's box above the feet.
+function CreatureSpec.meshTop(mesh: MeshSpec): number
+	return mesh.center[2] + mesh.size[2] / 2
+end
+
 -- The top of the creature standing, as it is drawn: the mesh's box when it
 -- has a mesh, else its highest part.
 function CreatureSpec.top(species: Species): number
 	local mesh = species.mesh
 	if mesh then
-		return mesh.center[2] + mesh.size[2] / 2
+		return CreatureSpec.meshTop(mesh)
 	end
 	local _, high = CreatureSpec.height(species)
 	return high
@@ -563,74 +590,98 @@ function CreatureSpec.validate(species: Species): { string }
 		end
 	end
 
-	local mesh = species.mesh
-	if mesh then
+	local chain = CreatureSpec.meshChain(species)
+	if #chain > 0 then
 		local function isAssetId(value: number): boolean
 			return value > 0 and value == math.floor(value)
 		end
-		if not isAssetId(mesh.meshId) or not isAssetId(mesh.textureId) then
-			problem("mesh: meshId and textureId must be asset ids")
+		local last = chain[#chain]
+		if last.fallback then
+			problem(`mesh: more than {CreatureSpec.MAX_MESH_CHAIN} models in its fallbacks (a loop?)`)
 		end
-		if not isVec3(mesh.size) or not isVec3(mesh.center) then
-			problem("mesh: size and center need 3 numbers")
-		elseif mesh.size[1] <= 0 or mesh.size[2] <= 0 or mesh.size[3] <= 0 then
-			problem("mesh: size must be above 0")
-		end
-		if mesh.seatHeight <= 0 then
-			problem("mesh: seatHeight must be above 0")
-		end
-		if mesh.material and not contains(CreatureSpec.MATERIALS, mesh.material) then
-			problem(`mesh: unknown material "{mesh.material}"`)
-		end
-		if mesh.tint and not isHex(mesh.tint) then
-			problem(`mesh: tint "{mesh.tint}" is not a 6-digit hex colour`)
-		end
-		local tintTransparency = mesh.tintTransparency
-		if tintTransparency and (tintTransparency < 0 or tintTransparency > 1) then
-			problem("mesh: tintTransparency must be 0 to 1")
-		end
-		local shown: { string } = mesh.shown or {}
-		local listed: { [string]: boolean } = {}
-		for _, name in shown do
-			if listed[name] then
-				problem(`mesh shown {name}: listed twice`)
+		local meshIds: { [number]: boolean } = {}
+		local firstPoints: { [string]: boolean } = {}
+		for index, mesh in chain do
+			-- "mesh" for the model shown, "mesh fallback v01" for the ones behind it.
+			local label = if index == 1 then "mesh" else `mesh fallback {mesh.version or index - 1}`
+			local shown: { string } = mesh.shown or {}
+			local listed: { [string]: boolean } = {}
+			for _, name in shown do
+				if listed[name] then
+					problem(`{label} shown {name}: listed twice`)
+				end
+				listed[name] = true
+				if byName[name] == nil then
+					problem(`{label} shown {name}: not a part`)
+				elseif jointOf[name] or table.find(CreatureSpec.MESH_KEEP, name) then
+					problem(`{label} shown {name}: the mesh draws it, so it stays invisible`)
+				end
 			end
-			listed[name] = true
-			if byName[name] == nil then
-				problem(`mesh shown {name}: not a part`)
-			elseif jointOf[name] or table.find(CreatureSpec.MESH_KEEP, name) then
-				problem(`mesh shown {name}: the mesh draws it, so it stays invisible`)
+			-- The kept parts must hang off the root by themselves (a hand from
+			-- its arm, a shown part from a hand).
+			local kept: { [string]: boolean } = {}
+			for _, part in CreatureSpec.meshParts(species, mesh) do
+				kept[part.name] = true
+			end
+			for name in kept do
+				local attachTo = byName[name].attachTo
+				if attachTo and not kept[attachTo] then
+					problem(`{label}: {name} is kept but hangs from {attachTo}, which is not`)
+				end
+			end
+			if not isAssetId(mesh.meshId) or not isAssetId(mesh.textureId) then
+				problem(`{label}: meshId and textureId must be asset ids`)
+			elseif meshIds[mesh.meshId] then
+				problem(`{label}: falls back to a mesh already tried`)
+			end
+			meshIds[mesh.meshId] = true
+			if not isVec3(mesh.size) or not isVec3(mesh.center) then
+				problem(`{label}: size and center need 3 numbers`)
+			elseif mesh.size[1] <= 0 or mesh.size[2] <= 0 or mesh.size[3] <= 0 then
+				problem(`{label}: size must be above 0`)
+			end
+			if mesh.seatHeight <= 0 then
+				problem(`{label}: seatHeight must be above 0`)
+			end
+			if mesh.material and not contains(CreatureSpec.MATERIALS, mesh.material) then
+				problem(`{label}: unknown material "{mesh.material}"`)
+			end
+			if mesh.tint and not isHex(mesh.tint) then
+				problem(`{label}: tint "{mesh.tint}" is not a 6-digit hex colour`)
+			end
+			local tintTransparency = mesh.tintTransparency
+			if tintTransparency and (tintTransparency < 0 or tintTransparency > 1) then
+				problem(`{label}: tintTransparency must be 0 to 1`)
+			end
+			local seen: { [string]: boolean } = {}
+			for _, point in mesh.points do
+				if seen[point.name] then
+					problem(`{label} point {point.name}: two points have this name`)
+				end
+				seen[point.name] = true
+				if not kept[point.part] then
+					problem(`{label} point {point.name}: {point.part} is not a bone part or a kept part`)
+				end
+				if not isVec3(point.position) then
+					problem(`{label} point {point.name}: position needs 3 numbers`)
+				end
+			end
+			-- Effects look for the same points whichever model walks in.
+			if index == 1 then
+				firstPoints = seen
+			else
+				for name in firstPoints do
+					if not seen[name] then
+						problem(`{label}: no point {name}, which the shown model has`)
+					end
+				end
 			end
 		end
-		-- The kept parts must hang off the root by themselves (a hand from its arm,
-		-- a shown part from a hand).
-		local kept: { [string]: boolean } = {}
-		for _, part in CreatureSpec.meshParts(species) do
-			kept[part.name] = true
-		end
-		for name in kept do
-			local attachTo = byName[name].attachTo
-			if attachTo and not kept[attachTo] then
-				problem(`mesh: {name} is kept but hangs from {attachTo}, which is not`)
-			end
-		end
-		local seen: { [string]: boolean } = {}
-		for _, point in mesh.points do
-			if seen[point.name] then
-				problem(`mesh point {point.name}: two points have this name`)
-			end
-			seen[point.name] = true
-			if not kept[point.part] then
-				problem(`mesh point {point.name}: {point.part} is not a bone part or a kept part`)
-			end
-			if not isVec3(point.position) then
-				problem(`mesh point {point.name}: position needs 3 numbers`)
-			end
-		end
-		-- The mesh's points replace the sheet's: every gag needs its point there too.
+		-- The models' points replace the sheet's: every gag needs its point there
+		-- too (each fallback has every point of the shown model).
 		if gags then
 			for _, gag in { gags.arrival, gags.served } do
-				if gag and not seen[gag.point] then
+				if gag and not firstPoints[gag.point] then
 					problem(`mesh: no point {gag.point} for a gag`)
 				end
 			end
@@ -642,11 +693,11 @@ end
 -- A recoloured copy of a species (D-045: the Mythic Golden Pellicano is the
 -- Pellicano in gold). `recolor` maps a colour of the base sheet (hex) to its
 -- new colour, and optionally a new material; parts and labels in any other
--- colour keep theirs. `mesh` restyles the base's game-ready model (D-066):
--- the same mesh and bones, with its own texture, material or tint; a
--- variant without it shows its recoloured stand-in. Same parts, joints,
--- points, sizes, sounds and gags, so every rule the base passes still
--- holds. Nothing in `base` changes.
+-- colour keep theirs. `mesh` restyles the base's game-ready model (D-066)
+-- and its fallbacks: the same meshes and bones, with its own texture,
+-- material or tint; a variant without it shows its recoloured stand-in.
+-- Same parts, joints, points, sizes, sounds and gags, so every rule the
+-- base passes still holds. Nothing in `base` changes.
 export type Recolor = { color: string, material: string? }
 export type Variant = {
 	id: string,
@@ -655,6 +706,20 @@ export type Variant = {
 	recolor: { [string]: Recolor }, -- base colour, upper case, e.g. "F5F3EC"
 	mesh: MeshLook?,
 }
+
+-- A copy of a model and its fallbacks in a variant's look: the Golden
+-- Pellicano is gold whichever model walks in. A look's texture must fit every
+-- model of the chain (the Pellicano's v01 and v02 share one layout).
+local function restyle(mesh: MeshSpec, look: MeshLook, depth: number): MeshSpec
+	local copy = table.clone(mesh)
+	copy.textureId = look.textureId or mesh.textureId
+	copy.material = look.material or mesh.material
+	copy.tint = look.tint or mesh.tint
+	copy.tintTransparency = look.tintTransparency or mesh.tintTransparency
+	local fallback = mesh.fallback
+	copy.fallback = if fallback and depth > 1 then restyle(fallback, look, depth - 1) else nil
+	return copy
+end
 
 function CreatureSpec.variant(base: Species, variant: Variant): Species
 	local parts: { PartSpec } = {}
@@ -686,13 +751,9 @@ function CreatureSpec.variant(base: Species, variant: Variant): Species
 	-- none, the mesh would show the base's colours under the variant's name,
 	-- so the variant is its recoloured blocky stand-in instead (D-081).
 	local look = variant.mesh
-	if base.mesh and look then
-		local mesh = table.clone(base.mesh)
-		mesh.textureId = look.textureId or mesh.textureId
-		mesh.material = look.material or mesh.material
-		mesh.tint = look.tint or mesh.tint
-		mesh.tintTransparency = look.tintTransparency or mesh.tintTransparency
-		species.mesh = mesh
+	local baseMesh = base.mesh
+	if baseMesh and look then
+		species.mesh = restyle(baseMesh, look, CreatureSpec.MAX_MESH_CHAIN)
 	else
 		species.mesh = nil
 	end
