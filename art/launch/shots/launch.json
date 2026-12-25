@@ -1,0 +1,448 @@
+[
+ {
+  "name": "final_face",
+  "res": [
+   1536,
+   1536
+  ],
+  "samples": 64,
+  "cam": [
+   8.9,
+   -13.4,
+   8.6
+  ],
+  "target": [
+   -1.25,
+   -2.7,
+   6.9
+  ],
+  "lens": 70,
+  "pose": {
+   "Mouth": [
+    16,
+    0,
+    0
+   ],
+   "Head": [
+    -5,
+    0,
+    12
+   ]
+  },
+  "lights": [
+   {
+    "name": "key",
+    "kind": "AREA",
+    "loc": [
+     -1,
+     -13,
+     13
+    ],
+    "energy": 3200,
+    "size": 7,
+    "color": [
+     1,
+     0.96,
+     0.9
+    ]
+   },
+   {
+    "name": "rimL",
+    "kind": "AREA",
+    "loc": [
+     -7,
+     6,
+     9
+    ],
+    "energy": 4300,
+    "size": 4,
+    "color": [
+     1,
+     0.78,
+     0.3
+    ]
+   },
+   {
+    "name": "rimR",
+    "kind": "AREA",
+    "loc": [
+     8,
+     5,
+     10
+    ],
+    "energy": 3700,
+    "size": 4,
+    "color": [
+     1,
+     0.45,
+     0.75
+    ]
+   },
+   {
+    "name": "fill",
+    "kind": "AREA",
+    "loc": [
+     12,
+     -6,
+     3
+    ],
+    "energy": 700,
+    "size": 6,
+    "color": [
+     0.75,
+     0.65,
+     1
+    ]
+   },
+   {
+    "name": "top",
+    "kind": "AREA",
+    "loc": [
+     -2,
+     2,
+     18
+    ],
+    "energy": 1600,
+    "size": 5,
+    "color": [
+     1,
+     0.85,
+     0.6
+    ]
+   }
+  ]
+ },
+ {
+  "name": "final_bucket",
+  "res": [
+   1024,
+   1024
+  ],
+  "samples": 64,
+  "hide_pel": true,
+  "cam": [
+   6.5,
+   -12.5,
+   7.5
+  ],
+  "target": [
+   0,
+   0,
+   2.4
+  ],
+  "lens": 50,
+  "buckets": [
+   {
+    "loc": [
+     0,
+     0,
+     0
+    ],
+    "scale": 1.0,
+    "rot": 5,
+    "seed": 11,
+    "star": true
+   }
+  ],
+  "lights": [
+   {
+    "name": "key",
+    "kind": "AREA",
+    "loc": [
+     -3,
+     -12,
+     12
+    ],
+    "energy": 3000,
+    "size": 7,
+    "color": [
+     1,
+     0.96,
+     0.9
+    ]
+   },
+   {
+    "name": "rimL",
+    "kind": "AREA",
+    "loc": [
+     -7,
+     6,
+     9
+    ],
+    "energy": 2500,
+    "size": 4,
+    "color": [
+     1,
+     0.78,
+     0.3
+    ]
+   },
+   {
+    "name": "rimR",
+    "kind": "AREA",
+    "loc": [
+     8,
+     5,
+     10
+    ],
+    "energy": 2000,
+    "size": 4,
+    "color": [
+     1,
+     0.45,
+     0.75
+    ]
+   },
+   {
+    "name": "fill",
+    "kind": "AREA",
+    "loc": [
+     12,
+     -8,
+     3
+    ],
+    "energy": 600,
+    "size": 6,
+    "color": [
+     0.75,
+     0.65,
+     1
+    ]
+   }
+  ]
+ },
+ {
+  "name": "final_hero_pel",
+  "res": [
+   1536,
+   1536
+  ],
+  "samples": 64,
+  "cam": [
+   10.5,
+   -19.0,
+   7.4
+  ],
+  "target": [
+   -0.8,
+   -1.8,
+   4.9
+  ],
+  "lens": 55,
+  "pose": {
+   "Mouth": [
+    18,
+    0,
+    0
+   ],
+   "Head": [
+    -5,
+    0,
+    18
+   ],
+   "LeftArm": [
+    0,
+    0,
+    -38
+   ],
+   "RightArm": [
+    0,
+    0,
+    38
+   ]
+  },
+  "lights": [
+   {
+    "name": "key",
+    "kind": "AREA",
+    "loc": [
+     -1,
+     -15,
+     13
+    ],
+    "energy": 3600,
+    "size": 7,
+    "color": [
+     1,
+     0.96,
+     0.9
+    ]
+   },
+   {
+    "name": "rimL",
+    "kind": "AREA",
+    "loc": [
+     -7,
+     6,
+     9
+    ],
+    "energy": 3000,
+    "size": 4,
+    "color": [
+     1,
+     0.78,
+     0.3
+    ]
+   },
+   {
+    "name": "rimR",
+    "kind": "AREA",
+    "loc": [
+     8,
+     5,
+     10
+    ],
+    "energy": 2600,
+    "size": 4,
+    "color": [
+     1,
+     0.45,
+     0.75
+    ]
+   },
+   {
+    "name": "fill",
+    "kind": "AREA",
+    "loc": [
+     12,
+     -8,
+     3
+    ],
+    "energy": 800,
+    "size": 6,
+    "color": [
+     0.75,
+     0.65,
+     1
+    ]
+   }
+  ]
+ },
+ {
+  "name": "prop_kernels",
+  "res": [
+   1024,
+   512
+  ],
+  "samples": 48,
+  "hide_pel": true,
+  "cam": [
+   0,
+   -14,
+   0
+  ],
+  "target": [
+   0,
+   0,
+   0
+  ],
+  "lens": 50,
+  "kernels": [
+   {
+    "at": [
+     -4.5,
+     0,
+     0
+    ],
+    "style": "cream",
+    "seed": 1
+   },
+   {
+    "at": [
+     -2.7,
+     0,
+     0.3
+    ],
+    "style": "butter",
+    "seed": 2
+   },
+   {
+    "at": [
+     -0.9,
+     0,
+     -0.2
+    ],
+    "style": "caramel",
+    "seed": 3
+   },
+   {
+    "at": [
+     0.9,
+     0,
+     0.25
+    ],
+    "style": "pink",
+    "seed": 4
+   },
+   {
+    "at": [
+     2.7,
+     0,
+     -0.1
+    ],
+    "style": "cream",
+    "seed": 5
+   },
+   {
+    "at": [
+     4.5,
+     0,
+     0.2
+    ],
+    "style": "caramel",
+    "seed": 6
+   }
+  ],
+  "kernel_size": 1.6,
+  "lights": [
+   {
+    "name": "key",
+    "kind": "AREA",
+    "loc": [
+     -3,
+     -12,
+     8
+    ],
+    "energy": 2500,
+    "size": 7,
+    "color": [
+     1,
+     0.96,
+     0.9
+    ]
+   },
+   {
+    "name": "rimL",
+    "kind": "AREA",
+    "loc": [
+     -7,
+     6,
+     6
+    ],
+    "energy": 1500,
+    "size": 4,
+    "color": [
+     1,
+     0.78,
+     0.3
+    ]
+   },
+   {
+    "name": "rimR",
+    "kind": "AREA",
+    "loc": [
+     8,
+     5,
+     6
+    ],
+    "energy": 1200,
+    "size": 4,
+    "color": [
+     1,
+     0.45,
+     0.75
+    ]
+   }
+  ]
+ }
+]
