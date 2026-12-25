@@ -12,7 +12,9 @@
 --      floors, screens and counters add none: seats stay a look (D-030).
 --   2. One decoration's appeal comes from its price (`byPrice`: the first
 --      step its price fits under), so a pricier one adds more, but less
---      for each dollar: a $10 bin adds 5, a $2,500 Star Trophy 100.
+--      for each dollar: a $10 bin adds 5, a $2,500 Star Trophy 100. An
+--      award (D-093), which no money buys, adds `award`, as much as the
+--      priciest.
 --   3. The first `perKind` of each item count. More look nice and add
 --      nothing, so a row of 200 bins is worth 4 bins.
 --   4. Stars: the cinema has as many as the `stars` steps its appeal
@@ -35,6 +37,7 @@ export type Rules = {
 	tabs: { string }, -- build mode tabs whose items add appeal
 	perKind: number, -- copies of one item that count
 	byPrice: { Step }, -- from the cheapest step up
+	award: number, -- an award's appeal (D-093): it has no price to go by
 	stars: { number }, -- appeal for star 1, 2, 3 ...
 	bonusPerStar: number, -- each star: sales pay this share more
 }
@@ -45,6 +48,7 @@ export type ItemDef = {
 	category: string,
 	price: number,
 	styleOf: string?, -- styles of one item share its count (BuildGrid.kindOf)
+	award: boolean?, -- won from a goal, not bought (D-093)
 }
 
 export type Score = {
@@ -66,6 +70,9 @@ end
 function Appeal.pointsOf(rules: Rules, def: ItemDef): number
 	if not counts(rules, def) then
 		return 0
+	end
+	if def.award then
+		return rules.award
 	end
 	local last = 0
 	for _, step in rules.byPrice do

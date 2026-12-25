@@ -164,6 +164,7 @@ export type AppealRules = {
 	tabs: { string }, -- build mode tabs whose items add appeal
 	perKind: number, -- copies of one item that count
 	byPrice: { AppealStep }, -- from the cheapest step up
+	award: number, -- a statue won from a late goal (D-093)
 	stars: { number }, -- appeal for star 1, 2, 3 ...
 	bonusPerStar: number, -- each star: every ticket and snack sale pays this share more
 }
@@ -748,6 +749,7 @@ local Config: Config = {
 			{ upTo = 600, points = 50 },
 			{ upTo = math.huge, points = 100 },
 		},
+		award = 100, -- D-093: an award adds as much as the priciest decoration
 		stars = { 140, 350, 650, 1000, 1400 },
 		bonusPerStar = 0.05,
 	},

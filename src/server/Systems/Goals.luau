@@ -1,28 +1,35 @@
 --!strict
 -- Goals: the NEXT GOAL chain after the new-player guide (D-054,
 -- docs/24-GOALS.md). One goal at a time from Logic/GoalChain's fixed list
--- ("Name your cinema", "Reach 16 seats" ... "Open a 3rd screen"), each
--- paying a cash reward the moment it is done.
+-- ("Name your cinema", "Reach 16 seats" ... "Open a 4th screen" ... "Sell
+-- 100,000 tickets"), each paying a cash reward the moment it is done, or
+-- winning an award for the cinema instead (D-093).
 --
 -- The server decides everything: it reads the player's own cinema and
 -- save (its name, seats, screens and decorations placed, land owned,
--- upgrade levels, its best show so far and tickets sold), pays the reward
--- through Cash, gives a goal's film through Films (D-083: it premieres on
--- the next show) and keeps the goals done in the save (v13:
--- profile.goals). The client draws the chip (GoalController) from the
--- attributes below and plays the celebration the GoalDone remote names.
--- No request from a client can finish a goal.
+-- upgrade and staff levels, its stars, what stands upstairs, its best show
+-- so far and tickets sold), pays the reward through Cash, gives a goal's
+-- film through Films (D-083: it premieres on the next show) and keeps the
+-- goals done in the save (v13: profile.goals). An award needs nothing more:
+-- it is won while its goal is among those (GoalChain.hasAward), and
+-- Systems/Build then lets the player place it, free. The client draws the
+-- chip (GoalController) from the attributes below and plays the
+-- celebration the GoalDone remote names. No request from a client can
+-- finish a goal.
 --
 -- Player attributes (display only):
 --   GoalId        the goal shown now ("" once every goal is done)
 --   GoalNumber    its place in the chain, from 1
 --   GoalProgress  how far along it is: seats, screens, land tiles owned,
 --                 decorations, the upgrade's level, guests in the best
---                 show or tickets sold
+--                 show, tickets sold, stars, staff levels or things upstairs
 --   GoalTarget    where it is done
 --   GoalCost      what the next thing to buy for it costs (0: nothing to buy)
 --   GoalFilm      the film it gives, if the player doesn't own it yet
 --                 ("" for none, D-083): the chip's NEW FILM pill
+--   AwardsWon     the awards won, their BuildCatalog ids in the chain's
+--                 order with commas between ("" for none, D-093): build
+--                 mode's Awards cards (the others show as locked)
 --
 -- A goal done before its turn (you hired the Cashier while the chip still
 -- said "Hire a Cleaner") is paid when its turn comes, at once, in session
@@ -48,6 +55,7 @@ local PlayerData = require(Systems:WaitForChild("PlayerData"))
 local Cash = require(Systems:WaitForChild("Cash"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local Build = require(Systems:WaitForChild("Build"))
+local Appeal = require(Systems:WaitForChild("Appeal"))
 local Films = require(Systems:WaitForChild("Films"))
 local Shows = require(Systems:WaitForChild("Shows"))
 
@@ -66,18 +74,26 @@ local states: { [Player]: State } = {}
 local SCREEN_PRICES: { number } = (BuildCatalog.byId.screen and BuildCatalog.byId.screen.prices) or {}
 
 -- What the server knows about the player's cinema, or nil while it is not
--- drawn yet (every cinema keeps a screen, so none means "not yet").
+-- drawn yet (every cinema keeps a screen, so none means "not yet") or its
+-- stars are not counted yet.
 local function factsOf(player: Player, profile: Profile): GoalChain.Facts?
 	local screens = #Build.screens(player)
-	if screens == 0 then
+	if screens == 0 or Appeal.score(player) == nil then
 		return nil
 	end
-	-- Decorations the player bought: the starter cinema's are gifts (D-056).
-	local decor = 0
+	-- Decorations the player bought: the starter cinema's are gifts (D-056)
+	-- and the awards are won (D-093). And what stands above the ground floor.
+	local decor, upstairs = 0, 0
 	for _, entry in profile.layout do
 		local def = BuildCatalog.byId[entry.itemId]
-		if def and (def.category == "Decor" or def.category == "Lights") and not entry.gift then
+		if def == nil or entry.gift then
+			continue
+		end
+		if (def.category == "Decor" or def.category == "Lights") and not def.award then
 			decor += 1
+		end
+		if (entry.level or 0) >= 1 then
+			upstairs += 1
 		end
 	end
 	return {
@@ -89,22 +105,32 @@ local function factsOf(player: Player, profile: Profile): GoalChain.Facts?
 		named = type(profile.cinemaName) == "string", -- D-058 (CinemaNames)
 		crowd = Shows.bestCrowd(player), -- D-083: the best show since the cinema opened
 		tickets = profile.stats.ticketsSold, -- D-083
+		stars = Appeal.stars(player), -- D-082
+		upstairs = upstairs, -- D-093
 	}
 end
 
+-- What the next level of the upgrade `id` costs (0: it has them all).
+local function levelCost(facts: GoalChain.Facts, id: string?): number
+	local def = if id then Config.Upgrades[id] else nil
+	if def == nil then
+		return 0
+	end
+	return Economy.upgradeCost(facts.upgrades[def.id] or 0, def) or 0
+end
+
 -- The price of the next thing to buy for `goal`: the next level of its
--- upgrade, the next land tile, the next screen. 0 for seats and
--- decorations (the chip counts them) and once nothing is left to buy.
+-- upgrade (a staff goal: of the staff member furthest behind), the next
+-- land tile, the next screen. 0 for seats, decorations and stars (the chip
+-- counts them) and once nothing is left to buy.
 local function costOf(goal: GoalChain.Goal, facts: GoalChain.Facts): number
 	if GoalChain.isDone(goal, facts) then
 		return 0
 	end
 	if goal.kind == "level" then
-		local def = if goal.upgrade then Config.Upgrades[goal.upgrade] else nil
-		if def == nil then
-			return 0
-		end
-		return Economy.upgradeCost(facts.upgrades[def.id] or 0, def) or 0
+		return levelCost(facts, goal.upgrade)
+	elseif goal.kind == "staff" then
+		return levelCost(facts, GoalChain.behind(facts.upgrades))
 	elseif goal.kind == "land" then
 		local bought = facts.land - #Config.Land.startTiles
 		return LandGrid.nextCost(Config.Land, math.max(bought, 0))
@@ -120,8 +146,9 @@ local function set(player: Player, name: string, value: string | number)
 	end
 end
 
--- Puts the goal shown now on the player's attributes.
+-- Puts the goal shown now, and the awards won, on the player's attributes.
 local function publish(player: Player, profile: Profile, facts: GoalChain.Facts?)
+	set(player, "AwardsWon", table.concat(GoalChain.awards(profile.goals), ","))
 	local goal, number = GoalChain.current(profile.goals)
 	if goal == nil then
 		set(player, "GoalId", "")
@@ -143,12 +170,15 @@ local function publish(player: Player, profile: Profile, facts: GoalChain.Facts?
 	end
 end
 
--- Marks the goal shown now done, pays its reward, gives its film (if new
--- to the player: Films tells the client) and tells the client.
+-- Marks the goal shown now done (which wins its award: Build lets them
+-- place it from now on), pays its reward, gives its film (if new to the
+-- player: Films tells the client) and tells the client.
 local function complete(player: Player, profile: Profile, goal: GoalChain.Goal)
 	table.insert(profile.goals, goal.id)
 	profile.goals = GoalChain.clean(profile.goals)
-	Cash.add(player, goal.reward, `goal:{goal.id}`)
+	if goal.reward > 0 then
+		Cash.add(player, goal.reward, `goal:{goal.id}`)
+	end
 	Remotes.get("GoalDone"):FireClient(player, { id = goal.id, reward = goal.reward })
 	local film = goal.film
 	if film then

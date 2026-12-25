@@ -60,7 +60,7 @@ stay as they are (two goals are added).
      "Sell tickets yourself or train your Cashier, and keep the seats
      clean!"
    - **Sell 1,000 tickets** (goal 26, +$500, wins Granny's Grand Prix):
-     every ticket counts, the Cashier's too ("640/1000 tickets"). It sits
+     every ticket counts, the Cashier's too ("640/1,000 tickets"). It sits
      while the player saves up for the 3rd screen, so it holds nothing up.
 
 ## 3. The films and the goals
@@ -224,7 +224,7 @@ To run it again:
    on both screens within 4 minutes while others can play.
 5. Goal 13 (`/goals 13`): "Best show: N/20" goes up as guests sit; a tap
    shows the hint; selling by hand packs a show and wins The Butter Did It.
-6. Goal 26 (`/goals 26`): "N/1000 tickets"; done at 1,000.
+6. Goal 26 (`/goals 26`): "N/1,000 tickets"; done at 1,000.
 7. A v17 save: migrates to v18 with all 14 films; no NEW FILM pill.
 8. The chip with the pill and the banner at phone size.
 

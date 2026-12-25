@@ -363,7 +363,8 @@ end
 -- (default "build"); they sit as low as the lowest source asks. Build
 -- mode puts them under its top bar, so a toast never covers the turn
 -- buttons or DONE (the catalog test found one over the < button); the
--- NEXT GOAL chip ("goal", D-054) puts them under itself.
+-- NEXT GOAL chip ("goal", D-054) and the award banner ("award", D-093)
+-- put them under themselves.
 function ToastController.setTopOffset(pixels: number, source: string?)
 	offsets[source or "build"] = math.max(pixels, 0)
 	local most = 0
@@ -579,6 +580,13 @@ end
 -- they never cover each other.
 function ToastController.bannerOn(): boolean
 	return bannerBusy
+end
+
+-- Whether a toast is on the screen now (not a sticky one, which stays): the
+-- award banner (AwardController, D-093) comes up in the same place, so it
+-- lets them go first.
+function ToastController.showing(): boolean
+	return #toasts > 0
 end
 
 -- CHAT ---------------------------------------------------------------------------------

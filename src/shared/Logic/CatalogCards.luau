@@ -13,13 +13,15 @@ local CatalogCards = {}
 -- "expensive": red price, dimmer picture, a tap says how much is missing.
 -- "land": dimmed with a "N tiles" badge, a tap says how much land it needs.
 -- "limit": dimmed with a "1/1" (or "FULL") badge, a tap says why.
+-- "goal": an award not won yet (D-093), dimmed with a "GOAL 36" badge, a tap
+-- says which goal wins it. Once won it is "buy" at $0: the card says FREE.
 -- At the cinema's cap a wall piece that can swap into a wall stays "buy",
 -- with a "SWAP" badge and no price (D-031): a swap keeps the count.
 -- A style of an item the cinema has all it can of (a counter, D-043), or
 -- one more of which needs land the cinema doesn't own (a 2nd screen), is
 -- "buy" with a "SWAP" badge and its price, or "expensive" when the swap
 -- costs more than the cash: a swap takes no new land.
-export type Kind = "buy" | "expensive" | "land" | "limit"
+export type Kind = "buy" | "expensive" | "land" | "limit" | "goal"
 
 export type Facts = {
 	count: number, -- how many of this item the cinema has
@@ -39,18 +41,24 @@ export type Facts = {
 	-- 0 once as many as count are placed; nil for an item that adds none
 	-- (anything but a decoration).
 	appeal: number?,
+	-- An award the player has not won yet (D-093): the number of the goal
+	-- that wins it. nil once it is won, and for everything else.
+	goal: number?,
 }
 
 export type Card = {
 	kind: Kind,
 	price: number?, -- shown on the card (nil: no price, the badge says why)
-	badge: string?, -- "1/1", "4/4", "FULL", "6 tiles"
+	badge: string?, -- "1/1", "4/4", "FULL", "6 tiles", "GOAL 36"
 	short: number?, -- "expensive": the cash still missing
 	swapOnly: boolean?, -- "buy" only to swap into a wall: the cinema is full
 	appeal: number?, -- Facts.appeal: the card's stars ribbon ("⭐ +15"; "⭐ MAX" at 0)
 }
 
 local function cardOf(facts: Facts): Card
+	if facts.goal then
+		return { kind = "goal", price = nil, badge = `GOAL {facts.goal}` }
+	end
 	local reason = facts.addReason
 	local cost = facts.styleSwap
 	if cost ~= nil and (reason == "LimitReached" or reason == "NeedsMoreLand") then

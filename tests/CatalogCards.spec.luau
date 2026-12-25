@@ -99,6 +99,27 @@ return function(t: TestKit.Kit)
 			expect(none.badge).toBe("FULL")
 		end)
 
+		it("locks an award until its goal is done, whatever else is true (D-093)", function()
+			local facts: CatalogCards.Facts = factsFor(starter(), "award_pellicano", 4, 0)
+			facts.goal = 36
+			local locked = CatalogCards.card(facts)
+			expect(locked.kind).toBe("goal")
+			expect(locked.badge).toBe("GOAL 36")
+			expect(locked.price).toBeNil()
+			-- Won: free to place, even with no cash at all.
+			facts.goal = nil
+			local won = CatalogCards.card(facts)
+			expect(won.kind).toBe("buy")
+			expect(won.price).toBe(0)
+			expect(won.badge).toBeNil()
+			-- One to a cinema, like the ticket booth.
+			local layout = starter()
+			table.insert(layout, { placedId = 99, itemId = "award_pellicano", x = 0, z = 0, rotation = 0 })
+			local placed = CatalogCards.card(factsFor(layout, "award_pellicano", 4, 0))
+			expect(placed.kind).toBe("limit")
+			expect(placed.badge).toBe("1/1")
+		end)
+
 		it("keeps a wall piece pickable at the cinema's cap, to swap into a wall (D-031)", function()
 			-- 200 things: a new wall can't go in, but a doorway can take a
 			-- wall's place, so its card says SWAP instead of FULL.

@@ -24,6 +24,13 @@
 --   lune run tools/economy-sim -- 360 offline   -- also print what offline earnings (D-023,
 --                                             D-078) pay after 1 and 4 hours away, at
 --                                             each checkpoint
+--   lune run tools/economy-sim -- 240 goals follow casual day=40  -- a player who comes back
+--                                             every day for 40 minutes: each night away pays
+--                                             the most offline earnings (4 h, D-023) on the
+--                                             way back in, and each goal says its day (D-093)
+--   lune run tools/economy-sim -- 240 goals follow day=40 pass  -- the same with the 2X Cash
+--                                             pass (D-059): sales and offline money doubled,
+--                                             goal rewards not
 --   lune run tools/economy-sim -- 60 goals follow casual films  -- and which film each show
 --                                             on the 1st screen plays (D-083, Logic/FilmLoop):
 --                                             the films won from goals, then the same with
@@ -135,6 +142,7 @@ local PROPOSED = {
 			{ upTo = 600, points = 50 },
 			{ upTo = math.huge, points = 100 },
 		},
+		award = 100, -- a statue won from a late goal (D-093)
 		stars = { 140, 350, 650, 1000, 1400 },
 		bonusPerStar = 0.05,
 	} :: Appeal.Rules,
@@ -189,6 +197,7 @@ type State = {
 	decor: number, -- decorations bought (the goal counts these: D-056's gifts don't)
 	decorIds: { string }, -- every decoration in the cinema, the starter's gifts too (D-082)
 	stars: number, -- the cinema's stars (D-082): Appeal.score of decorIds
+	upstairs: number, -- things on Floor 2 ("Put 10 things on Floor 2", D-093)
 	tickets: number, -- tickets sold since the start ("Sell 1,000 tickets", D-083)
 	log: { string },
 }
@@ -206,14 +215,17 @@ local goalsOn = false
 local follow = false
 local goalsDone: { string } = {}
 local goalTimes: { [string]: number } = {}
+-- "pass": the 2X Cash pass (D-059) doubles sales and offline money.
+local passBoost = 1
 
 -- CINEMA STARS (D-082) --------------------------------------------------------
 
 -- The decorations the catalog sells (the Lights and Decor tabs) and the
--- starter cinema's own, gifts that count for appeal too (D-056).
+-- starter cinema's own, gifts that count for appeal too (D-056). The awards
+-- (D-093) are not for sale: a goal wins each one (payGoals).
 local DECOR: { BuildCatalog.ItemDef } = {}
 for _, def in BuildCatalog.items do
-	if Appeal.pointsOf(P.appeal, def) > 0 then
+	if not def.award and Appeal.pointsOf(P.appeal, def) > 0 then
 		table.insert(DECOR, def)
 	end
 end
@@ -355,6 +367,7 @@ local function newState(): State
 		tickets = 0,
 		decorIds = table.clone(STARTER_DECOR),
 		stars = 0,
+		upstairs = 0,
 		log = {},
 	}
 end
@@ -625,6 +638,17 @@ local function options(s: State): { Option }
 			})
 		end
 	end
+	-- Floor 2 for the goal that asks (D-093): a tile over the lobby and ten
+	-- things on it (a few walls and a carpet, about $30 each).
+	if goalsOn and s.upstairs == 0 and s.screens >= 4 then
+		table.insert(list, {
+			name = "Floor 2 and 10 things on it",
+			cost = BuildCatalog.settings.floorPrices[1] + 10 * P.decorPrice,
+			apply = function(x)
+				x.upstairs += 10
+			end,
+		})
+	end
 	-- One decoration for a goal that asks ("Buy 3 decorations"): the one
 	-- with the most appeal for its price (with `nostars`, a typical $30 one).
 	if goalsOn then
@@ -649,7 +673,7 @@ end
 -- before the room exists) look two steps ahead by also counting the seats
 -- that would fill them.
 local function payback(s: State, o: Option): number
-	if o.name == "Decoration" then
+	if o.name == "Decoration" or string.match(o.name, "^Floor 2") then
 		return math.huge -- earns nothing: bought only for a goal
 	end
 	local before = rates(s, true).income
@@ -709,10 +733,14 @@ local function goalFacts(s: State): GoalChain.Facts
 			Cleaner = s.cleaner,
 			Soda = s.menu["Soda"] or 0,
 			HotDog = s.menu["Hot dog"] or 0,
+			Nachos = s.menu["Nachos"] or 0,
+			Wings = s.menu["Wings"] or 0,
 		},
 		named = true, -- the first goal (D-058): a player names the cinema when the guide ends
 		crowd = crowdOf(s),
 		tickets = math.floor(s.tickets),
+		stars = s.stars,
+		upstairs = s.upstairs,
 	}
 end
 
@@ -727,7 +755,18 @@ local function payGoals(s: State)
 		goalTimes[goal.id] = s.t
 		s.cash += goal.reward
 		s.earned += goal.reward
-		table.insert(s.log, `{fmtTime(s.t)}  GOAL {goal.text}  (+{fmtMoney(goal.reward)})`)
+		local award = goal.award
+		if award then
+			-- Put up in the cinema right away: free, and it adds appeal (D-093).
+			table.insert(s.decorIds, award)
+			s.stars = appealOf(s).stars
+		end
+		table.insert(
+			s.log,
+			`{fmtTime(s.t)}  GOAL {goal.text}  ({if award
+				then `award: {award}`
+				else `+{fmtMoney(goal.reward)}`})`
+		)
 	end
 end
 
@@ -789,6 +828,17 @@ follow = goalsOn and table.find(args, "follow") ~= nil
 local showStaff = table.find(args, "staff") ~= nil
 local showOffline = table.find(args, "offline") ~= nil
 local showFilms = goalsOn and table.find(args, "films") ~= nil
+-- "day=40": 40 minutes of play a day, then a night away.
+local dayMinutes: number? = nil
+for _, arg in args do
+	local day = string.match(arg, "^day=(%d+)$")
+	if day then
+		dayMinutes = tonumber(day)
+	end
+end
+if table.find(args, "pass") then
+	passBoost = 2
+end
 if table.find(args, "oldstaff") then
 	P.cashier, P.snackWorker, P.cleaner = OLD_STAFF.cashier, OLD_STAFF.snackWorker, OLD_STAFF.cleaner
 end
@@ -808,6 +858,21 @@ local decorSpent = 0
 -- "offline": what coming back after an hour or 4 pays, at each checkpoint
 type OfflineRow = { minute: number, afk: number, active: number, earned: number }
 local offlineRows: { OfflineRow } = {}
+-- "day=40": what each night away paid, and when there was nothing left to
+-- buy that earns more.
+type NightRow = { day: number, pay: number, goals: number, screens: number, cash: number }
+local nights: { NightRow } = {}
+local boughtAll: number? = nil
+
+-- "3 (0:25 in)": the day of play and the time into it, with "day=40".
+local function dayText(t: number): string
+	local minutesADay = dayMinutes
+	if minutesADay == nil then
+		return ""
+	end
+	local day = math.max(math.ceil(t / (minutesADay * 60)), 1)
+	return `  day {day}, {string.gsub(fmtTime(t - (day - 1) * minutesADay * 60), " ", "")} in`
+end
 
 print(
 	"min | income/min | AFK/min | guests/min | seats | screens | land | ticket/snack lv | staff lv C/S/Cl | menu S/H/N/W | snacks/guest | cash      | earned"
@@ -869,11 +934,35 @@ while s.t < minutes * 60 do
 		end
 	end
 
+	if boughtAll == nil then
+		local earns = false
+		for _, o in options(s) do
+			earns = earns or payback(s, o) < math.huge
+		end
+		if not earns then
+			boughtAll = s.t
+		end
+	end
 	local r = rates(s, true)
-	s.cash += r.income / 60
-	s.earned += r.income / 60
+	s.cash += r.income * passBoost / 60
+	s.earned += r.income * passBoost / 60
 	s.tickets += r.guests / 60
 	s.t += 1
+	if dayMinutes and s.t % (dayMinutes * 60) == 0 then
+		-- The night away, paid as the player comes back the next day (the
+		-- server's rule: the staff's sales, no star guests, D-023, D-078).
+		local staff = rates(s, false).income / P.rarityAverage
+		local pay = math.floor(staff * P.offlineShare * P.offlineMaxMinutes * passBoost)
+		s.cash += pay
+		s.earned += pay
+		table.insert(nights, {
+			day = s.t // (dayMinutes * 60) + 1,
+			pay = pay,
+			goals = #goalsDone,
+			screens = s.screens,
+			cash = s.cash,
+		})
+	end
 	if goalsOn then
 		payGoals(s)
 	end
@@ -944,16 +1033,42 @@ if goalsOn then
 		local t = goalTimes[goal.id]
 		print(
 			string.format(
-				"  %2d %-28s %6s  %s%s",
+				"  %2d %-30s %8s  %s%s%s",
 				index,
 				goal.text,
-				"+" .. fmtMoney(goal.reward),
+				if goal.award then "award" else "+" .. fmtMoney(goal.reward),
 				if t then fmtTime(t) else "  not yet",
+				if t then dayText(t) else "",
 				if goal.film then `  + film: {goal.film}` else ""
 			)
 		)
 	end
 end
+if dayMinutes then
+	print("")
+	print(
+		`Nights away ({dayMinutes} minutes of play a day{if passBoost > 1 then ", 2X Cash" else ""}): goals done and screens when they left`
+	)
+	for _, night in nights do
+		print(
+			string.format(
+				"  back on day %-2d  +%-8s  %2d goals, %d screens, cash %s",
+				night.day,
+				fmtMoney(night.pay),
+				night.goals,
+				night.screens,
+				fmtMoney(night.cash)
+			)
+		)
+	end
+end
+print("")
+print(
+	if boughtAll
+		then `Nothing left to buy that earns more: {fmtTime(boughtAll)}{dayText(boughtAll)}`
+		else "There is still something to buy that earns more."
+)
+print(`Tickets sold: {math.floor(s.tickets)}`)
 if not noStars then
 	local score = appealOf(s)
 	print("")
