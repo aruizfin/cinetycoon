@@ -4,7 +4,7 @@
 | --- | --- |
 | PR | [#NNN](https://github.com/aruizfin/cinetycoon/pull/NNN) |
 | Follows | Claude's round 4 playtest, run 2 (2026-12-25) |
-| Decision | None. No price, pay, speed, save, remote or Vision change |
+| Decision | None in the Decision Log. It changes one rule of docs/19 (PR 47): a hold no longer buys until you let go. No price, pay, speed, save, remote or Vision change |
 | Code tested | (at the test) |
 | Approval | Andres's card "Yes, merge all that pass" (2026-12-25 08:55 UTC) names fixes from the playtests: green checks and a passed Studio test on a test save; his own save untouched; nothing published |
 | Tested | Not yet: waiting for Studio's queue |
