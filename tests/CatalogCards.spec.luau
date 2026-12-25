@@ -170,5 +170,22 @@ return function(t: TestKit.Kit)
 			expect(open.price).toBe(100)
 			expect(open.swapOnly).toBeNil()
 		end)
+
+		it("carries a decoration's appeal to its ribbon (D-082)", function()
+			local facts = factsFor(starter(), "plant", 4, 1000)
+			expect(CatalogCards.card(facts).appeal).toBeNil()
+			facts.appeal = 10
+			local card = CatalogCards.card(facts)
+			expect(card.appeal).toBe(10)
+			expect(card.kind).toBe("buy")
+			facts.appeal = 0
+			expect(CatalogCards.card(facts).appeal).toBe(0)
+		end)
+
+		it("writes the ribbon: what one more adds, or MAX once it adds nothing", function()
+			expect(CatalogCards.appealText(nil)).toBeNil()
+			expect(CatalogCards.appealText(15)).toBe("⭐ +15")
+			expect(CatalogCards.appealText(0)).toBe("⭐ MAX")
+		end)
 	end)
 end

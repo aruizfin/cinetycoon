@@ -1,9 +1,11 @@
 --!strict
 -- Exports creature species sheets as JSON for the concept renderer
 -- (render.js), after the same checks tests/CreatureSpec.spec.luau runs on the
--- Pellicano. Each creature is posed with Logic/CreaturePose (idle, walk, sit,
--- Snap, Honk) and with render-only poses for gags that have no code yet
--- (poses.luau).
+-- game's creatures. Each creature is posed with Logic/CreaturePose (idle,
+-- walk, sit, and the actions of its gags: the Pellicano's Honk and Snap,
+-- Stellina's StarPose and Kiss, the walrus's Brrr and BrainFreeze, with its
+-- props as its gag's cues show them) and with render-only poses for concept
+-- gags that have no code yet (poses.luau).
 --
 -- Usage, from the repo root:
 --   lune run tools/creature-render/export -- /tmp/creatures.json
@@ -25,7 +27,8 @@ type Species = CreatureSpec.Species
 type Pose = CreaturePose.Pose
 
 -- Every sheet to export, in roster order. `status` is shown on the renders.
-local SHEETS: { { path: string, status: string } } = {
+-- A variant sheet (a Mythic) names the sheet it recolours in `base`.
+local SHEETS: { { path: string, status: string, base: string? } } = {
 	{ path = "../../src/shared/Creatures/CiakCiakPellicano", status = "MVP, in game" },
 	{ path = "./concepts/OcchioOcchioTarsio", status = "concept" },
 	{ path = "./concepts/RonfRonfBradipo", status = "concept" },
@@ -33,14 +36,42 @@ local SHEETS: { { path: string, status: string } } = {
 	{ path = "./concepts/BeBePecorcorn", status = "concept" },
 	{ path = "./concepts/TadaTadaFalena", status = "concept" },
 	{ path = "./concepts/HopHopScoiattolo", status = "concept" },
-	{ path = "./concepts/MuahMuahStellina", status = "concept" },
+	{ path = "../../src/shared/Creatures/MuahMuahStellina", status = "in game, blocky stand-in" },
+	{
+		path = "../../src/shared/Creatures/DiamondStellina",
+		base = "../../src/shared/Creatures/MuahMuahStellina",
+		status = "in game, blocky stand-in",
+	},
+	{ path = "../../src/shared/Creatures/GluGluTricheco", status = "in game, blocky stand-in" },
 }
 
 -- Height range per tier, in studs (an avatar is about 5; doorways are 8+).
+-- A Mythic is a Legendary in a new finish.
 local HEIGHTS: { [string]: { number } } = {
 	Rare = { 4, 6.5 },
 	Epic = { 5, 7.5 },
 	Legendary = { 6.5, 8.5 },
+	Mythic = { 6.5, 8.5 },
+}
+
+-- When to show each action of a gag: its most telling moment, in seconds.
+local ACTION_SHOTS: { [string]: { { name: string, time: number } } } = {
+	Honk = { { name = "Arrival: honk", time = 0.6 } },
+	Snap = { { name = 'Served: "CIAK!"', time = 0.25 } },
+	StarPose = {
+		{ name = "Arrival: the red carpet pose", time = 0.5 },
+		{ name = "Arrival: peeks over the shades and winks", time = 1.2 },
+	},
+	Kiss = {
+		{ name = 'Served: "MUAH!" (glove to lips)', time = 0.38 },
+		{ name = "Served: the kiss thrown to you", time = 0.7 },
+	},
+	Brrr = { { name = 'Arrival: "BRRR!"', time = 0.5 } },
+	BrainFreeze = {
+		{ name = "Served: both slushies up the straws", time = 0.5 },
+		{ name = "Served: paddles on their way up", time = 1.05 },
+		{ name = 'Served: "GLU GLU!", then BRAIN FREEZE', time = 1.7 },
+	},
 }
 local MAX_WIDTH = 5.2 -- seats are 4 studs apart; a doorway opening is 6
 local MAX_PARTS = 80
@@ -59,9 +90,14 @@ local function rotate(v: { number }, rotation: { number }?): { number }
 end
 
 -- The box of the whole creature in the rest pose: min and max on each axis.
+-- Parts hidden until a gag shows them (its props) are left out.
 local function bounds(species: Species): ({ number }, { number })
 	local low, high = { math.huge, math.huge, math.huge }, { -math.huge, -math.huge, -math.huge }
+	local hidden = CreatureSpec.hiddenParts(species)
 	for _, part in species.parts do
+		if hidden[part.name] then
+			continue
+		end
 		for _, sx in { -0.5, 0.5 } do
 			for _, sy in { -0.5, 0.5 } do
 				for _, sz in { -0.5, 0.5 } do
@@ -157,10 +193,15 @@ local function check(species: Species): { Check }
 	end
 	add("every hinge sits where its two parts meet", #badHinges == 0, table.concat(badHinges, ", "))
 
+	-- On the root when its hands are full (the walrus's slushies, D-090).
 	local hand = CreatureSpec.findPart(species, "RightHand")
 	add(
-		"holds snacks in RightHand, which moves with RightArm",
-		hand ~= nil and CreatureSpec.boneOf(species, "RightHand") == "RightArm",
+		"holds snacks in RightHand, which moves with RightArm or stands on the root",
+		hand ~= nil
+			and (
+				CreatureSpec.boneOf(species, "RightHand") == "RightArm"
+				or hand.attachTo == CreatureSpec.ROOT
+			),
 		""
 	)
 	return checks
@@ -181,7 +222,21 @@ local function copyPose(pose: Pose): { [string]: { [string]: number } }
 	return out
 end
 
-type PoseOut = { name: string, seated: boolean, joints: { [string]: { [string]: number } } }
+type PoseOut = {
+	name: string,
+	seated: boolean,
+	joints: { [string]: { [string]: number } },
+	hidden: { string }, -- parts not drawn: props its gag hasn't shown (or has hidden)
+}
+
+local function namesOf(set: { [string]: boolean }): { string }
+	local names: { string } = {}
+	for name in set do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	return names
+end
 
 local function poses(species: Species): { PoseOut }
 	local body = CreatureSpec.body(species)
@@ -189,8 +244,12 @@ local function poses(species: Species): { PoseOut }
 	local function base(state: CreaturePose.State, time: number, walk: number): Pose
 		return CreaturePose.base(CreaturePose.newPose(), state, time, walk, body)
 	end
-	local function add(name: string, seated: boolean, pose: Pose)
-		table.insert(list, { name = name, seated = seated, joints = copyPose(pose) })
+	local atRest = CreatureSpec.hiddenParts(species)
+	local function add(name: string, seated: boolean, pose: Pose, hidden: { [string]: boolean }?)
+		table.insert(
+			list,
+			{ name = name, seated = seated, joints = copyPose(pose), hidden = namesOf(hidden or atRest) }
+		)
 	end
 
 	add("Idle", false, base("Walk", 1.2, 0))
@@ -211,11 +270,16 @@ local function poses(species: Species): { PoseOut }
 			add(entry.name, entry.seated, pose)
 		end
 	else
-		-- The MVP Legendary's own actions, straight from CreaturePose.
-		local honk = CreaturePose.overlay(CreaturePose.newPose(), base("Walk", 1.2, 0), "Honk", 0.6)
-		add("Arrival: honk", false, honk)
-		local snap = CreaturePose.overlay(CreaturePose.newPose(), base("Walk", 1.2, 0), "Snap", 0.25)
-		add('Served: "CIAK!"', false, snap)
+		-- A game creature's own gags, straight from CreaturePose.
+		local gags = CreatureSpec.gagsOf(species)
+		for _, gag in { gags.arrival, gags.served } do
+			local action = gag.action
+			for _, shot in ACTION_SHOTS[action] or {} do
+				local pose =
+					CreaturePose.overlay(CreaturePose.newPose(), base("Walk", 1.2, 0), action, shot.time)
+				add(shot.name, false, pose, CreatureSpec.hiddenAt(species, gag, shot.time))
+			end
+		end
 	end
 	return list
 end
@@ -231,6 +295,10 @@ local exported = {}
 local failed = false
 for _, entry in SHEETS do
 	local species: Species = (require :: any)(entry.path)
+	local basePath = entry.base
+	if basePath then
+		species = CreatureSpec.variant((require :: any)(basePath), species :: any)
+	end
 	local checks = check(species)
 	print(`{species.displayName} ({species.rarity}, {entry.status})`)
 	for _, item in checks do

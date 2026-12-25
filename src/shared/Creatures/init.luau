@@ -1,32 +1,50 @@
 --!strict
 -- Creatures: builds creature guests (Rare and up) from their species sheets
 -- (Decisions D-010 to D-012). MVP: one Legendary, Ciak Ciak Pellicano, and
--- its gold version, the Golden Pellicano, as the Mythic (D-045).
+-- its gold version, the Golden Pellicano, as the Mythic (D-045). [Release,
+-- built early] D-081: a second Legendary, Muah Muah Stellina, and her
+-- Mythic, Diamond Stellina, so a new player's second star (about minute 20,
+-- D-067) is a new creature. [Release, built early] D-090: a third
+-- Legendary, Glu Glu Tricheco, the walrus with slushie straws. They share
+-- the Legendary chance: which one comes is picked after the rarity roll,
+-- when the guest is rolled (Logic/SpeciesPick, in BoxOffice), so its banner
+-- can name it.
 --
 -- build() makes a Model with a Motor6D rig on the shared skeleton
 -- (Logic/CreatureSpec.luau). A species with a game-ready Blender model (its
 -- sheet's `mesh`, D-066) shows that skinned mesh: the server loads it once
 -- with AssetService:CreateMeshPartAsync, gives it its bones and clones it for
 -- every guest, and the rig's bone parts stay, invisible, moving with the same
--- poses. A species without one, or whose mesh Roblox can't load, gets the
--- blocky stand-in built from its Parts. Either way the model works like an
--- avatar guest: it has a Humanoid, a HumanoidRootPart (the PrimaryPart), a
--- "Head" for nametags and a "RightHand" that holds the popcorn bucket.
+-- poses; its rigid props (the walrus's cups and ice cap) load with it and
+-- are welded on. If Roblox can't load the mesh, the model's fallback shows
+-- instead (D-088: the Pellicano's v02, then v01). A species without one,
+-- whose models aren't uploaded yet (their ids all 0) or all fail to load,
+-- gets the blocky stand-in built from its Parts. Either way the model works
+-- like an avatar guest: it has a Humanoid, a HumanoidRootPart (the
+-- PrimaryPart), a "Head" for nametags and a "RightHand" that holds the
+-- popcorn bucket.
 --
--- HOOK POINTS, used by GuestNpcs (server; docs/creatures/PELLICANO-DESIGN.md,
--- "In the guest line"):
---   Creatures.speciesFor(rarity)       -> species id, or nil for Common
+-- HOOK POINTS, used by BoxOffice and GuestNpcs (server;
+-- docs/creatures/PELLICANO-DESIGN.md, "In the guest line"):
+--   Creatures.speciesList(rarity)      -> the species that can come, headliner first
+--   Creatures.speciesFor(rarity)       -> one of them at random, or nil for Common
+--   Creatures.findSpecies(rarity, q)   -> the one whose name has `q` in it (dev commands)
 --   Creatures.nameFor(rarity)          -> the name to announce, if only one species fits
 --   Creatures.preload()                -> starts loading the meshes (server start)
 --   Creatures.build(speciesId, wait?)  -> a ready Model, or nil if it failed;
 --                                         waits up to `wait` s for a mesh still loading
 --   Creatures.isCreature(model)        -> true for a built creature
---   Creatures.playAction(model, "Snap") -> the served "CIAK!" (every client)
+--   Creatures.playServed(model)        -> its served gag: the Pellicano's "CIAK!",
+--                                         Stellina's "MUAH!", the walrus's
+--                                         "GLU GLU!" (every client); returns
+--                                         its seconds and if it is for you
+--   Creatures.playAction(model, action) -> any one-shot action (every client)
 -- Clients animate tagged models in Controllers/CreatureController.luau.
 -- Nothing here touches money or rules; the server rolls rarity elsewhere.
 --
 -- Studio preview (Play, switch the command bar to Server, paste):
 --   require(game.ReplicatedStorage.Shared.Creatures).preview()
+--   require(game.ReplicatedStorage.Shared.Creatures).preview("MuahMuahStellina")
 
 local AssetService = game:GetService("AssetService")
 local CollectionService = game:GetService("CollectionService")
@@ -49,16 +67,27 @@ Creatures.TAG = "Creature"
 -- sheet with CreatureSpec.Species (and a variant sheet with .Variant).
 local Pellicano: Species = require(script:WaitForChild("CiakCiakPellicano"))
 local GoldenPellicano: CreatureSpec.Variant = require(script:WaitForChild("GoldenPellicano"))
+local Stellina: Species = require(script:WaitForChild("MuahMuahStellina"))
+local DiamondStellina: CreatureSpec.Variant = require(script:WaitForChild("DiamondStellina"))
+local Tricheco: Species = require(script:WaitForChild("GluGluTricheco"))
 local SPECIES: { [string]: Species } = {
 	CiakCiakPellicano = Pellicano,
 	GoldenPellicano = CreatureSpec.variant(Pellicano, GoldenPellicano),
+	MuahMuahStellina = Stellina,
+	DiamondStellina = CreatureSpec.variant(Stellina, DiamondStellina),
+	GluGluTricheco = Tricheco,
 }
 
--- Which species can walk in for each rarity. MVP: Legendary and Mythic
--- (D-010, D-045). [Release]: the wave 1 Rares and Epics (D-038), and so on.
+-- Which species can walk in for each rarity, the headliner first: a save's
+-- very first star is always it (Logic/SpeciesPick), the face of the game's
+-- icon, thumbnails and plaza statue. MVP: Legendary and Mythic (D-010,
+-- D-045); D-081 adds Stellina to both, D-090 the walrus to Legendary (no
+-- Mythic walrus). Adding a species here doesn't make stars more common: the
+-- rarity roll comes first, then a species of that rarity. [Release]: the
+-- wave 1 Rares and Epics (D-038), and so on.
 local BY_RARITY: { [string]: { string } } = {
-	Legendary = { "CiakCiakPellicano" },
-	Mythic = { "GoldenPellicano" },
+	Legendary = { "CiakCiakPellicano", "MuahMuahStellina", "GluGluTricheco" },
+	Mythic = { "GoldenPellicano", "DiamondStellina" },
 }
 
 local MATERIALS: { [string]: Enum.Material } = {
@@ -91,7 +120,8 @@ local validated: { [string]: boolean } = {}
 local actionSerial = 0
 
 -- The game-ready meshes, by mesh asset id: loaded once, then cloned. A
--- variant (the Golden Pellicano) shares its base's mesh and bones.
+-- variant (the Golden Pellicano) shares its base's meshes and bones. A model's
+-- fallback starts loading only once the model has failed.
 type MeshStatus = "loading" | "ready" | "failed"
 type MeshState = { status: MeshStatus, template: MeshPart? }
 local meshes: { [number]: MeshState } = {}
@@ -179,8 +209,9 @@ end
 
 -- Loads a species' mesh from Roblox and gives it its bones in their rest pose:
 -- each at its pivot, its frame turned like the mesh's (boneTurn), the Root
--- under the MeshPart and every other bone under its parent bone. Yields while
--- Roblox loads it; errors if it can't.
+-- under the MeshPart and every other bone under its parent bone. Its props
+-- (D-090) load with it and wait under it until build() places them. Yields
+-- while Roblox loads them; errors if it can't load any one of them.
 local function makeTemplate(species: Species, mesh: CreatureSpec.MeshSpec): MeshPart
 	local body = AssetService:CreateMeshPartAsync(Content.fromAssetId(mesh.meshId), {
 		CollisionFidelity = Enum.CollisionFidelity.Box, -- it never collides: the cheapest
@@ -207,8 +238,25 @@ local function makeTemplate(species: Species, mesh: CreatureSpec.MeshSpec): Mesh
 		frames[spec.name] = frame
 		made[spec.name] = bone
 	end
+	for _, prop in CreatureSpec.propsOf(mesh) do
+		local piece = AssetService:CreateMeshPartAsync(Content.fromAssetId(prop.meshId), {
+			CollisionFidelity = Enum.CollisionFidelity.Box,
+			RenderFidelity = Enum.RenderFidelity.Automatic,
+		})
+		piece.Name = prop.name
+		cosmetic(piece)
+		piece.Parent = body
+	end
 	return body
 end
+
+-- "the CiakCiakPellicano mesh v02", for warnings.
+local function meshName(species: Species, mesh: CreatureSpec.MeshSpec): string
+	local version = mesh.version
+	return if version then `the {species.id} mesh {version}` else `the {species.id} mesh`
+end
+
+local meshState: (species: Species, mesh: CreatureSpec.MeshSpec) -> MeshState
 
 local function loadMesh(species: Species, mesh: CreatureSpec.MeshSpec, state: MeshState)
 	for try = 1, #MESH_RETRY_SECONDS + 1 do
@@ -221,11 +269,11 @@ local function loadMesh(species: Species, mesh: CreatureSpec.MeshSpec, state: Me
 			end
 			-- Unskinned, its bones would move nothing: a stiff statue sliding
 			-- along. The stand-in at least waddles and snaps.
-			warn(`[Creatures] the {species.id} mesh came without skinning: using the blocky stand-in`)
+			warn(`[Creatures] {meshName(species, mesh)} came without skinning`)
 			result:Destroy()
 			break
 		end
-		warn(`[Creatures] could not load the {species.id} mesh (try {try}): {result}`)
+		warn(`[Creatures] could not load {meshName(species, mesh)} (try {try}): {result}`)
 		local pause = MESH_RETRY_SECONDS[try]
 		if pause == nil then
 			break
@@ -233,14 +281,18 @@ local function loadMesh(species: Species, mesh: CreatureSpec.MeshSpec, state: Me
 		task.wait(pause)
 	end
 	state.status = "failed"
+	local fallback = mesh.fallback
+	if fallback and CreatureSpec.meshReady(fallback) then
+		-- Load the next model now, so the next star finds it ready.
+		warn(`[Creatures] {meshName(species, mesh)} failed: trying {meshName(species, fallback)}`)
+		meshState(species, fallback)
+	else
+		warn(`[Creatures] {meshName(species, mesh)} failed: using the blocky stand-in`)
+	end
 end
 
--- A species' mesh state, loading it on first ask (server only, once a mesh).
-local function meshState(species: Species): MeshState?
-	local mesh = species.mesh
-	if mesh == nil or not RunService:IsServer() then
-		return nil
-	end
+-- A model's load state, loading it on first ask (server only, once a mesh).
+function meshState(species: Species, mesh: CreatureSpec.MeshSpec): MeshState
 	local state = meshes[mesh.meshId]
 	if state == nil then
 		local fresh: MeshState = { status = "loading", template = nil }
@@ -251,25 +303,45 @@ local function meshState(species: Species): MeshState?
 	return state
 end
 
--- A species' loaded mesh, waiting up to `seconds` while it is still loading;
--- nil if it has none, it failed, or it is not loaded in time.
-local function meshTemplate(species: Species, seconds: number): MeshPart?
-	local state = meshState(species)
-	if state == nil then
-		return nil
+-- The model to show and its loaded mesh: the species' model, or the first of
+-- its fallbacks that loaded, waiting up to `seconds` in all while one is still
+-- loading. nil if it has none, all failed, or the one it waits on is not
+-- loaded in time (then this guest is the blocky stand-in; later ones get the
+-- model once it is ready).
+local function meshTemplate(species: Species, seconds: number): (MeshPart?, CreatureSpec.MeshSpec?)
+	if not RunService:IsServer() then
+		return nil, nil
 	end
 	local deadline = os.clock() + seconds
-	while state.status == "loading" and os.clock() < deadline do
-		task.wait(0.1)
+	for _, mesh in CreatureSpec.meshChain(species) do
+		if not CreatureSpec.meshReady(mesh) then
+			continue -- not uploaded yet (D-090: its ids all 0)
+		end
+		local state = meshState(species, mesh)
+		while state.status == "loading" and os.clock() < deadline do
+			task.wait(0.1)
+		end
+		local template = state.template
+		if template then
+			return template, mesh
+		elseif state.status == "loading" then
+			return nil, nil
+		end
 	end
-	return state.template
+	return nil, nil
 end
 
 -- Server: starts loading every species' game-ready mesh, so the first star of
 -- a session finds it ready. Safe to call more than once.
 function Creatures.preload()
+	if not RunService:IsServer() then
+		return
+	end
 	for _, species in SPECIES do
-		meshState(species)
+		local mesh = CreatureSpec.shownMesh(species)
+		if mesh then
+			meshState(species, mesh)
+		end
 	end
 end
 
@@ -279,12 +351,13 @@ function Creatures.getSpecies(speciesId: string): Species?
 end
 
 -- Every sound ID the species use, once each, for the client's SoundBank to
--- keep loaded. A new key in CreatureSpec.Sounds must be added here too.
+-- keep loaded: their arrival and served sounds and their gags' cues'
+-- (CreatureSpec.soundIds, where a new kind of sound must be added too).
 function Creatures.soundIds(): { string }
 	local ids: { string } = {}
 	for _, species in SPECIES do
-		for _, soundId in { species.sounds.arrival, species.sounds.snap } do
-			if soundId ~= "" and table.find(ids, soundId) == nil then
+		for _, soundId in CreatureSpec.soundIds(species) do
+			if table.find(ids, soundId) == nil then
 				table.insert(ids, soundId)
 			end
 		end
@@ -318,7 +391,35 @@ function Creatures.nameFor(rarity: string): string?
 	return if species then species.displayName else nil
 end
 
--- A species that can arrive at this rarity, or nil (Common guests are people).
+-- The species that can arrive at this rarity, the headliner first (a copy;
+-- empty for Common guests, who are people).
+function Creatures.speciesList(rarity: string): { string }
+	local list = BY_RARITY[rarity]
+	return if list then table.clone(list) else {}
+end
+
+-- The species of this rarity whose id or name has `query` in it, any case
+-- ("stellina", "diamond"), or nil (also for no query). For dev commands
+-- (/legendary stellina).
+function Creatures.findSpecies(rarity: string, query: string?): string?
+	local list = BY_RARITY[rarity]
+	if list == nil or query == nil or query == "" then
+		return nil
+	end
+	local wanted = string.lower(query)
+	for _, id in list do
+		local species = SPECIES[id]
+		local name = if species then string.lower(species.displayName) else ""
+		if string.find(string.lower(id), wanted, 1, true) or string.find(name, wanted, 1, true) then
+			return id
+		end
+	end
+	return nil
+end
+
+-- A species that can arrive at this rarity, at random, or nil (Common
+-- guests are people). BoxOffice picks one with SpeciesPick's rules as the
+-- guest is rolled; this is for a guest that came without one.
 function Creatures.speciesFor(rarity: string, random: Random?): string?
 	local list = BY_RARITY[rarity]
 	if list == nil or #list == 0 then
@@ -355,8 +456,8 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		validated[speciesId] = true
 	end
 
-	local mesh = species.mesh
-	local template = if mesh then meshTemplate(species, waitSeconds or 0) else nil
+	-- The model that loaded (v02, or its fallback v01), else none: blocky.
+	local template, mesh = meshTemplate(species, waitSeconds or 0)
 
 	local model = Instance.new("Model")
 	model.Name = species.id
@@ -372,16 +473,22 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 
 	-- With the mesh, only the bone parts and the hands, never seen: the joints
 	-- move them like the mesh's bones, so what other code puts on them (the
-	-- nametag, snacks, effect points) follows the body.
+	-- nametag, snacks, effect points) follows the body. What the mesh leaves
+	-- out (its `shown` parts: Stellina's signed photo) stays in view.
 	local partSpecs: { CreatureSpec.PartSpec } = if template
-		then CreatureSpec.meshParts(species)
+		then CreatureSpec.meshParts(species, mesh)
 		else species.parts
 	local byName: { [string]: BasePart } = { [CreatureSpec.ROOT] = root }
+	-- The stand-in's prop parts hidden until a gag's cue shows them (D-090:
+	-- the walrus's crumpled cups and ice cap).
+	local hidden = if template then {} else CreatureSpec.hiddenParts(species)
 	for _, spec in partSpecs do
 		local part = makePart(spec)
-		if template then
+		if template and not CreatureSpec.showsPart(mesh, spec.name) then
 			part.Transparency = 1
 			part.CastShadow = false
+		elseif hidden[spec.name] then
+			part.Transparency = 1
 		end
 		byName[spec.name] = part
 		part.Parent = model
@@ -426,9 +533,10 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		body.TextureContent = Content.fromAssetId(mesh.textureId)
 		-- Each player's client fetches the texture itself, and until it has
 		-- it (or if Roblox can't deliver it) the mesh is drawn in the part's
-		-- colour: white reads as a white pelican, where Roblox's default
-		-- grey made a stone one. The texture covers it once it shows.
-		body.Color = Color3.new(1, 1, 1)
+		-- colour: the creature's own body colour, so it reads as a white
+		-- pelican or a gold star, where Roblox's default grey made a stone
+		-- one. The texture covers it once it shows.
+		body.Color = Color3.fromHex(CreatureSpec.bodyColor(species))
 		body.Material = MATERIALS[mesh.material or "SmoothPlastic"] or Enum.Material.SmoothPlastic
 		body.CFrame = CFrame.new(vector(mesh.center))
 		local weld = Instance.new("Weld")
@@ -438,6 +546,11 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 		weld.C0 = root.CFrame:Inverse() * body.CFrame
 		weld.Parent = body
 		body.Parent = model
+		for _, label in species.labels do
+			if CreatureSpec.showsPart(mesh, label.part) then
+				addLabel(byName[label.part], label)
+			end
+		end
 		for _, point in mesh.points do
 			local part = byName[point.part]
 			local attachment = Instance.new("Attachment")
@@ -445,14 +558,37 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 			attachment.Position = part.CFrame:PointToObjectSpace(vector(point.position))
 			attachment.Parent = part
 		end
+		-- Its props (D-090), on the body's texture, welded where they sit in
+		-- the rest pose to their part: the walrus's cups to the root, which
+		-- never moves, its ice cap to the head. One hidden at rest waits for
+		-- a gag's cue (CreatureController shows it).
+		for _, prop in CreatureSpec.propsOf(mesh) do
+			local piece = body:FindFirstChild(prop.name)
+			if piece and piece:IsA("MeshPart") then
+				piece.TextureContent = body.TextureContent
+				piece.Color = Color3.new(1, 1, 1) -- until its texture shows: white cups, white ice
+				piece.Material = body.Material
+				piece.CFrame = CFrame.new(vector(prop.center))
+				piece.Transparency = if prop.hidden then 1 else 0
+				local part0 = byName[prop.part]
+				local propWeld = Instance.new("Weld")
+				propWeld.Name = "Attach"
+				propWeld.Part0 = part0
+				propWeld.Part1 = piece
+				propWeld.C0 = part0.CFrame:Inverse() * piece.CFrame
+				propWeld.Parent = piece
+				piece.Parent = model
+			end
+		end
 		local tint = mesh.tint
 		if tint then
 			-- GuestNpcs washes it in this colour with its Highlight.
 			model:SetAttribute("TintColor", Color3.fromHex(tint))
 			model:SetAttribute("TintTransparency", mesh.tintTransparency or 1)
 		end
-		top = CreatureSpec.top(species)
+		top = CreatureSpec.meshTop(mesh)
 		seatHeight = mesh.seatHeight
+		model:SetAttribute("MeshVersion", mesh.version or "")
 	else
 		for _, label in species.labels do
 			addLabel(byName[label.part], label)
@@ -495,7 +631,7 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 	return model
 end
 
--- Server: plays a one-shot action on every client ("Snap" when served).
+-- Server: plays a one-shot action on every client (a served gag's pose).
 -- Cosmetic only; safe to call any time, including on a creature still loading.
 function Creatures.playAction(model: Model, action: Action)
 	if not CreaturePose.isAction(action) then
@@ -507,10 +643,24 @@ function Creatures.playAction(model: Model, action: Action)
 	model:SetAttribute("Action", `{action}:{actionSerial}`)
 end
 
+-- Server: a creature's served gag on every client, when its order is
+-- served: the Pellicano's "CIAK!" snap, Stellina's "MUAH!" kiss. The client
+-- adds its word, sound and burst (CreatureController). Returns how long it
+-- lasts, in seconds, and whether it is meant for the owner (Gag.atYou):
+-- GuestNpcs keeps the star at the counter for it, turned to them.
+function Creatures.playServed(model: Model): (number, boolean)
+	local speciesId = model:GetAttribute("Species")
+	local species = if type(speciesId) == "string" then SPECIES[speciesId] else nil
+	local served = (if species then CreatureSpec.gagsOf(species) else CreatureSpec.DEFAULT_GAGS).served
+	Creatures.playAction(model, served.action :: Action)
+	return CreaturePose.actionSeconds(served.action), served.atYou == true
+end
+
 -- STUDIO PREVIEW ----------------------------------------------------------------
 -- Spawns a creature in front of the first player and runs it through its
--- moves: arrival, waddle, "CIAK!" snaps, sitting on a test seat, leaving.
--- Server only, Studio only. Returns the model (it cleans itself up).
+-- moves: arrival, waddle, its served gag ("CIAK!", "MUAH!"), sitting on a
+-- test seat, leaving. Server only, Studio only. Returns the model (it
+-- cleans itself up).
 function Creatures.preview(speciesId: string?): Model?
 	if not RunService:IsServer() or not RunService:IsStudio() then
 		warn("[Creatures] preview runs only on the server in Studio (Play, then the Server command bar)")
@@ -593,13 +743,13 @@ function Creatures.preview(speciesId: string?): Model?
 		{
 			at = 7.5,
 			run = function()
-				Creatures.playAction(model, "Snap")
+				Creatures.playServed(model)
 			end,
 		},
 		{
-			at = 9,
+			at = 9.2,
 			run = function()
-				Creatures.playAction(model, "Snap")
+				Creatures.playServed(model)
 			end,
 		},
 		{
@@ -612,7 +762,7 @@ function Creatures.preview(speciesId: string?): Model?
 		{
 			at = 15,
 			run = function()
-				Creatures.playAction(model, "Snap")
+				Creatures.playServed(model)
 			end,
 		},
 		{

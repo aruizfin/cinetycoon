@@ -6,7 +6,8 @@
 // Usage, from the repo root (see README.md):
 //   lune run tools/creature-render/export -- /tmp/creatures.json
 //   node tools/creature-render/render.js /tmp/creatures.json docs/creatures/img/roster
-// Writes <SpeciesId>.jpg for each species and LINEUP.jpg.
+// Writes <SpeciesId>.jpg for each species, <SpeciesId>_MOMENTS.jpg for each
+// game creature with gags (its arrival and served poses) and LINEUP.jpg.
 
 const fs = require("fs");
 const path = require("path");
@@ -28,14 +29,16 @@ const PITCH = {
 	BeBePecorcorn: "A sheep whose wool is popcorn. Served: BÈÈ!",
 	TadaTadaFalena: "A moth whose wings are red velvet theatre curtains. Served: TADÀ!",
 	HopHopScoiattolo: "A flying squirrel stunt double whose gliding skin is a cinema screen. Served: HOP!",
-	MuahMuahStellina: "A gold starfish movie star. Served: an air kiss, MUAH!",
+	MuahMuahStellina: "A gold starfish movie star in heart shades. Arrives: peeks over them and winks. Served: an air kiss, MUAH!",
+	DiamondStellina: "The Mythic Stellina, cut from diamond: ice-blue glass and glowing white sparkles.",
+	GluGluTricheco: "A walrus whose tusks are two slushie straws. Served: GLU GLU! Both slushies in one go, then BRAIN FREEZE.",
 };
 
 const PAGE = `<!doctype html><html><body style="margin:0;background:#000">
 <script type="module">
 import * as THREE from "http://render.local/three.module.js";
 
-const TIER = { Rare: "#50A0FF", Epic: "#B45AFF", Legendary: "#FFC828" };
+const TIER = { Rare: "#50A0FF", Epic: "#B45AFF", Legendary: "#FFC828", Mythic: "#FF5FD2" };
 const FONT = '"DejaVu Sans", "Liberation Sans", Arial, sans-serif';
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -76,13 +79,42 @@ function geometryOf(part) {
 	return new THREE.BoxGeometry(sx, sy, sz);
 }
 
+// Shiny materials (Metal, Foil, Glass) reflect a soft studio around them, as
+// Roblox's do the sky; without it metal renders near black. Built once.
+let studio = null;
+function studioMap() {
+	if (studio) return studio;
+	const scene = new THREE.Scene();
+	const sky = new THREE.Mesh(
+		new THREE.SphereGeometry(50, 32, 16),
+		new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true })
+	);
+	const colors = [];
+	const position = sky.geometry.attributes.position;
+	for (let i = 0; i < position.count; i++) {
+		const t = (position.getY(i) / 50 + 1) / 2; // 0 at the bottom, 1 at the top
+		const c = new THREE.Color("#2E2442").lerp(new THREE.Color("#E8E4FF"), t);
+		colors.push(c.r, c.g, c.b);
+	}
+	sky.geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+	scene.add(sky);
+	for (const [x, y, z] of [[18, 25, -20], [-25, 15, -10], [10, 8, 30]]) {
+		const panel = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+		panel.position.set(x, y, z);
+		panel.lookAt(0, 0, 0);
+		scene.add(panel);
+	}
+	studio = new THREE.PMREMGenerator(renderer).fromScene(scene, 0.03).texture;
+	return studio;
+}
+
 function materialOf(part) {
 	const color = new THREE.Color("#" + part.color);
 	const m = { color, roughness: 0.72, metalness: 0 };
-	if (part.material === "Metal") Object.assign(m, { roughness: 0.35, metalness: 0.55 });
-	if (part.material === "Foil") Object.assign(m, { roughness: 0.2, metalness: 0.8 });
+	if (part.material === "Metal") Object.assign(m, { roughness: 0.35, metalness: 0.55, envMap: studioMap() });
+	if (part.material === "Foil") Object.assign(m, { roughness: 0.2, metalness: 0.8, envMap: studioMap() });
 	if (part.material === "Fabric") m.roughness = 0.95;
-	if (part.material === "Glass") m.roughness = 0.08;
+	if (part.material === "Glass") Object.assign(m, { roughness: 0.06, metalness: 0.15, envMap: studioMap(), envMapIntensity: 1.4 });
 	if (part.material === "Neon") Object.assign(m, { emissive: color, emissiveIntensity: 1.3 });
 	return new THREE.MeshStandardMaterial(m);
 }
@@ -160,7 +192,11 @@ function buildCreature(entry, pose, rootY) {
 		return m;
 	};
 	const group = new THREE.Group();
+	// Props its gag hasn't shown yet, or has hidden (an empty Luau table
+	// comes out of serde as {} rather than []).
+	const hidden = pose && Array.isArray(pose.hidden) ? pose.hidden : [];
 	for (const p of s.parts) {
+		if (hidden.includes(p.name)) continue;
 		const mesh = new THREE.Mesh(geometryOf(p), materialOf(p));
 		mesh.castShadow = true;
 		mesh.receiveShadow = true;
@@ -329,6 +365,42 @@ window.sheet = (entry, pitch) => {
 	return canvas.toDataURL("image/jpeg", 0.88);
 };
 
+// A game creature's gags, one panel each, beside its idle pose:
+// <SpeciesId>_MOMENTS.jpg (only for sheets with gags).
+window.moments = (entry, pitch) => {
+	const s = entry.species;
+	const shots = entry.poses.filter((p) => /^(Arrival|Served)/.test(p.name)).slice(0, 4);
+	const panels = [["Idle", entry.poses.find((p) => p.name === "Idle")], ...shots.map((p) => [p.name, p])];
+	const W = 2400, H = 1080, gap = 24, side = 40;
+	const w = Math.floor((W - side * 2 - gap * (panels.length - 1)) / panels.length);
+	const canvas = document.createElement("canvas");
+	canvas.width = W;
+	canvas.height = H;
+	const ctx = canvas.getContext("2d");
+	background(ctx, W, H);
+	const tier = TIER[s.rarity] || "#FFFFFF";
+	ctx.fillStyle = tier;
+	ctx.fillRect(0, 0, W, 12);
+	text(ctx, s.displayName + ": its moments", 60, 100, 64, "#FFFFFF", 800);
+	text(ctx, pitch, 60, 152, 30, "#E6E0F5", 500);
+	panels.forEach(([name, pose], index) => {
+		const x = side + index * (w + gap), y = 190;
+		ctx.fillStyle = "rgba(255,255,255,0.04)";
+		ctx.fillRect(x, y, w, 840);
+		view(ctx, entry, pose, [0.3, 0.16, -1], x, y, w, 760, 26);
+		const words = name.split(" ");
+		let line = "", lines = [];
+		ctx.font = "600 26px " + FONT;
+		for (const word of words) {
+			const next = line ? line + " " + word : word;
+			if (ctx.measureText(next).width > w - 30) { lines.push(line); line = word; } else line = next;
+		}
+		lines.push(line);
+		lines.slice(0, 2).forEach((l, i) => text(ctx, l, x + w / 2, y + 790 + i * 30, 26, "#F2EEFA", 600, "center"));
+	});
+	return canvas.toDataURL("image/jpeg", 0.9);
+};
+
 window.lineup = (entries) => {
 	const W = 3200, H = 1200;
 	const canvas = document.createElement("canvas");
@@ -336,7 +408,10 @@ window.lineup = (entries) => {
 	canvas.height = H;
 	const ctx = canvas.getContext("2d");
 	background(ctx, W, H);
-	text(ctx, "Creature guests: the MVP Legendary and 7 concepts, to scale", 60, 90, 54, "#FFFFFF", 800);
+	const concepts = entries.filter((entry) => entry.status === "concept").length;
+	const inGame = entries.length - concepts;
+	// (No backticks here: this page script lives inside a template string.)
+	text(ctx, "Creature guests to scale: " + inGame + " from the game, " + concepts + " concepts", 60, 90, 54, "#FFFFFF", 800);
 	text(ctx, "Grey figure = a blocky avatar, about 5 studs tall. Seats are 4 studs apart; doorways are 6 wide.", 60, 145, 30, "#B9AED6", 500);
 	const scene = new THREE.Scene();
 	const spacing = 6.2;
@@ -408,6 +483,10 @@ window.ready = true;
 	for (const entry of entries) {
 		const url = await page.evaluate(([e, p]) => window.sheet(e, p), [entry, PITCH[entry.species.id] || ""]);
 		save(entry.species.id + ".jpg", url);
+		if (entry.species.gags) {
+			const strip = await page.evaluate(([e, p]) => window.moments(e, p), [entry, PITCH[entry.species.id] || ""]);
+			save(entry.species.id + "_MOMENTS.jpg", strip);
+		}
 	}
 	save("LINEUP.jpg", await page.evaluate((e) => window.lineup(e), entries));
 	await browser.close();

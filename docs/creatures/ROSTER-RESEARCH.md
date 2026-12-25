@@ -110,11 +110,10 @@ decision card, with "2 Rare creatures now" and "nothing until Release".
 
 ## 6. Code notes for when species are added
 
-- `CreatureController` hard-codes "CIAK!", "CIAK CIAK!", the chalk puff and
-  gold: each species needs its own texts and effects in its sheet.
-- `Creatures.nameFor` returns nil when a rarity has 2+ species, so the
-  arrival message would say "A LEGENDARY guest": pick the species when the
-  server rolls the guest, so the message and the model match.
+- DONE in D-081: each species' texts and effects are its sheet's `gags`
+  (`CreatureController` no longer hard-codes "CIAK!" or the chalk puff), and
+  the server picks the species as it rolls the guest (`Logic/SpeciesPick`),
+  so the arrival message and the model match.
 - `ServiceFxController` treats any multiplier above 1 as Legendary (gold
   coins): fix when Rare and Epic arrive.
 - `SnackOrders`: creatures always order (fine).

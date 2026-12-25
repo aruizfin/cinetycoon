@@ -207,6 +207,21 @@ local function buildPlot(parent: Instance, index: number, centre: CFrame, p: Isl
 	textOn(sign, Enum.NormalId.Front, "Free plot", gold)
 	textOn(sign, Enum.NormalId.Back, "Free plot", gold)
 
+	-- The cinema's stars (D-082) stand on the sign, on a board of their own
+	-- that Plots.setStars shows from the first star on.
+	local stars =
+		part(plot, "SignStars", Vector3.new(13, 2.8, 1), at(signX, curb + pole + 8.95, signZ), dark, false)
+	stars.Transparency = 1
+	stars.CanQuery = false
+	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+		local label = textOn(stars, face, "", gold)
+		label.Size = UDim2.fromScale(0.94, 0.86)
+		label.Position = UDim2.fromScale(0.03, 0.07)
+		local gui = label.Parent :: SurfaceGui
+		gui.LightInfluence = 0 -- as bright in the evening as by day
+		gui.Enabled = false
+	end
+
 	local markers = Instance.new("Folder")
 	markers.Name = "Markers"
 	markers.Parent = plot

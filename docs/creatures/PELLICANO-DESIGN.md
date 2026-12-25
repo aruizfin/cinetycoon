@@ -165,16 +165,19 @@ send one into your cinema.
 
 ### In the guest line (GuestNpcs)
 
-Every Legendary guest is a Pellicano. `src/server/Systems/GuestNpcs.luau`
-uses the hook points like this:
+A Legendary guest is the Pellicano or, since D-081 (PROPOSED), Muah Muah
+Stellina: BoxOffice picks the species when it rolls the guest
+(`Logic/SpeciesPick`; a save's first star is always the Pellicano) and the
+guest carries it. `src/server/Systems/GuestNpcs.luau` uses the hook points
+like this:
 
 | Where in GuestNpcs | What it does with a creature |
 | --- | --- |
-| `createModel` | `Creatures.speciesFor(rarity)` picks the species (nil for Common, and for Rare and Epic until they have creatures), `Creatures.build` builds it. If the build fails, the guest falls back to the big golden avatar, so no guest is ever lost |
+| `createModel` | The guest's `species` (D-081), else `Creatures.speciesFor(rarity)` picks one (nil for Common, and for Rare and Epic until they have creatures), `Creatures.build` builds it. If the build fails, the guest falls back to the big golden avatar, so no guest is ever lost |
 | `decorate` | No `ScaleTo` (the pelican is built at Legendary size). Gold outline only, no gold tint, so its own colours show. LEGENDARY nametag and gold light as before |
 | `spawnNpc` | Loads no avatar animations: `CreatureController` poses it on every client |
 | `sit` | Sits at the model's `SitHeight` attribute (1.6 studs above the cushion), anchored; `CreatureController` reads the anchored root as "seated" |
-| `onSale` | `Creatures.playAction(model, "Snap")`: "CIAK!" instead of the cheer emote. The popcorn bucket (white with red bands, so it shows against the red seats) goes in its `RightHand` (right wingtip) |
+| `onSale` | `Creatures.playServed(model)`: its sheet's served gag ("CIAK!"; Stellina's kiss, D-081) instead of the cheer emote. It stays at the counter until the gag ends (D-087), then the popcorn bucket (white with red bands, so it shows against the red seats) goes in its `RightHand` (right wingtip; on top of it, on a mesh with a `Palm` point there) |
 | `refresh` (the lines) | Stands back by its beak: `Creatures.build` sets the model attributes `FrontReach` and `BackReach` (studs it sticks out in front of and behind its root), and the line gives it that much more room than a person, so the beak never pokes into the counter or the guest ahead. The guests behind it move back too. Every guest who reaches their line spot turns to face the guest ahead (`lineFacing`), so the Pellicano no longer stands sideways at the snack bar |
 
 To add a species later: add its sheet to `SPECIES` and its rarity to

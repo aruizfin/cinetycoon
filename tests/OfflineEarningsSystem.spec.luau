@@ -58,6 +58,7 @@ type Join = {
 	drawn: boolean?, -- the cinema is up at once (default true)
 	known: boolean?, -- Roblox's pass answer is in at once (default true)
 	multiplier: number?, -- 2x Cash (default 1)
+	stars: number?, -- the cinema stars' sales multiplier (D-082; default 1)
 }
 
 type Fired = { remote: string, player: any, args: { any } }
@@ -114,6 +115,7 @@ local function startServer(): Server
 	local screens: { [any]: { any } } = {}
 	local known: { [any]: boolean } = {}
 	local multipliers: { [any]: number } = {}
+	local starMultipliers: { [any]: number } = {}
 	local paid: { { player: any, amount: number, reason: string } } = {}
 	local firedList: { Fired } = {}
 	local loadedCallbacks: { (any, any) -> () } = {}
@@ -156,6 +158,14 @@ local function startServer(): Server
 			end,
 			cashKnown = function(player: any): boolean
 				return known[player] == true
+			end,
+		}),
+		Appeal = token("Appeal", {
+			score = function(player: any): any
+				return if screens[player] and #screens[player] > 0 then { stars = 0 } else nil -- counted as it is drawn
+			end,
+			multiplier = function(player: any): number
+				return starMultipliers[player] or 1
 			end,
 		}),
 		Build = token("Build", {
@@ -245,6 +255,7 @@ local function startServer(): Server
 			screens[player] = if options.drawn == false then {} else { 1 }
 			known[player] = options.known ~= false
 			multipliers[player] = options.multiplier or 1
+			starMultipliers[player] = options.stars or 1
 			profiles[player] = profile
 			for _, callback in loadedCallbacks do
 				realTask.spawn(callback, player, profile) -- as PlayerData does
@@ -344,6 +355,21 @@ return function(t: TestKit.Kit)
 			expect(server.paid[1].amount).toBe(1152)
 			expect(server.fired("WelcomeBack")[1].args[1].boost).toBe(2)
 			server.stop()
+		end)
+
+		it("earns the cinema's stars bonus, as every sale does (D-082), and 2x Cash on top", function()
+			local server = startServer()
+			server.join({ lastOnline = server.now() - HOUR, stars = 1.15 })
+			elapse(2)
+			-- $48 a minute x 1.15 (three stars) x 20% x 60 minutes = $662.40.
+			expect(server.paid[1].amount).toBe(662)
+			expect(server.fired("WelcomeBack")[1].args[1].amount).toBe(662)
+			local doubled = startServer()
+			doubled.join({ lastOnline = doubled.now() - HOUR, stars = 1.15, multiplier = 2 })
+			elapse(2)
+			expect(doubled.paid[1].amount).toBe(1324)
+			server.stop()
+			doubled.stop()
 		end)
 
 		it("pays with what is known when Roblox can't answer in time", function()

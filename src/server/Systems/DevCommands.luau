@@ -1,7 +1,10 @@
 --!strict
 -- DevCommands: chat commands for testing, e.g. "/cash 500" (adds $500),
 -- "/setcash 100" (exactly $100: tests what you can't afford), "/guests 10",
--- "/legendary", "/mythic" (a Golden Pellicano and its red carpet, D-045),
+-- "/legendary" (a star guest; "/legendary stellina" or "/legendary 3
+-- pellicano" names the creature, any part of its name, D-081; the walrus
+-- is "/legendary tricheco", D-090), "/mythic"
+-- (a Mythic and its red carpet, D-045; "/mythic diamond" = Diamond Stellina),
 -- "/skip" (to the next film's end; "/skip 30" = 30 seconds
 -- ahead), "/staff 3" (every staff member hired and trained to level 3; 0
 -- lets them go), "/menu 2" (every snack on the menu at level 2; 0 takes
@@ -21,7 +24,9 @@
 -- you had just joined), "/away 60" (pays now what your staff would have
 -- earned in 60 minutes away, card and all, D-023 and D-078; "/away 60
 -- rejoin" makes your save say you left 60 minutes ago instead: Stop and
--- Play again to be paid by a real join), "/resetdata". They save
+-- Play again to be paid by a real join), "/stars" (your cinema's appeal,
+-- stars and sales bonus, and each decoration that counts, D-082),
+-- "/resetdata". They save
 -- hours of grinding when testing late-game states and rare guests.
 --
 -- Gate: always on in Studio; in live servers only for the team's accounts
@@ -57,6 +62,7 @@ local Goals = require(Systems:WaitForChild("Goals"))
 local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local OfflineEarnings = require(Systems:WaitForChild("OfflineEarnings"))
+local Appeal = require(Systems:WaitForChild("Appeal"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local DevAccounts = require(Systems:WaitForChild("DevAccounts"))
 
@@ -159,6 +165,23 @@ local function showcase(player: Player, args: { string })
 	)
 end
 
+-- "/legendary 3 stellina", "/legendary stellina" or "/legendary 3": how
+-- many (the first number, else 1) and which creature (the first word that
+-- is not a number, else the usual pick: D-081).
+local function countAndName(args: { string }): (number, string?)
+	local count: number? = nil
+	local name: string? = nil
+	for _, arg in args do
+		local number = tonumber(arg)
+		if number ~= nil then
+			count = count or number
+		elseif arg ~= "" then
+			name = name or arg
+		end
+	end
+	return count or 1, name
+end
+
 local COMMANDS: { [string]: Handler } = {
 	cash = function(player, args)
 		local amount = tonumber(args[1]) or 1000
@@ -177,10 +200,12 @@ local COMMANDS: { [string]: Handler } = {
 		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 5)
 	end,
 	legendary = function(player, args)
-		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 1, "Legendary")
+		local count, name = countAndName(args)
+		BoxOffice.addGuestsForTesting(player, count, "Legendary", name)
 	end,
 	mythic = function(player, args)
-		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 1, "Mythic")
+		local count, name = countAndName(args)
+		BoxOffice.addGuestsForTesting(player, count, "Mythic", name)
 	end,
 	staff = function(player, args)
 		local profile = PlayerData.get(player)
@@ -309,6 +334,27 @@ local COMMANDS: { [string]: Handler } = {
 			local least = Config.OfflineEarnings.minSeconds // 60
 			announce(player, `Away under {least} min pays nothing: that's a rejoin.`, "info")
 		end
+	end,
+	-- "/stars": your cinema's appeal, stars and sales bonus (D-082), and
+	-- how many of each decoration it has (past perKind, more add nothing).
+	stars = function(player)
+		local score = Appeal.score(player)
+		if score == nil then
+			announce(player, "Your cinema isn't counted yet.", "info")
+			return
+		end
+		local rules = Config.Appeal
+		local nextAt = rules.stars[score.stars + 1]
+		local kinds: { string } = {}
+		for kind, count in score.counted do
+			table.insert(kinds, `{kind} {count}/{rules.perKind}`)
+		end
+		table.sort(kinds)
+		local text = `Appeal {score.points}, {score.stars} star{if score.stars == 1 then "" else "s"} `
+			.. `(sales x{string.format("%.2f", Appeal.multiplier(player))}); `
+			.. (if nextAt then `next star at {nextAt}` else "top star")
+		print(`[DevCommands] {text}. Counted: {table.concat(kinds, ", ")}`)
+		announce(player, text, "info")
 	end,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then

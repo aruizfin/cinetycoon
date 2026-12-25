@@ -25,6 +25,7 @@ type Command = {
 type Server = {
 	commands: { [string]: Command }, -- by PrimaryAlias, e.g. "/cash"
 	calls: { string }, -- "Cash.add", ... in call order
+	callArgs: { { any } }, -- each call's arguments, in the same order
 	textChatService: any,
 	join: (userId: number) -> any,
 	say: (userId: number, text: string) -> (),
@@ -33,6 +34,7 @@ type Server = {
 -- Loads a fresh copy of DevCommands as one game server.
 local function startServer(isStudio: boolean): Server
 	local calls: { string } = {}
+	local callArgs: { { any } } = {}
 	local playersByUserId: { [number]: any } = {}
 	local commands: { [string]: Command } = {}
 
@@ -42,6 +44,7 @@ local function startServer(isStudio: boolean): Server
 			__index = function(_, key: string): any
 				return function(...: any): any
 					table.insert(calls, `{moduleName}.{key}`)
+					table.insert(callArgs, { ... })
 					return nil
 				end
 			end,
@@ -76,6 +79,7 @@ local function startServer(isStudio: boolean): Server
 		"CinemaNames",
 		"Passes",
 		"OfflineEarnings",
+		"Appeal",
 		"Remotes",
 	}
 	local systems: { [string]: any } = {}
@@ -165,6 +169,7 @@ local function startServer(isStudio: boolean): Server
 	return {
 		commands = commands,
 		calls = calls,
+		callArgs = callArgs,
 		textChatService = textChatService,
 		join = function(userId: number): any
 			local player = { UserId = userId, Name = `Player{userId}` }
@@ -238,6 +243,23 @@ return function(t: TestKit.Kit)
 				expect(command.Name).toBe(`Dev_{string.sub(alias, 2)}`)
 				expect(command.Parent).toBe(server.textChatService)
 			end
+		end)
+
+		it("/legendary and /mythic bring the creature named, as many as asked (D-081)", function()
+			local server = startServer(true)
+			local player = server.join(101)
+			server.say(101, "/legendary stellina")
+			server.say(101, "/mythic 2 diamond")
+			server.say(101, "/legendary  pell 3") -- a double space, the number last
+			server.say(101, "/legendary")
+			expect(#server.calls).toBe(4)
+			for _, call in server.calls do
+				expect(call).toBe("BoxOffice.addGuestsForTesting")
+			end
+			expect(server.callArgs[1]).toEqual({ player, 1, "Legendary", "stellina" })
+			expect(server.callArgs[2]).toEqual({ player, 2, "Mythic", "diamond" })
+			expect(server.callArgs[3]).toEqual({ player, 3, "Legendary", "pell" })
+			expect(server.callArgs[4]).toEqual({ player, 1, "Legendary" })
 		end)
 	end)
 end

@@ -1,11 +1,12 @@
 # Creature roster: wave 1 (PROPOSED, D-038)
 
-**Status: PROPOSED, 2026-12-06, waiting for the team.** Nothing here is in the
-game. The only creature in the game is the MVP Legendary, Ciak Ciak Pellicano
-(DECIDED, D-024). Research behind this page, including every name and idea
-checked: [ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
+**Status: PROPOSED, 2026-12-06, waiting for the team.** In the game so far: the
+MVP Legendary, Ciak Ciak Pellicano (DECIDED, D-024), and, built early, Muah
+Muah Stellina (D-081) and wave 4's Glu Glu Tricheco (D-090). The rest are
+concepts. Research behind this page, including every name and idea checked:
+[ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
 
-![The MVP Legendary and the 7 wave-1 concepts next to a 5-stud avatar](img/roster/LINEUP.jpg)
+![The creatures in the game (the Pellicano, Stellina, Diamond Stellina and the walrus, all as blocky stand-ins) and wave 1's concepts next to a 5-stud avatar](img/roster/LINEUP.jpg)
 
 Concept art pass 3, the glow-up (rounder, brighter, one readable gag each; PROPOSED): [GLOWUP.md](GLOWUP.md).
 
@@ -81,7 +82,8 @@ minute, 1 Epic and a Legendary every 5 minutes. So:
 | [Bè Bè Pecorcorn](#bè-bè-pecorcorn-rare) | Rare | its wool is popcorn | "BÈÈ!": shakes a few kernels loose | snacks on its own wool | Revenge of the Nachos / Nachos | 6.2 x 3.4, 41 |
 | [Tada Tada Falena](#tada-tada-falena-epic) | Epic | its wings are red velvet theatre curtains | "TADÀ!": the curtains swing open | turns to the projector's light | Night of the Sticky Floor / Wings | 7.5 x 3.1, 34 |
 | [Hop Hop Scoiattolo](#hop-hop-scoiattolo-epic) | Epic | its gliding skin is a pull-down cinema screen | "HOP!": a backflip | front row, always | The Popcorn Heist / Hot Dog | 6.9 x 4.3, 35 |
-| [Muah Muah Stellina](#muah-muah-stellina-legendary) | Legendary | it is a movie STAR (a starfish) | "MUAH!": an air kiss | the middle seat, sunglasses on | Love in Row F / Soda | 7.9 x 5.1, 45 |
+| [Muah Muah Stellina](#muah-muah-stellina-legendary) (in game, D-081) | Legendary | it is a movie STAR (a starfish) | "MUAH!": an air kiss and hearts | the middle seat, sunglasses on | Love in Row F / Soda | 7.9 x 5.1, 69 |
+| [Glu Glu Tricheco](#glu-glu-tricheco-legendary-from-wave-4) (in game, D-090) | Legendary | its tusks are bendy straws in two mega slushies | "GLU GLU!": both gone in one go... BRAIN FREEZE | on its rump, its slushies in front of it | not picked yet / Soda | 6.9 x 5.0, 74 |
 | Ciak Ciak Pellicano (in game) | Legendary | its beak is a clapperboard | "CIAK!": the beak snaps | munches popcorn | Action / Nachos (docs/03) | 8.0 x 4.0, 44 |
 
 Films are the game's own (`FilmReels`); snacks are the D-032 menu. Sizes and
@@ -211,11 +213,22 @@ the way the Pellicano's were.
 
 ### Muah Muah Stellina (Legendary)
 
-![Muah Muah Stellina concept sheet](img/roster/MuahMuahStellina.jpg)
+**In the game since D-081 (PROPOSED)** as the second Legendary, with Diamond
+Stellina as the second Mythic, and since D-087 (PROPOSED) as her game-ready
+model v02, imported on 2026-12-25; the blocky stand-in below is what the game
+falls back on: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), "In the game".
+As built, her arrival is a red-carpet pose and a wink over her shades ("MUAH
+MUAH!") and her served gag an air kiss with hearts ("MUAH!"); the Lucciola
+flashes and the autograph tip wait for the Lucciola and the Guestbook.
 
-- **Look:** a gold starfish who is a movie STAR ("stella" = star): pink
-  sunglasses, red lips, a beauty mark, a pearl necklace, a pink feather boa,
-  white gloves and red wedge heels.
+![Muah Muah Stellina in the game (blocky stand-in)](img/roster/MuahMuahStellina.jpg)
+
+![Diamond Stellina, the Mythic](img/roster/DiamondStellina.jpg)
+
+- **Look:** a gold starfish who is a movie STAR ("stella" = star): ruby heart
+  sunglasses (pink on the first concept), red lips, a beauty mark, a pearl
+  necklace, a violet feather boa, white gloves, red wedge heels and a signed
+  photo in her left glove.
 - **Arrival:** the red-carpet moment: stops at the door, a hand-on-hip pose
   under the spotlight, every Lucciola flashes, server message
   "MUAH MUAH STELLINA has arrived!".
@@ -229,6 +242,16 @@ the way the Pellicano's were.
 - **Why it is safe:** gold, not pink, and no shorts, so it never reads as the
   famous cartoon starfish; its star is a starfish, not the Walk of Fame's.
   Name and look checked against the lists.
+
+### Glu Glu Tricheco (Legendary, from wave 4)
+
+**In the game since D-090** as the third Legendary, as its game-ready model with
+props: [TRICHECO-GAMEREADY.md](TRICHECO-GAMEREADY.md), "In the game". Below, the
+blocky stand-in behind the model. Its card, look and why it is safe:
+[WAVE-4.md](WAVE-4.md). As built, it shivers in ("BRRR!") instead of sliding in
+on its belly, and the +20% slushie sales wait for [Release].
+
+![Glu Glu Tricheco in the game (blocky stand-in)](img/roster/GluGluTricheco.jpg)
 
 ## 4. Bench (ideas not drawn yet)
 
@@ -246,10 +269,11 @@ skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 | Change | Size |
 | --- | --- |
 | Move each concept sheet from `tools/creature-render/concepts/` into `src/shared/Creatures/` and list it in `init.luau` (`SPECIES`, `BY_RARITY`) | minutes each |
-| Pick the species when the server rolls the guest (BoxOffice), so the arrival message names it: `Creatures.nameFor` returns nil once a tier has 2 species | small |
-| Per-species texts and effects in the sheet (`served = { text = "OCCHIO!", ... }`): `CreatureController` hard-codes "CIAK!", the chalk puff and the gold spotlight today | medium |
-| Per-species actions in `CreaturePose`: turn Snap and Honk into "served" and "arrival" with a curve per species; the numbers in `tools/creature-render/poses.luau` are the peaks | medium |
-| Per-species seat height: `GuestNpcs` uses the Pellicano's 1.6 for every creature; each sheet already has `seatHeight` | small |
+| ~~Pick the species when the server rolls the guest (BoxOffice), so the arrival message names it~~ | DONE in D-081 (`Logic/SpeciesPick`) |
+| ~~Per-species texts and effects in the sheet~~: each sheet's `gags` names its arrival and served pose, word, colour, point and burst (`chalk`, `hearts`), and with `atYou` the star turns to you for it (D-087) | DONE in D-081; a new burst is a few lines in `CreatureController` |
+| Per-species actions in `CreaturePose`: D-081 added Stellina's `Kiss` and `StarPose` beside Snap and Honk, D-090 the walrus's `Brrr` and `BrainFreeze`; each new creature's gag adds its own curve; the numbers in `tools/creature-render/poses.luau` are the peaks | medium each |
+| ~~Props that come and go in a gag~~ (cups that crumple, an ice cap) and more than one beat per gag: `MeshSpec.props` and `Gag.cues` in the sheet | DONE in D-090 |
+| ~~Per-species seat height~~: `GuestNpcs` seats each creature at its sheet's `seatHeight` (the model's `SitHeight`) | DONE |
 | `ServiceFxController` treats any multiplier above 1 as Legendary (gold coins): give Rare and Epic their own smaller effect | small |
 | The shared favourite-film rule: a creature tips 10% more when its favourite film plays on its screen | small, needs D-033's films |
 | Turn on the weights in `Config.RarityTiers`: Rare 110, Epic 35 (Common 850, Legendary 5) | one line |
@@ -258,13 +282,18 @@ skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 the game's blocky look, cost no Blender time and stay under 50 Parts. Spend
 Blender time on Legendaries only (the Vision's art rule): Muah Muah Stellina
 is the second game-ready model after the Pellicano (v01 built 2026-12-23,
-[STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), D-060), and Glu Glu Tricheco
-(wave 4) is the next Blender job.
+D-060; v02 with the beauty-pass look and a `Shades` bone for her wink,
+2026-12-25, D-087: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md)), and Glu Glu
+Tricheco (wave 4) the third (v01, 2026-12-25, D-090:
+[TRICHECO-GAMEREADY.md](TRICHECO-GAMEREADY.md)).
 
 **Collection pace (for the Guestbook, D-013).** A starter cinema (about 9.6
 guests a minute) meets all 4 Rares in about 8 minutes on average, both Epics
-in about 9, and both Legendaries in about an hour; a 38-guest cinema needs a
-quarter of that. Wave 2 can add more Legendaries when the hour gets too short.
+in about 9, and all three Legendaries in about an hour (a new save's first two
+come by minute 20, D-067, and none repeats before all are met, D-081); a
+38-guest cinema needs a quarter of that. More Legendaries can join when the
+hour gets too short: they share the same chance, so each makes the set longer to
+finish, not the stars more common.
 
 ## 6. How to see and change them
 

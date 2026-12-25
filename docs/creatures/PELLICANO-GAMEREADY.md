@@ -2,7 +2,9 @@
 
 **Status:** built and checked in Blender, imported into Studio and tested on
 2026-12-24 (every check passed), and in the game since D-066 ("In the game"
-below). Tag: [MVP] (D-012: the MVP creature work is one Legendary). Keeps the glow-up pass 3 look
+below). Since D-088 players see v02 with the big friendly eyes, and v01 shows
+only if Roblox can't load v02 ("v02 in the game" below,
+[PELLICANO-GAMEREADY-V02.md](PELLICANO-GAMEREADY-V02.md)). Tag: [MVP] (D-012: the MVP creature work is one Legendary). Keeps the glow-up pass 3 look
 ([GLOWUP.md](GLOWUP.md)) on the exact skeleton of the
 [Blender brief](PELLICANO-BLENDER-BRIEF.md).
 
@@ -79,16 +81,18 @@ to keep them.
 
 ## In the game (D-066)
 
-Every Legendary and Mythic guest, and the statue on the plaza, is this model.
+Every Pellicano guest (a Legendary, and the Golden Pellicano as a Mythic) and
+the statue on the plaza is this model; since D-081 a star can also be Muah
+Muah Stellina ([STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md)).
 Nothing was saved into the place: the code loads the uploaded mesh and builds
 the rig itself, so a new version of the model is a new asset id in the sheet.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Mesh and texture | Roblox assets `88381187413127` (mesh) and `85688487839388` (texture), owned by the game's group | Uploaded by the import test |
-| Sheet | `src/shared/Creatures/CiakCiakPellicano.luau`, its `mesh` | Asset ids, size and box centre, the bones' 180 degree turn, seat height 1.85, effect points `BeakTip`, `AboveHead`, `ChestFx` |
-| Rules | `src/shared/Logic/CreatureSpec.luau` | `MeshSpec`, `meshBones` (the 11 bones: `Root` then the joints), `meshParts` (the bone parts and hands that stay, invisible), `top`, the checks in `validate` |
-| Loading | `src/shared/Creatures/init.luau` | `Creatures.preload()` at server start loads it once with `AssetService:CreateMeshPartAsync` (3 tries), adds the bones in their rest pose and keeps it as a template; `build` clones it for each guest. The blocky stand-in walks in if it fails or comes without skinning |
+| Mesh and texture | Roblox assets `88381187413127` (mesh) and `85688487839388` (texture), owned by the game's group | Uploaded by the import test. v02's own pair: "v02 in the game" below |
+| Sheet | `src/shared/Creatures/CiakCiakPellicano.luau`: `V01`, `V02` and the setting `MODEL` | Per model: asset ids, size and box centre, the bones' 180 degree turn, seat height 1.85, effect points `BeakTip`, `AboveHead`, `ChestFx`; v02's `fallback` is v01 |
+| Rules | `src/shared/Logic/CreatureSpec.luau` | `MeshSpec`, `meshBones` (the 11 bones: `Root` then the joints), `meshParts` (the bone parts and hands that stay, invisible), `meshChain` (the model, then its fallbacks), `top`, the checks in `validate` (every model of the chain) |
+| Loading | `src/shared/Creatures/init.luau` | `Creatures.preload()` at server start loads it once with `AssetService:CreateMeshPartAsync` (3 tries), adds the bones in their rest pose and keeps it as a template; `build` clones it for each guest. If it fails or comes without skinning, its fallback loads (v01), and the blocky stand-in walks in only when no model loads |
 | Posing | `src/client/Controllers/CreatureController.luau` | The same procedural poses as the stand-in, written to each `Bone.Transform` as well as the joints |
 | Mythic | `src/shared/Creatures/GoldenPellicano.luau`, `GuestNpcs.decorate` | Same mesh and texture in Foil, washed in gold by its Highlight (fill `FFC93C`, 0.35 transparent, only where seen) |
 | Statue | `src/server/Systems/IslandGreybox.luau` | The model at 3 times its size, anchored on the plinth once the mesh has loaded |
@@ -142,8 +146,6 @@ Still to do:
   more upload, Andres's yes first). Its sheet then takes that texture and
   drops the gold wash.
 - [Release] The floor glow and film ring under the projector light (D-047).
-- [Release] Stellina (D-060) goes in the same way: a `mesh` block in her
-  sheet once her import test passes.
 
 ## v02 (beauty pass, D-077 PROPOSED, 2026-12-25)
 
@@ -164,12 +166,47 @@ Only the mesh changes, so in the game it is a new mesh asset id in `CiakCiakPell
 seat height and effect points stay. The FBX, `.blend` and renders stay out of Git (art drive, and
 `/mnt/project-files/pellicano-gameready-v02.zip`).
 
-**Not in Studio yet, and the import needs Andres's yes:** Studio's 3D Importer uploads the mesh (and texture) to the
-game's group **even with "Upload to Roblox" switched off** (found in the v01 import test, 2026-12-24). So importing
-v02 creates a new private asset; ask before doing it.
+Andres then picked eyes B of five options (D-080) and said yes to the import on 2026-12-25: that model, with its own
+texture (the eye square repainted), is the one in the game ([PELLICANO-GAMEREADY-V02.md](PELLICANO-GAMEREADY-V02.md),
+3,768 triangles). Studio's 3D Importer uploads the mesh and texture to the game's group **even with "Upload to
+Roblox" switched off** (found in the v01 import test, 2026-12-24), so the import was the upload.
 
-**Follow-up once v02 is really in the game:** the game icon and the key-art thumbnail (D-075, PR 78) show
+**Follow-up now that v02 is in the game:** the game icon and the key-art thumbnail (D-075, PR 78) show
 Pellicano v01. Re-render them with `art/launch/tools` so they match the model players see.
+
+## v02 in the game (D-088)
+
+Every Pellicano guest, the Golden Pellicano and the plaza statue show v02 with eyes B. It is the same rig, so
+nothing that follows the body moved: the nametag, the popcorn, the effect points, the seat, the projector light.
+
+| | v01 | v02 with eyes B |
+| --- | --- | --- |
+| Assets (the game's group, private) | mesh `88381187413127`, texture `85688487839388` | mesh `91315539401119`, texture `126114899951688` |
+| Box (studs) | 4.257 wide, 8.408 tall, 8.262 long | 3.83 wide, 8.408 tall, 8.43 long |
+| Box centre in the model | 0, 4.204, -1.54 | 0, 4.204, -1.455 (the beak front stays at z = -5.67; the tail fan reaches 0.17 further back) |
+| Belly bottom, seat height | 1.95 above the feet, seat height 1.85 | the same |
+| Effect points, bones, bone turn | `BeakTip` 0, 6.45, -5.75; `AboveHead` 0, 9.45, -0.85; `ChestFx` 0, 4.45, -1.6; 11 bones, Root turned 180 | the same |
+| Triangles | 3,988 | 3,768 |
+
+The box centre matters: the server puts the MeshPart at it and the bones at their pivots, so a wrong centre shifts the
+whole skin off its bones. v02's was measured from its FBX, and its Studio import on 2026-12-25 measured the same: 3.830
+x 8.408 x 8.430, centre 0, 4.204, -1.455, 11 bones on their joints, the Root turned 180 degrees and the others not.
+
+**One setting.** `local MODEL: string = "v02"` in `CiakCiakPellicano.luau` picks the model. `"v01"` puts the old
+Pellicano back on its own, with no other change.
+
+**v01 behind v02.** v02's `fallback` is v01. The server loads only v02 at start (3 tries over about 18 s); if it
+fails (an upload held in moderation, say), the server warns once, starts v01 at once, and the stars after that are
+v01; the blocky stand-in walks in only if v01 fails too. A star that arrives while a model is still loading is the
+stand-in that one time, as before. Every built star carries a `MeshVersion` attribute (`"v02"` or `"v01"`), so a test
+or a live server can see which model it got. Clients fetch v02's texture when they join; a v01 star would fetch its
+own the first time one walks in (it would show white for a moment, then textured). The Golden Pellicano is gold on
+either model (`CreatureSpec.variant` restyles the whole chain), and both share one texture layout, so a future gold
+texture fits both.
+
+Studio test, 2026-12-25 (PR 90, [log](../testing/PR-090-pellicano-v02.md)): passed. A build takes 0.33 ms, it sits on the
+cushion at v01's seat height, the golden one keeps its eyes and slate readable, and with v02 broken on purpose v01 stood
+there after 18 s.
 
 ## Score
 

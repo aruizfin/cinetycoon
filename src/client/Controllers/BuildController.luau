@@ -3122,8 +3122,9 @@ end
 -- the server checks. At the cinema's cap a wall piece can still be swapped
 -- into a wall (the server allows it: a swap keeps the count), unless the
 -- card is the Room card's (`noSwap`), which only builds new walls. A style
--- of a counter always swaps in for the counter (D-043).
-local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
+-- of a counter always swaps in for the counter (D-043). `appeal`: what one
+-- more adds to the cinema's stars (D-082), for a decoration.
+local function cardFor(def: ItemDef, noSwap: boolean?, appeal: number?): CatalogCards.Card
 	local current = getView()
 	local layout: { Placement } = if current then current.layout else {}
 	local ownedTiles = if current then current.ownedTiles else 0
@@ -3155,6 +3156,7 @@ local function cardFor(def: ItemDef, noSwap: boolean?): CatalogCards.Card
 			and (max == nil or count < max)
 			and price ~= nil,
 		styleSwap = styleSwap,
+		appeal = appeal,
 	})
 end
 
@@ -3200,9 +3202,26 @@ refreshCatalog = function()
 		}, mode == "Place" and Drags.room)
 		drawer.setDot(ROOM_CARD, PaintLook.color(paintForNew(roomWall.id, items).color))
 	end
+	-- Cinema stars (D-082): what one more of each decoration adds, from the
+	-- cinema as this screen sees it (the server counts the stars that pay).
+	-- Required here, not at the top: this file is at Luau's 200 locals.
+	local Appeal = require(Logic:WaitForChild("Appeal"))
+	local current = getView()
+	local placed: { string } = {}
+	if current then
+		for _, placement in current.layout do
+			table.insert(placed, placement.itemId)
+		end
+	end
+	local score = Appeal.score(Config.Appeal, function(itemId: string): ItemDef?
+		return BuildCatalog.byId[itemId]
+	end, placed)
 	for _, def in BuildCatalog.items do
 		if def.category == currentTab then
-			drawer.update(def.id, cardFor(def), pickedId == def.id and not Drags.room)
+			local adds = if Appeal.pointsOf(Config.Appeal, def) > 0
+				then Appeal.adds(Config.Appeal, score, def)
+				else nil
+			drawer.update(def.id, cardFor(def, nil, adds), pickedId == def.id and not Drags.room)
 			drawer.setDot(def.id, PaintLook.color(paintForNew(def.id, items).color))
 		end
 	end

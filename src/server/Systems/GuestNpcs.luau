@@ -2,12 +2,17 @@
 -- GuestNpcs: draws each cinema's guests (Decisions D-010, D-012, D-024).
 --   Common guests  -> Roblox-avatar people, each in a mix of free Roblox
 --                     clothes and hair (D-062), theirs for the visit.
---   Legendary      -> Ciak Ciak Pellicano, built by Shared/Creatures and
---                     animated on each client by CreatureController, which
---                     also lights it with its projector light (D-047). It
---                     snaps "CIAK!" when served instead of cheering.
---   Mythic         -> the Golden Pellicano: the same creature in gold, with a
---                     rainbow MYTHIC tag (D-045).
+--   Legendary      -> Ciak Ciak Pellicano, Muah Muah Stellina (D-081) or
+--                     Glu Glu Tricheco the walrus (D-090): the guest's
+--                     species, picked by BoxOffice with its rarity, built
+--                     by Shared/Creatures and animated on each client by
+--                     CreatureController, which also lights it with its
+--                     projector light (D-047). Served, it plays its gag
+--                     instead of cheering: "CIAK!", Stellina's "MUAH!" or
+--                     the walrus's "GLU GLU!" and brain freeze.
+--   Mythic         -> the Golden Pellicano or Diamond Stellina: the same
+--                     creatures in gold or diamond, with a rainbow MYTHIC
+--                     tag (D-045).
 --   Rare and Epic  -> placeholder: a glowing avatar with a rarity label, until
 --                     their creatures exist. A creature that fails to build
 --                     falls back to this placeholder too (a bigger one for a
@@ -130,6 +135,8 @@ local BUCKET_RED = Color3.fromRGB(200, 30, 40)
 local HELD_NAME = "HeldSnack" -- what a served guest carries (one per item)
 local BUBBLE_TAG = "SnackBubble" -- each client draws this guest's SnackOrder / SnackMissed
 local MISSED_SECONDS = 3 -- how long "🌭?" stays over a guest who wanted what you don't sell
+local GAG_TURN_STUDS = 30 -- a served star whose gag is for you (Stellina's kiss) turns to you if you are this close
+local GAG_WAIT_SECONDS = 8 -- a star served on its way up gets this long to reach the counter before its gag plays anyway
 
 -- Roblox's default R15 animations, usable in any game. The idle is the main
 -- one (Roblox's Animate script plays it 9 times in 11). Its look-around
@@ -193,6 +200,7 @@ type Npc = {
 	waitSince: number?, -- os.clock() when they got to their seat and stood by it; nil while walking
 	sitSince: number?, -- os.clock() when they last sat down
 	star: boolean, -- their tier announces (Legendary, Mythic): never faded to make room
+	onStage: boolean, -- a served star in its moment at the snack counter: the line waits behind it (starMoment)
 	look: Audience.Look?, -- an avatar's colours and size, for the figure that may take their seat (nil: a creature)
 	vanishing: boolean, -- fading out: removed in FADE_SECONDS
 	passerby: boolean, -- came to a full line and walks away again: in no line, sent nowhere (onTurnedAway)
@@ -365,7 +373,7 @@ local function decorate(model: Model, rarity: string)
 		if projector == nil or not creature then
 			local light = Instance.new("PointLight")
 			light.Color = if projector then Color3.fromHex(projector.spot.color) else color
-			light.Brightness = 2
+			light.Brightness = 2 * StarLook.glowOf(model:GetAttribute("Species"))
 			light.Range = 12
 			light.Parent = head
 		end
@@ -375,8 +383,14 @@ end
 -- Builds a guest model, or returns nil if Roblox could not load it. An
 -- avatar comes with its look (a creature: nil), and true when it wears plain
 -- colours because its outfit didn't load.
-local function createModel(guestId: number, rarity: string): (Model?, Audience.Look?, boolean)
-	local species = Creatures.speciesFor(rarity) -- nil for Common, and for now Rare and Epic
+local function createModel(
+	guestId: number,
+	rarity: string,
+	speciesId: string?
+): (Model?, Audience.Look?, boolean)
+	-- The species BoxOffice picked (D-081); one at random for a guest that
+	-- came without one. Nil for Common, and for now Rare and Epic.
+	local species = speciesId or Creatures.speciesFor(rarity)
 	if species then
 		-- Its game-ready model if loaded (Creatures.preload at start), else the
 		-- blocky stand-in; nil (and a warning) if its sheet is broken.
@@ -957,7 +971,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 	entry.spawning[guest.id] = true
 
 	task.spawn(function()
-		local model, look, plain = createModel(guest.id, guest.rarity)
+		local model, look, plain = createModel(guest.id, guest.rarity, guest.species)
 		entry.spawning[guest.id] = nil
 		if model == nil then
 			return
@@ -1071,6 +1085,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 			waitSince = nil,
 			sitSince = nil,
 			star = isStar(guest.rarity),
+			onStage = false,
 			look = look,
 			vanishing = false,
 			passerby = passerby == true,
@@ -1237,9 +1252,19 @@ refresh = function(owner: Player)
 	-- (spawnNpc). The drawn ones stand closed up from the line's front, so an
 	-- unseen guest leaves no gap, each moved back by the extra room the
 	-- guests ahead of them (and their own beak) need (Logic/GuestDrawing).
+	-- `ahead`: guests who keep their places at its front though they left it.
 	local spacing = BuildCatalog.settings.lineSpacing
-	local function placeLine(guests: { GuestQueue.Guest }, spots: { Vector3 }, phase: Phase)
+	local function placeLine(
+		guests: { GuestQueue.Guest },
+		spots: { Vector3 },
+		phase: Phase,
+		ahead: { number }
+	)
 		local line: { GuestDrawing.InLine } = {}
+		for index, guestId in ahead do
+			local front, back = extraRoom(entry, guestId)
+			line[index] = { standing = true, front = front, back = back }
+		end
 		for index, guest in guests do
 			present[guest.id] = true
 			local npc = entry.npcs[guest.id]
@@ -1247,18 +1272,26 @@ refresh = function(owner: Player)
 				spawnNpc(entry, guest)
 			end
 			local front, back = extraRoom(entry, guest.id)
-			line[index] = { standing = npc ~= nil and not npc.arriving, front = front, back = back }
+			line[#ahead + index] = { standing = npc ~= nil and not npc.arriving, front = front, back = back }
 		end
 		local at = GuestDrawing.linePlaces(line, spacing)
 		for index, guest in guests do
-			local spot = at[index]
+			local spot = at[#ahead + index]
 			if spot ~= nil then
 				place(entry, guest, phase, linePosition(spots, spot), lineFacing(spots, spot))
 			end
 		end
 	end
-	placeLine(state.waiting, ticketLine, "Line")
-	placeLine(state.snackOrders, snackLine, "Snack")
+	-- A served star has its moment at the snack counter (starMoment): the
+	-- line waits behind it. (One served while still walking in isn't there.)
+	local onStage: { number } = {}
+	for guestId, npc in entry.npcs do
+		if npc.onStage and not npc.arriving then
+			table.insert(onStage, guestId)
+		end
+	end
+	placeLine(state.waiting, ticketLine, "Line", {})
+	placeLine(state.snackOrders, snackLine, "Snack", onStage)
 	-- Orders over the heads of the snack line, and nowhere else.
 	local ordering: { [number]: string } = {}
 	for _, guest in state.snackOrders do
@@ -1274,8 +1307,8 @@ refresh = function(owner: Player)
 	-- at the seat on their ticket. No ticket (any more): their film ended,
 	-- or their seat went with none left for them, so they go home.
 	for guestId, npc in entry.npcs do
-		if present[guestId] or npc.phase == "Leaving" or npc.passerby then
-			continue -- in a line, on the way out, or never in (a full line's passer-by)
+		if present[guestId] or npc.onStage or npc.phase == "Leaving" or npc.passerby then
+			continue -- in a line, on stage, on the way out, or never in (a full line's passer-by)
 		end
 		local seatId, status = Shows.ticket(owner, guestId)
 		if seatId == nil or status == nil then
@@ -1429,8 +1462,23 @@ local HOLD_TURNS: { [string]: CFrame } = {
 	Soda = CFrame.Angles(0, 0, math.rad(90)),
 }
 
+-- Puts a snack at `at` before it goes into the Workspace, every piece in its
+-- place round the first one: outside it a weld carries nothing, so the bands
+-- and the popcorn would stay behind and leave a bare white box in the hand.
+local function moveSnack(snack: BasePart, at: CFrame)
+	local fromBase = snack.CFrame:Inverse()
+	for _, piece in snack:GetDescendants() do
+		if piece:IsA("BasePart") then
+			piece.CFrame = at * (fromBase * piece.CFrame)
+		end
+	end
+	snack.CFrame = at
+end
+
 -- Puts the order in the guest's hands until they leave: the first item in
--- the right hand, the second in the left (the Pellicano: its wing tips).
+-- the right hand, the second in the left (the Pellicano: its wing tips). A
+-- hand with a "Palm" point (Stellina's right glove) carries it standing on
+-- top, like a waiter; any other holds it in front.
 local function attachSnacks(npc: Npc, items: { string })
 	if npc.model:FindFirstChild(HELD_NAME) then
 		return
@@ -1444,9 +1492,15 @@ local function attachSnacks(npc: Npc, items: { string })
 		-- A model without that hand holds it in front of its middle.
 		local side = if holder == npc.root then (index - 1.5) * 0.9 * scale else 0
 		local snack = build(scale)
-		snack.CFrame = holder.CFrame
-			* CFrame.new(side, -0.3 * scale, -0.45 * scale)
-			* (HOLD_TURNS[id] or CFrame.identity)
+		local turn = HOLD_TURNS[id] or CFrame.identity
+		local palm = holder:FindFirstChild("Palm")
+		local at = CFrame.new(side, -0.3 * scale, -0.45 * scale)
+		if palm and palm:IsA("Attachment") then
+			-- Half its height over the palm (a cup, turned to stand, is as tall as its X).
+			local tall = if HOLD_TURNS[id] then snack.Size.X else snack.Size.Y
+			at = palm.CFrame * CFrame.new(0, tall / 2, 0)
+		end
+		moveSnack(snack, holder.CFrame * at * turn)
 		snack:SetAttribute("SnackItem", id)
 		local handWeld = Instance.new("WeldConstraint")
 		handWeld.Part0 = holder
@@ -1495,20 +1549,7 @@ local function holdInFigure(figure: Model, root: CFrame, look: Audience.Look, it
 			* CFrame.new(spot.x, spot.y, spot.z)
 			* CFrame.Angles(spot.pitch, 0, 0) -- turned with the hand, as a person holds it
 			* (HOLD_TURNS[id] or CFrame.identity)
-		local fromBase = snack.CFrame:Inverse()
-		local pieces: { BasePart } = { snack }
-		for _, thing in snack:GetDescendants() do
-			if thing:IsA("BasePart") then
-				table.insert(pieces, thing)
-			end
-		end
-		local offsets: { CFrame } = {}
-		for _, piece in pieces do
-			table.insert(offsets, fromBase * piece.CFrame)
-		end
-		for pieceIndex, piece in pieces do
-			piece.CFrame = at * offsets[pieceIndex]
-		end
+		moveSnack(snack, at)
 		holdStill(snack)
 		snack:SetAttribute("SnackItem", id)
 		snack.Parent = figure
@@ -1695,6 +1736,41 @@ local function handOver(entry: PlotNpcs, sale: BoxOffice.Sale): Npc?
 	return npc
 end
 
+-- A served star's moment, about a second at the snack counter (D-087): its
+-- gag on every client ("CIAK!", "MUAH!"), its hands empty for it, turned to
+-- the owner if it is meant for them and they are close. Then it takes its
+-- snacks and goes to its seat; refresh keeps the line behind it until then.
+-- A quick snack worker serves it while it still walks up from the ticket
+-- booth: it gets to the counter first, so it never plays on the move, or
+-- with its back to you.
+local function starMoment(owner: Player, npc: Npc, items: { string })
+	npc.onStage = true
+	task.spawn(function()
+		local latest = os.clock() + GAG_WAIT_SECONDS
+		while npc.walking and npc.model.Parent and os.clock() < latest do
+			task.wait()
+		end
+		if npc.model.Parent then
+			local seconds, atYou = Creatures.playServed(npc.model)
+			local character = owner.Character
+			local you = character and character:FindFirstChild("HumanoidRootPart")
+			if atYou and you and you:IsA("BasePart") then
+				local way = you.Position - npc.root.Position
+				local flat = way * Vector3.new(1, 0, 1)
+				if way.Magnitude < GAG_TURN_STUDS and flat.Magnitude > 1 then
+					face(npc, flat)
+				end
+			end
+			task.wait(seconds)
+		end
+		npc.onStage = false
+		if npc.model.Parent then
+			attachSnacks(npc, items)
+		end
+		refresh(owner)
+	end)
+end
+
 local function onSale(owner: Player, sale: BoxOffice.Sale)
 	local entry = byOwner[owner]
 	if entry == nil then
@@ -1717,10 +1793,10 @@ local function onSale(owner: Player, sale: BoxOffice.Sale)
 	if npc == nil then
 		return -- not drawn (the plot's limit) and nobody to stand in, or still loading
 	end
-	attachSnacks(npc, items)
 	if Creatures.isCreature(npc.model) then
-		Creatures.playAction(npc.model, "Snap") -- "CIAK!": every client plays it
+		starMoment(owner, npc, items)
 	else
+		attachSnacks(npc, items)
 		playEmote(npc, if sale.multiplier > 1 then "cheer" else "wave")
 	end
 end
