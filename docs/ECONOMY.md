@@ -153,7 +153,7 @@ buys, which is the order the shop should **sort and highlight** things in.
 | 70 to 190 min | Staff training to levels 6 to 9, more land, wings | $2.5k to $25k | 3 full screens need level 8 staff, 4 need level 10 (D-068) |
 | about 2 h 40 | **Fourth screen** (needs 14 tiles) | $40,000 | Last income item in the MVP. It came at about 3 h 50 before D-068, and level 10 staff couldn't serve it |
 | after it | Staff level 10 | $11k to $28k | Fills the 4th screen with nobody at the counters (D-068) |
-| any time | The last 2 land tiles, decor | $29k, $43k; decor $5 to $400 | Show-off space |
+| any time | The last 2 land tiles, decor | $29k, $43k; decor $10 to $2,500 | Show-off space, and lights and decor earn cinema stars: +5% a star on every sale (D-082) |
 
 ### Price list [MVP]
 
@@ -168,7 +168,7 @@ buys, which is the order the shop should **sort and highlight** things in.
 | Snack menu (D-032) | Soda $150, hot dog $500, nachos $3,000, wings $25,000 to add; then x1.6 per level, 5 levels | One more thing guests buy | See [11-SNACK-MENU.md](11-SNACK-MENU.md) |
 | Cleaner | Hire $400, then x1.45 per level | 10 guests' trash/min, +6 per level to level 5, then +12 (94 at level 10; 64 until D-068) | |
 | Land tile | $500 x 1.5 per tile bought (today's Config) | Room for about 8 more seats | Must touch land you own |
-| Decor (walls, doors, windows, floor, plants, posters, lights, bins, neon signs) | $5 to $400 | Looks only in the MVP; adds to the star rating at [Release] | |
+| Decor (walls, doors, windows, floor, plants, posters, lights, bins, neon signs) | $5 to $2,500 | Walls, doors, windows and floors: looks only. Lights and decor add appeal: cinema stars, each +5% on every ticket and snack sale (D-082 PROPOSED, [33-CINEMA-STARS.md](33-CINEMA-STARS.md)) | Only the first 4 of each item count |
 
 Room per land tile (about 8 seats with aisles, walls and lobby) and seats per
 screen (24) are planning numbers for the simulation, not server rules. The
@@ -458,7 +458,7 @@ payout), `WelcomeBackController` (the card); save v17 (`lastOnline`).
 
 | Rule | Value | Status | Why |
 | --- | --- | --- | --- |
-| Rate | 20% of what your staff earn a minute with nobody at the counters: the AFK model of section 3, with every guest paying like a Common (no stars) | D-023 DECIDED | No Cashier or no Cleaner, no offline earnings: it rewards hiring and training |
+| Rate | 20% of what your staff earn a minute with nobody at the counters: the AFK model of section 3, with every guest paying like a Common (no star guests), times the cinema stars' bonus (D-082: x1.25 at five stars) | D-023 DECIDED | No Cashier or no Cleaner, no offline earnings: it rewards hiring and training |
 | Cap | 4 hours of time away | D-023 DECIDED | A welcome-back gift, not a replacement for playing |
 | Minimum | Under 5 minutes away pays nothing | D-078 PROPOSED | A rejoin or a dropped connection is not a "welcome back". It can't be farmed anyway: being in the game always earns 5 times more |
 | 2x Cash | Doubles it, like every sale. No separate "offline" pass | D-078 PROPOSED (D-023 planned it) | Convenience only (GAME_VISION section 8) |
@@ -480,7 +480,7 @@ pays nothing (nobody is paid for time before it). The client only shows the
 card.
 
 **What it pays** (`lune run tools/economy-sim -- 360 offline`, the sim's
-player; staff income without stars):
+player; staff income before cinema stars, D-082):
 
 | Played so far | Staff alone a minute | Back after 1 h | Back after 4 h or more | Earned so far | 4 h away is worth |
 | --- | --- | --- | --- | --- | --- |
@@ -490,6 +490,10 @@ player; staff income without stars):
 | 60 min | $875 | $10.5k | $42.0k | $38.1k | 31 min |
 | 2 h | $2,088 | $25.1k | $100.2k | $154.4k | 39 min |
 | 4 h and on | $3,068 to $3,120 | $37k | about $150k | $531k and up | 42 min |
+
+With cinema stars (D-082) the sim's player has 3 stars by minute 30 and 5
+by minute 75, so the staff earn up to 25% more: 4 hours away late in the
+game pays about $187k instead of $150k, still 42 minutes of active play.
 
 Honest read: for a first session of 20 to 30 minutes it is generous. Coming
 back the next day pays about as much as the whole first session earned
@@ -583,6 +587,7 @@ barely noticed, 4 to 6 needed or nice, 7 to 8 a reason to stay or come back,
 | Seats bring guests (D-021) | [MVP] | **8** | The backbone: without it build mode is decoration and land is a 10-hour grind. It is how Restaurant Tycoon 3 and Retail Tycoon 2 make building pay. Players never see it as a feature; they feel "my cinema grows" |
 | Staff you hire and train, no wages | [MVP] | **7** | Watching your cinema run itself is the tycoon payoff, and many Roblox players leave a tycoon running while they do something else. Freeing your hands is the first big moment (minute 14) |
 | Up to 4 screens | [MVP] | **6** | Gives goals at 38 min, 90 min and about 3 h 20 (about 2 h 40 since D-068), which keeps a session going. Still "more of the same", not a new reason to play |
+| Cinema stars (D-082, [33-CINEMA-STARS.md](33-CINEMA-STARS.md)) | [Release], built early | **6** | Answers "what does decorating do?": lights and decor earn stars, each +5% on every sale. Gives the "Buy 3 decorations" goal a payoff and the late game something to buy. A common tycoon mechanic, not a reason to try the game. Its real score goes on the scoreboard after its Studio test |
 | Offline earnings | [Release], built early | **6** | A "while you were away" gift brings people back the next day. It is common in idle and simulator games, so it gets nobody to try ours. Built (D-078); its real score goes on the scoreboard after its Studio test |
 | Flat item prices, land as the expensive gate | [MVP] | **5** | Feels fair and lets players build freely. Invisible when it works, which is the point |
 | Ticket and popcorn price upgrades | [MVP] | **4** | Fine for the first 15 minutes, then a dull "+$2". Already in the game |
@@ -591,8 +596,10 @@ barely noticed, 4 to 6 needed or nice, 7 to 8 a reason to stay or come back,
 
 Biggest risk: after about 3 hours the curve flattens and the MVP runs out
 of goals at about 3.5 hours. That is fine for playtests. At launch, [Release]
-content (cinema level, star rating, snack sizes, Rare and Epic guests) has to
-extend it.
+content (cinema level, snack sizes, Rare and Epic guests) has to extend it.
+The star rating came early as cinema stars (D-082): its 5th star (about
+$5,600 to $12,000 of decorations, at minute 74 for the sim's player) and the
++25% stretch the middle a little, not the end.
 
 DECISION (D-021, DECIDED): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
 DECISION (D-022, DECIDED): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles; amends D-001), staff hired once and trained to level 10 (x1.45) with no wages, 12 starter seats; land and price upgrades unchanged.
@@ -602,3 +609,4 @@ DECISION (D-068): Staff levels 6 to 10 add twice as much as levels 2 to 5 (level
 DECISION (D-070, DECIDED): Only guests at the booth take the ticket line's places; guests set off from the street as the booth's pace makes room for them (at most 32 on their way), so 4 full screens take in all 76.8 guests a minute. A guest who walks in to a full line walks out (a star never); "Train your Cashier" only while the booth's line is full.
 DECISION (D-071, DECIDED): The cleaner cleans the seats guests hold nearest first (a guest it can see only breaks ties), a held seat whose trash is two shows old before all, other trash oldest first, so a level 10 cleaner keeps a 4-screen cinema selling. No rate, speed or price change.
 DECISION (D-072, DECIDED): The cleaner walks faster from level 6, 1.6 studs a second a level up to 24 (a player's walk) at level 10; levels 1 to 5 keep 16, so the first hour is the same. With D-070 and D-071 a level 10 cleaner then keeps 4 full screens selling (Studio: 75.2 tickets a minute after 10 minutes, against 58.6 at 16).
+DECISION (D-082, PROPOSED): Cinema stars [Release, built early]: lights and decor add appeal by price (only the first 4 of each item count), 140/350/650/1,000/1,400 appeal gives 1 to 5 stars, each +5% on every ticket and snack sale and on offline earnings, paid in whole dollars; counted by the server from the layout, no save change (docs/33-CINEMA-STARS.md).
