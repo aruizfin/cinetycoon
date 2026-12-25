@@ -40,7 +40,7 @@ notices, UPGRADES, STAFF, SHOP, NAME YOUR CINEMA, WELCOME BACK!, CINEMA STARS.
 | `BuildController` | Hands the boxes round. The top bar is exactly its buttons' height (it was up to 15 px taller, with the buttons in its middle), so on an iPad it sits 8 px higher |
 | `Logic/MenuLayout.volumeTrack`, `Ui/SettingsPanel` | The track ends half a knob short of its number |
 
-Unit tests: `tests/BuildHud.spec` (16): nothing covers anything and all of it is on the screen, in 7 states of build mode at 8 screens (iPhone 7, 14 and 16 Pro Max, two short Androids, iPad 9, two PC windows) and at every height from 281 to 900 px; the columns never change with the state; the main action is always at the bottom right; the hint moves before it shrinks. `tests/MenuLayout.spec` (3 more): the knob clear of its number and of the edge, and still at least 90 px to drag along. Each rule was broken on purpose once: the tests caught all 5.
+Unit tests: `tests/BuildHud.spec` (16): nothing covers anything and all of it is on the screen, in 7 states of build mode at 8 screens (iPhone 7, 14 and 16 Pro Max, two short Androids, iPad 9, two PC windows) and at every height from 280 to 900 px; the columns never change with the state; the main action is always at the bottom right; the hint moves before it shrinks. `tests/MenuLayout.spec` (3 more): the knob clear of its number and of the edge, and still at least 90 px to drag along. Each rule was broken on purpose once: the tests caught all 5.
 
 ## Studio steps (plan)
 
@@ -49,7 +49,7 @@ Kit: `/mnt/project-files/phone-fit/studio-kit/` (README there). Its probe `_G.fi
 | # | Step | Expected | Result |
 | --- | --- | --- | --- |
 | 1 | Copy and listing | The build is main + this PR, by its fingerprints | |
-| 2 | On each size, the size of the game's area (`BuildMode.AbsoluteSize`) | At least 281 px tall, the shortest the tests cover | |
+| 2 | On each size, the size of the game's area (`BuildMode.AbsoluteSize`) | At least 280 px tall, the shortest the tests cover | |
 | 3 | Build mode on each size: browsing (Seating, Counters, Paint), placing a seat row, a wall and a lamp, selecting, SELL's question, moving, a land tile, Floor 2 and its floor tool | `fit.sweep` on each state: clean | |
 | 4 | iPhone 7: tap CANCEL, COPY, BACK and FLOOR near their top edges | Each does its own job; build mode stays open | |
 | 5 | iPhone 7: place, turn, LINE, HEIGHT ▲ ▼, floor ▲ ▼ | All work from their new places; the ghost can still be dragged | |
@@ -63,7 +63,7 @@ Kit: `/mnt/project-files/phone-fit/studio-kit/` (README there). Its probe `_G.fi
 ## Known limits
 
 * A simulated phone is not a phone: thumbs need the real one.
-* On a screen under 281 px of game height (a phone 320 px tall, like the
+* On a screen under 280 px of game height (a phone 320 px tall, like the
   first iPhone SE) BACK and HEIGHT still touch their neighbours, far less
   than before.
 * A notice in build mode can cover HEIGHT's ▲ on a phone for the seconds it

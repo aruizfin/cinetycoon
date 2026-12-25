@@ -11,7 +11,7 @@ local PHONES = {
 	{ name = "iPhone 7", width = 667, height = 317 },
 	{ name = "iPhone 14", width = 750, height = 311 },
 	{ name = "a short Android", width = 800, height = 302 },
-	{ name = "the shortest one", width = 705, height = 281 },
+	{ name = "the shortest one", width = 705, height = 280 },
 	{ name = "iPhone 16 Pro Max", width = 832, height = 361 },
 }
 local TABLET = { name = "iPad 9", width = 1080, height = 732 }
@@ -158,7 +158,7 @@ return function(t: TestKit.Kit)
 			end
 		end)
 		it("holds at every height from the shortest phone's up, on a narrow one", function()
-			for height = 281, 900 do
+			for height = 280, 900 do
 				local screen = screenOf({ width = 705, height = height })
 				for _, state in STATES do
 					local boxes = layOut(screen, state)
@@ -198,7 +198,7 @@ return function(t: TestKit.Kit)
 			end
 		end)
 		it("is the same in every state, so no button changes sides", function()
-			for height = 281, 800 do
+			for height = 280, 800 do
 				local screen = screenOf({ width = 800, height = height })
 				local first = BuildHud.columns(screen, BuildHud.drawer(screen, "cards", true))
 				for _, state in STATES do
