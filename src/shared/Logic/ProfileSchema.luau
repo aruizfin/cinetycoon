@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 17
+ProfileSchema.CURRENT_VERSION = 18
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -65,6 +65,11 @@ export type Profile = {
 	-- the time since. Nil: no v17 server saved it yet (a new save, or one
 	-- from before v17), so that join pays nothing.
 	lastOnline: number?,
+	-- v18 (D-083, docs/34-FILM-UNLOCKS.md): the films the player won, by
+	-- title (Config.FILM_TITLES: titles are never renamed). The opening
+	-- reel (Config.OPENING_FILMS) isn't saved, like the start land tiles.
+	-- Logic/FilmLoop.owned adds both, and the films of the goals done.
+	films: { string },
 }
 
 function ProfileSchema.new(): Profile
@@ -85,6 +90,7 @@ function ProfileSchema.new(): Profile
 		},
 		settings = {},
 		goals = {},
+		films = {},
 	}
 end
 
@@ -97,6 +103,26 @@ local LOBBY_MAX_LEVEL = 5
 -- Cells along a land tile's side in save v7 (32-stud tiles, 2-stud cells).
 -- Frozen here on purpose too.
 local CELLS_PER_TILE_V7 = 16
+
+-- Every film in the game when films became something you win (save v18,
+-- D-083). Frozen here on purpose: a save from before then keeps all of
+-- these, whatever films come or go later.
+local FILMS_V18: { string } = {
+	"Popcorn Planet 3",
+	"Captain Shush",
+	"The Popcorn Heist",
+	"Rex Can't Reach",
+	"Night of the Sticky Floor",
+	"One Adult, Please",
+	"The Last Usher",
+	"Don't Feed the Shark",
+	"Ciak Ciak in Space",
+	"The Butter Did It",
+	"Love in Row F",
+	"Rescue Me Later",
+	"Revenge of the Nachos",
+	"Granny's Grand Prix",
+}
 
 -- MIGRATIONS[n] turns version n data into version n + 1 data.
 local MIGRATIONS: { [number]: (any) -> any } = {
@@ -271,6 +297,15 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- `lastOnline` it never updates, which a newer server would then pay
 	-- out, time played on the older server and all, as time away.
 	[16] = function(data)
+		return data
+	end,
+	-- v17 -> v18 (D-083, docs/34-FILM-UNLOCKS.md): films you win. A new
+	-- save owns 6 films and wins the other 8 from goals; a save from before
+	-- keeps every film it could already see: nobody loses a film. The bump
+	-- makes an older server refuse a new save instead of dropping `films`
+	-- (and showing films the player hasn't won).
+	[17] = function(data)
+		data.films = table.clone(FILMS_V18)
 		return data
 	end,
 }

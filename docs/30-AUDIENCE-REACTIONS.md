@@ -79,7 +79,8 @@ crowd sounds and the dip in the music under them.
 ## 4. Who reacts
 
 - **The same guests on every screen.** Each client works it out from the
-  show clock (the screen's ShowEpoch and ShowSlot), the screen's PlacedId,
+  show clock (the screen's ShowEpoch), the film the server picked for the
+  show (ShowFilm0 / ShowFilm1, D-083), the screen's PlacedId,
   the show's number and each guest's id, through one hash
   (`CrowdReactions.chance`). Two players watching one room see the same
   guests laugh, the same words, the same spill.
