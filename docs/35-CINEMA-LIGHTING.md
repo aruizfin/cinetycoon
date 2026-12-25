@@ -5,8 +5,10 @@ it", 08:55 UTC: "I'd go with the evening look: a warm sunset outside, a bright
 lobby, screen rooms that dim during films, and build mode always bright. If
 the pictures show another mood is clearly better, I'd take that one and tell
 you why. I'd keep today's look as a setting in the code, so going back is one
-small change."). Built in the cinema lighting PR; Studio test and score in
-its test log.
+small change."). Built in PR #91 and passed its Studio test, 7/10
+([test log](testing/PR-091-cinema-lighting.md)).
+
+![The same seats and the same film, before and after](img/lighting/before-after.jpg)
 
 Andres, 2026-12-25 08:11 UTC: "I feel like cinema is mostly more dark. But I
 don't know. What do you think?" The game had one look all day: a sunny
@@ -140,6 +142,9 @@ MicroProfiler label "CinemaLight".
 - **Very deep rooms.** The film's light ends 60 studs from the picture, so
   past about 30 cells a room's back is black during a film. The showcase's
   deepest room (59 studs, with a balcony) is still readable.
+- **The moment itself** [Release]: a soft chime as the lights go down and a
+  "Shhh!" from a guest or two (the audience reactions of D-064) would make it
+  a small event every show.
 - **Roofs** [Release]: a real roof item would make rooms dark for everyone
   and from outside, and would need a see-through view in build mode.
 - **Dusk and night** [Post-release]: a day-night cycle with lit windows and
@@ -152,7 +157,7 @@ MicroProfiler label "CinemaLight".
 
 ## 5. What was retuned for it
 
-Looked at in Studio on a test save (the log: `docs/testing/PR-091-cinema-lighting.md`),
+Looked at in Studio on a test save ([log](testing/PR-091-cinema-lighting.md)),
 in the evening, in a room with the lights down and under build mode's light:
 
 | What | Change | Why |
@@ -160,6 +165,7 @@ in the evening, in a room with the lights down and under build mode's light:
 | Bloom | 0.85 / 28 / 1.35 as first built, now 0.7 / 24 / 1.8 | In the low sun the cream walls glowed; now only lamps, neon and stars do |
 | The projector's beam | A third of its light while the lights are down (`CinemaLight.BEAM`), fading with them | It was made for daylight rooms: from close by in the dark it washed out the film and the wall behind it, at half its light too |
 | The film's light | Reaches further in deeper rooms, 34 to 60 studs (it was 34 in all) | On the showcase's balcony, and at the back of its deepest room, seats and guests were black |
+| The ceiling over a balcony | 14.5 studs over it, as in the starter (it was 10) | With the camera at its usual angle it was over the ceiling, so the lights stayed up |
 | The Legendary's projector light (D-047) | None | Its spot at 8, 5 and 3.5 looked almost the same on its white head with the lights up, and in the dark room 8 reads best |
 | The Mythic's gold, the rarity head lights | None | They read as the brightest guests in the dark room, which is the point |
 | Star Paint finishes (D-059) | None | Neon, gold foil, glass and hologram read in all three lights |
