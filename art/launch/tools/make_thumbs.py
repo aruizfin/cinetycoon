@@ -6,7 +6,8 @@
 # thumbs.json: a list of {name, shot (file in shots dir), crop [x0, y0, x1, y1]
 # or null (largest centred 16:9), title [lines], title_pos "top-left" |
 # "top-centre" | "top-right", title_size, burst {text, x, y, r} (fractions of the frame),
-# hero (true: blur the shot and put the Pellicano render over it)}.
+# hero (true: put the Pellicano render over the softened shot; or an object
+# that changes some of HERO's values below)}.
 # Writes <name>.jpg (quality lowered until under 3 MB) and thumbs_preview.jpg.
 import json
 import math
@@ -15,10 +16,16 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from artlib import (FREDOKA, LUCKIEST, PLUM, crop_alpha, fit, outlined, place, place_glow,
-                    sunburst, text_layer)
+                    sprites, sunburst, text_layer)
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 W, H = 1920, 1080
+# How a hero thumbnail is put together: the render's size and centre, the
+# shot's blur, the rays behind the hero (colour and alpha) and their centre,
+# the glow round it, popcorn flying past it ({i: which piece of prop_kernels,
+# at, size, rot}).
+HERO = {"size": 985, "at": [0.725, 0.53], "blur": 2, "rays": [255, 190, 90, 26],
+        "rays_at": [0.73, 0.46], "glow": 1.4, "popcorn": []}
 spec_path, shots_dir, renders_dir, out = sys.argv[1:5]
 os.makedirs(out, exist_ok=True)
 with open(spec_path) as f:
@@ -53,6 +60,27 @@ def grade(im, upscale):
     im = ImageEnhance.Contrast(im).enhance(1.06)
     im = ImageEnhance.Color(im).enhance(1.10)
     return im
+
+
+def render(name):
+    return Image.open(os.path.join(renders_dir, name + ".png")).convert("RGBA")
+
+
+def hero(frame, h):
+    frame = frame.filter(ImageFilter.GaussianBlur(h["blur"]))
+    r, g, b, alpha = h["rays"]
+    frame.alpha_composite(sunburst(W, H, W * h["rays_at"][0], H * h["rays_at"][1], 22, (r, g, b), alpha, 0.05))
+    top_shade(frame)  # behind the hero, so its face stays bright
+    pel = outlined(fit(crop_alpha(render("final_hero_pel")), h["size"], h["size"]), 16)
+    x, y = W * h["at"][0], H * h["at"][1]
+    place_glow(frame, pel, x, y, 50, (255, 210, 110), h["glow"])
+    place(frame, pel, x, y)
+    if h["popcorn"]:
+        pieces = sprites(render("prop_kernels"))
+        for p in h["popcorn"]:
+            k = fit(pieces[p["i"] % len(pieces)], p["size"], p["size"]).rotate(p.get("rot", 0), resample=Image.BICUBIC, expand=True)
+            place(frame, outlined(k, 8), W * p["at"][0], H * p["at"][1])
+    return frame
 
 
 def top_shade(canvas, h=380, a=150):
@@ -99,14 +127,10 @@ for t in thumbs:
     frame, upscale = crop169(shot, t.get("crop"))
     frame = grade(frame, upscale).convert("RGBA")
     if t.get("hero"):
-        frame = frame.filter(ImageFilter.GaussianBlur(6))
-        frame = Image.blend(frame, Image.new("RGBA", (W, H), (40, 12, 70, 255)), 0.28)
-        frame.alpha_composite(sunburst(W, H, W * 0.70, H * 0.48, 22, (255, 214, 92), 40, 0.05))
-        pel = outlined(fit(crop_alpha(Image.open(os.path.join(renders_dir, "final_hero_pel.png")).convert("RGBA")), 980, 980), 16)
-        place_glow(frame, pel, W * 0.69, H * 0.52, 50, (255, 210, 110), 1.4)
-        place(frame, pel, W * 0.69, H * 0.52)
+        frame = hero(frame, HERO | (t["hero"] if isinstance(t["hero"], dict) else {}))
     if t.get("title"):
-        top_shade(frame)
+        if not t.get("hero"):
+            top_shade(frame)
         titles(frame, t["title"], t.get("title_pos", "top-left"), t.get("title_size", 118))
     if t.get("burst"):
         b = t["burst"]

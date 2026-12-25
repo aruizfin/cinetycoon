@@ -18,6 +18,19 @@ def crop_alpha(im, pad=0):
     x0, y0, x1, y1 = bb
     return im.crop((max(0, x0-pad), max(0, y0-pad), min(im.width, x1+pad), min(im.height, y1+pad)))
 
+def sprites(sheet):
+    # the props' sheet holds pieces side by side: split it at empty columns
+    cols = (np.asarray(sheet.getchannel("A")) > 8).any(axis=0)
+    out, start = [], None
+    for x, on in enumerate(list(cols) + [False]):
+        if on and start is None:
+            start = x
+        elif not on and start is not None:
+            out.append(crop_alpha(sheet.crop((start, 0, x, sheet.height))))
+            start = None
+    return out
+
+
 def dilate(alpha, r):
     # rounded dilation: blur then threshold (cheap and smooth)
     small = alpha.filter(ImageFilter.GaussianBlur(r * 0.5))
@@ -117,11 +130,13 @@ def place_glow(canvas, im, cx, cy, r, color, strength=1.0):
 def sparkle(canvas, cx, cy, r, color=(255, 246, 214), glow_color=(255, 214, 120)):
     """A four-pointed twinkle with a soft glow, r = arm length in pixels."""
     pad = int(r * 1.6)
-    lay = Image.new("RGBA", (pad * 2, pad * 2), (0, 0, 0, 0))
+    q = 4  # the arms are thin: drawn at 4x and scaled down, so their edges are smooth
+    lay = Image.new("RGBA", (pad * 2 * q, pad * 2 * q), color + (0,))
     d = ImageDraw.Draw(lay)
+    c, a, w = pad * q, r * q, r * 0.16 * q
+    d.polygon([(c, c - a), (c + w, c - w), (c + a, c), (c + w, c + w), (c, c + a), (c - w, c + w), (c - a, c), (c - w, c - w)], fill=color + (255,))
+    lay = lay.resize((pad * 2, pad * 2), Image.LANCZOS)
     c = pad
-    w = r * 0.16
-    d.polygon([(c, c - r), (c + w, c - w), (c + r, c), (c + w, c + w), (c, c + r), (c - w, c + w), (c - r, c), (c - w, c - w)], fill=color + (255,))
     halo = Image.new("RGBA", lay.size, (0, 0, 0, 0))
     ImageDraw.Draw(halo).ellipse((c - r * 0.55, c - r * 0.55, c + r * 0.55, c + r * 0.55), fill=glow_color + (150,))
     halo = halo.filter(ImageFilter.GaussianBlur(r * 0.35))

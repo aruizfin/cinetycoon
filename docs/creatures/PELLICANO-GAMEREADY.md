@@ -171,8 +171,8 @@ texture (the eye square repainted), is the one in the game ([PELLICANO-GAMEREADY
 3,768 triangles). Studio's 3D Importer uploads the mesh and texture to the game's group **even with "Upload to
 Roblox" switched off** (found in the v01 import test, 2026-12-24), so the import was the upload.
 
-**Follow-up now that v02 is in the game:** the game icon and the key-art thumbnail (D-075, PR 78) show
-Pellicano v01. Re-render them with `art/launch/tools` so they match the model players see.
+**The launch art follows the game:** since PR #95 the game icon and the key-art thumbnail (D-075) show v02, rendered
+with `art/launch/tools`. The in-game thumbnails 1 to 3 (PR #78) still show v01 and need new shots in Studio.
 
 ## v02 in the game (D-088)
 
