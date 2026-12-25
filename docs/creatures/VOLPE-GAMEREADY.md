@@ -4,7 +4,7 @@
 below. Tag: [Release]. The Epic critic fox ([WAVE-2.md](WAVE-2.md)) with the
 second beat of its joke from [FUNNIER-PASS.md](FUNNIER-PASS.md).
 
-**Not imported yet.** Andres said yes to uploading it on 2026-12-25 (his card
+**Not imported yet.** Andres said yes to uploading it on 2026-12-25 (the card
 "Upload all three"); until the Studio import is done, the game shows its blocky
 stand-in.
 

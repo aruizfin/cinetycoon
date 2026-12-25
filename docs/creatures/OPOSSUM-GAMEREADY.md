@@ -7,7 +7,7 @@ the first two Rare game models; the other is
 were picked (how they read at guest size on a phone).
 
 **Not imported yet.** In Studio the import is the upload (the Pellicano's import
-test, 2026-12-24). Andres said yes to uploading it on 2026-12-25 (his card
+test, 2026-12-24). Andres said yes to uploading it on 2026-12-25 (the card
 "Upload all three"); until it is done, the game shows its blocky stand-in.
 D-046 asked for the Pellicano to pass in Studio first; it did on
 2026-12-24. The Opossum uses its exporter, axes, bone roll and texture setup,

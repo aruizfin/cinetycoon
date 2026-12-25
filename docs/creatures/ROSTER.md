@@ -319,7 +319,7 @@ D-060; v02 with the beauty-pass look and a `Shades` bone for her wink,
 Tricheco (wave 4) the third (v01, 2026-12-25, D-090:
 [TRICHECO-GAMEREADY.md](TRICHECO-GAMEREADY.md)). The tarsier, the opossum and the
 fox are the exception (D-091, D-092): they were made when Andres asked for every
-creature to look better, and more Rare or Epic models wait for his call.
+creature to look better, and more Rare or Epic models wait for the same ask.
 
 **Collection pace (for the Guestbook, D-013).** At D-094's odds a starter cinema
 (about 9.6 guests a minute) meets both of today's Rares in about 4 minutes on

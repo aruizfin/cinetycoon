@@ -5,7 +5,7 @@ below. Tag: [Release] (the MVP creature is the Pellicano, D-012). It is one of
 the first two Rare game models; the other is [Bu Bu Opossum](OPOSSUM-GAMEREADY.md).
 
 **Not imported yet.** In Studio the import is the upload (the Pellicano's import
-test, 2026-12-24). Andres said yes to uploading it on 2026-12-25 (his card
+test, 2026-12-24). Andres said yes to uploading it on 2026-12-25 (the card
 "Upload all three"); until it is done, the game shows its blocky stand-in.
 D-046 asked for the Pellicano to pass in Studio first; it did on
 2026-12-24. The Tarsio uses its exporter, axes, bone roll and texture setup, so

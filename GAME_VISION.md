@@ -351,8 +351,8 @@ idle, sit, eat, cheer, angry) works for all of them. A new species is a new
 mesh and texture, not new animation work. Commons need no Blender work at all;
 spend the art time on Legendaries, because they are the ones players film.
 (Three Rares and Epics have a Blender model all the same: D-091 and D-092, made
-when Andres asked for every creature to look better. More of them wait for his
-call: a blocky stand-in is enough for a Rare.)
+when Andres asked for every creature to look better. More of them wait for the
+same ask: a blocky stand-in is enough for a Rare.)
 
 Species depth comes later, with no new loop: each species has a favourite
 genre, a favourite snack, a patience level and a quirk. That is [Release]
