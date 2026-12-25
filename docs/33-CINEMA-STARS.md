@@ -137,13 +137,15 @@ Cash pass. Knobs to try: `stars=150,350,650,1000,1400 bonus=0.04 room=40`.
 
 - **The stars chip**, right of the cash in Roblox's top bar row, in the cash
   pill's look: five stars (the earned ones lit) and the bonus in green
-  ("+15%"). Where the row is too narrow, one star with the count
-  ("⭐3 +15%"), or one star and the count, with thinner ends on the
-  narrowest phones so it stops short of the settings gear. Tap: the CINEMA
-  STARS card. Hidden during the new-player guide.
+  ("+15%"). A tablet or a phone has no room for five, so there it is one star
+  with the count ("⭐3 +15%"). To keep the bonus on a phone, the cash pill
+  moves left and then gives up spare width (`Logic/TopRow`: with the pill
+  always in the middle, the chip covered the settings gear on phones up to
+  705 px wide). Only under about 660 px is it one star and the count. Tap:
+  the CINEMA STARS card. Hidden during the new-player guide.
 - **The CINEMA STARS card**: the five stars big, "+15% ON EVERY TICKET AND
   SNACK" (or "DECORATE FOR YOUR FIRST STAR"), what the next star needs
-  ("280 more: 4 stars (+20%)") over a gold bar with the appeal on it and
+  ("280 more for 4 stars (+20%)") over a gold bar with the appeal on it and
   DECORATE beside them (build mode on the Decor tab), then two rules
   ("Lights and decorations add appeal: the pricier, the more." and "Only the
   first 4 of each one count, so mix them up!"). Its rows size to the card,
@@ -153,8 +155,9 @@ Cash pass. Knobs to try: `stars=150,350,650,1000,1400 bonus=0.04 room=40`.
   next star ("720/1000"), so every decoration placed shows what it did
   (one star and the count where the row has no room for a useful bar); a
   tap says the rules in a toast.
-- **Catalog cards** in the Lights and Decor tabs carry a gold ribbon with
-  what one more adds ("⭐ +15"), grey "⭐ MAX" once 4 count.
+- **Catalog cards** in the Lights and Decor tabs carry a plum ribbon with
+  what one more adds ("⭐ +15"), grey "⭐ MAX" once 4 count. (Gold at first:
+  the gold star didn't show on it.)
 - **A star earned**: the chip pops and flashes gold with a fanfare, and the
   banner says "3-STAR CINEMA!" / "Every ticket and snack now pays 15% more."
   It waits until build mode closes (most stars are earned there, and it
@@ -182,8 +185,10 @@ Rough picture shown to Andres on 2026-12-25:
 | `src/server/Systems/DevCommands.luau` | `/stars`: appeal, stars, the sales multiplier, the next star, each item's count |
 | `src/shared/Logic/CatalogCards.luau`, `src/client/Ui/CatalogDrawer.luau`, `src/client/Controllers/BuildController.luau` | The cards' appeal ribbon |
 | `src/client/Controllers/StarsController.luau` | The chip, the build meter, the card, the cheers |
+| `src/shared/Logic/TopRow.luau`, `src/client/Controllers/HudController.luau` | The top bar row in pixels: where the cash pill, the chip and the settings gear go on a strip of any width, and how the chip draws there |
 | `tests/Appeal.spec.luau`, `tests/AppealSystem.spec.luau` | The rules, the numbers (Config and the sim's copy must match), the starter's place, the spam guard, the real server system against fakes |
 | `tests/PlotSign.spec.luau` | The real `Plots`: the name and the stars board on both faces, hidden at none, gone with the owner |
+| `tests/TopRow.spec.luau` | The row on real phones' strips and on every width up to 2,400 px: nothing touches, the bonus and the build meter stay on phones |
 | `tools/economy-sim.luau` | `stars` (tables above) and `nostars` modes |
 
 No save change, no new remote: the client reads two attributes.
@@ -194,8 +199,8 @@ On a test store only. `/stars` prints the count; place decorations from
 the Decor tab and watch the meter and the ribbons; `/cash 20000` to reach
 5 stars; sell one to see a star go; check a sale's popup and the cash at
 three stars ($5 tickets pay $5 or $6); `/away 60` to see the stars in
-offline pay; the chip at phone sizes. Test log:
-docs/testing/PR-086-cinema-stars.md.
+offline pay; the chip on Studio's phone sizes (Test tab > Device). Test log:
+[PR-086](testing/PR-086-cinema-stars.md).
 
 ## 9. Next, tagged
 
@@ -205,16 +210,17 @@ docs/testing/PR-086-cinema-stars.md.
 | Stars next to the cash in Roblox's player list | [Release] | A second way to compare with friends; a few lines, but one more number for new players to wonder about |
 | More stars as the catalog grows (a 6th at about 2,000), new decor in the bands of section 2 | [Release] | Keeps decorating a goal after wave 3 |
 | Comfort seats that pay more (D-030's other half) | [Release] | Seats get their own reason, apart from stars |
-| Only decor where guests walk or sit counts (Retail Tycoon 2's rule) | [Post-release] | Deeper building, but harder to read on a phone and costly to count |
+| Only decor where guests walk or sit counts (Retail Tycoon 2's rule) | [Post-release] | Deeper building, but harder to read on a phone and costly to count. Without it, 30 decorations in rows on an empty tile earn five stars (PR 86's test) |
 | Themed sets (all film decor, all neon) give a bonus star | [Post-release] | Fun for show-offs; needs the catalog to have real sets first |
 | Stars draw rare guests more often | Not planned | Would change D-045's odds and the bad-luck cap; stars already pay through every sale |
 
-## 10. Expected score
+## 10. Score
 
-Expected **6/10**: it answers "what does decorating do?", gives the
-"Buy 3 decorations" goal a payoff and every catalog card a number, and adds
-a long goal for the late game. It is a common tycoon mechanic, not a reason
-to try the game. The real score goes on the scoreboard after its Studio
-test (D-026).
+**6/10** after its Studio test (2026-12-25,
+[PR-086](testing/PR-086-cinema-stars.md)), as expected: it answers "what does
+decorating do?", gives the "Buy 3 decorations" goal a payoff and every
+catalog card a number, and adds a long goal for the late game. It is a common
+tycoon mechanic, not a reason to try the game, and where a decoration stands
+doesn't count yet.
 
 DECISION (D-082, PROPOSED): Cinema stars [Release, built early]: Lights and Decor items add appeal by price (5 to 100; only the first 4 of each item count), appeal 140/350/650/1,000/1,400 gives 1 to 5 stars, and each star adds 5% to every ticket and snack sale (offline earnings too), paid in whole dollars. Counted by the server from the saved layout after every change; no save change. Seats stay looks-only (D-030); cinema level unlocks stay [Release].
