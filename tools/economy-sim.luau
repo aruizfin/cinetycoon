@@ -28,6 +28,13 @@
 --                                             on the 1st screen plays (D-083, Logic/FilmLoop):
 --                                             the films won from goals, then the same with
 --                                             every film owned, as before D-083
+--   lune run tools/economy-sim -- 240 nostars   -- the game before cinema stars (D-082):
+--                                             decorations earn nothing
+--   lune run tools/economy-sim -- 240 stars     -- also print what each star costs and when
+--                                             it came, and the stars tables of docs/33
+--   lune run tools/economy-sim -- 240 stars stars=150,350,650,1000,1400 bonus=0.04 room=40
+--                                             -- the same with other star steps, bonus a
+--                                             star or room for decorations
 --
 -- Pure Luau, no Roblox APIs. The numbers in PROPOSED are copied from
 -- docs/ECONOMY.md; when the team accepts them they move into Config.luau and
@@ -38,6 +45,8 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local FilmLoop = require("../src/shared/Logic/FilmLoop")
 local GoalChain = require("../src/shared/Logic/GoalChain")
+local Appeal = require("../src/shared/Logic/Appeal")
+local BuildCatalog = require("../src/shared/BuildCatalog")
 
 -- PROPOSED NUMBERS ---------------------------------------------------------
 
@@ -103,7 +112,36 @@ local PROPOSED = {
 	cashier = { hire = 750, rates = { 10, 15, 20, 25, 30, 40, 50, 60, 70, 80 } } :: StaffDef, -- tickets
 	snackWorker = { hire = 1000, rates = { 5, 9, 13, 17, 21, 29, 37, 45, 53, 61 } } :: StaffDef, -- snack orders
 	cleaner = { hire = 400, rates = { 10, 16, 22, 28, 34, 46, 58, 70, 82, 94 } } :: StaffDef, -- guests' trash
-	decorPrice = 30, -- a typical decoration (goals mode: "Buy 3 decorations")
+	decorPrice = 30, -- a typical decoration (goals mode: "Buy 3 decorations", with `nostars`)
+
+	-- Cinema stars (D-082, PROPOSED; docs/33-CINEMA-STARS.md): Config.Appeal's
+	-- numbers (tests/Appeal.spec.luau checks this copy against Config). The
+	-- decorations are BuildCatalog's Lights and Decor items, and the player
+	-- buys the ones with the most appeal for each dollar first (the cheapest
+	-- way to the next star), within `decorRoom`: once that is full, they sell
+	-- the decoration with the least appeal for a better one (docs/33
+	-- section 4).
+	appeal = {
+		tabs = { "Lights", "Decor" },
+		perKind = 4,
+		byPrice = {
+			{ upTo = 15, points = 5 },
+			{ upTo = 35, points = 10 },
+			{ upTo = 60, points = 15 },
+			{ upTo = 90, points = 20 },
+			{ upTo = 150, points = 25 },
+			{ upTo = 250, points = 30 },
+			{ upTo = 400, points = 40 },
+			{ upTo = 600, points = 50 },
+			{ upTo = math.huge, points = 100 },
+		},
+		stars = { 140, 350, 650, 1000, 1400 },
+		bonusPerStar = 0.05,
+	} :: Appeal.Rules,
+	-- Decorations a cinema with 4 screens has room for under the 200-item
+	-- cap (BuildCatalog.settings.maxItems): the showcase cinema's 145 other
+	-- items leave 55, the starter's 8 gifts in. A planner keeps that room.
+	decorRoom = 55,
 
 	-- Offline earnings (Config.OfflineEarnings; D-023 DECIDED, D-078
 	-- PROPOSED): this share of what the staff earn with nobody at the
@@ -148,12 +186,16 @@ type State = {
 	snackWorker: number,
 	cleaner: number,
 	menu: { [string]: number }, -- menu item id -> level (0 = not on the menu); Popcorn is snackLevel
-	decor: number, -- decorations placed (goals mode only: they earn nothing)
+	decor: number, -- decorations bought (the goal counts these: D-056's gifts don't)
+	decorIds: { string }, -- every decoration in the cinema, the starter's gifts too (D-082)
+	stars: number, -- the cinema's stars (D-082): Appeal.score of decorIds
 	tickets: number, -- tickets sold since the start ("Sell 1,000 tickets", D-083)
 	log: { string },
 }
 
 local P = PROPOSED
+-- "nostars": the game before D-082 (decorations earn nothing).
+local noStars = false
 -- "nomenu": the plan before D-032 (every guest buys a popcorn, nothing else).
 local noMenu = false
 -- "eager": menu items are added as soon as they can be afforded.
@@ -164,6 +206,136 @@ local goalsOn = false
 local follow = false
 local goalsDone: { string } = {}
 local goalTimes: { [string]: number } = {}
+
+-- CINEMA STARS (D-082) --------------------------------------------------------
+
+-- The decorations the catalog sells (the Lights and Decor tabs) and the
+-- starter cinema's own, gifts that count for appeal too (D-056).
+local DECOR: { BuildCatalog.ItemDef } = {}
+for _, def in BuildCatalog.items do
+	if Appeal.pointsOf(P.appeal, def) > 0 then
+		table.insert(DECOR, def)
+	end
+end
+local STARTER_DECOR: { string } = {}
+for _, entry in BuildCatalog.starter do
+	local def = BuildCatalog.byId[entry.itemId]
+	if def and Appeal.pointsOf(P.appeal, def) > 0 then
+		table.insert(STARTER_DECOR, entry.itemId)
+	end
+end
+
+local function findItem(itemId: string): BuildCatalog.ItemDef?
+	return BuildCatalog.byId[itemId]
+end
+
+local function appealOf(s: State): Appeal.Score
+	return Appeal.score(P.appeal, findItem, s.decorIds)
+end
+
+-- The decoration with the most appeal for each dollar that still counts
+-- (the cheapest of those on a tie), or nil when every kind is at its cap
+-- or `placed` decorations fill the room the item cap leaves.
+local function bestDecor(score: Appeal.Score, placed: number): BuildCatalog.ItemDef?
+	if placed >= P.decorRoom then
+		return nil -- no room left for another
+	end
+	local best: BuildCatalog.ItemDef? = nil
+	local bestRatio = 0
+	for _, def in DECOR do
+		local adds = Appeal.adds(P.appeal, score, def)
+		if adds > 0 then
+			local ratio = adds / def.price
+			if best == nil or ratio > bestRatio or (ratio == bestRatio and def.price < best.price) then
+				best, bestRatio = def, ratio
+			end
+		end
+	end
+	return best
+end
+
+-- What selling one `itemId` from `ids` gives back: half its price, nothing
+-- for one of the starter's gifts (D-056; the gifts are the first copies).
+local function refundOf(ids: { string }, itemId: string): number
+	local copies, gifts = 0, 0
+	for _, id in ids do
+		if id == itemId then
+			copies += 1
+		end
+	end
+	for _, id in STARTER_DECOR do
+		if id == itemId then
+			gifts += 1
+		end
+	end
+	local def = BuildCatalog.byId[itemId]
+	return if copies > gifts and def then def.price * BuildCatalog.settings.sellRefund else 0
+end
+
+-- A way to the next star: the decorations after it, how many were bought
+-- and sold, and what it costs (refunds taken off).
+type DecorPlan = { ids: { string }, bought: number, sold: number, cost: number }
+
+-- The cheapest decorations (most appeal a dollar first) that take `s` to its
+-- next star, or nil at the top star or when none can. With no room left, it
+-- sells the decoration that adds least for a better one (the upgrade a real
+-- player makes once screens fill the item cap).
+local function decorToNextStar(s: State): DecorPlan?
+	local score = appealOf(s)
+	local target = P.appeal.stars[score.stars + 1]
+	if target == nil then
+		return nil
+	end
+	local plan: DecorPlan = { ids = table.clone(s.decorIds), bought = 0, sold = 0, cost = 0 }
+	while score.points < target do
+		local def = bestDecor(score, #plan.ids)
+		if def == nil then
+			-- Full: sell the one that adds least, if a better one fits.
+			local worst, worstPoints = 0, math.huge
+			for index, id in plan.ids do
+				local points = Appeal.pointsOf(P.appeal, BuildCatalog.byId[id])
+				if points < worstPoints then
+					worst, worstPoints = index, points
+				end
+			end
+			if worst == 0 then
+				return nil
+			end
+			local soldId = plan.ids[worst]
+			local refund = refundOf(plan.ids, soldId)
+			local rest = table.clone(plan.ids)
+			table.remove(rest, worst)
+			local restScore = Appeal.score(P.appeal, findItem, rest)
+			local better: BuildCatalog.ItemDef? = nil
+			for _, candidate in DECOR do
+				local adds = Appeal.adds(P.appeal, restScore, candidate)
+				if
+					adds > worstPoints
+					and (
+						better == nil
+						or adds / candidate.price
+							> Appeal.adds(P.appeal, restScore, better) / better.price
+					)
+				then
+					better = candidate
+				end
+			end
+			if better == nil then
+				return nil
+			end
+			plan.ids = rest
+			plan.sold += 1
+			plan.cost -= refund
+			def = better
+		end
+		local chosen = def :: BuildCatalog.ItemDef
+		table.insert(plan.ids, chosen.id)
+		plan.bought += 1
+		plan.cost += chosen.price
+		score = Appeal.score(P.appeal, findItem, plan.ids)
+	end
+	return plan
+end
 
 local function newState(): State
 	return {
@@ -181,6 +353,8 @@ local function newState(): State
 		menu = {},
 		decor = 0, -- the starter cinema's decorations are gifts: the goal counts bought ones (D-056)
 		tickets = 0,
+		decorIds = table.clone(STARTER_DECOR),
+		stars = 0,
 		log = {},
 	}
 end
@@ -188,6 +362,7 @@ end
 local function copy(s: State): State
 	local c = table.clone(s)
 	c.menu = table.clone(s.menu)
+	c.decorIds = table.clone(s.decorIds)
 	c.log = s.log
 	return c
 end
@@ -316,7 +491,9 @@ local function rates(s: State, active: boolean): Rates
 	local orderValue = if orderShare > 0 then valuePerGuest / orderShare else 0
 
 	local ticketPrice = P.ticketBase + P.ticketPerLevel * s.ticketLevel
-	local income = (guests * ticketPrice + snacks * orderValue) * P.rarityAverage
+	-- Every sale pays its stars' bonus too (D-082), staff's and hands' alike.
+	local stars = if noStars then 1 else Appeal.multiplier(P.appeal, s.stars)
+	local income = (guests * ticketPrice + snacks * orderValue) * P.rarityAverage * stars
 	return { guests = guests, snacks = snacks, income = income }
 end
 
@@ -429,13 +606,38 @@ local function options(s: State): { Option }
 	staff("Cleaner", P.cleaner, s.cleaner, function(x)
 		x.cleaner += 1
 	end)
-	-- A decoration (a plant is $20, a poster $25): only for a goal that asks.
+	-- Decorations (D-082): enough of the cheapest to reach the next star,
+	-- bought together, since only the star pays.
+	if not noStars then
+		local plan = decorToNextStar(s)
+		if plan then
+			table.insert(list, {
+				name = `Decor to {s.stars + 1} star{if s.stars > 0 then "s" else ""} ({plan.bought} bought{if plan.sold
+						> 0
+					then `, {plan.sold} sold`
+					else ""})`,
+				cost = math.max(0, plan.cost),
+				apply = function(x)
+					x.decorIds = table.clone(plan.ids)
+					x.decor += plan.bought
+					x.stars = appealOf(x).stars
+				end,
+			})
+		end
+	end
+	-- One decoration for a goal that asks ("Buy 3 decorations"): the one
+	-- with the most appeal for its price (with `nostars`, a typical $30 one).
 	if goalsOn then
+		local def = if noStars then nil else bestDecor(appealOf(s), #s.decorIds)
 		table.insert(list, {
 			name = "Decoration",
-			cost = P.decorPrice,
+			cost = if def then def.price else P.decorPrice,
 			apply = function(x)
 				x.decor += 1
+				if def then
+					table.insert(x.decorIds, def.id)
+					x.stars = appealOf(x).stars
+				end
 			end,
 		})
 	end
@@ -560,6 +762,27 @@ if table.find(args, "casual") then
 	P.activeShare = 0.5
 end
 noMenu = table.find(args, "nomenu") ~= nil
+noStars = table.find(args, "nostars") ~= nil
+local showStars = table.find(args, "stars") ~= nil
+-- "stars=150,350,...", "bonus=0.04", "room=40": try other star numbers.
+for _, arg in args do
+	local list = string.match(arg, "^stars=([%d,]+)$")
+	if list then
+		local steps: { number } = {}
+		for n in string.gmatch(list, "%d+") do
+			table.insert(steps, tonumber(n) :: number)
+		end
+		P.appeal.stars = steps
+	end
+	local bonus = string.match(arg, "^bonus=([%d%.]+)$")
+	if bonus then
+		P.appeal.bonusPerStar = tonumber(bonus) :: number
+	end
+	local room = string.match(arg, "^room=(%d+)$")
+	if room then
+		P.decorRoom = tonumber(room) :: number
+	end
+end
 eager = table.find(args, "eager") ~= nil
 goalsOn = table.find(args, "goals") ~= nil
 follow = goalsOn and table.find(args, "follow") ~= nil
@@ -578,6 +801,10 @@ local lastBuy = 0
 local longestGap = { from = 0, to = 0 }
 local buyTimes: { number } = {}
 local milestones: { [string]: number } = {}
+-- Cinema stars (D-082): when each star came and what decorations cost so far.
+type StarRow = { t: number, spent: number, items: number }
+local starRows: { StarRow } = {}
+local decorSpent = 0
 -- "offline": what coming back after an hour or 4 pays, at each checkpoint
 type OfflineRow = { minute: number, afk: number, active: number, earned: number }
 local offlineRows: { OfflineRow } = {}
@@ -621,6 +848,12 @@ while s.t < minutes * 60 do
 		end
 		table.insert(buyTimes, s.t)
 		lastBuy = s.t
+		if string.match(best.name, "^Decor") then
+			decorSpent += best.cost
+		end
+		while #starRows < s.stars do
+			table.insert(starRows, { t = s.t, spent = decorSpent, items = s.decor })
+		end
 		local key = string.match(best.name, "^(%a+)") or best.name
 		if milestones[key] == nil then
 			milestones[key] = s.t
@@ -721,6 +954,134 @@ if goalsOn then
 		)
 	end
 end
+if not noStars then
+	local score = appealOf(s)
+	print("")
+	print(
+		`Cinema stars (D-082): {s.stars} star{if s.stars == 1 then "" else "s"} ({score.points} appeal, sales {Appeal.bonusText(
+			P.appeal,
+			s.stars
+		)}); {s.decor} decorations bought for {fmtMoney(decorSpent)}`
+	)
+	for index, row in starRows do
+		print(
+			string.format(
+				"  star %d  %s  decorations so far %-7s (%d bought)",
+				index,
+				fmtTime(row.t),
+				fmtMoney(row.spent),
+				row.items
+			)
+		)
+	end
+end
+
+-- "stars" (D-082, docs/33): what the stars cost from the starter cinema.
+-- The least money that lifts the starter cinema to `target` appeal with at
+-- most `maxItems` decorations bought, or nil when no such set exists: a
+-- knapsack over the decorations, each up to perKind copies (the starter's
+-- gifts fill their own kind first).
+local function cheapestTo(target: number, maxItems: number): number?
+	local start = appealOf(newState())
+	local need = target - start.points
+	if need <= 0 then
+		return 0
+	end
+	local width = need + 1
+	local best: { number } = {}
+	for _ = 1, (maxItems + 1) * width do
+		table.insert(best, math.huge)
+	end
+	best[1] = 0 -- no items, no points
+	for _, def in DECOR do
+		local each = Appeal.pointsOf(P.appeal, def)
+		local free = P.appeal.perKind - (start.counted[Appeal.kindOf(def)] or 0)
+		if free <= 0 then
+			continue
+		end
+		local nextBest = table.clone(best)
+		for items = 0, maxItems - 1 do
+			for points = 0, need do
+				local money = best[items * width + points + 1]
+				if money < math.huge then
+					for copies = 1, math.min(free, maxItems - items) do
+						local slot = (items + copies) * width + math.min(need, points + copies * each) + 1
+						local total = money + copies * def.price
+						if total < nextBest[slot] then
+							nextBest[slot] = total
+						end
+					end
+				end
+			end
+		end
+		best = nextBest
+	end
+	local least = math.huge
+	for items = 0, maxItems do
+		least = math.min(least, best[items * width + need + 1])
+	end
+	return if least < math.huge then least else nil
+end
+
+if showStars and not noStars then
+	print("")
+	print("Appeal of one decoration, by price (the first " .. P.appeal.perKind .. " of each item count):")
+	local lower = 0
+	for _, step in P.appeal.byPrice do
+		local names: { string } = {}
+		for _, def in DECOR do
+			if def.price > lower and def.price <= step.upTo then
+				table.insert(names, def.id)
+			end
+		end
+		print(
+			string.format(
+				"  %-14s +%-3d %s",
+				if step.upTo == math.huge
+					then `over {fmtMoney(lower)}`
+					else `{fmtMoney(lower + 1)}-{fmtMoney(step.upTo)}`,
+				step.points,
+				table.concat(names, ", ")
+			)
+		)
+		lower = step.upTo
+	end
+	local start = appealOf(newState())
+	local most = 0
+	for _, def in DECOR do
+		most += Appeal.pointsOf(P.appeal, def) * P.appeal.perKind
+	end
+	print(`The starter cinema's gifts: {start.points} appeal. Every item {P.appeal.perKind} times: {most}.`)
+	print("")
+	print("Least money from the starter cinema to each star (decorations bought):")
+	local room = P.decorRoom - #STARTER_DECOR
+	print(
+		`star | appeal | sales |   any number |  <= 20 items |  <= 35 items | <= {room} items (room at 4 screens)`
+	)
+	for star, needed in P.appeal.stars do
+		local line = string.format("%4d | %6d | %5s", star, needed, Appeal.bonusText(P.appeal, star))
+		for _, cap in { 100, 20, 35, room } do
+			local money = cheapestTo(needed, cap)
+			line ..= string.format(" | %12s", if money then fmtMoney(money) else "can't")
+		end
+		print(line)
+	end
+	-- Spam checks: what the cheapest items alone can reach.
+	local binsOnly = start.points + Appeal.pointsOf(P.appeal, BuildCatalog.byId.bin) * P.appeal.perKind
+	local cheapOnly = start.points
+	for _, def in DECOR do
+		if def.price <= 15 then
+			cheapOnly += Appeal.pointsOf(P.appeal, def) * P.appeal.perKind
+		end
+	end
+	print(
+		`Spam check: any number of bins = {binsOnly} appeal ({Appeal.starsFor(P.appeal, binsOnly)} star); every item up to $15 = {cheapOnly} ({Appeal.starsFor(
+			P.appeal,
+			cheapOnly
+		)} star).`
+	)
+end
+
 -- "staff" (D-068): a cinema with `screens` full screens, every price and
 -- menu level bought and all three staff at `level`.
 local function fullCinema(screens: number, level: number): State
@@ -800,7 +1161,9 @@ end
 if showOffline then
 	print("")
 	print(
-		`Offline earnings (D-023, D-078): {P.offlineShare * 100}% of the staff's income with nobody at the counters, no stars, up to {P.offlineMaxMinutes // 60} h away`
+		`Offline earnings (D-023, D-078): {P.offlineShare * 100}% of the staff's income with nobody at the counters, no star guests{if noStars
+			then ""
+			else ", the cinema's stars count (D-082)"}, up to {P.offlineMaxMinutes // 60} h away`
 	)
 	print("min | staff AFK/min | away 1 h | away 4 h | earned so far | 4 h away = minutes of active play")
 	for _, row in offlineRows do

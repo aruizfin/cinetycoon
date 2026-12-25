@@ -1,0 +1,301 @@
+--!strict
+-- Cinema stars (D-082, PROPOSED; docs/33-CINEMA-STARS.md): what each
+-- decoration adds, the spam guard, the stars and what they pay, the numbers
+-- Config and tools/economy-sim hold, and where the starter cinema stands.
+
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local TestKit = require("./TestKit")
+local Appeal = require("../src/shared/Logic/Appeal")
+local BuildCatalog = require("../src/shared/BuildCatalog")
+
+-- Config uses Roblox types (Color3), so load only its Appeal table from
+-- its text: plain numbers and strings. The sim holds a copy (PROPOSED.appeal).
+local function rulesIn(path: string, pattern: string): Appeal.Rules
+	local source = fs.readFile(path)
+	local block = string.match(source, pattern)
+	assert(block, `the Appeal table was not found in {path}`)
+	return luau.load(`return {block}`)() :: Appeal.Rules
+end
+
+local RULES = rulesIn("src/shared/Config.luau", "\n\tAppeal = (%b{})")
+local SIM_RULES = rulesIn("tools/economy-sim.luau", "\n\tappeal = (%b{})")
+
+local function find(itemId: string): Appeal.ItemDef?
+	return BuildCatalog.byId[itemId]
+end
+
+local function starterIds(): { string }
+	local ids = {}
+	for _, entry in BuildCatalog.starter do
+		table.insert(ids, entry.itemId)
+	end
+	return ids
+end
+
+local function decorations(): { Appeal.ItemDef }
+	local list = {}
+	for _, def in BuildCatalog.items do
+		if Appeal.pointsOf(RULES, def) > 0 then
+			table.insert(list, def)
+		end
+	end
+	return list
+end
+
+local function with(ids: { string }, ...: string): { string }
+	local copy = table.clone(ids)
+	for _, id in { ... } do
+		table.insert(copy, id)
+	end
+	return copy
+end
+
+local function near(a: number, b: number): boolean
+	return math.abs(a - b) < 1e-9
+end
+
+-- A made-up catalog: a $10 decoration, a gold style of it, a $5,000 one
+-- and a seat.
+local TOY: { [string]: Appeal.ItemDef } = {
+	vase = { id = "vase", category = "Decor", price = 10 },
+	vase_gold = { id = "vase_gold", category = "Decor", price = 10, styleOf = "vase" },
+	statue = { id = "statue", category = "Lights", price = 5000 },
+	seat = { id = "seat", category = "Seats", price = 50 },
+}
+
+local function toy(itemId: string): Appeal.ItemDef?
+	return TOY[itemId]
+end
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	describe("the numbers", function()
+		it("are the same in Config and the economy sim", function()
+			expect(SIM_RULES).toEqual(RULES)
+		end)
+
+		it("count the Lights and Decor tabs, as the 'Buy 3 decorations' goal does (Systems/Goals)", function()
+			expect(RULES.tabs).toEqual({ "Lights", "Decor" })
+		end)
+
+		it("go up step by step: pricier items add more, each star needs more", function()
+			for index = 2, #RULES.byPrice do
+				expect(RULES.byPrice[index].upTo > RULES.byPrice[index - 1].upTo).toBe(true)
+				expect(RULES.byPrice[index].points > RULES.byPrice[index - 1].points).toBe(true)
+			end
+			expect(RULES.byPrice[#RULES.byPrice].upTo).toBe(math.huge)
+			for index = 2, #RULES.stars do
+				expect(RULES.stars[index] > RULES.stars[index - 1]).toBe(true)
+			end
+		end)
+
+		it("never pay as much as the 2x Cash pass: five stars are +25%", function()
+			expect(near(Appeal.multiplier(RULES, #RULES.stars), 1.25)).toBe(true)
+			expect(Appeal.multiplier(RULES, #RULES.stars) < 2).toBe(true)
+		end)
+	end)
+
+	describe("pointsOf", function()
+		it("gives a decoration the appeal of the first price step it fits under", function()
+			local function at(price: number): number
+				return Appeal.pointsOf(RULES, { id = "x", category = "Decor", price = price })
+			end
+			expect(at(10)).toBe(5)
+			expect(at(15)).toBe(5)
+			expect(at(16)).toBe(10)
+			expect(at(35)).toBe(10)
+			expect(at(80)).toBe(20)
+			expect(at(600)).toBe(50)
+			expect(at(2500)).toBe(100)
+			expect(at(1e9)).toBe(100)
+		end)
+
+		it("adds less for each dollar on a pricier decoration", function()
+			local bin = BuildCatalog.byId.bin
+			local trophy = BuildCatalog.byId.star_trophy
+			local binEach = Appeal.pointsOf(RULES, bin) / bin.price
+			local trophyEach = Appeal.pointsOf(RULES, trophy) / trophy.price
+			expect(binEach > 10 * trophyEach).toBe(true)
+		end)
+
+		it("gives every light and decoration in the catalog some appeal", function()
+			for _, def in BuildCatalog.items do
+				if def.category == "Lights" or def.category == "Decor" then
+					expect(Appeal.pointsOf(RULES, def) > 0).toBe(true)
+				end
+			end
+		end)
+
+		it("gives seats, walls, floors, screens and counters none (seats stay a look, D-030)", function()
+			for _, def in BuildCatalog.items do
+				if def.category ~= "Lights" and def.category ~= "Decor" then
+					expect(Appeal.pointsOf(RULES, def)).toBe(0)
+				end
+			end
+		end)
+	end)
+
+	describe("score", function()
+		it("counts the first 4 of each item, and the rest add nothing", function()
+			local ids = {}
+			for _ = 1, 200 do
+				table.insert(ids, "vase")
+			end
+			local score = Appeal.score(RULES, toy, ids)
+			expect(score.points).toBe(4 * 5)
+			expect(score.counted.vase).toBe(200)
+		end)
+
+		it("counts an item's styles with it", function()
+			local score = Appeal.score(RULES, toy, { "vase", "vase", "vase", "vase_gold", "vase_gold" })
+			expect(score.points).toBe(4 * 5)
+			expect(score.counted.vase).toBe(5)
+			expect(score.counted.vase_gold).toBeNil()
+		end)
+
+		it("skips items it doesn't know and items that add nothing", function()
+			local score = Appeal.score(RULES, toy, { "seat", "seat", "gone", "statue" })
+			expect(score.points).toBe(100)
+			expect(score.counted.seat).toBeNil()
+			expect(score.counted.gone).toBeNil()
+		end)
+
+		it("gives the starter cinema 130 appeal and no star: its gifts count", function()
+			local score = Appeal.score(RULES, find, starterIds())
+			expect(score.points).toBe(130)
+			expect(score.stars).toBe(0)
+		end)
+
+		it("gives the starter cinema its first star with any 2 decorations that still count", function()
+			local start = starterIds()
+			for _, first in decorations() do
+				local one = Appeal.score(RULES, find, with(start, first.id))
+				if Appeal.adds(RULES, Appeal.score(RULES, find, start), first) == 0 then
+					continue -- the starter has 4 already (Marquee Post): its card says MAX
+				end
+				for _, second in decorations() do
+					if Appeal.adds(RULES, one, second) > 0 then
+						local two = Appeal.score(RULES, find, with(start, first.id, second.id))
+						expect(two.stars >= 1).toBe(true)
+					end
+				end
+			end
+		end)
+
+		it("keeps a cinema of cheap items ($15 or less, as many as you like) at one star", function()
+			local ids = starterIds()
+			for _, def in decorations() do
+				if def.price <= 15 then
+					for _ = 1, 50 do
+						table.insert(ids, def.id)
+					end
+				end
+			end
+			expect(Appeal.score(RULES, find, ids).stars).toBe(1)
+		end)
+
+		it("has room for five stars in the catalog", function()
+			local ids = {}
+			for _, def in decorations() do
+				for _ = 1, RULES.perKind do
+					table.insert(ids, def.id)
+				end
+			end
+			expect(Appeal.score(RULES, find, ids).stars).toBe(#RULES.stars)
+		end)
+	end)
+
+	describe("stars", function()
+		it("are earned at each step's appeal", function()
+			expect(Appeal.starsFor(RULES, 0)).toBe(0)
+			expect(Appeal.starsFor(RULES, 139)).toBe(0)
+			expect(Appeal.starsFor(RULES, 140)).toBe(1)
+			expect(Appeal.starsFor(RULES, 349)).toBe(1)
+			expect(Appeal.starsFor(RULES, 350)).toBe(2)
+			expect(Appeal.starsFor(RULES, 1399)).toBe(4)
+			expect(Appeal.starsFor(RULES, 1400)).toBe(5)
+			expect(Appeal.starsFor(RULES, 1e6)).toBe(5)
+		end)
+
+		it("make every sale pay 5% more each, whole stars only", function()
+			expect(Appeal.multiplier(RULES, 0)).toBe(1)
+			expect(near(Appeal.multiplier(RULES, 1), 1.05)).toBe(true)
+			expect(near(Appeal.multiplier(RULES, 3), 1.15)).toBe(true)
+			expect(near(Appeal.multiplier(RULES, 3.9), 1.15)).toBe(true)
+			expect(near(Appeal.multiplier(RULES, 9), 1.25)).toBe(true)
+			expect(Appeal.multiplier(RULES, -2)).toBe(1)
+		end)
+
+		it("say their bonus as players read it", function()
+			expect(Appeal.bonusText(RULES, 0)).toBe("+0%")
+			expect(Appeal.bonusText(RULES, 3)).toBe("+15%")
+			expect(Appeal.bonusText(RULES, 5)).toBe("+25%")
+		end)
+
+		it("read as one star each on the street sign, none at none", function()
+			expect(Appeal.starsText(RULES, 0)).toBe("")
+			expect(Appeal.starsText(RULES, 1)).toBe("⭐")
+			expect(Appeal.starsText(RULES, 3)).toBe("⭐⭐⭐")
+			expect(Appeal.starsText(RULES, 9)).toBe("⭐⭐⭐⭐⭐") -- never more than there are
+		end)
+
+		it("give the meter its two ends, and none at the top star", function()
+			local nextAt, floorAt = Appeal.nextStar(RULES, 0)
+			expect(nextAt).toBe(140)
+			expect(floorAt).toBe(0)
+			nextAt, floorAt = Appeal.nextStar(RULES, 720)
+			expect(nextAt).toBe(1000)
+			expect(floorAt).toBe(650)
+			nextAt, floorAt = Appeal.nextStar(RULES, 2140)
+			expect(nextAt).toBeNil()
+			expect(floorAt).toBe(1400)
+		end)
+	end)
+
+	describe("wholeDollars", function()
+		it("pays a sale's whole dollars and carries the rest to the next one", function()
+			local dollars, carry = Appeal.wholeDollars(5.75, 0) -- a $5 ticket at three stars
+			expect(dollars).toBe(5)
+			expect(near(carry, 0.75)).toBe(true)
+			dollars, carry = Appeal.wholeDollars(5.75, carry)
+			expect(dollars).toBe(6)
+			expect(near(carry, 0.5)).toBe(true)
+		end)
+
+		it("pays the whole bonus over many sales", function()
+			local paid, carry = 0, 0
+			for _ = 1, 100 do
+				local dollars
+				dollars, carry = Appeal.wholeDollars(5 * Appeal.multiplier(RULES, 1), carry)
+				paid += dollars
+			end
+			expect(paid).toBe(525) -- 100 tickets of $5 at +5%
+			expect(carry < 1).toBe(true)
+		end)
+
+		it("leaves whole sales whole, even with a float's error", function()
+			local dollars, carry = Appeal.wholeDollars(15, 0)
+			expect(dollars).toBe(15)
+			expect(carry).toBe(0)
+			dollars, carry = Appeal.wholeDollars(5 * 1.2, 0) -- 6.000000000000001 or 5.999999999999999
+			expect(dollars).toBe(6)
+			expect(math.abs(carry) < 1e-6).toBe(true)
+			expect((Appeal.wholeDollars(0, 0))).toBe(0)
+		end)
+	end)
+
+	describe("adds", function()
+		it("says what one more adds: its appeal, then nothing past the 4th", function()
+			local vase = TOY.vase
+			local three = Appeal.score(RULES, toy, { "vase", "vase", "vase" })
+			expect(Appeal.adds(RULES, three, vase)).toBe(5)
+			local four = Appeal.score(RULES, toy, { "vase", "vase", "vase", "vase_gold" })
+			expect(Appeal.adds(RULES, four, vase)).toBe(0)
+			expect(Appeal.adds(RULES, four, TOY.vase_gold)).toBe(0)
+			expect(Appeal.adds(RULES, four, TOY.statue)).toBe(100)
+			expect(Appeal.adds(RULES, four, TOY.seat)).toBe(0)
+		end)
+	end)
+end
