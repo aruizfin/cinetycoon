@@ -13,8 +13,8 @@
 -- particles, two Beams per projector, light only within FILM_DRAW_DISTANCE
 -- of the camera, reels turning only within PROJECTOR_SPIN_DISTANCE, updates
 -- FILM_FPS times a second; MicroProfiler label "Projector". In a room gone
--- dark for its film (CinemaLightController, D-085) the beams keep half their
--- light.
+-- dark for its film (CinemaLightController, D-085) the beams are fainter
+-- (CinemaLight.BEAM).
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

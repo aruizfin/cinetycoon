@@ -165,8 +165,8 @@ CinemaLight.SCREEN_LIGHT = { brightness = 1.4, range = 34, angle = 85, color = {
 
 -- A projector's beam keeps this share of its light with the lights all the
 -- way down. It was made for rooms in daylight; in the dark, seen from close
--- by, it washed out the film and the wall behind it.
-CinemaLight.BEAM = 0.5
+-- by, it washed out the film and the wall behind it. At half it still did.
+CinemaLight.BEAM = 0.3
 
 -- The ceiling: a dark slab just over the walls, and a skirt down each side
 -- to this many studs over the floor, so a low sun can't slip in over a wall.

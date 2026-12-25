@@ -108,7 +108,7 @@ doesn't blink.
 | Tint, saturation, contrast | 255, 251, 244; 0.12; 0.06 | 255, 234, 216; 0.16; 0.1 | as classic | same |
 | Haze, glare (Atmosphere) | 1.2, 0.1 | 2, 0.45 | 1.3, 0.2 | same |
 | Bloom (intensity / size / threshold) | 0.7 / 24 / 1.5 | 0.7 / 24 / 1.8 | as evening | same |
-| Projector beam | full | full | full | half |
+| Projector beam | full | full | full | x0.3 |
 
 The film's light: a SurfaceLight on the picture, brightness 1.4 when the
 lights are all the way down, range 34, angle 85, colour 210, 200, 255. The
@@ -151,7 +151,7 @@ in the evening, in a room with the lights down and under build mode's light:
 | What | Change | Why |
 | --- | --- | --- |
 | Bloom | 0.85 / 28 / 1.35 as first built, now 0.7 / 24 / 1.8 | In the low sun the cream walls glowed; now only lamps, neon and stars do |
-| The projector's beam | Half its light while the lights are down (`CinemaLight.BEAM`), fading with them | It was made for daylight rooms: from close by in the dark it washed out the film and the wall behind it |
+| The projector's beam | A third of its light while the lights are down (`CinemaLight.BEAM`), fading with them | It was made for daylight rooms: from close by in the dark it washed out the film and the wall behind it, at half its light too |
 | The Legendary's projector light (D-047) | None | Its spot at 8, 5 and 3.5 looked almost the same on its white head with the lights up, and in the dark room 8 reads best |
 | The Mythic's gold, the rarity head lights | None | They read as the brightest guests in the dark room, which is the point |
 | Star Paint finishes (D-059) | None | Neon, gold foil, glass and hologram read in all three lights |
