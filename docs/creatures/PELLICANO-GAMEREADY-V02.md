@@ -12,7 +12,7 @@ the shape, the face and the texture image change.
 
 ## What changed from v01
 
-| | v01 (in the code now) | v02 + eyes B |
+| | v01 | v02 + eyes B |
 | --- | --- | --- |
 | Bones | 11 | **the same 11, same names, parents and pivots** (checked by re-importing the FBX) |
 | Weights | every vertex 100% on one bone, `Root` none | the same |
