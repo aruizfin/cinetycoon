@@ -69,11 +69,19 @@ CreaturePose.KISS_SECONDS = 1.2
 CreaturePose.KISS_BLOW_TIME = 0.5
 -- StarPose (Stellina, arrival): a red-carpet pose, a hand on the hip and
 -- one up, then she peeks over her heart shades and winks (the Shades bone
--- slides down her nose: the wink is painted under them). The camera click
--- and "MUAH MUAH!" fire at STARPOSE_HIT_TIME, when the pose lands.
+-- slides down her nose: the wink is painted under them). Her lip smack and
+-- "MUAH MUAH!" fire at STARPOSE_HIT_TIME, when the pose lands.
 CreaturePose.STARPOSE_SECONDS = 2.6
 CreaturePose.STARPOSE_HIT_TIME = 0.3
 CreaturePose.STARPOSE_WINK_TIME = 0.95 -- the shades are down: the wink shows
+-- The peek, at its fullest: the Shades bone's Transform is
+-- CFrame.new(0, -PEEK_SLIDE, -PEEK_OUT) * CFrame.Angles(-PEEK_TILT, 0, 0),
+-- the slide the v02 model's clearance test checked (D-087): 0.3 down her
+-- nose, 0.15 out, the top of the frames tipped 20 degrees forward. Keep the
+-- slide between 0.3 and 0.35: at 0.4 the frames touch her top lip.
+CreaturePose.PEEK_SLIDE = 0.3
+CreaturePose.PEEK_OUT = 0.15
+CreaturePose.PEEK_TILT = math.rad(20)
 
 local STRIDE_HZ = 1.7 -- waddle steps per second (each leg)
 local LEG_SWING = 0.45 -- radians each way; the waddle is mostly in the body roll
@@ -402,9 +410,9 @@ function CreaturePose.overlay(out: Pose, base: Pose, action: string?, elapsed: n
 			out.LeftArm.roll += 0.85 * pose -- the other on the hip
 			-- The peek: the shades slide down her nose and tip out, her chin
 			-- dips to look over them, and the wink under them shows.
-			out.Shades.y -= 0.3 * peek
-			out.Shades.z -= 0.15 * peek
-			out.Shades.pitch -= 0.3 * peek
+			out.Shades.y -= CreaturePose.PEEK_SLIDE * peek
+			out.Shades.z -= CreaturePose.PEEK_OUT * peek
+			out.Shades.pitch -= CreaturePose.PEEK_TILT * peek
 			out.Head.pitch -= 0.12 * peek
 		end
 	end

@@ -213,8 +213,8 @@ the way the Pellicano's were.
 
 **In the game since D-081 (PROPOSED)** as the second Legendary, with Diamond
 Stellina as the second Mythic, shown as the blocky stand-in below until her
-game-ready model is imported: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md),
-"In the game". As built, her arrival is a red-carpet pose and a wink over her
+game-ready model (v02, D-087; Andres said yes to its import on 2026-12-25) is
+imported: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), "In the game". As built, her arrival is a red-carpet pose and a wink over her
 shades ("MUAH MUAH!") and her served gag an air kiss with hearts ("MUAH!");
 the Lucciola flashes and the autograph tip wait for the Lucciola and the
 Guestbook.
@@ -269,7 +269,8 @@ skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 the game's blocky look, cost no Blender time and stay under 50 Parts. Spend
 Blender time on Legendaries only (the Vision's art rule): Muah Muah Stellina
 is the second game-ready model after the Pellicano (v01 built 2026-12-23,
-[STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), D-060), and Glu Glu Tricheco
+D-060; v02 with the beauty-pass look and a `Shades` bone for her wink,
+2026-12-25, D-087: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md)), and Glu Glu Tricheco
 (wave 4) is the next Blender job.
 
 **Collection pace (for the Guestbook, D-013).** A starter cinema (about 9.6

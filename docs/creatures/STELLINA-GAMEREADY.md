@@ -1,76 +1,105 @@
-# Muah Muah Stellina: game-ready model v01
+# Muah Muah Stellina: game-ready model v02
 
 **Status:** built and checked in Blender, **not imported into Studio yet**. Tag: [Release]
-(the MVP creature is the Pellicano, D-012). Keeps the funnier-pass look
-([FUNNIER-PASS.md](FUNNIER-PASS.md)) on the exact joints of her species sheet
-([MuahMuahStellina.luau](../../src/shared/Creatures/MuahMuahStellina.luau), a concept
-sheet until D-081), plus one new `Mouth` bone for the kiss. **Since D-081 (PROPOSED)
-she is in the game** as a second Legendary, and Diamond Stellina as a second
-Mythic, shown as the blocky stand-in until this model is imported:
-[In the game](#in-the-game-d-081) below.
+(the MVP creature is the Pellicano, D-012). v02 replaces v01: same 10 bones at the
+same pivots, plus an 11th bone, `Shades`, for her new arrival signature, the
+peek-and-wink. It has the beauty-pass look ([BEAUTY-PASS.md](BEAUTY-PASS.md)): one
+smooth plush gold star instead of v01's separate ball, cone and point parts.
+Decision: D-087 (PROPOSED). **Since D-081 (PROPOSED) she is in the game** as a
+second Legendary, and Diamond Stellina as a second Mythic, shown as the blocky
+stand-in until this model is imported: [In the game](#in-the-game-d-081) below.
+Andres said yes to the import on 2026-12-25 (08:56 UTC).
 
-**Order against D-046.** D-046 (PROPOSED) says to import and test the Pellicano
-in Studio before modelling any other creature. The Pellicano is not in Studio
-yet, so this model was made ahead of that test, because Andres asked to
-"implement everything" (2026-12-23). It uses the Pellicano's exporter, axes,
-bone roll and texture setup, so whatever the Pellicano's import teaches fixes
-both. Import Stellina only after the Pellicano passes.
+**Order against D-046.** D-046 (PROPOSED) asked to import and test the Pellicano
+in Studio before any other creature. It passed that test on 2026-12-24 and has
+been in the game since D-066, so Stellina's import can follow. She uses the
+Pellicano's exporter, axes, bone roll and texture setup, so the settings that
+worked for it apply as they are.
 
-![Concept (funnier pass) next to the game-ready v01](img/gameready/Stellina_v01_preview.jpg)
+![Beauty card, game model v01 and game model v02](img/gameready/Stellina_v02_preview.jpg)
 
-## Why Stellina before the walrus
+## Why a v02
 
-| | Muah Muah Stellina | Glu Glu Tricheco |
+v01 was built before the beauty pass. Next to her new card it read as a
+cone-headed figure built from separate parts: creases where the arms meet the
+chest, lemon yellow, painted bumps, and a plain gold star from behind.
+The "Add a second Legendary creature" thread imports her only once, so v02 is
+the one to import.
+
+| | v01 | v02 |
 | --- | --- | --- |
-| Latest score | 8/10 (funnier pass) | 8/10 (wave 4) |
-| Species sheet in the repo | yes: joints, seat height, effect points | not yet |
-| Served gag in game | MUAH!: lips, head and arm bones plus built-in hearts | crumpling cups: needs swap meshes |
-| Already planned | ROSTER.md named her the next Blender job after the Pellicano | WAVE-4.md: [Release], 1 to 2 sessions |
+| Body | a ball chest, a ball belly, a cone head and four tapered points | one smooth plush star (metaballs frozen into a mesh, mirrored, reduced to the budget) |
+| Joins | every vertex on one bone, creases where the arms meet the chest | smooth weights (up to 3 bones per vertex) bend the joins |
+| Gold | lemon yellow, painted bumps | deeper amber gold, orange at the feet to warm gold at the tips, white star glints front and back |
+| Eyes | none (hidden behind the shades) | painted under the lenses: her left eye open with lashes, her right eye a wink arc |
+| Bones | 10 | the same 10 at the same pivots, plus `Shades` |
+| Mythic | none | Diamond Stellina texture on the same UV layout |
+| Triangles | 3,944 | 4,666 |
+| Belly bottom (seat) | 2.50 | **2.02**, see the seated test below |
 
-The walrus is the next one.
+Still left out of the mesh, as in v01: the signed photo (a separate Part with a
+SurfaceGui, see FUNNIER-PASS.md) and the floating hearts (particles).
 
 ## Files
 
 | File | What | Where |
 | --- | --- | --- |
-| `Creature_Stellina_v01.fbx` | Mesh + skeleton, texture embedded, no animation | Drive `01 Art/Creatures/Stellina/` |
-| `Stellina_v01.blend` | Source scene (new `_v02`, `_v03` per change, never overwrite) | Same folder |
-| `Stellina_Atlas_v01.png` | The 1024 x 1024 texture (also inside the FBX) | Same folder |
-| `tools/creature-glowup/lowpoly_stellina.py` | Builds, skins, exports and renders her headless, plus the MUAH! pose test; uses the helpers in `lowpoly_pellicano.py` | Repo |
-| `tools/creature-glowup/stellina_atlas.json` | Her texture layout: swatches, gold and violet gradients, gold star points with bumps, the heart lens | Repo |
-| `tools/creature-glowup/paint_atlas.ps1` | Now paints any layout: each section runs only when the layout has it. The Pellicano's texture still comes out byte for byte | Repo |
-| `tools/creature-glowup/compose_gameready.ps1` | Now takes the creature's file prefix and labels. The Pellicano's sheet still comes out byte for byte | Repo |
+| `Creature_Stellina_v02.fbx` | Mesh + skeleton, gold texture embedded, no animation | Drive `01 Art/Creatures/Stellina/` |
+| `Stellina_Atlas_v02.png` | The 1024 x 1024 gold texture (also inside the FBX) | Same folder |
+| `Stellina_Diamond_Atlas_v02.png` | The Diamond Stellina (Mythic) texture, same UV layout | Same folder |
+| `Stellina_v02.blend` | Source scene (new `_v03` per change, never overwrite) | Same folder |
+| `specs_v02.json` | Every number in this page, machine-readable | Same folder |
+| `tools/creature-glowup/lowpoly_stellina_v02.py` | Builds, skins, exports and renders her headless; MUAH and peek pose tests; the shades clearance test. Uses `lowpoly_stellina.py` and `lowpoly_pellicano.py` | Repo |
+| `tools/creature-glowup/stellina_atlas_v02.json` | v02 texture layout: swatches, heart lens, body regions, gold and diamond styles, eyes, glints | Repo |
+| `tools/creature-glowup/paint_stellina_body.ps1` | Paints the body regions in gold or diamond (`-Style gold`, `-Style diamond`) | Repo |
+| `tools/creature-glowup/run-blender-own.ps1` | Runs one headless Blender job and waits for (or stops) only its own process, so two jobs on one laptop never stop each other | Repo |
 
 ## Checked (FBX re-imported into an empty Blender)
 
-| Check | Target | v01 |
+| Check | Target | v02 |
 | --- | --- | --- |
-| Triangles | under 5,000 (aim 3,000 to 4,000) | **3,944** (the concept: 33,488) |
+| Triangles | under 5,000 (aim 3,000 to 4,000) | **4,666** |
 | Meshes / materials / texture | 1 / 1 / 1024 | 1 / 1 / 1024, embedded |
-| Bones | the species sheet's 8 joints | the 8 at their exact pivots, plus `Root` and the new `Mouth`: 10 |
-| Weights | max 4 per vertex | every vertex 100% on one bone. Lips on `Mouth`; heart shades, brows, cheeks and mole on `Head`; pearls and boa on `Spine`, the boa's end on `LeftArm`; `Root` and `Neck` have none |
-| Size | Legendary 6.5 to 8.5 tall, 5.2 wide max | 7.97 tall, 4.82 wide, 2.25 deep, feet at 0 |
-| Seat | body bottom 0.6 below the root centre (3.1) | belly bottom at 2.50 |
-| Pose | MUAH! from bones alone | works: lips pushed out, head tilted, kiss hand up, the other arm out, one heel up; nothing tears |
+| Bones | v01's 10 at the same pivots | the same 10 at the same pivots, plus `Shades`: 11 |
+| Weights | max 4 per vertex | max 3, smooth at the joins. Shades frame, lenses and glints 100% on `Shades` (100 vertices), nothing else on it. Lips 100% on `Mouth`. `Root` and `Neck` have none |
+| Size | Legendary 6.5 to 8.5 tall, 5.2 wide max | 7.85 tall, 4.97 wide, 2.35 deep, feet at 0 |
+| Poses | MUAH! and the peek from bones alone | both work, nothing tears |
 
-![Rest pose and the MUAH! pose test, made with bones only](img/gameready/Stellina_v01_muah_test.jpg)
+![MUAH, the peek, a close-up of the peek and the Diamond Stellina](img/gameready/Stellina_v02_poses.jpg)
 
-What changed from the concept, on purpose:
+## The peek-and-wink (the `Shades` bone)
 
-- **Gold is painted, not metal.** A plain texture in Roblox has no metal shine,
-  so the gold is a deep gradient that stays gold under flat light. A
-  SurfaceAppearance with a metalness map could add the shine later [Release].
-- **The boa is one fluffy tube** (a star-shaped cross-section with random
-  spikes) instead of hundreds of separate feathers.
-- **The starfish bumps are painted** on the texture instead of modelled.
-- **Bigger heart shades and full lips,** so the face reads at phone size. The
-  lips sit on their own `Mouth` bone, so MUAH! can push them out.
-- **Proportions follow the species sheet's joints** (hips at 3.1, seat
-  height 1.2), so she stands a little stockier than on the card.
-- **Left out of the mesh:** the signed photo (a separate Part with a
-  SurfaceGui, see FUNNIER-PASS.md) and the floating hearts (particles).
+Her arrival signature: the heart shades slide down her face and she peeks over
+them with a wink.
 
-## Into Studio (after the Pellicano passes)
+- **`Shades` bone:** parent `Head`, pivot at the centre of the bridge, on the
+  face surface just behind the frame. Roblox (model origin = feet):
+  **0, 5.78, -0.862**. Blender: 0, -0.862, 5.78.
+- **Weights:** the frame, both lenses and their glints are 100% on `Shades`;
+  nothing else is on it.
+- **The peek:** `Bone.Transform = CFrame.new(0, -0.3, -0.15) * CFrame.Angles(math.rad(-20), 0, 0)`
+  slides the shades 0.3 down and 0.15 forward and tips the top of the frame
+  20 degrees forward. The bone frame has no rotation in Roblox space, so these
+  are model axes.
+- **Clearance, tested at six steps along that slide** against the face, the
+  lips, the cheeks and the beauty mark: nothing cuts in (0.008 studs to spare
+  at the bottom of the lenses). At rest the frame stands 0.05 off the face.
+  A 0.35 slide also passes (0.003 to spare); 0.4 touches the top lip, so keep
+  the slide between 0.3 and 0.35.
+- **Eyes under the lenses** (painted on the face texture): her left eye open
+  with lashes and a violet iris, her right eye a closed wink arc. Both are
+  hidden while the shades are up and show in the lenses' heart notches at the
+  full slide. Same on the Diamond texture.
+
+## Diamond Stellina (Mythic)
+
+Same mesh, other texture: `Stellina_Diamond_Atlas_v02.png`. Only the body
+changes: ice-white to pale-blue crystal with soft facets and white star glints.
+Shades, lips, pearls, boa, gloves and heels stay the same. In Roblox, use a copy
+of the model with this texture on the MeshPart (or as a SurfaceAppearance
+ColorMap), so it is one mesh upload and two texture uploads.
+
+## Into Studio
 
 1. **File > Import 3D**, pick the FBX, with the settings that worked for the
    Pellicano: Scale Unit **Stud**, World Up **Top**, World Forward **Front**,
@@ -80,28 +109,42 @@ What changed from the concept, on purpose:
    Forward set to **Back**.
 3. Size check next to a 5-stud avatar: about 1.6 times as tall, feet on the floor.
 4. Name the model `MuahMuahStellina`, put it in `ReplicatedStorage > Assets > Creatures`.
-5. Attachments (Roblox coordinates, model origin = feet). `BeakTip` is the
-   lips, under the `Mouth` bone so the kiss effects follow them:
+5. Attachments (Roblox coordinates, model origin = feet):
 
    | Attachment | Position | Parent |
    | --- | --- | --- |
-   | `BeakTip` | 0, 5.1, -1.0 (front of the lips) | `Mouth` bone |
-   | `AboveHead` | 0, 8.9, 0 | `Head` bone |
-   | `ChestFx` | 0, 4.0, -1.2 (in front of the boa) | `Spine` bone |
+   | `BeakTip` | 0, 5.032, -1.184 (front of the lips) | `Mouth` bone |
+   | `AboveHead` | 0, 8.779, 0 | `Head` bone |
+   | `ChestFx` | 0, 4.0, -1.25 (in front of the boa) | `Spine` bone |
 
-   The concept sheet's offsets were made for the blocky stand-in: its
-   `AboveHead` (8.4) would sit inside the new star tip (7.97). Use these.
-6. Bone frames: every bone is exported pointing up with roll 180 degrees, as
-   on the Pellicano, so each `Bone` should come in with no rotation.
-7. Seated test: the belly bottom is 2.50 studs above the feet (0.6 below the
-   root centre), as the sheet asks.
+6. Bone frames: every bone is exported pointing up with roll 180 degrees, as on
+   the Pellicano, so each `Bone`, `Shades` included, should come in with no
+   rotation.
+7. **Seated test: the belly bottom is now 2.015 studs above the feet**, 1.085
+   below the root centre (3.1). v01 and the stand-in have 2.50, 0.6 below.
+   The plush body reaches lower between the legs, as on her card, so the
+   seat offset must change from 0.6 to 1.085 (the mesh entry's `seatHeight`
+   1.685, table below), or she sinks 0.48 into the seat.
+8. Diamond Stellina: a copy with `Stellina_Diamond_Atlas_v02.png` as its texture.
 
-The code PR (D-081) has copied the sheet into `src/shared/Creatures/`, with
-the `Mouth` joint, the funnier-pass colours (ruby shades, violet boa) and the
-signed photo in the left glove, plus a `Shades` joint for the wink (below).
-What the import still adds is her `mesh` entry, as the Pellicano's: the asset
-ids, the box, the bones' turn, the seat height and the attachment positions
-above.
+The code PR for D-081 has already copied the sheet into
+`src/shared/Creatures/MuahMuahStellina.luau`, with the `Mouth` joint, the
+`Shades` joint at this model's pivot (0, 5.78, -0.862), the funnier-pass
+colours (ruby shades, violet boa) and the signed photo in the left glove. Its
+peek is the one tested here: `CreaturePose.PEEK_SLIDE` 0.3, `PEEK_OUT` 0.15,
+`PEEK_TILT` 20 degrees, and a test keeps the slide between 0.3 and 0.35. What
+the import adds is her `mesh` entry, as the Pellicano's:
+
+| Field | Value |
+| --- | --- |
+| `meshId`, `textureId` | the asset ids the importer gives the mesh and its gold texture |
+| `size`, `center` | the box Studio reads (in Blender 4.97 wide, 7.85 tall, 2.35 deep, feet at 0, front at -1.37) |
+| `boneTurn` | 180 if her `Root` comes in turned like the Pellicano's |
+| `seatHeight` | 1.685: the belly is 2.015 above the feet, 1.085 below the root centre (3.1), plus `sitDrop` 0.6 |
+| `points` | `BeakTip` 0, 5.032, -1.184 on `Mouth`; `AboveHead` 0, 8.779, 0 on `Head`; `ChestFx` 0, 4.0, -1.25 on `Spine` |
+
+Diamond Stellina's `mesh` look gets the diamond texture's asset id. The
+animations are still to do (procedural poses stand in, as for the Pellicano).
 
 ## In the game (D-081)
 
@@ -116,7 +159,7 @@ statue (D-024). No save change.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Her sheet | `src/shared/Creatures/MuahMuahStellina.luau` | The blocky stand-in, 69 parts: 7.90 tall, 5.13 wide, on the 10 joints of the model (the 8, `Mouth` at 0, 5.03, -0.72, and `Shades`). Seat height 1.2, belly on the cushion. Points `BeakTip` (her lips), `AboveHead`, `ChestFx` |
+| Her sheet | `src/shared/Creatures/MuahMuahStellina.luau` | The blocky stand-in, 69 parts: 7.90 tall, 5.13 wide, on the model's 10 joints (the 8, `Mouth` at 0, 5.03, -0.72, and `Shades` at v02's 0, 5.78, -0.862). Seat height 1.2, belly on the cushion. Points `BeakTip` (her lips), `AboveHead`, `ChestFx` |
 | Diamond Stellina | `src/shared/Creatures/DiamondStellina.luau` | The Mythic: her gold turns to ice-blue glass and her freckles glow white; shades, lips, pearls, boa, gloves and heels stay, so she still reads as Stellina. Not gold, which is the Golden Pellicano's. On the model she will get her own diamond texture on the same layout (it uploads with the import); until then the recoloured stand-in |
 | Gags | Each sheet's `gags`; `Logic/CreatureSpec` (rules), `Logic/CreaturePose` (poses), `CreatureController` (words, sounds, bursts) | A creature's two moments are data now: the pose, the word, its colour, where it pops up and a burst. The Pellicano's are its honk and CIAK! as before. A new creature with existing poses needs no client code |
 | Which one comes | `Logic/SpeciesPick`, `BoxOffice` | Picked when the guest is rolled, so the banner names it ("Muah Muah Stellina is arriving!"): a save's very first star is the headliner, then the creatures this session hasn't met, never the same one twice in a row. Each rarity keeps its own list |
@@ -145,15 +188,13 @@ every flash. Table in [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
 1-in-4,000 Mythic as one of the two. A player who comes back past 100
 tickets meets either first, about half and half.
 
-**The import (needs Andres's yes: it uploads the mesh and texture to Roblox
-even with "Upload to Roblox" off).** The v02 model (smoother body, warmer
-gold, Diamond texture on the same layout) is being made in Blender with an
-11th bone, `Shades`, under `Head`: the frames, lenses and glints weighted to
-it, her eyes painted under the lenses (the left open, the right winking), so
-the peek plays with bones as on the stand-in. Then: the Pellicano's import
-steps above, her `mesh` entry in the sheet with the new asset ids, and
-Diamond Stellina's `mesh` look with her diamond texture id. Until then she
-is the stand-in for everyone, and nothing in the game waits on her.
+**The import (Andres said yes on 2026-12-25, 08:56 UTC: it uploads one mesh
+and two textures to the game's group, even with "Upload to Roblox" off).** The
+v02 model above, whose `Shades` bone carries the frames, lenses and glints, with
+her eyes painted under the lenses, so the peek plays with bones as on the
+stand-in. Then her `mesh` entry and Diamond Stellina's diamond texture id go
+into the sheets in a follow-up PR with its own Studio check. Until then she is
+the stand-in for everyone, and nothing in the game waits on her.
 
 Still to do: the import; the six animations (procedural poses stand in, as
 for the Pellicano); she has no favourite genre or snack yet ([Release],
@@ -161,13 +202,19 @@ ROSTER.md).
 
 ## Score
 
-**7/10, honestly.** On budget, one mesh, the sheet's exact joints, and it
-still reads as Stellina at phone size: heart shades, lips, boa. MUAH! already
-works with bones alone. Weak spots: the gold is flatter and more yellow than
-the concept's metal, the boa is chunkier than real feathers, the arms show
-creases where they meet the chest, and from behind she is a plain gold star.
-It gets an **8** once it is in Studio with MUAH! playing on a phone.
+**8/10, honestly** (v01 was 7). On budget, one mesh, v01's exact joints plus
+`Shades`, and she finally reads as the star on her card: one smooth plush
+shape, warm gold, glints all round, white gloves. MUAH! and the peek-and-wink
+both work with bones alone, and the Diamond texture is a free Mythic. Weak
+spots: the gold is painted, so it has none of the card's metal shine (a
+SurfaceAppearance with a metalness map could add it later, [Release]); the boa
+is still one chunky tube; the heart frames are a little faceted up close. It
+gets a **9** once it is in Studio with the peek-and-wink arrival playing on a
+phone.
 
-DECISION (PROPOSED, D-060, Andres to confirm): Game-ready Muah Muah Stellina v01
-(3,944 tris, the sheet's joints plus `Mouth`) is the second Legendary model,
-[Release]; it goes into Studio only after the Pellicano passes its test (D-046).
+DECISION (D-087, PROPOSED): Game-ready Muah Muah Stellina v02 (4,666 tris,
+v01's 10 bones plus `Shades` at 0, 5.78, -0.862) replaces v01 (D-060) as the
+second Legendary's model, [Release], with the peek-and-wink arrival and a
+Diamond Stellina texture on the same layout; seated, her belly sits 1.085 below
+the root centre (mesh `seatHeight` 1.685). The import uploads one mesh and two
+textures to the game's group (Andres's yes, 2026-12-25).

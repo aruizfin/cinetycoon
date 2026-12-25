@@ -9,8 +9,8 @@
 -- must never read as a famous cartoon starfish.
 --
 -- These parts are her blocky stand-in, built from Parts by Creatures/init.luau.
--- Her game-ready Blender model (docs/creatures/STELLINA-GAMEREADY.md) is
--- built on these exact joints, plus a Shades bone for the peek; it comes in
+-- Her game-ready Blender model, v02 (D-087, docs/creatures/STELLINA-GAMEREADY.md),
+-- is built on these exact joints, its Shades bone included; it comes in
 -- with its own `mesh` once it is imported to Roblox (the import uploads it,
 -- so it waits for Andres's yes).
 --
@@ -363,15 +363,17 @@ add({
 })
 
 -- JOINTS (the shared skeleton; pivots are the hinge points) ----------------
--- The eight her game-ready model was built on (D-060) stay exactly here;
--- Mouth is the v01 model's lip bone, Shades the bone asked for in v02.
+-- Exactly the v02 model's bones (D-087), which the mesh's skin is bound to:
+-- the eight of v01 (D-060), Mouth (v01's lip bone) and Shades (new in v02,
+-- the centre of the frames' bridge on her face). The stand-in's shades turn
+-- round the same point, so the peek moves them as it moves the model's.
 local joints: { Joint } = {
 	{ bone = "Hips", parent = "HumanoidRootPart", pivot = { 0, 3.1, 0 } },
 	{ bone = "Spine", parent = "Hips", pivot = { 0, 3.6, 0 } },
 	{ bone = "Neck", parent = "Spine", pivot = { 0, 4.85, 0 } },
 	{ bone = "Head", parent = "Neck", pivot = { 0, 5.05, 0 } },
 	{ bone = "Mouth", parent = "Head", pivot = { 0, 5.03, -0.72 } },
-	{ bone = "Shades", parent = "Head", pivot = { 0, 6.08, -0.62 } },
+	{ bone = "Shades", parent = "Head", pivot = { 0, 5.78, -0.862 } },
 	{ bone = "LeftArm", parent = "Spine", pivot = { -1.05, 4.45, 0 } },
 	{ bone = "RightArm", parent = "Spine", pivot = { 1.05, 4.45, 0 } },
 	{ bone = "LeftLeg", parent = "Hips", pivot = { -0.6, 2.75, 0 } },
@@ -380,16 +382,20 @@ local joints: { Joint } = {
 
 -- Her two moments (CreatureController plays them; Logic/CreaturePose poses them).
 local gags: Gags? = { -- optional in CreatureSpec.Species, so typed optional here too
-	-- The red-carpet pose, a camera click, then the peek over the shades and the wink.
+	-- The red-carpet pose and a lip smack, then the peek over the shades and the wink.
 	arrival = { action = "StarPose", text = "MUAH MUAH!", point = "AboveHead" },
 	-- An air kiss thrown at you, and hearts.
 	served = { action = "Kiss", text = "MUAH!", color = "FF4F7B", point = "BeakTip", effect = "hearts" },
 }
 
--- THE GAME-READY MODEL (D-060; docs/creatures/STELLINA-GAMEREADY.md): none
--- yet. Importing it uploads its mesh and texture to Roblox, which waits for
--- Andres's yes; until then everyone sees the blocky stand-in above. Its
--- bones are these joints' names and pivots (Mouth and Shades included).
+-- THE GAME-READY MODEL (v02, D-087; docs/creatures/STELLINA-GAMEREADY.md):
+-- not imported yet. Importing it uploads its mesh and two textures to
+-- Roblox, which waits for Andres's yes; until then everyone sees the blocky
+-- stand-in above. Its bones are these joints' names and pivots. Its entry
+-- will carry the asset ids, the box, boneTurn, seatHeight 1.685 (its belly
+-- is 2.015 above the feet: 1.085 below the root centre, plus sitDrop) and
+-- its own points (BeakTip 0, 5.032, -1.184 on Mouth; AboveHead 0, 8.779, 0
+-- on Head; ChestFx 0, 4.0, -1.25 on Spine).
 local mesh: Mesh? = nil
 
 return {

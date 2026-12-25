@@ -498,6 +498,35 @@ return function(t: TestKit.Kit)
 			expect(out.Head.pitch < 0).toBe(true) -- chin down, to look over them
 		end)
 
+		it("peeks exactly as the v02 model's clearance test did (D-087)", function()
+			-- CFrame.new(0, -0.3, -0.15) * CFrame.Angles(math.rad(-20), 0, 0) at the
+			-- full peek. The model's frames clear her face down to a 0.35 slide
+			-- and touch her top lip at 0.4.
+			expect(CreaturePose.PEEK_SLIDE >= 0.3 and CreaturePose.PEEK_SLIDE <= 0.35).toBe(true)
+			local base = CreaturePose.newPose()
+			local out = CreaturePose.newPose()
+			local deepest = 0
+			for step = 0, 260 do
+				CreaturePose.overlay(out, base, "StarPose", step / 100)
+				local shades = out.Shades
+				deepest = math.min(deepest, shades.y)
+				if shades.y < 0 then -- the slide, the push out and the tilt move as one
+					expect(near(shades.z / shades.y, CreaturePose.PEEK_OUT / CreaturePose.PEEK_SLIDE, 1e-9)).toBe(
+						true
+					)
+					expect(
+						near(shades.pitch / shades.y, CreaturePose.PEEK_TILT / CreaturePose.PEEK_SLIDE, 1e-9)
+					).toBe(true)
+				end
+				expect(shades.x == 0 and shades.yaw == 0 and shades.roll == 0).toBe(true)
+			end
+			expect(near(deepest, -CreaturePose.PEEK_SLIDE, 1e-9)).toBe(true) -- all the way, never past it
+			CreaturePose.overlay(out, base, "StarPose", 1.2) -- held from the wink to 1.6 s
+			expect(near(out.Shades.y, -0.3, 1e-9)).toBe(true)
+			expect(near(out.Shades.z, -0.15, 1e-9)).toBe(true)
+			expect(near(out.Shades.pitch, -math.rad(20), 1e-9)).toBe(true) -- the frames' top tips forward
+		end)
+
 		it("keeps her wide-set heels on or above the floor through both", function()
 			local base = CreaturePose.newPose()
 			CreaturePose.base(base, "Idle", 0, 0, STELLINA_BODY)

@@ -5,7 +5,7 @@
 | PR | [#85](https://github.com/aruizfin/cinetycoon/pull/85) |
 | Follows | Claude's round 3 playtest (2026-12-25, finding 5: both early stars were the same Pellicano). Started by the coordinator after Andres's "put everything to work" (2026-12-25 07:32 UTC); his card "Merge what passes" (07:33 UTC) covers the merge after green CI and a passed Studio test, not the model import |
 | Code | `claude/project-thread-32pbeu`: `Creatures/MuahMuahStellina` (new), `Creatures/DiamondStellina` (new), `Logic/SpeciesPick` (new), `Logic/CreatureSpec`, `Logic/CreaturePose`, `Logic/GuestQueue`, `Logic/Rarity`, `Creatures/init`, `Creatures/CiakCiakPellicano` (its gags as data), `Systems/BoxOffice`, `Systems/GuestNpcs`, `Systems/DevCommands`, `CreatureController` |
-| Decision | D-081 (PROPOSED). No save change. Vision 0.64 |
+| Decision | D-081 (PROPOSED); D-087 (PROPOSED), her v02 model, whose files and `Shades` pivot came in on 2026-12-25 08:50 UTC. No save change. Vision 0.64 |
 | Tested | Lune: 2026-12-25 by Claude (locally; CI on the PR). Studio: next, when it is handed over |
 | Result | Lune **PASS**. Studio: to do |
 | Score | After the Studio test (expected 6) |
@@ -17,7 +17,7 @@
 | 1 | Stellina's sheet passes every rule; a Legendary; on the floor; 7.90 tall (6.5 to 8.5); 69 parts (at most 80) | PASS | `tests/Stellina.spec.luau` |
 | 2 | She sits on the cushion at her own seat height (belly 1.90 = cushion 1.90), and GuestNpcs seats creatures at the model's `SitHeight` | PASS | same |
 | 3 | Every hinge sits where its two parts meet, with the parts' rotations counted | PASS | same |
-| 4 | The joints her game-ready model was built on (D-060), plus `Mouth` and `Shades` under `Head` | PASS | same |
+| 4 | Exactly the v02 model's bones (D-060, D-087): the eight, `Mouth` at 0, 5.03, -0.72 and `Shades` at 0, 5.78, -0.862, both under `Head`; the mesh gets 11 bones (Root + 10), as `Stellina_specs_v02.json` lists | PASS | same |
 | 5 | The heart shades hang on `Shades`, her eyes on `Head`, her upper lip on `Mouth`; the popcorn glove moves with her right arm; the signed photo with her left | PASS | same |
 | 6 | The wink is hidden behind the shades at rest and shows once they slide down in the StarPose | PASS | same: every eye part is under the frames' top at rest; at the wink the frames' top is below the open eye and the wink |
 | 7 | Gags: she arrives in a StarPose ("MUAH MUAH!") and is served a Kiss ("MUAH!", hearts, from her lips); the Pellicano's honk and CIAK! with chalk are unchanged | PASS | same |
@@ -29,11 +29,12 @@
 | 13 | Poses: `Shades` joint; actions = the sheet's gag actions; Kiss and StarPose curves start and end at rest, stay in 0 to 1 and move without jumps; the Kiss's moment comes as the glove leaves the lips; the shades stay up for the landing and are back up before the pose lets go | PASS | `tests/CreaturePose.spec.luau` |
 | 14 | Her wide-set heels stay on or above the floor through both poses (lowest corner of every leg part, through the leg and hip joints): 0.00. Before the fix (legs tilting with the hips) they went 0.05 and 0.11 studs into the floor | PASS | same |
 | 15 | The Pellicano's Snap and Honk move nothing new; no pose changes the base pose; no NaN | PASS | same |
+| 15b | The peek is the one tested on the v02 model: at its fullest `CFrame.new(0, -0.3, -0.15) * CFrame.Angles(math.rad(-20), 0, 0)`; slide, push and tilt move as one; the slide stays between 0.3 and 0.35 (0.4 touches her lip) | PASS | `tests/CreaturePose.spec.luau` |
 | 16 | A guest keeps the species rolled with its rarity through the ticket and the snack order; a person has none; a dev command's guest can bring a named creature | PASS | `tests/GuestQueue.spec.luau` |
 | 17 | `/legendary stellina`, `/mythic 2 diamond`, `/legendary  pell 3` and `/legendary` reach `BoxOffice.addGuestsForTesting` with the right count, rarity and name | PASS | `tests/DevCommands.spec.luau` |
 | 18 | Her two sounds are asset ids, her own (not the Pellicano's, not the carpet's shutter), and every creature sound is in docs/29 | PASS | `tests/Sounds.spec.luau`, `tests/Stellina.spec.luau` |
 | 19 | Creatures lists Stellina after the Pellicano for Legendary and Diamond Stellina after the Golden Pellicano for Mythic, built from her sheet | PASS | `tests/Stellina.spec.luau`, `tests/CreatureSpec.spec.luau` |
-| 20 | Whole suite and checks | PASS | 1,640 passed, 0 failed (main `974c531`: 1,571); StyLua, Selene (stand-in std), luau-lsp strict on both solvers clean |
+| 20 | Whole suite and checks | PASS | 1,641 passed, 0 failed (main `974c531`: 1,571); StyLua, Selene (stand-in std), luau-lsp strict on both solvers clean. Re-run after the v02 fit (Shades pivot, peek constants) |
 | 21 | The renderer's 8 rig checks for both sheets, and the pictures | PASS | `tools/creature-render/export.luau`; [her moments](../creatures/img/roster/MuahMuahStellina_MOMENTS.jpg), [sheet](../creatures/img/roster/MuahMuahStellina.jpg), [Diamond](../creatures/img/roster/DiamondStellina.jpg), [lineup](../creatures/img/roster/LINEUP.jpg) |
 
 ## Studio test (plan)

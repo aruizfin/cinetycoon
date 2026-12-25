@@ -108,7 +108,9 @@ wave 2 with its beat: Bu Bu Opossum, Mah Mah Volpe and Slurp Slurp Formichiere
 Tonf Scarabeo and Ops Ops Pipistrello 7). Game-ready models are not in the
 game until imported either: [#60](https://github.com/aruizfin/cinetycoon/pull/60)
 (Muah Muah Stellina v01, D-060: 7/10 in
-[STELLINA-GAMEREADY.md](creatures/STELLINA-GAMEREADY.md)); and roster wave 5, D-061: 7/10 in
+[STELLINA-GAMEREADY.md](creatures/STELLINA-GAMEREADY.md); her v02 with the
+beauty-pass look and a `Shades` bone, D-087: 8/10, files in
+[#85](https://github.com/aruizfin/cinetycoon/pull/85), import approved); and roster wave 5, D-061: 7/10 in
 [WAVE-5.md](creatures/WAVE-5.md); Boing Boing Alpaca 8, Ciomp Ciomp Fregata,
 Bleah Bleah Scinco and Ah Ah Iena 7); and the beauty pass on all 24 cards, D-077, in
 [BEAUTY-PASS.md](creatures/BEAUTY-PASS.md): Pellicano and Stellina 7 (rebuilt

@@ -113,13 +113,15 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
-		it("keeps the joints her game-ready model was built on (D-060), plus Mouth and Shades", function()
+		it("keeps exactly the bones of her game-ready model v02 (D-060, D-087)", function()
+			-- Stellina_specs_v02.json: the mesh's skin is bound to these pivots.
 			local expected: { [string]: { number } } = {
 				Hips = { 0, 3.1, 0 },
 				Spine = { 0, 3.6, 0 },
 				Neck = { 0, 4.85, 0 },
 				Head = { 0, 5.05, 0 },
-				Mouth = { 0, 5.03, -0.72 }, -- the v01 model's lip bone
+				Mouth = { 0, 5.03, -0.72 }, -- the lips, since v01
+				Shades = { 0, 5.78, -0.862 }, -- the frames' bridge, new in v02
 				LeftArm = { -1.05, 4.45, 0 },
 				RightArm = { 1.05, 4.45, 0 },
 				LeftLeg = { -0.6, 2.75, 0 },
@@ -130,10 +132,14 @@ return function(t: TestKit.Kit)
 				assert(joint, `no {bone} joint`)
 				expect(joint.pivot).toEqual(pivot)
 			end
-			expect(#species.joints).toBe(10) -- those nine and Shades
-			local shades = CreatureSpec.findJoint(species, "Shades")
-			assert(shades, "no Shades joint")
-			expect(shades.parent).toBe("Head")
+			expect(#species.joints).toBe(10)
+			for _, bone in { "Mouth", "Shades" } do
+				local joint = CreatureSpec.findJoint(species, bone)
+				assert(joint, `no {bone} joint`)
+				expect(joint.parent).toBe("Head")
+			end
+			-- The mesh's bones (Root plus one per joint) are the model's 11.
+			expect(#CreatureSpec.meshBones(species)).toBe(11)
 		end)
 
 		it("hangs the heart shades on their own bone, and her eyes on her head", function()
