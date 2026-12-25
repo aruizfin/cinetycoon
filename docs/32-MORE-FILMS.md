@@ -22,7 +22,11 @@ its own sting and score (D-063) and audience reactions at its big moments
    screen plays 16 shows: all 14 films, 2 of them twice (before: all 7 twice,
    2 of them three times).
 2. **Old and new take turns** (`Config.FILM_TITLES`): every other show is a
-   new film, and two screens side by side play one of each.
+   new film, and the 1st and 2nd screens play one of each. Each screen
+   starts the loop at its own place (`Showtimes.filmOffset`, since the round 3
+   playtest, 2026-12-25, finding 2): the 2nd screen 7 titles on, so a film
+   comes back on the other screen 8 minutes later, not 37 s; with 3 or 4
+   screens, at least 4 minutes later.
 3. **Each new film** has its own lettering, a sting over its title card and a
    score under its scenes, and 5 or 6 big moments the audience acts out
    (laughs, gasps, boos, "aww", cheers), with a dozer who wakes at one of
@@ -155,7 +159,8 @@ nothing more per frame than the first 7 did.
    right act; the dozer nods off and wakes on time; one spill a film.
 4. Sound: each new sting and score plays (Output says nothing about a failed
    load); the crowd sounds 2.6 to 3.1 s apart don't turn into noise.
-5. The loop: the titles on the 4 screens go old, new, old, new.
+5. The loop: the 1st and 2nd screens play one old and one new film (since
+   the round 3 fixes: no film starts on two screens within 4 minutes).
 6. The town: 12 billboards, each lettering readable from the plaza.
 7. Cost: script time and frame time with the busiest scene (Granny's Grand
    Prix's first, 50 shapes) on the 2 moving screens, against an old film.

@@ -179,7 +179,12 @@ local function filmOn(screen: Instance, t: number, from: Vector3): Film?
 		screen = screen,
 		picture = picture,
 		show = show,
-		title = Showtimes.filmTitle(Config.FILM_TITLES, show, if type(slot) == "number" then slot else 1),
+		title = Showtimes.filmTitle(
+			PARAMS,
+			Config.FILM_TITLES,
+			show,
+			if type(slot) == "number" then slot else 1
+		),
 		filmTime = Config.FILM_SECONDS - left,
 		distance = (picture.Position - from).Magnitude,
 	}

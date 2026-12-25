@@ -2509,6 +2509,9 @@ local function pick(itemId: string)
 						else "No room for a screen yet: it needs 2 land tiles side by side, with space in front for seats.",
 					"info"
 				)
+				if BuildLand.hasSigns() then
+					BuildLand.frameTags() -- show the tags with the sign (round 3 playtest, finding 3)
+				end
 			end
 		end
 	end
@@ -3250,6 +3253,9 @@ local function onCard(cardId: string)
 		end
 	elseif card.kind == "land" then
 		ToastController.show(explain("NeedsMoreLand", itemId), "info")
+		if def.audience and BuildLand.hasSigns() then
+			BuildLand.frameTags() -- it says to buy the tile marked FITS A SCREEN: show the sign
+		end
 	else
 		ToastController.show(limitText(def), "info")
 	end
@@ -5424,6 +5430,17 @@ function BuildController.openOn(tab: string?, hint: string?)
 	end
 	if hint then
 		status(hint)
+	end
+end
+
+-- Opens build mode for a land goal (the NEXT GOAL chip): as openOn with no
+-- tab, then the camera moves out until the price tags on the land for sale
+-- clear the HUD, the ones wearing FITS A SCREEN first (BuildLand.frameTags;
+-- round 3 playtest, 2026-12-25, finding 3).
+function BuildController.openOnLand(hint: string?)
+	BuildController.openOn(nil, hint)
+	if mode ~= "Off" then
+		BuildLand.frameTags()
 	end
 end
 

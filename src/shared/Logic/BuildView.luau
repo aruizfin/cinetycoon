@@ -33,6 +33,11 @@ BuildView.PITCH = 55 -- degrees down from level
 BuildView.MIN_DISTANCE = 30
 BuildView.MAX_DISTANCE = 140
 BuildView.FIT = 1.1 -- framing distance per stud of land shown (BuildView.frame)
+-- The camera aims this much of its distance nearer than the focus point, so
+-- the focus sits above the middle of the screen, in the middle of what the
+-- catalog at the bottom leaves visible (BuildCamera, aimPoint).
+BuildView.LOOK_AHEAD = 0.2
+BuildView.FRAME_TRIES = 4 -- centring passes at each distance (frameTags)
 
 -- For each side: the floor direction the camera looks along, then the
 -- screen's right on the floor. Exact numbers, so panning never drifts.
@@ -157,6 +162,51 @@ function BuildView.eyeOffset(angle: number, distance: number, pitch: number?): (
 	local tilt = math.rad(pitch or BuildView.PITCH)
 	local across = distance * math.cos(tilt)
 	return math.sin(angle) * across, distance * math.sin(tilt), -math.cos(angle) * across
+end
+
+-- The floor point the camera aims at for focus (x, z), turned `angle`
+-- radians, from `distance` studs: LOOK_AHEAD of the distance back towards
+-- the camera. BuildCamera aims there, and project() works from it.
+function BuildView.aimPoint(x: number, z: number, angle: number, distance: number): (number, number)
+	local ahead = distance * BuildView.LOOK_AHEAD
+	return x + math.sin(angle) * ahead, z - math.cos(angle) * ahead
+end
+
+-- The camera's lens: its vertical field of view in degrees and the window's
+-- size in pixels (Camera.FieldOfView and ViewportSize).
+export type Lens = { fieldOfView: number, width: number, height: number }
+
+-- Where plot-local point (px, py, pz) shows on screen with the camera at
+-- `view`, placed as BuildCamera places it (`py`: studs over the floor the
+-- camera looks at): pixels from the window's top left, as
+-- Camera:WorldToViewportPoint gives them, and how far in front of the
+-- camera it is (0 or less: behind it).
+function BuildView.project(
+	view: View,
+	lens: Lens,
+	px: number,
+	py: number,
+	pz: number
+): (number, number, number)
+	local angle = BuildView.angle(view.turns)
+	local distance = math.max(view.distance, 1e-6)
+	local lookX, lookZ = BuildView.aimPoint(view.x, view.z, angle, distance)
+	local dx, dy, dz = BuildView.eyeOffset(angle, distance)
+	-- The camera's axes, as CFrame.lookAt builds them with the floor's up:
+	-- forward (towards the aim point), right = forward x up, up = right x forward.
+	local fx, fy, fz = -dx / distance, -dy / distance, -dz / distance
+	local across = math.max(math.sqrt(fx * fx + fz * fz), 1e-9)
+	local rx, rz = -fz / across, fx / across
+	local ux, uy, uz = -fy * rz, fx * rz - fz * rx, fy * rx
+	local vx, vy, vz = px - (lookX + dx), py - dy, pz - (lookZ + dz)
+	local depth = vx * fx + vy * fy + vz * fz
+	local right = vx * rx + vz * rz
+	local up = vx * ux + vy * uy + vz * uz
+	if depth <= 1e-6 then
+		return lens.width / 2, lens.height / 2, depth
+	end
+	local scale = (lens.height / 2) / math.tan(math.rad(lens.fieldOfView) / 2)
+	return lens.width / 2 + right / depth * scale, lens.height / 2 - up / depth * scale, depth
 end
 
 -- Where the camera starts: the middle of the land you own, far enough back
@@ -382,6 +432,174 @@ function BuildView.visibleTags(spots: { TagSpot }, keepOut: { ScreenBox }, gap: 
 		shown[index] = show
 	end
 	return shown
+end
+
+-- A land price tag, for framing: where it floats (plot-local studs; `y`
+-- over the floor the camera looks at), its size on screen in pixels, and
+-- whether it comes first (it wears the FITS A SCREEN sign, D-065).
+export type Tag = { x: number, y: number, z: number, width: number, height: number, first: boolean }
+
+-- The tags as BuildLand would show them with the camera at `view`: their
+-- spots, risen over the catalog's edge (tagLifts, with `most` and `gap` as
+-- there), and which of them show (visibleTags).
+function BuildView.tagSpots(
+	view: View,
+	lens: Lens,
+	tags: { Tag },
+	keepOut: { ScreenBox },
+	most: number,
+	gap: number
+): ({ TagSpot }, { boolean })
+	local spots: { TagSpot } = {}
+	for _, tag in tags do
+		local x, y, depth = BuildView.project(view, lens, tag.x, tag.y, tag.z)
+		table.insert(spots, {
+			x = x,
+			y = y,
+			depth = depth,
+			onScreen = depth > 0 and x >= 0 and x <= lens.width and y >= 0 and y <= lens.height,
+			width = tag.width,
+			height = tag.height,
+		})
+	end
+	local lifts = BuildView.tagLifts(spots, keepOut, most, gap)
+	for index, spot in spots do
+		spot.y -= lifts[index]
+	end
+	return spots, BuildView.visibleTags(spots, keepOut, gap)
+end
+
+-- The part of the screen the tags are centred in when framing: under the
+-- lowest box hanging from the top (the top row's buttons, the cash pill,
+-- Roblox's bar, the chat window), at most a third of the way down, and over
+-- the highest box that tags rise over (the catalog's top edge).
+function BuildView.tagRoom(keepOut: { ScreenBox }, lens: Lens): ScreenBox
+	local top, bottom = 0, lens.height
+	for _, box in keepOut do
+		if box.lift then
+			bottom = math.min(bottom, box.y0)
+		elseif box.y0 == -math.huge and box.y1 < lens.height then
+			top = math.max(top, math.min(box.y1, lens.height / 3))
+		end
+	end
+	if bottom - top < lens.height / 4 then
+		top, bottom = 0, lens.height
+	end
+	return { x0 = 0, y0 = top, x1 = lens.width, y1 = bottom }
+end
+
+-- Where the build camera looks so the land price tags can be read and
+-- tapped, the ones wearing FITS A SCREEN first (round 3 playtest,
+-- 2026-12-25, finding 3: at the opening zoom the back row's tags, one with
+-- the sign, sat under the top row's buttons and hid). Tries `view` as it
+-- is, then zoomed out and in by `notch` (over 1) at a time, up to the
+-- limits, with the tags centred in `room` (tagRoom): out clears the HUD,
+-- in pulls apart tags that cover each other. Of the tries that show the
+-- most signed tags, then the most tags, the one nearest `view`'s zoom wins,
+-- `view` itself on a tie: the camera moves only as much as it must. `most`
+-- and `gap` as in tagSpots. Returns a new view, turned as `view` is.
+function BuildView.frameTags(
+	limits: Limits,
+	view: View,
+	lens: Lens,
+	tags: { Tag },
+	keepOut: { ScreenBox },
+	room: ScreenBox,
+	notch: number,
+	most: number,
+	gap: number
+): View
+	local wantFirst = 0
+	for _, tag in tags do
+		if tag.first then
+			wantFirst += 1
+		end
+	end
+	local function score(candidate: View): (number, number)
+		local _, shown = BuildView.tagSpots(candidate, lens, tags, keepOut, most, gap)
+		local first, all = 0, 0
+		for index, show in shown do
+			if show then
+				all += 1
+				if tags[index].first then
+					first += 1
+				end
+			end
+		end
+		return first, all
+	end
+	-- Pans so the tags' boxes (with `onlyFirst`, the signed ones'), together,
+	-- sit in the middle of `room`.
+	local function centre(candidate: View, onlyFirst: boolean)
+		for _ = 1, BuildView.FRAME_TRIES do
+			local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
+			for _, tag in tags do
+				local x, y, depth = BuildView.project(candidate, lens, tag.x, tag.y, tag.z)
+				if depth > 0 and (tag.first or not onlyFirst) then
+					x0 = math.min(x0, x - tag.width / 2)
+					x1 = math.max(x1, x + tag.width / 2)
+					y0 = math.min(y0, y - tag.height / 2)
+					y1 = math.max(y1, y + tag.height / 2)
+				end
+			end
+			if x0 > x1 then
+				return
+			end
+			local dx = (room.x0 + room.x1) / 2 - (x0 + x1) / 2
+			local dy = (room.y0 + room.y1) / 2 - (y0 + y1) / 2
+			if math.abs(dx) < 1 and math.abs(dy) < 1 then
+				return
+			end
+			local perPixel = BuildView.studsPerPixel(candidate.distance, lens.fieldOfView, lens.height)
+			local right, forward = BuildView.dragPan(dx, dy, perPixel)
+			BuildView.pan(limits, candidate, right, forward)
+		end
+	end
+
+	local start = table.clone(view)
+	BuildView.clamp(limits, start)
+	if #tags == 0 or not (notch > 1) then
+		return start
+	end
+	local best = start
+	local bestFirst, bestAll = score(start)
+	local bestChange = 0
+	if bestFirst == wantFirst and bestAll == #tags then
+		return best
+	end
+	-- The distances to try: the start's, then out to the far limit and in
+	-- to the near one, a notch at a time.
+	local distances: { number } = { start.distance }
+	for _, factor in { notch, 1 / notch } do
+		local distance = start.distance
+		for _ = 1, 64 do
+			local nextDistance = math.clamp(distance * factor, limits.minDistance, limits.maxDistance)
+			if math.abs(nextDistance - distance) < 1e-6 then
+				break
+			end
+			distance = nextDistance
+			table.insert(distances, distance)
+		end
+	end
+	-- Centred on every tag; when only some wear the sign, also on those.
+	local ways: { boolean } = if wantFirst > 0 and wantFirst < #tags then { false, true } else { false }
+	for _, distance in distances do
+		for _, onlyFirst in ways do
+			local candidate = table.clone(start)
+			candidate.distance = distance
+			centre(candidate, onlyFirst)
+			local first, all = score(candidate)
+			local change = math.abs(math.log(distance / start.distance))
+			if
+				first > bestFirst
+				or (first == bestFirst and all > bestAll)
+				or (first == bestFirst and all == bestAll and change < bestChange - 1e-9)
+			then
+				best, bestFirst, bestAll, bestChange = candidate, first, all, change
+			end
+		end
+	end
+	return best
 end
 
 export type Line = { x0: number, z0: number, x1: number, z1: number }

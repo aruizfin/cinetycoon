@@ -179,6 +179,31 @@ return function(t: TestKit.Kit)
 			expect(TurnedAway.count(tally, 3, 89, TEXT.hire, "named")).toBeNil()
 			expect(TurnedAway.count(tally, 3, 90, TEXT.hire, "named")).toBe(TEXT.hire)
 		end)
+		it("starts the quiet minute at the change, even before any guest walked away (round 3)", function()
+			-- Round 3 (2026-12-25, finding 4): named at 4:00 with nobody turned
+			-- away yet; the first notice came 36 s later. BoxOffice now shows
+			-- every tick's situation to watch.
+			local tally = TurnedAway.newTally()
+			for second = 0, 240, 0.5 do
+				TurnedAway.watch(tally, second, if second < 240 then "unnamed" else "named")
+			end
+			expect(TurnedAway.count(tally, 3, 276, TEXT.hire, "named")).toBeNil()
+			expect(TurnedAway.count(tally, 3, 299, TEXT.hire, "named")).toBeNil()
+			expect(TurnedAway.count(tally, 3, 300, TEXT.hire, "named")).toBe(TEXT.hire)
+			-- Watching the same situation again changes nothing.
+			TurnedAway.watch(tally, 400, "named")
+			expect(tally.quietUntil).toBe(300)
+		end)
+		it("lets a change clear what was said, so every advice may show again", function()
+			local tally = TurnedAway.newTally()
+			TurnedAway.watch(tally, 0, "s")
+			expect(TurnedAway.count(tally, 3, 0, TEXT.hire, "s")).toBe(TEXT.hire)
+			expect(TurnedAway.count(tally, 3, 240, TEXT.hire, "s")).toBe(TEXT.hire)
+			expect(TurnedAway.count(tally, 3, 600, TEXT.hire, "s")).toBeNil()
+			TurnedAway.watch(tally, 700, "hired")
+			expect(TurnedAway.count(tally, 3, 759, TEXT.train, "hired")).toBeNil()
+			expect(TurnedAway.count(tally, 3, 760, TEXT.train, "hired")).toBe(TEXT.train)
+		end)
 		it("takes the first situation it sees as the start, not as a change", function()
 			local tally = TurnedAway.newTally()
 			expect(TurnedAway.count(tally, 3, 0, TEXT.hire, "first")).toBe(TEXT.hire)

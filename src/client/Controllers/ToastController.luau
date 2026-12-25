@@ -21,7 +21,9 @@
 --
 -- Server messages arrive on the "Announce" remote as (text, kind?, topic?);
 -- kind defaults to "info". A message with a topic that is muted (mute) is
--- dropped: the guide keeps "turnedAway" quiet while it runs. Client code
+-- dropped: the guide keeps "turnedAway" quiet while it runs. One with a
+-- topic that is held (hold) waits: the newest shows when the hold ends,
+-- if it is still fresh; build mode holds "turnedAway". Client code
 -- calls ToastController.show(text, kind), or showQuiet for a toast whose
 -- sound plays elsewhere. Sales never make toasts: the "+$5" pop-ups are
 -- their feedback.
@@ -98,6 +100,9 @@ local offsets: { [string]: number } = {} -- by source: "build" (under build mode
 local nextOrder = 0
 local textSize = 16
 local muted: { [string]: boolean? } = {} -- topics whose server messages are dropped (mute)
+local held: { [string]: boolean? } = {} -- topics whose server messages wait (hold)
+local waiting: { [string]: { text: string, kind: string, at: number } } = {} -- the newest held message, by topic
+local HOLD_FRESH_SECONDS = 120 -- a held message older than this is dropped when the hold ends
 local lastSoundAt = -math.huge -- os.clock() of the last toast sound
 
 type Banner = {
@@ -382,6 +387,9 @@ end
 -- during step 1, before the first sale).
 function ToastController.mute(topic: string, on: boolean)
 	muted[topic] = if on then true else nil
+	if on then
+		waiting[topic] = nil
+	end
 end
 
 -- STICKY TOASTS (section 5.7) ---------------------------------------------------------
@@ -582,6 +590,44 @@ end
 
 function ToastController.init() end
 
+-- A server message, as its kind shows it.
+local function deliver(message: string, kind: string, topic: string?)
+	if kind == "legendary" then
+		showInChat(message)
+		ToastController.banner(message)
+	elseif kind == "mythic" then
+		showInChat(message)
+		ToastController.banner(message, MYTHIC_TITLE)
+	elseif kind == "rarity" then
+		showInChat(message)
+		ToastController.show(message, "rarity")
+	else
+		present(message, kind, topic)
+	end
+end
+
+-- Holds the server's messages under `topic` while `on`: the newest waits
+-- (older ones are dropped) and shows when the hold ends, unless it is more
+-- than HOLD_FRESH_SECONDS old by then. Build mode holds "turnedAway"
+-- (TutorialController): nobody sells while you build, and you can't hire
+-- or train from there (playtest 2026-12-25, finding 4: all 5 "Your line is
+-- full" notices came in build mode). A muted topic is dropped, held or not.
+function ToastController.hold(topic: string, on: boolean)
+	if on then
+		held[topic] = true
+		return
+	end
+	if not held[topic] then
+		return
+	end
+	held[topic] = nil
+	local message = waiting[topic]
+	waiting[topic] = nil
+	if message and os.clock() - message.at <= HOLD_FRESH_SECONDS and not muted[topic] then
+		deliver(message.text, message.kind, topic)
+	end
+end
+
 function ToastController.start()
 	-- A menu opening over a pile of toasts keeps only the newest.
 	Panels.onChanged(function(name: string?)
@@ -601,18 +647,11 @@ function ToastController.start()
 		local cut = utf8.offset(text, MAX_TEXT + 1) -- never split a character
 		local message = if cut then string.sub(text, 1, cut - 1) else text
 		local k = if type(kind) == "string" and KINDS[kind] then kind else "info"
-		if k == "legendary" then
-			showInChat(message)
-			ToastController.banner(message)
-		elseif k == "mythic" then
-			showInChat(message)
-			ToastController.banner(message, MYTHIC_TITLE)
-		elseif k == "rarity" then
-			showInChat(message)
-			ToastController.show(message, "rarity")
-		else
-			present(message, k, if type(topic) == "string" then topic else nil)
+		if type(topic) == "string" and held[topic] then
+			waiting[topic] = { text = message, kind = k, at = os.clock() }
+			return
 		end
+		deliver(message, k, if type(topic) == "string" then topic else nil)
 	end)
 	-- Every menu sound, loaded now so the first of each plays on time.
 	local ids: { string } = {}

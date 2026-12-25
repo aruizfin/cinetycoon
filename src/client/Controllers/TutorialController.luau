@@ -18,7 +18,9 @@
 -- a save that never sold a ticket, or the /tutorial dev command). While build
 -- mode or a panel is open, the guide steps back. While it runs, the "your
 -- line is full" notices stay quiet (ToastController.mute): the card already
--- says what to do (playtest 2026-12-09, finding 7).
+-- says what to do (playtest 2026-12-09, finding 7). After it, they wait
+-- while build mode is open and the newest shows on DONE
+-- (ToastController.hold; playtest 2026-12-25, finding 4).
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -518,6 +520,7 @@ end
 
 local function update()
 	ToastController.mute(TurnedAway.TOPIC, running())
+	ToastController.hold(TurnedAway.TOPIC, BuildController.isOpen())
 	local busy = BuildController.isOpen() or Panels.current() ~= nil
 	local state = run
 	if state == nil then

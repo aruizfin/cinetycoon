@@ -85,6 +85,10 @@ local SOLD_OUT_TEXT: { [string]: string } = {
 	full = "SOLD OUT: full house. Build more seats, or wait for a film to end.",
 	noSeats = "No tickets to sell yet: build seats in front of a screen.",
 }
+-- Trash with a Cleaner below the top level: training it is the lasting fix
+-- (playtest 2026-12-25, finding 1: from about 20 seats a level 1 Cleaner
+-- falls behind). The line-full notice says it too (Logic/TurnedAway).
+local TRASH_TRAIN_TEXT = "Dirty seats! Nobody sits on trash. Hold Clean on a seat, or train your Cleaner."
 
 -- The booth's prompt while it can't sell (Shows sets SoldOut on it).
 local SOLD_OUT_ACTION: { [string]: string } = {
@@ -275,6 +279,17 @@ local function maxWaiting(player: Player): number
 	return math.min(Config.GUEST_QUEUE_MAX, Build.lineRoom(player, TICKET_TAG))
 end
 
+-- What the owner can change that the line-full advice is about, as it is
+-- now (TurnedAway.situation).
+local function awaySituation(player: Player): string
+	return TurnedAway.situation({
+		lineMax = maxWaiting(player),
+		cashierLevel = Upgrades.level(player, "Cashier"),
+		cleanerLevel = Upgrades.level(player, "Cleaner"),
+		cinemaName = Plots.cinemaName(player),
+	})
+end
+
 -- `count` guests came to a full ticket line and walked away: from the
 -- street (GuestQueue turnedAway; `passersby`: the street shows one now and
 -- then, GuestNpcs), or at the booth after walking in (walkedAway; they are
@@ -300,14 +315,13 @@ local function turnedAway(player: Player, count: number, passersby: boolean)
 		cashierMaxLevel = Config.Upgrades.Cashier.maxLevel,
 		cleanerLevel = Upgrades.level(player, "Cleaner"),
 		cleanerMaxLevel = Config.Upgrades.Cleaner.maxLevel,
-		cinemaName = Plots.cinemaName(player),
 	}
 	-- The same advice twice at most, then not until the owner changes what
 	-- it is about, and never in the minute after they did (Logic/TurnedAway).
-	local text =
-		TurnedAway.count(tally, count, os.clock(), TurnedAway.advice(facts), TurnedAway.situation(facts))
+	local text = TurnedAway.count(tally, count, os.clock(), TurnedAway.advice(facts), awaySituation(player))
 	if text then
-		-- Under its topic: the client keeps it quiet during the guide.
+		-- Under its topic: the client keeps it quiet during the guide and
+		-- holds it while build mode is open (TutorialController).
 		Remotes.get("Announce"):FireClient(player, text, "warning", TurnedAway.TOPIC)
 	end
 end
@@ -518,7 +532,13 @@ local function onSellTicket(player: Player, part: BasePart)
 	end
 	local why = sellTicket(player, state, part, false)
 	if why and why ~= "empty" and soldOutNotice:allow(player, os.clock()) then
-		Remotes.get("Announce"):FireClient(player, SOLD_OUT_TEXT[why], "warning")
+		local cleaner = Upgrades.level(player, "Cleaner")
+		local text = if why == "trash"
+				and cleaner > 0
+				and cleaner < Config.Upgrades.Cleaner.maxLevel
+			then TRASH_TRAIN_TEXT
+			else SOLD_OUT_TEXT[why]
+		Remotes.get("Announce"):FireClient(player, text, "warning")
 	end
 end
 
@@ -744,6 +764,12 @@ function BoxOffice.start()
 			end
 			if result.turnedAway > 0 then
 				turnedAway(player, result.turnedAway, true)
+			end
+			local tally = awayTallies[player]
+			if tally then
+				-- A hire, a training, more room or a name starts the notices'
+				-- quiet minute now, not when the next guest walks away.
+				TurnedAway.watch(tally, os.clock(), awaySituation(player))
 			end
 			if #result.arrived > 0 or #result.gaveUp > 0 or #result.walkedAway > 0 then
 				announceArrivals(player, result.arrived)

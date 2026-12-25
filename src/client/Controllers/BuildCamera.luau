@@ -43,10 +43,6 @@ local KEY_ZOOM_SPEED = 1.5 -- I / O: e-folds per second
 local WHEEL_STEP = 0.85 -- distance multiplier per wheel notch towards you
 local DRAG_PIXELS = 12 -- a press that moves less is a click or tap (BuildController's TAP_MAX_PIXELS)
 local CLICK_SECONDS = 0.6 -- a longer right press is not a click
--- The camera aims this much of its distance nearer than the focus point, so
--- the focus sits above the middle of the screen, in the middle of what the
--- catalog at the bottom leaves visible.
-local LOOK_AHEAD = 0.2
 -- While building these are sunk, so no control script moves the character
 -- with them (the camera reads WASD and the arrows with IsKeyDown, which
 -- sinking does not change).
@@ -215,9 +211,9 @@ end
 -- The camera's CFrame for what it shows now, and the focus point.
 local function shownCFrame(part: BasePart): (CFrame, Vector3)
 	local floor = floorOf(part)
-	local ahead = shownDistance * LOOK_AHEAD
-	local lookX = shownX + math.sin(shownAngle) * ahead -- back towards the camera
-	local lookZ = shownZ - math.cos(shownAngle) * ahead
+	-- Aimed a little nearer than the focus (BuildView.LOOK_AHEAD), so the
+	-- focus sits in the middle of what the catalog leaves visible.
+	local lookX, lookZ = BuildView.aimPoint(shownX, shownZ, shownAngle, shownDistance)
 	local dx, dy, dz = BuildView.eyeOffset(shownAngle, shownDistance)
 	local lookAt = floor:PointToWorldSpace(Vector3.new(lookX, 0, lookZ))
 	local eye = floor:PointToWorldSpace(Vector3.new(lookX + dx, dy, lookZ + dz))
@@ -528,6 +524,27 @@ function BuildCamera.lookAt(x: number, z: number, side: number?)
 		if side then
 			BuildView.turnTo(view, side)
 		end
+		BuildView.clamp(limits, view)
+		snapPan = false
+	end
+end
+
+-- Where the camera is going (a copy), and the height of the floor it looks
+-- at over the plot's ground (setLift); nil while it is not on.
+function BuildCamera.view(): (BuildView.View?, number)
+	local view = target
+	if state ~= "On" or view == nil then
+		return nil, 0
+	end
+	return table.clone(view), liftTo
+end
+
+-- Glides to look at focus (x, z), plot-local studs, from `distance`,
+-- keeping the turn: BuildLand frames the land's price tags this way.
+function BuildCamera.frameTo(x: number, z: number, distance: number)
+	local view = target
+	if state == "On" and view then
+		view.x, view.z, view.distance = x, z, distance
 		BuildView.clamp(limits, view)
 		snapPan = false
 	end
