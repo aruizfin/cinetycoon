@@ -17,11 +17,15 @@ Concept art only: the meshes are far over the game's triangle budget.
 | `lowpoly_pellicano.py` | **Game-ready** Pellicano: low-poly parts on the brief's skeleton, UVs into one atlas, one skinned mesh, FBX export for Roblox, preview renders. Also builds live in an open Blender (`build_live`, `finish_live`) |
 | `lowpoly_stellina.py` | **Game-ready** Muah Muah Stellina: the same method on her species sheet's joints plus a `Mouth` bone; the boa is one fluffy tube and the starfish bumps are painted. Renders a MUAH! pose test from bones alone (`poses`). Imports `lowpoly_pellicano.py` for its helpers and FBX export, so keep the two in the same folder |
 | `paint_atlas.ps1` + `pellicano_atlas.json`, `stellina_atlas.json` | Paints the 1024 texture atlas a game-ready model uses (the JSON is the shared layout). Each section runs only when the layout has it: swatches, gradient strips, the Pellicano's stripes, slate, eye and medal, gradient regions with bumps, the heart lens |
-| `check_fbx.py` | Re-imports an FBX into an empty scene and reports meshes, triangles, bones, weights and embedded textures |
+| `lowpoly_tricheco.py` | **Game-ready** Glu Glu Tricheco (D-090): one smooth plush body with its bendy-straw tusks, and a second FBX with three rigid props (full cups, crumpled cups, ice cap) on the same texture, which it paints itself. Tests the BRAIN FREEZE pose and its middle key. Imports `lowpoly_pellicano.py` |
+| `check_fbx.py` | Re-imports an FBX into an empty scene and reports meshes (every one in the file), triangles, bones, weights and embedded textures |
 | `compose_gameready.ps1` | Concept vs game-ready preview sheet with a phone-size thumbnail. Defaults make the Pellicano's; `-Prefix`, `-Bones`, `-ConceptTris` and the label options make another creature's |
 | `aura_mockup.py` | Legendary "epic aura" mock-up on the game-ready model: hero pose, projector-light pillar, floor glow, star sparkles, spinning film ring, Highlight-style gold outline (compositor), lights and bloom. Built live in an open Blender through the MCP add-on; every piece is named after the Roblox effect it stands for |
 | `render_aura.py` | Opens a saved copy of the aura scene in a background Blender and renders stills from several angles plus a short orbit video (MP4) |
 | `compose_aura.ps1` | Review sheet of the aura stills (hero + two angles) and a JPG of the hero still |
+| `lowpoly_rare.py` | Shared by the smaller **game-ready** models: the plush body, the texture painter, parts, rig, checks and renders. Imports `lowpoly_pellicano.py`, so keep them in the same folder |
+| `lowpoly_tarsio.py`, `lowpoly_opossum.py`, `lowpoly_volpe.py` + `tarsio_atlas_v02.json`, `opossum_atlas_v02.json` | **Game-ready** Tarsio and Opossum (Rares, D-091) and Volpe (Epic, D-092): build, paint, skin, export and render each one headless with `run-blender-own.ps1` |
+| `check_normals.py`, `check_poses.py`, `guest_view.py`, `compose_guestview.ps1`, `compare_lod.ps1`, `compose_preview.ps1` | Checks and sheets for them: smooth shading after the FBX, parts crossing in the fox's poses, readability at guest size, two versions side by side, the preview card |
 
 ## Game-ready model (Pellicano v01)
 

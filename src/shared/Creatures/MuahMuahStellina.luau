@@ -8,11 +8,12 @@
 -- blows you a kiss: "MUAH!" ("Kiss"). Gold, not pink, and no shorts: she
 -- must never read as a famous cartoon starfish.
 --
--- These parts are her blocky stand-in, built from Parts by Creatures/init.luau.
--- Her game-ready Blender model, v02 (D-087, docs/creatures/STELLINA-GAMEREADY.md),
--- is built on these exact joints, its Shades bone included; it comes in
--- with its own `mesh` once it is imported to Roblox (the import uploads it,
--- so it waits for Andres's yes).
+-- Players see her game-ready Blender model, v02 (`mesh` at the bottom, D-087;
+-- docs/creatures/STELLINA-GAMEREADY.md), built on these exact joints, its
+-- Shades bone included. These parts are her blocky stand-in, built from Parts
+-- by Creatures/init.luau: the game shows it if the mesh can't load, and its
+-- bone parts and hands stay, invisible, under the mesh. Her signed photo
+-- stays in view: the mesh leaves it out.
 --
 -- Units: studs, rest pose, the floor at y = 0, facing -Z, right side at +X.
 -- Pure data, no requires (Lune tests read it). The local types below must
@@ -29,11 +30,31 @@ type Part = {
 	material: string?,
 	shape: string?,
 	attachTo: string?,
+	hidden: boolean?,
 }
 type Joint = { bone: string, parent: string, pivot: Vec3 }
-type Gag = { action: string, text: string, color: string?, point: string, effect: string? }
+type Cue = {
+	at: number,
+	show: { string }?,
+	hide: { string }?,
+	effect: string?,
+	point: string?,
+	color: string?,
+	sound: string?,
+	play: number?,
+}
+type Gag = {
+	action: string,
+	text: string,
+	color: string?,
+	point: string,
+	effect: string?,
+	atYou: boolean?,
+	cues: { Cue }?,
+}
 type Gags = { arrival: Gag, served: Gag }
 type MeshPoint = { name: string, part: string, position: Vec3 }
+type MeshProp = { name: string, meshId: number, size: Vec3, center: Vec3, part: string, hidden: boolean? }
 type Mesh = {
 	meshId: number,
 	textureId: number,
@@ -42,9 +63,13 @@ type Mesh = {
 	boneTurn: number,
 	seatHeight: number,
 	points: { MeshPoint },
+	shown: { string }?,
 	material: string?,
 	tint: string?,
 	tintTransparency: number?,
+	props: { MeshProp }?,
+	version: string?,
+	fallback: Mesh?,
 }
 
 -- Palette (hex). DiamondStellina.luau recolours some of these.
@@ -344,12 +369,15 @@ for index = 0, 7 do
 	})
 end
 -- A signed photo of herself in her left glove, a polaroid: her picture
--- (labels: "xoxo") on a white frame. She shows it to you as she blows the kiss.
+-- (labels: "xoxo") on a white frame. She shows it to you as she blows the
+-- kiss. It stays with her game-ready model too (`shown` below), so it sits
+-- where that model's round glove holds it: the glove's front behind the photo
+-- is z = -0.449, just inside the photo's back.
 add({
 	name = "Photo",
 	attachTo = "LeftHand",
 	size = { 0.66, 0.82, 0.05 },
-	position = { -2.12, 5.62, -0.36 },
+	position = { -2.12, 5.62, -0.46 },
 	rotation = { 0, 0, 8 },
 	color = PHOTO,
 })
@@ -357,7 +385,7 @@ add({
 	name = "Picture",
 	attachTo = "Photo",
 	size = { 0.52, 0.56, 0.02 },
-	position = { -2.131, 5.7, -0.395 },
+	position = { -2.131, 5.7, -0.495 },
 	rotation = { 0, 0, 8 },
 	color = PICTURE,
 })
@@ -385,18 +413,44 @@ local gags: Gags? = { -- optional in CreatureSpec.Species, so typed optional her
 	-- The red-carpet pose and a lip smack, then the peek over the shades and the wink.
 	arrival = { action = "StarPose", text = "MUAH MUAH!", point = "AboveHead" },
 	-- An air kiss thrown at you, and hearts.
-	served = { action = "Kiss", text = "MUAH!", color = "FF4F7B", point = "BeakTip", effect = "hearts" },
+	served = {
+		action = "Kiss",
+		text = "MUAH!",
+		color = "FF4F7B",
+		point = "BeakTip",
+		effect = "hearts",
+		atYou = true,
+	},
 }
 
 -- THE GAME-READY MODEL (v02, D-087; docs/creatures/STELLINA-GAMEREADY.md):
--- not imported yet. Importing it uploads its mesh and two textures to
--- Roblox, which waits for Andres's yes; until then everyone sees the blocky
--- stand-in above. Its bones are these joints' names and pivots. Its entry
--- will carry the asset ids, the box, boneTurn, seatHeight 1.685 (its belly
--- is 2.015 above the feet: 1.085 below the root centre, plus sitDrop) and
--- its own points (BeakTip 0, 5.032, -1.184 on Mouth; AboveHead 0, 8.779, 0
--- on Head; ChestFx 0, 4.0, -1.25 on Spine).
-local mesh: Mesh? = nil
+-- what players see. The parts above stay the stand-in if Roblox can't load
+-- it. Its 11 bones have the joints' names and pivots plus "Root" on the floor.
+-- Numbers from its Studio import on 2026-12-25 (3D Importer, Scale Unit Stud,
+-- World Forward Front), the same as its FBX: it faces -Z, its box is 4.971
+-- wide, 7.849 tall and 2.348 deep with the feet on y = 0, and the Root bone
+-- came in turned 180 degrees round Y, the other bones not turned under it.
+local mesh: Mesh? = {
+	meshId = 79782465853762, -- "Stellina", private to the game's group
+	textureId = 139311320497947, -- her gold texture (Stellina_Atlas_v02.png), 1024 x 1024
+	size = { 4.971, 7.849, 2.348 },
+	center = { 0, 3.924, -0.2 },
+	boneTurn = 180,
+	-- The belly's lowest point is 2.015 above the feet, 1.085 below the root's
+	-- centre (3.1): seated, the body drops sitDrop (0.6), so the root sits
+	-- 0.6 + 1.085 above the cushion.
+	seatHeight = 1.685,
+	points = {
+		{ name = "BeakTip", part = "Mouth", position = { 0, 5.032, -1.184 } }, -- the front of her lips: the kiss
+		{ name = "AboveHead", part = "Head", position = { 0, 8.779, 0 } }, -- 0.9 studs over her star point
+		{ name = "ChestFx", part = "Spine", position = { 0, 4.0, -1.25 } }, -- in front of the boa
+		-- The top of her right glove, a ball 0.82 wide round (2.105, 5.4, 0):
+		-- her popcorn stands on it, like a waiter's tray. (Her left glove
+		-- holds the photo, so a drink hangs under it.)
+		{ name = "Palm", part = "RightHand", position = { 2.105, 5.76, 0 } },
+	},
+	shown = { "Photo", "Picture" }, -- the mesh leaves out her signed photo: the stand-in's stays
+}
 
 return {
 	id = "MuahMuahStellina",

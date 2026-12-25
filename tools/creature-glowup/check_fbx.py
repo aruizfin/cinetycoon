@@ -14,6 +14,15 @@ try:
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
     arms = [o for o in bpy.data.objects if o.type == "ARMATURE"]
     rep["mesh_count"] = len(meshes)
+    rep["all_meshes"] = []          # every mesh, for FBX files that hold several (the walrus props)
+    for o in meshes:
+        co = [o.matrix_world @ v.co for v in o.data.vertices]
+        rep["all_meshes"].append({
+            "name": o.name, "tris": sum(len(p.vertices) - 2 for p in o.data.polygons),
+            "min": [round(min(c[k] for c in co), 3) for k in range(3)],
+            "max": [round(max(c[k] for c in co), 3) for k in range(3)],
+            "materials": [m.name for m in o.data.materials if m], "vertex_groups": len(o.vertex_groups),
+            "parent": o.parent.name if o.parent else None})
     if meshes:
         me = meshes[0].data
         rep["tris"] = sum(len(p.vertices) - 2 for p in me.polygons)
