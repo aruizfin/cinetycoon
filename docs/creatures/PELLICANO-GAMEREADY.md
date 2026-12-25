@@ -168,6 +168,9 @@ seat height and effect points stay. The FBX, `.blend` and renders stay out of Gi
 game's group **even with "Upload to Roblox" switched off** (found in the v01 import test, 2026-12-24). So importing
 v02 creates a new private asset; ask before doing it.
 
+**Follow-up once v02 is really in the game:** the game icon and the key-art thumbnail (D-075, PR 78) show
+Pellicano v01. Re-render them with `art/launch/tools` so they match the model players see.
+
 ## Score
 
 **7/10, honestly.** The first creature that is actually game-ready: on budget,
