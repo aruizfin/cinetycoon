@@ -5,7 +5,7 @@
 | PR | [#75](https://github.com/aruizfin/cinetycoon/pull/75) |
 | Follows | The beta safety review of 2026-12-24 (cheating, saves, phones) on main `63403e9`: its two clear bugs, then two of its findings the coordinator picked on 2026-12-24 23:31 UTC (D-076 and the pass check). A third pick, the store-line guard, comes in its own PR after this one |
 | Code tested | `claude/project-thread-5xrzc4` (main `63403e9` + this PR): `Systems/PlayerData`, `Systems/DevCommands`, `Systems/Build`, `Systems/Land`, `Systems/Passes`, `Logic/BuildGrid`, `Logic/LandGrid`, `BuildCatalog` |
-| Decision | D-076 (PROPOSED): an update never takes part of a cinema without paying it back. No save change (still v16), no new remote |
+| Decision | D-076 (DECIDED on Andres's card of 2026-12-25 00:19 UTC, which also covers merging this PR once its Studio test passes): an update never takes part of a cinema without paying it back. No save change (still v16), no new remote |
 | Tested | 2026-12-24, by Claude, in Lune with the real scripts and fake Roblox services (locally and in CI). Studio check: **pending**, waiting for Studio to be free (Andres may be playing) |
 | Result | **PASS** in Lune. Studio: pending |
 | Score | **4/10** (expected, before the Studio check). Players never see any of it when all goes well. It stops a rollback that hits players who rejoin fast while the DataStore is slow, stops an update from deleting part of a cinema with nothing back, stops a faked purchase message from granting 2x Cash, and stops testers asking why /cash does nothing. Must-haves for the beta, scored low for fun on purpose, like PR #7 |
