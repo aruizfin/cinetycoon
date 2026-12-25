@@ -37,7 +37,9 @@ export type PartSpec = {
 	-- waddles). Bones leave it nil.
 	attachTo: string?,
 	-- A prop shown only during a gag (D-090): hidden at rest, until a cue
-	-- shows it with the parts welded to it (the walrus's ice cap).
+	-- shows it with the parts welded to it (the walrus's ice cap). Or a hand
+	-- that is only the spot where a guest's snack goes, never seen (the
+	-- walrus's, between its slushies: its paddles are full).
 	hidden: boolean?,
 }
 
@@ -685,17 +687,10 @@ function CreatureSpec.validate(species: Species): { string }
 		end
 	end
 
-	-- A hidden part is a prop's: never a bone or a part other code holds on to.
+	-- A hidden part is a prop's or a hand's: never a bone.
 	for _, part in species.parts do
-		if part.hidden then
-			if jointOf[part.name] then
-				problem(`{part.name}: a bone cannot be hidden`)
-			elseif
-				table.find(CreatureSpec.REQUIRED_PARTS, part.name)
-				or table.find(CreatureSpec.MESH_KEEP, part.name)
-			then
-				problem(`{part.name}: other code holds on to it, so it cannot be hidden`)
-			end
+		if part.hidden and jointOf[part.name] then
+			problem(`{part.name}: a bone cannot be hidden`)
 		end
 	end
 
@@ -844,15 +839,16 @@ function CreatureSpec.validate(species: Species): { string }
 		if tintTransparency and (tintTransparency < 0 or tintTransparency > 1) then
 			problem("mesh: tintTransparency must be 0 to 1")
 		end
-		-- The kept parts must hang off the root by themselves (a hand from its arm).
-		local kept: { [string]: boolean } = {}
+		-- The kept parts must hang off the root by themselves (a hand from its
+		-- arm, or right on the root).
+		local kept: { [string]: boolean } = { [CreatureSpec.ROOT] = true }
 		for _, part in CreatureSpec.meshParts(species) do
 			kept[part.name] = true
 		end
-		for name in kept do
-			local attachTo = byName[name].attachTo
+		for _, part in CreatureSpec.meshParts(species) do
+			local attachTo = part.attachTo
 			if attachTo and not kept[attachTo] then
-				problem(`mesh: {name} is kept but hangs from {attachTo}, which is not`)
+				problem(`mesh: {part.name} is kept but hangs from {attachTo}, which is not`)
 			end
 		end
 		local seen: { [string]: boolean } = {}
@@ -861,7 +857,7 @@ function CreatureSpec.validate(species: Species): { string }
 				problem(`mesh point {point.name}: two points have this name`)
 			end
 			seen[point.name] = true
-			if not kept[point.part] and point.part ~= CreatureSpec.ROOT then
+			if not kept[point.part] then
 				problem(`mesh point {point.name}: {point.part} is not a bone part or a kept part`)
 			end
 			if not isVec3(point.position) then
@@ -877,11 +873,7 @@ function CreatureSpec.validate(species: Species): { string }
 			local where = `mesh prop {prop.name}`
 			if props[prop.name] then
 				problem(`{where}: two props have this name`)
-			elseif
-				kept[prop.name]
-				or prop.name == CreatureSpec.ROOT
-				or prop.name == CreatureSpec.MESH_BODY
-			then
+			elseif kept[prop.name] or prop.name == CreatureSpec.MESH_BODY then
 				problem(`{where}: another part of the model has this name`)
 			end
 			props[prop.name] = prop
@@ -890,7 +882,7 @@ function CreatureSpec.validate(species: Species): { string }
 			elseif prop.size[1] <= 0 or prop.size[2] <= 0 or prop.size[3] <= 0 then
 				problem(`{where}: size must be above 0`)
 			end
-			if not kept[prop.part] and prop.part ~= CreatureSpec.ROOT then
+			if not kept[prop.part] then
 				problem(`{where}: {prop.part} is not a bone part, a kept part or the root`)
 			end
 			if byName[prop.name] and (prop.hidden == true) ~= (hiddenParts[prop.name] == true) then

@@ -243,10 +243,41 @@ return function(t: TestKit.Kit)
 			expect(#CreatureSpec.meshBones(species)).toBe(11) -- the Root on top
 		end)
 
-		it("holds the popcorn in its right paddle, which moves with its arm", function()
-			local hand = CreatureSpec.findPart(species, "RightHand")
-			assert(hand, "no RightHand")
-			expect(hand.attachTo).toBe("RightArm")
+		it("holds its snacks between its slushies: its paddles are full", function()
+			-- GuestNpcs (attachSnacks) hangs a snack's middle 0.3 under a hand and
+			-- 0.45 in front of it. How far each snack reaches from its middle, as
+			-- built there: half its width, up and down.
+			local snacks: { { name: string, side: number, up: number, down: number } } = {
+				{ name = "Popcorn", side = 0.425, up = 0.925, down = 0.5 },
+				{ name = "Soda", side = 0.34, up = 1.025, down = 0.5 },
+				{ name = "HotDog", side = 0.225, up = 0.365, down = 0.16 },
+				{ name = "Nachos", side = 0.475, up = 0.43, down = 0.07 },
+				{ name = "Wings", side = 0.435, up = 0.73, down = 0.275 },
+			}
+			-- The model's rims are the closest its cups come: 0.505 from the middle.
+			local RIM, BELLY = 0.505, -1.6
+			local function middleOf(name: string): Vec3
+				local hand = CreatureSpec.findPart(species, name)
+				assert(hand, `no {name}`)
+				-- Still, like the cups, whatever its paddles do; and never seen.
+				expect(hand.attachTo).toBe(ROOT)
+				expect(hand.hidden).toBe(true)
+				return { hand.position[1], hand.position[2] - 0.3, hand.position[3] - 0.45 }
+			end
+			local first, second = middleOf("RightHand"), middleOf("LeftHand")
+			local strawBend = 3.45 -- under it the straws are 1 stud from the middle, in their cups
+			for _, snack in snacks do
+				for _, middle in { first, second } do
+					expect(math.abs(middle[1]) + snack.side < RIM).toBe(true)
+					expect(middle[3] + snack.side < BELLY).toBe(true) -- in front of its belly
+					expect(middle[2] - snack.down >= 0).toBe(true) -- not in the floor
+				end
+				expect(first[2] + snack.up < strawBend).toBe(true)
+				-- Any second item fits under any first one.
+				for _, other in snacks do
+					expect(second[2] + other.up < first[2] - snack.down).toBe(true)
+				end
+			end
 		end)
 
 		it("stands its slushies and straw bottoms on the root; the straw tops go with its head", function()
@@ -583,17 +614,14 @@ return function(t: TestKit.Kit)
 			end)
 		end)
 
-		it("never hides a bone, or a part other code holds on to", function()
-			expectProblem("Spine: a bone cannot be hidden", function(s)
-				local part = CreatureSpec.findPart(s, "Spine")
-				assert(part)
-				part.hidden = true
-			end)
-			expectProblem("RightHand: other code holds on to it", function(s)
-				local part = CreatureSpec.findPart(s, "RightHand")
-				assert(part)
-				part.hidden = true
-			end)
+		it("never hides a bone, the nametag's Head among them", function()
+			for _, bone in { "Spine", "Head" } do
+				expectProblem(`{bone}: a bone cannot be hidden`, function(s)
+					local part = CreatureSpec.findPart(s, bone)
+					assert(part)
+					part.hidden = true
+				end)
+			end
 		end)
 
 		it("hides what is welded to a hidden part, and leaves it out of the height", function()

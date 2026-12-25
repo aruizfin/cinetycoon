@@ -203,7 +203,7 @@ No save change, no Mythic version.
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Its sheet | `src/shared/Creatures/GluGluTricheco.luau` | The model's ids, boxes, points and props, and the blocky stand-in behind it: 72 parts on the model's exact joints, 6.88 tall, 5.04 wide, its cups and ice cap named like the model's props. Every id at 0 shows the stand-in on purpose; the stand-in also walks in if Roblox can't load the model or one of its props |
+| Its sheet | `src/shared/Creatures/GluGluTricheco.luau` | The model's ids, boxes, points and props, and the blocky stand-in behind it: 74 parts on the model's exact joints, 6.88 tall, 5.04 wide, its cups and ice cap named like the model's props. Every id at 0 shows the stand-in on purpose; the stand-in also walks in if Roblox can't load the model or one of its props |
 | Props | `Logic/CreatureSpec` (`MeshSpec.props`), `Creatures/init.luau` | A model can now have rigid meshes of its own, each welded to a bone's part or the root. The server loads them with the body and builds them hidden or shown as at rest |
 | Cues | `Logic/CreatureSpec` (`Gag.cues`), `CreatureController` | A gag can now have more steps, each at its time: show or hide props, a burst (`snow`, `puff`, `slurp`), a sound and how much of it to play. Each client plays them, and the props go back when the gag ends |
 | Poses | `Logic/CreaturePose` | `Brrr` and `BrainFreeze`. A creature with something standing in front of it takes smaller steps and looks around less, so its straws stay in its cups |
@@ -230,6 +230,11 @@ puffs and the snow; the cups and the ice cap still change.
 
 **Seated** it sits on its rump on the cushion (`seatHeight` 1.6), its flippers in
 front of it and its slushies hanging at its paddles.
+
+**Its snacks** go between its slushies, because its paddles are full: the first
+item snug between the two rims, a second under it. The sheet's `RightHand` and
+`LeftHand` are those two spots, on the root like the cups, so nothing swings
+into a cup while it waddles.
 
 **Sounds** (Pro Sound Effects, free in any Roblox game, picked by name and
 description: swap any that sounds wrong): fast comic snaps for its teeth, a

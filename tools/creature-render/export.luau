@@ -193,10 +193,15 @@ local function check(species: Species): { Check }
 	end
 	add("every hinge sits where its two parts meet", #badHinges == 0, table.concat(badHinges, ", "))
 
+	-- On the root when its hands are full (the walrus's slushies, D-090).
 	local hand = CreatureSpec.findPart(species, "RightHand")
 	add(
-		"holds snacks in RightHand, which moves with RightArm",
-		hand ~= nil and CreatureSpec.boneOf(species, "RightHand") == "RightArm",
+		"holds snacks in RightHand, which moves with RightArm or stands on the root",
+		hand ~= nil
+			and (
+				CreatureSpec.boneOf(species, "RightHand") == "RightArm"
+				or hand.attachTo == CreatureSpec.ROOT
+			),
 		""
 	)
 	return checks

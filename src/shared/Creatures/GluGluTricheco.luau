@@ -234,7 +234,7 @@ for _, side in SIDES do
 	-- which rests on the side of its cup.
 	bar(`{name}Arm`, nil, { 1.75 * sign, 3.8, -0.38 }, { 2.07 * sign, 2.72, -1.77 }, 0.85, SKIN)
 	add({
-		name = `{name}Hand`, -- the paddle; snacks go in it
+		name = `{name}Paddle`,
 		attachTo = `{name}Arm`,
 		size = { 0.8, 0.45, 1.0 },
 		position = { 2.12 * sign, 2.54, -2.0 },
@@ -292,6 +292,23 @@ for _, cup in CUPS do
 		position = { cup.x, 1.6, -3.205 },
 		rotation = { 0, 0, 45 },
 		color = WHITE,
+	})
+end
+
+-- ITS SNACKS. Its paddles are full, so its "hands", where GuestNpcs puts what
+-- a guest ordered, are two spots between the slushies that stand still like
+-- them: the first item snug between the two rims, the second under it, on the
+-- floor. A snack's middle hangs 0.3 under its hand and 0.45 in front of it.
+type Spot = { hand: string, middle: number } -- middle: a snack's middle, over the floor
+local SNACKS: { Spot } = { { hand = "RightHand", middle = 2.4 }, { hand = "LeftHand", middle = 0.55 } }
+for _, spot in SNACKS do
+	add({
+		name = spot.hand,
+		attachTo = ROOT,
+		hidden = true, -- only a spot: never seen
+		size = { 0.2, 0.2, 0.2 },
+		position = { 0, spot.middle + 0.3, -2.2 },
+		color = SKIN,
 	})
 end
 
