@@ -16,6 +16,11 @@
 -- flower beds on the plaza, a fountain that sprays, and umbrellas, boats,
 -- rocks and a lifeguard tower on the beach.
 --
+-- Round 3 (docs/13 section 11, D-074): town buildings with windows on the
+-- back and on the ends the plaza sees, brick, sandstone and tiled roofs, and
+-- shop fronts on the corners; the plaza's lawns get more trees and low
+-- hedges, and the square terracotta tiles.
+--
 -- Basements (D-037, docs/16-FLOORS.md slice F4): under each plot the sand
 -- terrain is cleared and the island's flat top is cut open, once, as the map
 -- is built (Logic/BasementPit has the sizes). Build lines the pit; the land
@@ -63,6 +68,7 @@ local COLORS = {
 	asphalt = Color3.fromRGB(58, 60, 68),
 	sidewalk = Color3.fromRGB(196, 190, 178),
 	paving = Color3.fromRGB(214, 200, 176),
+	square = Color3.fromRGB(206, 150, 112), -- warm terracotta tiles round the tower (round 3)
 	line = Color3.fromRGB(245, 205, 60),
 	zebra = Color3.fromRGB(240, 240, 235),
 	grass = Color3.fromRGB(92, 156, 70),
@@ -171,6 +177,7 @@ type Look = {
 	shadow: boolean?, -- default false: small props cast no shadow
 	shape: Enum.PartType?,
 	transparency: number?,
+	reflect: number?, -- Reflectance: glass that mirrors the sky
 	query: boolean?, -- default true; props say false, so build mode's taps and the camera pass through
 }
 
@@ -195,6 +202,7 @@ local function part(
 	newPart.CanTouch = false
 	newPart.CanQuery = options.query ~= false
 	newPart.Transparency = options.transparency or 0
+	newPart.Reflectance = options.reflect or 0
 	if options.shape then
 		newPart.Shape = options.shape
 	end
@@ -715,8 +723,8 @@ local function plaza(folder: Folder, p: Params, lots: { Lot })
 		GROUND,
 		0.1,
 		middle * 2,
-		COLORS.paving,
-		{ material = Enum.Material.Pavement }
+		COLORS.square,
+		{ material = Enum.Material.CeramicTiles }
 	)
 	-- Paths: a wide one to each lot's crossing, a narrow one to each town street.
 	local length = radius - 14 - middle + 2
@@ -735,11 +743,29 @@ local function plaza(folder: Folder, p: Params, lots: { Lot })
 			})
 		end
 	end
-	-- Between the paths: a tree in the lawn, a lamp and a bench on the rim.
+	-- Between the paths: a big tree and a smaller one in the lawn, a low
+	-- hedge along its edge (round 3), a lamp and a bench on the rim.
+	local lawn = radius - 14
+	local slice = math.pi / (2 * p.plotCount) -- half the angle between two paths
 	for index = 1, p.plotCount * 2 do
 		local angle = lots[1].yaw + (index - 0.5) * math.pi / p.plotCount
-		local tx, tz = onCircle(angle, (middle + radius - 14) / 2)
-		tree(folder, tx, tz, 12, GROUND)
+		local tx, tz = onCircle(angle, (middle + lawn) / 2 - 4)
+		tree(folder, tx, tz, 15, GROUND)
+		-- The small one by the hedge, to one side and then the other.
+		local sx, sz = onCircle(angle + (if index % 2 == 0 then 0.11 else -0.11), lawn - 26)
+		tree(folder, sx, sz, 11, GROUND)
+		-- Straight, just inside the lawn's round edge, stopping short of both
+		-- paths. Players walk through it: it is only there to be seen.
+		local hedgeAt = lawn - 6
+		local hx, hz = onCircle(angle, hedgeAt)
+		part(
+			folder,
+			"Hedge",
+			Vector3.new(2 * hedgeAt * math.tan(slice - 0.07), 2.6, 2),
+			CFrame.new(hx, GROUND + 1.3, hz) * CFrame.Angles(0, angle, 0),
+			COLORS.hedge,
+			{ material = Enum.Material.Grass, collide = false, query = false }
+		)
 		local lx, lz = onCircle(angle, radius - 4)
 		lamp(folder, lx, lz, GROUND)
 		-- On the paved rim, its back to the road, looking at the tower.
@@ -940,159 +966,341 @@ end
 
 -- TOWN -----------------------------------------------------------------------
 
+-- Town buildings (round 3, D-074): windows on the back too, not only the
+-- front. A building is a solid shop storey at the bottom, a glass core above
+-- it set back behind the wall's face, and bands of wall that wrap all four
+-- sides between the rows of windows; piers that run through the building
+-- from front to back split each row into windows on the front and the back
+-- at once. That is about as many parts as one strip of windows a storey on
+-- the front. The first building of each row, whose end faces the plaza, also
+-- gets piers from end to end, so that end has windows too.
+local SHOP_STOREY = FLOOR_HEIGHT + 3 -- the shop storey's wall, up to the first windows' sill
+local WINDOW_ROW = 5 -- studs of glass in every storey above the shop
+local GLASS_INSET = 0.3 -- studs the glass sits behind the wall's face
+local PIER_INSET = 0.15 -- the piers' face sits between the glass and the bands
+local PIER_WIDTH = 2.6
+
+local GLASS = Color3.fromRGB(58, 82, 110) -- shop windows
+local GLASS_TINTS = { -- the rows of windows, one tint a building
+	GLASS,
+	Color3.fromRGB(50, 92, 104),
+	Color3.fromRGB(70, 78, 96),
+}
+local GLASS_SHINE = 0.22 -- Reflectance: the windows mirror the sky a little
+
+-- Red, brown and cream bricks, and warm sandstone.
+local BRICK_COLORS = {
+	Color3.fromRGB(168, 78, 62),
+	Color3.fromRGB(146, 86, 66),
+	Color3.fromRGB(190, 112, 82),
+	Color3.fromRGB(122, 72, 62),
+	Color3.fromRGB(218, 196, 164),
+}
+local SANDSTONE_COLORS = {
+	Color3.fromRGB(226, 196, 150),
+	Color3.fromRGB(214, 176, 128),
+	Color3.fromRGB(236, 214, 176),
+}
+local ROOF_TILES = {
+	{ color = Color3.fromRGB(176, 78, 54), material = Enum.Material.ClayRoofTiles },
+	{ color = Color3.fromRGB(150, 64, 48), material = Enum.Material.ClayRoofTiles },
+	{ color = Color3.fromRGB(70, 76, 92), material = Enum.Material.RoofShingles },
+	{ color = Color3.fromRGB(98, 74, 62), material = Enum.Material.RoofShingles },
+}
+local SHOP_BASE = Color3.fromRGB(64, 58, 54) -- the shop storey is the wall's colour darkened towards this
+local STONE = Color3.fromRGB(222, 212, 192) -- under brick
+
+type Style = {
+	wall: Color3,
+	material: Enum.Material,
+	base: Color3, -- the shop storey under the windows
+	baseMaterial: Enum.Material,
+	trim: Color3, -- the cornice
+	roof: { color: Color3, material: Enum.Material }?, -- a pitched tiled roof, or nil for a flat one
+	glass: Color3, -- the rows of windows
+}
+
+-- A building's walls and roof. Its own dice, three throws a building, so
+-- the town keeps the storeys and colours it had before round 3.
+local function styleOf(big: boolean, storeys: number, wall: Color3, plaster: boolean, dice: Random): Style
+	local wallRoll, colourRoll, roofRoll = dice:NextNumber(), dice:NextNumber(), dice:NextNumber()
+	local material = if plaster then Enum.Material.Plaster else Enum.Material.Concrete
+	if wallRoll < 0.3 then
+		wall = BRICK_COLORS[math.floor(colourRoll * #BRICK_COLORS) + 1]
+		material = Enum.Material.Brick
+	elseif wallRoll < 0.42 then
+		wall = SANDSTONE_COLORS[math.floor(colourRoll * #SANDSTONE_COLORS) + 1]
+		material = Enum.Material.Sandstone
+	end
+	-- Small shops of one or two storeys mostly get a tiled roof.
+	local roof = if not big
+			and storeys <= 2
+			and roofRoll < 0.65
+		then ROOF_TILES[math.floor(roofRoll / 0.65 * #ROOF_TILES) + 1]
+		else nil
+	return {
+		wall = wall,
+		material = material,
+		-- Brick above a pale stone shop storey; the others a shade darker below.
+		base = if storeys <= 1
+			then wall
+			elseif material == Enum.Material.Brick then STONE
+			else wall:Lerp(SHOP_BASE, 0.14),
+		baseMaterial = if storeys > 1 and material == Enum.Material.Brick
+			then Enum.Material.Limestone
+			else material,
+		trim = wall:Lerp(Color3.new(1, 1, 1), 0.45),
+		roof = roof,
+		glass = GLASS_TINTS[math.floor(colourRoll * 7) % #GLASS_TINTS + 1],
+	}
+end
+
+-- A roof that slopes down to the street and to the back: two wedges of
+-- wall under two tiled slopes that hang over the walls a little.
+local function pitchedRoof(
+	folder: Folder,
+	frame: CFrame,
+	spot: IslandLayout.TownSpot,
+	top: number,
+	style: Style
+)
+	local roof = style.roof :: { color: Color3, material: Enum.Material }
+	local half = spot.depth / 2
+	local rise = math.min(half * 0.7, 8)
+	for _, side in { -1, 1 } do
+		-- A wedge's slope falls towards its -Z: the front half as it is, the back half turned round.
+		local turn = if side < 0 then CFrame.new() else CFrame.Angles(0, math.pi, 0)
+		local gable = Instance.new("WedgePart")
+		gable.Name = "Gable"
+		gable.Anchored = true
+		gable.Size = Vector3.new(spot.width, rise, half)
+		gable.CFrame = frame * CFrame.new(0, top + rise / 2, side * half / 2) * turn
+		gable.Color = style.wall
+		gable.Material = style.material
+		gable.CastShadow = false
+		gable.CanTouch = false
+		gable.CanQuery = false
+		gable.Parent = folder
+		local slope = math.atan2(rise, half)
+		local length = math.sqrt(rise * rise + half * half)
+		local tiles = frame
+			* CFrame.new(0, top + rise / 2, side * half / 2)
+			* CFrame.Angles(side * slope, 0, 0)
+			* CFrame.new(0, 0.25, 0)
+		part(folder, "Roof", Vector3.new(spot.width + 1.6, 0.5, length + 1.2), tiles, roof.color, {
+			material = roof.material,
+			shadow = true,
+		})
+	end
+end
+
+-- A shop's front on one face of its storey: a window, a door, an awning.
+-- `at` puts the face's middle at the ground, its outside towards -Z.
+local function shopFront(folder: Folder, at: CFrame, across: number, awning: Color3, door: boolean)
+	part(
+		folder,
+		"ShopWindow",
+		Vector3.new(across - 6, 6, 0.4),
+		at * CFrame.new(0, 4, -0.1),
+		GLASS,
+		{ material = Enum.Material.Glass, reflect = GLASS_SHINE, collide = false, query = false }
+	)
+	if door then
+		part(
+			folder,
+			"Door",
+			Vector3.new(4, 6.6, 0.3),
+			at * CFrame.new(0, 3.3, -0.4),
+			COLORS.wood,
+			{ material = Enum.Material.Wood, collide = false, query = false }
+		)
+	end
+	part(
+		folder,
+		"Awning",
+		Vector3.new(across - 4, 0.4, 3),
+		at * CFrame.new(0, 8, -1.5) * CFrame.Angles(math.rad(-12), 0, 0),
+		awning,
+		{ material = Enum.Material.Fabric, collide = false, query = false }
+	)
+end
+
+-- Where a building stands in its row, and what that adds to it.
+type Place = {
+	shopIndex: number, -- its name in the list of shop names
+	roofProp: boolean, -- a water tank may stand on its roof (none under a billboard)
+	corner: boolean, -- first on its side of the street: a shop front on the end facing the plaza too
+	endWindows: boolean, -- the plaza sees its end: windows on both ends too
+}
+
+-- Builds one town building and returns its roof's top, over the land.
 local function townBuilding(
 	folder: Folder,
 	spot: IslandLayout.TownSpot,
 	random: Random,
 	detail: Random,
-	shopIndex: number,
-	roofProp: boolean
+	dice: Random,
+	place: Place
 ): number
 	local big = spot.width >= 36
 	local storeys = if big then random:NextInteger(3, 6) else random:NextInteger(1, 3)
 	local height = storeys * FLOOR_HEIGHT + 4
 	local frame = CFrame.new(spot.x, LAND, spot.z) * CFrame.Angles(0, spot.yaw, 0)
 	local wall = WALL_COLORS[random:NextInteger(1, #WALL_COLORS)]
-	local material = if random:NextNumber() < 0.5 then Enum.Material.Plaster else Enum.Material.Concrete
-	local trim = wall:Lerp(Color3.new(1, 1, 1), 0.45)
-	local body = part(
+	local plaster = random:NextNumber() < 0.5
+	local style = styleOf(big, storeys, wall, plaster, dice)
+	local width, depth = spot.width, spot.depth
+	local solid = if storeys > 1 then SHOP_STOREY else height - 2
+	-- The shop storey: the whole of a one-storey shop.
+	part(
 		folder,
 		"Building",
-		Vector3.new(spot.width, height, spot.depth),
-		frame * CFrame.new(0, height / 2, 0),
-		wall,
+		Vector3.new(width, solid, depth),
+		frame * CFrame.new(0, solid / 2, 0),
+		style.base,
 		{
-			material = material,
+			material = style.baseMaterial,
 			shadow = true,
-		}
-	)
-	body.CanQuery = false
-	-- A light ledge under the roof's dark edge.
-	part(
-		folder,
-		"Cornice",
-		Vector3.new(spot.width + 0.6, 1.2, spot.depth + 0.6),
-		frame * CFrame.new(0, height - 0.6, 0),
-		trim,
-		{ material = Enum.Material.Concrete, query = false }
-	)
-	part(
-		folder,
-		"Roof",
-		Vector3.new(spot.width + 1, 1, spot.depth + 1),
-		frame * CFrame.new(0, height + 0.5, 0),
-		COLORS.dark,
-		{
-			material = Enum.Material.Slate,
-		}
-	)
-	-- The front (local -Z) faces the street: a shop window, a door, an
-	-- awning, a sign.
-	local front = -spot.depth / 2
-	part(
-		folder,
-		"ShopWindow",
-		Vector3.new(spot.width - 6, 6, 0.4),
-		frame * CFrame.new(0, 4, front - 0.1),
-		COLORS.glass,
-		{
-			material = Enum.Material.Glass,
-			collide = false,
 			query = false,
 		}
 	)
-	part(
-		folder,
-		"Door",
-		Vector3.new(4, 6.6, 0.3),
-		frame * CFrame.new(0, 3.3, front - 0.4),
-		COLORS.wood,
-		{ material = Enum.Material.Wood, collide = false, query = false }
-	)
-	part(
-		folder,
-		"Awning",
-		Vector3.new(spot.width - 4, 0.4, 3),
-		frame * CFrame.new(0, 8, front - 1.5) * CFrame.Angles(math.rad(-12), 0, 0),
-		AWNING_COLORS[random:NextInteger(1, #AWNING_COLORS)],
-		{ material = Enum.Material.Fabric, collide = false, query = false }
-	)
+	-- The top of the walls, cornice and all: a tiled roof sits on it, a
+	-- flat one lies on it.
+	local wallTop = solid
+	if storeys > 1 then
+		local rows = storeys - 1
+		local windowTop = FLOOR_HEIGHT * rows + 8 -- the top row's head: the cornice starts here
+		wallTop = if style.roof then windowTop + 2.5 else height + 1
+		part(
+			folder,
+			"Windows",
+			Vector3.new(width - 2 * GLASS_INSET, windowTop - solid + 1, depth - 2 * GLASS_INSET),
+			frame * CFrame.new(0, (solid + windowTop) / 2, 0),
+			style.glass,
+			{ material = Enum.Material.Glass, reflect = GLASS_SHINE, shadow = true, query = false }
+		)
+		-- Wall between one row of windows and the next, all the way round.
+		for row = 1, rows - 1 do
+			local bottom = FLOOR_HEIGHT * row + 8
+			part(
+				folder,
+				"Band",
+				Vector3.new(width, WINDOW_ROW, depth),
+				frame * CFrame.new(0, bottom + WINDOW_ROW / 2, 0),
+				style.wall,
+				{ material = style.material, collide = false, query = false }
+			)
+		end
+		-- Piers through the building split every row into windows about 9
+		-- studs wide, on the front and the back at once; on a corner
+		-- building, piers across it do the same on both ends.
+		local piers = if width >= 44 then 3 elseif width >= 28 then 2 else 1
+		local crossPiers = if not place.endWindows
+			then 0
+			elseif depth >= 36 then 3
+			elseif depth >= 24 then 2
+			else 1
+		local middle = (solid + windowTop) / 2
+		for index = 1, piers + crossPiers do
+			local cross = index > piers
+			local size = if cross
+				then Vector3.new(width - 2 * PIER_INSET, windowTop - solid, PIER_WIDTH)
+				else Vector3.new(PIER_WIDTH, windowTop - solid, depth - 2 * PIER_INSET)
+			local at = if cross
+				then CFrame.new(0, middle, ((index - piers) / (crossPiers + 1) - 0.5) * depth)
+				else CFrame.new((index / (piers + 1) - 0.5) * width, middle, 0)
+			part(folder, "Pier", size, frame * at, style.wall, {
+				material = style.material,
+				collide = false,
+				query = false,
+			})
+		end
+		-- The cornice over the top row, a little proud of the walls.
+		part(
+			folder,
+			"Cornice",
+			Vector3.new(width + 0.8, wallTop - windowTop, depth + 0.8),
+			frame * CFrame.new(0, (windowTop + wallTop) / 2, 0),
+			style.trim,
+			{ material = Enum.Material.Concrete, shadow = true, query = false }
+		)
+	elseif not style.roof then
+		wallTop = solid + 3
+		part(
+			folder,
+			"Cornice",
+			Vector3.new(width + 0.6, 3, depth + 0.6),
+			frame * CFrame.new(0, solid + 1.5, 0),
+			style.trim,
+			{ material = Enum.Material.Concrete, query = false }
+		)
+	end
+	local roofTop = wallTop
+	if style.roof then
+		pitchedRoof(folder, frame, spot, wallTop, style)
+	else
+		-- A flat roof inside the cornice's edge.
+		roofTop = wallTop + 0.4
+		part(
+			folder,
+			"Roof",
+			Vector3.new(width - 0.8, 0.4, depth - 0.8),
+			frame * CFrame.new(0, wallTop + 0.2, 0),
+			COLORS.dark,
+			{ material = Enum.Material.Slate }
+		)
+	end
+	-- The front (local -Z) faces the street: a shop window, a door, an
+	-- awning, a sign; a corner building's end facing the plaza too.
+	local awning = AWNING_COLORS[random:NextInteger(1, #AWNING_COLORS)]
+	shopFront(folder, frame * CFrame.new(0, 0, -depth / 2), width, awning, true)
+	if place.corner then
+		local towardPlaza = if spot.side > 0 then -math.pi / 2 else math.pi / 2
+		shopFront(
+			folder,
+			frame * CFrame.new(spot.side * width / 2, 0, 0) * CFrame.Angles(0, towardPlaza, 0),
+			depth,
+			awning,
+			false
+		)
+	end
 	local names = if big then BIG_SHOPS else SHOPS
 	local sign = part(
 		folder,
 		"ShopSign",
-		Vector3.new(math.min(spot.width - 8, 24), 3, 0.4),
-		frame * CFrame.new(0, 10.5, front - 0.3),
+		Vector3.new(math.min(width - 8, 24), 3, 0.4),
+		frame * CFrame.new(0, 10.5, -depth / 2 - 0.3),
 		COLORS.dark,
 		{ collide = false, query = false }
 	)
-	label(sign, Enum.NormalId.Front, names[(shopIndex - 1) % #names + 1], COLORS.glow)
-	-- A band of windows on every upper storey, split into three by two
-	-- columns that run up the front.
-	if storeys >= 2 then
-		local band = spot.width - 6
-		for storey = 1, storeys - 1 do
-			part(
-				folder,
-				"Windows",
-				Vector3.new(band, 3.4, 0.4),
-				frame * CFrame.new(0, FLOOR_HEIGHT * storey + 6, front - 0.1),
-				COLORS.glass,
-				{
-					material = Enum.Material.Glass,
-					collide = false,
-					query = false,
-				}
-			)
-		end
-		local bottom = FLOOR_HEIGHT + 3
-		local top = FLOOR_HEIGHT * (storeys - 1) + 9
-		for _, side in { -1, 1 } do
-			part(
-				folder,
-				"WindowColumn",
-				Vector3.new(1.4, top - bottom, 0.8),
-				frame * CFrame.new(side * band / 6, (bottom + top) / 2, front - 0.3),
-				wall,
-				{ material = material, collide = false, query = false }
-			)
-		end
-	end
-	-- Something on the roof of each big building: a water tank or a fan box
-	-- (not under a billboard). The dice roll either way, so the other roofs
-	-- keep theirs.
+	label(sign, Enum.NormalId.Front, names[(place.shopIndex - 1) % #names + 1], COLORS.glow)
+	-- A water tank on the roof of half the big buildings (not under a
+	-- billboard). Round 3 dropped the fan boxes on the other half: no one
+	-- saw them from the ground, and the parts went into windows. The dice
+	-- roll either way, so the other roofs keep theirs.
 	if big then
 		local at = frame
-			* CFrame.new(
-				detail:NextNumber(-spot.width / 4, spot.width / 4),
-				height + 1,
-				detail:NextNumber(0, spot.depth / 4)
-			)
+			* CFrame.new(detail:NextNumber(-width / 4, width / 4), roofTop, detail:NextNumber(0, depth / 4))
 		local tank = detail:NextNumber() < 0.5
-		if roofProp and tank then
-			column(folder, "WaterTank", at.X, at.Z, LAND + height + 1, 5, 6, COLORS.wood, {
+		if place.roofProp and tank then
+			column(folder, "WaterTank", at.X, at.Z, LAND + roofTop, 5, 6, COLORS.wood, {
 				material = Enum.Material.WoodPlanks,
 				query = false,
 			})
-		elseif roofProp then
-			part(folder, "FanBox", Vector3.new(6, 3, 4), at * CFrame.new(0, 1.5, 0), COLORS.sidewalk, {
-				material = Enum.Material.DiamondPlate,
-				query = false,
-			})
 		end
 	end
-	return height
+	return roofTop
 end
 
 -- A rooftop billboard for one of our films, in the film's own colours and
--- lettering (FilmReels), facing the plaza.
+-- lettering (FilmReels), facing the plaza. `roof`: the roof's top.
 local function billboard(folder: Folder, spot: IslandLayout.TownSpot, roof: number, film: FilmReels.Film)
 	local width, tall, lift = 24, 13, 5
-	local position = Vector3.new(spot.x, LAND + roof + 1 + lift + tall / 2, spot.z)
+	local position = Vector3.new(spot.x, LAND + roof + lift + tall / 2, spot.z)
 	local facing = CFrame.lookAt(position, Vector3.new(0, position.Y, 0))
 	for _, side in { -1, 1 } do
 		local leg = facing * CFrame.new(side * width / 3, -(tall + lift) / 2, 0.6)
-		part(folder, "BillboardLeg", Vector3.new(0.8, lift + 1, 0.8), leg, COLORS.dark, { query = false })
+		part(folder, "BillboardLeg", Vector3.new(0.8, lift, 0.8), leg, COLORS.dark, { query = false })
 	end
 	local board = part(folder, "Billboard", Vector3.new(width, tall, 0.8), facing, COLORS.dark, {
 		query = false,
@@ -1167,19 +1375,41 @@ end
 local function town(folder: Folder, spots: { IslandLayout.TownSpot })
 	local random = Random.new(SEED)
 	local detail = Random.new(SEED + 2) -- its own dice, so the buildings keep their colours
+	local dice = Random.new(SEED + 6) -- walls and roofs (round 3), the same way
 	local films = billboardFilms(spots)
 	local small, big = 0, 0
+	local cornered: { [number]: boolean } = {}
+	local bigSeen: { [number]: boolean } = {}
 	for _, spot in spots do
+		-- Spots come nearest the plaza first on each side of each street.
+		local row = spot.wedge * 2 + (if spot.side < 0 then 0 else 1)
+		local isBig = spot.width >= 36
+		local corner = not cornered[row]
+		cornered[row] = true
+		-- The first big building of a row stands up behind the small corner
+		-- shop, so the plaza sees the whole of its end.
+		local firstBig = isBig and not bigSeen[row]
+		bigSeen[row] = bigSeen[row] or isBig
 		local film = films[spot]
-		if spot.width >= 36 then
+		if isBig then
 			big += 1
-			local roof = townBuilding(folder, spot, random, detail, big, film == nil)
+			local roof = townBuilding(folder, spot, random, detail, dice, {
+				shopIndex = big,
+				roofProp = film == nil,
+				corner = corner,
+				endWindows = corner or firstBig,
+			})
 			if film then
 				billboard(folder, spot, roof, film)
 			end
 		else
 			small += 1
-			townBuilding(folder, spot, random, detail, small, true)
+			townBuilding(folder, spot, random, detail, dice, {
+				shopIndex = small,
+				roofProp = true,
+				corner = corner,
+				endWindows = corner,
+			})
 		end
 	end
 end
