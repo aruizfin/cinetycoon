@@ -217,6 +217,21 @@ return function(t: TestKit.Kit)
 			expect({ next.title, next.premiere }).toEqual({ "Film 6", true })
 		end)
 
+		it("still premieres when the pick comes a moment late (a slow server, /skip)", function()
+			local state = FilmLoop.new()
+			local titles = films(6)
+			local owned = all(titles)
+			FilmLoop.premiere(state, "Film 6")
+			FilmLoop.premiere(state, "Film 5")
+			-- The doors opened 1.5 s ago: the show still takes the premiere.
+			local late = FilmLoop.pick(state, rules(titles), owned, 1, 1, 2, 150, 151.5)
+			expect({ late.title, late.premiere }).toEqual({ "Film 6", true })
+			-- 3 s ago on the other screen: too late, that one waits.
+			local tooLate = FilmLoop.pick(state, rules(titles), owned, 2, 2, 2, 187.5, 190.5)
+			expect(tooLate.premiere).toBe(false)
+			expect(state.premieres).toEqual({ "Film 5" })
+		end)
+
 		it("premieres on only one screen", function()
 			local titles = films(14)
 			local owned = all(titles)

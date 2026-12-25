@@ -36,6 +36,7 @@ local FilmReels = require(Shared:WaitForChild("FilmReels"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
+local GoalController = require(Controllers:WaitForChild("GoalController"))
 local ToastController = require(Controllers:WaitForChild("ToastController"))
 local TutorialController = require(Controllers:WaitForChild("TutorialController"))
 
@@ -73,6 +74,8 @@ local LINE_TOP = 0.635
 local LINE_TALL = 0.06
 local COUNT_TOP = 0.715
 local COUNT_TALL = 0.055
+local OUTLINE = 4 -- px: the CanvasGroup cuts off what is outside it, so the outlines go inside
+local MIDDLE = 0.44 -- the banner's middle, as a share of the screen's height
 local WIDTH_SHARE = 0.36 -- of the screen's width
 local HEIGHT_SHARE = 0.62 -- the most of the screen's height it takes
 local MIN_WIDTH, MAX_WIDTH = 250, 440 -- px
@@ -123,6 +126,9 @@ local function y(units: number): number
 	return units / TALL
 end
 
+-- Sizes the banner from the screen and places it: a little above the
+-- middle, but always below the goal chip (on a phone the chip reaches down
+-- to where the banner would start, and its cheer is still on).
 local function fit(view: Banner)
 	local size = view.gui.AbsoluteSize
 	if size.X <= 0 or size.Y <= 0 then
@@ -130,7 +136,12 @@ local function fit(view: Banner)
 	end
 	local width = math.min(size.X * WIDTH_SHARE, size.Y * HEIGHT_SHARE / TALL, MAX_WIDTH)
 	width = math.floor(math.max(width, math.min(MIN_WIDTH, size.X - 2 * Theme.PADDING)))
-	view.root.Size = UDim2.fromOffset(width, math.floor(width * TALL))
+	local height = math.floor(width * TALL)
+	local chipEnds = GoalController.bottom() - view.gui.AbsolutePosition.Y
+	local top = math.max(size.Y * MIDDLE - height / 2, chipEnds + Theme.PADDING)
+	top = math.min(top, size.Y - height)
+	view.root.Size = UDim2.fromOffset(width, height)
+	view.root.Position = UDim2.new(0.5, 0, 0, math.floor(top + height / 2))
 end
 
 local function build(): Banner
@@ -138,8 +149,7 @@ local function build(): Banner
 	-- A CanvasGroup, so the card and all on it fade as one.
 	local root = Instance.new("CanvasGroup")
 	root.Name = "NewFilm"
-	root.AnchorPoint = Vector2.new(0.5, 0.5)
-	root.Position = UDim2.fromScale(0.5, 0.44)
+	root.AnchorPoint = Vector2.new(0.5, 0.5) -- it pops in from its middle; fit places it
 	root.BackgroundTransparency = 1
 	root.GroupTransparency = 1
 	root.Visible = false
@@ -150,9 +160,10 @@ local function build(): Banner
 	-- A night-purple card with a gold ring, like the star banner's.
 	local card = Instance.new("Frame")
 	card.Name = "Card"
-	card.Position = UDim2.new(0, 4, y(CARD_TOP), 0)
-	card.Size = UDim2.new(1, -8, 1 - y(CARD_TOP), -4)
-	local ring = Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0.07, 0), 4)
+	card.Position = UDim2.new(0, OUTLINE, y(CARD_TOP), 0)
+	card.Size = UDim2.new(1, -2 * OUTLINE, 1 - y(CARD_TOP), -OUTLINE)
+	local ring =
+		Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0.07, 0), OUTLINE)
 	ring.Color = Theme.Colors.gold
 	card.Parent = root
 
@@ -237,10 +248,10 @@ local function build(): Banner
 	local ribbon = Instance.new("Frame")
 	ribbon.Name = "Ribbon"
 	ribbon.AnchorPoint = Vector2.new(0.5, 0)
-	ribbon.Position = UDim2.fromScale(0.5, 0)
-	ribbon.Size = UDim2.fromScale(0.5, y(0.12))
+	ribbon.Position = UDim2.new(0.5, 0, 0, OUTLINE)
+	ribbon.Size = UDim2.new(0.5, 0, y(0.12), -OUTLINE)
 	ribbon.ZIndex = 3
-	Kit.surface(ribbon, Theme.Colors.velvetTop, Theme.Colors.velvetBottom, UDim.new(0.3, 0), 4)
+	Kit.surface(ribbon, Theme.Colors.velvetTop, Theme.Colors.velvetBottom, UDim.new(0.3, 0), OUTLINE)
 	ribbon.Parent = root
 	local ribbonLabel = Kit.label(ribbon, {
 		name = "Label",
@@ -306,6 +317,7 @@ local function present(entry: Entry)
 	showing = true
 	local view = banner or build()
 	banner = view
+	fit(view) -- the goal chip may have come or gone since
 	local reel = FilmReels.byTitle[entry.title]
 	view.title.Text = string.upper(entry.title)
 	view.line.Text = if os.clock() - entry.at <= FRESH_SECONDS then NEW_TEXT else LATE_TEXT
