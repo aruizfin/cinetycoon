@@ -4,7 +4,7 @@
 | --- | --- |
 | PR | [#77](https://github.com/aruizfin/cinetycoon/pull/77) |
 | Follows | Claude's round 2 playtest (2026-12-24, "Boring, and when"): 7 films with a show every 75 s come back every 8:45, so by minute 20 a player has seen every title twice. The coordinator's brief, 2026-12-24 23:05 UTC, after Andres asked for every thread to be working |
-| Decision | D-073, PROPOSED ([docs/32-MORE-FILMS.md](../32-MORE-FILMS.md)). It widens D-064's "3 or 4 big moments" to 5 or 6 for the new films and D-033's 7 films to 14. No save change, no new remote |
+| Decision | D-073, DECIDED (Andres's card "Merge each one that passes" (PRs 74 to 77), 2026-12-25 00:19 UTC, approves it with D-074 and D-076; [docs/32-MORE-FILMS.md](../32-MORE-FILMS.md)). It widens D-064's "3 or 4 big moments" to 5 or 6 for the new films and D-033's 7 films to 14. No save change, no new remote |
 | Code tested | `claude/project-thread-3hgz4i` (main `63403e9` + this PR): `FilmReels`, `FilmMoments`, `Audio`, `Config.FILM_TITLES` (data), `Ui/FilmPlayer` (16 new shapes); new `tests/FilmShapes.spec.luau` and `tools/film-render` |
 | Tested | 2026-12-24 and 25, by Claude, offline: Lune with the real drawing code, and pictures of every scene drawn from it. Studio: **pending**, waiting for Studio to be free (Andres may be playing) |
 | Result | **PASS** offline. Studio: pending |

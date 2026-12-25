@@ -1,6 +1,8 @@
 # More films
 
-**Status: PROPOSED (D-073), 2026-12-25.** Built in
+**Status: DECIDED (D-073), 2026-12-25** (Andres's card "Merge each one that
+passes" (PRs 74 to 77), 2026-12-25 00:19 UTC, which merges each of those PRs
+that passes its Studio test). Built in
 [PR #77](https://github.com/aruizfin/cinetycoon/pull/77). Checked offline
 (tests, a preview of every frame through the game's own drawing code); the
 Studio test is still to come ([test log](testing/PR-077-more-films.md)).
@@ -171,7 +173,7 @@ players watch from the tycoon camera rather than a seat, and nobody has
 laughed at them yet. What would raise it: Andres laughing in his playtest,
 the music picks surviving his listening pass, and films as unlocks [Release].
 
-DECISION (D-073, PROPOSED 2026-12-25): The screens play 14 original films:
+DECISION (D-073, DECIDED 2026-12-25): The screens play 14 original films:
 7 more (Captain Shush, One Adult, Please, Rex Can't Reach, The Butter Did
 It, Rescue Me Later, Don't Feed the Shark, Granny's Grand Prix) take turns
 with the first 7, so a title comes back every 17:30 instead of 8:45. Each has
