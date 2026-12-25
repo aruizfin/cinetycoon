@@ -444,6 +444,7 @@ return function(t: TestKit.Kit)
 		expect(math.abs(client.filmLight(plot).Brightness - CinemaLight.SCREEN_LIGHT.brightness) < 1e-6).toBe(
 			true
 		)
+		expect(math.abs(client.filmLight(plot).Range - 34) < 1e-6).toBe(true) -- the starter's depth
 		local slab = parts[1]
 		local eye = slab.CFrame:PointToObjectSpace(client.camera().CFrame.Position)
 		expect(math.abs(eye.X) < slab.Size.X / 2 and math.abs(eye.Z) < slab.Size.Z / 2).toBe(true)

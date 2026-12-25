@@ -111,8 +111,10 @@ doesn't blink.
 | Projector beam | full | full | full | x0.3 |
 
 The film's light: a SurfaceLight on the picture, brightness 1.4 when the
-lights are all the way down, range 34, angle 85, colour 210, 200, 255. The
-ceiling: colour 26, 20, 36, 0.8 studs thick.
+lights are all the way down, angle 85, colour 210, 200, 255. It reaches 1.36
+times as far as the room is deep: 34 studs in the starter, 60 (the most a
+Roblox light reaches) in a room 44 studs deep or more. The ceiling: colour 26,
+20, 36, 0.8 studs thick.
 
 **Budget.** At most one SurfaceLight and five parts, on your screen only.
 The rooms of the plot you are on are worked out every 2 s, the room you are
@@ -133,6 +135,9 @@ MicroProfiler label "CinemaLight".
   from high above, or zoomed far out, sees the room lit: from there a ceiling
   would be a lid. At the normal zoom in the starter room the ceiling goes
   once the camera looks down by 40 degrees, and comes back at 30.
+- **Very deep rooms.** The film's light ends 60 studs from the picture, so
+  past about 30 cells a room's back is black during a film. The showcase's
+  deepest room (59 studs, with a balcony) is still readable.
 - **Roofs** [Release]: a real roof item would make rooms dark for everyone
   and from outside, and would need a see-through view in build mode.
 - **Dusk and night** [Post-release]: a day-night cycle with lit windows and
@@ -152,6 +157,7 @@ in the evening, in a room with the lights down and under build mode's light:
 | --- | --- | --- |
 | Bloom | 0.85 / 28 / 1.35 as first built, now 0.7 / 24 / 1.8 | In the low sun the cream walls glowed; now only lamps, neon and stars do |
 | The projector's beam | A third of its light while the lights are down (`CinemaLight.BEAM`), fading with them | It was made for daylight rooms: from close by in the dark it washed out the film and the wall behind it, at half its light too |
+| The film's light | Reaches further in deeper rooms, 34 to 60 studs (it was 34 in all) | On the showcase's balcony, and at the back of its deepest room, seats and guests were black |
 | The Legendary's projector light (D-047) | None | Its spot at 8, 5 and 3.5 looked almost the same on its white head with the lights up, and in the dark room 8 reads best |
 | The Mythic's gold, the rarity head lights | None | They read as the brightest guests in the dark room, which is the point |
 | Star Paint finishes (D-059) | None | Neon, gold foil, glass and hologram read in all three lights |

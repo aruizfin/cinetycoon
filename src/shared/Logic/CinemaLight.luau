@@ -160,8 +160,18 @@ CinemaLight.DOWN = {
 }
 
 -- The film lights its audience: a SurfaceLight on the picture, at this
--- brightness when the lights are all the way down.
-CinemaLight.SCREEN_LIGHT = { brightness = 1.4, range = 34, angle = 85, color = { 210, 200, 255 } }
+-- brightness when the lights are all the way down. It reaches `reach` times
+-- as far as its room is deep, `least` to `most` studs (the most a Roblox
+-- light reaches): at the starter's 34 studs, the back of a deep room and the
+-- seats on its balcony were black.
+CinemaLight.SCREEN_LIGHT = {
+	brightness = 1.4,
+	reach = 1.36,
+	least = 34,
+	most = 60,
+	angle = 85,
+	color = { 210, 200, 255 },
+}
 
 -- A projector's beam keeps this share of its light with the lights all the
 -- way down. It was made for rooms in daylight; in the dark, seen from close
@@ -424,6 +434,12 @@ function CinemaLight.cover(box: Box): Box
 		front = box.front + past,
 		top = box.top,
 	}
+end
+
+-- Studs the film's light reaches in a room (SCREEN_LIGHT).
+function CinemaLight.filmRange(box: Box): number
+	local light = CinemaLight.SCREEN_LIGHT
+	return math.clamp(box.front * light.reach, light.least, light.most)
 end
 
 -- Whether a camera at (s, a) in the screen's frame, `below` studs under the

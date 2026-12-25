@@ -439,7 +439,7 @@ local function show(room: Room)
 	local light = Instance.new("SurfaceLight")
 	light.Name = "CinemaFilmLight"
 	light.Face = Enum.NormalId.Front
-	light.Range = spot.range
+	light.Range = CinemaLight.filmRange(room.box)
 	light.Angle = spot.angle
 	light.Color = colorOf(spot.color)
 	light.Brightness = 0

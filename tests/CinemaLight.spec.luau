@@ -557,6 +557,36 @@ return function(t: TestKit.Kit)
 			whole(0, 16, 48, 0, 31) -- the lobby and the corridor
 			expect(boxes[1].top).toBe(1) -- its balcony
 		end)
+		it("the film's light reaches the last row, and the balcony, of every room", function()
+			local least = math.huge
+			for _, entries in { BuildCatalog.starter :: { Entry }, ShowcaseCinema.layout :: { Entry } } do
+				local plan = planOf(entries)
+				local boxes = CinemaLight.rooms(plan.screens, plan.seats, plan.walls)
+				for index, box in boxes do
+					local range = CinemaLight.filmRange(box)
+					least = math.min(least, range)
+					for _, seat in plan.seats do
+						local s, a = CinemaLight.toScreen(plan.screens[index], seat.x, seat.z)
+						if CinemaLight.inside(box, s, a) then
+							local up = (seat.level - plan.screens[index].level)
+								* BuildCatalog.settings.levelHeight
+							expect(math.sqrt(a * a + up * up) < range * 0.8).toBe(true)
+						end
+					end
+				end
+			end
+			expect(near(least, 34)).toBe(true) -- the starter, as tuned in Studio
+		end)
+		it("no light past what Roblox allows, none shorter than the starter's", function()
+			local light = CinemaLight.SCREEN_LIGHT
+			local function rangeOf(front: number): number
+				return CinemaLight.filmRange({ left = -32, right = 32, back = -3, front = front, top = 0 })
+			end
+			expect(light.most).toBe(60)
+			expect(rangeOf(114)).toBe(60)
+			expect(rangeOf(13)).toBe(34)
+			expect(rangeOf(30) > rangeOf(25)).toBe(true)
+		end)
 		it("in both, the ceiling is over a camera 13 studs behind you, wherever you stand", function()
 			for _, entries in { BuildCatalog.starter :: { Entry }, ShowcaseCinema.layout :: { Entry } } do
 				local plan = planOf(entries)
