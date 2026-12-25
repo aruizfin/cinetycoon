@@ -24,7 +24,7 @@ then checked by hand in the pictures.
 | Build mode, Paint: BACK | The same | 14, 19 and 28 px under DONE | BACK and APPLY side by side |
 | Build mode upstairs: FLOOR | A phone 360 px tall | 8 px under DONE | Under DONE where it fits, else beside UNDO |
 | Build mode: the hint line | All phones | Its first word behind the floor switch (up to 44 px), its last one behind HEIGHT's ▼ | Moves aside |
-| SETTINGS: the volume knobs at 100% | Every size | 6 px over "100%" | About 8 px clear |
+| SETTINGS: the volume knobs at 100% | Every size | 4 px over the "1" of "100%" on an iPhone 7, their outlines not counted | 10 px clear, and inside the row at 0% |
 
 Clean before and after, at every size: the top bar row, the rail, the NEXT GOAL chip, the guide's card,
 notices, UPGRADES, STAFF, SHOP, NAME YOUR CINEMA, WELCOME BACK!, CINEMA STARS.
@@ -44,13 +44,13 @@ Unit tests: `tests/BuildHud.spec` (16): nothing covers anything and all of it is
 
 ## Studio steps (plan)
 
-Test store `PlayerData_seats1` (or a new one; never `PlayerData_v1` nor `PlayerData_round4a`). Never save the place. Sizes from code as in docs/testing/README.md, "Phone sizes": iphone_7, iphone_14, iphone_16_pro_max, samsung_galaxy_a06, samsung_galaxy_a16, samsung_galaxy_s25_ultra, ipad_9th_generation, and "default" at the end.
+Kit: `/mnt/project-files/phone-fit/studio-kit/` (README there). Its probe `_G.fit` lists every pair of buttons and texts that overlap by 2 px or more, buttons whose taps land on something else, text that doesn't fit and anything off the screen; run outside Studio on the old code it finds all the overlaps above, on the new code none but the two under Known limits. Test store `PlayerData_seats1` (or a new one; never `PlayerData_v1` nor `PlayerData_round4a`). Never save the place. Sizes from code as in docs/testing/README.md, "Phone sizes": iphone_7, iphone_14, iphone_16_pro_max, samsung_galaxy_a06, samsung_galaxy_a16, samsung_galaxy_s25_ultra, ipad_9th_generation, and "default" at the end.
 
 | # | Step | Expected | Result |
 | --- | --- | --- | --- |
 | 1 | Copy and listing | The build is main + this PR, by its fingerprints | |
 | 2 | On each size, the size of the game's area (`BuildMode.AbsoluteSize`) | At least 281 px tall, the shortest the tests cover | |
-| 3 | Build mode on each size: browsing (Seating, Counters, Paint), placing a seat row, a wall and a lamp, selecting, SELL's question, moving, a land tile, Floor 2 and its floor tool | A probe lists every pair of buttons and labels that overlap: none | |
+| 3 | Build mode on each size: browsing (Seating, Counters, Paint), placing a seat row, a wall and a lamp, selecting, SELL's question, moving, a land tile, Floor 2 and its floor tool | `fit.sweep` on each state: clean | |
 | 4 | iPhone 7: tap CANCEL, COPY, BACK and FLOOR near their top edges | Each does its own job; build mode stays open | |
 | 5 | iPhone 7: place, turn, LINE, HEIGHT ▲ ▼, floor ▲ ▼ | All work from their new places; the ghost can still be dragged | |
 | 6 | A price tag on land near the new places | It keeps clear of the buttons, as before | |
