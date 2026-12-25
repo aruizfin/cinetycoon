@@ -212,12 +212,12 @@ the way the Pellicano's were.
 ### Muah Muah Stellina (Legendary)
 
 **In the game since D-081 (PROPOSED)** as the second Legendary, with Diamond
-Stellina as the second Mythic, shown as the blocky stand-in below until her
-game-ready model (v02, D-087; Andres said yes to its import on 2026-12-25) is
-imported: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), "In the game". As built, her arrival is a red-carpet pose and a wink over her
-shades ("MUAH MUAH!") and her served gag an air kiss with hearts ("MUAH!");
-the Lucciola flashes and the autograph tip wait for the Lucciola and the
-Guestbook.
+Stellina as the second Mythic, and since D-087 (PROPOSED) as her game-ready
+model v02, imported on 2026-12-25; the blocky stand-in below is what the game
+falls back on: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), "In the game".
+As built, her arrival is a red-carpet pose and a wink over her shades ("MUAH
+MUAH!") and her served gag an air kiss with hearts ("MUAH!"); the Lucciola
+flashes and the autograph tip wait for the Lucciola and the Guestbook.
 
 ![Muah Muah Stellina in the game (blocky stand-in)](img/roster/MuahMuahStellina.jpg)
 
