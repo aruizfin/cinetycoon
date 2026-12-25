@@ -32,6 +32,7 @@ local ordered: { { name: string, system: System } } = {
 	{ name = "Cleaning", system = require(Systems:WaitForChild("Cleaning")) :: System },
 	{ name = "Staff", system = require(Systems:WaitForChild("Staff")) :: System },
 	{ name = "Goals", system = require(Systems:WaitForChild("Goals")) :: System },
+	{ name = "OfflineEarnings", system = require(Systems:WaitForChild("OfflineEarnings")) :: System },
 	{ name = "Funnel", system = require(Systems:WaitForChild("Funnel")) :: System },
 	{ name = "Onboarding", system = require(Systems:WaitForChild("Onboarding")) :: System },
 	{ name = "DevCommands", system = require(Systems:WaitForChild("DevCommands")) :: System },
