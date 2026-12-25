@@ -67,6 +67,7 @@ src/
 │       ├── IslandLayout.luau     where everything on the island map goes: lots, roads, town (D-034)
 │       ├── Showtimes.luau        shows, seats, tickets and trash for each screen (D-028)
 │       ├── StaffWork.luau        how fast hired staff work (D-022)
+│       ├── WalkPace.luau         walk or run, and how fast the legs move for a walker's speed
 │       ├── CreatureSpec.luau     the shared creature skeleton + species sheet rules
 │       ├── CreaturePose.luau     creature idle, waddle, sit, "CIAK!" snap poses
 │       ├── ProfileSchema.luau    save format + migrations
@@ -114,7 +115,7 @@ src/
         ├── BuildLand.luau               build mode's land: the grid, price tags on land for sale
         ├── BuildFx.luau                 build mode's pop when an item lands or land is bought
         ├── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
-        ├── StaffAnimationController.luau  staff walk and idle, from how fast they move on screen
+        ├── StaffAnimationController.luau  staff stride and idle: when they move on screen, at the pace of their speed
         └── TutorialController.luau      the new-player guide: hint card, hand and floor line
 tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real
                             save code against a fake DataStore: loads, leaves, server hops, shutdown)

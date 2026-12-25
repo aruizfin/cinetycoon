@@ -8,12 +8,23 @@
 -- glide in the idle pose (Studio test of the staff branch,
 -- docs/testing/PR-017-staff.md, finding 2). Judged from this screen's own view of
 -- the worker, the legs stop when the body stops. The "point" on each sale
--- still comes from the server.
+-- or clean still comes from the server, which stops a cleaner's point as it
+-- walks off: the emote poses the legs too, so left playing it held them
+-- still while the body glided on (PR 74's Studio check).
 --
 -- Starting is judged every frame and fades in fast, so the legs move with
 -- the body: measured only every 0.05 s with a 0.15 s fade, the body slid
 -- 0.7 studs on average before the walk showed (HUD Studio test, staff
 -- re-check). Stopping keeps the 0.05 s measure, so a walk never flickers.
+--
+-- The stride keeps pace with the body (Logic/WalkPace): Roblox's run,
+-- played as fast as the worker walks, as a player's own avatar does at the
+-- same speed. Roblox's walk covers about 13.8 studs a second at 1x on a
+-- staff rig, and staff walk at 16 to 24 (D-072): played at 1x, it left the
+-- feet sliding over 12% to 43% of the ground. The speed is the worker's
+-- WalkSpeed, which the server sets for its level and every client sees, so
+-- the pace stays steady and changes when the worker is trained, even
+-- mid-walk.
 --
 -- Name tags: a worker's tag (Staff.luau's "StaffTag") hides on this screen
 -- while it would sit on a cinema screen's picture, and shows again once it
@@ -28,8 +39,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local TagCover =
-	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("TagCover"))
+local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
+local TagCover = require(Logic:WaitForChild("TagCover"))
+local WalkPace = require(Logic:WaitForChild("WalkPace"))
 
 local TAG = "StaffWorker" -- Staff.luau tags every worker model
 local NAME_TAG = "StaffTag" -- the BillboardGui Staff.luau puts on each worker
@@ -39,7 +51,8 @@ local TAG_CHECK_SECONDS = 0.1 -- how often the tags are checked against the pict
 -- Roblox's main R15 idle, as guests use (GuestNpcs): its look-around variant
 -- 507766666 swings the arms like a stride.
 local IDLE_ANIMATION = "rbxassetid://507766388"
-local WALK_ANIMATION = "rbxassetid://507777826" -- Roblox's default R15 walk
+local WALK_ANIMATION = "rbxassetid://507777826" -- Roblox's default R15 walk (pace: Logic/WalkPace)
+local RUN_ANIMATION = "rbxassetid://507767714" -- Roblox's default R15 run (pace: Logic/WalkPace)
 local SAMPLE_SECONDS = 0.05 -- how often the speed is measured: a stop shows within about this
 local WALKING_SPEED = 1 -- studs a second: faster than this is a walk
 local START_SPEED = 3 -- studs a second within ONE frame: a walk starts (well above a standing worker's jitter)
@@ -50,8 +63,12 @@ local WAIT_SECONDS = 10 -- for a streamed-in worker's parts
 
 type Worker = {
 	root: BasePart,
+	humanoid: Humanoid,
 	idle: AnimationTrack?,
 	walk: AnimationTrack?,
+	run: AnimationTrack?,
+	stride: AnimationTrack?, -- the walk or the run while it walks (WalkPace), else nil
+	pace: number, -- how fast the stride plays (1 = as made)
 	last: Vector3, -- where it was at the last measure
 	elapsed: number, -- seconds since the last measure
 	previous: Vector3, -- where it was last frame
@@ -80,19 +97,61 @@ local function loadTrack(animator: Animator, id: string, priority: Enum.Animatio
 	return track
 end
 
+-- The stride for how fast the worker walks, and how fast it plays
+-- (Logic/WalkPace). If that stride's animation didn't load, the other one
+-- at its own pace.
+local function strideOf(worker: Worker): (AnimationTrack?, number)
+	local humanoid = worker.humanoid
+	local speed = humanoid.WalkSpeed
+	local scale = WalkPace.heightScale(humanoid.HipHeight)
+	local stride: WalkPace.Stride = WalkPace.stride(speed, scale)
+	if stride == "run" and worker.run == nil then
+		stride = "walk"
+	elseif stride == "walk" and worker.walk == nil then
+		stride = "run"
+	end
+	local track = if stride == "run" then worker.run else worker.walk
+	return track, WalkPace.playback(stride, speed, scale)
+end
+
+-- Plays the worker's stride at its pace: starts it, swaps it for the other
+-- one, or only changes its pace (trained mid-walk).
+local function keepPace(worker: Worker, fade: number)
+	local track, pace = strideOf(worker)
+	local playing = worker.stride
+	if track ~= playing then
+		if playing then
+			playing:Stop(fade)
+		end
+		worker.stride = track
+		worker.pace = pace
+		if track then
+			track:Play(fade, 1, pace)
+		end
+	elseif track and pace ~= worker.pace then
+		worker.pace = pace
+		track:AdjustSpeed(pace)
+	end
+end
+
 local function setWalking(worker: Worker, walking: boolean)
 	if worker.walking == walking then
+		if walking then
+			keepPace(worker, FADE_SECONDS)
+		end
 		return
 	end
 	worker.walking = walking
-	local walk, idle = worker.walk, worker.idle
-	if walk then
-		if walking then
-			walk:Play(START_FADE_SECONDS)
-		else
-			walk:Stop(FADE_SECONDS)
+	if walking then
+		keepPace(worker, START_FADE_SECONDS)
+	else
+		local playing = worker.stride
+		if playing then
+			playing:Stop(FADE_SECONDS)
 		end
+		worker.stride = nil
 	end
+	local idle = worker.idle
 	if idle then
 		if walking then
 			idle:Stop(START_FADE_SECONDS)
@@ -111,7 +170,14 @@ local function add(instance: Instance)
 		local humanoid = model:WaitForChild("Humanoid", WAIT_SECONDS)
 		local root = model:WaitForChild("HumanoidRootPart", WAIT_SECONDS)
 		local animator = if humanoid then humanoid:WaitForChild("Animator", WAIT_SECONDS) else nil
-		if root == nil or not root:IsA("BasePart") or animator == nil or not animator:IsA("Animator") then
+		if
+			humanoid == nil
+			or not humanoid:IsA("Humanoid")
+			or root == nil
+			or not root:IsA("BasePart")
+			or animator == nil
+			or not animator:IsA("Animator")
+		then
 			return
 		end
 		if
@@ -123,8 +189,12 @@ local function add(instance: Instance)
 		end
 		local worker: Worker = {
 			root = root,
+			humanoid = humanoid,
 			idle = loadTrack(animator, IDLE_ANIMATION, Enum.AnimationPriority.Idle),
 			walk = loadTrack(animator, WALK_ANIMATION, Enum.AnimationPriority.Movement),
+			run = loadTrack(animator, RUN_ANIMATION, Enum.AnimationPriority.Movement),
+			stride = nil,
+			pace = 1,
 			last = root.Position,
 			elapsed = 0,
 			previous = root.Position,
@@ -133,6 +203,13 @@ local function add(instance: Instance)
 		workers[model] = worker
 		setWalking(worker, false)
 	end)
+end
+
+local function drop(track: AnimationTrack?)
+	if track then
+		track:Stop(0)
+		track:Destroy()
+	end
 end
 
 local function remove(instance: Instance)
@@ -144,15 +221,9 @@ local function remove(instance: Instance)
 		return
 	end
 	workers[instance] = nil
-	local idle, walk = worker.idle, worker.walk
-	if idle then
-		idle:Stop(0)
-		idle:Destroy()
-	end
-	if walk then
-		walk:Stop(0)
-		walk:Destroy()
-	end
+	drop(worker.idle)
+	drop(worker.walk)
+	drop(worker.run)
 end
 
 -- What a screen's picture covers on this screen, with its front's middle
