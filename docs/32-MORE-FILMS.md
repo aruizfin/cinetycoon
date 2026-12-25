@@ -4,8 +4,8 @@
 passes" (PRs 74 to 77), 2026-12-25 00:19 UTC, which merges each of those PRs
 that passes its Studio test). Built in
 [PR #77](https://github.com/aruizfin/cinetycoon/pull/77). Checked offline
-(tests, a preview of every frame through the game's own drawing code); the
-Studio test is still to come ([test log](testing/PR-077-more-films.md)).
+(tests, a preview of every frame through the game's own drawing code) and
+tested in Studio on 2026-12-25: PASS, 6/10 ([test log](testing/PR-077-more-films.md)).
 
 Claude's round 2 playtest (2026-12-24, "Boring, and when"): "From about
 minute 10, the films repeat. There are 7 films and a show every 75 seconds,
