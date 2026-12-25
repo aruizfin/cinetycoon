@@ -1,0 +1,135 @@
+# Cinema lighting
+
+**Status: DECIDED (D-085), 2026-12-25** (Andres's card "Yes, choose and build
+it", 08:55 UTC: "I'd go with the evening look: a warm sunset outside, a bright
+lobby, screen rooms that dim during films, and build mode always bright. If
+the pictures show another mood is clearly better, I'd take that one and tell
+you why. I'd keep today's look as a setting in the code, so going back is one
+small change."). Built in the cinema lighting PR; Studio test and score in
+its test log.
+
+Andres, 2026-12-25 08:11 UTC: "I feel like cinema is mostly more dark. But I
+don't know. What do you think?" The game had one look all day: a sunny
+afternoon (PR 29). Cinema games on Roblox sell themselves at sunset or night,
+with lit signs and dark screen rooms lit by the film (their thumbnails), but
+they play in daylight, because players build and read prices all the time.
+
+## 1. The moods we compared [MVP]
+
+Real Studio pictures of the same starter cinema, four moods by four views:
+
+![Four moods: today, evening, dusk, night](img/lighting/lighting-moods.jpg)
+
+| Mood | Outside | Zoomed out (how you play) | Verdict |
+| --- | --- | --- | --- |
+| Today (sunny afternoon) | Bright, flat | Easy to read | Not "cinema"; rooms bright during films |
+| **Evening (chosen)** | Warm low sun, long shadows, pink haze | Still easy to read | Cinema mood without hiding the game |
+| Dusk | Purple sky, glow | The ground goes dark | Too dark to build in; phones suffer most |
+| Night | Deep blue, the cinema is the bright spot | Hardest to read | Best thumbnail, worst to play |
+
+The pictures don't make dusk or night clearly better: they look great in a
+still and get hard to read from the zoomed-out camera, where players spend
+their time. So the card's default stands: evening.
+
+![Evening: playing, build mode, lowest graphics](img/lighting/evening-buildmode-lowgraphics.jpg)
+
+## 2. What the player sees [MVP]
+
+1. **Evening outside.** A warm sun about 11 degrees up, long shadows, a pink
+   haze and warm clouds. The clock is 6.75 at latitude 41.73: the clock only
+   places the sun, nobody sees it. It does not change during play.
+2. **The lights go down for the film.** While a screen's film plays and your
+   camera is in that screen's room, the room goes dark over 1.5 s: a dark
+   ceiling appears over the room, the light around you goes down, and the
+   picture lights the seats in a soft blue-white. When the film ends, you
+   walk out, or you open build mode, the lights come up in 0.8 s. Seats,
+   guests and the room stay easy to see.
+3. **Build mode is always bright.** Opening build mode keeps the same sun
+   but lifts the light and takes the orange out (0.5 s), so paint colours
+   read as they did in the afternoon.
+4. **Only you see it.** Lights down is drawn on your own screen: your
+   friend in the lobby isn't in the dark, and a cinema whose film runs at
+   another time stays lit.
+
+## 3. How it works
+
+| Part | Where | What |
+| --- | --- | --- |
+| The looks | `Logic/CinemaLight` (pure, unit tested) | `LOOKS.classic` (the afternoon, value for value) and `LOOKS.evening`; `ACTIVE` picks one |
+| The island's light | `Systems/IslandGreybox` (server) | Sets Lighting, Atmosphere, Bloom, SunRays, the `IslandColor` colour correction and the clouds from `CinemaLight.active()` |
+| Lights down and work light | `Controllers/CinemaLightController` (client) | Finds the room the camera is in, mixes the light, shows the ceiling and the film's light |
+
+**Going back to today's look** is one line: `CinemaLight.ACTIVE = "classic"`.
+The island gets the afternoon again, and the client controller does nothing
+(classic has no lights down and no work light).
+
+**A room** is worked out from what the plot holds, as the server's showtimes
+do: each seat (a Seating item, facing the picture) goes to the nearest
+screen in front of it, on the screen's floor or on a balcony above it, up to
+90 studs ahead and 16 studs past the picture's sides. The room's box is the
+picture's width and its seats, padded (4 studs at the sides, 3 behind the
+picture, 6 past the last row). A screen with no seats has no room. The
+ceiling sits 0.7 studs over the room's highest wall or screen top, at least
+10 studs over its top floor and under the next floor's slab.
+
+**Why a ceiling.** Rooms have no roofs. Tested in Studio: dimming the light
+alone leaves the room lit by the sky, and an invisible roof casts no shadow
+(parts hidden with LocalTransparencyModifier cast none, and a black
+ForceField one gives a weak shadow). Only a solid ceiling seen from under it
+makes the room dark. So the ceiling (and a skirt down each side to 8 studs
+over the floor, so a low sun can't slip in over a wall) exists only while
+your camera is inside the room: step out or zoom out over the walls and it
+vanishes at once, while the light comes back up.
+
+**Values** (tuned in Studio, 2026-12-25):
+
+| | Classic | Evening | Build mode (work light) | Lights down |
+| --- | --- | --- | --- | --- |
+| Sun (Brightness) | 2.2 | 2.3 | 2.6 | x0.52 |
+| Sun colour (ColorShift_Top) | 255, 236, 214 | 255, 168, 108 | 255, 236, 214 | same |
+| Sky light (OutdoorAmbient) | 146, 140, 160 | 146, 122, 150 | 156, 152, 164 | 72% to black |
+| Ambient | 78, 74, 92 | 84, 70, 98 | 92, 88, 102 | 60% to black |
+| Exposure | 0 | 0 | +0.15 | -0.96 |
+| Sky box light (EnvironmentDiffuse / Specular) | 1 / 1 | 1 / 1 | 1 / 1 | x0.16 / x0.4 |
+| Tint, saturation, contrast | 255, 251, 244; 0.12; 0.06 | 255, 234, 216; 0.16; 0.1 | as classic | same |
+| Haze, glare (Atmosphere) | 1.2, 0.1 | 2, 0.45 | 1.3, 0.2 | same |
+| Bloom | 0.7 / 24 / 1.5 | 0.85 / 28 / 1.35 | as evening | same |
+
+The film's light: a SurfaceLight on the picture, brightness 1.4 when the
+lights are all the way down, range 34, angle 85, colour 210, 200, 255. The
+ceiling: colour 26, 20, 36, 0.8 studs thick.
+
+**Budget.** At most one SurfaceLight and five parts, on your screen only.
+Rooms of the plot your camera is over are worked out every 2 s, the room the
+camera is in every 0.2 s; Lighting is written only while the light changes.
+MicroProfiler label "CinemaLight".
+
+## 4. Known limits and next steps
+
+- **The sun is on one side for every plot.** The plots face the plaza from
+  all round it, so a low sun lights half of the cinemas' fronts and backlights
+  the rest, whatever time we pick. Plot 1 (the first one filled) is front-lit.
+  [Release]: if backlit fronts read badly in playtests, warm lights on the
+  front of each lot.
+- **A real phone is not checked.** The lowest graphics setting in Studio
+  stays readable (no shadows or glow, the room still goes dark). Check on a
+  phone in the phone hour.
+- **Lights down needs the camera in the room.** A player who watches a film
+  from behind the back row with the camera outside the room's box, or from
+  high above, sees the room lit (from above, a ceiling would be a lid).
+- **Roofs** [Release]: a real roof item would make rooms dark for everyone
+  and from outside, and would need a see-through view in build mode.
+- **Dusk and night** [Post-release]: a day-night cycle with lit windows and
+  street lamps is a bigger job (the town's windows and lamps need light, and
+  every star and paint look would need a second tuning).
+- **Thumbnails** (D-075) were shot in the afternoon. Roblox wants thumbnails
+  that show the game as it is: reshoot them in the evening before they go up.
+- **A hand-built map** brings its own Lighting; build mode's work light and
+  lights down still work on top of it, tuned for the evening.
+
+## 5. What was retuned for it
+
+Checked in the Studio test on a test save (see the test log): the
+Legendary's projector light, the Mythic's gold, the rarity head lights, the
+projector beam and the Star Paint finishes, in the evening, in a room with
+the lights down, and under build mode's work light.
