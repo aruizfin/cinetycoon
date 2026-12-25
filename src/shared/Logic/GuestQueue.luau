@@ -32,6 +32,7 @@ local GuestQueue = {}
 export type Guest = {
 	id: number, -- unique within this cinema
 	rarity: string, -- a RarityTier id, e.g. "Common" or "Legendary"
+	species: string?, -- a creature guest's species (D-081), picked with its rarity; nil = a person
 	orderedAt: number?, -- state clock when the snack was ordered
 	order: { string }?, -- the snack order (SnackMenu item ids); nil until the ticket, empty = no snack
 	readyAt: number?, -- state clock when they have walked in from the street and can buy; nil = already in
@@ -57,7 +58,8 @@ export type TickParams = {
 	stays: ((guest: Guest) -> boolean)?, -- a guest who never walks away from a full line (a star)
 	canSell: boolean?, -- false while the booth can't sell (SOLD OUT): guests on their way get only the line's places
 	snackPatience: number,
-	rollRarity: () -> string,
+	-- The next guest's rarity, and its species if it is a creature (D-081).
+	rollRarity: () -> (string, string?),
 }
 
 export type TickResult = {
@@ -80,8 +82,8 @@ function GuestQueue.new(): State
 	}
 end
 
-local function newGuest(state: State, rarity: string): Guest
-	local guest: Guest = { id = state.nextId, rarity = rarity, orderedAt = nil }
+local function newGuest(state: State, rarity: string, species: string?): Guest
+	local guest: Guest = { id = state.nextId, rarity = rarity, species = species, orderedAt = nil }
 	state.nextId += 1
 	return guest
 end
@@ -145,7 +147,8 @@ function GuestQueue.tick(state: State, dt: number, params: TickParams): TickResu
 		state.arrivalTimer += dt
 		while state.arrivalTimer >= params.arrivalSeconds and not full() do
 			state.arrivalTimer -= params.arrivalSeconds
-			local guest = newGuest(state, params.rollRarity())
+			local rarity, species = params.rollRarity()
+			local guest = newGuest(state, rarity, species)
 			if walkIn > 0 then
 				-- arrivalTimer is now how long ago they arrived, within this step.
 				local arrivedAt = state.clock - state.arrivalTimer
@@ -311,8 +314,8 @@ end
 
 -- Adds a guest straight to the line, ignoring the line limit.
 -- For dev commands only (/guests, /legendary).
-function GuestQueue.addGuest(state: State, rarity: string): Guest
-	local guest = newGuest(state, rarity)
+function GuestQueue.addGuest(state: State, rarity: string, species: string?): Guest
+	local guest = newGuest(state, rarity, species)
 	table.insert(state.waiting, guest)
 	return guest
 end

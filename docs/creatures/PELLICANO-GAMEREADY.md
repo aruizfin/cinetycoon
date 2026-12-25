@@ -79,7 +79,9 @@ to keep them.
 
 ## In the game (D-066)
 
-Every Legendary and Mythic guest, and the statue on the plaza, is this model.
+Every Pellicano guest (a Legendary, and the Golden Pellicano as a Mythic) and
+the statue on the plaza is this model; since D-081 a star can also be Muah
+Muah Stellina ([STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md)).
 Nothing was saved into the place: the code loads the uploaded mesh and builds
 the rig itself, so a new version of the model is a new asset id in the sheet.
 

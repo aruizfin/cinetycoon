@@ -3,6 +3,7 @@ local TestKit = require("./TestKit")
 local CreaturePose = require("../src/shared/Logic/CreaturePose")
 local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
 local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
+local Stellina = require("../src/shared/Creatures/MuahMuahStellina")
 
 local SPECIES: CreatureSpec.Species = Pellicano
 local BODY: CreaturePose.Body = CreatureSpec.body(SPECIES)
@@ -55,6 +56,46 @@ local function lowestSole(pose: CreaturePose.Pose, side: string): number
 				z = legPivot.z - hipsPivot.z + fromLeg.z,
 			}, hips.pitch, hips.yaw, hips.roll)
 			lowest = math.min(lowest, hipsPivot.y + hips.y + fromHips.y)
+		end
+	end
+	return lowest
+end
+
+-- The lowest corner of every part on one leg bone, for any species (parts
+-- turned as their sheet says), through the leg joint and the Hips joint.
+-- Box corners, so a little low for a rounded part: fine for a floor check.
+local function lowestLeg(species: CreatureSpec.Species, pose: CreaturePose.Pose, side: string): number
+	local hipsJoint = CreatureSpec.findJoint(species, "Hips")
+	local legJoint = CreatureSpec.findJoint(species, `{side}Leg`)
+	assert(hipsJoint and legJoint, "missing hips or leg")
+	local hipsPivot, legPivot = vec(hipsJoint.pivot), vec(legJoint.pivot)
+	local hips, leg = pose.Hips, pose[`{side}Leg`]
+	local lowest = math.huge
+	for _, part in species.parts do
+		if CreatureSpec.boneOf(species, part.name) == `{side}Leg` then
+			local turn = part.rotation or { 0, 0, 0 }
+			for _, dx in { -1, 1 } do
+				for _, dy in { -1, 1 } do
+					for _, dz in { -1, 1 } do
+						local offset = rotate({
+							x = dx * part.size[1] / 2,
+							y = dy * part.size[2] / 2,
+							z = dz * part.size[3] / 2,
+						}, math.rad(turn[1]), math.rad(turn[2]), math.rad(turn[3]))
+						local fromLeg = rotate({
+							x = part.position[1] + offset.x - legPivot.x,
+							y = part.position[2] + offset.y - legPivot.y,
+							z = part.position[3] + offset.z - legPivot.z,
+						}, leg.pitch, leg.yaw, leg.roll)
+						local fromHips = rotate({
+							x = legPivot.x - hipsPivot.x + fromLeg.x,
+							y = legPivot.y - hipsPivot.y + fromLeg.y,
+							z = legPivot.z - hipsPivot.z + fromLeg.z,
+						}, hips.pitch, hips.yaw, hips.roll)
+						lowest = math.min(lowest, hipsPivot.y + hips.y + fromHips.y)
+					end
+				end
+			end
 		end
 	end
 	return lowest
@@ -364,6 +405,155 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("Stellina's Kiss and StarPose (D-081)", function()
+		local STELLINA: CreatureSpec.Species = Stellina
+		local STELLINA_BODY = CreatureSpec.body(STELLINA)
+
+		it("has a Shades joint for her heart sunglasses, under the head", function()
+			expect(table.find(CreaturePose.JOINTS, "Shades") ~= nil).toBe(true)
+			expect(CreatureSpec.SKELETON.Shades).toBe("Head")
+		end)
+
+		it("plays exactly the actions a sheet's gags can name", function()
+			expect(CreaturePose.ACTIONS).toEqual(CreatureSpec.ACTIONS)
+		end)
+
+		it("kissCurve: glove to the lips, then thrown, then back", function()
+			local lips, throw = CreaturePose.kissCurve(0)
+			expect(lips + throw).toBe(0)
+			lips, throw = CreaturePose.kissCurve(0.35)
+			expect(lips).toBe(1)
+			expect(throw).toBe(0)
+			lips, throw = CreaturePose.kissCurve(0.7)
+			expect(lips).toBe(0)
+			expect(throw).toBe(1)
+			lips, throw = CreaturePose.kissCurve(CreaturePose.KISS_SECONDS)
+			expect(lips + throw).toBe(0)
+			lips, throw = CreaturePose.kissCurve(-0.1)
+			expect(lips + throw).toBe(0)
+		end)
+
+		it("kissCurve stays between 0 and 1 and moves smoothly (no pops)", function()
+			local lastLips, lastThrow = CreaturePose.kissCurve(0)
+			for step = 1, 240 do
+				local lips, throw = CreaturePose.kissCurve(step / 200)
+				expect(lips >= 0 and lips <= 1 and throw >= 0 and throw <= 1).toBe(true)
+				expect(math.abs(lips - lastLips) < 0.12 and math.abs(throw - lastThrow) < 0.12).toBe(true)
+				lastLips, lastThrow = lips, throw
+			end
+		end)
+
+		it("throws the kiss at its moment: the hearts fly as the glove leaves the lips", function()
+			local lips, throw = CreaturePose.kissCurve(CreaturePose.KISS_BLOW_TIME)
+			expect(lips > 0 and throw > 0).toBe(true)
+			expect(CreaturePose.hitTime("Kiss")).toBe(CreaturePose.KISS_BLOW_TIME)
+		end)
+
+		it("starPoseCurve: strikes the pose, then peeks over the shades and back", function()
+			local pose, peek = CreaturePose.starPoseCurve(0)
+			expect(pose + peek).toBe(0)
+			pose, peek = CreaturePose.starPoseCurve(CreaturePose.STARPOSE_HIT_TIME)
+			expect(pose).toBe(1)
+			expect(peek).toBe(0) -- the shades stay on for the landing
+			pose, peek = CreaturePose.starPoseCurve(CreaturePose.STARPOSE_WINK_TIME + 0.2)
+			expect(pose).toBe(1)
+			expect(peek).toBe(1)
+			pose, peek = CreaturePose.starPoseCurve(1.9)
+			expect(peek).toBe(0) -- shades back up before the pose lets go
+			pose, peek = CreaturePose.starPoseCurve(CreaturePose.STARPOSE_SECONDS)
+			expect(pose + peek).toBe(0)
+		end)
+
+		it("starPoseCurve stays between 0 and 1 and moves smoothly", function()
+			local lastPose, lastPeek = CreaturePose.starPoseCurve(0)
+			for step = 1, 300 do
+				local pose, peek = CreaturePose.starPoseCurve(step / 100)
+				expect(pose >= 0 and pose <= 1 and peek >= 0 and peek <= 1).toBe(true)
+				expect(math.abs(pose - lastPose) < 0.15 and math.abs(peek - lastPeek) < 0.15).toBe(true)
+				lastPose, lastPeek = pose, peek
+			end
+		end)
+
+		it("Kiss: the glove goes up to her lips, which pucker, then reaches out to you", function()
+			local base = CreaturePose.newPose()
+			local out = CreaturePose.newPose()
+			CreaturePose.overlay(out, base, "Kiss", 0.4)
+			expect(out.RightArm.roll > 1).toBe(true) -- up and across
+			expect(out.Mouth.z < -0.05).toBe(true) -- the pucker pushes the lips out
+			CreaturePose.overlay(out, base, "Kiss", 0.7)
+			expect(out.RightArm.pitch < -1).toBe(true) -- forward, toward you (-Z)
+			expect(out.LeftArm.pitch < 0).toBe(true) -- the signed photo held out too
+		end)
+
+		it("StarPose: one arm up, one on the hip, then the shades slide down", function()
+			local base = CreaturePose.newPose()
+			local out = CreaturePose.newPose()
+			CreaturePose.overlay(out, base, "StarPose", 0.5)
+			expect(out.RightArm.roll > 0.5).toBe(true)
+			expect(out.LeftArm.roll > 0.5).toBe(true) -- a left arm turned +roll swings down
+			expect(out.Shades.y).toBe(0)
+			CreaturePose.overlay(out, base, "StarPose", 1.2)
+			expect(out.Shades.y < -0.25).toBe(true) -- down her nose
+			expect(out.Shades.z < 0).toBe(true) -- and out from her face, so it never cuts in
+			expect(out.Head.pitch < 0).toBe(true) -- chin down, to look over them
+		end)
+
+		it("keeps her wide-set heels on or above the floor through both", function()
+			local base = CreaturePose.newPose()
+			CreaturePose.base(base, "Idle", 0, 0, STELLINA_BODY)
+			expect(near(lowestLeg(STELLINA, base, "Left"), 0, 0.05)).toBe(true)
+			local out = CreaturePose.newPose()
+			local worst = math.huge
+			for _, action in { "Kiss", "StarPose" } do
+				for step = 0, 260 do
+					CreaturePose.overlay(out, base, action, step / 100)
+					worst =
+						math.min(worst, lowestLeg(STELLINA, out, "Left"), lowestLeg(STELLINA, out, "Right"))
+				end
+			end
+			if worst < lowestLeg(STELLINA, base, "Left") - 0.01 then
+				error(`a heel goes {-worst} studs into the floor`)
+			end
+		end)
+
+		it("moves nothing on the Pellicano's own actions but what it did before", function()
+			local base = CreaturePose.newPose()
+			local out = CreaturePose.newPose()
+			for _, action in { "Snap", "Honk" } do
+				for step = 0, 140 do
+					CreaturePose.overlay(out, base, action, step / 100)
+					expect(out.Shades.y).toBe(0)
+					expect(out.Mouth.z).toBe(0)
+				end
+			end
+		end)
+
+		it("never changes the base pose", function()
+			local base = CreaturePose.newPose()
+			local out = CreaturePose.newPose()
+			CreaturePose.overlay(out, base, "Kiss", 0.7)
+			CreaturePose.overlay(out, base, "StarPose", 1.2)
+			for _, joint in base do
+				expect(joint.pitch + joint.yaw + joint.roll + joint.x + joint.y + joint.z).toBe(0)
+			end
+		end)
+
+		it("never produces NaN or infinity", function()
+			local base = CreaturePose.newPose()
+			local out = CreaturePose.newPose()
+			for _, action in { "Kiss", "StarPose" } do
+				for step = -10, 300 do
+					CreaturePose.overlay(out, base, action, step * 0.0137)
+					for _, joint in out do
+						for _, value in { joint.pitch, joint.yaw, joint.roll, joint.x, joint.y, joint.z } do
+							expect(isFinite(value)).toBe(true)
+						end
+					end
+				end
+			end
+		end)
+	end)
+
 	describe("smooth", function()
 		it("alpha 1 jumps to the target, alpha 0 stays", function()
 			local current = CreaturePose.newPose()
@@ -401,10 +591,22 @@ return function(t: TestKit.Kit)
 			expect((CreaturePose.parseAction(7))).toBeNil()
 			expect((CreaturePose.parseAction(nil))).toBeNil()
 		end)
+		it("parses Stellina's actions too (D-081)", function()
+			expect((CreaturePose.parseAction("Kiss:3"))).toBe("Kiss")
+			expect((CreaturePose.parseAction("StarPose:4"))).toBe("StarPose")
+		end)
 		it("knows how long each action lasts", function()
 			expect(CreaturePose.actionSeconds("Snap")).toBe(CreaturePose.SNAP_SECONDS)
 			expect(CreaturePose.actionSeconds("Honk")).toBe(CreaturePose.HONK_SECONDS)
+			expect(CreaturePose.actionSeconds("Kiss")).toBe(CreaturePose.KISS_SECONDS)
+			expect(CreaturePose.actionSeconds("StarPose")).toBe(CreaturePose.STARPOSE_SECONDS)
 			expect(CreaturePose.actionSeconds(nil)).toBe(0)
+		end)
+		it("knows each action's moment: the slam, the thrown kiss, the pose landing", function()
+			expect(CreaturePose.hitTime("Snap")).toBe(CreaturePose.SNAP_SLAM_TIME)
+			expect(CreaturePose.hitTime("Honk")).toBe(0) -- the honk starts at once
+			expect(CreaturePose.hitTime("StarPose")).toBe(CreaturePose.STARPOSE_HIT_TIME)
+			expect(CreaturePose.hitTime(nil)).toBe(0)
 		end)
 	end)
 end

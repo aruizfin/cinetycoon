@@ -2,9 +2,12 @@
 
 **Status:** built and checked in Blender, **not imported into Studio yet**. Tag: [Release]
 (the MVP creature is the Pellicano, D-012). Keeps the funnier-pass look
-([FUNNIER-PASS.md](FUNNIER-PASS.md)) on the exact joints of her concept species sheet
-([MuahMuahStellina.luau](../../tools/creature-render/concepts/MuahMuahStellina.luau)),
-plus one new `Mouth` bone for the kiss.
+([FUNNIER-PASS.md](FUNNIER-PASS.md)) on the exact joints of her species sheet
+([MuahMuahStellina.luau](../../src/shared/Creatures/MuahMuahStellina.luau), a concept
+sheet until D-081), plus one new `Mouth` bone for the kiss. **Since D-081 (PROPOSED)
+she is in the game** as a second Legendary, and Diamond Stellina as a second
+Mythic, shown as the blocky stand-in until this model is imported:
+[In the game](#in-the-game-d-081) below.
 
 **Order against D-046.** D-046 (PROPOSED) says to import and test the Pellicano
 in Studio before modelling any other creature. The Pellicano is not in Studio
@@ -93,12 +96,68 @@ What changed from the concept, on purpose:
 7. Seated test: the belly bottom is 2.50 studs above the feet (0.6 below the
    root centre), as the sheet asks.
 
-Then the code PR copies the concept sheet into `src/shared/Creatures/` with
-three changes: a `Mouth` joint `{ bone = "Mouth", parent = "Head", pivot = { 0, 5.03, -0.72 } }`,
-the attachment positions above, and the funnier-pass colours (the sheet still
-says pink shades and a pink boa; the model is ruby and violet). The signed
-photo is welded to the `LeftArm` bone at the glove, which is the arm the pose
-test holds out. The animations are still to do.
+The code PR (D-081) has copied the sheet into `src/shared/Creatures/`, with
+the `Mouth` joint, the funnier-pass colours (ruby shades, violet boa) and the
+signed photo in the left glove, plus a `Shades` joint for the wink (below).
+What the import still adds is her `mesh` entry, as the Pellicano's: the asset
+ids, the box, the bones' turn, the seat height and the attachment positions
+above.
+
+## In the game (D-081)
+
+**Status: PROPOSED, [Release] built early** (Claude's round 3 playtest,
+finding 5: both early stars were the same Pellicano). Every Legendary guest
+is now Ciak Ciak Pellicano or Muah Muah Stellina, and every Mythic the Golden
+Pellicano or Diamond Stellina, at the same odds and pay (D-045). The
+Pellicano stays the headliner: a save's very first star, the icon, the
+statue (D-024). No save change.
+
+![Stellina's moments in the game: the red-carpet pose, the wink, the kiss](img/roster/MuahMuahStellina_MOMENTS.jpg)
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Her sheet | `src/shared/Creatures/MuahMuahStellina.luau` | The blocky stand-in, 69 parts: 7.90 tall, 5.13 wide, on the 10 joints of the model (the 8, `Mouth` at 0, 5.03, -0.72, and `Shades`). Seat height 1.2, belly on the cushion. Points `BeakTip` (her lips), `AboveHead`, `ChestFx` |
+| Diamond Stellina | `src/shared/Creatures/DiamondStellina.luau` | The Mythic: her gold turns to ice-blue glass and her freckles glow white; shades, lips, pearls, boa, gloves and heels stay, so she still reads as Stellina. Not gold, which is the Golden Pellicano's. On the model she will get her own diamond texture on the same layout (it uploads with the import); until then the recoloured stand-in |
+| Gags | Each sheet's `gags`; `Logic/CreatureSpec` (rules), `Logic/CreaturePose` (poses), `CreatureController` (words, sounds, bursts) | A creature's two moments are data now: the pose, the word, its colour, where it pops up and a burst. The Pellicano's are its honk and CIAK! as before. A new creature with existing poses needs no client code |
+| Which one comes | `Logic/SpeciesPick`, `BoxOffice` | Picked when the guest is rolled, so the banner names it ("Muah Muah Stellina is arriving!"): a save's very first star is the headliner, then the creatures this session hasn't met, never the same one twice in a row. Each rarity keeps its own list |
+| Dev commands | `DevCommands` | `/legendary stellina`, `/legendary 3 pellicano`, `/mythic diamond` (any part of a name); `/luck new` forgets who came |
+
+**Her arrival (StarPose, 2.6 s).** As she walks in she strikes a red-carpet
+pose, one hip out, one glove up, the other on her hip ("MUAH MUAH!" pops over
+her head, with a lip smack). At 0.7 s her heart shades slide down her nose
+and tip out, her chin dips, and her eyes show over them: the left one open,
+the right one winking. They slide back up by 1.85 s. The red carpet's
+flashes and cheer play as for every star.
+
+**Served (Kiss, 1.2 s).** Her glove goes to her puckered lips (the `Mouth`
+bone pushes them out), then she throws the kiss to you: "MUAH!" in pink from
+her lips, five hearts float out toward you, a second lip smack. Her left glove
+holds the signed photo out at the same time. EFFECTS LOW skips the hearts.
+
+**Sounds** (Pro Sound Effects, picked by name: swap them if they sound
+wrong): arrival "Mouth Pop Thudding Airy Lip Smacks 6" (0.6 s), served
+"... Lip Smacks 4" (0.7 s). Not a camera click: the carpet clicks one with
+every flash. Table in [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
+
+**Who meets her.** Simulated with the real luck rules
+(`tests/SpeciesPick.spec.luau`): 286 of 300 new saves meet the Pellicano
+(about minute 4) and then Stellina (about minute 20); the other 14 get a
+1-in-4,000 Mythic as one of the two. A player who comes back past 100
+tickets meets either first, about half and half.
+
+**The import (needs Andres's yes: it uploads the mesh and texture to Roblox
+even with "Upload to Roblox" off).** The v02 model (smoother body, warmer
+gold, Diamond texture on the same layout) is being made in Blender with an
+11th bone, `Shades`, under `Head`: the frames, lenses and glints weighted to
+it, her eyes painted under the lenses (the left open, the right winking), so
+the peek plays with bones as on the stand-in. Then: the Pellicano's import
+steps above, her `mesh` entry in the sheet with the new asset ids, and
+Diamond Stellina's `mesh` look with her diamond texture id. Until then she
+is the stand-in for everyone, and nothing in the game waits on her.
+
+Still to do: the import; the six animations (procedural poses stand in, as
+for the Pellicano); she has no favourite genre or snack yet ([Release],
+ROSTER.md).
 
 ## Score
 

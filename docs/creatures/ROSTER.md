@@ -81,7 +81,7 @@ minute, 1 Epic and a Legendary every 5 minutes. So:
 | [Bè Bè Pecorcorn](#bè-bè-pecorcorn-rare) | Rare | its wool is popcorn | "BÈÈ!": shakes a few kernels loose | snacks on its own wool | Revenge of the Nachos / Nachos | 6.2 x 3.4, 41 |
 | [Tada Tada Falena](#tada-tada-falena-epic) | Epic | its wings are red velvet theatre curtains | "TADÀ!": the curtains swing open | turns to the projector's light | Night of the Sticky Floor / Wings | 7.5 x 3.1, 34 |
 | [Hop Hop Scoiattolo](#hop-hop-scoiattolo-epic) | Epic | its gliding skin is a pull-down cinema screen | "HOP!": a backflip | front row, always | The Popcorn Heist / Hot Dog | 6.9 x 4.3, 35 |
-| [Muah Muah Stellina](#muah-muah-stellina-legendary) | Legendary | it is a movie STAR (a starfish) | "MUAH!": an air kiss | the middle seat, sunglasses on | Love in Row F / Soda | 7.9 x 5.1, 45 |
+| [Muah Muah Stellina](#muah-muah-stellina-legendary) (in game, D-081) | Legendary | it is a movie STAR (a starfish) | "MUAH!": an air kiss and hearts | the middle seat, sunglasses on | Love in Row F / Soda | 7.9 x 5.1, 69 |
 | Ciak Ciak Pellicano (in game) | Legendary | its beak is a clapperboard | "CIAK!": the beak snaps | munches popcorn | Action / Nachos (docs/03) | 8.0 x 4.0, 44 |
 
 Films are the game's own (`FilmReels`); snacks are the D-032 menu. Sizes and
@@ -211,11 +211,22 @@ the way the Pellicano's were.
 
 ### Muah Muah Stellina (Legendary)
 
-![Muah Muah Stellina concept sheet](img/roster/MuahMuahStellina.jpg)
+**In the game since D-081 (PROPOSED)** as the second Legendary, with Diamond
+Stellina as the second Mythic, shown as the blocky stand-in below until her
+game-ready model is imported: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md),
+"In the game". As built, her arrival is a red-carpet pose and a wink over her
+shades ("MUAH MUAH!") and her served gag an air kiss with hearts ("MUAH!");
+the Lucciola flashes and the autograph tip wait for the Lucciola and the
+Guestbook.
 
-- **Look:** a gold starfish who is a movie STAR ("stella" = star): pink
-  sunglasses, red lips, a beauty mark, a pearl necklace, a pink feather boa,
-  white gloves and red wedge heels.
+![Muah Muah Stellina in the game (blocky stand-in)](img/roster/MuahMuahStellina.jpg)
+
+![Diamond Stellina, the Mythic](img/roster/DiamondStellina.jpg)
+
+- **Look:** a gold starfish who is a movie STAR ("stella" = star): ruby heart
+  sunglasses (pink on the first concept), red lips, a beauty mark, a pearl
+  necklace, a violet feather boa, white gloves, red wedge heels and a signed
+  photo in her left glove.
 - **Arrival:** the red-carpet moment: stops at the door, a hand-on-hip pose
   under the spotlight, every Lucciola flashes, server message
   "MUAH MUAH STELLINA has arrived!".
@@ -246,10 +257,10 @@ skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 | Change | Size |
 | --- | --- |
 | Move each concept sheet from `tools/creature-render/concepts/` into `src/shared/Creatures/` and list it in `init.luau` (`SPECIES`, `BY_RARITY`) | minutes each |
-| Pick the species when the server rolls the guest (BoxOffice), so the arrival message names it: `Creatures.nameFor` returns nil once a tier has 2 species | small |
-| Per-species texts and effects in the sheet (`served = { text = "OCCHIO!", ... }`): `CreatureController` hard-codes "CIAK!", the chalk puff and the gold spotlight today | medium |
-| Per-species actions in `CreaturePose`: turn Snap and Honk into "served" and "arrival" with a curve per species; the numbers in `tools/creature-render/poses.luau` are the peaks | medium |
-| Per-species seat height: `GuestNpcs` uses the Pellicano's 1.6 for every creature; each sheet already has `seatHeight` | small |
+| ~~Pick the species when the server rolls the guest (BoxOffice), so the arrival message names it~~ | DONE in D-081 (`Logic/SpeciesPick`) |
+| ~~Per-species texts and effects in the sheet~~: each sheet's `gags` names its arrival and served pose, word, colour, point and burst (`chalk`, `hearts`) | DONE in D-081; a new burst is a few lines in `CreatureController` |
+| Per-species actions in `CreaturePose`: D-081 added Stellina's `Kiss` and `StarPose` beside Snap and Honk; each new creature's gag adds its own curve; the numbers in `tools/creature-render/poses.luau` are the peaks | medium each |
+| ~~Per-species seat height~~: `GuestNpcs` seats each creature at its sheet's `seatHeight` (the model's `SitHeight`) | DONE |
 | `ServiceFxController` treats any multiplier above 1 as Legendary (gold coins): give Rare and Epic their own smaller effect | small |
 | The shared favourite-film rule: a creature tips 10% more when its favourite film plays on its screen | small, needs D-033's films |
 | Turn on the weights in `Config.RarityTiers`: Rare 110, Epic 35 (Common 850, Legendary 5) | one line |
