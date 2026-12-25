@@ -248,9 +248,13 @@ star is the Pellicano (298) or its golden Mythic (2); the second, about minute
 20, is the walrus (161), Stellina (127) or a Mythic (12); 280 meet the walrus as
 their second or third star.
 
-Still to do: its Studio test (the seat, the freeze at the counter, the stand-in on
-purpose), and the six Blender animations (procedural poses stand in, as for the
-Pellicano). It has no favourite genre or snack yet ([Release], ROSTER.md).
+Studio test, 2026-12-25 (PR 93, [log](../testing/PR-093-walrus.md)): passed. It
+sits on the cushion with its cups clear of everything, has the whole freeze at
+the counter turned to you while the line waits, and with one id broken on
+purpose the blocky walrus walked in and played the same moments.
+
+Still to do: the six Blender animations (procedural poses stand in, as for the
+Pellicano), and a favourite genre and snack ([Release], ROSTER.md).
 
 DECISION (D-090, DECIDED 2026-12-25 by Andres's card): Glu Glu Tricheco, the
 game-ready walrus v01 (3,886 triangles at rest, 4,619 in the BRAIN FREEZE), is
