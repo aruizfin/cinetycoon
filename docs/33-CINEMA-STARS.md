@@ -185,7 +185,7 @@ the Decor tab and watch the meter and the ribbons; `/cash 20000` to reach
 5 stars; sell one to see a star go; check a sale's popup and the cash at
 three stars ($5 tickets pay $5 or $6); `/away 60` to see the stars in
 offline pay; the chip at phone sizes. Test log:
-docs/testing/PR-085-cinema-stars.md.
+docs/testing/PR-086-cinema-stars.md.
 
 ## 9. Next, tagged
 
