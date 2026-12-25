@@ -125,7 +125,11 @@ Legendaries 7.2, Epics 6.9, Rares 6.6 on average, plus five Pellicano eye
 options, B "big and friendly" 7.5, waiting on Andres's pick; and Epic hand
 rebuilds, D-084: Mah Mah Volpe and Hop Hop Scoiattolo 7.5, kept; Lemure and
 Falena tried and dropped; and Rare hand rebuilds, D-089: all 11 Rares kept,
-6.6 to 7.2 on average).
+6.6 to 7.2 on average); and three more game-ready models, not imported: Occhio
+Occhio Tarsio v02 and Bu Bu Opossum v02, D-091, 7/10 each
+([TARSIO-GAMEREADY.md](creatures/TARSIO-GAMEREADY.md),
+[OPOSSUM-GAMEREADY.md](creatures/OPOSSUM-GAMEREADY.md)), and Mah Mah Volpe v01,
+D-092, 8/10 ([VOLPE-GAMEREADY.md](creatures/VOLPE-GAMEREADY.md)).
 
 ## What the score means
 
