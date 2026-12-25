@@ -2292,7 +2292,7 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 			metal(ball("Crisp", 0.5, Vector3.new(bit[1], bit[2], bit[3]), COLORS.goldLight))
 		end
 	end,
-	-- The pink star creature, for all 5 cinema stars.
+	-- The starfish movie star, for all 5 cinema stars.
 	award_stellina = function(model, def)
 		awardStatue(model, def, Stellina)
 	end,
