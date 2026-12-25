@@ -1,6 +1,6 @@
 # Game Vision: Creature Cinema Tycoon
 
-**Version 0.72 DRAFT, 2026-12-25.** This file is the design source of truth.
+**Version 0.74 DRAFT, 2026-12-25.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -117,10 +117,10 @@ effect, so nobody sees a sale that did not happen.
 | Mobile-first UI, tested on a phone weekly | [MVP] | Rule from day one. UI plan (HUD, build mode, shop, settings) DECIDED (D-020): [docs/05-UI.md](docs/05-UI.md). HUD (cash pill, left rail, toasts, Legendary banner, Upgrades panel, counter bubbles) built on branch `feature/hud`; build mode UI built in slices on branch `feature/build-ui` (slice 1: entering, leaving and the build camera; slice 2: the catalog drawer and cards; slice 3: placing, the ghost controls and the action bar; slice 4a: the grid and buying land from build mode; slice 4b: warnings that stay while guests can't reach a seat), tested in Studio 6/10 per test with every fix re-checked; left: the phone check (its sounds came with D-063, its card pictures with D-035); Settings built (D-048: a gear at the top right; SOUNDS, MUSIC (D-063), EFFECTS FULL or LOW, OTHER CINEMAS SHOW or HIDE; save v11); Shop built on the gamepass PR (D-059: a card per pass, Roblox's own price per player, tiles on a PC, rows on a phone). Look DECIDED (D-035): "Marquee Night" ([docs/14-UI-STYLE.md](docs/14-UI-STYLE.md)): candy buttons, purple boards with a velvet plate and marquee bulbs, Luckiest Guy and Fredoka One, our own icon set (62 icons); built into Theme and Kit and every screen. Menus DECIDED (D-041, [docs/19-MENUS.md](docs/19-MENUS.md)): the rail is Build, Upgrades, Staff, Shop; Upgrades = a tall TICKETS card beside a SNACK MENU grid, Staff = a card per staff member with a live line ("Booth: 7 waiting"); every upgrade is a card in a fixed order with its level, the next level's numbers and a green fill for how close you are to affording it. Built on branch `claude/project-thread-1cubxq` |
 | Bigger cinemas: each plot grows to its whole lot (6 x 6 tiles), with screens 5 and 6 and more staff capacity, sold together so the land earns | [Release] | DECIDED (D-034): needs a save migration and a Release economy pass |
 | Layout slots: save designs of your cinema in slots and switch between them (BUILD IT), design a slot while your cinema keeps running (plan mode), a Store for items you put away, more slots for Robux | [Release] | DECIDED (D-040, [docs/18-LAYOUT-SLOTS.md](docs/18-LAYOUT-SLOTS.md)): Andres's Clash of Clans idea, built after the MVP playtest. Only one cinema ever runs; a slot is a design. 3 slots free, 5 more in one pass. BUILD IT reuses the items you own, buys only what's missing and puts the leftovers in storage. Built in slices L1 (Store, save and switch), L2 (plan mode), L3 (the pass) |
-| Star rating and cinema level unlocks | [Release] | |
+| Star rating and cinema level unlocks | [Release] | Star rating built early as **cinema stars**, PROPOSED (D-082, [docs/33-CINEMA-STARS.md](docs/33-CINEMA-STARS.md)): lights and decor add appeal by price (only the first 4 of each item count), appeal gives 1 to 5 stars, and each star adds 5% to every ticket and snack sale (x1.25 at five; offline earnings too). Counted by the server from the layout, no save change; a stars chip by the cash, a CINEMA STARS card, a meter in build mode, "+N" on decoration cards, and the stars on a board over the cinema's street sign for everyone to see. Seats add nothing (D-030). Cinema level unlocks stay [Release] |
 | Rare and Epic tiers, more species with preferences | [Release] | |
 | Visiting other cinemas, likes, featured board | [Release] | |
-| Offline earnings | [Release] | DECIDED (D-023): 20% of staff income, 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) section 6. Built early: how it is paid is PROPOSED (D-078): on join, once the cinema is drawn and the 2x Cash answer is in (2x Cash doubles it), nothing under 5 minutes away, a WELCOME BACK card with COLLECT, or a toast naming who to hire when the staff earned nothing; save v17 keeps `lastOnline` (the server's clock). The "your cinema earned $X" phone notification is not built (needs an Open Cloud key and a scheduler outside Roblox) |
+| Offline earnings | [Release] | DECIDED (D-023): 20% of staff income (with the cinema stars' bonus since D-082), 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) section 6. Built early: how it is paid is PROPOSED (D-078): on join, once the cinema is drawn and the 2x Cash answer is in (2x Cash doubles it), nothing under 5 minutes away, a WELCOME BACK card with COLLECT, or a toast naming who to hire when the staff earned nothing; save v17 keeps `lastOnline` (the server's clock). The "your cinema earned $X" phone notification is not built (needs an Open Cloud key and a scheduler outside Roblox) |
 | Popcorn and soda sizes, with an upsell the player chooses | [Release] | D-032: sizes the guest picks give the player no choice, so they wait for an upsell mechanic. Snack machines you place yourself in build mode: also [Release] |
 | Weekly update rhythm and short-form video | [Release] | |
 | Creature Guestbook: collect every species you have served, reward per tier | [Release] | PROPOSED (D-013) |
@@ -170,7 +170,9 @@ What the best build-your-own tycoons do, and what we take:
 
 Not in the MVP: an inventory, terrain, items unlocked by cinema level,
 Atmosphere (decor raising a rating) and Comfort seats that pay more are
-[Release]. Paint and materials moved into the MVP with D-030, the copy
+[Release]; Atmosphere is built early as cinema stars (D-082, PROPOSED:
+lights and decor earn stars that make every sale pay more), and seats stay
+a look until Comfort seats. Paint and materials moved into the MVP with D-030, the copy
 tool with D-031 (slice 2), and floors and stairs with D-037. Free-form
 building like Bloxburg's (thin walls at any angle, roofs) is [Post-release]
 (D-031: guests walk on the grid, D-027). Lifts, escalators and more than 4
@@ -343,6 +345,15 @@ screen.
 
 Cool graphics on Roblox come from art direction and lighting, not polygon
 count. Our budget and recipe are in [docs/03-ART-PIPELINE.md](docs/03-ART-PIPELINE.md).
+
+**DECIDED (D-085, [docs/35-CINEMA-LIGHTING.md](docs/35-CINEMA-LIGHTING.md)):**
+the island plays in the evening: a warm, low sun with long shadows and a pink
+haze, still easy to read from the zoomed-out camera. While a film plays, a
+player in that screen's room sees the lights go down (on their screen only)
+and the picture light the seats; build mode always gets a bright, neutral
+work light so paint reads true. The sunny afternoon of before stays in the
+code as a one-line switch. Dusk, night and a day-night cycle are
+[Post-release].
 
 **DECIDED (D-035):** the menus match the theme: "Marquee Night", dark
 purple boards, a red velvet title plate with gold marquee bulbs, candy

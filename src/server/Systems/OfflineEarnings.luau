@@ -9,13 +9,14 @@
 --
 --   1. As the save loads, it notes the save's lastOnline and the time.
 --   2. It waits until the cinema is drawn (Build checked the layout and put
---      up the screens) and Roblox has said whether the player has 2x Cash
---      (Passes.cashKnown; PASS_WAIT_SECONDS at most, then it pays with what
---      is known).
+--      up the screens, and Appeal counted its stars) and Roblox has said
+--      whether the player has 2x Cash (Passes.cashKnown; PASS_WAIT_SECONDS
+--      at most, then it pays with what is known).
 --   3. It pays the time from that lastOnline to the join (Logic/
 --      OfflineEarnings: what the staff earn a minute with nobody at the
---      counters, times the share, for the time counted, times the cash
---      pass) with Cash.add, and sends the "WelcomeBack" remote: the card
+--      counters, with the cinema's stars (D-082, as every sale has them),
+--      times the share, for the time counted, times the cash pass) with
+--      Cash.add, and sends the "WelcomeBack" remote: the card
 --      (WelcomeBackController). Staff who earned nothing get a toast
 --      instead, naming who to hire, on a save that has sold a ticket (the
 --      guide teaches a new one).
@@ -53,6 +54,7 @@ local Cash = require(Systems:WaitForChild("Cash"))
 local Upgrades = require(Systems:WaitForChild("Upgrades"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local Build = require(Systems:WaitForChild("Build"))
+local Appeal = require(Systems:WaitForChild("Appeal"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 
 local CHECK_SECONDS = 0.5 -- how often a join looks whether it can be paid yet
@@ -108,7 +110,10 @@ local function pay(player: Player, entry: Entry, now: number): OfflineRules.Payo
 	end
 	local rules = Config.OfflineEarnings
 	local rate = OfflineEarnings.rate(player)
-	local payout = OfflineRules.payout(rules, entry.since, now, rate.cash, Passes.cashMultiplier(player))
+	-- The cinema's stars make every sale pay more (D-082), the staff's too.
+	local stars = Appeal.multiplier(player)
+	local payout =
+		OfflineRules.payout(rules, entry.since, now, rate.cash * stars, Passes.cashMultiplier(player))
 	-- Paid and stamped in one step, with no yield between: whichever save
 	-- comes next holds both or neither.
 	entry.settled = true
@@ -125,7 +130,8 @@ local function pay(player: Player, entry: Entry, now: number): OfflineRules.Payo
 		})
 		print(
 			`[OfflineEarnings] {player.UserId}: away {math.floor(payout.away)} s, counted {payout.counted} s, `
-				.. `staff ${math.floor(rate.cash)}/min, x{payout.boost}: paid ${payout.amount}`
+				.. `staff ${math.floor(rate.cash)}/min, stars x{string.format("%.2f", stars)}, x{payout.boost}: `
+				.. `paid ${payout.amount}`
 		)
 	elseif payout.counted > 0 and rate.cash <= 0 and profile.stats.ticketsSold > 0 then
 		local hint = OfflineRules.hireHint(
@@ -148,7 +154,7 @@ local function settle(player: Player, entry: Entry)
 		if entries[player] ~= entry or entry.settled or PlayerData.get(player) == nil then
 			return
 		end
-		local drawn = #Build.screens(player) > 0
+		local drawn = #Build.screens(player) > 0 and Appeal.score(player) ~= nil
 		local passKnown = Passes.cashKnown(player) or os.clock() - started >= PASS_WAIT_SECONDS
 		if drawn and passKnown then
 			break

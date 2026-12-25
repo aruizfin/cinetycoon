@@ -10,11 +10,12 @@
 -- it (Greybox.buildIsland). Positions come from Logic/IslandLayout (unit
 -- tested); this module only turns them into parts.
 --
--- Round 2 (docs/13 section 10): a sunny afternoon light, town buildings
--- with window columns, doors and roof boxes, a billboard for each of our
--- films, parked cars and street lamps, a Ciak Ciak Pellicano statue and
--- flower beds on the plaza, a fountain that sprays, and umbrellas, boats,
--- rocks and a lifeguard tower on the beach.
+-- Round 2 (docs/13 section 10): a sunny afternoon light (an evening since
+-- D-085: Logic/CinemaLight), town buildings with window columns, doors and
+-- roof boxes, a billboard for each of our films, parked cars and street
+-- lamps, a Ciak Ciak Pellicano statue and flower beds on the plaza, a
+-- fountain that sprays, and umbrellas, boats, rocks and a lifeguard tower on
+-- the beach.
 --
 -- Round 3 (docs/13 section 11, D-074): town buildings with windows on the
 -- back and on the ends the plaza sees, brick, sandstone and tiled roofs, and
@@ -37,6 +38,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BasementPit = require(Shared:WaitForChild("Logic"):WaitForChild("BasementPit"))
+local CinemaLight = require(Shared:WaitForChild("Logic"):WaitForChild("CinemaLight"))
 local IslandLayout = require(Shared:WaitForChild("Logic"):WaitForChild("IslandLayout"))
 local FilmReels = require(Shared:WaitForChild("FilmReels"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
@@ -347,39 +349,51 @@ end
 
 -- LIGHT AND AIR --------------------------------------------------------------
 
--- A sunny afternoon: warm sun, light haze (the far side of the island stays
--- in view), clouds, a little bloom so the neon glows, a touch more colour.
--- Only while the greybox runs: a hand-built map brings its own light. The
--- place's own Atmosphere, Bloom and SunRays are tuned, not doubled.
+-- The island's light: the look Logic/CinemaLight picks (D-085: a warm,
+-- low evening sun; CinemaLight.ACTIVE = "classic" brings back the sunny
+-- afternoon of before). Only while the greybox runs: a hand-built map brings
+-- its own light. The place's own Atmosphere, Bloom and SunRays are tuned,
+-- not doubled. Lights down in the screen rooms and build mode's work light
+-- are each player's own (CinemaLightController).
+local function rgb(value: CinemaLight.RGB): Color3
+	return Color3.fromRGB(value[1], value[2], value[3])
+end
+
 local function lighting()
-	Lighting.ClockTime = 14.5
-	Lighting.Brightness = 2.2
-	Lighting.Ambient = Color3.fromRGB(78, 74, 92)
-	Lighting.OutdoorAmbient = Color3.fromRGB(146, 140, 160)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 236, 214)
+	local look = CinemaLight.active()
+	local mix = look.mix
+	Lighting.ClockTime = look.clockTime
+	Lighting.GeographicLatitude = look.latitude
+	Lighting.Brightness = mix.brightness
+	Lighting.Ambient = rgb(mix.ambient)
+	Lighting.OutdoorAmbient = rgb(mix.outdoorAmbient)
+	Lighting.ColorShift_Top = rgb(mix.colorShiftTop)
+	Lighting.ExposureCompensation = mix.exposure
+	Lighting.EnvironmentDiffuseScale = mix.diffuseScale
+	Lighting.EnvironmentSpecularScale = mix.specularScale
 	Lighting.GlobalShadows = true
 
 	local atmosphere: Atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
-	atmosphere.Density = 0.22
-	atmosphere.Offset = 0.25
-	atmosphere.Color = Color3.fromRGB(200, 216, 236)
-	atmosphere.Decay = Color3.fromRGB(104, 118, 150)
-	atmosphere.Glare = 0.1
-	atmosphere.Haze = 1.2
+	atmosphere.Density = look.atmosphere.density
+	atmosphere.Offset = look.atmosphere.offset
+	atmosphere.Color = rgb(mix.atmosphereColor)
+	atmosphere.Decay = rgb(look.atmosphere.decay)
+	atmosphere.Glare = mix.glare
+	atmosphere.Haze = mix.haze
 	atmosphere.Parent = Lighting
 
 	local bloom: BloomEffect = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect")
 	bloom.Enabled = true
-	bloom.Intensity = 0.7
-	bloom.Size = 24
-	bloom.Threshold = 1.5
+	bloom.Intensity = look.bloom.intensity
+	bloom.Size = look.bloom.size
+	bloom.Threshold = look.bloom.threshold
 	bloom.Parent = Lighting
 
 	local rays: SunRaysEffect = Lighting:FindFirstChildOfClass("SunRaysEffect")
 		or Instance.new("SunRaysEffect")
 	rays.Enabled = true
-	rays.Intensity = 0.04
-	rays.Spread = 0.5
+	rays.Intensity = look.rays.intensity
+	rays.Spread = look.rays.spread
 	rays.Parent = Lighting
 
 	-- Our own, by name: other code may keep a colour correction of its own.
@@ -388,15 +402,15 @@ local function lighting()
 		then existing
 		else Instance.new("ColorCorrectionEffect")
 	color.Name = "IslandColor"
-	color.Saturation = 0.12
-	color.Contrast = 0.06
-	color.TintColor = Color3.fromRGB(255, 251, 244)
+	color.Saturation = mix.saturation
+	color.Contrast = mix.contrast
+	color.TintColor = rgb(mix.tint)
 	color.Parent = Lighting
 
 	local clouds: Clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
-	clouds.Cover = 0.55
-	clouds.Density = 0.5
-	clouds.Color = Color3.fromRGB(255, 255, 255)
+	clouds.Cover = look.clouds.cover
+	clouds.Density = look.clouds.density
+	clouds.Color = rgb(look.clouds.color)
 	clouds.Parent = workspace.Terrain
 end
 

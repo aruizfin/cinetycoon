@@ -153,6 +153,21 @@ export type OfflineRules = {
 	minSeconds: number, -- away for less pays nothing
 }
 
+-- Cinema stars (D-082, PROPOSED; docs/33-CINEMA-STARS.md): decorations add
+-- appeal, appeal gives stars, stars make every sale pay more. Same shape as
+-- Appeal.Rules (shared/Logic/Appeal.luau), which holds the rules.
+export type AppealStep = {
+	upTo: number, -- a decoration priced up to this (inclusive) ...
+	points: number, -- ... adds this much appeal
+}
+export type AppealRules = {
+	tabs: { string }, -- build mode tabs whose items add appeal
+	perKind: number, -- copies of one item that count
+	byPrice: { AppealStep }, -- from the cheapest step up
+	stars: { number }, -- appeal for star 1, 2, 3 ...
+	bonusPerStar: number, -- each star: every ticket and snack sale pays this share more
+}
+
 export type Config = {
 	-- Economy
 	TICKET_BASE_PRICE: number,
@@ -211,6 +226,9 @@ export type Config = {
 
 	-- While you're away (D-023, D-078; Systems/OfflineEarnings)
 	OfflineEarnings: OfflineRules,
+
+	-- Cinema stars (D-082; Systems/Appeal)
+	Appeal: AppealRules,
 
 	Upgrades: { [string]: UpgradeDef },
 
@@ -687,6 +705,29 @@ local Config: Config = {
 		minSeconds = 5 * 60,
 	},
 
+	-- D-082 (PROPOSED, Andres's to change): cinema stars. The starter
+	-- cinema's gifts make 130 appeal, so any 2 decorations earn the first
+	-- star; all 25 decorations 4 times make 2,140. tools/economy-sim holds a
+	-- copy (tests/Appeal.spec.luau keeps the two the same). PROPOSED numbers:
+	-- edit them here and in the sim.
+	Appeal = {
+		tabs = { "Lights", "Decor" },
+		perKind = 4,
+		byPrice = {
+			{ upTo = 15, points = 5 },
+			{ upTo = 35, points = 10 },
+			{ upTo = 60, points = 15 },
+			{ upTo = 90, points = 20 },
+			{ upTo = 150, points = 25 },
+			{ upTo = 250, points = 30 },
+			{ upTo = 400, points = 40 },
+			{ upTo = 600, points = 50 },
+			{ upTo = math.huge, points = 100 },
+		},
+		stars = { 140, 350, 650, 1000, 1400 },
+		bonusPerStar = 0.05,
+	},
+
 	Upgrades = Upgrades,
 
 	Passes = Passes,
@@ -720,6 +761,13 @@ end
 table.freeze(RarityTiers)
 table.freeze(Config.LegendaryLuck)
 table.freeze(Config.OfflineEarnings)
+for _, step in Config.Appeal.byPrice do
+	table.freeze(step)
+end
+table.freeze(Config.Appeal.byPrice)
+table.freeze(Config.Appeal.tabs)
+table.freeze(Config.Appeal.stars)
+table.freeze(Config.Appeal)
 local function freezeItems(list: { any })
 	for _, item in list do
 		table.freeze(item)
