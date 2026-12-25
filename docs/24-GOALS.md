@@ -187,6 +187,7 @@ tab, chip "Awards") that no money buys.
 - **Locked until won.** The card is dimmed with "GOAL 36", and a tap says
   "Goal 36 wins The Pellicano: Open a 4th screen." Once won it says FREE:
   one to a cinema, moved, turned and painted (its plinth) like any item.
+  Once it stands, build mode goes back to browsing: there is no second one.
   Removing it costs nothing and pays nothing; place it again any time.
 - **When it is won** a banner shows it turning in the light: YOU WON AN
   AWARD!, its name, what for, "3 of 9 awards", LATER and PLACE IT (build

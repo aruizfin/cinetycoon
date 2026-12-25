@@ -102,7 +102,10 @@ return function(t: TestKit.Kit)
 					(goal.reward > 0) == (goal.award == nil),
 					`{goal.id} pays cash and an award, or neither`
 				)
-				assert(IconAtlas.CELLS[goal.icon] ~= nil, `{goal.id} icon {goal.icon}`)
+				-- The one emoji: the stars chip's star, which the icon set lacks.
+				local drawn = IconAtlas.CELLS[goal.icon] ~= nil or goal.icon == "⭐"
+				assert(drawn, `{goal.id} icon {goal.icon}`)
+				expect(goal.icon == "⭐").toBe(goal.kind == "stars")
 				assert(goal.target > 0, `{goal.id} target`)
 				expect(GoalChain.byId[goal.id]).toBe(goal)
 				expect(GoalChain.number(goal.id)).toBe(index)

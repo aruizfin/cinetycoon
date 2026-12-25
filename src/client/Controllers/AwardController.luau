@@ -105,10 +105,15 @@ local showing: Entry? = nil
 local closeNow: (() -> ())? = nil -- takes the banner on the screen away
 local toastsSince: number? = nil -- os.clock() since when only toasts are in the way
 
--- How many awards there are (each has its goal).
+-- Each award's number and how many there are. Goals are done in order, so
+-- the 3rd award is won when 3 are, also when several come at once.
+local numberOf: { [string]: number } = {}
 local total = 0
-for _ in GoalChain.byAward do
-	total += 1
+for _, goal in GoalChain.CHAIN do
+	if goal.award then
+		total += 1
+		numberOf[goal.award] = total
+	end
 end
 
 -- Something else has the screen.
@@ -318,10 +323,24 @@ local function aim(view: Banner, size: Vector3, angle: number)
 	view.viewport.LightDirection = frame:VectorToWorldSpace(Vector3.new(0.5, -0.9, -1))
 end
 
--- How many awards the player has now, by the server's list.
-local function wonCount(): number
-	local won = player:GetAttribute("AwardsWon")
-	return if type(won) == "string" and won ~= "" then #string.split(won, ",") else 0
+-- A window like the banner's (a ViewportFrame) draws no words, so a ticket
+-- award would show an empty face where it says how many tickets: here it
+-- gets a star, like the ticket icon's, of two squares in the ticket's ink.
+local function starOnTicket(model: Model)
+	local face, ink = model:FindFirstChild("Face"), model:FindFirstChild("Tear")
+	if not (face and ink and face:IsA("BasePart") and ink:IsA("BasePart")) then
+		return -- not a ticket
+	end
+	for _, turn in { 0, 45 } do
+		local square = Instance.new("Part")
+		square.Name = "Star"
+		square.Size = Vector3.new(0.72, 0.72, face.Size.Z + 0.1)
+		square.CFrame = face.CFrame * CFrame.Angles(0, 0, math.rad(turn))
+		square.Color = ink.Color
+		square.Material = Enum.Material.SmoothPlastic
+		square.Anchored = true
+		square.Parent = model
+	end
 end
 
 -- Shows one award won, then the next waiting (if any).
@@ -332,8 +351,9 @@ local function present(entry: Entry)
 	local def = entry.def
 	view.name.Text = string.upper(def.name)
 	view.line.Text = def.wonFor or ""
-	view.count.Text = `{math.max(wonCount(), 1)} of {total} awards`
+	view.count.Text = `{numberOf[def.id] or total} of {total} awards`
 	local model = BuildItems.create(def, nil, nil, true)
+	starOnTicket(model)
 	model:PivotTo(CFrame.identity)
 	model.Parent = view.viewport
 	local size = model:GetExtentsSize()

@@ -5168,9 +5168,9 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown, info: 
 	elseif waiting.kind == "place" then
 		status(`{name} placed!`, COLORS.ok)
 		-- Seats, walls, floors and decor stay picked, turned the same way, so
-		-- a row of seats is a few taps on PLACE; counters and screens go back
-		-- to browsing (5.5).
-		if mode == "Place" and def and (def.counterTag ~= nil or def.audience ~= nil) then
+		-- a row of seats is a few taps on PLACE; counters, screens and an
+		-- award (there is one of each, D-093) go back to browsing (5.5).
+		if mode == "Place" and def and (def.counterTag ~= nil or def.audience ~= nil or def.award) then
 			setMode("Browse")
 		end
 	elseif waiting.kind == "move" then

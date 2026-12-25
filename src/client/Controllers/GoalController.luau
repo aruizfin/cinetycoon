@@ -87,6 +87,7 @@ local BOOTH_HINT = "Sell tickets yourself or train your Cashier, and keep the se
 local TICKETS_HINT = "Your tickets and your Cashier's both count. Keep the seats clean!"
 local FILM_PILL = "NEW FILM"
 local AWARD_PILL = "AWARD"
+local AWARD_ICON = "🏆" -- an emoji: the icon set's star is the Upgrades button's, with its arrow
 local LAST_TEXT = "Every goal done! Keep growing your cinema."
 local GOAL_ATTRIBUTES: { [string]: true } = {
 	GoalId = true,
@@ -442,7 +443,7 @@ local function render()
 	view.header.TextColor3 = if entry then Theme.Cards.nextValue else Theme.Cards.dim
 	setText(view.goal, goal.text)
 	Kit.setIcon(view.icon, if entry then "check" else goal.icon)
-	Kit.setIcon(view.rewardIcon, if goal.award then "star" else "coin")
+	Kit.setIcon(view.rewardIcon, if goal.award then AWARD_ICON else "coin")
 	setText(
 		view.rewardLabel,
 		if goal.award then AWARD_PILL else `+{Format.price(if entry then entry.reward else goal.reward)}`
