@@ -371,12 +371,16 @@ local joints: { Joint } = {
 	{ bone = "Tail", parent = "Hips", pivot = { 0, 1.12, 0.896 } },
 }
 
+-- The served gag's own sound (Creator Store, Pro Sound Effects library; its
+-- two squeaks are in `sounds` below).
+local FLOP = "rbxassetid://9113480917" -- "Body Fall Thud 1 (SFX)", 0.5 s
+
 -- The served gag's timeline, in seconds after it starts. The times are
 -- CreaturePose's for "PlayDead" (tests/Opossum.spec.luau checks they match):
 -- the fright at 0.1, flat on its back at 0.38, up again from 1.2.
 local deadCues: { Cue } = {
-	-- It hits the floor: X eyes, and the popcorn flies.
-	{ at = 0.38, show = { "DeadFace" }, effect = "popcorn", point = "ChestFx" },
+	-- It hits the floor, a soft thud: X eyes, and the popcorn flies.
+	{ at = 0.38, show = { "DeadFace" }, effect = "popcorn", point = "ChestFx", sound = FLOP },
 	-- Its ghost floats out of its mouth.
 	{ at = 0.55, effect = "ghost", point = "BeakTip" },
 	-- Alive again.
@@ -455,8 +459,12 @@ return {
 		{ name = "LeftPalm", part = "LeftHand", offset = { 0, 0.05, 0 } },
 	},
 	sounds = {
-		arrival = "",
-		snap = "",
+		-- Creator Store, Pro Sound Effects library (free to use in any Roblox
+		-- game). Picked by name, length and description (nobody here can
+		-- listen); swap any that sounds wrong. The thud is in the served
+		-- gag's cues above.
+		arrival = "rbxassetid://9113863337", -- "Comic Squeak 1 (SFX)", two small squeaks: it sneaks in, 0.6 s
+		snap = "rbxassetid://9113863341", -- "Comic Squeak 2 (SFX)", a squeal: BU!, the fright, 1 s
 	},
 	gags = gags,
 	mesh = mesh,

@@ -387,8 +387,11 @@ return {
 		{ name = "LeftPalm", part = "LeftHand", offset = { 0, 0.02, -0.09 } },
 	},
 	sounds = {
-		arrival = "",
-		snap = "",
+		-- Creator Store, Pro Sound Effects library (free to use in any Roblox
+		-- game). Picked by name, length and description (nobody here can
+		-- listen); swap either that sounds wrong.
+		arrival = "rbxassetid://9113863528", -- "Comic Tube Bounce 2 (SFX)", a hollow little bonk: its glasses hop, 0.6 s
+		snap = "rbxassetid://9113854234", -- "Comic Boinks 1 (SFX)", springy: OCCHIO!, the glasses jump out, 1.1 s
 	},
 	gags = gags,
 	mesh = mesh,

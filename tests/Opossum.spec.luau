@@ -77,6 +77,7 @@ return function(t: TestKit.Kit)
 			expect(cues[1].at).toBe(CreaturePose.DEAD_DOWN_TIME) -- it hits the floor
 			expect(cues[1].effect).toBe("popcorn")
 			expect(cues[1].point).toBe("ChestFx") -- out of its box
+			expect(cues[1].sound ~= nil).toBe(true) -- a thud
 			expect(cues[2].effect).toBe("ghost")
 			expect(cues[2].point).toBe("BeakTip")
 			expect(cues[2].at > cues[1].at and cues[2].at < CreaturePose.DEAD_UP_TIME - 0.4).toBe(true)

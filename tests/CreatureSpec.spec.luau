@@ -740,18 +740,18 @@ return function(t: TestKit.Kit)
 					s.gags.served.cues[1].drop.seconds = 0
 				end)
 				expectProblem(fox, "a pick's seconds must be above 0", function(s)
-					s.gags.served.cues[4].pick.seconds = 0
+					s.gags.served.cues[5].pick.seconds = 0
 				end)
 				expectProblem(
 					fox,
-					"gags.served.cues[4]: Hanky is picked up, but no cue before it dropped it",
+					"gags.served.cues[5]: Hanky is picked up, but no cue before it dropped it",
 					function(s)
-						s.gags.served.cues[4].pick.prop = "Hanky"
+						s.gags.served.cues[5].pick.prop = "Hanky"
 					end
 				)
 				expectProblem(fox, "mesh: no prop Bib for a cue to drop", function(s)
 					s.gags.served.cues[1].drop.prop = "Bib" -- a part of the stand-in only
-					s.gags.served.cues[4].pick.prop = "Bib"
+					s.gags.served.cues[5].pick.prop = "Bib"
 				end)
 			end
 		)

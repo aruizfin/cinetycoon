@@ -479,10 +479,16 @@ local joints: { Joint } = {
 	{ bone = "Tail", parent = "Hips", pivot = { 0, 1.75, 0.55 } },
 }
 
+-- Its gags' own sounds (Creator Store, Pro Sound Effects library; its two
+-- hums are in `sounds` below).
+local SCRIBBLE = "rbxassetid://9117277763" -- "Pencil Scribbling 3 (SFX)", 4.2 s
+local SLAP = "rbxassetid://9113549210" -- "Book Impact 2 (SFX)", a book dropped on a counter, 1.7 s
+local SNIFF = "rbxassetid://9119305350" -- "Sniff Breathe In 7 (SFX)", a short double sniff, 1.1 s
+
 -- The arrival's timeline, in seconds after it starts: the pencil is on the
--- paper from 0.45 (CreaturePose's "Review").
+-- paper from 0.45 (CreaturePose's "Review"), and scribbles until it goes down.
 local reviewCues: { Cue } = {
-	{ at = 0.45, effect = "stars", point = "PencilTip" },
+	{ at = 0.45, effect = "stars", point = "PencilTip", sound = SCRIBBLE, play = 1.4 },
 }
 
 -- The served gag's timeline, in seconds after it starts. The times are
@@ -502,8 +508,9 @@ local mahCues: { Cue } = {
 			seconds = 0.3,
 		},
 	},
-	-- The hanky is at its eye: it loved it.
-	{ at = 1.19, show = { "Loved", "Hanky" }, effect = "stars", point = "EarStars" },
+	{ at = 0.8, sound = SLAP, play = 0.4 }, -- it lands
+	-- The hanky is at its eye, and it sniffs: it loved it.
+	{ at = 1.19, show = { "Loved", "Hanky" }, effect = "stars", point = "EarStars", sound = SNIFF },
 	-- Nothing happened.
 	{ at = 1.91, hide = { "Loved", "Hanky" } },
 	{ at = 2.15, pick = { prop = "Notepad", seconds = 0.3 } },
@@ -616,8 +623,12 @@ return {
 		{ name = "LeftPalm", part = "LeftHand", offset = { 0.17, 0.22, -0.18 } },
 	},
 	sounds = {
-		arrival = "",
-		snap = "",
+		-- Creator Store, Pro Sound Effects library (free to use in any Roblox
+		-- game). Picked by name, length and description (nobody here can
+		-- listen); swap any that sounds wrong. The scribble, the slap and the
+		-- sniff are in the gags' cues above.
+		arrival = "rbxassetid://9116453396", -- "Male Reaction 1 (SFX)", one man's breathy hum: HMM..., 1.5 s
+		snap = "rbxassetid://9116453449", -- "Male Reaction 2 (SFX)", the same man, shorter, nearly a grunt: MAH!, 0.9 s
 	},
 	gags = gags,
 	mesh = mesh,

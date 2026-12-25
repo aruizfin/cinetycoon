@@ -74,6 +74,13 @@ return function(t: TestKit.Kit)
 			expect(cues[1].at).toBe(CreaturePose.REVIEW_HIT_TIME)
 			expect(cues[1].effect).toBe("stars")
 			expect(cues[1].point).toBe("PencilTip")
+			-- The scribble is heard until the pencil leaves the paper.
+			local heard = cues[1].play
+			assert(cues[1].sound and heard, "no scribble")
+			local _, writing = CreaturePose.reviewCurve(cues[1].at + heard)
+			local _, done = CreaturePose.reviewCurve(cues[1].at + heard + 0.1)
+			expect(writing).toBe(1)
+			expect(done).toBe(0)
 			local pad = CreatureSpec.findPart(species, "Notepad")
 			assert(pad)
 			local reach = pad.size[3] / 2
@@ -100,22 +107,27 @@ return function(t: TestKit.Kit)
 
 		it("cues its props when the pose does", function()
 			local cues = CreatureSpec.cuesOf(gags.served)
-			expect(#cues).toBe(4)
-			-- The pad slips out while it shrugs.
+			expect(#cues).toBe(5)
+			-- The pad slips out while it shrugs, and slaps the floor as it lands.
 			expect(cues[1].at > CreaturePose.MAH_HIT_TIME and cues[1].at < CreaturePose.MAH_SNIFFLE_TIME).toBe(
 				true
 			)
+			local drop = cues[1].drop
+			assert(drop)
+			expect(near(cues[2].at, cues[1].at + drop.seconds, 1e-9)).toBe(true)
+			expect(cues[2].sound ~= nil and cues[2].effect == nil).toBe(true)
 			-- The hanky and the wet eyes come as its paw reaches its eye, and go
 			-- as it leaves, a moment (0.06) before the pose is quite there.
 			local there = CreaturePose.MAH_SNIFFLE_TIME + CreaturePose.MAH_SNIFFLE_SECONDS
-			expect(near(cues[2].at, there, 0.07) and cues[2].at < there).toBe(true)
-			expect(near(cues[3].at, CreaturePose.MAH_BACK_TIME, 0.07)).toBe(true)
-			expect(cues[3].at > CreaturePose.MAH_BACK_TIME).toBe(true)
+			expect(near(cues[3].at, there, 0.07) and cues[3].at < there).toBe(true)
+			expect(cues[3].sound ~= nil).toBe(true) -- a sniff
+			expect(near(cues[4].at, CreaturePose.MAH_BACK_TIME, 0.07)).toBe(true)
+			expect(cues[4].at > CreaturePose.MAH_BACK_TIME).toBe(true)
 			-- And it picks the pad up as its arms come down.
-			expect(cues[4].at).toBe(CreaturePose.MAH_DOWN_TIME)
-			local pick = cues[4].pick
+			expect(cues[5].at).toBe(CreaturePose.MAH_DOWN_TIME)
+			local pick = cues[5].pick
 			assert(pick)
-			expect(cues[4].at + pick.seconds <= CreaturePose.MAH_SECONDS).toBe(true)
+			expect(cues[5].at + pick.seconds <= CreaturePose.MAH_SECONDS).toBe(true)
 		end)
 
 		it("shows that it loved the film only during the sniffle: wet eyes, five stars, a hanky", function()

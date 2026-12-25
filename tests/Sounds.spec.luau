@@ -7,6 +7,9 @@ local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
 local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
 local Stellina = require("../src/shared/Creatures/MuahMuahStellina")
 local Tricheco = require("../src/shared/Creatures/GluGluTricheco")
+local Tarsio = require("../src/shared/Creatures/OcchioOcchioTarsio")
+local Opossum = require("../src/shared/Creatures/BuBuOpossum")
+local Volpe = require("../src/shared/Creatures/MahMahVolpe")
 
 local function isSoundId(value: string): boolean
 	return value == "" or string.match(value, "^rbxassetid://%d+$") ~= nil
@@ -80,9 +83,29 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		it("the tarsier, the opossum and the fox each have their own sounds (D-094)", function()
+			local counts = { [Tarsio.id] = 2, [Opossum.id] = 3, [Volpe.id] = 5 }
+			local heard: { [string]: string } = {}
+			for _, sheet in { Pellicano, Stellina, Tricheco } do
+				for _, id in CreatureSpec.soundIds(sheet :: CreatureSpec.Species) do
+					heard[id] = sheet.id
+				end
+			end
+			for _, sheet in { Tarsio, Opossum, Volpe } do
+				local own = CreatureSpec.soundIds(sheet :: CreatureSpec.Species)
+				expect(#own).toBe(counts[sheet.id])
+				expect(sheet.sounds.arrival ~= "" and sheet.sounds.snap ~= "").toBe(true)
+				for _, id in own do
+					assert(isSoundId(id), `{sheet.id}: "{id}" is not a sound ID`)
+					assert(heard[id] == nil, `{sheet.id} and {heard[id]} share {id}`)
+					heard[id] = sheet.id
+				end
+			end
+		end)
+
 		it("every creature sound is in the sound list (docs/29), with its licence", function()
 			local doc = fs.readFile("docs/29-SOUND-AND-MUSIC.md")
-			for _, sheet in { Pellicano, Stellina, Tricheco } do
+			for _, sheet in { Pellicano, Stellina, Tricheco, Tarsio, Opossum, Volpe } do
 				for _, sound in CreatureSpec.soundIds(sheet :: CreatureSpec.Species) do
 					local id = string.match(sound, "%d+")
 					if id and not string.find(doc, id, 1, true) then
