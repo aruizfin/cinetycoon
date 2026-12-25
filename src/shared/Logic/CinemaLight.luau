@@ -112,7 +112,9 @@ local LOOKS: { [string]: Look } = {
 			glare = 0.45,
 		},
 		atmosphere = { density = 0.3, offset = 0.12, decay = { 140, 86, 124 } },
-		bloom = { intensity = 0.85, size = 28, threshold = 1.35 },
+		-- A threshold over what a white wall in this sun reaches: at 1.35 the
+		-- cream walls glowed, at 1.8 only lamps, neon and stars do.
+		bloom = { intensity = 0.7, size = 24, threshold = 1.8 },
 		rays = { intensity = 0.08, spread = 0.7 },
 		clouds = { cover = 0.5, density = 0.45, color = { 255, 200, 180 } },
 		lightsDown = true,
@@ -160,6 +162,11 @@ CinemaLight.DOWN = {
 -- The film lights its audience: a SurfaceLight on the picture, at this
 -- brightness when the lights are all the way down.
 CinemaLight.SCREEN_LIGHT = { brightness = 1.4, range = 34, angle = 85, color = { 210, 200, 255 } }
+
+-- A projector's beam keeps this share of its light with the lights all the
+-- way down. It was made for rooms in daylight; in the dark, seen from close
+-- by, it washed out the film and the wall behind it.
+CinemaLight.BEAM = 0.5
 
 -- The ceiling: a dark slab just over the walls, and a skirt down each side
 -- to this many studs over the floor, so a low sun can't slip in over a wall.
@@ -219,6 +226,12 @@ function CinemaLight.mix(base: Mix, work: Mix?, workAmount: number, down: number
 		m.specularScale *= lerp(1, dim.specularScale, d)
 	end
 	return m
+end
+
+-- What a projector's beam keeps of its brightness with the lights down by
+-- `down` (0 to 1).
+function CinemaLight.beam(down: number): number
+	return lerp(1, CinemaLight.BEAM, math.clamp(down, 0, 1))
 end
 
 -- Moves `current` toward `target` (0 or 1) over `seconds` for the whole way.

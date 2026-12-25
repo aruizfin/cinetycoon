@@ -107,7 +107,8 @@ doesn't blink.
 | Sky box light (EnvironmentDiffuse / Specular) | 1 / 1 | 1 / 1 | 1 / 1 | x0.16 / x0.4 |
 | Tint, saturation, contrast | 255, 251, 244; 0.12; 0.06 | 255, 234, 216; 0.16; 0.1 | as classic | same |
 | Haze, glare (Atmosphere) | 1.2, 0.1 | 2, 0.45 | 1.3, 0.2 | same |
-| Bloom | 0.7 / 24 / 1.5 | 0.85 / 28 / 1.35 | as evening | same |
+| Bloom (intensity / size / threshold) | 0.7 / 24 / 1.5 | 0.7 / 24 / 1.8 | as evening | same |
+| Projector beam | full | full | full | half |
 
 The film's light: a SurfaceLight on the picture, brightness 1.4 when the
 lights are all the way down, range 34, angle 85, colour 210, 200, 255. The
@@ -129,8 +130,9 @@ MicroProfiler label "CinemaLight".
   stays readable (no shadows or glow, the room still goes dark). Check on a
   phone in the phone hour.
 - **Lights down needs the camera under the ceiling.** A player who looks
-  from high above (at the normal zoom, more than about 45 degrees down), or
-  zoomed far out, sees the room lit: from there a ceiling would be a lid.
+  from high above, or zoomed far out, sees the room lit: from there a ceiling
+  would be a lid. At the normal zoom in the starter room the ceiling goes
+  once the camera looks down by 40 degrees, and comes back at 30.
 - **Roofs** [Release]: a real roof item would make rooms dark for everyone
   and from outside, and would need a see-through view in build mode.
 - **Dusk and night** [Post-release]: a day-night cycle with lit windows and
@@ -143,7 +145,16 @@ MicroProfiler label "CinemaLight".
 
 ## 5. What was retuned for it
 
-Checked in the Studio test on a test save (see the test log): the
-Legendary's projector light, the Mythic's gold, the rarity head lights, the
-projector beam and the Star Paint finishes, in the evening, in a room with
-the lights down, and under build mode's work light.
+Looked at in Studio on a test save (the log: `docs/testing/PR-091-cinema-lighting.md`),
+in the evening, in a room with the lights down and under build mode's light:
+
+| What | Change | Why |
+| --- | --- | --- |
+| Bloom | 0.85 / 28 / 1.35 as first built, now 0.7 / 24 / 1.8 | In the low sun the cream walls glowed; now only lamps, neon and stars do |
+| The projector's beam | Half its light while the lights are down (`CinemaLight.BEAM`), fading with them | It was made for daylight rooms: from close by in the dark it washed out the film and the wall behind it |
+| The Legendary's projector light (D-047) | None | Its spot at 8, 5 and 3.5 looked almost the same on its white head with the lights up, and in the dark room 8 reads best |
+| The Mythic's gold, the rarity head lights | None | They read as the brightest guests in the dark room, which is the point |
+| Star Paint finishes (D-059) | None | Neon, gold foil, glass and hologram read in all three lights |
+
+A Legendary and a Mythic in neighbouring seats glow into each other with the
+lights up. That is rare enough to leave.

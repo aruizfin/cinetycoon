@@ -522,6 +522,12 @@ local function step(dt: number)
 	debug.profileend()
 end
 
+-- How far down the lights are for this player: 0 up .. 1 all the way down
+-- (ProjectorController's beams go down with them).
+function CinemaLightController.lightsDown(): number
+	return down
+end
+
 function CinemaLightController.init() end
 
 function CinemaLightController.start()

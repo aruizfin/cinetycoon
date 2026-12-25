@@ -158,6 +158,7 @@ type Client = {
 	filmLight: (plot: number) -> any,
 	camera: () -> any,
 	picture: (plot: number) -> any,
+	lightsDown: () -> number, -- what the projectors' beams ask it
 }
 
 local function startClient(active: string?): Client
@@ -377,6 +378,7 @@ local function startClient(active: string?): Client
 		picture = function(plot: number): any
 			return pictures[plot]
 		end,
+		lightsDown = controller.lightsDown,
 	}
 end
 
@@ -479,11 +481,14 @@ return function(t: TestKit.Kit)
 			client.stand(1, 0, 13)
 			client.run(2.5)
 			expectBright(client)
+			expect(client.lightsDown()).toBe(0)
 			client.run(1)
 			local halfway = lightOf(client).exposure
 			expect(halfway < 0 and halfway > dark.exposure).toBe(true)
+			expect(client.lightsDown() > 0 and client.lightsDown() < 1).toBe(true)
 			client.run(seconds.down)
 			expectDark(client, 1)
+			expect(client.lightsDown()).toBe(1)
 		end)
 		it("wherever you stand in the room and look, the camera is under the ceiling", function()
 			for _, spot in
@@ -518,6 +523,7 @@ return function(t: TestKit.Kit)
 			expectDark(client, 1)
 			client.run(0.4 + seconds.up)
 			expectBright(client)
+			expect(client.lightsDown()).toBe(0)
 		end)
 		it("you walk out to the lobby: the lights come up; back in, they go down again", function()
 			local client = startClient()

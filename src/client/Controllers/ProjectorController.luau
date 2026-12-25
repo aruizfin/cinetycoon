@@ -12,7 +12,9 @@
 -- signs (ShowController). Budget (docs/12 section 4): no lights and no
 -- particles, two Beams per projector, light only within FILM_DRAW_DISTANCE
 -- of the camera, reels turning only within PROJECTOR_SPIN_DISTANCE, updates
--- FILM_FPS times a second; MicroProfiler label "Projector".
+-- FILM_FPS times a second; MicroProfiler label "Projector". In a room gone
+-- dark for its film (CinemaLightController, D-085) the beams keep half their
+-- light.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,8 +24,12 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
+local CinemaLight = require(Logic:WaitForChild("CinemaLight"))
 local FilmReel = require(Logic:WaitForChild("FilmReel"))
 local Showtimes = require(Logic:WaitForChild("Showtimes"))
+
+local Controllers = script.Parent
+local CinemaLightController = require(Controllers:WaitForChild("CinemaLightController"))
 
 local PROJECTOR_TAG = "CinemaProjector"
 local SCREEN_TAG = "CinemaScreen"
@@ -343,6 +349,7 @@ local function step()
 	end
 	debug.profilebegin(PROFILE_LABEL)
 	local t = Workspace:GetServerTimeNow()
+	local share = CinemaLight.beam(CinemaLightController.lightsDown())
 	for _, rig in rigs do
 		local epoch = rig.epoch
 		if not rig.lit or epoch == nil then
@@ -357,7 +364,7 @@ local function step()
 			continue
 		end
 		rig.frame = frame
-		local brightness = 0.75 + 0.25 * FilmReel.noise(frame, 3)
+		local brightness = (0.75 + 0.25 * FilmReel.noise(frame, 3)) * share
 		for _, beam in rig.beams do
 			beam.Brightness = brightness
 		end
