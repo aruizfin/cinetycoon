@@ -150,8 +150,9 @@ MicroProfiler label "CinemaLight".
 - **Dusk and night** [Post-release]: a day-night cycle with lit windows and
   street lamps is a bigger job (the town's windows and lamps need light, and
   every star and paint look would need a second tuning).
-- **Thumbnails** (D-075) were shot in the afternoon. Roblox wants thumbnails
-  that show the game as it is: reshoot them in the evening before they go up.
+- **Thumbnails** (D-075): 1 to 3 were shot in the afternoon. Roblox wants
+  thumbnails that show the game as it is: reshoot them in the evening before
+  they go up. The key art shows the evening since PR #95.
 - **A hand-built map** brings its own Lighting; build mode's work light and
   lights down still work on top of it, tuned for the evening.
 

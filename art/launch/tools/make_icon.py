@@ -3,12 +3,11 @@
 # beam, out-of-focus marquee bulbs), the Pellicano with a thick plum outline
 # and its aura (projector light outside, gold inside, as a Legendary glows in
 # the game), the striped popcorn bucket, flying popcorn and a few twinkles.
-#   python make_icon.py <renders dir> <out dir> [mix|friendly|face|popcorn] [name]
-# "mix" is made for the v01 model's renders (shots/launch.json), "friendly" for
-# the v02 model's (shots/launch-v02.json). Writes <name>_1024.png and
-# <name>_512.png (Roblox wants a square of at least 512 x 512) and
-# <name>_preview.jpg (the icon at 512, 150, 100 and 64 px on the app's dark and
-# light backgrounds, rounded as the app shows it); name is "icon" if left out.
+#   python make_icon.py <renders dir> <out dir> [mix|face|popcorn] [name]
+# Writes <name>_1024.png and <name>_512.png (Roblox wants a square of at least
+# 512 x 512) and <name>_preview.jpg (the icon at 512, 150, 100 and 64 px on the
+# app's dark and light backgrounds, rounded as the app shows it); name is "icon"
+# if left out.
 import os
 import sys
 
@@ -81,21 +80,12 @@ def bucket_layer(canvas, width, cx, cy):
 
 
 icon = background()
-if style == "mix":  # the big face with the popcorn bucket in front of its chest
-    face_layer(icon, 860, 0.45)
-    bucket_layer(icon, 490, 0.76, 0.752)
-    kernel_at(icon, 2, S * 0.14, S * 0.17, 118, 20)  # caramel
-    kernel_at(icon, 3, S * 0.31, S * 0.075, 92, -30)  # candy pink
-    kernel_at(icon, 1, S * 0.07, S * 0.33, 80, 50)  # butter
-    for x, y, r in ((0.87, 0.12, 30), (0.93, 0.55, 38), (0.23, 0.26, 22), (0.58, 0.93, 18)):
-        sparkle(icon, S * x, S * y, r)
-    icon.alpha_composite(vignette((S, S), 90))
-elif style == "friendly":  # the same mix with v02's face, seen from a little higher: both eyes clear of the clapper
+if style == "mix":  # the big face, both eyes clear of the clapper, with the popcorn bucket in front of its chest
     bust_layer(icon, 1520, -206, -252)
     bucket_layer(icon, 445, 0.78, 0.78)
-    kernel_at(icon, 2, S * 0.12, S * 0.14, 118, 20)
-    kernel_at(icon, 3, S * 0.30, S * 0.065, 92, -30)
-    kernel_at(icon, 1, S * 0.055, S * 0.31, 80, 50)
+    kernel_at(icon, 2, S * 0.12, S * 0.14, 118, 20)  # caramel
+    kernel_at(icon, 3, S * 0.30, S * 0.065, 92, -30)  # candy pink
+    kernel_at(icon, 1, S * 0.055, S * 0.31, 80, 50)  # butter
     for x, y, r in ((0.90, 0.10, 30), (0.945, 0.50, 36), (0.40, 0.94, 20)):
         sparkle(icon, S * x, S * y, r)
     icon.alpha_composite(vignette((S, S), 90))
