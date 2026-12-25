@@ -463,7 +463,7 @@ payout), `WelcomeBackController` (the card); save v17 (`lastOnline`).
 | Minimum | Under 5 minutes away pays nothing | D-078 PROPOSED | A rejoin or a dropped connection is not a "welcome back". It can't be farmed anyway: being in the game always earns 5 times more |
 | 2x Cash | Doubles it, like every sale. No separate "offline" pass | D-078 PROPOSED (D-023 planned it) | Convenience only (GAME_VISION section 8) |
 | When | Once on join, as soon as your cinema is drawn and Roblox has said whether you own 2x Cash (25 s at most) | D-078 PROPOSED | Without that wait a 2x Cash owner could be paid single |
-| The card | "WELCOME BACK!": how long you were away, the money big and gold with a 2X stamp when doubled, the rule in one line, COLLECT. Coins fly to the cash as it closes | D-078 PROPOSED | The welcome-back moment is the point. The money is already in when the card shows: closing it any way keeps it |
+| The card | "WELCOME BACK!": how long you were away, the money big and gold with the cash pill's gold 2X tag when doubled, the rule in one line, COLLECT. Coins fly to the cash as it closes | D-078 PROPOSED | The welcome-back moment is the point. The money is already in when the card shows: closing it any way keeps it |
 | Nothing earned | A toast instead: "Welcome back! Hire a Cashier: with your Cleaner, they keep your cinema earning while you're away." (only once you have sold a ticket) | D-078 PROPOSED | Teaches the rule at the moment it would have paid |
 
 **Safety (server only).** The save keeps `lastOnline`, the server's clock
