@@ -120,7 +120,8 @@ and palettes); Pellicano game model v02 8, not imported; and the livelier
 Legendaries 7.2, Epics 6.9, Rares 6.6 on average, plus five Pellicano eye
 options, B "big and friendly" 7.5, waiting on Andres's pick; and Epic hand
 rebuilds, D-084: Mah Mah Volpe and Hop Hop Scoiattolo 7.5, kept; Lemure and
-Falena tried and dropped).
+Falena tried and dropped; and Rare hand rebuilds, D-089: all 11 Rares kept,
+6.6 to 7.2 on average).
 
 ## What the score means
 
