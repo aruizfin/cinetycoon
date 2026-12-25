@@ -362,6 +362,9 @@ problem players only meet after 2 hours or more.
   item (a row of seats, a floor) fills the card's width; a badge with no
   price (1/1, FULL) sits where the price goes, so it never shrinks the
   picture (wave 2, from note 3 of the wave 1 test).
+  The nine awards (D-093, [24-GOALS.md](24-GOALS.md): won from late goals,
+  not for sale, 104 items in all) are on a page of their own, page 7, not
+  uploaded yet: their cards show icons.
 * **Search and favourites** [Release], once the catalog passes about 120
   items.
 

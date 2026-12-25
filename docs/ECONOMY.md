@@ -96,6 +96,15 @@ minutes sooner and fills up.
 `lune run tools/economy-sim -- 240 staff` prints it, and `oldstaff` plays the
 rates before D-068.
 
+D-093 (2026-12-25, PROPOSED) carries the goals on past the 3rd screen
+([24-GOALS.md](24-GOALS.md), "The late goals"): $33,500 more over about five
+hours of play, under 5% of the $750,000 those goals cost, and nine awards
+that cost nothing. The first 27 goals and their minutes don't change. A goal follower
+opens the 4th screen at 1:57:37 instead of 2:18:25 (active). A free player
+at 40 minutes a day has bought everything that earns money by minute 184,
+on day 5; offline earnings (section 6) stay as they are.
+`lune run tools/economy-sim -- 280 goals follow casual day=40` plays it.
+
 | Minute | Income / min | AFK / min | Guests / min | Seats | Screens | Land tiles | Earned so far |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | $92 | $0 | 9.6 | 12 | 1 | 4 | $78 |
