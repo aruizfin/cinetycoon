@@ -61,7 +61,9 @@ after it. Toasts that arrive together make one sound.
 
 **On the show clock.** Films run on the screen's `ShowEpoch` (D-028), so
 each client starts the sting and the score at the same second of the film,
-and a track that drifts more than 0.4 s from it is moved back.
+and a track that drifts more than 0.4 s from it is moved back. Which film's
+music plays is the server's pick for the show (D-083: `ShowFilm0` /
+`ShowFilm1`, [34-FILM-UNLOCKS.md](34-FILM-UNLOCKS.md)).
 
 ## 3. The picks
 
