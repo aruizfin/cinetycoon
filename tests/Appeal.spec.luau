@@ -234,6 +234,13 @@ return function(t: TestKit.Kit)
 			expect(Appeal.bonusText(RULES, 5)).toBe("+25%")
 		end)
 
+		it("read as one star each on the street sign, none at none", function()
+			expect(Appeal.starsText(RULES, 0)).toBe("")
+			expect(Appeal.starsText(RULES, 1)).toBe("⭐")
+			expect(Appeal.starsText(RULES, 3)).toBe("⭐⭐⭐")
+			expect(Appeal.starsText(RULES, 9)).toBe("⭐⭐⭐⭐⭐") -- never more than there are
+		end)
+
 		it("give the meter its two ends, and none at the top star", function()
 			local nextAt, floorAt = Appeal.nextStar(RULES, 0)
 			expect(nextAt).toBe(140)

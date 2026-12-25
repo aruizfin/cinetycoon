@@ -148,6 +148,12 @@ function Appeal.bonusText(rules: Rules, stars: number): string
 	return `+{math.floor(percent + 0.5)}%`
 end
 
+-- A cinema's stars as its street sign shows them to everyone (Plots.setStars):
+-- one ⭐ a star, "" with none.
+function Appeal.starsText(rules: Rules, stars: number): string
+	return string.rep("⭐", math.clamp(math.floor(stars), 0, #rules.stars))
+end
+
 -- The appeal the next star needs and the one before it (the meter's two
 -- ends), or nil at the top star.
 function Appeal.nextStar(rules: Rules, points: number): (number?, number)

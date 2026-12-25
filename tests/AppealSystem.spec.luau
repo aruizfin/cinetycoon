@@ -1,8 +1,9 @@
 --!strict
 -- Runs the REAL server/Systems/Appeal.luau against fake systems (D-082):
 -- the stars are counted from the player's own save after every change to
--- their cinema, shown on two attributes, and what every sale is multiplied
--- by; nothing from a client counts, and nothing is kept once they leave.
+-- their cinema, shown on two attributes and over the street sign, and what
+-- every sale is multiplied by; nothing from a client counts, and nothing is
+-- kept once they leave.
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -29,6 +30,7 @@ type Server = {
 	change: (player: any) -> (),
 	leave: (player: any) -> (),
 	changes: { Change },
+	signs: { [any]: string }, -- the stars over each player's street sign
 }
 
 local function newSignal(): any
@@ -59,6 +61,7 @@ local function startServer(): Server
 	local buildCallbacks: { (any) -> () } = {}
 	local playerRemoving = newSignal()
 	local changes: { Change } = {}
+	local signs: { [any]: string } = {}
 
 	local modules: { [any]: any } = {}
 	local function token(name: string, module: any): any
@@ -71,6 +74,11 @@ local function startServer(): Server
 		PlayerData = token("PlayerData", {
 			get = function(player: any): any
 				return profiles[player]
+			end,
+		}),
+		Plots = token("Plots", {
+			setStars = function(player: any, stars: string)
+				signs[player] = stars
 			end,
 		}),
 		Build = token("Build", {
@@ -147,6 +155,7 @@ local function startServer(): Server
 			profiles[player] = nil
 		end,
 		changes = changes,
+		signs = signs,
 	}
 end
 
@@ -207,6 +216,24 @@ return function(t: TestKit.Kit)
 			expect(server.changes[1].player).toBe(player)
 			expect(server.changes[1].stars).toBe(1)
 			expect(server.changes[1].previous).toBe(0)
+		end)
+
+		it("stand over the street sign for everyone, as many as the cinema has now", function()
+			local server = startServer()
+			local player, profile = server.join()
+			server.change(player)
+			expect(server.signs[player]).toBeNil() -- no star: the board stays hidden
+			place(profile, "star_trophy", "star_trophy", "arcade", "popcorn_cart")
+			server.change(player)
+			expect(server.signs[player]).toBe("⭐⭐") -- 130 + 200 + 50 + 40 = 420
+			sell(profile, "star_trophy")
+			server.change(player)
+			expect(server.signs[player]).toBe("⭐") -- 320
+			sell(profile, "star_trophy")
+			sell(profile, "arcade")
+			sell(profile, "popcorn_cart")
+			server.change(player)
+			expect(server.signs[player]).toBe("")
 		end)
 
 		it("take the star back when a decoration is sold", function()

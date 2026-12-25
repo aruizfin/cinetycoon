@@ -24,6 +24,9 @@
 --   CinemaAppeal   the cinema's appeal now
 -- Both stay unset until the cinema is first counted, so the client can tell
 -- a first count (no cheer) from a star earned.
+--
+-- The stars also stand over the cinema's street sign (Plots.setStars), so
+-- friends see how good it looks.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,6 +39,7 @@ local Config = require(Shared:WaitForChild("Config"))
 
 local Systems = script.Parent
 local PlayerData = require(Systems:WaitForChild("PlayerData"))
+local Plots = require(Systems:WaitForChild("Plots"))
 local Build = require(Systems:WaitForChild("Build"))
 
 local STARS_ATTRIBUTE = "CinemaStars"
@@ -70,6 +74,7 @@ function Appeal.refresh(player: Player)
 	player:SetAttribute(STARS_ATTRIBUTE, score.stars)
 	local previous = if before then before.stars else 0
 	if score.stars ~= previous then
+		Plots.setStars(player, AppealRules.starsText(Config.Appeal, score.stars))
 		for _, callback in changedCallbacks do
 			task.spawn(callback, player, score.stars, previous)
 		end

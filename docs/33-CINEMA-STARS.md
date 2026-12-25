@@ -160,6 +160,11 @@ Cash pass. Knobs to try: `stars=150,350,650,1000,1400 bonus=0.04 room=40`.
   It waits until build mode closes (most stars are earned there, and it
   would cover UNDO and DONE) and the guide ends. **A star lost** (a
   decoration sold): "Your cinema is down to 2 stars: sales +10%."
+- **On the street**: from the first star on, a dark board stands on top of
+  the cinema's street sign with one star for each it has, on both faces, lit
+  the same day and evening. Everyone in the server sees it, so a good-looking
+  cinema is something to show off, not only a number on your own screen. With
+  no stars (and on a free plot) the board is hidden.
 
 Rough picture shown to Andres on 2026-12-25:
 `/mnt/project-files/cinema-stars/cinema-stars-rough.jpg` (project files).
@@ -171,12 +176,14 @@ Rough picture shown to Andres on 2026-12-25:
 | `src/shared/Logic/Appeal.luau` | The pure rules: `pointsOf`, `score`, `starsFor`, `adds`, `multiplier`, `bonusText`, `nextStar`, `wholeDollars` |
 | `src/shared/Config.luau` | `Config.Appeal`: tabs, perKind, byPrice, stars, bonusPerStar |
 | `src/server/Systems/Appeal.luau` | Counts each cinema from its save on `Build.onChanged`; player attributes `CinemaStars`, `CinemaAppeal` (unset until first counted); `withStars` (whole dollars, cents carried), `multiplier`, `onChanged` |
+| `src/server/Systems/Plots.luau`, `src/server/Systems/Greybox.luau` | The stars board over the street sign: `Plots.setStars`, a part named `SignStars` in the plot (one more part a plot; a hand-built plot may leave it out, [04-BUILDING-A-PLOT.md](04-BUILDING-A-PLOT.md)) |
 | `src/server/Systems/BoxOffice.luau` | `pay` runs every sale through `Appeal.withStars` |
 | `src/server/Systems/OfflineEarnings.luau` | Waits for the count, then pays the staff's rate times `Appeal.multiplier` |
 | `src/server/Systems/DevCommands.luau` | `/stars`: appeal, stars, the sales multiplier, the next star, each item's count |
 | `src/shared/Logic/CatalogCards.luau`, `src/client/Ui/CatalogDrawer.luau`, `src/client/Controllers/BuildController.luau` | The cards' appeal ribbon |
 | `src/client/Controllers/StarsController.luau` | The chip, the build meter, the card, the cheers |
 | `tests/Appeal.spec.luau`, `tests/AppealSystem.spec.luau` | The rules, the numbers (Config and the sim's copy must match), the starter's place, the spam guard, the real server system against fakes |
+| `tests/PlotSign.spec.luau` | The real `Plots`: the name and the stars board on both faces, hidden at none, gone with the owner |
 | `tools/economy-sim.luau` | `stars` (tables above) and `nostars` modes |
 
 No save change, no new remote: the client reads two attributes.
@@ -194,7 +201,8 @@ docs/testing/PR-086-cinema-stars.md.
 
 | Idea | Tag | Why |
 | --- | --- | --- |
-| Guests notice the decor: a "WOW!" bubble now and then in a 4-star cinema | [Release] | Makes the bonus visible in the world, not only in a number |
+| Guests notice the decor: a "WOW!" bubble now and then in a 4-star cinema | [Release] | The street sign shows the stars to other players; this shows them inside the cinema too |
+| Stars next to the cash in Roblox's player list | [Release] | A second way to compare with friends; a few lines, but one more number for new players to wonder about |
 | More stars as the catalog grows (a 6th at about 2,000), new decor in the bands of section 2 | [Release] | Keeps decorating a goal after wave 3 |
 | Comfort seats that pay more (D-030's other half) | [Release] | Seats get their own reason, apart from stars |
 | Only decor where guests walk or sit counts (Retail Tycoon 2's rule) | [Post-release] | Deeper building, but harder to read on a phone and costly to count |
