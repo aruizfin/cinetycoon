@@ -2,7 +2,7 @@
 
 Keeps the glow-up look (a gold movie-star starfish in ruby heart shades, red lips, a beauty mark, pearls, a violet
 feather boa, white gloves and red wedge heels; never pink) on the exact joints of her species sheet,
-tools/creature-render/concepts/MuahMuahStellina.luau, plus a Mouth bone on the lips so the MUAH! kiss can play.
+src/shared/Creatures/MuahMuahStellina.luau (a concept sheet until D-081), plus a Mouth bone on the lips so the MUAH! kiss can play.
 
 Headless:  blender -b --factory-startup --python lowpoly_stellina.py      (settings in job.json next to it)
 It reuses the helpers and the FBX export of lowpoly_pellicano.py (same folder), so both creatures come into

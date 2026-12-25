@@ -1,9 +1,10 @@
 --!strict
 -- Exports creature species sheets as JSON for the concept renderer
 -- (render.js), after the same checks tests/CreatureSpec.spec.luau runs on the
--- Pellicano. Each creature is posed with Logic/CreaturePose (idle, walk, sit,
--- Snap, Honk) and with render-only poses for gags that have no code yet
--- (poses.luau).
+-- game's creatures. Each creature is posed with Logic/CreaturePose (idle,
+-- walk, sit, and the actions of its gags: the Pellicano's Honk and Snap,
+-- Stellina's StarPose and Kiss) and with render-only poses for concept
+-- gags that have no code yet (poses.luau).
 --
 -- Usage, from the repo root:
 --   lune run tools/creature-render/export -- /tmp/creatures.json
@@ -25,7 +26,8 @@ type Species = CreatureSpec.Species
 type Pose = CreaturePose.Pose
 
 -- Every sheet to export, in roster order. `status` is shown on the renders.
-local SHEETS: { { path: string, status: string } } = {
+-- A variant sheet (a Mythic) names the sheet it recolours in `base`.
+local SHEETS: { { path: string, status: string, base: string? } } = {
 	{ path = "../../src/shared/Creatures/CiakCiakPellicano", status = "MVP, in game" },
 	{ path = "./concepts/OcchioOcchioTarsio", status = "concept" },
 	{ path = "./concepts/RonfRonfBradipo", status = "concept" },
@@ -33,14 +35,35 @@ local SHEETS: { { path: string, status: string } } = {
 	{ path = "./concepts/BeBePecorcorn", status = "concept" },
 	{ path = "./concepts/TadaTadaFalena", status = "concept" },
 	{ path = "./concepts/HopHopScoiattolo", status = "concept" },
-	{ path = "./concepts/MuahMuahStellina", status = "concept" },
+	{ path = "../../src/shared/Creatures/MuahMuahStellina", status = "in game, blocky stand-in" },
+	{
+		path = "../../src/shared/Creatures/DiamondStellina",
+		base = "../../src/shared/Creatures/MuahMuahStellina",
+		status = "in game, blocky stand-in",
+	},
 }
 
 -- Height range per tier, in studs (an avatar is about 5; doorways are 8+).
+-- A Mythic is a Legendary in a new finish.
 local HEIGHTS: { [string]: { number } } = {
 	Rare = { 4, 6.5 },
 	Epic = { 5, 7.5 },
 	Legendary = { 6.5, 8.5 },
+	Mythic = { 6.5, 8.5 },
+}
+
+-- When to show each action of a gag: its most telling moment, in seconds.
+local ACTION_SHOTS: { [string]: { { name: string, time: number } } } = {
+	Honk = { { name = "Arrival: honk", time = 0.6 } },
+	Snap = { { name = 'Served: "CIAK!"', time = 0.25 } },
+	StarPose = {
+		{ name = "Arrival: the red carpet pose", time = 0.5 },
+		{ name = "Arrival: peeks over the shades and winks", time = 1.2 },
+	},
+	Kiss = {
+		{ name = 'Served: "MUAH!" (glove to lips)', time = 0.38 },
+		{ name = "Served: the kiss thrown to you", time = 0.7 },
+	},
 }
 local MAX_WIDTH = 5.2 -- seats are 4 studs apart; a doorway opening is 6
 local MAX_PARTS = 80
@@ -211,11 +234,15 @@ local function poses(species: Species): { PoseOut }
 			add(entry.name, entry.seated, pose)
 		end
 	else
-		-- The MVP Legendary's own actions, straight from CreaturePose.
-		local honk = CreaturePose.overlay(CreaturePose.newPose(), base("Walk", 1.2, 0), "Honk", 0.6)
-		add("Arrival: honk", false, honk)
-		local snap = CreaturePose.overlay(CreaturePose.newPose(), base("Walk", 1.2, 0), "Snap", 0.25)
-		add('Served: "CIAK!"', false, snap)
+		-- A game creature's own gags, straight from CreaturePose.
+		local gags = CreatureSpec.gagsOf(species)
+		for _, action in { gags.arrival.action, gags.served.action } do
+			for _, shot in ACTION_SHOTS[action] or {} do
+				local pose =
+					CreaturePose.overlay(CreaturePose.newPose(), base("Walk", 1.2, 0), action, shot.time)
+				add(shot.name, false, pose)
+			end
+		end
 	end
 	return list
 end
@@ -231,6 +258,10 @@ local exported = {}
 local failed = false
 for _, entry in SHEETS do
 	local species: Species = (require :: any)(entry.path)
+	local basePath = entry.base
+	if basePath then
+		species = CreatureSpec.variant((require :: any)(basePath), species :: any)
+	end
 	local checks = check(species)
 	print(`{species.displayName} ({species.rarity}, {entry.status})`)
 	for _, item in checks do
