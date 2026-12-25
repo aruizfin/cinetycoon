@@ -524,7 +524,7 @@ function Creatures.build(speciesId: string, waitSeconds: number?): Model?
 			local piece = body:FindFirstChild(prop.name)
 			if piece and piece:IsA("MeshPart") then
 				piece.TextureContent = body.TextureContent
-				piece.Color = body.Color
+				piece.Color = Color3.new(1, 1, 1) -- until its texture shows: white cups, white ice
 				piece.Material = body.Material
 				piece.CFrame = CFrame.new(vector(prop.center))
 				piece.Transparency = if prop.hidden then 1 else 0
