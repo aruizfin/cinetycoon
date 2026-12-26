@@ -143,9 +143,9 @@ When something goes over budget:
    far from the camera stop animating, or hide.
 4. **Streaming**: a smaller `Workspace.StreamingTargetRadius`, with
    `StreamOutBehavior` set to Opportunistic, keeps far plots off phones.
-5. **Post effects**: the place's Lighting holds Bloom, DepthOfField and
-   SunRays (two of them on). Turning them off changed nothing on the laptop,
-   but they cost a phone's GPU, and DepthOfField does little for a tycoon
-   camera.
+5. **Post effects**: Bloom and SunRays are on. Turning them off changed
+   nothing on the laptop, but they cost a phone's GPU. The place's own
+   DepthOfField does little for a tycoon camera, so `Systems/IslandGreybox`
+   turns it off when the server starts.
 6. **The projector**: its film frame rate and the cap on animated screens
    (Config, from the projector thread).

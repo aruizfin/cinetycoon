@@ -21,7 +21,8 @@ matters to the code, so make the street and the outside look however you like.
 ## 1. How plots work
 
 - Each server has 6 plots (`Config.PLOT_COUNT`). A joining player gets the
-  first free one, and it frees up when they leave.
+  first free one, and it frees up when they leave. A player who found the
+  server full gets the next one that comes free.
 - Each plot sits on its own **lot of 192 x 192 studs** facing the plaza
   (D-034). Today a plot is 128 x 128 studs at the middle of its lot's front
   edge; at [Release] plots grow to fill the lot (6 x 6 tiles). **Keep every
@@ -32,7 +33,7 @@ matters to the code, so make the street and the outside look however you like.
 - The moment the place contains **one** Model tagged `Plot`, the greybox stops
   building placeholders. So build all 6 plots before you test with friends.
 - **Set the server size to the number of plots**, or a 7th player gets no
-  cinema: Studio, **Home > Game Settings > Places**, the **⋯** next to the
+  cinema until somebody leaves: Studio, **Home > Game Settings > Places**, the **⋯** next to the
   place, **Edit**, Max Players = **6**.
 - Avatars are scaled into 5 to 6 studs (D-042) by the server as they spawn
   (`Plots`, `Config.AVATAR_HEIGHT_MIN`/`MAX`), so leave **File > Avatar
