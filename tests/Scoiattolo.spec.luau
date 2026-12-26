@@ -250,9 +250,11 @@ return function(t: TestKit.Kit)
 			expect(cues[6].point).toBe("Floor")
 			-- One landing sounds like the other.
 			expect(cues[6].sound).toBe(CreatureSpec.cuesOf(gags.arrival)[3].sound)
-			-- The popping is over soon after the gag.
+			-- The popping is heard for as long as the kernels are in the air, and
+			-- is over soon after the gag.
 			local heard = cues[1].play
 			assert(heard)
+			expect(cues[1].at + heard >= cues[5].at).toBe(true)
 			expect(cues[1].at + heard <= CreaturePose.HOP_SECONDS + 0.1).toBe(true)
 		end)
 
