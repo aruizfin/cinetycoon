@@ -86,8 +86,9 @@ crowd sounds and the dip in the music under them.
   guests laugh, the same words, the same spill.
 - **Who watches which screen**: a seated guest (a person whose root is
   anchored, or a seated figure) watches the nearest screen in front of them
-  whose picture faces them and isn't on a floor above. Stars (Legendary,
-  Mythic) are left out: CreatureController poses them. So are guests on
+  whose picture faces them and isn't on a floor above. Creatures (the stars,
+  and since D-094 the Rares and Epics) are left out: CreatureController
+  poses them. So are guests on
   their way out (Vanishing) and guests hidden by the settings.
 - **Guests who can't see**: a seat turned away from every screen still
   sells (Showtimes rule 3: the nearest screen on its floor), and the new

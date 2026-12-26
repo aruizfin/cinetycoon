@@ -91,7 +91,7 @@ street (`Logic/GuestDrawing`, unit tested):
 | Stars always show | A guest whose tier announces (the Legendary and the Mythic) is drawn as it arrives even at the limit, up to 2 past it, and someone on the way home fades out if anyone is |
 | Lines close up | The guests you see in a line stand from its front with no gaps where unseen guests are |
 | Lines keep moving | When an unseen guest buys a ticket, the first person you see in the ticket line who looks the same (the same tier) walks off as the buyer (the ticket flies to them), and the unseen guest stays in the line in their place. At the snack bar, only someone waiting for the same order stands in, so nobody walks off with food their bubble didn't ask for. Every sale you see moves the line, like a real one |
-| Dev commands | A guest `/guests` or `/legendary` adds is already in, so they still step in at the door when there is room |
+| Dev commands | A guest `/guests`, `/rare`, `/epic` or `/legendary` adds is already in, so they still step in at the door when there is room |
 
 What it costs: in a busy cinema some guests are never seen in the lines
 or on the street, and a guest waiting by their seat can fade out to make
@@ -121,6 +121,7 @@ one (`Logic/Audience`, unit tested; `Systems/SeatedFigures` builds it):
 | Seats that move | A figure follows its seat when the player moves it; a seat that goes takes its figure with it (fading) |
 | Hidden with the guests | Figures live in the plot's Guests folder with the guest tag, so build mode's floor view hides the ones above the floor you look at, and Settings "Other cinemas: Hide" hides other players' |
 | Stars stay stars | A Legendary or a Mythic is never a figure: it is drawn as it arrives (rule "Stars always show"), and on the rare day even it can't be, its seat stays empty rather than show a plain figure |
+| Rares and Epics stay themselves (D-094) | A Rare or an Epic is its own figure: the same creature in the same seat, with what it bought, still posed by each client but without its Humanoid, so it leaves the count of 20 as any figure does. One the limit held back all visit still shows on its seat. It is no star: in the lines and on the street it makes room like anyone |
 
 What it costs (PR 57 Studio test): a figure is 9 parts and a face (plus 2
 to 4 parts for each snack), against an avatar's 186 instances and 15
@@ -147,8 +148,9 @@ Limits, to look at after a playtest:
 - At the end of a big film, the figures fade while the people walk out.
   [Release]: the figures nearest the exit could stand up as people when
   places free up.
-- [Release]: Rare and Epic guests (off in the MVP) would lose their tint
-  on a figure; give figures a tint when those tiers come on.
+- A Rare or an Epic in a seat costs more than a figure (2,200 to 2,900
+  triangles against 450): a full 96-seat cinema has about 5 Rares and
+  2 Epics, some 17,000 triangles in all (D-094).
 
 ### A full line: guests walk away [MVP]
 

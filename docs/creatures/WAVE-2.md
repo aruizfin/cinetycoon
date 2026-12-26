@@ -6,6 +6,11 @@ MVP is done and playtested (D-010 and the scope rule). Everything on this page
 is **[Release]**. Wave 1 and the rules every creature follows:
 [ROSTER.md](ROSTER.md).
 
+**Update, 2026-12-25:** Bu Bu Opossum and Mah Mah Volpe are in the game now, as a
+Rare and as the first Epic (D-094), with game-ready models (D-091,
+D-092): [ROSTER.md, section 8](ROSTER.md#8-in-the-game-the-first-rares-and-the-first-epic-d-094).
+Plin Plin Coccinella and Slurp Slurp Formichiere are still concept art.
+
 **Update, later on 2026-12-09:** each wave-2 card now shows a second comic
 beat, and Slurp Slurp Formichiere got its second Blender pass (a real tuxedo
 front, gold toe claws, a hair-flag tail); see

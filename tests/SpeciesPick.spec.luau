@@ -275,4 +275,54 @@ return function(t: TestKit.Kit)
 			end
 		end)
 	end)
+
+	describe("the Rares and the Epic (D-094)", function()
+		local RARE = { "OcchioOcchioTarsio", "BuBuOpossum" }
+		local EPIC = { "MahMahVolpe" }
+
+		it("brings the two Rares in turns, and the fox every time for an Epic", function()
+			local rng = seeded(94)
+			local memory = SpeciesPick.new()
+			local last: string? = nil
+			local first: { [string]: boolean } = {}
+			for _ = 1, 200 do
+				local rare = SpeciesPick.pick(memory, "Rare", RARE, false, rng)
+				expect(rare ~= nil and rare ~= last).toBe(true)
+				last = rare
+				expect(SpeciesPick.pick(memory, "Epic", EPIC, false, rng)).toBe("MahMahVolpe")
+				-- A new session starts with either.
+				first[SpeciesPick.pick(SpeciesPick.new(), "Rare", RARE, false, rng) or ""] = true
+			end
+			expect(first.OcchioOcchioTarsio and first.BuBuOpossum).toBe(true)
+		end)
+
+		it("still opens a new save's stars with the Pellicano, on time, whatever came before it", function()
+			local tiers, luck = configTiers(), configLuck()
+			for seed = 1, 200 do
+				local rng = seeded(seed)
+				local streak = Rarity.newStreak()
+				local memory = SpeciesPick.new()
+				local star: string? = nil
+				for tickets = 0, luck.firstBy do
+					local rarity = Rarity.rollWithLuck(tiers, rng, luck, streak, tickets, tickets * 6)
+					local tier = Rarity.find(tiers, rarity)
+					assert(tier)
+					local list = if rarity == "Rare"
+						then RARE
+						elseif rarity == "Epic" then EPIC
+						elseif rarity == "Legendary" then LEGENDARY
+						elseif rarity == "Mythic" then MYTHIC
+						else {}
+					-- As BoxOffice's pickSpecies.
+					local first = tier.announce and Rarity.starsMet(luck, streak) == 1
+					local species = SpeciesPick.pick(memory, rarity, list, first, rng)
+					if tier.announce then
+						star = species
+						break
+					end
+				end
+				expect(star == "CiakCiakPellicano" or star == "GoldenPellicano").toBe(true)
+			end
+		end)
+	end)
 end

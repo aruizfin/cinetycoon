@@ -4,7 +4,9 @@
 --   Snacks  -> bits of the food pop while you hold E (kernels for popcorn),
 --              then each item of the order slides to the guest (D-032).
 --   Every sale -> "+$5" floats up (gold "+$75 (x15)" for a Legendary), sound.
---   Legendary -> a burst of gold coins; more for a Mythic (x50, D-045).
+--   Legendary -> a burst of gold coins and a fanfare; more for a Mythic (x50,
+--              D-045). A Rare or an Epic (x2, x5; D-094) comes too often for
+--              a fanfare: the gold text and a few coins.
 --   A seat cleaned -> a sparkle and a scrub on the seat (D-028, Cleaning).
 --
 -- Settings (docs/05-UI.md section 8): Effects: Low leaves out the coin and
@@ -43,6 +45,15 @@ local KERNEL_COLORS =
 	{ Color3.fromRGB(255, 250, 230), Color3.fromRGB(255, 236, 170), Color3.fromRGB(255, 214, 120) }
 local ORDER_ATTRIBUTE = "SnackOrder" -- on the snack bar: the order it would serve now (BoxOffice)
 local MAX_ITEMS = 4 -- a longer list in a payload is not ours
+
+-- The smallest rarity multiplier of a star (a tier that announces itself): a
+-- sale at that or more gets the fanfare.
+local STAR_MULTIPLIER = math.huge
+for _, tier in Config.RarityTiers do
+	if tier.announce then
+		STAR_MULTIPLIER = math.min(STAR_MULTIPLIER, tier.payMultiplier)
+	end
+end
 
 -- What flies to the guest for each menu item (Config.SnackMenu ids), in the
 -- colours of what guests then hold (GuestNpcs), and the bits that pop out
@@ -352,7 +363,8 @@ local function onServiceFx(event: FxEvent)
 	if not isNearCamera(top) or PlayerSettings.hidden(counter) then
 		return
 	end
-	local isLegendary = event.multiplier > 1
+	local creature = event.multiplier > 1 -- it pays more: gold text and coins
+	local star = event.multiplier >= STAR_MULTIPLIER
 	local target = guestRoot(counter, event.guestId)
 	local targetPosition = if target
 		then target.Position + Vector3.new(0, 1, 0)
@@ -392,15 +404,13 @@ local function onServiceFx(event: FxEvent)
 		floatText(
 			counter,
 			PayoutText.format(event.amount, event.multiplier, event.boost),
-			if isLegendary then GOLD else GREEN
+			if creature then GOLD else GREEN
 		)
 	end
-	if isLegendary then
-		if seen then
-			-- 24 coins for a Legendary (x15), 80 for a Mythic (x50).
-			local coins = math.clamp(math.floor(event.multiplier * 1.6), 24, 80)
-			burst(top, coins, { GOLD, Color3.fromRGB(255, 230, 120) }, 0.5)
-		end
+	if creature and seen then
+		burst(top, PayoutText.coins(event.multiplier), { GOLD, Color3.fromRGB(255, 230, 120) }, 0.5)
+	end
+	if star then
 		playSound(Config.ServiceSounds.legendary, counter, { volume = LEGENDARY_VOLUME })
 	end
 	if event.actorUserId == player.UserId then

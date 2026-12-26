@@ -123,7 +123,10 @@ return function(t: TestKit.Kit)
 			local cushion = CreatureSpec.rootCentreY(species) - species.seatHeight
 			expect(near(seatedBottom, cushion, 0.05)).toBe(true)
 			local npcs = fs.readFile("src/server/Systems/GuestNpcs.luau")
-			expect(string.find(npcs, 'npc.model:GetAttribute("SitHeight")', 1, true) ~= nil).toBe(true)
+			expect(string.find(npcs, 'model:GetAttribute("SitHeight")', 1, true) ~= nil).toBe(true)
+			expect(string.find(npcs, "npc.model:PivotTo(seatedRoot(seat, npc.model))", 1, true) ~= nil).toBe(
+				true
+			)
 		end)
 
 		it("puts every hinge where its two parts meet", function()
@@ -627,7 +630,7 @@ return function(t: TestKit.Kit)
 			expect(string.find(npcs, 'playAction(npc.model, "Snap")', 1, true)).toBeNil()
 			local client = fs.readFile("src/client/Controllers/CreatureController.luau")
 			expect(string.find(client, "CreatureSpec.gagsOf(rig.species)", 1, true) ~= nil).toBe(true)
-			expect(string.find(client, 'popText(rig, "', 1, true)).toBeNil() -- the words live in the sheets
+			expect(string.find(client, "CreatureFx.word(rig, gag.point, gag.text", 1, true) ~= nil).toBe(true) -- the words live in the sheets
 		end)
 	end)
 

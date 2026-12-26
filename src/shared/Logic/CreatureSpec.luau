@@ -15,12 +15,14 @@
 --   HumanoidRootPart
 --   +- Hips --+- Spine --+- Neck -- Head -+- Mouth (optional)
 --             |          |                +- Shades (optional)
+--             |          |                +- Glasses (optional)
 --             |          +- LeftArm, RightArm
 --             +- LeftLeg, RightLeg
 --             +- Tail (optional)
 --
 -- Shades (D-081) is Muah Muah Stellina's heart sunglasses: they slide down
--- her nose when she peeks over them and winks.
+-- her nose when she peeks over them and winks. Glasses (D-094) is Occhio
+-- Occhio Tarsio's 3D glasses: they jump off its face.
 
 export type Vec3 = { number } -- { x, y, z }
 
@@ -69,15 +71,34 @@ export type Sounds = {
 	snap: string, -- the served gag's sound (the Pellicano's "CIAK!")
 }
 
+-- A prop let go (D-094: the fox's notepad): it falls from the part it rides
+-- on to a place on the floor, and lies there while the body moves on, until
+-- a cue's `pick` or the end of the action puts it back.
+export type Drop = {
+	prop: string, -- its name, as in `show` and `hide`
+	position: Vec3, -- where its middle lands, model space
+	-- How it has turned by then from its rest pose: degrees around X, Y, Z of
+	-- the model (CFrame.Angles order).
+	rotation: Vec3,
+	seconds: number, -- how long it falls
+}
+
+-- A dropped prop goes back to the part it rides on.
+export type Pick = { prop: string, seconds: number }
+
 -- A step on a gag's timeline (D-090), `at` seconds after its action starts:
 -- props shown or hidden (parts by name, each with the parts welded to it:
 -- the game-ready model's props, or the stand-in's parts of the same names),
--- a burst at a point, a sound. When the action ends, every prop goes back
--- to how it was (the walrus's slushies are full again).
+-- a burst at a point, a sound. A name can also be one of the model's faces
+-- (MeshFace, D-094): shown, the body wears its texture. When the action
+-- ends, every prop goes back to how it was (the walrus's slushies are full
+-- again).
 export type Cue = {
 	at: number,
 	show: { string }?,
 	hide: { string }?,
+	drop: Drop?, -- a prop falls on the floor (D-094)
+	pick: Pick?, -- and goes back to its place
 	effect: string?, -- a burst (CreatureSpec.EFFECTS)
 	point: string?, -- where the burst comes from; nil = the gag's point
 	color: string?, -- hex, for the burst; nil = its own colours
@@ -119,8 +140,9 @@ export type Gags = {
 -- next model, or the blocky parts, show).
 
 -- A point on the mesh (an Attachment, like PointSpec): an effect point, or
--- a hand's "Palm", for a hand that carries like a waiter: a guest's snack
--- stands on it (GuestNpcs), where it would hang in front of another hand.
+-- a hand's "Palm" (a second one's is "LeftPalm": names are unique), for a
+-- hand that carries like a waiter: a guest's snack stands on it (GuestNpcs),
+-- where it would hang in front of another hand.
 export type MeshPoint = {
 	name: string,
 	part: string, -- the bone part or hand it rides on, so it follows that bone ("HumanoidRootPart": never moves)
@@ -141,6 +163,13 @@ export type MeshProp = {
 	hidden: boolean?, -- true = hidden at rest
 }
 
+-- Another texture for the whole body, for a moment (D-094): the opossum's
+-- play-dead face, X eyes and all. On the same mesh and texture layout. A
+-- gag's cue shows it by name, like a prop, and the body wears its own
+-- texture again once it is hidden. The stand-in's part of that name (hidden
+-- at rest) does the same job with blocks.
+export type MeshFace = { name: string, textureId: number }
+
 -- How a variant looks on the same mesh (the Golden Pellicano: gold).
 export type MeshLook = {
 	textureId: number?, -- another texture with the same layout; nil keeps the base's
@@ -152,7 +181,8 @@ export type MeshLook = {
 export type MeshSpec = {
 	version: string?, -- which model, e.g. "v02": in warnings and the built model's MeshVersion attribute
 	-- Asset ids of the skinned mesh and its texture. A model not uploaded
-	-- yet has every id 0 (these and its props'): it is passed over (D-090).
+	-- yet has every id 0 (these, its props' and its faces'): it is passed
+	-- over (D-090).
 	meshId: number,
 	textureId: number,
 	size: Vec3, -- the mesh's box, studs (Studio's 3D Importer reads it)
@@ -171,6 +201,7 @@ export type MeshSpec = {
 	tint: string?,
 	tintTransparency: number?,
 	props: { MeshProp }?, -- its rigid pieces (D-090); they load with the body, or neither shows
+	faces: { MeshFace }?, -- its body's other textures (D-094)
 	-- Another model of the same creature (same bones and texture layout),
 	-- shown if Roblox can't load this one; nil = the blocky stand-in.
 	fallback: MeshSpec?,
@@ -181,6 +212,30 @@ export type MeshBone = {
 	name: string,
 	parent: string?, -- nil for the Root, which hangs from the MeshPart
 	position: Vec3, -- its pivot, model space
+}
+
+-- A turn of one bone about an axis in the model's axes, `degrees` round it.
+export type Turn = { bone: string, axis: Vec3, degrees: number }
+
+-- What a creature does in its own way, where the shared poses don't fit its
+-- body (D-094). Every field is optional: nil = as every other creature.
+export type Habits = {
+	-- Its arms hold something against its body (the opossum hugs its popcorn
+	-- box): breathing and walking don't swing them.
+	armsStill: boolean?,
+	-- How far its Mouth and Head turn, in degrees, at the widest of a munch
+	-- in its seat. nil = a beak's, whose top half lifts (+). A Mouth bone
+	-- that is a lower jaw drops (-).
+	munch: { mouth: number, head: number }?,
+	-- What else turns while it sits: a tail that would go through the
+	-- backrest swings out to the side.
+	sit: { Turn }?,
+	-- The snack it always holds as part of its body, by its menu id (the
+	-- opossum's popcorn box). Bought, it isn't drawn a second time.
+	holds: string?,
+	-- How an arm that hangs down comes up to carry a snack: the arm with its
+	-- first snack, then the one with its second. The snack stays upright.
+	carry: { Turn }?,
 }
 
 export type Species = {
@@ -200,6 +255,7 @@ export type Species = {
 	sounds: Sounds,
 	gags: Gags?, -- its arrival and served moments; nil = CreatureSpec.DEFAULT_GAGS
 	mesh: MeshSpec?, -- the game-ready model, if it has one
+	habits: Habits?, -- what it does in its own way (D-094)
 }
 
 local CreatureSpec = {}
@@ -218,11 +274,16 @@ CreatureSpec.SKELETON = table.freeze({
 	RightLeg = "Hips",
 	Mouth = "Head",
 	Shades = "Head",
+	Glasses = "Head",
 	Tail = "Hips",
 } :: { [string]: string })
 
-CreatureSpec.OPTIONAL_BONES =
-	table.freeze({ Mouth = true, Shades = true, Tail = true } :: { [string]: boolean })
+CreatureSpec.OPTIONAL_BONES = table.freeze({
+	Mouth = true,
+	Shades = true,
+	Glasses = true,
+	Tail = true,
+} :: { [string]: boolean })
 
 -- Parts other code looks for by name: nametags and effects on "Head", the
 -- popcorn bucket in "RightHand" (GuestNpcs, D-018).
@@ -247,11 +308,27 @@ CreatureSpec.FACES = table.freeze({ "Left", "Right", "Front", "Back", "Top", "Bo
 
 -- The one-shot actions a gag can play: the same list as CreaturePose.ACTIONS
 -- (this module has no requires; tests/CreaturePose.spec.luau checks they match).
-CreatureSpec.ACTIONS = table.freeze({ "Snap", "Honk", "Kiss", "StarPose", "Brrr", "BrainFreeze" })
+CreatureSpec.ACTIONS = table.freeze({
+	"Snap",
+	"Honk",
+	"Kiss",
+	"StarPose",
+	"Brrr",
+	"BrainFreeze",
+	"Blink",
+	"Occhio",
+	"Tiptoe",
+	"PlayDead",
+	"Review",
+	"Mah",
+})
 -- The bursts a gag or a cue can make (CreatureController draws them): chalk
 -- dust, hearts, and the walrus's (D-090) snowflakes, a little white puff and
--- a slurp up a straw.
-CreatureSpec.EFFECTS = table.freeze({ "chalk", "hearts", "snow", "puff", "slurp" })
+-- a slurp up a straw. D-094: the tarsier's red and cyan 3D pop on two
+-- springs, the opossum's flying popcorn and the little ghost that floats out
+-- of it, the fox's gold stars.
+CreatureSpec.EFFECTS =
+	table.freeze({ "chalk", "hearts", "snow", "puff", "slurp", "pop3d", "popcorn", "ghost", "stars" })
 
 -- What a sheet without `gags` plays: the pose alone, no word, no burst.
 CreatureSpec.DEFAULT_GAGS = table.freeze({
@@ -414,6 +491,7 @@ function CreatureSpec.body(species: Species)
 		hipSpread = math.abs(pivot[1] - hips.pivot[1]),
 		hipDepth = hips.pivot[2] - pivot[2],
 		hipForward = pivot[3] - hips.pivot[3],
+		habits = species.habits,
 	}
 end
 
@@ -487,15 +565,20 @@ function CreatureSpec.meshChain(species: Species): { MeshSpec }
 end
 
 -- True once a game-ready model's asset ids are in (D-090): its mesh, its
--- texture and each prop's mesh. A model not uploaded yet has them all 0, and
--- the game passes it over until they are: the next model of the chain shows,
--- or the blocky stand-in.
+-- texture, each prop's mesh and each face's texture. A model not uploaded
+-- yet has them all 0, and the game passes it over until they are: the next
+-- model of the chain shows, or the blocky stand-in.
 function CreatureSpec.meshReady(mesh: MeshSpec): boolean
 	if mesh.meshId <= 0 or mesh.textureId <= 0 then
 		return false
 	end
 	for _, prop in CreatureSpec.propsOf(mesh) do
 		if prop.meshId <= 0 then
+			return false
+		end
+	end
+	for _, face in CreatureSpec.facesOf(mesh) do
+		if face.textureId <= 0 then
 			return false
 		end
 	end
@@ -513,17 +596,27 @@ function CreatureSpec.shownMesh(species: Species): MeshSpec?
 	return nil
 end
 
--- The texture asset ids of the game-ready models among these sheets, once
--- each, smallest first. Clients fetch them when they join (CreatureController),
--- so the first star of a session isn't drawn untextured while its texture
--- downloads. Only the model each sheet shows: a fallback's texture is fetched
--- when a fallback first walks in (rare: only when Roblox can't load the model).
+-- The texture asset ids of the game-ready models among these sheets, their
+-- faces' too (D-094), once each, smallest first. Clients fetch them when they
+-- join (CreatureController), so the first star of a session isn't drawn
+-- untextured while its texture downloads, and the opossum's first play-dead
+-- face is there in time. Only the model each sheet shows: a fallback's texture
+-- is fetched when a fallback first walks in (rare: only when Roblox can't
+-- load the model).
 function CreatureSpec.textureIds(sheets: { Species }): { number }
 	local ids: { number } = {}
+	local function add(id: number)
+		if table.find(ids, id) == nil then
+			table.insert(ids, id)
+		end
+	end
 	for _, species in sheets do
 		local mesh = CreatureSpec.shownMesh(species)
-		if mesh and table.find(ids, mesh.textureId) == nil then
-			table.insert(ids, mesh.textureId)
+		if mesh then
+			add(mesh.textureId)
+			for _, face in CreatureSpec.facesOf(mesh) do
+				add(face.textureId)
+			end
 		end
 	end
 	table.sort(ids)
@@ -561,6 +654,17 @@ end
 function CreatureSpec.propsOf(mesh: MeshSpec): { MeshProp }
 	local props: { MeshProp } = mesh.props or {}
 	return props
+end
+
+-- A game-ready model's other textures (none if it has none).
+function CreatureSpec.facesOf(mesh: MeshSpec): { MeshFace }
+	local faces: { MeshFace } = mesh.faces or {}
+	return faces
+end
+
+-- The attribute of the model's body that holds a face's texture (D-094).
+function CreatureSpec.faceAttribute(name: string): string
+	return `Face_{name}`
 end
 
 -- The stand-in parts a cue shows or hides by `name` (D-090): that part and
@@ -609,6 +713,39 @@ function CreatureSpec.hiddenAt(species: Species, gag: Gag, time: number): { [str
 		end
 	end
 	return hidden
+end
+
+-- The props on the floor `time` seconds into a gag (D-094), by name: let go
+-- by a cue's `drop` and not picked up again yet.
+function CreatureSpec.droppedAt(gag: Gag, time: number): { [string]: Drop }
+	local dropped: { [string]: Drop } = {}
+	for _, cue in CreatureSpec.cuesOf(gag) do
+		if cue.at > time then
+			break -- they come in time order (validate)
+		end
+		local pick, drop = cue.pick, cue.drop
+		if pick then
+			dropped[pick.prop] = nil
+		end
+		if drop then
+			dropped[drop.prop] = drop
+		end
+	end
+	return dropped
+end
+
+-- What a guest carries of an order (D-032), one in each hand: its first two
+-- snacks, without the one that is part of its body (Habits.holds, D-094: a
+-- second popcorn box would cover the opossum's own).
+function CreatureSpec.carried(habits: Habits?, items: { string }): { string }
+	local holds = if habits then habits.holds else nil
+	local carried: { string } = {}
+	for _, id in items do
+		if id ~= holds and #carried < 2 then
+			table.insert(carried, id)
+		end
+	end
+	return carried
 end
 
 -- Every part a gag's cues show or hide, once each: its props and the
@@ -764,6 +901,32 @@ function CreatureSpec.validate(species: Species): { string }
 			problem(`{name}: required part is missing`)
 		end
 	end
+	-- What it does in its own way (D-094).
+	local habits = species.habits
+	if habits then
+		type Turns = { name: string, list: { Turn } }
+		local sit: { Turn } = habits.sit or {}
+		local carry: { Turn } = habits.carry or {}
+		for _, turns in { { name = "sit", list = sit }, { name = "carry", list = carry } } :: { Turns } do
+			local turned: { [string]: boolean } = {}
+			for _, turn in turns.list do
+				local where = `habits.{turns.name} {turn.bone}`
+				if jointOf[turn.bone] == nil then
+					problem(`{where}: not a bone of this creature`)
+				elseif turned[turn.bone] then
+					problem(`{where}: turned twice`)
+				end
+				turned[turn.bone] = true
+				local axis = turn.axis
+				if not isVec3(axis) or (axis[1] == 0 and axis[2] == 0 and axis[3] == 0) then
+					problem(`{where}: axis needs 3 numbers, not all 0`)
+				end
+			end
+		end
+		if habits.munch and jointOf.Mouth == nil then
+			problem("habits.munch: it has no Mouth bone")
+		end
+	end
 	for _, label in species.labels do
 		if byName[label.part] == nil then
 			problem(`label "{label.title}": part {label.part} does not exist`)
@@ -781,8 +944,8 @@ function CreatureSpec.validate(species: Species): { string }
 		end
 	end
 
-	-- What a cue may show or hide: a stand-in part that is no bone and no
-	-- part other code holds on to (D-090).
+	-- What a cue may show, hide or drop: a stand-in part that is no bone and
+	-- no part other code holds on to (D-090).
 	local function checkProp(where: string, name: string)
 		if byName[name] == nil then
 			problem(`{where}: {name} is not a part of the sheet`)
@@ -792,7 +955,7 @@ function CreatureSpec.validate(species: Species): { string }
 			or table.find(CreatureSpec.MESH_KEEP, name)
 		then
 			problem(
-				`{where}: {name} is a bone or a part other code holds on to, so cues cannot show or hide it`
+				`{where}: {name} is a bone or a part other code holds on to, so cues cannot show, hide or drop it`
 			)
 		end
 	end
@@ -827,6 +990,7 @@ function CreatureSpec.validate(species: Species): { string }
 				problem(`gags.{which}: unknown effect "{effect}"`)
 			end
 			local last = 0
+			local onFloor: { [string]: boolean } = {} -- props dropped and not picked up yet
 			for index, cue in CreatureSpec.cuesOf(gag) do
 				local where = `gags.{which}.cues[{index}]`
 				if cue.at < last then
@@ -840,6 +1004,27 @@ function CreatureSpec.validate(species: Species): { string }
 				end
 				for _, name in hiddenNames do
 					checkProp(where, name)
+				end
+				local drop = cue.drop
+				if drop then
+					checkProp(where, drop.prop)
+					if not isVec3(drop.position) or not isVec3(drop.rotation) then
+						problem(`{where}: a drop's position and rotation need 3 numbers`)
+					end
+					if not (drop.seconds > 0) then
+						problem(`{where}: a drop's seconds must be above 0`)
+					end
+					onFloor[drop.prop] = true
+				end
+				local pick = cue.pick
+				if pick then
+					if not onFloor[pick.prop] then
+						problem(`{where}: {pick.prop} is picked up, but no cue before it dropped it`)
+					end
+					if not (pick.seconds > 0) then
+						problem(`{where}: a pick's seconds must be above 0`)
+					end
+					onFloor[pick.prop] = nil
 				end
 				local cueEffect = cue.effect
 				if cueEffect and not contains(CreatureSpec.EFFECTS, cueEffect) then
@@ -909,6 +1094,9 @@ function CreatureSpec.validate(species: Species): { string }
 			for _, prop in CreatureSpec.propsOf(mesh) do
 				table.insert(ids, prop.meshId)
 			end
+			for _, face in CreatureSpec.facesOf(mesh) do
+				table.insert(ids, face.textureId)
+			end
 			local set, unset = 0, 0
 			for _, id in ids do
 				if id > 0 and id == math.floor(id) then
@@ -919,7 +1107,7 @@ function CreatureSpec.validate(species: Species): { string }
 			end
 			if set ~= #ids and unset ~= #ids then
 				problem(
-					`{label}: meshId, textureId and the props' meshIds must be asset ids (or all 0 until it is uploaded)`
+					`{label}: meshId, textureId and the props' meshIds must be asset ids (or all 0 until it is uploaded), and a face's textureId too`
 				)
 			elseif set > 0 and meshIds[mesh.meshId] then
 				problem(`{label}: falls back to a mesh already tried`)
@@ -982,8 +1170,20 @@ function CreatureSpec.validate(species: Species): { string }
 					)
 				end
 			end
-			-- Effects look for the same points, and cues for the same props,
-			-- whichever model walks in.
+			-- Its faces (D-094): each a name of its own, hidden at rest (the body
+			-- wears its own texture then), like the stand-in's part of that name.
+			for _, face in CreatureSpec.facesOf(mesh) do
+				local where = `{label} face {face.name}`
+				if props[face.name] or kept[face.name] or face.name == CreatureSpec.MESH_BODY then
+					problem(`{where}: another part, prop or face of the model has this name`)
+				end
+				props[face.name] = true
+				if byName[face.name] and not hiddenParts[face.name] then
+					problem(`{where}: the stand-in's {face.name} must be hidden at rest`)
+				end
+			end
+			-- Effects look for the same points, and cues for the same props and
+			-- faces, whichever model walks in.
 			if index == 1 then
 				firstPoints = seen
 				firstProps = props
@@ -1023,6 +1223,17 @@ function CreatureSpec.validate(species: Species): { string }
 							if not firstProps[name] then
 								problem(`mesh: no prop {name} for a cue`)
 							end
+						end
+					end
+					-- Only a rigid piece can fall: a face is painted on.
+					local drop = cue.drop
+					if drop then
+						local found = false
+						for _, prop in CreatureSpec.propsOf(chain[1]) do
+							found = found or prop.name == drop.prop
+						end
+						if not found then
+							problem(`mesh: no prop {drop.prop} for a cue to drop`)
 						end
 					end
 				end

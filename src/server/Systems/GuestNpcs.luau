@@ -13,10 +13,14 @@
 --   Mythic         -> the Golden Pellicano or Diamond Stellina: the same
 --                     creatures in gold or diamond, with a rainbow MYTHIC
 --                     tag (D-045).
---   Rare and Epic  -> placeholder: a glowing avatar with a rarity label, until
---                     their creatures exist. A creature that fails to build
---                     falls back to this placeholder too (a bigger one for a
---                     Legendary or Mythic), so a guest is never lost.
+--   Rare and Epic  -> creatures too (D-094): Occhio Occhio Tarsio, Bu Bu
+--                     Opossum and Mah Mah Volpe. They are no stars: no outline
+--                     and no light, only a small name tag until they sit.
+--                     Each plays its arrival gag as it comes in the door,
+--                     walking on, and its served gag at the counter.
+--   A creature that fails to build falls back to a placeholder, a glowing
+--   avatar with a rarity label (a bigger one for a Legendary or Mythic), so
+--   a guest is never lost.
 --
 -- VISUAL ONLY. Money and rules live in BoxOffice and GuestQueue; this module
 -- just reads that state and moves people to match it. If an NPC fails to load,
@@ -36,7 +40,9 @@
 -- person for the figure in the frame the figure arrives). A guest who sits
 -- down unseen fades in on their seat; figures fade out there when their
 -- film ends, as their trash appears. A star (Legendary, Mythic) is never a
--- figure. The economy never hears of figures.
+-- figure. A Rare or an Epic is its own figure (D-094): the same creature
+-- model, still in its seat and out of the cap's count. The economy never
+-- hears of figures.
 --
 -- Lifecycle: street -> entrance -> ticket line -> snack line -> seat ->
 -- exit -> street. The entrance and exit are squares on the plot's front
@@ -65,10 +71,10 @@
 -- walking, that guest turns and goes around it; when the player builds into
 -- a line, the guests past its new end leave it (BoxOffice).
 --
--- Service feel (D-018): a served guest waves (a placeholder Rare or Epic
--- cheers, the Pellicano snaps "CIAK!") and carries what they ordered to
--- their seat (D-032: popcorn, soda, hot dog, nachos or wings, two at most,
--- one in each hand); a guest who gives up looks grumpy.
+-- Service feel (D-018): a served guest waves (a placeholder cheers, a
+-- creature plays its served gag: the Pellicano snaps "CIAK!") and carries
+-- what they ordered to their seat (D-032: popcorn, soda, hot dog, nachos or
+-- wings, two at most, one in each hand); a guest who gives up looks grumpy.
 --
 -- The snack menu (D-032): a guest in the snack line shows their order over
 -- their head, and a guest who wanted a food you don't sell shows it with a
@@ -88,6 +94,7 @@ local Logic = Shared:WaitForChild("Logic")
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
+local CreatureSpec = require(Logic:WaitForChild("CreatureSpec"))
 local GuestDrawing = require(Logic:WaitForChild("GuestDrawing"))
 local Audience = require(Logic:WaitForChild("Audience"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
@@ -133,6 +140,8 @@ local PERSON_REACH = 0.75
 local BUCKET_WHITE = Color3.fromRGB(245, 242, 232)
 local BUCKET_RED = Color3.fromRGB(200, 30, 40)
 local HELD_NAME = "HeldSnack" -- what a served guest carries (one per item)
+local CARRYING = "Carrying" -- how many of them a creature holds: each client brings its arms up for them (CreatureController)
+local RARITY_TAG = "RarityTag" -- the name over a Rare or better guest's head
 local BUBBLE_TAG = "SnackBubble" -- each client draws this guest's SnackOrder / SnackMissed
 local MISSED_SECONDS = 3 -- how long "🌭?" stays over a guest who wanted what you don't sell
 local GAG_TURN_STUDS = 30 -- a served star whose gag is for you (Stellina's kiss) turns to you if you are this close
@@ -201,7 +210,7 @@ type Npc = {
 	sitSince: number?, -- os.clock() when they last sat down
 	star: boolean, -- their tier announces (Legendary, Mythic): never faded to make room
 	onStage: boolean, -- a served star in its moment at the snack counter: the line waits behind it (starMoment)
-	look: Audience.Look?, -- an avatar's colours and size, for the figure that may take their seat (nil: a creature)
+	look: Audience.Look?, -- an avatar's colours and size, for the figure that may take their seat (nil: a creature, its own figure)
 	vanishing: boolean, -- fading out: removed in FADE_SECONDS
 	passerby: boolean, -- came to a full line and walks away again: in no line, sent nowhere (onTurnedAway)
 	token: number, -- bumped on every new order, so stale walks stop
@@ -212,8 +221,9 @@ type Npc = {
 	emoteTracks: { [Emote]: AnimationTrack },
 }
 
--- A seated figure on a seat (D-055): whose it is, and where the seat was
--- when the figure was put there (a seat that moves takes its figure along).
+-- A seated figure on a seat (D-055; a Rare's or an Epic's is its own
+-- creature model, D-094): whose it is, and where the seat was when the figure
+-- was put there (a seat that moves takes its figure along).
 type Figure = {
 	guestId: number,
 	model: Model,
@@ -232,6 +242,7 @@ type PlotNpcs = {
 	seated: { [string]: Figure }, -- the seated figures (D-055), by seat id
 	bought: { [number]: { string } }, -- what each ticket holder bought at the snack bar, for their figure to hold
 	stars: { [number]: boolean }, -- ticket holders whose tier announces: never a figure (their look is their own)
+	creatures: { [number]: string }, -- the species of the ticket holders who are creatures but no stars (D-094): their figure is one too
 	plain: { [number]: boolean }, -- guests whose outfit didn't load (in plain colours): their figure too
 }
 
@@ -303,12 +314,60 @@ local function isStar(rarity: string): boolean
 	return false
 end
 
+-- A line of a name tag: `from` to `to` of its height.
+local function tagLine(tag: BillboardGui, text: string, color: Color3, from: number, to: number)
+	local label = Instance.new("TextLabel")
+	label.Position = UDim2.fromScale(0, from)
+	label.Size = UDim2.fromScale(1, to - from)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0
+	label.TextScaled = true
+	label.Font = Enum.Font.FredokaOne
+	label.Parent = tag
+end
+
+-- A Rare's or an Epic's name tag (D-094): its name, and under it its rarity
+-- in its colour. Small, seen only from near and not through walls: it is a
+-- face in the crowd, no star. It goes when the creature sits (sit), so a
+-- full room isn't a wall of names.
+local function addNameTag(model: Model, rarity: string, color: Color3)
+	local head = model:FindFirstChild("Head")
+	local speciesId = model:GetAttribute("Species")
+	local species = if type(speciesId) == "string" then Creatures.getSpecies(speciesId) else nil
+	if head == nil or not head:IsA("BasePart") or species == nil then
+		return
+	end
+	local tag = Instance.new("BillboardGui")
+	tag.Name = RARITY_TAG -- the order bubble sits over it (SnackBubbleController)
+	tag.Size = UDim2.fromOffset(170, 36)
+	tag.StudsOffset = Vector3.new(0, 2.5, 0)
+	tag.MaxDistance = 60
+	tag.LightInfluence = 0
+	tagLine(tag, species.displayName, Color3.new(1, 1, 1), 0, 0.6)
+	tagLine(tag, string.upper(rarity), color, 0.6, 1)
+	tag.Parent = head
+end
+
+local function removeNameTag(model: Model)
+	local head = model:FindFirstChild("Head")
+	local tag = if head then head:FindFirstChild(RARITY_TAG) else nil
+	if tag then
+		tag:Destroy()
+	end
+end
+
 local function decorate(model: Model, rarity: string)
 	local color: Color3? = RARITY_COLORS[rarity]
 	if color == nil then
 		return -- Common: no decoration
 	end
 	local creature = Creatures.isCreature(model)
+	if creature and not isStar(rarity) then
+		addNameTag(model, rarity, color)
+		return
+	end
 	-- A creature is built at its own size; only the avatar placeholder grows.
 	if isStar(rarity) and not creature then
 		local humanoid = model:FindFirstChildOfClass("Humanoid")
@@ -343,7 +402,7 @@ local function decorate(model: Model, rarity: string)
 	local head = model:FindFirstChild("Head")
 	if head and head:IsA("BasePart") then
 		local billboard = Instance.new("BillboardGui")
-		billboard.Name = "RarityTag" -- the order bubble sits over it (SnackBubbleController)
+		billboard.Name = RARITY_TAG -- the order bubble sits over it (SnackBubbleController)
 		billboard.Size = UDim2.fromOffset(180, 40)
 		billboard.StudsOffset = Vector3.new(0, 2.5, 0)
 		billboard.AlwaysOnTop = true
@@ -389,7 +448,7 @@ local function createModel(
 	speciesId: string?
 ): (Model?, Audience.Look?, boolean)
 	-- The species BoxOffice picked (D-081); one at random for a guest that
-	-- came without one. Nil for Common, and for now Rare and Epic.
+	-- came without one. Nil for Common.
 	local species = speciesId or Creatures.speciesFor(rarity)
 	if species then
 		-- Its game-ready model if loaded (Creatures.preload at start), else the
@@ -686,11 +745,11 @@ end
 -- first fades out, as who is in the cinema matters more than who is walking
 -- away from it; with nobody on the way home, the one who sat down first
 -- (once they have sat a while) stays on their seat as a seated figure
--- (D-055), so the room looks the same; else, while more are at their seats
--- than stand in the lines, the one who has waited longest by their seat
--- fades out. So a busy cinema's lines look as full as they are and its rooms
--- stay full. Nobody makes room on the way to their seat. One at a time: its
--- removal redraws.
+-- (D-055; a creature as itself), so the room looks the same; else, while
+-- more are at their seats than stand in the lines, the one who has waited
+-- longest by their seat fades out. So a busy cinema's lines look as full as
+-- they are and its rooms stay full. Nobody makes room on the way to their
+-- seat. One at a time: its removal redraws.
 local function makeRoom(entry: PlotNpcs)
 	local now = os.clock()
 	local drawn: { GuestDrawing.Drawn } = {}
@@ -737,6 +796,7 @@ local function leave(entry: PlotNpcs, npc: Npc)
 				child:Destroy()
 			end
 		end
+		npc.model:SetAttribute(CARRYING, nil)
 	end
 	npc.phase = "Leaving"
 	freeSeat(npc)
@@ -782,18 +842,27 @@ local function leave(entry: PlotNpcs, npc: Npc)
 	end)
 end
 
+-- Where a guest's root is when they sit on `seat`. A creature says how high
+-- it sits (built at its own size); an avatar sits at SIT_HEIGHT, grown with
+-- the placeholder Legendary. `model` nil: a person of scale 1, and a figure.
+local function seatedRoot(seat: CFrame, model: Model?): CFrame
+	local height = SIT_HEIGHT
+	if model then
+		local creatureHeight = model:GetAttribute("SitHeight")
+		height = if type(creatureHeight) == "number" then creatureHeight else SIT_HEIGHT * model:GetScale()
+	end
+	return seat * CFrame.new(0, height, 0)
+end
+
 local function sit(npc: Npc, seat: CFrame)
 	npc.token += 1
 	npc.walking = false
 	npc.root.Anchored = true -- CreatureController reads this as "seated"
 	npc.sitSince = os.clock() -- for makeRoom: a guest keeps their seat a while after sitting down
-	-- A creature says how high it sits (built at its own size); an avatar
-	-- sits at SIT_HEIGHT, grown with the placeholder Legendary.
-	local creatureHeight = npc.model:GetAttribute("SitHeight")
-	local height = if type(creatureHeight) == "number"
-		then creatureHeight
-		else SIT_HEIGHT * npc.model:GetScale()
-	npc.model:PivotTo(seat * CFrame.new(0, height, 0))
+	npc.model:PivotTo(seatedRoot(seat, npc.model))
+	if not npc.star and Creatures.isCreature(npc.model) then
+		removeNameTag(npc.model)
+	end
 	play(npc, "sit")
 end
 
@@ -1125,6 +1194,12 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 			npc.arriving = true
 			walkStreet(npc, street, 2, function()
 				npc.arriving = false
+				if not avatar and not npc.star then
+					-- A Rare or an Epic does its thing as it comes in the
+					-- door, and walks on (D-094). A star's arrival started
+					-- on the street, on every client (CreatureController).
+					Creatures.playArrival(model)
+				end
 				refresh(entry.owner) -- in the door: now to the line, or wherever they are due by now
 			end)
 		end
@@ -1475,30 +1550,48 @@ local function moveSnack(snack: BasePart, at: CFrame)
 	snack.CFrame = at
 end
 
--- Puts the order in the guest's hands until they leave: the first item in
--- the right hand, the second in the left (the Pellicano: its wing tips). A
--- hand with a "Palm" point (Stellina's right glove) carries it standing on
--- top, like a waiter; any other holds it in front.
-local function attachSnacks(npc: Npc, items: { string })
-	if npc.model:FindFirstChild(HELD_NAME) then
+-- Puts an order in the hands of a guest standing or sitting with its `root`
+-- there, until they leave: the first item in the right hand, the second in
+-- the left (the Pellicano: its wing tips). A hand with a "Palm" point (the
+-- left one's "LeftPalm": Stellina's right glove, the tarsier's hands) carries
+-- it standing on top, like a waiter; any other holds it in front.
+--   A creature can have a snack as part of its body (its sheet's
+-- `habits.holds`: the opossum's popcorn box): bought, it isn't drawn again,
+-- and its hands are free for the next. And its arms can come up for what they
+-- carry (`habits.carry`): each client raises them, by how many it holds, so
+-- a snack goes in leaning the other way here, and stands up straight there.
+local function holdSnacks(model: Model, root: BasePart, items: { string })
+	if model:FindFirstChild(HELD_NAME) then
 		return
 	end
-	local scale = npc.model:GetScale()
-	for index = 1, math.min(#items, 2) do -- two hands
-		local id = items[index]
+	local speciesId = model:GetAttribute("Species")
+	local species = if type(speciesId) == "string" then Creatures.getSpecies(speciesId) else nil
+	local habits = if species then species.habits else nil
+	local scale = model:GetScale()
+	local carried = CreatureSpec.carried(habits, items) -- two hands
+	for index, id in carried do
 		local build = SNACK_BUILDERS[id] or SNACK_BUILDERS.Popcorn
-		local hand = npc.model:FindFirstChild(if index == 1 then "RightHand" else "LeftHand")
-		local holder = if hand and hand:IsA("BasePart") then hand else npc.root
+		local hand = model:FindFirstChild(if index == 1 then "RightHand" else "LeftHand")
+		local holder = if hand and hand:IsA("BasePart") then hand else root
 		-- A model without that hand holds it in front of its middle.
-		local side = if holder == npc.root then (index - 1.5) * 0.9 * scale else 0
+		local side = if holder == root then (index - 1.5) * 0.9 * scale else 0
 		local snack = build(scale)
 		local turn = HOLD_TURNS[id] or CFrame.identity
-		local palm = holder:FindFirstChild("Palm")
+		local palm = holder:FindFirstChild("Palm") or holder:FindFirstChild("LeftPalm")
 		local at = CFrame.new(side, -0.3 * scale, -0.45 * scale)
 		if palm and palm:IsA("Attachment") then
+			at = palm.CFrame
+			local lifts = if habits then habits.carry else nil
+			local lift = if lifts then lifts[index] else nil
+			if lift then
+				local axis = Vector3.new(lift.axis[1], lift.axis[2], lift.axis[3])
+				local raised = CFrame.fromAxisAngle(axis.Unit, math.rad(lift.degrees))
+				local body = holder.CFrame:ToObjectSpace(root.CFrame).Rotation -- its axes, seen from the hand
+				at = CFrame.new(palm.Position) * body * raised:Inverse()
+			end
 			-- Half its height over the palm (a cup, turned to stand, is as tall as its X).
 			local tall = if HOLD_TURNS[id] then snack.Size.X else snack.Size.Y
-			at = palm.CFrame * CFrame.new(0, tall / 2, 0)
+			at *= CFrame.new(0, tall / 2, 0)
 		end
 		moveSnack(snack, holder.CFrame * at * turn)
 		snack:SetAttribute("SnackItem", id)
@@ -1506,17 +1599,18 @@ local function attachSnacks(npc: Npc, items: { string })
 		handWeld.Part0 = holder
 		handWeld.Part1 = snack
 		handWeld.Parent = snack
-		snack.Parent = npc.model
+		snack.Parent = model
+	end
+	if species then
+		model:SetAttribute(CARRYING, #carried)
 	end
 end
 
--- SEATED FIGURES (D-055) -----------------------------------------------------
-
--- Where a guest sitting on `seat` has their root: a person of scale 1 (sit),
--- and a seated figure.
-local function seatedRoot(seat: CFrame): CFrame
-	return seat * CFrame.new(0, SIT_HEIGHT, 0)
+local function attachSnacks(npc: Npc, items: { string })
+	holdSnacks(npc.model, npc.root, items)
 end
+
+-- SEATED FIGURES (D-055) -----------------------------------------------------
 
 -- Makes a snack someone held stay where it is, still: anchored, its welds
 -- (to the hand, and between its pieces) gone.
@@ -1609,17 +1703,61 @@ local function buildFigure(entry: PlotNpcs, guestId: number, look: Audience.Look
 	)
 end
 
+-- A creature that sits still for the rest of its visit (D-094): it needs no
+-- Humanoid, which costs the server and every phone a little each frame. Its
+-- pose is on each client (CreatureController reads its anchored root).
+local function settle(model: Model, guestId: number)
+	model.Name = Audience.figureName(guestId)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:Destroy()
+	end
+end
+
+-- A seated figure for a guest who is a Rare or an Epic (D-094): the creature
+-- itself, sitting on `seat` with what it bought. Nil if it can't be built.
+local function buildSeatedCreature(species: string, guestId: number, seat: CFrame, items: { string }?): Model?
+	local model = Creatures.build(species)
+	local root = if model then model.PrimaryPart else nil
+	if model == nil or root == nil then
+		return nil
+	end
+	root.Anchored = true
+	setCollisionGroup(model, GUEST_GROUP)
+	model:PivotTo(seatedRoot(seat, model))
+	if items then
+		holdSnacks(model, root, items)
+	end
+	settle(model, guestId)
+	return model
+end
+
 -- A drawn guest who has sat a while makes room (GuestDrawing whoFades,
 -- "figure"): their figure takes their place on the seat at once, in their
 -- colours, holding the very snacks they held, and a guest coming in can be
 -- drawn now. Their person stays a moment (HANDOVER_SECONDS) and each client
--- hides it the moment the figure is there, so the room looks the same.
+-- hides it the moment the figure is there, so the room looks the same. A
+-- Rare or an Epic just stays: the creature you see is its figure from now
+-- on (D-094).
 seatAsFigure = function(entry: PlotNpcs, npc: Npc)
 	local seatId = npc.seatId
 	local seat = if seatId then Build.seatCFrame(entry.owner, seatId) else nil
-	local look = npc.look
-	if seatId == nil or seat == nil or look == nil or npc.phase ~= "Seat" or not npc.root.Anchored then
-		vanish(entry, npc) -- not sitting after all, or no look to copy (a creature never gets here: a star)
+	if seatId == nil or seat == nil or npc.phase ~= "Seat" or not npc.root.Anchored then
+		vanish(entry, npc) -- not sitting after all
+		return
+	end
+	local model, look = npc.model, npc.look
+	if Creatures.isCreature(model) then
+		removeFigure(entry, seatId, false)
+		settle(model, npc.guestId)
+		entry.seated[seatId] = { guestId = npc.guestId, model = model, seat = seat }
+		npc.token += 1
+		entry.npcs[npc.guestId] = nil
+		freeSeat(npc)
+		task.defer(refresh, entry.owner) -- a place opened up under the cap
+		return
+	elseif look == nil then
+		vanish(entry, npc) -- no look to copy
 		return
 	end
 	removeFigure(entry, seatId, false)
@@ -1661,10 +1799,16 @@ syncSeated = function(entry: PlotNpcs)
 	for _, show in plan.show do
 		local seat = Build.seatCFrame(owner, show.seat)
 		if seat then
+			local items = entry.bought[show.guest]
+			local species = entry.creatures[show.guest]
+			local creature = if species then buildSeatedCreature(species, show.guest, seat, items) else nil
+			if creature then
+				placeFigure(entry, show.seat, seat, show.guest, creature, true)
+				continue
+			end
 			local look = lookFor(show.guest)
 			local root = seatedRoot(seat)
 			local figure = buildFigure(entry, show.guest, look, root)
-			local items = entry.bought[show.guest]
 			if items then
 				holdInFigure(figure, root, look, items)
 			end
@@ -1674,7 +1818,7 @@ syncSeated = function(entry: PlotNpcs)
 	for seatId, figure in entry.seated do
 		local seat = Build.seatCFrame(owner, seatId)
 		if seat and not sameSpot(seat, figure.seat) then
-			figure.model:PivotTo(seatedRoot(seat))
+			figure.model:PivotTo(seatedRoot(seat, figure.model))
 			figure.seat = seat
 		end
 	end
@@ -1688,6 +1832,11 @@ syncSeated = function(entry: PlotNpcs)
 			entry.stars[guestId] = nil
 		end
 	end
+	for guestId in entry.creatures do
+		if Shows.ticket(owner, guestId) == nil then
+			entry.creatures[guestId] = nil
+		end
+	end
 	for guestId in entry.plain do
 		if Shows.ticket(owner, guestId) == nil and entry.npcs[guestId] == nil then
 			entry.plain[guestId] = nil
@@ -1695,13 +1844,12 @@ syncSeated = function(entry: PlotNpcs)
 	end
 end
 
--- How a guest shows at a counter: their tier, and in the snack line their
--- order too, so a stand-in never walks off with food their bubble didn't ask for.
+-- How a guest shows at a counter: their tier and which creature they are,
+-- and in the snack line their order too, so a stand-in never walks off with
+-- food their bubble didn't ask for.
 local function lookOf(guest: GuestQueue.Guest, kind: "ticket" | "snack"): string
-	if kind == "snack" then
-		return `{guest.rarity}|{table.concat(guest.order or {}, ",")}`
-	end
-	return guest.rarity
+	local look = `{guest.rarity}|{guest.species or ""}`
+	return if kind == "snack" then `{look}|{table.concat(guest.order or {}, ",")}` else look
 end
 
 -- A sale to a guest you can't see (the plot's limit) goes to the first person
@@ -1780,10 +1928,15 @@ local function onSale(owner: Player, sale: BoxOffice.Sale)
 	if npc == nil and not entry.spawning[sale.guest.id] then
 		npc = handOver(entry, sale) -- so the line you see moves with every sale
 	end
-	if sale.kind == "ticket" and isStar(sale.guest.rarity) then
-		-- A star is drawn as it arrives; if even it could not be (more stars
-		-- than places), its seat stays empty rather than show a plain figure.
-		entry.stars[sale.guest.id] = true
+	if sale.kind == "ticket" then
+		local species = sale.guest.species
+		if isStar(sale.guest.rarity) then
+			-- A star is drawn as it arrives; if even it could not be (more stars
+			-- than places), its seat stays empty rather than show a plain figure.
+			entry.stars[sale.guest.id] = true
+		elseif species then
+			entry.creatures[sale.guest.id] = species -- a Rare or an Epic is its own figure (D-094)
+		end
 	end
 	if sale.kind ~= "snack" then
 		return -- after a ticket the guest just walks to the snack line
@@ -1898,6 +2051,7 @@ local function onAssigned(owner: Player, plot: Model)
 		seated = {},
 		bought = {},
 		stars = {},
+		creatures = {},
 		plain = {},
 	}
 	refresh(owner)

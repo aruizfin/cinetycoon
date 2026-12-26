@@ -10,11 +10,15 @@
 --                   "BRRR!", under a flurry of snow (D-090). And a light show: a
 --                   Legendary's sky-blue light pillar and a gush of star
 --                   sparkles (D-047), a Mythic's gold pillar and gold sparks.
+--                   A Rare or an Epic (D-094) is no star: it plays its
+--                   gag when the server says it reached the door
+--                   (Creatures.playArrival), with no lights.
 --   Legendary    -> "projector light" the whole visit (D-047, Logic/StarLook):
 --                   a warm spotlight from above, a sky-blue rim light, star
 --                   sparkles rising round its feet. No gold light: gold is
 --                   the Mythic's.
 --   Mythic       -> gold, bigger, and it glitters the whole visit (D-045).
+--   Epic         -> a few violet glints round it, no light (D-094).
 --   Served       -> its served gag (the server calls Creatures.playServed):
 --                   the clapperboard beak slams, "CIAK!", chalk dust; or
 --                   Stellina's air kiss, "MUAH!", floating hearts. Its sound,
@@ -23,12 +27,18 @@
 --                   the walrus slurps its slushies up its straws, "GLU GLU!",
 --                   the cups crumple, an ice cap freezes on its head and
 --                   thaws. Cues show and hide its props on this client only,
---                   and the props go back as they were when the action ends.
+--                   change its face (the opossum's X eyes), and drop a prop on
+--                   the floor and pick it up (the fox's notepad, D-094). All
+--                   of it goes back as it was when the action ends.
+--   Carrying     -> its arms hold its snacks up (the model's Carrying
+--                   attribute: how many; CreatureSpec.Habits.carry).
+-- CreatureFx draws the words and the bursts.
 --
--- Settings (docs/05-UI.md section 8): Effects: Low skips the sparkle, dust,
--- heart and snow bursts and the slurps, not the props (the sparkles that keep rising stop with every other emitter,
--- SettingsController); Other cinemas: Hide skips another cinema's creatures
--- altogether: no pose, sound or show (GuestFadeController hides them).
+-- Settings (docs/05-UI.md section 8): Effects: Low skips the bursts (dust,
+-- hearts, snow, popcorn...), not the props (the sparkles that keep rising
+-- stop with every other emitter, SettingsController); Other cinemas: Hide
+-- skips another cinema's creatures altogether: no pose, sound or show
+-- (GuestFadeController hides them).
 --
 -- COSMETIC ONLY. The server builds the creature and decides everything; this
 -- reads the model's tag and attributes and draws effects only this client sees.
@@ -46,12 +56,17 @@ local Creatures = require(Shared:WaitForChild("Creatures"))
 local Logic = Shared:WaitForChild("Logic")
 local CreaturePose = require(Logic:WaitForChild("CreaturePose"))
 local CreatureSpec = require(Logic:WaitForChild("CreatureSpec"))
+local Rarity = require(Logic:WaitForChild("Rarity"))
 local StarLook = require(Logic:WaitForChild("StarLook"))
+local CreatureFx = require(script.Parent:WaitForChild("CreatureFx"))
 local PlayerSettings = require(script.Parent.Parent:WaitForChild("PlayerSettings"))
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
 local ANIMATE_DISTANCE = 250 -- studs; farther creatures keep their last pose
-local MAX_FX_DISTANCE = 150 -- skip effects too far away to see (same as ServiceFx)
+-- A Rare or an Epic farther than this moves only so often: a full cinema
+-- seats several of them, where a star is one alone (D-094).
+local NEAR_DISTANCE = 90 -- studs
+local FAR_POSE_SECONDS = 1 / 20
 local ARRIVAL_WINDOW = 4 -- seconds: a creature older than this streamed in, it did not just arrive
 local POSE_SMOOTHING = 10 -- higher = snappier when it sits down or stands up
 local BLEND_SECONDS = 0.4 -- how long that blend lasts
@@ -64,12 +79,22 @@ local MAX_SHORTFALL = 0.5 -- studs; a root lower than this below standing is not
 
 local GOLD = Color3.fromRGB(255, 200, 40)
 local CHALK = Color3.fromRGB(242, 242, 242)
-local HEART_COLORS =
-	{ Color3.fromRGB(255, 79, 123), Color3.fromRGB(255, 140, 180), Color3.fromRGB(226, 33, 62) }
-local HEARTS = 5 -- per kiss
-local SNOW = Color3.fromRGB(235, 248, 255)
-local PUFF = Color3.fromRGB(250, 250, 250)
-local SLURP_DROPS = 8 -- per straw
+local EPIC_GLINT = Color3.fromRGB(196, 130, 255)
+
+-- How much of a show a creature makes (D-094). A star's is for the whole
+-- cinema. A Rare comes about once a minute and an Epic every few, so theirs
+-- are smaller and heard only from near, or a busy lobby never goes quiet.
+type Presence = {
+	volume: number, -- of its sounds
+	heard: number, -- studs: silent past this
+	seen: number, -- studs: no word, burst or sound past this
+	word: number, -- how big its words are (1 = a star's)
+}
+local STAR_PRESENCE: Presence = { volume = 0.8, heard = 140, seen = CreatureFx.MAX_DISTANCE, word = 1 }
+local PRESENCE: { [string]: Presence } = {
+	Rare = { volume = 0.35, heard = 60, seen = 80, word = 0.75 },
+	Epic = { volume = 0.55, heard = 90, seen = 110, word = 0.9 },
+}
 
 -- A bone of the game-ready mesh (D-066). Poses are written in the model's
 -- axes (CreaturePose), but a bone turns about its own, which the mesh's
@@ -80,6 +105,10 @@ type BonePose = {
 	turn: CFrame, -- the bone's rest frame against the model's axes, rotation only
 	unturn: CFrame, -- its inverse
 }
+
+-- A prop on the floor, or on its way there or back (CreatureSpec.Drop): its
+-- weld, and what it hung from and how before.
+type Loose = { weld: Weld, part0: BasePart, c0: CFrame, tween: Tween? }
 
 type Rig = {
 	model: Model,
@@ -104,6 +133,12 @@ type Rig = {
 	pillar: BasePart?, -- a Legendary's arrival pillar while it glows
 	cueGag: CreatureSpec.Gag?, -- the gag whose cues are running (its props may be out)
 	cueToken: number, -- counts timelines, so a replaced gag's cues don't fire
+	texture: Content?, -- its body's own texture, while a face covers it (CreatureSpec.MeshFace)
+	loose: { [string]: Loose }, -- the props it dropped, by name
+	star: boolean, -- its tier announces it: Legendary or Mythic
+	presence: Presence,
+	carrying: number, -- how many snacks it holds
+	waited: number, -- seconds since its last pose
 	connections: { RBXScriptConnection },
 }
 
@@ -120,105 +155,37 @@ local function cameraDistance(position: Vector3): number
 	return (camera.CFrame.Position - position).Magnitude
 end
 
-local function findPoint(rig: Rig, name: string): Attachment?
-	local found = rig.model:FindFirstChild(name, true)
-	return if found and found:IsA("Attachment") then found else nil
-end
-
--- From the creature, fading out by 140 studs. `fullVolumeStuds` keeps it at
--- full volume that far out (default 10); `stopAfter` cuts it short, faded.
--- SoundBank keeps the sound loaded, so the clap lands with the slam instead
--- of 0.3 s after it.
+-- From the creature, as loud and as far as its rarity goes. `fullVolumeStuds`
+-- keeps it at full volume that far out (default 10); `stopAfter` cuts it
+-- short, faded. SoundBank keeps the sound loaded, so the clap lands with the
+-- slam instead of 0.3 s after it.
 local function playSound(rig: Rig, soundId: string, fullVolumeStuds: number?, stopAfter: number?)
 	SoundBank.play(soundId, rig.root, {
-		volume = 0.8,
+		volume = rig.presence.volume,
 		rollOffMode = Enum.RollOffMode.InverseTapered,
 		minDistance = fullVolumeStuds,
-		maxDistance = 140,
+		maxDistance = rig.presence.heard,
 		stopAfter = stopAfter,
 	})
 end
 
--- Comic text that pops up at a point of the creature, floats up and fades.
--- `lift` starts it higher, e.g. above the rarity nametag.
-local function popText(rig: Rig, pointName: string, text: string, color: Color3, scale: number, lift: number)
-	local anchor = findPoint(rig, pointName)
-	if anchor == nil then
-		return
-	end
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "CreatureText"
-	billboard.Adornee = anchor
-	billboard.Size = UDim2.fromScale(7 * scale, 2.2 * scale)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
-	billboard.AlwaysOnTop = true
-	billboard.LightInfluence = 0
-	billboard.MaxDistance = MAX_FX_DISTANCE
-
-	local label = Instance.new("TextLabel")
-	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.FredokaOne
-	label.Text = text
-	label.TextColor3 = color
-	label.TextScaled = true
-	label.TextStrokeTransparency = 0
-	label.TextStrokeColor3 = Color3.fromRGB(25, 20, 10)
-	label.Rotation = random:NextNumber(-8, 8)
-	label.Parent = billboard
-
-	local uiScale = Instance.new("UIScale")
-	uiScale.Scale = 0.2
-	uiScale.Parent = label
-	billboard.Parent = anchor
-
-	TweenService
-		:Create(uiScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
-		:Play()
-	TweenService:Create(billboard, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		StudsOffsetWorldSpace = Vector3.new(0, lift + 2, 0),
-	}):Play()
-	task.delay(0.8, function()
-		TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1, TextStrokeTransparency = 1 })
-			:Play()
-	end)
-	task.delay(1.3, function()
-		billboard:Destroy()
-	end)
+-- The floor under the creature, in its root's space (standing).
+local function floorOffset(rig: Rig): number
+	return -CreatureSpec.rootCentreY(rig.species)
 end
 
-local function burst(at: Attachment, color: Color3, count: number, speed: NumberRange, spread: number)
-	if PlayerSettings.lowEffects() then
-		return
-	end
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Enabled = false
-	emitter.Color = ColorSequence.new(color)
-	emitter.LightEmission = 0.4
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.45),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	emitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	emitter.Lifetime = NumberRange.new(0.4, 0.8)
-	emitter.Speed = speed
-	emitter.SpreadAngle = Vector2.new(spread, spread)
-	emitter.Drag = 4
-	emitter.Rotation = NumberRange.new(0, 360)
-	emitter.RotSpeed = NumberRange.new(-180, 180)
-	emitter.Parent = at
-	emitter:Emit(count)
-	task.delay(1.5, function()
-		emitter:Destroy()
-	end)
+-- The height of the floor under it, in the world.
+local function floorHeight(rig: Rig): number
+	return rig.root.Position.Y + floorOffset(rig)
+end
+
+-- True where its words, bursts and sounds play: near enough, and drawn here.
+local function inView(rig: Rig): boolean
+	return cameraDistance(rig.root.Position) <= rig.presence.seen and not PlayerSettings.hidden(rig.model)
 end
 
 -- A gold beam from the sky onto a Mythic, like a premiere spotlight.
 local function spotlight(rig: Rig)
-	local floorY = rig.root.Position.Y - rig.root.Size.Y / 2 - rig.species.hipHeight
 	local height = 30
 	local beam = Instance.new("Part")
 	beam.Name = "CreatureSpotlight"
@@ -232,7 +199,7 @@ local function spotlight(rig: Rig)
 	beam.Color = GOLD
 	beam.Transparency = 1
 	beam.Size = Vector3.new(height, 7, 7)
-	beam.CFrame = CFrame.new(rig.root.Position.X, floorY + height / 2, rig.root.Position.Z)
+	beam.CFrame = CFrame.new(rig.root.Position.X, floorHeight(rig) + height / 2, rig.root.Position.Z)
 		* CFrame.Angles(0, 0, math.pi / 2)
 	beam.Parent = Workspace
 	TweenService:Create(beam, TweenInfo.new(0.3), { Transparency = 0.78 }):Play()
@@ -244,193 +211,113 @@ local function spotlight(rig: Rig)
 	end)
 end
 
--- Hearts that float out of a point toward the front and up, and fade: a
--- kiss thrown (Stellina, D-081). Text hearts, so no image to upload.
-local function hearts(rig: Rig, pointName: string, count: number)
-	if PlayerSettings.lowEffects() then
-		return
-	end
-	local anchor = findPoint(rig, pointName)
-	if anchor == nil then
-		return
-	end
-	local frame = rig.root.CFrame
-	for index = 1, count do
-		task.delay((index - 1) * 0.06, function()
-			if anchor.Parent == nil then
-				return
-			end
-			local billboard = Instance.new("BillboardGui")
-			billboard.Name = "CreatureHeart"
-			billboard.Adornee = anchor
-			local size = random:NextNumber(0.9, 1.4)
-			billboard.Size = UDim2.fromScale(size, size)
-			billboard.AlwaysOnTop = true
-			billboard.LightInfluence = 0
-			billboard.MaxDistance = MAX_FX_DISTANCE
-
-			local label = Instance.new("TextLabel")
-			label.BackgroundTransparency = 1
-			label.Size = UDim2.fromScale(1, 1)
-			label.Font = Enum.Font.FredokaOne
-			label.Text = "♥"
-			label.TextColor3 = HEART_COLORS[random:NextInteger(1, #HEART_COLORS)]
-			label.TextScaled = true
-			label.TextStrokeTransparency = 0.3
-			label.TextStrokeColor3 = Color3.fromRGB(90, 10, 30)
-			label.Rotation = random:NextNumber(-20, 20)
-			label.Parent = billboard
-
-			local uiScale = Instance.new("UIScale")
-			uiScale.Scale = 0.3
-			uiScale.Parent = label
-			billboard.Parent = anchor
-
-			-- Out toward the front (a creature faces its root's -Z), up and a little sideways.
-			local drift = frame.LookVector * random:NextNumber(1.5, 3)
-				+ Vector3.yAxis * random:NextNumber(1.5, 3)
-				+ frame.RightVector * random:NextNumber(-1.3, 1.3)
-			TweenService:Create(
-				uiScale,
-				TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-				{ Scale = 1 }
-			):Play()
-			TweenService
-				:Create(billboard, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-					StudsOffsetWorldSpace = drift,
-				})
-				:Play()
-			task.delay(0.6, function()
-				TweenService
-					:Create(label, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 })
-					:Play()
-			end)
-			task.delay(1.2, function()
-				billboard:Destroy()
-			end)
-		end)
-	end
-end
-
--- Snowflakes that burst out of a point and drift down (the walrus, D-090).
-local function snowfall(at: Attachment, color: Color3)
-	if PlayerSettings.lowEffects() then
-		return
-	end
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Enabled = false
-	emitter.Color = ColorSequence.new(color)
-	emitter.LightEmission = 0.3
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.3),
-		NumberSequenceKeypoint.new(1, 0.1),
-	})
-	emitter.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0),
-		NumberSequenceKeypoint.new(0.7, 0.2),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	emitter.Lifetime = NumberRange.new(1, 1.6)
-	emitter.Speed = NumberRange.new(3, 6)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Acceleration = Vector3.new(0, -6, 0)
-	emitter.Drag = 2
-	emitter.Rotation = NumberRange.new(0, 360)
-	emitter.RotSpeed = NumberRange.new(-90, 90)
-	emitter.Parent = at
-	emitter:Emit(26)
-	task.delay(2, function()
-		emitter:Destroy()
-	end)
-end
-
--- Drops of slushie going up a straw, from a cup's point into the mouth's,
--- one after another for most of a second (the walrus's slurp, D-090).
-local function slurp(rig: Rig, fromName: string, toName: string, color: Color3)
-	if PlayerSettings.lowEffects() then
-		return
-	end
-	local from, to = findPoint(rig, fromName), findPoint(rig, toName)
-	if from == nil or to == nil then
-		return
-	end
-	for index = 1, SLURP_DROPS do
-		task.delay((index - 1) * 0.09, function()
-			if from.Parent == nil or to.Parent == nil then
-				return
-			end
-			local drop = Instance.new("Part")
-			drop.Name = "SlurpDrop"
-			drop.Shape = Enum.PartType.Ball
-			drop.Size = Vector3.new(0.28, 0.28, 0.28)
-			drop.Material = Enum.Material.Neon
-			drop.Color = color
-			drop.Anchored = true
-			drop.CanCollide = false
-			drop.CanQuery = false
-			drop.CanTouch = false
-			drop.CastShadow = false
-			drop.CFrame = CFrame.new(from.WorldPosition)
-			drop.Parent = Workspace
-			TweenService:Create(drop, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				CFrame = CFrame.new(to.WorldPosition),
-				Size = Vector3.new(0.12, 0.12, 0.12),
-			}):Play()
-			task.delay(0.32, function()
-				drop:Destroy()
-			end)
-		end)
-	end
-end
-
--- A burst at one of the creature's points (CreatureSpec.EFFECTS), in
--- `color` (hex) or its own colours. A slurp goes from the point to `toPoint`.
-local function playEffect(rig: Rig, effect: string?, pointName: string, color: string?, toPoint: string)
-	if effect == nil then
-		return
-	end
-	local tint = if color then Color3.fromHex(color) else nil
-	if effect == "hearts" then
-		hearts(rig, pointName, HEARTS)
-		return
-	elseif effect == "slurp" then
-		slurp(rig, pointName, toPoint, tint or SNOW)
-		return
-	end
-	local at = findPoint(rig, pointName)
-	if at == nil then
-		return
-	end
-	if effect == "chalk" then
-		burst(at, tint or CHALK, 14, NumberRange.new(5, 9), 70) -- chalk dust off the slate
-	elseif effect == "snow" then
-		snowfall(at, tint or SNOW)
-	elseif effect == "puff" then
-		burst(at, tint or PUFF, 12, NumberRange.new(2, 4), 180)
-	end
-end
-
 -- Shows the creature's props as they are `time` seconds into a gag (D-090),
 -- on this client: a game-ready model's props, or the stand-in's parts of the
--- same names with what is welded to them. A negative time: as at rest.
+-- same names with what is welded to them. A name that is one of the model's
+-- faces (D-094) is a texture instead: shown, its body wears it. A negative
+-- time: as at rest.
 local function setProps(rig: Rig, gag: CreatureSpec.Gag, time: number)
 	local hidden = CreatureSpec.hiddenAt(rig.species, gag, time)
+	local body = rig.model:FindFirstChild(CreatureSpec.MESH_BODY)
+	local face: string? = nil
 	for _, name in CreatureSpec.cueParts(rig.species, gag) do
 		local part = rig.model:FindFirstChild(name)
 		if part and part:IsA("BasePart") then
 			part.Transparency = if hidden[name] then 1 else 0
 		end
+		local texture = if body then body:GetAttribute(CreatureSpec.faceAttribute(name)) else nil
+		if type(texture) == "string" and not hidden[name] then
+			face = texture
+		end
+	end
+	if body == nil or not body:IsA("MeshPart") then
+		return -- the stand-in
+	end
+	local own = rig.texture
+	if face then
+		if own == nil then
+			rig.texture = body.TextureContent
+		end
+		body.TextureContent = Content.fromUri(face)
+	elseif own then
+		body.TextureContent = own
+		rig.texture = nil
 	end
 end
 
--- Ends the timeline of the creature's gag, if one is running: its props go
--- back as they are at rest, and its cues still to come don't fire.
+-- A turn of a sheet: degrees around X, Y, Z (CFrame.Angles order).
+local function turned(degrees: CreatureSpec.Vec3): CFrame
+	return CFrame.Angles(math.rad(degrees[1]), math.rad(degrees[2]), math.rad(degrees[3]))
+end
+
+-- Hangs a loose prop from `part0`, where it is right now, and moves it from
+-- there to `goal` (its place against `part0`).
+local function moveLoose(loose: Loose, part0: BasePart, goal: CFrame, info: TweenInfo)
+	local part = loose.weld.Part1
+	if part == nil then
+		return
+	end
+	if loose.tween then
+		loose.tween:Cancel()
+	end
+	loose.weld.C0 = part0.CFrame:ToObjectSpace(part.CFrame)
+	loose.weld.Part0 = part0
+	local tween = TweenService:Create(loose.weld, info, { C0 = goal })
+	loose.tween = tween
+	tween:Play()
+end
+
+-- Lets go of a prop (D-094: the fox's notepad): it falls from its paw to its
+-- place on the floor. It hangs from the root from then on, which stands
+-- still, so the body moves on without it.
+local function dropProp(rig: Rig, drop: CreatureSpec.Drop)
+	local part = rig.model:FindFirstChild(drop.prop)
+	local weld = if part then part:FindFirstChild("Attach") else nil
+	local part0 = if weld and weld:IsA("Weld") then weld.Part0 else nil
+	if weld == nil or not weld:IsA("Weld") or part0 == nil or rig.loose[drop.prop] then
+		return
+	end
+	local loose: Loose = { weld = weld, part0 = part0, c0 = weld.C0, tween = nil }
+	rig.loose[drop.prop] = loose
+	-- How the prop is turned in the rest pose: like the part it rides on,
+	-- then its weld.
+	local turn = weld.C0.Rotation
+	local spec = CreatureSpec.findPart(rig.species, part0.Name)
+	if spec and spec.rotation then
+		turn = turned(spec.rotation) * turn
+	end
+	local at = drop.position
+	local goal = CFrame.new(at[1], at[2] + floorOffset(rig), at[3]) * turned(drop.rotation) * turn
+	local fall = TweenInfo.new(drop.seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	moveLoose(loose, rig.root, goal, fall)
+end
+
+-- Takes a dropped prop back to where it was held.
+local function pickProp(rig: Rig, pick: CreatureSpec.Pick)
+	local loose = rig.loose[pick.prop]
+	if loose then
+		local lift = TweenInfo.new(pick.seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		moveLoose(loose, loose.part0, loose.c0, lift)
+	end
+end
+
+-- Ends the timeline of the creature's gag, if one is running: its props and
+-- its face go back as they are at rest, what it dropped is in its paws
+-- again, and its cues still to come don't fire.
 local function endCues(rig: Rig)
 	local gag = rig.cueGag
 	if gag then
 		rig.cueGag = nil
 		setProps(rig, gag, -1)
 	end
+	for _, loose in rig.loose do
+		if loose.tween then
+			loose.tween:Cancel()
+		end
+		loose.weld.Part0 = loose.part0
+		loose.weld.C0 = loose.c0
+	end
+	table.clear(rig.loose)
 	rig.cueToken += 1
 end
 
@@ -438,14 +325,20 @@ end
 -- and its sound if the creature is near enough to see.
 local function playCue(rig: Rig, gag: CreatureSpec.Gag, cue: CreatureSpec.Cue)
 	setProps(rig, gag, cue.at)
-	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE or PlayerSettings.hidden(rig.model) then
+	if cue.pick then
+		pickProp(rig, cue.pick)
+	end
+	if cue.drop then
+		dropProp(rig, cue.drop)
+	end
+	if not inView(rig) then
 		return
 	end
 	local sound = cue.sound
 	if sound then
 		playSound(rig, sound, nil, cue.play) -- SoundBank skips ""
 	end
-	playEffect(rig, cue.effect, cue.point or gag.point, cue.color, gag.point)
+	CreatureFx.play(rig, cue.effect, cue.point or gag.point, cue.color, gag.point, floorHeight(rig))
 end
 
 -- Starts a gag's timeline: each cue at its time, and the end of it when the
@@ -477,7 +370,7 @@ type Moment = {
 	gag: CreatureSpec.Gag,
 	sound: string,
 	color: Color3,
-	scale: number, -- the word's size
+	scale: number, -- the word's size, before its rarity's (Presence.word)
 	lift: number, -- how high over its point the word starts
 	fullVolumeStuds: number?,
 }
@@ -494,7 +387,7 @@ local function startAction(rig: Rig, action: CreaturePose.Action, moment: Moment
 		return
 	end
 	startCues(rig, moment.gag, CreaturePose.actionSeconds(action))
-	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE or PlayerSettings.hidden(rig.model) then
+	if not inView(rig) then
 		return -- still animate, but skip sound and effects far away (or not drawn here)
 	end
 	local function fire()
@@ -504,9 +397,10 @@ local function startAction(rig: Rig, action: CreaturePose.Action, moment: Moment
 		local gag = moment.gag
 		playSound(rig, moment.sound, moment.fullVolumeStuds)
 		if gag.text ~= "" then
-			popText(rig, gag.point, gag.text, moment.color, moment.scale, moment.lift)
+			local scale = moment.scale * rig.presence.word
+			CreatureFx.word(rig, gag.point, gag.text, moment.color, scale, moment.lift)
 		end
-		playEffect(rig, gag.effect, gag.point, nil, gag.point)
+		CreatureFx.play(rig, gag.effect, gag.point, nil, gag.point, floorHeight(rig))
 	end
 	local delay = CreaturePose.hitTime(action)
 	if delay > 0 then
@@ -514,11 +408,6 @@ local function startAction(rig: Rig, action: CreaturePose.Action, moment: Moment
 	else
 		fire()
 	end
-end
-
--- The floor under the creature, in its root's space (standing).
-local function floorOffset(rig: Rig): number
-	return -(rig.root.Size.Y / 2 + rig.species.hipHeight)
 end
 
 -- A point on the creature's root: it stays upright and turns with the
@@ -581,35 +470,54 @@ local function projectorArrival(rig: Rig, look: StarLook.Projector)
 	end)
 end
 
-local function playArrival(rig: Rig)
-	if cameraDistance(rig.root.Position) > MAX_FX_DISTANCE or PlayerSettings.hidden(rig.model) then
-		return
-	end
+-- Its arrival gag. Its word in its gag's colour, else the star's own: the
+-- projector's warm white, a Mythic's gold. A star's is above its nametag.
+local function arrivalMoment(rig: Rig): Moment
 	local gag = CreatureSpec.gagsOf(rig.species).arrival
 	local projector = StarLook.projectorFor(rig.species.rarity)
 	local mythic = rig.species.rarity == "Mythic"
-	-- Its word in its gag's colour, else the star's own: the projector's warm
-	-- white, a Mythic's gold. Above the nametag.
-	local color = if gag.color
-		then Color3.fromHex(gag.color)
-		elseif projector then Color3.fromHex(projector.text)
-		elseif mythic then GOLD
-		else Color3.new(1, 1, 1)
-	startAction(rig, gag.action :: CreaturePose.Action, {
+	return {
 		gag = gag,
 		sound = rig.species.sounds.arrival,
-		color = color,
-		scale = if mythic then 1.6 else 1.3,
-		lift = 2.5,
-		fullVolumeStuds = HONK_FULL_VOLUME_STUDS,
-	})
+		color = if gag.color
+			then Color3.fromHex(gag.color)
+			elseif projector then Color3.fromHex(projector.text)
+			elseif mythic then GOLD
+			else Color3.new(1, 1, 1),
+		scale = if mythic then 1.6 elseif rig.star then 1.3 else 1,
+		lift = if rig.star then 2.5 else 1,
+		fullVolumeStuds = if rig.star then HONK_FULL_VOLUME_STUDS else nil,
+	}
+end
+
+-- Its served gag.
+local function servedMoment(rig: Rig): Moment
+	local gag = CreatureSpec.gagsOf(rig.species).served
+	return {
+		gag = gag,
+		sound = rig.species.sounds.snap,
+		color = if gag.color then Color3.fromHex(gag.color) else CHALK,
+		scale = 1,
+		lift = 1,
+		fullVolumeStuds = nil,
+	}
+end
+
+-- A star arrives: its arrival gag, in its own light.
+local function playArrival(rig: Rig)
+	if not inView(rig) then
+		return
+	end
+	local moment = arrivalMoment(rig)
+	startAction(rig, moment.gag.action :: CreaturePose.Action, moment)
+	local projector = StarLook.projectorFor(rig.species.rarity)
 	if projector then
 		projectorArrival(rig, projector)
-	elseif mythic then
+	elseif rig.species.rarity == "Mythic" then
 		spotlight(rig)
-		local chest = findPoint(rig, "ChestFx")
+		local chest = CreatureFx.findPoint(rig, "ChestFx")
 		if chest then
-			burst(chest, GOLD, 70, NumberRange.new(8, 14), 180)
+			CreatureFx.burst(chest, GOLD, 70, NumberRange.new(8, 14), 180)
 		end
 	end
 end
@@ -694,7 +602,7 @@ end
 -- A Mythic glitters the whole visit: gold sparkles off its chest and a warm
 -- glow. Both live in the model, so they go when it leaves.
 local function addMythicAura(rig: Rig)
-	local chest = findPoint(rig, "ChestFx")
+	local chest = CreatureFx.findPoint(rig, "ChestFx")
 	if chest then
 		local sparkles = Instance.new("ParticleEmitter")
 		sparkles.Name = "MythicSparkles"
@@ -723,8 +631,34 @@ local function addMythicAura(rig: Rig)
 	glow.Parent = rig.root
 end
 
--- The server played an action (Creatures.playAction): its served gag, with
--- its word, sound and burst, or just the pose.
+-- An Epic's sparkle (D-094): a few soft violet glints round it, and no
+-- light, which is a star's. They live in the model, so they go when it leaves.
+local function addEpicGlints(rig: Rig)
+	local chest = CreatureFx.findPoint(rig, "ChestFx")
+	if chest == nil or chest:FindFirstChild("EpicGlints") then
+		return
+	end
+	local glints = Instance.new("ParticleEmitter")
+	glints.Name = "EpicGlints"
+	glints.Color = ColorSequence.new(EPIC_GLINT, Color3.fromRGB(240, 225, 255))
+	glints.LightEmission = 1
+	glints.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.4, 0.32),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	glints.Lifetime = NumberRange.new(0.9, 1.5)
+	glints.Rate = 4
+	glints.Speed = NumberRange.new(1.2, 2.4)
+	glints.SpreadAngle = Vector2.new(180, 180)
+	glints.Rotation = NumberRange.new(0, 360)
+	glints.RotSpeed = NumberRange.new(-60, 60)
+	glints.Parent = chest
+end
+
+-- The server played an action (Creatures.playAction): its served gag, or a
+-- Rare's or an Epic's arrival gag at the door, with the word, sound and
+-- burst; anything else is just the pose.
 local function onActionChanged(rig: Rig)
 	local action: CreaturePose.Action?, serial: number? =
 		CreaturePose.parseAction(rig.model:GetAttribute("Action"))
@@ -732,19 +666,25 @@ local function onActionChanged(rig: Rig)
 		return
 	end
 	rig.lastSerial = serial
-	local gag = CreatureSpec.gagsOf(rig.species).served
-	if gag.action ~= action then
+	local gags = CreatureSpec.gagsOf(rig.species)
+	if gags.served.action == action then
+		startAction(rig, action, servedMoment(rig))
+	elseif gags.arrival.action == action then
+		startAction(rig, action, arrivalMoment(rig))
+	else
 		startAction(rig, action)
-		return
 	end
-	startAction(rig, action, {
-		gag = gag,
-		sound = rig.species.sounds.snap,
-		color = if gag.color then Color3.fromHex(gag.color) else CHALK,
-		scale = 1,
-		lift = 1,
-		fullVolumeStuds = nil,
-	})
+end
+
+-- How many snacks it holds changed (GuestNpcs hands them over after its
+-- served gag): its arms come up for them, or go down again.
+local function readCarrying(rig: Rig)
+	local carrying = rig.model:GetAttribute("Carrying")
+	local count = if type(carrying) == "number" then carrying else 0
+	if count ~= rig.carrying then
+		rig.carrying = count
+		rig.blendUntil = os.clock() + BLEND_SECONDS
+	end
 end
 
 -- A mesh bone's rest frame against the model's axes: the turns of its own
@@ -813,6 +753,7 @@ local function addRig(instance: Instance)
 	if not CollectionService:HasTag(model, Creatures.TAG) or not model:IsDescendantOf(Workspace) then
 		return -- removed while we waited
 	end
+	local tier = Rarity.find(Config.RarityTiers, species.rarity)
 	local rig: Rig = {
 		model = model,
 		root = root,
@@ -825,7 +766,8 @@ local function addRig(instance: Instance)
 		out = CreaturePose.newPose(),
 		lastPosition = root.Position,
 		speed = 0,
-		state = "Walk",
+		-- One already in its seat is posed there at once, not on its way down.
+		state = if root.Anchored then "Sit" else "Walk",
 		blendUntil = 0,
 		standingY = nil,
 		timeOffset = random:NextNumber(0, 100),
@@ -835,6 +777,12 @@ local function addRig(instance: Instance)
 		sparkles = nil,
 		cueGag = nil,
 		cueToken = 0,
+		texture = nil,
+		loose = {},
+		star = tier ~= nil and tier.announce,
+		presence = PRESENCE[species.rarity] or STAR_PRESENCE,
+		carrying = 0,
+		waited = 0,
 		connections = {},
 	}
 	collectMotors(rig)
@@ -851,6 +799,13 @@ local function addRig(instance: Instance)
 			onActionChanged(rig)
 		end)
 	)
+	table.insert(
+		rig.connections,
+		model:GetAttributeChangedSignal("Carrying"):Connect(function()
+			readCarrying(rig)
+		end)
+	)
+	readCarrying(rig)
 	-- An action that is already set happened before we saw the creature: skip it.
 	local _, serial = CreaturePose.parseAction(model:GetAttribute("Action"))
 	rig.lastSerial = serial or 0
@@ -860,36 +815,51 @@ local function addRig(instance: Instance)
 		addProjectorLight(rig, projector)
 	elseif species.rarity == "Mythic" then
 		addMythicAura(rig)
+	elseif species.rarity == "Epic" then
+		addEpicGlints(rig)
 	end
 
+	-- A star's arrival starts as it appears on the street; a Rare's or an
+	-- Epic's when the server says so, at the door (onActionChanged).
 	local spawnedAt = model:GetAttribute("SpawnedAt")
-	if type(spawnedAt) == "number" and Workspace:GetServerTimeNow() - spawnedAt < ARRIVAL_WINDOW then
+	if
+		rig.star
+		and type(spawnedAt) == "number"
+		and Workspace:GetServerTimeNow() - spawnedAt < ARRIVAL_WINDOW
+	then
 		playArrival(rig)
 	end
 end
 
 local function step(dt: number)
 	local now = os.clock()
-	local alpha = CreaturePose.smoothingAlpha(dt, POSE_SMOOTHING)
 	for model, rig in rigs do
 		if model.Parent == nil then
 			removeRig(model)
 			continue
 		end
 		local position = rig.root.Position
-		if cameraDistance(position) > ANIMATE_DISTANCE or PlayerSettings.hidden(model) then
+		local distance = cameraDistance(position)
+		rig.waited += dt
+		if distance > ANIMATE_DISTANCE or PlayerSettings.hidden(model) then
 			rig.lastPosition = position
+			rig.waited = 0
 			continue
 		end
+		if not rig.star and distance > NEAR_DISTANCE and rig.waited < FAR_POSE_SECONDS then
+			continue
+		end
+		local since = rig.waited
+		rig.waited = 0
 
 		-- Speed from how far the root moved (works for server-moved NPCs).
 		local moved = (position - rig.lastPosition) * Vector3.new(1, 0, 1)
 		rig.lastPosition = position
-		local speed = if dt > 0 then moved.Magnitude / dt else 0
+		local speed = if since > 0 then moved.Magnitude / since else 0
 		if speed > TELEPORT_SPEED then
 			speed = 0
 		end
-		rig.speed += (speed - rig.speed) * math.min(1, dt * 8)
+		rig.speed += (speed - rig.speed) * math.min(1, since * 8)
 
 		-- GuestNpcs anchors a seated guest. Standing still is "Walk" at 0
 		-- speed (the idle pose), so starting and stopping never jumps.
@@ -899,11 +869,13 @@ local function step(dt: number)
 			rig.blendUntil = now + BLEND_SECONDS
 		end
 		local walk = rig.speed / math.max(Config.GUEST_WALK_SPEED, 1)
-		CreaturePose.base(rig.target, state, now + rig.timeOffset, walk, rig.body)
-		-- Smooth only while sitting down or standing up; otherwise use the exact
-		-- pose, so the lift that keeps the feet out of the floor stays in step.
+		CreaturePose.base(rig.target, state, now + rig.timeOffset, walk, rig.body, rig.carrying)
+		-- Smooth only while sitting down or standing up, or taking its snacks;
+		-- otherwise use the exact pose, so the lift that keeps the feet out of
+		-- the floor stays in step.
 		local blending = now < rig.blendUntil
-		CreaturePose.smooth(rig.base, rig.target, if blending then alpha else 1)
+		local alpha = if blending then CreaturePose.smoothingAlpha(since, POSE_SMOOTHING) else 1
+		CreaturePose.smooth(rig.base, rig.target, alpha)
 		-- How far the root is below its standing height: a seat holds it a
 		-- little lower than the Humanoid stands (0.1 stud for the Pellicano),
 		-- and after standing up it takes about 0.25 s to rise (PR #13 test).

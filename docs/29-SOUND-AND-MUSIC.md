@@ -49,6 +49,7 @@ What we do with them:
 | Toasts | A success chimes, an error buzzes, land bought or a floor unlocked plays a short fanfare; info, warnings and the goal toast are quiet | Your screen | SOUNDS |
 | The red carpet | A crowd cheer as it rolls out (6 s), a camera shutter with each flash (also when Reduced Motion skips the flash's light) | From the carpet: the cheer to 180 studs, a shutter to 90 | SOUNDS |
 | A star creature's voice | Its arrival gag (the Pellicano honks in; Stellina's red-carpet pose lands, D-081; the walrus's teeth chatter, D-090) and its served gag (the Pellicano's beak slams; Stellina blows a kiss; the walrus slurps, gulps and freezes, each on its own beat) | From the creature: full within 10 studs (an arrival within 60), gone at 140 | SOUNDS |
+| A Rare's or an Epic's voice (D-094) | Its own arrival and served gags: the tarsier's glasses boink, the opossum squeaks and thuds, the fox hums, scribbles, grunts and sniffs | From the creature, quieter than a star (a Rare at 35%, an Epic at 55%, a star at 80%): full within 10 studs, gone at 60 (Rare) or 90 (Epic) | SOUNDS |
 
 **One film at a time.** Only the nearest screen with its film on plays its
 music; walking from one room to the next fades one out and the other in
@@ -147,12 +148,25 @@ A Mythic plays its creature's sounds (a variant changes only its look).
 | Glu Glu Tricheco (D-090) | a cue, 0 s | Served: both slushies go up its straws | [Comic Slurp 1 (SFX)](https://create.roblox.com/store/asset/9113861348) | 1.4 s, plays 0.8 s |
 | Glu Glu Tricheco (D-090) | `snap` | 0.9 s in, "GLU GLU!": the last gulps, the cups crumple | [Drinking Cu Gulping 7 (SFX)](https://create.roblox.com/store/asset/9114172114) (from a soda can) | 1.1 s |
 | Glu Glu Tricheco (D-090) | a cue, 1.2 s | BRAIN FREEZE: the ice cap freezes on, crackling until it thaws | [Ice Freeze Large Piece Crackles Liquid Nitrogen 2 (SFX)](https://create.roblox.com/store/asset/9125611312) | 6.3 s, plays 0.9 s |
+| Occhio Occhio Tarsio (D-094) | `arrival` | Its big glasses hop on its face | [Comic Tube Bounce 2 (SFX)](https://create.roblox.com/store/asset/9113863528) | 0.6 s |
+| Occhio Occhio Tarsio (D-094) | `snap` | Served, "OCCHIO!": the glasses jump out at you on their springs | [Comic Boinks 1 (SFX)](https://create.roblox.com/store/asset/9113854234) (springy) | 1.1 s |
+| Bu Bu Opossum (D-094) | `arrival` | It sneaks in with a glance over each shoulder | [Comic Squeak 1 (SFX)](https://create.roblox.com/store/asset/9113863337) (two small squeaks) | 0.6 s |
+| Bu Bu Opossum (D-094) | `snap` | Served, "BU!": the fright | [Comic Squeak 2 (SFX)](https://create.roblox.com/store/asset/9113863341) (a squeal) | 1.0 s |
+| Bu Bu Opossum (D-094) | a cue, 0.38 s | It plays dead: flat on its back | [Body Fall Thud 1 (SFX)](https://create.roblox.com/store/asset/9113480917) | 0.5 s |
+| Mah Mah Volpe (D-094) | `arrival` | The critic studies your lobby: "HMM..." | [Male Reaction 1 (SFX)](https://create.roblox.com/store/asset/9116453396) (one man's breathy "hmm") | 1.5 s |
+| Mah Mah Volpe (D-094) | a cue, 0.45 s | ...and writes it down | [Pencil Scribbling 3 (SFX)](https://create.roblox.com/store/asset/9117277763) | 4.2 s, plays 1.4 s |
+| Mah Mah Volpe (D-094) | `snap` | Served, "MAH!": the shrug | [Male Reaction 2 (SFX)](https://create.roblox.com/store/asset/9116453449) (the same man, shorter) | 0.9 s |
+| Mah Mah Volpe (D-094) | a cue, 0.8 s | Its notepad lands on the floor | [Book Impact 2 (SFX)](https://create.roblox.com/store/asset/9113549210) | 1.7 s, plays 0.4 s |
+| Mah Mah Volpe (D-094) | a cue, 1.19 s | The secret sniffle into its hanky | [Sniff Breathe In 7 (SFX)](https://create.roblox.com/store/asset/9119305350) | 1.1 s |
 
 Stellina's arrival is a kiss, not a camera click: the carpet already
 clicks a shutter with every flash. All of them were picked by name, length
 and description (nobody here can listen): swap any that sounds wrong in its
 sheet's `sounds`. A gag's cues can carry sounds too (D-090), and a cue's
-`play` cuts a long one short, fading out over 0.3 s.
+`play` cuts a long one short, fading out over 0.3 s. A recording that begins
+with silence starts past it (`SILENT_START` in `SoundBank`): the opossum's
+thud by 0.1 s, the fox's MAH! by 0.18 s. If you swap one of those two, take
+its line out.
 
 ## 4. The mix (`Audio.mix`)
 

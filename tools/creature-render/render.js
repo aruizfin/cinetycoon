@@ -23,7 +23,9 @@ const threePath = path.join(
 // One line under each name. The full design cards are in docs/creatures/ROSTER.md.
 const PITCH = {
 	CiakCiakPellicano: "A pelican whose beak is a clapperboard. Served: CIAK!",
-	OcchioOcchioTarsio: "A tarsier whose huge eyes are 3D cinema glasses. Served: OCCHIO!",
+	OcchioOcchioTarsio: "A tarsier whose huge eyes are 3D cinema glasses. Served: OCCHIO! They jump off its face at you.",
+	BuBuOpossum: "A nervous opossum hugging its popcorn, with a tail of cinema tickets. Served: BU! It plays dead.",
+	MahMahVolpe: "A film critic fox nobody can please. Served: MAH! Then a secret sniffle: it loved it.",
 	RonfRonfBradipo: "A sleepy sloth whose eye stripes are strips of film. Served: a huge yawn.",
 	ClicClicLucciola: "A firefly paparazzo whose glowing tail is a camera flash. Served: CLIC!",
 	BeBePecorcorn: "A sheep whose wool is popcorn. Served: BÈÈ!",
@@ -172,6 +174,14 @@ function buildCreature(entry, pose, rootY) {
 	const rest = { HumanoidRootPart: new THREE.Matrix4().makeTranslation(0, entry.rootCentreY, 0) };
 	for (const p of s.parts) rest[p.name] = restMatrix(p);
 	const world = { HumanoidRootPart: new THREE.Matrix4().makeTranslation(0, rootY, 0) };
+	// Props its gag let fall (CreatureSpec.Drop) lie on the floor.
+	for (const [name, drop] of Object.entries((pose && pose.dropped) || {})) {
+		const r = drop.rotation;
+		world[name] = new THREE.Matrix4()
+			.makeRotationFromEuler(new THREE.Euler(r[0] * deg, r[1] * deg, r[2] * deg, "XYZ"))
+			.multiply(new THREE.Matrix4().extractRotation(rest[name]))
+			.setPosition(v3(drop.position));
+	}
 	const resolve = (name) => {
 		if (world[name]) return world[name];
 		const joint = joints[name];
@@ -445,8 +455,9 @@ window.lineup = (entries) => {
 		const p = new THREE.Vector3(x, 0, -2.5).project(camera);
 		const sx = (p.x * 0.5 + 0.5) * w, sy = 190 + (-p.y * 0.5 + 0.5) * h;
 		const words = name.split(" ");
-		text(ctx, words.slice(0, 2).join(" "), sx, sy + 70, 30, "#FFFFFF", 700, "center");
-		text(ctx, words.slice(2).join(" "), sx, sy + 106, 30, "#FFFFFF", 700, "center");
+		const top = words.length > 2 ? 2 : 1; // two lines, so a two-word name stays clear of its neighbours
+		text(ctx, words.slice(0, top).join(" "), sx, sy + 70, 30, "#FFFFFF", 700, "center");
+		text(ctx, words.slice(top).join(" "), sx, sy + 106, 30, "#FFFFFF", 700, "center");
 		text(ctx, tier, sx, sy + 144, 26, color, 800, "center");
 	};
 	label(0, "Avatar (for scale)", "COMMON", "#B9AED6");

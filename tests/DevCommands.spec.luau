@@ -262,5 +262,23 @@ return function(t: TestKit.Kit)
 			expect(server.callArgs[3]).toEqual({ player, 3, "Legendary", "pell" })
 			expect(server.callArgs[4]).toEqual({ player, 1, "Legendary" })
 		end)
+
+		it("/rare and /epic bring the creatures that are no stars, the same way (D-094)", function()
+			local server = startServer(true)
+			local player = server.join(101)
+			server.say(101, "/rare opossum")
+			server.say(101, "/rare 2 tarsio")
+			server.say(101, "/epic volpe")
+			server.say(101, "/rare")
+			for _, call in server.calls do
+				expect(call).toBe("BoxOffice.addGuestsForTesting")
+			end
+			expect(server.callArgs).toEqual({
+				{ player, 1, "Rare", "opossum" },
+				{ player, 2, "Rare", "tarsio" },
+				{ player, 1, "Epic", "volpe" },
+				{ player, 1, "Rare" },
+			})
+		end)
 	end)
 end
