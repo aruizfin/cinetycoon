@@ -7,10 +7,10 @@
 | Tag | [Release]: from the 3rd screen on, after about an hour of play |
 | Decision | D-095 (PROPOSED): the Cleaner's walks count toward the next seat, and one more late goal, "Train your Cleaner to Lv 8". It changes D-093 (47 goals to 48). D-068, D-071 and D-072 stand |
 | Save | v20, a version bump only |
-| Code tested | |
-| Tested | Not yet |
-| Result | |
-| Score | |
+| Code tested | `40cfcbb` (156 scripts, listing 2308803931); steps 9 and 16 again with the shorter hint (4126702687) |
+| Tested | 2026-12-25 23:47 to 2026-12-26 00:13 UTC, 4 plays, stores `PlayerData_polish5a` and `PlayerData_seats1`, real taps on simulated devices |
+| Result | **PASS, 17 of 17.** One small fix: the won statue's hint broke over two lines on an iPhone 7 |
+| Score | **5/10** |
 | Expected score (before the test) | 5/10: the priciest thing a player buys does something at last, and the phone shows what the chip asks for; but only players past the first hour meet any of it |
 
 ## What was wrong
@@ -48,19 +48,24 @@ save the place.
 | 10 | Tap its card, PLACE | The ghost starts green in the lobby, off the lines; placed at once, "!" gone | **PASS.** Green in the middle of the lobby between the two lines, placed, "!" gone |
 | 11 | BUILD again; then the chip for "Earn 5 cinema stars" | Opens as always; the chip opens Decor on ALL | **PASS.** Seating, as always; the stars chip opened Decor on ALL, with three statues waiting too |
 | 12 | Rejoin with a statue not placed | "!" until the first BUILD | **PASS.** "!" on BUILD after the rejoin; the first BUILD opened AWARDS and cleared it, the second opened Seating |
-| 13 | 4 screens, 96 seats, Cleaner Lv 7, Cashier Lv 8, nobody helping | The notice says "Train your Cleaner", not the Cashier | |
-| 14 | Goal 38: tap the chip, train to Lv 8 | Staff menu at the Cleaner, "7 / 8"; +$1,500 once; goal 39 is Wings | |
-| 15 | Tickets a minute with Cleaner Lv 8 and Lv 10, 4 screens | Lv 8 about 57 (the sim), Lv 10 at least the 75 of PR #72 | |
-| 16 | A save past the new goal (goal 40 done before) | Gets goal 38 once, then goes on where it was | |
-| 17 | Output | No warnings or errors from the game's scripts | |
-| 18 | 2 players | Not needed: each owner's own staff, goals and build mode, as before | |
+| 13 | 4 screens, 96 seats, Cleaner Lv 7, Cashier Lv 8, nobody helping | The notice says "Train your Cleaner", not the Cashier |  **PASS.** At 201 s "54 of your 96 seats are dirty! Train your Cleaner to keep up." In the first minute, with every seat still clean and the line full, it said "Train your Cashier" once: right at that moment |
+| 14 | Goal 38: tap the chip, train to Lv 8 | Staff menu at the Cleaner, "7 / 8"; +$1,500 once; goal 39 is Wings |  **PASS.** The chip opened Staff with the Cleaner ringed at LV 7; one tap trained them, goal done, goal 39 is Wings |
+| 15 | Tickets a minute with Cleaner Lv 8 and Lv 10, 4 screens | Lv 8 about 57 (the sim), Lv 10 at least the 75 of PR #72 |  **PASS.** Lv 8: 60 a minute for 5 minutes in a row, as fast as a level 8 Cashier sells, with about 60 dirty seats, not growing. Lv 10: 80, 73, 77, 71, a mean of 75, with about 30 dirty |
+| 16 | A save past the new goal (goal 40 done before) | Gets goal 38 once, then goes on where it was |  **PASS.** My own test save set back to v19 with Wings done and the new goal missing: goal 38 at 6/8, exactly +$1,500 once at Lv 8, then straight to goal 40 |
+| 17 | Output | No warnings or errors from the game's scripts |  **PASS.** No warnings or errors on the server or the client in 4 plays |
+| 18 | 2 players | Not needed: each owner's own staff, goals and build mode, as before |  Not run |
 
 ## Known limits
 
 * A simulated phone is not a phone: thumbs need the real one.
+* On the shortest phone (Galaxy A06) the first view shows 3 of 5 price tags:
+  tags that would lie on each other wait until you drag or buy one.
+* After PLACE the seats' ghost stays on the row just placed until you drag it.
 * A 4th full screen still needs the Cleaner at level 10 (goal 44).
 
 ## Pictures
 
 Drawn from the game's code outside Studio:
 `/mnt/project-files/playtest-polish-5/pictures/polish5-drawn-iphone7.jpg`
+
+From Studio: `/mnt/project-files/playtest-polish-5/studio/`
