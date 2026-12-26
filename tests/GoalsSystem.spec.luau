@@ -296,15 +296,27 @@ return function(t: TestKit.Kit)
 			cinema.screens = 4
 			server.tick()
 			expect(player:GetAttribute("AwardsWon")).toBe("award_broom,award_nacho,award_pellicano")
+			expect(player:GetAttribute("AwardsToPlace")).toBe("award_broom,award_nacho,award_pellicano")
 			expect(GoalChain.hasAward(profile.goals, "award_pellicano")).toBe(true)
 			expect(server.done).toEqual({ { id = "screen4", reward = 0 } })
 			expect(#server.paid).toBe(0)
 			expect(player:GetAttribute("GoalId")).toBe("seats96")
+			-- Placed, it leaves the list of those to place (the ! on BUILD).
+			table.insert(profile.layout, {
+				placedId = #profile.layout + 1,
+				itemId = "award_pellicano",
+				x = 30,
+				z = 10,
+				rotation = 0,
+			})
+			server.tick()
+			expect(player:GetAttribute("AwardsToPlace")).toBe("award_broom,award_nacho")
+			expect(player:GetAttribute("AwardsWon")).toBe("award_broom,award_nacho,award_pellicano")
 		end)
 
 		it("count only what the player bought: no gift, no award", function()
 			local server = startServer()
-			local profile = saveAt(39) -- next: 10 things on Floor 2
+			local profile = saveAt(40) -- next: 10 things on Floor 2
 			place(profile, "plant", 4, 1)
 			place(profile, "seat", 2, 2)
 			place(profile, "lamp", 3, 1, true) -- gifts, wherever they stand
@@ -361,8 +373,8 @@ return function(t: TestKit.Kit)
 			server.tick()
 			expect(#server.done).toBe(1)
 			server.tick(30)
-			-- Goals 28 to 45; "Sell 25,000 tickets" is still ahead.
-			expect(#server.done).toBe(18)
+			-- Goals 28 to 46; "Sell 25,000 tickets" is still ahead.
+			expect(#server.done).toBe(19)
 			expect(player:GetAttribute("GoalId")).toBe("tickets25000")
 			expect(player:GetAttribute("GoalProgress")).toBe(12_000)
 			local total = 0
@@ -376,7 +388,7 @@ return function(t: TestKit.Kit)
 			server.leave(player)
 			local again = server.join(profile, { seats = 96, screens = 4, stars = 5 })
 			server.tick(10)
-			expect(#server.done).toBe(18)
+			expect(#server.done).toBe(19)
 			expect(again:GetAttribute("GoalId")).toBe("tickets25000")
 			expect(#string.split(again:GetAttribute("AwardsWon"), ",")).toBe(7)
 		end)
@@ -396,16 +408,16 @@ return function(t: TestKit.Kit)
 
 		it("end after the last one, with nothing left to show or pay", function()
 			local server = startServer()
-			local profile = saveAt(46)
+			local profile = saveAt(47)
 			profile.stats.ticketsSold = 99_999
 			local player = server.join(profile, { seats = 96, screens = 4, stars = 5 })
 			server.tick(2)
 			expect(player:GetAttribute("GoalId")).toBe("tickets100000")
-			expect(player:GetAttribute("GoalNumber")).toBe(47)
+			expect(player:GetAttribute("GoalNumber")).toBe(48)
 			profile.stats.ticketsSold = 100_000
 			server.tick()
 			expect(player:GetAttribute("GoalId")).toBe("")
-			expect(player:GetAttribute("GoalNumber")).toBe(48)
+			expect(player:GetAttribute("GoalNumber")).toBe(49)
 			expect(#GoalChain.awards(profile.goals)).toBe(9)
 			server.tick(5)
 			expect(server.done).toEqual({ { id = "tickets100000", reward = 0 } })

@@ -265,7 +265,7 @@ return function(t: TestKit.Kit)
 			expect(GoalChain.byId.seats96.target).toBe(audience * screen.maxCount)
 		end)
 
-		it("pays what the docs say: $43,225 in all, later goals more", function()
+		it("pays what the docs say: $44,725 in all, later goals more", function()
 			local total, first27, firstHalf = 0, 0, 0
 			local most = 0
 			local count = #GoalChain.CHAIN
@@ -281,7 +281,7 @@ return function(t: TestKit.Kit)
 			end
 			expect(GoalChain.totalReward()).toBe(total)
 			expect(first27).toBe(9725) -- as it was before the late goals (D-093)
-			expect(total).toBe(43225)
+			expect(total).toBe(44725)
 			expect(total - firstHalf > firstHalf * 2).toBe(true)
 			expect(most).toBe(GoalChain.byId.wings5.reward) -- the last goal that asks for cash
 		end)
@@ -289,7 +289,7 @@ return function(t: TestKit.Kit)
 
 	describe("the late goals (D-093)", function()
 		it("carry on after the 3rd screen, toward the 4th", function()
-			expect(#GoalChain.CHAIN).toBe(47)
+			expect(#GoalChain.CHAIN).toBe(48)
 			expect(GoalChain.number("screen3")).toBe(27)
 			local goal, index = GoalChain.current(GoalChain.firstIds(27))
 			expect(index).toBe(28)
@@ -345,6 +345,16 @@ return function(t: TestKit.Kit)
 			expect(GoalChain.hasAward(after, "plant")).toBe(false)
 			expect(GoalChain.hasAward(after, "nope")).toBe(false)
 			expect(GoalChain.awards({})).toEqual({})
+		end)
+
+		it("say which awards won are not in the cinema, for the ! on BUILD", function()
+			local done = GoalChain.firstIds(36) -- the broom, the nacho and the Pellicano won
+			expect(GoalChain.awardsToPlace(done, {})).toEqual(GoalChain.awards(done))
+			expect(GoalChain.awardsToPlace(done, { plant = true, award_nacho = true })).toEqual({
+				"award_broom",
+				"award_pellicano",
+			})
+			expect(GoalChain.awardsToPlace({}, {})).toEqual({})
 		end)
 
 		it("put everything there is to buy before the last tickets, so nothing is held up", function()

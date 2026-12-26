@@ -112,6 +112,14 @@ return function(t: TestKit.Kit)
 		end
 	end)
 
+	describe("an award's name in a sentence", function()
+		it("takes a the, unless it has one: You won the Golden Nacho!", function()
+			expect(AwardCard.inWords("Golden Nacho")).toBe("the Golden Nacho")
+			expect(AwardCard.inWords("The Pellicano")).toBe("The Pellicano")
+			expect(AwardCard.inWords("Theatre Mask")).toBe("the Theatre Mask")
+		end)
+	end)
+
 	describe("how far the camera is", function()
 		it("the whole award shows, by its height in a wide view, by its width in a narrow one", function()
 			-- At 30 degrees a view 2 * tan(15) of its distance high.

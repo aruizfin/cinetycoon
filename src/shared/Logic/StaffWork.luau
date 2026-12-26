@@ -11,7 +11,8 @@
 -- the job after it, so the rate the HUD shows is the rate they work at,
 -- however long a server tick is. A staff member with nothing to do waits
 -- ready (idle), without saving up work for later (no burst of ten sales
--- when the line comes back).
+-- when the line comes back). Walking to the next job is not nothing to do:
+-- the time counts, up to one job more (`onTheWay`).
 
 local StaffWork = {}
 
@@ -65,10 +66,19 @@ function StaffWork.done(progress: number): number
 end
 
 -- Progress when the next job was ready but there was nothing to do (an
--- empty line, SOLD OUT, no trash, or still walking to it): they wait ready
--- and save nothing up.
+-- empty line, SOLD OUT, no trash): they wait ready and save nothing up.
 function StaffWork.idle(progress: number): number
 	return math.min(1, progress)
+end
+
+-- Progress when the next job is ready but they are still walking to it: it
+-- grows on, up to one more job, which they do right after this one. So one
+-- long walk (another room, 3 s) is made up for along the next row, and the
+-- Cleaner gets closer to the pace on their card. Until D-095 a walk longer
+-- than a job was lost: in a 4-screen cinema a level 7 Cleaner cleaned 48 to
+-- 51 of its 58 seats a minute (playtest 2026-12-25, round 4 run 3).
+function StaffWork.onTheWay(progress: number): number
+	return math.min(MAX_PROGRESS, progress)
 end
 
 -- Seconds a job takes at `ratePerMinute` (math.huge when not hired).

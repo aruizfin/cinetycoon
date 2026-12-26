@@ -39,6 +39,7 @@ local STATES: { { name: string, open: Open, down: boolean, buttons: number, heig
 	{ name = "browsing", open = "chips", down = false, buttons = 0, height = false },
 	{ name = "browsing upstairs (FLOOR)", open = "chips", down = false, buttons = 1, height = false },
 	{ name = "painting", open = "paint", down = false, buttons = 2, height = false },
+	{ name = "looking for land to buy", open = "chips", down = true, buttons = 0, height = false },
 	{ name = "buying land", open = "chips", down = true, buttons = 2, height = false },
 	{ name = "moving a lamp", open = "cards", down = true, buttons = 3, height = true },
 	{ name = "placing a wall on a phone", open = "chips", down = true, buttons = 4, height = true },
@@ -282,6 +283,22 @@ return function(t: TestKit.Kit)
 		it("ignores what stands above its rows", function()
 			local box = BuildHud.hint(screen, drawer, 40, { { x0 = 8, y0 = 60, x1 = 600, y1 = 100 } })
 			expect(math.abs((box.x0 + box.x1) / 2 - 640) <= 1).toBe(true)
+		end)
+	end)
+
+	describe("drawerState", function()
+		it("is open to browse and paint, down to its tabs for the rest", function()
+			expect(BuildHud.drawerState("Off", false)).toBe("hidden")
+			expect(BuildHud.drawerState("Browse", false)).toBe("open")
+			expect(BuildHud.drawerState("Paint", false)).toBe("open")
+			for _, mode in { "Place", "Move", "Selected", "Land", "Floor" } do
+				expect(BuildHud.drawerState(mode, false)).toBe("tabs")
+			end
+		end)
+		it("stays down while a land goal leads to the price tags, before and after a buy", function()
+			expect(BuildHud.drawerState("Browse", true)).toBe("tabs")
+			expect(BuildHud.drawerState("Land", true)).toBe("tabs")
+			expect(BuildHud.drawerState("Off", true)).toBe("hidden")
 		end)
 	end)
 

@@ -343,15 +343,18 @@ local function awaySituation(player: Player): string
 end
 
 -- What to tell an owner whose Cleaner can't keep up (TurnedAway.behind).
-local function cleanerBehind(player: Player): string?
+local function cleanerBehind(player: Player, tally: TurnedAway.Tally): string?
 	local def = Config.Upgrades.Cleaner
 	local level = Upgrades.level(player, "Cleaner")
+	local toClean, seats = Shows.toClean(player)
 	return TurnedAway.behind(
-		Shows.toClean(player),
+		toClean,
+		seats,
 		StaffWork.rate(def, level),
 		level,
 		def.maxLevel,
-		Config.SHOW_CYCLE_SECONDS
+		Config.SHOW_CYCLE_SECONDS,
+		TurnedAway.mostlyDirty(tally)
 	)
 end
 
@@ -380,6 +383,7 @@ local function turnedAway(player: Player, count: number, passersby: boolean)
 		cashierMaxLevel = Config.Upgrades.Cashier.maxLevel,
 		cleanerLevel = Upgrades.level(player, "Cleaner"),
 		cleanerMaxLevel = Config.Upgrades.Cleaner.maxLevel,
+		mostlyDirty = TurnedAway.mostlyDirty(tally),
 	}
 	-- The same advice twice at most, then not until the owner changes what
 	-- it is about, and never in the minute after they did (Logic/TurnedAway).
@@ -845,7 +849,9 @@ function BoxOffice.start()
 				-- quiet minute now, not when the next guest walks away.
 				local t = os.clock()
 				TurnedAway.watch(tally, t, awaySituation(player))
-				local late = TurnedAway.fallingBehind(tally, t, cleanerBehind(player))
+				local toClean, seats = Shows.toClean(player)
+				TurnedAway.countDirt(tally, step, toClean, seats, Config.SHOW_CYCLE_SECONDS)
+				local late = TurnedAway.fallingBehind(tally, t, cleanerBehind(player, tally))
 				if late then
 					Remotes.get("Announce"):FireClient(player, late, "warning", TurnedAway.TOPIC)
 				end

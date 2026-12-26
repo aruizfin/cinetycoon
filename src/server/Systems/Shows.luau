@@ -337,10 +337,14 @@ function Shows.trashSeats(owner: Player): { string }
 	return ids
 end
 
--- How many seats have trash (BoxOffice: whether the Cleaner keeps up).
-function Shows.toClean(owner: Player): number
+-- How many seats have trash, and of how many (BoxOffice: whether the
+-- Cleaner keeps up).
+function Shows.toClean(owner: Player): (number, number)
 	local state = cinemas[owner]
-	return if state then Showtimes.trashTotal(state) else 0
+	if state == nil then
+		return 0, 0
+	end
+	return Showtimes.trashTotal(state), #state.order
 end
 
 -- Whether a seat has trash (the cleaner checks its next seat still does).
