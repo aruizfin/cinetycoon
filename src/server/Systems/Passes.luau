@@ -19,6 +19,8 @@
 --     (exploiters have faked it), so the server asks Roblox right away and
 --     the pass counts once Roblox says the player owns it; if Roblox's
 --     answer lags the purchase, one of the checks after it picks it up.
+--     A cheater can send that event hundreds of times a second, so each
+--     player has one run of checks at a time (checkAfterPurchase).
 -- A failed call changes nothing, and a placeholder pass (id 0) is never
 -- owned. Nothing about passes is saved: Roblox is the record.
 --
@@ -41,10 +43,20 @@ local JOIN_RETRIES = { 5, 15 } -- seconds after joining to ask again while Roblo
 -- the purchase can hide it until then: the checks at 12 and 20 s catch it
 -- (the old 2/10/30 could leave a buyer waiting 30 s).
 local AFTER_PURCHASE = { 2, 6, 12, 20, 30, 45 }
+-- "Bought" asks Roblox at once, but no sooner than this after the last time
+-- it did for the same player: nobody buys two passes faster, and the check 2 s
+-- after the purchase asks anyway.
+local ASK_NOW_SECONDS = 2
+
+-- A player's checks after their last purchase window closed: when it did
+-- (os.clock()), and which of AFTER_PURCHASE comes next.
+type Follow = { since: number, step: number }
 
 local Passes = {}
 
 local states: { [Player]: PassState.State } = {}
+local follows: { [Player]: Follow } = {} -- while a player's checks after a purchase run
+local askedNow: { [Player]: number } = {} -- os.clock() of the last "bought" that asked at once
 local listeners: { (player: Player, key: string, has: boolean) -> () } = {}
 local warned = false -- one warning per server about Roblox not answering
 
@@ -102,21 +114,44 @@ local function checkAll(player: Player): boolean
 	return allAnswered
 end
 
--- Asks again after each delay in `delays` (seconds from now), while the
--- player is here; `untilAnswered` stops at the first full answer.
-local function checkLater(player: Player, delays: { number }, untilAnswered: boolean)
+-- A join whose check got no answer: asks again after each of JOIN_RETRIES
+-- (seconds from now) until one does, while the player is here.
+local function checkJoinAgain(player: Player)
 	task.spawn(function()
 		local waited = 0
-		for _, at in delays do
+		for _, at in JOIN_RETRIES do
 			task.wait(at - waited)
 			waited = at
-			if states[player] == nil then
-				return
-			end
-			if checkAll(player) and untilAnswered then
+			if states[player] == nil or checkAll(player) then
 				return
 			end
 		end
+	end)
+end
+
+-- Asks again at each of AFTER_PURCHASE, counted from now. Another window
+-- that closes meanwhile starts the same run over instead of adding a second
+-- one: a real buyer gets every check after their last purchase, and faked
+-- events (the client sends them) never pile up threads or questions.
+local function checkAfterPurchase(player: Player)
+	local running = follows[player]
+	if running then
+		running.since, running.step = os.clock(), 1
+		return
+	end
+	local follow: Follow = { since = os.clock(), step = 1 }
+	follows[player] = follow
+	task.spawn(function()
+		while states[player] and follow.step <= #AFTER_PURCHASE do
+			local left = follow.since + AFTER_PURCHASE[follow.step] - os.clock()
+			if left > 0 then
+				task.wait(left)
+			else
+				follow.step += 1
+				checkAll(player)
+			end
+		end
+		follows[player] = nil
 	end)
 end
 
@@ -130,7 +165,7 @@ local function onPlayerAdded(player: Player)
 	end
 	task.spawn(function()
 		if not checkAll(player) then
-			checkLater(player, JOIN_RETRIES, true)
+			checkJoinAgain(player)
 		end
 	end)
 end
@@ -152,13 +187,18 @@ local function onPurchaseFinished(player: Instance, passId: number, wasPurchased
 			end
 		else
 			-- Live: only Roblox's own answer grants a pass (see the top).
-			checkOne(player, def)
+			local now = os.clock()
+			local last = askedNow[player]
+			if last == nil or now - last >= ASK_NOW_SECONDS then
+				askedNow[player] = now
+				checkOne(player, def)
+			end
 		end
 	end
 	-- Either way, ask again soon: Roblox's answer can lag the purchase, and
 	-- a free trial started from the purchase window may close it as "not
 	-- bought" (a Roblox bug reported 2026-12-22).
-	checkLater(player, AFTER_PURCHASE, false)
+	checkAfterPurchase(player)
 end
 
 -- Whether `player` has the pass called `key` ("DoubleCash") right now.
@@ -215,6 +255,8 @@ function Passes.start()
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil
+		follows[player] = nil
+		askedNow[player] = nil
 	end)
 	task.spawn(function()
 		while true do

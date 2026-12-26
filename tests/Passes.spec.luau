@@ -51,7 +51,10 @@ end
 type Server = {
 	Passes: any,
 	owns: { [number]: boolean }, -- what Roblox's ownership check answers, by pass id
+	asked: () -> number, -- questions to Roblox's ownership check so far
+	waiting: () -> number, -- threads of the module that wait now
 	join: (userId: number) -> any,
+	leave: (player: any) -> (),
 	buy: (player: any, passId: number, bought: boolean) -> (),
 	stop: () -> (),
 }
@@ -66,6 +69,7 @@ local function startServer(isStudio: boolean, rememberNo: number?): Server
 		return (os.clock() - started) / TIME_SCALE
 	end
 	local rememberedNo: { [string]: number } = {}
+	local asked, waiting = 0, 0
 	local playersList: { any } = {}
 	local Players = {
 		PlayerAdded = newSignal(),
@@ -78,6 +82,7 @@ local function startServer(isStudio: boolean, rememberNo: number?): Server
 	local MarketplaceService = {
 		PromptGamePassPurchaseFinished = purchaseFinished,
 		UserOwnsGamePassAsync = function(_, userId: number, passId: number): boolean
+			asked += 1
 			local key = `{userId}:{passId}`
 			local at = rememberedNo[key]
 			if rememberNo and at and now() - at < rememberNo then
@@ -126,7 +131,9 @@ local function startServer(isStudio: boolean, rememberNo: number?): Server
 			if stopped then
 				coroutine.yield()
 			end
+			waiting += 1
 			local waited = realTask.wait((seconds or 0) * TIME_SCALE)
+			waiting -= 1
 			if stopped then
 				coroutine.yield()
 			end
@@ -138,6 +145,7 @@ local function startServer(isStudio: boolean, rememberNo: number?): Server
 		environment = {
 			game = game,
 			task = fastTask,
+			os = { clock = now },
 			require = function(token: any): any
 				return assert(modules[token], "unexpected require")
 			end,
@@ -151,6 +159,12 @@ local function startServer(isStudio: boolean, rememberNo: number?): Server
 	return {
 		Passes = Passes,
 		owns = owns,
+		asked = function(): number
+			return asked
+		end,
+		waiting = function(): number
+			return waiting
+		end,
 		join = function(userId: number): any
 			local attributes: { [string]: any } = {}
 			local player = { UserId = userId, Name = `Player{userId}`, attributes = attributes }
@@ -163,6 +177,13 @@ local function startServer(isStudio: boolean, rememberNo: number?): Server
 			table.insert(playersList, player)
 			Players.PlayerAdded:Fire(player)
 			return player
+		end,
+		leave = function(player: any)
+			local index = table.find(playersList, player)
+			if index then
+				table.remove(playersList, index)
+			end
+			Players.PlayerRemoving:Fire(player)
 		end,
 		-- Roblox's purchase window closes for `player` ("bought" or not).
 		buy = function(player: any, passId: number, bought: boolean)
@@ -225,6 +246,51 @@ return function(t: TestKit.Kit)
 			expect(hasCash(server, player)).toBe(false) -- still the remembered "no"
 			realTask.wait(11 * TIME_SCALE) -- 14 s: the check at 12 s asked afresh
 			expect(hasCash(server, player)).toBe(true)
+			server.stop()
+		end)
+
+		-- The client sends the event, so a cheater can send it all day.
+		it("ask Roblox a handful of times however many faked events come", function()
+			local server = startServer(false)
+			local player = server.join(101)
+			local asked, waiting = server.asked(), server.waiting()
+			for _ = 1, 500 do
+				server.buy(player, CASH_PASS, true)
+				server.buy(player, CASH_PASS, false)
+			end
+			expect(server.asked() - asked).toBe(1) -- at once, for the first
+			expect(server.waiting() - waiting).toBe(1) -- one run of checks
+			realTask.wait(50 * TIME_SCALE)
+			expect(server.asked() - asked).toBe(7) -- and the six after it
+			expect(server.waiting() - waiting).toBe(0)
+			expect(hasCash(server, player)).toBe(false)
+			server.stop()
+		end)
+
+		it("get all their checks when another window closes just before", function()
+			local server = startServer(false)
+			local player = server.join(101)
+			server.buy(player, CASH_PASS, false) -- closed without buying...
+			realTask.wait(40 * TIME_SCALE)
+			server.buy(player, CASH_PASS, true) -- ...and bought 40 s later
+			realTask.wait(9 * TIME_SCALE) -- past the 45 s check of the first
+			server.owns[CASH_PASS] = true -- Roblox takes 9 s this time
+			realTask.wait(5 * TIME_SCALE) -- the check 12 s after the second
+			expect(hasCash(server, player)).toBe(true)
+			server.stop()
+		end)
+
+		it("leave nothing running for a player who left", function()
+			local server = startServer(false)
+			local player = server.join(101)
+			local waiting = server.waiting()
+			server.buy(player, CASH_PASS, true)
+			expect(server.waiting() - waiting).toBe(1)
+			server.leave(player)
+			local asked = server.asked()
+			realTask.wait(4 * TIME_SCALE)
+			expect(server.waiting() - waiting).toBe(0)
+			expect(server.asked() - asked).toBe(0)
 			server.stop()
 		end)
 	end)

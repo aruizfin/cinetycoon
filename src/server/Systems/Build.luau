@@ -2168,7 +2168,7 @@ function Build.refresh(player: Player)
 	-- street edge: docs/20-GUEST-ARRIVALS.md), and what it cost is given
 	-- back below (D-076). Say so, so a test notices.
 	local left = (if type(stored) == "table" then #stored else 0) - #layout
-	if left > 0 then
+	if left > 0 and #layout > 0 then
 		warn(`[Build] {left} saved item(s) no longer fit and were left out of {player.Name}'s cinema`)
 	end
 	if #layout == 0 and #dropped > 0 then

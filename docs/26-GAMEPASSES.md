@@ -84,8 +84,10 @@ live server a purchase reported this session
 (`PromptGamePassPurchaseFinished`) is not proof on its own, because
 exploiters have faked that event: the server asks Roblox at once and the
 pass counts as soon as Roblox says the player owns it. Roblox's answer can
-lag a purchase, so the checks 2, 10 and 30 seconds after it pick up a late
-yes. In Studio, whose test purchases Roblox's check never sees, the event
+lag a purchase, so the checks 2, 6, 12, 20, 30 and 45 seconds after it pick
+up a late yes. A cheater can also send that event hundreds of times a second:
+each player has one run of those checks at a time (another window that closes
+starts it over), and "bought" asks at once at most every 2 seconds. In Studio, whose test purchases Roblox's check never sees, the event
 counts at once and until the player leaves. Team Test servers count as live,
 so a test purchase there doesn't count: switch the pass on with `/pass`. (Changed
 2026-12-24 by the beta safety review, before the passes get real ids.) An

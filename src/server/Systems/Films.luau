@@ -34,9 +34,14 @@ local function isFilm(title: string): boolean
 	return table.find(Config.FILM_TITLES, title) ~= nil
 end
 
-local function goalFilms(goals: { string }): { string }
+-- The films of the goals done. `goals` is the save's list: this can run
+-- before Goals has checked it (the first show is picked as the cinema loads).
+local function goalFilms(goals: unknown): { string }
 	local list: { string } = {}
-	for _, id in goals do
+	if type(goals) ~= "table" then
+		return list
+	end
+	for _, id in goals :: { any } do
 		local goal = GoalChain.byId[id]
 		local film = if goal then goal.film else nil
 		if film then
