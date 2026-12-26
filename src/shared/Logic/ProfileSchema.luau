@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 19
+ProfileSchema.CURRENT_VERSION = 20
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -314,6 +314,14 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- save instead of dropping the new goals from the goals done, which a
 	-- newer server would then pay again, and the awards from the cinema.
 	[18] = function(data)
+		return data
+	end,
+	-- v19 -> v20 (D-095, docs/24-GOALS.md): one more goal, "Train your
+	-- Cleaner to Lv 8", after the 4th screen's seats. Nothing to change: a
+	-- save past it gets it next, once. The bump makes an older server refuse
+	-- the save instead of dropping that goal from the goals done, which a
+	-- newer server would then pay again.
+	[19] = function(data)
 		return data
 	end,
 }

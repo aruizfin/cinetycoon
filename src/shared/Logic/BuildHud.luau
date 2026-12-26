@@ -90,6 +90,17 @@ function BuildHud.drawer(screen: Screen, open: "cards" | "chips" | "paint", down
 	}
 end
 
+-- Where the drawer rests in build mode's mode `mode` (BuildController's
+-- Mode). Open while you browse or paint; down to its tabs while you place,
+-- move or look at something you built, and all the time a land goal leads
+-- you to the price tags (`forLand`): open, it covers them on a phone.
+function BuildHud.drawerState(mode: string, forLand: boolean): "open" | "tabs" | "hidden"
+	if mode == "Off" then
+		return "hidden"
+	end
+	return if mode == "Paint" or (mode == "Browse" and not forLand) then "open" else "tabs"
+end
+
 -- How tall `rows` buttons are, one above the other.
 local function stack(screen: Screen, rows: number): number
 	return rows * screen.tap + (rows - 1) * screen.pad

@@ -477,7 +477,7 @@ local function workCleaner(entry: PlotStaff)
 		local sameFloor = Build.levelAt(owner, standing) == Build.levelAt(owner, spot)
 		if flatDistance(standing, spot) > CLEANER_REACH or not sameFloor then
 			if os.clock() < entry.cleanDeadline then
-				entry.progress.Cleaner = StaffWork.idle(progress) -- still on the way
+				entry.progress.Cleaner = StaffWork.onTheWay(progress)
 				return
 			end
 			-- Stuck (no way through, or the walk is too long): step there.

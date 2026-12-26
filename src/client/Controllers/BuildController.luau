@@ -246,6 +246,10 @@ end
 
 local BuildController = {}
 
+-- BUILD, or B, opened build mode: a catalog id to open on the shelf of, or
+-- nil (HudController: an award to place, D-093).
+BuildController.shelfFirst = nil :: (() -> string?)?
+
 local mode: Mode = "Off"
 local plot: Model? = nil
 local base: BasePart? = nil
@@ -1293,6 +1297,12 @@ local function drawLand()
 		-- just under its edge rises over it instead of hiding (BuildView.tagLifts).
 		{ x0 = -huge, y0 = drawer.frame.AbsolutePosition.Y + inset.Y, x1 = huge, y1 = huge, lift = true },
 	}
+	-- The line above it too, while tags are what you are here for.
+	local line = drawer.status
+	if line.Visible and (BuildLand.leading or mode == "Land") then
+		local at, size = line.AbsolutePosition + inset, line.AbsoluteSize
+		table.insert(keepOut, { x0 = at.X, y0 = at.Y, x1 = at.X + size.X, y1 = at.Y + size.Y, lift = true })
+	end
 	-- The top row is BuildLand's: only its buttons, the cash pill and
 	-- Roblox's own buttons, so on a short window the tags between them show.
 	-- The action bar, the floor switch on the left (D-037) and the height
@@ -2317,7 +2327,8 @@ hintFor = function(): string?
 	return if mode == "Place" or mode == "Move" then placeHint() else nil
 end
 
-local function pick(itemId: string)
+-- A card picked, or COPY (`copying`: all but a screen start where you look).
+local function pick(itemId: string, copying: boolean?)
 	Drags.clear()
 	Drags.room = false -- the Room card sets it again after picking its wall
 	Copy.itemId, Copy.paint = nil, nil -- COPY sets them again after picking
@@ -2328,46 +2339,53 @@ local function pick(itemId: string)
 	hasAim = false
 	selectItem(nil)
 	aimAtMiddle()
-	-- A screen that doesn't fit there goes where one does, turned to face its
-	-- room, and the camera glides over to its front; with room nowhere, say
-	-- what it needs (D-065: a screen is wider than a tile).
+	-- What can't stand there starts where it can (StartAim: seats by a screen
+	-- with room, a statue in the lobby, a screen with a room to face), and the
+	-- camera glides over; with room for a screen nowhere, say what it needs.
 	local def = BuildCatalog.byId[itemId]
-	local current = if def and def.audience and Floors.level == 0 and hasAim then getView() else nil
+	local current = if def and hasAim and (def.audience or not copying) then getView() else nil
 	if
 		def
 		and current
 		and BuildGrid.canAdd(catalog, current.layout, itemId, current.ownedTiles, settings.maxItems)
 	then
-		local grid = current.grid
-		local function fits(x: number, z: number, turn: number): boolean
-			local placement: Placement = { placedId = 0, itemId = itemId, x = x, z = z, rotation = turn }
-			return (BuildGrid.check(params, catalog, grid, placement, nil))
-		end
-		local x, z = BuildGrid.anchorAt(def, rotation, aimX, aimZ)
-		if not fits(x, z, rotation) then
-			local spot = BuildLand.screenSpot(grid, aimX, aimZ, function(found: BuildLand.ScreenSpot): boolean
-				return fits(found.x, found.z, found.rotation)
-			end)
-			if spot then
-				local w, d = BuildGrid.size(def, spot.rotation)
-				rotation = spot.rotation
-				aimX, aimZ = spot.x + w // 2, spot.z + d // 2
-				local placement: Placement =
-					{ placedId = 0, itemId = itemId, x = spot.x, z = spot.z, rotation = spot.rotation }
-				-- Turned to see the screen's front: from the street, one facing
-				-- a side room is a thin line (PR 65 test, step 4).
-				local lookX, lookZ = BuildGrid.centreStuds(params, def, placement)
-				BuildCamera.lookAt(lookX, lookZ, BuildView.sideFacing(spot.rotation))
-			else
-				ToastController.show(
-					if BuildLand.hasSigns()
-						then "No room for a screen yet. Buy a land tile marked FITS A SCREEN."
-						else "No room for a screen yet: it needs 2 land tiles side by side, with space in front for seats.",
-					"info"
-				)
-				if BuildLand.hasSigns() then
-					BuildLand.frameTags() -- show the tags with the sign (round 3 playtest, finding 3)
-				end
+		-- Required here, not at the top: this file is at Luau's 200 locals.
+		local spot, noRoom = require(script.Parent:WaitForChild("StartAim")).find({
+			params = params,
+			catalog = catalog,
+			grid = current.grid,
+			layout = current.layout,
+			def = def,
+			rotation = rotation,
+			lift = if BuildGrid.canLift(def) then Height.value else nil,
+			aimX = aimX,
+			aimZ = aimZ,
+			level = Floors.level,
+			screenSpot = BuildLand.screenSpot,
+		})
+		if spot then
+			local w, d = BuildGrid.size(def, spot.rotation)
+			rotation = spot.rotation
+			aimX, aimZ = spot.x + w // 2, spot.z + d // 2
+			local placement: Placement =
+				{ placedId = 0, itemId = itemId, x = spot.x, z = spot.z, rotation = spot.rotation }
+			-- Turned to see a screen's front: from the street, one facing a
+			-- side room is a thin line (PR 65 test, step 4).
+			local lookX, lookZ = BuildGrid.centreStuds(params, def, placement)
+			BuildCamera.lookAt(
+				lookX,
+				lookZ,
+				if def.audience then BuildView.sideFacing(spot.rotation) else nil
+			)
+		elseif noRoom then
+			ToastController.show(
+				if BuildLand.hasSigns()
+					then "No room for a screen yet. Buy a land tile marked FITS A SCREEN."
+					else "No room for a screen yet: it needs 2 land tiles side by side, with space in front for seats.",
+				"info"
+			)
+			if BuildLand.hasSigns() then
+				BuildLand.frameTags() -- show the tags with the sign (round 3 playtest, finding 3)
 			end
 		end
 	end
@@ -3068,9 +3086,15 @@ buildItemButtons = function()
 	if roomWall and shown(roomWall) then
 		table.insert(items, { id = ROOM_CARD, name = "Room", icon = "" }) -- its picture: IconAtlas "room"
 	end
+	local ready = 0
 	for _, def in BuildCatalog.items do
 		if shown(def) then
-			table.insert(items, { id = def.id, name = def.name, icon = def.icon })
+			local at = #items + 1
+			if chip and def.award and cardFor(def).kind == "buy" then
+				ready += 1 -- on their own shelf, awards to place come before the locked ones
+				at = ready
+			end
+			table.insert(items, at, { id = def.id, name = def.name, icon = def.icon })
 		end
 	end
 	drawer.setChips(groups, chip)
@@ -3151,10 +3175,12 @@ function Copy.start()
 		return
 	end
 	local model = modelOf(placed.placedId)
-	pick(def.id)
+	pick(def.id, true)
 	Copy.itemId = def.id
 	Copy.paint = if model then paintOf(model) else nil
-	rotation = placed.rotation
+	if def.audience == nil then
+		rotation = placed.rotation -- a screen keeps the turn its spot needs
+	end
 	SeatAim.turnedByHand() -- seats face the way the ones copied do
 	-- As high as the one copied (D-049); a wall piece as tall (D-053).
 	Height.start(def.id, if BuildGrid.canTall(def) then BuildGrid.tallOf(def, placed) else placed.lift or 0)
@@ -3201,7 +3227,8 @@ local function onTab(category: string)
 		setMode("Browse")
 		return
 	end
-	if mode == "Place" or mode == "Move" or mode == "Selected" or mode == "Floor" then
+	if mode ~= "Browse" or BuildLand.leading then
+		BuildLand.leading = false -- a tab brings the cards back up
 		selectItem(nil)
 		setMode("Browse")
 	end
@@ -4819,13 +4846,12 @@ setMode = function(newMode: Mode)
 		buildItemButtons()
 	end
 	-- Open while browsing or painting; down to its tabs while you place,
-	-- move or look at something you built, so you can see the floor (5.3).
-	drawer.setState(
-		if newMode == "Off"
-			then "hidden"
-			elseif newMode == "Browse" or newMode == "Paint" then "open"
-			else "tabs"
-	)
+	-- move or look at something you built, so you can see the floor (5.3),
+	-- and while a land goal leads you to the price tags (openOnLand).
+	if newMode ~= "Browse" and newMode ~= "Land" then
+		BuildLand.leading = false
+	end
+	drawer.rest(newMode, BuildLand.leading)
 	topBar.Visible = building
 	if wasBuilding and not building then
 		BuildCamera.leave()
@@ -4965,6 +4991,13 @@ end
 local function toggle()
 	if mode == "Off" then
 		open()
+		local first = BuildController.shelfFirst
+		local def = if first and mode ~= "Off" then BuildCatalog.byId[first() or ""] else nil
+		if def then
+			onTab(def.category)
+			Chips.pick(def.group)
+			status(`{def.name} is yours: tap its card.`)
+		end
 	else
 		selectItem(nil)
 		setMode("Off")
@@ -5324,21 +5357,40 @@ function BuildController.openOn(tab: string?, hint: string?)
 	end
 	if tab and table.find(BuildCatalog.categories, tab) then
 		onTab(tab)
+		-- On ALL: after a statue the tab was still on AWARDS, and "Earn stars"
+		-- opened nine locked cards (round 4 playtest, run 3).
+		Chips.pick(nil)
 	end
 	if hint then
 		status(hint)
 	end
 end
 
--- Opens build mode for a land goal (the NEXT GOAL chip): as openOn with no
--- tab, then the camera moves out until the price tags on the land for sale
--- clear the HUD, the ones wearing FITS A SCREEN first (BuildLand.frameTags;
--- round 3 playtest, 2026-12-25, finding 3).
+-- Opens build mode for a land goal (the NEXT GOAL chip): the catalog stays
+-- down to its tabs, and stays down after each tile you buy, until you tap a
+-- tab: open, it covered every price tag on a phone (round 4 playtest,
+-- 2026-12-25, run 3). The camera moves out until the price tags on the land
+-- for sale clear the HUD, the ones wearing FITS A SCREEN first
+-- (BuildLand.frameTags; round 3 playtest, finding 3).
 function BuildController.openOnLand(hint: string?)
-	BuildController.openOn(nil, hint)
-	if mode ~= "Off" then
-		BuildLand.frameTags()
+	if not started then
+		return
 	end
+	BuildLand.leading = true -- first: so the catalog never slides all the way up
+	if mode == "Off" then
+		open()
+	else
+		selectItem(nil)
+		setMode("Browse")
+	end
+	if mode == "Off" then
+		BuildLand.leading = false -- open said why not
+		return
+	end
+	if hint then
+		status(hint)
+	end
+	BuildLand.frameTags()
 end
 
 -- Opens build mode on Floor 2, for the goal that asks for things there

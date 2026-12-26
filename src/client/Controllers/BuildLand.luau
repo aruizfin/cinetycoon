@@ -28,6 +28,8 @@
 -- ones first (BuildView.frameTags): when the NEXT GOAL chip opens build mode
 -- for land, and when the game points at the sign (round 3 playtest,
 -- 2026-12-25, finding 3: the back row's tags hid under the top row).
+-- `leading` is on from the chip's tap until you do something else than buy
+-- land: the catalog stays down, and buying a tile frames the tags again.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -110,6 +112,10 @@ end
 local screenDef = BuildCatalog.byId.screen
 
 local BuildLand = {}
+
+-- A land goal brought you here (BuildController.openOnLand): the catalog
+-- stays down so the price tags show, and each tile you buy frames them again.
+BuildLand.leading = false
 
 local onTag: (tile: Tile) -> () = function(_tile: Tile) end
 local floor: Folder? = nil -- the grid, the dashes and the wash (Workspace)
@@ -656,6 +662,15 @@ function BuildLand.clear()
 	frameAsked = nil
 end
 
+-- Moves the camera, once and smoothly, out from where it is going until the
+-- price tags on the land for sale clear the HUD, the ones wearing FITS A
+-- SCREEN first (BuildView.frameTags). Waits FRAME_AFTER for build mode's UI
+-- to settle. For the NEXT GOAL chip's land goals and the screen card that
+-- asks for the tile with the sign (round 3 playtest, 2026-12-25, finding 3).
+function BuildLand.frameTags()
+	frameAsked = os.clock()
+end
+
 -- Tiles that became yours since the last drawing flash gold (5.6, "pop"),
 -- a floor tile too. The first drawing after entering build mode, or after
 -- going to another floor, flashes nothing.
@@ -675,6 +690,9 @@ local function flashNewTiles(state: State, built: { [string]: boolean })
 				local x0, z0 = tileCorner(col, row)
 				local middle = base.CFrame * CFrame.new(x0 + half, base.Size.Y / 2 + up, z0 + half)
 				BuildFx.landBought(middle, params.tileSize)
+				if BuildLand.leading then
+					BuildLand.frameTags() -- the tiles for sale beside it
+				end
 			end
 		end
 	end
@@ -788,15 +806,6 @@ end
 -- Does any tag wear the screen sign now?
 function BuildLand.hasSigns(): boolean
 	return signs.showing
-end
-
--- Moves the camera, once and smoothly, out from where it is going until the
--- price tags on the land for sale clear the HUD, the ones wearing FITS A
--- SCREEN first (BuildView.frameTags). Waits FRAME_AFTER for build mode's UI
--- to settle. For the NEXT GOAL chip's land goals and the screen card that
--- asks for the tile with the sign (round 3 playtest, 2026-12-25, finding 3).
-function BuildLand.frameTags()
-	frameAsked = os.clock()
 end
 
 return BuildLand
