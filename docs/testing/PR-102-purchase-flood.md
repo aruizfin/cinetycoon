@@ -1,0 +1,62 @@
+# PR #102: A flood of faked purchase events can't slow a server down (the second beta safety review)
+
+| | |
+| --- | --- |
+| PR | [#102](https://github.com/aruizfin/cinetycoon/pull/102) |
+| Follows | The second safety review before the beta (Andres, 2026-12-25 23:45 UTC): everything merged since [PR #79](PR-079-live-store-guard.md), up to main `4bd7045` |
+| Code tested | `claude/project-thread-5xrzc4`: `Systems/Passes`, `Systems/Films`, `Systems/Build` |
+| Decision | None. No save change (still v19), no new remote |
+| Tested | 2026-12-25 and 26, by Claude, without Studio: the test suite in Lune, and the whole game (server and client) in Lune on a stand-in for Roblox. **Studio check: still to do** (about 5 minutes) |
+| Result | PASS so far; the Studio check decides |
+| Score | Not scored yet (after the Studio check). Expected: 3/10 |
+
+## The fix
+
+Roblox's `PromptGamePassPurchaseFinished` comes from the player's own
+computer, so a cheater can send it as often as they like. A faked one never
+gave a pass (PR #75), but each one started seven ownership checks spread over
+45 seconds.
+
+| 480 fake events a second for 10 seconds, one player | Main | This PR |
+| --- | --- | --- |
+| Checks waiting at the worst moment | 4,805 | 1 |
+| Questions to Roblox, up to a minute later | 62,402 | 19 |
+| Pass given | no | no |
+
+## Checks
+
+| # | Check | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | 1,000 fake events at once: one question at once, the six checks after it, nothing left waiting | PASS | `tests/Passes.spec.luau`; fails on main |
+| 2 | A purchase made 40 s after another window closed still gets all its checks | PASS | same file |
+| 3 | A player who leaves during the checks: nothing asked, nothing left running | PASS | same file |
+| 4 | A real purchase counts at once when Roblox confirms it, and within about 14 s when Roblox still remembers a "no" (as before) | PASS | same file, unchanged tests |
+| 5 | A save whose goals list is missing or broken gets the opening reel and no error | PASS | `tests/FilmsSystem.spec.luau`; fails on main |
+| 6 | Whole suite and checks | PASS | 2,052 passed, 0 failed with main `1e19a57` merged in; StyLua, Selene, luau-lsp strict on both solvers clean; CI green |
+| 7 | Studio: the game starts with no new warning, the same flood from the client leaves the server's frames as they were, the Shop and `/pass` work as before | TO DO | Kit and steps: `beta-safety/studio-kit-102` in the project's files |
+
+## What the review checked and found in order
+
+| Area | How | Result |
+| --- | --- | --- |
+| Cheating | 24,000 junk and nearly right requests over all 15 request remotes | No script error, no free cash, no locked award placed |
+| Old saves | A full cinema saved as each version from v6 to v19, then loaded | All reach v19 with all 166 items and the same cash |
+| Broken saves | `lastOnline` as text, in the future or missing; a save from a newer version | Nothing extra paid; the newer save is refused and kept |
+| Paid twice | Offline earnings: leave before the pay (3 times), rejoin after it, Roblox's pass answer slow or never there; goals, films, awards, stars | Paid once each time; leaving before the pay keeps the time owed |
+| Leaks, server | 18 players with full cinemas, staff and stars came and went | Objects, connections and all per-player tables back where they started |
+| Leaks, phone side | The whole client for 10 minutes and 600 guests, then the owner leaves | No list keeps growing; only the map is left |
+| Slowdowns, phone side | Script time of every controller per frame in a full four-screen cinema | Nothing new stands out; see the first rough edge |
+
+## Problems and rough edges
+
+- Build mode reads the whole cinema again about three times a second. In a
+  full cinema (166 items) that is the client's biggest single step (about
+  2.4 ms on the test machine, more on a slow phone). It was there before
+  PR 79. Reading again only after a change would remove it. [Release]
+- A save without its `stats` or `upgrades` would load and then error again and
+  again. The game never writes one, so nobody can have it. Filling the gaps
+  on load would be safer. [Release]
+- If drawing an award's picture ever failed, no more award cards would show
+  until the player rejoins. Nothing known makes it fail. [Release]
+- The stand-in says nothing about real frame rates, memory or the network:
+  the phone hour still has to.
