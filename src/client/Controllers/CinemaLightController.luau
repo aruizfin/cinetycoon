@@ -531,6 +531,13 @@ function CinemaLightController.lightsDown(): number
 	return down
 end
 
+-- Whether this player is in a screen's room while its film is on, wherever
+-- the camera is (GoalController folds the NEXT GOAL chip then, D-098).
+-- Never with the "classic" look, which has no lights down.
+function CinemaLightController.isWatching(): boolean
+	return current ~= nil and filmOn
+end
+
 function CinemaLightController.init() end
 
 function CinemaLightController.start()
