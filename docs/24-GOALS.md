@@ -68,7 +68,7 @@ times.
 | 1. NEXT GOAL chip | Top centre, right under the cash: a cream card with the goal's icon in a gold disc, "NEXT GOAL 3/24", the goal ("Hire a Cleaner"), its reward in a gold pill ("+$100") and a bar: a count ("13/16 seats", "Lv 1/3") or, for a goal that is one thing to buy, your cash toward its price ("$312 / $400", then "Ready to buy!"). Its outline turns gold while you can pay for the next step | [MVP] |
 | 2. Tap to go there | Seats, screens, decorations: build mode on that tab. Land: build mode with "Tap a price tag to buy that land.", the catalog down to its tabs until you tap one (round 4, run 3) and the camera framed so the price tags show, FITS A SCREEN first (round 3 playtest, finding 3; docs/05-UI.md 5.6). An upgrade or a hire: the Upgrades or Staff menu at its card, lit up in gold | [MVP] |
 | 3. Goal done | The moment a goal is done the server pays its reward. The chip cheers: GOAL DONE!, a green flash, a check, the reward's coins fly up to the cash, a "ka-ching"; then the next goal pops in as NEW GOAL! Done while the chip is hidden (in a menu or build mode, where most goals get done): a green toast says it at once ("Goal done: Hire a Cleaner! +$100"), and NEW GOAL! shows when the chip comes back | [MVP] |
-| 4. When it hides | While the guide's steps show, in build mode, while a menu is open, and once every goal is done ("Every goal done! Keep growing your cinema."; since D-093 that is weeks in). Toasts sit under it while it shows. It slides right, clear of Roblox's chat window, when they would meet (the chat takes clicks) | [MVP] |
+| 4. When it hides | While the guide's steps show, in build mode, while a menu is open, and once every goal is done ("Every goal done! Keep growing your cinema."; since D-093 that is weeks in). Toasts sit under it while it shows. It slides right, clear of Roblox's chat window, when they would meet (the chat takes clicks). While you watch a film in its room it folds to its icon ("While a film plays", D-098) | [MVP] |
 | 5. The guide hands over | The guide's last card: "You're running a cinema! Your next goal is up top, under your cash." The chip appears with it | [MVP] |
 | 6. Build mode opens on Seating | Was Counters (finding 6) | [MVP] |
 | 7. Cashier sells 10 a minute | Level 1 sells 10 tickets a minute (was 6), +5 a level as before: 55 at level 10 (was 51). Replaces D-022's number. Since D-068 levels 6 to 10 add +10 each: 80 at level 10 | [MVP] |
@@ -419,6 +419,34 @@ The same sim, today's code, before and after the move:
   its turn: at most $40,500 and the awards. A save from before the chain
   (v12 or older) gets the awards its cinema already earned, without cash.
 
+## While a film plays (D-098)
+
+**DECIDED** (Andres's card "Fold it during films", 2026-12-26 04:17 UTC),
+[MVP]. It adds one case to D-054: until now the chip was either there whole
+or hidden.
+
+Round 5 playtest, finding 2: on a small phone the chip covers the film's
+title and the guests' speech bubbles, which is where the jokes are.
+
+| When | What the chip does |
+| --- | --- |
+| You are in a screen's room and its film has been on for a second | It folds to its icon: a square in its own gold disc's size, at the chip's right end, off the middle of the picture |
+| The film ends, or you walk out | It opens half a second later |
+| You tap the icon | It opens for 4 seconds. It doesn't take you anywhere: an icon alone doesn't say where. A tap on the open chip goes there, as always |
+| You finish a goal during the film | It opens at once and cheers as always, reward and coins too; the next goal says NEW GOAL!, and a second later it folds |
+| The guide's last card points at it | It stays open |
+| You close a menu or build mode in the room | It comes back open, and folds a second later |
+
+- "In the room" is what makes the lights go down (D-085,
+  `CinemaLightController`): the box over the picture and its seats, out to
+  the walls, on any player's plot. Where the camera is doesn't matter. In
+  the lobby and between films (35 of every 75 seconds) nothing changes.
+- The same on every screen size. On a PC the chip covers less, but one rule
+  is easier to learn than two.
+- The icon keeps the gold outline that says you can pay for the next step.
+- Toasts and banners keep their places, so nothing jumps when it opens.
+- Display only: the server knows nothing of it. No save change.
+
 ## Build mode and the menus
 
 - `BuildController.openOn(tab, hint)` opens build mode on a catalog tab, or
@@ -464,8 +492,10 @@ The same sim, today's code, before and after the move:
 | `src/client/Controllers/AwardController.luau` | The YOU WON AN AWARD! banner: after its goal's cheer on the chip, one at a time |
 | `src/shared/Logic/AwardCard.luau` | Where the banner and its pieces go: a tall card on a PC or tablet, a wide one on a phone, never over the chip. Pure, unit tested (`tests/AwardCard.spec.luau`) |
 | `src/client/Controllers/BuildController.luau` | Locked award cards, `openOnAward` (PLACE IT), `openUpstairs` (goal 44's tap) |
-| `src/client/Controllers/GoalController.luau` | The chip: layout, bar, gold outline, cheers and coins, toasts while hidden, tap, chat dodge. `cheersLater(goalId)`: a done goal still waiting for its cheer (the award banner waits too) |
-| `src/client/Controllers/TutorialController.luau` | `isRunning()`: the chip hides while the guide's steps show |
+| `src/client/Controllers/GoalController.luau` | The chip: layout, bar, gold outline, cheers and coins, toasts while hidden, tap, chat dodge. `cheersLater(goalId)`: a done goal still waiting for its cheer (the award banner waits too). `tests/GoalController.spec.luau` runs it at a film |
+| `src/shared/Logic/GoalFold.luau` | When the chip folds to its icon and where the icon goes (D-098). Pure, unit tested (`tests/GoalFold.spec.luau`) |
+| `src/client/Controllers/CinemaLightController.luau` | `isWatching()`: the player is in a room whose film is on (D-098) |
+| `src/client/Controllers/TutorialController.luau` | `isRunning()`: the chip hides while the guide's steps show. `pointsAtGoal()`: its last card is up, and the chip stays open |
 | `src/client/Controllers/ToastController.luau` | `setTopOffset(px, source)`: toasts sit under the chip ("goal"), build mode's bar ("build") or the award banner ("award"), whichever is lowest. `showing()`: the award banner lets them finish first |
 | `src/shared/Config.luau` | Cashier `rateBase` 10 |
 | `tools/economy-sim.luau` | `goals` and `goals follow` modes; `day=40` (a night after every 40 minutes, with offline earnings) and `pass` (2x Cash), D-093 |
@@ -484,6 +514,8 @@ The same sim, today's code, before and after the move:
 - Watch in the playtest: does the chip get read, and does the tap help or
   surprise? Are the long saves at the end (10 tiles, the 3rd screen) a
   wall?
+- Watch too (D-098): does anyone miss the goal while it is folded, or think
+  the icon is a new button?
 
 ## Test plan (Studio, on a test store)
 

@@ -33,6 +33,10 @@
 --     goals get done), a toast says so at once, and the next goal pops in
 --     as NEW GOAL! when the chip comes back.
 --
+-- It folds to its icon while the player watches a film in its room (D-098,
+-- Logic/GoalFold), so the film's title and the guests' jokes show. A tap on
+-- the icon opens it for a few seconds; a goal done opens it for its cheer.
+--
 -- It hides while the guide's steps show (the guide's last card points at
 -- it), in build mode, while a menu is open and once every goal is done.
 -- Toasts sit under it while it shows. It slides right, clear of Roblox's
@@ -57,10 +61,12 @@ local AwardCard = require(Logic:WaitForChild("AwardCard"))
 local CardPictures = require(Logic:WaitForChild("CardPictures"))
 local Format = require(Logic:WaitForChild("Format"))
 local GoalChain = require(Logic:WaitForChild("GoalChain"))
+local GoalFold = require(Logic:WaitForChild("GoalFold"))
 local ScreenDodge = require(Logic:WaitForChild("ScreenDodge"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
+local CinemaLightController = require(Controllers:WaitForChild("CinemaLightController"))
 local HudController = require(Controllers:WaitForChild("HudController"))
 local ToastController = require(Controllers:WaitForChild("ToastController"))
 local TutorialController = require(Controllers:WaitForChild("TutorialController"))
@@ -104,6 +110,7 @@ type Chip = {
 	button: TextButton,
 	disc: Frame,
 	icon: GuiObject,
+	body: Frame, -- all but the icon: gone while it is folded (D-098)
 	header: TextLabel,
 	goal: TextLabel,
 	reward: Frame,
@@ -120,6 +127,11 @@ type Chip = {
 	headerWidth: number, -- px the header has without the NEW FILM pill
 	filmSpace: number, -- px the pill takes from it
 	share: number, -- how full the bar is drawn
+	shift: number, -- px right of the middle, clear of the chat (dodge)
+	fold: GoalFold.State,
+	folding: Tween?, -- on its way to `position` and `size`
+	position: UDim2?, -- where it is, or goes
+	size: UDim2?,
 }
 
 type Cheer = { goal: GoalChain.Goal, reward: number }
@@ -134,6 +146,7 @@ local cheers: { Cheer } = {} -- goals done while it showed, waiting their turn t
 local cheering: Cheer? = nil
 local lastShownId: string? = nil -- the goal the chip showed last
 local newUntil = 0 -- os.clock() until the header says NEW GOAL!
+local peekUntil = 0 -- os.clock() until a tap on the folded chip keeps it open
 local cash = 0
 
 local function attribute(name: string): number
@@ -179,9 +192,7 @@ local function buildChip(): Chip
 	button.Text = ""
 	button.AutoButtonColor = false
 	button.AnchorPoint = Vector2.new(0.5, 0)
-	button.Position = UDim2.new(0.5, 0, 0, Theme.PADDING)
-	button.Size = UDim2.fromOffset(320, 60)
-	button.Visible = false
+	button.Visible = false -- `place` puts it on the screen
 	Kit.surface(button, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0, 14))
 	button.Parent = gui
 
@@ -196,7 +207,12 @@ local function buildChip(): Chip
 		anchor = Vector2.new(0.5, 0.5),
 	})
 
-	local header = Kit.label(button, {
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.BackgroundTransparency = 1
+	body.Size = UDim2.fromScale(1, 1)
+	body.Parent = button
+	local header = Kit.label(body, {
 		name = "Header",
 		align = Enum.TextXAlignment.Left,
 		color = Theme.Cards.dim,
@@ -204,7 +220,7 @@ local function buildChip(): Chip
 		minText = 8,
 		maxText = 18,
 	})
-	local goal = Kit.label(button, {
+	local goal = Kit.label(body, {
 		name = "Goal",
 		align = Enum.TextXAlignment.Left,
 		color = Theme.Cards.text,
@@ -216,7 +232,7 @@ local function buildChip(): Chip
 	reward.Name = "Reward"
 	reward.AnchorPoint = Vector2.new(1, 0)
 	Kit.surface(reward, gold.top, gold.bottom, UDim.new(0.5, 0), 2)
-	reward.Parent = button
+	reward.Parent = body
 	local coin = Kit.icon(reward, "coin", {
 		name = "Coin",
 		size = UDim2.fromScale(1.2, 1.2),
@@ -253,7 +269,7 @@ local function buildChip(): Chip
 	filmPill.AnchorPoint = Vector2.new(1, 0)
 	filmPill.Visible = false
 	Kit.surface(filmPill, Theme.Colors.velvetTop, Theme.Colors.velvetBottom, UDim.new(0.5, 0), 2)
-	filmPill.Parent = button
+	filmPill.Parent = body
 	Kit.label(filmPill, {
 		name = "Label",
 		text = FILM_PILL,
@@ -269,7 +285,7 @@ local function buildChip(): Chip
 	local track = Instance.new("Frame")
 	track.Name = "Track"
 	Kit.surface(track, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.5, 0), 2)
-	track.Parent = button
+	track.Parent = body
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.BorderSizePixel = 0
@@ -298,6 +314,7 @@ local function buildChip(): Chip
 		button = button,
 		disc = disc,
 		icon = icon,
+		body = body,
 		header = header,
 		goal = goal,
 		reward = reward,
@@ -314,6 +331,11 @@ local function buildChip(): Chip
 		headerWidth = 0,
 		filmSpace = 0,
 		share = 0,
+		shift = 0,
+		fold = GoalFold.new(),
+		folding = nil,
+		position = nil,
+		size = nil,
 	}
 end
 
@@ -341,6 +363,50 @@ local function fitHeader(view: Chip)
 	view.header.Size = UDim2.fromOffset(math.max(width, 0), math.floor(view.height * 0.23))
 end
 
+-- Puts the chip where it belongs: whole, or folded to its icon (D-098). It
+-- slides there with `slide` (never with Reduced Motion, nor while hidden),
+-- else it is there at once. The words go before it folds and come back once
+-- it is open.
+local function place(view: Chip, slide: boolean)
+	local folded = view.fold.folded
+	local offset, width = GoalFold.place(view.width, view.height, view.shift, folded)
+	local position = UDim2.new(0.5, offset, 0, Theme.PADDING)
+	local size = UDim2.fromOffset(width, view.height)
+	if position == view.position and size == view.size and (slide or view.folding == nil) then
+		return -- there, or on its way
+	end
+	view.position, view.size = position, size
+	if view.folding then
+		view.folding:Cancel()
+		view.folding = nil
+	end
+	if not slide or not shown or GuiService.ReducedMotionEnabled then
+		view.button.Position = position
+		view.button.Size = size
+		view.body.Visible = not folded
+		return
+	end
+	view.body.Visible = false
+	local tween = Kit.tween(view.button, "fold", Theme.Tweens.slide, { Position = position, Size = size })
+	view.folding = tween
+	tween.Completed:Once(function(state)
+		if state == Enum.PlaybackState.Completed and view.folding == tween then
+			view.folding = nil
+			view.body.Visible = not folded
+		end
+	end)
+end
+
+-- Folds the chip while the player watches a film in its room, and opens it
+-- for news and after the film. For a cheer it is open at once: the reward's
+-- coins fly from where its pill is.
+local function fold(view: Chip)
+	local now = os.clock()
+	local news = cheering ~= nil or now < newUntil or now < peekUntil or TutorialController.pointsAtGoal()
+	GoalFold.step(view.fold, now, CinemaLightController.isWatching(), news)
+	place(view, cheering == nil)
+end
+
 -- Sizes the chip from the screen: 56 to 72 px tall (a tap target on a
 -- phone), about 5.6 times as wide, at most half the screen.
 local function layout(view: Chip)
@@ -355,7 +421,7 @@ local function layout(view: Chip)
 		return
 	end
 	view.width, view.height = width, height
-	view.button.Size = UDim2.fromOffset(width, height)
+	place(view, false)
 	local pad = math.floor(height * 0.1)
 	local disc = height - 2 * pad
 	view.disc.Size = UDim2.fromOffset(disc, disc)
@@ -417,11 +483,8 @@ local function dodge(view: Chip)
 	}
 	local slack = math.max(0, math.floor((size.X - view.width) / 2) - Theme.PADDING)
 	local wanted = ScreenDodge.shift(rect, chatRects(), origin.X + size.X)
-	local shift = math.clamp(math.floor(wanted + 0.5), -slack, slack)
-	local position = UDim2.new(0.5, shift, 0, Theme.PADDING)
-	if view.button.Position ~= position then
-		view.button.Position = position
-	end
+	view.shift = math.clamp(math.floor(wanted + 0.5), -slack, slack)
+	place(view, view.folding ~= nil) -- a fold on its way goes on
 end
 
 local function show(view: Chip, on: boolean)
@@ -430,6 +493,10 @@ local function show(view: Chip, on: boolean)
 	end
 	shown = on
 	view.button.Visible = on
+	if not on then
+		view.fold = GoalFold.new() -- it comes back open
+		place(view, false)
+	end
 	ToastController.setTopOffset(if on then view.height + Theme.PADDING else 0, "goal")
 end
 
@@ -495,6 +562,7 @@ local function render()
 		Kit.tween(view.fill, "size", Theme.Tweens.count, { Size = UDim2.fromScale(share, 1) })
 	end
 	Kit.highlight(view.button, cost > 0 and cash >= cost)
+	fold(view)
 end
 
 -- CHEERS ------------------------------------------------------------------------------
@@ -643,7 +711,8 @@ local function onGoalDone(payload: unknown)
 	update()
 end
 
--- A tap: off to where the goal is done.
+-- A tap: off to where the goal is done. On the folded chip it only opens it
+-- for a moment: an icon alone doesn't say where it would take you.
 local function onTap()
 	local view = chip
 	local goal = liveGoal()
@@ -651,6 +720,11 @@ local function onTap()
 		return
 	end
 	Kit.press(view.button)
+	if view.fold.folded then
+		peekUntil = os.clock() + GoalFold.PEEK_SECONDS
+		update()
+		return
+	end
 	local go = goal.go
 	if Config.Upgrades[go] then
 		HudController.openCard(go)
