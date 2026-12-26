@@ -8,7 +8,7 @@
 | Decision | D-098 (DECIDED). It adds a case to D-054 |
 | Save | No change |
 | Code tested | Commit `d15c0c1` (its scripts = `70f1678`): main `66aa26d` + this PR's 4 scripts, 162 scripts, listing `3590042568` |
-| Tested | Offline 2026-12-26: unit tests, the game's own UI code on ten screen sizes, and the whole game (server and client) outside Studio. Studio 2026-12-26 04:33 to 04:46 UTC, by Claude: the test store `PlayerData_fold98`, a simulated iPhone 7 (667 x 375), then a PC's window (1530 x 596) |
+| Tested | Offline 2026-12-26: unit tests, the game's own UI code on ten screen sizes, and the whole game (server and client) outside Studio. Studio 2026-12-26 04:32 to 04:40 UTC, by Claude: the test store `PlayerData_fold98`, a simulated iPhone 7 (667 x 375), then a PC's window (1530 x 596) |
 | Result | **PASS**: 7 of 7 offline, 9 of 9 in Studio. Not tried on a real phone |
 | Score | **4/10**: on a phone the film's title and the crowd show while you watch, and the goal is one tap away; but it only takes something out of the way, and from the back of the room the box sat above the picture anyway |
 | Expected score (before the test) | 4/10: the films and the crowd's jokes are the funny part of the game, and small phones could not see them; but it takes something out of the way, it adds nothing to do |
