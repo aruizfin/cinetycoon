@@ -394,8 +394,10 @@ would pay x1.30. A late player already has more cash than things to buy
 (D-093), so a flood of extra money brings the end closer and nothing else. At
 220 and 70 the average is x1.17, and someone who plays 40 minutes a day still
 opens the 4th screen and buys the last thing on the same days
-([ECONOMY.md](../ECONOMY.md), section 3). If playtests say they are too rare,
-raise the odds and lower what they pay, not only the first.
+([ECONOMY.md](../ECONOMY.md), section 3). At 440 and 140 the casual player
+would have nothing left to buy a day sooner (day 4, not day 5), and the active
+one would open the 4th screen a day sooner (day 2, not day 3). If playtests say
+they are too rare, raise the odds and lower what they pay, not only the first.
 
 **Why no banner.** The UI plan ([05-UI.md](../05-UI.md)) had a small banner for
 each Rare and Epic. At 2 a minute that is noise, and it would dull the
