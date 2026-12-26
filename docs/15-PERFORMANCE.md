@@ -70,6 +70,7 @@ test log, with numbers from `tools/perf-probe.luau` (section 4).
 | Triangles in view, the busiest view of the map | under 350k | 265k with six busy plots |
 | Map scenery (the island) | under 1,500 parts, merged meshes over many small parts, CastShadow off on small props, no more than a few lights | Greybox island: 776 parts, at most +12k triangles and +26 draw calls in view ([13-CITY-ISLAND-MAP.md](13-CITY-ISLAND-MAP.md), measured 2026-12-06). With round 2 (PR 29): 1,329 parts; round 2 adds at most +7.6k triangles and +12 draw calls in view, no change in frame time, clouds cost nothing measurable. Round 3 (D-074, [13-CITY-ISLAND-MAP.md](13-CITY-ISLAND-MAP.md) section 11): 1,454 parts in Studio (main 1,344; PR 76's test), at most about +7.5k triangles and +7 draw calls in a view; with PR 77's 14 films at most 1,469, and the 6 plots' stars boards (D-082) make that 1,475. Little room left: a new map piece must pay for itself |
 | Effects | bursts of 40 particles or fewer; lights only on Rare and better guests | the same |
+| The game's own memory on the player's side (Luau) over a long visit | level: at minute 60 of a full cinema within 1 MB of minute 5 | 8.4 MB at minute 5, 8.9 at minute 60 (PR 111; what is left is `ScreenOff`'s, see its log). Before PR 111 every screen animation stayed in memory: 1.2 MB more a minute, 54 MB after an hour |
 
 Phones are the real limit (the UI plan is mobile-first, D-020). The art plan's
 phone target (30 fps with 40 guests on screen) and its per-model budgets
@@ -123,6 +124,17 @@ then, treat triangles and guests as the numbers to watch.
   `{ [functionId] = nodeId }`) and `Functions` (`Name`, `Source`, `Line`,
   `TotalDuration`). The raw JSON is different (microseconds, parallel
   `FunctionIds` and `NodeIds` lists): read the deserialized tables.
+- `HeapProfilerService`, from the server: `ClientRequestDataAsync(player)` (or
+  `ServerRequestDataAsync()`) returns JSON. `Report.TagBreakdown` counts tables,
+  functions and threads with their bytes, `Report.UserdataBreakdown` counts
+  instances and tweens held by scripts, and `Report.Graph` names who holds what.
+  `Refs.Roots` lists the things that have left the game but are still held, with
+  the line of code that holds them.
+  Two snapshots five minutes apart in a full cinema: a count that only goes up
+  is a leak. For a quick look, the lowest `gcinfo()` of each half minute, read
+  by a script of the game (a plugin has its own memory).
+- A function connected to a tween's own `Completed` that also uses that tween
+  must use `:Once`, or both stay in memory for good (PR 111).
 - To see what a group of things costs to draw, set `LocalTransparencyModifier`
   to 1 on its parts on the client, measure, and set it back.
 
