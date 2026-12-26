@@ -26,7 +26,7 @@ jobs:
       - name: Type check (--!strict, luau-lsp)
         run: |
           rojo sourcemap default.project.json -o sourcemap.json
-          curl -sSfL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
+          curl -sSfL --retry 5 --retry-all-errors -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau
           luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=globalTypes.d.luau src
 
       - name: Unit tests (Lune)

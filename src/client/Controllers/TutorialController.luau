@@ -630,6 +630,12 @@ function TutorialController.isRunning(): boolean
 	return running()
 end
 
+-- Whether the last card, ALL DONE, is up or about to be: the chip it points
+-- at stays open then, also while a film plays (D-098).
+function TutorialController.pointsAtGoal(): boolean
+	return donePending or doneUntil > 0
+end
+
 function TutorialController.init() end
 
 function TutorialController.start()

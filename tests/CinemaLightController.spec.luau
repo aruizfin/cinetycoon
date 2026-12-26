@@ -169,6 +169,7 @@ type Client = {
 	camera: () -> any,
 	picture: (plot: number) -> any,
 	lightsDown: () -> number, -- what the projectors' beams ask it
+	isWatching: () -> boolean, -- what the NEXT GOAL chip asks it (D-098)
 }
 
 local function startClient(active: string?): Client
@@ -415,6 +416,7 @@ local function startClient(active: string?): Client
 			return pictures[plot]
 		end,
 		lightsDown = controller.lightsDown,
+		isWatching = controller.isWatching,
 	}
 end
 
@@ -510,6 +512,44 @@ return function(t: TestKit.Kit)
 		expect(client.filmLight(1)).toBeNil()
 		expect(client.filmLight(2)).toBeNil()
 	end
+
+	describe("whether you watch a film (the NEXT GOAL chip folds then, D-098)", function()
+		it("in the room, while its film is on, and not a moment longer", function()
+			local client = startClient()
+			client.film(1, -3)
+			client.stand(1, 0, 13)
+			client.run(2.5)
+			expect(client.isWatching()).toBe(false) -- the doors are still open
+			client.run(1)
+			expect(client.isWatching()).toBe(true)
+			client.run(Config.FILM_SECONDS)
+			expect(client.isWatching()).toBe(false)
+		end)
+
+		it("not from the plaza, nor in a room whose film isn't on", function()
+			local client = startClient()
+			client.film(1, 5)
+			client.film(2, -20)
+			client.stand(1, 0, 120)
+			client.run(0.5)
+			expect(client.isWatching()).toBe(false)
+			client.stand(2, 0, 13)
+			client.run(0.5)
+			expect(client.isWatching()).toBe(false)
+			client.stand(1, 0, 13)
+			client.run(0.5)
+			expect(client.isWatching()).toBe(true)
+		end)
+
+		it("from a camera high over the walls too: you still stand in the room", function()
+			local client = startClient()
+			client.film(1, 5)
+			client.stand(1, 0, 13, 0, 80, 60)
+			client.run(0.5)
+			expect(client.isWatching()).toBe(true)
+			expect(client.lightsDown()).toBe(0)
+		end)
+	end)
 
 	describe("lights down in the starter cinema (the real controller)", function()
 		it("a film starts while you stand among the seats: dark in about 1.5 s", function()
