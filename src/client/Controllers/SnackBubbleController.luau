@@ -14,8 +14,9 @@
 --
 -- Bubbles are sized in studs, like signs: a line of guests keeps its bubbles
 -- apart at any distance. Over a Rare or better guest the bubble sits above
--- the "LEGENDARY" label (GuestNpcs' RarityTag, sized in pixels), a fixed
--- few pixels clear of it however far away the camera is.
+-- their label (GuestNpcs' RarityTag): a star's is sized in pixels, so the
+-- bubble keeps a few pixels clear of it however far away the camera is; a
+-- Rare's or an Epic's name tag is sized in studs, and so is the gap.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,7 +31,8 @@ local TAG = "SnackBubble"
 local BUBBLE_NAME = "SnackBubble"
 local RARITY_TAG_NAME = "RarityTag" -- GuestNpcs' rarity label over the head
 local RARITY_TAG_STUDS = 2.5 -- that label's StudsOffset (GuestNpcs.decorate)
-local RARITY_TAG_CLEAR = 52 -- px: twice (half the label's 40 px + a 6 px gap)
+local RARITY_TAG_CLEAR = 52 -- px: twice (half a star's 40 px label + a 6 px gap)
+local NAME_TAG_GAP_STUDS = 0.2 -- from a Rare's or an Epic's name tag to the bubble
 local ICON_STUDS = 1.1 -- the bubble's height, and the width of each icon
 local PAD_STUDS = 0.5 -- the bubble's ends
 local HEAD_GAP_STUDS = 0.6 -- from the top of the head to the bubble
@@ -138,7 +140,13 @@ end
 local function place(bubble: Bubble, icons: number)
 	local width = icons * ICON_STUDS + PAD_STUDS
 	local head = bubble.head
-	if head:FindFirstChild(RARITY_TAG_NAME) then
+	local tag = head:FindFirstChild(RARITY_TAG_NAME)
+	if tag and tag:IsA("BillboardGui") and tag.Size.Y.Scale > 0 then
+		local top = tag.StudsOffset.Y + tag.Size.Y.Scale / 2
+		bubble.gui.Size = UDim2.fromScale(width, ICON_STUDS)
+		bubble.gui.StudsOffset = Vector3.new(0, top + NAME_TAG_GAP_STUDS + ICON_STUDS / 2, 0)
+		bubble.frame.Size = UDim2.fromScale(1, 1)
+	elseif tag then
 		-- The gui is the bubble plus RARITY_TAG_CLEAR px under it, centred
 		-- half a bubble over the label's middle: the bubble's bottom edge
 		-- sits RARITY_TAG_CLEAR / 2 px over that middle at any distance.

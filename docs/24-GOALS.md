@@ -151,7 +151,7 @@ done!" showed, the chip went away, and nothing said what comes next: the
 | 41 | Fill 4 screens: 96 seats | $2,000 | Seating | 114:24 | 131:01 | 98:59, day 3 | 40:02, day 2 |
 | 42 | Add Wings to the menu | **Golden Wing** | Wings card | 121:34 | 138:27 | 98:59, day 3 | 41:48, day 2 |
 | 43 | Earn all 5 cinema stars | **The Stellina** | Decor | 122:33 | 139:28 | 98:59, day 3 | 41:48, day 2 |
-| 44 | Put 10 things on Floor 2 | $2,000 | Build mode on Floor 2 | 122:54 | 139:51 | 99:00, day 3 | 41:56, day 2 |
+| 44 | Put 10 things on Floor 2 | $2,000 | Build mode on Floor 2, Decor | 122:54 | 139:51 | 99:00, day 3 | 41:56, day 2 |
 | 45 | Train all 3 staff to Lv 8 (only the Snack Worker is left, since D-097) | $4,000 | The one furthest behind | 129:59 | 147:11 | 101:32, day 3 | 41:56, day 2 |
 | 46 | Own all 16 land tiles | **The Tricheco** | Land | 146:19 | 164:06 | 116:40, day 3 | 41:56, day 2 |
 | 47 | Train all 3 staff to Lv 10 (enough for 4 full screens, D-068) | $8,000 | The one furthest behind | 165:32 | 183:36 | 120:01, day 4 | 49:49, day 2 |
@@ -519,7 +519,7 @@ The same sim, today's code, before and after the move:
 4. The server refuses an award not won, whatever the client asks.
 5. +100 appeal for each, and the stars' meter.
 6. Taps: "Train all 3 staff" (the one furthest behind), "Put 10 things on
-   Floor 2" (build mode up there), "Sell 10,000 tickets" (the hint).
+   Floor 2" (build mode up there, on Decor), "Sell 10,000 tickets" (the hint).
 7. The bar with two steps left: "10/12: $3,200 / $5,695", on a phone too.
 8. A v18 save: v19, nothing lost. A save that has it all: one goal after
    the other, each paid once.
