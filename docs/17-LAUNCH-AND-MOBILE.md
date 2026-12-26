@@ -262,7 +262,7 @@ not promises.
 
 | Fix | Why | Who | Time |
 | --- | --- | --- | --- |
-| **Max Players = 6** (Studio: File > Game Settings > Places, or Creator Hub > the game > Places) | The place allows 60, but there are 6 cinemas: `Plots.luau` gives a 7th player no plot and only warns "no free plot ... set max players to 6". That player bounces, which counts against us on Home. This makes D-015 (6 plots per server, PROPOSED) real; it is a place setting, not code | Andres | 1 minute |
+| **Max Players = 6** (Studio: File > Game Settings > Places, or Creator Hub > the game > Places) | The place allows 60, but there are 6 cinemas: `Plots.luau` gives a 7th player no plot until somebody leaves, and only warns "no free plot ... set max players to 6". That player bounces, which counts against us on Home. This makes D-015 (6 plots per server, PROPOSED) real; it is a place setting, not code | Andres | 1 minute |
 | Content Ratings Questionnaire | Needed for Kids and Select, and for CaptureService uploads (section 8) | Group owner | 15 minutes |
 | Owner verification and 2-Step Verification | Kids and Select | Group owner | 15 minutes |
 | A unique name | Section 4 | Andres | |
@@ -522,7 +522,7 @@ no sources given).
 | 1 | Kids and Select readiness: owner verification, 2-Step Verification, questionnaire; the fee or Plus at publish; plan the 100 qualifying plays | [MVP] | Group owner | 30 min now, then launch week | **9** | Without it most of our audience never sees the game |
 | 2 | Launch package: a unique name, icon, 3 to 5 thumbnails with personalization, a 30 to 60 s gameplay video, the description hook | [MVP] | Team (Claude drafts the text and shot list) | 1 to 2 days | **8** | Decides whether anyone clicks; no custom thumbnail, no Home |
 | 3 | Real-phone test (section 7.3); close the open phone steps; a phone row in docs/15 | [MVP] | Andres, then Claude | 1 hour | **7** | Most players are on phones and nobody has checked |
-| 4 | Max Players = 6 | [MVP] | Andres | 1 minute | **5** | A 7th player gets no cinema and leaves |
+| 4 | Max Players = 6 | [MVP] | Andres | 1 minute | **5** | A 7th player gets no cinema until somebody leaves, and quits |
 | 5 | Onboarding funnel events | [MVP] | Claude | Small PR | **6** | Shows where strangers quit, so we fix the right minute |
 | 6 | Cheap phone fixes: Settings with "Other cinemas: Hide", DepthOfField off (done), `PreferredInput` (done), panels without a CanvasGroup while open (if blurry), docs/03 lighting updated to `LightingStyle` | [MVP] | Claude; Andres for the place settings | Small PRs | **5** | Each is small; together they make phones safer |
 | 7 | Friends test, then a closed beta with the section 5 targets | [MVP] | Team | 2 to 3 weeks | **7** | The only honest measure of whether the loop is fun |

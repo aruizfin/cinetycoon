@@ -155,6 +155,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Game Vision v0.2: creatures are the guests ("cinema for monsters"), decision D-007.
 
 ### Fixed
+- Nobody stays without a cinema on a full server (from Claude's round 5 playtest, offline). Roblox can let one player too many in for a moment while somebody leaves, and that player then stood in the street for the whole visit; now they get the next cinema that comes free, straight away. Leaving and coming back twice within a few seconds also loads in seconds again instead of half a minute.
 - Phones: a few Android phones tell games they have a mouse when they don't, and build mode then hid the LINE button and said "click". It now also asks Roblox which way you play, so those phones should get the touch buttons and hints. The blur on far-away things is off too, one thing less for a phone to draw.
 - One cheater can no longer slow a server down with fake "I bought a pass" messages. Each message used to start seven checks with Roblox over 45 seconds, so a flood of them piled up thousands of waiting checks and could hold up a real buyer's pass; now each player has one run of checks at a time, and a real purchase still turns on as fast as before. (It never gave a pass for free.)
 - The RUN button on phones and tablets sits beside Roblox's JUMP button instead of under it (docs/22-BUILDING-PASS.md section 5, from Claude's round 4 playtest). On phones a tap on RUN often jumped instead. It is a little bigger, right where the thumb goes from JUMP, and clear of the guide's card.
