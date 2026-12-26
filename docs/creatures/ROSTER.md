@@ -205,6 +205,10 @@ spring out on two coils when served; the tip for its favourite film waits for
 
 ### Hop Hop Scoiattolo (Epic)
 
+**Its game-ready model v01 is built (D-096, PROPOSED), not uploaded and not in
+the game:** [SCOIATTOLO-GAMEREADY.md](SCOIATTOLO-GAMEREADY.md). There, HOP! is a
+star jump that shows both posters, not the backflip below.
+
 ![Hop Hop Scoiattolo concept sheet](img/roster/HopHopScoiattolo.jpg)
 
 - **Look:** a flying squirrel stunt double with huge night eyes and buck

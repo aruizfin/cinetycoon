@@ -144,7 +144,9 @@ Falena tried and dropped; and Rare hand rebuilds, D-089: all 11 Rares kept,
 Occhio Tarsio v02 and Bu Bu Opossum v02, D-091, 7/10 each
 ([TARSIO-GAMEREADY.md](creatures/TARSIO-GAMEREADY.md),
 [OPOSSUM-GAMEREADY.md](creatures/OPOSSUM-GAMEREADY.md)), and Mah Mah Volpe v01,
-D-092, 8/10 ([VOLPE-GAMEREADY.md](creatures/VOLPE-GAMEREADY.md)).
+D-092, 8/10 ([VOLPE-GAMEREADY.md](creatures/VOLPE-GAMEREADY.md)); and one more,
+not imported: Hop Hop Scoiattolo v01, D-096, 8/10 from renders
+([SCOIATTOLO-GAMEREADY.md](creatures/SCOIATTOLO-GAMEREADY.md)).
 
 ## What the score means
 

@@ -3,7 +3,9 @@ of both arms, and of what the paws hold, against everything else, all along each
 written numbers, not the builder. All in Roblox model axes. job.json beside this file:
 {"body": fbx, "props": fbx, "specs": json, "out": json,
  "steps": [{"from": "rest", "to": "mah", "held": {"Notepad": 0.0}, "worn": {}}, ...]}
-"held" and "worn" say from which share of the step a prop is visible: held ones move with an arm, worn ones with the head."""
+"held" and "worn" say from which share of the step a prop is visible: held ones move with an arm, worn ones with the head.
+If the specs list the model's "pieces" (the builder's part names), every piece is also tested against every other along each
+move, and only what does not already touch at rest is reported. "near": [["tail", "head"], ...] adds their smallest gaps."""
 import bpy, json, math, os, re, traceback
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
@@ -40,13 +42,24 @@ def key(bone, pose):
     return Quaternion(Vector((-x, y, -z)).normalized(), math.radians(float(deg)))   # the bones come in turned 180 about Y
 
 
+def lift(bone, pose):
+    """The offset of a key written as CFrame.new(x, y, z) * CFrame.fromAxisAngle(...)."""
+    k = SP["key_poses"].get(pose, {}).get(bone)
+    m = re.match(r"CFrame\.new\(([^)]*)\) \* ", k["luau"]) if k else None
+    if not m:
+        return Vector((0.0, 0.0, 0.0))
+    x, y, z = (float(c) for c in m.group(1).split(","))
+    return Vector((-x, y, -z))
+
+
 def bones_at(a, b, t):
     M = {}
     for n in PIV:                         # parents come first in the list
         qa, qb = key(n, a), key(n, b)
         if qa.dot(qb) < 0:
             qb = -qb
-        L = Matrix.Translation(PIV[n]) @ qa.slerp(qb, t).to_matrix().to_4x4() @ Matrix.Translation(-PIV[n])
+        up = lift(n, a).lerp(lift(n, b), t)
+        L = Matrix.Translation(PIV[n] + up) @ qa.slerp(qb, t).to_matrix().to_4x4() @ Matrix.Translation(-PIV[n])
         M[n] = M[PAR[n]] @ L if PAR[n] else L
     return M
 
@@ -57,6 +70,118 @@ def r3(v):
 
 def box(vs):
     return {"min": r3([min(p[i] for p in vs) for i in range(3)]), "max": r3([max(p[i] for p in vs) for i in range(3)])}
+
+
+def split(vs, tris, listed):
+    """The loose pieces of the mesh as {part name: (vertex indices, triangles on those)}, named by where they sit at rest."""
+    up = list(range(len(vs)))
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    for a, b, c in tris:
+        up[root(a)] = root(b)
+        up[root(b)] = root(c)
+    groups = {}
+    for tr in tris:
+        groups.setdefault(root(tr[0]), []).append(tr)
+    out, far = {}, 0.0
+    for g in groups.values():
+        ids = sorted({i for tr in g for i in tr})
+        c = sum((vs[i] for i in ids), Vector((0.0, 0.0, 0.0))) / len(ids)
+        d, name = min(((Vector(p["center"]) - c).length, p["part"]) for p in listed if p["verts"] == len(ids))
+        far = max(far, d)
+        out.setdefault(name, []).extend(g)
+    pieces = {}
+    for name, g in out.items():
+        ids = sorted({i for tr in g for i in tr})
+        at = {i: k for k, i in enumerate(ids)}
+        pieces[name] = (ids, [tuple(at[i] for i in tr) for tr in g])
+    return pieces, far
+
+
+class Pose:
+    """Every piece of the model in one pose, with its box and (when first asked for) its tree."""
+
+    def __init__(self, pieces, P, extra):
+        self.co = {n: [P[i] for i in ids] for n, (ids, _) in pieces.items()}
+        self.tri = {n: t for n, (_, t) in pieces.items()}
+        for n, (co, t) in extra.items():
+            self.co[n], self.tri[n] = co, t
+        self.box = {n: ([min(p[i] for p in c) for i in range(3)], [max(p[i] for p in c) for i in range(3)]) for n, c in self.co.items()}
+        self.trees = {}
+
+    def tree(self, n):
+        if n not in self.trees:
+            self.trees[n] = BVHTree.FromPolygons(self.co[n], self.tri[n])
+        return self.trees[n]
+
+    def crossings(self):
+        ns, got = sorted(self.co), {}
+        for i, x in enumerate(ns):
+            (lx, hx) = self.box[x]
+            for y in ns[i + 1:]:
+                ly, hy = self.box[y]
+                if any(lx[k] > hy[k] or ly[k] > hx[k] for k in range(3)):
+                    continue
+                hit = self.tree(x).overlap(self.tree(y))
+                if hit:
+                    cs = [sum((self.co[x][j] for j in self.tri[x][h[0]]), Vector((0.0, 0.0, 0.0))) / 3.0 for h in hit]
+                    got[x, y] = (len(hit), r3(sum(cs, Vector((0.0, 0.0, 0.0))) / len(cs)))
+        return got
+
+    def depth(self, x, y):
+        """How far the corners of either piece reach inside the other (0 when only edges cross)."""
+        deep = 0.0
+        for a, b in ((x, y), (y, x)):
+            lo, hi = self.box[b]
+            for p in self.co[a]:
+                if all(lo[k] <= p[k] <= hi[k] for k in range(3)):
+                    at, nrm, _, d = self.tree(b).find_nearest(p)
+                    if at is not None and d > deep and (p - at).normalized().dot(nrm) < -0.5:
+                        deep = d
+        return deep
+
+    def gap(self, x, y):
+        best = (9e9, None)
+        for a, b in ((x, y), (y, x)):
+            for p in self.co[a]:
+                hit = self.tree(b).find_nearest(p)
+                if hit[0] is not None and hit[3] < best[0]:
+                    best = (hit[3], p)
+        return best
+
+
+def test_pieces(res, vs, tris, skin, props):
+    """Piece against piece along every move; what touches at rest (an arm in its shoulder, a paw on its arm) is left out."""
+    pieces, far = split(vs, tris, SP["pieces"])
+    base = Pose(pieces, vs, {}).crossings()
+    res["pieces"] = {"found": len(pieces), "named_within": round(far, 4), "touching_at_rest": sorted("%s x %s" % k for k in base), "steps": {}}
+    for st in J["steps"]:
+        n, rows, near = st.get("samples", 24), {}, {}
+        for i in range(n + 1):
+            t = i / n
+            M = bones_at(st["from"], st["to"], t)
+            extra = {pn: ([M[SP["props_follow"][pn]] @ p for p in props[pn][0]], props[pn][1])
+                     for role in ("held", "worn") for pn, since in st.get(role, {}).items() if t >= since}
+            pose = Pose(pieces, skin(M), extra)
+            for k, (hits, where) in pose.crossings().items():
+                if hits <= base.get(k, (0,))[0] * 1.6 + (4 if k in base else 0):
+                    continue
+                e = rows.setdefault("%s x %s" % k, {"pairs": 0, "at_rest": base.get(k, (0,))[0], "from": round(t, 2)})
+                e["to"] = round(t, 2)
+                e["deep"] = max(e.get("deep", 0.0), round(pose.depth(*k), 3))
+                if hits > e["pairs"]:
+                    e.update(pairs=hits, worst_at=round(t, 2), where=where)
+            for x, y in J.get("near", []):
+                if x in pose.co and y in pose.co:
+                    d, p = pose.gap(x, y)
+                    e = near.get("%s to %s" % (x, y))
+                    if e is None or d < e["gap"]:
+                        near["%s to %s" % (x, y)] = {"gap": round(d, 3), "share": round(t, 2), "where": r3(p)}
+        res["pieces"]["steps"]["%s-%s" % (st["from"], st["to"])] = {"crossing": rows, "near": near}
 
 
 def main():
@@ -79,7 +204,9 @@ def main():
     def skin(M):
         return [sum(((M[n] @ p) * k for n, k in w), Vector((0.0, 0.0, 0.0))) for p, w in zip(vs, W)]
 
-    for st in J["steps"]:
+    if SP.get("pieces"):
+        test_pieces(res, vs, tris, skin, props)
+    for st in J["steps"] if not SP.get("pieces") else []:
         a, b = st["from"], st["to"]
         out = {arm: {"crossing": {}, "closest": None} for arm in ARMS}
         n = st.get("samples", 24)
@@ -129,6 +256,11 @@ def main():
             low[m] = min(low.get(m, 9e9), p.y)
         out["end_box"], out["end_lowest_by_bone"] = box(end), {m: round(y, 3) for m, y in low.items()}
         res["steps"]["%s-%s" % (a, b)] = out
+    if SP.get("pieces"):                                       # boxes only: the pieces were tested one by one above
+        for q in dict.fromkeys(st["to"] for st in J["steps"]):
+            res["steps"][q] = {"box": box(skin(bones_at(q, q, 1.0)))}
+        json.dump(res, open(J["out"], "w", encoding="utf-8"), indent=1)
+        return
     # every body part against every other at the end of each move: only crossings the rest pose does not already have
     groups = {}
     for tr in tris:

@@ -24,8 +24,8 @@ Concept art only: the meshes are far over the game's triangle budget.
 | `render_aura.py` | Opens a saved copy of the aura scene in a background Blender and renders stills from several angles plus a short orbit video (MP4) |
 | `compose_aura.ps1` | Review sheet of the aura stills (hero + two angles) and a JPG of the hero still |
 | `lowpoly_rare.py` | Shared by the smaller **game-ready** models: the plush body, the texture painter, parts, rig, checks and renders. Imports `lowpoly_pellicano.py`, so keep them in the same folder |
-| `lowpoly_tarsio.py`, `lowpoly_opossum.py`, `lowpoly_volpe.py` + `tarsio_atlas_v02.json`, `opossum_atlas_v02.json` | **Game-ready** Tarsio and Opossum (Rares, D-091) and Volpe (Epic, D-092): build, paint, skin, export and render each one headless with `run-blender-own.ps1` |
-| `check_normals.py`, `check_poses.py`, `guest_view.py`, `compose_guestview.ps1`, `compare_lod.ps1`, `compose_preview.ps1` | Checks and sheets for them: smooth shading after the FBX, parts crossing in the fox's poses, readability at guest size, two versions side by side, the preview card |
+| `lowpoly_tarsio.py`, `lowpoly_opossum.py`, `lowpoly_volpe.py`, `lowpoly_scoiattolo.py` + `tarsio_atlas_v02.json`, `opossum_atlas_v02.json` | **Game-ready** Tarsio and Opossum (Rares, D-091), Volpe (Epic, D-092) and Scoiattolo (Epic, D-096; imports `lowpoly_volpe.py` too): build, paint, skin, export and render each one headless with `run-blender-own.ps1` |
+| `check_normals.py`, `check_poses.py`, `guest_view.py`, `compose_guestview.ps1`, `compare_lod.ps1`, `compose_preview.ps1` | Checks and sheets for them: smooth shading after the FBX, parts crossing in the fox's and the squirrel's poses (every named piece against every other, for a model that lists its pieces), readability at guest size, two versions side by side, the preview card |
 
 ## Game-ready model (Pellicano v01)
 
