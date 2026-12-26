@@ -14,8 +14,9 @@
 --                     creatures in gold or diamond, with a rainbow MYTHIC
 --                     tag (D-045).
 --   Rare and Epic  -> creatures too (D-094): Occhio Occhio Tarsio, Bu Bu
---                     Opossum and Mah Mah Volpe. They are no stars: no outline
---                     and no light, only a small name tag until they sit.
+--                     Opossum, Mah Mah Volpe and Hop Hop Scoiattolo (D-096).
+--                     They are no stars: no outline and no light, only a
+--                     small name tag until they sit.
 --                     Each plays its arrival gag as it comes in the door,
 --                     walking on, and its served gag at the counter.
 --   A creature that fails to build falls back to a placeholder, a glowing

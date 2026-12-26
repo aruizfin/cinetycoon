@@ -1,9 +1,9 @@
 --!strict
 -- What the specs of the creatures that are no stars share (D-094: Tarsio,
--- Opossum and Volpe). `sheet` checks a species sheet against what its spec
--- says it should be and against what every guest's body has to do: stand on
--- the floor, sit on a cushion, bend where its parts meet, match its
--- game-ready model. The rest is geometry: where a point or a part is once
+-- Opossum and Volpe; D-096: Scoiattolo). `sheet` checks a species sheet
+-- against what its spec says it should be and against what every guest's body
+-- has to do: stand on the floor, sit on a cushion, bend where its parts
+-- meet, match its game-ready model. The rest is geometry: where a point or a part is once
 -- the creature is posed, as the rig's Motor6Ds put it.
 local TestKit = require("./TestKit")
 local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
@@ -321,7 +321,7 @@ function CreatureKit.sheet(t: TestKit.Kit, species: Species, want: Want)
 	local mesh = species.mesh
 	assert(mesh, `{want.id} has no mesh`)
 
-	describe(`{want.displayName}'s sheet (D-094)`, function()
+	describe(`{want.displayName}'s sheet`, function()
 		it("passes every rule, with its asset ids in or (all 0) before an upload", function()
 			for _, sheet in
 				{ species, CreatureKit.withIds(species, false), CreatureKit.withIds(species, true) }

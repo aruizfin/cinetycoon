@@ -9,9 +9,10 @@
 -- the Legendary chance: which one comes is picked after the rarity roll,
 -- when the guest is rolled (Logic/SpeciesPick, in BoxOffice), so its banner
 -- can name it. [Release, built early] D-094: the first Rares, Occhio Occhio
--- Tarsio and Bu Bu Opossum, and the first Epic, Mah Mah Volpe. They are no
--- stars (a tier's `announce`): no banner, no red carpet and no lights, only
--- a small name tag, and their gags are quieter.
+-- Tarsio and Bu Bu Opossum, and the first Epic, Mah Mah Volpe; D-096: the
+-- second Epic, Hop Hop Scoiattolo. They are no stars (a tier's `announce`):
+-- no banner, no red carpet and no lights, only a small name tag, and their
+-- gags are quieter.
 --
 -- build() makes a Model with a Motor6D rig on the shared skeleton
 -- (Logic/CreatureSpec.luau). A species with a game-ready Blender model (its
@@ -39,7 +40,7 @@
 --                                         waits up to `wait` s for a mesh still loading
 --   Creatures.isCreature(model)        -> true for a built creature
 --   Creatures.playArrival(model)       -> its arrival gag (every client), for the
---                                         Rares and the Epic as they reach the
+--                                         Rares and the Epics as they reach the
 --                                         door: a star's starts by itself as it
 --                                         appears; returns its seconds
 --   Creatures.playServed(model)        -> its served gag: the Pellicano's "CIAK!",
@@ -81,6 +82,7 @@ local Tricheco: Species = require(script:WaitForChild("GluGluTricheco"))
 local Tarsio: Species = require(script:WaitForChild("OcchioOcchioTarsio"))
 local Opossum: Species = require(script:WaitForChild("BuBuOpossum"))
 local Volpe: Species = require(script:WaitForChild("MahMahVolpe"))
+local Scoiattolo: Species = require(script:WaitForChild("HopHopScoiattolo"))
 local SPECIES: { [string]: Species } = {
 	CiakCiakPellicano = Pellicano,
 	GoldenPellicano = CreatureSpec.variant(Pellicano, GoldenPellicano),
@@ -90,20 +92,22 @@ local SPECIES: { [string]: Species } = {
 	OcchioOcchioTarsio = Tarsio,
 	BuBuOpossum = Opossum,
 	MahMahVolpe = Volpe,
+	HopHopScoiattolo = Scoiattolo,
 }
 
 -- Which species can walk in for each rarity, the headliner first: a save's
 -- very first star is always it (Logic/SpeciesPick), the face of the game's
 -- icon, thumbnails and plaza statue. MVP: Legendary and Mythic (D-010,
 -- D-045); D-081 adds Stellina to both, D-090 the walrus to Legendary (no
--- Mythic walrus), D-094 the first two Rares and the first Epic. Adding a
--- species here doesn't make its tier more common: the rarity roll comes
--- first, then a species of that rarity. A tier with no species here must keep
+-- Mythic walrus), D-094 the first two Rares and the first Epic, D-096 the
+-- second. Adding a species here doesn't make its tier more common: the
+-- rarity roll comes first, then a species of that rarity: the fox and the
+-- squirrel share the fox's chance. A tier with no species here must keep
 -- weight 0 in Config.RarityTiers (tests/Rarity.spec.luau). [Release]: the other
 -- wave 1 Rares and Epics (D-038), and so on.
 local BY_RARITY: { [string]: { string } } = {
 	Rare = { "OcchioOcchioTarsio", "BuBuOpossum" },
-	Epic = { "MahMahVolpe" },
+	Epic = { "MahMahVolpe", "HopHopScoiattolo" },
 	Legendary = { "CiakCiakPellicano", "MuahMuahStellina", "GluGluTricheco" },
 	Mythic = { "GoldenPellicano", "DiamondStellina" },
 }

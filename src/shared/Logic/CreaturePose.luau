@@ -3,11 +3,11 @@
 -- one-shot actions their gags play (CreatureSpec.Gags): the Pellicano's
 -- "Snap" (served) and "Honk" (arrival), Muah Muah Stellina's "Kiss"
 -- (served) and "StarPose" (arrival, D-081), Glu Glu Tricheco's
--- "BrainFreeze" (served) and "Brrr" (arrival, D-090). The Rares and the Epic
--- (D-094), served and arrival: Occhio Occhio Tarsio's "Occhio" and "Blink",
--- Bu Bu Opossum's "PlayDead" and "Tiptoe", Mah Mah Volpe's "Mah" and
--- "Review". Stand-in for real Blender animations
--- (docs/creatures/PELLICANO-BLENDER-BRIEF.md).
+-- "BrainFreeze" (served) and "Brrr" (arrival, D-090). The Rares and the Epics
+-- (D-094, D-096), served and arrival: Occhio Occhio Tarsio's "Occhio" and
+-- "Blink", Bu Bu Opossum's "PlayDead" and "Tiptoe", Mah Mah Volpe's "Mah" and
+-- "Review", Hop Hop Scoiattolo's "Hop" and "Posters". Stand-in for real
+-- Blender animations (docs/creatures/PELLICANO-BLENDER-BRIEF.md).
 -- No Roblox APIs and no requires, so it runs in Lune tests.
 --
 -- Joint names are the shared skeleton's bones (Logic/CreatureSpec.luau).
@@ -41,6 +41,8 @@ export type Action =
 	| "PlayDead"
 	| "Review"
 	| "Mah"
+	| "Posters"
+	| "Hop"
 
 -- What a creature does in its own way (CreatureSpec.Habits, which says what
 -- each field is).
@@ -56,6 +58,10 @@ export type Turn = { bone: string, axis: { number }, degrees: number }
 -- A joint's turn in a key pose: `angle` radians about the axis (x, y, z), in
 -- the model's axes.
 export type Key = { x: number, y: number, z: number, angle: number }
+
+-- A joint's turn in a key pose with no more than two small turns to it:
+-- radians of pitch and roll, as in the words at the top.
+export type Lean = { pitch: number, roll: number }
 
 -- The body measurements the poses need, from CreatureSpec.body(species).
 export type Body = {
@@ -101,6 +107,8 @@ CreaturePose.ACTIONS = table.freeze({
 	"PlayDead",
 	"Review",
 	"Mah",
+	"Posters",
+	"Hop",
 })
 
 -- Snap: the beak (a clapperboard) opens, holds, then slams shut. The "CIAK!"
@@ -242,6 +250,67 @@ CreaturePose.MAH_SNIFFLE = table.freeze({
 	RightArm = key(0.681, -0.705, -0.197, 110.6),
 	Tail = key(0, -1, 0, 12),
 } :: { [string]: Key })
+
+local function leaning(pitch: number, roll: number?): Lean
+	return { pitch = math.rad(pitch), roll = math.rad(roll or 0) }
+end
+
+-- Posters (Hop Hop Scoiattolo, arrival, D-096;
+-- docs/creatures/SCOIATTOLO-GAMEREADY.md): its wings are pull-down cinema
+-- screens. It hops in, twice, and throws both of them open: "HOP HOP!".
+CreaturePose.POSTERS_SECONDS = 1.4
+CreaturePose.POSTERS_HIT_TIME = 0.2 -- both screens are open, at the top of the first hop
+CreaturePose.POSTERS_DOWN_TIME = 1 -- its arms start on their way down
+CreaturePose.POSTERS_HOP = 0.35 -- studs, each of the two hops
+CreaturePose.POSTERS_HOP_SECONDS = 0.4 -- each: the second starts as the first lands
+CreaturePose.POSTERS_ARMS = math.rad(55) -- each arm out, a little over level: the screen is flat
+CreaturePose.POSTERS_JAW = math.rad(30) -- its lower jaw drops
+-- Hop (Hop Hop Scoiattolo, served, D-096): "HOP!". It ducks, then a star
+-- jump: up a stud and a half, arms, legs and screens wide open, leaning back
+-- so both posters face a player's camera. It hangs there a moment, and lands
+-- on its feet. The first gag that really leaves the floor. The sheet's cues
+-- fire the popcorn out of its cheeks.
+CreaturePose.HOP_SECONDS = 1.6
+CreaturePose.HOP_DUCK_TIME = 0.25 -- it has wound up...
+CreaturePose.HOP_LEAP_TIME = 0.32 -- ...and leaves the floor
+CreaturePose.HOP_HIT_TIME = 0.42 -- "HOP!", four fifths of the way up
+CreaturePose.HOP_TOP_TIME = 0.5 -- the star jump
+CreaturePose.HOP_FALL_TIME = 1 -- it hangs there until now...
+CreaturePose.HOP_LAND_TIME = 1.28 -- ...and is on the floor again
+CreaturePose.HOP_UP = 1.5 -- studs
+CreaturePose.HOP_HANG = 0.08 -- studs more in the middle of the hang
+CreaturePose.HOP_FLUTTER = math.rad(2.5) -- its arms shake: the cloth of the screens flutters
+CreaturePose.HOP_FLUTTER_HZ = 9
+-- The model's keys for the three poses.
+CreaturePose.HOP_DUCK = table.freeze({
+	Hips = leaning(-13),
+	Head = leaning(-6),
+	LeftArm = leaning(-12, 11), -- its wings tucked in
+	RightArm = leaning(-12, -11),
+	LeftLeg = leaning(13), -- its legs stay upright
+	RightLeg = leaning(13),
+	Tail = leaning(8),
+} :: { [string]: Lean })
+CreaturePose.HOP_STAR = table.freeze({
+	Hips = leaning(12),
+	Head = leaning(3),
+	Mouth = leaning(-30), -- a lower jaw: it drops
+	LeftArm = leaning(0, -55),
+	RightArm = leaning(0, 55),
+	LeftLeg = leaning(-14, -20),
+	RightLeg = leaning(16, 20),
+	Tail = leaning(14),
+} :: { [string]: Lean })
+CreaturePose.HOP_LAND = table.freeze({
+	Hips = leaning(-8),
+	Head = leaning(2),
+	Mouth = leaning(-10),
+	LeftArm = leaning(0, -30),
+	RightArm = leaning(0, 30),
+	LeftLeg = leaning(8),
+	RightLeg = leaning(8),
+	Tail = leaning(12),
+} :: { [string]: Lean })
 
 local STRIDE_HZ = 1.7 -- waddle steps per second (each leg)
 local LEG_SWING = 0.45 -- radians each way; the waddle is mostly in the body roll
@@ -550,6 +619,48 @@ function CreaturePose.mahCurve(t: number): (number, number)
 	return shrug, sniffle
 end
 
+-- How far into a Posters `t` seconds in: `open` (0 to 1) throws its screens
+-- open, `hop` (0 to 1) is how high it is in one of its two hops.
+function CreaturePose.postersCurve(t: number): (number, number)
+	if t < 0 or t >= CreaturePose.POSTERS_SECONDS then
+		return 0, 0
+	end
+	local open = envelope(
+		t,
+		CreaturePose.POSTERS_HIT_TIME,
+		CreaturePose.POSTERS_DOWN_TIME,
+		CreaturePose.POSTERS_SECONDS
+	)
+	local each = CreaturePose.POSTERS_HOP_SECONDS
+	local hop = if t < 2 * each then math.sin(math.pi * (t % each) / each) else 0
+	return open, hop
+end
+
+-- How far into a Hop `t` seconds in: its share (0 to 1) of each of its three
+-- key poses, the duck, the star and the landing, and how high it is, in
+-- studs. The shares add up to 1 from the end of the duck to the landing.
+function CreaturePose.hopCurve(t: number): (number, number, number, number)
+	if t < 0 or t >= CreaturePose.HOP_SECONDS then
+		return 0, 0, 0, 0
+	end
+	local leap, top = CreaturePose.HOP_LEAP_TIME, CreaturePose.HOP_TOP_TIME
+	local fall, land = CreaturePose.HOP_FALL_TIME, CreaturePose.HOP_LAND_TIME
+	if t < leap then
+		return easeOut(t / CreaturePose.HOP_DUCK_TIME), 0, 0, 0 -- down, and holds it
+	elseif t < top then
+		local u = easeOut((t - leap) / (top - leap)) -- like a throw: fast, then slower
+		return 1 - u, u, 0, CreaturePose.HOP_UP * u
+	elseif t < fall then
+		local hang = math.sin(math.pi * (t - top) / (fall - top))
+		return 0, 1, 0, CreaturePose.HOP_UP + CreaturePose.HOP_HANG * hang
+	elseif t < land then
+		local u = (t - fall) / (land - fall)
+		u *= u -- like anything that falls: faster and faster
+		return 0, 1 - u, u, CreaturePose.HOP_UP * (1 - u)
+	end
+	return 0, 0, 1 - easeInOut((t - land) / (CreaturePose.HOP_SECONDS - land)), 0
+end
+
 -- Turns a joint by `angle` radians about the axis (ax, ay, az), in model
 -- axes, after the turn it already has (the breath, the waddle): the
 -- paddles' path to the temples, which adding to pitch, yaw and roll can't
@@ -626,6 +737,14 @@ end
 local function applyKeys(pose: Pose, keys: { [string]: Key }, share: number)
 	for name, turn in keys do
 		CreaturePose.turnAbout(pose[name], turn.x, turn.y, turn.z, turn.angle * share)
+	end
+end
+
+-- The same for a key pose of small turns: they just add up.
+local function applyLeans(pose: Pose, leans: { [string]: Lean }, share: number)
+	for name, turn in leans do
+		pose[name].pitch += turn.pitch * share
+		pose[name].roll += turn.roll * share
 	end
 end
 
@@ -1013,6 +1132,33 @@ function CreaturePose.overlay(out: Pose, base: Pose, action: string?, elapsed: n
 			end
 			out.Spine.y += 0.07 * shrug -- shoulders up
 		end
+	elseif action == "Posters" then
+		local open, hop = CreaturePose.postersCurve(elapsed)
+		if open > 0 then
+			-- Its arms go to the pose whatever the walk does with them.
+			local arms = CreaturePose.POSTERS_ARMS
+			out.LeftArm.roll += (-arms - out.LeftArm.roll) * open
+			out.RightArm.roll += (arms - out.RightArm.roll) * open
+			out.Head.yaw *= 1 - open -- straight ahead
+			out.Head.pitch += math.rad(3) * open
+			out.Mouth.pitch -= CreaturePose.POSTERS_JAW * open
+			out.Hips.y += CreaturePose.POSTERS_HOP * hop
+		end
+	elseif action == "Hop" then
+		local duck, star, land, up = CreaturePose.hopCurve(elapsed)
+		local share = duck + star + land
+		if share > 0 then
+			calm(out, 1 - share)
+			applyLeans(out, CreaturePose.HOP_DUCK, duck)
+			applyLeans(out, CreaturePose.HOP_STAR, star)
+			applyLeans(out, CreaturePose.HOP_LAND, land)
+			local flutter = CreaturePose.HOP_FLUTTER
+				* math.sin(elapsed * TAU * CreaturePose.HOP_FLUTTER_HZ)
+				* star
+			out.LeftArm.roll -= flutter
+			out.RightArm.roll += flutter
+			out.Hips.y += up
+		end
 	end
 	return out
 end
@@ -1034,6 +1180,8 @@ local TIMINGS: { [string]: Timing } = {
 	PlayDead = { seconds = CreaturePose.DEAD_SECONDS, hit = CreaturePose.DEAD_HIT_TIME },
 	Review = { seconds = CreaturePose.REVIEW_SECONDS, hit = CreaturePose.REVIEW_HIT_TIME },
 	Mah = { seconds = CreaturePose.MAH_SECONDS, hit = CreaturePose.MAH_HIT_TIME },
+	Posters = { seconds = CreaturePose.POSTERS_SECONDS, hit = CreaturePose.POSTERS_HIT_TIME },
+	Hop = { seconds = CreaturePose.HOP_SECONDS, hit = CreaturePose.HOP_HIT_TIME },
 }
 
 -- How long an action lasts, in seconds (0 for none).

@@ -1,5 +1,5 @@
 --!strict
--- The Rares and the Epic in the game (D-094): creatures that are no stars.
+-- The Rares and the Epics in the game (D-094, D-096): creatures that are no stars.
 -- How the server walks them in, tags them and seats them (GuestNpcs), what
 -- each client makes of them (CreatureController, AudienceController,
 -- ServiceFxController), and that a star still gets everything it got. These
@@ -11,6 +11,7 @@ local CreatureSpec = require("../src/shared/Logic/CreatureSpec")
 local Tarsio = require("../src/shared/Creatures/OcchioOcchioTarsio")
 local Opossum = require("../src/shared/Creatures/BuBuOpossum")
 local Volpe = require("../src/shared/Creatures/MahMahVolpe")
+local Scoiattolo = require("../src/shared/Creatures/HopHopScoiattolo")
 local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
 local Stellina = require("../src/shared/Creatures/MuahMuahStellina")
 local Tricheco = require("../src/shared/Creatures/GluGluTricheco")
@@ -39,12 +40,12 @@ return function(t: TestKit.Kit)
 		return found
 	end
 
-	describe("who walks in for each rarity (D-094)", function()
-		it("two Rares and one Epic, and the stars as they were", function()
+	describe("who walks in for each rarity (D-094, D-096)", function()
+		it("two Rares and two Epics, and the stars as they were", function()
 			for _, line in
 				{
 					'Rare = { "OcchioOcchioTarsio", "BuBuOpossum" }',
-					'Epic = { "MahMahVolpe" }',
+					'Epic = { "MahMahVolpe", "HopHopScoiattolo" }',
 					'Legendary = { "CiakCiakPellicano", "MuahMuahStellina", "GluGluTricheco" }',
 					'Mythic = { "GoldenPellicano", "DiamondStellina" }',
 				}
@@ -57,7 +58,9 @@ return function(t: TestKit.Kit)
 			for _, sheet in { Tarsio, Opossum } do
 				expect(sheet.rarity).toBe("Rare")
 			end
-			expect(Volpe.rarity).toBe("Epic")
+			for _, sheet in { Volpe, Scoiattolo } do
+				expect(sheet.rarity).toBe("Epic")
+			end
 		end)
 
 		it("grow with their rarity: a Rare is smaller than an Epic, an Epic than a Legendary", function()
@@ -65,11 +68,13 @@ return function(t: TestKit.Kit)
 				local low, high = CreatureSpec.height(sheet)
 				return high - low
 			end
-			for _, rare in { Tarsio, Opossum } do
-				expect(tall(rare) < tall(Volpe)).toBe(true)
-			end
-			for _, star in { Pellicano, Stellina, Tricheco } do
-				expect(tall(Volpe) < tall(star)).toBe(true)
+			for _, epic in { Volpe, Scoiattolo } :: { any } do
+				for _, rare in { Tarsio, Opossum } do
+					expect(tall(rare) < tall(epic)).toBe(true)
+				end
+				for _, star in { Pellicano, Stellina, Tricheco } do
+					expect(tall(epic) < tall(star)).toBe(true)
+				end
 			end
 		end)
 	end)

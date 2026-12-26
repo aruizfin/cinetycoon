@@ -34,11 +34,11 @@ local SHEETS: { { path: string, status: string, base: string? } } = {
 	{ path = "../../src/shared/Creatures/OcchioOcchioTarsio", status = "in game, blocky stand-in" },
 	{ path = "../../src/shared/Creatures/BuBuOpossum", status = "in game, blocky stand-in" },
 	{ path = "../../src/shared/Creatures/MahMahVolpe", status = "in game, blocky stand-in" },
+	{ path = "../../src/shared/Creatures/HopHopScoiattolo", status = "in game, blocky stand-in" },
 	{ path = "./concepts/RonfRonfBradipo", status = "concept" },
 	{ path = "./concepts/ClicClicLucciola", status = "concept" },
 	{ path = "./concepts/BeBePecorcorn", status = "concept" },
 	{ path = "./concepts/TadaTadaFalena", status = "concept" },
-	{ path = "./concepts/HopHopScoiattolo", status = "concept" },
 	{ path = "../../src/shared/Creatures/MuahMuahStellina", status = "in game, blocky stand-in" },
 	{
 		path = "../../src/shared/Creatures/DiamondStellina",
@@ -89,6 +89,12 @@ local ACTION_SHOTS: { [string]: { { name: string, time: number } } } = {
 	Mah = {
 		{ name = 'Served: "MAH!"', time = 0.45 },
 		{ name = "Served: the secret sniffle", time = 1.5 },
+	},
+	Posters = { { name = 'Arrival: "HOP HOP!" (both screens open)', time = 0.2 } },
+	Hop = {
+		{ name = "Served: it ducks", time = 0.3 },
+		{ name = 'Served: "HOP!" (popcorn out of both cheeks)', time = 0.75 },
+		{ name = "Served: it lands", time = 1.28 },
 	},
 }
 local MAX_WIDTH = 5.2 -- seats are 4 studs apart; a doorway opening is 6

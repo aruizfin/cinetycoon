@@ -1007,8 +1007,10 @@ return function(t: TestKit.Kit)
 			expect((CreaturePose.parseAction("Brrr:5"))).toBe("Brrr")
 			expect((CreaturePose.parseAction("BrainFreeze:6"))).toBe("BrainFreeze")
 		end)
-		it("parses the Rares' and the Epic's actions too (D-094)", function()
-			for index, action in { "Blink", "Occhio", "Tiptoe", "PlayDead", "Review", "Mah" } do
+		it("parses the Rares' and the Epics' actions too (D-094, D-096)", function()
+			for index, action in
+				{ "Blink", "Occhio", "Tiptoe", "PlayDead", "Review", "Mah", "Posters", "Hop" }
+			do
 				local name, serial = CreaturePose.parseAction(`{action}:{index}`)
 				expect(name).toBe(action)
 				expect(serial).toBe(index)
@@ -1027,6 +1029,8 @@ return function(t: TestKit.Kit)
 			expect(CreaturePose.actionSeconds("PlayDead")).toBe(CreaturePose.DEAD_SECONDS)
 			expect(CreaturePose.actionSeconds("Review")).toBe(CreaturePose.REVIEW_SECONDS)
 			expect(CreaturePose.actionSeconds("Mah")).toBe(CreaturePose.MAH_SECONDS)
+			expect(CreaturePose.actionSeconds("Posters")).toBe(CreaturePose.POSTERS_SECONDS)
+			expect(CreaturePose.actionSeconds("Hop")).toBe(CreaturePose.HOP_SECONDS)
 			expect(CreaturePose.actionSeconds(nil)).toBe(0)
 		end)
 		it("knows each action's moment: the slam, the thrown kiss, the pose landing", function()
