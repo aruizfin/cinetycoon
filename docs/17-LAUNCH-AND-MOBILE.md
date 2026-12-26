@@ -209,14 +209,31 @@ Roblox's own advice: test in stages (invite-only, a short public test, a group
 beta, an open beta); small updates every 1 to 2 weeks and big ones every 2 to 3
 months; watch D1 and playtime first
 ([Recommended strategies](https://create.roblox.com/docs/get-started/strategies)).
-Experience Betas (December 2025) test with a chosen audience and are not shown
-on Home
-([weekly recap](https://devforum.roblox.com/t/weekly-recap-december-8-december-12-2025/4147197)).
+
+**Who can play is set in a new place since 2026-10-12** (checked 2026-12-25 in
+[Create and publish games and places](https://create.roblox.com/docs/production/publishing/publish-games-and-places)).
+Creator Hub > the game > Publish settings > Manage Audience has two tabs,
+Playtest and Public, instead of the old Private, Limited and Public. This doc
+used to plan the closed beta as "an Experience Beta or a group-only beta";
+Roblox's page names neither now.
+
+| Who plays | How | What it needs |
+| --- | --- | --- |
+| Up to 10 people we choose | Studio: File > Invite early testers | The owner's age check. No content rating. For a group's game the testers must be members of the group, and the group owner's age decides who can be invited (18 or older: ages 16 and up; Trusted Friends of any age). The group rules come from [a guide outside Roblox](https://gamertagmythras.com/blog/roblox/roblox-early-testers-publish-flow), so check them on the screen |
+| Members of our group with a tester role | Manage Audience > Playtest > **Playtesters** on, and Playtest access for that role | A group role for testers, the owner's age check and the first question of the content questionnaire. The game is not released |
+| Anyone 16 or older who has the link | Release the game (Public), with **Exclude from recommendations** on (Audience > Advanced Settings) | The owner's age check and the first question of the content questionnaire |
+
+**Careful in Studio:** the game stays private after the first File > Publish.
+On a later one, **Continue, then No to the first question, then Publish releases
+the game to everyone 16 or older**. Roblox's page doesn't say how to send an
+update to a private game, and nobody on the team has used the new window yet:
+read it slowly the first time, don't answer No and Publish unless you mean to
+release, and look at Manage Audience right afterwards.
 
 | Phase | Who plays | Ends when | Tag |
 | --- | --- | --- | --- |
-| 1. Friends test (now, until the MVP is done) | 5 to 10 people who have never seen the game, fresh saves, at least half on phones. Watch; don't explain | 9 in 10 sell a ticket within 30 s without help; nobody gets stuck; the phone test passes (section 7) | [MVP] |
-| 2. Closed beta, 1 to 2 weeks | 50 to 200 players through an Experience Beta or a group-only beta, with the funnel analytics on (section 8) | D1 at least 15%, median session at least 12 minutes, at least 70% finish the guide, no S1 or S2 bugs | [MVP] |
+| 1. Friends test (now, until the MVP is done) | 5 to 10 people who have never seen the game, through Invite early testers (they join our group first), fresh saves, at least half on phones. Watch; don't explain. The funnel dashboard stays empty with so few players, so write down where they stop | 9 in 10 sell a ticket within 30 s without help; nobody gets stuck; the phone test passes (section 7) | [MVP] |
+| 2. Closed beta, 1 to 2 weeks | 50 to 200 players: group members with a tester role (Playtesters on). If the group can't bring 50, release the game with Exclude from recommendations on and share the link (16 or older only). Funnel analytics on (section 8) | D1 at least 15%, median session at least 12 minutes, at least 70% finish the guide, no S1 or S2 bugs | [MVP] |
 | 3. Public launch | Everyone 16+ at first, then Kids and Select | Questionnaire done, fee paid, package live, the 100 qualifying plays reached, Standout Games nomination sent | Launch |
 | 4. Live | Everyone | A small update every 1 to 2 weeks with an update post, a bigger one every 2 to 3 months, events | [Release] |
 
@@ -245,7 +262,7 @@ not promises.
 
 | Fix | Why | Who | Time |
 | --- | --- | --- | --- |
-| **Max Players = 6** (Studio: File > Game Settings > Places, or Creator Hub > the game > Places) | The place allows 60, but there are 6 cinemas: `Plots.luau` gives a 7th player no plot and only warns "no free plot ... set max players to 6". That player bounces, which counts against us on Home. This makes D-015 (6 plots per server, PROPOSED) real; it is a place setting, not code | Andres | 1 minute |
+| **Max Players = 6** (Studio: File > Game Settings > Places, or Creator Hub > the game > Places) | The place allows 60, but there are 6 cinemas: `Plots.luau` gives a 7th player no plot until somebody leaves, and only warns "no free plot ... set max players to 6". That player bounces, which counts against us on Home. This makes D-015 (6 plots per server, PROPOSED) real; it is a place setting, not code | Andres | 1 minute |
 | Content Ratings Questionnaire | Needed for Kids and Select, and for CaptureService uploads (section 8) | Group owner | 15 minutes |
 | Owner verification and 2-Step Verification | Kids and Select | Group owner | 15 minutes |
 | A unique name | Section 4 | Andres | |
@@ -281,9 +298,9 @@ not promises.
 | Guests | Full R15 avatars of about 5,000 triangles and 186 instances each, moved and animated by the server; 20 drawn per plot, so up to 120 on a full server, all streamed to every phone (the streaming radius of 1,024 studs covers the whole island) | The biggest cost, as on the laptop |
 | Menus | `Kit.panel` (the Upgrades panel, later Shop and Settings), the toasts and the Legendary banner are CanvasGroups, so each fades as one | Blurry at low quality; blank if memory runs out. The Upgrades panel is the most used screen |
 | Build mode | 180 UI draw calls with the catalog open (PR #26 test) | Unknown on a phone |
-| Lighting | Atmosphere, Bloom, SunRays, ColorCorrection, clouds and GlobalShadows (`IslandGreybox` lighting); DepthOfField is in the place too (docs/15 section 5) | Post effects cost a phone's GPU; DepthOfField does little for a tycoon camera |
+| Lighting | Atmosphere, Bloom, SunRays, ColorCorrection, clouds and GlobalShadows (`IslandGreybox` lighting); the place's own DepthOfField is turned off when the game starts | Post effects cost a phone's GPU; DepthOfField did little for a tycoon camera |
 | Light settings in docs/03 | "Lighting > Technology: Future" | Out of date: `Technology` is superseded by `Lighting.LightingStyle` (Soft, the stylised look, or Realistic) and `Lighting.PrioritizeLightingQuality` (shadows and shading first, or view distance first) ([Lighting](https://create.roblox.com/docs/reference/engine/classes/Lighting.md)). This is also why `Lighting.Technology` couldn't be read in Studio (docs/15) |
-| Input | Build mode treats a device as a phone when `TouchEnabled and not MouseEnabled` (`BuildController.luau`) | A phone with a controller, or a touch laptop, can get the wrong controls. Roblox's current way is `UserInputService.PreferredInput` (Touch, KeyboardAndMouse, Gamepad) ([PreferredInput](https://create.roblox.com/docs/reference/engine/enums/PreferredInput.md)) |
+| Input | Build mode treats a device as a phone when it has a touch screen and no mouse, or when Roblox's own `UserInputService.PreferredInput` is Touch (`BuildController.luau`) | Some phones report a mouse they don't have (a Galaxy S20 after `/console`: [report](https://devforum.roblox.com/t/on-mobile-userinputservicemouseenabled-gets-set-true-permanently-after-viewing-developer-console/2932428)); with the old check (no mouse) they lost the LINE button. Not tried on such a phone. `PreferredInput` alone would be wrong for a phone with a controller (Gamepad), which still builds by touch ([PreferredInput](https://create.roblox.com/docs/reference/engine/enums/PreferredInput.md)) |
 | Sale effects | Skipped beyond 150 studs (`ServiceFxController`); no cap on how many play per second | Restaurant Tycoon 3 had to fix lag from coin particles when many sales came in a row ([RT3 update history](https://rt3.fandom.com/wiki/Update_History)). Busy staff sell fast |
 | Item parts | Anchored, CanTouch off; the selection box casts no shadow, the item's own parts do | Restaurant Tycoon 3 removed shadows from hundreds of small items and turned off collisions on small decor for speed. On phones below quality 4 shadows are off anyway |
 | SLIM (Roblox's automatic far-away models) | Not usable today | SLIM skips NPCs, Humanoids and models built while the game runs; our island and cinemas are built in code ([SLIM](https://create.roblox.com/docs/en-us/workspace/streaming/slim)) |
@@ -293,8 +310,8 @@ not promises.
 For Andres (no code), about an hour:
 
 1. Once Studio holds the current `main`, publish it to the DEV place (File >
-   Publish to Roblox), keep the game private, and join it from the Roblox app
-   on the phone. For the fresh-save part, use a second account that can join
+   Publish), keep the game private (section 5 says which button releases it by
+   accident), and join it from the Roblox app on the phone. For the fresh-save part, use a second account that can join
    the private game; never `/resetdata` the main test save.
 2. Phones: yours, plus a cheap Android with 2 to 4 GB if anyone in the family
    has one. Leave Graphics Quality on automatic and note where the slider sits.
@@ -331,7 +348,7 @@ This extends [15-PERFORMANCE.md](15-PERFORMANCE.md) section 5.
 | # | Lever | Cost | Tag |
 | --- | --- | --- | --- |
 | 1 | **"Other cinemas: Hide"** in Settings (planned in docs/05 section 8): other plots' guests are not drawn | Build the Settings panel (planned anyway) | [MVP] |
-| 2 | **DepthOfField off** in the place's Lighting | 1 minute in Studio | [MVP] |
+| 2 | **DepthOfField off** in the place's Lighting | Done in code: `Systems/IslandGreybox` turns it off when the server starts | [MVP] |
 | 3 | **Panels without a CanvasGroup while open**: keep the CanvasGroup for the 0.25 s open and 0.15 s close fades only, or fade each piece instead | A small change in `Kit.panel` and `ToastController` | [MVP] if the test shows blur |
 | 4 | **A cap on sale effects**: at most a few "+$" pops per counter per second; when staff sell faster, merge them into one bigger pop | Small, client only | [Release] |
 | 5 | **CastShadow off on small item parts** (seats, decor), the same rule the island already uses (`Size.Magnitude > 4` casts) | Small | [Release] |
@@ -343,7 +360,7 @@ This extends [15-PERFORMANCE.md](15-PERFORMANCE.md) section 5.
 
 | Topic | Today | Recommendation | Tag |
 | --- | --- | --- | --- |
-| Which controls to show | `TouchEnabled and not MouseEnabled` | Switch build mode to `PreferredInput` | [MVP], small |
+| Which controls to show | Touch screen and no mouse, or `PreferredInput` is Touch | Done (section 7.2, Input) | [MVP] |
 | Serving on a phone | "Hold E" is a press-and-hold on the prompt's button; the guide's hints name the prompt, not a key (D-029) | Check in the phone test that prompt buttons never sit under the jump button | [MVP] check |
 | Walking between booth, snack bar and seats | Thumbstick only | The most tiring part on a phone (Restaurant Tycoon 2 added a "mobile sprint"). Watch for it in the friends test; only if testers complain: a sprint button, a longer prompt range, or tap a counter's bubble to walk there | [Release] if needed |
 | Haptics | None | A light tap on each sale, a bigger one on a Legendary; `HapticEffect` works on most iPhone, Pixel and Galaxy phones ([HapticEffect](https://create.roblox.com/docs/en-us/reference/engine/classes/HapticEffect.md)) | [Release], tiny |
@@ -505,9 +522,9 @@ no sources given).
 | 1 | Kids and Select readiness: owner verification, 2-Step Verification, questionnaire; the fee or Plus at publish; plan the 100 qualifying plays | [MVP] | Group owner | 30 min now, then launch week | **9** | Without it most of our audience never sees the game |
 | 2 | Launch package: a unique name, icon, 3 to 5 thumbnails with personalization, a 30 to 60 s gameplay video, the description hook | [MVP] | Team (Claude drafts the text and shot list) | 1 to 2 days | **8** | Decides whether anyone clicks; no custom thumbnail, no Home |
 | 3 | Real-phone test (section 7.3); close the open phone steps; a phone row in docs/15 | [MVP] | Andres, then Claude | 1 hour | **7** | Most players are on phones and nobody has checked |
-| 4 | Max Players = 6 | [MVP] | Andres | 1 minute | **5** | A 7th player gets no cinema and leaves |
+| 4 | Max Players = 6 | [MVP] | Andres | 1 minute | **5** | A 7th player gets no cinema until somebody leaves, and quits |
 | 5 | Onboarding funnel events | [MVP] | Claude | Small PR | **6** | Shows where strangers quit, so we fix the right minute |
-| 6 | Cheap phone fixes: Settings with "Other cinemas: Hide", DepthOfField off, `PreferredInput`, panels without a CanvasGroup while open (if blurry), docs/03 lighting updated to `LightingStyle` | [MVP] | Claude; Andres for the place settings | Small PRs | **5** | Each is small; together they make phones safer |
+| 6 | Cheap phone fixes: Settings with "Other cinemas: Hide", DepthOfField off (done), `PreferredInput` (done), panels without a CanvasGroup while open (if blurry), docs/03 lighting updated to `LightingStyle` | [MVP] | Claude; Andres for the place settings | Small PRs | **5** | Each is small; together they make phones safer |
 | 7 | Friends test, then a closed beta with the section 5 targets | [MVP] | Team | 2 to 3 weeks | **7** | The only honest measure of whether the loop is fun |
 | 8 | Offline earnings (D-023) with the "while you were away" notification | [Release], first | Claude | Medium | **7** | The day-2 reason to return that the 28-day window rewards |
 | 9 | Friend invites, share links per channel, "Share" after a Legendary | [Release] | Claude | Small to medium | **7** | Co-play is a Home signal; the Legendary is our shareable moment |
@@ -604,7 +621,8 @@ Roblox (official):
 [Community Standards](https://about.roblox.com/en-au/community-standards),
 [Moments and the new app home (2026-07-28)](https://about.roblox.com/newsroom/2026/07/moments-new-homepage-unlocks-gaming-for-all),
 [Roblox Moments (2025)](https://about.roblox.com/newsroom/2025/09/roblox-moments-user-generated-discovery),
-[Experience Betas, weekly recap (December 2025)](https://devforum.roblox.com/t/weekly-recap-december-8-december-12-2025/4147197),
+[Create and publish games and places](https://create.roblox.com/docs/production/publishing/publish-games-and-places) (read 2026-12-25),
+[weekly recap, October 12 to 18, 2026](https://devforum.roblox.com/t/weekly-recap-october-12-18-2026/4938638),
 [Test on hardware](https://create.roblox.com/docs/en-us/performance-optimization/test-on-hardware),
 [Developer Console](https://create.roblox.com/docs/en-us/studio/developer-console),
 [Design for performance](https://create.roblox.com/docs/performance-optimization/design),
