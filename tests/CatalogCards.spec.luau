@@ -101,10 +101,10 @@ return function(t: TestKit.Kit)
 
 		it("locks an award until its goal is done, whatever else is true (D-093)", function()
 			local facts: CatalogCards.Facts = factsFor(starter(), "award_pellicano", 4, 0)
-			facts.goal = 36
+			facts.goal = 40
 			local locked = CatalogCards.card(facts)
 			expect(locked.kind).toBe("goal")
-			expect(locked.badge).toBe("GOAL 36")
+			expect(locked.badge).toBe("GOAL 40")
 			expect(locked.price).toBeNil()
 			-- Won: free to place, even with no cash at all.
 			facts.goal = nil

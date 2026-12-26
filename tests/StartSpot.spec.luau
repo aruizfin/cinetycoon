@@ -48,6 +48,33 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("StartSpot.beside", function()
+		it("goes right beside the last one, on the side asked first", function()
+			expect({ StartSpot.beside(10, 6, true, 2, 4, 1, anywhere) }).toEqual({ 12, 6 })
+			expect({ StartSpot.beside(10, 6, true, 2, 4, -1, anywhere) }).toEqual({ 8, 6 })
+			expect({ StartSpot.beside(10, 6, false, 8, 4, 1, anywhere) }).toEqual({ 10, 14 })
+		end)
+		it("takes the nearest free place in the row, on either side", function()
+			-- 8 to 15 taken: 6 is nearer than 16.
+			local function free(x: number): boolean
+				return x + 2 <= 8 or x >= 16
+			end
+			expect({ StartSpot.beside(10, 6, true, 2, 4, 1, free) }).toEqual({ 6, 6 })
+			expect({ StartSpot.beside(12, 6, true, 2, 4, -1, free) }).toEqual({ 16, 6 })
+		end)
+		it("gives up past its reach, and never leaves the row", function()
+			local seen = 0
+			local x = StartSpot.beside(10, 6, true, 2, 4, 1, function(cx: number, cz: number): boolean
+				seen += 1
+				expect(cz).toBe(6)
+				expect(math.abs(cx - 10) <= 6).toBe(true)
+				return false
+			end)
+			expect(x).toBe(nil)
+			expect(seen).toBe(10)
+		end)
+	end)
+
 	describe("StartSpot.row", function()
 		-- A screen 20 squares wide and 1 deep, turned each way, and where a row
 		-- 16 by 2 goes in front of it: 2 squares away, its middle on the

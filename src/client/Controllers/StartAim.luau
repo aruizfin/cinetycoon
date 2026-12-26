@@ -15,6 +15,12 @@
 --     look. Walls, floors and counters stay there: they swap with what is
 --     there, go on top of it or start a line (D-031, D-053).
 --
+-- After PLACE the next seat's ghost hops too (`next`; round 5 playtest,
+-- finding 1): beside the one just placed, else the next row or the next
+-- screen with room, never where it would shut guests off from a seat, a
+-- counter or a stair. So a row is a few taps on PLACE. Seats only: they come
+-- in rows; anything else stays where you put it.
+--
 -- The spots are Logic/StartSpot's, and Logic/ScreenRoom's for a screen;
 -- every one passes BuildGrid.check, the server's own rules. Only a start:
 -- the mouse or a finger then moves the ghost as ever.
@@ -25,6 +31,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
+local GuestPath = require(Logic:WaitForChild("GuestPath"))
 local SeatFacing = require(Logic:WaitForChild("SeatFacing"))
 local Showtimes = require(Logic:WaitForChild("Showtimes"))
 local StartSpot = require(Logic:WaitForChild("StartSpot"))
@@ -59,6 +66,25 @@ export type Spot = { x: number, z: number, rotation: number }
 
 -- What stays where you look, blocked or not.
 local STAYS: { [string]: boolean } = { Walls = true, Floors = true, Counters = true }
+-- Guests walk up to a seat this far behind its middle (Build.SEAT_APPROACH_STUDS).
+local APPROACH_STUDS = 2.5
+-- `next` looks at the ways of guests for this many spots at most: each look
+-- walks the whole floor (a few milliseconds on a phone).
+local MOST_WALKS = 8
+
+-- Whether a seat may go with its corner at (x, z), turned `rotation`.
+type May = (x: number, z: number, rotation: number) -> boolean
+
+-- The screens of a layout, each as placed and with how many more seats it can
+-- show its film to, in the same order; the same as rooms for a new row on
+-- this floor; and which screen each seat ("placedId:index") watches.
+type Shown = {
+	screens: { SeatFacing.Screen },
+	placements: { Placement },
+	left: { number },
+	rooms: { StartSpot.Room },
+	watches: { [string]: number },
+}
 
 local StartAim = {}
 
@@ -97,9 +123,8 @@ local function walkable(ask: Ask, rect: StartSpot.Rect): boolean
 	return true
 end
 
--- A new seat, facing its screen, in front of one with room for it.
-local function seatSpot(ask: Ask): (Spot?, boolean)
-	local params, def = ask.params, ask.def
+local function shown(ask: Ask): Shown
+	local params = ask.params
 	local seats: { Showtimes.SeatSpot } = {}
 	for _, placed in ask.layout do
 		local item = BuildCatalog.byId[placed.itemId]
@@ -119,41 +144,62 @@ local function seatSpot(ask: Ask): (Spot?, boolean)
 	end
 	local screens, placements = SeatAim.screens(params, ask.layout)
 	local spots: { Showtimes.ScreenSpot } = {}
-	local rooms: { StartSpot.Room } = {}
+	local left: { number } = {}
 	for index, screen in screens do
 		local item = BuildCatalog.byId[placements[index].itemId]
 		local dx, dz = SeatFacing.direction(screen.rotation)
-		local audience = item.audience or 0
+		table.insert(left, item.audience or 0)
 		table.insert(spots, {
 			id = index,
 			x = screen.x,
 			z = screen.z,
 			dx = dx,
 			dz = dz,
-			room = audience,
+			room = left[index],
 			level = screen.level,
 		})
-		local cx, cz = BuildGrid.centreCells(item, placements[index])
+	end
+	local watches = Showtimes.assignScreens(seats, spots)
+	for _, index in watches do
+		left[index] -= 1
+	end
+	local rooms: { StartSpot.Room } = {}
+	for index, screen in screens do
+		local cx, cz = BuildGrid.centreCells(BuildCatalog.byId[placements[index].itemId], placements[index])
 		local distance = (cx - ask.aimX) ^ 2 + (cz - ask.aimZ) ^ 2
 		-- Screens on other floors have their rows there.
-		table.insert(rooms, { free = if screen.level == ask.level then audience else 0, distance = distance })
+		table.insert(
+			rooms,
+			{ free = if screen.level == ask.level then left[index] else 0, distance = distance }
+		)
 	end
-	for _, index in Showtimes.assignScreens(seats, spots) do
-		rooms[index].free -= 1
+	return { screens = screens, placements = placements, left = left, rooms = rooms, watches = watches }
+end
+
+-- Whether a seat may go there and faces the screen it faces now: a nearer
+-- one would turn the ghost.
+local function seatTakes(ask: Ask, x: number, z: number, turn: number): boolean
+	if not fits(ask, x, z, turn) then
+		return false
 	end
-	for try, index in StartSpot.roomsFor(rooms, #(def.seats or {})) do
-		local screen, placed = screens[index], placements[index]
+	local params, def = ask.params, ask.def
+	local w, d = BuildGrid.size(def, turn)
+	local placement: Placement = { placedId = 0, itemId = def.id, x = x, z = z, rotation = turn }
+	local kept = SeatAim.turn(params, ask.layout, def, turn, x + w // 2, z + d // 2, ask.level)
+	return kept == turn and not SeatAim.blind(params, ask.layout, def, placement)
+end
+
+-- A new seat, facing its screen, in front of one with room for it. `may`:
+-- what else it must pass.
+local function seatSpot(ask: Ask, cinema: Shown, may: May?): (Spot?, boolean)
+	local def = ask.def
+	for try, index in StartSpot.roomsFor(cinema.rooms, #(def.seats or {})) do
+		local screen, placed = cinema.screens[index], cinema.placements[index]
 		local foot = BuildGrid.footprint(BuildCatalog.byId[placed.itemId], placed)
 		local turn = SeatFacing.facing(screen)
 		local w, d = BuildGrid.size(def, turn)
 		local function takes(x: number, z: number): boolean
-			if not fits(ask, x, z, turn) then
-				return false
-			end
-			local placement: Placement = { placedId = 0, itemId = def.id, x = x, z = z, rotation = turn }
-			-- The ghost must keep facing this screen (a nearer one would turn it).
-			local kept = SeatAim.turn(params, ask.layout, def, turn, x + w // 2, z + d // 2, ask.level)
-			return kept == turn and not SeatAim.blind(params, ask.layout, def, placement)
+			return seatTakes(ask, x, z, turn) and (may == nil or may(x, z, turn))
 		end
 		local stalls = StartSpot.stalls(foot, screen.rotation)
 		local x, z = BuildGrid.anchorAt(def, turn, ask.aimX, ask.aimZ)
@@ -175,6 +221,104 @@ local function seatSpot(ask: Ask): (Spot?, boolean)
 		end
 	end
 	return nil, false
+end
+
+-- The square behind each seat of `def` at `placement`, where guests walk up.
+local function approaches(params: BuildGrid.Params, def: ItemDef, placement: Placement): { GuestPath.Cell }
+	local cells: { GuestPath.Cell } = {}
+	for _, seat in BuildGrid.seatSpots(params, def, placement) do
+		local dx, dz = SeatFacing.direction(seat.rotation)
+		local x, z = BuildGrid.cellAt(params, seat.x - dx * APPROACH_STUDS, seat.z - dz * APPROACH_STUDS)
+		table.insert(cells, { x = x, z = z })
+	end
+	return cells
+end
+
+-- The squares guests walk to on this floor: behind each seat, along each
+-- counter's line and at each end of a stair.
+local function guestGoals(ask: Ask): { GuestPath.Cell }
+	local params = ask.params
+	local goals: { GuestPath.Cell } = {}
+	for _, placed in ask.layout do
+		local item = BuildCatalog.byId[placed.itemId]
+		if item == nil then
+			continue
+		end
+		if item.seats and BuildGrid.levelOf(placed) == ask.level then
+			for _, cell in approaches(params, item, placed) do
+				table.insert(goals, cell)
+			end
+		end
+		local line = if ask.level == 0 then BuildGrid.laneRect(item, placed) else nil
+		if line then
+			table.insert(goals, { x = (line.x0 + line.x1) // 2, z = (line.z0 + line.z1) // 2 })
+		end
+	end
+	for _, stair in BuildGrid.stairsOf(ask.catalog, ask.layout) do
+		if stair.level == ask.level then
+			table.insert(goals, { x = math.floor(stair.low.x), z = math.floor(stair.low.z) })
+		elseif stair.level + 1 == ask.level then
+			table.insert(goals, { x = math.floor(stair.high.x), z = math.floor(stair.high.z) })
+		end
+	end
+	return goals
+end
+
+-- Whether guests still get everywhere they get to from `placed` with one
+-- more seat there, and to that seat too. Only for the first MOST_WALKS spots
+-- asked about; no to the rest.
+local function waysStayOpen(ask: Ask, placed: Placement): May
+	local params, def = ask.params, ask.def
+	local grid: GuestPath.Grid = {
+		cols = params.cols,
+		rows = params.rows,
+		blocked = BuildGrid.blockedForGuests(
+			params,
+			ask.catalog,
+			ask.layout,
+			ask.grid.occupancy,
+			ask.level,
+			ask.grid.upper
+		),
+	}
+	local from = approaches(params, def, placed)[1]
+	local before = GuestPath.reachable(grid, from)
+	local goals: { GuestPath.Cell } = {}
+	for _, goal in guestGoals(ask) do
+		if GuestPath.canReach(grid, before, goal) then
+			table.insert(goals, goal)
+		end
+	end
+	local walks = 0
+	return function(x: number, z: number, rotation: number): boolean
+		walks += 1
+		if walks > MOST_WALKS then
+			return false
+		end
+		local seat: Placement = { placedId = 0, itemId = def.id, x = x, z = z, rotation = rotation }
+		local rect = BuildGrid.footprint(def, seat)
+		local shut: { number } = {}
+		for cellZ = rect.z0, rect.z1 - 1 do
+			for cellX = rect.x0, rect.x1 - 1 do
+				local cell = cellZ * params.cols + cellX
+				if not grid.blocked[cell] then
+					grid.blocked[cell] = true
+					table.insert(shut, cell)
+				end
+			end
+		end
+		local after = GuestPath.reachable(grid, from)
+		local open = true
+		for _, list in { goals, approaches(params, def, seat) } do
+			for _, goal in list do
+				open = open and GuestPath.canReach(grid, after, goal)
+			end
+		end
+		for _, cell in shut do
+			grid.blocked[cell] = nil
+		end
+		return open
+	end
 end
 
 -- The lobby's middle, in squares: between the counters' lines on the ground.
@@ -232,7 +376,7 @@ function StartAim.find(ask: Ask): (Spot?, boolean)
 		end)
 		return spot, spot == nil
 	elseif def.seats then
-		local spot, done = seatSpot(ask)
+		local spot, done = seatSpot(ask, shown(ask))
 		if done then
 			return spot, false
 		end
@@ -251,6 +395,86 @@ function StartAim.find(ask: Ask): (Spot?, boolean)
 		return nil, false
 	end
 	return { x = spotX, z = spotZ, rotation = rotation }, false
+end
+
+-- Where the ghost goes once `placed` (one of `ask.def`) landed, with the
+-- square you look at on it: the next seat beside it, else in the next row or
+-- at the next screen with room. Nil: it stays there.
+function StartAim.next(ask: Ask, placed: Placement): Spot?
+	local params, def = ask.params, ask.def
+	if def.seats == nil then
+		return nil
+	end
+	-- The plot on this screen may not have it yet: the server's answer can
+	-- come first.
+	local layout = table.clone(ask.layout)
+	local landed: Placement = table.clone(placed)
+	landed.placedId = -1 -- 0 is the ghost
+	table.insert(layout, landed)
+	for index = 1, #layout - 1 do
+		local other = layout[index]
+		if
+			other.itemId == placed.itemId
+			and other.x == placed.x
+			and other.z == placed.z
+			and BuildGrid.levelOf(other) == BuildGrid.levelOf(placed)
+		then
+			landed = other
+			table.remove(layout)
+			break
+		end
+	end
+	if BuildGrid.seatCount(ask.catalog, layout) + #def.seats > BuildGrid.audience(ask.catalog, layout) then
+		return nil -- every screen has all the seats it can show to
+	end
+	local now = table.clone(ask)
+	now.layout = layout
+	now.grid = table.clone(ask.grid)
+	now.grid.occupancy = BuildGrid.occupancy(params, ask.catalog, layout)
+
+	local cinema = shown(now)
+	local open = waysStayOpen(now, landed)
+	local turn = landed.rotation
+	local w, d = BuildGrid.size(def, turn)
+	local alongX = turn % 2 == 0
+	local index = cinema.watches[`{landed.placedId}:1`]
+	local screen = if index then cinema.screens[index] else nil
+	-- Turned away from every screen by hand (R): in that row, or nowhere.
+	local blind = screen == nil or SeatAim.blind(params, layout, def, landed)
+	if blind or cinema.left[index] >= #def.seats then
+		local wide = if alongX then w else d
+		local reach, first = wide, 1
+		local stalls: StartSpot.Rect? = nil
+		if screen and not blind then
+			local on = cinema.placements[index]
+			local area =
+				StartSpot.stalls(BuildGrid.footprint(BuildCatalog.byId[on.itemId], on), screen.rotation)
+			local from, to = if alongX then area.x0 else area.z0, if alongX then area.x1 else area.z1
+			local middle = (if alongX then landed.x else landed.z) + wide / 2
+			stalls = area
+			reach = to - from
+			first = if middle > (from + to) / 2 then -1 else 1
+		end
+		local x, z = StartSpot.beside(landed.x, landed.z, alongX, wide, reach, first, function(atX, atZ)
+			if blind then
+				return fits(now, atX, atZ, turn) and open(atX, atZ, turn)
+			end
+			local area = stalls :: StartSpot.Rect
+			-- Right beside it, or anywhere in front of that screen.
+			local near = math.abs(if alongX then atX - landed.x else atZ - landed.z) <= wide + 1
+			local inside = if alongX
+				then atX >= area.x0 and atX + w <= area.x1
+				else atZ >= area.z0 and atZ + d <= area.z1
+			return (near or inside) and seatTakes(now, atX, atZ, turn) and open(atX, atZ, turn)
+		end)
+		if x and z then
+			return { x = x, z = z, rotation = turn }
+		end
+	end
+	if blind then
+		return nil
+	end
+	return (seatSpot(now, cinema, open))
 end
 
 return StartAim

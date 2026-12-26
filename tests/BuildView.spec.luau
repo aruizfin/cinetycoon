@@ -191,6 +191,15 @@ return function(t: TestKit.Kit)
 			expect(BuildView.rayHitsBox(0, 10, oz, 0, dy, dz, 2, height, 0.5)).toBe(true)
 		end)
 
+		it("tells how far along the ray the box begins", function()
+			expect(BuildView.rayIntoBox(0, 10, 0, 0, -1, 0, 1, 1, 1)).toBe(9)
+			-- In lengths of the direction, which needn't be 1.
+			expect(BuildView.rayIntoBox(0, 10, 0, 0, -2, 0, 1, 1, 1)).toBe(4.5)
+			expect(BuildView.rayIntoBox(0, 0, 0, 0, -1, 0, 1, 1, 1)).toBe(0) -- from inside
+			expect(BuildView.rayIntoBox(2, 10, 0, 0, -1, 0, 1, 1, 1)).toBe(nil)
+			expect(BuildView.rayIntoBox(0, 10, 0, 0, 1, 0, 1, 1, 1)).toBe(nil)
+		end)
+
 		it("drags the ghost by whole cells and keeps it on the grid", function()
 			-- The finger moves 3 cells right and 1 back: so does the ghost,
 			-- wherever on it the finger is.

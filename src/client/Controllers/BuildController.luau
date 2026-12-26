@@ -92,6 +92,7 @@ local PlotReader = require(script.Parent:WaitForChild("PlotReader"))
 local BuildPreview = require(script.Parent:WaitForChild("BuildPreview"))
 local DragPreview = require(script.Parent:WaitForChild("DragPreview"))
 local FloorPreview = require(script.Parent:WaitForChild("FloorPreview"))
+local GhostTouch = require(script.Parent:WaitForChild("GhostTouch"))
 local SeatAim = require(script.Parent:WaitForChild("SeatAim"))
 local ToastController = require(script.Parent:WaitForChild("ToastController"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
@@ -205,8 +206,6 @@ local TAP_MAX_SECONDS = 0.35 -- a longer touch is a camera drag, not a tap
 local TAP_MAX_PIXELS = 12
 local RAY_LENGTH = 1000
 local FOLLOW_PIXELS = 6 -- the mouse moves this far from where placing began before the ghost follows it
-local GRAB_PIXELS = 48 -- a finger this near the ghost's middle on screen grabs it (5.5)
-local GRAB_STUDS = 0.5 -- ...as does one on the ghost's box, this much bigger all round
 local SHAKE_SECONDS = 0.3 -- the ghost shakes when the server says no
 local SHAKE_STUDS = 0.35
 local WARNING_ID = "BuildUnreachable" -- the sticky toast's id (5.7)
@@ -296,7 +295,7 @@ local restAim: { x: number, z: number, at: number }? = nil
 local wasOverButtons = false
 -- Placing with a finger on the ghost (5.5): where the drag started.
 local ghostDrag: { input: InputObject, fromX: number, fromZ: number, aimX: number, aimZ: number }? = nil
-local claimed: { [InputObject]: boolean } = {} -- fingers on the ghost: never taps or camera drags
+local claimed: { [InputObject]: boolean } = {} -- fingers on the ghost: never camera drags
 local ghostOk: boolean? = nil -- the ghost's tint as last drawn (PLACE is off while red)
 local ghostReason: string? = nil
 local shakeUntil = 0
@@ -357,6 +356,9 @@ local Drags = {} :: { -- a line, a floor area or a room, dragged from the ghost
 	turn: () -> (),
 	send: () -> (),
 	pop: (batch: { Placement }?) -> (),
+	ask: (current: View, def: ItemDef) -> any, -- StartAim.Ask
+	aimAt: (def: ItemDef, spot: { x: number, z: number, rotation: number }) -> (number, number),
+	hop: (itemId: string, placed: Placement) -> (),
 }
 local Swaps = {} :: { -- a wall piece, or a style (D-043), swapped in for the one it aims at
 	target: (current: View) -> Placement?,
@@ -1563,48 +1565,19 @@ function Rest.forget()
 	wasOverButtons = false
 end
 
--- Whether a finger at `position` (an InputObject's) is on the ghost: on its
--- box (a little bigger), or near its middle on screen.
-local function touchOnGhost(position: Vector3): boolean
-	local g = ghost
-	local camera = Workspace.CurrentCamera
-	if g == nil or camera == nil then
-		return false
-	end
-	local body = g.body
-	local middle, visible = camera:WorldToScreenPoint(body.Position)
-	if visible and Vector2.new(middle.X - position.X, middle.Y - position.Y).Magnitude <= GRAB_PIXELS then
-		return true
-	end
-	local ray = camera:ScreenPointToRay(position.X, position.Y)
-	local origin = body.CFrame:PointToObjectSpace(ray.Origin)
-	local direction = body.CFrame:VectorToObjectSpace(ray.Direction)
-	local half = body.Size / 2
-	return BuildView.rayHitsBox(
-		origin.X,
-		origin.Y,
-		origin.Z,
-		direction.X,
-		direction.Y,
-		direction.Z,
-		half.X + GRAB_STUDS,
-		half.Y + GRAB_STUDS,
-		half.Z + GRAB_STUDS
-	)
-end
-
 -- BuildCamera asks this when a finger touches the screen: a finger on the
 -- ghost drags the ghost (in whole cells, keeping its offset from the
 -- finger) and never the camera.
 local function claimTouch(input: InputObject): boolean
 	local camera = Workspace.CurrentCamera
+	local held = ghost
 	if mode == "Floor" then
 		return FloorTool.claim(input) -- a finger on the picked square drags a floor area (D-044)
 	end
 	if (mode ~= "Place" and mode ~= "Move") or pending ~= nil or ghostDrag ~= nil or camera == nil then
 		return false
 	end
-	if not hasAim or not touchOnGhost(input.Position) then
+	if not hasAim or held == nil or not GhostTouch.grabs(held.body, input.Position) then
 		return false
 	end
 	local x, z = cellOnFloor(camera:ScreenPointToRay(input.Position.X, input.Position.Y))
@@ -2332,6 +2305,54 @@ hintFor = function(): string?
 	return if mode == "Place" or mode == "Move" then placeHint() else nil
 end
 
+-- What StartAim needs to find a spot for `def` near the square aimed at.
+function Drags.ask(current: View, def: ItemDef)
+	return {
+		params = params,
+		catalog = catalog,
+		grid = current.grid,
+		layout = current.layout,
+		def = def,
+		rotation = rotation,
+		lift = if BuildGrid.canLift(def) then Height.value else nil,
+		aimX = aimX,
+		aimZ = aimZ,
+		level = Floors.level,
+		screenSpot = BuildLand.screenSpot,
+	}
+end
+
+-- Puts the ghost of `def` on a spot StartAim found; gives where its middle
+-- is, in plot studs.
+function Drags.aimAt(def: ItemDef, spot: { x: number, z: number, rotation: number }): (number, number)
+	local w, d = BuildGrid.size(def, spot.rotation)
+	rotation = spot.rotation
+	aimX, aimZ = spot.x + w // 2, spot.z + d // 2
+	return BuildGrid.centreStuds(
+		params,
+		def,
+		{ placedId = 0, itemId = def.id, x = spot.x, z = spot.z, rotation = spot.rotation }
+	)
+end
+
+-- A seat landed on `placed`: the ghost of the next one hops beside it, or
+-- to the next row (StartAim.next, round 5 playtest). A mouse on the floor
+-- aims for itself.
+function Drags.hop(itemId: string, placed: Placement)
+	local def = BuildCatalog.byId[itemId]
+	local current, basePart = getView(), base
+	if def == nil or current == nil or basePart == nil or (followsMouse() and not wasOverButtons) then
+		return
+	end
+	local spot = require(script.Parent:WaitForChild("StartAim")).next(Drags.ask(current, def), placed)
+	if spot then
+		local x, z = Drags.aimAt(def, spot)
+		Rest.remember(os.clock())
+		local up = basePart.Size.Y / 2 + Floors.lift(Floors.level)
+		BuildCamera.show(x, z, basePart.CFrame * Vector3.new(x, up, z), mouseOverButtons)
+	end
+end
+
 -- A card picked, or COPY (`copying`: all but a screen start where you look).
 local function pick(itemId: string, copying: boolean?)
 	Drags.clear()
@@ -2355,28 +2376,11 @@ local function pick(itemId: string, copying: boolean?)
 		and BuildGrid.canAdd(catalog, current.layout, itemId, current.ownedTiles, settings.maxItems)
 	then
 		-- Required here, not at the top: this file is at Luau's 200 locals.
-		local spot, noRoom = require(script.Parent:WaitForChild("StartAim")).find({
-			params = params,
-			catalog = catalog,
-			grid = current.grid,
-			layout = current.layout,
-			def = def,
-			rotation = rotation,
-			lift = if BuildGrid.canLift(def) then Height.value else nil,
-			aimX = aimX,
-			aimZ = aimZ,
-			level = Floors.level,
-			screenSpot = BuildLand.screenSpot,
-		})
+		local spot, noRoom = require(script.Parent:WaitForChild("StartAim")).find(Drags.ask(current, def))
 		if spot then
-			local w, d = BuildGrid.size(def, spot.rotation)
-			rotation = spot.rotation
-			aimX, aimZ = spot.x + w // 2, spot.z + d // 2
-			local placement: Placement =
-				{ placedId = 0, itemId = itemId, x = spot.x, z = spot.z, rotation = spot.rotation }
 			-- Turned to see a screen's front: from the street, one facing a
 			-- side room is a thin line (PR 65 test, step 4).
-			local lookX, lookZ = BuildGrid.centreStuds(params, def, placement)
+			local lookX, lookZ = Drags.aimAt(def, spot)
 			BuildCamera.lookAt(
 				lookX,
 				lookZ,
@@ -4542,7 +4546,7 @@ function FloorTool.claim(input: InputObject): boolean
 		local middle, visible = camera:WorldToScreenPoint(spot)
 		near = visible
 			and Vector2.new(middle.X - input.Position.X, middle.Y - input.Position.Y).Magnitude
-				<= GRAB_PIXELS
+				<= GhostTouch.PIXELS
 	end
 	if not near then
 		return false
@@ -5226,6 +5230,13 @@ local function onResult(requestId: unknown, ok: unknown, reason: unknown, info: 
 		status(if painted == 1 then "Painted!" else `{painted} things painted!`, COLORS.ok)
 		refreshActions()
 	end
+	local landed = if waiting.kind == "place" then target else nil
+	if waiting.kind == "many" and waiting.batch then
+		landed = waiting.batch[#waiting.batch] -- a line drawn: on from its last one
+	end
+	if landed and mode == "Place" and pickedId == landed.itemId then
+		Drags.hop(landed.itemId, landed)
+	end
 	-- The new model may land a moment after the answer.
 	task.delay(0.2, function()
 		if mode ~= "Off" then
@@ -5402,7 +5413,8 @@ end
 -- (D-093): the floor switch's own line then says what is next (unlock a
 -- tile, lay its floor, or build).
 function BuildController.openUpstairs()
-	BuildController.openOn(nil)
+	-- Decor: by then every screen has its seats, and Seating was all FULL.
+	BuildController.openOn("Decor")
 	if mode ~= "Off" and Floors.level ~= 1 then
 		Floors.go(1 - Floors.level)
 	end
@@ -5616,10 +5628,16 @@ function BuildController.start()
 			end
 			return
 		end
+		local touch = touches[input]
+		touches[input] = nil
+		local tapped = touch ~= nil
+			and mode ~= "Off"
+			and os.clock() - touch.at <= TAP_MAX_SECONDS
+			and (input.Position - touch.position).Magnitude <= TAP_MAX_PIXELS
 		if claimed[input] then
-			-- A finger that held the ghost: never a tap on the floor.
+			-- A finger that held the ghost. Let go at once, it was a tap: the
+			-- ghost goes there too, unless it was high up on the thing itself.
 			claimed[input] = nil
-			touches[input] = nil
 			local held = ghostDrag
 			if held and held.input == input then
 				ghostDrag = nil
@@ -5633,21 +5651,22 @@ function BuildController.start()
 				end
 				refreshActions()
 			end
-			return
+			local thing, basePart = ghost, base
+			if
+				thing
+				and basePart
+				and mode ~= "Floor"
+				and GhostTouch.high(
+					thing.body,
+					input.Position,
+					basePart.Position.Y + basePart.Size.Y / 2 + Floors.lift(Floors.level)
+				)
+			then
+				return
+			end
 		end
-		local touch = touches[input]
-		if touch == nil then
-			return
-		end
-		touches[input] = nil
-		local moved = (input.Position - touch.position).Magnitude
 		local camera = Workspace.CurrentCamera
-		if
-			mode ~= "Off"
-			and camera
-			and os.clock() - touch.at <= TAP_MAX_SECONDS
-			and moved <= TAP_MAX_PIXELS
-		then
+		if tapped and camera then
 			pointAt(camera:ScreenPointToRay(input.Position.X, input.Position.Y), true)
 		end
 	end)

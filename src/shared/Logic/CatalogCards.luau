@@ -13,7 +13,7 @@ local CatalogCards = {}
 -- "expensive": red price, dimmer picture, a tap says how much is missing.
 -- "land": dimmed with a "N tiles" badge, a tap says how much land it needs.
 -- "limit": dimmed with a "1/1" (or "FULL") badge, a tap says why.
--- "goal": an award not won yet (D-093), dimmed with a "GOAL 36" badge, a tap
+-- "goal": an award not won yet (D-093), dimmed with a "GOAL 40" badge, a tap
 -- says which goal wins it. Once won it is "buy" at $0: the card says FREE.
 -- At the cinema's cap a wall piece that can swap into a wall stays "buy",
 -- with a "SWAP" badge and no price (D-031): a swap keeps the count.
@@ -49,7 +49,7 @@ export type Facts = {
 export type Card = {
 	kind: Kind,
 	price: number?, -- shown on the card (nil: no price, the badge says why)
-	badge: string?, -- "1/1", "4/4", "FULL", "6 tiles", "GOAL 36"
+	badge: string?, -- "1/1", "4/4", "FULL", "6 tiles", "GOAL 40"
 	short: number?, -- "expensive": the cash still missing
 	swapOnly: boolean?, -- "buy" only to swap into a wall: the cinema is full
 	appeal: number?, -- Facts.appeal: the card's stars ribbon ("⭐ +15"; "⭐ MAX" at 0)
