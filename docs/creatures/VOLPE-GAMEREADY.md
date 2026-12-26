@@ -213,7 +213,7 @@ the joke needs both halves, and the snack line waits for it.
 **Seated** its big tail swings out past the backrest and its forearms rise over
 its legs. Its snacks stand on its paw and on the notepad, its tray.
 
-**No star.** A small tag with its name and EPIC in purple, seen from 60 studs
+**No star.** A small tag with its name and EPIC in purple, seen from 40 studs
 and gone once it sits, and a few violet glints round it; no outline, no light,
 no carpet, no banner, no fanfare. Its sounds are heard from 90 studs, not 140.
 

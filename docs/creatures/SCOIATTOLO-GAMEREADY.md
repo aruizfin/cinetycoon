@@ -1,7 +1,8 @@
 # Hop Hop Scoiattolo: game-ready model v01
 
-**Status:** in the game's code (D-096), built early: [In the game](#in-the-game-d-096)
-below. Tag: [Release]. The Epic stunt squirrel
+**Status:** in the game (D-096), built early: [In the game](#in-the-game-d-096)
+below. Tested in Studio on 2026-12-26: the [PR 107 log](../testing/PR-107-hop-hop-scoiattolo.md).
+Tag: [Release]. The Epic stunt squirrel
 ([ROSTER.md](ROSTER.md#hop-hop-scoiattolo-epic)) whose wings are cinema
 screens ([FUNNIER-PASS.md](FUNNIER-PASS.md)).
 
@@ -155,8 +156,9 @@ a Python module, in the cloud): the same 2,988 triangles, the same size to 0.001
 the same gaps. The arm turns in `habits` give the angles above in the game's own
 `CreaturePose.turnAbout`.
 
-**Not checked:** Studio's light. HOP! while it already holds a snack never
-happens: it gets its snacks after the jump.
+In Studio's evening light (2026-12-26) the posters stay readable and the eyes keep
+their shine. HOP! while it already holds a snack never happens: it gets its snacks
+after the jump.
 
 ## The import (2026-12-26)
 
@@ -202,7 +204,8 @@ other bones and the popcorn are not turned.
 - **Against:** at rest the screens hang half behind its arms, so from above it
   is a cute squirrel first and a cinema joke second. Arms, legs and body are
   plain brown shapes. The tail is so big that it goes through the backrest.
-- It is a score for renders. It can drop once it is seen in the game's light.
+- Scored from renders, and kept after seeing it in the game's evening light
+  (2026-12-26). From below, its two eyebrows look like flat planks.
 
 ## Scope and decision
 
@@ -246,7 +249,7 @@ studs. The snack line waits a second less than for the fox.
 
 **Seated** its paws lie on the armrests and HOP! stays in view, above.
 
-**No star.** A small tag with its name and EPIC in violet, seen from 60 studs
+**No star.** A small tag with its name and EPIC in violet, seen from 40 studs
 and gone once it sits, and a few violet glints round it; no outline, no light,
 no carpet, no banner, no fanfare. Its sounds are heard from 90 studs, not 140.
 
@@ -261,6 +264,8 @@ it changed one thing: the flying popcorn first came out of its mouth and hid
 its face at the best moment, so now it comes out of both cheeks.
 
 ![The game's own poses on the finished model, drawn outside Roblox: in at the door, both hops, the wind-up, HOP! and the landing](img/gameready/Scoiattolo_v01_in_the_games_poses.jpg)
+
+![In the game: in at the door, served, and in the seats beside the fox](img/gameready/Scoiattolo_in_game.jpg)
 
 Still to do: its Blender animations (procedural poses stand in), and its
 release quirk, a tiny poster of the film it came for ([Release], ROSTER.md).
