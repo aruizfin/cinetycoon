@@ -186,7 +186,14 @@ waits for it.
 **Seated** its ticket tail swings to its right, clear of the backrest it would
 otherwise go through (the weak spot named above).
 
-Still to do: the Studio test, its Blender animations (procedural
-poses stand in), and its release quirk ([Release], WAVE-2.md).
+Studio test, 2026-12-26 (PR 99, [log](../testing/PR-099-rares-and-first-epic.md)): passed. A build
+takes 0.36 ms, its tail stays clear of the backrest, and one draws 2,219
+triangles. "BU!" used to hang from its head and fell to the floor with it; it
+hangs over the body now.
+
+![All three new guests in the game: at the door, being served, and in their seats](img/gameready/Rares_and_fox_in_game.jpg)
+
+Still to do: its Blender animations (procedural poses stand in), and its
+release quirk ([Release], WAVE-2.md).
 
 DECISION (D-094, PROPOSED): see the [Tarsio's page](TARSIO-GAMEREADY.md).

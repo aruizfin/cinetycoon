@@ -161,7 +161,7 @@ day=40 pass`). Goals 47 and 48 are worked out from the pace of 4 full screens
 Every time on this page is from before D-094 (2026-12-25), whose Rares and
 Epic make the average guest pay about 12% more. The same player now gets
 there a little sooner: casual at 40 minutes a day, the 4th screen at 87:28
-of play (still day 3) and the last purchase at 169:35 (still day 5). The
+of play (still day 3) and the last purchase at 169:39 (still day 5). The
 commands above print today's times.
 
 - **The 4th screen comes sooner.** One long sitting: 117:37 instead of

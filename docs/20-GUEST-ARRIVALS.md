@@ -148,9 +148,9 @@ Limits, to look at after a playtest:
 - At the end of a big film, the figures fade while the people walk out.
   [Release]: the figures nearest the exit could stand up as people when
   places free up.
-- A Rare or an Epic in a seat costs more than a figure (about 2,000 to
-  2,900 triangles against 450): a full 96-seat cinema has about 5 Rares and
-  2 Epics, some 16,000 triangles in all (D-094).
+- A Rare or an Epic in a seat costs more than a figure (2,200 to 2,900
+  triangles against 450): a full 96-seat cinema has about 5 Rares and
+  2 Epics, some 17,000 triangles in all (D-094).
 
 ### A full line: guests walk away [MVP]
 

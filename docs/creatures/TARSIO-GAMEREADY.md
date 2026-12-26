@@ -232,9 +232,13 @@ quarters of a star's and its sounds are heard from 60 studs, not 140.
 
 **Sounds**: [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
 
-Still to do: the Studio test, its Blender animations (procedural
-poses stand in), ducking what flies out of the screen, and its favourite film's
-tip ([Release], ROSTER.md).
+Studio test, 2026-12-26 (PR 99, [log](../testing/PR-099-rares-and-first-epic.md)): passed. A build
+takes 0.36 ms, it sits right on the cushion, and one draws 2,344 triangles.
+
+![All three new guests in the game: at the door, being served, and in their seats](img/gameready/Rares_and_fox_in_game.jpg)
+
+Still to do: its Blender animations (procedural poses stand in), ducking what
+flies out of the screen, and its favourite film's tip ([Release], ROSTER.md).
 
 DECISION (D-094, PROPOSED): Occhio Occhio Tarsio and Bu Bu Opossum are the first
 Rare guests, 220 in 4,000 between them (half of D-045's 440), x2, with their

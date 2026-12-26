@@ -121,9 +121,9 @@ at the end of each move.
 The first export failed this: seated, the tail went through its left elbow and
 cheek, and the notepad sank 0.02 into the floor. Both are fixed here.
 
-**Not checked:** Studio's light, how a prop lags behind its bone, and the real
-seat. Seated, the tail reaches 1.28 behind the hips and 2.32 to its left, so
-look for the backrest and the armrest first.
+In Studio's light and in a real seat (PR 99, [log](../testing/PR-099-rares-and-first-epic.md)): right.
+Seated, the tail reaches 1.28 behind the hips and 2.32 to its left; as the game
+turns it, it stays clear of the backrest. The props keep to their bones.
 
 ## The import (2026-12-25)
 
@@ -218,8 +218,14 @@ no carpet, no banner, no fanfare. Its sounds are heard from 90 studs, not 140.
 
 **Sounds**: [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
 
-Still to do: the Studio test, its Blender animations (procedural
-poses stand in), and its release quirk ([Release], WAVE-2.md).
+Studio test, 2026-12-26 (PR 99, [log](../testing/PR-099-rares-and-first-epic.md)): passed. A build
+takes 0.42 ms and one draws 2,945 triangles, props included. Its five stars flew
+off in one clump; they open like a fan now.
+
+![All three new guests in the game: at the door, being served, and in their seats](img/gameready/Rares_and_fox_in_game.jpg)
+
+Still to do: its Blender animations (procedural poses stand in), and its
+release quirk ([Release], WAVE-2.md).
 
 DECISION (D-094, PROPOSED): Mah Mah Volpe is the first Epic guest, 70 in 4,000
 (half of D-045's 140), x5, with its game-ready model v01 and the blocky stand-in

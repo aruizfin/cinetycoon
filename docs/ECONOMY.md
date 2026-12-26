@@ -116,7 +116,7 @@ planned. Played 40 minutes a day, with the goals' rewards and the late goals
 
 | Player | The 4th screen, before and after | The last purchase, before and after |
 | --- | --- | --- |
-| Casual, no pass | 90:37 and 87:28 of play, day 3 both | 184:14 and 169:35 of play, day 5 both |
+| Casual, no pass | 90:37 and 87:28 of play, day 3 both | 184:18 and 169:39 of play, day 5 both |
 | Active, no pass | The first minute of day 3 both | The end of day 4 both |
 | Casual, 2X Cash | Day 2 both | The end of day 2 both |
 | Active, 2X Cash | 45:51 and 43:19 of play, day 2 both | The end of day 2 both |

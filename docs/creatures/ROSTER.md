@@ -403,8 +403,9 @@ Legendary's. You find them by looking at your line, which is the point.
 
 **A full room keeps them.** A plain guest who has sat a while becomes a still
 figure (D-055); a Rare or an Epic stays itself, without a Humanoid. In a full
-96-seat cinema that is about 5 Rares and 2 Epics, some 16,000 triangles more
-(about 186k of the 200k budget, [15-PERFORMANCE.md](../15-PERFORMANCE.md)).
+96-seat cinema that is about 5 Rares and 2 Epics, some 14,000 triangles more
+than figures would take (about 184k of the 200k budget,
+[15-PERFORMANCE.md](../15-PERFORMANCE.md)).
 
 Not built, all [Release]: favourite films and snacks, the release quirks in the
 cards above, more demanding Rares, and the Guestbook (D-013).
