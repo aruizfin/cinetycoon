@@ -1268,9 +1268,14 @@ local function followsMouse(): boolean
 	return UserInputService.MouseEnabled and UserInputService:GetLastInputType() ~= Enum.UserInputType.Touch
 end
 
--- A phone or tablet with no mouse: hints say "tap", not "click".
+-- A phone or tablet with no mouse: hints say "tap", not "click". Some phones
+-- report a mouse they don't have: there Roblox's own pick is Touch.
 local function touchOnly(): boolean
-	return UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+	return UserInputService.TouchEnabled
+		and (
+			not UserInputService.MouseEnabled
+			or UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		)
 end
 
 -- The grid on your land and the price tags on land for sale (5.1 step 3,

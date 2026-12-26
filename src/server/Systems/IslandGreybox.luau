@@ -396,6 +396,14 @@ local function lighting()
 	rays.Spread = look.rays.spread
 	rays.Parent = Lighting
 
+	-- The place's own DepthOfField blurs what is far away: it does little for
+	-- this camera and costs a phone's graphics chip (docs/17 section 7.4).
+	for _, effect in Lighting:GetChildren() do
+		if effect:IsA("DepthOfFieldEffect") then
+			effect.Enabled = false
+		end
+	end
+
 	-- Our own, by name: other code may keep a colour correction of its own.
 	local existing = Lighting:FindFirstChild("IslandColor")
 	local color: ColorCorrectionEffect = if existing and existing:IsA("ColorCorrectionEffect")
