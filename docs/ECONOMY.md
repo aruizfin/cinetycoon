@@ -107,6 +107,12 @@ on day 5; offline earnings (section 6) stay as they are.
 D-095 (DECIDED 2026-12-26) adds one: "Train your Cleaner to Lv 8" after the
 4th screen's seats, +$1,500, so $35,000 in all for the late goals. Same day,
 same minute 184 for the last purchase.
+D-097 (DECIDED 2026-12-26) trains the Cashier and the Cleaner to level 9
+before the 4th screen: three more goals, +$5,500, $40,500 in all. In one
+sitting that screen comes 10 to 12 minutes later (1:53:59 instead of 1:42:24
+for an active player, D-094's odds in both), the last purchase 10 to 16
+minutes sooner; played 40 minutes a day, on the same day as before
+([24-GOALS.md](24-GOALS.md), "D-097").
 
 D-094 (2026-12-25) turned the first Rares and the first Epic on: the average
 guest pays x1.17 instead of x1.05, about 12% more. Late in the game money
@@ -531,10 +537,16 @@ price changes. The cleaner sim, 25 minutes, tickets a minute after minute 10:
   With 4 screens PR #103's Studio test counted 60 at level 8 and 75 at
   level 10.
 - **What it does.** It ends the drop to 42 after buying the 4th screen, and a
-  3rd room fills by itself from level 8. So the goal after "96 seats" is
-  "Train your Cleaner to Lv 8" ([24-GOALS.md](24-GOALS.md)), and the notice
+  3rd room fills by itself from level 8. "Train your Cleaner to Lv 8" became
+  a goal for that, and the notice
   names the Cleaner once most of the seats stay dirty
   ([20-GUEST-ARRIVALS.md](20-GUEST-ARRIVALS.md)).
+- **What makes the 4th screen pay (D-097).** The goals now ask for a level 9
+  Cashier and a level 9 Cleaner before it. The Snack Worker still at level 5,
+  as the goals leave them, 3 screens sell 57.5 tickets a minute and 4 sell
+  68.2 in the showcase cinema: 19% more tickets and 15% more money from the
+  day it opens. In the old order (Cashier 5, Cleaner 6) it was 30.0 with 3
+  and with 4 ([24-GOALS.md](24-GOALS.md), "D-097").
 
 ## 6. Offline earnings [Release, built early]
 
