@@ -229,8 +229,10 @@ end
 
 local function loadPlayer(player: Player)
 	-- Back on the server they just left: wait for that visit (see the top).
+	-- Only while they are in the game: once they have left again, their next
+	-- visit waits for this one, and the two would hold each other up.
 	local waited = 0
-	while earlierVisitBusy(player) and waited < EARLIER_VISIT_WAIT_SECONDS do
+	while inGame(player) and earlierVisitBusy(player) and waited < EARLIER_VISIT_WAIT_SECONDS do
 		waited += task.wait(0.1)
 	end
 	if not inGame(player) then

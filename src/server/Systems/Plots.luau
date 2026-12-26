@@ -162,6 +162,15 @@ local function release(player: Player)
 	plot:SetAttribute(OWNER_ATTRIBUTE, 0)
 	setSign(plot, "Free plot")
 	setSignStars(plot, "")
+	-- Roblox can let one player too many in for a moment while somebody
+	-- leaves: a player still without a cinema gets this one. The one leaving
+	-- can still be in the list here.
+	for _, waiting in Players:GetPlayers() do
+		if waiting ~= player and not plotByPlayer[waiting] then
+			assign(waiting)
+			break
+		end
+	end
 end
 
 local function addPlot(instance: Instance)
@@ -299,6 +308,8 @@ function Plots.onAssigned(callback: (Player, Model) -> ())
 	end
 end
 
+-- `callback` clears the plot without waiting: the next owner can get it the
+-- moment every callback has run.
 function Plots.onReleased(callback: (Player, Model) -> ())
 	table.insert(releasedCallbacks, callback)
 end

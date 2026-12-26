@@ -458,6 +458,40 @@ return function(t: TestKit.Kit)
 			server.stop()
 		end)
 
+		it("a visit that left again does not hold up the next one", function()
+			-- Back twice, very fast: the second visit was waiting for the
+			-- first one's save when it left, and the third one waits for both.
+			-- The two used to wait for each other until the limit.
+			local store = newStore()
+			local server = startServer(store, "server-A")
+			local first = server.join(101)
+			waitUntil(function()
+				return server.PlayerData.get(first) ~= nil
+			end)
+			server.PlayerData.get(first).cash = 50
+			store.delay = 0.05 -- the final save is in flight below
+			server.leave(first)
+			local second = server.join(101)
+			realTask.wait(0.01)
+			server.leave(second)
+			local third = server.join(101)
+			-- Well under the 30 s limit, which is 1.5 s at this clock.
+			expect(waitUntil(function()
+				return server.PlayerData.get(third) ~= nil
+			end, 1)).toBe(true)
+			expect(third.kicked).toBeNil()
+			expect(server.PlayerData.get(third).cash).toBe(50)
+			expect(server.PlayerData.get(second)).toBeNil()
+			expect(#server.warnings).toBe(0)
+			server.PlayerData.get(third).cash = 70
+			server.leave(third)
+			expect(waitUntil(function()
+				return store.inFlight == 0 and store.records[KEY].lock == nil
+			end)).toBe(true)
+			expect(store.records[KEY].data.cash).toBe(70)
+			server.stop()
+		end)
+
 		it("waits when the same account joins before its last visit has left", function()
 			-- Joining from a second device removes the first one, and the new
 			-- Player can come in before the old one's PlayerRemoving.
