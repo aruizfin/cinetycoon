@@ -205,8 +205,8 @@ spring out on two coils when served; the tip for its favourite film waits for
 
 ### Hop Hop Scoiattolo (Epic)
 
-**Its game-ready model v01 is built (D-096, PROPOSED), not uploaded and not in
-the game:** [SCOIATTOLO-GAMEREADY.md](SCOIATTOLO-GAMEREADY.md). There, HOP! is a
+**Its game-ready model v01 is the next Epic (D-096), not uploaded and not in the
+game yet:** [SCOIATTOLO-GAMEREADY.md](SCOIATTOLO-GAMEREADY.md). There, HOP! is a
 star jump that shows both posters, not the backflip below.
 
 ![Hop Hop Scoiattolo concept sheet](img/roster/HopHopScoiattolo.jpg)

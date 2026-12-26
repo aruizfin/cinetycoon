@@ -1,7 +1,8 @@
 # Hop Hop Scoiattolo: game-ready model v01
 
 > **Status:** built and checked in Blender on 2026-12-25, **not imported into
-> Studio and not uploaded**. Tag: [Release]. The Epic stunt squirrel
+> Studio and not uploaded yet**. Andres said yes to both on 2026-12-26 (D-096).
+> Tag: [Release]. The Epic stunt squirrel
 > ([ROSTER.md](ROSTER.md#hop-hop-scoiattolo-epic)) whose wings are cinema
 > screens ([FUNNIER-PASS.md](FUNNIER-PASS.md)).
 
@@ -238,7 +239,7 @@ the same gaps. The arm turns in `habits` give the angles above in the game's own
 **Not checked:** Studio's light, how the popcorn lags behind the head, and HOP!
 while it already holds a snack.
 
-## Into Studio (only after Andres's yes: the import is the upload)
+## Into Studio (the import is the upload: once, with Andres at the laptop)
 
 Same settings as the fox: Import Only as a Model ON, Add to Workspace ON,
 Insert Using Scene Position ON, Keep Zero Influence Bones OFF, Set Pivot to
@@ -277,7 +278,7 @@ to -Z.
 D-010 and D-012 keep the MVP to one Legendary, the Pellicano, and the fox is
 the first Epic (PR 99, D-094). The squirrel is one more for the Release.
 
-DECISION (PROPOSED, D-096): Hop Hop Scoiattolo v01 is the game model for the
-flying squirrel, [Release], 2,988 triangles at most. HOP! is a star jump, not a
-backflip. It goes into Studio only on Andres's yes, because the import uploads
-it.
+DECISION (D-096, DECIDED 2026-12-26 on Andres's card "Upload and add it"): Hop
+Hop Scoiattolo v01 is the game model for the flying squirrel, [Release], 2,988
+triangles at most, and the next Epic in the game. HOP! is a star jump, not a
+backflip.
