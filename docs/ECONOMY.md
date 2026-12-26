@@ -495,10 +495,26 @@ price changes. The cleaner sim, 25 minutes, tickets a minute after minute 10:
 - **The first hour is the same.** Below level 6 a seat's work takes longer
   than nearly every walk, so there is nothing to make up for
   (`tests/StaffWork.spec.luau`).
-- **The 4th screen still needs training.** At level 7 it adds nothing, at
-  level 8 it needs the Cashier past level 8 too. So the goal after "96 seats"
-  is "Train your Cleaner to Lv 8" ([24-GOALS.md](24-GOALS.md)), and the
-  notice names the Cleaner once most of the seats stay dirty
+- **This does not make the 4th screen pay by itself.** With nobody helping it
+  adds nothing at level 7 or 8: three full screens already bring the 57.6
+  tickets a minute a level 8 Cleaner can keep up with. It starts to earn once
+  the Cashier and the Cleaner are both at level 9. The game's own code run
+  outside Studio (2026-12-26, showcase cinema, the first five minutes left
+  out), tickets a minute:
+
+  | Cashier | Cleaner | 3 screens | 4 screens |
+  | --- | --- | --- | --- |
+  | level 8 | level 7 | 47 to 51 | 47 to 53 |
+  | level 8 | level 8 | 57.5 | 57.5 |
+  | level 9 | level 9 | 57.7 | 66 |
+  | level 10 | level 10 | 57.1 | 77 |
+
+  With 4 screens PR #103's Studio test counted 60 at level 8 and 75 at
+  level 10.
+- **What it does.** It ends the drop to 42 after buying the 4th screen, and a
+  3rd room fills by itself from level 8. So the goal after "96 seats" is
+  "Train your Cleaner to Lv 8" ([24-GOALS.md](24-GOALS.md)), and the notice
+  names the Cleaner once most of the seats stay dirty
   ([20-GUEST-ARRIVALS.md](20-GUEST-ARRIVALS.md)).
 
 ## 6. Offline earnings [Release, built early]

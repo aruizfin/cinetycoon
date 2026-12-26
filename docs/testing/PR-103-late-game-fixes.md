@@ -1,4 +1,4 @@
-# PR #103: The 4th screen pays, land and statues are easy on a phone
+# PR #103: The Cleaner keeps up, and land and statues are easy on a phone
 
 | | |
 | --- | --- |
@@ -63,7 +63,12 @@ save the place.
 * After PLACE the seats' ghost stays on the row just placed until you drag it.
 * The rates of step 15 are from the showcase cinema (4 rooms, 96 seats), the
   42 a minute of the playtest from the cinema it built itself.
-* A 4th full screen still needs the Cleaner at level 10 (goal 44).
+* The 4th screen itself still earns nothing extra at level 8: with nobody
+  helping, 3 and 4 screens both sell 57.5 tickets a minute (the game's code run
+  outside Studio, 2026-12-26; step 15's 60 is the same within a few tickets).
+  It earns extra once the Cashier and the Cleaner are both at level 9 (66), and
+  fills at level 10 (77). The first text of this PR said "the 4th screen pays":
+  that was too strong. The expected score above still says so.
 
 ## Pictures
 

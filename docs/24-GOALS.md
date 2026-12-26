@@ -137,7 +137,7 @@ done!" showed, the chip went away, and nothing said what comes next: the
 | 35 | Get land for a 4th screen (14 tiles) | $2,500 | Land | 97:58 | 115:35 | 80:01, day 3 | 40:01, day 2 |
 | 36 | Open a 4th screen | **The Pellicano** | Screens | 117:37 | 137:26 | 90:37, day 3 | 45:51, day 2 |
 | 37 | Fill 4 screens: 96 seats | $2,000 | Seating | 118:15 | 138:08 | 91:19, day 3 | 46:03, day 2 |
-| 38 | Train your Cleaner to Lv 8 (D-095: a full 3rd room needs it, and the 4th gets half its guests) | $1,500 | Cleaner card | 121:52 | 142:17 | 95:23, day 3 | 46:37, day 2 |
+| 38 | Train your Cleaner to Lv 8 (D-095: a full 3rd room needs it; the 4th earns extra from Cashier and Cleaner Lv 9) | $1,500 | Cleaner card | 121:52 | 142:17 | 95:23, day 3 | 46:37, day 2 |
 | 39 | Add Wings to the menu | **Golden Wing** | Wings card | 133:41 | 155:58 | 108:52, day 3 | 50:21, day 2 |
 | 40 | Earn all 5 cinema stars | **The Stellina** | Decor | 135:17 | 157:48 | 110:40, day 3 | 50:21, day 2 |
 | 41 | Put 10 things on Floor 2 | $2,000 | Build mode on Floor 2 | 135:52 | 158:29 | 111:20, day 3 | 50:33, day 2 |
@@ -229,6 +229,10 @@ and with them a 3rd room fills by itself.
   "Train all 3 staff to Lv 8" and nothing after that. The playtest's player
   gains more than that: the sim can't see it.
 - Lv 8 is enough for 3 full rooms, not for 4 (that takes Lv 10, goal 44).
+  So this goal brings the money of the 3rd room, not of the 4th: with nobody
+  helping, 3 and 4 screens both sell 57.5 tickets a minute at Lv 8, and the
+  4th earns extra once the Cashier and the Cleaner are both at Lv 9 (66 a
+  minute, 77 at Lv 10; [ECONOMY.md](ECONOMY.md)).
 
 ### Left out
 
