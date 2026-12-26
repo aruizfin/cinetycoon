@@ -82,6 +82,9 @@ export type Drawer = {
 	-- A dot on a card in the colour a new one comes in (D-030), or none.
 	setDot: (id: string, color: Color3?) -> (),
 	setState: (state: State) -> (),
+	-- ...where it rests in build mode's mode `mode`, looking for land or not
+	-- (BuildHud.drawerState).
+	rest: (mode: string, forLand: boolean) -> (),
 	setContent: (content: Content) -> (),
 	-- The open tab's chips (`groups`, after ALL) with `picked` gold (nil:
 	-- ALL), or none (nil groups): the row goes and the drawer shrinks back.
@@ -635,6 +638,10 @@ function CatalogDrawer.mount(options: Options): Drawer
 			-- Collapsed, the cards sit below the screen's safe area: hide them.
 			showContent(state == "open")
 		end)
+	end
+
+	function drawer.rest(mode: string, forLand: boolean)
+		drawer.setState(BuildHud.drawerState(mode, forLand))
 	end
 
 	frame.Position = positionFor("hidden")

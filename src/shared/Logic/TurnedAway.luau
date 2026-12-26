@@ -24,6 +24,16 @@
 --     full of guests and a ticket for every seat, dirty or not (playtest
 --     2026-12-25, round 4 run 2: 56 of 72 seats dirty, the notice minutes
 --     later).
+--   * And when more than half of the seats were dirty over a whole show
+--     (`countDirt`, `mostlyDirty`): a trained Cleaner's pace says they need
+--     less than a show for what is dirty now, but they lose time walking
+--     from room to room, and with 4 screens a film ends every 19 s. Seats
+--     that wait to be cleaned hold up sales then, not the Cashier, so "train
+--     your Cashier" doesn't show (round 4 run 3: a level 7 Cleaner, 54 to 59
+--     of 96 seats dirty for 6 minutes, and the one notice named the
+--     Cashier, who sold 42 of the 60 tickets a minute they could). A mean
+--     over a show, because right after a film every one of its seats is
+--     dirty, however good the Cleaner is.
 --   * Not for one guest: after NOTICE_AFTER have walked away since the last
 --     notice, and at most once every NOTICE_SECONDS.
 --   * Not over and over: the same advice shows at most REPEATS times, each
@@ -49,6 +59,7 @@ TurnedAway.NOTICE_AFTER = 3
 TurnedAway.NOTICE_SECONDS = 120 -- between any two notices
 TurnedAway.REPEATS = 2 -- the same advice, until the owner changes something
 TurnedAway.QUIET_SECONDS = 60 -- after the owner changed something
+TurnedAway.MOSTLY = 0.5 -- of the seats: more than this dirty over a show, and the Cleaner is the hold-up
 
 -- What the owner reads (an amber toast). They name the buttons the player
 -- sees: Sell ticket at the booth, Clean on a seat, HIRE and TRAIN on the
@@ -86,6 +97,7 @@ export type Facts = {
 	cleanerLevel: number, -- 0 = no Cleaner
 	cleanerMaxLevel: number,
 	cinemaName: string?, -- the name on the sign: naming the cinema is a change too (situation)
+	mostlyDirty: boolean?, -- more than half of the seats were dirty over the last show (TurnedAway.mostlyDirty)
 }
 
 -- What would stop guests walking away, as the notice's text; nil when
@@ -121,28 +133,43 @@ function TurnedAway.advice(facts: Facts): string?
 	if facts.cashierLevel <= 0 then
 		return TurnedAway.TEXT.hire
 	end
+	if facts.mostlyDirty then
+		-- Selling faster only fills the line for dirty seats: the Cleaner's
+		-- advice, as when every seat is held (above).
+		if facts.cleanerLevel <= 0 then
+			return TurnedAway.TEXT.clean
+		end
+		return if facts.cleanerLevel < facts.cleanerMaxLevel then TurnedAway.TEXT.trainCleaner else nil
+	end
 	if facts.cashierLevel < facts.cashierMaxLevel then
 		return TurnedAway.TEXT.train
 	end
 	return nil
 end
 
--- The Cleaner can't keep up: `toClean` seats have trash and the Cleaner
--- cleans `rate` a minute, which takes longer than a show (`showSeconds`).
--- Says so in numbers, or nil: they keep up, nobody is hired (dirty seats are
--- the player's own chore then, and the goals ask for a Cleaner) or training
--- is done (`maxLevel`).
+-- The Cleaner can't keep up: `toClean` of the `seats` have trash and the
+-- Cleaner cleans `rate` a minute, which takes longer than a show
+-- (`showSeconds`), or more than half of them were dirty over the last show
+-- (`mostly`, TurnedAway.mostlyDirty) and still are. Says so in numbers, or
+-- nil: they keep up, nobody is hired (dirty seats are the player's own chore
+-- then, and the goals ask for a Cleaner) or training is done (`maxLevel`).
 function TurnedAway.behind(
 	toClean: number,
+	seats: number,
 	rate: number,
 	level: number,
 	maxLevel: number,
-	showSeconds: number
+	showSeconds: number,
+	mostly: boolean
 ): string?
-	if level <= 0 or level >= maxLevel or rate <= 0 or toClean * 60 / rate <= showSeconds then
+	if level <= 0 or level >= maxLevel or rate <= 0 then
 		return nil
 	end
-	return `{toClean} dirty seats! Your Cleaner cleans {rate} a minute. Train your Cleaner to keep up.`
+	local slow = toClean * 60 / rate > showSeconds
+	if not slow and not (mostly and toClean > seats * TurnedAway.MOSTLY) then
+		return nil
+	end
+	return `{toClean} of your {seats} seats are dirty! Train your Cleaner to keep up.`
 end
 
 -- What the owner can change that the advice is about, as one string: the
@@ -161,16 +188,48 @@ end
 -- How often an advice was shown since the last change, and when last.
 export type Shown = { times: number, at: number }
 
+-- How dirty the seats were over each show, one after the other.
+export type Dirt = {
+	seconds: number, -- into the show being measured
+	sum: number, -- the share of the seats that was dirty, added up over them
+	share: number, -- the mean over the last whole show (0: none measured yet)
+}
+
 export type Tally = {
 	away: number, -- guests who walked away since the last notice
 	lastNotice: number, -- when it was (-math.huge: none yet)
 	shown: { [string]: Shown }, -- by advice text, since the owner last changed something
 	situation: string?, -- TurnedAway.situation as last seen (nil: not yet)
 	quietUntil: number, -- no notice before this (the owner just changed something)
+	dirt: Dirt,
 }
 
 function TurnedAway.newTally(): Tally
-	return { away = 0, lastNotice = -math.huge, shown = {}, situation = nil, quietUntil = -math.huge }
+	return {
+		away = 0,
+		lastNotice = -math.huge,
+		shown = {},
+		situation = nil,
+		quietUntil = -math.huge,
+		dirt = { seconds = 0, sum = 0, share = 0 },
+	}
+end
+
+-- `dt` seconds with `toClean` of `seats` dirty. BoxOffice calls it every
+-- tick, before it asks for a notice.
+function TurnedAway.countDirt(tally: Tally, dt: number, toClean: number, seats: number, showSeconds: number)
+	local dirt = tally.dirt
+	dirt.seconds += dt
+	dirt.sum += if seats > 0 then dt * toClean / seats else 0
+	if dirt.seconds >= showSeconds then
+		dirt.share = dirt.sum / dirt.seconds
+		dirt.seconds, dirt.sum = 0, 0
+	end
+end
+
+-- Whether more than half of the seats were dirty over the last whole show.
+function TurnedAway.mostlyDirty(tally: Tally): boolean
+	return tally.dirt.share > TurnedAway.MOSTLY
 end
 
 -- Looks at the owner's `situation` (TurnedAway.situation) at time `now`. A
@@ -186,6 +245,7 @@ function TurnedAway.watch(tally: Tally, now: number, situation: string)
 	if tally.situation ~= nil then
 		table.clear(tally.shown)
 		tally.quietUntil = now + TurnedAway.QUIET_SECONDS
+		tally.dirt = { seconds = 0, sum = 0, share = 0 } -- a trained Cleaner is measured afresh
 	end
 	tally.situation = situation
 end

@@ -70,7 +70,7 @@ return function(t: TestKit.Kit)
 			expect(result).toEqual({ version = 3, cash = 20, settings = { music = true } })
 		end)
 		it(
-			"v1 -> v19 gives old players no purchased land, no floors, an empty layout and default settings",
+			"v1 -> v20 gives old players no purchased land, no floors, an empty layout and default settings",
 			function()
 				local v1 = {
 					version = 1,
@@ -81,7 +81,7 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(v1)
 				expect(ok).toBe(true)
 				expect(result).toEqual({
-					version = 19,
+					version = 20,
 					cash = 250,
 					upgrades = { TicketBooth = 2 },
 					land = {},
@@ -97,7 +97,7 @@ return function(t: TestKit.Kit)
 				})
 			end
 		)
-		it("v2 -> v19 keeps bought land and adds an empty layout", function()
+		it("v2 -> v20 keeps bought land and adds an empty layout", function()
 			local v2 = {
 				version = 2,
 				cash = 346,
@@ -108,7 +108,7 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(v2)
 			expect(ok).toBe(true)
 			expect(result).toEqual({
-				version = 19,
+				version = 20,
 				cash = 346,
 				upgrades = {},
 				land = { "1,1", "4,2" },
@@ -171,7 +171,7 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(v3)
 				expect(ok).toBe(true)
 				expect(result).toEqual({
-					version = 19,
+					version = 20,
 					cash = 50,
 					upgrades = {},
 					land = {},
@@ -236,7 +236,7 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v4))
 			expect(ok).toBe(true)
 			local expected = table.clone(v4)
-			expected.version = 19
+			expected.version = 20
 			expected.films = FILMS_V18
 			expected.goals = {} -- v12 -> v13: no goal done yet (D-054)
 			expected.goalsCatchUp = true -- and a save from before the chain catches up on its first load
@@ -259,7 +259,7 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v5))
 			expect(ok).toBe(true)
 			local expected = table.clone(v5)
-			expected.version = 19
+			expected.version = 20
 			expected.films = FILMS_V18
 			expected.goals = {} -- v12 -> v13: no goal done yet (D-054)
 			expected.goalsCatchUp = true -- and a save from before the chain catches up on its first load
@@ -287,7 +287,7 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(table.clone(v6))
 				expect(ok).toBe(true)
 				local expected = table.clone(v6)
-				expected.version = 19 -- and on through v7 -> v10 (the catalog's waves, then lift), which add nothing
+				expected.version = 20 -- and on through v7 -> v10 (the catalog's waves, then lift), which add nothing
 				expected.films = FILMS_V18
 				expected.goals = {} -- v12 -> v13: no goal done yet (D-054)
 				expected.goalsCatchUp = true -- and a save from before the chain catches up on its first load
@@ -297,7 +297,7 @@ return function(t: TestKit.Kit)
 					{ level = 2, cells = { 16, 0, 32, 16 } },
 				}
 				expect(result).toEqual(expected)
-				expect(ProfileSchema.CURRENT_VERSION).toBe(19)
+				expect(ProfileSchema.CURRENT_VERSION).toBe(20)
 				expect(ProfileSchema.new().floorAreas).toEqual({})
 			end
 		)
@@ -327,13 +327,13 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v7))
 			expect(ok).toBe(true)
 			local expected = table.clone(v7)
-			expected.version = 19 -- and on through v8 -> v10 (the second wave, then lift), which add nothing too
+			expected.version = 20 -- and on through v8 -> v10 (the second wave, then lift), which add nothing too
 			expected.films = FILMS_V18
 			expected.goals = {} -- v12 -> v13: no goal done yet (D-054)
 			expected.goalsCatchUp = true -- and a save from before the chain catches up on its first load
 			expected.settings = {} -- v10 -> v11: default settings
 			expect(result).toEqual(expected)
-			expect(ProfileSchema.CURRENT_VERSION).toBe(19)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(20)
 			expect(BuildCatalog.byId.ticket_glass ~= nil).toBe(true)
 		end)
 		it(
@@ -364,13 +364,13 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(table.clone(v8))
 				expect(ok).toBe(true)
 				local expected = table.clone(v8)
-				expected.version = 19
+				expected.version = 20
 				expected.films = FILMS_V18
 				expected.goals = {} -- v12 -> v13: no goal done yet (D-054)
 				expected.goalsCatchUp = true -- and a save from before the chain catches up on its first load
 				expected.settings = {} -- v10 -> v11: default settings
 				expect(result).toEqual(expected)
-				expect(ProfileSchema.CURRENT_VERSION).toBe(19)
+				expect(ProfileSchema.CURRENT_VERSION).toBe(20)
 				expect(BuildCatalog.byId.screen_curtain.styleOf).toBe("screen")
 			end
 		)
@@ -393,13 +393,13 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v9))
 			expect(ok).toBe(true)
 			local expected = table.clone(v9)
-			expected.version = 19
+			expected.version = 20
 			expected.films = FILMS_V18
 			expected.goals = {} -- v12 -> v13: no goal done yet (D-054)
 			expected.goalsCatchUp = true -- and a save from before the chain catches up on its first load
 			expected.settings = {} -- and v10 -> v11 adds default settings
 			expect(result).toEqual(expected)
-			expect(ProfileSchema.CURRENT_VERSION).toBe(19)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(20)
 			-- A v10 layout entry may say how high it is; nothing else changed.
 			local entry: ProfileSchema.LayoutEntry =
 				{ placedId = 5, itemId = "sign_tickets", x = 23, z = 8, rotation = 2, lift = 3 }
@@ -423,13 +423,13 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v10))
 			expect(ok).toBe(true)
 			local expected = table.clone(v10)
-			expected.version = 19
+			expected.version = 20
 			expected.films = FILMS_V18
 			expected.goals = {} -- v12 -> v13: no goal done yet (D-054)
 			expected.goalsCatchUp = true -- and a save from before the chain catches up on its first load
 			expected.settings = {}
 			expect(result).toEqual(expected)
-			expect(ProfileSchema.CURRENT_VERSION).toBe(19)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(20)
 			expect(ProfileSchema.new().settings).toEqual({})
 		end)
 		it("v11 -> v12 keeps everything as it was: wall pieces may now carry a height (D-053)", function()
@@ -451,12 +451,12 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v11))
 			expect(ok).toBe(true)
 			local expected = table.clone(v11)
-			expected.version = 19
+			expected.version = 20
 			expected.films = FILMS_V18
 			expected.goals = {} -- v12 -> v13: no goal done yet (D-054)
 			expected.goalsCatchUp = true -- and a save from before the chain catches up on its first load
 			expect(result).toEqual(expected)
-			expect(ProfileSchema.CURRENT_VERSION).toBe(19)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(20)
 		end)
 		it(
 			"v12 -> v13 adds an empty goal list, marks the save to catch up, keeps the rest (D-054)",
@@ -479,12 +479,12 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(table.clone(v12))
 				expect(ok).toBe(true)
 				local expected = table.clone(v12)
-				expected.version = 19
+				expected.version = 20
 				expected.films = FILMS_V18
 				expected.goals = {}
 				expected.goalsCatchUp = true -- its first load marks what its cinema already meets, unpaid
 				expect(result).toEqual(expected)
-				expect(ProfileSchema.CURRENT_VERSION).toBe(19)
+				expect(ProfileSchema.CURRENT_VERSION).toBe(20)
 				expect(ProfileSchema.new().goals).toEqual({})
 				expect(ProfileSchema.new().goalsCatchUp).toBeNil() -- a new save pays every goal
 			end
@@ -509,11 +509,11 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v13))
 			expect(ok).toBe(true)
 			local expected = table.clone(v13)
-			expected.version = 19
+			expected.version = 20
 			expected.films = FILMS_V18
 			expect(result).toEqual(expected)
 			expect((result :: any).layout[2].gift).toBeNil() -- the old starter's plant still sells as before
-			expect(ProfileSchema.CURRENT_VERSION).toBe(19)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(20)
 		end)
 		it("v14 -> v15 keeps everything and names no cinema: the sign says whose it is (D-058)", function()
 			local v14 = {
@@ -532,11 +532,11 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v14))
 			expect(ok).toBe(true)
 			local expected = table.clone(v14)
-			expected.version = 19
+			expected.version = 20
 			expected.films = FILMS_V18
 			expect(result).toEqual(expected)
 			expect((result :: ProfileSchema.Profile).cinemaName).toBeNil()
-			expect(ProfileSchema.CURRENT_VERSION).toBe(19)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(20)
 			expect(ProfileSchema.new().cinemaName).toBeNil() -- a new cinema has no name of its own yet
 		end)
 		it("keeps a cinema's name through a load: a v15 save with a name comes back as it was", function()
@@ -573,10 +573,10 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v15))
 			expect(ok).toBe(true)
 			local expected = table.clone(v15)
-			expected.version = 19
+			expected.version = 20
 			expected.films = FILMS_V18
 			expect(result).toEqual(expected)
-			expect(ProfileSchema.CURRENT_VERSION).toBe(19)
+			expect(ProfileSchema.CURRENT_VERSION).toBe(20)
 			expect(BuildCatalog.finishById.foil ~= nil).toBe(true)
 		end)
 		it("v16 -> v17 keeps everything as it was and pays no time before the update (D-078)", function()
@@ -597,7 +597,7 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v16))
 			expect(ok).toBe(true)
 			local expected = table.clone(v16)
-			expected.version = 19
+			expected.version = 20
 			expected.films = FILMS_V18
 			expect(result).toEqual(expected)
 			-- No lastOnline yet: the first join on a v17 server pays nothing.
@@ -629,7 +629,7 @@ return function(t: TestKit.Kit)
 			local ok, result = ProfileSchema.migrate(table.clone(v17))
 			expect(ok).toBe(true)
 			local expected = table.clone(v17)
-			expected.version = 19
+			expected.version = 20
 			expected.films = FILMS_V18
 			expect(result).toEqual(expected)
 			-- Each save gets its own list (one save's films never leak into another's).
@@ -659,7 +659,7 @@ return function(t: TestKit.Kit)
 				local ok, result = ProfileSchema.migrate(table.clone(v18))
 				expect(ok).toBe(true)
 				local expected = table.clone(v18)
-				expected.version = 19
+				expected.version = 20
 				expect(result).toEqual(expected)
 				-- "Every goal done!" before the update, a next step after it.
 				local goal, index = GoalChain.current((result :: ProfileSchema.Profile).goals)
@@ -667,6 +667,42 @@ return function(t: TestKit.Kit)
 				expect(goal and goal.id).toBe("seats72")
 			end
 		)
+		it("v19 -> v20 keeps everything: a save past the new goal gets it next, once (D-095)", function()
+			-- A save at goal 40 of v19's 47: every goal before it done but the new one.
+			local done: { string } = {}
+			for _, id in GoalChain.firstIds(40) do
+				if id ~= "cleaner8" then
+					table.insert(done, id)
+				end
+			end
+			local v19 = {
+				version = 19,
+				cash = 5910,
+				upgrades = { Cashier = 8, Cleaner = 7, TicketBooth = 10 },
+				land = { "2,1" },
+				floors = {},
+				floorAreas = {},
+				layout = { { placedId = 1, itemId = "award_broom", x = 4, z = 4, rotation = 0 } },
+				nextPlacedId = 2,
+				stats = { ticketsSold = 3100, snacksSold = 1700 },
+				settings = {},
+				goals = done,
+				films = FILMS_V18,
+				lastOnline = 1_800_000_000,
+			}
+			local ok, result = ProfileSchema.migrate(table.clone(v19))
+			expect(ok).toBe(true)
+			local expected = table.clone(v19)
+			expected.version = 20
+			expect(result).toEqual(expected)
+			local goals = (result :: ProfileSchema.Profile).goals
+			local goal = GoalChain.current(goals)
+			expect(goal and goal.id).toBe("cleaner8")
+			-- Done, the chip goes on where it was.
+			table.insert(goals, "cleaner8")
+			local after = GoalChain.current(GoalChain.clean(goals))
+			expect(after and after.id).toBe(GoalChain.CHAIN[41].id)
+		end)
 		it("starts a new save with no film won: the opening reel isn't saved (D-083)", function()
 			expect(ProfileSchema.new().films).toEqual({})
 			local saved = ProfileSchema.new()

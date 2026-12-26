@@ -53,6 +53,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
+local AwardCard = require(Logic:WaitForChild("AwardCard"))
 local CardPictures = require(Logic:WaitForChild("CardPictures"))
 local Format = require(Logic:WaitForChild("Format"))
 local GoalChain = require(Logic:WaitForChild("GoalChain"))
@@ -83,7 +84,7 @@ local NEW_SECONDS = 2.5 -- the header says NEW GOAL! this long
 local COINS = 6
 local COIN_SECONDS = 0.55
 local SOUND_VOLUME = 0.6
-local LAND_HINT = "Tap a price tag on the land for sale to buy that tile."
+local LAND_HINT = "Tap a price tag to buy that land."
 local BOOTH_HINT = "Sell tickets yourself or train your Cashier, and keep the seats clean!"
 local TICKETS_HINT = "Your tickets and your Cashier's both count. Keep the seats clean!"
 local FILM_PILL = "NEW FILM"
@@ -551,11 +552,12 @@ local function ching()
 	end
 end
 
--- What a goal done won, in words: "+$750", or "You won The Pellicano!"
+-- What a goal done won, in words: "+$750", "You won The Pellicano!" or
+-- "You won the Golden Nacho!"
 local function wonText(entry: Cheer): string
 	local award = entry.goal.award
 	local def = if award then BuildCatalog.byId[award] else nil
-	return if def then `You won {def.name}!` else `+{Format.price(entry.reward)}`
+	return if def then `You won {AwardCard.inWords(def.name)}!` else `+{Format.price(entry.reward)}`
 end
 
 -- A goal done while the chip is hidden: a toast says it now.

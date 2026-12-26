@@ -105,4 +105,9 @@ function AwardCard.distance(tall: number, across: number, ratio: number, degrees
 	return most / 2 / math.tan(math.rad(degrees / 2))
 end
 
+-- An award's name inside a sentence: "the Golden Nacho", "The Pellicano".
+function AwardCard.inWords(name: string): string
+	return if string.sub(name, 1, 4) == "The " then name else `the {name}`
+end
+
 return AwardCard

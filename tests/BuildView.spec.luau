@@ -1,5 +1,6 @@
 --!strict
 local TestKit = require("./TestKit")
+local BuildHud = require("../src/shared/Logic/BuildHud")
 local BuildView = require("../src/shared/Logic/BuildView")
 local LandGrid = require("../src/shared/Logic/LandGrid")
 
@@ -555,6 +556,59 @@ return function(t: TestKit.Kit)
 				local framed = frame(opening(case.owned), tags, keepOut)
 				local _, first = shownCount(framed, tags, keepOut)
 				expect(first).toBe(#case.signed)
+			end
+		end)
+
+		-- The land goals on phones (round 4 playtest, run 3): with the catalog
+		-- open and the hint over it, one or two tags had room. Down to its
+		-- tabs, with the hint just above them, most do.
+		it("shows most of the tags on a phone with the catalog down, and few with it up", function()
+			local phones = {
+				{ width = 667, height = 317, window = 375 }, -- iPhone 7
+				{ width = 750, height = 311, window = 390 }, -- iPhone 14
+				{ width = 705, height = 280, window = 360 }, -- the shortest game area
+				{ width = 832, height = 361, window = 440 }, -- iPhone 16 Pro Max
+			}
+			local owned = { "2,1", "3,1", "2,2", "3,2", "2,3", "3,3", "1,1", "4,1" }
+			local tags = tagsFor(owned)
+			for _, tag in tags do
+				tag.width, tag.height = 97, 44 -- BuildLand.tagHeight on a phone
+			end
+			local function shownOn(
+				phone: { width: number, height: number, window: number },
+				down: boolean
+			): number
+				local view: BuildView.Lens = { fieldOfView = 70, width = phone.width, height = phone.window }
+				local screen: BuildHud.Screen =
+					{ width = phone.width, height = phone.height, tap = 44, pad = 8 }
+				local drawer = BuildHud.drawer(screen, "chips", down)
+				local tall = math.floor((BuildHud.drawerHeight(phone.height, "chips")) * 0.22)
+				local hint = BuildHud.hint(screen, drawer, tall, {})
+				local top = BuildHud.topBar(screen)
+				-- The tags' pixels count from the window's top, 58 px higher.
+				local keepOut = BuildView.topRow({
+					{ x0 = phone.width * 0.33, y0 = 62, x1 = phone.width * 0.63, y1 = 106 }, -- the cash pill
+					{ x0 = top.x0, y0 = top.y0 + 58, x1 = top.x1, y1 = top.y1 + 58 },
+				}, { x0 = 208, x1 = phone.width }, 58, 8)
+				table.insert(keepOut, { x0 = -huge, y0 = drawer.now + 58, x1 = huge, y1 = huge, lift = true })
+				table.insert(
+					keepOut,
+					{ x0 = hint.x0, y0 = hint.y0 + 58, x1 = hint.x1, y1 = hint.y1 + 58, lift = true }
+				)
+				local room = BuildView.tagRoom(keepOut, view)
+				local framed =
+					BuildView.frameTags(limits, opening(owned), view, tags, keepOut, room, 1.15, 88, 4)
+				local _, shown = BuildView.tagSpots(framed, view, tags, keepOut, 88, 4)
+				local count = 0
+				for _, show in shown do
+					count += if show then 1 else 0
+				end
+				return count
+			end
+			for _, phone in phones do
+				local up, down = shownOn(phone, false), shownOn(phone, true)
+				expect(down > #tags / 2).toBe(true)
+				expect(down > up).toBe(true)
 			end
 		end)
 
