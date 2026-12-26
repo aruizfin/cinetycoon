@@ -5,10 +5,10 @@
 | PR | [#102](https://github.com/aruizfin/cinetycoon/pull/102) |
 | Follows | The second safety review before the beta (Andres, 2026-12-25 23:45 UTC): everything merged since [PR #79](PR-079-live-store-guard.md), up to main `4bd7045` |
 | Code tested | `claude/project-thread-5xrzc4`: `Systems/Passes`, `Systems/Films`, `Systems/Build` |
-| Decision | None. No save change (still v19), no new remote |
-| Tested | 2026-12-25 and 26, by Claude, without Studio: the test suite in Lune, and the whole game (server and client) in Lune on a stand-in for Roblox. **Studio check: still to do** (about 5 minutes) |
-| Result | PASS so far; the Studio check decides |
-| Score | Not scored yet (after the Studio check). Expected: 3/10 |
+| Decision | None. No save change (v20 on main since PR #103), no new remote |
+| Tested | 2026-12-25 and 26, by Claude: the test suite in Lune, the whole game (server and client) in Lune on a stand-in for Roblox, and solo in Studio on main `1e19a57` plus this PR (153 scripts, listing `1863578320`, a test save) |
+| Result | **PASS**, 8 of 8 |
+| Score | **3/10**: players never see it; it stops one cheater from slowing a server and holding up real purchases |
 
 ## The fix
 
@@ -32,8 +32,9 @@ gave a pass (PR #75), but each one started seven ownership checks spread over
 | 3 | A player who leaves during the checks: nothing asked, nothing left running | PASS | same file |
 | 4 | A real purchase counts at once when Roblox confirms it, and within about 14 s when Roblox still remembers a "no" (as before) | PASS | same file, unchanged tests |
 | 5 | A save whose goals list is missing or broken gets the opening reel and no error | PASS | `tests/FilmsSystem.spec.luau`; fails on main |
-| 6 | Whole suite and checks | PASS | 2,052 passed, 0 failed with main `1e19a57` merged in; StyLua, Selene, luau-lsp strict on both solvers clean; CI green |
-| 7 | Studio: the game starts with no new warning, the same flood from the client leaves the server's frames as they were, the Shop and `/pass` work as before | TO DO | Kit and steps: `beta-safety/studio-kit-102` in the project's files |
+| 6 | Whole suite and checks | PASS | 2,089 passed, 0 failed with main `4879c12` (PR #103) merged in; StyLua, Selene, luau-lsp strict on both solvers clean; CI green |
+| 7 | Studio, real Roblox: 2,400 "window closed" events in 5 s | PASS | Server frames as when quiet: mean 16.7 ms and worst 21 ms in the flood, 17.0 and 33 ms before it. 14 questions to Roblox in the 50 s after it (six checks of two passes, and the regular check), where the old code would have asked 28,800 times. No warning or error |
+| 8 | Studio: the game starts clean, the Shop and `/pass` work as before | PASS | No warning in Output; both cards in the Shop say OWNED on the account that owns them; `/pass DoubleCash off` hides the gold 2X at once, `on` brings it back |
 
 ## What the review checked and found in order
 
@@ -49,6 +50,9 @@ gave a pass (PR #75), but each one started seven ownership checks spread over
 
 ## Problems and rough edges
 
+- Studio's tools may not send Roblox's own event (it needs a right only
+  Roblox's scripts have; cheating programs take it). Check 7 called the same
+  handler through a second, temporary way in, taken out again after the test.
 - Build mode reads the whole cinema again about three times a second. In a
   full cinema (166 items) that is the client's biggest single step (about
   2.4 ms on the test machine, more on a slow phone). It was there before
