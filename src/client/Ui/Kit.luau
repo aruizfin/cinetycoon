@@ -62,7 +62,10 @@ function Kit.tween(instance: Instance, channel: string, info: TweenInfo, goal: {
 	end
 	local tween = TweenService:Create(instance, info, goal)
 	channels[channel] = tween
-	tween.Completed:Connect(function()
+	-- Once, not Connect: this function holds the tween and the tween's event
+	-- holds the function, so a connection left open keeps both in memory for
+	-- good (every sale's pop did, until the last playthrough before the beta).
+	tween.Completed:Once(function()
 		if channels[channel] == tween then
 			channels[channel] = nil
 			if next(channels) == nil and live[instance] == channels then
