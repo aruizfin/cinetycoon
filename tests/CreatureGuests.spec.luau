@@ -115,7 +115,7 @@ return function(t: TestKit.Kit)
 			expect(has(overHead, "limit.MaxSize = pixels")).toBe(true)
 			local grumpy = functionIn(npcs, "local function showGrumpy(")
 			expect(has(grumpy, 'overHead("Grumpy",')).toBe(true)
-			-- Over a creature's name, not on it (PR 109's Studio check).
+			-- Over a creature's name, not on it (PR #109).
 			expect(has(grumpy, "NAME_TAG_UP + (NAME_TAG_STUDS.Y + GRUMPY_STUDS) / 2")).toBe(true)
 			-- As wide a letter as on the staff's tags ("SNACK WORKER Lv 10").
 			local wide, high = pair("NAME_TAG_STUDS")
