@@ -41,6 +41,7 @@ local SMOOTHING = 12 -- per second: how fast the camera catches up (turns, wheel
 local KEY_PAN_SPEED = 1.2 -- studs per second for each stud of distance (zoomed out pans faster)
 local KEY_ZOOM_SPEED = 1.5 -- I / O: e-folds per second
 local WHEEL_STEP = 0.85 -- distance multiplier per wheel notch towards you
+local SEEN = 0.42 -- a spot this much of the screen from its middle is seen; further out the camera goes there
 local DRAG_PIXELS = 12 -- a press that moves less is a click or tap (BuildController's TAP_MAX_PIXELS)
 local CLICK_SECONDS = 0.6 -- a longer right press is not a click
 -- While building these are sunk, so no control script moves the character
@@ -526,6 +527,27 @@ function BuildCamera.lookAt(x: number, z: number, side: number?)
 		end
 		BuildView.clamp(limits, view)
 		snapPan = false
+	end
+end
+
+-- Glides over to look at (x, z), as `lookAt`, but only if the player can't
+-- see it: `spot`, the same place in the world, is off the screen or near its
+-- edge, or under a button (`covered`, asked with a point as
+-- UserInputService:GetMouseLocation counts them).
+function BuildCamera.show(x: number, z: number, spot: Vector3, covered: (at: Vector2) -> boolean)
+	local camera = Workspace.CurrentCamera
+	if camera == nil then
+		return
+	end
+	local at, visible = camera:WorldToViewportPoint(spot)
+	local size = camera.ViewportSize
+	if
+		not visible
+		or math.abs(at.X / size.X - 0.5) > SEEN
+		or math.abs(at.Y / size.Y - 0.5) > SEEN
+		or covered(Vector2.new(at.X, at.Y))
+	then
+		BuildCamera.lookAt(x, z)
 	end
 end
 

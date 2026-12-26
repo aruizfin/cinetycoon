@@ -255,9 +255,29 @@ local function slab(
 	return math.max(enter, near), math.min(leave, far)
 end
 
--- Whether a ray hits a box, both in the box's own space (its middle at
--- 0, 0, 0): the ray's origin and direction, then the box's half sizes. Only
--- ahead of the origin counts. A finger on the ghost grabs it (05-UI.md 5.5).
+-- How far along a ray it enters a box, in lengths of its direction, both in
+-- the box's own space (its middle at 0, 0, 0): the ray's origin and
+-- direction, then the box's half sizes. 0 from inside it; nil when it
+-- misses. Only ahead of the origin counts.
+function BuildView.rayIntoBox(
+	ox: number,
+	oy: number,
+	oz: number,
+	dx: number,
+	dy: number,
+	dz: number,
+	hx: number,
+	hy: number,
+	hz: number
+): number?
+	local enter, leave = slab(ox, dx, hx, 0, math.huge)
+	enter, leave = slab(oy, dy, hy, enter, leave)
+	enter, leave = slab(oz, dz, hz, enter, leave)
+	return if enter <= leave then enter else nil
+end
+
+-- Whether a ray hits a box (rayIntoBox). A finger on the ghost grabs it
+-- (05-UI.md 5.5).
 function BuildView.rayHitsBox(
 	ox: number,
 	oy: number,
@@ -269,10 +289,7 @@ function BuildView.rayHitsBox(
 	hy: number,
 	hz: number
 ): boolean
-	local enter, leave = slab(ox, dx, hx, 0, math.huge)
-	enter, leave = slab(oy, dy, hy, enter, leave)
-	enter, leave = slab(oz, dz, hz, enter, leave)
-	return enter <= leave
+	return BuildView.rayIntoBox(ox, oy, oz, dx, dy, dz, hx, hy, hz) ~= nil
 end
 
 -- Where a dragged ghost's middle cell goes: it keeps its offset from the
