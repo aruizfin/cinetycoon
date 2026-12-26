@@ -10,7 +10,7 @@
 | Tested | 2026-12-26, by Claude: the test suite in Lune, several players at once on a stand-in for Roblox, and Studio on main `4879c12` plus PR #102 and this PR (156 scripts, listing `1598067101`, the new test store `PlayerData_full1`). Main then got PR #99 (new guests), which touches none of these four scripts; the suite ran again with it |
 | Result | **PASS**, 12 of 12. Not tried on a real phone |
 | Score | **4/10**: a player without a cinema leaves for good, but it is rare; nobody comes back because of these fixes |
-| Expected score (before the test) | 4/10: a player without a cinema leaves for good, but it is rare; nobody comes back because of these fixes |
+| Expected score | None written down before the test, so there is nothing to compare the score with |
 
 ## The fixes
 
