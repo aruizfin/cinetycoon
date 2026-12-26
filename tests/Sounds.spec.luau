@@ -55,28 +55,48 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
-		it("skips the silence only at the start of sounds a creature plays (PR #99)", function()
+		it("starts a recording part-way in only where the sound list says so (PR #99, D-096)", function()
 			local block = string.match(
 				fs.readFile("src/client/SoundBank.luau"),
-				"local SILENT_START: { %[string%]: number } = (%b{})"
+				"local START_AT: { %[string%]: number } = (%b{})"
 			)
-			assert(block, "SILENT_START not found in SoundBank.luau")
+			assert(block, "START_AT not found in SoundBank.luau")
 			local sheets = ""
 			for _, entry in fs.readDir("src/shared/Creatures") do
 				sheets ..= fs.readFile(`src/shared/Creatures/{entry}`)
 			end
-			local found = false
+			local starts: { [string]: number } = {}
 			for id, seconds in string.gmatch(block, '%["([^"]+)"%] = ([%d%.]+)') do
 				assert(isSoundId(id), `{id} is not a sound ID`)
 				assert(
 					string.find(sheets, id, 1, true),
 					`{id} is in no creature's sheet: swapped for another?`
 				)
-				local skipped = tonumber(seconds) :: number
-				expect(skipped > 0 and skipped < 0.5).toBe(true)
-				found = true
+				starts[id] = tonumber(seconds) :: number
 			end
-			expect(found).toBe(true)
+			expect(next(starts) ~= nil).toBe(true)
+			-- docs/29's rows end "asset/<number>) | 18 s, from 6.15 s on, plays 1.2 s |".
+			local listed: { [string]: boolean } = {}
+			for line in string.gmatch(fs.readFile("docs/29-SOUND-AND-MUSIC.md"), "[^\n]+") do
+				local number, length = string.match(line, "asset/(%d+)%)[^|]*| ([%d%.]+) s[^|]*|$")
+				if number and length then
+					local id = `rbxassetid://{number}`
+					local from = tonumber(string.match(line, "from ([%d%.]+) s on"))
+					local plays = tonumber(string.match(line, "plays ([%d%.]+) s")) or 0
+					assert(
+						starts[id] == from,
+						`{id} starts at {starts[id] or 0} s in SoundBank, at {from or 0} s in docs/29`
+					)
+					assert(
+						(from or 0) + plays < (tonumber(length) :: number),
+						`{id} would play past its end ({length} s)`
+					)
+					listed[id] = true
+				end
+			end
+			for id in starts do
+				assert(listed[id], `{id} is not in docs/29's list, with its length`)
+			end
 		end)
 
 		it("the Pellicano's sounds are well formed", function()

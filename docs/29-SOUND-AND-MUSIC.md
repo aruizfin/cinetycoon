@@ -152,25 +152,27 @@ A Mythic plays its creature's sounds (a variant changes only its look).
 | Occhio Occhio Tarsio (D-094) | `snap` | Served, "OCCHIO!": the glasses jump out at you on their springs | [Comic Boinks 1 (SFX)](https://create.roblox.com/store/asset/9113854234) (springy) | 1.1 s |
 | Bu Bu Opossum (D-094) | `arrival` | It sneaks in with a glance over each shoulder | [Comic Squeak 1 (SFX)](https://create.roblox.com/store/asset/9113863337) (two small squeaks) | 0.6 s |
 | Bu Bu Opossum (D-094) | `snap` | Served, "BU!": the fright | [Comic Squeak 2 (SFX)](https://create.roblox.com/store/asset/9113863341) (a squeal) | 1.0 s |
-| Bu Bu Opossum (D-094) | a cue, 0.38 s | It plays dead: flat on its back | [Body Fall Thud 1 (SFX)](https://create.roblox.com/store/asset/9113480917) | 0.5 s |
+| Bu Bu Opossum (D-094) | a cue, 0.38 s | It plays dead: flat on its back | [Body Fall Thud 1 (SFX)](https://create.roblox.com/store/asset/9113480917) | 0.5 s, from 0.1 s on |
 | Mah Mah Volpe (D-094) | `arrival` | The critic studies your lobby: "HMM..." | [Male Reaction 1 (SFX)](https://create.roblox.com/store/asset/9116453396) (one man's breathy "hmm") | 1.5 s |
 | Mah Mah Volpe (D-094) | a cue, 0.45 s | ...and writes it down | [Pencil Scribbling 3 (SFX)](https://create.roblox.com/store/asset/9117277763) | 4.2 s, plays 1.4 s |
-| Mah Mah Volpe (D-094) | `snap` | Served, "MAH!": the shrug | [Male Reaction 2 (SFX)](https://create.roblox.com/store/asset/9116453449) (the same man, shorter) | 0.9 s |
+| Mah Mah Volpe (D-094) | `snap` | Served, "MAH!": the shrug | [Male Reaction 2 (SFX)](https://create.roblox.com/store/asset/9116453449) (the same man, shorter) | 0.9 s, from 0.18 s on |
 | Mah Mah Volpe (D-094) | a cue, 0.8 s | Its notepad lands on the floor | [Book Impact 2 (SFX)](https://create.roblox.com/store/asset/9113549210) | 1.7 s, plays 0.4 s |
 | Mah Mah Volpe (D-094) | a cue, 1.19 s | The secret sniffle into its hanky | [Sniff Breathe In 7 (SFX)](https://create.roblox.com/store/asset/9119305350) | 1.1 s |
-| Hop Hop Scoiattolo (D-096) | `arrival` | It hops in and both cinema screens snap open: "HOP HOP!" | [Ninja Robe Swish Cloth Flaps Various Versions 15 (SFX)](https://create.roblox.com/store/asset/9125715516) | 0.8 s |
+| Hop Hop Scoiattolo (D-096) | `arrival` | It hops in and both cinema screens snap open: "HOP HOP!" | [Ninja Robe Swish Cloth Flaps Various Versions 15 (SFX)](https://create.roblox.com/store/asset/9125715516) | 0.7 s, from 0.14 s on |
 | Hop Hop Scoiattolo (D-096) | cues, 0.4 and 0.8 s in at the door, 1.28 s at the counter | It lands on its feet | [Comic Tube Bounce 4 (SFX)](https://create.roblox.com/store/asset/9113863445) | 0.4 s |
-| Hop Hop Scoiattolo (D-096) | `snap` | Served, "HOP!": the star jump | [Slide Whistle 1 (SFX)](https://create.roblox.com/store/asset/9119197896) (a classic cartoon riff) | 1.4 s |
-| Hop Hop Scoiattolo (D-096) | a cue, 0.42 s | Popcorn bursts out of both its cheeks | [Popping Corn 2 (SFX)](https://create.roblox.com/store/asset/9117845608) (very active, kernels dropping to the floor) | 4.2 s, plays 1.2 s |
+| Hop Hop Scoiattolo (D-096) | `snap` | Served, "HOP!": the star jump | [Slide Whistle 1 (SFX)](https://create.roblox.com/store/asset/9119197896) (a classic cartoon riff: from here it slides up) | 1.3 s, from 0.64 s on |
+| Hop Hop Scoiattolo (D-096) | a cue, 0.42 s | Popcorn bursts out of both its cheeks | [Popping Corn 4 (SFX)](https://create.roblox.com/store/asset/9117845085) (constant popping, its busiest second) | 18 s, from 6.15 s on, plays 1.2 s |
 
 Stellina's arrival is a kiss, not a camera click: the carpet already
 clicks a shutter with every flash. All of them were picked by name, length
 and description (nobody here can listen): swap any that sounds wrong in its
 sheet's `sounds`. A gag's cues can carry sounds too (D-090), and a cue's
-`play` cuts a long one short, fading out over 0.3 s. A recording that begins
-with silence starts past it (`SILENT_START` in `SoundBank`): the opossum's
-thud by 0.1 s, the fox's MAH! by 0.18 s. If you swap one of those two, take
-its line out.
+`play` cuts a long one short, fading out over 0.3 s. A recording can also
+start part-way in ("from" in the table, `START_AT` in `SoundBank`): past the
+silence it begins with (the opossum's thud, the fox's MAH!, the squirrel's
+swish), or at the part we want (the squirrel's slide whistle goes down before
+it goes up, and its popcorn pops the fastest 6 seconds in). If you swap one of
+those five, take its line out of `START_AT`.
 
 ## 4. The mix (`Audio.mix`)
 

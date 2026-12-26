@@ -25,12 +25,16 @@ local MUSIC_GROUP_NAME = "GameMusic"
 local LIFETIME = 10 -- seconds; a sound whose Ended never fires is removed anyway
 local FADE_OUT = 0.3 -- seconds: a sound cut short (`stopAfter`) fades out this fast
 
--- Recordings that begin with silence, and how many seconds of it each play
--- skips, so they land on time (measured in the PR #99 Studio test: the
--- opossum's thud came 0.12 s after it hit the floor).
-local SILENT_START: { [string]: number } = {
+-- Recordings that play from this many seconds in, not from their beginning
+-- (measured in the Studio tests of PR #99 and PR #107). Most begin with
+-- silence, so they landed late: the opossum's thud came 0.12 s after it hit
+-- the floor. Of the last two we want one part only.
+local START_AT: { [string]: number } = {
 	["rbxassetid://9113480917"] = 0.1, -- "Body Fall Thud 1": the opossum plays dead
 	["rbxassetid://9116453449"] = 0.18, -- "Male Reaction 2": the fox's MAH!
+	["rbxassetid://9125715516"] = 0.14, -- "Ninja Robe Swish 15": the squirrel's screens snap open
+	["rbxassetid://9119197896"] = 0.64, -- "Slide Whistle 1" slides down until here, then up: the squirrel jumps
+	["rbxassetid://9117845085"] = 6.15, -- "Popping Corn 4": where its kernels pop the fastest, for the squirrel's cheeks
 }
 
 export type Options = {
@@ -137,9 +141,9 @@ local function playOnce(sound: Sound, stopAfter: number?)
 	sound.Ended:Once(function()
 		sound:Destroy()
 	end)
-	local silence = SILENT_START[sound.SoundId]
-	if silence then
-		sound.TimePosition = silence
+	local start = START_AT[sound.SoundId]
+	if start then
+		sound.TimePosition = start
 	end
 	sound:Play()
 	local cut = stopAfter

@@ -484,9 +484,10 @@ for _, side in SIDES do
 end
 
 -- Its gags' own sounds (Creator Store, Pro Sound Effects library; the two
--- that come with its words are in `sounds` below).
+-- that come with its words are in `sounds` below). Three of the four start
+-- part-way in (START_AT in SoundBank): swap one, and take its line out.
 local BOUNCE = "rbxassetid://9113863445" -- "Comic Tube Bounce 4 (SFX)": it lands, 0.4 s
-local POPPING = "rbxassetid://9117845608" -- "Popping Corn 2 (SFX)", very active, kernels dropping to the floor, 4.2 s
+local POPPING = "rbxassetid://9117845085" -- "Popping Corn 4 (SFX)", constant popping, 18 s: its busiest second, from 6.15 s
 
 -- The arrival's timeline, in seconds after it starts (CreaturePose's
 -- "Posters"): the screens snap open at 0.2 in a puff of dust each, for they
@@ -627,8 +628,8 @@ return {
 		-- game). Picked by name, length and description (nobody here can
 		-- listen); swap any that sounds wrong. Its landings and the popcorn are
 		-- in the gags' cues above.
-		arrival = "rbxassetid://9125715516", -- "Ninja Robe Swish Cloth Flaps Various Versions 15 (SFX)": both screens fly open, 0.8 s
-		snap = "rbxassetid://9119197896", -- "Slide Whistle 1 (SFX)", a classic cartoon riff: HOP!, 1.4 s
+		arrival = "rbxassetid://9125715516", -- "Ninja Robe Swish Cloth Flaps Various Versions 15 (SFX)": both screens fly open, 0.7 s, from 0.14 s
+		snap = "rbxassetid://9119197896", -- "Slide Whistle 1 (SFX)", a classic cartoon riff, 1.3 s: HOP!, from 0.64 s, where it slides up
 	},
 	gags = gags,
 	mesh = mesh,

@@ -228,7 +228,7 @@ studs. The snack line waits a second less than for the fox.
 | At | What happens |
 | --- | --- |
 | 0 to 0.32 s | It ducks |
-| 0.42 s | "HOP!": the star jump, with a slide whistle. Popcorn bursts out of both cheeks, popping: eight kernels hang beside its face, and nine more out of each cheek fly off and land on the floor |
+| 0.42 s | "HOP!": the star jump, with a slide whistle going up. Popcorn bursts out of both cheeks, popping: eight kernels hang beside its face, and nine more out of each cheek fly off and land on the floor |
 | 0.5 to 1 s | It hangs there, a stud and a half up, both posters facing you |
 | 1.28 s | It lands with a bounce and a puff of dust, and takes its snacks |
 
