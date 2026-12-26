@@ -250,9 +250,17 @@ from ordinary guests, 15 minutes each, the first 5 left out):
 
 - **Lv 8 alone is not enough:** a level 8 Cashier sells 60 a minute and three
   full screens already bring 57.6. At Lv 9 the Cashier sells 70.
-- **The Snack Worker can wait:** their level changes what guests spend, not
-  how many come. Both others to Lv 9 costs $53,466 from where goal 33 leaves
-  them, less than all three to Lv 8 ($60,174).
+- **The Snack Worker is not what the 4th screen waits for:** their level
+  changes what guests spend, not how many come. Both others to Lv 9 costs
+  $53,466 from where goal 33 leaves them, less than all three to Lv 8
+  ($60,174).
+- **For money alone the Snack Worker is the better buy.** With the menu a
+  player has by then (Ticket Booth 10, Popcorn 10, Soda 5, Hot Dog 4), 4
+  screens and nobody helping, the Snack Worker from Lv 5 to 8 adds 28% to the
+  income for $29,180; the Cashier and the Cleaner from Lv 8 to 9 add 13% for
+  $22,473 (playtest round 5, the same server code). The goals ask for it at
+  goal 45. With that menu too the 4th screen brings 15% more money at
+  Lv 9 / 5 / 9 ($1,846 and $2,137 a minute).
 - **Each pair of goals has its job.** Cashier and Cleaner at Lv 8 fill the
   3rd room without you; at Lv 9 they are ready for the 4th. The land goals
   stand between them, so the chip doesn't ask for four trainings in a row.
