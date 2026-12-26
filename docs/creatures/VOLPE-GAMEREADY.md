@@ -179,7 +179,8 @@ because the import uploads it.
 ## In the game (D-094)
 
 **Status: DECIDED (D-094), in the game, [Release] built early.**
-The game's first Epic: 1 guest in 57, paying five times what a person pays. **D-010 and D-012 keep the MVP to
+The game's first Epic: 1 guest in 57, paying five times what a person pays
+(since D-096 it takes turns with the [squirrel](SCOIATTOLO-GAMEREADY.md)). **D-010 and D-012 keep the MVP to
 people and one Legendary; that still stands.** No save change.
 
 ![Its moments on its blocky stand-in: idle, HMM..., MAH!, the secret sniffle](img/roster/MahMahVolpe_MOMENTS.jpg)

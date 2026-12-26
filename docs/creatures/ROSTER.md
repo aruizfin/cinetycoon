@@ -4,11 +4,11 @@
 MVP Legendary, Ciak Ciak Pellicano (DECIDED, D-024), and, built early, Muah
 Muah Stellina (D-081), wave 4's Glu Glu Tricheco (D-090) and, since D-094,
 the first Rares and the first Epic: Occhio Occhio Tarsio and wave
-2's Bu Bu Opossum and Mah Mah Volpe ([section 8](#8-in-the-game-the-first-rares-and-the-first-epic-d-094)). The rest are
-concepts. Research behind this page, including every name and idea checked:
+2's Bu Bu Opossum and Mah Mah Volpe ([section 8](#8-in-the-game-the-first-rares-and-the-first-epic-d-094)),
+then the second Epic, Hop Hop Scoiattolo (D-096). The rest are concepts. Research behind this page, including every name and idea checked:
 [ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
 
-![The creatures in the game (the Pellicano, Stellina, Diamond Stellina, the walrus, the tarsier, the opossum and the fox, all as blocky stand-ins) and wave 1's concepts next to a 5-stud avatar](img/roster/LINEUP.jpg)
+![The creatures in the game (the Pellicano, Stellina, Diamond Stellina, the walrus, the tarsier, the opossum, the fox and the squirrel, all as blocky stand-ins) and wave 1's concepts next to a 5-stud avatar](img/roster/LINEUP.jpg)
 
 Concept art pass 3, the glow-up (rounder, brighter, one readable gag each; PROPOSED): [GLOWUP.md](GLOWUP.md).
 
@@ -40,7 +40,8 @@ Wave 5 concepts, 4 more creatures whose joke reads at a glance (a frigatebird wh
    object**. Each one is already a working species sheet in the Pellicano's
    format (`tools/creature-render/concepts/`), passes every check a game
    creature must pass, and has a concept sheet in `img/roster/`.
-3. **All of wave 1 is [Release]** (the tarsier is in early, D-094). D-010 says the MVP is Common guests plus
+3. **All of wave 1 is [Release]** (the tarsier, D-094, and the squirrel, D-096,
+   are in early). D-010 says the MVP is Common guests plus
    one Legendary, and the scope rule (Vision section 4) says nothing [Release]
    gets built before the MVP is done and playtested. A second creature in game
    code does not fit the MVP.
@@ -85,7 +86,7 @@ minutes. So:
 | [Clic Clic Lucciola](#clic-clic-lucciola-rare) | Rare | its glowing tail is a camera flash | "CLIC!": the flash goes off | snaps the screen | whatever a star is in / Soda | 6.5 x 2.4, 33 |
 | [Bè Bè Pecorcorn](#bè-bè-pecorcorn-rare) | Rare | its wool is popcorn | "BÈÈ!": shakes a few kernels loose | snacks on its own wool | Revenge of the Nachos / Nachos | 6.2 x 3.4, 41 |
 | [Tada Tada Falena](#tada-tada-falena-epic) | Epic | its wings are red velvet theatre curtains | "TADÀ!": the curtains swing open | turns to the projector's light | Night of the Sticky Floor / Wings | 7.5 x 3.1, 34 |
-| [Hop Hop Scoiattolo](#hop-hop-scoiattolo-epic) | Epic | its gliding skin is a pull-down cinema screen | "HOP!": a backflip | front row, always | The Popcorn Heist / Hot Dog | 6.9 x 4.3, 35 |
+| [Hop Hop Scoiattolo](#hop-hop-scoiattolo-epic) (in game, D-096) | Epic | its gliding skin is a pair of pull-down cinema screens | "HOP!": a star jump, popcorn out of both cheeks | its paws on the armrests, both posters in view (always the front row: [Release]) | The Popcorn Heist / Hot Dog | 6.3 x 5.0, 77 |
 | [Mah Mah Volpe](#mah-mah-volpe-epic-from-wave-2) (in game, D-094) | Epic | its ears are rating cards: 5 stars and 1 star | "MAH!": a shrug, a dropped five-star review, a secret tear | its snacks on its paw and its notepad (holding up its ears at the end: [Release]) | Popcorn Planet 3 / Popcorn | 6.3 x 3.2, 75 |
 | [Muah Muah Stellina](#muah-muah-stellina-legendary) (in game, D-081) | Legendary | it is a movie STAR (a starfish) | "MUAH!": an air kiss and hearts | the middle seat, sunglasses on | Love in Row F / Soda | 7.9 x 5.1, 69 |
 | [Glu Glu Tricheco](#glu-glu-tricheco-legendary-from-wave-4) (in game, D-090) | Legendary | its tusks are bendy straws in two mega slushies | "GLU GLU!": both gone in one go... BRAIN FREEZE | on its rump, its slushies in front of it | not picked yet / Soda | 6.9 x 5.0, 74 |
@@ -205,23 +206,28 @@ spring out on two coils when served; the tip for its favourite film waits for
 
 ### Hop Hop Scoiattolo (Epic)
 
-**Its game-ready model v01 is the next Epic (D-096), not uploaded and not in the
-game yet:** [SCOIATTOLO-GAMEREADY.md](SCOIATTOLO-GAMEREADY.md). There, HOP! is a
-star jump that shows both posters, not the backflip below.
+**In the game since D-096** as the second Epic, with its game-ready model v01
+and one prop; the blocky stand-in below is what the game falls back on:
+[SCOIATTOLO-GAMEREADY.md](SCOIATTOLO-GAMEREADY.md), "In the game". As built, it
+hops in twice instead of gliding, and HOP! is a star jump that shows both
+posters, not a backflip that would hide them. The front row waits for [Release].
 
-![Hop Hop Scoiattolo concept sheet](img/roster/HopHopScoiattolo.jpg)
+![Hop Hop Scoiattolo in the game (blocky stand-in)](img/roster/HopHopScoiattolo.jpg)
 
-- **Look:** a flying squirrel stunt double with huge night eyes and buck
-  teeth. Its gliding skin IS a pull-down cinema screen on each side: white
-  with a black border, a roller bar on top and a pull tab below. A tall bushy
-  tail rises behind its back.
-- **Arrival:** glides in with the screens open.
-- **Served:** "HOP!": a backflip on the spot.
-- **Seated:** always takes the front row.
+- **Look:** a flying squirrel stunt double with huge night eyes, buck teeth and
+  a blue scarf blowing behind it. Its gliding skin IS a pull-down cinema screen
+  under each arm: a black border with sprocket holes, a roller bar on top, a
+  pull tab below and a HOP! poster on it. A big bushy tail curls up behind its
+  back.
+- **Arrival:** "HOP HOP!": two hops, and both screens snap open in a puff of dust.
+- **Served:** "HOP!": it ducks, then a star jump with both posters facing you,
+  and popcorn bursts out of its cheeks.
+- **Seated:** its paws lie on the armrests, with both posters in view.
 - **Release quirk:** its screens show a tiny poster of the film it came for
-  (one SurfaceGui, the same posters as D-033).
+  (the same posters as D-033; on the model that is a second texture).
 - **Guestbook line:** "Does its own stunts. And everyone else's."
-- **Sounds:** a whoosh, a cartoon swish.
+- **Sounds:** cloth flapping open, a slide whistle, popcorn popping, a comic
+  bounce as it lands.
 - **Why it is safe:** the kangaroo stunt double we first wanted already exists
   (Cangurato Gelato), so this is a flying squirrel. No helmet, goggles or
   headband: those belong to famous stunt heroes.
@@ -306,7 +312,7 @@ skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 | Move each concept sheet from `tools/creature-render/concepts/` into `src/shared/Creatures/` and list it in `init.luau` (`SPECIES`, `BY_RARITY`) | minutes each |
 | ~~Pick the species when the server rolls the guest (BoxOffice), so the arrival message names it~~ | DONE in D-081 (`Logic/SpeciesPick`) |
 | ~~Per-species texts and effects in the sheet~~: each sheet's `gags` names its arrival and served pose, word, colour, point and burst (`chalk`, `hearts`), and with `atYou` the star turns to you for it (D-087) | DONE in D-081; a new burst is a few lines in `CreatureController` |
-| Per-species actions in `CreaturePose`: D-081 added Stellina's `Kiss` and `StarPose` beside Snap and Honk, D-090 the walrus's `Brrr` and `BrainFreeze`, D-094 `Blink`, `Occhio`, `Tiptoe`, `PlayDead`, `Review` and `Mah`; each new creature's gag adds its own curve; the numbers in `tools/creature-render/poses.luau` are the peaks | medium each |
+| Per-species actions in `CreaturePose`: D-081 added Stellina's `Kiss` and `StarPose` beside Snap and Honk, D-090 the walrus's `Brrr` and `BrainFreeze`, D-094 `Blink`, `Occhio`, `Tiptoe`, `PlayDead`, `Review` and `Mah`, D-096 the squirrel's `Posters` and `Hop`; each new creature's gag adds its own curve; the numbers in `tools/creature-render/poses.luau` are the peaks | medium each |
 | ~~Props that come and go in a gag~~ (cups that crumple, an ice cap) and more than one beat per gag: `MeshSpec.props` and `Gag.cues` in the sheet | DONE in D-090 |
 | ~~Per-species seat height~~: `GuestNpcs` seats each creature at its sheet's `seatHeight` (the model's `SitHeight`) | DONE |
 | ~~`ServiceFxController` treats any multiplier above 1 as Legendary (gold coins): give Rare and Epic their own smaller effect~~: 6 coins for a Rare, 15 for an Epic, no fanfare | DONE in D-094 |
@@ -321,13 +327,15 @@ is the second game-ready model after the Pellicano (v01 built 2026-12-23,
 D-060; v02 with the beauty-pass look and a `Shades` bone for her wink,
 2026-12-25, D-087: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md)), and Glu Glu
 Tricheco (wave 4) the third (v01, 2026-12-25, D-090:
-[TRICHECO-GAMEREADY.md](TRICHECO-GAMEREADY.md)). The tarsier, the opossum and the
-fox are the exception (D-091, D-092): they were made when Andres asked for every
-creature to look better, and more Rare or Epic models wait for the same ask.
+[TRICHECO-GAMEREADY.md](TRICHECO-GAMEREADY.md)). The tarsier, the opossum, the
+fox and the squirrel are the exception (D-091, D-092, D-096): they were made when
+Andres asked for every creature to look better, and more Rare or Epic models wait
+for the same ask.
 
 **Collection pace (for the Guestbook, D-013).** At D-094's odds a starter cinema
 (about 9.6 guests a minute) meets both of today's Rares in about 4 minutes on
-average (they take turns) and the Epic in about 6, and all three Legendaries in
+average (they take turns), one of the two Epics in about 6 and both in about 12
+(they take turns too, D-096), and all three Legendaries in
 about an hour (a new save's first two
 come by minute 20, D-067, and none repeats before all are met, D-081); a
 38-guest cinema needs a quarter of that. More Legendaries can join when the
@@ -369,7 +377,7 @@ only the Pellicano.
 
 ## 8. In the game: the first Rares and the first Epic (D-094)
 
-**PROPOSED, 2026-12-25, [Release] built early**, after Andres tapped "Upload all
+**DECIDED, 2026-12-26, [Release] built early**, after Andres tapped "Upload all
 three". It is not needed for the MVP (D-010, D-012), and it goes ahead of the
 Vision's scope rule, as Stellina and the walrus did.
 
@@ -384,6 +392,11 @@ Vision's scope rule, as Stellina and the walrus did.
 | What marks it | a small tag, RARE in blue | the same | EPIC in violet, a few violet glints |
 | A sale | gold "+$ (x2)", 6 coins | the same | gold "+$ (x5)", 15 coins |
 | Page | [TARSIO-GAMEREADY.md](TARSIO-GAMEREADY.md) | [OPOSSUM-GAMEREADY.md](OPOSSUM-GAMEREADY.md) | [VOLPE-GAMEREADY.md](VOLPE-GAMEREADY.md) |
+
+**Since D-096 the fox has company:** [Hop Hop Scoiattolo](#hop-hop-scoiattolo-epic)
+is an Epic too, with the same tag, glints and coins. An Epic is still 1 guest in
+57, and the two take turns, so you see each of them half as often as the table
+below says and nothing in the economy moves.
 
 **How often you see one**, at 75-second shows:
 

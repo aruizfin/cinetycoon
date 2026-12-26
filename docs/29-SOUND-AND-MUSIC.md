@@ -49,7 +49,7 @@ What we do with them:
 | Toasts | A success chimes, an error buzzes, land bought or a floor unlocked plays a short fanfare; info, warnings and the goal toast are quiet | Your screen | SOUNDS |
 | The red carpet | A crowd cheer as it rolls out (6 s), a camera shutter with each flash (also when Reduced Motion skips the flash's light) | From the carpet: the cheer to 180 studs, a shutter to 90 | SOUNDS |
 | A star creature's voice | Its arrival gag (the Pellicano honks in; Stellina's red-carpet pose lands, D-081; the walrus's teeth chatter, D-090) and its served gag (the Pellicano's beak slams; Stellina blows a kiss; the walrus slurps, gulps and freezes, each on its own beat) | From the creature: full within 10 studs (an arrival within 60), gone at 140 | SOUNDS |
-| A Rare's or an Epic's voice (D-094) | Its own arrival and served gags: the tarsier's glasses boink, the opossum squeaks and thuds, the fox hums, scribbles, grunts and sniffs | From the creature, quieter than a star (a Rare at 35%, an Epic at 55%, a star at 80%): full within 10 studs, gone at 60 (Rare) or 90 (Epic) | SOUNDS |
+| A Rare's or an Epic's voice (D-094) | Its own arrival and served gags: the tarsier's glasses boink, the opossum squeaks and thuds, the fox hums, scribbles, grunts and sniffs, the squirrel's screens flap open and it jumps to a slide whistle, popcorn popping (D-096) | From the creature, quieter than a star (a Rare at 35%, an Epic at 55%, a star at 80%): full within 10 studs, gone at 60 (Rare) or 90 (Epic) | SOUNDS |
 
 **One film at a time.** Only the nearest screen with its film on plays its
 music; walking from one room to the next fades one out and the other in
@@ -158,6 +158,10 @@ A Mythic plays its creature's sounds (a variant changes only its look).
 | Mah Mah Volpe (D-094) | `snap` | Served, "MAH!": the shrug | [Male Reaction 2 (SFX)](https://create.roblox.com/store/asset/9116453449) (the same man, shorter) | 0.9 s |
 | Mah Mah Volpe (D-094) | a cue, 0.8 s | Its notepad lands on the floor | [Book Impact 2 (SFX)](https://create.roblox.com/store/asset/9113549210) | 1.7 s, plays 0.4 s |
 | Mah Mah Volpe (D-094) | a cue, 1.19 s | The secret sniffle into its hanky | [Sniff Breathe In 7 (SFX)](https://create.roblox.com/store/asset/9119305350) | 1.1 s |
+| Hop Hop Scoiattolo (D-096) | `arrival` | It hops in and both cinema screens snap open: "HOP HOP!" | [Ninja Robe Swish Cloth Flaps Various Versions 15 (SFX)](https://create.roblox.com/store/asset/9125715516) | 0.8 s |
+| Hop Hop Scoiattolo (D-096) | cues, 0.4 and 0.8 s in at the door, 1.28 s at the counter | It lands on its feet | [Comic Tube Bounce 4 (SFX)](https://create.roblox.com/store/asset/9113863445) | 0.4 s |
+| Hop Hop Scoiattolo (D-096) | `snap` | Served, "HOP!": the star jump | [Slide Whistle 1 (SFX)](https://create.roblox.com/store/asset/9119197896) (a classic cartoon riff) | 1.4 s |
+| Hop Hop Scoiattolo (D-096) | a cue, 0.42 s | Popcorn bursts out of both its cheeks | [Popping Corn 2 (SFX)](https://create.roblox.com/store/asset/9117845608) (very active, kernels dropping to the floor) | 4.2 s, plays 1.2 s |
 
 Stellina's arrival is a kiss, not a camera click: the carpet already
 clicks a shutter with every flash. All of them were picked by name, length
