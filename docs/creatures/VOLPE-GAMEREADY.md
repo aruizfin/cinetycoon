@@ -178,8 +178,8 @@ because the import uploads it.
 
 ## In the game (D-094)
 
-**Status: PROPOSED, [Release] built early.** The game's first Epic: 1 guest in
-57, paying five times what a person pays. **D-010 and D-012 keep the MVP to
+**Status: DECIDED (D-094), in the game, [Release] built early.**
+The game's first Epic: 1 guest in 57, paying five times what a person pays. **D-010 and D-012 keep the MVP to
 people and one Legendary; that still stands.** No save change.
 
 ![Its moments on its blocky stand-in: idle, HMM..., MAH!, the secret sniffle](img/roster/MahMahVolpe_MOMENTS.jpg)
@@ -227,6 +227,6 @@ off in one clump; they open like a fan now.
 Still to do: its Blender animations (procedural poses stand in), and its
 release quirk ([Release], WAVE-2.md).
 
-DECISION (D-094, PROPOSED): Mah Mah Volpe is the first Epic guest, 70 in 4,000
+DECISION (D-094, DECIDED 2026-12-26): Mah Mah Volpe is the first Epic guest, 70 in 4,000
 (half of D-045's 140), x5, with its game-ready model v01 and the blocky stand-in
 behind it.

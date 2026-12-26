@@ -151,8 +151,8 @@ uploading Rares, because the import is the upload.
 
 ## In the game (D-094)
 
-**Status: PROPOSED, [Release] built early.** One of the game's first two Rare
-guests, with the [Tarsio](TARSIO-GAMEREADY.md), whose page has what the two
+**Status: DECIDED (D-094), in the game, [Release] built early.**
+One of the game's first two Rare guests, with the [Tarsio](TARSIO-GAMEREADY.md), whose page has what the two
 share: how often they come, what they pay, the scope, the small name tag and
 how a creature sits.
 
@@ -196,4 +196,4 @@ hangs over the body now.
 Still to do: its Blender animations (procedural poses stand in), and its
 release quirk ([Release], WAVE-2.md).
 
-DECISION (D-094, PROPOSED): see the [Tarsio's page](TARSIO-GAMEREADY.md).
+DECISION (D-094, DECIDED 2026-12-26): see the [Tarsio's page](TARSIO-GAMEREADY.md).

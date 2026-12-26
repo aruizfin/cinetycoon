@@ -194,8 +194,8 @@ uploading Rares, because the import is the upload.
 
 ## In the game (D-094)
 
-**Status: PROPOSED, [Release] built early.** One of the game's first two Rare
-guests, with the [Opossum](OPOSSUM-GAMEREADY.md): 1 guest in 18 is a Rare, the
+**Status: DECIDED (D-094), in the game, [Release] built early.**
+One of the game's first two Rare guests, with the [Opossum](OPOSSUM-GAMEREADY.md): 1 guest in 18 is a Rare, the
 two take turns, and each pays twice what a person pays. **Scope, said plainly:
 D-010 and D-012 keep the MVP to people and one Legendary. That still stands;
 nothing here is needed for it.** No save change.
@@ -240,6 +240,6 @@ takes 0.36 ms, it sits right on the cushion, and one draws 2,344 triangles.
 Still to do: its Blender animations (procedural poses stand in), ducking what
 flies out of the screen, and its favourite film's tip ([Release], ROSTER.md).
 
-DECISION (D-094, PROPOSED): Occhio Occhio Tarsio and Bu Bu Opossum are the first
+DECISION (D-094, DECIDED 2026-12-26): Occhio Occhio Tarsio and Bu Bu Opossum are the first
 Rare guests, 220 in 4,000 between them (half of D-045's 440), x2, with their
 game-ready models and the blocky stand-ins behind them.

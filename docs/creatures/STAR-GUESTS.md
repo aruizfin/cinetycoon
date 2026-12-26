@@ -22,7 +22,7 @@ stopped feeling special, and nothing sat above it to chase.
 | Mythic | 1 | 1 in 4,000 | x50 | Golden Pellicano | Gold carpet, 4 gold searchlights, flashes, confetti; "MYTHIC GUEST!" banner for everyone |
 
 At [Release], Rare and Epic come on with their creatures. This page planned
-440 (11%) and 140 (3.5%), with Common at 3,409; **D-094 (PROPOSED, built early)
+440 (11%) and 140 (3.5%), with Common at 3,409; **D-094 (DECIDED, built early)
 turns them on at half that, Rare 220 (5.5%) and Epic 70 (1.75%)**, with Common
 at 3,699: at the planned odds the average guest would pay x1.30, and a late
 player already runs out of things to buy ([ROSTER.md](ROSTER.md), section 8).

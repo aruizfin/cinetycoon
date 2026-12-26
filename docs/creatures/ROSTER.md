@@ -2,8 +2,8 @@
 
 **Status: PROPOSED, 2026-12-06, waiting for the team.** In the game so far: the
 MVP Legendary, Ciak Ciak Pellicano (DECIDED, D-024), and, built early, Muah
-Muah Stellina (D-081), wave 4's Glu Glu Tricheco (D-090) and, since D-094
-(PROPOSED), the first Rares and the first Epic: Occhio Occhio Tarsio and wave
+Muah Stellina (D-081), wave 4's Glu Glu Tricheco (D-090) and, since D-094,
+the first Rares and the first Epic: Occhio Occhio Tarsio and wave
 2's Bu Bu Opossum and Mah Mah Volpe ([section 8](#8-in-the-game-the-first-rares-and-the-first-epic-d-094)). The rest are
 concepts. Research behind this page, including every name and idea checked:
 [ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
@@ -103,7 +103,7 @@ the way the Pellicano's were.
 
 ### Occhio Occhio Tarsio (Rare)
 
-**In the game since D-094 (PROPOSED)**, as its game-ready model v02 with the blocky
+**In the game since D-094**, as its game-ready model v02 with the blocky
 stand-in below behind it: [TARSIO-GAMEREADY.md](TARSIO-GAMEREADY.md), "In the
 game". As built, it blinks its lenses at the door ("BLINK!") and its glasses
 spring out on two coils when served; the tip for its favourite film waits for
@@ -266,7 +266,7 @@ on its belly, and the +20% slushie sales wait for [Release].
 
 ### Bu Bu Opossum (Rare, from wave 2)
 
-**In the game since D-094 (PROPOSED)**, as its game-ready model v02 with the blocky
+**In the game since D-094**, as its game-ready model v02 with the blocky
 stand-in below behind it: [OPOSSUM-GAMEREADY.md](OPOSSUM-GAMEREADY.md), "In the
 game". Its card, look and why it is safe: [WAVE-2.md](WAVE-2.md). As built, it
 tiptoes in, plays dead when served and gets up as if nothing happened; the
@@ -276,7 +276,7 @@ popcorn box it clutches is its own, so a popcorn order adds nothing to its hands
 
 ### Mah Mah Volpe (Epic, from wave 2)
 
-**In the game since D-094 (PROPOSED)** as the first Epic, as its game-ready model
+**In the game since D-094** as the first Epic, as its game-ready model
 with three props: [VOLPE-GAMEREADY.md](VOLPE-GAMEREADY.md), "In the game". Its
 card, look and why it is safe: [WAVE-2.md](WAVE-2.md). As built, it takes notes
 at the door; served, it shrugs, drops its notepad (five stars!) and dabs a
@@ -308,7 +308,7 @@ skunk (Ski Ski Skunki); their gags moved to the lemur and the binturong.
 | ~~`ServiceFxController` treats any multiplier above 1 as Legendary (gold coins): give Rare and Epic their own smaller effect~~: 6 coins for a Rare, 15 for an Epic, no fanfare | DONE in D-094 |
 | ~~A second face, a prop that falls, a prop picked up again in one gag~~: `MeshSpec.faces` and the cues' `drop` and `pick` | DONE in D-094 |
 | The shared favourite-film rule: a creature tips 10% more when its favourite film plays on its screen | small, needs D-033's films |
-| ~~Turn on the weights in `Config.RarityTiers`~~: Common 3,699, Rare 220, Epic 70, Legendary 10, Mythic 1 (per 4,000), half of what D-045 had planned for Rare and Epic | DONE in D-094 (PROPOSED) |
+| ~~Turn on the weights in `Config.RarityTiers`~~: Common 3,699, Rare 220, Epic 70, Legendary 10, Mythic 1 (per 4,000), half of what D-045 had planned for Rare and Epic | DONE in D-094 (DECIDED) |
 
 **Art cost.** Rares and Epics can ship as their blocky stand-ins: they match
 the game's blocky look, cost no Blender time and stay under 50 Parts. Spend
@@ -412,7 +412,7 @@ than figures would take (about 184k of the 200k budget,
 Not built, all [Release]: favourite films and snacks, the release quirks in the
 cards above, more demanding Rares, and the Guestbook (D-013).
 
-DECISION (D-094, PROPOSED): Occhio Occhio Tarsio and Bu Bu Opossum (Rare, x2,
+DECISION (D-094, DECIDED 2026-12-26): Occhio Occhio Tarsio and Bu Bu Opossum (Rare, x2,
 220 in 4,000) and Mah Mah Volpe (Epic, x5, 70 in 4,000) are guests, with their
 own gags and a small name tag, no star's show. Replaces D-045's planned 440 and
 140. No save change.

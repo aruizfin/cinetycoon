@@ -7,7 +7,7 @@ is **[Release]**. Wave 1 and the rules every creature follows:
 [ROSTER.md](ROSTER.md).
 
 **Update, 2026-12-25:** Bu Bu Opossum and Mah Mah Volpe are in the game now, as a
-Rare and as the first Epic (D-094, PROPOSED), with game-ready models (D-091,
+Rare and as the first Epic (D-094), with game-ready models (D-091,
 D-092): [ROSTER.md, section 8](ROSTER.md#8-in-the-game-the-first-rares-and-the-first-epic-d-094).
 Plin Plin Coccinella and Slurp Slurp Formichiere are still concept art.
 
