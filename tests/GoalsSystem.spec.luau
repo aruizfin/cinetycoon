@@ -284,7 +284,7 @@ return function(t: TestKit.Kit)
 		it("win an award with its goal: the statue, no cash", function()
 			local server = startServer()
 			local cinema: Cinema = { seats = 72, screens = 3, stars = 3 }
-			local profile = saveAt(35)
+			local profile = saveAt(39)
 			profile.upgrades = { TicketBooth = 10 }
 			profile.land = owned(14)
 			local player = server.join(profile, cinema)
@@ -316,7 +316,7 @@ return function(t: TestKit.Kit)
 
 		it("count only what the player bought: no gift, no award", function()
 			local server = startServer()
-			local profile = saveAt(40) -- next: 10 things on Floor 2
+			local profile = saveAt(43) -- next: 10 things on Floor 2
 			place(profile, "plant", 4, 1)
 			place(profile, "seat", 2, 2)
 			place(profile, "lamp", 3, 1, true) -- gifts, wherever they stand
@@ -373,8 +373,8 @@ return function(t: TestKit.Kit)
 			server.tick()
 			expect(#server.done).toBe(1)
 			server.tick(30)
-			-- Goals 28 to 46; "Sell 25,000 tickets" is still ahead.
-			expect(#server.done).toBe(19)
+			-- Goals 28 to 49; "Sell 25,000 tickets" is still ahead.
+			expect(#server.done).toBe(22)
 			expect(player:GetAttribute("GoalId")).toBe("tickets25000")
 			expect(player:GetAttribute("GoalProgress")).toBe(12_000)
 			local total = 0
@@ -388,9 +388,86 @@ return function(t: TestKit.Kit)
 			server.leave(player)
 			local again = server.join(profile, { seats = 96, screens = 4, stars = 5 })
 			server.tick(10)
-			expect(#server.done).toBe(19)
+			expect(#server.done).toBe(22)
 			expect(again:GetAttribute("GoalId")).toBe("tickets25000")
 			expect(#string.split(again:GetAttribute("AwardsWon"), ",")).toBe(7)
+		end)
+
+		it("ask a save past the 4th screen for the staff goals, and pay each once (D-097)", function()
+			local server = startServer()
+			-- Stood at "Put 10 things on Floor 2" on save v20, where the Cleaner's
+			-- Lv 8 came after the 4th screen and the other three didn't exist.
+			local profile = saveAt(43)
+			for _, id in { "cashier8", "cashier9", "cleaner9" } do
+				table.remove(profile.goals, table.find(profile.goals, id) :: number)
+			end
+			profile.upgrades = { Cashier = 8, SnackWorker = 5, Cleaner = 8, TicketBooth = 10 }
+			local won = GoalChain.awards(profile.goals)
+			local cinema: Cinema = { seats = 96, screens = 4, stars = 5 }
+			local player = server.join(profile, cinema)
+			server.tick()
+			expect(player:GetAttribute("GoalId")).toBe("cashier8")
+			expect(player:GetAttribute("GoalNumber")).toBe(34)
+			-- Trained already: paid when its turn comes, like any goal.
+			server.tick(4)
+			expect(server.paid).toEqual({ { amount = 1500, reason = "goal:cashier8" } })
+			expect(player:GetAttribute("GoalId")).toBe("cashier9")
+			expect(player:GetAttribute("GoalProgress")).toBe(8)
+			expect(player:GetAttribute("GoalCost")).toBe(Economy.upgradeCost(8, Config.Upgrades.Cashier))
+			profile.upgrades.Cashier = 9
+			server.tick(3)
+			expect(player:GetAttribute("GoalId")).toBe("cleaner9")
+			profile.upgrades.Cleaner = 9
+			server.tick(3)
+			-- Back where it stood, everything else as it was.
+			expect(player:GetAttribute("GoalId")).toBe("upstairs")
+			expect(server.paid).toEqual({
+				{ amount = 1500, reason = "goal:cashier8" },
+				{ amount = 2000, reason = "goal:cashier9" },
+				{ amount = 2000, reason = "goal:cleaner9" },
+			})
+			expect(GoalChain.awards(profile.goals)).toEqual(won)
+			server.leave(player)
+			local again = server.join(profile, cinema)
+			server.tick(5)
+			expect(#server.paid).toBe(3)
+			expect(again:GetAttribute("GoalId")).toBe("upstairs")
+		end)
+
+		it("ask for the staff before the 4th screen, and only then for the screen (D-097)", function()
+			local server = startServer()
+			local profile = saveAt(33)
+			profile.upgrades = { Cashier = 5, SnackWorker = 5, Cleaner = 6, TicketBooth = 10 }
+			profile.land = owned(12)
+			local player = server.join(profile, { seats = 72, screens = 3, stars = 3 })
+			local shown: { string } = {}
+			local function note()
+				local id = player:GetAttribute("GoalId")
+				if shown[#shown] ~= id then
+					table.insert(shown, id)
+				end
+			end
+			server.tick()
+			note()
+			while player:GetAttribute("GoalId") ~= "screen4" and #shown < 12 do
+				local goal = GoalChain.byId[player:GetAttribute("GoalId")]
+				if goal.upgrade then
+					profile.upgrades[goal.upgrade] = goal.target
+				elseif goal.kind == "land" then
+					profile.land = owned(goal.target)
+				end
+				server.tick()
+				note()
+			end
+			expect(shown).toEqual({
+				"cashier8",
+				"cleaner8",
+				"land12",
+				"cashier9",
+				"cleaner9",
+				"land14",
+				"screen4",
+			})
 		end)
 
 		it("give a save from before the chain its awards, but no cash", function()
@@ -408,16 +485,16 @@ return function(t: TestKit.Kit)
 
 		it("end after the last one, with nothing left to show or pay", function()
 			local server = startServer()
-			local profile = saveAt(47)
+			local profile = saveAt(50)
 			profile.stats.ticketsSold = 99_999
 			local player = server.join(profile, { seats = 96, screens = 4, stars = 5 })
 			server.tick(2)
 			expect(player:GetAttribute("GoalId")).toBe("tickets100000")
-			expect(player:GetAttribute("GoalNumber")).toBe(48)
+			expect(player:GetAttribute("GoalNumber")).toBe(51)
 			profile.stats.ticketsSold = 100_000
 			server.tick()
 			expect(player:GetAttribute("GoalId")).toBe("")
-			expect(player:GetAttribute("GoalNumber")).toBe(49)
+			expect(player:GetAttribute("GoalNumber")).toBe(52)
 			expect(#GoalChain.awards(profile.goals)).toBe(9)
 			server.tick(5)
 			expect(server.done).toEqual({ { id = "tickets100000", reward = 0 } })
