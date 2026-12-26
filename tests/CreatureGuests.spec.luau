@@ -39,6 +39,15 @@ return function(t: TestKit.Kit)
 		return found
 	end
 
+	-- GuestNpcs' own numbers: `local NAME = 40` and `local NAME = Vector2.new(6, 1.3)`.
+	local function number(name: string): number
+		return assert(tonumber(string.match(npcs, `local {name} = ([%d%.]+)`)), name)
+	end
+	local function pair(name: string): (number, number)
+		local x, y = string.match(npcs, `local {name} = Vector2%.new%(([%d%.]+), ([%d%.]+)%)`)
+		return assert(tonumber(x), name), assert(tonumber(y), name)
+	end
+
 	describe("who walks in for each rarity (D-094)", function()
 		it("two Rares and one Epic, and the stars as they were", function()
 			for _, line in
@@ -88,16 +97,43 @@ return function(t: TestKit.Kit)
 
 		it("shows the tag from near, never through walls, with their name over their rarity", function()
 			expect(has(tag, "AlwaysOnTop")).toBe(false)
-			local distance = tonumber(string.match(tag, "MaxDistance = (%d+)"))
-			assert(distance, "the tag has no MaxDistance")
-			expect(distance <= 80).toBe(true)
+			expect(number("NAME_TAG_MAX_DISTANCE") <= 40).toBe(true)
 			expect(at(tag, "species.displayName") < at(tag, "string.upper(rarity)")).toBe(true)
-			expect(has(tag, "tag.Name = RARITY_TAG")).toBe(true)
+			expect(has(tag, "overHead(RARITY_TAG, NAME_TAG_STUDS, NAME_TAG_MAX_PIXELS,")).toBe(true)
 			-- The order bubble moves over a tag of that name.
 			expect(has(npcs, 'local RARITY_TAG = "RarityTag"')).toBe(true)
 			expect(has(fs.readFile("src/client/Controllers/SnackBubbleController.luau"), '"RarityTag"')).toBe(
 				true
 			)
+		end)
+
+		it("sizes the tag and the angry face in studs, so they shrink with distance", function()
+			-- Round 5 playtest, finding 3: 170 x 36 px at any distance lay over
+			-- each other in the line, and over build mode.
+			local overHead = functionIn(npcs, "local function overHead(")
+			expect(has(overHead, "billboard.Size = UDim2.fromScale(studs.X, studs.Y)")).toBe(true)
+			expect(has(overHead, "limit.MaxSize = pixels")).toBe(true)
+			local grumpy = functionIn(npcs, "local function showGrumpy(")
+			expect(has(grumpy, 'overHead("Grumpy",')).toBe(true)
+			-- Over a creature's name, not on it (PR 109's Studio check).
+			expect(has(grumpy, "NAME_TAG_UP + (NAME_TAG_STUDS.Y + GRUMPY_STUDS) / 2")).toBe(true)
+			-- As wide a letter as on the staff's tags ("SNACK WORKER Lv 10").
+			local wide, high = pair("NAME_TAG_STUDS")
+			expect(wide <= 6 and high <= 1.5).toBe(true)
+			-- Up close it is never bigger than it was.
+			wide, high = pair("NAME_TAG_MAX_PIXELS")
+			expect(wide <= 170 and high <= 36).toBe(true)
+		end)
+
+		it("keeps the order bubble right over that tag, by studs, and over a star's by pixels", function()
+			local place = functionIn(
+				fs.readFile("src/client/Controllers/SnackBubbleController.luau"),
+				"local function place("
+			)
+			local studs = at(place, "tag.Size.Y.Scale > 0")
+			expect(studs < at(place, "tag.StudsOffset.Y + tag.Size.Y.Scale / 2")).toBe(true)
+			expect(studs < at(place, "elseif tag then")).toBe(true)
+			expect(at(place, "elseif tag then") < at(place, "RARITY_TAG_CLEAR")).toBe(true)
 		end)
 
 		it("takes the tag off when they sit, so a full room is no wall of names", function()

@@ -5413,7 +5413,8 @@ end
 -- (D-093): the floor switch's own line then says what is next (unlock a
 -- tile, lay its floor, or build).
 function BuildController.openUpstairs()
-	BuildController.openOn(nil)
+	-- Decor: by then every screen has its seats, and Seating was all FULL.
+	BuildController.openOn("Decor")
 	if mode ~= "Off" and Floors.level ~= 1 then
 		Floors.go(1 - Floors.level)
 	end

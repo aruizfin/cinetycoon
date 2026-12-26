@@ -142,6 +142,14 @@ local BUCKET_RED = Color3.fromRGB(200, 30, 40)
 local HELD_NAME = "HeldSnack" -- what a served guest carries (one per item)
 local CARRYING = "Carrying" -- how many of them a creature holds: each client brings its arms up for them (CreatureController)
 local RARITY_TAG = "RarityTag" -- the name over a Rare or better guest's head
+-- A Rare's or an Epic's name tag is sized in studs like the staff's (Staff,
+-- TAG_STUDS): it shrinks with distance, up to so many pixels up close, and
+-- shows from near only (round 5 playtest, finding 3: 170 x 36 px at any
+-- distance, three of them lay over each other and over build mode).
+local NAME_TAG_STUDS = Vector2.new(6, 1.3)
+local NAME_TAG_MAX_PIXELS = Vector2.new(170, 36)
+local NAME_TAG_MAX_DISTANCE = 40
+local NAME_TAG_UP = 2.5 -- studs, from the head's middle to the tag's
 local BUBBLE_TAG = "SnackBubble" -- each client draws this guest's SnackOrder / SnackMissed
 local MISSED_SECONDS = 3 -- how long "🌭?" stays over a guest who wanted what you don't sell
 local GAG_TURN_STUDS = 30 -- a served star whose gag is for you (Stellina's kiss) turns to you if you are this close
@@ -165,6 +173,10 @@ local EMOTE_IDS: { [Emote]: string } = {
 	cheer = "rbxassetid://507770677",
 }
 local GRUMPY_SECONDS = 3
+-- The angry face too: 56 px at any distance was a giant's from build mode's
+-- camera (round 5 playtest).
+local GRUMPY_STUDS = 2.4
+local GRUMPY_MAX_PIXELS = Vector2.new(56, 56)
 -- How long a star may wait for its game-ready mesh while Roblox still loads it
 -- (only in a server's first seconds); after that it walks in as the stand-in.
 local MESH_WAIT_SECONDS = 8
@@ -314,8 +326,35 @@ local function isStar(rarity: string): boolean
 	return false
 end
 
+-- A thing over a guest's head, `studs` in size, so it shrinks with distance
+-- like a sign. Up close it would grow past `pixels`: what is in it stops
+-- there, in the middle. Gives the frame to put things in.
+local function overHead(
+	name: string,
+	studs: Vector2,
+	pixels: Vector2,
+	up: number,
+	far: number
+): (BillboardGui, Frame)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = name
+	billboard.Size = UDim2.fromScale(studs.X, studs.Y) -- studs (a BillboardGui's scale)
+	billboard.StudsOffset = Vector3.new(0, up, 0)
+	billboard.MaxDistance = far
+	local frame = Instance.new("Frame")
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	frame.Position = UDim2.fromScale(0.5, 0.5)
+	frame.Size = UDim2.fromScale(1, 1)
+	frame.BackgroundTransparency = 1
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = pixels
+	limit.Parent = frame
+	frame.Parent = billboard
+	return billboard, frame
+end
+
 -- A line of a name tag: `from` to `to` of its height.
-local function tagLine(tag: BillboardGui, text: string, color: Color3, from: number, to: number)
+local function tagLine(tag: Frame, text: string, color: Color3, from: number, to: number)
 	local label = Instance.new("TextLabel")
 	label.Position = UDim2.fromScale(0, from)
 	label.Size = UDim2.fromScale(1, to - from)
@@ -329,7 +368,7 @@ local function tagLine(tag: BillboardGui, text: string, color: Color3, from: num
 end
 
 -- A Rare's or an Epic's name tag (D-094): its name, and under it its rarity
--- in its colour. Small, seen only from near and not through walls: it is a
+-- in its colour. Small, smaller from afar and not through walls: it is a
 -- face in the crowd, no star. It goes when the creature sits (sit), so a
 -- full room isn't a wall of names.
 local function addNameTag(model: Model, rarity: string, color: Color3)
@@ -339,14 +378,12 @@ local function addNameTag(model: Model, rarity: string, color: Color3)
 	if head == nil or not head:IsA("BasePart") or species == nil then
 		return
 	end
-	local tag = Instance.new("BillboardGui")
-	tag.Name = RARITY_TAG -- the order bubble sits over it (SnackBubbleController)
-	tag.Size = UDim2.fromOffset(170, 36)
-	tag.StudsOffset = Vector3.new(0, 2.5, 0)
-	tag.MaxDistance = 60
+	-- The order bubble sits over it (SnackBubbleController).
+	local tag, frame =
+		overHead(RARITY_TAG, NAME_TAG_STUDS, NAME_TAG_MAX_PIXELS, NAME_TAG_UP, NAME_TAG_MAX_DISTANCE)
 	tag.LightInfluence = 0
-	tagLine(tag, species.displayName, Color3.new(1, 1, 1), 0, 0.6)
-	tagLine(tag, string.upper(rarity), color, 0.6, 1)
+	tagLine(frame, species.displayName, Color3.new(1, 1, 1), 0, 0.6)
+	tagLine(frame, string.upper(rarity), color, 0.6, 1)
 	tag.Parent = head
 end
 
@@ -943,17 +980,18 @@ local function showGrumpy(npc: Npc)
 	if head == nil or not head:IsA("BasePart") then
 		return
 	end
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "Grumpy"
-	billboard.Size = UDim2.fromOffset(56, 56)
-	billboard.StudsOffset = Vector3.new(0, 2.2, 0)
-	billboard.MaxDistance = 120
+	local size = Vector2.new(GRUMPY_STUDS, GRUMPY_STUDS)
+	-- Over a creature's name, not on it.
+	local up = if head:FindFirstChild(RARITY_TAG)
+		then NAME_TAG_UP + (NAME_TAG_STUDS.Y + GRUMPY_STUDS) / 2
+		else 2.2
+	local billboard, frame = overHead("Grumpy", size, GRUMPY_MAX_PIXELS, up, 120)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
 	label.Text = "😠"
-	label.Parent = billboard
+	label.Parent = frame
 	billboard.Parent = head
 	task.delay(GRUMPY_SECONDS, function()
 		billboard:Destroy()

@@ -413,6 +413,11 @@ figure (D-055); a Rare or an Epic stays itself, without a Humanoid. In a full
 than figures would take (about 184k of the 200k budget,
 [15-PERFORMANCE.md](../15-PERFORMANCE.md)).
 
+**The name tag** is 6 x 1.3 studs, so it shrinks with distance like the
+staff's: at most 170 x 36 px up close, gone past 40 studs (round 5 playtest:
+it was 170 x 36 px at any distance up to 60, so in a line three of them lay
+over each other, and over build mode). The snack bubble sits right over it.
+
 Not built, all [Release]: favourite films and snacks, the release quirks in the
 cards above, more demanding Rares, and the Guestbook (D-013).
 
