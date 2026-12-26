@@ -4,7 +4,8 @@
 -- in a counter's line with PLACE grey, and the row for the new room started
 -- in the full one). Seats start in front of a screen that still has room, a
 -- statue in the lobby, anything else on the free spot nearest to where you
--- look. Only a start: the ghost then goes wherever you point.
+-- look. Only a start: the ghost then goes wherever you point. `beside` is
+-- where the next one goes after PLACE (round 5 playtest, finding 1).
 --
 -- Pure: no Roblox APIs and no requires. Squares and turns are BuildGrid's
 -- (a placement's corner has its lowest x and z; turn 0 faces the street, -Z,
@@ -99,6 +100,31 @@ function StartSpot.stalls(screen: Rect, rotation: number): Rect
 		return { x0 = screen.x0 - deep, z0 = screen.z0 - wider, x1 = screen.x0, z1 = screen.z1 + wider }
 	end
 	return { x0 = screen.x1, z0 = screen.z0 - wider, x1 = screen.x1 + deep, z1 = screen.z1 + wider }
+end
+
+-- The next place in the row of a thing just placed with its corner at (x, z),
+-- `wide` squares along the row (along x with `alongX`, else along z): the
+-- nearest one that fits, no more than `reach` squares further than right
+-- beside it. Of two as near, the one on side `first` (1 or -1) of it. Nil
+-- when none fits.
+function StartSpot.beside(
+	x: number,
+	z: number,
+	alongX: boolean,
+	wide: number,
+	reach: number,
+	first: number,
+	fits: Fits
+): (number?, number?)
+	for far = wide, wide + reach do
+		for _, step in { far * first, -far * first } do
+			local nextX, nextZ = if alongX then x + step else x, if alongX then z else z + step
+			if fits(nextX, nextZ) then
+				return nextX, nextZ
+			end
+		end
+	end
+	return nil, nil
 end
 
 -- Where a row `w` by `d` squares (turned to face the screen already) goes in
