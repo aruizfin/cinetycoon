@@ -61,6 +61,8 @@ save the place.
 * On the shortest phone (Galaxy A06) the first view shows 3 of 5 price tags:
   tags that would lie on each other wait until you drag or buy one.
 * After PLACE the seats' ghost stays on the row just placed until you drag it.
+* The rates of step 15 are from the showcase cinema (4 rooms, 96 seats), the
+  42 a minute of the playtest from the cinema it built itself.
 * A 4th full screen still needs the Cleaner at level 10 (goal 44).
 
 ## Pictures
