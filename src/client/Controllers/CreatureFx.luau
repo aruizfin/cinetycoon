@@ -35,7 +35,9 @@ local WORD_EDGE = Color3.fromRGB(25, 20, 10)
 -- A little sign that floats up (hearts, stars): text, so no image to upload.
 -- Emoji only: the game's font has no such signs of its own, and Roblox draws
 -- nothing at all for one that is no emoji (★; PR #26's Studio test, finding 1).
-type Sign = { glyph: string, colors: { Color3 }, edge: Color3 }
+-- What floats out of a creature, five at a time. `fan`: they open like a hand
+-- of cards, all of one size, so each one shows.
+type Sign = { glyph: string, colors: { Color3 }, edge: Color3, fan: boolean? }
 local HEART: Sign = {
 	glyph = "♥",
 	colors = { Color3.fromRGB(255, 79, 123), Color3.fromRGB(255, 140, 180), Color3.fromRGB(226, 33, 62) },
@@ -45,8 +47,13 @@ local STAR: Sign = {
 	glyph = "⭐",
 	colors = { Color3.new(1, 1, 1), Color3.fromRGB(255, 226, 120) }, -- the emoji is gold already
 	edge = Color3.fromRGB(96, 58, 6),
+	fan = true,
 }
 local SIGNS = 5 -- at a time: a kiss's hearts, a review's five stars
+local FAN_STEP = 28 -- degrees from one to the next
+local FAN_REACH = 2.1 -- studs from where they start
+local FAN_SIZE = 0.95 -- studs each: they end up side by side
+local FLOAT = TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out) -- their way out
 
 local SLURP_DROPS = 8 -- per straw
 
@@ -168,16 +175,25 @@ function CreatureFx.word(
 	scale: number,
 	lift: number
 )
-	local at = CreatureFx.findPoint(source, pointName)
-	if at == nil then
+	local point = CreatureFx.findPoint(source, pointName)
+	if point == nil then
 		return
 	end
+	-- It hangs over the root, from where the point is now: a head that falls
+	-- (the opossum's) leaves its word in the air.
+	local at = Instance.new("Attachment")
+	at.Name = "CreatureWord"
+	at.Position = source.root.CFrame:PointToObjectSpace(point.WorldPosition)
+	at.Parent = source.root
 	local size = UDim2.fromScale(7 * scale, 2.2 * scale)
 	local billboard, label = sign(at, "CreatureText", size, text, color, WORD_EDGE, 0.25)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
 	label.Rotation = random:NextNumber(-8, 8)
 	floatTo(billboard, Vector3.new(0, lift + 2, 0), 1.2)
 	fadeAfter(billboard, label, 0.8, 0.4)
+	task.delay(1.4, function()
+		at:Destroy()
+	end)
 end
 
 -- A burst of small bright specks (chalk dust, a Mythic's gold).
@@ -210,8 +226,9 @@ function CreatureFx.burst(at: Attachment, color: Color3, count: number, speed: N
 	end)
 end
 
--- Signs that float out of a point toward the front and up, and fade: a kiss
--- thrown (Stellina, D-081), five stars (the fox, D-094).
+-- Signs that float out of a point and fade: a kiss thrown toward the front
+-- and up (Stellina, D-081), or five stars that open like a fan (the fox,
+-- D-094).
 local function signs(source: Source, at: Attachment, look: Sign)
 	local frame = source.root.CFrame
 	for index = 1, SIGNS do
@@ -219,17 +236,27 @@ local function signs(source: Source, at: Attachment, look: Sign)
 			if at.Parent == nil then
 				return
 			end
-			local width = random:NextNumber(0.9, 1.4)
+			local width = if look.fan then FAN_SIZE else random:NextNumber(0.9, 1.4)
 			local color = look.colors[random:NextInteger(1, #look.colors)]
 			local billboard, label =
 				sign(at, "CreatureSign", UDim2.fromScale(width, width), look.glyph, color, look.edge, 0.2)
 			label.TextStrokeTransparency = 0.3
-			label.Rotation = random:NextNumber(-20, 20)
-			-- Out toward the front (a creature faces its root's -Z), up and a little sideways.
-			local drift = frame.LookVector * random:NextNumber(1.5, 3)
-				+ Vector3.yAxis * random:NextNumber(1.5, 3)
-				+ frame.RightVector * random:NextNumber(-1.3, 1.3)
-			floatTo(billboard, drift, 1.1)
+			if look.fan then
+				-- Left to right as you see it, from wherever you look.
+				local lean = (index - (SIGNS + 1) / 2) * FAN_STEP
+				local angle = math.rad(lean)
+				label.Rotation = lean
+				TweenService:Create(billboard, FLOAT, {
+					StudsOffset = Vector3.new(math.sin(angle), math.cos(angle), 0) * FAN_REACH,
+				}):Play()
+			else
+				label.Rotation = random:NextNumber(-20, 20)
+				-- Out toward the front (a creature faces its root's -Z), up and a little sideways.
+				local drift = frame.LookVector * random:NextNumber(1.5, 3)
+					+ Vector3.yAxis * random:NextNumber(1.5, 3)
+					+ frame.RightVector * random:NextNumber(-1.3, 1.3)
+				floatTo(billboard, drift, FLOAT.Time)
+			end
 			fadeAfter(billboard, label, 0.6, 0.5)
 		end)
 	end

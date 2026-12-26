@@ -163,7 +163,10 @@ Stellina's arrival is a kiss, not a camera click: the carpet already
 clicks a shutter with every flash. All of them were picked by name, length
 and description (nobody here can listen): swap any that sounds wrong in its
 sheet's `sounds`. A gag's cues can carry sounds too (D-090), and a cue's
-`play` cuts a long one short, fading out over 0.3 s.
+`play` cuts a long one short, fading out over 0.3 s. A recording that begins
+with silence starts past it (`SILENT_START` in `SoundBank`): the opossum's
+thud by 0.1 s, the fox's MAH! by 0.18 s. If you swap one of those two, take
+its line out.
 
 ## 4. The mix (`Audio.mix`)
 

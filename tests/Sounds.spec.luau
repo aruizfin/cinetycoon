@@ -54,6 +54,30 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		it("skips the silence only at the start of sounds a creature plays (PR #99)", function()
+			local block = string.match(
+				fs.readFile("src/client/SoundBank.luau"),
+				"local SILENT_START: { %[string%]: number } = (%b{})"
+			)
+			assert(block, "SILENT_START not found in SoundBank.luau")
+			local sheets = ""
+			for _, entry in fs.readDir("src/shared/Creatures") do
+				sheets ..= fs.readFile(`src/shared/Creatures/{entry}`)
+			end
+			local found = false
+			for id, seconds in string.gmatch(block, '%["([^"]+)"%] = ([%d%.]+)') do
+				assert(isSoundId(id), `{id} is not a sound ID`)
+				assert(
+					string.find(sheets, id, 1, true),
+					`{id} is in no creature's sheet: swapped for another?`
+				)
+				local skipped = tonumber(seconds) :: number
+				expect(skipped > 0 and skipped < 0.5).toBe(true)
+				found = true
+			end
+			expect(found).toBe(true)
+		end)
+
 		it("the Pellicano's sounds are well formed", function()
 			for key, value in Pellicano.sounds :: { [string]: string } do
 				assert(isSoundId(value), `Pellicano sounds.{key} = "{value}" is not a sound ID`)

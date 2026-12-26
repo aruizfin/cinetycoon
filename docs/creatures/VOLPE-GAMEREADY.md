@@ -189,7 +189,7 @@ people and one Legendary; that still stands.** No save change.
 | Its sheet | `src/shared/Creatures/MahMahVolpe.luau` | The model's ids, boxes, points and three props, and the blocky stand-in: 75 parts on the model's exact joints, 6.28 tall, 3.15 wide, its props named like the model's. If the model or one prop can't load, the whole stand-in walks in with the same moments |
 | Props that fall | `Logic/CreatureSpec` (`Cue.drop`, `Cue.pick`), `CreatureController` | New for every creature: a cue lets a prop fall to a spot on the floor and another picks it up. If the gag stops half way, it goes back to the paw at once |
 | Poses | `Logic/CreaturePose` | `Review` and `Mah`, from the model's keys, only along the path its maker checked (rest, shrug, sniffle, and back the same way) |
-| Effect | `Controllers/CreatureFx` | `stars`: five gold stars float up from the pencil, and later from its one-star ear |
+| Effect | `Controllers/CreatureFx` | `stars`: five gold stars open like a fan off the pencil, and later off its one-star ear |
 | Dev command | `DevCommands` | `/epic volpe` |
 
 **Arrival (Review, 2.4 s).** It comes in your door already judging: "HMM...",
