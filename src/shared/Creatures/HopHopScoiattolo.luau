@@ -560,14 +560,16 @@ local habits: Habits? = {
 
 -- THE GAME-READY MODEL v01 (D-096; docs/creatures/SCOIATTOLO-GAMEREADY.md):
 -- the squirrel (2,748 triangles) and the popcorn (240), on one 1024 x 1024
--- texture. The boxes are the FBX files'. Its ids are 0 until its Studio
--- import, which uploads the two meshes and the texture to the game's group
--- (private): put all three in together, or the sheet is refused. Until then
--- the stand-in shows.
+-- texture. Its Studio import on 2026-12-26 uploaded the two meshes and the
+-- texture to the game's group (private), and measured these boxes, the same
+-- as the FBX files': feet on y = 0, facing -Z, the Root bone turned 180
+-- degrees round Y, like every model from the same exporter, the popcorn not
+-- turned. To show the stand-in instead, set every id to 0 (all three, or the
+-- sheet is refused).
 local mesh: Mesh? = {
 	version = "v01",
-	meshId = 0,
-	textureId = 0,
+	meshId = 75548887839163,
+	textureId = 107626245667511,
 	size = { 4.857, 6.319, 4.267 },
 	center = { 0.079, 3.16, 0.706 },
 	boneTurn = 180,
@@ -589,7 +591,7 @@ local mesh: Mesh? = {
 	props = {
 		{
 			name = "Popcorn",
-			meshId = 0,
+			meshId = 119492265451352,
 			size = { 4.745, 1.515, 0.887 },
 			center = { 0.006, 4.154, -0.94 },
 			part = "Head",

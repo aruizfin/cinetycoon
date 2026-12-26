@@ -5,9 +5,9 @@ below. Tag: [Release]. The Epic stunt squirrel
 ([ROSTER.md](ROSTER.md#hop-hop-scoiattolo-epic)) whose wings are cinema
 screens ([FUNNIER-PASS.md](FUNNIER-PASS.md)).
 
-Built and checked in Blender on 2026-12-25, **not imported into Studio and not
-uploaded yet**: Andres said yes to both on 2026-12-26 (the card "Upload and add
-it"). Until then its blocky stand-in walks in.
+Imported into Studio on 2026-12-26 (10:05 UTC), on Andres's yes (the card
+"Upload and add it"): the two meshes and the texture are on Roblox, private to
+the game's group, not for sale.
 
 ![The game model from four sides](img/gameready/Scoiattolo_v01_preview.jpg)
 
@@ -158,14 +158,26 @@ the same gaps. The arm turns in `habits` give the angles above in the game's own
 **Not checked:** Studio's light. HOP! while it already holds a snack never
 happens: it gets its snacks after the jump.
 
-## Into Studio (the import is the upload: once, with Andres at the laptop)
+## The import (2026-12-26)
 
-Same settings as the fox: Import Only as a Model ON, Add to Workspace ON,
-Insert Using Scene Position ON, Keep Zero Influence Bones OFF, Set Pivot to
-Scene Origin ON, Anchored ON, Uses Cages OFF, World Forward **Front**, World Up
-**Top**, Scale Unit **Stud**. Then the props file the same way, one shared
-texture id for both meshes, model name `HopHopScoiattolo`. The face must point
-to -Z.
+Done with the fox's settings: Import Only as a Model ON, Upload to Roblox ON,
+Import as Package OFF, Add to Workspace ON, Insert Using Scene Position ON, Keep
+Zero Influence Bones OFF, Set Pivot to Scene Origin ON, Anchored ON, Uses Cages
+OFF, World Forward **Front**, World Up **Top**, Scale Unit **Stud**, Creator the
+game's group. The code loads the model by its ids when a server starts (D-066)
+and adds its points itself; no model is kept in the place. The props file came
+in the same way, and Roblox gave it the squirrel's own texture id.
+
+| Mesh | Asset id | Size | Centre from the feet |
+| --- | --- | --- | --- |
+| Body `Scoiattolo` (11 bones) | `75548887839163` | 4.8570 x 6.3194 x 4.2673 | 0.079, 3.160, 0.706 |
+| `Popcorn` | `119492265451352` | 4.7452 x 1.5148 x 0.8868 | 0.006, 4.154, -0.940 |
+| Texture, both | `107626245667511` | 1024 x 1024 | |
+
+They face -Z with the feet at 0, the boxes match the FBX files, every bone
+stands on its pivot, HOP! reads left to right on both posters, front and back,
+and the popcorn sits at both cheeks. `Root` is turned 180 degrees about Y; the
+other bones and the popcorn are not turned.
 
 ## Different from the concept
 
