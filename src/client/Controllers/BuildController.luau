@@ -4996,7 +4996,7 @@ local function toggle()
 		if def then
 			onTab(def.category)
 			Chips.pick(def.group)
-			status(`{def.name} is yours: tap its card to place it.`)
+			status(`{def.name} is yours: tap its card.`)
 		end
 	else
 		selectItem(nil)
