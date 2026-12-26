@@ -276,24 +276,48 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
-	describe("the Rares and the Epic (D-094)", function()
+	describe("the Rares and the Epics (D-094, D-096)", function()
 		local RARE = { "OcchioOcchioTarsio", "BuBuOpossum" }
-		local EPIC = { "MahMahVolpe" }
+		local EPIC = { "MahMahVolpe", "HopHopScoiattolo" }
 
-		it("brings the two Rares in turns, and the fox every time for an Epic", function()
+		it("brings the two of a rarity in turns, and a new session starts with either", function()
 			local rng = seeded(94)
 			local memory = SpeciesPick.new()
-			local last: string? = nil
-			local first: { [string]: boolean } = {}
-			for _ = 1, 200 do
-				local rare = SpeciesPick.pick(memory, "Rare", RARE, false, rng)
-				expect(rare ~= nil and rare ~= last).toBe(true)
-				last = rare
-				expect(SpeciesPick.pick(memory, "Epic", EPIC, false, rng)).toBe("MahMahVolpe")
-				-- A new session starts with either.
-				first[SpeciesPick.pick(SpeciesPick.new(), "Rare", RARE, false, rng) or ""] = true
+			for rarity, list in { Rare = RARE, Epic = EPIC } do
+				local last: string? = nil
+				local first: { [string]: boolean } = {}
+				for _ = 1, 200 do
+					local species = SpeciesPick.pick(memory, rarity, list, false, rng)
+					expect(species ~= nil and species ~= last).toBe(true)
+					last = species
+					first[SpeciesPick.pick(SpeciesPick.new(), rarity, list, false, rng) or ""] = true
+				end
+				expect(first[list[1]] and first[list[2]]).toBe(true)
 			end
-			expect(first.OcchioOcchioTarsio and first.BuBuOpossum).toBe(true)
+		end)
+
+		it("shares the fox's chance with the squirrel: an Epic comes as often as before (D-096)", function()
+			-- The rarity is rolled first, from the weights alone; the pick only
+			-- names the creature. So half of the Epics are the fox, and half
+			-- the squirrel, of about 1 guest in 57.
+			local tiers = configTiers()
+			local rolls, picks = seeded(96), seeded(960)
+			local memory = SpeciesPick.new()
+			local count: { [string]: number } = {}
+			local guests = 200000
+			for _ = 1, guests do
+				if Rarity.roll(tiers, rolls) == "Epic" then
+					local species = SpeciesPick.pick(memory, "Epic", EPIC, false, picks)
+					assert(species)
+					count[species] = (count[species] or 0) + 1
+				end
+			end
+			local fox, squirrel = count.MahMahVolpe, count.HopHopScoiattolo
+			expect(math.abs(fox - squirrel) <= 1).toBe(true)
+			local oneIn = guests / (fox + squirrel)
+			if oneIn < 54 or oneIn > 60 then
+				error(`an Epic is 1 guest in {oneIn}`)
+			end
 		end)
 
 		it("still opens a new save's stars with the Pellicano, on time, whatever came before it", function()

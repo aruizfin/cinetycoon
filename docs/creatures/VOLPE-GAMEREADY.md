@@ -179,7 +179,8 @@ because the import uploads it.
 ## In the game (D-094)
 
 **Status: DECIDED (D-094), in the game, [Release] built early.**
-The game's first Epic: 1 guest in 57, paying five times what a person pays. **D-010 and D-012 keep the MVP to
+The game's first Epic: 1 guest in 57, paying five times what a person pays
+(since D-096 it takes turns with the [squirrel](SCOIATTOLO-GAMEREADY.md)). **D-010 and D-012 keep the MVP to
 people and one Legendary; that still stands.** No save change.
 
 ![Its moments on its blocky stand-in: idle, HMM..., MAH!, the secret sniffle](img/roster/MahMahVolpe_MOMENTS.jpg)
@@ -212,7 +213,7 @@ the joke needs both halves, and the snack line waits for it.
 **Seated** its big tail swings out past the backrest and its forearms rise over
 its legs. Its snacks stand on its paw and on the notepad, its tray.
 
-**No star.** A small tag with its name and EPIC in purple, seen from 60 studs
+**No star.** A small tag with its name and EPIC in purple, seen from 40 studs
 and gone once it sits, and a few violet glints round it; no outline, no light,
 no carpet, no banner, no fanfare. Its sounds are heard from 90 studs, not 140.
 

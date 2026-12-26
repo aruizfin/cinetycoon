@@ -416,12 +416,12 @@ local SnackMenu: SnackMenu = {
 -- (1 in 400), Mythic 1 (1 in 4,000). D-094 [Release, built early] turns on
 -- Rare (220: 1 in 18) and Epic (70: 1 in 57) at half of D-045's weights (440
 -- and 140): a full screen brings about one Rare a minute and one Epic every
--- three, four full screens four times as many, and only two Rares and one
--- Epic exist of the seven and five planned: at full weight you would tire
--- of them. Common gives up their share, never the stars. A tier with a
--- weight needs a creature in Creatures/init.luau (tests/Rarity.spec). Keep
--- the list from the most common to the rarest: the luck rules count a later
--- tier as at least as good (Logic/Rarity).
+-- three, four full screens four times as many, and only two Rares and two
+-- Epics (D-096) exist of the seven and five planned: at full weight you
+-- would tire of them. Common gives up their share, never the stars. A tier
+-- with a weight needs a creature in Creatures/init.luau (tests/Rarity.spec).
+-- Keep the list from the most common to the rarest: the luck rules count a
+-- later tier as at least as good (Logic/Rarity).
 local RarityTiers: { RarityTier } = {
 	{ id = "Common", weight = 3699, payMultiplier = 1, announce = false },
 	{ id = "Rare", weight = 220, payMultiplier = 2, announce = false },

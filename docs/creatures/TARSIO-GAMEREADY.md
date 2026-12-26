@@ -226,7 +226,7 @@ studs:
 into a plain figure (D-055); a Rare or an Epic keeps its own model in its seat.
 Its snacks stand on its raised hands, like a waiter's.
 
-**No star.** A small tag with its name and RARE in blue, seen from 60 studs and
+**No star.** A small tag with its name and RARE in blue, seen from 40 studs and
 gone once it sits; no outline, no light, no carpet, no banner. Its word is three
 quarters of a star's and its sounds are heard from 60 studs, not 140.
 

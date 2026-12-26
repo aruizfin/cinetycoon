@@ -144,36 +144,4 @@ poses.BeBePecorcorn = {
 	},
 }
 
-poses.HopHopScoiattolo = {
-	{
-		name = "Arrival: glides in (its wingsuit open)",
-		state = "Walk",
-		time = 1.2,
-		seated = false,
-		edit = function(p)
-			p.Hips.y += 1.2
-			p.Spine.pitch -= 0.25
-			p.RightArm.roll += 1.35
-			p.LeftArm.roll -= 1.35
-			p.RightLeg.roll += 0.5
-			p.LeftLeg.roll -= 0.5
-			p.Tail.pitch += 0.4
-		end,
-	},
-	{
-		name = 'Served: "HOP!" (a backflip)',
-		state = "Walk",
-		time = 1.2,
-		seated = false,
-		edit = function(p)
-			p.Hips.y += 2.2
-			p.Hips.pitch += 2.4 -- halfway round
-			p.RightLeg.pitch += 1.2
-			p.LeftLeg.pitch += 1.2
-			p.RightArm.roll += 0.9
-			p.LeftArm.roll -= 0.9
-		end,
-	},
-}
-
 return poses

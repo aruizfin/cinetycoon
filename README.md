@@ -49,7 +49,7 @@ src/
 │   ├── Creatures/             creature guests: species sheets + the blocky model builder
 │   │   ├── init.luau             build(), speciesFor(), playAction(), Studio preview()
 │   │   ├── CiakCiakPellicano.luau  the MVP Legendary (docs/creatures/)
-│   │   └── ...                     a sheet each: 2 more Legendaries, 2 Mythics, 2 Rares, 1 Epic
+│   │   └── ...                     a sheet each: 2 more Legendaries, 2 Mythics, 2 Rares, 2 Epics
 │   └── Logic/                 PURE rules, no Roblox APIs, unit tested
 │       ├── Economy.luau          prices, upgrade costs, safe money math
 │       ├── GuestQueue.luau       guest line and snack orders

@@ -132,6 +132,9 @@ minutes of play sooner. The casual player's second screen comes at 28:33
 instead of 31:57. D-093's command above plays it with today's odds (`pass` adds
 2X Cash). The table below was run before D-094.
 
+D-096 (DECIDED 2026-12-26) adds a second Epic, the squirrel. It shares the
+fox's 70 in 4,000 and pays the same x5, so none of these numbers move.
+
 | Minute | Income / min | AFK / min | Guests / min | Seats | Screens | Land tiles | Earned so far |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | $92 | $0 | 9.6 | 12 | 1 | 4 | $78 |

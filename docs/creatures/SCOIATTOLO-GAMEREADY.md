@@ -1,10 +1,14 @@
 # Hop Hop Scoiattolo: game-ready model v01
 
-> **Status:** built and checked in Blender on 2026-12-25, **not imported into
-> Studio and not uploaded yet**. Andres said yes to both on 2026-12-26 (D-096).
-> Tag: [Release]. The Epic stunt squirrel
-> ([ROSTER.md](ROSTER.md#hop-hop-scoiattolo-epic)) whose wings are cinema
-> screens ([FUNNIER-PASS.md](FUNNIER-PASS.md)).
+**Status:** in the game (D-096), built early: [In the game](#in-the-game-d-096)
+below. Tested in Studio on 2026-12-26: the [PR 107 log](../testing/PR-107-hop-hop-scoiattolo.md).
+Tag: [Release]. The Epic stunt squirrel
+([ROSTER.md](ROSTER.md#hop-hop-scoiattolo-epic)) whose wings are cinema
+screens ([FUNNIER-PASS.md](FUNNIER-PASS.md)).
+
+Imported into Studio on 2026-12-26 (10:05 UTC), on Andres's yes (the card
+"Upload and add it"): the two meshes and the texture are on Roblox, private to
+the game's group, not for sale.
 
 ![The game model from four sides](img/gameready/Scoiattolo_v01_preview.jpg)
 
@@ -103,13 +107,13 @@ under 0.2.
 
 **Arrival, "HOP HOP!" (1.4 seconds):** the roster's "glides in with the screens
 open", on foot. It walks in and throws both screens open, with the Honk's
-timing (0.2 in, held to 1, gone at 1.4). Set the arms to the pose; adding it to
-the walk's flap also passes. Don't leave it on the default Honk: that throws
-the head back into the tail.
+timing (0.2 in, held to 1, gone at 1.4). The game sets the arms to the pose,
+whatever the walk does with them. In the game it also hops twice on the way,
+0.35 high and 0.4 s each, because that is what it says.
 
 ## Seated, and with its snacks
 
-These are the `habits` in the next section, new in PR 99.
+These are its sheet's `habits` (D-094).
 
 - **Seated:** the game's own seat pose, plus both arms 15 degrees out. The paws
   then lie on the armrests, and HOP! stays in view during the film. Without it
@@ -122,90 +126,6 @@ These are the `habits` in the next section, new in PR 99.
 The seat surface is 0.30 below the `Hips` pivot. An arm without a snack reaches
 2.35 to its side, so that paw goes 0.35 past the middle of a shared armrest.
 The tail goes through the backrest and shows above it.
-
-## For the species sheet
-
-```luau
-local mesh: Mesh? = {
-	version = "v01",
-	meshId = 0, -- not uploaded
-	textureId = 0,
-	size = { 4.857, 6.319, 4.267 },
-	center = { 0.079, 3.16, 0.706 },
-	boneTurn = 180,
-	-- With rootSize 2, 2, 1 and hipHeight 0.4 the root's centre is on the Hips
-	-- pivot. Then this is sitDrop + 0.3, here for a sitDrop of 0.3.
-	seatHeight = 0.6,
-	points = {
-		{ name = "BeakTip", part = "Mouth", position = { 0, 3.517, -1.277 } },
-		{ name = "AboveHead", part = "Head", position = { 0, 6.719, -0.1 } },
-		{ name = "ChestFx", part = "Spine", position = { 0, 2.1, -0.9 } },
-		{ name = "LeftCheek", part = "Head", position = { -1.363, 3.571, -1.157 } }, -- popcorn flies out here
-		{ name = "RightCheek", part = "Head", position = { 1.363, 3.571, -1.157 } }, -- and here
-		{ name = "Palm", part = "LeftHand", position = { -1.989, 1.684, -0.04 } }, -- a snack stands here, once `carry` has the arm up
-		{ name = "Palm", part = "RightHand", position = { 1.989, 1.684, -0.04 } },
-	},
-	props = {
-		{
-			name = "Popcorn",
-			meshId = 0,
-			size = { 4.745, 1.515, 0.887 },
-			center = { 0.006, 4.154, -0.94 },
-			part = "Head",
-			hidden = true,
-		},
-	},
-}
-
-local POSTER_PINK = "FF3F7F"
--- A typed list of its own, as in the fox's sheet: inline, the old type checker
--- refuses steps with different fields.
-local hopCues: { Cue } = {
-	{ at = 0.42, show = { "Popcorn" }, effect = "puff", point = "LeftCheek" },
-	{ at = 0.42, effect = "puff", point = "RightCheek" },
-	{ at = 1.15, hide = { "Popcorn" } },
-}
-local gags: Gags? = {
-	-- It walks in and throws both screens open.
-	arrival = { action = "Posters", text = "HOP HOP!", color = POSTER_PINK, point = "AboveHead", effect = "puff" },
-	-- HOP!: a star jump, popcorn out of both cheeks.
-	served = {
-		action = "Hop",
-		text = "HOP!",
-		color = POSTER_PINK,
-		point = "AboveHead",
-		atYou = true, -- both posters face you
-		cues = hopCues,
-	},
-}
-
-local habits: Habits? = { -- PR 99; every angle in degrees
-	munch = { mouth = -10, head = -3 }, -- a lower jaw, not a beak
-	-- Its paws lie on the armrests, not in them.
-	sit = {
-		{ bone = "LeftArm", axis = { 0, 0, 1 }, degrees = -15 },
-		{ bone = "RightArm", axis = { 0, 0, 1 }, degrees = 15 },
-	},
-	-- A snack comes up in front of it, clear of its cheek, the armrest and the next guest.
-	carry = {
-		{ bone = "RightArm", axis = { 0.0853, 0.9749, 0.2059 }, degrees = 46 },
-		{ bone = "LeftArm", axis = { 0.0853, -0.9749, -0.2059 }, degrees = 46 },
-	},
-}
-```
-
-For the stand-in and the foot lift: the paws' middles are 1.79 to each side,
-1.51 up and 0.04 forward. A leg is 1.3 long from its pivot to the floor. A sole
-reaches 0.71 in front of that pivot, 0.08 behind it and 0.27 to its outer side.
-
-Still to do on the game side:
-
-- The new actions `Hop` and `Posters`, in `CreaturePose` and
-  `CreatureSpec.ACTIONS`.
-- The blocky stand-in, with a hidden `Popcorn` on the head and points of the
-  same names. The concept sheet in `tools/creature-render/concepts/` is not a
-  base for it: it is taller and its joints sit elsewhere.
-- Two sounds. The roster asks for a whoosh and a cartoon swish.
 
 ## Checked
 
@@ -236,17 +156,30 @@ a Python module, in the cloud): the same 2,988 triangles, the same size to 0.001
 the same gaps. The arm turns in `habits` give the angles above in the game's own
 `CreaturePose.turnAbout`.
 
-**Not checked:** Studio's light, how the popcorn lags behind the head, and HOP!
-while it already holds a snack.
+In Studio's evening light (2026-12-26) the posters stay readable and the eyes keep
+their shine. HOP! while it already holds a snack never happens: it gets its snacks
+after the jump.
 
-## Into Studio (the import is the upload: once, with Andres at the laptop)
+## The import (2026-12-26)
 
-Same settings as the fox: Import Only as a Model ON, Add to Workspace ON,
-Insert Using Scene Position ON, Keep Zero Influence Bones OFF, Set Pivot to
-Scene Origin ON, Anchored ON, Uses Cages OFF, World Forward **Front**, World Up
-**Top**, Scale Unit **Stud**. Then the props file the same way, one shared
-texture id for both meshes, model name `HopHopScoiattolo`. The face must point
-to -Z.
+Done with the fox's settings: Import Only as a Model ON, Upload to Roblox ON,
+Import as Package OFF, Add to Workspace ON, Insert Using Scene Position ON, Keep
+Zero Influence Bones OFF, Set Pivot to Scene Origin ON, Anchored ON, Uses Cages
+OFF, World Forward **Front**, World Up **Top**, Scale Unit **Stud**, Creator the
+game's group. The code loads the model by its ids when a server starts (D-066)
+and adds its points itself; no model is kept in the place. The props file came
+in the same way, and Roblox gave it the squirrel's own texture id.
+
+| Mesh | Asset id | Size | Centre from the feet |
+| --- | --- | --- | --- |
+| Body `Scoiattolo` (11 bones) | `75548887839163` | 4.8570 x 6.3194 x 4.2673 | 0.079, 3.160, 0.706 |
+| `Popcorn` | `119492265451352` | 4.7452 x 1.5148 x 0.8868 | 0.006, 4.154, -0.940 |
+| Texture, both | `107626245667511` | 1024 x 1024 | |
+
+They face -Z with the feet at 0, the boxes match the FBX files, every bone
+stands on its pivot, HOP! reads left to right on both posters, front and back,
+and the popcorn sits at both cheeks. `Root` is turned 180 degrees about Y; the
+other bones and the popcorn are not turned.
 
 ## Different from the concept
 
@@ -271,14 +204,68 @@ to -Z.
 - **Against:** at rest the screens hang half behind its arms, so from above it
   is a cute squirrel first and a cinema joke second. Arms, legs and body are
   plain brown shapes. The tail is so big that it goes through the backrest.
-- It is a score for renders. It can drop once it is seen in the game's light.
+- Scored from renders, and kept after seeing it in the game's evening light
+  (2026-12-26). From below, its two eyebrows look like flat planks.
 
 ## Scope and decision
 
 D-010 and D-012 keep the MVP to one Legendary, the Pellicano, and the fox is
-the first Epic (PR 99, D-094). The squirrel is one more for the Release.
+the first Epic (D-094). The squirrel is one more for the Release, built early.
 
 DECISION (D-096, DECIDED 2026-12-26 on Andres's card "Upload and add it"): Hop
 Hop Scoiattolo v01 is the game model for the flying squirrel, [Release], 2,988
 triangles at most, and the next Epic in the game. HOP! is a star jump, not a
 backflip.
+
+## In the game (D-096)
+
+**Status: DECIDED (D-096), [Release] built early.** The game's second Epic. It
+shares the fox's chance: 1 guest in 57 is an Epic, as before, and the two take
+turns. It pays five times what a person pays. So nothing in the economy moves,
+and there is no save change.
+
+![Its moments on its blocky stand-in: idle, HOP HOP!, the wind-up, HOP!, the landing](img/roster/HopHopScoiattolo_MOMENTS.jpg)
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Its sheet | `src/shared/Creatures/HopHopScoiattolo.luau` | The model's ids, box, points and its popcorn, and the blocky stand-in: 77 parts on the model's exact joints, 6.31 tall, 4.96 wide, its popcorn named like the model's. If the model or the popcorn can't load, the whole stand-in walks in with the same moments |
+| Poses | `Logic/CreaturePose` | `Posters` and `Hop`, from the model's keys above |
+| Effects | `Controllers/CreatureFx` | None new: `popcorn` (the opossum's kernels, that fly and land on the floor) and `puff` |
+| Dev command | `DevCommands` | `/epic scoiattolo` |
+
+**Arrival (Posters, 1.4 s).** It hops in, twice, "HOP HOP!", and both screens
+snap open with a flap and a puff of dust: they are old. It bounces when it
+lands, at 0.4 and 0.8 s, and walks on the whole time.
+
+**Served (Hop, 1.6 s)**, at the counter, turned to you if you are within 30
+studs. The snack line waits a second less than for the fox.
+
+| At | What happens |
+| --- | --- |
+| 0 to 0.32 s | It ducks |
+| 0.42 s | "HOP!": the star jump, with a slide whistle going up. Popcorn bursts out of both cheeks, popping: eight kernels hang beside its face, and nine more out of each cheek fly off and land on the floor |
+| 0.5 to 1 s | It hangs there, a stud and a half up, both posters facing you |
+| 1.28 s | It lands with a bounce and a puff of dust, and takes its snacks |
+
+**Seated** its paws lie on the armrests and HOP! stays in view, above.
+
+**No star.** A small tag with its name and EPIC in violet, seen from 40 studs
+and gone once it sits, and a few violet glints round it; no outline, no light,
+no carpet, no banner, no fanfare. Its sounds are heard from 90 studs, not 140.
+
+**Sounds**: four, [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
+
+**Tried without Studio (2026-12-26).** Both moves were played on the exported
+model with the game's own poses, in 271 steps, standing, walking, carrying and
+seated. Nothing goes under the floor. Its highest point is 6.93 studs at the
+door, where the opening is 8, and 7.70 in the jump, under walls of 10. It takes
+up to 2.73 studs to one side as it comes in; half an opening is 3. The film of
+it changed one thing: the flying popcorn first came out of its mouth and hid
+its face at the best moment, so now it comes out of both cheeks.
+
+![The game's own poses on the finished model, drawn outside Roblox: in at the door, both hops, the wind-up, HOP! and the landing](img/gameready/Scoiattolo_v01_in_the_games_poses.jpg)
+
+![In the game: in at the door, served, and in the seats beside the fox](img/gameready/Scoiattolo_in_game.jpg)
+
+Still to do: its Blender animations (procedural poses stand in), and its
+release quirk, a tiny poster of the film it came for ([Release], ROSTER.md).

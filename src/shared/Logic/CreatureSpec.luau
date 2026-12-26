@@ -321,6 +321,8 @@ CreatureSpec.ACTIONS = table.freeze({
 	"PlayDead",
 	"Review",
 	"Mah",
+	"Posters",
+	"Hop",
 })
 -- The bursts a gag or a cue can make (CreatureController draws them): chalk
 -- dust, hearts, and the walrus's (D-090) snowflakes, a little white puff and
