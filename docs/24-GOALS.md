@@ -432,7 +432,7 @@ title and the guests' speech bubbles, which is where the jokes are.
 | --- | --- |
 | You are in a screen's room and its film has been on for a second | It folds to its icon: a square in its own gold disc's size, at the chip's right end, off the middle of the picture |
 | The film ends, or you walk out | It opens half a second later |
-| You tap the icon | It opens for 4 seconds. It doesn't take you anywhere: an icon alone doesn't say where. A tap on the open chip goes there, as always |
+| You tap the icon | It opens for about 5 seconds. It doesn't take you anywhere: an icon alone doesn't say where. A tap on the open chip goes there, as always |
 | You finish a goal during the film | It opens at once and cheers as always, reward and coins too; the next goal says NEW GOAL!, and a second later it folds |
 | The guide's last card points at it | It stays open |
 | You close a menu or build mode in the room | It comes back open, and folds a second later |
