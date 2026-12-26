@@ -33,7 +33,7 @@ to the 4th screen, then all a cinema can still grow into, then tickets sold.
 statue for your cinema) instead of cash. Goals 1 to 27 are unchanged.
 Section "The late goals (D-093)" has them.
 
-**Amended by D-095 (PROPOSED, 2026-12-25), [Release]:** one more late goal,
+**Amended by D-095 (DECIDED 2026-12-26), [Release]:** one more late goal,
 "Train your Cleaner to Lv 8" (goal 38, +$1,500), right after the 4th
 screen's seats. The chain has 48 goals and pays $44,725; the goals that were
 38 to 47 are now 39 to 48. Section "D-095: the Cleaner before Wings" says

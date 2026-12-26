@@ -104,7 +104,7 @@ opens the 4th screen at 1:57:37 instead of 2:18:25 (active). A free player
 at 40 minutes a day has bought everything that earns money by minute 184,
 on day 5; offline earnings (section 6) stay as they are.
 `lune run tools/economy-sim -- 280 goals follow casual day=40` plays it.
-D-095 (2026-12-25, PROPOSED) adds one: "Train your Cleaner to Lv 8" after the
+D-095 (DECIDED 2026-12-26) adds one: "Train your Cleaner to Lv 8" after the
 4th screen's seats, +$1,500, so $35,000 in all for the late goals. Same day,
 same minute 184 for the last purchase.
 

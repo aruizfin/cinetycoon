@@ -5,7 +5,7 @@
 | PR | [#103](https://github.com/aruizfin/cinetycoon/pull/103) |
 | Follows | Claude's playtest, round 4 run 3 (2026-12-25), findings 2 to 5. Finding 1 (RUN under JUMP) is [PR #100](PR-100-run-beside-jump.md) |
 | Tag | [Release]: from the 3rd screen on, after about an hour of play |
-| Decision | D-095 (PROPOSED): the Cleaner's walks count toward the next seat, and one more late goal, "Train your Cleaner to Lv 8". It changes D-093 (47 goals to 48). D-068, D-071 and D-072 stand |
+| Decision | D-095 (DECIDED on Andres's card, 2026-12-26): the Cleaner's walks count toward the next seat, and one more late goal, "Train your Cleaner to Lv 8". It changes D-093 (47 goals to 48). D-068, D-071 and D-072 stand |
 | Save | v20, a version bump only |
 | Code tested | `40cfcbb` (156 scripts, listing 2308803931); steps 9 and 16 again with the shorter hint (4126702687) |
 | Tested | 2026-12-25 23:47 to 2026-12-26 00:13 UTC, 4 plays, stores `PlayerData_polish5a` and `PlayerData_seats1`, real taps on simulated devices |
