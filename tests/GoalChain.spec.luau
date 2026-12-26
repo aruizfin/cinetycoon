@@ -265,7 +265,7 @@ return function(t: TestKit.Kit)
 			expect(GoalChain.byId.seats96.target).toBe(audience * screen.maxCount)
 		end)
 
-		it("pays what the docs say: $44,725 in all, later goals more", function()
+		it("pays what the docs say: $50,225 in all, later goals more", function()
 			local total, first27, firstHalf = 0, 0, 0
 			local most = 0
 			local count = #GoalChain.CHAIN
@@ -281,7 +281,7 @@ return function(t: TestKit.Kit)
 			end
 			expect(GoalChain.totalReward()).toBe(total)
 			expect(first27).toBe(9725) -- as it was before the late goals (D-093)
-			expect(total).toBe(44725)
+			expect(total).toBe(50225)
 			expect(total - firstHalf > firstHalf * 2).toBe(true)
 			expect(most).toBe(GoalChain.byId.wings5.reward) -- the last goal that asks for cash
 		end)
@@ -289,17 +289,75 @@ return function(t: TestKit.Kit)
 
 	describe("the late goals (D-093)", function()
 		it("carry on after the 3rd screen, toward the 4th", function()
-			expect(#GoalChain.CHAIN).toBe(48)
+			expect(#GoalChain.CHAIN).toBe(51)
 			expect(GoalChain.number("screen3")).toBe(27)
 			local goal, index = GoalChain.current(GoalChain.firstIds(27))
 			expect(index).toBe(28)
 			expect(goal and goal.id).toBe("seats72")
 			-- Its land comes right before it, and names it.
-			expect(GoalChain.number("screen4")).toBe(36)
-			expect(GoalChain.CHAIN[35].kind).toBe("land")
-			expect(GoalChain.CHAIN[35].text).toBe("Get land for a 4th screen")
+			expect(GoalChain.number("screen4")).toBe(40)
+			expect(GoalChain.CHAIN[39].kind).toBe("land")
+			expect(GoalChain.CHAIN[39].text).toBe("Get land for a 4th screen")
 			local landNeeded = BuildCatalog.byId.screen.landNeeded
-			expect(landNeeded and landNeeded[4]).toBe(GoalChain.CHAIN[35].target)
+			expect(landNeeded and landNeeded[4]).toBe(GoalChain.CHAIN[39].target)
+		end)
+
+		it("train the staff the 4th screen needs before it opens (D-097)", function()
+			-- What the goals before "Open a 4th screen" have asked of a role.
+			local function trained(role: string): number
+				local level = 0
+				for index = 1, GoalChain.number("screen4") :: number - 1 do
+					local goal = GoalChain.CHAIN[index]
+					if goal.kind == "level" and goal.upgrade == role then
+						level = math.max(level, goal.target)
+					elseif goal.kind == "staff" then
+						level = math.max(level, goal.each or 0)
+					end
+				end
+				return level
+			end
+			-- Config's jobs a minute for a role, level by level, and the guests a
+			-- minute that `seats` bring (one a seat each show).
+			local source = fs.readFile("src/shared/Config.luau")
+			local function rates(role: string): { number }
+				local list = string.match(source, `\n\t%s*{role} = \{.-rates = %\{(.-)%\}`)
+				assert(list, `Config.Upgrades.{role} has no rates`)
+				local found: { number } = {}
+				for number in string.gmatch(list, "[%d%.]+") do
+					table.insert(found, tonumber(number) :: number)
+				end
+				return found
+			end
+			local cycle = tonumber(string.match(source, "SHOW_CYCLE_SECONDS = (%d+)"))
+			assert(cycle, "SHOW_CYCLE_SECONDS in Config")
+			local function guests(seats: number): number
+				return seats * 60 / cycle
+			end
+			expect(trained("Cashier")).toBe(9)
+			expect(trained("Cleaner")).toBe(9)
+			local cashier, cleaner = rates("Cashier"), rates("Cleaner")
+			expect(#cashier).toBe(10)
+			expect(#cleaner).toBe(10)
+			-- At Lv 8 the Cashier just fills 3 screens, so a 4th adds nothing...
+			expect(cashier[8] >= guests(72)).toBe(true)
+			expect(cashier[8] < guests(72) * 1.05).toBe(true)
+			-- ...and at Lv 9 it sells a fifth more, and the Cleaner keeps up.
+			expect(cashier[9] > guests(72) * 1.2).toBe(true)
+			expect(cleaner[9] > cashier[9]).toBe(true)
+		end)
+
+		it("ask for each level of a role once, going up", function()
+			local last: { [string]: number } = {}
+			for _, goal in GoalChain.CHAIN do
+				local role = goal.upgrade
+				if goal.kind == "level" and role then
+					assert(
+						goal.target > (last[role] or 0),
+						`{goal.id} asks for a level the chain already has`
+					)
+					last[role] = goal.target
+				end
+			end
 		end)
 
 		it("give each award with exactly one goal, and only awards the catalog has", function()
@@ -334,10 +392,10 @@ return function(t: TestKit.Kit)
 		end)
 
 		it("win an award with its goal, and not before", function()
-			local before = GoalChain.firstIds(35)
+			local before = GoalChain.firstIds(39)
 			expect(GoalChain.hasAward(before, "award_pellicano")).toBe(false)
 			expect(GoalChain.awards(before)).toEqual({ "award_broom", "award_nacho" })
-			local after = GoalChain.firstIds(36)
+			local after = GoalChain.firstIds(40)
 			expect(GoalChain.hasAward(after, "award_pellicano")).toBe(true)
 			expect(GoalChain.hasAward(after, "award_wing")).toBe(false)
 			expect(GoalChain.awards(after)).toEqual({ "award_broom", "award_nacho", "award_pellicano" })
@@ -348,7 +406,7 @@ return function(t: TestKit.Kit)
 		end)
 
 		it("say which awards won are not in the cinema, for the ! on BUILD", function()
-			local done = GoalChain.firstIds(36) -- the broom, the nacho and the Pellicano won
+			local done = GoalChain.firstIds(40) -- the broom, the nacho and the Pellicano won
 			expect(GoalChain.awardsToPlace(done, {})).toEqual(GoalChain.awards(done))
 			expect(GoalChain.awardsToPlace(done, { plant = true, award_nacho = true })).toEqual({
 				"award_broom",

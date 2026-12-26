@@ -430,7 +430,8 @@ local CHAIN: { Goal } = {
 	-- THE LATE GOALS (D-093, from round 4's playtest of 2026-12-25: a night's
 	-- offline money finished the list above in under 6 minutes, and nothing
 	-- pointed at the 4th screen). First what pays for it: a full 3rd room
-	-- and a staff that keeps up with it, Nachos, then its land.
+	-- and a staff that keeps up with it, Nachos, then its land and the staff
+	-- it takes to earn from the day it opens (D-097).
 	goal({
 		id = "seats72",
 		text = "Fill 3 screens: 72 seats",
@@ -500,6 +501,35 @@ local CHAIN: { Goal } = {
 		go = "Staff",
 	}),
 	goal({
+		-- Staff first, then the 4th screen (D-097): with nobody helping, that
+		-- screen earns nothing extra until the Cashier and the Cleaner are both
+		-- Lv 9. This goal and the next fill the 3rd room by themselves: it
+		-- brings 57.6 guests a minute, a Lv 5 Cashier sells to 30 and a Lv 8
+		-- one to 60.
+		id = "cashier8",
+		text = "Train your Cashier to Lv 8",
+		icon = "register",
+		kind = "level",
+		upgrade = "Cashier",
+		target = 8,
+		reward = 1500,
+		bar = "count",
+		go = "Cashier",
+	}),
+	goal({
+		-- A full 3rd room needs a Lv 8 Cleaner (D-095). It stood after the 4th
+		-- screen's seats until D-097.
+		id = "cleaner8",
+		text = "Train your Cleaner to Lv 8",
+		icon = "broom",
+		kind = "level",
+		upgrade = "Cleaner",
+		target = 8,
+		reward = 1500,
+		bar = "count",
+		go = "Cleaner",
+	}),
+	goal({
 		id = "land12",
 		text = "Own 12 land tiles",
 		icon = "pin",
@@ -508,6 +538,30 @@ local CHAIN: { Goal } = {
 		reward = 1500,
 		bar = "cash",
 		go = "Land",
+	}),
+	goal({
+		-- What the 4th room needs on the day it opens (D-097): its 76.8 guests
+		-- a minute take a Lv 9 Cashier (70) and a Lv 9 Cleaner.
+		id = "cashier9",
+		text = "Train your Cashier to Lv 9",
+		icon = "register",
+		kind = "level",
+		upgrade = "Cashier",
+		target = 9,
+		reward = 2000,
+		bar = "count",
+		go = "Cashier",
+	}),
+	goal({
+		id = "cleaner9",
+		text = "Train your Cleaner to Lv 9",
+		icon = "broom",
+		kind = "level",
+		upgrade = "Cleaner",
+		target = 9,
+		reward = 2000,
+		bar = "count",
+		go = "Cleaner",
 	}),
 	goal({
 		-- Says what the land is for: the screen itself is the next goal.
@@ -541,21 +595,6 @@ local CHAIN: { Goal } = {
 		reward = 2000,
 		bar = "count",
 		go = "Seating",
-	}),
-	goal({
-		-- The 4th room is worth nothing while its seats stay dirty (D-095,
-		-- round 4 playtest, run 3): from Lv 6 (cleaner6) to Lv 8, which is
-		-- the Cleaner a full 3rd room needs, and two of the four levels to a
-		-- full 4th.
-		id = "cleaner8",
-		text = "Train your Cleaner to Lv 8",
-		icon = "broom",
-		kind = "level",
-		upgrade = "Cleaner",
-		target = 8,
-		reward = 1500,
-		bar = "count",
-		go = "Cleaner",
 	}),
 	goal({
 		id = "wings",
@@ -592,7 +631,8 @@ local CHAIN: { Goal } = {
 		go = "Upstairs",
 	}),
 	goal({
-		-- 3 full screens run on their own with level 8 staff (D-068).
+		-- 3 full screens run on their own with level 8 staff (D-068). Since
+		-- D-097 only the Snack Worker is left to train here.
 		id = "staff8",
 		text = "Train all 3 staff to Lv 8",
 		icon = "staff",
