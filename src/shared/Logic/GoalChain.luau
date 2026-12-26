@@ -543,6 +543,21 @@ local CHAIN: { Goal } = {
 		go = "Seating",
 	}),
 	goal({
+		-- The 4th room is worth nothing while its seats stay dirty (D-095,
+		-- round 4 playtest, run 3): from Lv 6 (cleaner6) to Lv 8, which is
+		-- the Cleaner a full 3rd room needs, and two of the four levels to a
+		-- full 4th.
+		id = "cleaner8",
+		text = "Train your Cleaner to Lv 8",
+		icon = "broom",
+		kind = "level",
+		upgrade = "Cleaner",
+		target = 8,
+		reward = 1500,
+		bar = "count",
+		go = "Cleaner",
+	}),
+	goal({
 		id = "wings",
 		text = "Add Wings to the menu",
 		icon = "wings",
@@ -799,6 +814,18 @@ function GoalChain.awards(done: { string }): { string }
 		end
 	end
 	return won
+end
+
+-- Of the awards won, the ones not standing in the cinema: `standing` has the
+-- BuildCatalog ids of everything in it.
+function GoalChain.awardsToPlace(done: { string }, standing: { [string]: boolean }): { string }
+	local missing: { string } = {}
+	for _, award in GoalChain.awards(done) do
+		if not standing[award] then
+			table.insert(missing, award)
+		end
+	end
+	return missing
 end
 
 local UNITS: { [Kind]: string } = {

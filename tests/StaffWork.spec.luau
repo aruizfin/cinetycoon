@@ -116,6 +116,71 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	-- Systems/Staff's loop: a tick every 0.25 s; on it the Cleaner grows ready,
+	-- sets off for the next seat, or cleans the one they have reached.
+	describe("walking to the next job (D-095)", function()
+		local TICK = 0.25
+
+		-- Seats cleaned a minute at `rate`, walking `walks` seconds to each in
+		-- turn; `onWay` is what a tick on the way does to the progress.
+		local function cleans(rate: number, walks: { number }, onWay: (number) -> number): number
+			local progress, done, there = 0, 0, nil :: number?
+			for tick = 1, 10 * 60 / TICK do
+				local now = tick * TICK
+				progress = StaffWork.advance(progress, TICK, rate)
+				local arrives = there or now + walks[done % #walks + 1]
+				there = arrives
+				if StaffWork.ready(progress) then
+					if now < arrives then
+						progress = onWay(progress)
+					else
+						progress = StaffWork.done(progress)
+						done += 1
+						there = nil
+					end
+				end
+			end
+			return done / 10
+		end
+
+		-- Along a row, then 3 s to another room (a level 7 Cleaner, 58 a minute).
+		local ROOMS = { 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4, 3 }
+
+		it("counts, so a long walk is made up for along the next row", function()
+			local before = cleans(58, ROOMS, StaffWork.idle)
+			local now = cleans(58, ROOMS, StaffWork.onTheWay)
+			expect(before < 50).toBe(true)
+			expect(now >= before + 3).toBe(true) -- 46.9 and 50.4
+			expect(now <= 58).toBe(true)
+		end)
+
+		it("never makes them faster than their level", function()
+			for _, rate in { 10, 22, 34, 58, 94 } do
+				local pace = cleans(rate, { 0 }, StaffWork.onTheWay)
+				expect(pace <= rate + 0.2).toBe(true)
+				expect(pace >= rate - 1).toBe(true)
+			end
+		end)
+
+		it("changes nothing for a young Cleaner, whose walks are shorter than a job", function()
+			for _, rate in { 10, 16, 22 } do
+				expect(cleans(rate, { 0.4, 0.4, 2 }, StaffWork.onTheWay)).toBe(
+					cleans(rate, { 0.4, 0.4, 2 }, StaffWork.idle)
+				)
+			end
+		end)
+
+		it("saves up one job at most, however long the walk", function()
+			local progress = 0
+			for _ = 1, 100 do
+				progress = StaffWork.onTheWay(StaffWork.advance(progress, TICK, 94))
+			end
+			expect(progress).toBe(2)
+			expect(StaffWork.ready(StaffWork.done(progress))).toBe(true)
+			expect(StaffWork.ready(StaffWork.done(StaffWork.done(progress)))).toBe(false)
+		end)
+	end)
+
 	describe("the cleaner's walk (D-072)", function()
 		-- Studs a second in Config's entry for `id`, one per level (none: {}).
 		local function walkSpeeds(id: string): { number }

@@ -199,12 +199,12 @@ five parts, and its model carries the projector's tag like the plain one.
 | `award_broom` | Golden Broom | Decor | won from goal 29 | 2 x 2 | 4 x 4 | 7 | The nine awards (D-093, [24-GOALS.md](24-GOALS.md)): not for sale, one of each. All stand on the same marble plinth with a gold plaque; the marble takes paint |
 | `award_nacho` | Golden Nacho | Decor | goal 30 | 2 x 2 | 4 x 4 | 6 | A big nacho with jalapenos and dripping cheese |
 | `award_pellicano` | The Pellicano | Decor | goal 36 | 2 x 2 | 4 x 4 | 7 | Ciak Ciak Pellicano in gold, from the creature's own part sheet |
-| `award_wing` | Golden Wing | Decor | goal 38 | 2 x 2 | 4 x 4 | 7 | A golden drumstick |
-| `award_stellina` | The Stellina | Decor | goal 39 | 2 x 2 | 4 x 4 | 7 | Muah Muah Stellina in gold |
-| `award_tricheco` | The Tricheco | Decor | goal 42 | 2 x 2 | 4 x 4 | 7 | Glu Glu Tricheco in gold |
-| `award_silver` | Silver Ticket | Decor | goal 45 | 2 x 2 | 4 x 4 | 5 | A big ticket that says 10,000 |
-| `award_gold` | Gold Ticket | Decor | goal 46 | 2 x 2 | 4 x 4 | 5 | 25,000 |
-| `award_diamond` | Diamond Ticket | Decor | goal 47 | 2 x 2 | 4 x 4 | 5 | 100,000, in ice-blue glass |
+| `award_wing` | Golden Wing | Decor | goal 39 | 2 x 2 | 4 x 4 | 7 | A golden drumstick |
+| `award_stellina` | The Stellina | Decor | goal 40 | 2 x 2 | 4 x 4 | 7 | Muah Muah Stellina in gold |
+| `award_tricheco` | The Tricheco | Decor | goal 43 | 2 x 2 | 4 x 4 | 7 | Glu Glu Tricheco in gold |
+| `award_silver` | Silver Ticket | Decor | goal 46 | 2 x 2 | 4 x 4 | 5 | A big ticket that says 10,000 |
+| `award_gold` | Gold Ticket | Decor | goal 47 | 2 x 2 | 4 x 4 | 5 | 25,000 |
+| `award_diamond` | Diamond Ticket | Decor | goal 48 | 2 x 2 | 4 x 4 | 5 | 100,000, in ice-blue glass |
 
 Selling gives back half the price (nothing for an award: it cost nothing,
 and you can place it again for free). Prices and limits are tuned in

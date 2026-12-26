@@ -100,6 +100,21 @@ return function(t: TestKit.Kit)
 				TEXT.moreRoom
 			)
 		end)
+		-- Round 4, run 3 (2026-12-25): "Train your Cashier" beside the booth's
+		-- own DIRTY SEATS sign, 54 to 59 of 96 seats dirty for 6 minutes.
+		it("never names the Cashier while most of the seats are dirty", function()
+			local dirty = { cashierLevel = 8, waiting = 12, mostlyDirty = true }
+			local function with(cleanerLevel: number): TurnedAway.Facts
+				local all = table.clone(dirty) :: { [string]: any }
+				all.cleanerLevel = cleanerLevel
+				return facts(all)
+			end
+			expect(TurnedAway.advice(with(7))).toBe(TEXT.trainCleaner)
+			expect(TurnedAway.advice(with(0))).toBe(TEXT.clean)
+			expect(TurnedAway.advice(with(10))).toBeNil() -- as good as it gets
+			-- Nobody at the booth: selling still pays at once.
+			expect(TurnedAway.advice(facts({ mostlyDirty = true, cleanerLevel = 2 }))).toBe(TEXT.hire)
+		end)
 		it("says nothing when a top Cashier sells as fast as a booth can", function()
 			expect(TurnedAway.advice(facts({ cashierLevel = 10 }))).toBeNil()
 			expect(TurnedAway.advice(facts({ cashierLevel = 10, lineMax = 5 }))).toBeNil()
@@ -117,17 +132,21 @@ return function(t: TestKit.Kit)
 	-- Round 4, run 2 (2026-12-25): 56 of 72 seats dirty with a level 3
 	-- Cleaner, and no word until the line was full too.
 	describe("behind", function()
-		local function behind(toClean: number, level: number): string?
-			return TurnedAway.behind(toClean, CLEANS[level] or 0, level, #CLEANS, SHOW_SECONDS)
+		local function behind(toClean: number, level: number, seats: number?, mostly: boolean?): string?
+			return TurnedAway.behind(
+				toClean,
+				seats or 96,
+				CLEANS[level] or 0,
+				level,
+				#CLEANS,
+				SHOW_SECONDS,
+				mostly == true
+			)
 		end
 
 		it("says so in numbers when the dirty seats take longer than a show to clean", function()
-			expect(behind(56, 3)).toBe(
-				"56 dirty seats! Your Cleaner cleans 22 a minute. Train your Cleaner to keep up."
-			)
-			expect(behind(28, 3)).toBe(
-				"28 dirty seats! Your Cleaner cleans 22 a minute. Train your Cleaner to keep up."
-			)
+			expect(behind(56, 3, 72)).toBe("56 of your 72 seats are dirty! Train your Cleaner to keep up.")
+			expect(behind(28, 3, 48)).toBe("28 of your 48 seats are dirty! Train your Cleaner to keep up.")
 			expect(behind(27, 3)).toBeNil() -- 74 s: done before the next film ends
 			expect(behind(12, 1)).toBeNil() -- the starter cinema, all of it
 			expect(behind(0, 3)).toBeNil()
@@ -142,17 +161,79 @@ return function(t: TestKit.Kit)
 			expect(behind(24, 1) ~= nil).toBe(true) -- why goal 12 asks for it (D-079)
 		end)
 
+		-- Round 4, run 3: 54 to 59 of 96 seats dirty with a level 7 Cleaner,
+		-- whose pace on paper (58 a minute) needs less than a show for them.
+		it("says so when most of the seats were dirty over a whole show, and still are", function()
+			expect(behind(56, 7)).toBeNil()
+			expect(behind(56, 7, 96, true)).toBe(
+				"56 of your 96 seats are dirty! Train your Cleaner to keep up."
+			)
+			expect(behind(48, 7, 96, true)).toBeNil() -- half of them now: catching up
+		end)
+
 		it("says nothing with no Cleaner, or with one at the top level", function()
 			expect(behind(96, 0)).toBeNil()
 			expect(behind(96, 10)).toBeNil()
-			expect(TurnedAway.behind(96, 10, 10, 10, 75)).toBeNil()
+			expect(behind(96, 0, 96, true)).toBeNil()
+			expect(behind(96, 10, 96, true)).toBeNil()
+			expect(TurnedAway.behind(96, 96, 10, 10, 10, 75, false)).toBeNil()
 		end)
 
 		it("fits a phone toast at every level", function()
 			for level = 1, #CLEANS - 1 do
-				local text = behind(96, level)
-				expect(text == nil or #text <= 80).toBe(true)
+				local text = behind(96, level, 96, true)
+				expect(text ~= nil and #text <= 80).toBe(true)
 			end
+		end)
+	end)
+
+	describe("mostlyDirty", function()
+		-- Seconds of `share` of 96 seats dirty, in BoxOffice's half second ticks.
+		local function run(tally: TurnedAway.Tally, seconds: number, share: (at: number) -> number)
+			for tick = 0, seconds * 2 - 1 do
+				TurnedAway.countDirt(tally, 0.5, share(tick / 2) * 96, 96, SHOW_SECONDS)
+			end
+		end
+
+		it("is the mean over a show, not this moment", function()
+			local tally = TurnedAway.newTally()
+			expect(TurnedAway.mostlyDirty(tally)).toBe(false)
+			run(tally, SHOW_SECONDS - 1, function()
+				return 0.6
+			end)
+			expect(TurnedAway.mostlyDirty(tally)).toBe(false) -- not a whole show yet
+			run(tally, 1, function()
+				return 0.6
+			end)
+			expect(TurnedAway.mostlyDirty(tally)).toBe(true)
+			run(tally, SHOW_SECONDS, function()
+				return 0.4
+			end)
+			expect(TurnedAway.mostlyDirty(tally)).toBe(false)
+		end)
+
+		it("isn't fooled by one screen, dirty all over right after its film", function()
+			-- 24 of 24 dirty as the film ends, cleaned at 22 a minute.
+			local tally = TurnedAway.newTally()
+			for _ = 1, 3 do
+				run(tally, SHOW_SECONDS, function(at)
+					return math.max(0, 1 - at * 22 / 60 / 24)
+				end)
+				expect(TurnedAway.mostlyDirty(tally)).toBe(false)
+			end
+		end)
+
+		it("starts afresh when the owner trains or builds, and with no seats", function()
+			local tally = TurnedAway.newTally()
+			TurnedAway.watch(tally, 0, "Cleaner 7")
+			run(tally, SHOW_SECONDS, function()
+				return 0.9
+			end)
+			expect(TurnedAway.mostlyDirty(tally)).toBe(true)
+			TurnedAway.watch(tally, 80, "Cleaner 8")
+			expect(TurnedAway.mostlyDirty(tally)).toBe(false)
+			TurnedAway.countDirt(tally, SHOW_SECONDS, 0, 0, SHOW_SECONDS)
+			expect(TurnedAway.mostlyDirty(tally)).toBe(false)
 		end)
 	end)
 
