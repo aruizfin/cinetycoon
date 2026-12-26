@@ -7,7 +7,7 @@
 | Tag | [Release] |
 | Code tested | `claude/project-thread-5xrzc4`: `Systems/GuestNpcs`, `Controllers/SnackBubbleController`, `Controllers/BuildController` |
 | Decision | None. No save change, no new remote, no price or rule |
-| Tested | 2026-12-26, by Claude: the test suite in Lune, the goal on a stand-in for Roblox, and Studio on main `42d1bcb` plus PR #108 and this PR (161 scripts, listing `418090940`, the test store `PlayerData_tap108`), a simulated iPhone 7 |
+| Tested | 2026-12-26, by Claude: the test suite in Lune, the goal on a stand-in for Roblox, and Studio on main `42d1bcb` plus PR #108 and this PR (161 scripts, listing `418090940`, the test store `PlayerData_tap108`), a simulated iPhone 7. Main then got PR #106 (staff goals), which touches none of these three scripts; the suite ran again with it |
 | Result | **PASS**, 9 of 9. Not tried on a real phone |
 | Score | **4/10**: the names of the special guests are readable now and no longer cover the film or build mode, which matters most in a busy cinema; it is polish, nobody stays or comes back for it |
 | Expected score | **4/10**, written down before the Studio test: it tidies what you see in a busy cinema, it adds nothing to do |
@@ -33,7 +33,7 @@
 | 6 | Goal 41 on the four-screen showcase, tap the chip | PASS | Floor 2, the Decor tab, no card says FULL. Before, offline: 18 seat cards, all FULL |
 | 7 | A Palm Plant placed there | PASS | The goal goes from 4/10 to 5/10 |
 | 8 | Output | PASS | No warning, no error |
-| 9 | Whole suite and checks | PASS | 2,250 passed, 0 failed (2 new); StyLua, Selene, luau-lsp strict on both solvers clean |
+| 9 | Whole suite and checks, with PR #106 in main | PASS | 2,255 passed, 0 failed (2 new); StyLua, Selene, luau-lsp strict on both solvers clean |
 
 ## Problems and rough edges
 

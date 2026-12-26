@@ -131,9 +131,9 @@ return function(t: TestKit.Kit)
 
 		it("an award still to be won names its goal (D-093), one on show says so", function()
 			local facts = factsOf("award_pellicano", 0, 16, 90)
-			facts.goalNumber, facts.goalText = 36, "Open a 4th screen"
+			facts.goalNumber, facts.goalText = 40, "Open a 4th screen"
 			expect(BuildWords.explain("NeedsGoal", facts)).toBe(
-				"Goal 36 wins The Pellicano: Open a 4th screen."
+				"Goal 40 wins The Pellicano: Open a 4th screen."
 			)
 			local won = factsOf("award_pellicano", 1, 16, 90)
 			expect(BuildWords.explain("NeedsGoal", won)).toBe(REASONS.NeedsGoal)
