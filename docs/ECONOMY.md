@@ -54,7 +54,7 @@ the first 30 minutes stay within 3% and every target below still holds.
 | **Your hands** | Selling a ticket takes about 2 s, a popcorn 3 s (walk + hold), picking up one guest's trash 1 s. You work about 80% of each minute | Hire staff so your hands are free for the rest | [MVP] |
 | **Staff** | Cashier sells tickets, snack worker serves snack orders, cleaner picks up trash, each at a set rate per minute | Train them (levels 1 to 10) | [MVP] |
 | **Prices** | Ticket $5 + $2 a level, popcorn $3 + $1 a level (today's Config); since D-032 also soda $4 + $1, hot dog $14 + $2, nachos $20 + $3, wings $32 + $5 | Ticket Booth and Popcorn upgrades; each other menu item is added once, then raised in 4 levels | [MVP] |
-| **Rarity bonus** | Common x1, Legendary x15 at about 1 in 372 (1 in 400 plus D-039's cap), Mythic x50 at 1 in 4,000 = x1.05 on average (D-045; it was x1.07 at 1 in 200, x1.08 with the cap) | Fixed in the MVP. Rare and Epic at [Release] (440 and 140 per 4,000) make it about x1.30 | [MVP] |
+| **Rarity bonus** | Common x1, Rare x2 at 220 in 4,000 and Epic x5 at 70 in 4,000 (D-094), Legendary x15 at about 1 in 372 (1 in 400 plus D-039's cap), Mythic x50 at 1 in 4,000 (D-045) = x1.17 on average. It was x1.05 with no Rares or Epics | Fixed. D-045 had planned Rare and Epic at twice these odds (440 and 140 in 4,000, about x1.30); D-094 halves them, see section 3 | [MVP], Rare and Epic [Release] |
 
 Two things fall out of this on purpose:
 
@@ -96,7 +96,7 @@ minutes sooner and fills up.
 `lune run tools/economy-sim -- 240 staff` prints it, and `oldstaff` plays the
 rates before D-068.
 
-D-093 (2026-12-25, PROPOSED) carries the goals on past the 3rd screen
+D-093 (2026-12-25) carries the goals on past the 3rd screen
 ([24-GOALS.md](24-GOALS.md), "The late goals"): $33,500 more over about five
 hours of play, under 5% of the $750,000 those goals cost, and nine awards
 that cost nothing. The first 27 goals and their minutes don't change. A goal follower
@@ -107,6 +107,24 @@ on day 5; offline earnings (section 6) stay as they are.
 D-095 (DECIDED 2026-12-26) adds one: "Train your Cleaner to Lv 8" after the
 4th screen's seats, +$1,500, so $35,000 in all for the late goals. Same day,
 same minute 184 for the last purchase.
+
+D-094 (2026-12-25) turned the first Rares and the first Epic on: the average
+guest pays x1.17 instead of x1.05, about 12% more. Late in the game money
+already runs out of things to buy, so they come at half the odds D-045 had
+planned. Played 40 minutes a day, with the goals' rewards and the late goals
+(D-093):
+
+| Player | The 4th screen, before and after | The last purchase, before and after |
+| --- | --- | --- |
+| Casual, no pass | 90:37 and 87:28 of play, day 3 both | 184:18 and 169:39 of play, day 5 both |
+| Active, no pass | The first minute of day 3 both | The end of day 4 both |
+| Casual, 2X Cash | Day 2 both | The end of day 2 both |
+| Active, 2X Cash | 45:51 and 43:19 of play, day 2 both | The end of day 2 both |
+
+So a player who comes every day reaches both on the same day, up to 15
+minutes of play sooner. The casual player's second screen comes at 28:33
+instead of 31:57. D-093's command above plays it with today's odds (`pass` adds
+2X Cash). The table below was run before D-094.
 
 | Minute | Income / min | AFK / min | Guests / min | Seats | Screens | Land tiles | Earned so far |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -140,10 +158,11 @@ Pacing against the targets we took from Restaurant Tycoon 3 and idle tycoons:
 ($2.5k a minute; $3.5k since D-068, from about 2 h 40, once a 4th full
 screen runs) and by about 3.5 hours there is nothing left to buy except the
 last show-off land tiles. That is enough for an MVP playtest. [Release]
-content (cinema level, star rating, snack sizes, Rare and Epic guests,
-items unlocked by level) is what extends it, not bigger MVP numbers. (A
-small snack menu came into the MVP with D-032: wings at $25,000 add about
-$395k of late goals.)
+content (cinema level, star rating, snack sizes, items unlocked by level) is
+what extends it, not bigger MVP numbers. (A small snack menu came into the
+MVP with D-032: wings at $25,000 add about $395k of late goals.) Rare and
+Epic guests (D-094) give a reason to look at the door, not something to buy:
+their extra money brings the end up to 15 minutes of play closer.
 
 ## 4. What to buy, and in what order [MVP]
 
@@ -664,7 +683,8 @@ barely noticed, 4 to 6 needed or nice, 7 to 8 a reason to stay or come back,
 
 Biggest risk: after about 3 hours the curve flattens and the MVP runs out
 of goals at about 3.5 hours. That is fine for playtests. At launch, [Release]
-content (cinema level, snack sizes, Rare and Epic guests) has to extend it.
+content (cinema level, snack sizes) has to extend it; Rare and Epic guests
+(D-094) don't, they add income.
 The star rating came early as cinema stars (D-082): its 5th star (about
 $5,600 to $12,000 of decorations, at minute 74 for the sim's player) and the
 +25% stretch the middle a little, not the end.
@@ -678,3 +698,4 @@ DECISION (D-070, DECIDED): Only guests at the booth take the ticket line's place
 DECISION (D-071, DECIDED): The cleaner cleans the seats guests hold nearest first (a guest it can see only breaks ties), a held seat whose trash is two shows old before all, other trash oldest first, so a level 10 cleaner keeps a 4-screen cinema selling. No rate, speed or price change.
 DECISION (D-072, DECIDED): The cleaner walks faster from level 6, 1.6 studs a second a level up to 24 (a player's walk) at level 10; levels 1 to 5 keep 16, so the first hour is the same. With D-070 and D-071 a level 10 cleaner then keeps 4 full screens selling (Studio: 75.2 tickets a minute after 10 minutes, against 58.6 at 16).
 DECISION (D-082, PROPOSED): Cinema stars [Release, built early]: lights and decor add appeal by price (only the first 4 of each item count), 140/350/650/1,000/1,400 appeal gives 1 to 5 stars, each +5% on every ticket and snack sale and on offline earnings, paid in whole dollars; counted by the server from the layout, no save change (docs/33-CINEMA-STARS.md).
+DECISION (D-094, DECIDED 2026-12-26): The first Rares (Occhio Occhio Tarsio, Bu Bu Opossum) and the first Epic (Mah Mah Volpe) come as guests [Release, built early]: Rare 220 and Epic 70 in 4,000, half of what D-045 planned, paying x2 and x5; the average guest pays x1.17 instead of x1.05 and no milestone moves by a day. The Legendary and Mythic odds stay.

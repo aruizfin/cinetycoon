@@ -26,7 +26,7 @@ are now 14 to 25, the 3rd screen is goal 27. The table and its times below
 are the new chain; the sim tables under it are from before (D-079), and
 34-FILM-UNLOCKS.md section 4 has the new money.
 
-**Amended by D-093 (PROPOSED, 2026-12-25), [Release], built early:** the
+**Amended by D-093 (2026-12-25), [Release], built early:** the
 chain goes on after the 3rd screen: 20 late goals, first the ones that lead
 to the 4th screen, then all a cinema can still grow into, then tickets sold.
 47 goals pay $43,225; nine of the late ones win an **award** (a golden
@@ -157,6 +157,12 @@ stops for a night after every 40 minutes and gets D-023's offline earnings
 (`-- 280 goals follow casual day=40`; with 2x Cash `-- 200 goals follow
 day=40 pass`). Goals 47 and 48 are worked out from the pace of 4 full screens
 (about 77 tickets a minute).
+
+Every time on this page is from before D-094 (2026-12-25), whose Rares and
+Epic make the average guest pay about 12% more. The same player now gets
+there a little sooner: casual at 40 minutes a day, the 4th screen at 87:28
+of play (still day 3) and the last purchase at 169:39 (still day 5). The
+commands above print today's times.
 
 - **The 4th screen comes sooner.** One long sitting: 117:37 instead of
   138:25 (active), 137:26 instead of 152:26 (casual). The chip asks for
@@ -460,7 +466,7 @@ the moment it is done, with a tap that goes there; save v13; old saves
 catch up without rewards. The Cashier sells 10 tickets a minute at level 1
 (was 6, D-022).
 
-DECISION (PROPOSED): D-093 [Release, built early] The goals carry on after
+DECISION: D-093 [Release, built early] The goals carry on after
 the 3rd screen: 20 late goals (the 4th screen first, then everything else to
 build and train, then 10,000 to 100,000 tickets sold), $33,500 in cash and
 nine golden awards, free statues only their goals win. Save v19; offline

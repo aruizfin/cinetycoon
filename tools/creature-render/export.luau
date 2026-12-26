@@ -3,9 +3,10 @@
 -- (render.js), after the same checks tests/CreatureSpec.spec.luau runs on the
 -- game's creatures. Each creature is posed with Logic/CreaturePose (idle,
 -- walk, sit, and the actions of its gags: the Pellicano's Honk and Snap,
--- Stellina's StarPose and Kiss, the walrus's Brrr and BrainFreeze, with its
--- props as its gag's cues show them) and with render-only poses for concept
--- gags that have no code yet (poses.luau).
+-- Stellina's StarPose and Kiss, the walrus's Brrr and BrainFreeze, the
+-- opossum's Tiptoe and PlayDead, with its props as its gag's cues show, hide
+-- and drop them) and with render-only poses for concept gags that have no
+-- code yet (poses.luau).
 --
 -- Usage, from the repo root:
 --   lune run tools/creature-render/export -- /tmp/creatures.json
@@ -30,7 +31,9 @@ type Pose = CreaturePose.Pose
 -- A variant sheet (a Mythic) names the sheet it recolours in `base`.
 local SHEETS: { { path: string, status: string, base: string? } } = {
 	{ path = "../../src/shared/Creatures/CiakCiakPellicano", status = "MVP, in game" },
-	{ path = "./concepts/OcchioOcchioTarsio", status = "concept" },
+	{ path = "../../src/shared/Creatures/OcchioOcchioTarsio", status = "in game, blocky stand-in" },
+	{ path = "../../src/shared/Creatures/BuBuOpossum", status = "in game, blocky stand-in" },
+	{ path = "../../src/shared/Creatures/MahMahVolpe", status = "in game, blocky stand-in" },
 	{ path = "./concepts/RonfRonfBradipo", status = "concept" },
 	{ path = "./concepts/ClicClicLucciola", status = "concept" },
 	{ path = "./concepts/BeBePecorcorn", status = "concept" },
@@ -71,6 +74,21 @@ local ACTION_SHOTS: { [string]: { { name: string, time: number } } } = {
 		{ name = "Served: both slushies up the straws", time = 0.5 },
 		{ name = "Served: paddles on their way up", time = 1.05 },
 		{ name = 'Served: "GLU GLU!", then BRAIN FREEZE', time = 1.7 },
+	},
+	Blink = { { name = "Arrival: its glasses hop on its face", time = 0.2 } },
+	Occhio = {
+		{ name = 'Served: "OCCHIO!" (the glasses jump at you)', time = 0.2 },
+		{ name = "Served: and fly back on", time = 0.8 },
+	},
+	Tiptoe = { { name = "Arrival: a glance over each shoulder", time = 0.5 } },
+	PlayDead = {
+		{ name = 'Served: "BU!"', time = 0.27 },
+		{ name = "Served: it plays dead", time = 0.8 },
+	},
+	Review = { { name = 'Arrival: "HMM..."', time = 0.7 } },
+	Mah = {
+		{ name = 'Served: "MAH!"', time = 0.45 },
+		{ name = "Served: the secret sniffle", time = 1.5 },
 	},
 }
 local MAX_WIDTH = 5.2 -- seats are 4 studs apart; a doorway opening is 6
@@ -193,15 +211,12 @@ local function check(species: Species): { Check }
 	end
 	add("every hinge sits where its two parts meet", #badHinges == 0, table.concat(badHinges, ", "))
 
-	-- On the root when its hands are full (the walrus's slushies, D-090).
+	-- When its paws are full, a spot of its own that is never seen: between
+	-- the walrus's slushies (D-090), on the opossum's head (D-094).
 	local hand = CreatureSpec.findPart(species, "RightHand")
 	add(
-		"holds snacks in RightHand, which moves with RightArm or stands on the root",
-		hand ~= nil
-			and (
-				CreatureSpec.boneOf(species, "RightHand") == "RightArm"
-				or hand.attachTo == CreatureSpec.ROOT
-			),
+		"holds snacks in RightHand, which moves with RightArm or is a hidden spot",
+		hand ~= nil and (CreatureSpec.boneOf(species, "RightHand") == "RightArm" or hand.hidden == true),
 		""
 	)
 	return checks
@@ -227,6 +242,7 @@ type PoseOut = {
 	seated: boolean,
 	joints: { [string]: { [string]: number } },
 	hidden: { string }, -- parts not drawn: props its gag hasn't shown (or has hidden)
+	dropped: { [string]: CreatureSpec.Drop }?, -- props its gag has let fall on the floor
 }
 
 local function namesOf(set: { [string]: boolean }): { string }
@@ -245,11 +261,20 @@ local function poses(species: Species): { PoseOut }
 		return CreaturePose.base(CreaturePose.newPose(), state, time, walk, body)
 	end
 	local atRest = CreatureSpec.hiddenParts(species)
-	local function add(name: string, seated: boolean, pose: Pose, hidden: { [string]: boolean }?)
-		table.insert(
-			list,
-			{ name = name, seated = seated, joints = copyPose(pose), hidden = namesOf(hidden or atRest) }
-		)
+	local function add(
+		name: string,
+		seated: boolean,
+		pose: Pose,
+		hidden: { [string]: boolean }?,
+		dropped: { [string]: CreatureSpec.Drop }?
+	)
+		table.insert(list, {
+			name = name,
+			seated = seated,
+			joints = copyPose(pose),
+			hidden = namesOf(hidden or atRest),
+			dropped = dropped,
+		})
 	end
 
 	add("Idle", false, base("Walk", 1.2, 0))
@@ -277,7 +302,13 @@ local function poses(species: Species): { PoseOut }
 			for _, shot in ACTION_SHOTS[action] or {} do
 				local pose =
 					CreaturePose.overlay(CreaturePose.newPose(), base("Walk", 1.2, 0), action, shot.time)
-				add(shot.name, false, pose, CreatureSpec.hiddenAt(species, gag, shot.time))
+				add(
+					shot.name,
+					false,
+					pose,
+					CreatureSpec.hiddenAt(species, gag, shot.time),
+					CreatureSpec.droppedAt(gag, shot.time)
+				)
 			end
 		end
 	end

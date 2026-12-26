@@ -1,14 +1,13 @@
 # Occhio Occhio Tarsio: game-ready model v02
 
-**Status:** built and checked in Blender, **not imported into Studio**. Tag: [Release]
-(the MVP creature is the Pellicano, D-012). It is one of the first two Rare
-game models; the other is [Bu Bu Opossum](OPOSSUM-GAMEREADY.md).
+**Status:** in the game's code (D-094), built early: [In the game](#in-the-game-d-094)
+below. Tag: [Release] (the MVP creature is the Pellicano, D-012). It is one of
+the first two Rare game models; the other is [Bu Bu Opossum](OPOSSUM-GAMEREADY.md).
 
-**Not imported, not uploaded.** In Studio the import is the upload (the
-Pellicano's import test, 2026-12-24), and Andres hasn't approved uploading
-Rares. D-046 asked for the Pellicano to pass in Studio first; it did on
-2026-12-24. The Tarsio uses its exporter, axes, bone roll and texture setup, so
-the same import settings should work.
+Imported into Studio on 2026-12-25 (23:19 UTC), on Andres's yes (the card
+"Upload all three"): the mesh and the texture are on Roblox, private to the
+game's group, not for sale. D-046 asked for the Pellicano to pass in Studio
+first; it did on 2026-12-24.
 
 ![Concept, game model card, 3/4 and back, and the model at guest size on a phone](img/gameready/Tarsio_v02_preview.jpg)
 
@@ -133,48 +132,46 @@ real eyes turn out to be tiny.
 - **Munch:** `Mouth` sits behind the muzzle and holds the lower muzzle; it
   drops 10 degrees to munch, `CFrame.Angles(math.rad(-10), 0, 0)` in model axes.
 
-## Into Studio (only when Andres approves uploading Rares)
+## The import (2026-12-25)
 
-1. **File > Import 3D**, pick the FBX, with the settings that worked in the
-   Pellicano's import test (2026-12-24): Import Only as a Model ON, Add to
-   Workspace ON, Insert Using Scene Position ON, Keep Zero Influence Bones OFF,
-   Set Pivot to Scene Origin ON, Anchored ON, Uses Cages OFF, World Forward
-   **Front**, World Up **Top**, Scale Unit **Stud**. Studio uploads the mesh and
-   the texture even with Upload OFF, so the import is the upload.
-2. **Check the facing.** The glasses must face the same way as a test avatar's
-   face (-Z). If they come in backwards, import again with World Forward set
-   to **Back**.
-3. Size check next to a 5-stud avatar: about as tall, feet on the floor. Look at
-   the shading too: v02 carries its own smooth normals, which the Pellicano
-   doesn't, so the Pellicano's test says nothing about them. If Studio
-   recomputes them, the body looks a little more faceted and nothing else changes.
-4. Name the model `OcchioOcchioTarsio`, put it in `ReplicatedStorage > Assets > Creatures`.
-5. Attachments (Roblox coordinates, model origin = feet):
+Done with the Pellicano's settings: Import Only as a Model ON, Upload to Roblox
+ON, Import as Package OFF, Add to Workspace ON, Insert Using Scene Position ON,
+Keep Zero Influence Bones OFF, Set Pivot to Scene Origin ON, Anchored ON, Uses
+Cages OFF, World Forward **Front**, World Up **Top**, Scale Unit **Stud**, Creator the
+game's group. The code loads the model by its ids when a server starts (D-066)
+and adds the points below itself; no model is kept in the place.
 
-   | Attachment | Model position | Parent | Position under the bone (turned 180° about Y) |
-   | --- | --- | --- | --- |
-   | `BeakTip` | 0, 2.86, -1.161 (the smile, under the nose) | `Mouth` bone | 0, -0.14, 0.461 |
-   | `AboveHead` | 0, 5.997, -0.1 | `Head` bone | 0, 3.397, 0 |
-   | `ChestFx` | 0, 1.85, -0.98 (in front of the belly) | `Spine` bone | 0, 0.05, 0.98 |
-   | `GlassesFx` | 0, 3.72, -1.46 (in front of the bridge) | `Glasses` bone | 0, 0, 0.367 |
+| What | Asset id | Size | Centre from the feet |
+| --- | --- | --- | --- |
+| Body `Tarsio` (12 bones) | `105681672940590` | 3.0237 x 5.3902 x 3.5915 | 0, 2.7017, 0.3557 |
+| Texture | `139264187746265` | 1024 x 1024 | |
 
-   The model positions are for `WorldPosition` with the model unrotated at its
-   import position; type the last column into `Position`.
-6. Bone frames: the Pellicano's import test found `Root` turned 180° about Y
-   and the other bones with no rotation under it, from the same exporter. So
-   each bone's own axes, `Glasses` included, should be the model's axes turned
-   180° about Y. Check `Root` after the import, and write pose code with the
-   conversion in the OCCHIO! section.
-7. **Seated:** the belly bottom is 1.06 above the feet, 0.29 below the `Hips`
-   pivot. Seated, the legs fold forward and the belly rests on the cushion, so
-   with the root centre at the `Hips` height the seat offset is 0.29.
+It faces -Z with the feet at 0, the box matches the FBX file, every bone stands
+on its pivot, and the texture shows. `Root` is turned 180 degrees about Y; the
+other bones, `Glasses` included, have no rotation under it, so each bone's own
+axes are the model's turned 180 degrees about Y (the conversion in the OCCHIO!
+section). Its own smooth normals came through: the body looks round, not faceted.
 
-Then the code PR adds its species sheet with these joints (pivots in Roblox
-model coordinates): Hips 0, 1.35, 0; Spine 0, 1.8, 0; Neck 0, 2.45, -0.05;
+![The three models right after the import, in Studio's light: the tarsier, the opossum, the fox and its props](img/gameready/Rares_and_fox_imported.jpg)
+
+The points on it (Roblox coordinates, model origin = feet):
+
+| Point | Model position | Parent | Position under the bone (turned 180° about Y) |
+| --- | --- | --- | --- |
+| `BeakTip` | 0, 2.86, -1.161 (the smile, under the nose) | `Mouth` bone | 0, -0.14, 0.461 |
+| `AboveHead` | 0, 5.997, -0.1 | `Head` bone | 0, 3.397, 0 |
+| `ChestFx` | 0, 1.85, -0.98 (in front of the belly) | `Spine` bone | 0, 0.05, 0.98 |
+| `GlassesFx` | 0, 3.72, -1.46 (in front of the bridge) | `Glasses` bone | 0, 0, 0.367 |
+
+**Seated:** the belly bottom is 1.06 above the feet, 0.29 below the `Hips`
+pivot. Seated, the legs fold forward and the belly rests on the cushion, so
+with the root centre at the `Hips` height the seat offset is 0.29.
+
+Its joints, in its sheet and in the model (pivots in Roblox model
+coordinates): Hips 0, 1.35, 0; Spine 0, 1.8, 0; Neck 0, 2.45, -0.05;
 Head 0, 2.6, -0.1; Mouth 0, 3.0, -0.7; LeftArm -0.72, 2.25, -0.1; RightArm
 0.72, 2.25, -0.1; LeftLeg -0.42, 1.25, 0.05; RightLeg 0.42, 1.25, 0.05; Tail
-0, 1.5, 0.6; `Glasses` 0, 3.72, -1.093 (parent `Head`). The animations are
-still to do.
+0, 1.5, 0.6; `Glasses` 0, 3.72, -1.093 (parent `Head`).
 
 ## Score
 
@@ -189,8 +186,60 @@ streak, nothing more; and the best part of the card (the springs, the scream,
 the burst) has to come from effects. It gets an **8** once it is in Studio with
 OCCHIO! playing on a phone, springs included.
 
-DECISION (D-091, PROPOSED, with the [Opossum](OPOSSUM-GAMEREADY.md)): Game-ready Occhio
+DECISION (D-091, DECIDED, with the [Opossum](OPOSSUM-GAMEREADY.md)): Game-ready Occhio
 Occhio Tarsio v02 (1,952 tris, under the roster's 2,000 for a Rare; the
 creature bone set plus `Glasses` at 0, 3.72, -1.093) is one of the first two Rare models, [Release], with OCCHIO!
 from bones and effects; it goes into Studio only after Andres approves
 uploading Rares, because the import is the upload.
+
+## In the game (D-094)
+
+**Status: DECIDED (D-094), in the game, [Release] built early.**
+One of the game's first two Rare guests, with the [Opossum](OPOSSUM-GAMEREADY.md): 1 guest in 18 is a Rare, the
+two take turns, and each pays twice what a person pays. **Scope, said plainly:
+D-010 and D-012 keep the MVP to people and one Legendary. That still stands;
+nothing here is needed for it.** No save change.
+
+![Its moments on its blocky stand-in: idle, the glasses hop, OCCHIO!, the glasses fly back](img/roster/OcchioOcchioTarsio_MOMENTS.jpg)
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Its sheet | `src/shared/Creatures/OcchioOcchioTarsio.luau` | The model's ids, box and points, and the blocky stand-in behind it: 39 parts on the model's exact joints, 5.39 tall, 2.99 wide, `Glasses` a joint of its own. Ids at 0 show the stand-in on purpose; it also walks in if Roblox can't load the model |
+| Its habits | the sheet's `habits` | New for every creature: how it munches (a jaw drops, a beak's top half lifts), how it sits (its tail swings to its right, out of the backrest) and how its arms come up for the snacks it bought |
+| Poses | `Logic/CreaturePose` | `Blink` and `Occhio`, the model's own key: 0.9 to its right, 0.55 up, 1.3 out, turned 24 degrees and tipped 12 |
+| Effect | `Controllers/CreatureFx` | `pop3d`: a red and a cyan burst, and a spring behind each lens until the glasses are back |
+| Dev command | `DevCommands` | `/rare tarsio` (`/rare 3` adds three Rares) |
+
+**Arrival (Blink, 0.8 s).** As it comes in your door, its glasses hop on its
+face, twice, with a hollow little bonk: they are far too big for it. No word.
+
+**Served (Occhio, 0.95 s)**, at the counter, turned to you if you are within 30
+studs:
+
+| At | What happens |
+| --- | --- |
+| 0.12 s | "OCCHIO!": the glasses jump at you on two springs in a red and cyan flash, its arms fly up, it hops, and its real eyes turn out to be tiny. A springy boink |
+| 0.68 s | The glasses fly back... |
+| 0.86 s | ...and are on its face again |
+
+**Seated** it is itself for the whole film. A person at the 20-guest limit turns
+into a plain figure (D-055); a Rare or an Epic keeps its own model in its seat.
+Its snacks stand on its raised hands, like a waiter's.
+
+**No star.** A small tag with its name and RARE in blue, seen from 60 studs and
+gone once it sits; no outline, no light, no carpet, no banner. Its word is three
+quarters of a star's and its sounds are heard from 60 studs, not 140.
+
+**Sounds**: [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
+
+Studio test, 2026-12-26 (PR 99, [log](../testing/PR-099-rares-and-first-epic.md)): passed. A build
+takes 0.36 ms, it sits right on the cushion, and one draws 2,344 triangles.
+
+![All three new guests in the game: at the door, being served, and in their seats](img/gameready/Rares_and_fox_in_game.jpg)
+
+Still to do: its Blender animations (procedural poses stand in), ducking what
+flies out of the screen, and its favourite film's tip ([Release], ROSTER.md).
+
+DECISION (D-094, DECIDED 2026-12-26): Occhio Occhio Tarsio and Bu Bu Opossum are the first
+Rare guests, 220 in 4,000 between them (half of D-045's 440), x2, with their
+game-ready models and the blocky stand-ins behind them.

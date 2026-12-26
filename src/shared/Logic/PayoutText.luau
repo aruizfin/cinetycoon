@@ -1,5 +1,6 @@
 --!strict
--- Pure helper: the "+$5" text that floats up after a sale (Decision D-018).
+-- Pure helper: the "+$5" text that floats up after a sale (Decision D-018),
+-- and how many coins burst out with it for a creature.
 
 local PayoutText = {}
 
@@ -31,6 +32,17 @@ function PayoutText.format(amount: number, multiplier: number, boost: number?): 
 		text ..= ` {PayoutText.withCommas(boost)}X`
 	end
 	return text
+end
+
+-- The gold coins that burst out of the counter with a sale: none for a
+-- person, 6 for a Rare (x2) and 15 for an Epic (x5), which come often
+-- (D-094), 24 for a Legendary (x15), 80 for a Mythic (x50, D-045).
+function PayoutText.coins(multiplier: number): number
+	if not (multiplier > 1) then
+		return 0
+	end
+	local small = math.min(24, math.floor(multiplier * 3))
+	return math.min(80, math.max(small, math.floor(multiplier * 1.6)))
 end
 
 return PayoutText

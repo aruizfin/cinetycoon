@@ -501,7 +501,7 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
-	describe("Config.RarityTiers (D-010, D-045)", function()
+	describe("Config.RarityTiers (D-010, D-045, D-094)", function()
 		local tiers = configTiers()
 		local luck = configLuck()
 		local function weightOf(id: string): number
@@ -522,9 +522,41 @@ return function(t: TestKit.Kit)
 			expect(math.abs(weightOf("Legendary") / total - 1 / 400) < 1e-9).toBeTruthy()
 			expect(math.abs(weightOf("Mythic") / total - 1 / 4000) < 1e-9).toBeTruthy()
 		end)
-		it("keeps Rare and Epic off in the MVP", function()
-			expect(weightOf("Rare")).toBe(0)
-			expect(weightOf("Epic")).toBe(0)
+		it("turns Rare and Epic on at half of D-045's weights: 1 guest in 18 and 1 in 57 (D-094)", function()
+			expect(weightOf("Rare")).toBe(440 / 2)
+			expect(weightOf("Epic")).toBe(140 / 2)
+			expect(math.abs(total / weightOf("Rare") - 18.2) < 0.1).toBeTruthy()
+			expect(math.abs(total / weightOf("Epic") - 57.1) < 0.1).toBeTruthy()
+			-- They come out of Common's share, so no star is rarer for it.
+			expect(total).toBe(4000)
+		end)
+		it("pays x2 for a Rare and x5 for an Epic, and announces neither", function()
+			expect(Rarity.multiplier(tiers, "Rare")).toBe(2)
+			expect(Rarity.multiplier(tiers, "Epic")).toBe(5)
+			for _, id in { "Common", "Rare", "Epic" } do
+				local tier = Rarity.find(tiers, id) :: Rarity.Tier
+				expect(tier.announce).toBe(false)
+			end
+		end)
+		it("has a creature for every tier that comes, and none that is a person", function()
+			local source = fs.readFile("src/shared/Creatures/init.luau")
+			local block = string.match(source, "local BY_RARITY: { %[string%]: { string } } = (%b{})")
+			assert(block, "no BY_RARITY in Creatures/init.luau")
+			for _, tier in tiers do
+				local list = string.match(block, `{tier.id} = (%b\{\})`) or "{}"
+				local species = string.match(list, '"%w+"') ~= nil
+				expect(species).toBe(tier.id ~= "Common" and tier.weight > 0)
+			end
+		end)
+		it("pays a guest 1.17 times a Common's price on average: +12% over the stars alone", function()
+			-- As tools/economy-sim.luau's rarityAverage, without the luck rules.
+			local average, before = 0, 0
+			for _, tier in tiers do
+				average += tier.weight * tier.payMultiplier / total
+				before += tier.weight * (if tier.announce then tier.payMultiplier else 1) / total
+			end
+			expect(math.abs(average - 1.17225) < 1e-9).toBeTruthy()
+			expect(math.abs(average / before - 1.119) < 0.001).toBeTruthy()
 		end)
 		it("pays x50 for a Mythic and announces both stars", function()
 			expect(Rarity.multiplier(tiers, "Mythic")).toBe(50)

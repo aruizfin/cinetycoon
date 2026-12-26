@@ -35,10 +35,14 @@ type Part = {
 }
 type Joint = { bone: string, parent: string, pivot: Vec3 }
 type Label = { part: string, face: string, title: string, subtitle: string, color: string }
+type Drop = { prop: string, position: Vec3, rotation: Vec3, seconds: number }
+type Pick = { prop: string, seconds: number }
 type Cue = {
 	at: number,
 	show: { string }?,
 	hide: { string }?,
+	drop: Drop?,
+	pick: Pick?,
 	effect: string?,
 	point: string?,
 	color: string?,
@@ -55,8 +59,17 @@ type Gag = {
 	cues: { Cue }?,
 }
 type Gags = { arrival: Gag, served: Gag }
+type Turn = { bone: string, axis: Vec3, degrees: number }
+type Habits = {
+	armsStill: boolean?,
+	munch: { mouth: number, head: number }?,
+	sit: { Turn }?,
+	holds: string?,
+	carry: { Turn }?,
+}
 type MeshPoint = { name: string, part: string, position: Vec3 }
 type MeshProp = { name: string, meshId: number, size: Vec3, center: Vec3, part: string, hidden: boolean? }
+type MeshFace = { name: string, textureId: number }
 type Mesh = {
 	meshId: number,
 	textureId: number,
@@ -70,6 +83,7 @@ type Mesh = {
 	tint: string?,
 	tintTransparency: number?,
 	props: { MeshProp }?,
+	faces: { MeshFace }?,
 	version: string?,
 	fallback: Mesh?,
 }
@@ -559,4 +573,5 @@ return {
 	},
 	gags = gags,
 	mesh = mesh,
+	habits = nil :: Habits?, -- it moves like every creature
 }

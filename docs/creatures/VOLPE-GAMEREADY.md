@@ -1,9 +1,12 @@
 # Mah Mah Volpe: game-ready model v01
 
-**Status:** built and checked in Blender on 2026-12-25, **not imported into
-Studio and not uploaded**. Tag: [Release]. The Epic critic fox
-([WAVE-2.md](WAVE-2.md)) with the second beat of its joke from
-[FUNNIER-PASS.md](FUNNIER-PASS.md).
+**Status:** in the game's code (D-094), built early: [In the game](#in-the-game-d-094)
+below. Tag: [Release]. The Epic critic fox ([WAVE-2.md](WAVE-2.md)) with the
+second beat of its joke from [FUNNIER-PASS.md](FUNNIER-PASS.md).
+
+Imported into Studio on 2026-12-25 (23:22 UTC), on Andres's yes (the card
+"Upload all three"): the four meshes and the texture are on Roblox, private to
+the game's group, not for sale.
 
 ![The game model from four sides](img/gameready/Volpe_v01_preview.jpg)
 
@@ -118,18 +121,32 @@ at the end of each move.
 The first export failed this: seated, the tail went through its left elbow and
 cheek, and the notepad sank 0.02 into the floor. Both are fixed here.
 
-**Not checked:** Studio's light, how a prop lags behind its bone, and the real
-seat. Seated, the tail reaches 1.28 behind the hips and 2.32 to its left, so
-look for the backrest and the armrest first.
+In Studio's light and in a real seat (PR 99, [log](../testing/PR-099-rares-and-first-epic.md)): right.
+Seated, the tail reaches 1.28 behind the hips and 2.32 to its left; as the game
+turns it, it stays clear of the backrest. The props keep to their bones.
 
-## Into Studio (only after Andres's yes: the import is the upload)
+## The import (2026-12-25)
 
-Same settings as the walrus: Import Only as a Model ON, Add to Workspace ON,
-Insert Using Scene Position ON, Keep Zero Influence Bones OFF, Set Pivot to
-Scene Origin ON, Anchored ON, Uses Cages OFF, World Forward **Front**, World Up
-**Top**, Scale Unit **Stud**. Then the props file the same way, one shared
-texture id for all four meshes, model name `MahMahVolpe`. The face must point
-to -Z.
+Done with the Pellicano's settings: Import Only as a Model ON, Upload to Roblox
+ON, Import as Package OFF, Add to Workspace ON, Insert Using Scene Position ON,
+Keep Zero Influence Bones OFF, Set Pivot to Scene Origin ON, Anchored ON, Uses
+Cages OFF, World Forward **Front**, World Up **Top**, Scale Unit **Stud**, Creator the
+game's group. The code loads the model by its ids when a server starts (D-066)
+and adds its points itself; no model is kept in the place.
+The props file came in the same way, and Roblox gave it the fox's own texture id.
+
+| Mesh | Asset id | Size | Centre from the feet |
+| --- | --- | --- | --- |
+| Body `Volpe` (11 bones) | `120499883457615` | 3.3227 x 6.2897 x 4.4131 | -0.1892, 3.1398, 0.1628 |
+| `Notepad` | `109153809210516` | 0.6246 x 0.7439 x 0.4307 | -0.6548, 1.7027, -1.5135 |
+| `Loved` | `71099296558675` | 2.0949 x 2.5313 x 1.0742 | 0.2581, 4.7612, -0.7990 |
+| `Hanky` | `100571161141627` | 0.8687 x 0.5699 x 1.1060 | -0.7468, 1.6024, -1.2310 |
+| Texture, all four | `95428480580655` | 1024 x 1024 | |
+
+They face -Z with the feet at 0, the boxes match the FBX files, every bone
+stands on its pivot, and the texture shows on all four
+([picture](TARSIO-GAMEREADY.md#the-import-2026-12-25)). `Root` is turned 180
+degrees about Y; the other bones and the props are not turned.
 
 ## Different from the concept
 
@@ -153,8 +170,63 @@ to -Z.
 ## Scope and decision
 
 D-010 and D-012 keep the MVP to one Legendary, the Pellicano. Putting the fox
-in the game now would go ahead of that, so it needs Andres's yes.
+in the game goes ahead of that; Andres said yes on 2026-12-25.
 
-DECISION (PROPOSED, D-092): Mah Mah Volpe v01 is the game model for the fox,
+DECISION (D-092, DECIDED): Mah Mah Volpe v01 is the game model for the fox,
 [Release], 2,943 triangles at most. It goes into Studio only on Andres's yes,
 because the import uploads it.
+
+## In the game (D-094)
+
+**Status: DECIDED (D-094), in the game, [Release] built early.**
+The game's first Epic: 1 guest in 57, paying five times what a person pays. **D-010 and D-012 keep the MVP to
+people and one Legendary; that still stands.** No save change.
+
+![Its moments on its blocky stand-in: idle, HMM..., MAH!, the secret sniffle](img/roster/MahMahVolpe_MOMENTS.jpg)
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Its sheet | `src/shared/Creatures/MahMahVolpe.luau` | The model's ids, boxes, points and three props, and the blocky stand-in: 75 parts on the model's exact joints, 6.28 tall, 3.15 wide, its props named like the model's. If the model or one prop can't load, the whole stand-in walks in with the same moments |
+| Props that fall | `Logic/CreatureSpec` (`Cue.drop`, `Cue.pick`), `CreatureController` | New for every creature: a cue lets a prop fall to a spot on the floor and another picks it up. If the gag stops half way, it goes back to the paw at once |
+| Poses | `Logic/CreaturePose` | `Review` and `Mah`, from the model's keys, only along the path its maker checked (rest, shrug, sniffle, and back the same way) |
+| Effect | `Controllers/CreatureFx` | `stars`: five gold stars open like a fan off the pencil, and later off its one-star ear |
+| Dev command | `DevCommands` | `/epic volpe` |
+
+**Arrival (Review, 2.4 s).** It comes in your door already judging: "HMM...",
+notepad up, it scribbles, looks up at your lobby, scribbles again. Gold stars fly
+off the pencil: nobody sees what it wrote.
+
+**Served (Mah, 2.5 s)**, at the counter, turned to you if you are within 30
+studs. **Half a second longer than ROSTER.md's "1 to 2 seconds" for an Epic**:
+the joke needs both halves, and the snack line waits for it.
+
+| At | What happens |
+| --- | --- |
+| 0.2 s | "MAH!": the big shrug, with a grunt |
+| 0.5 s | The notepad slips out of its paw... |
+| 0.8 s | ...and slaps the floor, face up: five stars |
+| 1.19 s | It turns out it loved the film: a hanky, wet eyes, five gold stars on its ear, a sniff |
+| 1.91 s | Nothing happened. The hanky and the tears are gone |
+| 2.15 s | It picks up the notepad |
+
+**Seated** its big tail swings out past the backrest and its forearms rise over
+its legs. Its snacks stand on its paw and on the notepad, its tray.
+
+**No star.** A small tag with its name and EPIC in purple, seen from 60 studs
+and gone once it sits, and a few violet glints round it; no outline, no light,
+no carpet, no banner, no fanfare. Its sounds are heard from 90 studs, not 140.
+
+**Sounds**: [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
+
+Studio test, 2026-12-26 (PR 99, [log](../testing/PR-099-rares-and-first-epic.md)): passed. A build
+takes 0.42 ms and one draws 2,945 triangles, props included. Its five stars flew
+off in one clump; they open like a fan now.
+
+![All three new guests in the game: at the door, being served, and in their seats](img/gameready/Rares_and_fox_in_game.jpg)
+
+Still to do: its Blender animations (procedural poses stand in), and its
+release quirk ([Release], WAVE-2.md).
+
+DECISION (D-094, DECIDED 2026-12-26): Mah Mah Volpe is the first Epic guest, 70 in 4,000
+(half of D-045's 140), x5, with its game-ready model v01 and the blocky stand-in
+behind it.

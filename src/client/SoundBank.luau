@@ -25,6 +25,14 @@ local MUSIC_GROUP_NAME = "GameMusic"
 local LIFETIME = 10 -- seconds; a sound whose Ended never fires is removed anyway
 local FADE_OUT = 0.3 -- seconds: a sound cut short (`stopAfter`) fades out this fast
 
+-- Recordings that begin with silence, and how many seconds of it each play
+-- skips, so they land on time (measured in the PR #99 Studio test: the
+-- opossum's thud came 0.12 s after it hit the floor).
+local SILENT_START: { [string]: number } = {
+	["rbxassetid://9113480917"] = 0.1, -- "Body Fall Thud 1": the opossum plays dead
+	["rbxassetid://9116453449"] = 0.18, -- "Male Reaction 2": the fox's MAH!
+}
+
 export type Options = {
 	volume: number?, -- default 0.5 (Roblox's default)
 	rollOffMode: Enum.RollOffMode?, -- default Inverse
@@ -129,6 +137,10 @@ local function playOnce(sound: Sound, stopAfter: number?)
 	sound.Ended:Once(function()
 		sound:Destroy()
 	end)
+	local silence = SILENT_START[sound.SoundId]
+	if silence then
+		sound.TimePosition = silence
+	end
 	sound:Play()
 	local cut = stopAfter
 	if cut and cut < LIFETIME then

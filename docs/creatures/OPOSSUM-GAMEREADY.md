@@ -1,15 +1,15 @@
 # Bu Bu Opossum: game-ready model v02
 
-**Status:** built and checked in Blender, **not imported into Studio**. Tag: [Release]
-(the MVP creature is the Pellicano, D-012). It is one of the first two Rare
-game models; the other is [Occhio Occhio Tarsio](TARSIO-GAMEREADY.md), which
-also explains how the two were picked (how they read at guest size on a phone).
+**Status:** in the game's code (D-094), built early: [In the game](#in-the-game-d-094)
+below. Tag: [Release] (the MVP creature is the Pellicano, D-012). It is one of
+the first two Rare game models; the other is
+[Occhio Occhio Tarsio](TARSIO-GAMEREADY.md), which also explains how the two
+were picked (how they read at guest size on a phone).
 
-**Not imported, not uploaded.** In Studio the import is the upload (the
-Pellicano's import test, 2026-12-24), and Andres hasn't approved uploading
-Rares. D-046 asked for the Pellicano to pass in Studio first; it did on
-2026-12-24. The Opossum uses its exporter, axes, bone roll and texture setup,
-so the same import settings should work.
+Imported into Studio on 2026-12-25 (23:20 UTC), on Andres's yes (the card
+"Upload all three"): the mesh and its two textures are on Roblox, private to
+the game's group, not for sale. D-046 asked for the Pellicano to pass in Studio
+first; it did on 2026-12-24.
 
 ![Concept, game model card, 3/4 and back, and the model at guest size on a phone](img/gameready/Opossum_v02_preview.jpg)
 
@@ -91,46 +91,44 @@ Its gag: the scary bit gets it, and it plays dead.
   it dips 8 degrees to nibble, `CFrame.Angles(math.rad(-8), 0, 0)` in model
   axes, with a 5-degree nod of `Head`.
 
-## Into Studio (only when Andres approves uploading Rares)
+## The import (2026-12-25)
 
-1. **File > Import 3D**, pick the FBX, with the settings that worked in the
-   Pellicano's import test (2026-12-24): Import Only as a Model ON, Add to
-   Workspace ON, Insert Using Scene Position ON, Keep Zero Influence Bones OFF,
-   Set Pivot to Scene Origin ON, Anchored ON, Uses Cages OFF, World Forward
-   **Front**, World Up **Top**, Scale Unit **Stud**. Studio uploads the mesh and
-   the texture even with Upload OFF, so the import is the upload.
-2. **Check the facing.** The snout and the popcorn box must face the same way
-   as a test avatar's face (-Z). If they come in backwards, import again with
-   World Forward set to **Back**.
-3. Size check next to a 5-stud avatar: a little shorter, feet on the floor. Look
-   at the shading too, as on the Tarsio page: v02 carries its own smooth normals.
-4. Name the model `BuBuOpossum`, put it in `ReplicatedStorage > Assets > Creatures`.
-5. Attachments (Roblox coordinates, model origin = feet):
+Done with the Pellicano's settings: Import Only as a Model ON, Upload to Roblox
+ON, Import as Package OFF, Add to Workspace ON, Insert Using Scene Position ON,
+Keep Zero Influence Bones OFF, Set Pivot to Scene Origin ON, Anchored ON, Uses
+Cages OFF, World Forward **Front**, World Up **Top**, Scale Unit **Stud**, Creator the
+game's group. The code loads the model by its ids when a server starts (D-066)
+and adds the points below itself; no model is kept in the place.
 
-   | Attachment | Model position | Parent | Position under the bone (turned 180° about Y) |
-   | --- | --- | --- | --- |
-   | `BeakTip` | 0, 2.834, -2.128 (the mouth, under the pink nose) | `Mouth` bone | 0, -0.134, 0.504 |
-   | `AboveHead` | 0, 4.976, -0.448 | `Head` bone | 0, 1.784, 0.112 |
-   | `ChestFx` | 0, 2.856, -1.434 (just above the popcorn box, which covers the chest) | `Spine` bone | 0, 1.176, 1.434 |
+| What | Asset id | Size | Centre from the feet |
+| --- | --- | --- | --- |
+| Body `Opossum` (11 bones) | `90741404977313` | 2.3628 x 4.3649 x 5.0025 | 0, 2.1936, 0.1558 |
+| Texture | `83118583386959` | 1024 x 1024 | |
+| The BU! face, a second texture | `71975026299616` | 1024 x 1024 | |
 
-   The model positions are for `WorldPosition` with the model unrotated at its
-   import position; type the last column into `Position`.
-6. Bone frames: the Pellicano's import test found `Root` turned 180° about Y
-   and the other bones with no rotation under it, from the same exporter. So
-   each bone's own axes should be the model's axes turned 180° about Y. Check
-   `Root` after the import; a pose written in model axes converts as on the
-   Tarsio page.
-7. **Seated:** the belly bottom is 0.44 above the feet, 0.73 below the `Hips`
-   pivot. It sits on its round bottom with its short legs forward, so with the
-   root centre at the `Hips` height the seat offset is 0.73.
-8. The BU! face: upload `Opossum_Dead_Atlas_v02.png` with it.
+It faces -Z with the feet at 0, the box matches the FBX file, every bone stands
+on its pivot, and the texture shows ([picture](TARSIO-GAMEREADY.md#the-import-2026-12-25)).
+`Root` is turned 180 degrees about Y; the other bones have no rotation under it.
+The BU! face came in on its own (Properties > a Decal's picture > Add image):
+its id must be an **Image**'s, because a mesh can't wear a Decal's id.
 
-Then the code PR adds its species sheet with these joints (pivots in Roblox
-model coordinates, already times 1.12): Hips 0, 1.176, 0; Spine 0, 1.68, 0;
+The points on it (Roblox coordinates, model origin = feet):
+
+| Point | Model position | Parent | Position under the bone (turned 180° about Y) |
+| --- | --- | --- | --- |
+| `BeakTip` | 0, 2.834, -2.128 (the mouth, under the pink nose) | `Mouth` bone | 0, -0.134, 0.504 |
+| `AboveHead` | 0, 4.976, -0.448 | `Head` bone | 0, 1.784, 0.112 |
+| `ChestFx` | 0, 2.856, -1.434 (just above the popcorn box, which covers the chest) | `Spine` bone | 0, 1.176, 1.434 |
+
+**Seated:** the belly bottom is 0.44 above the feet, 0.73 below the `Hips`
+pivot. It sits on its round bottom with its short legs forward, so with the
+root centre at the `Hips` height the seat offset is 0.73.
+
+Its joints, in its sheet and in the model (pivots in Roblox model coordinates,
+already times 1.12): Hips 0, 1.176, 0; Spine 0, 1.68, 0;
 Neck 0, 2.912, -0.224; Head 0, 3.192, -0.336; Mouth 0, 2.968, -1.624; LeftArm
 -0.694, 2.576, -0.504; RightArm 0.694, 2.576, -0.504; LeftLeg -0.47, 1.008,
-0.056; RightLeg 0.47, 1.008, 0.056; Tail 0, 1.12, 0.896. The animations are
-still to do.
+0.056; RightLeg 0.47, 1.008, 0.056; Tail 0, 1.12, 0.896.
 
 ## Score
 
@@ -145,8 +143,57 @@ a seat's backrest unless the seated pose swings `Tail` up; and the flying
 popcorn and the unspooling ticket roll have to come from effects. It gets an
 **8** once it is in Studio playing BU! on a phone.
 
-DECISION (D-091, PROPOSED, with the [Tarsio](TARSIO-GAMEREADY.md)): Game-ready Bu Bu
+DECISION (D-091, DECIDED, with the [Tarsio](TARSIO-GAMEREADY.md)): Game-ready Bu Bu
 Opossum v02 (1,948 tris, under the roster's 2,000 for a Rare; the creature bone
 set at its concept pivots times 1.12) is one of the first two Rare models, [Release], with BU! from bones plus
 a play-dead face texture; it goes into Studio only after Andres approves
 uploading Rares, because the import is the upload.
+
+## In the game (D-094)
+
+**Status: DECIDED (D-094), in the game, [Release] built early.**
+One of the game's first two Rare guests, with the [Tarsio](TARSIO-GAMEREADY.md), whose page has what the two
+share: how often they come, what they pay, the scope, the small name tag and
+how a creature sits.
+
+![Its moments on its blocky stand-in: idle, a glance over each shoulder, BU!, playing dead](img/roster/BuBuOpossum_MOMENTS.jpg)
+
+| Piece | Where | What it does |
+| --- | --- | --- |
+| Its sheet | `src/shared/Creatures/BuBuOpossum.luau` | The model's ids, box and points, the second face's texture, and the blocky stand-in: 57 parts on the model's exact joints, 4.39 tall, 2.20 wide |
+| A second face | `Logic/CreatureSpec` (`MeshSpec.faces`), `CreatureController` | New for every creature: a cue shows a face by its name and each client swaps the body's texture for it, and back when the gag ends. The stand-in has the same X eyes as parts |
+| Poses | `Logic/CreaturePose` | `Tiptoe`, and `PlayDead` from the model's key. The body rolls over its round side on the way down, so it rises up to 0.65 studs and nothing goes through the floor |
+| Effects | `Controllers/CreatureFx` | `popcorn`: kernels fly up, bounce and lie on the floor for a moment (not mess for the cleaner); `ghost`: a small ghost floats out of its mouth and is pulled back in |
+| Its own popcorn | the sheet's `habits.holds` | It hugs its box all its life, so a popcorn it buys isn't drawn again. Its other snacks go on its head and in the curl of its ticket tail |
+| Dev command | `DevCommands` | `/rare opossum` |
+
+**Arrival (Tiptoe, 1.6 s).** It sneaks in your door hunched, looks over each
+shoulder, and squeaks. No word.
+
+**Served (PlayDead, 1.6 s)**, at the counter, turned to you if you are within 30
+studs. **Longer than ROSTER.md's "under 1 second" for a Rare**, because a body
+that falls over and gets up again in less reads as a glitch; the snack line
+waits for it.
+
+| At | What happens |
+| --- | --- |
+| 0.1 s | "BU!": it jumps, with a squeal |
+| 0.38 s | Flat on its back with a thud, legs in the air, X eyes, tongue out; the popcorn flies |
+| 0.55 s | Its ghost floats out of its mouth |
+| 1.2 s | The ghost is pulled back in, and it gets up as if nothing happened |
+| 1.55 s | On its feet |
+
+**Seated** its ticket tail swings to its right, clear of the backrest it would
+otherwise go through (the weak spot named above).
+
+Studio test, 2026-12-26 (PR 99, [log](../testing/PR-099-rares-and-first-epic.md)): passed. A build
+takes 0.36 ms, its tail stays clear of the backrest, and one draws 2,219
+triangles. "BU!" used to hang from its head and fell to the floor with it; it
+hangs over the body now.
+
+![All three new guests in the game: at the door, being served, and in their seats](img/gameready/Rares_and_fox_in_game.jpg)
+
+Still to do: its Blender animations (procedural poses stand in), and its
+release quirk ([Release], WAVE-2.md).
+
+DECISION (D-094, DECIDED 2026-12-26): see the [Tarsio's page](TARSIO-GAMEREADY.md).

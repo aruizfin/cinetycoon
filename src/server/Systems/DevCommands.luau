@@ -5,6 +5,8 @@
 -- pellicano" names the creature, any part of its name, D-081; the walrus
 -- is "/legendary tricheco", D-090), "/mythic"
 -- (a Mythic and its red carpet, D-045; "/mythic diamond" = Diamond Stellina),
+-- "/rare" and "/epic" (the creatures that are no stars, D-094: "/rare
+-- opossum", "/rare 2 tarsio", "/epic volpe"),
 -- "/skip" (to the next film's end; "/skip 30" = 30 seconds
 -- ahead), "/staff 3" (every staff member hired and trained to level 3; 0
 -- lets them go), "/menu 2" (every snack on the menu at level 2; 0 takes
@@ -202,6 +204,14 @@ local COMMANDS: { [string]: Handler } = {
 	end,
 	guests = function(player, args)
 		BoxOffice.addGuestsForTesting(player, tonumber(args[1]) or 5)
+	end,
+	rare = function(player, args)
+		local count, name = countAndName(args)
+		BoxOffice.addGuestsForTesting(player, count, "Rare", name)
+	end,
+	epic = function(player, args)
+		local count, name = countAndName(args)
+		BoxOffice.addGuestsForTesting(player, count, "Epic", name)
 	end,
 	legendary = function(player, args)
 		local count, name = countAndName(args)

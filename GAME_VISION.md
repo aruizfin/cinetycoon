@@ -1,6 +1,6 @@
 # Game Vision: Creature Cinema Tycoon
 
-**Version 0.79 DRAFT, 2026-12-25.** This file is the design source of truth.
+**Version 0.80 DRAFT, 2026-12-25.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -95,7 +95,7 @@ effect, so nobody sees a sale that did not happen.
 | Upgrades bought with cash | [MVP] | In code. Economy plan (seats bring guests, staff, prices, up to 4 screens) DECIDED (D-021, D-022): [docs/ECONOMY.md](docs/ECONOMY.md). Seats bringing guests and screens 2 to 4 are in code with build mode; the Bigger Lobby upgrade is gone, you build a bigger lobby instead (D-027). Staff built on branch `feature/staff` |
 | Safe saving (session lock, migrations, autosave) | [MVP] | In code. DECIDED (D-076): an update that no longer allows a saved item, land tile or floor tile gives back what it costs, once, and never puts the starter cinema over a saved cinema none of whose items fit (the player is asked to come back later; the save stays as it was) |
 | Guest NPCs: Commons are Roblox-avatar people with random outfits, plus 1 Legendary creature species and its gold Mythic version | [MVP] | In code: avatar guests come from the street (D-042), then walk line, snack line, seat, exit, and away down the street. A Legendary guest is Ciak Ciak Pellicano, the game-ready Blender model (D-046; in the game since D-066, [docs/creatures/PELLICANO-GAMEREADY.md](docs/creatures/PELLICANO-GAMEREADY.md)): one skinned mesh whose 11 bones the code poses. DECIDED (D-088, Andres's pick): it is model v02 with eyes B, big friendly eyes on a rounder body (3,768 triangles, [docs/creatures/PELLICANO-GAMEREADY-V02.md](docs/creatures/PELLICANO-GAMEREADY-V02.md)), set by one line in its sheet, with v01 (3,988) shown only if Roblox can't load v02, and the blocky stand-in ([docs/creatures](docs/creatures/PELLICANO-DESIGN.md)) only if neither loads: it queues, snaps "CIAK!" at the counter when served (a served star has its moment there before it walks on, D-087), sits and leaves like everyone else. A Mythic is the Golden Pellicano: the same model in shiny Foil washed in gold, glittering the whole visit (D-045, D-066). PROPOSED (D-081, [Release] built early, [docs/creatures/STELLINA-GAMEREADY.md](docs/creatures/STELLINA-GAMEREADY.md) "In the game"): a star can also be Muah Muah Stellina (arrives in a red-carpet pose and winks over her heart shades, "MUAH MUAH!"; served, turns to you and blows an air kiss with hearts, "MUAH!") or, as a Mythic, Diamond Stellina in ice-blue crystal; both are her game-ready Blender model (v02, D-087, PROPOSED: one 4,666-triangle skinned mesh with a gold and a diamond texture), like the Pellicano. A save's first star is always the Pellicano. DECIDED (D-090, [Release] built early, [docs/creatures/TRICHECO-GAMEREADY.md](docs/creatures/TRICHECO-GAMEREADY.md) "In the game"): the third Legendary is Glu Glu Tricheco, a walrus whose tusks are bendy straws in two mega slushies, its game-ready model with props the code shows and hides (shivers in, "BRRR!"; served, drains both slushies, "GLU GLU!", and gets a brain freeze); it shares the Legendary chance, it doesn't raise it. Outfits DECIDED (D-062, [docs/28-GUEST-OUTFITS.md](docs/28-GUEST-OUTFITS.md)), in code and Studio-tested (7/10): 26 free Roblox-made items (9 classic shirts, 7 classic pants, 10 hair; no classic faces, which the default dynamic head doesn't show), at most one accessory (the hair) per guest, 1 in 10 bald, the mix from the guest's id; staff keep their uniforms and get hair. PROPOSED (D-055, [docs/20-GUEST-ARRIVALS.md](docs/20-GUEST-ARRIVALS.md) "Full rooms"): every sold seat shows someone during its film: past the 20 guests a plot draws, a sitting guest shows as a seated figure (9 plain parts in their colours, sitting as a person sits, holding their snacks), and a guest who has sat 20 s makes room for the lines by turning into theirs |
-| Rarity roll on the server (Common, Legendary, Mythic) with payout multiplier | [MVP] | In code: x15 Legendary at 1 in 400 guests, x50 Mythic at 1 in 4,000 (D-045), server-wide announcement, and a red carpet with camera flashes and searchlights at the door while a star walks in ([docs/creatures/STAR-GUESTS.md](docs/creatures/STAR-GUESTS.md)) |
+| Rarity roll on the server (Common, Legendary, Mythic; Rare and Epic are the [Release] row below) with payout multiplier | [MVP] | In code: x15 Legendary at 1 in 400 guests, x50 Mythic at 1 in 4,000 (D-045), server-wide announcement, and a red carpet with camera flashes and searchlights at the door while a star walks in ([docs/creatures/STAR-GUESTS.md](docs/creatures/STAR-GUESTS.md)) |
 | Showtimes: each screen you place runs a show timer; a second screen needs more land | [MVP] | Screens are items you place, and the 2nd to 4th need more land (in code, D-022, D-027). Show timers DECIDED (D-028, option A): 75 s shows (35 s doors open, 40 s film) spread over the cycle; a ticket is a seat at the next show. Plan: [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md). Built on branch `feature/showtimes` (option A), PR after the team's yes |
 | Films on the screens and a projector item | [MVP] | DECIDED (D-033, [docs/12-PROJECTOR-AND-FILMS.md](docs/12-PROJECTOR-AND-FILMS.md)) and in code (PR #28): during each film a short original cartoon drawn in code plays on the picture (7 films, one per title), with the sign's facts in a strip under it; a Projector item ($150, looks only, one in the starter cinema) throws a beam onto the screen it faces. Films move on the 2 nearest screens in view, 15 frames a second. DECIDED (D-073, [docs/32-MORE-FILMS.md](docs/32-MORE-FILMS.md), Andres's card of 2026-12-25) and in code on its PR: 7 more films (14 in all) take turns with the first 7, so a title comes back every 17:30 instead of 8:45, each with its own lettering, sting and score and 5 or 6 audience moments, within the same 50 shapes a scene. Real video films (VideoFrame) are a [Release] candidate |
 | Sound and music: lobby music, a sting and a score for each film, the audience's laughs and gasps, sounds for buying, hiring, building, selling, land, toasts and the red carpet; a MUSIC volume in Settings | [MVP] | PROPOSED (D-063, [docs/29-SOUND-AND-MUSIC.md](docs/29-SOUND-AND-MUSIC.md)) and in code on its PR: every track is a Creator Store asset Roblox licenses for games (APM Music, Pro Sound Effects, Roblox's own UI sounds), picked by name and length; Andres keeps or swaps each by ear. The lobby's 3 tracks shuffle and sink away near a film; the nearest film's music plays from its screen on the show clock; the audience sounds at each FilmMoments moment (D-064), louder for a fuller room. MUSIC 0% = no music (streamers). No save change |
@@ -118,7 +118,7 @@ effect, so nobody sees a sale that did not happen.
 | Bigger cinemas: each plot grows to its whole lot (6 x 6 tiles), with screens 5 and 6 and more staff capacity, sold together so the land earns | [Release] | DECIDED (D-034): needs a save migration and a Release economy pass |
 | Layout slots: save designs of your cinema in slots and switch between them (BUILD IT), design a slot while your cinema keeps running (plan mode), a Store for items you put away, more slots for Robux | [Release] | DECIDED (D-040, [docs/18-LAYOUT-SLOTS.md](docs/18-LAYOUT-SLOTS.md)): Andres's Clash of Clans idea, built after the MVP playtest. Only one cinema ever runs; a slot is a design. 3 slots free, 5 more in one pass. BUILD IT reuses the items you own, buys only what's missing and puts the leftovers in storage. Built in slices L1 (Store, save and switch), L2 (plan mode), L3 (the pass) |
 | Star rating and cinema level unlocks | [Release] | Star rating built early as **cinema stars**, PROPOSED (D-082, [docs/33-CINEMA-STARS.md](docs/33-CINEMA-STARS.md)): lights and decor add appeal by price (only the first 4 of each item count), appeal gives 1 to 5 stars, and each star adds 5% to every ticket and snack sale (x1.25 at five; offline earnings too). Counted by the server from the layout, no save change; a stars chip by the cash, a CINEMA STARS card, a meter in build mode, "+N" on decoration cards, and the stars on a board over the cinema's street sign for everyone to see. Seats add nothing (D-030). Cinema level unlocks stay [Release] |
-| Rare and Epic tiers, more species with preferences | [Release] | |
+| Rare and Epic tiers, more species with preferences | [Release], the first three creatures built early | DECIDED (D-094, [docs/creatures/ROSTER.md](docs/creatures/ROSTER.md) "In the game"), on Andres's card "Upload all three": two Rares, Occhio Occhio Tarsio and Bu Bu Opossum (x2, 1 guest in 18), and the first Epic, Mah Mah Volpe (x5, 1 in 57), walk in, queue, sit and leave like the stars do, each with its own gag at the door and at the counter, but without a star's show: no red carpet, no banner, only a small name tag. Half as often as D-045 had planned (see section 6). No save change. Preferences (favourite films and snacks), the rest of the roster and more demanding Rares stay [Release] |
 | Visiting other cinemas, likes, featured board | [Release] | |
 | Offline earnings | [Release] | DECIDED (D-023): 20% of staff income (with the cinema stars' bonus since D-082), 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) section 6. Built early: how it is paid is PROPOSED (D-078): on join, once the cinema is drawn and the 2x Cash answer is in (2x Cash doubles it), nothing under 5 minutes away, a WELCOME BACK card with COLLECT, or a toast naming who to hire when the staff earned nothing; save v17 keeps `lastOnline` (the server's clock). The "your cinema earned $X" phone notification is not built (needs an Open Cloud key and a scheduler outside Roblox) |
 | Film unlocks: a new cinema starts with 6 of the 14 films and wins the others from goals, each premiering on the next show | [Release], built early | PROPOSED (D-083, [docs/34-FILM-UNLOCKS.md](docs/34-FILM-UNLOCKS.md)), Andres's "movie unlocks": 8 goals also win a film (cash unchanged), with a NEW FILM pill on the chip, a NEW FILM! banner and a PREMIERE sign; two goals you do instead of buy ("Get 20 guests into one show", "Sell 1,000 tickets"; 27 goals). The server picks each show's film. Save v18 keeps the films won; older saves keep all 14. No film shop. Trilogies, fanbases and making your own films stay [Post-release] |
@@ -203,9 +203,9 @@ bigger moment, and they stand out against a normal crowd.
 
 | Tier | Share of guests | Pays (x ticket + snack) | On arrival | Tag |
 | --- | --- | --- | --- | --- |
-| Common | about 85% | x1 | A normal Roblox-avatar moviegoer | [MVP] |
-| Rare | about 11% | x2 | Coloured nametag | [Release] |
-| Epic | about 3.5% | x5 | Nametag + sparkle | [Release] |
+| Common | about 92.5% | x1 | A normal Roblox-avatar moviegoer | [MVP] |
+| Rare (D-094) | 1 in 18 (5.5%): about every 2 minutes with the starter 12 seats, twice a minute with 48 | x2 | Its own short gag at the door, quiet and small; a small name tag with RARE in blue, seen from close by | [Release], built early (DECIDED): Occhio Occhio Tarsio and Bu Bu Opossum |
+| Epic (D-094) | 1 in 57 (1.75%): about every 6 minutes with 12 seats, every minute and a half with 48 | x5 | The same, a little louder, with EPIC in violet and a few violet glints round it all visit | [Release], built early (DECIDED): Mah Mah Volpe |
 | Legendary | 1 in 400 (0.25%): about every 38 minutes with the starter 12 seats, every 10 with 48 | x15 | Red carpet out of your door, camera flashes, searchlights in the sky, banner, fanfare, server-wide chat message | [MVP] (1 species, the Pellicano); a 2nd, Muah Muah Stellina, [Release] built early (D-081, PROPOSED); a 3rd, Glu Glu Tricheco the walrus, [Release] built early (D-090) |
 | Mythic (D-045) | 1 in 4,000: about every 7 hours with 12 seats, every 1 h 45 with 48, every 52 minutes with 96 | x50 | All of the Legendary's, in gold, plus confetti and its banner on every player's screen | [MVP] (the Golden Pellicano); Diamond Stellina, [Release] built early (D-081, PROPOSED) |
 
@@ -219,9 +219,15 @@ built early) adds a third Legendary, Glu Glu Tricheco the walrus. D-010 and
 D-012 planned one Legendary for the MVP: that still stands, the other two
 are extra. All three share the 1 in 400: more creatures never mean more
 stars.
-Rare and Epic come at [Release] as new species (weights per 4,000 guests:
-Common 3,409, Rare 440, Epic 140, Legendary 10, Mythic 1). Numbers live in
-`Config.luau` and will be tuned in playtests.
+Rare and Epic are [Release] too, and their first three creatures are built
+early (D-094, DECIDED). Weights per 4,000 guests: Common 3,699, Rare 220,
+Epic 70, Legendary 10, Mythic 1. **That halves the Rare 440 and Epic 140 D-045
+had planned:** those would have made the average guest pay x1.30, and a
+late player already runs out of things to buy; at half the odds it is x1.17
+(x1.05 without them), and someone who plays 40 minutes a day still opens the
+4th screen and buys the last thing on the same days. The two Rares take
+turns, so two in a row are never the same one. Numbers live in `Config.luau`
+and will be tuned in playtests.
 
 Rules that keep it healthy:
 
@@ -263,7 +269,9 @@ Rules that keep it healthy:
   the warning that a star is coming. Flashes stay under three a second and
   are off with Reduced Motion.
 - Rare guests are more demanding (shorter patience, want a better seat or
-  snack), so serving them well is a skill, not just luck.
+  snack), so serving them well is a skill, not just luck. [Release], not
+  built yet: D-094's Rares and Epic wait and choose like everyone, and always
+  buy a snack.
 - [Release] (PROPOSED, D-013): a "Creature Guestbook" collection of every
   species you have served, with a reward per tier. It gives rare guests a goal
   beyond cash; completing a collection is the reward loop that keeps creature
@@ -317,12 +325,14 @@ Commons are people, so the roster starts at Rare. Concept sheets:
 
 | Tier | Name | What it is | Tag |
 | --- | --- | --- | --- |
-| Rare | Occhio Occhio Tarsio | Tarsier whose huge eyes are 3D glasses; "OCCHIO!" and the glasses pop out at you | [Release] |
+| Rare | Occhio Occhio Tarsio | Tarsier whose huge eyes are 3D glasses; "OCCHIO!" and the glasses pop out at you. In the game (D-094, DECIDED) | [Release], built early |
+| Rare | Bu Bu Opossum | Nervous opossum whose tail is a roll of ADMIT ONE tickets; tiptoes in, and at the counter "BU!", it plays dead on its back, then gets up as if nothing happened. In the game (D-094, DECIDED; concept from wave 2, D-050) | [Release], built early |
 | Rare | Ronf Ronf Bradipo | Sloth whose eye stripes are strips of film; yawns when served, asleep before the film starts | [Release] |
 | Rare | Clic Clic Lucciola | Firefly paparazzo whose glowing tail is a camera flash; "CLIC!", and it flashes every Legendary that walks in | [Release] |
 | Rare | Bè Bè Pecorcorn | Sheep whose wool is popcorn; "BÈÈ!", and it never orders popcorn | [Release] |
 | Epic | Tada Tada Falena | Moth whose wings are red velvet theatre curtains; "TADÀ!" and the curtains open | [Release] |
 | Epic | Hop Hop Scoiattolo | Flying squirrel stunt double whose gliding skin is a pull-down cinema screen; "HOP!" and a backflip | [Release] |
+| Epic | Mah Mah Volpe | Fox film critic whose ears are rating cards, five stars and one star; takes notes at your door ("HMM..."); at the counter it shrugs "MAH!", its notepad slips and lands face up, five stars, and it dabs a secret tear: it loved the film. In the game (D-094, DECIDED; concept from wave 2, D-050) | [Release], built early |
 | Legendary | Ciak Ciak Pellicano | Pelican whose beak is a clapperboard; snaps "CIAK!" and scoops up dropped snacks. **The MVP Legendary** (DECIDED, D-024): [design sheet](docs/creatures/PELLICANO-DESIGN.md); in the game as the game-ready model since D-066 | [MVP] |
 | Legendary | Muah Muah Stellina | Gold starfish movie star: ruby heart sunglasses, red lips, pearls, a violet feather boa, a signed photo; arrives in a red-carpet pose and winks over her shades, "MUAH MUAH!"; served, "MUAH!", an air kiss with hearts. In the game since D-081 (PROPOSED), as her game-ready model v02 since D-087 (PROPOSED), with Diamond Stellina (ice-blue crystal, the same model) as a second Mythic | [Release], built early |
 | Legendary | Glu Glu Tricheco | A big soft walrus whose tusks are bendy straws in two mega slushies, blue raspberry and cherry; shivers in, "BRRR!"; served, it drains both in one go, "GLU GLU!", the cups crumple and it gets a BRAIN FREEZE: paddles to its temples, an ice cap, a shiver, a thaw. Game-ready model v01 with props (DECIDED, D-090) | [Release], built early |
@@ -340,6 +350,9 @@ Every species uses **one shared skeleton**, so one set of animations (walk,
 idle, sit, eat, cheer, angry) works for all of them. A new species is a new
 mesh and texture, not new animation work. Commons need no Blender work at all;
 spend the art time on Legendaries, because they are the ones players film.
+(Three Rares and Epics have a Blender model all the same: D-091 and D-092, made
+when Andres asked for every creature to look better. More of them wait for the
+same ask: a blocky stand-in is enough for a Rare.)
 
 Species depth comes later, with no new loop: each species has a favourite
 genre, a favourite snack, a patience level and a quirk. That is [Release]

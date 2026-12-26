@@ -8,16 +8,19 @@ creature: hero view, front, side, walk, seated and its gags) and `LINEUP.jpg`
 
 - `concepts/*.luau`: concept species sheets, in exactly the format of
   `src/shared/Creatures/CiakCiakPellicano.luau`. Not in the game. To ship one,
-  move its file into `src/shared/Creatures/` and list it in `init.luau`.
+  move its file into `src/shared/Creatures/` and list it in `init.luau`, as
+  D-094 did with the tarsier. A creature in the game is drawn as its blocky
+  stand-in, not as its Blender model.
 - `export.luau` (Lune): runs the checks every game creature must pass
   (`CreatureSpec.validate`, stands on the floor, tier height, at most 5.2
   studs wide, at most 80 parts, sits on the cushion, every hinge where its
-  two parts meet, popcorn in `RightHand`: on its arm, or on the root when its
-  hands are full), poses each sheet with
+  two parts meet, popcorn in `RightHand`: on its arm, or a hidden spot when its
+  paws are full), poses each sheet with
   `Logic/CreaturePose` and writes JSON. It exits with an error if a check fails.
 - `poses.luau`: render-only poses for gags that have no code yet. When a
   concept becomes a game creature, its gag becomes a real CreaturePose action
-  with these numbers as the peak.
+  with these numbers as the peak. The props a gag shows, hides or drops are
+  drawn as its cues have them at that moment.
 - `render.js` (Node): builds every part and joint the way `Creatures/init.luau`
   does in Roblox (Motor6D and Weld maths) and renders with three.js.
 
