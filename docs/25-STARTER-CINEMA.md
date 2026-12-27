@@ -1,8 +1,10 @@
 # 25. The starter cinema (D-056)
 
 **Status: PROPOSED** (Claude, from finding 4 of the new-player playtest,
-2026-12-09). In code; waiting on Andres's look at the pictures and the Studio
-test. One layout for everyone; picking a starter style is [Release].
+2026-12-09), in the game since PR #58. **The layout is a new one since D-102**
+(2026-12-27, from Andres's beta notes, [40-BOOTHS-AND-FIRST-CINEMA.md](40-BOOTHS-AND-FIRST-CINEMA.md)):
+section 2 describes it; the rules in section 3 stay. One layout for everyone;
+picking a starter style is [Release].
 
 ## 1. Why [MVP]
 
@@ -22,26 +24,31 @@ Two more problems the playtest saw from the same spot:
 
 ## 2. What a new player gets
 
-The same working cinema as before (counters where the greybox had them,
-the screen, 3 rows of 4 seats, D-022), dressed in pieces from the catalog,
-57 in all ($3,412 at catalog prices). Cells: 16 to 47 across, 0 (the street)
-to 31 deep (BuildCatalog.starter).
+A working cinema (ticket booth, snack bar, screen, projector and 3 rows of 4
+seats, D-022) furnished with pieces from the catalog, 72 in all ($7,129 at
+catalog prices). Cells: 16 to 47 across, 0 (the street) to 31 deep
+(BuildCatalog.starter).
 
 | Where | Pieces | Why |
 | --- | --- | --- |
-| Lobby floor (rows 0 to 15) | 8 Big Tile Floors, Charcoal | A dark floor makes the yellow and red counters pop; compared with marble, cream tiles and a red runner in renders |
+| Front | The Grand Entrance in the middle (its name board, the film that is on, bulbs), 2 Glass Walls on each side, Cream | A cinema front from the street, and the lobby seen through the glass |
+| The booths | Ticket Booth and Snack Bar side by side (row 11), facing the street | From the spawn you see their fronts: the register, the popcorn machine |
+| Between them | The way to the seats, 12 cells wide, with the screen straight ahead | Your film is on where you look first |
+| Lobby floor (rows 0 to 15) | 8 Big Tile Floors, Sand | Warm and light: the red booths stand out on it |
 | Auditorium floor (rows 16 to 31) | 8 Big Carpets, their own red | Says "seats here" at a glance |
-| Lobby sides | 6 Window Walls and 2 Doorways, Cream | Closes the room without hiding the street; a doorway each side leads to the land next door, where a second screen goes (D-065, [docs/31-SECOND-SCREEN.md](31-SECOND-SCREEN.md)) |
+| Lobby sides | On each side an Exit Door by the street, 2 Poster Walls, a Short Wall and a Pillar, Cream | An exit each side leads to the land next door, where a second screen goes (D-065, [31-SECOND-SCREEN.md](31-SECOND-SCREEN.md)) |
+| Between lobby and seats | 2 Panel Walls and a Pillar on each side, Wine | Two rooms instead of one open hall |
 | Auditorium sides | 4 Poster Walls and 4 Film Walls, Wine | The classic cinema look |
-| Front corners | 2 Poster Walls and 2 Short Walls, Cream, posters to the street | A facade seen from the street; the middle stays open |
-| Way in | 2 Marquee Posts by the street | Lit bulbs where guests walk in |
-| Behind the screen's ends | 2 Walls and 2 Short Walls, Wine, 14 studs tall | As tall as the picture, so the screen sits in a wall |
+| Behind the screen | 7 Walls and a Short Wall, Wine | As tall as the picture, wall to wall: no gap to see out under it |
 | By the screen | 2 Speakers | |
-| Where the lobby meets the seats | 2 Marquee Posts | Lit bulbs either side of the aisle, in the spawn view |
-| Lobby | 2 NOW SHOWING signs, 2 Plants | |
-| Projector | Moved to cells 40 and 41, rows 17 and 18, beside the seats | From the spawn it stands beside the picture, not in it, and still lights it (FilmReel.aim) |
+| Lobby | 4 Wall Sconces, 2 Lamps, 2 NOW SHOWING signs, 2 Plants | 130 appeal (D-082); the road to the first cinema star counts on that sum |
+| Projector | Cells 40 and 41, rows 17 and 18, beside the seats | From the spawn it stands beside the picture, not in it, and still lights it (FilmReel.aim) |
 
-Pictures (from `tools/layout-render`, built from the catalog's own models):
+All walls are 14 studs tall, as tall as the picture, ready for the roof
+([40-BOOTHS-AND-FIRST-CINEMA.md](40-BOOTHS-AND-FIRST-CINEMA.md) section 6).
+
+The first layout (2026-12-23 to 2026-12-27, 57 pieces: a charcoal lobby open to
+the street between two marquee posts) in pictures:
 [before and after from the spawn](img/starter-cinema-before-after.jpg),
 [from the street and from above](img/starter-cinema-street-and-above.jpg).
 
@@ -81,39 +88,34 @@ docs/24-GOALS.md). Saves from before count their 2 old plants as bought
 
 **Kept clear on purpose** (tests/StarterCinema.spec.luau checks each one):
 
-- The front row between the two marquee posts (cells 24 to 39). Guests come
-  in and go out there, and any of those 16 cells works both ways (the test
-  walks from each). In Studio, Build.doors picked cell 24 to walk in (the
-  shortest walk to the ticket line, right beside the right-hand marquee
-  post) and cell 34 to leave by. The test's own sum picks 27 and 35: the
-  ticket line's first spot and the seats' approach spots sit on cell edges,
-  and the game's world-to-plot sum puts them on the other side. A guest's
-  arm brushes the post at cell 23
-  for a split second on the way in: the walk keeps to the middle of cell 24,
-  2 studs from the post's middle, and guests are 4 to 4.5 studs across, so
-  an arm overlaps the 0.8-stud pole by about half a stud. [Release]: walks
-  that keep clear of posts by a guest's width. And the camera, which starts
-  12.5 studs behind the player over the sidewalk, sees in over no wall. A
-  wall there would block the view or pull the camera in.
+- The Grand Entrance's opening (cells 26 to 37 of the front row). Guests come
+  in and go out there, and any of those 12 cells works both ways (the test
+  walks from each). The camera, which starts 12.5 studs behind the player over
+  the sidewalk, sees in under the canopy.
 - The owner's spawn (cells 31 to 33, rows 2 to 4) and the middle aisle.
 - Both lines, all 24 spots each.
 - Every seat reached from both counters in clear lines, and left again.
 - Room for 3 more rows of seats beside the first three (24 seats: what the
   first screen shows to).
-- A Doorway in each side of the lobby (cells 16 and 47, rows 4 to 7, clear
-  of both lines): a second screen needs two tiles side by side, the tiles
-  beside the lobby make that room, and guests walk into it at once (D-065).
+- The way past the booths to the seats, 12 cells wide.
+- An Exit Door in each side of the lobby (cells 16 and 47, rows 1 to 4, its
+  opening rows 2 and 3, clear of both lines): a second screen needs two tiles
+  side by side, the tiles beside the lobby make that room, and guests walk
+  into it at once (D-065).
 
 ## 4. Costs, said plainly
 
 | Cost | How big | What to do |
 | --- | --- | --- |
-| The pieces use 57 of the 200-item cap (floors count) | 143 left for the player | REMOVE pieces to make room. [Release] idea: floors don't count toward the cap |
-| The side walls stand where the next land tile joins | Every player who buys land next to the start tiles | A Doorway in each lobby side leads there (D-065); MOVE the walls out (free) or REMOVE them for a bigger room |
+| The pieces use 72 of the 200-item cap (floors count, 16 of them) | 128 left for the player | Floors of any size (D-099) make the 16 floor tiles 3 pieces. Until then: REMOVE pieces to make room |
+| The side walls stand where the next land tile joins | Every player who buys land next to the start tiles | An Exit Door in each lobby side leads there (D-065); MOVE the walls out (free) or REMOVE them for a bigger room |
 | One look for everyone | | [Release]: pick a starter style, as in Restaurant Tycoon 3 |
-| 57 more models to draw on each plot | 220 parts, 4 lights and 14 GUIs. Studio test: still 60 fps, render CPU about 0.3 ms a frame more | Nothing now; watch it in the phone check |
+| More to draw on each plot | 326 parts, 23 meshes, 6 lights and 31 signs and posters; the first layout had 284, 0, 4 and 16, and in Studio it kept 60 fps | Measured again in the Studio test of [40-BOOTHS-AND-FIRST-CINEMA.md](40-BOOTHS-AND-FIRST-CINEMA.md) section 8 |
 
 ## 5. Studio test plan
+
+For the new layout: [40-BOOTHS-AND-FIRST-CINEMA.md](40-BOOTHS-AND-FIRST-CINEMA.md)
+section 8. The plan below is the first layout's.
 
 Run 2026-12-23: all 10 steps pass, after one wording fix (removing a
 starter piece said "sold!"). Log: [docs/testing/PR-058-starter-cinema.md](testing/PR-058-starter-cinema.md).
@@ -153,4 +155,5 @@ DECISION: D-056 (PROPOSED): new saves start in a furnished starter cinema
 of 57 catalog pieces (tiled lobby, carpeted auditorium, walls with posters,
 marquee posts, the projector beside the seats); every starter piece is a
 gift that sells for $0 and is worth $0 in a swap (save v14); the decor goal
-becomes "Buy 3 decorations". Existing saves keep their cinema.
+becomes "Buy 3 decorations". Existing saves keep their cinema. (The layout is
+replaced by D-102's; the rules stay.)

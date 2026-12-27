@@ -866,7 +866,7 @@ local items: { ItemDef } = {
 		name = "Grand Entrance",
 		category = "Walls",
 		group = "Doors",
-		price = 2500, -- a first guess, like the decor prices
+		price = 1000, -- set with the early-game prices (D-100)
 		width = 16,
 		depth = 1,
 		height = 15,
@@ -1608,11 +1608,11 @@ end
 --   of the picture from the spawn, and still lights it (FilmReel.aim);
 -- * room beside and in front of the seats for the next 12 (the first screen
 --   shows to 24);
--- * a doorway in each side of the lobby (cells 16 and 47, rows 11 to 14, its
---   opening rows 12 and 13), beside the booths and clear of both lines: a
---   second screen needs two tiles side by side (a screen is wider than a
---   tile), and the tiles beside the lobby make that room, so guests walk
---   into it at once, with no wall to swap first (D-065, docs/31).
+-- * an exit in each side of the lobby (cells 16 and 47, rows 1 to 4, its
+--   opening rows 2 and 3), by the street and clear of both lines: a second
+--   screen needs two tiles side by side (a screen is wider than a tile), and
+--   the tiles beside the lobby make that room, so guests walk into it at
+--   once, with no wall to swap first (D-065, docs/31).
 local starter: { StarterItem } = {
 	{ itemId = "ticket_booth", x = 23, z = 11, rotation = 0 }, -- both face the street
 	{ itemId = "snack_bar", x = 37, z = 11, rotation = 0 },
@@ -1685,8 +1685,9 @@ local starter: { StarterItem } = {
 	{ itemId = "wall", x = 43, z = 31, rotation = 0, color = "wine", tall = 14 },
 	{ itemId = "speaker", x = 19, z = 30, rotation = 0 },
 	{ itemId = "speaker", x = 43, z = 30, rotation = 0 },
-	-- The lobby's lights, signs and plants: 130 appeal, so any two more
-	-- decorations bring the first star (D-082).
+	-- The lobby's lights, signs and plants: 130 appeal (D-082). The road to
+	-- the first cinema star starts from that sum, so a swap here keeps it
+	-- (tests/Appeal.spec.luau).
 	{ itemId = "wall_sconce", x = 17, z = 8, rotation = 3 },
 	{ itemId = "wall_sconce", x = 17, z = 13, rotation = 3 },
 	{ itemId = "wall_sconce", x = 46, z = 8, rotation = 1 },

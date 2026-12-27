@@ -207,6 +207,20 @@ end
 -- the lights are up), and another one it shows.
 type Bill = { title: string?, on: boolean, other: string? }
 
+-- The film of the opening reel that comes after `title` in the loop: every
+-- cinema owns those, so this one plays it too (Logic/FilmLoop).
+local function openingFilmAfter(title: string): string?
+	local titles = Config.FILM_TITLES
+	local at = table.find(titles, title) or 0
+	for step = 0, #titles - 2 do
+		local nextTitle = titles[(at + step) % #titles + 1]
+		if table.find(Config.OPENING_FILMS, nextTitle) then
+			return nextTitle
+		end
+	end
+	return nil
+end
+
 local function plotOf(instance: Instance): Model?
 	local current: Instance? = instance
 	while current do
@@ -254,6 +268,9 @@ local function billOf(plot: Model): Bill
 		elseif title then
 			bill.other = title
 		end
+	end
+	if bill.other == nil and bill.title then
+		bill.other = openingFilmAfter(bill.title) -- its only screen's first show
 	end
 	return bill
 end

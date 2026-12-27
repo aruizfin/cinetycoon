@@ -87,3 +87,9 @@ page of their own, page 7, with 7 cells free, uploaded on 2026-12-25
 `render.mjs`: every wedge was drawn inside out, so the ones on pages 1 to 6
 look a little hollow. Those pages stay as uploaded; the next time one is
 drawn again it comes out right.
+
+The booths and the Grand Entrance (D-102, 105 items): the Ticket Booth, the
+Snack Bar and their seven styles were drawn again from their Blender meshes
+(pages 1 and 5), and the Grand Entrance took page 6's last cell. The three
+pages wait for their upload (Andres's yes), so their ids are `""` and the
+items on them show icons until then.

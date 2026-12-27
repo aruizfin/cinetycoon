@@ -34,19 +34,24 @@ collides with it.
 | Textures at most 1024 px; keep decor under about 2,000 triangles | Phones (D-008) |
 | Parts that take **paint** carry the attribute **`Paint = true`** (a Boolean attribute) and are plain Parts or MeshParts **without** a `TextureID` or a `SurfaceAppearance` | Players paint items with 16 colours and 9 materials (D-030). A texture hides the colour |
 
-**Counters** (`ticket_booth`, `snack_bar`): one part named **`Counter`**,
-about waist high, at the front. The sale prompt appears on it and the code
-tags it. Leave the cells in front of a counter open in your art: the line
-stands there (2 cells wide, 10 deep, kept clear by the rules).
+**Counters** (`ticket_booth`, `snack_bar`) and the **Grand Entrance**
+(`marquee_front`) have their art: Blender models since D-102, listed piece by
+piece in `Shared/BoothMeshes` and put together by `Shared/BoothModels`, whose
+first lines name every part the game looks for
+([40-BOOTHS-AND-FIRST-CINEMA.md](40-BOOTHS-AND-FIRST-CINEMA.md), made with
+`tools/booth-models`). A model of your own in the BuildItems folder still
+replaces them. It needs one part named **`Counter`**, about waist high, at the
+front: the sale prompt appears on it, the code tags it, and its number
+attribute `WorkerBack` says how many studs behind its middle the worker stands.
+Without the other parts (the drawer, the TV, the ticket slot, the snack
+machines' spots) the booth still sells, only without those extras. Leave the
+cells in front of a counter open in your art: the line stands there (2 cells
+wide, 10 deep, kept clear by the rules).
 
 **Counter styles** (D-043, docs/21 section 4): a style (`styleOf` names its
-base: `ticket_retro` is a style of `ticket_booth`) is the same 4 x 2 cells
-with the same line, staff and prompt. Keep its `Counter` part exactly where
-the base has it (8 x 3.5 x 4 studs, top 3.5 studs up), because the cashier
-stands behind it and the snack machines sit on its top (from x = 1.2 to
-x = -3, 0.9 studs towards the back). A snack style also keeps the
-**`PopcornMachine`** part (1.6 x 1.8 x 1.6 at x = 2.6, y = 4.4, z = 0.9).
-Roofs, signs and trim are free.
+base: `ticket_retro` is a style of `ticket_booth`) is the same size, line,
+staff, prompt and mesh as its base, in its own colours: one more picture from
+`tools/booth-models/styles.py`, not one more model.
 
 **Seats** (the 18 items in the Seating tab): the top of each cushion at
 **1.5 studs** above the floor (`settings.seatTop`), centred on the seat
@@ -55,9 +60,9 @@ Guests walk up from **behind**: keep 2.5 studs behind each seat spot free of
 art that blocks, or they clip through it (the unit tests check that the
 spot lies outside the item's footprint).
 
-**Doorways** (the 7 items with open cells: `doorway`, `door_exit`,
-`doorway_wide`, `curtain_doorway`, `door_sliding`, `door_arch`, `door_vip`):
-guests walk down the middle of the open cells (2 or 4). Keep the posts at the very
+**Doorways** (the 8 items with open cells: `doorway`, `door_exit`,
+`doorway_wide`, `curtain_doorway`, `door_sliding`, `door_arch`, `door_vip`,
+`marquee_front`): guests walk down the middle of the open cells (2, 4 or 12). Keep the posts at the very
 ends, at most 1 stud thick, so the opening is at least 6 studs wide (guests
 are up to 4.7 studs across with their arms), and at least 8 studs tall so
 the Legendary fits. A curtain doorway's curtains hug the posts; an arch (`door_arch`)
@@ -101,15 +106,15 @@ five parts, and its model carries the projector's tag like the plain one.
 
 | Id | Name | Tab | Price | Footprint (cells) | Studs | Height (studs) | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `ticket_booth` | Ticket Booth | Counters | Free, exactly 1 | 4 x 2 | 8 x 4 | 7 | Counter; move it, never sell it. Counter and roof take paint. Exactly one of it or its styles |
-| `ticket_retro` | Retro Kiosk | Counters | $750 | 4 x 2 | 8 x 4 | 8.6 | Style of the Ticket Booth (D-043): rounded roof, chrome trim, round window. Swaps in place |
-| `ticket_glass` | Glass Booth | Counters | $2,500 | 4 x 2 | 8 x 4 | 8.6 | Style of the Ticket Booth: glass front in a brass frame, BOX OFFICE sign |
-| `ticket_marquee` | Marquee Booth | Counters | $6,000 | 4 x 2 | 8 x 4 | 9.6 | Style of the Ticket Booth (D-043 wave 2): a lettered marquee ringed with bulbs |
-| `ticket_neon` | Neon Booth | Counters | $12,000 | 4 x 2 | 8 x 4 | 8.4 | Style of the Ticket Booth: dark, outlined in pink and blue tube, a lit sign |
-| `snack_bar` | Snack Bar | Counters | Free, exactly 1 | 4 x 2 | 8 x 4 | 7 | Counter; move it, never sell it. Counter and roof take paint. Exactly one of it or its styles |
-| `snack_candy` | Candy Stand | Counters | $750 | 4 x 2 | 8 x 4 | 8 | Style of the Snack Bar: striped awning, candy jars |
-| `snack_diner` | Diner Counter | Counters | $2,500 | 4 x 2 | 8 x 4 | 7.6 | Style of the Snack Bar: chrome and red stripes |
-| `snack_neon` | Neon Snacks | Counters | $12,000 | 4 x 2 | 8 x 4 | 8.4 | Style of the Snack Bar: the Neon Booth's twin in blue and yellow (wave 2) |
+| `ticket_booth` | Ticket Booth | Counters | Free, exactly 1 | 4 x 2 | 8 x 4 | 9.5 | Counter; move it, never sell it. A velvet counter with a marble top, a cash register, a ticket machine, a little TV and a lit TICKETS sign (D-102). The velvet takes paint. Exactly one of it or its styles |
+| `ticket_retro` | Retro Kiosk | Counters | $750 | 4 x 2 | 8 x 4 | 9.5 | Style of the Ticket Booth (D-043): mint and chrome, a coral register. Swaps in place |
+| `ticket_glass` | Glass Booth | Counters | $2,500 | 4 x 2 | 8 x 4 | 9.5 | Style of the Ticket Booth: wine red, dark marble and brass, glass over the counter, BOX OFFICE on the sign |
+| `ticket_marquee` | Marquee Booth | Counters | $6,000 | 4 x 2 | 8 x 4 | 9.6 | Style of the Ticket Booth (D-043 wave 2): purple and gold, bulbs in two colours |
+| `ticket_neon` | Neon Booth | Counters | $12,000 | 4 x 2 | 8 x 4 | 9.5 | Style of the Ticket Booth: indigo, outlined in pink and blue tube |
+| `snack_bar` | Snack Bar | Counters | Free, exactly 1 | 4 x 3 | 8 x 6 | 9.75 | Counter; move it, never sell it. A counter to serve at; behind it a popcorn machine and a soda fountain under a striped awning and a SNACKS sign (D-102; 4 x 2 before). The velvet takes paint. Exactly one of it or its styles |
+| `snack_candy` | Candy Stand | Counters | $750 | 4 x 3 | 8 x 6 | 9.75 | Style of the Snack Bar: bubblegum pink, baby blue and lemon |
+| `snack_diner` | Diner Counter | Counters | $2,500 | 4 x 3 | 8 x 6 | 9.75 | Style of the Snack Bar: turquoise and chrome, red machines |
+| `snack_neon` | Neon Snacks | Counters | $12,000 | 4 x 3 | 8 x 6 | 9.75 | Style of the Snack Bar: the Neon Booth's twin in blue and yellow (wave 2) |
 | `seat` | Seat | Seating | $50 | 2 x 2 | 4 x 4 | 3 | One seat at the middle |
 | `seat_pair` | Row of 2 Seats | Seating | $100 | 4 x 2 | 8 x 4 | 3 | Seats at x = -2, 2 |
 | `seat_row` | Row of 4 Seats | Seating | $200 | 8 x 2 | 16 x 4 | 3 | Seats at x = -6, -2, 2, 6 studs from the middle |
@@ -148,6 +153,7 @@ five parts, and its model carries the projector's tag like the plain one.
 | `door_sliding` | Sliding Doors | Walls | $80 | 6 x 1 | 12 x 2 | 10 | 4 open cells; the glass doors stand slid open in front of the posts |
 | `door_arch` | Arch Doorway | Walls | $70 | 6 x 1 | 12 x 2 | 10 | 4 open cells under an arch with a keystone (wave 2) |
 | `door_vip` | VIP Door | Walls | $120 | 6 x 1 | 12 x 2 | 10 | 4 open cells, gold trim, a padded VIP panel over it, a lamp each side (wave 2) |
+| `marquee_front` | Grand Entrance | Walls | $1,000 | 16 x 1 | 32 x 2 | 15 | A whole cinema front (D-102): 12 open cells between two towers with posters, a canopy over the pavement with your cinema's name and the film that is on, a tall CINEMA sign. The towers and the beam take paint |
 | `window_wall` | Window Wall | Walls | $25 | 4 x 1 | 8 x 2 | 10 | The glass stays as drawn |
 | `window_slim` | Slim Window | Walls | $20 | 2 x 1 | 4 x 2 | 10 | A tall narrow window with white bars; swaps with the Short Wall (wave 2) |
 | `glass_wall` | Glass Wall | Walls | $30 | 4 x 1 | 8 x 2 | 10 | Glass from floor to top; the frame takes paint |

@@ -137,7 +137,8 @@ adds a 34th item to the Screens tab: the **Projector** (`projector`, 2 x 2
 cells, $150, up to 4, looks only), and one to the starter cinema.
 
 D-056 (PROPOSED, [25-STARTER-CINEMA.md](25-STARTER-CINEMA.md)) furnishes the
-starter cinema with 57 catalog pieces. Every starter piece is a gift: it
+starter cinema with catalog pieces (57 then, 72 since D-102's new layout,
+[40-BOOTHS-AND-FIRST-CINEMA.md](40-BOOTHS-AND-FIRST-CINEMA.md)). Every starter piece is a gift: it
 sells for $0 and is worth $0 in a swap (save v14, `gift` on layout entries).
 
 ## 4. Paint [MVP]
