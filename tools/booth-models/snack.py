@@ -179,7 +179,7 @@ def candy_case(x0, x1, y, z0, z1, deep):
             box("candy", (0.34, 0.16, 0.56), (x, yy, z + 0.28), c, PROPS, no="bk", rot=(-6, 0, 0))
             plate("candyMark", star(0.12, 0.55, 4) if (i + row) % 2 else round_rect(0.22, 0.12, 0.05, seg=1), 0.02, "white", PROPS, (x, yy - 0.1, z + 0.34), (-6, 0, 0), back=False)
     box("ccGlass", (w, 0.03, z1 - z0), (cx, y + 0.02, mid), "glass", GLASS, no="kbt")
-    for sx, sz, px, pz in ((w + 0.26, 0.15, cx, z0), (w + 0.26, 0.15, cx, z1), (0.15, z1 - z0, x0 - 0.05, mid), (0.15, z1 - z0, x1 + 0.05, mid)):
+    for sx, sz, px, pz in ((w + 0.26, 0.15, cx, z0), (w + 0.26, 0.15, cx, z1), (0.15, z1 - z0 - 0.15, x0 - 0.05, mid), (0.15, z1 - z0 - 0.15, x1 + 0.05, mid)):
         box("ccFrame", (sx, 0.2, sz), (px, y, pz), "gold", PROPS, 0.03, no="k")
 
 
@@ -214,6 +214,35 @@ def awning(x0, x1, y0, y1, z0, z1, stripes):
         PIECES.append(ob)
 
 
+def back_poster(y, z):
+    """A popcorn poster on the back of the wall, for whoever walks round it."""
+    w, h = 5.2, 4.5
+    with Group((0, y, z), (0, 0, 180)):
+        for dx, dz, bw, bh in ((0, h / 2, w + 0.3, 0.3), (0, -h / 2, w + 0.3, 0.3), (-w / 2, 0, 0.3, h - 0.3), (w / 2, 0, 0.3, h - 0.3)):
+            box("posterFrame", (bw, 0.2, bh), (dx, -0.04, dz), "gold", PROPS, 0.05, no="k")
+        box("posterRed", (w - 0.1, 0.06, h - 0.1), (0, -0.01, 0), "velvet", PROPS, no="k")
+        # The sun behind it: rays of two yellows.
+        bm = bmesh.new()
+        n = 20
+        for i in range(n):
+            a0, a1 = 2 * math.pi * (i + 0.5) / n, 2 * math.pi * (i + 1.5) / n
+            f = bm.faces.new([bm.verts.new(p) for p in ((0, -0.06, 0.42), (1.72 * math.cos(a0), -0.06, 0.42 + 1.72 * math.sin(a0)), (1.72 * math.cos(a1), -0.06, 0.42 + 1.72 * math.sin(a1)))])
+            f.material_index = i % 2
+        add("posterSun", bm, ["gold", "butter"], PROPS, 0, keep=True)
+        # A bucket of popcorn, flat.
+        bm = bmesh.new()
+        low, high, z0, z1 = 0.62, 0.92, -0.95, 0.72
+        for i in range(7):
+            a, b = i / 7 * 2 - 1, (i + 1) / 7 * 2 - 1
+            f = bm.faces.new([bm.verts.new(p) for p in ((a * low, -0.1, z0), (b * low, -0.1, z0), (b * high, -0.1, z1), (a * high, -0.1, z1))])
+            f.material_index = i % 2
+        add("posterBucket", bm, ["red", "white"], PROPS, 0, keep=True)
+        puffs = [(-0.66, 0.86, 0.34, "corn4"), (0.68, 0.88, 0.33, "corn3"), (0.02, 0.86, 0.38, "corn5"), (-0.34, 1.22, 0.36, "corn5"), (0.36, 1.24, 0.35, "corn4"), (0.0, 1.55, 0.33, "corn3")]
+        for i, (x, zz, r, tone) in enumerate(puffs):
+            plate("posterPuff", [(r * (1 if k % 2 else 0.86) * math.cos(math.pi * k / 5 + i), r * (1 if k % 2 else 0.86) * math.sin(math.pi * k / 5 + i)) for k in range(10)], 0.05, tone, PROPS, (x, -0.13 - i * 0.004, zz), back=False)
+        words("posterWord", "FRESH POPCORN", 0.62, "butter", PROPS, (0, -0.06, -1.68), width=4.5, res=1)
+
+
 def build():
     x0, x1 = -2.8, 0.5  # the candy case
     shape = counter(8.0, FRONT, BACK, 0.75, BODY, PROPS)
@@ -225,15 +254,15 @@ def build():
     for path in (left, right):
         # The wall behind the ribs, then a stripe of paint and a stripe of cream in turn.
         bm = bmesh.new()
-        lo = [bm.verts.new((x, y, 0.9)) for x, y in path]
-        hi = [bm.verts.new((x, y, 2.8)) for x, y in path]
+        lo = [bm.verts.new((x, y, 0.98)) for x, y in path]
+        hi = [bm.verts.new((x, y, 2.72)) for x, y in path]
         for i in range(len(path) - 1):
             bm.faces.new((lo[i], lo[i + 1], hi[i + 1], hi[i]))
         add("bodyWall", bm, "velvet", BODY, 40)
         ribs("ribsA", path, 0.54, 2.86, BODY, "velvet", 0.44, 0.14, every=2)
         ribs("ribsB", path, 0.54, 2.86, PROPS, "white", 0.44, 0.14, every=2, first=1)
     box("bodyBack", (7.4, 0.08, 2.5), (0, BACK - 0.16, 1.85), "velvet", BODY, no="bt")
-    candy_case(x0, x1, yf, 0.96, 2.74, 1.2)
+    candy_case(x0, x1, yf, 0.98, 2.72, 1.2)
 
     # The back bar and the wall behind it.
     box("barBody", (7.5, 1.5, 2.8), (0, 2.12, 1.6), "velvet", BODY, no="bk")
@@ -246,6 +275,7 @@ def build():
     box("wall", (7.7, 0.24, 7.0), (0, 2.86, 3.5), "cream", PROPS, 0.04, no="b")
     for i in range(3):
         box("wallStripe", (7.74, 0.27, 0.12), (0, 2.86, 0.7 + i * 0.3), "velvet", PROPS, no="bt")
+    back_poster(2.98, 4.1)
     for sx in (-1, 1):
         column(sx * 3.74, 2.62, BAR, 6.8, PROPS, 0.16)
 

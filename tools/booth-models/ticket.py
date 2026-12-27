@@ -113,7 +113,7 @@ def ticket_roll(loc, rot):
         box("rollFoot", (0.86, 0.66, 0.1), (0, 0, 0.05), "ink", PROPS, 0.03, no="b")
         for sx in (-1, 1):
             box("rollArm", (0.08, 0.2, 0.72), (sx * 0.34, 0, 0.42), "gold", PROPS, no="b")
-            cyl("rollSide", 0.42, 0.02, 14, "cream", PROPS, (sx * 0.265, 0, 0.6), (0, 90 * sx, 0), bottom=False)
+            cyl("rollSide", 0.45, 0.02, 14, "cream", PROPS, (sx * 0.265, 0, 0.6), (0, 90 * sx, 0), bottom=False)
             cyl("rollIn", 0.27, 0.03, 12, "red", PROPS, (sx * 0.27, 0, 0.6), (0, 90 * sx, 0), bottom=False)
             cyl("rollHub", 0.12, 0.04, 8, "gold", PROPS, (sx * 0.28, 0, 0.6), (0, 90 * sx, 0), bottom=False)
         lathe("roll", [(0.42, -0.26), (0.42, 0.26)], 14, "red", PROPS, (0, 0, 0.6), (0, 90, 0))
@@ -145,11 +145,13 @@ def crown(w, h, rise=0.5, r=0.4, seg=3, k=0.0):
 
 
 def marquee_sign(cx, y, z0, w, h, body, props, face, bulb_pieces, step=0.62, thick=0.44):
-    """A lit sign: paint behind, a gold rim, a pale face the game writes on, bulbs all round."""
+    """A lit sign: a gold rim, a pale face the game writes on, bulbs all round, and stars on its painted back."""
     plate("signBack", crown(w, h), thick, "velvet", body, (cx, y, z0), bevel=0.06)
     f = y - thick / 2
     plate("signRim", crown(w, h, k=0.1), 0.1, "gold", props, (cx, f - 0.05, z0), bevel=0.04, back=False)
     plate("signFace", crown(w, h, k=0.36), 0.04, "face", face, (cx, f - 0.12, z0), back=False)
+    for dx, r in ((0, 0.52), (-0.19 * w, 0.34), (0.19 * w, 0.34)):
+        plate("signStar", star(r), 0.08, "gold", props, (cx + dx, y + thick / 2 + 0.03, z0 + h * 0.6), (0, 0, 180), back=False)
     line = [(x, 0, z) for x, z in crown(w, h, k=0.225)]
     bulbs("bulbs", [(cx + p.x, f - 0.1, z0 + p.z) for p in walk(line, step, True, True)], 0.125, bulb_pieces)
 
@@ -169,13 +171,13 @@ def build():
         x = sx * 3.45
         box("wing", (0.6, 2.2, 2.8), (x, 0.8, 1.7), "velvet", BODY, no="b")
         box("wingKick", (0.52, 2.12, 0.4), (x, 0.8, 0.2), "plum", PROPS, no="bt")
-        box("wingTop", (0.98, 2.42, 0.4), (sx * 3.43, 0.76, 3.3), "marble", PROPS, 0.09, 2, no="b")
+        box("wingTop", (0.98, 2.42, 0.4), (sx * 3.43, 0.76, 3.285), "marble", PROPS, 0.09, 2, no="b")
         for z in (0.46, 2.94):
             box("wingBand", (0.76, 2.3, 0.2), (x, 0.82, z), "gold", PROPS, 0.04)
         column(x, 0.05, TOP, 6.52, PROPS)
         column(x, 1.68, TOP, 6.52, PROPS)
     # The roof over the workers, the sign on its front edge.
-    prism("roof", [(x, y + 0.92) for x, y in round_rect(7.9, 2.16, 0.16, 0.5, 3)], 6.5, 6.86, "velvet", BODY, 0.08, 1, both=True)
+    prism("roof", [(x, y + 0.92) for x, y in round_rect(7.9, 2.16, 0.16, 0.5, 3)], 6.53, 6.86, "velvet", BODY, 0.08, 1, both=True)
     ring("roofBand", [(x, y + 0.92) for x, y in round_rect(8.04, 2.3, 0.18, 0.52, 3)], [(x, y + 0.92) for x, y in round_rect(7.8, 2.06, 0.16, 0.5, 3)], 6.6, 6.76, "gold", PROPS, 0.2)
     marquee_sign(0, -0.08, 6.5, 8.0, 1.62, BODY, PROPS, FACE, BULBS)
     big_ticket((-2.95, -0.56, 8.5), (0, -14, 0))

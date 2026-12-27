@@ -153,7 +153,7 @@ CardPictures.CELLS = table.freeze({
 	star_trophy = cell(6, 0, 3, 57, 10, 141, 236),
 	arcade = cell(6, 1, 3, 40, 10, 175, 236),
 	popcorn_cart = cell(6, 2, 3, 54, 10, 147, 236),
-	marquee_front = cell(6, 3, 3, 10, 15, 236, 225),
+	marquee_front = cell(6, 3, 3, 10, 14, 236, 227),
 	-- Page 7: the awards (D-093).
 	award_broom = cell(7, 0, 0, 46, 10, 164, 236),
 	award_nacho = cell(7, 1, 0, 34, 10, 188, 236),

@@ -75,6 +75,7 @@ local Land = require(Systems:WaitForChild("Land"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local BuildItems = require(Shared:WaitForChild("BuildItems"))
+local FilmPoster = require(Shared:WaitForChild("FilmPoster"))
 local PaintLook = require(Shared:WaitForChild("PaintLook"))
 
 type Placement = BuildGrid.Placement
@@ -398,6 +399,7 @@ local function addModel(state: PlotState, placement: Placement)
 		BuildItems.create(def, placement.color, placement.finish, false, ceilingFor(state, def, placement))
 	model.Name = `{def.id}_{placement.placedId}`
 	setAttributes(model, placement)
+	FilmPoster.number(model, placement.placedId) -- a wall's poster: a film for each number (D-102)
 	model:PivotTo(itemCFrame(state, def, placement))
 	model.Parent = state.folder
 	state.models[placement.placedId] = model

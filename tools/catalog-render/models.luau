@@ -30,6 +30,7 @@ local modules: { [string]: any } = {
 	MuahMuahStellina = require("../../src/shared/Creatures/MuahMuahStellina"),
 	GluGluTricheco = require("../../src/shared/Creatures/GluGluTricheco"),
 	BoothMeshes = require("../../src/shared/BoothMeshes"),
+	FilmReels = require("../../src/shared/FilmReels"), -- the films on the posters
 }
 local function moduleRef(name: string)
 	-- A folder too: Shared:WaitForChild("Logic"):WaitForChild("BuildPaint").
@@ -74,6 +75,15 @@ local fakeGame = {
 	end,
 }
 
+-- Lune's ColorSequence.new(from, to) makes both ends `from`: two keypoints
+-- come out right.
+local colorSequence = {
+	new = function(from, to)
+		local key = roblox.ColorSequenceKeypoint
+		return roblox.ColorSequence.new({ key.new(0, from), key.new(1, to or from) })
+	end,
+}
+
 local function load(path: string, extraTail: string?): any
 	local source = fs.readFile(path)
 	if extraTail then
@@ -100,7 +110,7 @@ local function load(path: string, extraTail: string?): any
 		Enum = roblox.Enum,
 		NumberRange = roblox.NumberRange,
 		NumberSequence = roblox.NumberSequence,
-		ColorSequence = roblox.ColorSequence,
+		ColorSequence = colorSequence,
 		Font = roblox.Font,
 		typeof = typeof,
 		warn = function(...)
@@ -112,6 +122,7 @@ local function load(path: string, extraTail: string?): any
 end
 
 modules.PaintLook = load("src/shared/PaintLook.luau")
+modules.FilmPoster = load("src/shared/FilmPoster.luau")
 modules.BoothModels = load("src/shared/BoothModels.luau")
 local BoothMeshes, BoothModels = modules.BoothMeshes, modules.BoothModels
 local BuildItems = load("src/shared/BuildItems.luau", "BuildItems._greybox = greybox")
@@ -142,9 +153,9 @@ local function guiOf(part): { any }
 	return out
 end
 
--- What a board shows (an unseen part that only carries a SurfaceGui): its
--- frames and words, from the back to the front, each with its box as shares
--- of the face (from its top left corner).
+-- What a board shows (an unseen part that only carries a SurfaceGui, or one
+-- with a poster on it): its frames and words, from the back to the front, each
+-- with its box as shares of the face (from its top left corner).
 local function boardOf(part): { any }?
 	local out = {}
 	local function walk(parent, face: string, x: number, y: number, w: number, h: number)
@@ -160,6 +171,8 @@ local function boardOf(part): { any }?
 			if child.ClassName == "TextLabel" then
 				entry.text = child.Text
 				entry.color = rgb(child.TextColor3)
+				entry.font = child.Font.Name
+				entry.wrap = child.TextWrapped
 				table.insert(out, entry)
 			elseif child.BackgroundTransparency < 1 then
 				local gradient = child:FindFirstChildOfClass("UIGradient")
@@ -179,6 +192,15 @@ local function boardOf(part): { any }?
 		end
 	end
 	return if #out > 0 then out else nil
+end
+
+local function hasPoster(part): boolean
+	for _, gui in part:GetChildren() do
+		if gui.ClassName == "SurfaceGui" and gui:FindFirstChild("Paper") then
+			return true
+		end
+	end
+	return false
 end
 
 local function lightOf(part): any
@@ -228,9 +250,14 @@ end
 
 local Models = { PaintLook = modules.PaintLook }
 
--- An item's model, `height` studs tall when it takes heights.
-function Models.of(def, height: number): any
-	return meshModel(def.id) or BuildItems._greybox(def, height)
+-- An item's model, `height` studs tall when it takes heights. `number`: its
+-- placed item's, for the film on its poster.
+function Models.of(def, height: number, number: number?): any
+	local model = meshModel(def.id) or BuildItems._greybox(def, height)
+	if number then
+		modules.FilmPoster.number(model, number)
+	end
+	return model
 end
 
 -- One part of the item's model as plain data, moved by `at` when given.
@@ -260,7 +287,7 @@ function Models.part(def, part, at): any
 		paint = part:GetAttribute("Paint") == true,
 		unseen = part:GetAttribute("Walkable") == true or part:GetAttribute("Guard") == true,
 		gui = guiOf(part),
-		board = if part.Transparency >= 1 then boardOf(part) else nil,
+		board = if part.Transparency >= 1 or hasPoster(part) then boardOf(part) else nil,
 		mesh = mesh,
 		picture = picture,
 		light = lightOf(part),

@@ -49,7 +49,7 @@ for _, placement in layout do
 		height = BuildCatalog.wallHeight(BuildGrid.levelOf(placement), nil, placement.lift, placement.tall, def.tallMin)
 			or def.height
 	end
-	local model = Models.of(def, height)
+	local model = Models.of(def, height, placement.placedId)
 	if def.paintable and (placement.color or placement.finish) then
 		PaintLook.remember(model)
 		PaintLook.apply(model, placement.color, placement.finish)

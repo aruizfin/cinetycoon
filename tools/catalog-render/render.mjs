@@ -219,12 +219,17 @@ function wedgeGeometry(sx, sy, sz) {
 
 const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 
-// The booths' meshes, their pictures and the font of their signs.
+// The booths' meshes, their pictures and the fonts of the signs and posters.
 let meshes = {};
 const pictures = new Map();
-window.loadModels = async (ids) => {
+window.loadModels = async (ids, fonts) => {
 	const face = new FontFace("Sign", "url(http://render.local/models/LuckiestGuy-Regular.ttf)");
 	document.fonts.add(await face.load());
+	for (const font of fonts) {
+		// One that isn't in the folder is drawn in the signs' font.
+		const other = new FontFace(font, "url(http://render.local/models/" + font + ".ttf)");
+		await other.load().then((loaded) => document.fonts.add(loaded), () => {});
+	}
 	meshes = await (await fetch("http://render.local/models/meshes.json")).json();
 	for (const id of ids) {
 		const picture = await new THREE.TextureLoader().loadAsync("http://render.local/models/" + id + ".png");
@@ -272,7 +277,40 @@ function blenderMesh(part) {
 	return mesh;
 }
 
-// What an unseen part shows on its faces: words and frames on clear ground.
+// The words of a label in lines, as big as its box lets them be (Roblox's
+// TextScaled; with TextWrapped it breaks between words).
+function fitText(g, entry, w, h) {
+	const lines = entry.text.split(String.fromCharCode(10));
+	const font = (size) => size + "px '" + (entry.font ?? "Sign") + "', Sign";
+	const fits = (size) => {
+		g.font = font(size);
+		const out = [];
+		for (const line of lines) {
+			let row = "";
+			for (const word of entry.wrap ? line.split(" ") : [line]) {
+				const longer = row ? row + " " + word : word;
+				if (row && g.measureText(longer).width > w) {
+					out.push(row);
+					row = word;
+				} else row = longer;
+			}
+			out.push(row);
+		}
+		return out.length * size <= h && out.every((row) => g.measureText(row).width <= w) ? out : null;
+	};
+	let low = 1;
+	let high = h;
+	for (let i = 0; i < 14; i++) {
+		const middle = (low + high) / 2;
+		if (fits(middle)) low = middle;
+		else high = middle;
+	}
+	const rows = fits(low) ?? lines;
+	g.font = font(low);
+	return { rows, size: low };
+}
+
+// What a board shows on its faces: words and frames on clear ground.
 function boardMeshes(part) {
 	const [sx, sy, sz] = part.size;
 	const place = placeOf(part);
@@ -293,17 +331,12 @@ function boardMeshes(part) {
 				g.fillStyle = ramp;
 				g.fillRect(x, y, w, h);
 			} else if (entry.text) {
-				const lines = entry.text.split(String.fromCharCode(10));
-				let size = h / lines.length;
-				g.font = size + "px Sign";
-				const widest = Math.max(...lines.map((line) => g.measureText(line).width));
-				size *= Math.min(1, w / widest);
-				g.font = size + "px Sign";
+				const { rows, size } = fitText(g, entry, w, h);
 				g.fillStyle = css(entry.color);
 				g.textAlign = "center";
-				lines.forEach((line, i) => {
+				rows.forEach((line, i) => {
 					const m = g.measureText(line);
-					const middle = y + h / 2 + (i - (lines.length - 1) / 2) * size;
+					const middle = y + h / 2 + (i - (rows.length - 1) / 2) * size;
 					g.fillText(line, x + w / 2, middle + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
 				});
 			}

@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BoothModels = require(Shared:WaitForChild("BoothModels"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local FilmPoster = require(Shared:WaitForChild("FilmPoster"))
 local PaintLook = require(Shared:WaitForChild("PaintLook"))
 local CreatureSpec = require(Shared:WaitForChild("Logic"):WaitForChild("CreatureSpec"))
 -- The three Legendary creatures' part sheets (plain data): the golden
@@ -57,6 +58,7 @@ local ART_FOLDER_NAME = "BuildItems"
 local CELL = BuildCatalog.settings.cellSize
 local SEAT_TOP = BuildCatalog.settings.seatTop
 local DOOR_POST = 1 -- studs: a doorway post's width
+local CARD_FILM = 7 -- the film on a poster in the shop: Revenge of the Nachos (FilmReels)
 local ARM_TOP = 2 -- studs: armrests stop here, under a seated guest's hands
 local RAIL_HEIGHT = 3 -- studs: a stair's rail over the ramp's line
 local GUARD_OVER = 8 -- studs: a stair's guards reach this far over its top (over a jump)
@@ -211,11 +213,17 @@ local function bulb(target: BasePart, range: number, brightness: number, color: 
 	light.Parent = target
 end
 
-local function text(target: BasePart, face: Enum.NormalId, value: string, color: Color3)
+-- Something to write on: a face of a part.
+local function writing(target: BasePart, face: Enum.NormalId): SurfaceGui
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
+	gui.Parent = target
+	return gui
+end
+
+local function text(target: BasePart, face: Enum.NormalId, value: string, color: Color3)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
@@ -223,8 +231,7 @@ local function text(target: BasePart, face: Enum.NormalId, value: string, color:
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.Text = value
-	label.Parent = gui
-	gui.Parent = target
+	label.Parent = writing(target, face)
 end
 
 -- A ticket booth style's "Counter" (D-043): where the sale prompt goes and
@@ -1841,13 +1848,15 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 			end
 		end
 	end,
-	-- A wall with a framed film poster on both faces.
+	-- A wall with a framed film poster on both faces: once it is placed, of
+	-- the film of its number (FilmPoster.number, Systems/Build).
 	wall_poster = function(model, def, height)
 		wallPiece(model, def, height)
 		metal(part(model, "PosterFrame", Vector3.new(3.4, 4.8, 1.12), Vector3.new(0, 5, 0), COLORS.brass))
 		local poster = part(model, "Poster", Vector3.new(3, 4.4, 1.16), Vector3.new(0, 5, 0), COLORS.wine)
-		text(poster, Enum.NormalId.Front, "PREMIERE", COLORS.light)
-		text(poster, Enum.NormalId.Back, "PREMIERE", COLORS.light)
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			FilmPoster.hang(FilmPoster.add(writing(poster, face), 0.88, true), CARD_FILM)
+		end
 	end,
 	-- A wide doorway with an arch over its opening and a brass keystone.
 	-- The arch springs 2.5 studs under the beam: the middle keeps the full

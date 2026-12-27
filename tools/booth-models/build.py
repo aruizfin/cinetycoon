@@ -3,10 +3,10 @@
     python build.py <folder with LuckiestGuy-Regular.ttf> <output folder> [--size 1024] [--fast]
 
 Blender as a Python module (pip install bpy). Writes:
-  Cinema_v01.fbx        every piece, one mesh each, with the pictures inside
-  Cinema_v01_A.png      the picture for the ticket booth and the front
-  Cinema_v01_B.png      the picture for the snack bar and its machines
-  Cinema_v01_<style>.png  the same picture in a style's colours (styles.py)
+  Cinema_v02.fbx        every piece, one mesh each, with the pictures inside
+  Cinema_v02_A.png      the picture for the ticket booth and the front
+  Cinema_v02_B.png      the picture for the snack bar and its machines
+  Cinema_v02_<style>.png  the same picture in a style's colours (styles.py)
   sheet.json            each piece's place and size in Roblox's axes, for the game's code
 
 A piece is one of three kinds:
@@ -32,7 +32,7 @@ import ticket
 from kit import *
 from styles import STYLES
 
-NAME = "Cinema_v01"
+NAME = "Cinema_v02"
 # model -> (builder, where it stands while baking, its picture)
 MODELS = {
     "Ticket": (ticket.build, (0, 0, 0), "A"),
@@ -442,7 +442,7 @@ def sheet(pieces, origins):
         o.data.calc_loop_triangles()
         out[name] = {
             "kind": kind_of(name),
-            "offset": [round(float(v), 3) for v in (-mid[0], mid[2], mid[1])],
+            "offset": [round(float(v), 3) + 0.0 for v in (-mid[0], mid[2], mid[1])],
             "size": [round(float(v), 3) for v in (size[0], size[2], size[1])],
             "triangles": len(o.data.loop_triangles),
         }

@@ -33,6 +33,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BoothMeshes = require(Shared:WaitForChild("BoothMeshes"))
+local FilmPoster = require(Shared:WaitForChild("FilmPoster"))
 local PaintLook = require(Shared:WaitForChild("PaintLook"))
 
 local BoothModels = {}
@@ -244,7 +245,7 @@ local THEMES: { [string]: Theme } = {
 		glow = COLORS.warm,
 	},
 	ticket_neon = {
-		body = Color3.fromRGB(26, 22, 44),
+		body = Color3.fromRGB(58, 44, 112),
 		bulbs = Color3.fromRGB(255, 80, 180),
 		bulbs2 = Color3.fromRGB(70, 230, 255),
 		face = Color3.fromRGB(30, 22, 54),
@@ -268,7 +269,7 @@ local THEMES: { [string]: Theme } = {
 		glow = COLORS.warm,
 	},
 	snack_neon = {
-		body = Color3.fromRGB(26, 22, 44),
+		body = Color3.fromRGB(58, 44, 112),
 		bulbs = Color3.fromRGB(70, 230, 255),
 		bulbs2 = Color3.fromRGB(255, 226, 70),
 		face = Color3.fromRGB(30, 22, 54),
@@ -531,6 +532,17 @@ local function popcornParts(model: Model, color: Color3)
 	words(screenGui(name, Enum.NormalId.Front, 60), "Title", "POPCORN", COLORS.velvet, 0.04, 0.92)
 end
 
+-- A bucket of popcorn from parts, `at` its middle, about `wide` studs wide.
+local function bucketParts(model: Model, at: Vector3, wide: number)
+	local bucket = part(model, "Bucket", Vector3.new(wide, wide * 0.95, wide * 0.95), at, COLORS.white)
+	round(bucket, Enum.PartType.Cylinder).CFrame = CFrame.new(at) * CFrame.Angles(0, 0, math.rad(90))
+	local heap = Vector3.new(wide * 1.05, wide * 1.05, wide * 1.05)
+	round(
+		part(model, "BucketHeap", heap, at + Vector3.new(0, wide * 0.62, 0), COLORS.popcorn),
+		Enum.PartType.Ball
+	)
+end
+
 local function snackSign(model: Model, theme: Theme)
 	local sign = board(model, "Sign", Vector3.new(4.2, 1.25, 0.02), Vector3.new(-1.42, 7.66, 1.97))
 	words(screenGui(sign, Enum.NormalId.Front, 50), "Title", theme.title or "SNACKS", theme.words, 0, 1)
@@ -570,17 +582,14 @@ local function snackParts(model: Model)
 		1
 	)
 	popcornParts(model, COLORS.red)
-	-- The bucket on top of the popcorn machine.
-	local bucket = part(model, "Bucket", Vector3.new(1.9, 1.7, 1.7), Vector3.zero, COLORS.white)
-	round(bucket, Enum.PartType.Cylinder).CFrame = CFrame.new(2.52, 7.35, 1.98)
-		* CFrame.Angles(0, 0, math.rad(90))
-	round(
-		part(model, "BucketHeap", Vector3.new(1.9, 1.9, 1.9), Vector3.new(2.52, 8.5, 1.98), COLORS.popcorn),
-		Enum.PartType.Ball
-	)
+	bucketParts(model, Vector3.new(2.52, 7.35, 1.98), 1.8)
 end
 
 -- THE GRAND ENTRANCE: 32 x 2 studs, 24 of them open ----------------------------------
+
+-- What its two posters show until the client puts up the cinema's own films.
+local CASE_FILMS = { 7, 13 }
+local CASE_HEADINGS = { "NOW SHOWING", "ALSO SHOWING" }
 
 local function frontFrame(model: Model)
 	for _, x in { -14, 14 } do
@@ -595,34 +604,8 @@ local function frontFrame(model: Model)
 		local poster = board(model, `Poster{index}`, Vector3.new(2.9, 5.1, 0.02), Vector3.new(x, 6.15, -1.66))
 		local art = screenGui(poster, Enum.NormalId.Front, 40)
 		art.MaxDistance = 140
-		local paper = Instance.new("Frame")
-		paper.Name = "Paper"
-		paper.Size = UDim2.fromScale(1, 1)
-		paper.BackgroundColor3 = COLORS.white
-		paper.BorderSizePixel = 0
-		paper.Parent = art
-		local gradient = Instance.new("UIGradient")
-		gradient.Rotation = 90
-		gradient.Color = ColorSequence.new(COLORS.velvet, COLORS.plum)
-		gradient.Parent = paper
-		-- Narrower than the paper: the case's bulbs stand in front of its edge.
-		for _, label in
-			{
-				words(
-					paper,
-					"When",
-					if index == 1 then "NOW SHOWING" else "COMING UP",
-					COLORS.butter,
-					0.06,
-					0.1
-				),
-				words(paper, "Title", "", COLORS.white, 0.24, 0.44),
-				words(paper, "Tagline", "", COLORS.white, 0.74, 0.18),
-			}
-		do
-			label.Size = UDim2.new(UDim.new(0.8, 0), label.Size.Y)
-			label.TextWrapped = true
-		end
+		-- Its words narrower than the paper: the case's bulbs stand in front of its edge.
+		FilmPoster.hang(FilmPoster.add(art, 0.8), CASE_FILMS[index], CASE_HEADINGS[index])
 	end
 end
 
@@ -634,10 +617,7 @@ local function frontParts(model: Model)
 			part(model, "Band", Vector3.new(4.12, 0.26, 2.72), Vector3.new(x, y, -0.3), COLORS.gold)
 		end
 		part(model, "Case", Vector3.new(3.5, 5.7, 0.2), Vector3.new(x, 6.15, -1.55), COLORS.gold)
-		round(
-			part(model, "Ball", Vector3.new(1.8, 1.8, 1.8), Vector3.new(x, 16.3, -0.3), COLORS.gold),
-			Enum.PartType.Ball
-		)
+		bucketParts(model, Vector3.new(x, 17, -0.3), 2.7)
 	end
 	paint(part(model, "Canopy", Vector3.new(23, 3.6, 4.4), Vector3.new(0, 11.6, -3.2), COLORS.velvet))
 	paint(part(model, "Canopy", Vector3.new(32.6, 3.6, 1.4), Vector3.new(0, 11.6, -1.6), COLORS.velvet))

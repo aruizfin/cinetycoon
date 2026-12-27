@@ -24,6 +24,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BoothModels = require(Shared:WaitForChild("BoothModels"))
 local Config = require(Shared:WaitForChild("Config"))
+local FilmPoster = require(Shared:WaitForChild("FilmPoster"))
 local FilmReels = require(Shared:WaitForChild("FilmReels"))
 local Logic = Shared:WaitForChild("Logic")
 local CinemaName = require(Logic:WaitForChild("CinemaName"))
@@ -264,38 +265,13 @@ local function setText(parent: Instance, name: string, text: string)
 	end
 end
 
-local function colorOf(hex: string?, fallback: Color3): Color3
-	local ok, color = pcall(Color3.fromHex, hex or "")
-	return if ok then color else fallback
-end
-
--- A poster in the film's own lettering and colours (FilmReels).
-local function setPoster(poster: Instance?, when: string, title: string?)
+-- The film `title` on one of the two posters, or "coming soon" for none.
+local function setPoster(poster: Instance?, heading: string, title: string?)
 	local paper = poster and poster:FindFirstChild("Paper", true)
-	if paper == nil then
-		return
+	if paper and paper:IsA("Frame") then
+		local film = if title then FilmReels.byTitle[title] else nil
+		FilmPoster.show(paper, if film then heading else "COMING SOON", film)
 	end
-	local reel = if title then FilmReels.byTitle[title] else nil
-	setText(paper, "When", if reel then when else "COMING SOON")
-	setText(paper, "Title", if reel then string.upper(reel.title) else "A NEW FILM")
-	setText(paper, "Tagline", if reel then reel.tagline else "")
-	local shown = if reel then reel.title else ""
-	if paper:GetAttribute("Film") == shown then
-		return
-	end
-	paper:SetAttribute("Film", shown)
-	local gradient = paper:FindFirstChildOfClass("UIGradient")
-	local heading = paper:FindFirstChild("Title")
-	if reel == nil or gradient == nil or heading == nil or not heading:IsA("TextLabel") then
-		return
-	end
-	local top = colorOf(reel.paper[1], Color3.fromRGB(120, 18, 38))
-	gradient.Color = ColorSequence.new(top, colorOf(reel.paper[#reel.paper], top))
-	heading.TextColor3 = colorOf(reel.ink, Color3.new(1, 1, 1))
-	local ok, font = pcall(function(): Enum.Font
-		return (Enum.Font :: any)[reel.font]
-	end)
-	heading.Font = if ok then font else Enum.Font.LuckiestGuy
 end
 
 local function stepBoards()

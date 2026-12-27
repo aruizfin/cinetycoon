@@ -1,7 +1,7 @@
 """Writes the meshes of an exported FBX as JSON, for the pictures of the items
 on their catalog cards (tools/catalog-render).
 
-    <python with bpy> tools/booth-models/meshes.py <Cinema_v01.fbx> <out.json>
+    <python with bpy> tools/booth-models/meshes.py <Cinema_v02.fbx> <out.json>
 
 The FBX is opened as Roblox's 3D Importer opens it, so the cards show the
 very meshes that are uploaded. The JSON: "<item>/<piece>" (the names of
