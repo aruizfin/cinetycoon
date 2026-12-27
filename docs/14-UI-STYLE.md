@@ -1,136 +1,168 @@
-# 14. UI style: Marquee Night (D-035)
+# 14. UI style: Prop Cupboard (D-104)
 
-**Status:** DECIDED by Andres on 2026-12-06 (decision card "Pick the new look
-for the game's menus, fonts and icons", option A). Built into `Ui/Theme`,
-`Ui/Kit` and every screen in the PR that adds this file.
+**Status:** PROPOSED, built in the PR that rewrites this file, from Andres's
+playtest of 2026-12-27: "I think the HUD is really still a little bit AI
+made. You have to work with Blender and use your 3D power to make the game
+look better." It replaces the look of Marquee Night (D-035, 2026-12-06; Git
+has the old version of this file). What each button does and where it sits
+stays as it was.
+
+![The new look on a phone: the HUD before and after, Upgrades, Staff, Shop, Welcome back, a new film, painting](img/ui-style-prop-cupboard.jpg)
 
 ## Why
 
-Andres's playtest feedback (2026-12-06): the menus, fonts and icons looked
-"Claudish": flat dark panels, one plain font and emoji icons, like a web
-dashboard. Popular Roblox tycoons and simulators look different: chunky
-cartoon fonts with a dark outline, buttons that look like candy you can
-press, coloured gradients, gold and sparkle for rewards, and their own icon
-art. Players judge a game by its first screenshot and its first 10 seconds,
-so the look is part of the core loop, not polish for later.
+What made the old HUD look AI made:
 
-Three directions were mocked up over real screenshots of the game (A Marquee
-Night, B Popcorn Party, C Blockbuster Blue). Andres picked A.
+1. Everything had the same purple gradient, and purple is nowhere in our red,
+   cream, navy and gold cinema.
+2. Everything was the same rounded box with a shine on it: Build, UNDO,
+   CANCEL, tabs, prices. Nothing told you what matters.
+3. The icons were flat clip art, small inside big boxes.
+4. Every word was in fat capitals with a thick outline.
+5. Nothing had real light, shadow or material.
 
-![Marquee Night mockup: HUD, Upgrades panel, build mode](img/ui-style-marquee-night.jpg)
+Restaurant Tycoon 3 and Bloxburg's new build menu, the two Andres points at,
+do the opposite: the picture is the button, with no box round it, words are
+in normal case, and a strong colour means one thing.
 
-## The look
+## The idea
 
-A cinema at night: dark purple boards, a red velvet title plate with gold
-marquee bulbs, candy buttons, white letters with a plum outline.
+**Everything on the screen is a small real thing from a cinema.** Each one is
+modelled in Blender, lit by the same lamp and seen by the same camera, so
+they look like they came out of one prop cupboard. What a thing is made of
+says what it means:
 
-| Token (`Theme`) | Value | Used for |
+| You see | It means | Piece (`Shared/Logic/Skin`) |
 | --- | --- | --- |
-| `Colors.ink` | `#1E0B33` dark plum | Every outline; text on light faces |
-| `Colors.panelTop` / `panelBottom` | `#4E2A96` to `#2A1459` | Panels, the catalog drawer, toasts' base |
-| `Colors.rowTop` / `rowBottom` | `#6340B5` to `#47258C` | Rows inside a panel |
-| `Colors.cardTop` / `cardBottom` | white to `#E2D5FF` | Catalog cards, icon tiles |
-| `Colors.velvetTop` / `velvetBottom` | `#FF6378` to `#C91F3E` | The panel's title plate |
-| `Colors.pillTop` / `pillBottom` | `#4A2690` to `#24104A` | Cash pill, counter bubbles, card ribbons (gold ring) |
-| `Colors.creamTop` / `creamBottom` | `#FFF8E8` to `#FFE7B8` | The new-player guide's card |
-| `Colors.heading` | `#FFD23F` | Section headers, "LV 2", MAX |
-| `Colors.bulb` / `bulbRing` | `#FFF6C2`, ring `#FFB01F` | Marquee bulbs |
-| `Buttons.go` | `#9BF77A` to `#2FBF4A`, lip `#1B7F30` | BUY, PLACE, HIRE, prices |
-| `Buttons.gold` | `#FFEB7A` to `#FFB01F`, lip `#B86F00` | DONE, the picked tab, the open rail button, a toggle that is on (LINE ON) |
-| `Buttons.stop` | `#FF8A8A` to `#E5334B`, lip `#93152F` | X, SELL, a price you can't afford |
-| `Buttons.plain` | `#A88BFF` to `#6A47E6`, lip `#3D2594` | Everything else, CANCEL and BACK included |
-| `Buttons.disabled` | `#B2ABC2` to `#77708A`, lip `#4C4659` | Can't use it now (still says why when tapped), UNDO with nothing to take back |
-| `Buttons.dark` | `#4E2A96` to `#2E1660`, gold text | MAX, land price tags |
-| `LIP` | 14% of a button's height | The darker 3D edge under a candy button |
-| `OUTLINE` / `BOARD_OUTLINE` | 2.5 px / 4 px | Outlines round buttons and cards / panels and plates |
-| `BULB_SECONDS` | 0.5 s | The bulbs' chase step |
+| A paper **ticket** with a red printed edge | Money: your cash, a reward, what your staff made while you were away | `ticket` |
+| A dark enamel **plate** in a brass rim | How things stand: the stars, the goal, "7 waiting" | `plaque` |
+| A red **tag** stuck on a little crooked | Something to notice: "2x", "New film", "Step 1 of 5" | `chip_stop` |
+| Cream **card stock** | Something to read or choose: a menu's rows, notices, the guide | `card` |
+| The same in **gold** | Picked, on, or yours | `card_gold`, `key_gold` |
+| A white **speech bubble** with a tail | Somebody says it: a guest's order, a worker | `bubble`, `tail` |
+| A red lacquered **frame** under a lit letter **board** | A menu, or big news | `frame`, `sign` |
+| A strip of **light bulbs** | How many out of a few: a level, the films you own | `bulb_on`, `bulb_off` |
+| A thick **key** | Press it: it sinks under your finger | `key_...` |
+| A **toy** with no box round it | A menu of its own: Build, Upgrades, Staff, Shop, the gear | the icons |
 
-### Fonts
+### Keys
 
-| Font | `Theme` | For | Rule |
-| --- | --- | --- | --- |
-| Luckiest Guy | `TITLE_FONT` | Titles, buttons, tabs, captions, the cash, "STEP 1 OF 5" | Always CAPITALS: its small letters look odd. `Kit.button` capitalises plain text for you |
-| Fredoka One | `FONT` | Hints, names, details, toasts, prices | Prices always in Fredoka: Luckiest Guy's `$` reads badly. In a Luckiest Guy button use rich text: `BUY\n<font face="FredokaOne">$40</font>` |
+| Style (`Kit.styleButton`) | Colour | For |
+| --- | --- | --- |
+| `go` | Green | What spends or earns money: Buy, Hire, Train, Collect, Place. **Nothing else is green** |
+| `plain` | Cream | Everything else |
+| `gold` | Gold | Done, the picked tab, a switch that is on, something you own |
+| `stop` | Red | Close, Sell |
+| `disabled` | Grey | Can't use it now; a tap still says why. While you save up for it, it turns green from the left (`Kit.fillButton`) |
+| `dark` | Dark, gold words | Nothing left to do ("Max"), a price tag over land |
 
-White text gets a plum outline about a tenth of its height (`Kit.outline`,
-or `stroke = true` on `Kit.label`). Plum text on light faces has none.
+### Words
+
+| Font (`Theme.Fonts`) | For |
+| --- | --- |
+| `title`: Nunito, its heaviest | Buttons, names, numbers, headings |
+| `body`: Nunito, a little lighter | Hints, notes, details |
+| `sign`: Oswald, bold | The letters on a sign: a menu's title, "SNACKS" over a counter, "NEXT SHOW" on a screen |
+
+* **Write words as people write them**: "Buy land", "Next goal 11/51", "2x".
+  Capitals are only for the letters of a real sign.
+* Dark words (`Theme.Colors.ink`) on paper, white on a dark plate, both with
+  no outline. White words get an outline only straight over the 3D world
+  (`stroke = true`), and a thin one on a coloured key.
+* Money has a `$` everywhere except on the cash ticket, where the picture
+  says it.
+* The three fonts live in `Shared/Fonts`, so signs the server builds use the
+  same ones.
 
 ## Components (`Ui/Kit`)
 
-| Component | What it is | Where |
-| --- | --- | --- |
-| `Kit.button` | Candy button: one TextButton whose white background is coloured by a `UIGradient` (face, then a darker lip in the bottom 14%), a plum `UIStroke`, a soft gloss bar, an optional icon and an outlined label. Set `Text`, `RichText`, `TextColor3` as usual (the label mirrors them); change colours only with `Kit.styleButton(button, "go")` or `Kit.colorButton(button, color)` | Everywhere |
-| `Kit.iconButton` | A square candy button with an icon and a caption under it; active = gold, badge = red "!", disabled = grey, locked = padlock | Left rail |
-| `Kit.panel` | A purple board with a thin light line inside its edge, a velvet title plate with two rows of bulbs over its top edge, and a red X on its top right corner. The root is a `CanvasGroup` (fades as one) a little bigger than the board, so the plate and the X are not clipped | Upgrades (Shop and Settings later) |
-| `Kit.surface` | The gradient face, round corners and plum outline on any Frame | Rows, cards, pills, toasts, tutorial card |
-| `Kit.icon` | An icon from the atlas (below) | Everywhere |
-| `Kit.bulbs` | A row of marquee bulbs that chase (every other one lit, swapping every 0.5 s) while their panel shows. One loop runs them all; with Reduced Motion they stay lit | Panel plate, catalog drawer, Legendary banner |
-| `Kit.highlight` | A gold outline on a picked card or chip | Catalog cards, paint chips |
-
-Screens restyled in this pass: the cash pill (gold-ringed pill, coin icon,
-amount in Luckiest Guy), the left rail, the Upgrades panel (rows with an icon
-tile, "LV 2" in gold, BUY with the price on a green button, grey when you
-can't afford it, MAX on a dark button), toasts (gradient by kind with an icon:
-check, close, pin, sparkle, star), sticky warnings (gold outline: tap me), the
-Legendary banner (bulbs, gold ring, stars), the new-player guide (cream card,
-purple STEP tab, gold arrow over the world and next to the rail), counter
-bubbles (ticket and popcorn icons), the snack order bubbles (a pill with the
-food icons), build mode's top bar (UNDO with its icon, grey when there is
-nothing to take back, turn icons, gold DONE with a check), the catalog drawer (bulbs on its edge, icon tabs that
-show only their icon on a phone, light cards with a green price pill and a
-dark ribbon), the action bar (LINE ON and AREA ON in gold), the drag total
-over a line or area ("Wall x6: $90", with the plum outline), the paint chips
-and the land price tags.
-
-Not in this pass: text the server puts in the world (FOR SALE signs, plot
-signs, staff and guest labels, counter signs) and the "+$" pop-ups, which
-other open PRs are changing; they keep Fredoka One for now. [Release]: a
-world-sign pass in the same style, button sounds, and Shop and Settings
-panels when they are built.
-
-## Icons
-
-64 original icons (no emoji, no other game's art), drawn in code in one
-style and packed into 4 atlas pictures: see [art/icons](../art/icons/README.md).
-`Shared/Logic/IconAtlas` maps names to cells, catalog items, tabs, upgrades
-and the snack menu to icons, and holds the 4 uploaded image ids. Until a
-page is uploaded (`""`), `Kit.icon` shows the icon's emoji stand-in from
-`Theme.Emoji`, so nothing breaks.
-
-Uploading: the 4 pages go to the game's group as **Image** assets through
-Studio's MCP (`open_cloud_invoke`, `POST /assets/v1/assets`). Studio only
-uploads from a folder approved in Assistant Settings > MCP Permissions
-(Andres's `cinematycoondev\ui-icons`).
+| Component | What it is |
+| --- | --- |
+| `Kit.plate(object, "card")` | Makes any Frame out of a piece. Call it again to change the piece |
+| `Kit.surface(object, top, bottom)` | The same, from a pair of Theme colours (`Theme.pieceOf`), for older code |
+| `Kit.button` | A key: `text`, `icon`, `style`, or `color` for a dab of paint. Set `Text` as usual; change its look only with `Kit.styleButton`, `Kit.colorButton`, `Kit.fillButton` |
+| `Kit.iconButton`, `Kit.toy` | A toy with its caption: glows while its menu is open, a red "!" badge, in the dark when you can't use it |
+| `Kit.tag` | A ticket or a red tag with a word or an amount on it, and an icon over its left end |
+| `Kit.bar` | A measure: a brass slot and its fill (`fill_gold` for a count, `fill_go` for cash toward a price) |
+| `Kit.lights` | A strip of bulbs: `set(3)` lights three |
+| `Kit.tail(bubble, "bottom")` | The tail of a speech bubble, at its bottom, top or left |
+| `Kit.panel` | A menu: frame, sign, the icon on the sign's left end (`Theme.PanelIcons`), a red X. `hug` ends the frame where its contents do, `fit` lets it grow, `width()` is the room inside |
+| `Kit.sign`, `Kit.bulbs` | The lit board for a title, and bulbs that chase along an edge |
+| `Kit.paper(card, top, bottom)` | Tints a card: notices by kind (`Theme.Toasts`) |
+| `Kit.highlight(object, true)` | Marks what is picked: a card turns gold, anything else gets a gold ring |
+| `Kit.label`, `Kit.icon` | Text that fits its box, and an icon from the atlas |
 
 ## Rules for new UI code
 
-1. Build UI with `Kit` and colours from `Theme`; never hard-code a colour or a
-   font in a screen.
-2. Buttons are `Kit.button` with a style. Don't set a Kit button's
-   `BackgroundColor3`, `BackgroundTransparency` or `TextTransparency`: use
-   `Kit.styleButton(button, "disabled")` for "can't use it now".
-3. Titles, buttons and captions in Luckiest Guy and CAPITALS; prices and
-   sentences in Fredoka One.
-4. White text gets an outline (`stroke = true`); plum text doesn't.
-5. Icons come from the atlas (`Kit.icon`). A new icon is drawn in
-   `art/icons/tools`, never pasted from another game or an emoji.
-6. Keep effects cheap: `UIGradient` and `UIStroke` instead of images, at most
-   one `CanvasGroup` per panel or toast, bulbs only through `Kit.bulbs`.
+1. Build with `Kit`, and take colours and fonts from `Theme`. No screen has
+   its own colour, font or picture.
+2. Pick the piece by what the thing **means** (the first table), not by what
+   looks nice there.
+3. A Frame made of a piece has no `UIListLayout` and no `UIPadding` of its
+   own: they would move the piece. Put them on a clear Frame inside it.
+4. Green is for money. One green key on a card.
+5. Normal case, short words. If a word doesn't fit, use a shorter word.
+6. Give a label a box about 1.3 times as tall as its letters: Nunito keeps
+   air over and under them. No capital is under 7 px tall on a phone (a
+   `TextSize` of about 14).
+7. Every button is at least 44 px (`Theme.MIN_TAP`).
+8. A new icon or piece is modelled in [art/hud](../art/hud/README.md), never
+   an emoji and never taken from another game.
+
+## How a piece gets on the screen
+
+All the pieces are on one picture (`art/hud/skin/skin.png`). `Kit.plate`
+puts one on an object as a child ImageLabel called "Skin", behind what is in
+it, and stretches it with Roblox's 9-slice: the ends keep their shape and only
+a plain strip in the middle grows. `Logic/Skin` holds the numbers (unit tested
+against the art's own list) and says how big the ends are for a given size.
+
+Until the pictures are uploaded (`Skin.PAGE`, `IconAtlas.PAGES` 6 to 9 are
+`""`), or when one fails to load, everything is drawn in plain colours of the
+same shape (`Theme.Plates`) with the older flat icons, so nothing breaks. If
+the pieces' picture doesn't load, the game asks for it again after 5, 15 and
+45 seconds. A child called "Plain" is there only for the plain look.
 
 ## Performance
 
-Every effect is a `UIGradient`, `UIStroke` or `UICorner` (no extra images
-besides the 4 icon pages). A candy button is 1 button + 3 small children. The
-bulbs change colour twice a second, only while their panel or drawer shows.
-Panels and toasts keep the one `CanvasGroup` each they already had.
+The new look is lighter than the old one, because the light, the edge and the
+shadow are in the picture instead of a `UIStroke`, a `UIGradient` and a
+`UICorner` each. Things on the screen of a phone, counted outside Studio:
+
+| Screen | Objects, before and now | Outlines (`UIStroke`), before and now |
+| --- | --- | --- |
+| The HUD alone | 134 and 108 | 24 and 15 |
+| Upgrades open | 402 and 372 | 86 and 62 |
+| Shop open | 253 and 156 | 56 and 21 |
+| Settings open | 326 and 237 | 73 and 34 |
+
+All the pieces are on one picture and the icons on four, 1024 x 1024 each, so
+there is little to load. With Reduced Motion the bulbs stay lit and nothing
+bounces.
+
+## What it changes from earlier decisions
+
+| Decision | What changes | What stays |
+| --- | --- | --- |
+| D-035 Marquee Night | The whole look: purple boards, candy buttons, Luckiest Guy and Fredoka One, capitals, flat icons | Our own icons, everything built from Theme and Kit, red signs and marquee bulbs |
+| D-020 UI plan | The left rail's buttons have no box | Where everything is, sizes, one menu at a time |
+| D-041 menus as cards | A level is a strip of bulbs, ribbons are red tags, buttons say "Buy", not "BUY" | The cards, their order and what they say |
+| D-054, D-098 the goal | A dark plate with its reward's ticket stuck on | The goals, when it folds |
+| D-048 settings, D-058 name, D-059 Shop, D-078 Welcome back, D-082 stars, D-083 new film, D-093 award | Their look | What they do |
+
+## Later
+
+| Idea | Tag |
+| --- | --- |
+| Signs in the town and names over guests in the same lettering | [Release] |
+| Card pictures of what you build, rendered with the same lamp | [Release], with the new build menu |
+| Sounds made for the keys (a push, a click back up) | [Release] |
 
 ## Decision
 
-> **D-035 (DECIDED 2026-12-06, Andres):** UI style "Marquee Night": dark
-> purple gradient boards, red velvet title plates with gold marquee bulbs,
-> candy 3D buttons (gradient face, darker lip, plum `#1E0B33` outline),
-> white text with a plum outline. Fonts: Luckiest Guy in capitals for titles,
-> buttons, tabs and the cash; Fredoka One for text, names and prices. Icons
-> are our own set (62 icons) in 4 atlas pictures, with emoji stand-ins until
-> they are uploaded. Rejected: B Popcorn Party (cream), C Blockbuster Blue
-> (simulator blue).
+> **D-104 (PROPOSED 2026-12-27):** UI style "Prop Cupboard" replaces
+> "Marquee Night" (D-035): everything on the screen is a small real thing from
+> a cinema, modelled and lit in Blender. Money is a paper ticket, menus are
+> red frames under a lit sign, buttons are keys that sink, levels are light
+> bulbs. Nunito in normal case, Oswald capitals only on signs, green only for
+> money.

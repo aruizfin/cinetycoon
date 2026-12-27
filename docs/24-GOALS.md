@@ -65,9 +65,9 @@ times.
 
 | Part | What the player sees | Tag |
 | --- | --- | --- |
-| 1. NEXT GOAL chip | Top centre, right under the cash: a cream card with the goal's icon in a gold disc, "NEXT GOAL 3/24", the goal ("Hire a Cleaner"), its reward in a gold pill ("+$100") and a bar: a count ("13/16 seats", "Lv 1/3") or, for a goal that is one thing to buy, your cash toward its price ("$312 / $400", then "Ready to buy!"). Its outline turns gold while you can pay for the next step | [MVP] |
+| 1. NEXT GOAL chip | Top centre, right under the cash: a dark plate in a brass rim (D-104, [14-UI-STYLE.md](14-UI-STYLE.md)) with the goal's icon standing on its left end, "Next goal 3/24", the goal ("Hire a Cleaner"), its reward on a paper ticket stuck on the corner ("+$100") and a bar: gold for a count ("13/16 seats", "Lv 1/3") or, for a goal that is one thing to buy, green for your cash toward its price ("$312 / $400", then "Ready to buy!"). It gets a gold ring while you can pay for the next step | [MVP] |
 | 2. Tap to go there | Seats, screens, decorations: build mode on that tab. Land: build mode with "Tap a price tag to buy that land.", the catalog down to its tabs until you tap one (round 4, run 3) and the camera framed so the price tags show, FITS A SCREEN first (round 3 playtest, finding 3; docs/05-UI.md 5.6). An upgrade or a hire: the Upgrades or Staff menu at its card, lit up in gold | [MVP] |
-| 3. Goal done | The moment a goal is done the server pays its reward. The chip cheers: GOAL DONE!, a green flash, a check, the reward's coins fly up to the cash, a "ka-ching"; then the next goal pops in as NEW GOAL! Done while the chip is hidden (in a menu or build mode, where most goals get done): a green toast says it at once ("Goal done: Hire a Cleaner! +$100"), and NEW GOAL! shows when the chip comes back | [MVP] |
+| 3. Goal done | The moment a goal is done the server pays its reward. The chip cheers: "Goal done!", a green flash, a check, the reward's coins fly up to the cash, a "ka-ching"; then the next goal pops in as "New goal!" Done while the chip is hidden (in a menu or build mode, where most goals get done): a green toast says it at once ("Goal done: Hire a Cleaner! +$100"), and "New goal!" shows when the chip comes back | [MVP] |
 | 4. When it hides | While the guide's steps show, in build mode, while a menu is open, and once every goal is done ("Every goal done! Keep growing your cinema."; since D-093 that is weeks in). Toasts sit under it while it shows. It slides right, clear of Roblox's chat window, when they would meet (the chat takes clicks). While you watch a film in its room it folds to its icon ("While a film plays", D-098) | [MVP] |
 | 5. The guide hands over | The guide's last card: "You're running a cinema! Your next goal is up top, under your cash." The chip appears with it | [MVP] |
 | 6. Build mode opens on Seating | Was Counters (finding 6) | [MVP] |
@@ -214,10 +214,10 @@ tab, chip "Awards") that no money buys.
   Once it stands, build mode goes back to browsing: there is no second one.
   Removing it costs nothing and pays nothing; place it again any time.
 - **When it is won** a banner shows it turning in the light: YOU WON AN
-  AWARD!, its name, what for, "3 of 9 awards", LATER and PLACE IT (build
+  AWARD!, its name, what for, "3 of 9 awards", "Later" and "Place it" (build
   mode with the award in hand). It waits while build mode or a menu is
   open; a toast says it at once there. For these goals the chip's reward
-  pill says AWARD, with a small picture of the statue.
+  ticket says "Award", with a small picture of the statue.
 - **Each adds 100 appeal** (D-082), as much as the priciest decoration:
   the highest appeal goes from 2,140 to 3,040. Five stars never need one.
 - **Everybody sees them**: visitors walk past your plinths. That is the
@@ -443,7 +443,7 @@ title and the guests' speech bubbles, which is where the jokes are.
   the lobby and between films (35 of every 75 seconds) nothing changes.
 - The same on every screen size. On a PC the chip covers less, but one rule
   is easier to learn than two.
-- The icon keeps the gold outline that says you can pay for the next step.
+- The icon keeps the gold ring that says you can pay for the next step.
 - Toasts and banners keep their places, so nothing jumps when it opens.
 - Display only: the server knows nothing of it. No save change.
 
@@ -477,7 +477,7 @@ title and the guests' speech bubbles, which is where the jokes are.
 | --- | --- | --- |
 | `GoalDone` | server -> one client | `{ id, reward }`: a goal just done and paid. The chip cheers. Never listened to on the server |
 | Player attributes `GoalId`, `GoalNumber`, `GoalProgress`, `GoalTarget`, `GoalCost` | server -> client | The goal shown ("" once every goal is done), its place in the chain, how far along, where it is done, and the price of the next thing to buy for it (0: nothing to buy) |
-| Player attribute `GoalFilm` | server -> client | The film the goal shown wins, if the player doesn't own it yet ("" for none): the chip's NEW FILM pill (D-083) |
+| Player attribute `GoalFilm` | server -> client | The film the goal shown wins, if the player doesn't own it yet ("" for none): the chip's red "New film" tag (D-083) |
 | Player attribute `AwardsWon` | server -> client | The awards won, their item ids with commas between ("" for none, D-093): build mode shows the others locked |
 | Player attribute `AwardsToPlace` | server -> client | Those of them that don't stand in the cinema: the "!" on BUILD (D-095, 05-UI.md section 4.3b) |
 
@@ -492,7 +492,7 @@ title and the guests' speech bubbles, which is where the jokes are.
 | `src/client/Controllers/AwardController.luau` | The YOU WON AN AWARD! banner: after its goal's cheer on the chip, one at a time |
 | `src/shared/Logic/AwardCard.luau` | Where the banner and its pieces go: a tall card on a PC or tablet, a wide one on a phone, never over the chip. Pure, unit tested (`tests/AwardCard.spec.luau`) |
 | `src/client/Controllers/BuildController.luau` | Locked award cards, `openOnAward` (PLACE IT), `openUpstairs` (goal 44's tap) |
-| `src/client/Controllers/GoalController.luau` | The chip: layout, bar, gold outline, cheers and coins, toasts while hidden, tap, chat dodge. `cheersLater(goalId)`: a done goal still waiting for its cheer (the award banner waits too). `tests/GoalController.spec.luau` runs it at a film |
+| `src/client/Controllers/GoalController.luau` | The chip: layout, bar, gold ring, cheers and coins, toasts while hidden, tap, chat dodge. `cheersLater(goalId)`: a done goal still waiting for its cheer (the award banner waits too). `tests/GoalController.spec.luau` runs it at a film |
 | `src/shared/Logic/GoalFold.luau` | When the chip folds to its icon and where the icon goes (D-098). Pure, unit tested (`tests/GoalFold.spec.luau`) |
 | `src/client/Controllers/CinemaLightController.luau` | `isWatching()`: the player is in a room whose film is on (D-098) |
 | `src/client/Controllers/TutorialController.luau` | `isRunning()`: the chip hides while the guide's steps show. `pointsAtGoal()`: its last card is up, and the chip stays open |
@@ -521,16 +521,16 @@ title and the guests' speech bubbles, which is where the jokes are.
 
 1. New save: the guide runs, the chip hides; the guide's last card says
    the goal is up top; the chip pops in under the cash with goal 1.
-2. The chip on PC and at phone size: readable, one line each, the reward
-   pill and the bar; it slides clear of the chat window.
+2. The chip on PC and at phone size: readable, one line each, the reward's
+   ticket and the bar; it slides clear of the chat window.
 3. Do goal 1 in build mode: a toast "Goal done", cash +$75; leave build
-   mode: NEW GOAL! with goal 2.
+   mode: "New goal!" with goal 2.
 4. With the chip on screen, finish a goal (a dev command or a purchase the
-   server sees): GOAL DONE!, coins fly to the cash, the sound, then the
+   server sees): "Goal done!", coins fly to the cash, the sound, then the
    next goal.
 5. Taps: a seats goal opens build mode on Seating; Land shows the hint; an
    upgrade opens its card lit in gold (Staff menu for staff).
-6. Cash bar: "$x / $y", "Ready to buy!" and the gold outline once cash
+6. Cash bar: "$x / $y", "Ready to buy!" and the gold ring once cash
    covers the price.
 7. Rejoin: the chain carries on where it was, nothing paid twice. A goal
    done out of turn is paid when its turn comes.

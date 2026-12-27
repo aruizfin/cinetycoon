@@ -14,7 +14,7 @@ from one screen into a multiplex.
 6. [docs/05-UI.md](docs/05-UI.md): the UI plan (HUD, build mode, shop, settings), mobile-first.
 7. [docs/06-BUILD-ITEMS.md](docs/06-BUILD-ITEMS.md): the art contract for everything players place in build mode.
 8. [docs/07-SHOWTIMES.md](docs/07-SHOWTIMES.md): the showtimes and cleaning plan (DECIDED, D-028).
-9. [docs/14-UI-STYLE.md](docs/14-UI-STYLE.md): the UI look ("Marquee Night", D-035) and the rules for new UI code.
+9. [docs/14-UI-STYLE.md](docs/14-UI-STYLE.md): the UI look ("Prop Cupboard", D-104) and the rules for new UI code.
 
 Records we keep up to date:
 
@@ -58,6 +58,7 @@ src/
 │       ├── Format.luau           cash as the HUD shows it ("12,450", "124.5K")
 │       ├── UpgradeRows.luau      what the Upgrades panel shows, in what order
 │       ├── IconAtlas.luau        UI icon names: atlas cells, uploaded image ids, icon per item
+│       ├── Skin.luau             the pieces the UI is dressed in: where each is on its picture, what never stretches
 │       ├── Tutorial.luau         the new-player guide's steps and hints
 │       ├── Slots.luau            first free plot or seat
 │       ├── LandGrid.luau         land tiles: what you own, what you can buy, prices
@@ -98,14 +99,14 @@ src/
     ├── Main.client.luau       boots client controllers (RunContext = Client)
     ├── SoundBank.luau         every sale and creature sound, loaded once
     ├── Ui/                    UI building blocks (docs/05-UI.md section 10)
-    │   ├── Theme.luau            the Marquee Night look: colours, button styles, fonts, timings
-    │   ├── Kit.luau              candy buttons, rail buttons, panels, icons, bulbs; press, pop, shake
+    │   ├── Theme.luau            the Prop Cupboard look: colours, which piece means what, fonts, timings
+    │   ├── Kit.luau              keys, toys, tags, bars, panels, signs, icons, bulbs; press, pop, shake
     │   ├── Panels.luau           one panel open at a time
     │   ├── UpgradesPanel.luau    the Upgrades panel: counters and staff
     │   ├── CatalogDrawer.luau    build mode's catalog: tabs and a row of cards
     │   └── ActionBar.luau        build mode's buttons: PLACE, MOVE, ROTATE, SELL, CANCEL
     └── Controllers/
-        ├── HudController.luau           cash pill, left rail (Build, Upgrades, Shop)
+        ├── HudController.luau           the cash ticket, the left rail (Build, Upgrades, Staff, Shop)
         ├── ToastController.luau         toasts, sticky warnings, the Legendary banner and chat line
         ├── CounterBubbleController.luau "3 waiting" over your counters
         ├── PlotPromptController.luau    hides counter and land prompts on other plots
@@ -120,7 +121,8 @@ src/
         └── TutorialController.luau      the new-player guide: hint card, hand and floor line
 tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real
                             save code against a fake DataStore: loads, leaves, server hops, shutdown)
-art/icons/                  the UI icon set: SVG sources, the 4 atlas pictures, the tools that draw them
+art/hud/                    the UI's icons and pieces in 3D: the Blender tools and the pieces' picture
+art/icons/                  the UI's icon pictures, and the older flat icons with the tools that draw them
 ```
 
 ## The rules of this codebase

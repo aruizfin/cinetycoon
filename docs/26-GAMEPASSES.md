@@ -98,25 +98,25 @@ error never grants anything and never takes away what an earlier check gave.
   trial gives is saved.
 - Purchases made in Roblox's own Shop menu (live since July 2026; it lists
   every pass by itself) are picked up by the same check.
-- A pass id of 0 is a placeholder: nobody owns it, and BUY says the Shop
+- A pass id of 0 is a placeholder: nobody owns it, and its button says the Shop
   opens soon. Studio tests switch passes on with `/pass`.
 
 **2x Cash.** `BoxOffice`'s pay step, the one place every ticket and snack
 sale is paid (by hand or by staff), multiplies by 2 while the owner has the
-pass. The floating payout shows the doubled amount with a 2X after it
-("+$10 2X", a Legendary "+$150 (x15) 2X"), and the owner's cash pill wears
-a small gold 2X chip on its corner.
+pass. The floating payout shows the doubled amount with a 2x after it
+("+$10 2x", a Legendary "+$150 (x15) 2x"), and the owner's cash ticket wears
+a small red "2x" tag on its corner.
 
-**Shop screen** ([05-UI.md](05-UI.md) section 7, D-035 look; mock-up
-`/mnt/project-files/gamepasses/shop-mock-v1.jpg`). The rail's Shop button
-opens SHOP: one card per pass with its picture (the 2x Cash coin with a
-gold 2X stamp, the palette with a sparkle), its name, one line on what you
+**Shop screen** ([05-UI.md](05-UI.md) section 7, the D-104 look of
+[14-UI-STYLE.md](14-UI-STYLE.md)). The rail's Shop button
+opens the Shop: one card per pass with its picture (the 2x Cash coin with a
+red "2x" tag, the palette with a sparkle), its name, one line on what you
 get and one button: the Robux price Roblox gives that player (green), "..."
-while Roblox's purchase window is open, gold OWNED once the server says so,
-grey SOON while the pass is not on Roblox yet. Tall cards side by side on a
+while Roblox's purchase window is open, a gold card and "Owned" once the
+server says so, grey "Soon" while the pass is not on Roblox yet. Tall cards side by side on a
 PC, one row per pass on a phone held sideways, a line of small print under
 them ("One-time buys, yours to keep. The whole game stays free to play.").
-No [+] on the cash pill: there is no cash for sale. No pop-ups that sell:
+No [+] on the cash: there is no cash for sale. No pop-ups that sell:
 the Shop opens only when the player taps it.
 
 **Star Paint.** Four finishes join the Paint tab after the nine free ones:
@@ -155,7 +155,7 @@ paint).
 | `Systems/Passes` | The server's checks; `Passes.has`, `Passes.cashMultiplier`, the `Pass_<key>` attributes |
 | `Systems/BoxOffice` | 2x Cash on every sale (`boost`, sent to clients with each sale) |
 | `Logic/ShopCards`, `Ui/ShopPanel` | The Shop's cards: states, layout, prices from Roblox, the purchase window |
-| `Controllers/HudController` | The rail's Shop button, the gold 2X on the cash pill, `HudController.openShop(key)` |
+| `Controllers/HudController` | The rail's Shop button, the red "2x" tag on the cash, `HudController.openShop(key)` |
 | `BuildCatalog.finishes`, `Logic/BuildPaint`, `Systems/Build`, `Ui/PaintPalette` | Star Paint: finishes marked `pass = "StarPaint"`, the palette a player may use, the server's check, the locked chips |
 | `/pass` (Studio only) | `/pass` lists the passes; `/pass DoubleCash on` or `off` switches one for a test; `/pass DoubleCash` goes back to what Roblox says |
 
@@ -250,7 +250,7 @@ call (`PATCH .../game-passes/{gamePassId}` with `isForSale = true` and
    doesn't own the passes: the card shows "...", then "is yours!" within
    about 12 seconds. Not Andres's own account: Roblox already counts it as
    owning both (it said yes without a purchase in the Studio check), so his
-   Shop shows OWNED.
+   Shop shows "Owned".
 
 ### A third pass
 

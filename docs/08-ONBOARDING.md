@@ -11,7 +11,8 @@ waits for the next save change (section 4).
 ## 1. What a new player sees [MVP]
 
 A small card at the bottom centre of the screen says what to do next, one
-step at a time: **STEP 1 OF 5**, a one-line hint, and a **Skip** button. A
+step at a time: **Step 1 of 5** on a red tag, a one-line hint, and a **Skip**
+button. A
 hand bobs over the thing to use (over the top of it: above a booth's roof,
 since the hand is drawn on top of everything), and a gold line on the floor
 runs from your feet to it, so you can find it when it is behind the camera. Each step ends
@@ -25,13 +26,13 @@ when you do it: the card flashes green and shows the next one.
 | 4. Clean a seat | Guests left trash. Hold Clean on a seat: nobody sits on trash. | When the film ends, guests leave trash. Keep serving until then. | The nearest of your seats with trash | You clean a seat |
 | 5. Build | More seats bring more guests. Press Build to add some. | (same) | The Build button | You open build mode |
 
-Then: **ALL DONE!** "You're running a cinema! Your next goal is up top,
+Then: **All done!** "You're running a cinema! Your next goal is up top,
 under your cash." for 6 seconds, shown once build mode is closed again,
 and the NEXT GOAL chip pops in under the cash at the same moment: the
 chain of goals that carries on from here (D-054,
 [24-GOALS.md](24-GOALS.md)). (Until D-054 it said "Hire help in Staff to
 make it run itself.") While build mode or a panel is open the card stays
-hidden, the last step's card too, and opening one while ALL DONE is up
+hidden, the last step's card too, and opening one while "All done!" is up
 ends it early. Build mode opens on the Seating tab, so step 5 lands where
 seats are (it opened on Counters until D-054).
 
