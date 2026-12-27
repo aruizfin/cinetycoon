@@ -687,16 +687,16 @@ price changes. The cleaner sim, 25 minutes, tickets a minute after minute 10:
 
 ## 6. Offline earnings [Release, built early]
 
-D-023 (DECIDED) set the rate and the cap. How it is paid is D-078
-(PROPOSED: Andres's to change, numbers in `Config.OfflineEarnings` only).
+D-023 set the idea and the 4 hours, D-100 the share (PROPOSED: 5%, it was
+20%). How it is paid is D-078 (PROPOSED). The numbers are `Balance.offline`.
 Code: `Logic/OfflineEarnings` (the rules), `Systems/OfflineEarnings` (the
 payout), `WelcomeBackController` (the card); save v17 (`lastOnline`).
 
 | Rule | Value | Status | Why |
 | --- | --- | --- | --- |
-| Rate | 20% of what your staff earn a minute with nobody at the counters: the AFK model of section 3, with every guest paying like a Common (no star guests), times the cinema stars' bonus (D-082: x1.25 at five stars) | D-023 DECIDED | No Cashier or no Cleaner, no offline earnings: it rewards hiring and training |
+| Rate | 5% of what your staff earn a minute with nobody at the counters: the AFK model of section 3, with every guest paying like a Common (no star guests), times the cinema stars' bonus (D-082: x1.25 at five stars) | D-100 PROPOSED (D-023 said 20%) | A night buys one big thing. No Cashier or no Cleaner, no offline earnings: it rewards hiring and training |
 | Cap | 4 hours of time away | D-023 DECIDED | A welcome-back gift, not a replacement for playing |
-| Minimum | Under 5 minutes away pays nothing | D-078 PROPOSED | A rejoin or a dropped connection is not a "welcome back". It can't be farmed anyway: being in the game always earns 5 times more |
+| Minimum | Under 5 minutes away pays nothing | D-078 PROPOSED | A rejoin or a dropped connection is not a "welcome back". It can't be farmed anyway: being in the game always earns 20 times more |
 | 2x Cash | Doubles it, like every sale. No separate "offline" pass | D-078 PROPOSED (D-023 planned it) | Convenience only (GAME_VISION section 8) |
 | When | Once on join, as soon as your cinema is drawn and Roblox has said whether you own 2x Cash (25 s at most) | D-078 PROPOSED | Without that wait a 2x Cash owner could be paid single |
 | The card | "WELCOME BACK!": how long you were away, the money big and gold with the cash pill's gold 2X tag when doubled, the rule in one line, COLLECT. Coins fly to the cash as it closes | D-078 PROPOSED | The welcome-back moment is the point. The money is already in when the card shows: closing it any way keeps it |
@@ -715,28 +715,41 @@ Saves from before v17 have no `lastOnline`, so their first join on the update
 pays nothing (nobody is paid for time before it). The client only shows the
 card.
 
-**What it pays** (`lune run tools/economy-sim -- 360 offline`, the sim's
-player; staff income before cinema stars, D-082):
+**What it pays** (`lune run tools/economy-sim -- 240 goals follow casual
+offline`, a player who follows the goals; the cinema's stars counted):
 
 | Played so far | Staff alone a minute | Back after 1 h | Back after 4 h or more | Earned so far | 4 h away is worth |
 | --- | --- | --- | --- | --- | --- |
-| 15 min (only a Cleaner) | $0 | $0 | $0 | $1,707 | the hire hint toast |
-| 20 min | $187 | $2,244 | $8,977 | $3,353 | 21 min of active play |
-| 30 min | $362 | $4,346 | $17.4k | $10.0k | 22 min |
-| 60 min | $1,307 | $15.7k | $62.7k | $54.7k | 30 min |
-| 2 h | $2,655 | $31.9k | $127.4k | $224.5k | 35 min |
-| 4 h and on | $3,900 | $46.8k | $187.2k | $786k and up | 37 min |
+| 10 min (only a Cleaner) | $0 | $0 | $0 | $1,147 | the hire hint toast |
+| 15 min | $260 | $779 | $3,116 | $3,428 | 10 min of active play |
+| 20 min | $376 | $1,127 | $4,509 | $6,322 | 10 min |
+| 30 min | $913 | $2,738 | $11.0k | $18.3k | 10 min |
+| 45 min | $1,284 | $3,852 | $15.4k | $44.2k | 10 min |
+| 60 min | $1,941 | $5,822 | $23.3k | $80.3k | 9 min |
+| 2 h | $2,818 | $8,452 | $33.8k | $264.7k | 9 min |
+| 4 h | $3,679 | $11.0k | $44.1k | $780.1k | 10 min |
 
-(D-100's numbers, the cinema's stars counted. A player who follows the goals
-trains the staff sooner: after 40 minutes a night pays $54,200, more than
-the $37,000 earned so far. Before D-100 it was $19,000.)
+**Why 5% and not D-023's 20%.** D-100 trains the staff in the first hour, so
+they earn three times as much by minute 40 as they did in the beta, and a
+fifth of that is too much. The same player, 40 minutes a day (`-- 400 goals
+follow casual day=40`, `share=0.2` for the middle column):
 
-Honest read: for a first session of 20 to 30 minutes it is generous. Coming
-back the next day pays about as much as the whole first session earned
-(enough for the 3rd screen at $15k). That is the hook D-023 wants for day 2,
-and it only pays players who hired staff. Later it shrinks to about 40
-minutes of play. If playtests find it too much, lower `share` or
-`maxSeconds` in Config; nothing else changes.
+| | The beta, 20% | D-100's staff, 20% | D-100's staff, 5% |
+| --- | --- | --- | --- |
+| The first night pays | $19,000 | $61,600 | **$15,400** |
+| Day 2: the 3rd screen | 15:44 in | 2:49 in, with five more goals in the same second | **5:42 in** |
+| The second night pays | $95,900 | $128,300 | **$27,000** |
+| Day 3: the 4th screen | 18:41 in | At once, with six more goals in the same six seconds | **9:34 in** |
+| Everything that earns more is bought | Day 4 | Day 4 | **Day 6** |
+
+So a night buys the next big thing and leaves something to play for, on every
+day. 10% was tried too ($30,800): day 2 and day 3 opened the same way as with
+20%. Idle games start small as well: Cookie Clicker's first offline upgrade
+pays [5% for one hour](https://cookieclicker.wiki.gg/wiki/Prestige) and sells
+more of both. The card shows the money, not the percentage.
+
+If it feels stingy in a playtest, raise `Balance.offline.share`; nothing else
+changes.
 
 **Testing in Studio.** `/away 60` pays now as if you had been away 60
 minutes (card and all); `/away 60 rejoin` makes your save say you left 60
@@ -842,7 +855,7 @@ $5,600 to $12,000 of decorations, at minute 74 for the sim's player) and the
 
 DECISION (D-021, DECIDED): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
 DECISION (D-022, DECIDED): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles; amends D-001), staff hired once and trained to level 10 (x1.45) with no wages, 12 starter seats; land and price upgrades unchanged.
-DECISION (D-023, DECIDED): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
+DECISION (D-023, DECIDED; its 20% becomes 5% with D-100, PROPOSED): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
 DECISION (D-078, PROPOSED): Offline earnings are paid once on join, after the cinema is drawn and the 2x Cash answer (2x Cash doubles them), from the save's lastOnline (save v17) to the join; under 5 minutes away pays nothing; a WELCOME BACK card shows it, or a toast naming who to hire when the staff earned nothing.
 DECISION (D-068): Staff levels 6 to 10 add twice as much as levels 2 to 5 (level 10: cashier 80, snack worker 61, cleaner 94 a minute), so level 10 staff keep up with 4 full screens; levels 1 to 5 and every price unchanged. Changes D-022's staff numbers.
 DECISION (D-070, DECIDED): Only guests at the booth take the ticket line's places; guests set off from the street as the booth's pace makes room for them (at most 32 on their way), so 4 full screens take in all 76.8 guests a minute. A guest who walks in to a full line walks out (a star never); "Train your Cashier" only while the booth's line is full.
@@ -850,4 +863,4 @@ DECISION (D-071, DECIDED): The cleaner cleans the seats guests hold nearest firs
 DECISION (D-072, DECIDED): The cleaner walks faster from level 6, 1.6 studs a second a level up to 24 (a player's walk) at level 10; levels 1 to 5 keep 16, so the first hour is the same. With D-070 and D-071 a level 10 cleaner then keeps 4 full screens selling (Studio: 75.2 tickets a minute after 10 minutes, against 58.6 at 16).
 DECISION (D-082, PROPOSED): Cinema stars [Release, built early]: lights and decor add appeal by price (only the first 4 of each item count), 140/350/650/1,000/1,400 appeal gives 1 to 5 stars, each +5% on every ticket and snack sale and on offline earnings, paid in whole dollars; counted by the server from the layout, no save change (docs/33-CINEMA-STARS.md).
 DECISION (D-094, DECIDED 2026-12-26): The first Rares (Occhio Occhio Tarsio, Bu Bu Opossum) and the first Epic (Mah Mah Volpe) come as guests [Release, built early]: Rare 220 and Epic 70 in 4,000, half of what D-045 planned, paying x2 and x5; the average guest pays x1.17 instead of x1.05 and no milestone moves by a day. The Legendary and Mythic odds stay.
-DECISION (D-100, PROPOSED): The first half hour is calmer [MVP]: a new cinema draws half its guests and all of them after 250 tickets sold, new things come one at a time, hires cost $200/$300/$400 and work faster, land starts at $1,000, the 4th screen is $50,000, and every price is a round number in src/shared/Balance.luau. Changes D-021's opening, D-022's prices and rates, D-028's pace target (docs/37-EARLY-GAME.md).
+DECISION (D-100, PROPOSED): The first half hour is calmer [MVP]: a new cinema draws half its guests and all of them after 250 tickets sold, new things come one at a time, hires cost $200/$300/$400 and work faster, land starts at $1,000, the 4th screen is $50,000, a night away pays 5% instead of 20%, and every price is a round number in src/shared/Balance.luau. Changes D-021's opening, D-022's prices and rates, D-023's share, D-028's pace target (docs/37-EARLY-GAME.md).

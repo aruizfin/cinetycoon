@@ -137,8 +137,8 @@ so the first goals can be done during the guide.
 | 36 to 57 | The late goals: the table in "The late goals (D-093)" | $38,500 | 9 awards | | | |
 
 The sim's player never waits, reads or walks, so a person is a little later
-at first: the newcomer bot (37-EARLY-GAME.md) hires the Cleaner at 7:20,
-the Cashier at 9:35 and opens the 2nd screen at 24:55.
+at first: the newcomer bot (37-EARLY-GAME.md) hires the Cleaner at 7:42,
+the Cashier at 9:10 and opens the 2nd screen at 24:22.
 
 - **One new thing per goal**, and never a hire and a new film at once
   (`tests/GoalChain.spec.luau`).
@@ -165,36 +165,36 @@ done!" showed, the chip went away, and nothing said what comes next: the
 
 | # | Goal | Reward | Tap goes to | Active | Casual | Casual, 40 min a day | 2x Cash, 40 min a day |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 35 | Open a 3rd screen | $2,000 | Screens | 51:42 | 51:49 | 42:49, day 2 | 36:34, day 1 |
-| 36 | Fill 3 screens: 72 seats | $500 | Seating | 51:43 | 51:50 | 42:49, day 2 | 36:34, day 1 |
-| 37 | Train your Cleaner to Lv 6 (72 seats bring 57.6 guests a minute; Lv 5 cleans up after 53, Lv 6 after 58) | **Golden Broom** | Cleaner card | 52:14 | 52:23 | 42:49, day 2 | 36:35, day 1 |
-| 38 | Add Nachos to the menu | **Golden Nacho** | Nachos card | 53:34 | 53:46 | 42:49, day 2 | 36:35, day 1 |
-| 39 | Upgrade Ticket Booth to Lv 10 | $1,000 | Ticket Booth card | 56:00 | 56:19 | 42:49, day 2 | 36:35, day 1 |
-| 40 | Train your Cashier to Lv 8 (D-097: sells to a full 3rd room by themselves) | $1,500 | Cashier card | 64:17 | 64:49 | 46:07, day 2 | 37:44, day 1 |
-| 41 | Train your Cleaner to Lv 8 (D-095, moved up by D-097: a full 3rd room needs it) | $1,500 | Cleaner card | 67:24 | 67:56 | 48:41, day 2 | 39:04, day 1 |
-| 42 | Own 12 land tiles | $1,500 | Land | 73:16 | 73:48 | 53:30, day 2 | 40:01, day 2 |
-| 43 | Train your Cashier to Lv 9 (D-097: what the 4th room needs) | $2,000 | Cashier card | 78:34 | 79:07 | 57:52, day 2 | 40:02, day 2 |
-| 44 | Train your Cleaner to Lv 9 (D-097: the same) | $2,000 | Cleaner card | 80:46 | 81:19 | 59:41, day 2 | 40:03, day 2 |
-| 45 | Get land for a 4th screen (14 tiles) | $2,500 | Land | 92:30 | 93:03 | 69:20, day 2 | 40:04, day 2 |
-| 46 | Open a 4th screen | **The Pellicano** | Screens | 109:55 | 110:28 | 80:01, day 3 | 40:05, day 2 |
-| 47 | Fill 4 screens: 96 seats | $2,000 | Seating | 110:18 | 110:52 | 80:02, day 3 | 40:06, day 2 |
-| 48 | Add Wings to the menu | **Golden Wing** | Wings card | 117:04 | 117:51 | 80:03, day 3 | 40:07, day 2 |
-| 49 | Earn all 5 cinema stars | **The Stellina** | Decor | 118:11 | 119:01 | 80:03, day 3 | 40:07, day 2 |
-| 50 | Put 10 things on Floor 2 | $2,000 | Build mode on Floor 2, Decor | 118:32 | 119:22 | 80:04, day 3 | 40:08, day 2 |
-| 51 | Train all 3 staff to Lv 8 (only the Snack Worker is left, since D-097) | $4,000 | The card of the one furthest behind | 125:35 | 126:41 | 80:05, day 3 | 40:09, day 2 |
-| 52 | Own all 16 land tiles | **The Tricheco** | Land | 141:25 | 143:05 | 80:06, day 3 | 40:10, day 2 |
-| 53 | Train all 3 staff to Lv 10 (enough for 4 full screens, D-068) | $8,000 | The card of the one furthest behind | 161:00 | 162:57 | 97:16, day 3 | 48:04, day 2 |
-| 54 | Upgrade Wings to Lv 5 (the dearest thing in the game) | $10,000 | Wings card | 245:31 | 247:28 | 132:55, day 4 | 80:01, day 3 |
-| 55 | Sell 10,000 tickets | **Silver Ticket** | A hint | 245:31 | 247:28 | 169:19, day 5 | 154:38, day 4 |
-| 56 | Sell 25,000 tickets | **Gold Ticket** | A hint | 375:02 | 375:14 | 364:37, day 10 | 349:57, day 9 |
+| 35 | Open a 3rd screen | $2,000 | Screens | 51:42 | 51:49 | 45:42, day 2 | 36:34, day 1 |
+| 36 | Fill 3 screens: 72 seats | $500 | Seating | 51:43 | 51:50 | 45:43, day 2 | 36:34, day 1 |
+| 37 | Train your Cleaner to Lv 6 (72 seats bring 57.6 guests a minute; Lv 5 cleans up after 53, Lv 6 after 58) | **Golden Broom** | Cleaner card | 52:14 | 52:23 | 46:11, day 2 | 36:35, day 1 |
+| 38 | Add Nachos to the menu | **Golden Nacho** | Nachos card | 53:34 | 53:46 | 46:11, day 2 | 36:35, day 1 |
+| 39 | Upgrade Ticket Booth to Lv 10 | $1,000 | Ticket Booth card | 56:00 | 56:19 | 47:34, day 2 | 36:35, day 1 |
+| 40 | Train your Cashier to Lv 8 (D-097: sells to a full 3rd room by themselves) | $1,500 | Cashier card | 64:17 | 64:49 | 55:40, day 2 | 37:44, day 1 |
+| 41 | Train your Cleaner to Lv 8 (D-095, moved up by D-097: a full 3rd room needs it) | $1,500 | Cleaner card | 67:24 | 67:56 | 58:37, day 2 | 39:04, day 1 |
+| 42 | Own 12 land tiles | $1,500 | Land | 73:16 | 73:48 | 64:11, day 2 | 40:01, day 2 |
+| 43 | Train your Cashier to Lv 9 (D-097: what the 4th room needs) | $2,000 | Cashier card | 78:34 | 79:07 | 69:14, day 2 | 40:02, day 2 |
+| 44 | Train your Cleaner to Lv 9 (D-097: the same) | $2,000 | Cleaner card | 80:46 | 81:19 | 71:19, day 2 | 40:03, day 2 |
+| 45 | Get land for a 4th screen (14 tiles) | $2,500 | Land | 92:30 | 93:03 | 80:01, day 3 | 40:31, day 2 |
+| 46 | Open a 4th screen | **The Pellicano** | Screens | 109:55 | 110:28 | 89:34, day 3 | 47:59, day 2 |
+| 47 | Fill 4 screens: 96 seats | $2,000 | Seating | 110:18 | 110:52 | 89:57, day 3 | 48:09, day 2 |
+| 48 | Add Wings to the menu | **Golden Wing** | Wings card | 117:04 | 117:51 | 96:40, day 3 | 51:06, day 2 |
+| 49 | Earn all 5 cinema stars | **The Stellina** | Decor | 118:11 | 119:01 | 97:48, day 3 | 51:06, day 2 |
+| 50 | Put 10 things on Floor 2 | $2,000 | Build mode on Floor 2, Decor | 118:32 | 119:22 | 98:08, day 3 | 51:15, day 2 |
+| 51 | Train all 3 staff to Lv 8 (only the Snack Worker is left, since D-097) | $4,000 | The card of the one furthest behind | 125:35 | 126:41 | 105:10, day 3 | 54:28, day 2 |
+| 52 | Own all 16 land tiles | **The Tricheco** | Land | 141:25 | 143:05 | 120:01, day 4 | 61:37, day 2 |
+| 53 | Train all 3 staff to Lv 10 (enough for 4 full screens, D-068) | $8,000 | The card of the one furthest behind | 161:00 | 162:57 | 130:35, day 4 | 70:27, day 2 |
+| 54 | Upgrade Wings to Lv 5 (the dearest thing in the game) | $10,000 | Wings card | 245:31 | 247:28 | 200:01, day 6 | 98:28, day 3 |
+| 55 | Sell 10,000 tickets | **Silver Ticket** | A hint | 245:31 | 247:28 | 200:01, day 6 | 156:37, day 4 |
+| 56 | Sell 25,000 tickets | **Gold Ticket** | A hint | 375:02 | 375:14 | 368:29, day 10 | 351:56, day 9 |
 | 57 | Sell 100,000 tickets | **Diamond Ticket** | A hint | about 22.5 hours of play | about 22.5 hours | about day 34 |  |
 | | **The late 22** | **$38,500 and 9 awards** | | | | | |
 
 Times count minutes played, by a player who buys what the chip asks for
 first. "Active" and "Casual" are one long sitting (`lune run
 tools/economy-sim -- 400 goals follow`, and `... casual`); "40 min a day"
-stops for a night after every 40 minutes and gets D-023's offline earnings
-(`-- 480 goals follow casual day=40`; with 2x Cash `-- 200 goals follow
+stops for a night after every 40 minutes and gets its offline earnings
+(`-- 480 goals follow casual day=40`; with 2x Cash `-- 480 goals follow
 day=40 pass`). Goal 57 is worked out from the pace of 4 full screens (about
 77 tickets a minute).
 
@@ -208,19 +208,19 @@ now.
   than without them; D-097 gives 10 to 12 of those back, so that the screen
   earns from the day it opens.
 - **A next step every day.** The free player at 40 minutes a day does
-  goals 1 to 32 on day 1, 33 to 45 on day 2, 46 to 53 on day 3, 54 on day 4,
-  and has bought everything that earns money by the end of day 4. Then come
-  the ticket goals, for about a month. A 2x Cash owner is through the
-  shopping early on day 3.
-- **The nights pay a lot by then** (free player: $62,000 before day 2,
-  $128,000 before day 3, $194,000 before day 4, $205,000 before day 5).
-  Offline earnings stay as they are (20%, 4 hours, D-023): a night is worth
-  about 48 minutes of what the staff earns alone. D-097's staff made the
-  night before day 3 bigger; D-100 trains the staff in the first hour, so
-  the first night pays $62,000 instead of $19,000, and day 2 opens with the
-  3rd screen and everything that belongs in it, goals 33 to 39. That is why the late rewards are things, not more money: buying
-  all of goals 36 to 54 takes about $750,000, and they pay $38,500 back,
-  about 5%.
+  goals 1 to 32 on day 1, 33 to 44 on day 2, 45 to 51 on day 3, 52 and 53 on
+  day 4, and has bought everything that earns money as day 6 begins. Then
+  come the ticket goals, for about a month. A 2x Cash owner is through the
+  shopping in the middle of day 3.
+- **A night buys one big thing** (free player: $15,400 before day 2,
+  $27,000 before day 3, $38,900 before day 4, $51,400 from day 7 on).
+  Offline earnings pay 5% of what the staff sells alone since D-100 (D-023
+  said 20%, still for 4 hours at most): about 10 minutes of play. At 20%,
+  with the staff D-100 trains in the first hour, the first night paid
+  $61,600 and the next $128,300: six goals were done in the same second on
+  day 2 and seven on day 3, nothing left to look forward to.
+- **The late rewards are things, not more money:** buying all of goals 36 to
+  54 takes about $750,000, and they pay $38,500 back, about 5%.
 - **Everything to buy comes before the ticket goals.** In a first version
   "Sell 10,000 tickets" stood in the middle: a daily player waited 75
   minutes on it, a 2x Cash owner 100, with things left to buy.

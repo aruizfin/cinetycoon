@@ -245,7 +245,8 @@ measures are in [37-EARLY-GAME.md](37-EARLY-GAME.md)):
 | A short line that grows | 3 places at first, one more for every 10 tickets sold, up to the lobby's own room (12 by 90 tickets). Coming back from build mode you find 3 or 4 guests, not 12 |
 | Nobody is turned away from a new cinema | While its line is shorter than its lobby could hold, nobody walks up and leaves, no notice asks for a Cashier the player can't have yet, and a guest already on the way in stays |
 | Tickets first, snacks after | The first 3 guests only want a ticket. The next 2 order for sure, so the guide's snack step never waits on luck; from then on D-032's odds |
-| Creatures one kind at a time | Rares can come from 15 tickets, the first Legendary between 45 and 60 (D-039, it was 30 to 60), Epics from 80, a Mythic from 300 |
+| The third guest is a small creature | Always a Rare, the tarsier or the opossum (`Balance.crowd.hello`). It takes the place of a person, so the line is no longer, and it only wants a ticket like the two before it. Only the third guest of a new save: somebody who closed the game before it sold gets it next time |
+| Then creatures one kind at a time | More Rares can come from 15 tickets, the first Legendary between 45 and 60 (D-039, it was 30 to 60), Epics from 80, a Mythic from 300 |
 
 It counts tickets, not minutes: a player who takes their time gets a crowd
 that waits for them. A save that sold more before D-100 keeps its full crowd,

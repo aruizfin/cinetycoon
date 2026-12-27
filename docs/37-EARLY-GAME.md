@@ -22,12 +22,12 @@ a newcomer (section 11), without the 2x Cash pass.
 | "It's a lot of things happening, a lot of clients, a lot of things that I'm seeing, and I can't understand what's happening" | From minute 1 to 10, guests waited for a ticket, for a snack and for a clean seat at the same time 61% of the time | One job at a time (section 4), one button at a time (section 5), one goal at a time with 8 seconds to read it (section 7) |
 | "You shouldn't have this many people" | 9.8 guests a minute from the first minute, 7.6 in line on average | A new cinema gets half the crowd its seats can hold; it is full after 250 tickets, about minute 23 (section 3) |
 | "I'm cleaning while they're guests, I think movies have to be maybe slower, or that the cinema has a little bit more of seats" | 9.6 guests a minute for 12 seats: every dirty seat blocked somebody | Half the crowd leaves half the seats free, so cleaning can wait. Films keep their 40 seconds and shows their 75 (D-028): all 14 films, their music and the audience's reactions are timed to them |
-| "New film. I'm getting them too easier" | First film at 2:58, seven by 23:31 | First film at 13:27, four by minute 30 |
-| "I already have 1 star" | At 4:46, for any two decorations | A goal of its own, at 14:43: about $280 of decorations |
+| "New film. I'm getting them too easier" | First film at 2:58, seven by 23:31 | First film at 13:28, four by minute 30 |
+| "I already have 1 star" | At 4:46, for any two decorations | A goal of its own, at 14:44: about $280 of decorations |
 | "Terrain is 500, but to grab an employee is 750" | Land $500, Cashier $750 | Staff from $200 to $400, land from $1,000 (section 6) |
 | "Why is he 841? I think I'd leave it in the multiples" | Prices came from a formula | Every price is written by hand and round |
 | "He's slow" and "It is so expensive these guys. To train them and hire them" | A new Cashier sold 10 tickets a minute, a new Snack Worker served 5 | 15 and 10; the first training costs less than the hire, and the training a goal asks for empties the line (section 6) |
-| "You have the a legendary guest arriving, but not the main one that you have statues at the middle of the city" | The first Legendary at 7:42, always the Pellicano | The first comes at about minute 8 to 10, the second at about minute 23. Which creature it is belongs to D-103 |
+| "You have the a legendary guest arriving, but not the main one that you have statues at the middle of the city" | The first Legendary at 7:42, always the Pellicano | The first comes at about minute 8 to 10, the second at about minute 23. Which creature it is belongs to D-103. Before them comes a small one: your third guest (section 3) |
 | "I think projectors should be more expensive" as you expand | $150 each | $150, $500, $1,500, $4,000; the 4th screen costs more too |
 | "Shop 2x cash. Okay, that's why it's 2x" | Studio gave the team's accounts both passes, so the whole playtest ran at double money | Studio starts without passes (section 9) |
 
@@ -46,13 +46,15 @@ in the minutes this empties.
 | In Restaurant Tycoon 2 players hire once they have four tables or more | [guide](https://www.narcosis-the-game.com/?p=2002) | The first hire comes with the first four extra seats |
 | Retail Tycoon 2 sells its first workers for $200 each | [notes](https://mynameisntrealhere.github.io/KnowledgeBases/Retail%20Tycoon%202/pages/employees-aa-overview.html) | $200, $300 and $400 |
 | Supermarket Simulator sends "only few customers" on the first days | [guide](https://www.gamenguides.com/supermarket-simulator-beginners-loans-and-cashiers-guide) | About 5 guests a minute at first |
+| Roblox counts the new players who leave in their first 60 seconds, and in their first three minutes, and calls it one of the most important signals for recommending a game ("first play bounce rate") | [discovery](https://create.roblox.com/docs/discovery) | What our icon promises, a creature, walks in inside the first minute |
 | Roblox: players decide within minutes, and what they don't need yet should wait | [onboarding](https://create.roblox.com/docs/production/game-design/onboarding), [techniques](https://create.roblox.com/docs/production/game-design/onboarding-techniques) | The first ticket still comes in 13 seconds; only the extra jobs and buttons wait |
+| Cookie Clicker pays nothing for a closed game at first, then 5% for one hour, and sells more of both | [wiki](https://cookieclicker.wiki.gg/wiki/Prestige) | A night away starts small (section 6) |
 
 These are fan wikis and guides, not the developers' own numbers. A slow start
 can also bore people: a typical visit to a Roblox game lasts about a quarter
 of an hour ([rolearn](https://rolearn.dev/guidance/first-week-retention-optimization/)),
-so the first ticket, snack, film and upgrade all still happen inside two
-minutes, the first creature by minute 6 and the first Legendary by minute 10.
+so the first ticket, creature, snack, film and upgrade all happen inside two
+minutes, and the first Legendary by minute 10.
 
 ## 3. The crowd grows with the tickets you sell
 
@@ -63,13 +65,23 @@ clock, so a player who takes their time has a crowd that waits for them.
 
 | Tickets sold | Guests a minute with 12 seats | Places in the line | What else |
 | --- | --- | --- | --- |
-| 0 | 4.8 | 3 | Everybody only wants a ticket |
+| 0 | 4.8 | 3 | Everybody only wants a ticket. The third guest is a small creature |
 | 3 | 4.9 | 3 | Guests start to order snacks; the first two orders come for sure |
-| 15 | 5.1 | 4 | The first Rare creatures |
+| 15 | 5.1 | 4 | More Rare creatures, by luck |
 | 45 to 60 | 5.7 to 6.0 | 7 to 9 | The first Legendary, once. The second between 270 and 330, or 15 minutes after the first |
 | 80 | 6.3 | 11 | The first Epic creatures |
 | 250 | 9.6 | 12 (what the lobby holds) | The full crowd |
 | 300 | 9.6 | 12 | Mythic guests |
+
+**The third guest says hello.** It is always a Rare, the tarsier or the
+opossum (`Balance.crowd.hello`). In the first version of this plan the first
+creature came at 5:58, against 0:43 in the beta: too long for a game whose
+icon is a creature, and Andres liked meeting them. It adds nothing to follow:
+it takes the place of a person, so the line is no longer, it only wants a
+ticket like the two before it, and it walks in at 0:27, in the quiet between
+the first sale and the first snack order. The bot's first ten minutes stay as
+calm: all three jobs wait 10% of the time with it, 9% without. If the player
+leaves before it bought its ticket, it comes again next time.
 
 While the line is short because the cinema is new, nobody is turned away and
 no notice says the line is full. A save that sold more than this before D-100
@@ -89,11 +101,11 @@ The screen starts with your cash and the settings gear (`Logic/HudReveal`,
 
 | Button | Comes in | At the latest | In the bot's game |
 | --- | --- | --- | --- |
-| UPGRADES | The guide's upgrade step, once you can afford one | The end of the guide | 1:23 |
+| UPGRADES | The guide's upgrade step, once you can afford one | The end of the guide | 1:30 |
 | BUILD | The guide's build step, once you can afford a seat | The end of the guide | 2:26 |
-| STAFF | The first goal that wants somebody hired | 60 tickets sold | 5:31 |
-| Stars, by your cash | The first goal that wants decorations, or your first star | 80 tickets | 10:25 |
-| SHOP | When nothing else is new | 90 tickets | 12:32 |
+| STAFF | The first goal that wants somebody hired | 60 tickets sold | 6:19 |
+| Stars, by your cash | The first goal that wants decorations, or your first star | 80 tickets | 9:58 |
+| SHOP | When nothing else is new | 90 tickets | 12:34 |
 
 Skipping the guide brings UPGRADES and BUILD at once. An older save has them
 all from the start.
@@ -174,22 +186,22 @@ The same bot, the same half hour, the beta and now. Without the 2x pass:
 
 | What it met | Minutes 1 to 10, beta | Now | Minutes 11 to 30, beta | Now |
 | --- | --- | --- | --- | --- |
-| All three jobs waiting at once | 61% | **9%** | 80% | **6%** |
-| Nothing waiting: time to look around | 3% | **21%** | 0% | **25%** |
+| All three jobs waiting at once | 61% | **10%** | 80% | **8%** |
+| Nothing waiting: time to look around | 3% | **25%** | 0% | **26%** |
 | Guests in line, on average | 7.6 | **0.4** | 7.8 | **0.3** |
-| Messages a minute | 3.8 | **2.8** | 2.6 | **2.3** |
-| Guests a minute | 9.8 | **6.5** | 19.8 | **18.2** |
+| Messages a minute | 3.8 | **2.9** | 2.6 | **2.2** |
+| Guests a minute | 9.8 | **6.4** | 19.8 | **18.4** |
 | Guests who left because the line was full | 30 | **0** | 35 | **0** |
 
 With the 2x pass, as Andres played it:
 
 | What it met | Minutes 1 to 10, beta | Now | Minutes 11 to 30, beta | Now |
 | --- | --- | --- | --- | --- |
-| All three jobs waiting at once | 69% | **4%** | 89% | **37%** |
-| Nothing waiting: time to look around | 3% | **27%** | 1% | **12%** |
-| Guests in line, on average | 7.8 | **0.3** | 9.1 | **1.1** |
-| Messages a minute | 5.5 | **3.5** | 1.5 | **2.9** |
-| Guests a minute | 12.4 | **7.0** | 24.9 | **25.1** |
+| All three jobs waiting at once | 69% | **13%** | 89% | **33%** |
+| Nothing waiting: time to look around | 3% | **25%** | 1% | **12%** |
+| Guests in line, on average | 7.8 | **0.3** | 9.1 | **0.8** |
+| Messages a minute | 5.5 | **3.4** | 1.5 | **2.8** |
+| Guests a minute | 12.4 | **7.0** | 24.9 | **24.9** |
 | Guests who left because the line was full | 22 | **0** | 139 | **0** |
 
 When each thing comes for the first time:
@@ -198,23 +210,23 @@ When each thing comes for the first time:
 | --- | --- | --- | --- | --- |
 | ticket sold | 0:17 | **0:13** | 0:17 | 0:13 |
 | snack served | 0:24 | **0:53** | 0:24 | 0:53 |
-| seat cleaned | 1:28 | **1:17** | 1:16 | 1:17 |
-| upgrade | 0:47 | **1:23** | 0:34 | 1:23 |
-| thing built | 1:31 | **2:29** | 1:21 | 1:41 |
-| goal in the goal box | 1:40 | **2:38** | 1:29 | 1:49 |
-| Rare creature | 0:43 | **5:58** | 0:55 | 5:59 |
-| helper, the Cleaner | 6:51 | **7:20** | 4:00 | 6:06 |
-| Legendary | 7:42 | **8:30** | 6:40 | 7:34 |
-| Cashier | 11:16 | **9:36** | 7:14 | 6:39 |
-| decoration | 4:32 | **10:35** | 2:57 | 7:17 |
-| soda | 7:12 | **11:11** | 4:14 | 7:55 |
-| film won | 2:58 | **13:27** | 2:09 | 12:50 |
-| Epic creature | 3:32 | **13:41** | 8:46 | 12:27 |
-| cinema star | 4:46 | **14:43** | 3:12 | 14:27 |
-| Snack Worker | 16:46 | **15:21** | 9:25 | 14:46 |
-| land tile | 9:03 | **19:23** | 6:05 | 15:39 |
-| hot dog | 17:18 | **20:17** | 9:40 | 12:38 |
-| 2nd screen | 23:26 | **24:55** | 12:28 | 18:09 |
+| seat cleaned | 1:28 | **1:22** | 1:16 | 1:22 |
+| upgrade | 0:47 | **1:30** | 0:34 | 1:30 |
+| thing built | 1:31 | **2:29** | 1:21 | 1:38 |
+| goal in the goal box | 1:40 | **2:38** | 1:29 | 1:47 |
+| Rare creature | 0:43 | **0:27** | 0:55 | 0:27 |
+| helper, the Cleaner | 6:51 | **7:42** | 4:00 | 5:55 |
+| Legendary | 7:42 | **8:31** | 6:40 | 8:08 |
+| Cashier | 11:16 | **9:11** | 7:14 | 6:35 |
+| decoration | 4:32 | **10:08** | 2:57 | 7:09 |
+| soda | 7:12 | **10:44** | 4:14 | 7:45 |
+| film won | 2:58 | **13:28** | 2:09 | 12:53 |
+| Epic creature | 3:32 | **13:43** | 8:46 | 12:41 |
+| cinema star | 4:46 | **14:44** | 3:12 | 14:56 |
+| Snack Worker | 16:46 | **15:39** | 9:25 | 15:15 |
+| land tile | 9:03 | **18:52** | 6:05 | 16:08 |
+| hot dog | 17:18 | **19:43** | 9:40 | 12:36 |
+| 2nd screen | 23:26 | **24:22** | 12:28 | 18:09 |
 
 ## 9. What the 2x pass did to the playtest
 
@@ -246,10 +258,11 @@ All PROPOSED until Andres approves the merge.
 | D-022, D-054, D-068 | Staff prices and speeds, upgrade and screen prices | Section 6. Levels 8 to 10 keep D-068's speeds |
 | D-017, D-019 | Land from $500, 1.5 times more for each tile | From $1,000, a round price for each tile |
 | D-029, D-069 | The guide's five steps, one of each: ticket, snack, upgrade, clean, build | 3 tickets, 2 snacks, 3 seats cleaned, an upgrade, a seat. The funnel's steps follow |
+| D-023 | A night away pays 20% of what the staff sells alone, for up to 4 hours | 5%, still for up to 4 hours |
 | D-032 | Snack orders from the first guest | From the fourth |
 | D-033 | A projector costs $150 | $150, $500, $1,500, $4,000 |
 | D-039, D-045, D-067 | The first Legendary between tickets 30 and 60 | Between 45 and 60. The second stays: tickets 270 to 330, or 15 minutes after the first |
-| D-094, D-096 | Rare and Epic guests from the first minute | After 15 and 80 tickets; the odds stay |
+| D-094, D-096 | Rare and Epic guests from the first minute, by luck | The third guest is a Rare for sure; then Rares after 15 tickets and Epics after 80. The odds stay |
 | D-054, D-058, D-079, D-083 | The order and rewards of the first goals, and which of them win films | A new order, six new goals, later films |
 | D-093, D-095, D-097 | The late goals' numbers | Same goals and awards, new numbers; "Train all 3 staff to Lv 5" moves before the 3rd screen, by D-097's own rule: the staff first, then the room |
 | D-082 | Stars at 140, 350, 650, 1,000 and 1,400 appeal | 250, 450, 750, 1,100 and 1,500 |
@@ -258,16 +271,18 @@ All PROPOSED until Andres approves the merge.
 | The pace target of the playtests: "never 3 minutes without a purchase" | It was met, and it was the wrong target: it pushes more things into every minute | Calm first: section 8's marks |
 
 Not changed: 75-second shows with 40-second films (D-028), the odds of every
-rarity, the 14 films, the awards, offline pay (D-023) and the length of the
-long game: the 4th screen at about 1:50 of play (it was 1:54), the last land
-tile at about 2:21 (2:26), $788,000 earned after four hours ($750,000).
+rarity, the 14 films, the awards, and the length of the long game when it is
+played in one go: the 4th screen at about 1:50 of play (it was 1:54), the last
+land tile at about 2:21 (2:26), $788,000 earned after four hours ($750,000).
+Played 40 minutes a day it lasts longer, because the nights pay less: the last
+thing that earns more is bought on day 6 (it was day 4).
 
 ## 11. How it is built and how to measure it
 
 | Part | Where |
 | --- | --- |
-| The numbers: prices, staff speeds, land, crowd, buttons, the gap between goals | `src/shared/Balance.luau`; Config hands them to the game |
-| The crowd | `Logic/Crowd` (pure, `tests/Crowd.spec.luau`), used by `Systems/BoxOffice` and `Systems/OfflineEarnings` |
+| The numbers: prices, staff speeds, land, crowd, the third guest, buttons, the gap between goals, what a night pays | `src/shared/Balance.luau`; Config hands them to the game |
+| The crowd and its third guest | `Logic/Crowd` (pure, `tests/Crowd.spec.luau`), used by `Systems/BoxOffice` and `Systems/OfflineEarnings`; `Rarity.nextGuest` counts the guests |
 | Which button shows | `Logic/HudReveal` (pure, `tests/HudReveal.spec.luau`), used by `HudController`, `StarsController` and `CounterBubbleController` |
 | The guide | `Logic/Tutorial`, `TutorialController` |
 | The goals | `Logic/GoalChain`, `Systems/Goals` |
@@ -298,9 +313,15 @@ Half an hour of play takes about two and a half minutes.
 - A bot is not a child on a phone. It never gets bored, never explores and
   never misreads. What it can say is how many things ask for attention at
   once; if it is *fun*, only a new player can.
+- **People differ.** The bot also played as a slow person, who needs about
+  twice as long to find, read and decide, and as a quick one who skims. All
+  three jobs wait for them 25% and 0% of minutes 1 to 10 (a slow person in
+  the beta: 44%), and 18% and 3% of minutes 11 to 30 (80%). The slow one's
+  rush is minute 9 to 11, until their Cashier comes at 10:22.
 - **The first minute is quiet**: a guest every 12 seconds, and nothing to do
-  for three quarters of it. The first sale still comes at 0:13. If a new
-  player looks bored there, `Balance.crowd.from` is the number to raise.
+  for three quarters of it. The first sale comes at 0:13 and the first
+  creature at 0:27. If a new player still looks bored there,
+  `Balance.crowd.from` is the number to raise.
 - **Films repeat before the first new one.** A new cinema shows its six
   opening films by minute 7 and a half and repeats them until about 13 and a
   half. Andres likes winning films, so they stay rare; one more opening film
@@ -308,17 +329,18 @@ Half an hour of play takes about two and a half minutes.
 - **Every new room brings a rush** until its staff is trained: about two
   minutes after the 2nd screen. The 3rd room's is long: it needs level 8
   staff, the goals get there ten minutes later, and until then all three jobs
-  wait two thirds of the time. "Make staff easy to manage" (D-101) adds more
+  wait 61% of the time. "Make staff easy to manage" (D-101) adds more
   people for that room next.
-- **Saving for the 3rd screen takes almost 6 minutes** in which the goals
-  have nothing else to buy (minute 49 to 55).
-- **With the 2x pass minutes 21 to 30 stay busy** (all three jobs wait 65% of
+- **Saving for the 3rd screen takes 6 minutes** in which the goals have
+  nothing else to buy (minute 48 to 54). A player who stops at minute 40
+  finds that money the next day.
+- **With the 2x pass minutes 21 to 30 stay busy** (all three jobs wait 56% of
   the time, was 96%): money builds rooms faster than anyone can staff them.
-- **The first night away pays about $62,000** at the end of a 40-minute first
-  day (it was $19,000), because the staff is trained by then. Day 2 opens
-  with the 3rd screen and everything in it. Offline pay itself (D-023) is
-  not changed; halving it is one number.
-- The guide hands over quickly: the first upgrade comes 6 seconds after the
+- **A night away may look small on the card**: $15,400 after a first day that
+  earned $44,000. It is the simulator's number, not a person's. If players
+  shrug at it, `Balance.offline.share` is the number to raise; at 10% day 2
+  and day 3 already open with everything bought in one go again.
+- The guide hands over quickly: the first upgrade comes 7 seconds after the
   first clean seat, and the goal box 8 seconds after build mode. Those are
   steps of one lesson, but they are closer than the 20 seconds this set out
   to keep between two new things.
@@ -330,21 +352,22 @@ is a 7, and the weaker one counts.
 
 | What it has to be | Beta | Now | |
 | --- | --- | --- | --- |
-| All three jobs waiting at once, minutes 1 to 10: at most 20% | 61% | 9% | Yes |
-| The same, minutes 11 to 30: at most 50% | 80% | 6% | Yes |
+| All three jobs waiting at once, minutes 1 to 10: at most 20% | 61% | 10% | Yes |
+| The same, minutes 11 to 30: at most 50% | 80% | 8% | Yes |
 | Guests in line in the first 10 minutes: at most 3 on average | 7.6 | 0.4 | Yes |
-| Messages in the first 10 minutes: at most 3 a minute | 3.8 | 2.8 | Yes |
-| Never two new things within 20 seconds, first 30 minutes | 7 times | 3 times: two inside the guide, and an Epic guest by chance right after the first film | Almost |
-| Something new or something to buy at least every 2 minutes | Up to 3:49 | Up to 2:25, saving for land | Almost |
+| Messages in the first 10 minutes: at most 3 a minute | 3.8 | 2.9 | Yes |
+| Never two new things within 20 seconds, first 30 minutes | 7 times | 4 times: the first sale and the small creature, two steps of the guide, the goal box after it, and an Epic guest by chance right after the first film | Almost |
+| Something new or something to buy at least every 2 minutes | Up to 3:49 | Up to 2:24, saving for land | Almost |
 
-It took four rounds to get here:
+It took five rounds to get here:
 
 | Round | What the bot's game showed | What changed |
 | --- | --- | --- |
 | 1 | Full lines again after the 2nd screen: no goal asked for training before the 3rd | Training goals after each new room |
 | 2 | Everybody trained and the line still full: from minute 31 to 50 all three jobs waited half the time | A staff level for each room |
 | 3 | The first Legendary walked in while the player was decorating | Decorations after two helpers; a Cleaner with time to walk; the 3rd screen back at $12,000 |
-| 4 | Nobody leaves in the first 50 minutes; one new thing a minute | This version |
+| 4 | Nobody leaves in the first 50 minutes; one new thing a minute. But the first creature came at 5:58 while the icon promises creatures, and the first night paid for six goals at once | The third guest is a small creature; a night away pays 5% |
+| 5 | As calm as round 4, with a creature in the first minute | This version |
 
 **Why not more:** fifteen new things in the first fifteen minutes is still a
 lot for somebody who never played a tycoon, and no person has played it yet.
@@ -354,6 +377,7 @@ place where each of them stops to ask what to do.
 ```text
 DECISION (D-100, PROPOSED 2026-12-27) [MVP]: the first half hour is slow and
 clear. A new cinema opens with half its crowd and is full at 250 tickets; jobs,
-buttons, helpers, films, stars and creatures come one at a time; staff cost
-$200 to $400 and land from $1,000; every price is a round number.
+buttons, helpers, films, stars and creatures come one at a time (a small
+creature first, as the third guest); staff cost $200 to $400 and land from
+$1,000; every price is a round number; a night away pays 5%, not 20%.
 ```

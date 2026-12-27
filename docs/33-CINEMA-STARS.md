@@ -92,7 +92,7 @@ is something a player feels at once, and it grows with the cinema they built.
 | Game Vision: "Star rating and cinema level unlocks" [Release] | **Pulled forward, honestly flagged.** This is the star rating, built early in its simplest form; cinema level unlocks stay [Release] |
 | D-030: seats change only the look "until Atmosphere and Comfort seats [Release]" | **Holds.** Seats add no appeal; this is the Atmosphere half, from lights and decor only. Comfort seats that pay more stay [Release] |
 | D-021: guests come from seats | Holds: stars change what guests pay, not how many come |
-| D-023 / D-078: offline earnings | Holds: 20% of the staff's income, which now includes the stars' bonus. D-078's "no stars" means no star guests (Legendary, Mythic) |
+| D-023 / D-078: offline earnings | Holds: a share of the staff's income (20%, 5% since D-100), which now includes the stars' bonus. D-078's "no stars" means no star guests (Legendary, Mythic) |
 | D-059: 2x Cash | Holds, and stays the bigger boost: five stars are +25%, the pass +100% |
 | D-054: goal "Buy 3 decorations" | It shows how decorating works and brings the stars chip in; the first star is a goal of its own a few minutes later (D-100; before, those 3 decorations were already a star) |
 | D-056: starter gifts sell for $0 | They count for appeal; selling one gives nothing back and costs appeal |
