@@ -87,7 +87,7 @@ function Tutorial.hint(step: Step, ready: boolean): string
 	return if ready then Tutorial.HINTS[step] else Tutorial.WAITING_HINTS[step]
 end
 
--- 1-based number of a step, for "STEP 2 OF 5".
+-- 1-based number of a step, for "Step 2 of 5".
 function Tutorial.number(step: Step): number
 	return table.find(Tutorial.STEPS, step) or 0
 end

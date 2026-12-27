@@ -23,7 +23,7 @@
 --
 -- Gamepasses (D-059, docs/26-GAMEPASSES.md): every sale is paid in one
 -- place (`pay`), by hand or by staff, and 2x Cash doubles it there while
--- the owner has it (Passes). The effect shows the doubled amount and a 2X.
+-- the owner has it (Passes). The effect shows the doubled amount and a 2x.
 -- The cinema's stars (D-082, Systems/Appeal) add their bonus there too:
 -- +5% a star, on every ticket and snack, paid in whole dollars.
 --
@@ -505,7 +505,7 @@ local function announceSale(player: Player, sale: Sale)
 		counter = sale.counter,
 		amount = sale.amount,
 		multiplier = sale.multiplier,
-		boost = sale.boost, -- 2: 2x Cash doubled it (the "+$" says 2X)
+		boost = sale.boost, -- 2: 2x Cash doubled it (the "+$" says 2x)
 		rarity = sale.guest.rarity,
 		guestId = sale.guest.id,
 		actorUserId = if sale.byStaff then 0 else player.UserId, -- 0: nobody's hands, no hand-over

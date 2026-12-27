@@ -57,10 +57,10 @@ TopRow.GEAR_MARGIN = 6 -- px from the gear to the strip's right end
 -- Per pixel of the pill's height.
 local PILL_LEAST = 4 -- the narrowest it goes for the chip's bonus: its longest amounts ("99,999", "999.9K") still fit at full size
 local COIN = 0.375 -- how far the coin sticks out of the pill's left end
-local TAG = 0.3 -- how far the 2X tag, turned a little, sticks out of its right end
+local TAG = 0.3 -- how far the 2x tag, turned a little, sticks out of its right end
 
 local EDGE = 4 -- px from Roblox's own buttons to the coin
-local CHIP_GAP = 10 -- px from the 2X tag to the chip, both outlines in it
+local CHIP_GAP = 10 -- px from the 2x tag to the chip, both outlines in it
 local GEAR_GAP = 10 -- px from the chip to the gear, both outlines in it
 
 function TopRow.chipSizes(height: number): ChipSizes

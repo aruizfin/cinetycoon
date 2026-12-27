@@ -204,7 +204,7 @@ local function buildChip(gui: ScreenGui): Chip
 end
 
 -- Puts the chip in the top bar row (TopRow: right of the cash pill and as
--- tall, clear of its 2X tag and of the settings gear), drawn the way the
+-- tall, clear of its 2x tag and of the settings gear), drawn the way the
 -- room there allows.
 local function place(view: Chip)
 	local strip = view.gui.AbsoluteSize

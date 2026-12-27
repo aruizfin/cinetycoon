@@ -63,6 +63,7 @@ local TOY_NEAR = 1.1 -- how much an icon you tap grows under the mouse, and whil
 local HIGHLIGHT_THICKNESS = 3.5 -- px: a picked thing's gold ring
 local PANEL_EDGE = 6 -- px a panel grown to fit (Kit.panel's fit) keeps from the screen's edges
 local LOAD_AGAIN_SECONDS = { 5, 15, 45 } -- the pieces' picture didn't load: when to try again
+local FIT_SLACK = 0.02 -- how much a thing's size may change before its piece is fitted again
 
 -- LIVE TWEENS ------------------------------------------------------------------
 -- One live tween per instance and channel ("scale", "position", "color",
@@ -263,8 +264,16 @@ local function wear(object: GuiObject)
 	if plain and plain:IsA("GuiObject") then
 		plain.Visible = false
 	end
+	-- A bubble over a guest's head changes size with every step the camera
+	-- takes: its piece is fitted again only when the difference would show.
+	local fitted = object.AbsoluteSize
 	object:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		fitPiece(object, skin)
+		local size = object.AbsoluteSize
+		local dx, dy = math.abs(size.X - fitted.X), math.abs(size.Y - fitted.Y)
+		if dx > fitted.X * FIT_SLACK or dy > fitted.Y * FIT_SLACK then
+			fitted = size
+			fitPiece(object, skin)
+		end
 	end)
 	-- Code that fades the object's background fades its piece.
 	object:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
