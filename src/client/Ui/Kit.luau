@@ -20,6 +20,7 @@
 -- A key (Kit.button) is one TextButton. Set its Text, RichText and TextColor3
 -- as usual (a child label shows them, on the key's face); change its colours
 -- with Kit.styleButton, never with BackgroundColor3 or TextTransparency.
+-- Kit.fillButton turns part of a grey key green: how much of its price you have.
 
 local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
@@ -44,6 +45,7 @@ local PLAIN = "Plain" -- a child only the plain look needs: the piece has it pai
 local LABEL = "Label"
 local ICON = "Icon"
 local LETTERS = "TextOutline"
+local FILL = "Fill" -- the green part of a grey key (Kit.fillButton)
 local PIECE_ATTRIBUTE = "KitPiece"
 local TINT_ATTRIBUTE = "KitTint"
 local STYLE_ATTRIBUTE = "KitStyle"
@@ -641,6 +643,8 @@ type Key = {
 	down: boolean, -- pushed in
 	near: boolean, -- the mouse is over it
 	piece: string?, -- its rendered key when up; nil: a dab of paint
+	filled: number, -- how much of it is green (Kit.fillButton), 0 to 1
+	green: Frame?, -- the green key that shows that much of itself
 }
 
 -- Weak, so a destroyed button's entry goes with it. A key's own functions
@@ -706,9 +710,18 @@ local function drawKey(button: TextButton, key: Key)
 	if piece then
 		dress(button, if key.down then piece .. "_down" else piece)
 	end
+	local lift = if key.near and not key.down and piece then KEY_RISE else 0
 	local skin = skinOf(button)
 	if skin then
-		fitPiece(button, skin, if key.near and not key.down and piece then KEY_RISE else 0)
+		fitPiece(button, skin, lift)
+	end
+	local green = key.green
+	if green and key.filled > 0 then
+		dress(green, if key.down then "key_go_down" else "key_go")
+		local greenSkin = skinOf(green)
+		if greenSkin then
+			fitPiece(green, greenSkin, lift)
+		end
 	end
 	layoutKey(button, key)
 end
@@ -743,6 +756,46 @@ function Kit.styleButton(button: GuiObject, style: Theme.ButtonStyle)
 	end
 	button:SetAttribute(STYLE_ATTRIBUTE, style)
 	paintKey(button, Theme.Buttons[style])
+end
+
+-- Turns the left `share` (0 to 1) of a grey key green: how much of its price
+-- you have. 0 makes it all grey again.
+function Kit.fillButton(button: TextButton, share: number)
+	local key = keys[button]
+	if key == nil then
+		return
+	end
+	local filled = math.clamp(share, 0, 1)
+	if filled == key.filled then
+		return
+	end
+	key.filled = filled
+	local green = key.green
+	if green == nil then
+		-- The same key in green, over the grey one, cut off where your cash ends.
+		local cut = Instance.new("Frame")
+		cut.Name = FILL
+		cut.BackgroundTransparency = 1
+		cut.ClipsDescendants = true
+		cut.ZIndex = 0 -- under the words and the icon
+		local made = Instance.new("Frame")
+		made.Name = "Green"
+		made.BorderSizePixel = 0
+		local go = Theme.Buttons.go
+		Kit.gradient(made, go.top, go.bottom, go.lip)
+		Kit.corner(made)
+		made.Parent = cut
+		cut.Parent = button
+		key.green = made
+		green = made
+	end
+	local cut = (green :: Frame).Parent :: Frame
+	cut.Visible = filled > 0
+	if filled > 0 then
+		cut.Size = UDim2.fromScale(filled, 1);
+		(green :: Frame).Size = UDim2.fromScale(1 / filled, 1)
+		drawKey(button, key)
+	end
 end
 
 -- Makes a key (Kit.button) a dab of paint in `color`.
@@ -816,7 +869,7 @@ function Kit.button(parent: Instance, props: ButtonProps): TextButton
 	Kit.outline(label, maxText, nil, KEY_EDGE)
 	label.Parent = button
 
-	local key: Key = { down = false, near = false, piece = nil }
+	local key: Key = { down = false, near = false, piece = nil, filled = 0, green = nil }
 	keys[button] = key
 
 	-- The label shows the button's Text, RichText and TextColor3, so code
@@ -1044,6 +1097,77 @@ function Kit.bar(parent: Instance, name: string, fill: string): Bar
 			end
 		end,
 	}
+end
+
+local LIGHT = 0.7 -- a light of a strip, per pixel of the strip's height
+local LIGHT_GAP = 0.14 -- between two of them
+local LIGHTS_END = 0.3 -- from the strip's end to the first one
+
+export type Lights = {
+	frame: Frame,
+	set: (lit: number) -> (), -- how many are lit, from the left
+}
+
+-- How long a strip of `count` lights is, per pixel of its height.
+function Kit.lightsLength(count: number): number
+	return count * (LIGHT + LIGHT_GAP) - LIGHT_GAP + 2 * LIGHTS_END
+end
+
+-- A strip of `count` light bulbs that says how many out of a few: a level.
+-- Make it Kit.lightsLength(count) times as long as it is tall.
+function Kit.lights(parent: Instance, name: string, count: number): Lights
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	Kit.plate(frame, "bar")
+	local length = Kit.lightsLength(count)
+	local bulbs: { Frame } = {}
+	for index = 1, count do
+		local bulb = Instance.new("Frame")
+		bulb.Name = `Light{index}`
+		bulb.Position =
+			UDim2.fromScale((LIGHTS_END + (index - 1) * (LIGHT + LIGHT_GAP)) / length, (1 - LIGHT) / 2)
+		bulb.Size = UDim2.fromScale(LIGHT / length, LIGHT)
+		Kit.plate(bulb, "bulb_off")
+		bulb.Parent = frame
+		table.insert(bulbs, bulb)
+	end
+	frame.Parent = parent
+	return {
+		frame = frame,
+		set = function(lit: number)
+			for index, bulb in bulbs do
+				Kit.plate(bulb, if index <= lit then "bulb_on" else "bulb_off")
+			end
+		end,
+	}
+end
+
+local TAIL_WIDE, TAIL_TALL = 0.57, 0.55 -- a speech bubble's tail, per pixel of the bubble's height
+
+export type TailSide = "bottom" | "top" | "left"
+
+-- Where a tail hangs: the point of the bubble's edge, as shares of its size,
+-- the point of the tail's picture that goes there (its middle a little
+-- outside; less at the bottom, where the edge is thick), and its turn.
+local TAILS: { [TailSide]: { x: number, y: number, tailX: number, tailY: number, turn: number } } = {
+	bottom = { x = 0.5, y = 1, tailX = 0.5, tailY = 0.34, turn = 0 },
+	top = { x = 0.5, y = 0, tailX = 0.5, tailY = 0.8, turn = 180 },
+	left = { x = 0, y = 0.5, tailX = 0.79, tailY = 0.5, turn = 90 },
+}
+
+-- Hangs the tail on a speech bubble (Kit.plate "bubble"), on the side of
+-- who speaks. Call it again to move it to another side.
+function Kit.tail(bubble: GuiObject, side: TailSide): ImageLabel
+	local found = bubble:FindFirstChild("Tail")
+	local tail = if found and found:IsA("ImageLabel")
+		then found
+		else Kit.picture(bubble, "tail", { name = "Tail", size = UDim2.fromScale(TAIL_WIDE, TAIL_TALL) })
+	tail.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	local way = TAILS[side]
+	tail.Position = UDim2.fromScale(way.x, way.y)
+	tail.AnchorPoint = Vector2.new(way.tailX, way.tailY)
+	tail.Rotation = way.turn -- it is drawn hanging down
+	return tail
 end
 
 -- A lit letter board, like the one over a cinema's door: `text` on it in

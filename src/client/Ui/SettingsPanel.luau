@@ -275,7 +275,7 @@ local function nameRow(body: ScrollingFrame, order: number): (Frame, Frame)
 	local found = row:FindFirstChild("Hint")
 	if found and found:IsA("TextLabel") then
 		local hint: TextLabel = found
-		hint.TextColor3 = Theme.Cards.ribbon -- red, like a sign's frame
+		hint.TextColor3 = Theme.Cards.busy
 		player:GetAttributeChangedSignal("CinemaName"):Connect(function()
 			hint.Text = shown()
 		end)

@@ -37,9 +37,6 @@ local PAD_STUDS = 0.5 -- the bubble's ends
 local HEAD_GAP_STUDS = 0.6 -- from the top of the head to the bubble
 local MAX_DISTANCE = 60 -- studs
 local HEAD_WAIT_SECONDS = 5
--- The tail under a bubble, in the bubble's heights: how wide and tall its
--- picture is, and where it starts, on the bubble's own bottom edge.
-local TAIL_WIDE, TAIL_TALL, TAIL_TOP = 0.55, 0.53, 0.82
 
 type Bubble = {
 	gui: BillboardGui,
@@ -95,13 +92,7 @@ local function makeBubble(head: BasePart): Bubble
 	frame.Name = "Bubble"
 	Kit.plate(frame, "bubble")
 	frame.Parent = gui
-	local tail = Kit.picture(frame, "tail", {
-		name = "Tail",
-		size = UDim2.fromScale(TAIL_WIDE, TAIL_TALL),
-		position = UDim2.fromScale(0.5, TAIL_TOP),
-		anchor = Vector2.new(0.5, 0),
-	})
-	tail.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	local tail = Kit.tail(frame, "bottom")
 	-- The icons side by side in the middle, one square each.
 	local icons = Instance.new("Frame")
 	icons.Name = "Icons"
