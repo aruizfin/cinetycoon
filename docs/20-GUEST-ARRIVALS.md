@@ -228,6 +228,29 @@ Cashier sells its 30 either way. The first hour's income moves by 1% or less
 modelled the line (it serves every guest the staff and hands can), so its
 numbers don't change.
 
+### A new cinema draws a small crowd (D-100) [MVP]
+
+**PROPOSED (D-100), 2026-12-27.** From Andres's playtest: "it's a lot of
+people. I think that's good that there's a lot of movement in the game, but
+you're starting, you shouldn't have this many people." The starter's 12 seats
+brought 9.6 guests a minute from the first second, more than one person can
+sell to, serve and clean up after. Now the crowd grows with the tickets the
+save has sold (`Logic/Crowd`, numbers in `Balance.crowd`, unit tested; the
+measures are in [37-EARLY-GAME.md](37-EARLY-GAME.md)):
+
+| Rule | Detail |
+| --- | --- |
+| The seats fill up slowly | Half of the seats bring a guest at the first ticket, all of them from 250 tickets sold on: 4.8 guests a minute with 12 seats at first, one about every 12 seconds. Everything else about D-021 stays: more seats bring more guests from the first day |
+| The first guest comes at once | 3 seconds after the cinema is drawn, whatever the pace: nobody starts by waiting |
+| A short line that grows | 3 places at first, one more for every 10 tickets sold, up to the lobby's own room (12 by 90 tickets). Coming back from build mode you find 3 or 4 guests, not 12 |
+| Nobody is turned away from a new cinema | While its line is shorter than its lobby could hold, nobody walks up and leaves, no notice asks for a Cashier the player can't have yet, and a guest already on the way in stays |
+| Tickets first, snacks after | The first 3 guests only want a ticket. The next 2 order for sure, so the guide's snack step never waits on luck; from then on D-032's odds |
+| Creatures one kind at a time | Rares can come from 15 tickets, the first Legendary between 45 and 60 (D-039, it was 30 to 60), Epics from 80, a Mythic from 300 |
+
+It counts tickets, not minutes: a player who takes their time gets a crowd
+that waits for them. A save that sold more before D-100 keeps its full crowd,
+so nothing changes for it.
+
 ## 3. The map and plot contract
 
 The greybox (`Systems/Greybox`) puts two marker folders in each plot's

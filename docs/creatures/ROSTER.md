@@ -337,7 +337,7 @@ for the same ask.
 average (they take turns), one of the two Epics in about 6 and both in about 12
 (they take turns too, D-096), and all three Legendaries in
 about an hour (a new save's first two
-come by minute 20, D-067, and none repeats before all are met, D-081); a
+come by about minute 23, D-067 and D-100, and none repeats before all are met, D-081); a
 38-guest cinema needs a quarter of that. More Legendaries can join when the
 hour gets too short: they share the same chance, so each makes the set longer to
 finish, not the stars more common.
