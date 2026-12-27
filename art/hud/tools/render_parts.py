@@ -11,7 +11,7 @@ kit3d.patches = False
 out, names = sys.argv[1], sys.argv[2:]
 os.makedirs(out, exist_ok=True)
 for name in names or list(parts.PARTS):
-    make, (w, h), tilt = parts.PARTS[name]
+    make, (w, h), tilt, _ = parts.PARTS[name]
     t = time.time()
     kit3d.reset()
     make()
