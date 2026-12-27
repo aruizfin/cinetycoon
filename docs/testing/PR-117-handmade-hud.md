@@ -8,7 +8,7 @@
 | Code tested | `claude/project-thread-osh2wn`: `Ui/Kit`, `Ui/Theme`, `Logic/Skin`, `Logic/IconAtlas`, `Shared/Fonts`, every HUD screen, the signs of the cinema and the town |
 | Decision | D-104, PROPOSED: it replaces the look of D-035. No save change, no new remote, no price or rule |
 | Tested | 2026-12-27, by Claude, **outside Studio only**: the test suite in Lune, the game's own screens drawn on 10 screen sizes, and the whole game played by bots on a stand-in for Roblox. Studio waits for the five pictures (Andres's yes) |
-| Result | PASS outside Studio, 12 of 12. **Studio: not yet** |
+| Result | PASS outside Studio, 13 of 13. **Studio: not yet** |
 | Score | **8/10, provisional**: The screen now looks made for a cinema: every button, card and icon is a modelled and lit object, what it is made of says what it means, and the words are easy to read on a small phone. Held at 8 because it is judged from pictures only, build mode keeps its old layout, and a nicer HUD makes players trust the game but is not what they come back for |
 | Expected score | **8/10**, written down before the Studio test |
 
@@ -16,7 +16,7 @@
 
 | # | Check | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | Whole suite and checks | PASS | 2,346 passed, 0 failed (34 new, for the pieces, the icons, the top row and how big words can be); StyLua, Selene, luau-lsp strict clean |
+| 1 | Whole suite and checks | PASS | 2,361 passed, 0 failed (49 new, for the pieces, the icons, the top row, how big words can be and how the cash counts); StyLua, Selene, luau-lsp strict clean |
 | 2 | The code knows where each piece and icon is on its picture | PASS | `tests/Skin.spec.luau`, `tests/IconAtlas.spec.luau`, against the art's own lists |
 | 3 | A piece always fits what it dresses, from 8 x 8 px to 2000 x 1200 | PASS | `tests/Skin.spec.luau` |
 | 4 | No word too small, no button under 44 px, nothing covered or cut off, in 34 screens | PASS | Drawn from the real client code on 10 screen sizes, from a 667 x 375 phone to a 1920 x 1080 PC. It found 13 things, all fixed: the "New film" tag lay on the reward's picture, the Shop's cards sat 12 px too far left, speech bubbles had the colour of the paper cards |
@@ -28,6 +28,7 @@
 | 10 | Every button still does what it did | PASS | The bots play by pressing the game's own buttons; no handler changed |
 | 11 | The town's signs and the guests' names fit their places in the new letters | PASS | The town drawn from the map's own code (`tools/island-render`): CINE stands whole under the tower's crown, which hid half of the C ([picture](../img/town-tower-cine.jpg)). Every guest's name comes out as tall as before, worked out from the fonts |
 | 12 | A second look at every screen with fresh eyes, for what still gives a machine away | PASS | Three things, all fixed. The cash was 104 px right of the middle on a PC, because Roblox's own buttons push our top strip aside. Words with the same job had different sizes: "Buy $40" half again as big as "Add $25,000" next to it (a menu used up to 16 sizes at once, now 9 to 13). Long prices filled their key from end to end |
+| 13 | How it moves: 31 seconds of play filmed from the real client code, on a PC and on an iPhone 14, looked at frame by frame (Welcome back, a sale, three buys, a goal, Settings, a new star, a new film) | PASS | Still pictures had hidden 12 things, all fixed. The cash jumped up before its coins had left. A Buy key flashed grey after each press, and a new level changed without a sign (these two are in the Upgrades and Staff cards, which go in after #114). Menus and banners faded like a web page. Things held by a corner slid sideways as they popped. A key hardly moved under the mouse. A goal's check and a new star were just there, and the star banner covered the star at once. The green light of a goal done hardly showed on its dark plate. The goal came back on top of a menu still closing |
 
 ## Studio steps (after the upload)
 
@@ -59,7 +60,15 @@
     (docs/testing/README.md, "Phone sizes").
 11. **Smoothness**: frames per second with every menu opened in turn in a full
     cinema, and the same on main. Andres felt his mouse lag in the beta.
-12. **Reduced Motion** and Effects on Low: the bulbs stay lit, nothing bounces.
+12. **How it moves.** `/away 60`, then Collect: the coins turn over, the cash
+    counts up when they land and not before, green, with a pop. Finish a
+    goal: the check is stamped, a green light behind the plate. A menu: it
+    drops in and its sign goes dark, on, one dip, on; as it closes, the goal
+    comes back after it. Earn a star with decorations: the star is stamped
+    first, the banner comes down after it and goes back up. With the new
+    cards in (#114): buy a level, its bulb pops and the key never turns grey.
+13. **Reduced Motion** and Effects on Low: the bulbs stay lit, nothing bounces,
+    no coins, and the cash still ends on the right number.
 
 ## Problems and rough edges
 

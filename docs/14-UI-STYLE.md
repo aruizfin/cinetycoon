@@ -75,6 +75,31 @@ says what it means:
 * The three fonts live in `Shared/Fonts`, so signs the server builds use the
   same ones.
 
+## How things move
+
+Things move like what they are. A screen that slides and fades everything the
+same way looks like a web page, however good its pictures are.
+
+| What | How it moves | With |
+| --- | --- | --- |
+| A menu, a notice, a banner | It is there at once and lands with a small bounce. It goes twice as fast as it came, and the star banner goes back up. Nothing fades in slowly | `Kit.panel`, `Theme.Tweens.open`, `close` |
+| A sign | Its light comes on just after it lands: dark, on, one dip, on | `Kit.lightUp` |
+| A mark that says "done" or "yours": a goal's check, a star you won | It is stamped: it comes down big and hits, and what it lands on gives and lights up | `Kit.stamp` |
+| A level | Its new bulb lights up with a pop | `Kit.lights` |
+| Money you win | Coins jump out of the prize, turn over in the air and land on your cash, which counts up as they land, never before | `HudController.payIn` |
+| A key | It comes up a little to meet the mouse and sinks for as long as you hold it | `Kit.button` |
+| A dark plate with news | It is lit from behind: green for done, gold for new | `Kit.flash` |
+
+* **From the middle.** Roblox grows an object from its `AnchorPoint`, so a
+  thing held by its corner slides sideways as it pops. `Kit.box` places a
+  thing by its middle.
+* **One after the other.** A new star lands on its plate first, then the
+  banner comes: it would hide it.
+* **No flicker.** A key keeps its colour while the server answers. Say "..."
+  only when that takes longer than about a third of a second.
+* **Fast.** Everything is over in less than half a second, except the coins.
+  With Reduced Motion nothing of this happens: things change at once.
+
 ## Components (`Ui/Kit`)
 
 | Component | What it is |
@@ -85,11 +110,13 @@ says what it means:
 | `Kit.iconButton`, `Kit.toy` | A toy with its caption: glows while its menu is open, a red "!" badge, in the dark when you can't use it |
 | `Kit.tag` | A ticket or a red tag with a word or an amount on it, and an icon over its left end |
 | `Kit.bar` | A measure: a brass slot and its fill (`fill_gold` for a count, `fill_go` for cash toward a price) |
-| `Kit.lights` | A strip of bulbs: `set(3)` lights three |
+| `Kit.lights` | A strip of bulbs: `set(3)` lights three, and a bulb that is new pops |
 | `Kit.tail(bubble, "bottom")` | The tail of a speech bubble, at its bottom, top or left |
 | `Kit.panel` | A menu: frame, sign, the icon on the sign's left end (`Theme.PanelIcons`), a red X. `hug` ends the frame where its contents do, `fit` lets it grow, `width()` is the room inside |
 | `Kit.sign`, `Kit.bulbs` | The lit board for a title, and bulbs that chase along an edge |
 | `Kit.paper(card, top, bottom)` | Tints a card: notices by kind (`Theme.Toasts`) |
+| `Kit.pop`, `Kit.stamp`, `Kit.press`, `Kit.flash`, `Kit.shake`, `Kit.lightUp` | How things move (above) |
+| `Kit.box(object, x, y, width, height)` | Places a thing in pixels, held by its middle |
 | `Kit.highlight(object, true)` | Marks what is picked: a card turns gold, anything else gets a gold ring |
 | `Kit.label`, `Kit.icon` | Text that fits its box, and an icon from the atlas |
 | `Kit.oneSize()` | Words that do the same job, written in one size: the biggest that fits all of them. Hand it every key or label of the list |

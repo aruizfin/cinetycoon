@@ -27,10 +27,10 @@
 --     furthest behind, "Put 10 things on Floor 2" build mode up there
 --     (D-093).
 --   * When the server says a goal is done (the GoalDone remote) the chip
---     cheers: "Goal done!", a green flash, the reward's coins fly to the
---     cash, a "ka-ching" (an award: no coins, its banner comes after);
---     then the next goal pops in as "New goal!" Done
---     while the chip is hidden (a menu or build mode open, where most
+--     cheers: "Goal done!", a check is stamped on it and it lights up green,
+--     the reward's coins fly to the cash, a "ka-ching" (an award: no coins,
+--     its banner comes after); then the next goal pops in as "New goal!"
+--     Done while the chip is hidden (a menu or build mode open, where most
 --     goals get done), a toast says so at once, and the next goal pops in
 --     as "New goal!" when the chip comes back.
 --
@@ -73,7 +73,6 @@ local ToastController = require(Controllers:WaitForChild("ToastController"))
 local TutorialController = require(Controllers:WaitForChild("TutorialController"))
 
 local Client = Controllers.Parent
-local PlayerSettings = require(Client:WaitForChild("PlayerSettings"))
 local SoundBank = require(Client:WaitForChild("SoundBank"))
 local Ui = Client:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
@@ -89,7 +88,6 @@ local CHEER_SECONDS = 2.2 -- "Goal done!" on the chip
 local CHEER_SECONDS_QUEUED = 1.2 -- when more done goals wait their turn (/goals N)
 local NEW_SECONDS = 2.5 -- the header says "New goal!" this long
 local COINS = 6
-local COIN_SECONDS = 0.55
 local SOUND_VOLUME = 0.6
 local LAND_HINT = "Tap a price tag to buy that land."
 local BOOTH_HINT = "Sell tickets yourself or train your Cashier, and keep the seats clean!"
@@ -464,6 +462,8 @@ local function show(view: Chip, on: boolean)
 	if not on then
 		view.fold = GoalFold.new() -- it comes back open
 		place(view, false)
+	else
+		Kit.pop(view.button, 1.06)
 	end
 	ToastController.setTopOffset(if on then view.height + Theme.PADDING else 0, "goal")
 end
@@ -534,50 +534,16 @@ end
 
 -- CHEERS ------------------------------------------------------------------------------
 
--- The reward's coins fly from its ticket to the cash (not with
--- Reduced Motion, nor the Settings' EFFECTS LOW).
+-- The reward's coins fly from its ticket to the cash.
 local function coinBurst(view: Chip)
-	local pill = HudController.cashPill()
-	if GuiService.ReducedMotionEnabled or PlayerSettings.lowEffects() or pill == nil then
-		return
-	end
-	local origin = view.gui.AbsolutePosition
-	local from = view.reward.AbsolutePosition + view.reward.AbsoluteSize / 2 - origin
-	local pillHeight = pill.AbsoluteSize.Y
-	local to = pill.AbsolutePosition + Vector2.new(pillHeight * 0.3, pillHeight / 2) - origin -- its icon
 	local size = math.floor(view.height * 0.4)
-	local burst = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local fly = TweenInfo.new(COIN_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	for index = 1, COINS do
-		local coin = Kit.icon(view.gui, "coin", {
-			name = "RewardCoin",
-			size = UDim2.fromOffset(size, size),
-			position = UDim2.fromOffset(from.X, from.Y),
-			anchor = Vector2.new(0.5, 0.5),
-		})
-		coin.ZIndex = 5
-		local spread = Vector2.new(math.random(-size, size), math.random(-size, 0))
-		task.delay((index - 1) * 0.06, function()
-			if coin.Parent == nil then
-				return
-			end
-			local out = from + spread
-			local first = Kit.tween(coin, "move", burst, { Position = UDim2.fromOffset(out.X, out.Y) })
-			first.Completed:Once(function()
-				local second = Kit.tween(coin, "move", fly, {
-					Position = UDim2.fromOffset(to.X, to.Y),
-					Size = UDim2.fromOffset(size * 0.6, size * 0.6),
-				})
-				second.Completed:Once(function()
-					Kit.forget(coin)
-					coin:Destroy()
-					if index == COINS then
-						Kit.pop(pill, 1.15)
-					end
-				end)
-			end)
-		end)
-	end
+	HudController.payIn({
+		gui = view.gui,
+		from = view.reward.AbsolutePosition + view.reward.AbsoluteSize / 2,
+		count = COINS,
+		size = size,
+		spread = Vector2.new(size * 1.4, size),
+	})
 end
 
 local function ching()
@@ -609,9 +575,12 @@ local update: () -> ()
 local function startCheer(view: Chip, entry: Cheer)
 	cheering = entry
 	render()
-	Kit.flash(view.button, Theme.Colors.go)
-	Kit.pop(view.button, 1.1)
-	Kit.pop(view.reward, 1.3)
+	-- A check mark is stamped on the goal: the card gives under it.
+	Kit.stamp(view.icon, function()
+		Kit.flash(view.button, Theme.Colors.go)
+		Kit.press(view.button)
+		Kit.pop(view.reward, 1.3)
+	end)
 	ching()
 	if entry.reward > 0 then
 		coinBurst(view)
@@ -764,8 +733,13 @@ function GoalController.start()
 			update()
 		end
 	end)
-	Panels.onChanged(function()
-		update()
+	Panels.onChanged(function(open: string?)
+		if open == nil then
+			-- Back once the menu is gone, not on top of it.
+			task.delay(Theme.Tweens.close.Time, update)
+		else
+			update()
+		end
 	end)
 	BuildController.onChanged(function()
 		update()

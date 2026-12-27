@@ -90,6 +90,7 @@ local function makeBubble(head: BasePart): Bubble
 	-- White card in a dark rim (red for "you don't sell that").
 	local frame = Instance.new("Frame")
 	frame.Name = "Bubble"
+	frame.AnchorPoint = Vector2.new(0.5, 1)
 	Kit.plate(frame, "bubble")
 	frame.Parent = gui
 	local tail = Kit.tail(frame, "bottom")
@@ -160,6 +161,8 @@ local function place(bubble: Bubble, icons: number)
 		bubble.gui.StudsOffset = Vector3.new(0, head.Size.Y / 2 + HEAD_GAP_STUDS + ICON_STUDS / 2, 0)
 		bubble.frame.Size = UDim2.fromScale(1, 1)
 	end
+	-- Held by its foot: it grows out of who speaks.
+	bubble.frame.Position = UDim2.new(UDim.new(0.5, 0), bubble.frame.Size.Y)
 end
 
 local function update(model: Instance)

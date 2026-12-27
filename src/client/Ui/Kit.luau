@@ -57,7 +57,7 @@ local ICON_GAP = 0.1 -- between the icon and the text, per pixel of height
 local KEY_SIDE = 0.18 -- a key's rounded ends, which its words keep off, per pixel of height
 local KEY_TEXT = 0.64 -- the words' line on a key, so its capitals are a third of the key: they need room round them
 local KEY_EDGE = 0.035 -- the thin edge round white words on a coloured key, per pixel of them
-local KEY_RISE = 0.03 -- how far a key comes up to meet the mouse, per pixel of height
+local KEY_RISE = 0.055 -- how far a key comes up to meet the mouse, per pixel of height
 local KEY_DOWN_SECONDS = 0.09 -- a pushed key stays in at least this long, so a quick tap shows
 local RAIL_ICON = 1.16 -- a rail button's icon, per pixel of its tap target
 local TOY_NEAR = 1.1 -- how much an icon you tap grows under the mouse, and while its menu is open
@@ -112,6 +112,17 @@ function Kit.forget(instance: Instance)
 end
 
 -- BASICS -------------------------------------------------------------------------
+
+-- Puts `object` in a box of its parent (px from its top left corner), held
+-- by its middle: it grows evenly when it pops (Kit.pop), and its edges stay
+-- on whole pixels.
+function Kit.box(object: GuiObject, x: number, y: number, width: number, height: number)
+	local middleX, middleY = width // 2, height // 2
+	object.AnchorPoint =
+		Vector2.new(if width > 0 then middleX / width else 0.5, if height > 0 then middleY / height else 0.5)
+	object.Position = UDim2.fromOffset(x + middleX, y + middleY)
+	object.Size = UDim2.fromOffset(width, height)
+end
 
 -- A ScreenGui kept across respawns and out of the notch, the home bar and
 -- Roblox's own buttons (`insets` defaults to CoreUISafeInsets). Not parented.
@@ -1186,6 +1197,7 @@ end
 local LIGHT = 0.7 -- a light of a strip, per pixel of the strip's height
 local LIGHT_GAP = 0.14 -- between two of them
 local LIGHTS_END = 0.3 -- from the strip's end to the first one
+local LIGHT_POP = 1.7 -- how big a light gets as it comes on
 
 export type Lights = {
 	frame: Frame,
@@ -1198,7 +1210,8 @@ function Kit.lightsLength(count: number): number
 end
 
 -- A strip of `count` light bulbs that says how many out of a few: a level.
--- Make it Kit.lightsLength(count) times as long as it is tall.
+-- Make it Kit.lightsLength(count) times as long as it is tall. A light that
+-- comes on while the strip is there (a new level) pops.
 function Kit.lights(parent: Instance, name: string, count: number): Lights
 	local frame = Instance.new("Frame")
 	frame.Name = name
@@ -1208,20 +1221,29 @@ function Kit.lights(parent: Instance, name: string, count: number): Lights
 	for index = 1, count do
 		local bulb = Instance.new("Frame")
 		bulb.Name = `Light{index}`
+		bulb.AnchorPoint = Vector2.new(0.5, 0.5)
 		bulb.Position =
-			UDim2.fromScale((LIGHTS_END + (index - 1) * (LIGHT + LIGHT_GAP)) / length, (1 - LIGHT) / 2)
+			UDim2.fromScale((LIGHTS_END + LIGHT / 2 + (index - 1) * (LIGHT + LIGHT_GAP)) / length, 0.5)
 		bulb.Size = UDim2.fromScale(LIGHT / length, LIGHT)
 		Kit.plate(bulb, "bulb_off")
 		bulb.Parent = frame
 		table.insert(bulbs, bulb)
 	end
 	frame.Parent = parent
+	local before: number? = nil -- how many were lit
 	return {
 		frame = frame,
 		set = function(lit: number)
 			for index, bulb in bulbs do
-				Kit.plate(bulb, if index <= lit then "bulb_on" else "bulb_off")
+				local on = index <= lit
+				Kit.plate(bulb, if on then "bulb_on" else "bulb_off")
+				local new = on and before ~= nil and index > before
+				bulb.ZIndex = if new then 2 else 1 -- over its neighbours while it pops
+				if new then
+					Kit.pop(bulb, LIGHT_POP)
+				end
 			end
+			before = lit
 		end,
 	}
 end
@@ -1275,10 +1297,30 @@ function Kit.sign(parent: Instance, name: string, text: string, maxText: number?
 	return board, letters
 end
 
+local SIGN_DARK = 0.45 -- how bright a sign is before its light is on
+
+-- The light of `sign` (Kit.sign) comes on: a moment dark, on, one dip, on.
+-- `glow` is its light on what is behind it, `clear` that light's usual
+-- ImageTransparency. Call it as the sign comes on the screen.
+function Kit.lightUp(sign: GuiObject, glow: ImageLabel?, clear: number?)
+	local skin = skinOf(sign)
+	if skin == nil or GuiService.ReducedMotionEnabled then
+		return
+	end
+	local lit = tintOf(sign)
+	skin.ImageColor3 = Color3.new(lit.R * SIGN_DARK, lit.G * SIGN_DARK, lit.B * SIGN_DARK)
+	Kit.tween(skin, "color", Theme.Tweens.lightUp, { ImageColor3 = lit })
+	if glow then
+		glow.ImageTransparency = 1
+		Kit.tween(glow, "light", Theme.Tweens.lightUp, { ImageTransparency = clear or 0 })
+	end
+end
+
 -- ICON BUTTON (the left rail) --------------------------------------------------------
 
 export type IconButton = {
 	button: TextButton,
+	icon: GuiObject, -- the toy: what pops, as the button's own size pushes the rest of the rail
 	setActive: (active: boolean) -> (),
 	setBadge: (shown: boolean) -> (),
 	setEnabled: (enabled: boolean) -> (),
@@ -1417,6 +1459,7 @@ function Kit.iconButton(parent: Instance, icon: string, caption: string, order: 
 
 	return {
 		button = button,
+		icon = toy.icon,
 		setActive = function(active: boolean)
 			toy.setActive(active)
 			captionLabel.TextColor3 = if active then Theme.Colors.heading else Theme.Colors.text
@@ -1517,6 +1560,7 @@ local SIGN_ICON = 1.42 -- a menu's icon on its sign, per pixel of the sign's hei
 local SIGN_ICON_IN = 0.6 -- how far that icon reaches over the sign, which the title keeps off (at both ends: it stays in the middle)
 local SIGN_END = 0.3 -- the title's room at the sign's ends with no icon there
 local SIGN_SHINE = 0.72 -- how clear the sign's light on the menu's back is
+local PANEL_FROM = 0.78 -- how big a menu is as it comes
 
 export type Panel = {
 	root: CanvasGroup,
@@ -1532,7 +1576,8 @@ export type Panel = {
 -- red lacquered frame, a lit letter board with its title over the top edge
 -- (and its icon, Theme.PanelIcons, on the board's left end), a red key with
 -- an X on the top right corner, and a scrolling body laid out top to bottom.
--- show() opens it with a 0.25 s bounce; hide() fades it out in 0.15 s.
+-- show() puts it there with a bounce, and its sign's light comes on; hide()
+-- takes it away in 0.12 s.
 -- `onClose` runs when the X is pressed. width() is the room for what is in
 -- the body, side to side, in px. fit(h) asks for a body h px tall
 -- (its content and padding): when that is taller than usual, the frame
@@ -1700,16 +1745,20 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 
 	root.Parent = parent
 
+	-- The opening bounce shrinks AbsoluteSize while it plays: this divides it
+	-- back out.
+	local function bodyWidth(): number
+		local factor = if scale.Scale > 0 then scale.Scale else 1
+		return math.floor(body.AbsoluteSize.X / factor + 0.5)
+	end
+
 	local showing = false
 	return {
 		root = root,
 		body = body,
 		width = function(): number
-			-- The opening bounce shrinks AbsoluteSize while it plays: divide it
-			-- back out.
-			local factor = if scale.Scale > 0 then scale.Scale else 1
 			local sides = bodyPadding.PaddingLeft.Offset + bodyPadding.PaddingRight.Offset
-			return math.max(math.floor(body.AbsoluteSize.X / factor + 0.5) - sides, 0)
+			return math.max(bodyWidth() - sides, 0)
 		end,
 		fit = function(bodyHeight: number?)
 			local before = wantedBody
@@ -1724,30 +1773,45 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 		end,
 		hug = function(sizeUp: (room: number) -> number)
 			hugged = sizeUp
+			local laidOut = -1 -- for this width
 			local function again()
 				local height = lastHeight
 				if height then
 					resize(height)
 				end
 			end
-			body:GetPropertyChangedSignal("AbsoluteSize"):Connect(again) -- its width, that is: `room` is the height
+			body:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				-- Its width, that is: `room` is the height. The opening bounce
+				-- changes it on every frame too, but not what fits in it.
+				local width = bodyWidth()
+				if math.abs(width - laidOut) > 1 then
+					laidOut = width
+					again()
+				end
+			end)
 			again()
 		end,
 		show = function()
 			showing = true
 			root.Visible = true
 			if not GuiService.ReducedMotionEnabled then
-				scale.Scale = 0.85
+				scale.Scale = PANEL_FROM
 				Kit.tween(scale, "scale", Theme.Tweens.open, { Scale = 1 })
+				Kit.lightUp(sign, shine, SIGN_SHINE)
 			end
-			Kit.tween(root, "fade", Theme.Tweens.slide, { GroupTransparency = 0 })
+			Kit.tween(root, "fade", Theme.Tweens.appear, { GroupTransparency = 0 })
 		end,
 		hide = function()
 			showing = false
+			if not GuiService.ReducedMotionEnabled then
+				Kit.tween(scale, "scale", Theme.Tweens.close, { Scale = Theme.CLOSE_TO })
+			end
 			local fade = Kit.tween(root, "fade", Theme.Tweens.close, { GroupTransparency = 1 })
 			fade.Completed:Connect(function(state)
 				if state == Enum.PlaybackState.Completed and not showing then
 					root.Visible = false
+					Kit.forget(scale)
+					scale.Scale = 1 -- what is in it is measured at its real size
 				end
 			end)
 		end,
@@ -1779,7 +1843,11 @@ function Kit.press(object: GuiObject)
 	end)
 end
 
--- Pop: grow to `size` (1.1) and back. Rewards, cash going up.
+-- ONE RULE FOR ALL OF THEM: an object grows from its AnchorPoint. So
+-- whatever pops, is stamped or pressed has its anchor in its middle
+-- (Kit.box puts it there), or it drifts to one side as it grows.
+
+-- Pop: grow to `size` (1.1) and settle back. Rewards, cash going up.
 function Kit.pop(object: GuiObject, size: number?)
 	if GuiService.ReducedMotionEnabled then
 		return
@@ -1789,6 +1857,28 @@ function Kit.pop(object: GuiObject, size: number?)
 	up.Completed:Connect(function(state)
 		if state == Enum.PlaybackState.Completed then
 			Kit.tween(scale, "scale", Theme.Tweens.popDown, { Scale = 1 })
+		end
+	end)
+end
+
+local STAMP_FROM = 1.9 -- how big a mark is over the paper
+
+-- Stamp: a mark comes down on the paper and hits it. What says "done" or
+-- "yours": a goal's check, a star you won. `hit` runs as it lands (at once
+-- with Reduced Motion): there the paper gives (Kit.press) and lights up.
+function Kit.stamp(mark: GuiObject, hit: (() -> ())?)
+	if GuiService.ReducedMotionEnabled then
+		if hit then
+			hit()
+		end
+		return
+	end
+	local scale = scaleOf(mark)
+	scale.Scale = STAMP_FROM
+	local down = Kit.tween(scale, "scale", Theme.Tweens.stamp, { Scale = 1 })
+	down.Completed:Once(function(state)
+		if state == Enum.PlaybackState.Completed and hit then
+			hit()
 		end
 	end)
 end
@@ -1826,13 +1916,39 @@ end
 
 local flashHome: { [GuiObject]: Color3 } = {}
 
--- Flash: the object's piece turns `color` and fades back (0.35 s). In its
--- plain look the background does.
+-- A dark plate can't turn a colour, so a flash lights it from behind.
+local HALO = "Halo"
+local HALO_WIDE, HALO_TALL = 1.4, 2.5 -- that light, in sizes of the plate
+local DARK_PIECES: { [string]: boolean } = { plaque = true, frame = true, chip_dark = true, bar = true }
+
+local function lightBehind(object: GuiObject, color: Color3)
+	local found = object:FindFirstChild(HALO)
+	local light = if found and found:IsA("ImageLabel")
+		then found
+		else Kit.picture(object, "glow", {
+			name = HALO,
+			size = UDim2.fromScale(HALO_WIDE, HALO_TALL),
+			position = UDim2.fromScale(0.5, 0.5),
+			anchor = Vector2.new(0.5, 0.5),
+		})
+	light.ZIndex = -2 -- the piece is at -1
+	light.ImageColor3 = color
+	light.ImageTransparency = 0
+	Kit.tween(light, "light", Theme.Tweens.glow, { ImageTransparency = 1 })
+end
+
+-- Flash: the object's piece turns `color` and fades back (0.35 s), or is lit
+-- from behind if it is a dark one. In its plain look the background does.
 function Kit.flash(object: GuiObject, color: Color3)
 	local skin = skinOf(object)
 	if skin then
-		-- Halfway: the piece keeps its light and shade, and what is on it reads.
-		skin.ImageColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
+		local piece = object:GetAttribute(PIECE_ATTRIBUTE)
+		local dark = type(piece) == "string" and DARK_PIECES[piece] == true
+		if dark then
+			lightBehind(object, color)
+		end
+		-- Only partly: the piece keeps its light and shade, and what is on it reads.
+		skin.ImageColor3 = color:Lerp(Color3.new(1, 1, 1), if dark then 0.6 else 0.35)
 		Kit.tween(skin, "color", Theme.Tweens.flash, { ImageColor3 = tintOf(object) })
 		return
 	end

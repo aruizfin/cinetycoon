@@ -16,10 +16,11 @@
 --     next star needs over a bar with the appeal on it, Decorate beside it
 --     (build mode on the Decor tab) and the two rules. Its rows fit a phone
 --     held sideways without a scroll bar.
---   * A star earned: the chip pops and flashes gold with a fanfare, and the
---     banner says "3-star cinema!" once build mode and the guide are closed
---     (most stars are earned in build mode, and the banner would cover UNDO
---     and DONE). A star lost (a decoration sold) gets a toast.
+--   * A star earned: it is stamped on the chip, which lights up gold with a
+--     fanfare, and a moment later the banner says "3-star cinema!" once
+--     build mode and the guide are closed (most stars are earned in build
+--     mode, and the banner would cover UNDO and DONE). A star lost (a
+--     decoration sold) gets a toast.
 --
 -- It hides while the new-player guide runs (a new player has enough to
 -- read) and until the server has counted the cinema. Display only: the
@@ -55,6 +56,7 @@ local PANEL = "CinemaStars"
 local TITLE = "Cinema stars"
 local LIT, UNLIT = "star", "star_off" -- a star you have, and one you don't yet
 local CHECK_SECONDS = 0.5 -- how often it looks at the guide and build mode
+local STAR_SECONDS = 0.7 -- a new star lands on the chip and shines, then its banner comes
 local ROW_MAX_WIDTH = 600
 local BODY_ENDS = 6 -- px: a little air under the last line on a big screen
 local BONUS_COLOR = Theme.Colors.creamBottom -- on the chip's dark plate
@@ -91,7 +93,8 @@ local StarsController = {}
 local chip: Chip? = nil
 local card: Card? = nil
 local known: number? = nil -- the stars last seen (nil: not counted yet)
-local cheerFrom: number? = nil -- a star earned while the banner can't show: the stars before it
+local cheerFrom: number? = nil -- a star earned whose banner hasn't shown yet: the stars before it
+local cheerAt = 0 -- os.clock(): not before this, the star is still landing on the chip
 
 local function rules(): Appeal.Rules
 	return Config.Appeal
@@ -142,14 +145,13 @@ local function buildChip(gui: ScreenGui): Chip
 	button.Name = "CinemaStars"
 	button.Text = ""
 	button.AutoButtonColor = false
-	button.AnchorPoint = Vector2.new(0, 0.5)
 	button.Visible = false
 	Kit.plate(button, "plaque")
 	button.Parent = gui
 
 	local stars: { GuiObject } = {}
 	for index = 1, #rules().stars do
-		local star = Kit.icon(button, UNLIT, { name = `Star{index}`, anchor = Vector2.new(0, 0.5) })
+		local star = Kit.icon(button, UNLIT, { name = `Star{index}` })
 		star.ZIndex = 2
 		table.insert(stars, star)
 	end
@@ -215,7 +217,8 @@ local function place(view: Chip)
 	local sizes = TopRow.chipSizes(height)
 	view.face = face
 	view.building = building
-	view.button.Position = UDim2.new(0, row.chipLeft, 0.5, 0)
+	view.button.AnchorPoint = Vector2.new((width // 2) / width, 0.5) -- by its middle: it grows evenly
+	view.button.Position = UDim2.new(0, row.chipLeft + width // 2, 0.5, 0)
 	view.button.Size = UDim2.fromOffset(width, height)
 
 	local middle = UDim.new(0.5, 0)
@@ -224,8 +227,7 @@ local function place(view: Chip)
 		local shown = index == 1 or face == "full"
 		star.Visible = shown
 		if shown then
-			star.Size = UDim2.fromOffset(sizes.star, sizes.star)
-			star.Position = UDim2.new(UDim.new(0, x), middle)
+			Kit.box(star, x, math.floor((height - sizes.star) / 2), sizes.star, sizes.star)
 			x += sizes.star + sizes.starGap
 		end
 	end
@@ -496,12 +498,13 @@ local function banner(stars: number)
 	ToastController.banner(text, title)
 end
 
--- The banner for a star earned while it couldn't show, if the cinema
--- still has more stars than before it.
+-- The banner for a star earned, once it has landed on the chip (it would
+-- come down over it) and nothing else has the screen, if the cinema still
+-- has more stars than before it.
 local function cheerLater()
 	local from = cheerFrom
 	local stars = starsNow()
-	if from == nil or not bannerFree() then
+	if from == nil or os.clock() < cheerAt or not bannerFree() then
 		return
 	end
 	cheerFrom = nil
@@ -519,15 +522,21 @@ local function changed(before: number?, stars: number)
 	if stars > before then
 		local view = chip
 		if view and view.button.Visible then
-			Kit.pop(view.button, 1.25)
-			Kit.flash(view.button, Theme.Colors.gold)
+			-- The new star is stamped on the plate, which gives under it.
+			local star = view.stars[if view.face == "full" then stars else 1]
+			star.ZIndex = 3 -- over the others while it comes down
+			Kit.stamp(star, function()
+				star.ZIndex = 2
+				Kit.flash(view.button, Theme.Colors.gold)
+				Kit.press(view.button)
+			end)
 		end
 		SoundBank.playCue(Audio.ui.land)
-		if bannerFree() then
-			banner(stars)
-		elseif cheerFrom == nil then
+		if cheerFrom == nil then
 			cheerFrom = before
 		end
+		cheerAt = os.clock() + STAR_SECONDS
+		task.delay(STAR_SECONDS + 0.02, cheerLater)
 		return
 	end
 	local text = if stars == 0

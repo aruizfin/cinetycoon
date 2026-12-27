@@ -558,20 +558,29 @@ Theme.TOAST_SECONDS = table.freeze({
 -- fight.
 Theme.Tweens = table.freeze({
 	press = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-	popUp = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-	popDown = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-	open = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-	close = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+	popUp = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+	popDown = TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), -- it settles, a little past its size
+	open = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+	appear = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- a thing is there, it doesn't fade in
+	close = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), -- it shrinks to CLOSE_TO as it goes
+	stamp = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), -- comes down and hits
+	-- A lit sign's light: a moment dark, on, one dip, on.
+	lightUp = TweenInfo.new(0.5, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out, 0, false, 0.1),
+	-- A coin in the air, turning over for as long as it flies.
+	flip = TweenInfo.new(0.13, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 	slide = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 	fade = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
 	count = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 	flash = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+	glow = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In), -- a light behind a plate goes out
 	banner = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+	hoist = TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.In), -- the banner goes back up
 	shimmer = TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut),
 	-- A pointer bobbing back and forth for as long as it shows.
 	bob = TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 })
 
+Theme.CLOSE_TO = 0.92
 Theme.SHAKE_PIXELS = 3
 Theme.SHAKE_SECONDS = 0.15
 

@@ -13,8 +13,9 @@
 --     text twice in a row becomes one toast with "x2".
 --   * Banner: a star guest arriving at YOUR cinema ("LEGENDARY GUEST!"), or a
 --     Mythic arriving anywhere on the server ("MYTHIC GUEST!", D-045), on a
---     lit sign over a dark board with bulbs. It slides down with a bounce, a
---     shine sweeps across, it stays 4 s; a second one waits its turn.
+--     lit sign over a dark board with bulbs. It slides down with a bounce,
+--     its light comes on, a shine sweeps across, it stays 4 s and goes back
+--     up; a second one waits its turn.
 --   * Legendary, Mythic and rarity messages also go in the chat, in gold.
 --   * Sticky toasts stay until taken back (stick / unstick): build mode's
 --     warnings that stay (section 5.7). They sit above the passing toasts,
@@ -114,6 +115,7 @@ local lastSoundAt = -math.huge -- os.clock() of the last toast sound
 
 type Banner = {
 	root: CanvasGroup,
+	sign: Frame,
 	title: TextLabel,
 	body: TextLabel,
 	shine: UIGradient,
@@ -227,7 +229,7 @@ local function ensureStack(): Frame
 	return list
 end
 
-local function remove(toast: Toast, quick: boolean?)
+local function remove(toast: Toast)
 	if toast.leaving then
 		return
 	end
@@ -236,13 +238,15 @@ local function remove(toast: Toast, quick: boolean?)
 	if index then
 		table.remove(toasts, index)
 	end
-	local fade = Kit.tween(
-		toast.frame,
-		"fade",
-		if quick then Theme.Tweens.close else Theme.Tweens.fade,
-		{ GroupTransparency = 1 }
-	)
+	local scale = toast.frame:FindFirstChildWhichIsA("UIScale")
+	if scale and not GuiService.ReducedMotionEnabled then
+		Kit.tween(scale, "scale", Theme.Tweens.close, { Scale = Theme.CLOSE_TO })
+	end
+	local fade = Kit.tween(toast.frame, "fade", Theme.Tweens.close, { GroupTransparency = 1 })
 	fade.Completed:Connect(function()
+		if scale then
+			Kit.forget(scale)
+		end
 		Kit.forget(toast.frame)
 		toast.frame:Destroy()
 	end)
@@ -253,10 +257,10 @@ local function maxToasts(): number
 	return if Panels.current() ~= nil then MAX_TOASTS_OVER_MENU else MAX_TOASTS
 end
 
--- Takes out the oldest toasts quickly until `most` are left.
+-- Takes out the oldest toasts until `most` are left.
 local function trim(most: number)
 	while #toasts > most do
-		remove(toasts[1], true)
+		remove(toasts[1])
 	end
 end
 
@@ -338,13 +342,13 @@ local function present(text: string, kind: string?, topic: string?)
 	local notice = write(card, k, text, frame)
 	local scale = Instance.new("UIScale")
 	scale.Name = "KitScale" -- Kit.pop reuses it
-	scale.Scale = if GuiService.ReducedMotionEnabled then 1 else 0.9
+	scale.Scale = if GuiService.ReducedMotionEnabled then 1 else 0.7
 	scale.Parent = frame
 	frame.Parent = list
 	layoutNotice(notice)
 
-	Kit.tween(frame, "fade", Theme.Tweens.slide, { GroupTransparency = 0 })
-	Kit.tween(scale, "scale", Theme.Tweens.slide, { Scale = 1 })
+	Kit.tween(frame, "fade", Theme.Tweens.appear, { GroupTransparency = 0 })
+	Kit.tween(scale, "scale", Theme.Tweens.open, { Scale = 1 })
 	local toast: Toast = {
 		frame = frame,
 		notice = notice,
@@ -534,7 +538,7 @@ local function ensureBanner(): Banner
 
 	root.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
-	local made: Banner = { root = root, title = title, body = body, shine = shine }
+	local made: Banner = { root = root, sign = sign, title = title, body = body, shine = shine }
 	banner = made
 	return made
 end
@@ -549,7 +553,7 @@ local function showNextBanner()
 	end
 	bannerBusy = true
 	local b = ensureBanner()
-	b.title.Text = entry.title
+	b.title.Text = string.upper(entry.title) -- it is a sign's (docs/14, rule 3)
 	b.body.Text = entry.text
 	b.root.Visible = true
 	b.root.GroupTransparency = 0
@@ -558,13 +562,17 @@ local function showNextBanner()
 	else
 		b.root.Position = BANNER_HIDDEN
 		Kit.tween(b.root, "position", Theme.Tweens.banner, { Position = BANNER_SHOWN })
+		Kit.lightUp(b.sign)
 		b.shine.Offset = Vector2.new(-1, 0)
 		task.delay(0.3, function()
 			Kit.tween(b.shine, "offset", Theme.Tweens.shimmer, { Offset = Vector2.new(1, 0) })
 		end)
 	end
 	task.delay(BANNER_SECONDS, function()
-		local out = Kit.tween(b.root, "fade", Theme.Tweens.fade, { GroupTransparency = 1 })
+		-- It goes back up the way it came.
+		local out = if GuiService.ReducedMotionEnabled
+			then Kit.tween(b.root, "fade", Theme.Tweens.fade, { GroupTransparency = 1 })
+			else Kit.tween(b.root, "position", Theme.Tweens.hoist, { Position = BANNER_HIDDEN })
 		out.Completed:Wait()
 		b.root.Visible = false
 		bannerBusy = false

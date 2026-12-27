@@ -339,9 +339,10 @@ local function present(entry: Entry)
 	view.root.GroupTransparency = 1
 	local animate = moving()
 	view.scale.Scale = if animate then 0.6 else 1
-	Kit.tween(view.root, "fade", Theme.Tweens.slide, { GroupTransparency = 0 })
+	Kit.tween(view.root, "fade", Theme.Tweens.appear, { GroupTransparency = 0 })
 	if animate then
 		Kit.tween(view.scale, "scale", Theme.Tweens.open, { Scale = 1 })
+		Kit.lightUp(view.sign)
 	end
 	SoundBank.playCue(Audio.star.cheer) -- applause, as an award deserves
 	local started = os.clock()
@@ -360,7 +361,10 @@ local function present(entry: Entry)
 		end
 		closed = true
 		closeNow = nil
-		local out = Kit.tween(view.root, "fade", Theme.Tweens.fade, { GroupTransparency = 1 })
+		if moving() then
+			Kit.tween(view.scale, "scale", Theme.Tweens.close, { Scale = Theme.CLOSE_TO })
+		end
+		local out = Kit.tween(view.root, "fade", Theme.Tweens.close, { GroupTransparency = 1 })
 		out.Completed:Wait()
 		if connection then
 			connection:Disconnect()

@@ -17,9 +17,10 @@
 --     for up to 4 h. Train them to earn more!"
 --   * Collect (green), which closes it.
 --
--- However it closes, coins fly from the money to the cash counter, which pops,
--- and coins jingle (the coins not with Reduced Motion or EFFECTS LOW). The
--- money is already in the cash: closing the card any way keeps it.
+-- However it closes, coins fly from the money to the cash and jingle (no
+-- coins with Reduced Motion or EFFECTS LOW). The money is already yours, so
+-- closing the card any way keeps it, but the cash on the HUD counts it only
+-- as the coins land (HudController.setAside, payIn).
 --
 -- It waits while the guide, build mode or another menu is open (a toast
 -- says it instead after WAIT_SECONDS), and a newer payment (/away) takes
@@ -27,7 +28,6 @@
 --
 -- Display only: the server decides and pays every dollar.
 
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -44,7 +44,6 @@ local ToastController = require(Controllers:WaitForChild("ToastController"))
 local TutorialController = require(Controllers:WaitForChild("TutorialController"))
 
 local Client = Controllers.Parent
-local PlayerSettings = require(Client:WaitForChild("PlayerSettings"))
 local SoundBank = require(Client:WaitForChild("SoundBank"))
 local Ui = Client:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
@@ -57,7 +56,6 @@ local CHECK_SECONDS = 0.5 -- how often a waiting card looks whether it can open
 local WAIT_SECONDS = 45 -- still busy after this long: a toast says it instead
 local COIN_ORDER = 5 -- the flying coins: over the HUD's cash (4)
 local COINS = 8
-local COIN_SECONDS = 0.6
 local ROW_MAX_WIDTH = 600
 local STAMP_ROTATION = 8 -- the "2x" tag leans like the one on the cash counter
 local TICKET_WIDE = 4.4 -- the money's ticket: its width in its heights
@@ -284,52 +282,20 @@ local function fill(view: Card, payment: Payment)
 	place(view)
 end
 
--- Coins fly from the money on the card to the cash counter, which pops.
+-- Coins fly from the money on the card to the cash, which goes up.
 local function coinBurst(view: Card)
-	local pill = HudController.cashPill()
 	local gui = coinGui
-	if GuiService.ReducedMotionEnabled or PlayerSettings.lowEffects() or pill == nil or gui == nil then
-		if pill then
-			Kit.pop(pill, 1.15)
-		end
+	if gui == nil then
 		return
 	end
-	local origin = gui.AbsolutePosition
-	local from = view.ticket.AbsolutePosition + view.ticket.AbsoluteSize / 2 - origin
-	local pillHeight = pill.AbsoluteSize.Y
-	local to = pill.AbsolutePosition + Vector2.new(pillHeight * 0.3, pillHeight / 2) - origin -- its icon
 	local size = math.floor(math.clamp(view.money.AbsoluteSize.Y * 0.4, 24, 56))
-	local burst = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local fly = TweenInfo.new(COIN_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-	for index = 1, COINS do
-		local coin = Kit.icon(gui, "coin", {
-			name = "WelcomeCoin",
-			size = UDim2.fromOffset(size, size),
-			position = UDim2.fromOffset(from.X, from.Y),
-			anchor = Vector2.new(0.5, 0.5),
-		})
-		local spread = Vector2.new(math.random(-2 * size, 2 * size), math.random(-size, size // 2))
-		task.delay((index - 1) * 0.05, function()
-			if coin.Parent == nil then
-				return
-			end
-			local out = from + spread
-			local first = Kit.tween(coin, "move", burst, { Position = UDim2.fromOffset(out.X, out.Y) })
-			first.Completed:Once(function()
-				local second = Kit.tween(coin, "move", fly, {
-					Position = UDim2.fromOffset(to.X, to.Y),
-					Size = UDim2.fromOffset(size * 0.6, size * 0.6),
-				})
-				second.Completed:Once(function()
-					Kit.forget(coin)
-					coin:Destroy()
-					if index == COINS then
-						Kit.pop(pill, 1.15)
-					end
-				end)
-			end)
-		end)
-	end
+	HudController.payIn({
+		gui = gui,
+		from = view.ticket.AbsolutePosition + view.ticket.AbsoluteSize / 2,
+		count = COINS,
+		size = size,
+		spread = Vector2.new(size * 2.5, size * 1.5),
+	})
 end
 
 -- The card closed (Collect, its X, the dark area or another menu): the
@@ -349,11 +315,15 @@ local function busy(): boolean
 	return TutorialController.isRunning() or BuildController.isOpen() or (open ~= nil and open ~= PANEL)
 end
 
-local function show(payment: Payment)
+-- `fresh`: it was paid just now, so the HUD's cash can still leave it out.
+local function show(payment: Payment, fresh: boolean)
 	local view: Card = card or build()
 	card = view
 	shown = payment
 	fill(view, payment)
+	if fresh then
+		HudController.setAside(payment.amount)
+	end
 	if Panels.current() == PANEL then
 		Kit.pop(view.ticket, 1.15) -- a newer payment on the open card
 	else
@@ -372,7 +342,7 @@ local function offer(payment: Payment)
 		while waitToken == token do
 			if not busy() then
 				waitToken = nil
-				show(payment)
+				show(payment, os.clock() - started < CHECK_SECONDS)
 				return
 			end
 			if os.clock() - started >= WAIT_SECONDS then

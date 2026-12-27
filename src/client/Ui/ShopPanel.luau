@@ -359,8 +359,7 @@ function ShopPanel.mount(options: Options): Mounted
 		local layout = ShopCards.layout(width, height, #cards)
 		for index, card in cards do
 			local rect = layout.cards[index]
-			card.frame.Position = UDim2.fromOffset(rect.x, rect.y)
-			card.frame.Size = UDim2.fromOffset(rect.w, rect.h)
+			Kit.box(card.frame, rect.x, rect.y, rect.w, rect.h)
 			if layout.mode == "tiles" then
 				layoutTile(card, rect.w, rect.h)
 			else

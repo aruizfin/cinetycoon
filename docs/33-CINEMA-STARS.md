@@ -160,7 +160,8 @@ Cash pass. Knobs to try: `stars=150,350,650,1000,1400 bonus=0.04 room=40`.
 - **Catalog cards** in the Lights and Decor tabs carry a plum ribbon with
   what one more adds ("⭐ +15"), grey "⭐ MAX" once 4 count. (Gold at first:
   the gold star didn't show on it.)
-- **A star earned**: the chip pops and flashes gold with a fanfare, and the
+- **A star earned**: the new star is stamped on the chip, which lights up
+  gold with a fanfare, and once you have seen it land (0.7 s, D-104) the
   banner says "3-STAR CINEMA!" / "Every ticket and snack now pays 15% more."
   It waits until build mode closes (most stars are earned there, and it
   would cover UNDO and DONE) and the guide ends. **A star lost** (a

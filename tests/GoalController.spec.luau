@@ -44,7 +44,12 @@ end
 
 -- An instance: plain fields, and the few methods the controller calls.
 local function newObject(name: string?): any
-	local object: any = { Name = name, Activated = newSignal() }
+	local object: any = {
+		Name = name,
+		Activated = newSignal(),
+		AbsolutePosition = Vector2.new(0, 0),
+		AbsoluteSize = Vector2.new(100, 40),
+	}
 	local changed = newSignal()
 	function object.GetPropertyChangedSignal(): any
 		return changed
@@ -78,6 +83,7 @@ type Client = {
 	header: () -> string,
 	reward: () -> string,
 	opened: { string }, -- the menus a tap opened
+	paidIn: { any }, -- the coins sent to the cash (HudController.payIn)
 	slides: () -> number, -- how many times it slid
 }
 
@@ -105,6 +111,11 @@ local function startClient(reducedMotion: boolean?): Client
 		pop = nothing,
 		flash = nothing,
 		press = nothing,
+		stamp = function(_mark: any, hit: (() -> ())?)
+			if hit then
+				hit()
+			end
+		end,
 		screenGui = function(name: string): any
 			local gui = object(name)
 			gui.AbsoluteSize = Vector2.new(PHONE[1], PHONE[2])
@@ -164,7 +175,7 @@ local function startClient(reducedMotion: boolean?): Client
 			return self
 		end,
 	})
-	local Theme = setmetatable({ PADDING = 8 }, {
+	local Theme = setmetatable({ PADDING = 8, Tweens = { slide = {}, close = { Time = 0.12 } } }, {
 		__index = function(): any
 			return anything
 		end,
@@ -190,6 +201,7 @@ local function startClient(reducedMotion: boolean?): Client
 	local panel: string? = nil
 	local panelsChanged = newSignal()
 	local opened: { string } = {}
+	local paidIn: { any } = {}
 	local modules: { [string]: any } = {
 		AwardCard = AwardCard,
 		BuildCatalog = BuildCatalog,
@@ -211,7 +223,9 @@ local function startClient(reducedMotion: boolean?): Client
 			end,
 		},
 		HudController = {
-			cashPill = nothing,
+			payIn = function(coins: any)
+				table.insert(paidIn, coins)
+			end,
 			openCard = function(id: string)
 				table.insert(opened, id)
 			end,
@@ -225,11 +239,6 @@ local function startClient(reducedMotion: boolean?): Client
 				return pointing
 			end,
 		},
-		PlayerSettings = {
-			lowEffects = function(): boolean
-				return false
-			end,
-		},
 		SoundBank = {},
 		Kit = Kit,
 		NameCard = {},
@@ -237,7 +246,7 @@ local function startClient(reducedMotion: boolean?): Client
 			current = function(): string?
 				return panel
 			end,
-			onChanged = function(callback: () -> ())
+			onChanged = function(callback: (open: string?) -> ())
 				panelsChanged:Connect(callback)
 			end,
 		},
@@ -322,6 +331,7 @@ local function startClient(reducedMotion: boolean?): Client
 
 	local client = {} :: Client
 	client.opened = opened
+	client.paidIn = paidIn
 	function client.run(seconds: number)
 		for _ = 1, math.floor(seconds / FRAME + 0.5) do
 			now += FRAME
@@ -344,7 +354,7 @@ local function startClient(reducedMotion: boolean?): Client
 	end
 	function client.menu(open: boolean)
 		panel = if open then "Staff" else nil
-		panelsChanged:Fire()
+		panelsChanged:Fire(panel)
 	end
 	function client.goal(id: string, progress: number)
 		for name, value in
@@ -460,6 +470,8 @@ return function(t: TestKit.Kit)
 			expect(client.face()).toBe("open")
 			expect(client.header()).toBe("Goal done!")
 			expect(client.reward()).toBe("+$500")
+			expect(#client.paidIn).toBe(1)
+			expect(client.paidIn[1].count).toBe(6)
 			client.goal("packedshow", 12)
 			client.run(2)
 			expect(client.face()).toBe("open")
@@ -500,6 +512,8 @@ return function(t: TestKit.Kit)
 			expect(client.face()).toBe("hidden")
 			client.run(5)
 			client.menu(false)
+			expect(client.face()).toBe("hidden") -- the menu is still on its way out
+			client.run(0.25)
 			expect(client.face()).toBe("open")
 			client.run(2)
 			expect(client.face()).toBe("folded")

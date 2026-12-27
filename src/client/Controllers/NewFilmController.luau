@@ -52,6 +52,7 @@ local Theme = require(Ui:WaitForChild("Theme"))
 local GUI_ORDER = 6 -- with the star banner: over the goal chip (4) and the toasts (5)
 local AFTER_GOAL_SECONDS = 1.6 -- the chip's "Goal done!" and its coins go first
 local SHOW_SECONDS = 4.5
+local STAR_SECONDS = 0.45 -- the star on the new film's bulb pops once the banner stands
 local CHECK_SECONDS = 0.25 -- how often a waiting banner looks whether it can show
 local WAIT_SECONDS = 45 -- still busy after this long: a toast says it instead
 local FRESH_SECONDS = 30 -- later than this its premiere has likely begun: other words
@@ -90,6 +91,7 @@ type Banner = {
 	gui: ScreenGui,
 	root: CanvasGroup,
 	scale: UIScale,
+	sign: Frame,
 	player: FilmPlayer.Player,
 	screen: Frame,
 	title: TextLabel,
@@ -265,6 +267,7 @@ local function build(): Banner
 		gui = gui,
 		root = root,
 		scale = scale,
+		sign = sign,
 		player = film,
 		screen = screen,
 		title = title,
@@ -318,9 +321,11 @@ local function present(entry: Entry)
 	view.root.GroupTransparency = 1
 	local animate = moving()
 	view.scale.Scale = if animate then 0.6 else 1
-	Kit.tween(view.root, "fade", Theme.Tweens.slide, { GroupTransparency = 0 })
+	Kit.tween(view.root, "fade", Theme.Tweens.appear, { GroupTransparency = 0 })
 	if animate then
 		Kit.tween(view.scale, "scale", Theme.Tweens.open, { Scale = 1 })
+		Kit.lightUp(view.sign)
+		task.delay(STAR_SECONDS, Kit.pop, view.star, 1.6) -- on the bulb of the film just won
 	end
 	SoundBank.playCue(Audio.ui.land)
 
@@ -347,7 +352,10 @@ local function present(entry: Entry)
 	end
 
 	task.delay(SHOW_SECONDS, function()
-		local out = Kit.tween(view.root, "fade", Theme.Tweens.fade, { GroupTransparency = 1 })
+		if moving() then
+			Kit.tween(view.scale, "scale", Theme.Tweens.close, { Scale = Theme.CLOSE_TO })
+		end
+		local out = Kit.tween(view.root, "fade", Theme.Tweens.close, { GroupTransparency = 1 })
 		out.Completed:Wait()
 		if connection then
 			connection:Disconnect()
