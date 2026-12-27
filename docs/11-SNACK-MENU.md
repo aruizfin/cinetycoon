@@ -156,7 +156,9 @@ don't change, so it was not re-run.
   build mode. It ties the menu to building (pillar "Your cinema"), but it
   needs new build items, rules about where they go, and the worker walking
   between them. In the MVP each item you add shows up as a machine on your
-  snack bar by itself.
+  snack bar by itself. Since D-102 the soda fountain stands at the back beside
+  the popcorn machine from the start, with a COMING SOON card on its taps until
+  you add soda ([40-BOOTHS-AND-FIRST-CINEMA.md](40-BOOTHS-AND-FIRST-CINEMA.md)).
 
 ## 7. Where it lives in the code
 
@@ -167,7 +169,7 @@ don't change, so it was not re-run.
 | Orders on guests (a guest with no order skips the snack line) | `src/shared/Logic/GuestQueue.luau` |
 | Rolling, paying, the prompt's text | `src/server/Systems/BoxOffice.luau` |
 | Order and "🌭?" bubbles (attributes on the guest; drawn on each client), carried snacks | `src/server/Systems/GuestNpcs.luau`, `src/client/Controllers/SnackBubbleController.luau` |
-| Machines on the snack bar | `src/server/Systems/SnackBar.luau` |
+| Machines on the snack bar | `src/server/Systems/SnackBar.luau`; the machines of the Blender model are pieces of it (`src/shared/BoothMeshes.luau`), the ones drawn from parts are built there |
 | Flying snacks on a sale | `src/client/Controllers/ServiceFxController.luau` |
 | The Menu section of the Upgrades panel | `src/shared/Logic/UpgradeRows.luau`, `src/client/Ui/UpgradesPanel.luau` |
 | `/menu N` dev command (every item to level N) | `src/server/Systems/DevCommands.luau` |

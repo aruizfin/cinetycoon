@@ -185,7 +185,7 @@ return function(t: TestKit.Kit)
 			for _, first in decorations() do
 				local one = Appeal.score(RULES, find, with(start, first.id))
 				if Appeal.adds(RULES, Appeal.score(RULES, find, start), first) == 0 then
-					continue -- the starter has 4 already (Marquee Post): its card says MAX
+					continue -- the starter has 4 already (Wall Sconce): its card says MAX
 				end
 				for _, second in decorations() do
 					if Appeal.adds(RULES, one, second) > 0 then

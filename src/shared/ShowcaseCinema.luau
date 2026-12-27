@@ -75,8 +75,8 @@ end
 local BALCONY = 1
 
 -- COUNTERS: where the starter cinema has them, lines toward the back.
-add("ticket_booth", 23, 5, 2, "wine", "wood")
-add("snack_bar", 37, 5, 2, "wine", "wood")
+add("ticket_booth", 23, 5, 2, "wine")
+add("snack_bar", 37, 4, 2, "wine")
 
 -- SCREENS: one per auditorium, each facing its seats.
 add("screen", 5, 62, 0) -- Red Room

@@ -21,7 +21,9 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BoothModels = require(Shared:WaitForChild("BoothModels"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local FilmPoster = require(Shared:WaitForChild("FilmPoster"))
 local PaintLook = require(Shared:WaitForChild("PaintLook"))
 local CreatureSpec = require(Shared:WaitForChild("Logic"):WaitForChild("CreatureSpec"))
 -- The three Legendary creatures' part sheets (plain data): the golden
@@ -56,6 +58,7 @@ local ART_FOLDER_NAME = "BuildItems"
 local CELL = BuildCatalog.settings.cellSize
 local SEAT_TOP = BuildCatalog.settings.seatTop
 local DOOR_POST = 1 -- studs: a doorway post's width
+local CARD_FILM = 7 -- the film on a poster in the shop: Revenge of the Nachos (FilmReels)
 local ARM_TOP = 2 -- studs: armrests stop here, under a seated guest's hands
 local RAIL_HEIGHT = 3 -- studs: a stair's rail over the ramp's line
 local GUARD_OVER = 8 -- studs: a stair's guards reach this far over its top (over a jump)
@@ -210,11 +213,17 @@ local function bulb(target: BasePart, range: number, brightness: number, color: 
 	light.Parent = target
 end
 
-local function text(target: BasePart, face: Enum.NormalId, value: string, color: Color3)
+-- Something to write on: a face of a part.
+local function writing(target: BasePart, face: Enum.NormalId): SurfaceGui
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
+	gui.Parent = target
+	return gui
+end
+
+local function text(target: BasePart, face: Enum.NormalId, value: string, color: Color3)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
@@ -222,33 +231,12 @@ local function text(target: BasePart, face: Enum.NormalId, value: string, color:
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.Text = value
-	label.Parent = gui
-	gui.Parent = target
+	label.Parent = writing(target, face)
 end
 
--- Counter: the "Counter" part is where the sale prompt goes (BoxOffice).
--- The counter and its roof take paint; the sign stays readable.
-local function counter(model: Model, color: Color3, sign: string)
-	paintable(part(model, "Counter", Vector3.new(8, 3.5, 4), Vector3.new(0, 1.75, 0), color))
-	for _, x in { -3.75, 3.75 } do
-		part(model, "Post", Vector3.new(0.5, 3.3, 0.5), Vector3.new(x, 5.15, 1.75), COLORS.frame)
-	end
-	paintable(part(model, "Roof", Vector3.new(8.4, 0.4, 4.4), Vector3.new(0, 7, 0), color))
-	local board = part(model, "SignBoard", Vector3.new(6, 1.2, 0.3), Vector3.new(0, 6.1, -1.9), COLORS.frame)
-	text(board, Enum.NormalId.Front, sign, Color3.new(1, 1, 1))
-end
-
--- The popcorn machine every snack bar comes with, in the slot SnackBar
--- leaves for it (its other machines stand beside it on the counter).
-local function popcornMachine(model: Model)
-	local machine =
-		part(model, "PopcornMachine", Vector3.new(1.6, 1.8, 1.6), Vector3.new(2.6, 4.4, 0.9), COLORS.glass)
-	machine.Transparency = 0.4
-	machine.Material = Enum.Material.Glass
-end
-
--- A counter style's "Counter" (D-043): the same part as the plain counter,
--- so the sale prompt, the staff and the snack machines all find their place.
+-- A ticket booth style's "Counter" (D-043): where the sale prompt goes and
+-- the staff stand behind (BoothModels makes the snack bars' and the plain
+-- booth's).
 local function counterBody(model: Model, color: Color3): Part
 	return paintable(part(model, "Counter", Vector3.new(8, 3.5, 4), Vector3.new(0, 1.75, 0), color))
 end
@@ -441,24 +429,28 @@ local function awardTicket(
 	text(face, Enum.NormalId.Back, count, ink)
 end
 
--- A neon booth (D-043 wave 2): a dark counter outlined in glowing tube of
--- two colours, under a dark roof with a lit edge, and a lit sign.
-local function neonCounter(model: Model, sign: string, main: Color3, second: Color3)
-	counterBody(model, COLORS.screen)
-	glow(part(model, "Tube", Vector3.new(8.1, 0.2, 0.2), Vector3.new(0, 3.4, -2.05), main), main)
-	glow(part(model, "Tube", Vector3.new(8.1, 0.2, 0.2), Vector3.new(0, 0.3, -2.05), second), second)
+-- What makes a booth a neon one (D-043 wave 2): its dark counter outlined in
+-- glowing tube of two colours, under a dark roof with a lit edge, and a lit
+-- sign. `half`: studs from the booth's middle to its front.
+local function neonCounter(model: Model, sign: string, main: Color3, second: Color3, half: number)
+	local front = -half - 0.05
+	glow(part(model, "Tube", Vector3.new(8.1, 0.2, 0.2), Vector3.new(0, 3.4, front), main), main)
+	glow(part(model, "Tube", Vector3.new(8.1, 0.2, 0.2), Vector3.new(0, 0.3, front), second), second)
 	for _, x in { -3.95, 3.95 } do
-		glow(part(model, "Tube", Vector3.new(0.2, 2.9, 0.2), Vector3.new(x, 1.85, -2.05), main), main)
+		glow(part(model, "Tube", Vector3.new(0.2, 2.9, 0.2), Vector3.new(x, 1.85, front), main), main)
 	end
 	for _, x in { -3.75, 3.75 } do
-		part(model, "Post", Vector3.new(0.4, 4.5, 0.4), Vector3.new(x, 5.75, 1.75), COLORS.frame)
+		part(model, "Post", Vector3.new(0.4, 4.5, 0.4), Vector3.new(x, 5.75, half - 0.25), COLORS.frame)
 	end
-	paintable(part(model, "Roof", Vector3.new(8.4, 0.4, 4.4), Vector3.new(0, 8.2, 0), COLORS.screen))
-	glow(part(model, "Tube", Vector3.new(8.4, 0.2, 0.2), Vector3.new(0, 7.9, -2.1), second), second)
-	local board = part(model, "SignBoard", Vector3.new(6, 1.4, 0.3), Vector3.new(0, 7.1, -1.9), COLORS.screen)
+	paintable(
+		part(model, "Roof", Vector3.new(8.4, 0.4, half * 2 + 0.4), Vector3.new(0, 8.2, 0), COLORS.screen)
+	)
+	glow(part(model, "Tube", Vector3.new(8.4, 0.2, 0.2), Vector3.new(0, 7.9, front - 0.05), second), second)
+	local board =
+		part(model, "SignBoard", Vector3.new(6, 1.4, 0.3), Vector3.new(0, 7.1, front + 0.15), COLORS.screen)
 	text(board, Enum.NormalId.Front, sign, main)
 	bulb(board, 10, 0.8, main)
-	glow(part(model, "Tube", Vector3.new(6, 0.15, 0.15), Vector3.new(0, 6.3, -2.0), second), second)
+	glow(part(model, "Tube", Vector3.new(6, 0.15, 0.15), Vector3.new(0, 6.3, front + 0.05), second), second)
 end
 
 -- A sign on the wall behind it (its back, +Z, like the Wall Sconce): a dark
@@ -640,20 +632,16 @@ end
 -- Each builder draws an item at rotation 0, `height` studs tall: its own
 -- height, or up to a ceiling for a wall that reaches it (`toCeiling`).
 local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
-	ticket_booth = function(model)
-		counter(model, COLORS.ticket, "TICKETS")
+	-- The two booths and the front they come with are Blender meshes with a
+	-- look from parts to fall back on (D-102, BoothModels).
+	ticket_booth = function(model, def)
+		BoothModels.draw(model, def.id)
 	end,
-	snack_bar = function(model)
-		counter(model, COLORS.snack, "SNACKS")
-		local machine = part(
-			model,
-			"PopcornMachine",
-			Vector3.new(1.6, 1.8, 1.6),
-			Vector3.new(2.6, 4.4, 0.9),
-			COLORS.glass
-		)
-		machine.Transparency = 0.4
-		machine.Material = Enum.Material.Glass
+	snack_bar = function(model, def)
+		BoothModels.draw(model, def.id)
+	end,
+	marquee_front = function(model, def)
+		BoothModels.draw(model, def.id)
 	end,
 	seat = seatRow,
 	seat_pair = seatRow,
@@ -1095,24 +1083,24 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 	end,
 	-- A candy stand: pink, a striped awning, jars of sweets at the front.
 	snack_candy = function(model)
-		counterBody(model, COLORS.pink)
+		BoothModels.snackStyle(model, COLORS.pink, COLORS.pink, 8)
 		for _, y in { 1.2, 2.6 } do
-			part(model, "Stripe", Vector3.new(8.1, 0.45, 0.12), Vector3.new(0, y, -2.04), COLORS.white)
+			part(model, "Stripe", Vector3.new(8.1, 0.45, 0.12), Vector3.new(0, y, -3.04), COLORS.white)
 		end
 		for _, x in { -3.75, 3.75 } do
-			part(model, "Post", Vector3.new(0.4, 3.9, 0.4), Vector3.new(x, 5.45, 1.75), COLORS.white)
+			part(model, "Post", Vector3.new(0.4, 4.1, 0.4), Vector3.new(x, 5.55, 2.7), COLORS.white)
 		end
 		-- Four boards, pink and white, sloping down to the front.
 		for index, x in { -3.15, -1.05, 1.05, 3.15 } do
-			local board = part(model, "Awning", Vector3.new(2.1, 0.2, 4.6), Vector3.zero, COLORS.white)
-			board.CFrame = CFrame.new(x, 7.0, 0) * CFrame.Angles(math.rad(-12), 0, 0)
+			local board = part(model, "Awning", Vector3.new(2.1, 0.2, 6.6), Vector3.zero, COLORS.white)
+			board.CFrame = CFrame.new(x, 7.2, 0) * CFrame.Angles(math.rad(-12), 0, 0)
 			if index % 2 == 1 then
 				board.Color = COLORS.pink
 				paintable(board)
 			end
 		end
 		local sign =
-			part(model, "SignBoard", Vector3.new(5, 0.9, 0.2), Vector3.new(0, 5.95, -1.95), COLORS.white)
+			part(model, "SignBoard", Vector3.new(5, 0.9, 0.2), Vector3.new(0, 5.95, -2.95), COLORS.white)
 		text(sign, Enum.NormalId.Front, "SNACKS", COLORS.pink)
 		-- Jars of sweets along the front of the counter, clear of the machines.
 		for index, x in { -2.8, -1.4, 0 } do
@@ -1121,29 +1109,27 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 				"Jar",
 				1,
 				0.8,
-				Vector3.new(x, 4.0, -1.3),
+				Vector3.new(x, 4.0, -2.3),
 				({ COLORS.red, COLORS.yellow, COLORS.mint })[index]
 			)
 			jar.Material = Enum.Material.Glass
 			jar.Transparency = 0.15
 		end
-		popcornMachine(model)
 	end,
 	-- A 50s diner counter: red, chrome kick and edge, a cream sign.
 	snack_diner = function(model)
-		counterBody(model, COLORS.red)
-		metal(part(model, "Kick", Vector3.new(8.1, 0.6, 0.2), Vector3.new(0, 0.3, -2.05), COLORS.chrome))
-		metal(part(model, "Edge", Vector3.new(8.2, 0.25, 0.25), Vector3.new(0, 3.45, -2.05), COLORS.chrome))
-		part(model, "Stripe", Vector3.new(8.1, 0.35, 0.12), Vector3.new(0, 2.2, -2.04), COLORS.white)
+		BoothModels.snackStyle(model, COLORS.red, COLORS.chrome, 7.6)
+		metal(part(model, "Kick", Vector3.new(8.1, 0.6, 0.2), Vector3.new(0, 0.3, -3.05), COLORS.chrome))
+		metal(part(model, "Edge", Vector3.new(8.2, 0.25, 0.25), Vector3.new(0, 3.45, -3.05), COLORS.chrome))
+		part(model, "Stripe", Vector3.new(8.1, 0.35, 0.12), Vector3.new(0, 2.2, -3.04), COLORS.white)
 		for _, x in { -3.75, 3.75 } do
-			metal(part(model, "Post", Vector3.new(0.4, 3.3, 0.4), Vector3.new(x, 5.15, 1.75), COLORS.chrome))
+			metal(part(model, "Post", Vector3.new(0.4, 3.3, 0.4), Vector3.new(x, 5.15, 2.7), COLORS.chrome))
 		end
-		metal(part(model, "RoofEdge", Vector3.new(8.5, 0.3, 4.5), Vector3.new(0, 6.95, 0), COLORS.chrome))
-		paintable(part(model, "Roof", Vector3.new(8.4, 0.45, 4.4), Vector3.new(0, 7.3, 0), COLORS.red))
+		metal(part(model, "RoofEdge", Vector3.new(8.5, 0.3, 6.5), Vector3.new(0, 6.95, 0), COLORS.chrome))
+		paintable(part(model, "Roof", Vector3.new(8.4, 0.45, 6.4), Vector3.new(0, 7.3, 0), COLORS.red))
 		local sign =
-			part(model, "SignBoard", Vector3.new(6, 1.1, 0.3), Vector3.new(0, 6.15, -1.9), COLORS.cream)
+			part(model, "SignBoard", Vector3.new(6, 1.1, 0.3), Vector3.new(0, 6.15, -2.9), COLORS.cream)
 		text(sign, Enum.NormalId.Front, "SNACKS", COLORS.red)
-		popcornMachine(model)
 	end,
 	seat_row_8 = seatRow,
 	-- An old movie palace's seats: velvet with a rounded top, wood arms.
@@ -1581,11 +1567,12 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 	end,
 	-- Neon booths: a dark counter outlined in glowing tube.
 	ticket_neon = function(model)
-		neonCounter(model, "TICKETS", COLORS.neonPink, COLORS.neonCyan)
+		counterBody(model, COLORS.screen)
+		neonCounter(model, "TICKETS", COLORS.neonPink, COLORS.neonCyan, 2)
 	end,
 	snack_neon = function(model)
-		neonCounter(model, "SNACKS", COLORS.neonCyan, COLORS.yellow)
-		popcornMachine(model)
+		BoothModels.snackStyle(model, COLORS.screen, COLORS.screen, 8.4)
+		neonCounter(model, "SNACKS", COLORS.neonCyan, COLORS.yellow, 3)
 	end,
 	-- Three recliners on one base, sharing their arms, a cup holder in each
 	-- arm between two seats.
@@ -1861,13 +1848,15 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 			end
 		end
 	end,
-	-- A wall with a framed film poster on both faces.
+	-- A wall with a framed film poster on both faces: once it is placed, of
+	-- the film of its number (FilmPoster.number, Systems/Build).
 	wall_poster = function(model, def, height)
 		wallPiece(model, def, height)
 		metal(part(model, "PosterFrame", Vector3.new(3.4, 4.8, 1.12), Vector3.new(0, 5, 0), COLORS.brass))
 		local poster = part(model, "Poster", Vector3.new(3, 4.4, 1.16), Vector3.new(0, 5, 0), COLORS.wine)
-		text(poster, Enum.NormalId.Front, "PREMIERE", COLORS.light)
-		text(poster, Enum.NormalId.Back, "PREMIERE", COLORS.light)
+		for _, face in { Enum.NormalId.Front, Enum.NormalId.Back } do
+			FilmPoster.hang(FilmPoster.add(writing(poster, face), 0.88, true), CARD_FILM)
+		end
 	end,
 	-- A wide doorway with an arch over its opening and a brass keystone.
 	-- The arch springs 2.5 studs under the beam: the middle keeps the full

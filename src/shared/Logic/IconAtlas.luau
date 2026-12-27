@@ -185,6 +185,7 @@ local ITEM_ALIASES: { [string]: string } = {
 	star_trophy = "star",
 	arcade = "screen",
 	popcorn_cart = "popcorn",
+	marquee_front = "now_showing", -- the Grand Entrance (D-102)
 	-- Awards (D-093): what each is won for.
 	award_broom = "broom",
 	award_nacho = "nachos",

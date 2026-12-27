@@ -128,8 +128,11 @@ problem players only meet after 2 hours or more.
 * The Ticket Booth comes as Classic, Retro Kiosk, Glass Booth, Marquee
   Booth, Neon Booth and Golden Booth; the Snack Bar as Classic, Candy Stand,
   Diner Counter, Neon Snacks and Golden Bar.
-* Every style is the same size (4 x 2 cells), with the same line, prompt,
-  staff and snack machines. Only the look changes.
+* Every style is the same size as its base (Ticket Booth 4 x 2 cells, Snack
+  Bar 4 x 3 since D-102), with the same line, prompt, staff and snack
+  machines. Only the look changes: since D-102 all nine are the same two
+  Blender models in their own colours
+  ([40-BOOTHS-AND-FIRST-CINEMA.md](40-BOOTHS-AND-FIRST-CINEMA.md)).
 * You still have exactly one of each. A style's card says **SWAP**: aim at
   your counter and it changes in place, keeping its spot and paint, for the
   difference in price (swapping back pays that difference back, like doors
@@ -152,11 +155,11 @@ problem players only meet after 2 hours or more.
 | Tickets | Marquee Booth | `ticket_marquee` | 4x2 | $6,000 | A lettered marquee board ringed with bulbs | **W2** |
 | Tickets | Neon Booth | `ticket_neon` | 4x2 | $12,000 | Dark booth outlined in pink and blue neon | **W2** |
 | Tickets | Golden Booth | `ticket_gold` | 4x2 | $30,000 | Gold and marble, a star on top: the late-game flex | Release |
-| Snacks | _Snack Bar_ | `snack_bar` | 4x2 | Free | The classic snack bar | today |
-| Snacks | Candy Stand | `snack_candy` | 4x2 | $750 | Striped awning and candy jars | **W1** |
-| Snacks | Diner Counter | `snack_diner` | 4x2 | $2,500 | Chrome and red stripes, 50s diner | **W1** |
-| Snacks | Neon Snacks | `snack_neon` | 4x2 | $12,000 | Neon-lit modern bar | **W2** |
-| Snacks | Golden Bar | `snack_gold` | 4x2 | $30,000 | Gold and marble | Release |
+| Snacks | _Snack Bar_ | `snack_bar` | 4x3 | Free | The classic snack bar | today |
+| Snacks | Candy Stand | `snack_candy` | 4x3 | $750 | Striped awning and candy jars | **W1** |
+| Snacks | Diner Counter | `snack_diner` | 4x3 | $2,500 | Chrome and red stripes, 50s diner | **W1** |
+| Snacks | Neon Snacks | `snack_neon` | 4x3 | $12,000 | Neon-lit modern bar | **W2** |
+| Snacks | Golden Bar | `snack_gold` | 4x3 | $30,000 | Gold and marble | Release |
 | Self-serve | Ticket Kiosk | `kiosk_ticket` | 1x1 | $5,000 | Sells tickets by itself, slowly (no staff) | Release |
 | Self-serve | Soda Fountain | `soda_fountain` | 2x1 | $8,000 | Guests pour their own soda (frees the snack line) | Release |
 | Self-serve | Candy Wall | `candy_wall` | 4x1 | $15,000 | Guests grab candy on the way in: + $ per guest | Release |
@@ -222,6 +225,7 @@ problem players only meet after 2 hours or more.
 | Doors | Sliding Doors | `door_sliding` | 6x1 | $80 | Glass doors slid open (lobby entrance) | **W1** |
 | Doors | Arch Doorway | `door_arch` | 6x1 | $70 | Doorway with an arch and a keystone | **W2** |
 | Doors | VIP Door | `door_vip` | 6x1 | $120 | Gold frame and a VIP sign | **W2** |
+| Doors | Grand Entrance | `marquee_front` | 16x1 | $1,000 | A cinema front: your cinema's name in lights, the film that is on, two towers with posters | D-102 |
 | Doors | Bead Curtain | `door_beads` | 4x1 | $35 | Strings of beads you walk through | Release |
 | Windows | _Window Wall_ | `window_wall` | 4x1 | $25 |  | today |
 | Windows | _Glass Wall_ | `glass_wall` | 4x1 | $30 |  | today |
@@ -364,7 +368,9 @@ problem players only meet after 2 hours or more.
   picture (wave 2, from note 3 of the wave 1 test).
   The nine awards (D-093, [24-GOALS.md](24-GOALS.md): won from late goals,
   not for sale, 104 items in all) are on a page of their own, page 7,
-  uploaded on 2026-12-25.
+  uploaded on 2026-12-25. The Grand Entrance (D-102) makes 105 and takes page
+  6's last cell; pages 1, 5 and 6 wait for their upload with the booths drawn
+  again.
 * **Search and favourites** [Release], once the catalog passes about 120
   items.
 

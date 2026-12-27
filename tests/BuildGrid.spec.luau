@@ -301,8 +301,10 @@ return function(t: TestKit.Kit)
 			})
 		end)
 		it("folds toward the outside of the plot, or inward at the plot's edge", function()
-			-- Starter booth and snack bar (rotation 2, lane of 10 cells = 6 spots): spot 7 is
-			-- the first one beside the lane, on the outer side of each counter.
+			-- The two counters where the starter had them before D-102 (rotation 2, lane of
+			-- 10 cells = 6 spots): spot 7 is the first one beside the lane, on the outer
+			-- side of each counter. The snack bar is 3 deep, so it starts a cell further
+			-- back (z 4) for the same front, as the save update moves it.
 			local booth = BuildCatalog.byId.ticket_booth
 			local spots = BuildGrid.lineSpots(PARAMS, booth, place("ticket_booth", 23, 5, 2), 13, 3.5, 2)
 			expect(spots[6]).toEqual({ x = -14, z = -31.75 })
@@ -310,7 +312,7 @@ return function(t: TestKit.Kit)
 			expect(spots[12]).toEqual({ x = -17.5, z = -48 })
 			expect(spots[13]).toEqual({ x = -21, z = -48 })
 			local snack = BuildCatalog.byId.snack_bar
-			spots = BuildGrid.lineSpots(PARAMS, snack, place("snack_bar", 37, 5, 2), 7, 3.5, 2)
+			spots = BuildGrid.lineSpots(PARAMS, snack, place("snack_bar", 37, 4, 2), 7, 3.5, 2)
 			expect(spots[7]).toEqual({ x = 17.5, z = -31.75 })
 			-- Against the -X edge of the plot the line folds toward the middle instead.
 			spots = BuildGrid.lineSpots(PARAMS, CATALOG.counter, place("counter", 0, 21, 2), 5, 3.5, 2)
@@ -378,22 +380,36 @@ return function(t: TestKit.Kit)
 			}
 		end
 
+		-- The starter's own counter: its place in the layout and in the lobby.
+		local function starterCounter(itemId: string): BuildGrid.Placement
+			for _, placement in (BuildGrid.fromStarter(BuildCatalog.starter, 1)) do
+				if placement.itemId == itemId then
+					return placement
+				end
+			end
+			error(`the starter cinema has no {itemId}`)
+		end
+
 		it("counts every spot when the lobby in front of the booth is empty", function()
-			local spots = BuildGrid.lineSpots(PARAMS, booth, place("ticket_booth", 23, 5, 2, 1), 24, 3.5, 2)
-			expect(BuildGrid.lineRoom(PARAMS, starterContext(), spots, 1)).toBe(24)
+			local counter = starterCounter("ticket_booth")
+			local spots = BuildGrid.lineSpots(PARAMS, booth, counter, 24, 3.5, 2)
+			expect(BuildGrid.lineRoom(PARAMS, starterContext(), spots, counter.placedId)).toBe(24)
 		end)
 		it("gives the starter snack bar a full line too (settings.lineSpots spots)", function()
 			local snack = BuildCatalog.byId.snack_bar
+			local counter = starterCounter("snack_bar")
 			local count = BuildCatalog.settings.lineSpots
-			local spots = BuildGrid.lineSpots(PARAMS, snack, place("snack_bar", 37, 5, 2, 2), count, 3.5, 2)
+			local spots = BuildGrid.lineSpots(PARAMS, snack, counter, count, 3.5, 2)
 			expect(#spots).toBe(count)
-			expect(BuildGrid.lineRoom(PARAMS, starterContext(), spots, 2)).toBe(count)
+			expect(BuildGrid.lineRoom(PARAMS, starterContext(), spots, counter.placedId)).toBe(count)
 		end)
 		it("stops at the first spot under an item, but never inside the lane", function()
-			-- A plant on spot 7 (cell 23, 16), just beside the booth's lane.
-			local spots = BuildGrid.lineSpots(PARAMS, booth, place("ticket_booth", 23, 5, 2, 1), 24, 3.5, 2)
-			local context = starterContext({ place("plant", 23, 16, 0, 50) })
-			expect(BuildGrid.lineRoom(PARAMS, context, spots, 1)).toBe(6)
+			-- A plant on spot 7, just beside the booth's lane.
+			local counter = starterCounter("ticket_booth")
+			local spots = BuildGrid.lineSpots(PARAMS, booth, counter, 24, 3.5, 2)
+			local x, z = BuildGrid.cellAt(PARAMS, spots[7].x, spots[7].z)
+			local context = starterContext({ place("plant", x, z, 0, 500) })
+			expect(BuildGrid.lineRoom(PARAMS, context, spots, counter.placedId)).toBe(6)
 		end)
 		it("stops where the land you own ends", function()
 			-- A counter at the left edge of the start land: its line folds outward, and the
@@ -494,6 +510,103 @@ return function(t: TestKit.Kit)
 			local clean, nextId = BuildGrid.sanitize(PARAMS, CATALOG, nil, START_TILES, {}, 100)
 			expect(#clean).toBe(0)
 			expect(nextId).toBe(1)
+		end)
+		-- An update made a counter deeper (D-102): it finds room, and nothing the
+		-- player built goes for it. In these the counter was 2 deep (z 20, 21,
+		-- its front at z 20) and is 3 deep now.
+		describe("a counter that got deeper (D-102)", function()
+			local deeper = table.clone(CATALOG)
+			deeper.counter = table.clone(CATALOG.counter)
+			deeper.counter.depth = 3
+
+			local function load(saved: { any }, owned: { [string]: boolean }?)
+				return BuildGrid.sanitize(PARAMS, deeper, saved, owned or START_TILES, {}, 100)
+			end
+
+			it("stays where it is with room behind it", function()
+				local saved = { place("box", 20, 4, 0, 3), place("counter", 30, 20, 0, 5) }
+				local clean, _, dropped, moved = load(saved)
+				expect(clean).toEqual(saved)
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(0)
+			end)
+			it("steps forward when something stands right behind it", function()
+				local behind = place("box", 30, 22, 0, 6)
+				local clean, _, dropped, moved =
+					load({ place("counter", 30, 20, 0, 5), behind, place("box", 40, 4, 0, 7) })
+				-- In the save's own order, everything else as it was.
+				expect(clean).toEqual({ place("counter", 30, 19, 0, 5), behind, place("box", 40, 4, 0, 7) })
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(1)
+			end)
+			it("steps aside when its line would then stand on something", function()
+				-- A box past the end of its lane (8 studs = 4 cells: z 16 to 19) too.
+				local behind, ahead = place("box", 30, 22, 0, 6), place("box", 31, 14, 0, 7)
+				local clean, _, dropped, moved = load({ place("counter", 30, 20, 0, 5), behind, ahead })
+				expect(#clean).toBe(3)
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(1)
+				expect(clean[1].z).toBe(20)
+				expect(clean[1].rotation).toBe(0)
+				expect(math.abs(clean[1].x - 30) <= 4).toBe(true)
+			end)
+			it("comes back inside at the edge of the plot", function()
+				-- Turned round at the street edge, its back outside: the save update
+				-- puts it a cell further back, off the plot.
+				local clean, _, dropped, moved = load({ place("counter", 30, -1, 2, 5) })
+				expect(clean).toEqual({ place("counter", 30, 0, 2, 5) })
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(1)
+			end)
+			it("comes back onto the player's land at the edge of it", function()
+				-- The start land ends at z 32, and the counter's back was on z 31.
+				local clean, _, dropped, moved = load({ place("counter", 30, 30, 0, 5) })
+				expect(clean).toEqual({ place("counter", 30, 29, 0, 5) })
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(1)
+			end)
+			it("turns to fit when it can't as it stood", function()
+				-- One free strip along the street: 4 deep, from side to side.
+				local saved: { any } = { place("counter", 20, 1, 1, 1) }
+				for z = 6, 30, 2 do
+					for x = 16, 46, 2 do
+						table.insert(saved, place("box", x, z, 0, #saved + 1))
+					end
+				end
+				local clean, _, dropped = BuildGrid.sanitize(PARAMS, deeper, saved, START_TILES, {}, 1000)
+				expect(#dropped).toBe(0)
+				expect(#clean).toBe(#saved)
+			end)
+			it("stays, its back in what is behind it, in a cinema with no room at all", function()
+				local saved: { any } = { place("counter", 30, 20, 0, 1) }
+				for z = 0, 30, 2 do
+					for x = 16, 46, 2 do
+						local inCounter = x >= 30 and x < 34 and z == 20
+						local inLane = x >= 30 and x < 34 and z >= 16 and z < 20
+						if not inCounter and not inLane then
+							table.insert(saved, place("box", x, z, 0, #saved + 1))
+						end
+					end
+				end
+				local clean, _, dropped, moved =
+					BuildGrid.sanitize(PARAMS, deeper, saved, START_TILES, {}, 1000)
+				expect(clean).toEqual(saved)
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(0)
+			end)
+			it("comes in past the item cap: a cinema needs it", function()
+				local saved =
+					{ place("box", 20, 4, 0, 1), place("box", 24, 4, 0, 2), place("counter", 30, 20, 0, 3) }
+				local clean = BuildGrid.sanitize(PARAMS, deeper, saved, START_TILES, {}, 2)
+				expect(clean).toEqual(saved)
+			end)
+			it("is dropped when its place is junk", function()
+				local saved: { any } =
+					{ { itemId = "counter", x = "30", z = 20, rotation = 0, placedId = 1 } }
+				local clean, _, dropped = load(saved)
+				expect(#clean).toBe(0)
+				expect(#dropped).toBe(1)
+			end)
 		end)
 		it("keeps the paint of items that take paint, cleaned (D-030)", function()
 			local palette = { colors = BuildCatalog.colorById, finishes = BuildCatalog.finishById }
@@ -761,18 +874,18 @@ return function(t: TestKit.Kit)
 			end
 		end)
 		it(
-			"has 104: the 35 of D-030, D-033 and the stairs, waves 1 and 2 (D-043), the awards (D-093)",
+			"has 105: D-030's 35, D-033 and the stairs, waves 1 and 2 (D-043), the awards (D-093), the Grand Entrance (D-102)",
 			function()
 				local perTab: { [string]: number } = {}
 				for _, def in BuildCatalog.items do
 					perTab[def.category] = (perTab[def.category] or 0) + 1
 				end
-				expect(#BuildCatalog.items).toBe(104)
+				expect(#BuildCatalog.items).toBe(105)
 				expect(perTab).toEqual({
 					Counters = 9,
 					Seating = 18,
 					Screens = 5,
-					Walls = 24,
+					Walls = 25,
 					Floors = 14,
 					Lights = 8,
 					Decor = 26,
@@ -932,18 +1045,26 @@ return function(t: TestKit.Kit)
 				expect(BuildGrid.priceFor(BuildCatalog.byId.screen, 1)).toBe(2500)
 			end
 		)
-		it("keeps the old greybox spots: counters at x -14 and 14, z -52, lines toward the seats", function()
+		it("faces both counters to the street, their lines through the lobby to the front (D-102)", function()
 			local layout = starterLayout()
-			local booth = BuildCatalog.byId.ticket_booth
-			local x, z = BuildGrid.centreStuds(PARAMS, booth, layout[1])
-			expect(x).toBe(-14)
-			expect(z).toBe(-52)
-			local spots = BuildGrid.lineSpots(PARAMS, booth, layout[1], 2, 3.5, 2)
-			-- 3.25 studs apart within a fold (the last one stays inside the lane).
-			expect(spots).toEqual({ { x = -14, z = -48 }, { x = -14, z = -44.75 } })
-			x, z = BuildGrid.centreStuds(PARAMS, BuildCatalog.byId.snack_bar, layout[2])
-			expect(x).toBe(14)
-			expect(z).toBe(-52)
+			local settings = BuildCatalog.settings
+			local function first(index: number, itemId: string, middle: number)
+				local counter = layout[index]
+				expect(counter.itemId).toBe(itemId)
+				expect(counter.rotation).toBe(0) -- the front to the street
+				local def = BuildCatalog.byId[itemId]
+				local x, z = BuildGrid.centreStuds(PARAMS, def, counter)
+				expect(x).toBe(middle)
+				-- Both fronts on one line, 22 studs in from the street.
+				expect(z - def.depth * settings.cellSize / 2).toBe(-42)
+				-- 3.25 studs apart within a fold (the last one stays inside the lane).
+				local spots = BuildGrid.lineSpots(PARAMS, def, counter, 6, 3.5, 2)
+				expect(spots[1]).toEqual({ x = middle, z = -44 })
+				expect(spots[2]).toEqual({ x = middle, z = -47.25 })
+				expect(spots[6]).toEqual({ x = middle, z = -60.25 }) -- just inside the door
+			end
+			first(1, "ticket_booth", -14)
+			first(2, "snack_bar", 14)
 		end)
 	end)
 end

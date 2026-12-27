@@ -6,7 +6,7 @@ Each one is drawn from the model the game itself builds, so the card always
 shows the item you get. The icon set's plum outline
 ([art/icons](../icons/README.md)) makes them read like the rest of the UI.
 
-![All 104 card pictures](preview.jpg)
+![All 105 card pictures](preview.jpg)
 
 | Folder | What |
 | --- | --- |
@@ -42,6 +42,11 @@ are in.
    python3 -I tools/catalog-render/post.py /tmp/catalog-render/raw /tmp/catalog-render/items.json art/cards
    ```
 
+   The booths and the Grand Entrance are Blender meshes (D-102), so drawing
+   them also needs `MODELS_DIR`, a folder with the pictures and `meshes.json`
+   from [tools/booth-models](../../tools/booth-models) and
+   `LuckiestGuy-Regular.ttf`.
+
 3. `post.py` never moves a picture: an item keeps its cell for good, and new
    items take the next free cells in catalog order. It prints the
    `CardPictures.CELLS` line of every item (its cell, then its picture's
@@ -51,9 +56,9 @@ are in.
    Filling a free cell changes a page that is already uploaded, so its id
    goes back to `""` until the new file is up. With `new-page` after
    `art/cards`, `post.py` starts a page for the new items instead and leaves
-   the uploaded ones alone. Then only the new items need drawing: give
-   `export` their ids after the file, and give `post.py` an export of all
-   items for the preview.
+   the uploaded ones alone. Either way only what is new or changed needs
+   drawing: give `export` those ids after the file, and give `post.py` an
+   export of all items for the preview.
 4. Upload each page that changed as a new **Image** asset of the game's group
    (the same way as the icons, see [art/icons](../icons/README.md#uploading)),
    put its id in `CardPictures.PAGES` and record the upload in
@@ -82,3 +87,9 @@ page of their own, page 7, with 7 cells free, uploaded on 2026-12-25
 `render.mjs`: every wedge was drawn inside out, so the ones on pages 1 to 6
 look a little hollow. Those pages stay as uploaded; the next time one is
 drawn again it comes out right.
+
+The booths and the Grand Entrance (D-102, 105 items): the Ticket Booth, the
+Snack Bar and their seven styles were drawn again from their Blender meshes
+(pages 1 and 5), and the Grand Entrance took page 6's last cell. The three
+pages wait for their upload (Andres's yes), so their ids are `""` and the
+items on them show icons until then.

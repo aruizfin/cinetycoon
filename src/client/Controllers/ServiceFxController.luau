@@ -1,6 +1,7 @@
 --!strict
 -- ServiceFxController: the "juice" on every sale (Decision D-018).
---   Ticket  -> your character hands it over, a ticket flies to the guest.
+--   Ticket  -> your character hands it over; the register opens and a ticket
+--              is printed and flies to the guest (BoothFx, D-102).
 --   Snacks  -> bits of the food pop while you hold E (kernels for popcorn),
 --              then each item of the order slides to the guest (D-032).
 --   Every sale -> "+$5" floats up (gold "+$75 (x15)" for a Legendary), sound.
@@ -28,6 +29,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local PayoutText = require(Shared:WaitForChild("Logic"):WaitForChild("PayoutText"))
+local BoothFx = require(script.Parent.Parent:WaitForChild("BoothFx"))
 local PlayerSettings = require(script.Parent.Parent:WaitForChild("PlayerSettings"))
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
@@ -260,7 +262,7 @@ local function fly(part: BasePart, target: Vector3, seconds: number)
 		TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 		{ CFrame = CFrame.new(target) * part.CFrame.Rotation }
 	)
-	tween.Completed:Connect(function()
+	tween.Completed:Once(function()
 		part:Destroy()
 	end)
 	tween:Play()
@@ -288,7 +290,7 @@ local function floatText(counter: BasePart, text: string, color: Color3)
 	TweenService:Create(billboard, info, { StudsOffset = billboard.StudsOffset + Vector3.new(0, 3, 0) })
 		:Play()
 	local fade = TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
-	fade.Completed:Connect(function()
+	fade.Completed:Once(function()
 		billboard:Destroy()
 	end)
 	fade:Play()
@@ -376,13 +378,8 @@ local function onServiceFx(event: FxEvent)
 
 	if event.kind == "ticket" then
 		if seen then
-			local ticket = effectPart(
-				"FxTicket",
-				Vector3.new(1, 0.1, 0.55),
-				Color3.fromRGB(250, 240, 220),
-				CFrame.new(top)
-			)
-			fly(ticket, targetPosition, 0.35)
+			local price = `${PayoutText.withCommas(event.amount)}`
+			BoothFx.sell(counter, price, targetPosition, event.actorUserId == player.UserId)
 		end
 		playSound(Config.ServiceSounds.ticketSale, counter)
 	else
