@@ -78,13 +78,14 @@ end
 
 -- THE CARD AFTERWARDS ----------------------------------------------------------
 
-function PhotoWords.title(outcome: Outcome, stars: number): string
+-- `first`: the player had no photo at all before this one.
+function PhotoWords.title(outcome: Outcome, stars: number, first: boolean?): string
 	if outcome == "signed" then
 		return "It signed your photo!"
 	elseif stars >= PERFECT then
 		return "Perfect photo!"
 	elseif outcome == "new" then
-		return "Your first photo!"
+		return if first then "Your first photo!" else "A new photo!"
 	elseif outcome == "better" then
 		return "Better photo!"
 	end
@@ -106,14 +107,15 @@ function PhotoWords.outcome(outcome: Outcome, stands: boolean): string
 end
 
 -- What the next visit of a star can bring; nil when there is nothing left,
--- and for a Rare or an Epic, whose one photo is all there is.
+-- and for a Rare or an Epic, whose one photo is all there is. Two lines of
+-- one length: left alone, the last word of one often stands by itself.
 function PhotoWords.nextTime(photo: Photo, rarity: string, rules: Rules): string?
 	if rarity ~= "Legendary" and rarity ~= "Mythic" then
 		return nil
 	elseif photo.stars < PERFECT then
-		return "Next time: its big moment for 3 stars!"
+		return "Next time: catch its big\nmoment for 3 stars!"
 	elseif not photo.signed then
-		return "Next time: one more photo and it signs."
+		return "Next time: one more photo\nand it signs."
 	elseif rarity == "Mythic" then
 		return nil -- its frame is gold from the start
 	elseif photo.visits < rules.silverVisits then

@@ -83,15 +83,18 @@ return function(t: TestKit.Kit)
 		it("the card's lines fit, whatever the photo did", function()
 			for _, outcome in OUTCOMES do
 				for stars = 1, 3 do
-					local title = PhotoWords.title(outcome, stars)
-					check(#title <= 22, `"{title}" has {#title} letters`)
+					for _, first in { true, false } do
+						local title = PhotoWords.title(outcome, stars, first)
+						check(#title <= 22, `"{title}" has {#title} letters`)
+					end
 				end
 				for _, stands in { true, false } do
 					local line = PhotoWords.outcome(outcome, stands)
 					check(#line <= 34 and plain(line), `"{line}" has {#line} letters`)
 				end
 			end
-			expect(PhotoWords.title("new", 1)).toBe("Your first photo!")
+			expect(PhotoWords.title("new", 1, true)).toBe("Your first photo!")
+			expect(PhotoWords.title("new", 2)).toBe("A new photo!")
 			expect(PhotoWords.title("new", 3)).toBe("Perfect photo!")
 			expect(PhotoWords.title("signed", 3)).toBe("It signed your photo!")
 			expect(PhotoWords.outcome("worse", true)).toBe("Your best one stays on the wall.")
@@ -106,8 +109,8 @@ return function(t: TestKit.Kit)
 					RULES
 				)
 			end
-			expect(nextOf(2, 1)).toBe("Next time: its big moment for 3 stars!")
-			expect(nextOf(3, 1)).toBe("Next time: one more photo and it signs.")
+			expect(nextOf(2, 1)).toBe("Next time: catch its big\nmoment for 3 stars!")
+			expect(nextOf(3, 1)).toBe("Next time: one more photo\nand it signs.")
 			expect(nextOf(3, 2, true)).toBe("3 visits turn its frame silver.")
 			expect(nextOf(3, 3, true)).toBe("10 visits turn its frame gold.")
 			expect(nextOf(3, 10, true)).toBeNil()

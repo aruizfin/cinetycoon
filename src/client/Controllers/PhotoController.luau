@@ -42,6 +42,7 @@ local PhotoLayout = require(Logic:WaitForChild("PhotoLayout"))
 local PhotoMoments = require(Logic:WaitForChild("PhotoMoments"))
 local PhotoStop = require(Logic:WaitForChild("PhotoStop"))
 local PhotoWords = require(Logic:WaitForChild("PhotoWords"))
+local Photos = require(Logic:WaitForChild("Photos"))
 local RedCarpet = require(Shared:WaitForChild("RedCarpet"))
 
 local Controllers = script.Parent
@@ -64,6 +65,7 @@ local PhotoStrip = require(Ui:WaitForChild("PhotoStrip"))
 local PANEL = "Photo" -- what Panels says is open while the camera or its card is
 local NOTICE = "photo" -- the notice that stays (ToastController.stick)
 local STAR_WALL = "star_wall"
+local ATTRIBUTE = "Photos" -- Systems/Photos: the album, on the Player
 local RENDER_NAME = "PhotoCamera"
 local SNAP_ACTION = "PhotoSnap"
 local CLOSE_ACTION = "PhotoClose"
@@ -698,11 +700,12 @@ local function onKept(data: { [string]: any })
 	end
 	SoundBank.playCue(if outcome == "worse" then Audio.ui.tap else Audio.ui.success)
 	local hangs = false
+	local all = Photos.count(Photos.decode(player:GetAttribute(ATTRIBUTE))) -- with this one
 	PhotoCard.show({
 		species = info.id,
 		photo = photo,
 		name = info.displayName,
-		title = PhotoWords.title(outcome, stars),
+		title = PhotoWords.title(outcome, stars, all <= 1),
 		line = PhotoWords.outcome(outcome, stands),
 		more = PhotoWords.nextTime(album, rarity, Config.Photos),
 		worth = worth,

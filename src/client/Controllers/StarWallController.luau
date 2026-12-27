@@ -9,10 +9,12 @@
 -- creature with no photo yet is a dark shape, with what it takes to meet it.
 --
 -- The photos are the owner's Photos attribute (Logic/Photos), so everybody
--- who visits sees them. They hang under the wall's own parts, so whatever
--- hides the wall (build mode, a floor below) hides them too. Only walls near
--- the camera have them: nine creatures are a lot to draw for a wall nobody
--- looks at. Each is drawn once and stands still.
+-- who visits sees them. They hang in PlayerGui and only point at the wall's
+-- parts: under a part in the world a ViewportFrame draws nothing (seen in
+-- Studio, 2026-12-27). So what hides the wall (a floor above the one you
+-- build on) hides them by hand, and they go when the wall goes. Only walls
+-- near the camera have them: nine creatures are a lot to draw for a wall
+-- nobody looks at. Each is drawn once and stands still.
 --
 -- Looks only.
 
@@ -56,12 +58,21 @@ local WOOD = Color3.fromRGB(146, 92, 48)
 local SILVER = Color3.fromRGB(205, 212, 224)
 local GOLD = Color3.fromRGB(255, 200, 48)
 
+-- What hangs on a part of the wall.
+type Print = {
+	gui: SurfaceGui,
+	watch: RBXScriptConnection, -- the part fades: so does this
+}
+
 type Hung = {
 	model: Model,
+	prints: { [BasePart]: Print },
 	drawn: { [string]: string }, -- by species: what its frame shows now
 	plate: string?,
 	busy: boolean, -- its photos are going up, one a frame
 }
+
+local player = Players.LocalPlayer
 
 local StarWallController = {}
 
@@ -143,21 +154,42 @@ local function dressFrame(part: BasePart, frame: Photos.Frame?)
 	end
 end
 
+local function takeDown(wall: Hung, part: BasePart)
+	local print = wall.prints[part]
+	if print then
+		wall.prints[part] = nil
+		print.watch:Disconnect()
+		print.gui:Destroy()
+	end
+end
+
 -- A blank canvas on the front of `part`, instead of what is there.
-local function canvasOn(part: BasePart): SurfaceGui
+local function canvasOn(wall: Hung, part: BasePart): SurfaceGui
+	takeDown(wall, part)
 	for _, child in part:GetChildren() do
 		if child:IsA("SurfaceGui") then
-			child:Destroy() -- the server's question mark, or the photo before this one
+			child:Destroy() -- the server's question mark
 		end
 	end
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = GUI_NAME
+	gui.Adornee = part
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = if UserInputService.TouchEnabled then PHONE_PIXELS else PIXELS
 	gui.LightInfluence = LIGHT_INFLUENCE
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.Parent = part
+	gui.ResetOnSpawn = false
+	-- Build mode fades what stands above the floor you build on.
+	local function follow()
+		gui.Enabled = part.LocalTransparencyModifier < 1
+	end
+	follow()
+	wall.prints[part] = {
+		gui = gui,
+		watch = part:GetPropertyChangedSignal("LocalTransparencyModifier"):Connect(follow),
+	}
+	gui.Parent = player:WaitForChild("PlayerGui")
 	return gui
 end
 
@@ -190,7 +222,7 @@ local function writePlate(wall: Hung, album: Photos.Album)
 		return
 	end
 	wall.plate = text
-	Kit.label(canvasOn(part), {
+	Kit.label(canvasOn(wall, part), {
 		name = "Words",
 		text = text,
 		size = UDim2.fromScale(0.9, 0.7),
@@ -201,18 +233,13 @@ local function writePlate(wall: Hung, album: Photos.Album)
 	})
 end
 
--- Takes the photos of `wall` down: it is far away, or its owner has left.
+-- Takes the photos of `wall` down: it is far away, its owner has left, or it
+-- is gone itself.
 local function clear(wall: Hung)
-	if next(wall.drawn) == nil and wall.plate == nil then
-		return
-	end
 	table.clear(wall.drawn)
 	wall.plate = nil
-	for _, part in wall.model:GetChildren() do
-		local gui = part:FindFirstChild(GUI_NAME)
-		if gui then
-			gui:Destroy()
-		end
+	for part in table.clone(wall.prints) do
+		takeDown(wall, part)
 	end
 end
 
@@ -233,7 +260,7 @@ local function hang(wall: Hung, owner: Player)
 		if border and part and border:IsA("BasePart") and part:IsA("BasePart") then
 			wall.drawn[spot.species] = key
 			dressFrame(border, frame)
-			local gui = canvasOn(part)
+			local gui = canvasOn(wall, part)
 			PhotoPicture.new(gui, props)
 			if not fresh and frame then
 				flash(gui)
@@ -278,12 +305,16 @@ function StarWallController.init() end
 function StarWallController.start()
 	local function add(instance: Instance)
 		if instance:IsA("Model") and instance:IsDescendantOf(Workspace) then
-			walls[instance] = { model = instance, drawn = {}, plate = nil, busy = false }
+			walls[instance] = { model = instance, prints = {}, drawn = {}, plate = nil, busy = false }
 		end
 	end
 	CollectionService:GetInstanceAddedSignal(WALL_TAG):Connect(add)
 	CollectionService:GetInstanceRemovedSignal(WALL_TAG):Connect(function(instance)
-		walls[instance :: Model] = nil
+		local wall = walls[instance :: Model]
+		if wall then
+			walls[wall.model] = nil
+			clear(wall)
+		end
 	end)
 	for _, instance in CollectionService:GetTagged(WALL_TAG) do
 		add(instance)
