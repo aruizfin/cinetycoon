@@ -14,6 +14,7 @@ import bmesh
 import numpy as np
 from mathutils import Vector
 from mathutils import noise as mnoise
+from scipy import ndimage
 from skimage import measure
 
 # PALETTE ---------------------------------------------------------------------
@@ -365,7 +366,7 @@ def slab(outline, thick, material, holes=(), bevel=0.05, loc=(0, 0, 0), rot=(0, 
     lo, hi = pts.min(0), pts.max(0)
     span = float(max(hi - lo))
     cell = span / grid
-    pad = 3 * cell
+    pad = 3.37 * cell  # not a whole number: a straight side on a grid line shows its seams
     bevel = min(bevel, thick / 2)
     xs = np.arange(lo[0] - pad, hi[0] + pad, cell)
     zs = np.arange(lo[1] - pad, hi[1] + pad, cell)
@@ -391,6 +392,50 @@ def slab(outline, thick, material, holes=(), bevel=0.05, loc=(0, 0, 0), rot=(0, 
     bm.to_mesh(me)
     bm.free()
     return _place(ob, loc, rot, scale, parent)
+
+
+def ridged_star(r, tall, material, inner=0.52, soft=0.10, half=0.17, bevel=0.10, melt=0.03, grid=230):
+    """A star with a ridge down every arm, `tall` high in the middle, like the
+    brass ones on a cinema's front: soft ridges, no seams."""
+    outline = star_shape(r, inner, 5, soft)
+    cell = 2 * r / grid
+    pad = 3.37 * cell
+    xs = zs = np.arange(-r - pad, r + pad, cell)
+    top = half + tall
+    ys = np.arange(-top - 2.5 * cell, half + 2.5 * cell, cell)
+    flat = _distance(outline, (), xs, zs)
+    # How far out a point is, per how far the star reaches that way.
+    gx, gz = np.meshgrid(xs, zs, indexing="ij")
+    if flat.shape != gx.shape:
+        gx, gz = gx.T, gz.T
+    turn = np.mod(np.arctan2(gz, gx) - math.pi / 2, 2 * math.pi / 5)
+    turn = np.minimum(turn, 2 * math.pi / 5 - turn)  # 0 at a tip, 36 degrees between two
+    ax, ay = r, 0.0
+    bx, by = r * inner * math.cos(math.pi / 5), r * inner * math.sin(math.pi / 5)
+    ca, sa = np.cos(turn), np.sin(turn)
+    reach = (ax * by - ay * bx) / (ca * (by - ay) - sa * (bx - ax))
+    rise = tall * np.clip(1 - np.hypot(gx, gz) / reach, 0, 1)
+    rise = ndimage.gaussian_filter(rise, melt * r / cell)
+    qa = flat[:, :, None] + bevel
+    front = -ys[None, None, :] - rise[:, :, None]
+    qb = np.maximum(front, ys[None, None, :]) - half + bevel
+    field = np.minimum(np.maximum(qa, qb), 0) + np.hypot(np.maximum(qa, 0), np.maximum(qb, 0)) - bevel
+    verts, faces, _, _ = measure.marching_cubes(field, 0.0, spacing=(cell, cell, cell))
+    me = bpy.data.meshes.new("Star")
+    co = np.column_stack((verts[:, 0] + xs[0], verts[:, 2] + ys[0], verts[:, 1] + zs[0]))
+    me.from_pydata(co.tolist(), [], faces.tolist())
+    me.update()
+    ob = bpy.data.objects.new("Star", me)
+    bpy.context.scene.collection.objects.link(ob)
+    ob.data.materials.append(material)
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    return ob
 
 
 def words(text, size, material, font=None, thick=0.04, bevel=0.012, loc=(0, 0, 0), rot=(0, 0, 0), parent=None, spacing=1.0):

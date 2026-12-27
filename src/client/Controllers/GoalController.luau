@@ -119,13 +119,14 @@ type Chip = {
 	prize: ImageLabel, -- the award itself, in the cash's place (D-093)
 	prizeId: string?, -- the award it shows
 	rewardLabel: TextLabel,
-	filmTag: Frame, -- "New film" (D-083)
+	pill: Frame, -- the red tag by the reward: "New film" (D-083)
+	pillLabel: TextLabel,
 	meter: Kit.Bar,
 	bar: TextLabel, -- the words on it
 	width: number, -- px, set by layout
 	height: number,
-	headerWidth: number, -- px the header has without the "New film" tag
-	filmSpace: number, -- px the tag takes from it
+	headerWidth: number, -- px the header has without the red tag
+	pillSpace: number, -- px the tag takes from it
 	share: number, -- how full the bar is drawn
 	shift: number, -- px right of the middle, clear of the chat (dodge)
 	fold: GoalFold.State,
@@ -259,9 +260,9 @@ local function buildChip(): Chip
 	prize.Visible = false
 	prize.Parent = reward.frame
 
-	-- A red tag, left of the reward.
-	local film = Kit.tag(body, {
-		name = "NewFilm",
+	-- A red tag, left of the reward: "New film" (room for 9 letters).
+	local pill = Kit.tag(body, {
+		name = "Pill",
 		piece = "chip_stop",
 		text = FILM_TAG,
 		anchor = Vector2.new(0.5, 0.5),
@@ -269,8 +270,8 @@ local function buildChip(): Chip
 		minText = 8,
 		maxText = 18,
 	})
-	film.frame.ZIndex = 2
-	film.frame.Visible = false
+	pill.frame.ZIndex = 2
+	pill.frame.Visible = false
 	local cashIcon = reward.icon :: GuiObject -- asked for above
 
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -286,13 +287,14 @@ local function buildChip(): Chip
 		prize = prize,
 		prizeId = nil,
 		rewardLabel = reward.label,
-		filmTag = film.frame,
+		pill = pill.frame,
+		pillLabel = pill.label,
 		meter = meter,
 		bar = bar,
 		width = 0,
 		height = 0,
 		headerWidth = 0,
-		filmSpace = 0,
+		pillSpace = 0,
 		share = 0,
 		shift = 0,
 		fold = GoalFold.new(),
@@ -320,9 +322,9 @@ local function showPrize(view: Chip, award: string?)
 	Kit.setIcon(view.rewardIcon, if award then "award" else "cash")
 end
 
--- The header's width: less the "New film" tag's room while it shows.
+-- The header's width: less the red tag's room while it shows.
 local function fitHeader(view: Chip)
-	local width = view.headerWidth - (if view.filmTag.Visible then view.filmSpace else 0)
+	local width = view.headerWidth - (if view.pill.Visible then view.pillSpace else 0)
 	view.header.Size = UDim2.fromOffset(math.max(width, 0), math.floor(view.height * 0.31))
 end
 
@@ -399,12 +401,12 @@ local function layout(view: Chip)
 	view.reward.Size = UDim2.fromOffset(rewardWidth, tagHeight)
 	view.reward.Position = UDim2.fromOffset(rewardLeft + rewardWidth // 2, math.floor(height * 0.15))
 	local gap = math.max(math.floor(height * 0.06), 3)
-	local filmWidth = math.floor(height * 1.3)
-	view.filmTag.Size = UDim2.fromOffset(filmWidth, math.floor(height * 0.33))
-	view.filmTag.Position = UDim2.fromOffset(rewardLeft - gap - filmWidth // 2, math.floor(height * 0.17))
+	local pillWidth = math.floor(height * 1.38)
+	view.pill.Size = UDim2.fromOffset(pillWidth, math.floor(height * 0.33))
+	view.pill.Position = UDim2.fromOffset(rewardLeft - gap - pillWidth // 2, math.floor(height * 0.17))
 	-- Rows, by the middle of each: the header, the goal, the bar.
 	view.headerWidth = rewardLeft - gap - left
-	view.filmSpace = filmWidth + gap
+	view.pillSpace = pillWidth + gap
 	fitHeader(view)
 	view.header.Position = UDim2.fromOffset(left, math.floor(height * 0.07))
 	view.goal.Size = UDim2.fromOffset(inner, math.floor(height * 0.4))
@@ -494,8 +496,8 @@ local function render()
 	-- says which (GoalFilm). Not while it cheers: the banner shows it.
 	local film = player:GetAttribute("GoalFilm")
 	local withFilm = entry == nil and type(film) == "string" and film ~= ""
-	if view.filmTag.Visible ~= withFilm then
-		view.filmTag.Visible = withFilm
+	if view.pill.Visible ~= withFilm then
+		view.pill.Visible = withFilm
 		fitHeader(view)
 	end
 	local header = if withFilm then `Goal {number}/{count}` else `Next goal {number}/{count}`

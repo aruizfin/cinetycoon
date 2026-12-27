@@ -301,11 +301,11 @@ def cash():
 
 
 def star():
-    star_solid(1.2, 0.52, mat("#FFC81A", rough=0.25, metal=0.25, wear=0.8, coat=0.6, bump=0.02), bevel=0.10)
+    K.ridged_star(1.2, 0.42, mat("#FFB30F", rough=0.28, metal=0.2, wear=0.0, coat=0.6, bump=0.0))
 
 
 def star_off():
-    star_solid(1.2, 0.40, mat("#5B4668", rough=0.55, metal=0.1, wear=0.35, bump=0.04), bevel=0.10)
+    K.ridged_star(1.2, 0.34, mat("#5B4668", rough=0.55, metal=0.1, wear=0.0, bump=0.0))
 
 
 def clapper(open_deg=20):
