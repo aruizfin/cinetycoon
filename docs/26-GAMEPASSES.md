@@ -88,7 +88,10 @@ lag a purchase, so the checks 2, 6, 12, 20, 30 and 45 seconds after it pick
 up a late yes. A cheater can also send that event hundreds of times a second:
 each player has one run of those checks at a time (another window that closes
 starts it over), and "bought" asks at once at most every 2 seconds. In Studio, whose test purchases Roblox's check never sees, the event
-counts at once and until the player leaves. Team Test servers count as live,
+counts at once and until the player leaves. Studio also starts every
+player with every pass switched off, whatever Roblox says (D-100): Roblox
+says the team's own accounts own them all, and the playtest of 2026-12-27
+ran at double cash because of it. Team Test servers count as live,
 so a test purchase there doesn't count: switch the pass on with `/pass`. (Changed
 2026-12-24 by the beta safety review, before the passes get real ids.) An
 error never grants anything and never takes away what an earlier check gave.
@@ -157,7 +160,7 @@ paint).
 | `Logic/ShopCards`, `Ui/ShopPanel` | The Shop's cards: states, layout, prices from Roblox, the purchase window |
 | `Controllers/HudController` | The rail's Shop button, the red "2x" tag on the cash, `HudController.openShop(key)` |
 | `BuildCatalog.finishes`, `Logic/BuildPaint`, `Systems/Build`, `Ui/PaintPalette` | Star Paint: finishes marked `pass = "StarPaint"`, the palette a player may use, the server's check, the locked chips |
-| `/pass` (Studio only) | `/pass` lists the passes; `/pass DoubleCash on` or `off` switches one for a test; `/pass DoubleCash` goes back to what Roblox says |
+| `/pass` (Studio only) | `/pass` lists the passes; `/pass DoubleCash on` or `off` switches one for a test (in Studio they all start off, D-100); `/pass DoubleCash` goes back to what Roblox says |
 
 **After a purchase** the card keeps its "..." until the server says the
 pass is yours: in Studio at once, on live servers when Roblox's ownership

@@ -33,6 +33,12 @@
 -- the player builds into a line, the guests past its new end leave it: out
 -- of the cinema from the ticket line, on to the film from the snack line.
 --
+-- A new cinema starts with fewer (D-100, Logic/Crowd, Config.Crowd): at
+-- first only some of its seats bring a guest, the line is short, nobody
+-- orders a snack before the first few tickets, and creatures come later.
+-- All of it grows with the tickets the save has sold, so each job has its
+-- own minute to be learned in.
+--
 -- Showtimes (D-028, PROPOSED): a ticket is a seat. The booth sells only
 -- while Shows has a seat nobody holds a ticket for, and books it with the
 -- sale; otherwise it is SOLD OUT (the booth's sign says why) and the line
@@ -52,6 +58,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
+local Crowd = require(Logic:WaitForChild("Crowd"))
 local Economy = require(Logic:WaitForChild("Economy"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
 local Rarity = require(Logic:WaitForChild("Rarity"))
@@ -77,6 +84,7 @@ local SNACK_TAG = "SnackCounter"
 local PROMPT_NAME = "CounterPrompt"
 local TICK_SECONDS = 0.5
 local SOLD_OUT_NOTICE_SECONDS = 3
+local FIRST_GUEST_SECONDS = 3 -- the session's first guest sets off this soon, however small the crowd (D-100)
 local SNACK_IDLE_TEXT = "Serve snacks" -- the snack bar's prompt while nobody has ordered
 local ORDER_ATTRIBUTE = "SnackOrder" -- on the snack bar: the order it would serve now
 
@@ -136,24 +144,29 @@ local function nextNumber(): number
 	return random:NextNumber()
 end
 
--- The rarity of the next guest for this player: the weighted roll, plus the
--- luck rules (Config.LegendaryLuck) that need the player's session streak.
--- os.clock() times the second early star's minutes (D-067).
-local function rollRarity(player: Player): string
-	local streak = streaks[player]
-	if streak == nil then
-		return Rarity.roll(Config.RarityTiers, nextNumber)
-	end
+-- Tickets this save has sold in all: what a new cinema's crowd grows with
+-- (Logic/Crowd). No save to read counts as a full crowd.
+local function ticketsSold(player: Player): number
 	local profile = PlayerData.get(player)
-	local ticketsSold = if profile then profile.stats.ticketsSold else math.huge
-	return Rarity.rollWithLuck(
-		Config.RarityTiers,
-		nextNumber,
-		Config.LegendaryLuck,
-		streak,
-		ticketsSold,
-		os.clock()
-	)
+	return if profile then profile.stats.ticketsSold else math.huge
+end
+
+-- The rarity of the next guest for this player: the weighted roll among the
+-- tiers that come to a cinema this young (Config.Crowd, D-100; a new one's
+-- third guest is a small creature for sure), plus the luck rules
+-- (Config.LegendaryLuck) that need the player's session streak. os.clock()
+-- times the second early star's minutes (D-067).
+local function rollRarity(player: Player): string
+	local sold = ticketsSold(player)
+	local streak = streaks[player]
+	local sure = if streak then Crowd.sureTier(Config.Crowd, sold, Rarity.nextGuest(streak, sold)) else nil
+	local tiers = Rarity.among(Config.RarityTiers, function(id)
+		return if sure then id == sure else Crowd.comes(Config.Crowd, sold, id)
+	end)
+	if streak == nil then
+		return Rarity.roll(tiers, nextNumber)
+	end
+	return Rarity.rollWithLuck(tiers, nextNumber, Config.LegendaryLuck, streak, sold, os.clock())
 end
 
 -- The species of a creature guest of this rarity, picked as it is rolled
@@ -202,9 +215,13 @@ end
 -- GuestsWaiting counts the guests at the booth who can buy now; the ones
 -- still walking in from the street (docs/20-GUEST-ARRIVALS.md) join it as
 -- they arrive.
+-- TicketsSold: the save's lifetime count, for the buttons that come with it
+-- (Logic/HudReveal, D-100).
 local function publish(player: Player, state: GuestQueue.State)
 	player:SetAttribute("GuestsWaiting", GuestQueue.readyCount(state))
 	player:SetAttribute("SnackOrders", #state.snackOrders)
+	local profile = PlayerData.get(player)
+	player:SetAttribute("TicketsSold", if profile then profile.stats.ticketsSold else nil)
 end
 
 -- The player's own counter part with this tag (their booth or snack bar).
@@ -320,22 +337,37 @@ local function announceArrivals(player: Player, guests: { Guest })
 	end
 end
 
--- Seconds between guests: every seat brings one guest per show cycle, and a
--- cinema with almost no seats still gets a few walk-ins (never stuck at zero).
+-- Seconds between guests: every seat brings one guest per show cycle, fewer
+-- of them while the cinema is new (Crowd.share), and a cinema with almost no
+-- seats still gets a few walk-ins (never stuck at zero).
 local function arrivalSeconds(player: Player): number
-	return Config.SHOW_CYCLE_SECONDS / math.max(Build.guestSeats(player), Config.MIN_GUEST_SEATS)
+	local seats = math.max(Build.guestSeats(player), Config.MIN_GUEST_SEATS)
+	return Config.SHOW_CYCLE_SECONDS / (seats * Crowd.share(Config.Crowd, ticketsSold(player)))
 end
 
 -- The ticket line is as long as the lobby you leave free (D-027), up to a cap.
-local function maxWaiting(player: Player): number
+local function lobbyRoom(player: Player): number
 	return math.min(Config.GUEST_QUEUE_MAX, Build.lineRoom(player, TICKET_TAG))
+end
+
+-- The guests who wait in it at once: a new cinema's line is shorter (D-100).
+local function maxWaiting(player: Player): number
+	return Crowd.lineMax(Config.Crowd, ticketsSold(player), lobbyRoom(player))
+end
+
+-- True while the line is short because the cinema is new, not because the
+-- lobby is small or the booth slow: then nobody is turned away. The street
+-- shows no one leaving, whoever is on the way in stays, and no notice asks
+-- for a Cashier the player can't have yet.
+local function isYoung(player: Player): boolean
+	return maxWaiting(player) < lobbyRoom(player)
 end
 
 -- What the owner can change that the line-full advice is about, as it is
 -- now (TurnedAway.situation).
 local function awaySituation(player: Player): string
 	return TurnedAway.situation({
-		lineMax = maxWaiting(player),
+		lineMax = lobbyRoom(player),
 		cashierLevel = Upgrades.level(player, "Cashier"),
 		cleanerLevel = Upgrades.level(player, "Cleaner"),
 		cinemaName = Plots.cinemaName(player),
@@ -362,7 +394,7 @@ end
 -- street (GuestQueue turnedAway; `passersby`: the street shows one now and
 -- then, GuestNpcs), or at the booth after walking in (walkedAway; they are
 -- drawn already). The owner hears what would keep them, when anything would
--- (Logic/TurnedAway).
+-- (Logic/TurnedAway). Not while the cinema is young (isYoung).
 local function turnedAway(player: Player, count: number, passersby: boolean)
 	if passersby then
 		for _, callback in turnedAwayCallbacks do
@@ -377,7 +409,7 @@ local function turnedAway(player: Player, count: number, passersby: boolean)
 	local facts: TurnedAway.Facts = {
 		soldOut = Shows.soldOut(player),
 		waiting = GuestQueue.readyCount(state),
-		lineMax = maxWaiting(player),
+		lineMax = lobbyRoom(player),
 		queueMax = Config.GUEST_QUEUE_MAX,
 		cashierLevel = Upgrades.level(player, "Cashier"),
 		cashierMaxLevel = Config.Upgrades.Cashier.maxLevel,
@@ -473,20 +505,24 @@ local function menuLevels(player: Player): SnackOrders.Levels
 end
 
 -- Creatures (Rare and up) always order, and so does every guest of a save
--- that has never served a snack, so the guide's snack step (D-029) always
--- has an order to serve.
+-- that has only served a snack or none, so the guide's snack step (D-029)
+-- always has an order to serve.
 local function alwaysOrders(player: Player, guest: Guest): boolean
 	local tier = Rarity.find(Config.RarityTiers, guest.rarity)
 	if tier and tier.payMultiplier > 1 then
 		return true
 	end
 	local profile = PlayerData.get(player)
-	return profile ~= nil and profile.stats.snacksSold == 0
+	return profile ~= nil and Crowd.surelyOrders(Config.Crowd, profile.stats.snacksSold)
 end
 
 -- Rolls what `guest` orders (D-032). Returns the order and, when they order
--- nothing because you don't sell what they wanted, that item's id.
+-- nothing because you don't sell what they wanted, that item's id. A save's
+-- first guests only want their ticket (D-100: selling comes first, alone).
 local function rollOrder(player: Player, guest: Guest): (SnackOrders.Order, string?)
+	if not Crowd.orders(Config.Crowd, ticketsSold(player)) then
+		return {}, nil
+	end
 	return SnackOrders.roll(Config.SnackMenu, menuLevels(player), function()
 		return random:NextNumber()
 	end, alwaysOrders(player, guest))
@@ -780,7 +816,7 @@ function BoxOffice.start()
 	Build.onChanged(fitLines)
 
 	PlayerData.onLoaded(function(player)
-		queues[player] = GuestQueue.new()
+		queues[player] = GuestQueue.new(FIRST_GUEST_SECONDS)
 		streaks[player] = Rarity.newStreak()
 		speciesMemory[player] = SpeciesPick.new()
 		awayTallies[player] = TurnedAway.newTally()
@@ -809,6 +845,7 @@ function BoxOffice.start()
 			end
 			local readyBefore = GuestQueue.readyCount(state)
 			local doors = Build.doors(player)
+			local young = isYoung(player)
 			local result = GuestQueue.tick(state, step, {
 				arrivalSeconds = arrivalSeconds(player),
 				-- The street's walk in, longer when it was aimed at a door far
@@ -816,9 +853,17 @@ function BoxOffice.start()
 				walkInSeconds = Config.GUEST_WALK_IN_SECONDS + (if doors then doors.extraSeconds else 0),
 				maxWaiting = maxWaiting(player),
 				streetMax = Config.GUEST_STREET_MAX,
-				stays = isStar, -- a star who walks in to a full line stays in it (D-070)
+				-- A star who walks in to a full line stays in it (D-070), and
+				-- in a new cinema everybody does (D-100).
+				stays = function(guest)
+					return young or isStar(guest)
+				end,
 				canSell = Shows.soldOut(player) == nil,
-				snackPatience = Config.SNACK_PATIENCE_SECONDS,
+				snackPatience = Crowd.patience(
+					Config.Crowd,
+					ticketsSold(player),
+					Config.SNACK_PATIENCE_SECONDS
+				),
 				rollRarity = function()
 					local rarity = rollRarity(player)
 					return rarity, pickSpecies(player, rarity)
@@ -840,7 +885,7 @@ function BoxOffice.start()
 				end
 				turnedAway(player, #result.walkedAway, false)
 			end
-			if result.turnedAway > 0 then
+			if result.turnedAway > 0 and not young then
 				turnedAway(player, result.turnedAway, true)
 			end
 			local tally = awayTallies[player]

@@ -255,7 +255,7 @@ not promises.
 | Day-30 retention | 0.5% | 4.7% (top 1%) | 1.5% or more | Same |
 | Session length (per game) | 9.8 min | 14.7 min (top 10%) | 14 minutes or more | Creator Analytics > Engagement |
 | Bounce in the first 60 s | Not published | | Better than our benchmark games | Analytics > Acquisition > Home Recommendations |
-| Guide funnel: sell, serve, upgrade, clean, build | | | 90% or more do step 1, 70% or more step 5 | Analytics > Funnels: steps 2 and 6 of the onboarding funnel (section 8.1) |
+| Guide funnel: sell, serve, clean, upgrade, build | | | 90% or more do step 1, 70% or more step 5 | Analytics > Funnels: steps 2 and 6 of the onboarding funnel (section 8.1) |
 | Players who buy anything | 3.8% (average) | | Track it; no target until the passes exist | Creator Analytics > Monetization |
 
 ## 6. Settings and small fixes before anyone outside the team plays [MVP]
@@ -408,13 +408,17 @@ draws it, about 24 hours after the first events.
 | 1 | Joined | A save that has done nothing yet loads and its cinema is drawn | The base: 100% |
 | 2 | Guide 1: sold a ticket | A ticket sold (hiring a Cashier counts, as it does in the guide) | 90% of step 1 |
 | 3 | Guide 2: served a snack | A snack served (or a Snack Worker hired) | |
-| 4 | Guide 3: bought an upgrade | Any upgrade or staff level bought | |
-| 5 | Guide 4: cleaned a seat | A seat cleaned by the player's own hands this session (or a Cleaner hired) | |
+| 4 | Guide 3: cleaned a seat | A seat cleaned by the player's own hands this session (or a Cleaner hired) | |
+| 5 | Guide 4: bought an upgrade | Any upgrade or staff level bought | |
 | 6 | Guide 5: opened build mode | Build mode opened (only the client sees it, so it tells the server) or an item bought in it | 70% of step 1: "finished the guide" |
 | 7 | Built an item | An item bought in build mode stands in the cinema (the starter cinema's gifts don't count, D-056) | |
-| 8 | Hired staff | A Cashier, Snack Worker or Cleaner hired (the goal chain asks for the Cleaner at goal 5) | |
-| 9 | Bought land | A land tile bought (goal 9 of the chain) | |
-| 10 | Opened a 2nd screen | Two screens placed (goal 17) | |
+| 8 | Hired staff | A Cashier, Snack Worker or Cleaner hired (the goal chain asks for the Cleaner at goal 4) | |
+| 9 | Bought land | A land tile bought (goal 17 of the chain) | |
+| 10 | Opened a 2nd screen | Two screens placed (goal 22) | |
+
+(D-100 swapped steps 4 and 5 when the guide did, [37-EARLY-GAME.md](37-EARLY-GAME.md).
+The rule stays: never rename or reorder steps once real players have logged
+them. Until then only Studio had.)
 
 How the steps are counted:
 
@@ -425,8 +429,8 @@ How the steps are counted:
   ones before it (that player stays at step 7 until they hire, then steps 8
   and 9 are logged together).
 - **Hire before land.** Section 8 named land, hire, screen; the NEXT GOAL
-  chain (D-054), which came later, asks for the Cleaner (goal 5) before the
-  first land tile (goal 9), so the funnel follows the chain. Step 7 is new
+  chain (D-054), which came later, asks for the Cleaner (goal 4) before the
+  first land tile (goal 17), so the funnel follows the chain. Step 7 is new
   since section 8: it splits "opened build mode" from "managed to build
   something", the step most likely to fail on a phone (section 7).
 - **Once each.** Steps reached in an earlier session are not sent again:

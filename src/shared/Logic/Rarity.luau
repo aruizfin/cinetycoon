@@ -38,6 +38,27 @@ function Rarity.roll(tiers: { Tier }, rng: () -> number): string
 	return lastEnabled :: string
 end
 
+-- The same tiers with the ones that can't come yet (`comes` says no)
+-- switched off: a new cinema meets its first creatures one kind at a time
+-- (D-100, Logic/Crowd). The very list it was given when every tier comes, and
+-- when none does (a roll needs one).
+function Rarity.among(tiers: { Tier }, comes: (id: string) -> boolean): { Tier }
+	local open: { Tier } = {}
+	local all, none = true, true
+	for index, tier in tiers do
+		if tier.weight > 0 and not comes(tier.id) then
+			local off = table.clone(tier)
+			off.weight = 0
+			open[index] = off
+			all = false
+		else
+			open[index] = tier
+			none = none and tier.weight <= 0
+		end
+	end
+	return if all or none then tiers else open
+end
+
 function Rarity.find(tiers: { Tier }, id: string): Tier?
 	for _, tier in tiers do
 		if tier.id == id then
@@ -77,7 +98,8 @@ export type LuckRules = {
 	firstFrom: number, -- the first one comes at a random ticketsSold from here...
 	firstBy: number, -- ...to here (keep it below newSaveTickets)
 	-- D-067: a second one, so a new player's first half hour is not one star
-	-- and then nothing. It comes at a random ticketsSold from here...
+	-- and then nothing, and none by luck before it (D-100). It comes at a
+	-- random ticketsSold from here...
 	secondFrom: number,
 	secondBy: number, -- ...to here (keep it above newSaveTickets): a session that starts at or past it gets none
 	secondAfterMinutes: number, -- ...or this long after the first one, if that comes sooner
@@ -106,6 +128,14 @@ function Rarity.starsMet(rules: LuckRules, streak: Streak): number
 	return streak.seen + (if start >= rules.newSaveTickets then 1 else 0)
 end
 local starsMet = Rarity.starsMet
+
+-- Which guest of this save the next one is, counting from 1: the tickets it
+-- had sold when the session began, then the guests rolled since. Only until
+-- the session's first star, which starts `since` again (D-100: it finds a
+-- new cinema's third guest, Crowd.sureTier).
+function Rarity.nextGuest(streak: Streak, ticketsSold: number): number
+	return (streak.startTickets or ticketsSold) + streak.since + 1
+end
 
 -- D-067: true when a save that has met exactly one star is owed its second
 -- now: at its `secondAt` ticket, if this session sold its way up to it (so
@@ -137,8 +167,17 @@ local function secondDue(
 	return now ~= nil and lastAt ~= nil and now - lastAt >= rules.secondAfterMinutes * 60
 end
 
--- Like roll(), but forces `rules.tier` when the luck rules say so, and
--- updates `streak`. `ticketsSold` is the save's lifetime count (math.huge
+-- D-100: true between a save's first star and its second one, when none
+-- comes by luck. Played in real time, the second came 30 seconds after the
+-- first: 4 in 10 new players would have met one so soon, and two in a minute
+-- are just two more guests. From `secondBy` tickets on, luck brings them too.
+local function quiet(rules: LuckRules, streak: Streak, ticketsSold: number): boolean
+	return ticketsSold < rules.secondBy and starsMet(rules, streak) == 1
+end
+
+-- Like roll(), but forces `rules.tier` when the luck rules say so, keeps it
+-- and the rarer ones away while they say that (`quiet`), and updates
+-- `streak`. `ticketsSold` is the save's lifetime count (math.huge
 -- if unknown, which turns the new-save rules off). `now` is a clock in
 -- seconds (the server passes os.clock()) for the second one's minutes; nil
 -- leaves only its ticket. A tier with weight 0 is never forced.
@@ -170,7 +209,13 @@ function Rarity.rollWithLuck(
 			forced = secondDue(rules, streak, rng, ticketsSold, now)
 		end
 	end
-	local id = if forced then rules.tier else Rarity.roll(tiers, rng)
+	local pool = tiers
+	if not forced and quiet(rules, streak, ticketsSold) then
+		pool = Rarity.among(tiers, function(id)
+			return not Rarity.atLeast(tiers, id, rules.tier)
+		end)
+	end
+	local id = if forced then rules.tier else Rarity.roll(pool, rng)
 	-- Someone who just met a Mythic needs no forced Legendary.
 	if Rarity.atLeast(tiers, id, rules.tier) then
 		streak.since = 0

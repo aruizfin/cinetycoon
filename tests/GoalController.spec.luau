@@ -74,6 +74,7 @@ type Client = {
 	guide: (on: boolean) -> (), -- its last card points at the chip
 	menu: (open: boolean) -> (),
 	goal: (id: string, progress: number) -> (), -- the server's next goal
+	appeal: (points: number) -> (), -- the cinema's appeal, after a decoration
 	done: (id: string, reward: number) -> (),
 	tap: () -> (),
 	-- What the player sees: "open", "folded", "sliding" or "hidden".
@@ -82,6 +83,7 @@ type Client = {
 	middle: () -> number, -- px from the screen's middle
 	header: () -> string,
 	reward: () -> string,
+	bar: () -> string,
 	opened: { string }, -- the menus a tap opened
 	paidIn: { any }, -- the coins sent to the cash (HudController.payIn)
 	slides: () -> number, -- how many times it slid
@@ -210,7 +212,11 @@ local function startClient(reducedMotion: boolean?): Client
 		GoalChain = GoalChain,
 		GoalFold = GoalFold,
 		ScreenDodge = ScreenDodge,
-		Config = { Upgrades = { Cleaner = {} }, ServiceSounds = {} },
+		Config = {
+			Upgrades = { Cleaner = {} },
+			ServiceSounds = {},
+			Appeal = { stars = { 250, 450, 750, 1100, 1500 } },
+		},
 		BuildController = {
 			isOpen = function(): boolean
 				return false
@@ -371,6 +377,10 @@ local function startClient(reducedMotion: boolean?): Client
 			player.AttributeChanged:Fire(name)
 		end
 	end
+	function client.appeal(points: number)
+		attributes.CinemaAppeal = points
+		player.AttributeChanged:Fire("CinemaAppeal")
+	end
 	function client.done(id: string, reward: number)
 		goalDone.OnClientEvent:Fire({ id = id, reward = reward })
 	end
@@ -404,6 +414,9 @@ local function startClient(reducedMotion: boolean?): Client
 	function client.slides(): number
 		return slides
 	end
+	function client.bar(): string
+		return made.Bar.Text
+	end
 	client.goal("cleaner3", 1)
 	client.run(1)
 	return client
@@ -423,6 +436,25 @@ return function(t: TestKit.Kit)
 		expect(client.face()).toBe("folded")
 		return client
 	end
+
+	describe("the goal chip's bar (the real controller)", function()
+		it("moves with every decoration while the goal is a star (D-100)", function()
+			local client = startClient()
+			client.appeal(150)
+			client.goal("star1", 0)
+			client.run(0.5)
+			expect(client.bar()).toBe("150/250 appeal")
+			client.appeal(165) -- a $45 plant placed: no goal attribute changes
+			client.run(0.5)
+			expect(client.bar()).toBe("165/250 appeal")
+			client.goal("stars2", 1)
+			client.run(0.5)
+			expect(client.bar()).toBe("165/450 appeal")
+			client.goal("tickets100", 88)
+			client.run(0.5)
+			expect(client.bar()).toBe("88/100 tickets")
+		end)
+	end)
 
 	describe("the goal chip at the film (the real controller)", function()
 		it("folds to its icon at its right end, and opens after the film", function()
@@ -478,10 +510,10 @@ return function(t: TestKit.Kit)
 			expect(client.header()).toBe("Goal done!")
 			client.run(1)
 			expect(client.face()).toBe("open")
-			expect(client.header()).toBe("New goal! 13/51")
+			expect(client.header()).toBe("New goal! 21/57")
 			client.run(4)
 			expect(client.face()).toBe("folded")
-			expect(client.header()).toBe("Next goal 13/51")
+			expect(client.header()).toBe("Next goal 21/57")
 		end)
 
 		it("cheers in full too when the next goal arrives first and it is just sliding open", function()

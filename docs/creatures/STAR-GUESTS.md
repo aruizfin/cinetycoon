@@ -32,11 +32,15 @@ common to the rarest: `Rarity.atLeast` reads a later tier as at least as good.
 Luck rules (`Config.LegendaryLuck`, per session on the server, no save change):
 
 - D-039's early first Legendary stays: a save under 100 tickets meets its
-  first Legendary between its 30th and 60th ticket.
+  first Legendary between its 45th and 60th ticket (30th to 60th before
+  D-100: it comes about minute 8 now, once the first jobs are learned).
 - D-067 (2026-12-24) adds a second early star: a save that has met one star
   gets a Legendary between its 270th and 330th ticket, or 15 minutes after
-  its first star if that is sooner, unless a second came by luck. A session
-  that starts at 330 tickets or more gets none.
+  its first star if that is sooner. A session that starts at 330 tickets or
+  more gets none.
+- D-100 (DECIDED, 2026-12-27): between those two no star comes by luck. In
+  the Studio playtest the second came 30 seconds after the first, which about
+  4 in 10 new players would have met: two in a minute are just two more guests.
 - Nobody goes more than **1,000** guests without a star (it was 400). At
   1 in 400 a 400 cap would fire about one time in three; at 1,000 it fires
   about one time in sixteen, so stars stay mostly luck.

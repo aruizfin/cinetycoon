@@ -243,14 +243,18 @@ local function place(view: Chip)
 	meter.Size = UDim2.fromOffset(math.max(0, width - sizes.mini - sizes.inner), math.floor(height * 0.6))
 end
 
--- What the chip says now; hidden during the guide and before the count.
+-- What the chip says now; hidden before the count, during the guide and
+-- until the player first needs it (HudReveal, D-100).
 local function renderChip()
 	local view = chip
 	if view == nil then
 		return
 	end
 	local stars = starsNow()
-	local shown = stars ~= nil and not TutorialController.isRunning()
+	local shown = stars ~= nil and not TutorialController.isRunning() and HudController.shows("Stars")
+	if shown and not view.button.Visible then
+		Kit.pop(view.button, 1.25)
+	end
 	view.button.Visible = shown
 	if stars == nil or not shown then
 		return

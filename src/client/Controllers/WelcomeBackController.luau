@@ -13,8 +13,8 @@
 --   * the money, on a big paper ticket with cash on it, like the cash
 --     counter: "+$13,300", and the counter's red "2x" tag when 2x Cash
 --     doubled it
---   * the rule, small: "Staff earn 20% of their sales while you're away,
---     for up to 4 h. Train them to earn more!"
+--   * the rule, small: "Staff earn a little while you're away, up to 4 h.
+--     Train them for more!"
 --   * Collect (green), which closes it.
 --
 -- However it closes, coins fly from the money to the cash and jingle (no
@@ -72,7 +72,6 @@ type Payment = {
 	counted: number,
 	capped: boolean,
 	boost: number,
-	share: number,
 	maxSeconds: number,
 }
 
@@ -119,7 +118,6 @@ local function read(data: unknown): Payment?
 		counted = numberAt("counted", 0),
 		capped = fields.capped == true,
 		boost = numberAt("boost", 1),
-		share = numberAt("share", 0),
 		maxSeconds = numberAt("maxSeconds", 0),
 	}
 end
@@ -136,9 +134,8 @@ local function awayText(payment: Payment, gap: string): string
 end
 
 local function ruleText(payment: Payment, gap: string): string
-	local percent = math.floor(payment.share * 100 + 0.5)
 	local most = OfflineRules.describeTime(payment.maxSeconds)
-	return `Staff earn {percent}% of their sales while you're away, for up to {most}.{gap}Train them to earn more!`
+	return `Staff earn a little while you're away, up to {most}.{gap}Train them for more!`
 end
 
 -- The lines over and under the money.

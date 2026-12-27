@@ -7,9 +7,10 @@
 --
 -- A tap on a bubble opens the Staff menu at the one who fixes it, lit up in
 -- gold: the cashier for the booth, the snack worker for the bar
--- (HudController.openStaff, docs/19-MENUS.md section 4). In build mode the
--- bubbles stay but don't take taps (one thing at a time), so a click goes
--- through to what you build, as before.
+-- (HudController.openStaff, docs/19-MENUS.md section 4), once a new
+-- player's STAFF button is in (D-100). In build mode the bubbles stay but
+-- don't take taps (one thing at a time), so a click goes through to what
+-- you build, as before.
 --
 -- Roblox's chat (top left on a PC) draws over the game and takes every
 -- click on it, so a bubble that would sit under it slides sideways, just

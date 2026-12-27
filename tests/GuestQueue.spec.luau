@@ -88,6 +88,26 @@ return function(t: TestKit.Kit)
 			expect(GuestQueue.addGuest(state, "Mythic", "DiamondStellina").species).toBe("DiamondStellina")
 			expect(GuestQueue.addGuest(state, "Common").species).toBeNil()
 		end)
+		it("sends the very first guest off after `firstIn`, however far apart they come (D-100)", function()
+			local slow = params({ arrivalSeconds = 14 })
+			local state = GuestQueue.new(3)
+			local at: { number } = {}
+			for step = 1, 80 do
+				if #GuestQueue.tick(state, 0.5, slow).arrived > 0 then
+					table.insert(at, step * 0.5)
+				end
+			end
+			-- The first at 3 s, the next ones at the crowd's own pace.
+			expect(at).toEqual({ 3, 17, 31 })
+		end)
+		it("keeps the crowd's own pace when that is sooner, and with no `firstIn`", function()
+			local state = GuestQueue.new(30)
+			expect(#GuestQueue.tick(state, 3.5, params()).arrived).toBe(0)
+			expect(#GuestQueue.tick(state, 0.5, params()).arrived).toBe(1)
+			state = GuestQueue.new()
+			expect(#GuestQueue.tick(state, 3.5, params()).arrived).toBe(0)
+			expect(#GuestQueue.tick(state, 0.5, params()).arrived).toBe(1)
+		end)
 		it("never exceeds the max line length", function()
 			local state = GuestQueue.new()
 			GuestQueue.tick(state, 1000, params({ maxWaiting = 5 }))

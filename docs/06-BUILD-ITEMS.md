@@ -128,13 +128,13 @@ five parts, and its model carries the projector's tag like the plain one.
 | `beanbag` | Beanbag | Seating | $50 | 2 x 2 | 4 x 4 | 2.6 | One seat at the middle |
 | `bench_row` | Bench Row | Seating | $200 | 8 x 2 | 16 x 4 | 2 | A padded bench, seats at x = -6, -2, 2, 6 (wave 2) |
 | `gamer_chair` | Gamer Chair | Seating | $50 | 2 x 2 | 4 x 4 | 4.6 | One seat at the middle, on a swivel base (wave 2) |
-| `screen` | Cinema Screen | Screens | 1st free, then $2,500, $12,000, $40,000 | 20 x 1 | 40 x 2 | 14 | Up to 4; each shows the film to 24 seats; the 2nd, 3rd and 4th need 6, 10 and 14 land tiles (D-022). Sell any but the last one (half back); the last one can only be moved. **Can't be painted** |
-| `screen_curtain` | Curtain Screen | Screens | 1st $1,500, then $4,000, $13,500, $41,500 | 20 x 1 | 40 x 2 | 14 | Style of the screen (wave 2): $1,500 more than a plain screen at each step; a smaller picture between velvet curtains, which take paint. Swaps in for a screen |
+| `screen` | Cinema Screen | Screens | 1st free, then $2,500, $12,000, $50,000 (D-100) | 20 x 1 | 40 x 2 | 14 | Up to 4; each shows the film to 24 seats; the 2nd, 3rd and 4th need 6, 10 and 14 land tiles (D-022). Sell any but the last one (half back); the last one can only be moved. **Can't be painted** |
+| `screen_curtain` | Curtain Screen | Screens | 1st $2,000, then $4,500, $14,000, $52,000 (D-100) | 20 x 1 | 40 x 2 | 14 | Style of the screen (wave 2): $2,000 more than a plain screen at each step; a smaller picture between velvet curtains, which take paint. Swaps in for a screen |
 | `speaker` | Speaker Tower | Screens | $120 | 2 x 1 | 4 x 2 | 8 | Looks only (D-043); the cabinet takes paint |
-| `projector` | Projector | Screens | $150 | 2 x 2 | 4 x 4 | 11 | Up to 4. Looks only: lights the screen it faces during its film (D-033; see Projector above). One comes with the starter cinema |
-| `projector_retro` | Old Projector | Screens | $600 | 2 x 2 | 4 x 4 | 11 | Style of the projector (wave 2): big reels over a lamp house on a pedestal; the same light and beam |
+| `projector` | Projector | Screens | 1st $150, then $500, $1,500, $4,000 (D-100: a projector for a bigger cinema costs more) | 2 x 2 | 4 x 4 | 11 | Up to 4. Looks only: lights the screen it faces during its film (D-033; see Projector above). One comes with the starter cinema |
+| `projector_retro` | Old Projector | Screens | 1st $650, then $1,000, $2,000, $4,500 (D-100) | 2 x 2 | 4 x 4 | 11 | Style of the projector (wave 2): big reels over a lamp house on a pedestal; the same light and beam |
 | `wall` | Wall | Walls | $15 | 4 x 1 | 8 x 2 | 10 | |
-| `wall_short` | Short Wall | Walls | $8 | 2 x 1 | 4 x 2 | 10 | Fills the gaps a 4-cell wall can't |
+| `wall_short` | Short Wall | Walls | $10 | 2 x 1 | 4 x 2 | 10 | Fills the gaps a 4-cell wall can't |
 | `wall_half` | Half Wall | Walls | $10 | 4 x 1 | 8 x 2 | 4 | Players see over it |
 | `wall_panel` | Panel Wall | Walls | $25 | 4 x 1 | 8 x 2 | 10 | Wood panels under a rail (D-043); swaps with the Wall like a door |
 | `wall_film` | Film Wall | Walls | $30 | 4 x 1 | 8 x 2 | 10 | A strip of film along it at eye height, both faces (wave 2) |
@@ -159,18 +159,18 @@ five parts, and its model carries the projector's tag like the plain one.
 | `stairs` | Stairs | Walls | $250 | 3 x 8 | 6 x 16 | 16 | Up to 8. Climbs from its back to its front (-Z), onto the floor above (docs/16-FLOORS.md). Players and guests walk on one smooth ramp part marked **`Walkable = true`** (a Boolean attribute: it keeps the default collision group, so guests stand on it); the steps are looks only, with collisions off. Its top face runs from the floor at the back edge to 16 studs up at the front edge. A brass rail runs 3 studs over that line on each side, on three posts that don't collide; an unseen guard in the rail's line, from the floor to 8 studs over the top, keeps players on the stairs (guests pass through it) |
 | `carpet` | Carpet | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile: other items stand on it. Red, any colour with paint |
 | `runner_red` | Red Runner | Floors | $25 | 2 x 4 | 4 x 8 | 0.1 | A carpet runner with brass edges (D-043) |
-| `aisle_lights` | Aisle Lights | Floors | $16 | 1 x 4 | 2 x 8 | 0.1 | A dark strip with small lights along both edges: glow only, no light of its own (wave 2) |
+| `aisle_lights` | Aisle Lights | Floors | $15 | 1 x 4 | 2 x 8 | 0.1 | A dark strip with small lights along both edges: glow only, no light of its own (wave 2) |
 | `floor_wood` | Wood Floor | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile |
 | `floor_tiles` | Tile Floor | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | A floor tile |
 | `carpet_big` | Big Carpet | Floors | $80 | 8 x 8 | 16 x 16 | 0.1 | 16 small tiles in one ($5 a square, 200-item cap) |
 | `floor_wood_big` | Big Wood Floor | Floors | $80 | 8 x 8 | 16 x 16 | 0.1 | |
 | `floor_tiles_big` | Big Tile Floor | Floors | $80 | 8 x 8 | 16 x 16 | 0.1 | |
-| `floor_marble` | Marble Floor | Floors | $8 | 2 x 2 | 4 x 4 | 0.1 | A floor tile (D-043) |
-| `floor_marble_big` | Big Marble | Floors | $128 | 8 x 8 | 16 x 16 | 0.1 | 16 marble tiles in one |
-| `floor_stone` | Stone Floor | Floors | $6 | 2 x 2 | 4 x 4 | 0.1 | Slate (wave 2) |
-| `floor_stone_big` | Big Stone | Floors | $96 | 8 x 8 | 16 x 16 | 0.1 | |
-| `floor_grass` | Grass | Floors | $4 | 2 x 2 | 4 x 4 | 0.1 | For a garden or a drive-in corner (wave 2) |
-| `floor_grass_big` | Big Grass | Floors | $64 | 8 x 8 | 16 x 16 | 0.1 | |
+| `floor_marble` | Marble Floor | Floors | $10 | 2 x 2 | 4 x 4 | 0.1 | A floor tile (D-043) |
+| `floor_marble_big` | Big Marble | Floors | $160 | 8 x 8 | 16 x 16 | 0.1 | 16 marble tiles in one |
+| `floor_stone` | Stone Floor | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | Slate (wave 2) |
+| `floor_stone_big` | Big Stone | Floors | $80 | 8 x 8 | 16 x 16 | 0.1 | |
+| `floor_grass` | Grass | Floors | $5 | 2 x 2 | 4 x 4 | 0.1 | For a garden or a drive-in corner (wave 2) |
+| `floor_grass_big` | Big Grass | Floors | $80 | 8 x 8 | 16 x 16 | 0.1 | |
 | `plant` | Plant | Decor | $20 | 1 x 1 | 2 x 2 | 4 | The pot takes paint |
 | `palm` | Palm Plant | Decor | $40 | 1 x 1 | 2 x 2 | 6.5 | A small palm in a pot (D-043) |
 | `poster` | Film Poster | Decor | $25 | 1 x 1 | 2 x 2 | 5 | Fictional films only (D-002); the frame takes paint |
@@ -196,15 +196,15 @@ five parts, and its model carries the projector's tag like the plain one.
 | `star_trophy` | Star Trophy | Decor | $2,500 | 2 x 2 | 4 x 4 | 7 | A gold star on a black plinth: a prize to show off (wave 2) |
 | `arcade` | Arcade Machine | Decor | $600 | 2 x 2 | 4 x 4 | 6 | A game cabinet with a glowing screen; looks only (wave 2) |
 | `popcorn_cart` | Popcorn Cart | Decor | $400 | 2 x 2 | 4 x 4 | 6.2 | An old cart with a glass case of popcorn; looks only (wave 2) |
-| `award_broom` | Golden Broom | Decor | won from goal 29 | 2 x 2 | 4 x 4 | 7 | The nine awards (D-093, [24-GOALS.md](24-GOALS.md)): not for sale, one of each. All stand on the same marble plinth with a gold plaque; the marble takes paint |
-| `award_nacho` | Golden Nacho | Decor | goal 30 | 2 x 2 | 4 x 4 | 6 | A big nacho with jalapenos and dripping cheese |
-| `award_pellicano` | The Pellicano | Decor | goal 40 | 2 x 2 | 4 x 4 | 7 | Ciak Ciak Pellicano in gold, from the creature's own part sheet |
-| `award_wing` | Golden Wing | Decor | goal 42 | 2 x 2 | 4 x 4 | 7 | A golden drumstick |
-| `award_stellina` | The Stellina | Decor | goal 43 | 2 x 2 | 4 x 4 | 7 | Muah Muah Stellina in gold |
-| `award_tricheco` | The Tricheco | Decor | goal 46 | 2 x 2 | 4 x 4 | 7 | Glu Glu Tricheco in gold |
-| `award_silver` | Silver Ticket | Decor | goal 49 | 2 x 2 | 4 x 4 | 5 | A big ticket that says 10,000 |
-| `award_gold` | Gold Ticket | Decor | goal 50 | 2 x 2 | 4 x 4 | 5 | 25,000 |
-| `award_diamond` | Diamond Ticket | Decor | goal 51 | 2 x 2 | 4 x 4 | 5 | 100,000, in ice-blue glass |
+| `award_broom` | Golden Broom | Decor | won from goal 37 | 2 x 2 | 4 x 4 | 7 | The nine awards (D-093, [24-GOALS.md](24-GOALS.md)): not for sale, one of each. All stand on the same marble plinth with a gold plaque; the marble takes paint |
+| `award_nacho` | Golden Nacho | Decor | goal 38 | 2 x 2 | 4 x 4 | 6 | A big nacho with jalapenos and dripping cheese |
+| `award_pellicano` | The Pellicano | Decor | goal 46 | 2 x 2 | 4 x 4 | 7 | Ciak Ciak Pellicano in gold, from the creature's own part sheet |
+| `award_wing` | Golden Wing | Decor | goal 48 | 2 x 2 | 4 x 4 | 7 | A golden drumstick |
+| `award_stellina` | The Stellina | Decor | goal 49 | 2 x 2 | 4 x 4 | 7 | Muah Muah Stellina in gold |
+| `award_tricheco` | The Tricheco | Decor | goal 52 | 2 x 2 | 4 x 4 | 7 | Glu Glu Tricheco in gold |
+| `award_silver` | Silver Ticket | Decor | goal 55 | 2 x 2 | 4 x 4 | 5 | A big ticket that says 10,000 |
+| `award_gold` | Gold Ticket | Decor | goal 56 | 2 x 2 | 4 x 4 | 5 | 25,000 |
+| `award_diamond` | Diamond Ticket | Decor | goal 57 | 2 x 2 | 4 x 4 | 5 | 100,000, in ice-blue glass |
 
 Selling gives back half the price (nothing for an award: it cost nothing,
 and you can place it again for free). Prices and limits are tuned in

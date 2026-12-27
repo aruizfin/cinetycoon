@@ -347,8 +347,9 @@ end
 
 -- Display order inside each tab follows this list, group by group (the
 -- chips, D-043). Prices come from the economy plan (docs/ECONOMY.md,
--- D-022): seats a flat $50 a seat, screens $2,500 / $12,000 / $40,000 for
--- the 2nd / 3rd / 4th, each needing more land. Every seat brings guests the
+-- D-022, D-100): seats a flat $50 a seat, screens $2,500 / $12,000 / $50,000
+-- for the 2nd / 3rd / 4th, each needing more land. Every price is a round
+-- number (tests/Balance.spec.luau). Every seat brings guests the
 -- same way, whatever it looks like (D-030: comfort seats that pay more are
 -- [Release]). Wall, floor, light and decor prices are a first guess: tune
 -- them in playtests, then here. The full list and why: docs/09-BUILD-CATALOG.md
@@ -396,7 +397,7 @@ local screen = item({
 	category = "Screens",
 	group = "Screens",
 	price = 2500, -- shown until you own one; BuildGrid.priceFor reads `prices`
-	prices = { 0, 2500, 12000, 40000 }, -- the 1st comes with the starter cinema
+	prices = { 0, 2500, 12000, 50000 }, -- D-100; the 1st comes with the starter cinema
 	landNeeded = { 4, 6, 10, 14 }, -- tiles owned, the 4 start tiles included
 	width = 20,
 	depth = 1,
@@ -415,11 +416,15 @@ local projector = item({
 	name = "Projector",
 	category = "Screens",
 	group = "Projectors",
-	price = 150, -- a first guess, like the decor prices
+	price = 150,
+	-- One per screen, and each room's costs more (D-100: in the playtest
+	-- Andres wanted projectors to cost more as the cinema grows). The 1st
+	-- comes with the starter cinema.
+	prices = { 150, 500, 1500, 4000 },
 	width = 2,
 	depth = 2,
 	height = 11,
-	maxCount = 4, -- one per screen
+	maxCount = 4,
 	styleOf = "projector",
 })
 
@@ -681,13 +686,16 @@ local items: { ItemDef } = {
 	style(screen, {
 		id = "screen_curtain",
 		name = "Curtain Screen",
-		price = 4000,
+		price = 4500,
 		height = 14,
-		extra = 1500,
+		extra = 2000, -- D-100: every step of the ladder stays a round number
 		paintable = true,
 	}),
 	projector,
-	style(projector, { id = "projector_retro", name = "Old Projector", price = 600, height = 11 }),
+	style(
+		projector,
+		{ id = "projector_retro", name = "Old Projector", price = 650, height = 11, extra = 500 }
+	),
 	-- A tall speaker cabinet to stand beside a screen (looks only).
 	item({
 		id = "speaker",
@@ -719,7 +727,7 @@ local items: { ItemDef } = {
 		name = "Short Wall",
 		category = "Walls",
 		group = "Walls",
-		price = 8,
+		price = 10,
 		width = 2,
 		depth = 1,
 		height = 10,
@@ -1042,7 +1050,7 @@ local items: { ItemDef } = {
 		name = "Aisle Lights",
 		category = "Floors",
 		group = "Carpet",
-		price = 16,
+		price = 15,
 		width = 1,
 		depth = 4,
 		height = 0.1,
@@ -1098,7 +1106,7 @@ local items: { ItemDef } = {
 		name = "Marble Floor",
 		category = "Floors",
 		group = "Stone",
-		price = 8,
+		price = 10,
 		width = 2,
 		depth = 2,
 		height = 0.1,
@@ -1109,7 +1117,7 @@ local items: { ItemDef } = {
 		name = "Big Marble",
 		category = "Floors",
 		group = "Stone",
-		price = 128,
+		price = 160,
 		width = 8,
 		depth = 8,
 		height = 0.1,
@@ -1121,7 +1129,7 @@ local items: { ItemDef } = {
 		name = "Stone Floor",
 		category = "Floors",
 		group = "Stone",
-		price = 6,
+		price = 5,
 		width = 2,
 		depth = 2,
 		height = 0.1,
@@ -1132,7 +1140,7 @@ local items: { ItemDef } = {
 		name = "Big Stone",
 		category = "Floors",
 		group = "Stone",
-		price = 96,
+		price = 80,
 		width = 8,
 		depth = 8,
 		height = 0.1,
@@ -1144,7 +1152,7 @@ local items: { ItemDef } = {
 		name = "Grass",
 		category = "Floors",
 		group = "Outdoor",
-		price = 4,
+		price = 5,
 		width = 2,
 		depth = 2,
 		height = 0.1,
@@ -1155,7 +1163,7 @@ local items: { ItemDef } = {
 		name = "Big Grass",
 		category = "Floors",
 		group = "Outdoor",
-		price = 64,
+		price = 80,
 		width = 8,
 		depth = 8,
 		height = 0.1,

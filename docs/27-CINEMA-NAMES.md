@@ -6,6 +6,10 @@ which D-029 left "for the next save change". Andres (2026-12-23): "continue
 working on everything, implement everything". One PR, one Studio test log on
 a test store. Save format v15.
 
+**Amended by D-100 (2026-12-27):** the goal pays $25 instead of $50 (the
+first goals pay less, so that the first minutes don't rush), and it is goal
+1 of 57 now. The text below has the numbers of its day.
+
 Early mock-up of the look: `/mnt/project-files/cinema-names/mockup-cinema-names.jpg`
 (drawn in a browser with the game's colours and fonts, not a Studio capture).
 

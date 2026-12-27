@@ -20,25 +20,17 @@ return function(t: TestKit.Kit)
 	end)
 
 	describe("upgradeCost", function()
-		local params = { baseCost = 50, costGrowth = 1.6, maxLevel = 3 }
-		it("costs the base cost for the first level", function()
+		local params = { prices = { 50, 80, 150 } }
+		it("is the list's first price for the first level", function()
 			expect(Economy.upgradeCost(0, params)).toBe(50)
 		end)
-		it("grows each level", function()
+		it("goes up the list with each level", function()
 			expect(Economy.upgradeCost(1, params)).toBe(80)
-			expect(Economy.upgradeCost(2, params)).toBe(128)
+			expect(Economy.upgradeCost(2, params)).toBe(150)
 		end)
 		it("returns nil when maxed", function()
 			expect(Economy.upgradeCost(3, params)).toBeNil()
-		end)
-		it("never decreases as level rises", function()
-			local big = { baseCost = 40, costGrowth = 1.5, maxLevel = 50 }
-			local previous = 0
-			for level = 0, 49 do
-				local cost = Economy.upgradeCost(level, big) :: number
-				expect(cost >= previous).toBeTruthy()
-				previous = cost
-			end
+			expect(Economy.upgradeCost(40, params)).toBeNil()
 		end)
 	end)
 

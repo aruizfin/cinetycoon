@@ -16,12 +16,12 @@
 --     an award!" (AwardController) shows it when it is won.
 --   * A red "New film" tag by the reward when the goal also wins a film the
 --     player doesn't own yet (D-083, docs/34-FILM-UNLOCKS.md); the header
---     says "Goal 2/51" then, to leave it room. The "New film" banner
+--     says "Goal 2/57" then, to leave it room. The "New film" banner
 --     (NewFilmController) shows the film when it is won.
 --   * A tap takes you there: build mode on the right tab (seats, screens),
 --     on the land's price tags, the Upgrades or Staff menu at the goal's
 --     card, lit up in gold, or the naming card (the first goal, D-058).
---     "Get 20 guests into one show" and "Sell 10,000 tickets" have no one
+--     "Get 20 guests into one show" and "Sell 25 tickets" have no one
 --     place: a tap says how (sell tickets yourself or train the Cashier,
 --     keep the seats clean). "Train all 3 staff" opens the card of the one
 --     furthest behind, "Put 10 things on Floor 2" build mode up there
@@ -92,6 +92,7 @@ local SOUND_VOLUME = 0.6
 local LAND_HINT = "Tap a price tag to buy that land."
 local BOOTH_HINT = "Sell tickets yourself or train your Cashier, and keep the seats clean!"
 local TICKETS_HINT = "Your tickets and your Cashier's both count. Keep the seats clean!"
+local FIRST_TICKETS_HINT = "Press Sell ticket at your booth when a guest waits there." -- no Cashier yet
 local FILM_TAG = "New film"
 local AWARD_TAG = "Award"
 local MONEY_FILL, COUNT_FILL = "fill_go", "fill_gold" -- the bar of cash toward a price, and of a count
@@ -103,6 +104,7 @@ local GOAL_ATTRIBUTES: { [string]: true } = {
 	GoalTarget = true,
 	GoalCost = true,
 	GoalFilm = true,
+	CinemaAppeal = true, -- the way to the star a goal wants (Systems/Appeal)
 }
 
 type Chip = {
@@ -183,7 +185,7 @@ end
 -- CHIP -------------------------------------------------------------------------------
 
 -- A dark plate in a brass rim, like the stars above it (D-104): the goal's
--- icon on its left end, "Next goal 3/51" over the goal and the bar, and the
+-- icon on its left end, "Next goal 3/57" over the goal and the bar, and the
 -- reward's ticket stuck on its top right corner.
 local function buildChip(): Chip
 	local gui = Kit.screenGui("Goals", GUI_ORDER)
@@ -520,7 +522,9 @@ local function render()
 	local cost = if entry then 0 else attribute("GoalCost")
 	local share, words = 1, "Done!"
 	if entry == nil then
-		share, words = GoalChain.barOf(goal, attribute("GoalProgress"), cost, cash, Format.price)
+		local star = if goal.kind == "stars" then Config.Appeal.stars[goal.target] else nil
+		local appeal = if star then { points = attribute("CinemaAppeal"), needed = star } else nil
+		share, words = GoalChain.barOf(goal, attribute("GoalProgress"), cost, cash, Format.price, appeal)
 	end
 	setText(view.bar, words)
 	Kit.plate(view.meter.fill, if cost > 0 or entry then MONEY_FILL else COUNT_FILL)
@@ -670,7 +674,11 @@ local function onTap()
 		NameCard.open() -- the first goal: name your cinema (D-058)
 	elseif go == "Booth" then
 		-- A full show or tickets sold have no one place to go (D-083).
-		ToastController.show(if goal.kind == "tickets" then TICKETS_HINT else BOOTH_HINT, "info")
+		local alone = goal.kind == "tickets" and (staffLevels().Cashier or 0) < 1
+		ToastController.show(
+			if alone then FIRST_TICKETS_HINT elseif goal.kind == "tickets" then TICKETS_HINT else BOOTH_HINT,
+			"info"
+		)
 	elseif go == "Staff" then
 		HudController.openCard(GoalChain.behind(staffLevels())) -- the one to train next (D-093)
 	elseif go == "Upstairs" then

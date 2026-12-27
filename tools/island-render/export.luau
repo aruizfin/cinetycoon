@@ -77,6 +77,7 @@ local modules: { [string]: any } = {
 	IslandLayout = require("../../src/shared/Logic/IslandLayout"),
 	BasementPit = require("../../src/shared/Logic/BasementPit"),
 	CinemaLight = require("../../src/shared/Logic/CinemaLight"), -- the island's light (D-085)
+	Balance = require("../../src/shared/Balance"), -- Config's prices and rates (D-100)
 	LandGrid = require("../../src/shared/Logic/LandGrid"),
 	FilmReels = require("../../src/shared/FilmReels"),
 	BuildCatalog = require("../../src/shared/BuildCatalog"),
@@ -176,7 +177,7 @@ local function load(path: string, scriptParent: any): any
 	return chunk()
 end
 
-modules.Config = load("src/shared/Config.luau", nil) -- it makes Color3s
+modules.Config = load("src/shared/Config.luau", { Balance = moduleRef("Balance") }) -- it makes Color3s
 modules.Fonts = load("src/shared/Fonts.luau", nil)
 modules.IslandGreybox = load("src/server/Systems/IslandGreybox.luau", nil)
 local Greybox = load("src/server/Systems/Greybox.luau", moduleRef("Systems"))

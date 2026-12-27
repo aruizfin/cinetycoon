@@ -58,7 +58,7 @@ build stand out on the island.
 | --- | --- | --- |
 | Floor height | 16 studs: 15 of room, 1 of floor (14 and 2 until D-049: Andres found the floors "way too thick") | The screen (14 studs) and the projector (11) fit under a floor, so no item needs a special rule |
 | Levels | Basement (-1), ground (0), Floor 2 (1), Floor 3 (2), Floor 4 (3) | Andres: "maximum one underground and 3 upstairs". The tallest cinema is about 62 studs (3 floors up plus a room), level with the island's 64-stud town |
-| Floor 2 tile | $1,000 each | A land tile's worth of room for a bit less than the 3rd land tile ($1,125), but up the stairs. Seats stay capped by screens (24 each), and screens count only ground tiles (`landNeeded`), so floors add room and looks, not income |
+| Floor 2 tile | $1,000 each | A land tile's worth of room at the price of the first land tile (D-100: $1,000; the 3rd costs $2,000), but up the stairs. Seats stay capped by screens (24 each), and screens count only ground tiles (`landNeeded`), so floors add room and looks, not income |
 | Floor 3 tile | $2,000 each | |
 | Floor 4 tile | $4,000 each | The top floor is a goal for late game cash |
 | Basement tile | $1,500 each | Digging costs more than building the first floor up; it is the cool hidden room |

@@ -65,7 +65,7 @@ says what it means:
 | `body`: Nunito, a little lighter | Hints, notes, details |
 | `sign`: Oswald, bold | The letters on a sign: a menu's title, "SNACKS" over a counter, "NEXT SHOW" on a screen, a shop's name in town, CINE on the plaza's tower |
 
-* **Write words as people write them**: "Buy land", "Next goal 11/51", "2x".
+* **Write words as people write them**: "Buy land", "Next goal 11/57", "2x".
   Capitals are only for the letters of a real sign.
 * Dark words (`Theme.Colors.ink`) on paper, white on a dark plate, both with
   no outline. White words get an outline only straight over the 3D world

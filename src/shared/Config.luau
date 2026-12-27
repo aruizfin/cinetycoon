@@ -2,13 +2,17 @@
 -- Tunable gameplay numbers (the "balance sheet" in code form).
 -- Replicated to clients, so nothing secret goes here. The client may READ
 -- these to show prices, but the server never trusts a price the client sends.
+--
+-- What sets the pace (prices, staff speeds, land, the crowd) is in Balance,
+-- which the tests and tools/economy-sim.luau read too (D-100).
+
+local Balance = require(script.Parent.Balance)
 
 export type UpgradeDef = {
 	id: string,
 	displayName: string,
-	baseCost: number,
-	costGrowth: number, -- cost multiplier per level already owned
-	maxLevel: number,
+	prices: { number }, -- what each level costs, level 1 first (Balance.prices)
+	maxLevel: number, -- #prices
 	order: number, -- where its row goes in its section of the Upgrades panel
 	-- Staff (D-022, docs/ECONOMY.md section 5): level 1 hires them, levels 2
 	-- to 10 train them. They work at rates[level] jobs a minute (D-068: one
@@ -77,8 +81,29 @@ export type LandParams = {
 	rows: number,
 	tileSize: number, -- studs per tile side
 	startTiles: { { col: number, row: number } }, -- owned by everyone from the start
-	baseCost: number, -- price of the first purchased tile
-	costGrowth: number, -- each purchase multiplies the next price by this
+	prices: { number }, -- what the 1st, 2nd, 3rd ... tile you buy costs (Balance.landPrices)
+}
+
+-- How the crowd grows with the tickets sold (D-100, docs/37-EARLY-GAME.md).
+-- Same shape as Crowd.Rules (shared/Logic/Crowd.luau), which holds the rules.
+export type CrowdRules = {
+	from: number,
+	fullAt: number,
+	lineFrom: number,
+	lineEach: number,
+	ordersFrom: number,
+	sureOrders: number,
+	patience: number,
+	tiersFrom: { [string]: number },
+	hello: { guest: number, tier: string },
+}
+
+-- When the HUD's buttons come in for a new player, in tickets sold (D-100).
+-- Same shape as HudReveal.Rules (shared/Logic/HudReveal.luau).
+export type HudRevealRules = {
+	staffFrom: number,
+	shopFrom: number,
+	starsFrom: number,
 }
 
 export type ServiceSounds = {
@@ -143,8 +168,8 @@ export type PassDef = {
 	cashMultiplier: number?, -- every ticket and snack sale is multiplied by this while you have it
 }
 
--- Offline earnings (D-023, DECIDED: 20% of the staff's income for up to 4
--- hours; D-078, PROPOSED: how it is paid; docs/ECONOMY.md section 6). Same
+-- Offline earnings (D-023: a share of the staff's income for up to 4 hours;
+-- D-078: how it is paid; D-100: the share; docs/ECONOMY.md section 6). Same
 -- shape as OfflineEarnings.Rules (shared/Logic/OfflineEarnings.luau), which
 -- holds the rules.
 export type OfflineRules = {
@@ -179,12 +204,15 @@ export type Config = {
 	SNACK_HOLD_SECONDS: number, -- hold E this long to scoop popcorn; 0 = tap
 	ServiceSounds: ServiceSounds,
 
-	-- Guests (D-021: seats bring guests)
-	SHOW_CYCLE_SECONDS: number, -- each seat brings one guest per cycle: a guest every SHOW_CYCLE_SECONDS / seats
+	-- Guests (D-021: seats bring guests; D-100: a new cinema's crowd grows)
+	Crowd: CrowdRules,
+	HudReveal: HudRevealRules, -- a new player's HUD starts almost empty (D-100)
+	GOAL_GAP_SECONDS: number, -- between two goals done, so each reward is read (D-100)
+	SHOW_CYCLE_SECONDS: number, -- at a full crowd each seat brings one guest per cycle: a guest every SHOW_CYCLE_SECONDS / seats
 	MIN_GUEST_SEATS: number, -- walk-ins: a cinema with fewer seats still gets guests as if it had this many
 	GUEST_QUEUE_MAX: number, -- most guests in the ticket line; a crowded lobby holds fewer (Build.lineRoom)
 	GUEST_STREET_MAX: number, -- most guests on their way in from the street at once (D-070; GuestQueue streetMax)
-	SNACK_PATIENCE_SECONDS: number, -- a ticket holder gives up on the snack after this long
+	SNACK_PATIENCE_SECONDS: number, -- a ticket holder gives up on the snack after this long (later in a new cinema: Crowd.patience)
 
 	-- Showtimes and cleaning (D-028, PROPOSED; docs/07-SHOWTIMES.md)
 	FILM_SECONDS: number, -- the film at the end of each SHOW_CYCLE_SECONDS show; the doors are open before it
@@ -228,7 +256,7 @@ export type Config = {
 	-- Saving
 	AUTOSAVE_INTERVAL_SECONDS: number,
 
-	-- While you're away (D-023, D-078; Systems/OfflineEarnings)
+	-- While you're away (D-023, D-078, D-100; Systems/OfflineEarnings)
 	OfflineEarnings: OfflineRules,
 
 	-- Cinema stars (D-082; Systems/Appeal)
@@ -245,8 +273,7 @@ local Upgrades: { [string]: UpgradeDef } = {
 	TicketBooth = {
 		id = "TicketBooth",
 		displayName = "Ticket Booth",
-		baseCost = 50,
-		costGrowth = 1.6,
+		prices = Balance.prices.TicketBooth,
 		maxLevel = 10,
 		order = 1,
 		category = "Counter",
@@ -256,8 +283,7 @@ local Upgrades: { [string]: UpgradeDef } = {
 	PopcornMachine = {
 		id = "PopcornMachine",
 		displayName = "Popcorn",
-		baseCost = 40,
-		costGrowth = 1.5,
+		prices = Balance.prices.PopcornMachine,
 		maxLevel = 10,
 		order = 1,
 		category = "Menu",
@@ -265,8 +291,7 @@ local Upgrades: { [string]: UpgradeDef } = {
 	Soda = {
 		id = "Soda",
 		displayName = "Soda",
-		baseCost = 150, -- puts it on the menu
-		costGrowth = 1.6,
+		prices = Balance.prices.Soda, -- the first puts it on the menu
 		maxLevel = 5,
 		order = 2,
 		category = "Menu",
@@ -274,8 +299,7 @@ local Upgrades: { [string]: UpgradeDef } = {
 	HotDog = {
 		id = "HotDog",
 		displayName = "Hot Dog",
-		baseCost = 500,
-		costGrowth = 1.6,
+		prices = Balance.prices.HotDog,
 		maxLevel = 5,
 		order = 3,
 		category = "Menu",
@@ -283,8 +307,7 @@ local Upgrades: { [string]: UpgradeDef } = {
 	Nachos = {
 		id = "Nachos",
 		displayName = "Nachos",
-		baseCost = 3000,
-		costGrowth = 1.6,
+		prices = Balance.prices.Nachos,
 		maxLevel = 5,
 		order = 4,
 		category = "Menu",
@@ -292,52 +315,39 @@ local Upgrades: { [string]: UpgradeDef } = {
 	Wings = {
 		id = "Wings",
 		displayName = "Wings",
-		baseCost = 25000,
-		costGrowth = 1.6,
+		prices = Balance.prices.Wings,
 		maxLevel = 5,
 		order = 5,
 		category = "Menu",
 	},
-	-- Staff (D-022): docs/ECONOMY.md section 4 has the numbers and why.
-	-- Jobs a minute at levels 1 to 10 (D-068): levels 1 to 5 as D-022 and
-	-- D-054 set them, then each level adds twice as much, so level 10 keeps
-	-- up with 4 full screens (96 seats: 76.8 guests and, with the whole
-	-- menu, 57.6 snack orders a minute). Each full screen past the 2nd
-	-- needs about 2 more levels; tests/StaffWork.spec.luau checks it.
+	-- Staff (D-022): docs/ECONOMY.md section 4 has the numbers and why;
+	-- the lists are in Balance, tests/StaffWork.spec.luau checks them.
 	Cashier = {
 		id = "Cashier",
 		displayName = "Cashier",
-		baseCost = 750,
-		costGrowth = 1.45,
+		prices = Balance.prices.Cashier,
 		maxLevel = 10,
 		order = 3,
 		category = "Staff",
-		-- Tickets a minute. Level 1 sells 10 since D-054: the first hire
-		-- keeps the starter cinema's 12 seats full (9.6 a minute); at
-		-- D-022's 6 a cinema left alone kept over a third of them empty.
-		rates = { 10, 15, 20, 25, 30, 40, 50, 60, 70, 80 },
+		rates = Balance.staffRates.Cashier, -- tickets a minute
 	},
 	SnackWorker = {
 		id = "SnackWorker",
 		displayName = "Snack Worker",
-		baseCost = 1000,
-		costGrowth = 1.45,
+		prices = Balance.prices.SnackWorker,
 		maxLevel = 10,
 		order = 4,
 		category = "Staff",
-		rates = { 5, 9, 13, 17, 21, 29, 37, 45, 53, 61 }, -- snack orders a minute
+		rates = Balance.staffRates.SnackWorker, -- snack orders a minute
 	},
 	Cleaner = {
 		id = "Cleaner",
 		displayName = "Cleaner",
-		baseCost = 400,
-		costGrowth = 1.45,
+		prices = Balance.prices.Cleaner,
 		maxLevel = 10,
 		order = 5,
 		category = "Staff",
-		-- Seats cleaned a minute. The most to spare (22% at level 10): the
-		-- cleaner also walks from room to room and up the stairs.
-		rates = { 10, 16, 22, 28, 34, 46, 58, 70, 82, 94 },
+		rates = Balance.staffRates.Cleaner, -- seats cleaned a minute
 		-- Studs a second (D-072): levels 1 to 5 walk at STAFF_WALK_SPEED, so
 		-- the first hour is the same; from level 6 each level walks 1.6 faster,
 		-- up to a player's walk (24) at level 10. At 16 a top cleaner spent
@@ -554,7 +564,7 @@ local GuestOutfits: GuestOutfits = {
 }
 
 -- D-017 (PROPOSED): 4 x 4 tiles of 32 studs, start on the 2 x 2 at the front
--- centre (row 1 is the street side). Prices are a first guess for playtests.
+-- centre (row 1 is the street side). Prices: D-100.
 local Land: LandParams = {
 	cols = 4,
 	rows = 4,
@@ -565,8 +575,7 @@ local Land: LandParams = {
 		{ col = 2, row = 2 },
 		{ col = 3, row = 2 },
 	},
-	baseCost = 500,
-	costGrowth = 1.5,
+	prices = Balance.landPrices,
 }
 
 -- From the Creator Store's partner libraries (Pro Sound Effects, APM Music),
@@ -648,6 +657,9 @@ local Config: Config = {
 	SNACK_HOLD_SECONDS = 0.5,
 	ServiceSounds = ServiceSounds,
 
+	Crowd = Balance.crowd,
+	HudReveal = Balance.reveal,
+	GOAL_GAP_SECONDS = Balance.goalGapSeconds,
 	SHOW_CYCLE_SECONDS = 75, -- docs/ECONOMY.md: 40 s of film + about 35 s getting in, out and cleaning
 	MIN_GUEST_SEATS = 4,
 	GUEST_QUEUE_MAX = 12,
@@ -699,16 +711,18 @@ local Config: Config = {
 	RarityTiers = RarityTiers,
 	-- With a star (Legendary or Mythic) at 1 in 364, 77% of new players would
 	-- meet none in their first 10 minutes. New saves get their first Legendary
-	-- between tickets 30 and 60 (about minutes 3 to 6 in the starter cinema)
-	-- and their second (D-067) between tickets 270 and 330, or 15 minutes
-	-- after the first if that is sooner: about minute 20 whether you sell
-	-- fast or by hand (the 2026-12-24 playtest met no star from minute 4 to
-	-- 33). Nobody waits more than 1,000 guests for a star (the average gap is
-	-- about 340, so a Legendary comes about 1 in 372 guests: D-045).
+	-- between tickets 45 and 60 (about minutes 8 to 10 since D-100, once the
+	-- first creatures have come: Balance.crowd.tiersFrom) and their second
+	-- (D-067) between tickets 270 and 330, or 15 minutes after the first if
+	-- that is sooner: about minute 23 whether you sell fast or by hand (the
+	-- 2026-12-24 playtest met no star from minute 4 to 33). None comes by luck
+	-- between those two, so each is a moment of its own (D-100). Nobody waits
+	-- more than 1,000 guests for a star (the average gap is about 340, so a
+	-- Legendary comes about 1 in 372 guests: D-045).
 	LegendaryLuck = {
 		tier = "Legendary",
 		newSaveTickets = 100,
-		firstFrom = 30,
+		firstFrom = 45,
 		firstBy = 60,
 		secondFrom = 270,
 		secondBy = 330,
@@ -725,19 +739,13 @@ local Config: Config = {
 
 	AUTOSAVE_INTERVAL_SECONDS = 60,
 
-	-- D-023 (DECIDED): the staff earn 20% of what they sell with nobody at
-	-- the counters, for up to 4 hours away. D-078 (PROPOSED, Andres's to
-	-- change): under 5 minutes away pays nothing (a rejoin is not a welcome
-	-- back). PROPOSED numbers: edit them here only.
-	OfflineEarnings = {
-		share = 0.2,
-		maxSeconds = 4 * 60 * 60,
-		minSeconds = 5 * 60,
-	},
+	OfflineEarnings = Balance.offline,
 
 	-- D-082 (PROPOSED, Andres's to change): cinema stars. The starter
-	-- cinema's gifts make 130 appeal, so any 2 decorations earn the first
-	-- star; all 25 decorations 4 times make 2,140. tools/economy-sim holds a
+	-- cinema's gifts make 130 appeal; all 25 decorations 4 times make 2,140.
+	-- D-100: the first star takes 120 more (about $280 of decorations, a goal
+	-- of its own at about minute 14; it took any 2 decorations before, at
+	-- minute 4), and the others move up with it. tools/economy-sim holds a
 	-- copy (tests/Appeal.spec.luau keeps the two the same). PROPOSED numbers:
 	-- edit them here and in the sim.
 	Appeal = {
@@ -755,7 +763,7 @@ local Config: Config = {
 			{ upTo = math.huge, points = 100 },
 		},
 		award = 100, -- D-093: an award adds as much as the priciest decoration
-		stars = { 140, 350, 650, 1000, 1400 },
+		stars = { 250, 450, 750, 1100, 1500 },
 		bonusPerStar = 0.05,
 	},
 
@@ -769,6 +777,7 @@ local Config: Config = {
 }
 
 for _, def in Upgrades do
+	table.freeze(def.prices)
 	if def.rates then
 		table.freeze(def.rates)
 	end
@@ -819,5 +828,10 @@ for _, tile in Land.startTiles do
 	table.freeze(tile)
 end
 table.freeze(Land.startTiles)
+table.freeze(Land.prices)
 table.freeze(Land)
+table.freeze(Config.Crowd.tiersFrom)
+table.freeze(Config.Crowd.hello)
+table.freeze(Config.Crowd)
+table.freeze(Config.HudReveal)
 return table.freeze(Config)
