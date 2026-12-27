@@ -133,7 +133,9 @@ end
 -- its bottom edge stands on, projected (z = studs in front of the camera), `pixelsAtOneStud`
 -- how many px a stud covers one stud away. `top`: the highest part it shows
 -- now; `wide`: whether it shows something as wide as the tag (what they say,
--- or TRAIN). Nil when it is behind the camera.
+-- or TRAIN). From the pill up: the thin bar under it may lie over anything.
+-- Counted in, it folded names that sit right over a window with a film in it
+-- (PR 114's Studio test). Nil when it is behind the camera.
 function StaffTag.box(at: Point, pixelsAtOneStud: number, top: Part, wide: boolean): Box?
 	if at.z <= 0 then
 		return nil
@@ -141,7 +143,12 @@ function StaffTag.box(at: Point, pixelsAtOneStud: number, top: Part, wide: boole
 	local pill = StaffTag.pill(pixelsAtOneStud / at.z)
 	local half = pill.w * (if wide then StaffTag.WIDE else 1) / 2
 	local bottom = at.y - StaffTag.PAD / 2
-	return { x0 = at.x - half, x1 = at.x + half, y0 = bottom - pill.h * tops[top], y1 = bottom }
+	return {
+		x0 = at.x - half,
+		x1 = at.x + half,
+		y0 = bottom - pill.h * tops[top],
+		y1 = bottom - pill.h * (tops.pill - 1),
+	}
 end
 
 -- The arrow on the pill: "train" while the next level is affordable,

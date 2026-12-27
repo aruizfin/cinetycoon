@@ -125,7 +125,9 @@ return function(t: TestKit.Kit)
 			local pill = StaffTag.box(at, PHONE, "pill", false)
 			local talk = StaffTag.box(at, PHONE, "talk", true)
 			assert(pill and talk, "no box")
-			expect(pill.y1).toBe(200 - StaffTag.PAD / 2)
+			expect(math.abs((pill.y1 - pill.y0) - StaffTag.MAX.h) < 1e-9).toBe(true) -- the pill alone...
+			local bar = 200 - StaffTag.PAD / 2 - pill.y1
+			expect(bar > 0 and bar < StaffTag.MAX.h / 2).toBe(true) -- ...over its thin bar
 			expect(talk.y1).toBe(pill.y1)
 			expect(pill.x0 + pill.x1).toBe(800) -- centred
 			expect(math.abs((pill.x1 - pill.x0) - StaffTag.MAX.w) < 1e-9).toBe(true)

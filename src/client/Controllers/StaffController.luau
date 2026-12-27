@@ -952,8 +952,14 @@ local function checkCover(camera: Camera)
 			continue -- behind the camera
 		end
 		local was = worker.covered
-		local on = filmBehind(camera, pictures, over, box, TagCover.MARGIN, sight)
-		local by = was and not on and filmBehind(camera, pictures, over, box, TagCover.CLEAR, sight)
+		local margin = TagCover.MARGIN + if was then TagCover.SWAY else 0
+		local on = filmBehind(camera, pictures, over, box, margin, sight)
+		local by = was
+			and not on
+			and (
+				filmBehind(camera, pictures, over, box, TagCover.CLEAR / 2, sight)
+				or filmBehind(camera, pictures, over, box, TagCover.CLEAR, sight)
+			)
 		local covered = TagCover.folds(was, on, by, worker.clear, os.clock())
 		worker.covered = covered
 		local moved = covered ~= was

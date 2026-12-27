@@ -20,6 +20,7 @@ export type Point = { x: number, y: number, z: number }
 export type Box = { x0: number, y0: number, x1: number, y1: number }
 
 TagCover.MARGIN = 6 -- px: a tag this close to a picture counts as on it
+TagCover.SWAY = 4 -- px more than that for a folded name to be off a film: a head moves a little all the time
 TagCover.CLEAR = 40 -- px: a hidden tag shows again only this far from every picture, so it never flickers at an edge
 TagCover.HUD_CLEAR = 12 -- px: the same for the boxes of the game's own buttons, which never move
 TagCover.NEAR = 0.1 -- studs: a picture passing the camera is cut this far in front of it (inFront)
@@ -156,12 +157,12 @@ function TagCover.settle(
 end
 
 -- The same for a name and the films behind it. `on`: one is behind it or
--- touches it; `by`: one is less than CLEAR px away. It folds at once, and
--- opens SHOW_AFTER seconds after it is well clear, or CLOSE_AFTER seconds
--- after it is just off the film: nothing swings then. Without that, a name
--- 30 px from a film seen through a window stayed folded for as long as you
--- stood there (PR 114's Studio test). `clocks` keeps the two times from
--- check to check.
+-- touches it (MARGIN, and SWAY once folded); `by`: one is less than CLEAR px
+-- away. It folds at once, and opens SHOW_AFTER seconds after it is well
+-- clear, or CLOSE_AFTER seconds after it is just off the film: nothing
+-- swings then. Without that, a name 30 px from a film seen through a window
+-- stayed folded for as long as you stood there (PR 114's Studio test).
+-- `clocks` keeps the two times from check to check.
 export type Clocks = { well: number?, just: number? }
 function TagCover.folds(hidden: boolean, on: boolean, by: boolean, clocks: Clocks, now: number): boolean
 	local close, well = TagCover.settle(hidden, on or by, clocks.well, now)
