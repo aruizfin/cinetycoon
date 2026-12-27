@@ -1481,7 +1481,9 @@ end
 
 -- A new ghost starts in the middle of what you can see (5.5), never under
 -- the finger or the card you tapped. A little above the screen's middle:
--- the catalog's tabs and the action bar take the bottom.
+-- the catalog's tabs and the action bar take the bottom. While that looks
+-- over the floor (an award in hand as build mode opens, out in the street:
+-- D-103), in the middle of where the camera flies to.
 local function aimAtMiddle()
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
@@ -1489,6 +1491,10 @@ local function aimAtMiddle()
 	end
 	local size = camera.ViewportSize
 	local x, z = cellOnFloor(camera:ViewportPointToRay(size.X / 2, size.Y * 0.45))
+	local going = if x then nil else BuildCamera.view()
+	if going then
+		x, z = BuildGrid.cellAt(params, going.x, going.z)
+	end
 	if x and z then
 		aimX, aimZ = BuildView.dragCell(x, z, 0, 0, 0, 0, params.cols, params.rows) -- on the grid
 		hasAim = true
