@@ -7,10 +7,10 @@
 | Tag | [MVP] |
 | Decision | D-101, step 1 (PROPOSED until he merges it). It changes D-041 |
 | Save | No change |
-| Code tested | Main `d91a688` + this PR's 15 scripts, 169 scripts, listing `LISTING` |
-| Tested | Offline 2026-12-27: unit tests, the whole game (server and client) outside Studio, and its own menus and name tags drawn on six screen sizes. Studio 2026-12-27, 09:35 to 11:10 UTC, on Andres's laptop: a PC window of 1530 x 596 and a simulated iPhone 7 (666 x 374), on test stores only |
-| Result | Offline **PASS**: 9 of 9. Studio **PASS**: 12 of 12, after 16 fixes found there. FINAL |
-| Score | Comes with the Studio test |
+| Code tested | Commit `916f845` (its scripts = `c7b8150`): main `d91a688` + this PR's 18 scripts (6 new), 169 scripts, listing `1592148297` |
+| Tested | Offline 2026-12-27: unit tests, the whole game (server and client) outside Studio, and its own menus and name tags drawn on six screen sizes. Studio 2026-12-27, 09:35 to 11:10 UTC and the final version again 15:17 to 15:29 UTC, on Andres's laptop: a PC window of 1530 x 596 and a simulated iPhone 7 (666 x 374), on test stores only |
+| Result | Offline **PASS**: 9 of 9. Studio **PASS**: 13 of 13, after 16 fixes found there. Not tried on a real phone |
+| Score | **7/10**: you can see who works for you and how fast they are, and one tap on them trains them, on a phone too: a player who has just hired a Cashier finds Mark and his TRAIN button without looking for a menu; held back by one person for each job, and by staff who are still slow and dear until the new prices and speeds (D-100) merge |
 | Expected score (before the test) | 7/10: you can see who works for you, how fast they are and how to train them without looking for a menu; but there is still one person for each job, and they are as slow and as dear as before until "Slow down the early game" merges |
 
 ## What was wrong
@@ -54,14 +54,14 @@ her. The STAFF menu had it. Nothing told him so:
 
 ## Studio steps
 
-On test stores (`PlayerData_staff101a` to `staff101d`; `staff101b` is a copy
+On test stores (`PlayerData_staff101a` to `staff101h`; `staff101b` is a copy
 of a finished cinema with four screens). Never on `PlayerData_v1` nor on
 `PlayerData_playtest3`, Andres's own cinema. The place was never saved, and
 Studio was handed back on main `d91a688`.
 
 | # | Step | Result |
 | --- | --- | --- |
-| S1 | The build is main + this PR | PASS by its fingerprints, at each of the nine versions |
+| S1 | The build is main + this PR | PASS by its fingerprints, at each of the ten versions |
 | S2 | New player, PC: hire a Cashier in the STAFF menu, close it | PASS. "Mark" cheers in his portrait, waves at the counter and says "Hi, I'm Mark! Click me!" under a gold arrow, in view from where you stand |
 | S3 | Walk up to them | PASS. TRAIN with F on it showed in 10 of 10 looks beside the counter, and "E Sell ticket" works beside it |
 | S4 | F; clicks on the body, the name and the pin | PASS. All open their card, with a gold ring round it. On the body 11 of 12 clicks in a new cinema; in a full one 9 of 12, the others on a guest walking past (fixed, see below) |
@@ -73,6 +73,7 @@ Studio was handed back on main `d91a688`.
 | S10 | Build mode, and out again | PASS. The names go, a click means the booth and not the Cashier, and both come back |
 | S11 | Another player's worker | PASS. A lilac ring, no TRAIN, no arrow, nothing opens |
 | S12 | A full cinema: four screens, everybody at level 10 | PASS. 60 frames a second, none slower than 50 ms, no errors in the Output. The Staff menu opened and closed 40 times leaves nothing in memory |
+| S13 | The final version once more: the full cinema on a PC, then a brand-new player on a PC and on the iPhone 7 | PASS. In the full cinema 20 of 20 clicks opened the Staff menu, 3 of them with a guest standing right in front of the Cashier, and the gold outline stays while one walks by. Both new players hired Mark, found him by his hello, opened his card with a click or a tap, and trained him; F at the counter works; no errors in the Output |
 
 ## What Studio found, and what we did
 
@@ -89,10 +90,15 @@ Each of these is fixed and looked at again in Studio.
 | A gold outline stayed on a worker behind an open menu | We check the mouse ourselves |
 | iPhone 7: the NEXT GOAL box covers a third of the view, right over the Cashier's name, hello and TRAIN | The name hangs under their chin while the box is in the way: readable from 16 of 18 spots |
 | Full cinema: the names at the booths were pins nearly everywhere, over films that a wall hides | Only a film you can see folds a name: 34 of 36 looks show the whole name, it was 19 |
-| Full cinema: 3 of 12 clicks on the Cashier landed on a guest walking past | Clicks go through guests, not through walls. FINALCLICKS |
+| Full cinema: 3 of 12 clicks on the Cashier landed on a guest walking past | Clicks go through guests, not through walls: 20 of 20 opened the menu when we tried again (S13) |
 
 ## Problems and rough edges
 
+- **When the Cleaner stands right in front of the Cashier**, a click beside
+  the Cleaner's head can light up the Cleaner's card: the clear box that takes
+  the clicks is a little wider than the body (1 of the 20 clicks in S13). The
+  menu shows all three anyway. Step 2 fixes it, where two people stand side by
+  side.
 - **They are still slow and still dear.** This PR changes no number. The
   prices and speeds agreed with D-100 are in `docs/36-STAFF.md`.
 - **One person for each job.** Several is step 2.
@@ -101,6 +107,8 @@ Each of these is fixed and looked at again in Studio.
   on top of it.
 - From the spawn, the Cleaner's pin can cover two or three letters of the
   film's title card.
+- From the spawn the goal box lies over the Cashier's hello, so it shows at
+  their chest and not under a gold arrow, on a PC too.
 - On a phone the last word of a hello can touch the edge of the screen, and
   from farther than 25 studs, looking down, the goal box still covers a name.
 - Guests keep Roblox's stern face next to our smiling staff. Idea [Release]:
