@@ -23,7 +23,7 @@ local Kit = require(script.Parent:WaitForChild("Kit"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local NAME_SHARE = 0.6 -- the name pill's height, per button height
-local NAME_WIDTH = 1.9 -- the name pill's width, per button height ("FLOOR 4", "BASEMENT")
+local NAME_WIDTH = 1.9 -- the name plate's width, per button height ("Floor 4", "Basement")
 local CHAT_GAP = 8 -- px under Roblox's chat window
 
 export type Box = BuildHud.Box -- in GUI pixels
@@ -92,18 +92,16 @@ function FloorSwitch.mount(gui: ScreenGui, onStep: (delta: number) -> (), name: 
 	if upIcon and upIcon:IsA("GuiObject") then
 		upIcon.Rotation = 180
 	end
-	-- The floor's name on a dark pill with a gold ring, like the cash pill.
+	-- The floor's name on a dark plate.
 	local pill = Instance.new("Frame")
 	pill.Name = "Floor"
 	pill.LayoutOrder = 2
-	local ring = Kit.surface(pill, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 3)
-	ring.Color = Theme.Colors.gold
+	Kit.plate(pill, "plaque")
 	pill.Parent = frame
 	local title = Kit.label(pill, {
 		name = "Name",
-		text = "GROUND",
+		text = "Ground",
 		font = "title",
-		stroke = true,
 		size = UDim2.fromScale(0.86, 0.7),
 		position = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),

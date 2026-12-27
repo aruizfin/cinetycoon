@@ -221,7 +221,7 @@ local function ensureStack(): Frame
 		end
 	end
 	Kit.onHeight(gui, function(height: number)
-		textSize = Theme.textSize(height, 0.055, 16, 27)
+		textSize = Theme.noteSize(height)
 		layoutAll()
 	end)
 	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutAll)

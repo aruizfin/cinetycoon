@@ -527,17 +527,18 @@ def stairs():
 
 # BUILD TOOLS (asked for by the building work, D-099) -------------------------------------------
 def trash():
-    """A dustbin with its lid up: delete."""
-    red = mat("#E3262F", rough=0.35, coat=0.4, wear=0.5)
-    dark = mat("#8E1220", rough=0.5, wear=0.2)
-    lathe([(0.62, 0), (0.65, 0.04), (0.84, 1.50), (0.82, 1.52)], red, bevel=0.02)
+    """A dustbin with its lid up: delete. Zinc, so it stands out on a red key
+    (Sell) as well as on a cream one."""
+    zinc = mat("#AFC0D6", rough=0.3, coat=0.5, wear=0.5)
+    dark = mat("#5A6A86", rough=0.45, wear=0.2)
+    lathe([(0.62, 0), (0.65, 0.04), (0.84, 1.50), (0.82, 1.52)], zinc, bevel=0.02)
     for a in range(0, 360, 30):
         r = math.radians(a)
         tube([(0.665 * math.cos(r), 0.665 * math.sin(r), 0.14), (0.835 * math.cos(r), 0.835 * math.sin(r), 1.38)], 0.042, dark, smooth=False)
     cyl(0.80, 0.05, mat(INK, rough=0.8, wear=0), loc=(0, 0, 1.52), bevel=0.01)
-    torus(0.86, 0.07, red, loc=(0, 0, 1.50))
+    torus(0.86, 0.07, zinc, loc=(0, 0, 1.50))
     lid = empty((0.30, 0.10, 1.98), (0, 24, 0))
-    lathe([(0.94, 0), (0.95, 0.10), (0.80, 0.24), (0.3, 0.32), (0, 0.33)], red, parent=lid, bevel=0.02)
+    lathe([(0.94, 0), (0.95, 0.10), (0.80, 0.24), (0.3, 0.32), (0, 0.33)], zinc, parent=lid, bevel=0.02)
     tube([(-0.26, 0, 0.28), (-0.22, 0, 0.50), (0.22, 0, 0.50), (0.26, 0, 0.28)], 0.07, dark, lid)
 
 

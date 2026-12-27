@@ -74,4 +74,79 @@ return function(t: TestKit.Kit)
 			end
 		end)
 	end)
+
+	describe("block", function()
+		local opening = "Pick something to build, or tap what you built. Slide two fingers to look around."
+
+		-- What a block promises: its words, in order, in lines that fit.
+		local function check(text: string, wide: number, tall: number, least: number, most: number)
+			local block = TextFit.block(text, wide, tall, least, most, 0.6, 0.2)
+			local lines = string.split(block.text, "\n")
+			expect((string.gsub(block.text, "\n", " "))).toBe((string.gsub(text, "\n", " ")))
+			expect(block.size >= least and block.size <= most).toBe(true)
+			expect(block.tall).toBe(#lines * block.size)
+			local widest = 0
+			for _, line in lines do
+				widest = math.max(widest, TextFit.width(line) * block.size)
+			end
+			expect(math.abs(widest - block.wide) < 1e-6).toBe(true)
+			if block.size > least then
+				expect(block.wide + 1.2 * block.size <= wide + 1e-6).toBe(true)
+				expect(block.tall + 0.4 * block.size <= tall + 1e-6).toBe(true)
+			end
+			return block, lines
+		end
+
+		it("writes a short line as big as it may be", function()
+			local block, lines = check("Buy this land for $750?", 700, 60, 9, 26)
+			expect(block.size).toBe(26)
+			expect(#lines).toBe(1)
+		end)
+		it("ends a line where a sentence does", function()
+			local _, lines = check(opening, 390, 44, 9, 26)
+			expect(#lines).toBe(2)
+			expect(lines[1]).toBe("Pick something to build, or tap what you built.")
+			expect(lines[2]).toBe("Slide two fingers to look around.")
+		end)
+		it("keeps sentences on one line where they fit on it", function()
+			local _, lines = check("Keep the walls clear. Try again.", 700, 60, 9, 26)
+			expect(#lines).toBe(1)
+			local _, three = check("Yes. No. Something longer than those two.", 330, 60, 9, 26)
+			expect(three[1]).toBe("Yes. No.")
+		end)
+		it("leaves no word alone on the last line", function()
+			local _, lines = check("Drag it, or tap where it goes, then press Place.", 330, 48, 9, 26)
+			expect(#lines).toBe(2)
+			expect(TextFit.width(lines[2]) > TextFit.width(lines[1]) / 2).toBe(true)
+		end)
+		it("breaks a sentence rather than write it tiny", function()
+			local long =
+				"Yes. Seats have to stand where whoever sits in them can see a whole screen, from every one."
+			local block = check(long, 330, 44, 9, 26)
+			local whole = TextFit.size("Yes.\n" .. string.sub(long, 6), 330 / 1.2, 44, 1, 26)
+			expect(block.size >= whole).toBe(true)
+		end)
+		it("keeps the line breaks that are written", function()
+			local _, lines =
+				check("Wood Floor, 12 squares: $240\nThe old floor gives $60 back", 700, 90, 9, 26)
+			expect(#lines).toBe(2)
+			expect(lines[2]).toBe("The old floor gives $60 back")
+		end)
+		it("stops at the smallest size, whatever that covers", function()
+			local block = check(opening, 60, 10, 9, 26)
+			expect(block.size).toBe(9)
+			expect(TextFit.block("Buy", 0, 0, 9, 26).size).toBe(9)
+		end)
+		it("is empty for no words", function()
+			local block = TextFit.block("", 300, 40, 9, 26)
+			expect(block.text).toBe("")
+			expect(block.wide).toBe(0)
+		end)
+		it("never breaks inside a number or after a letter with a dot", function()
+			local _, lines = check("It is 1.5 studs too high for that wall.", 160, 80, 9, 20)
+			for _, line in lines do
+				expect(string.find(line, "1%.$") == nil).toBe(true)
+			end
+		end)
+	end)
 end

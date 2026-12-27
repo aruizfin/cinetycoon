@@ -12,14 +12,14 @@ local CatalogCards = {}
 -- "buy": full colour, white price, a tap starts placing.
 -- "expensive": red price, dimmer picture, a tap says how much is missing.
 -- "land": dimmed with a "N tiles" badge, a tap says how much land it needs.
--- "limit": dimmed with a "1/1" (or "FULL") badge, a tap says why.
--- "goal": an award not won yet (D-093), dimmed with a "GOAL 40" badge, a tap
--- says which goal wins it. Once won it is "buy" at $0: the card says FREE.
+-- "limit": dimmed with a "1/1" (or "Full") badge, a tap says why.
+-- "goal": an award not won yet (D-093), dimmed with a "Goal 40" badge, a tap
+-- says which goal wins it. Once won it is "buy" at $0: the card says Free.
 -- At the cinema's cap a wall piece that can swap into a wall stays "buy",
--- with a "SWAP" badge and no price (D-031): a swap keeps the count.
+-- with a "Swap" badge and no price (D-031): a swap keeps the count.
 -- A style of an item the cinema has all it can of (a counter, D-043), or
 -- one more of which needs land the cinema doesn't own (a 2nd screen), is
--- "buy" with a "SWAP" badge and its price, or "expensive" when the swap
+-- "buy" with a "Swap" badge and its price, or "expensive" when the swap
 -- costs more than the cash: a swap takes no new land.
 export type Kind = "buy" | "expensive" | "land" | "limit" | "goal"
 
@@ -49,15 +49,15 @@ export type Facts = {
 export type Card = {
 	kind: Kind,
 	price: number?, -- shown on the card (nil: no price, the badge says why)
-	badge: string?, -- "1/1", "4/4", "FULL", "6 tiles", "GOAL 40"
+	badge: string?, -- "1/1", "4/4", "Full", "6 tiles", "Goal 40"
 	short: number?, -- "expensive": the cash still missing
 	swapOnly: boolean?, -- "buy" only to swap into a wall: the cinema is full
-	appeal: number?, -- Facts.appeal: the card's stars ribbon ("⭐ +15"; "⭐ MAX" at 0)
+	appeal: number?, -- Facts.appeal: the card's ribbon with a star ("+15"; "Max" at 0)
 }
 
 local function cardOf(facts: Facts): Card
 	if facts.goal then
-		return { kind = "goal", price = nil, badge = `GOAL {facts.goal}` }
+		return { kind = "goal", price = nil, badge = `Goal {facts.goal}` }
 	end
 	local reason = facts.addReason
 	local cost = facts.styleSwap
@@ -70,12 +70,12 @@ local function cardOf(facts: Facts): Card
 			return {
 				kind = "expensive",
 				price = facts.price,
-				badge = "SWAP",
+				badge = "Swap",
 				short = cost - facts.cash,
 				swapOnly = true,
 			}
 		end
-		return { kind = "buy", price = facts.price, badge = "SWAP", swapOnly = true }
+		return { kind = "buy", price = facts.price, badge = "Swap", swapOnly = true }
 	elseif reason == "NeedsMoreLand" then
 		local tiles = facts.landNeeded
 		return {
@@ -86,19 +86,19 @@ local function cardOf(facts: Facts): Card
 	elseif reason == "LimitReached" and facts.swapOnly then
 		-- Full, but a swap keeps the count: the price depends on the wall it
 		-- swaps with, so the ghost shows it.
-		return { kind = "buy", price = nil, badge = "SWAP", swapOnly = true }
+		return { kind = "buy", price = nil, badge = "Swap", swapOnly = true }
 	elseif reason ~= nil then
 		-- LimitReached (or anything else the server would refuse): no more.
 		local max = facts.maxCount
 		return {
 			kind = "limit",
 			price = nil,
-			badge = if max and facts.count >= max then `{facts.count}/{max}` else "FULL",
+			badge = if max and facts.count >= max then `{facts.count}/{max}` else "Full",
 		}
 	end
 	local price = facts.price
 	if price == nil then
-		return { kind = "limit", price = nil, badge = "FULL" }
+		return { kind = "limit", price = nil, badge = "Full" }
 	end
 	if price > facts.cash then
 		return { kind = "expensive", price = price, short = price - facts.cash }
@@ -112,13 +112,13 @@ function CatalogCards.card(facts: Facts): Card
 	return card
 end
 
--- The stars ribbon's words on a decoration's card (D-082): "⭐ +15", or
--- "⭐ MAX" once one more adds nothing; nil for a card without appeal.
+-- The words beside the star on a decoration's card (D-082): "+15", or "Max"
+-- once one more adds nothing; nil for a card without appeal.
 function CatalogCards.appealText(appeal: number?): string?
 	if appeal == nil then
 		return nil
 	end
-	return if appeal > 0 then `⭐ +{appeal}` else "⭐ MAX"
+	return if appeal > 0 then `+{appeal}` else "Max"
 end
 
 return table.freeze(CatalogCards)

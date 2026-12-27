@@ -133,8 +133,10 @@ export type Placed = {
 
 -- How piece `name` lies on something `width` x `height` px: its solid part
 -- covers it exactly and its shadow falls outside. Never so big that its two
--- ends meet. nil for a name that is no piece.
-function Skin.place(name: string, width: number, height: number): Placed?
+-- ends meet. `thick`: its edges are as thick as on something this tall (a
+-- note of three lines has the rim of one line). nil for a name that is no
+-- piece.
+function Skin.place(name: string, width: number, height: number, thick: number?): Placed?
 	local found = Skin.PIECES[name]
 	if found == nil then
 		return nil
@@ -148,7 +150,7 @@ function Skin.place(name: string, width: number, height: number): Placed?
 		across, down = width / bodyWidth, height / bodyHeight
 	else
 		local fit = Skin.FITS[family(name)]
-		local size = if fit.by == "side" then math.min(width, height) else height
+		local size = thick or if fit.by == "side" then math.min(width, height) else height
 		local scale = math.clamp(size / fit.size, fit.min, fit.max)
 		-- Both ends have to fit, side by side and one over the other.
 		local endsAcross = slice[1] - pad[1] + slice[3] - pad[3]

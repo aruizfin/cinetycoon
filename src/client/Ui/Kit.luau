@@ -1,8 +1,9 @@
 --!strict
 -- Kit: the UI building blocks (docs/05-UI.md section 10) in the game's style
 -- (D-104, docs/14-UI-STYLE.md): screens, labels, plates and cards, keys you
--- push in, icons, the left rail's buttons, menus in a red frame under a lit
--- sign, marquee bulbs, plus the animation vocabulary (pop, shake, flash).
+-- push in, icons, tags and notes, the left rail's buttons, menus in a red
+-- frame under a lit sign, marquee bulbs, plus the animation vocabulary (pop,
+-- shake, flash).
 -- Everything takes its colours, sizes and timings from Theme.
 --
 -- What things are made of: Kit.plate puts a rendered piece (Logic/Skin: a
@@ -26,6 +27,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Audio = require(Shared:WaitForChild("Audio"))
@@ -50,6 +52,7 @@ local FILL = "Fill" -- the green part of a grey key (Kit.fillButton)
 local PIECE_ATTRIBUTE = "KitPiece"
 local TINT_ATTRIBUTE = "KitTint"
 local STYLE_ATTRIBUTE = "KitStyle"
+local THICK_ATTRIBUTE = "KitThick" -- its edges are as thick as on something this tall, px (nil: its own height)
 
 local ICON_WITH_TEXT = 0.8 -- an icon beside text: its side, per pixel of the key's height
 local ICON_ALONE = 0.68 -- an icon with no text
@@ -203,7 +206,8 @@ local function fitPiece(object: GuiObject, skin: ImageLabel, lift: number?)
 	if type(name) ~= "string" or size.X < 1 or size.Y < 1 then
 		return -- not on screen yet
 	end
-	local placed = Skin.place(name, size.X, size.Y)
+	local thick = object:GetAttribute(THICK_ATTRIBUTE)
+	local placed = Skin.place(name, size.X, size.Y, if type(thick) == "number" then thick else nil)
 	if placed == nil then
 		return
 	end
@@ -790,7 +794,9 @@ local function layoutKey(button: TextButton, key: Key)
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.Size = UDim2.fromScale(room, KEY_TEXT)
 	local words = math.min(label.TextBounds.X / button.AbsoluteSize.X, room)
-	local left = math.max((1 - wide - gap - words) / 2, 0.4 * side)
+	-- An icon has some air of its own around it, so the two look centred a
+	-- little left of the middle.
+	local left = math.max((1 - wide - gap - words) / 2 - 0.3 * side, 0.4 * side)
 	icon.AnchorPoint = Vector2.new(0, 0.5)
 	icon.Position = UDim2.fromScale(left, middle)
 	icon.Size = UDim2.fromScale(wide, ICON_WITH_TEXT)
@@ -1131,6 +1137,98 @@ function Kit.tag(parent: Instance, props: TagProps): Tag
 	layout()
 	frame.Parent = parent
 	return { frame = frame, label = label, icon = icon }
+end
+
+-- NOTES -------------------------------------------------------------------------------
+
+local NOTE_SIDE = 0.6 -- the room a note's words keep at its ends, per pixel of their size
+local NOTE_OVER = 0.2 -- ...and over and under them
+local NOTE_POP = 1.06
+
+export type NoteProps = {
+	name: string?,
+	size: UDim2?, -- the most room it may take
+	position: UDim2?,
+	anchor: Vector2?,
+	low: boolean?, -- it lies at the bottom of its room; else in the middle
+	pops: boolean?, -- it pops when it says something new
+}
+
+-- The red that tints things in the world (what can't go there) is hard to
+-- read on the plate: words in it are written in a lighter one.
+local function onPlate(color: Color3): Color3
+	return if color.R > 2 * math.max(color.G, color.B) then Theme.Colors.wrong else color
+end
+
+-- A line or two of words on a dark plate just big enough for them, so they
+-- read over anything in the 3D world: what build mode says over its catalog,
+-- the price over what is in your hand. Gives the label to write on (Text,
+-- TextColor3, Visible). As with a key, its own letters don't show and the
+-- ones on the plate do: as big as a notice's (Theme.noteSize) or as its room
+-- lets them be, in lines that end where a sentence does (Logic/TextFit).
+function Kit.note(parent: Instance, props: NoteProps): TextLabel
+	local note = Instance.new("TextLabel")
+	note.Name = props.name or "Note"
+	note.BackgroundTransparency = 1
+	note.TextTransparency = 1 -- the Label child shows the text, on the plate
+	note.FontFace = Theme.Fonts.body
+	note.TextColor3 = Theme.Colors.text
+	note.Text = ""
+	note.Size = props.size or UDim2.fromScale(1, 1)
+	note.Position = props.position or UDim2.new()
+	note.AnchorPoint = props.anchor or Vector2.zero
+	local plate = Instance.new("Frame")
+	plate.Name = "Plate"
+	plate.AnchorPoint = Vector2.new(0.5, 0.5)
+	plate.Visible = false
+	Kit.plate(plate, "plaque")
+	local label = Instance.new("TextLabel")
+	label.Name = LABEL
+	label.BackgroundTransparency = 1
+	label.FontFace = Theme.Fonts.body
+	label.TextColor3 = onPlate(note.TextColor3)
+	label.Size = UDim2.fromScale(1, 1)
+	label.ZIndex = 2
+	label.Parent = plate
+	plate.Parent = note
+
+	local function write()
+		local room = note.AbsoluteSize / popOver(note)
+		local shown = note.Text ~= "" and room.X >= 1 and room.Y >= 1
+		plate.Visible = shown
+		if not shown then
+			return
+		end
+		local screen, camera = note:FindFirstAncestorWhichIsA("ScreenGui"), Workspace.CurrentCamera
+		local height = if screen then screen.AbsoluteSize.Y elseif camera then camera.ViewportSize.Y else 0
+		local most = Theme.noteSize(height)
+		local block = TextFit.block(note.Text, room.X, room.Y, Theme.TEXT_MIN, most, NOTE_SIDE, NOTE_OVER)
+		label.Text = block.text
+		label.TextSize = block.size
+		local wide = math.ceil(block.wide + 2 * NOTE_SIDE * block.size)
+		local over = 2 * NOTE_OVER * block.size
+		local tall = math.ceil(block.tall + over)
+		local _, breaks = string.gsub(block.text, "\n", "")
+		plate:SetAttribute(THICK_ATTRIBUTE, block.tall / (breaks + 1) + over) -- one line's rim, however many there are
+		plate.Size = UDim2.fromOffset(wide, tall)
+		plate.Position = if props.low then UDim2.new(0.5, 0, 1, -tall / 2) else UDim2.fromScale(0.5, 0.5)
+	end
+	local function pop()
+		if props.pops and note.Visible and plate.Visible then
+			Kit.pop(plate, NOTE_POP)
+		end
+	end
+	note:GetPropertyChangedSignal("AbsoluteSize"):Connect(write)
+	note:GetPropertyChangedSignal("Text"):Connect(function()
+		write()
+		pop()
+	end)
+	note:GetPropertyChangedSignal("Visible"):Connect(pop)
+	note:GetPropertyChangedSignal("TextColor3"):Connect(function()
+		label.TextColor3 = onPlate(note.TextColor3)
+	end)
+	note.Parent = parent
+	return note
 end
 
 export type Bar = {

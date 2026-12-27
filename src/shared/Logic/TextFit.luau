@@ -6,6 +6,9 @@
 -- "Buy $40" half again as big as "Add $25,000" on the next key, and nobody
 -- writes a menu like that. Ui/Kit.oneSize writes the words that do the same
 -- job in one size, the biggest that fits all of them; this says what fits.
+-- And a line that is too long breaks at any word: "Pick something to build,
+-- or tap what you built. Slide two / fingers to look around." Ui/Kit.note
+-- breaks it where a sentence ends (`block`).
 
 local TextFit = {}
 
@@ -90,6 +93,141 @@ function TextFit.size(text: string, wide: number, tall: number, least: number, m
 		size -= 1
 	end
 	return math.max(size, least)
+end
+
+-- Its sentences, each with the mark that ends it.
+local function sentences(text: string): { string }
+	local found: { string } = {}
+	local from = 1
+	while true do
+		local _, gap = string.find(text, "[%.!?] ", from)
+		if gap == nil then
+			break
+		end
+		table.insert(found, string.sub(text, from, gap - 1))
+		from = gap + 1
+	end
+	table.insert(found, string.sub(text, from))
+	return found
+end
+
+-- The lines `text` takes, `room` px wide per px of its size.
+local function wrap(text: string, room: number): { string }
+	local lines: { string } = {}
+	local line, taken = "", 0
+	for _, word in string.split(text, " ") do
+		local width = TextFit.width(word)
+		if line == "" then
+			line, taken = word, width
+		elseif taken + SPACE + width <= room then
+			line, taken = `{line} {word}`, taken + SPACE + width
+		else
+			table.insert(lines, line)
+			line, taken = word, width
+		end
+	end
+	table.insert(lines, line)
+	return lines
+end
+
+local EVENER = 0.03 -- how much narrower each try at even lines is, of their room
+
+-- The same number of lines, about as wide as each other: no last word alone
+-- on the last one.
+local function wrapEven(text: string, room: number): { string }
+	local lines = wrap(text, room)
+	if #lines == 1 then
+		return lines
+	end
+	for narrower = room * (1 - EVENER), room / 2, -room * EVENER do
+		local tried = wrap(text, narrower)
+		if #tried > #lines then
+			break
+		end
+		lines = tried
+	end
+	return lines
+end
+
+-- The same, but a sentence stays in one piece where it can.
+local function wrapSentences(text: string, room: number): { string }
+	local lines: { string } = {}
+	local line = ""
+	for _, sentence in sentences(text) do
+		local longer = if line == "" then sentence else `{line} {sentence}`
+		if TextFit.width(longer) <= room then
+			line = longer
+			continue
+		end
+		if line ~= "" then
+			table.insert(lines, line)
+			line = ""
+		end
+		if TextFit.width(sentence) <= room then
+			line = sentence
+		else
+			for _, part in wrapEven(sentence, room) do
+				table.insert(lines, part)
+			end
+		end
+	end
+	if line ~= "" then
+		table.insert(lines, line)
+	end
+	return lines
+end
+
+export type Block = {
+	size: number, -- the words' size, px
+	text: string, -- the words, with a line break where each line ends
+	wide: number, -- the room they take, px
+	tall: number,
+}
+
+local WHOLE = 0.8 -- sentences stay in one piece unless that makes the words smaller than this share
+
+-- How `text` is written in a box of `wide` x `tall` px: the biggest size, in
+-- whole px from `most` down to `least`, and where its lines end. `side` and
+-- `over`: the room to keep at its ends, and over and under it, per px of its
+-- size. A line break in `text` stays.
+function TextFit.block(
+	text: string,
+	wide: number,
+	tall: number,
+	least: number,
+	most: number,
+	side: number?,
+	over: number?
+): Block
+	local ends, edges = 2 * (side or 0), 2 * (over or 0)
+
+	-- The biggest size at which `break_` leaves lines that fit, and those lines.
+	local function fit(break_: (text: string, room: number) -> { string }): (number, { string }, number)
+		local size = math.floor(most)
+		while true do
+			local room = math.max(wide / size - ends, 0)
+			local lines: { string } = {}
+			for _, part in string.split(text, "\n") do
+				local broken = break_(part, room)
+				table.move(broken, 1, #broken, #lines + 1, lines)
+			end
+			local widest = 0
+			for _, line in lines do
+				widest = math.max(widest, TextFit.width(line))
+			end
+			if size <= least or (widest <= room and (#lines + edges) * size <= tall) then
+				return size, lines, widest
+			end
+			size -= 1
+		end
+	end
+
+	local size, lines, widest = fit(wrapEven)
+	local wholeSize, wholeLines, wholeWidest = fit(wrapSentences)
+	if wholeSize >= size * WHOLE then
+		size, lines, widest = wholeSize, wholeLines, wholeWidest
+	end
+	return { size = size, text = table.concat(lines, "\n"), wide = widest * size, tall = #lines * size }
 end
 
 return TextFit

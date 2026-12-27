@@ -70,6 +70,7 @@ export type Colors = {
 	success: Color3,
 	warning: Color3,
 	error: Color3,
+	wrong: Color3, -- words on a dark plate that say what is wrong, or what you can't pay
 	textOnGold: Color3,
 	ink: Color3, -- words on paper, and the edge of plain shapes
 	night: Color3, -- the dark over the game while a menu is open
@@ -110,6 +111,7 @@ Theme.Colors = table.freeze({
 	success = Color3.fromRGB(43, 138, 34),
 	warning = Color3.fromRGB(224, 138, 16),
 	error = Color3.fromRGB(200, 24, 42),
+	wrong = Color3.fromRGB(255, 122, 110), -- #FF7A6E: plain red is hard to read on dark
 	textOnGold = Color3.fromRGB(74, 35, 6), -- #4A2306
 	ink = Color3.fromRGB(51, 18, 31), -- #33121F, words on paper; the edge of plain shapes
 	night = Color3.fromRGB(24, 6, 24), -- #180618
@@ -588,6 +590,12 @@ Theme.SHAKE_SECONDS = 0.15
 -- kept between `min` and `max` (defaults: TEXT_MIN and TEXT_MAX).
 function Theme.textSize(height: number, share: number, min: number?, max: number?): number
 	return math.floor(math.clamp(height * share, min or Theme.TEXT_MIN, max or Theme.TEXT_MAX))
+end
+
+-- What the game tells you in passing: a notice (ToastController), a note over
+-- the world (Kit.note).
+function Theme.noteSize(height: number): number
+	return Theme.textSize(height, 0.055, 16, 27)
 end
 
 -- A tap target's side in px for a screen `height` px tall.

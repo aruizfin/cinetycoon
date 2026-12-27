@@ -66,7 +66,7 @@ times.
 | Part | What the player sees | Tag |
 | --- | --- | --- |
 | 1. NEXT GOAL chip | Top centre, right under the cash: a dark plate in a brass rim (D-104, [14-UI-STYLE.md](14-UI-STYLE.md)) with the goal's icon standing on its left end, "Next goal 3/24", the goal ("Hire a Cleaner"), its reward on a paper ticket stuck on the corner ("+$100") and a bar: gold for a count ("13/16 seats", "Lv 1/3") or, for a goal that is one thing to buy, green for your cash toward its price ("$312 / $400", then "Ready to buy!"). It gets a gold ring while you can pay for the next step | [MVP] |
-| 2. Tap to go there | Seats, screens, decorations: build mode on that tab. Land: build mode with "Tap a price tag to buy that land.", the catalog down to its tabs until you tap one (round 4, run 3) and the camera framed so the price tags show, FITS A SCREEN first (round 3 playtest, finding 3; docs/05-UI.md 5.6). An upgrade or a hire: the Upgrades or Staff menu at its card, lit up in gold | [MVP] |
+| 2. Tap to go there | Seats, screens, decorations: build mode on that tab. Land: build mode with "Tap a price tag to buy that land.", the catalog down to its tabs until you tap one (round 4, run 3) and the camera framed so the price tags show, "Fits a screen" first (round 3 playtest, finding 3; docs/05-UI.md 5.6). An upgrade or a hire: the Upgrades or Staff menu at its card, lit up in gold | [MVP] |
 | 3. Goal done | The moment a goal is done the server pays its reward. The chip cheers: "Goal done!", a check is stamped on it and the plate lights up green, the reward's coins fly up to the cash, which counts up as they land, a "ka-ching"; then the next goal pops in as "New goal!" Done while the chip is hidden (in a menu or build mode, where most goals get done): a green toast says it at once ("Goal done: Hire a Cleaner! +$100"), and "New goal!" shows when the chip comes back | [MVP] |
 | 4. When it hides | While the guide's steps show, in build mode, while a menu is open, and once every goal is done ("Every goal done! Keep growing your cinema."; since D-093 that is weeks in). Toasts sit under it while it shows. It slides right, clear of Roblox's chat window, when they would meet (the chat takes clicks). While you watch a film in its room it folds to its icon ("While a film plays", D-098) | [MVP] |
 | 5. The guide hands over | The guide's last card: "You're running a cinema! Your next goal is up top, under your cash." The chip appears with it | [MVP] |
@@ -208,8 +208,8 @@ tab, chip "Awards") that no money buys.
 | The Tricheco | 46 | THE LANDLORD |
 | Silver, Gold and Diamond Ticket | 49, 50, 51 | TICKETS SOLD (10,000, 25,000, 100,000) |
 
-- **Locked until won.** The card is dimmed with "GOAL 40", and a tap says
-  "Goal 40 wins The Pellicano: Open a 4th screen." Once won it says FREE:
+- **Locked until won.** The card is dimmed with "Goal 40", and a tap says
+  "Goal 40 wins The Pellicano: Open a 4th screen." Once won it says "Free":
   one to a cinema, moved, turned and painted (its plinth) like any item.
   Once it stands, build mode goes back to browsing: there is no second one.
   Removing it costs nothing and pays nothing; place it again any time.
@@ -546,7 +546,7 @@ title and the guests' speech bubbles, which is where the jokes are.
 2. An award goal (`/goals 40` and a 4th screen): AWARD on the chip, GOAL
    DONE! without coins, then the banner; PLACE IT opens build mode with the
    award in hand; it goes down free.
-3. The awards in build mode: locked cards with their goal's number, FREE
+3. The awards in build mode: locked cards with their goal's number, "Free"
    once won, 1/1 once placed; REMOVE, UNDO.
 4. The server refuses an award not won, whatever the client asks.
 5. +100 appeal for each, and the stars' meter.

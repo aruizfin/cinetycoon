@@ -8,7 +8,7 @@
 --   * explain: that sentence, or a better one with the details that matter:
 --     how much land the next screen needs, which counter a style takes the
 --     place of, which goal wins an award.
---   * limit: why a card at its limit ("1/1", "4/4", "FULL") can't be added.
+--   * limit: why a card at its limit ("1/1", "4/4", "Full") can't be added.
 --
 -- Pure: BuildController gathers the facts (it held these sentences itself
 -- until its text came near the 200,000 characters Roblox lets a script
@@ -32,7 +32,7 @@ BuildWords.REASONS = table.freeze({
 	-- cell is "taken"), but the player sees white squares, not an item.
 	KeepClear = "Keep the white squares clear: guests and players walk in there.",
 	-- Client only: ROTATE on a placed item found no turn that fits there.
-	NoRoomToTurn = "No room to turn it here. Press MOVE, then ROTATE.",
+	NoRoomToTurn = "No room to turn it here. Press Move, then Rotate.",
 	-- Client only: the Paint tab (D-030).
 	NotPaintable = "That can't be painted.",
 	NoBrush = "Pick a color or a material first.",
@@ -44,7 +44,7 @@ BuildWords.REASONS = table.freeze({
 	GroundOnly = "Counters stay on the ground floor, where guests come in.",
 	BlocksStairs = "Keep the stairs, their landings and the opening over them clear.",
 	NoFloorAbove = "Stairs need floor laid above where they arrive.",
-	FloorNotLaid = "Lay a floor here first: press FLOOR.",
+	FloorNotLaid = "Lay a floor here first: press Floor.",
 	NeedsSupport = "Needs support: build a wall or a pillar under it.",
 	FloorInUse = "Something stands on that floor: move it first.",
 	NotARoom = "That's not a walled room: drag to lay a floor there.",
@@ -82,7 +82,7 @@ export type Facts = {
 	maxItems: number, -- ...and the most it holds
 	swaps: boolean, -- a wall piece that can take another's place (D-031)
 	perScreen: number, -- the seats one screen shows its film to
-	fitsSign: boolean, -- a land price tag wears FITS A SCREEN now (D-065)
+	fitsSign: boolean, -- a land price tag wears "Fits a screen" now (D-065)
 	goalNumber: number?, -- an award still to be won (D-093): its goal's number...
 	goalText: string?, -- ...and words
 }
@@ -129,10 +129,10 @@ function BuildWords.explain(reason: string?, facts: Facts): string
 		local landNeeded = def.landNeeded
 		local needed = if landNeeded then landNeeded[facts.count + 1] else nil
 		if needed then
-			-- One tile short, and a tag wears FITS A SCREEN: that tile is
+			-- One tile short, and a tag wears "Fits a screen": that tile is
 			-- the one to buy (PR 65 test, finding 3; D-065).
 			if def.audience and needed == facts.ownedTiles + 1 and facts.fitsSign then
-				return `Buy the land tile marked FITS A SCREEN to add {def.name} #{facts.count + 1}.`
+				return `Buy the land tile marked "Fits a screen" to add {def.name} #{facts.count + 1}.`
 			end
 			return `Own {needed} land tiles to add {def.name} #{facts.count + 1} (you own {facts.ownedTiles}).`
 		end
@@ -143,7 +143,7 @@ function BuildWords.explain(reason: string?, facts: Facts): string
 	return reasons[reason or "Invalid"] or BuildWords.REASONS.Invalid
 end
 
--- Why a card at its limit can't be added ("1/1", "4/4", "FULL").
+-- Why a card at its limit can't be added ("1/1", "4/4", "Full").
 function BuildWords.limit(facts: Facts): string
 	local def = facts.def
 	local max = if def then def.maxCount else nil

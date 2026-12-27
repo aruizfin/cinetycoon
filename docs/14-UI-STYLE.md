@@ -70,6 +70,11 @@ says what it means:
 * Dark words (`Theme.Colors.ink`) on paper, white on a dark plate, both with
   no outline. White words get an outline only straight over the 3D world
   (`stroke = true`), and a thin one on a coloured key.
+* What has to be read over the 3D world stands on a small dark plate: what
+  build mode says over its catalog, the price over what is in your hand
+  (`Kit.note`). A line on it ends where a sentence does, and no word stands
+  alone on the last one. Plain red is hard to read on dark: what is wrong, or
+  what you can't pay, is in a lighter one there (`Theme.Colors.wrong`).
 * Money has a `$` everywhere except on the cash ticket, where the picture
   says it.
 * The three fonts live in `Shared/Fonts`, so signs the server builds use the
@@ -109,6 +114,7 @@ same way looks like a web page, however good its pictures are.
 | `Kit.button` | A key: `text`, `icon`, `style`, or `color` for a dab of paint. Set `Text` as usual; change its look only with `Kit.styleButton`, `Kit.colorButton`, `Kit.fillButton` |
 | `Kit.iconButton`, `Kit.toy` | A toy with its caption: glows while its menu is open, a red "!" badge, in the dark when you can't use it |
 | `Kit.tag` | A ticket or a red tag with a word or an amount on it, and an icon over its left end |
+| `Kit.note` | A line or two on a dark plate just big enough for them, for words over the 3D world. Gives the label to write on |
 | `Kit.bar` | A measure: a brass slot and its fill (`fill_gold` for a count, `fill_go` for cash toward a price) |
 | `Kit.lights` | A strip of bulbs: `set(3)` lights three, and a bulb that is new pops |
 | `Kit.tail(bubble, "bottom")` | The tail of a speech bubble, at its bottom, top or left |
@@ -139,7 +145,10 @@ same way looks like a web page, however good its pictures are.
    `TextSize` of about 14). On a key the words stay smaller than the key
    (`Kit.button` sees to it): letters from edge to edge look like nobody
    looked.
-7. Every button is at least 44 px (`Theme.MIN_TAP`).
+7. Every button is at least 44 px (`Theme.MIN_TAP`). A tool's key has a
+   picture of what it does beside its word (`Ui/ActionBar`, by its id): on a
+   phone you find it by the picture. The keyboard's key for it is a small
+   dark tag on its corner ("R"), not a word in it ("Rotate (R)").
 8. Things may lie over an edge, never over words: a red tag sits on a
    card's corner or top edge, clear of the lines round it. What leans over a
    sign's top needs room inside the CanvasGroup, or its tip is cut off.
@@ -186,6 +195,7 @@ bounces.
 | D-041 menus as cards | A level is a strip of bulbs, ribbons are red tags, buttons say "Buy", not "BUY" | The cards, their order and what they say |
 | D-054, D-098 the goal | A dark plate with its reward's ticket stuck on | The goals, when it folds |
 | D-049 sprint | A red running shoe on the phone's RUN button instead of the word | Where it is, tapped on and off, gold while on |
+| D-031, D-044, D-049, D-053, D-065 build mode | A picture on every tool's key, hints and prices on a dark plate, "Place", not "PLACE" | The tools, where they are and what they do |
 | D-048 settings, D-058 name, D-059 Shop, D-078 Welcome back, D-082 stars, D-083 new film, D-093 award | Their look | What they do |
 
 ## Later

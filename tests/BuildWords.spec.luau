@@ -110,7 +110,7 @@ return function(t: TestKit.Kit)
 			)
 			near.fitsSign = true
 			expect(BuildWords.explain("NeedsMoreLand", near)).toBe(
-				"Buy the land tile marked FITS A SCREEN to add Cinema Screen #2."
+				'Buy the land tile marked "Fits a screen" to add Cinema Screen #2.'
 			)
 		end)
 

@@ -17,12 +17,12 @@
 -- Floors (docs/16-FLOORS.md, D-037): building on Floor 2, 3 or 4 (or in
 -- the basement), the same things show on that floor: the grid on the floor
 -- tiles bought there, and a price tag on each tile you can unlock up there
--- (or dig) next ("$1,000, TAP TO UNLOCK"; "$1,500, TAP TO DIG"). Up there,
+-- (or dig) next ("$1,000, Tap to unlock"; "$1,500, Tap to dig"). Up there,
 -- unlocking lays no floor: the floor tool does (D-044).
 --
 -- A second screen (D-065, docs/31-SECOND-SCREEN.md): a screen is wider than
 -- a tile, so while nothing you own has room for one, the tag of each tile
--- that would make room (Logic/ScreenRoom) wears a gold "FITS A SCREEN" sign.
+-- that would make room (Logic/ScreenRoom) wears a gold "Fits a screen" sign.
 --
 -- frameTags moves the camera out until the tags clear the HUD, the signed
 -- ones first (BuildView.frameTags): when the NEXT GOAL chip opens build mode
@@ -72,7 +72,7 @@ export type State = {
 	floors: { [string]: boolean }, -- floor tiles bought, "col,row,level" (LandGrid.floorKey)
 	price: number, -- what the next tile costs (on a floor up: a floor tile there)
 	canAfford: boolean,
-	touch: boolean, -- "TAP TO BUY" instead of "CLICK TO BUY"
+	touch: boolean, -- "Tap to buy" instead of "Click to buy"
 	asked: Tile?, -- the tile whose question is open
 	keepOut: { BuildView.ScreenBox }, -- screen pixels where build mode's UI would hide a tag or take its tap
 	-- Set while another screen can go in (D-065): tags of tiles that make
@@ -323,39 +323,22 @@ local function signTiles(state: State): ({ [string]: boolean }, string)
 	return tiles, signs.text
 end
 
--- A gold "FITS A SCREEN" sign across the top of a tag `width` x `height` px.
+-- A gold "Fits a screen" sign across the top of a tag `width` x `height` px.
 local function makeSign(parent: Instance, width: number, height: number)
-	local sign = Instance.new("Frame")
-	sign.Name = "ScreenFits"
-	sign.BackgroundColor3 = Theme.Colors.gold
-	sign.BorderSizePixel = 0
-	sign.Size = UDim2.fromOffset(width, height)
-	sign.Position = UDim2.fromScale(0.5, 0)
-	sign.AnchorPoint = Vector2.new(0.5, 0)
-	sign.ZIndex = 5
-	Kit.corner(sign, UDim.new(0.5, 0))
-	Kit.stroke(sign, Theme.Colors.ink, Theme.OUTLINE)
-	local icon = Kit.icon(sign, "screen", {
-		size = UDim2.fromOffset(height - 4, height - 4),
-		position = UDim2.fromOffset(height // 2, height // 2),
-		anchor = Vector2.new(0.5, 0.5),
-	})
-	icon.ZIndex = 6
-	local label = Kit.label(sign, {
-		name = "Text",
-		text = "FITS A SCREEN",
-		position = UDim2.fromOffset(height, 0),
-		size = UDim2.new(1, -height - 6, 1, 0),
-		color = Theme.Colors.textOnGold,
-		minText = 8,
+	local sign = Kit.tag(parent, {
+		name = "ScreenFits",
+		piece = "chip_gold",
+		icon = "screen",
+		text = "Fits a screen",
+		size = UDim2.fromOffset(width, height),
+		position = UDim2.fromScale(0.5, 0),
+		anchor = Vector2.new(0.5, 0),
 		maxText = 24,
-		font = "title",
 	})
-	label.ZIndex = 6
-	sign.Parent = parent
+	sign.frame.ZIndex = 5 -- over the tag
 end
 
--- "$750" over "TAP TO BUY", floating over the tile; a tap on it calls onTag.
+-- "$750" over "Tap to buy", floating over the tile; a tap on it calls onTag.
 -- A tile that makes room for a screen wears the sign over its tag (D-065).
 local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: State)
 	local height = tagHeight()
@@ -374,6 +357,7 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 	billboard.AlwaysOnTop = true
 	billboard.LightInfluence = 0
 	billboard.ResetOnSpawn = false
+	billboard.ClipsDescendants = false -- the pieces' shadows reach past it
 	-- Without Active a click goes through the tag to the floor: it would
 	-- place the ghost instead of asking about the land (placing test, C3).
 	billboard.Active = true
@@ -394,28 +378,29 @@ local function makeTag(folder: Folder, adornee: BasePart, tile: Tile, state: Sta
 	local price = Kit.label(button, {
 		name = "Price",
 		text = `${PayoutText.withCommas(state.price)}`,
-		position = UDim2.fromScale(0.5, 0.06),
+		position = UDim2.fromScale(0.5, 0.03),
 		anchor = Vector2.new(0.5, 0),
 		size = UDim2.fromScale(0.9, 0.46),
 		color = if isAsked
-			then Theme.Colors.text
+			then Theme.Colors.textOnGold
 			elseif state.canAfford then Theme.Colors.heading
-			else Theme.Colors.error,
+			else Theme.Colors.wrong,
 		maxText = 40,
-		stroke = true,
+		stroke = not isAsked,
 	})
 	price.ZIndex = 4
 	-- Up there a tile is unlocked: you lay its floor yourself (D-044).
-	local verb = if state.level == 0 then "BUY" elseif state.level < 0 then "DIG" else "UNLOCK"
+	local verb = if state.level == 0 then "buy" elseif state.level < 0 then "dig" else "unlock"
 	local hint = Kit.label(button, {
 		name = "Hint",
-		text = if state.touch then `TAP TO {verb}` else `CLICK TO {verb}`,
-		position = UDim2.fromScale(0.5, 0.52),
+		text = if state.touch then `Tap to {verb}` else `Click to {verb}`,
+		position = UDim2.fromScale(0.5, 0.46),
 		anchor = Vector2.new(0.5, 0),
 		size = UDim2.fromScale(0.9, 0.3),
+		color = if isAsked then Theme.Colors.textOnGold else Theme.Colors.text,
 		minText = 8,
 		maxText = 24,
-		stroke = true,
+		stroke = not isAsked,
 		font = "title",
 	})
 	hint.ZIndex = 4

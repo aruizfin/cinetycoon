@@ -795,13 +795,7 @@ local function makeGhost(): Ghost
 	billboard.Size = UDim2.fromOffset(320, 56)
 	billboard.StudsOffset = Vector3.new(0, 4, 0)
 	billboard.AlwaysOnTop = true
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Theme.FONT
-	label.TextScaled = true
-	Kit.outline(label, 40)
-	label.Parent = billboard
+	local label = Kit.note(billboard, { name = "Price" })
 	billboard.Parent = body
 	model.Parent = Workspace -- made on the client, so only this player sees it
 	local items = BuildPreview.new("BuildGhostItem", {
@@ -1730,7 +1724,7 @@ local function paintHintText(): string
 	if count == 0 then
 		return `{brushName()}: now {verb} {what}.`
 	end
-	return `{brushName()}: {verb} more, or press APPLY.`
+	return `{brushName()}: {verb} more, or press Apply.`
 end
 
 local function showPaintHint()
@@ -1819,7 +1813,7 @@ local function applyPaint()
 		return
 	end
 	if #floors > 5 * FloorAreas.PAINT_RECTS then
-		status("That's a lot of floor at once: leave a room out, APPLY, then paint it.", COLORS.bad)
+		status("That's a lot of floor at once: leave a room out, Apply, then paint it.", COLORS.bad)
 		return
 	end
 	table.sort(ids)
@@ -2278,13 +2272,13 @@ local function placeHint(): string
 		else " T and G set how tall."
 	if touchOnly() then
 		if kind == "room" then
-			return `Tap a corner, drag from the ghost to the far corner, then press PLACE.{roomTall}`
+			return `Tap a corner, drag from the ghost to the far corner, then press Place.{roomTall}`
 		elseif kind and lineMode then
 			return if kind == "area"
-				then "Drag from the ghost to cover an area, then press PLACE."
-				else `Drag from the ghost to draw a line, then press PLACE.{height}`
+				then "Drag from the ghost to cover an area, then press Place."
+				else `Drag from the ghost to draw a line, then press Place.{height}`
 		end
-		return `Drag it, or tap where it goes, then press PLACE.{height}`
+		return `Drag it, or tap where it goes, then press Place.{height}`
 	end
 	if kind == "room" then
 		return `Click and drag from one corner to the other: walls go all round.{roomTall}`
@@ -2389,7 +2383,7 @@ local function pick(itemId: string, copying: boolean?)
 		elseif noRoom then
 			ToastController.show(
 				if BuildLand.hasSigns()
-					then "No room for a screen yet. Buy a land tile marked FITS A SCREEN."
+					then 'No room for a screen yet. Buy a land tile marked "Fits a screen".'
 					else "No room for a screen yet: it needs 2 land tiles side by side, with space in front for seats.",
 				"info"
 			)
@@ -2761,7 +2755,7 @@ end
 refreshActions = function()
 	if mode == "Place" or mode == "Move" then
 		local cancel: ActionBar.Action =
-			{ id = "cancel", text = "CANCEL", style = "plain", enabled = true, onPress = whenFree(back) }
+			{ id = "cancel", text = "Cancel", style = "plain", enabled = true, onPress = whenFree(back) }
 		local actions: { ActionBar.Action } = { cancel }
 		-- Phones: LINE (or AREA) makes a finger on the ghost draw (D-031).
 		-- The Room card always draws: it has nothing else to do.
@@ -2769,7 +2763,7 @@ refreshActions = function()
 		if kind and kind ~= "room" and touchOnly() then
 			local lineToggle: ActionBar.Action = {
 				id = "line",
-				text = `{if kind == "area" then "AREA" else "LINE"} {if lineMode then "ON" else "OFF"}`,
+				text = `{if kind == "area" then "Area" else "Line"} {if lineMode then "on" else "off"}`,
 				style = if lineMode then "on" else "plain", -- gold while on (D-035)
 				enabled = true,
 				onPress = whenFree(function()
@@ -2783,7 +2777,7 @@ refreshActions = function()
 		end
 		local turn: ActionBar.Action = {
 			id = "rotate",
-			text = `ROTATE{keyHint("R")}`,
+			text = `Rotate{keyHint("R")}`,
 			style = "plain",
 			enabled = true,
 			onPress = whenFree(rotate),
@@ -2794,7 +2788,7 @@ refreshActions = function()
 		local count = if drawn and drawn.done then #drawn.fit.ok else nil
 		local place: ActionBar.Action = {
 			id = "place",
-			text = if count then `PLACE {count}` else "PLACE",
+			text = if count then `Place {count}` else "Place",
 			style = "go",
 			enabled = if count then count > 0 else ghostOk == true, -- off while the ghost is red (5.5)
 			onPress = whenFree(confirm),
@@ -2817,12 +2811,12 @@ refreshActions = function()
 		end
 		-- A starter piece (D-056) or an award (D-093) is removed, not sold: SELL +$0 would look broken.
 		local free = (placed and placed.gift) or (def and def.award)
-		local sellLabel = if free then "REMOVE" else `SELL +{money(refund)}`
+		local sellLabel = if free then "Remove" else `Sell +{money(refund)}`
 		if sellAsking and canSell then
 			-- SELL's question: KEEP and SELL +$X take the two bottom spots,
 			-- so a quick second tap where SELL was can't sell by accident.
 			bar.set({
-				{ id = "keep", text = "KEEP", style = "plain", enabled = true, onPress = whenFree(keep) },
+				{ id = "keep", text = "Keep", style = "plain", enabled = true, onPress = whenFree(keep) },
 				{
 					id = "sure",
 					text = sellLabel,
@@ -2833,7 +2827,7 @@ refreshActions = function()
 			})
 			return
 		end
-		local sellText = if canSell then sellLabel else "SELL"
+		local sellText = if canSell then sellLabel else "Sell"
 		local copyId = if def then def.id else ""
 		-- A wall, doorway, window or pillar gets UP instead of ROTATE: the
 		-- same piece on the floor above (D-044). R still turns it.
@@ -2845,7 +2839,7 @@ refreshActions = function()
 		local turnOrUp: ActionBar.Action = if upward
 			then {
 				id = "up",
-				text = `UP{keyHint("U")}`,
+				text = `Up{keyHint("U")}`,
 				style = "plain",
 				enabled = upOk,
 				onPress = whenFree(FloorTool.up),
@@ -2853,7 +2847,7 @@ refreshActions = function()
 			}
 			else {
 				id = "rotate",
-				text = `ROTATE{keyHint("R")}`,
+				text = `Rotate{keyHint("R")}`,
 				style = "plain",
 				enabled = true,
 				onPress = whenFree(rotate),
@@ -2863,7 +2857,7 @@ refreshActions = function()
 			-- click, goes back; DONE (top right) leaves build mode.
 			{
 				id = "copy",
-				text = `COPY{keyHint("C")}`,
+				text = `Copy{keyHint("C")}`,
 				style = "plain",
 				enabled = def ~= nil and Copy.can(copyId),
 				onPress = whenFree(Copy.start),
@@ -2887,7 +2881,7 @@ refreshActions = function()
 			turnOrUp,
 			{
 				id = "move",
-				text = "MOVE",
+				text = "Move",
 				style = "go",
 				enabled = placed ~= nil,
 				onPress = whenFree(startMove),
@@ -2896,9 +2890,9 @@ refreshActions = function()
 	elseif mode == "Land" then
 		local current = getView()
 		local price = if current then Floors.price(current) else 0
-		local verb = if Floors.level == 0 then "BUY" elseif Floors.level < 0 then "DIG" else "UNLOCK"
+		local verb = if Floors.level == 0 then "Buy" elseif Floors.level < 0 then "Dig" else "Unlock"
 		bar.set({
-			{ id = "cancel", text = "CANCEL", style = "plain", enabled = true, onPress = whenFree(back) },
+			{ id = "cancel", text = "Cancel", style = "plain", enabled = true, onPress = whenFree(back) },
 			{
 				id = "buy",
 				text = `{verb} {money(price)}`,
@@ -2928,10 +2922,10 @@ refreshActions = function()
 		-- Nothing changes the world without APPLY (docs/05-UI.md section 1).
 		local count = markCount()
 		bar.set({
-			{ id = "back", text = "BACK", style = "plain", enabled = true, onPress = whenFree(back) },
+			{ id = "back", text = "Back", style = "plain", enabled = true, onPress = whenFree(back) },
 			{
 				id = "apply",
-				text = if count > 0 then `APPLY ({count})` else "APPLY",
+				text = if count > 0 then `Apply ({count})` else "Apply",
 				style = "go",
 				enabled = count > 0 and brushSet(),
 				onPress = whenFree(applyPaint),
@@ -2943,7 +2937,7 @@ refreshActions = function()
 		bar.set({
 			{
 				id = "floor",
-				text = `FLOOR{keyHint("F")}`,
+				text = `Floor{keyHint("F")}`,
 				style = "go",
 				enabled = true,
 				onPress = whenFree(FloorTool.start),
@@ -3149,7 +3143,7 @@ local function onCard(cardId: string)
 	elseif card.kind == "land" then
 		ToastController.show(explain("NeedsMoreLand", itemId), "info")
 		if def.audience and BuildLand.hasSigns() then
-			BuildLand.frameTags() -- it says to buy the tile marked FITS A SCREEN: show the sign
+			BuildLand.frameTags() -- it says to buy the tile marked "Fits a screen": show the sign
 		end
 	elseif card.kind == "goal" then
 		ToastController.show(explain("NeedsGoal", itemId), "info") -- an award to win (D-093)
@@ -3330,8 +3324,8 @@ function Floors.refresh()
 	end
 	local low, high = Floors.range()
 	local level = Floors.level
-	local name = if level == 0 then "GROUND" else string.upper(Floors.name(level))
-	switch.set(string.gsub(name, "^THE ", ""), level < high, level > low)
+	local name = if level == 0 then "Ground" elseif level < 0 then "Basement" else Floors.name(level)
+	switch.set(name, level < high, level > low)
 	local origin = gui.AbsolutePosition.Y
 	local _, tops = drawer.tops()
 	switch.place(
@@ -3675,17 +3669,17 @@ function Height.refresh()
 	local value = Height.value
 	if BuildGrid.canTall(def) then
 		if Height.shown == "top" then
-			switch.set("ON TOP", false, Height.onTop) -- ▼: back to the swap
+			switch.set("On top", false, Height.onTop) -- ▼: back to the swap
 		elseif Height.shown == "swap" then
-			switch.set("SWAP", def.stackable == true, false) -- ▲: on top instead
+			switch.set("Swap", def.stackable == true, false) -- ▲: on top instead
 		else
-			switch.set(`HEIGHT {value}`, value < (def.tallMax or 0), value > (def.tallMin or 0))
+			switch.set(`Height {value}`, value < (def.tallMax or 0), value > (def.tallMin or 0))
 		end
 	elseif Height.shown == "top" then
-		switch.set("ON TOP", true, false) -- sits on a wall: ▲ hangs it higher
+		switch.set("On top", true, false) -- sits on a wall: ▲ hangs it higher
 	else
 		local low, high = def.liftMin or 0, def.liftMax or 0
-		switch.set(if value > 0 then `HEIGHT +{value}` else `HEIGHT {value}`, value < high, value > low)
+		switch.set(if value > 0 then `Height +{value}` else `Height {value}`, value < high, value > low)
 	end
 	local origin = gui.AbsolutePosition
 	local column = bar.frame -- the bar's column, as tall as its most buttons
@@ -3864,7 +3858,7 @@ function Floors.go(delta: number)
 				then `The basement: tap a price tag to dig it out ({money(Floors.price(current))} a tile).`
 				else `{name}: tap a price tag to unlock it ({money(Floors.price(current))} a tile).`
 		elseif current and level >= 1 and #FloorAreas.rectsOn(Floors.areas, level) == 0 then
-			text = `{name} is unlocked: press FLOOR to lay its floor.` -- nothing laid up here yet (D-044)
+			text = `{name} is unlocked: press Floor to lay its floor.` -- nothing laid up here yet (D-044)
 		end
 		status(string.upper(string.sub(text, 1, 1)) .. string.sub(text, 2))
 	end
@@ -4380,7 +4374,7 @@ function FloorTool.label(shown: FloorPick): (string, Color3)
 	if shown.count == 0 and walls == 0 then
 		if shown.reason == "NeedsFloor" then
 			-- The price tags hide while the floor tool is open (drawLand).
-			return "Unlock this floor first: press BACK, then tap a price tag.", COLORS.bad
+			return "Unlock this floor first: press Back, then tap a price tag.", COLORS.bad
 		end
 		if shown.reason then
 			return explain(shown.reason), COLORS.bad
@@ -4708,8 +4702,8 @@ end
 function FloorTool.hint(): string
 	if touchOnly() then
 		return if FloorTool.erase
-			then "Tap a room or a square, or drag from it, then press TAKE UP."
-			else "Tap a room below to floor it, or tap a square and drag from it. Then press LAY."
+			then "Tap a room or a square, or drag from it, then press Take up."
+			else "Tap a room below to floor it, or tap a square and drag from it. Then press Lay."
 	end
 	return if FloorTool.erase
 		then "Click a room to take its floor up, or drag over the floor to take it up."
@@ -4732,12 +4726,12 @@ function FloorTool.actions(): { ActionBar.Action }
 			status(FloorTool.hint(), nil, true)
 		end)
 	end
-	local main = if erase then "TAKE UP" else "LAY"
+	local main = if erase then "Take up" else "Lay"
 	return {
-		{ id = "back", text = "BACK", style = "plain", enabled = true, onPress = whenFree(back) },
+		{ id = "back", text = "Back", style = "plain", enabled = true, onPress = whenFree(back) },
 		{
 			id = "erase",
-			text = if erase then "ERASE ON" else "ERASE OFF",
+			text = if erase then "Erase on" else "Erase off",
 			style = if erase then "on" else "plain", -- gold while on (D-035)
 			enabled = true,
 			onPress = toggled(function()
@@ -4746,19 +4740,19 @@ function FloorTool.actions(): { ActionBar.Action }
 		},
 		{
 			id = "walls",
-			text = if FloorTool.walls then "+ WALLS ON" else "+ WALLS OFF",
+			text = if FloorTool.walls then "Walls on" else "Walls off",
 			style = if FloorTool.walls then "on" else "plain",
 			enabled = not erase,
 			onPress = toggled(function()
 				FloorTool.walls = not FloorTool.walls
 			end),
 			onBlocked = function()
-				status("+ WALLS copies a room's walls up as you lay its floor.")
+				status("Walls copies a room's walls up as you lay its floor.")
 			end,
 		},
 		{
 			id = "lay",
-			text = if count > 0 then `{main} {count}` elseif walls > 0 then `WALLS UP {walls}` else main,
+			text = if count > 0 then `{main} {count}` elseif walls > 0 then `Walls up {walls}` else main,
 			style = if erase then "danger" else "go",
 			enabled = count > 0 or walls > 0,
 			onPress = whenFree(FloorTool.send),
@@ -4811,7 +4805,7 @@ function FloorTool.up()
 		local name = Floors.name(BuildGrid.levelOf(placement))
 		status(
 			if reason == "FloorNotLaid"
-				then `Lay the floor on {name} over it first: ▲, then FLOOR.`
+				then `Lay the floor on {name} over it first: ▲, then Floor.`
 				elseif reason == "NeedsFloor" then `Unlock {name} over it first: ▲, then tap a price tag.`
 				else explain(reason, def.id),
 			COLORS.bad
@@ -5279,7 +5273,7 @@ local function buildTopBar()
 		limits.Parent = button
 	end
 	-- UNDO (D-031): greyed out while there is nothing the server can take back.
-	local undoNow = Kit.button(topBar, { name = "Undo", text = "UNDO", icon = "undo", order = 0 })
+	local undoNow = Kit.button(topBar, { name = "Undo", text = "Undo", icon = "undo", order = 0 })
 	square(undoNow, 2)
 	undoNow.Activated:Connect(function()
 		Undo.run()
@@ -5296,7 +5290,7 @@ local function buildTopBar()
 		BuildCamera.turn(1)
 	end)
 	local done =
-		Kit.button(topBar, { name = "Done", text = "DONE", style = "gold", icon = "check", order = 3 })
+		Kit.button(topBar, { name = "Done", text = "Done", style = "gold", icon = "check", order = 3 })
 	square(done, 2)
 	done.Activated:Connect(function()
 		if mode ~= "Off" then
@@ -5386,7 +5380,7 @@ end
 -- down to its tabs, and stays down after each tile you buy, until you tap a
 -- tab: open, it covered every price tag on a phone (round 4 playtest,
 -- 2026-12-25, run 3). The camera moves out until the price tags on the land
--- for sale clear the HUD, the ones wearing FITS A SCREEN first
+-- for sale clear the HUD, the ones wearing "Fits a screen" first
 -- (BuildLand.frameTags; round 3 playtest, finding 3).
 function BuildController.openOnLand(hint: string?)
 	if not started then

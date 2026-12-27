@@ -124,7 +124,7 @@ return function(t: TestKit.Kit)
 				add("the height switch", switchBox(screen, at.bottom - column, at.bottom, x, true))
 			end
 		end
-		local tall = math.floor((BuildHud.drawerHeight(screen.height, state.open)) * 0.22)
+		local tall = math.floor((BuildHud.drawerHeight(screen.height, state.open)) * 0.3) -- as CatalogDrawer asks
 		table.insert(boxes, { name = "the hint", box = BuildHud.hint(screen, drawer, tall, others) })
 		return boxes
 	end

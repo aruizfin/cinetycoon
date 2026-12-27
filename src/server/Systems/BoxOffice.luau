@@ -88,7 +88,7 @@ local ORDER_ATTRIBUTE = "SnackOrder" -- on the snack bar: the order it would ser
 -- names the seat's prompt, not a key, like the guide (Logic/Tutorial).
 local SOLD_OUT_TEXT: { [string]: string } = {
 	trash = "Dirty seats! Guests won't sit on trash. Hold Clean on a seat to sell more.",
-	full = "SOLD OUT: full house. Build more seats, or wait for a film to end.",
+	full = "Sold out! Build more seats, or wait for a film to end.",
 	noSeats = "No tickets to sell yet: build seats in front of a screen.",
 }
 -- Trash with a Cleaner below the top level: training it is the lasting fix
