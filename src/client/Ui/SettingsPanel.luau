@@ -1,15 +1,15 @@
 --!strict
--- SettingsPanel: the SETTINGS menu (docs/05-UI.md section 8), opened from
--- the gear at the top right (HudController). One row per setting, in
+-- SettingsPanel: the Settings menu (docs/05-UI.md section 8), opened from
+-- the gear at the top right (HudController). One card per setting, in
 -- SettingsRules.ORDER:
 --
---   SOUNDS         a volume bar: tap or drag it, 0% to 100% in steps of 10.
+--   Sounds         a volume bar: tap or drag it, 0% to 100% in steps of 10.
 --                  Letting go plays a sale's "ka-ching" at the new volume.
---   MUSIC          the same bar for the lobby's and the films' music
+--   Music          the same bar for the lobby's and the films' music
 --                  (D-063); the music playing is the sample. 0% = no music.
---   EFFECTS        FULL | LOW
---   OTHER CINEMAS  SHOW | HIDE
---   CINEMA NAME    the name on your sign, and RENAME, which opens the
+--   Effects        Full | Low
+--   Other cinemas  Show | Hide
+--   Cinema name    the name on your sign, and Rename, which opens the
 --                  naming card (Ui/NameCard, D-058). Not a setting: the
 --                  server keeps the name (Systems/CinemaNames).
 --
@@ -44,25 +44,27 @@ local MAX_ROW = 84
 local GAP = 8 -- the body's list padding (Kit.panel)
 local CONTROL_PAD = 8 -- a row's height less its control's, at the least
 local MAX_CONTROL = 56 -- the tallest a control gets (as Upgrades' row buttons)
-local NAME_GOLD = Color3.fromRGB(255, 214, 120) -- the sign's letters (Greybox, Ui/NameCard)
+local ICON = 0.86 -- a row's icon, per pixel of the row's height
 
 local player = Players.LocalPlayer
 
-type Copy = { title: string, hint: string, choices: { [string]: string }? }
+type Copy = { icon: string, title: string, hint: string, choices: { [string]: string }? }
 
--- What each row says. A choice's options show in CAPITALS.
+-- What each row says, and its icon (Logic/IconAtlas).
 local COPY: { [string]: Copy } = {
-	sounds = { title = "SOUNDS", hint = "How loud the game is" },
-	music = { title = "MUSIC", hint = "Lobby and film music" },
+	sounds = { icon = "speaker", title = "Sounds", hint = "How loud the game is" },
+	music = { icon = "note", title = "Music", hint = "Lobby and film music" },
 	effects = {
-		title = "EFFECTS",
-		hint = "LOW: for slow phones",
-		choices = { full = "FULL", low = "LOW" },
+		icon = "sparkle",
+		title = "Effects",
+		hint = "Low: for slow phones",
+		choices = { full = "Full", low = "Low" },
 	},
 	otherCinemas = {
-		title = "OTHER CINEMAS",
-		hint = "HIDE: only your guests",
-		choices = { show = "SHOW", hide = "HIDE" },
+		icon = "ticket_booth",
+		title = "Other cinemas",
+		hint = "Hide: only your guests",
+		choices = { show = "Show", hide = "Hide" },
 	},
 }
 
@@ -72,7 +74,7 @@ export type Mounted = {
 	refresh: () -> (),
 }
 
--- A row: a velvet-purple strip with the title and a hint on the left half
+-- A row: a paper card with an icon, the title and a hint on the left half
 -- and an empty Control frame on the right for the row's control (its height
 -- is set by `fit`).
 local function makeRow(body: ScrollingFrame, key: string, order: number, copy: Copy): (Frame, Frame)
@@ -80,26 +82,37 @@ local function makeRow(body: ScrollingFrame, key: string, order: number, copy: C
 	row.Name = `Row_{key}`
 	row.LayoutOrder = order
 	row.Size = UDim2.new(1, 0, 0, MAX_ROW)
-	Kit.surface(row, Theme.Colors.rowTop, Theme.Colors.rowBottom, UDim.new(0, 12))
-	Kit.label(row, {
+	Kit.plate(row, "card")
+	local icon = Kit.icon(row, copy.icon, {
+		size = UDim2.fromScale(ICON, ICON),
+		anchor = Vector2.new(0, 0.5),
+		position = UDim2.new(0, 8, 0.5, 0),
+	})
+	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	local title = Kit.label(row, {
 		name = "Title",
 		text = copy.title,
 		font = "title",
-		stroke = true,
+		color = Theme.Cards.text,
 		align = Enum.TextXAlignment.Left,
-		size = UDim2.new(0.5, -14, 0.42, 0),
-		position = UDim2.new(0, 14, 0.08, 0),
 		maxText = 24,
 	})
-	Kit.label(row, {
+	local hint = Kit.label(row, {
 		name = "Hint",
 		text = copy.hint,
-		color = Theme.Colors.textDim,
+		color = Theme.Cards.dim,
 		align = Enum.TextXAlignment.Left,
-		size = UDim2.new(0.5, -14, 0.42, 0),
-		position = UDim2.new(0, 14, 0.52, 0),
-		maxText = 16,
+		maxText = 18,
 	})
+	local function placeWords()
+		local left = 8 + math.floor(row.AbsoluteSize.Y * ICON) + 8
+		title.Position = UDim2.new(0, left, 0.06, 0)
+		title.Size = UDim2.new(0.52, -left, 0.52, 0)
+		hint.Position = UDim2.new(0, left, 0.5, 0)
+		hint.Size = UDim2.new(0.52, -left, 0.42, 0)
+	end
+	row:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeWords)
+	placeWords()
 	local control = Instance.new("Frame")
 	control.Name = "Control"
 	control.BackgroundTransparency = 1
@@ -123,8 +136,8 @@ local function volumeBar(control: Frame, key: string): () -> ()
 	hit.Size = UDim2.fromScale(1, 1)
 	hit.Parent = control
 
-	local track = Instance.new("Frame")
-	track.Name = "Track"
+	local bar = Kit.bar(hit, "Track", "fill_gold")
+	local track = bar.frame
 	track.AnchorPoint = Vector2.new(0, 0.5)
 	-- Short of the number by half the knob, so at 100% it doesn't cover it.
 	local function fit()
@@ -135,20 +148,6 @@ local function volumeBar(control: Frame, key: string): () -> ()
 	end
 	hit:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	fit()
-	track.BackgroundColor3 = Theme.Colors.ink
-	track.BorderSizePixel = 0
-	Kit.corner(track, UDim.new(0.5, 0))
-	Kit.stroke(track, Theme.Colors.ink, Theme.OUTLINE)
-	track.Parent = hit
-
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.Size = UDim2.fromScale(1, 1)
-	local gold = Theme.Buttons.gold
-	Kit.gradient(fill, gold.top, gold.bottom)
-	fill.BorderSizePixel = 0
-	Kit.corner(fill, UDim.new(0.5, 0))
-	fill.Parent = track
 
 	local knob = Instance.new("Frame")
 	knob.Name = "Knob"
@@ -156,15 +155,15 @@ local function volumeBar(control: Frame, key: string): () -> ()
 	knob.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	knob.Size = UDim2.fromScale(MenuLayout.KNOB, MenuLayout.KNOB)
 	knob.ZIndex = 2
-	Kit.surface(knob, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0.5, 0))
+	Kit.plate(knob, "knob")
 	knob.Parent = track
 
 	local value = Kit.label(hit, {
 		name = "Value",
 		text = "100%",
 		font = "title",
-		stroke = true,
-		size = UDim2.fromScale(MenuLayout.VALUE_SHARE, 0.7),
+		color = Theme.Cards.text,
+		size = UDim2.fromScale(MenuLayout.VALUE_SHARE, 0.8),
 		position = UDim2.fromScale(1, 0.5),
 		anchor = Vector2.new(1, 0.5),
 		maxText = 26,
@@ -173,8 +172,7 @@ local function volumeBar(control: Frame, key: string): () -> ()
 	local function show()
 		local level = PlayerSettings.get(key)
 		local share = if type(level) == "number" then level / steps else 1
-		fill.Size = UDim2.fromScale(share, 1)
-		fill.Visible = share > 0
+		bar.set(share)
 		knob.Position = UDim2.fromScale(share, 0.5)
 		value.Text = `{math.floor(share * 100 + 0.5)}%`
 	end
@@ -193,9 +191,9 @@ local function volumeBar(control: Frame, key: string): () -> ()
 		end
 	end
 
-	-- SOUNDS: a sale's "ka-ching" at the new volume (SoundBank plays it in
+	-- Sounds: a sale's "ka-ching" at the new volume (SoundBank plays it in
 	-- the settings' SoundGroup), from the camera so it is heard at full
-	-- level. MUSIC needs none: the music itself changes.
+	-- level. Music needs none: the music itself changes.
 	local function sample()
 		local camera = Workspace.CurrentCamera
 		if camera and key == "sounds" then
@@ -234,10 +232,8 @@ local function volumeBar(control: Frame, key: string): () -> ()
 	return show
 end
 
--- Two candy buttons side by side; the picked one is gold, the other plain
--- purple, as an unpicked tab. (Not "light": its plum text under the plum
--- outline ran together into a blot, PR #51 Studio test.) Returns a function
--- that shows the current choice.
+-- Two keys side by side; the picked one is gold, the other plain. Returns a
+-- function that shows the current choice.
 local function choiceButtons(control: Frame, key: string, labels: { [string]: string }): () -> ()
 	local rule = SettingsRules.RULES[key]
 	local choices: { string } = rule.choices or {}
@@ -246,7 +242,7 @@ local function choiceButtons(control: Frame, key: string, labels: { [string]: st
 		local share = 1 / #choices
 		local button = Kit.button(control, {
 			name = choice,
-			text = labels[choice] or string.upper(choice),
+			text = labels[choice] or choice,
 			style = "plain",
 			size = UDim2.new(share, -6, 1, 0),
 			position = UDim2.new(share * (index - 1), 3, 0, 0),
@@ -267,25 +263,26 @@ local function choiceButtons(control: Frame, key: string, labels: { [string]: st
 	return show
 end
 
--- The CINEMA NAME row (D-058): the name on your sign, in the sign's gold,
--- and RENAME, which opens the naming card.
+-- The cinema's name (D-058): the one on your sign, and Rename, which opens
+-- the naming card.
 local function nameRow(body: ScrollingFrame, order: number): (Frame, Frame)
 	local function shown(): string
 		local name = player:GetAttribute("CinemaName")
 		return if type(name) == "string" then name else CinemaName.default(player.DisplayName)
 	end
-	local row, control = makeRow(body, "cinemaName", order, { title = "CINEMA NAME", hint = shown() })
+	local row, control =
+		makeRow(body, "cinemaName", order, { icon = "now_showing", title = "Cinema name", hint = shown() })
 	local found = row:FindFirstChild("Hint")
 	if found and found:IsA("TextLabel") then
 		local hint: TextLabel = found
-		hint.TextColor3 = NAME_GOLD
+		hint.TextColor3 = Theme.Cards.ribbon -- red, like a sign's frame
 		player:GetAttributeChangedSignal("CinemaName"):Connect(function()
 			hint.Text = shown()
 		end)
 	end
 	local rename = Kit.button(control, {
 		name = "Rename",
-		text = "RENAME",
+		text = "Rename",
 		style = "plain",
 		size = UDim2.fromScale(1, 1),
 		maxText = 24,

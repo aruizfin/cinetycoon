@@ -1,21 +1,21 @@
 --!strict
--- NameCard: the NAME YOUR CINEMA card (D-058, docs/27-CINEMA-NAMES.md). [MVP]
+-- NameCard: the "Name your cinema" card (D-058, docs/27-CINEMA-NAMES.md). [MVP]
 --
--- Opened by the first NEXT GOAL, "Name your cinema" (GoalController), and
--- by SETTINGS > CINEMA NAME > RENAME (SettingsPanel). A centred panel
+-- Opened by the first goal, "Name your cinema" (GoalController), and
+-- by Settings > Cinema name > Rename (SettingsPanel). A centred panel
 -- (Panels: one open at a time, the X or the dark area closes it) with:
 --
---   * The sign: a red marquee with gold bulbs, like the one at your lot's
---     corner, and the name on it is the box you type in. It starts with
---     your cinema's own name, or empty until it has one ("Your cinema's
+--   * The sign: a lit letter board with bulbs along it, like the one over a
+--     cinema's door, and the name on it is the box you type in. It starts
+--     with your cinema's own name, or empty until it has one ("Your cinema's
 --     name"); the X at its right end clears it.
 --   * A line under it: "Everyone sees this name on your sign." and how many
 --     letters are used (12/24), or what is wrong, in red, as you type
 --     (Logic/CinemaName: the server's own rules).
---   * SAVE NAME: green when there is a name to send (also Enter on a
+--   * Save name: green when there is a name to send (also Enter on a
 --     keyboard). The server checks it again, runs Roblox's text filter and
 --     puts it on the sign (Systems/CinemaNames): the button says
---     CHECKING... until it answers, then the card closes (the server says
+--     "Checking..." until it answers, then the card closes (the server says
 --     "Welcome to ...!") or says why not.
 --
 -- Display and requests only: the server judges every name.
@@ -36,12 +36,8 @@ local TITLE = "Name your cinema"
 local ANSWER_SECONDS = 10 -- no answer by then: the card lets you try again
 local SAME_TEXT = "That's its name now. Type a new one!"
 
--- The sign on your lot (Greybox): red fabric, gold letters.
-local SIGN_TOP = Color3.fromRGB(186, 44, 62)
-local SIGN_BOTTOM = Color3.fromRGB(122, 18, 36)
-local SIGN_GOLD = Color3.fromRGB(255, 214, 120)
-local PLACEHOLDER = Color3.fromRGB(214, 150, 120)
-local PROBLEM = Color3.fromRGB(255, 138, 138) -- Theme.Buttons.stop's top: reads on purple
+local PLACEHOLDER = Color3.fromRGB(168, 146, 128) -- letters not put on the board yet
+local PROBLEM = Color3.fromRGB(255, 150, 150) -- a red that reads on the menu's dark back
 
 local player = Players.LocalPlayer
 
@@ -97,10 +93,10 @@ local function refresh(view: Card)
 	view.hint.Text = shown or CinemaName.HINT
 	view.hint.TextColor3 = if shown then PROBLEM else Theme.Colors.textDim
 	if pending then
-		view.save.Text = "CHECKING..."
+		view.save.Text = "Checking..."
 		Kit.styleButton(view.save, "disabled")
 	else
-		view.save.Text = "SAVE NAME"
+		view.save.Text = "Save name"
 		Kit.styleButton(view.save, if name then "go" else "disabled")
 	end
 end
@@ -175,7 +171,7 @@ local function fit(view: Card)
 	view.save.Size = UDim2.new(0.5, 0, 0, buttonHeight)
 	local clearSize = math.floor(math.clamp(signHeight * 0.42, Theme.MIN_TAP, 56))
 	view.clear.Size = UDim2.fromOffset(clearSize, clearSize)
-	view.box.Size = UDim2.new(1, -(clearSize + 36), 0.6, 0)
+	view.box.Size = UDim2.new(1, -(clearSize + 64), 0.66, 0)
 end
 
 local function build(): Card
@@ -185,12 +181,12 @@ local function build(): Card
 	local sign = Instance.new("Frame")
 	sign.Name = "Sign"
 	sign.LayoutOrder = 1
-	Kit.surface(sign, SIGN_TOP, SIGN_BOTTOM, UDim.new(0, 14), Theme.BOARD_OUTLINE)
+	Kit.plate(sign, "sign")
 	local signLimits = Instance.new("UISizeConstraint")
 	signLimits.MaxSize = Vector2.new(600, math.huge)
 	signLimits.Parent = sign
-	for _, y in { 0.11, 0.89 } do
-		Kit.bulbs(sign, { count = 15, y = y, size = 0.1, from = 0.03, to = 0.97, watch = panel.root })
+	for _, y in { 0.085, 0.89 } do
+		Kit.bulbs(sign, { count = 15, y = y, size = 0.1, from = 0.05, to = 0.95, watch = panel.root })
 	end
 	sign.Parent = body
 
@@ -199,22 +195,21 @@ local function build(): Card
 	box.BackgroundTransparency = 1
 	box.ClearTextOnFocus = false
 	box.MultiLine = false
-	box.Font = Theme.FONT
-	box.TextColor3 = SIGN_GOLD
+	box.FontFace = Theme.Fonts.sign
+	box.TextColor3 = Theme.Plates.sign.text
 	box.PlaceholderText = "Your cinema's name"
 	box.PlaceholderColor3 = PLACEHOLDER
 	box.TextScaled = true
 	box.TextWrapped = true
 	box.Text = ""
 	box.AnchorPoint = Vector2.new(0, 0.5)
-	box.Position = UDim2.new(0, 16, 0.5, 0)
-	box.Size = UDim2.new(1, -80, 0.6, 0)
+	box.Position = UDim2.new(0, 30, 0.485, 0)
+	box.Size = UDim2.new(1, -108, 0.66, 0)
 	box.ZIndex = 3
 	local boxLimits = Instance.new("UITextSizeConstraint")
 	boxLimits.MinTextSize = 14
-	boxLimits.MaxTextSize = 56
+	boxLimits.MaxTextSize = 64
 	boxLimits.Parent = box
-	Kit.outline(box, 56)
 	box.Parent = sign
 
 	local clear = Kit.button(sign, {
@@ -222,7 +217,7 @@ local function build(): Card
 		style = "plain",
 		icon = "close",
 		anchor = Vector2.new(1, 0.5),
-		position = UDim2.new(1, -12, 0.5, 0),
+		position = UDim2.new(1, -26, 0.485, 0),
 		size = UDim2.fromOffset(Theme.MIN_TAP, Theme.MIN_TAP),
 	})
 	clear.ZIndex = 3
@@ -243,7 +238,6 @@ local function build(): Card
 		align = Enum.TextXAlignment.Left,
 		size = UDim2.fromScale(0.82, 1),
 		maxText = 20,
-		stroke = true,
 	})
 	local count = Kit.label(hintRow, {
 		name = "Count",
@@ -253,12 +247,11 @@ local function build(): Card
 		size = UDim2.fromScale(0.18, 1),
 		position = UDim2.fromScale(0.82, 0),
 		maxText = 20,
-		stroke = true,
 	})
 
 	local save = Kit.button(body, {
 		name = "Save",
-		text = "SAVE NAME",
+		text = "Save name",
 		style = "go",
 		size = UDim2.new(0.5, 0, 0, 56),
 		order = 3,

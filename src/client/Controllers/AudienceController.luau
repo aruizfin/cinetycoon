@@ -534,7 +534,7 @@ local function showWord(head: BasePart, text: string, color: Color3, z: boolean?
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Theme.TITLE_FONT
+	label.FontFace = Theme.Fonts.title
 	label.TextScaled = true
 	label.Text = text
 	label.TextColor3 = color

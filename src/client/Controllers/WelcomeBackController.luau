@@ -1,5 +1,5 @@
 --!strict
--- WelcomeBackController: the WELCOME BACK! card (D-023, D-078;
+-- WelcomeBackController: the "Welcome back!" card (D-023, D-078;
 -- docs/ECONOMY.md section 6, docs/05-UI.md section 1). [Release, built
 -- early]
 --
@@ -10,13 +10,14 @@
 --   * how long they were away: "You were away 3 h 12 min. Your staff kept
 --     the cinema running!", or past the cap "You were away 9 h. Your staff
 --     earned for 4 h, the most that counts."
---   * the money, big and gold, with a coin: "+$13,300", and a gold 2X tag
---     (the cash pill's) when 2x Cash doubled it
+--   * the money, on a big paper ticket with cash on it, like the cash
+--     counter: "+$13,300", and the counter's red "2x" tag when 2x Cash
+--     doubled it
 --   * the rule, small: "Staff earn 20% of their sales while you're away,
 --     for up to 4 h. Train them to earn more!"
---   * COLLECT (green), which closes it.
+--   * Collect (green), which closes it.
 --
--- However it closes, coins fly from the money to the cash pill, which pops,
+-- However it closes, coins fly from the money to the cash counter, which pops,
 -- and coins jingle (the coins not with Reduced Motion or EFFECTS LOW). The
 -- money is already in the cash: closing the card any way keeps it.
 --
@@ -54,12 +55,12 @@ local PANEL = "WelcomeBack"
 local TITLE = "Welcome back!"
 local CHECK_SECONDS = 0.5 -- how often a waiting card looks whether it can open
 local WAIT_SECONDS = 45 -- still busy after this long: a toast says it instead
-local COIN_ORDER = 5 -- the flying coins: over the HUD's cash pill (4)
+local COIN_ORDER = 5 -- the flying coins: over the HUD's cash (4)
 local COINS = 8
 local COIN_SECONDS = 0.6
 local ROW_MAX_WIDTH = 600
-local STAMP_ROTATION = 8 -- the 2X tag leans like the one on the cash pill
-local STAMP_GAP = 0.16 -- between the amount and the 2X tag, of the money row's height
+local STAMP_ROTATION = 8 -- the "2x" tag leans like the one on the cash counter
+local TICKET_WIDE = 4.4 -- the money's ticket: its width in its heights
 
 -- What the server paid (the WelcomeBack remote), checked.
 type Payment = {
@@ -76,7 +77,7 @@ type Card = {
 	panel: Kit.Panel,
 	away: TextLabel,
 	money: Frame,
-	coin: GuiObject,
+	ticket: Frame,
 	amount: TextLabel,
 	stamp: Frame,
 	stampText: TextLabel,
@@ -134,20 +135,16 @@ local function ruleText(payment: Payment): string
 	return `Staff earn {percent}% of their sales while you're away, for up to {most}. Train them to earn more!`
 end
 
--- The coin left of the money and the 2X tag right of it, wherever the
--- text ends up (its width changes with the amount and the screen). The tag
--- sits a clear gap away and a little above the middle, so it reads as a
--- tag and not as more digits ("+$1,512 2X", not "+$1,5122X").
+-- The ticket in the middle of its row, and the "2x" tag stuck on its top
+-- right corner.
 local function place(view: Card)
-	local rowHeight = view.money.AbsoluteSize.Y
-	local textWidth = view.amount.TextBounds.X
-	local coinSize = math.floor(rowHeight * 0.62)
-	view.coin.Size = UDim2.fromOffset(coinSize, coinSize)
-	view.coin.Position = UDim2.new(0.5, -(textWidth / 2 + 8), 0.5, 0)
-	local tagHeight = math.floor(rowHeight * 0.42)
-	view.stamp.Size = UDim2.fromOffset(math.floor(tagHeight * 1.5), tagHeight)
-	view.stamp.Position =
-		UDim2.new(0.5, textWidth / 2 + math.floor(rowHeight * STAMP_GAP), 0.5, -math.floor(rowHeight * 0.14))
+	local row = view.money.AbsoluteSize
+	local height = math.floor(row.Y * 0.84)
+	local width = math.floor(math.min(height * TICKET_WIDE, row.X * 0.8))
+	view.ticket.Size = UDim2.fromOffset(width, height)
+	local tagHeight = math.floor(height * 0.42)
+	view.stamp.Size = UDim2.fromOffset(math.floor(tagHeight * 1.7), tagHeight)
+	view.stamp.Position = UDim2.new(0.5, width // 2 - math.floor(tagHeight * 0.3), 0.5, -height // 2)
 end
 
 -- Sizes from the body's height, like the naming card: the money as big as
@@ -186,7 +183,6 @@ local function build(): Card
 		order = 1,
 		size = UDim2.new(1, 0, 0, 40),
 		maxText = 26,
-		stroke = true,
 	})
 	widthLimit(away, ROW_MAX_WIDTH)
 
@@ -197,46 +193,25 @@ local function build(): Card
 	money.Size = UDim2.new(1, 0, 0, 96)
 	widthLimit(money, ROW_MAX_WIDTH)
 	money.Parent = body
-	local amount = Kit.label(money, {
-		name = "Amount",
-		size = UDim2.fromScale(0.62, 0.86),
+	local ticket = Kit.tag(money, {
+		name = "Ticket",
+		piece = "ticket",
+		icon = "cash",
 		position = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
-		color = Theme.Colors.gold,
-		minText = 24,
-		maxText = 110,
-		stroke = true,
-		font = "title",
+		minText = 20,
+		maxText = 96,
 	})
-	local coin = Kit.icon(money, "coin", {
-		name = "Coin",
-		anchor = Vector2.new(1, 0.5),
-		position = UDim2.fromScale(0.2, 0.5),
-		size = UDim2.fromOffset(56, 56),
-	})
-	-- The 2X tag: the gold chip the cash pill wears with 2x Cash
-	-- (HudController), so the two read as the same thing.
-	local stamp = Instance.new("Frame")
-	stamp.Name = "Boost"
-	stamp.AnchorPoint = Vector2.new(0, 0.5)
-	stamp.Position = UDim2.fromScale(0.8, 0.5)
-	stamp.Size = UDim2.fromOffset(60, 40)
-	stamp.Rotation = STAMP_ROTATION
-	stamp.Visible = false
-	local gold = Theme.Buttons.gold
-	Kit.surface(stamp, gold.top, gold.bottom, UDim.new(0.5, 0), 2)
-	stamp.Parent = money
-	local stampText = Kit.label(stamp, {
-		name = "Text",
-		text = "2X",
-		size = UDim2.fromScale(0.84, 0.8),
-		position = UDim2.fromScale(0.5, 0.55),
+	local stamp = Kit.tag(money, {
+		name = "Boost",
+		piece = "chip_stop",
+		text = "2x",
 		anchor = Vector2.new(0.5, 0.5),
-		minText = 9,
+		rotation = STAMP_ROTATION,
 		maxText = 40,
-		stroke = true,
-		font = "title",
 	})
+	stamp.frame.Visible = false
+	stamp.frame.ZIndex = 2
 
 	local rule = Kit.label(body, {
 		name = "Rule",
@@ -244,15 +219,14 @@ local function build(): Card
 		size = UDim2.new(1, 0, 0, 30),
 		color = Theme.Colors.textDim,
 		maxText = 20,
-		stroke = true,
 	})
 	widthLimit(rule, ROW_MAX_WIDTH)
 
 	local collect = Kit.button(body, {
 		name = "Collect",
-		text = "COLLECT",
+		text = "Collect",
 		style = "go",
-		icon = "coin",
+		icon = "cash",
 		size = UDim2.new(0.5, 0, 0, 56),
 		order = 4,
 		maxText = 30,
@@ -263,10 +237,10 @@ local function build(): Card
 		panel = panel,
 		away = away,
 		money = money,
-		coin = coin,
-		amount = amount,
-		stamp = stamp,
-		stampText = stampText,
+		ticket = ticket.frame,
+		amount = ticket.label,
+		stamp = stamp.frame,
+		stampText = stamp.label,
 		rule = rule,
 		collect = collect,
 	}
@@ -278,9 +252,6 @@ local function build(): Card
 	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		fit(view)
 	end)
-	amount:GetPropertyChangedSignal("TextBounds"):Connect(function()
-		place(view)
-	end)
 	money:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		place(view)
 	end)
@@ -291,13 +262,13 @@ end
 local function fill(view: Card, payment: Payment)
 	view.away.Text = awayText(payment)
 	view.amount.Text = `+${PayoutText.withCommas(payment.amount)}`
-	view.stampText.Text = `{PayoutText.withCommas(payment.boost)}X`
+	view.stampText.Text = `{PayoutText.withCommas(payment.boost)}x`
 	view.stamp.Visible = payment.boost > 1
 	view.rule.Text = ruleText(payment)
 	place(view)
 end
 
--- Coins fly from the money on the card to the cash pill, which pops.
+-- Coins fly from the money on the card to the cash counter, which pops.
 local function coinBurst(view: Card)
 	local pill = HudController.cashPill()
 	local gui = coinGui
@@ -308,9 +279,9 @@ local function coinBurst(view: Card)
 		return
 	end
 	local origin = gui.AbsolutePosition
-	local from = view.amount.AbsolutePosition + view.amount.AbsoluteSize / 2 - origin
+	local from = view.ticket.AbsolutePosition + view.ticket.AbsoluteSize / 2 - origin
 	local pillHeight = pill.AbsoluteSize.Y
-	local to = pill.AbsolutePosition + Vector2.new(pillHeight * 0.25, pillHeight / 2) - origin -- its coin
+	local to = pill.AbsolutePosition + Vector2.new(pillHeight * 0.3, pillHeight / 2) - origin -- its icon
 	local size = math.floor(math.clamp(view.money.AbsoluteSize.Y * 0.4, 24, 56))
 	local burst = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local fly = TweenInfo.new(COIN_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -345,7 +316,7 @@ local function coinBurst(view: Card)
 	end
 end
 
--- The card closed (COLLECT, its X, the dark area or another menu): the
+-- The card closed (Collect, its X, the dark area or another menu): the
 -- coins go to the cash.
 local function collected()
 	local view = card
@@ -368,7 +339,7 @@ local function show(payment: Payment)
 	shown = payment
 	fill(view, payment)
 	if Panels.current() == PANEL then
-		Kit.pop(view.amount, 1.2) -- a newer payment on the open card
+		Kit.pop(view.ticket, 1.15) -- a newer payment on the open card
 	else
 		Panels.open(PANEL)
 	end

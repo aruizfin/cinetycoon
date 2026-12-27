@@ -45,17 +45,19 @@ local LABEL = "Label"
 local ICON = "Icon"
 local LETTERS = "TextOutline"
 local PIECE_ATTRIBUTE = "KitPiece"
+local TINT_ATTRIBUTE = "KitTint"
 local STYLE_ATTRIBUTE = "KitStyle"
 
 local ICON_WITH_TEXT = 0.8 -- an icon beside text: its side, per pixel of the key's height
-local ICON_ALONE = 0.82 -- an icon with no text
+local ICON_ALONE = 0.68 -- an icon with no text
 local ICON_GAP = 0.1 -- between the icon and the text, per pixel of height
 local KEY_SIDE = 0.18 -- a key's rounded ends, which its words keep off, per pixel of height
 local KEY_TEXT = 0.94 -- the words' line on a key: Nunito has air over and under its letters
+local KEY_EDGE = 0.035 -- the thin edge round white words on a coloured key, per pixel of them
 local KEY_RISE = 0.03 -- how far a key comes up to meet the mouse, per pixel of height
 local KEY_DOWN_SECONDS = 0.09 -- a pushed key stays in at least this long, so a quick tap shows
-local RAIL_ICON = 1.14 -- a rail button's icon, per pixel of its tap target
-local RAIL_ICON_NEAR = 1.26 -- under the mouse
+local RAIL_ICON = 1.16 -- a rail button's icon, per pixel of its tap target
+local TOY_NEAR = 1.1 -- how much an icon you tap grows under the mouse, and while its menu is open
 local HIGHLIGHT_THICKNESS = 3.5 -- px: a picked thing's gold ring
 local PANEL_EDGE = 6 -- px a panel grown to fit (Kit.panel's fit) keeps from the screen's edges
 local LOAD_AGAIN_SECONDS = { 5, 15, 45 } -- the pieces' picture didn't load: when to try again
@@ -218,6 +220,12 @@ local function skinOf(object: Instance): ImageLabel?
 	return if skin and skin:IsA("ImageLabel") then skin else nil
 end
 
+-- What colours an object's piece (Kit.paper): white leaves it as it is.
+local function tintOf(object: Instance): Color3
+	local tint = object:GetAttribute(TINT_ATTRIBUTE)
+	return if typeof(tint) == "Color3" then tint else Color3.new(1, 1, 1)
+end
+
 -- Puts `object`'s piece on it, in place of its plain look.
 local function wear(object: GuiObject)
 	local name = object:GetAttribute(PIECE_ATTRIBUTE)
@@ -229,6 +237,7 @@ local function wear(object: GuiObject)
 	skin.BackgroundTransparency = 1
 	skin.Image = Skin.PAGE
 	skin.ImageTransparency = object.BackgroundTransparency
+	skin.ImageColor3 = tintOf(object)
 	skin.ZIndex = -1 -- under everything in the object
 	cutPiece(skin, name)
 	fitPiece(object, skin)
@@ -408,6 +417,25 @@ function Kit.surface(
 		dress(object, piece)
 	end
 	return stroke
+end
+
+-- Colours `object`, made of a card (Kit.plate "card"): paper from `top` to
+-- `bottom` (Theme.Toasts).
+function Kit.paper(object: GuiObject, top: Color3, bottom: Color3)
+	Kit.gradient(object, top, bottom) -- its plain look
+	local card = Theme.Plates.card.bottom
+	object:SetAttribute(
+		TINT_ATTRIBUTE,
+		Color3.new(
+			math.min(bottom.R / card.R, 1),
+			math.min(bottom.G / card.G, 1),
+			math.min(bottom.B / card.B, 1)
+		)
+	)
+	local skin = skinOf(object)
+	if skin then
+		skin.ImageColor3 = tintOf(object)
+	end
 end
 
 export type PictureProps = {
@@ -779,7 +807,7 @@ function Kit.button(parent: Instance, props: ButtonProps): TextButton
 	label.FontFace = Theme.Fonts[font]
 	label.ZIndex = 3
 	scaled(label, Theme.TEXT_MIN, maxText)
-	Kit.outline(label, maxText, nil, 0.055)
+	Kit.outline(label, maxText, nil, KEY_EDGE)
 	label.Parent = button
 
 	local key: Key = { down = false, near = false, piece = nil }
@@ -863,6 +891,12 @@ end
 
 -- TAGS --------------------------------------------------------------------------------
 
+local TAG_ICON = 1.34 -- a tag's icon, per pixel of the tag's height: it sticks out a little
+local TAG_ICON_AT = 0.3 -- its middle, from the tag's left end
+local TAG_END = 0.24 -- a tag's end that its words keep off, per pixel of its height
+local TICKET_END = 0.44 -- a ticket has a bite out of each end
+local BAR_RIM = 0.16 -- a bar's brass rim, per pixel of the bar's height
+
 export type TagProps = {
 	name: string?,
 	piece: string, -- "ticket" (money), "chip_stop", "chip_gold"...
@@ -908,13 +942,13 @@ function Kit.tag(parent: Instance, props: TagProps): Tag
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.ZIndex = 2
 	if look.textEdge then
-		Kit.outline(label, textPx(maxText, "title"), look.textEdge, 0.055)
+		Kit.outline(label, textPx(maxText, "title"), look.textEdge, KEY_EDGE)
 	end
 	local icon: GuiObject? = nil
 	if props.icon then
 		local made = Kit.icon(frame, props.icon, { name = ICON, anchor = Vector2.new(0.5, 0.5) })
 		made.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		made.Size = UDim2.fromScale(1.24, 1.24)
+		made.Size = UDim2.fromScale(TAG_ICON, TAG_ICON)
 		made.ZIndex = 3
 		icon = made
 	end
@@ -927,12 +961,13 @@ function Kit.tag(parent: Instance, props: TagProps): Tag
 		local ratio = height / width
 		local top, bottom = Skin.face(props.piece, height)
 		local middle = (top + bottom) / 2
-		local left = ratio * 0.24
+		local ends = ratio * (if props.piece == "ticket" then TICKET_END else TAG_END)
+		local left = ends
 		if icon then
-			icon.Position = UDim2.fromScale(ratio * 0.36, middle)
-			left = ratio * 0.98
+			icon.Position = UDim2.fromScale(ratio * TAG_ICON_AT, middle)
+			left = ratio * (TAG_ICON_AT + TAG_ICON / 2)
 		end
-		local room = math.max(1 - left - ratio * 0.24, 0)
+		local room = math.max(1 - left - ends, 0)
 		label.Position = UDim2.fromScale(left + room / 2, middle)
 		label.Size = UDim2.fromScale(room, 1.06)
 	end
@@ -940,6 +975,67 @@ function Kit.tag(parent: Instance, props: TagProps): Tag
 	layout()
 	frame.Parent = parent
 	return { frame = frame, label = label, icon = icon }
+end
+
+export type Bar = {
+	frame: Frame,
+	room: Frame, -- inside the rim: what slides along it, or is written over it
+	fill: Frame,
+	set: (share: number, slide: boolean?) -> (), -- how full it is, 0 to 1; `slide` fills it before your eyes
+}
+
+-- A measure: a dark groove in a brass rim that fills with `fill`
+-- ("fill_go", "fill_gold"). Size it and place it like any Frame.
+function Kit.bar(parent: Instance, name: string, fill: string): Bar
+	local frame = Instance.new("Frame")
+	frame.Name = name
+	Kit.plate(frame, "bar")
+	local room = Instance.new("Frame")
+	room.Name = "Room"
+	room.BackgroundTransparency = 1
+	room.Parent = frame
+	local full = Instance.new("Frame")
+	full.Name = "Fill"
+	full.Size = UDim2.fromScale(0, 1)
+	full.Visible = false
+	Kit.plate(full, fill)
+	full.Parent = room
+
+	local shown = 0
+	local function filled(): UDim2
+		-- The least it shows is one bead, as round as its ends.
+		local size = frame.AbsoluteSize
+		local bead = math.min(size.Y / math.max(size.X, 1), 1)
+		return UDim2.fromScale(bead + (1 - bead) * shown, 1)
+	end
+	local function layout()
+		local width, height = frame.AbsoluteSize.X, frame.AbsoluteSize.Y
+		if width < 1 or height < 1 then
+			return
+		end
+		local rim = BAR_RIM * height / width
+		room.Position = UDim2.fromScale(rim, BAR_RIM * 0.95)
+		room.Size = UDim2.fromScale(math.max(1 - 2 * rim, 0), 1 - 2 * BAR_RIM)
+		full.Size = filled()
+	end
+	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	layout()
+	frame.Parent = parent
+	return {
+		frame = frame,
+		room = room,
+		fill = full,
+		set = function(share: number, slide: boolean?)
+			shown = math.clamp(share, 0, 1)
+			full.Visible = shown > 0
+			if slide then
+				Kit.tween(full, "size", Theme.Tweens.count, { Size = filled() })
+			else
+				Kit.forget(full)
+				full.Size = filled()
+			end
+		end,
+	}
 end
 
 -- A lit letter board, like the one over a cinema's door: `text` on it in
@@ -953,8 +1049,8 @@ function Kit.sign(parent: Instance, name: string, text: string, maxText: number?
 		text = string.upper(text),
 		font = "sign",
 		color = Theme.Plates.sign.text,
-		size = UDim2.fromScale(0.86, 0.72),
-		position = UDim2.fromScale(0.5, 0.48),
+		size = UDim2.fromScale(0.86, 0.86),
+		position = UDim2.fromScale(0.5, 0.475),
 		anchor = Vector2.new(0.5, 0.5),
 		maxText = maxText or 44,
 	})
@@ -996,25 +1092,24 @@ local function newBadge(parent: GuiObject): Frame
 	return badge
 end
 
--- A toy on the left rail: an icon with nothing behind it, as big as its tap
--- target (13% of the screen's height, 44 to 80 px), and a caption under it.
--- Its parent should be as tall as the screen. Active = lit from behind, with
--- a gold caption; badge = a red "!"; disabled = in the dark (it still fires
--- Activated, so the caller can say why); locked = a padlock on its corner.
-function Kit.iconButton(parent: Instance, icon: string, caption: string, order: number): IconButton
+export type Toy = {
+	button: TextButton,
+	icon: GuiObject,
+	setActive: (active: boolean) -> (),
+	setEnabled: (enabled: boolean) -> (),
+}
+
+-- An icon you tap, with nothing behind it: a toy lying on the screen. It is
+-- `scale` times as big as its tap target, `button`, which the caller sizes
+-- and places. It grows to meet the mouse. Active = lit from behind;
+-- disabled = in the dark (it still fires Activated, so the caller can say
+-- why).
+function Kit.toy(parent: Instance, name: string, icon: string, scale: number): Toy
 	local button = Instance.new("TextButton")
-	button.Name = caption
+	button.Name = name
 	button.AutoButtonColor = false
 	button.BackgroundTransparency = 1
 	button.Text = ""
-	button.LayoutOrder = order
-	button.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	button.Size = UDim2.fromScale(Theme.BUTTON_HEIGHT, Theme.BUTTON_HEIGHT)
-	local limits = Instance.new("UISizeConstraint")
-	limits.MinSize = Vector2.new(Theme.MIN_TAP, Theme.MIN_TAP)
-	limits.MaxSize = Vector2.new(Theme.MAX_TAP, Theme.MAX_TAP)
-	limits.Parent = button
-
 	local glow = Kit.picture(button, "glow", {
 		name = "Glow",
 		size = UDim2.fromScale(2, 2),
@@ -1024,16 +1119,68 @@ function Kit.iconButton(parent: Instance, icon: string, caption: string, order: 
 	glow.Visible = false
 	glow.ZIndex = 0
 	local toy = Kit.icon(button, icon, {
-		size = UDim2.fromScale(RAIL_ICON, RAIL_ICON),
+		size = UDim2.fromScale(scale, scale),
 		position = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
 	})
 	toy.ZIndex = 1
+
+	local active, near = false, false
+	local function resize()
+		local size = if near or active then scale * TOY_NEAR else scale
+		Kit.tween(toy, "size", Theme.Tweens.press, { Size = UDim2.fromScale(size, size) })
+	end
+	button:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local state = button.GuiState
+		local over = state == Enum.GuiState.Hover or state == Enum.GuiState.Press
+		if near ~= over then
+			near = over
+			resize()
+		end
+	end)
+	button.Activated:Connect(function()
+		Kit.press(toy)
+		SoundBank.playClick(Audio.ui.tap)
+	end)
+	button.Parent = parent
+	return {
+		button = button,
+		icon = toy,
+		setActive = function(value: boolean)
+			if active ~= value then
+				active = value
+				glow.Visible = value
+				resize()
+			end
+		end,
+		setEnabled = function(value: boolean)
+			if toy:IsA("ImageLabel") then
+				toy.ImageColor3 = if value then Color3.new(1, 1, 1) else Theme.Colors.unlit
+			end
+		end,
+	}
+end
+
+-- A toy on the left rail: as big as its tap target (13% of the screen's
+-- height, 44 to 80 px), with a caption under it. Its parent should be as tall
+-- as the screen. Active = lit from behind, with a gold caption; badge = a
+-- red "!"; disabled = in the dark; locked = a padlock on its corner.
+function Kit.iconButton(parent: Instance, icon: string, caption: string, order: number): IconButton
+	local toy = Kit.toy(parent, caption, icon, RAIL_ICON)
+	local button = toy.button
+	button.LayoutOrder = order
+	button.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	button.Size = UDim2.fromScale(Theme.BUTTON_HEIGHT, Theme.BUTTON_HEIGHT)
+	local limits = Instance.new("UISizeConstraint")
+	limits.MinSize = Vector2.new(Theme.MIN_TAP, Theme.MIN_TAP)
+	limits.MaxSize = Vector2.new(Theme.MAX_TAP, Theme.MAX_TAP)
+	limits.Parent = button
+
 	local captionLabel = Kit.label(button, {
 		name = "Caption",
 		text = caption,
-		size = UDim2.fromScale(1.8, 0.38),
-		position = UDim2.fromScale(0.5, 0.99),
+		size = UDim2.fromScale(1.8, 0.4),
+		position = UDim2.fromScale(0.5, 0.98),
 		anchor = Vector2.new(0.5, 0),
 		minText = 12,
 		maxText = 18,
@@ -1051,41 +1198,11 @@ function Kit.iconButton(parent: Instance, icon: string, caption: string, order: 
 	lock.Visible = false
 	lock.ZIndex = 4
 
-	local active, enabled, near = false, true, false
-	local function restyle()
-		glow.Visible = active
-		captionLabel.TextColor3 = if active then Theme.Colors.heading else Theme.Colors.text
-		captionLabel.TextTransparency = if enabled then 0 else 0.35
-		if toy:IsA("ImageLabel") then
-			toy.ImageColor3 = if enabled then Color3.new(1, 1, 1) else Theme.Colors.unlit
-		end
-	end
-	-- It grows to meet the mouse, and stays a little bigger while its menu is open.
-	local function resize()
-		local size = if near or active then RAIL_ICON_NEAR else RAIL_ICON
-		Kit.tween(toy, "size", Theme.Tweens.press, { Size = UDim2.fromScale(size, size) })
-	end
-	button:GetPropertyChangedSignal("GuiState"):Connect(function()
-		local over = button.GuiState == Enum.GuiState.Hover or button.GuiState == Enum.GuiState.Press
-		if near ~= over then
-			near = over
-			resize()
-		end
-	end)
-	button.Activated:Connect(function()
-		Kit.press(toy)
-		SoundBank.playClick(Audio.ui.tap)
-	end)
-	button.Parent = parent
-
 	return {
 		button = button,
-		setActive = function(value: boolean)
-			if active ~= value then
-				active = value
-				restyle()
-				resize()
-			end
+		setActive = function(active: boolean)
+			toy.setActive(active)
+			captionLabel.TextColor3 = if active then Theme.Colors.heading else Theme.Colors.text
 		end,
 		setBadge = function(shown: boolean)
 			if shown and not badge.Visible then
@@ -1095,11 +1212,9 @@ function Kit.iconButton(parent: Instance, icon: string, caption: string, order: 
 				badge.Visible = false
 			end
 		end,
-		setEnabled = function(value: boolean)
-			if enabled ~= value then
-				enabled = value
-				restyle()
-			end
+		setEnabled = function(enabled: boolean)
+			toy.setEnabled(enabled)
+			captionLabel.TextTransparency = if enabled then 0 else 0.35
 		end,
 		setCaption = function(text: string)
 			captionLabel.Text = text
@@ -1182,6 +1297,7 @@ end
 
 local SIGN_TEXT_MAX = 44
 local SIGN_ICON = 1.42 -- a menu's icon on its sign, per pixel of the sign's height
+local SIGN_SHINE = 0.72 -- how clear the sign's light on the menu's back is
 
 export type Panel = {
 	root: CanvasGroup,
@@ -1224,6 +1340,20 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	board.Name = "Board"
 	Kit.plate(board, "frame")
 	board.Parent = root
+
+	-- The lit sign shines on the board under it.
+	local window = Instance.new("Frame")
+	window.Name = "Window"
+	window.BackgroundTransparency = 1
+	window.ClipsDescendants = true
+	window.Parent = board
+	local shine = Kit.picture(window, "glow", {
+		name = "Shine",
+		size = UDim2.fromScale(1.1, 1.3),
+		position = UDim2.fromScale(0.5, 0),
+		anchor = Vector2.new(0.5, 0.5),
+	})
+	shine.ImageTransparency = SIGN_SHINE
 
 	local sign = Kit.sign(root, "Plate", title, SIGN_TEXT_MAX)
 	sign.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1317,6 +1447,8 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 		sign.Size = UDim2.new(0.5, 0, 0, signHeight)
 		close.Position = UDim2.new(1, -side, 0, top)
 		close.Size = UDim2.fromOffset(closeSize, closeSize)
+		window.Position = UDim2.fromOffset(inset, inset)
+		window.Size = UDim2.new(1, -2 * inset, 1, -2 * inset)
 		-- What is in it starts 12 px from the frame's left edge and ends 16 px
 		-- from its right one (room for the scroll bar), whatever the inset.
 		body.Position = UDim2.fromOffset(inset, bodyTop)
@@ -1448,7 +1580,7 @@ function Kit.flash(object: GuiObject, color: Color3)
 	if skin then
 		-- Halfway: the piece keeps its light and shade, and what is on it reads.
 		skin.ImageColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
-		Kit.tween(skin, "color", Theme.Tweens.flash, { ImageColor3 = Color3.new(1, 1, 1) })
+		Kit.tween(skin, "color", Theme.Tweens.flash, { ImageColor3 = tintOf(object) })
 		return
 	end
 	local home = flashHome[object] or object.BackgroundColor3

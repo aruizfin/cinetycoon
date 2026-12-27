@@ -3,7 +3,8 @@
 -- PROPOSED; docs/08-ONBOARDING.md). Five steps, one at a time (Logic/Tutorial):
 -- sell a ticket, serve popcorn, buy an upgrade, clean a seat, open build mode.
 --
---   * A hint card, bottom centre: "STEP 1 OF 5", what to do, and Skip.
+--   * A paper card, bottom centre: the thing the step is about (a ticket, a
+--     broom), "Step 1 of 5" on a red tag, what to do, and Skip.
 --   * A hand bobbing over the thing to use (your booth, your snack bar, the
 --     nearest seat with trash) and a gold line on the floor from your feet to
 --     it, so you can find it when it is behind the camera.
@@ -70,6 +71,15 @@ local RAIL_BUTTON: { [string]: string } = {
 	upgrade = "Upgrades",
 	build = "Build",
 }
+-- The thing on the card (an IconAtlas icon).
+local STEP_ICON: { [string]: string } = {
+	ticket = "ticket",
+	snack = "popcorn",
+	upgrade = "upgrades",
+	clean = "broom",
+	build = "build",
+}
+local DONE_ICON = "star"
 -- Hiring the staff for a job during the guide counts as knowing that job.
 local STEP_FOR_HIRE: { [string]: Tutorial.Step } = {
 	Upgrade_Cashier = "ticket",
@@ -79,6 +89,7 @@ local STEP_FOR_HIRE: { [string]: Tutorial.Step } = {
 
 type Card = {
 	frame: Frame,
+	icon: GuiObject,
 	step: TextLabel,
 	hint: TextLabel,
 	skip: TextButton,
@@ -179,85 +190,75 @@ local function buildCard(): Card
 	local gui = Kit.screenGui("Tutorial", 4)
 	-- Bottom centre, between a phone's thumbstick and jump button. Only Skip
 	-- takes taps: the card itself is not Active, so a thumb landing on it
-	-- still moves the character. A cream card with plum text (D-035), and
-	-- "STEP 1 OF 5" on a purple tab over its top edge.
+	-- still moves the character.
 	local frame = Instance.new("Frame")
 	frame.Name = "Card"
 	frame.AnchorPoint = Vector2.new(0.5, 1)
-	frame.Position = UDim2.new(0.5, 0, 1, -6)
+	frame.Position = UDim2.new(0.5, 0, 1, -8)
 	frame.Size = UDim2.fromScale(0.44, 0.15)
 	frame.Visible = false
-	Kit.surface(frame, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0, 14), 3)
+	Kit.plate(frame, "card")
 	frame.Parent = gui
-	Kit.padding(frame, 8)
 	local limits = Instance.new("UISizeConstraint")
-	limits.MinSize = Vector2.new(300, 56)
-	limits.MaxSize = Vector2.new(560, 104)
+	limits.MinSize = Vector2.new(320, 58)
+	limits.MaxSize = Vector2.new(580, 104)
 	limits.Parent = frame
 
-	-- Skip: a square as tall as the card, so it is a full tap target.
+	-- It lies over the card's left end, a little taller than the card.
+	local icon = Kit.icon(frame, DONE_ICON, { anchor = Vector2.new(0.5, 0.5), rotation = -6 })
+	icon.ZIndex = 2
+
+	-- Skip: a square, a full tap target.
 	local skip = Kit.button(frame, {
 		name = "Skip",
-		text = "SKIP",
-		size = UDim2.fromScale(1, 1),
-		position = UDim2.fromScale(1, 0.5),
+		text = "Skip",
 		anchor = Vector2.new(1, 0.5),
+		maxText = 20,
+	})
+	skip.ZIndex = 2
+
+	local tag = Kit.tag(frame, {
+		name = "StepTag",
+		piece = "chip_stop",
+		anchor = Vector2.new(0, 0.5),
+		rotation = -2,
 		maxText = 18,
 	})
-	skip.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	local skipLimits = Instance.new("UISizeConstraint")
-	skipLimits.MinSize = Vector2.new(Theme.MIN_TAP, Theme.MIN_TAP)
-	skipLimits.MaxSize = Vector2.new(72, 72)
-	skipLimits.Parent = skip
+	tag.frame.ZIndex = 3
 
-	local tab = Instance.new("Frame")
-	tab.Name = "StepTab"
-	tab.AnchorPoint = Vector2.new(0, 0.5)
-	tab.Position = UDim2.fromOffset(4, -8) -- over the card's top edge (8 px of padding above)
-	tab.Size = UDim2.new(0.3, 0, 0, 24)
-	tab.ZIndex = 2
-	local plain = Theme.Buttons.plain
-	Kit.surface(tab, plain.top, plain.bottom, UDim.new(0.4, 0))
-	local tabLimits = Instance.new("UISizeConstraint")
-	tabLimits.MinSize = Vector2.new(96, 0)
-	tabLimits.MaxSize = Vector2.new(150, math.huge)
-	tabLimits.Parent = tab
-	tab.Parent = frame
-	local step = Kit.label(tab, {
-		name = "Step",
-		size = UDim2.fromScale(0.86, 0.72),
-		position = UDim2.fromScale(0.5, 0.5),
-		anchor = Vector2.new(0.5, 0.5),
-		minText = 9,
-		maxText = 15,
-		stroke = true,
-		font = "title",
-	})
-	step.ZIndex = 3
-
-	local text = Instance.new("Frame")
-	text.Name = "Text"
-	text.BackgroundTransparency = 1
-	text.Size = UDim2.fromScale(0.8, 1)
-	text.Parent = frame
-	local function fitText()
-		text.Size = UDim2.new(1, -(skip.AbsoluteSize.X + Theme.PADDING), 1, 0)
-	end
-	skip:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitText)
-	fitText()
-
-	local hint = Kit.label(text, {
+	local hint = Kit.label(frame, {
 		name = "Hint",
-		size = UDim2.new(1, 0, 1, -6),
-		position = UDim2.fromOffset(0, 6), -- under the tab
 		align = Enum.TextXAlignment.Left,
 		color = Theme.Colors.ink,
 		maxText = 22,
 	})
 	hint.TextYAlignment = Enum.TextYAlignment.Center
+	hint.ZIndex = 2
+
+	local function layout()
+		local width, height = frame.AbsoluteSize.X, frame.AbsoluteSize.Y
+		if width < 1 or height < 1 then
+			return
+		end
+		local side = math.floor(height * 1.18)
+		icon.Size = UDim2.fromOffset(side, side)
+		icon.Position = UDim2.fromOffset(math.floor(height * 0.4), math.floor(height * 0.46))
+		local key = math.floor(math.clamp(height * 0.72, Theme.MIN_TAP, 72))
+		skip.Size = UDim2.fromOffset(key + 6, key)
+		skip.Position = UDim2.new(1, -8, 0.5, 0)
+		local left = math.floor(height * 1.04)
+		local tagHeight = math.floor(math.clamp(height * 0.36, 22, 32))
+		tag.frame.Size = UDim2.fromOffset(math.floor(tagHeight * 4.4), tagHeight)
+		tag.frame.Position = UDim2.fromOffset(left - 2, 0)
+		local top = tagHeight // 2 -- under the tag
+		hint.Position = UDim2.fromOffset(left, top)
+		hint.Size = UDim2.new(1, -(left + key + 6 + 8 + 10), 1, -top - 3)
+	end
+	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	layout()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
-	return { frame = frame, step = step, hint = hint, skip = skip }
+	return { frame = frame, icon = icon, step = tag.label, hint = hint, skip = skip }
 end
 
 local function getCard(): Card
@@ -270,10 +271,11 @@ local function getCard(): Card
 	return made
 end
 
--- Shows `hint` on the card (a pop when it changes).
-local function showCard(stepText: string, hint: string, visible: boolean)
+-- Shows `hint` on the card (a pop when it changes), with `icon`.
+local function showCard(stepText: string, icon: string, hint: string, visible: boolean)
 	local current = getCard()
 	current.step.Text = stepText
+	Kit.setIcon(current.icon, icon)
 	if current.hint.Text ~= hint then
 		current.hint.Text = hint
 		if visible then
@@ -485,10 +487,10 @@ local function finish()
 	end
 end
 
--- The last card: "ALL DONE!" for a few seconds, once no menu is open. The
+-- The last card: "All done!" for a few seconds, once no menu is open. The
 -- card's screen is drawn over build mode's and the panels', so an open menu
 -- hides it: the last step's card when Build was the last step (it finishes
--- as build mode opens), or ALL DONE itself, which then ends early.
+-- as build mode opens), or "All done!" itself, which then ends early.
 local function showDone(busy: boolean)
 	if busy then
 		if donePending or doneUntil > 0 then
@@ -502,7 +504,7 @@ local function showDone(busy: boolean)
 		doneUntil = os.clock() + DONE_SECONDS
 		local current = getCard()
 		current.skip.Visible = false
-		showCard("ALL DONE!", Tutorial.DONE_TEXT, true)
+		showCard("All done!", DONE_ICON, Tutorial.DONE_TEXT, true)
 		Kit.flash(current.frame, Theme.Colors.go)
 		Kit.pop(current.frame, 1.08)
 	elseif doneUntil > 0 and os.clock() >= doneUntil then
@@ -513,7 +515,7 @@ end
 
 -- Whether the guide's steps are showing, or about to (a run the server
 -- just started that this client has not picked up yet). Not its last card,
--- ALL DONE.
+-- "All done!".
 local function running(): boolean
 	return run ~= nil or numberAttribute(RUN_ATTRIBUTE) > runNumber
 end
@@ -545,7 +547,12 @@ local function update()
 	local tag = WORLD_TAG[step]
 	local target = if tag then nearestMine(tag) else nil
 	local ready = isReady(step, target)
-	showCard(`STEP {Tutorial.number(step)} OF {#Tutorial.STEPS}`, Tutorial.hint(step, ready), not busy)
+	showCard(
+		`Step {Tutorial.number(step)} of {#Tutorial.STEPS}`,
+		STEP_ICON[step] or DONE_ICON,
+		Tutorial.hint(step, ready),
+		not busy
+	)
 	pointAt(if busy then nil else target)
 	local button = RAIL_BUTTON[step]
 	HudController.point(if button and not busy and (step ~= "upgrade" or ready) then button else nil)
@@ -624,13 +631,13 @@ end
 
 -- Whether the guide's steps are showing, or about to (a run the server
 -- just started that this client has not picked up yet). Not its last card,
--- ALL DONE, which points at the NEXT GOAL chip: GoalController shows the
+-- "All done!", which points at the goal chip: GoalController shows the
 -- chip then.
 function TutorialController.isRunning(): boolean
 	return running()
 end
 
--- Whether the last card, ALL DONE, is up or about to be: the chip it points
+-- Whether the last card, "All done!", is up or about to be: the chip it points
 -- at stays open then, also while a film plays (D-098).
 function TutorialController.pointsAtGoal(): boolean
 	return donePending or doneUntil > 0

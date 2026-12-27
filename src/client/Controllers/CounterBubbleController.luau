@@ -36,7 +36,6 @@ local HudController = require(Controllers:WaitForChild("HudController"))
 
 local Ui = Controllers.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
-local Theme = require(Ui:WaitForChild("Theme"))
 
 local PLOT_TAG = "Plot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
@@ -128,11 +127,6 @@ local function numberAttribute(name: string): number
 	return if type(value) == "number" then value else 0
 end
 
--- "17 waiting": the number in Luckiest Guy, the word in Fredoka One.
-local function bubbleText(count: number, word: string): string
-	return `<font face="{Theme.TITLE_FONT_NAME}">{count}</font> {word}`
-end
-
 local function makeBubble(counter: BasePart, spec: Spec): Bubble
 	local gui = Instance.new("BillboardGui")
 	gui.Name = `{spec.tag}Bubble`
@@ -146,6 +140,7 @@ local function makeBubble(counter: BasePart, spec: Spec): Bubble
 	gui.ResetOnSpawn = false
 	gui.Active = true -- a tap opens Staff instead of going through to the world
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.ClipsDescendants = false -- its shadow and its icon reach past it
 	gui.Enabled = false
 	local body = Instance.new("Frame")
 	body.Name = "Body"
@@ -154,32 +149,31 @@ local function makeBubble(counter: BasePart, spec: Spec): Bubble
 	body.Position = UDim2.fromScale(0.5, 0.5)
 	body.Size = UDim2.new(1, -TAP_PAD, 1, -TAP_PAD)
 	body.Parent = gui
-	-- A dark purple pill with a gold ring and the counter's icon over its
-	-- left end (D-035). Inset a little so the ring and the icon fit.
+	-- A dark plate in a brass rim, like the HUD's own, with the counter's
+	-- icon over its left end (D-104).
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(1, 0.5)
 	frame.Position = UDim2.fromScale(0.97, 0.5)
 	frame.Size = UDim2.fromScale(0.8, 0.8)
-	local ring = Kit.surface(frame, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 2)
-	ring.Color = Theme.Colors.gold
+	Kit.plate(frame, "plaque")
 	frame.Parent = body
 	local icon = Kit.icon(body, spec.icon, {
-		size = UDim2.fromScale(1, 1),
-		position = UDim2.fromScale(0, 0.5),
+		size = UDim2.fromScale(1.12, 1.12),
+		position = UDim2.fromScale(-0.01, 0.5),
 		anchor = Vector2.new(0, 0.5),
 	})
 	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	icon.ZIndex = 2
 	local label = Kit.label(frame, {
 		name = "Count",
-		size = UDim2.fromScale(0.72, 0.74),
-		position = UDim2.fromScale(0.6, 0.5),
+		size = UDim2.fromScale(0.7, 0.86),
+		position = UDim2.fromScale(0.6, 0.49),
 		anchor = Vector2.new(0.5, 0.5),
 		minText = 8,
 		maxText = 40,
-		rich = true,
-		stroke = true,
+		font = "title",
 	})
+	label.ZIndex = 2
 	-- The whole bubble, pad included, is one clear button.
 	local tap = Instance.new("TextButton")
 	tap.Name = "Tap"
@@ -260,7 +254,7 @@ local function update()
 	for _, spec in SPECS do
 		local count = numberAttribute(spec.count)
 		local staffed = numberAttribute(spec.staff) >= 1
-		local text = bubbleText(count, if count == 1 then spec.one else spec.many)
+		local text = `{count} {if count == 1 then spec.one else spec.many}`
 		for _, instance in CollectionService:GetTagged(spec.tag) do
 			if not instance:IsA("BasePart") then
 				continue

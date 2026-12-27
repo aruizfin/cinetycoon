@@ -1,22 +1,22 @@
 --!strict
--- AwardController: the YOU WON AN AWARD! banner (Decision D-093, PROPOSED;
+-- AwardController: the "You won an award!" banner (Decision D-093, PROPOSED;
 -- docs/24-GOALS.md). [Release]
 --
--- Nine late goals of the NEXT GOAL chain win an award for the cinema, a
+-- Nine late goals of the goal chain win an award for the cinema, a
 -- golden statue, instead of cash (Logic/GoalChain, `award`). When the
 -- server says such a goal is done (the GoalDone remote), a card pops up in
 -- the middle of the screen, under the goal chip (Logic/AwardCard):
 --
---   * a gold ribbon: YOU WON AN AWARD!
+--   * a lit sign: YOU WON AN AWARD!
 --   * the award itself in 3D, turning from side to side (Shared/BuildItems;
 --     it stands still with Reduced Motion or EFFECTS LOW)
 --   * its name, what it is for ("You run 4 screens!") and "3 of 9 awards"
---   * PLACE IT: build mode with the award in hand (free, BuildController)
---     and LATER. Left alone it goes by itself; the award waits in build
+--   * Place it: build mode with the award in hand (free, BuildController)
+--     and Later. Left alone it goes by itself; the award waits in build
 --     mode's Decor tab, under Awards.
 --
--- It waits a moment after the goal's own cheer (the chip's GOAL DONE!), and
--- while the guide, build mode, a menu, the star banner or the NEW FILM
+-- It waits a moment after the goal's own cheer (the chip's "Goal done!"), and
+-- while the guide, build mode, a menu, the star banner or the new film's
 -- banner has the screen: most of these goals are done in build mode or the
 -- Staff menu, where a toast says it at once (GoalController). It lets that
 -- toast finish too, since it comes up in the same place. Awards won
@@ -61,8 +61,8 @@ type ItemDef = BuildCatalog.ItemDef
 -- room there, over its top edge, where it can still be read.
 local GUI_ORDER = 4
 local TOAST_ROOM = 44 -- px under the banner: a toast of one line on a PC, two on a phone
-local AFTER_GOAL_SECONDS = 1.8 -- the chip's GOAL DONE! goes first
-local SHOW_SECONDS = 9 -- long enough to read it and press PLACE IT
+local AFTER_GOAL_SECONDS = 1.8 -- the chip's "Goal done!" goes first
+local SHOW_SECONDS = 9 -- long enough to read it and press "Place it"
 local CHECK_SECONDS = 0.25 -- how often a waiting banner looks whether it can show
 local FORGET_SECONDS = 600 -- still busy after this long: the toast has said it
 local TOAST_SECONDS = 8 -- the longest it waits for toasts to go: in a busy cinema they keep coming
@@ -72,8 +72,8 @@ local ROOM = 1.16 -- the view is this much taller (or wider) than the award
 local SWING = 38
 local SWING_SECONDS = 5 -- there and back
 local LOOK_DOWN = 12 -- degrees
-local GLOWS = { { share = 1, clear = 0.88 }, { share = 0.68, clear = 0.8 } } -- the light behind it, in two rings
-local OUTLINE = 4 -- px: the CanvasGroup cuts off what is outside it, so the outlines go inside
+local GLOW = 1.5 -- the soft light behind it, per AwardCard's glow
+local EDGE = 6 -- px: the CanvasGroup cuts off what is outside it, so the card's shadow goes inside
 local STAR = 0.6 -- studs from the middle of a ticket's star to its points
 
 -- `goal` won the award `def`; `at`: os.clock() when, or when its cheer began.
@@ -84,8 +84,8 @@ type Banner = {
 	root: CanvasGroup,
 	scale: UIScale,
 	card: Frame,
-	ribbon: Frame,
-	lights: { Frame }, -- as GLOWS
+	sign: Frame,
+	light: ImageLabel,
 	viewport: ViewportFrame,
 	camera: Camera,
 	name: TextLabel,
@@ -141,17 +141,12 @@ local function arrange(view: Banner, shape: AwardCard.Shape)
 		return
 	end
 	view.shape = shape
-	view.card.Position = UDim2.new(0, OUTLINE, shape.cardTop, 0)
-	view.card.Size = UDim2.new(1, -2 * OUTLINE, 1 - shape.cardTop, -OUTLINE)
-	local ribbon = shape.ribbon
-	view.ribbon.Position = UDim2.new(ribbon.x, 0, ribbon.y, OUTLINE)
-	view.ribbon.Size = UDim2.new(ribbon.w, 0, ribbon.h, -OUTLINE)
+	view.card.Position = UDim2.new(0, EDGE, shape.cardTop, 0)
+	view.card.Size = UDim2.new(1, -2 * EDGE, 1 - shape.cardTop, -EDGE)
+	put(view.sign, shape.ribbon)
 	local window = shape.view
-	for index, light in view.lights do
-		local across = shape.glow * GLOWS[index].share
-		light.Position = UDim2.fromScale(window.x + window.w / 2, window.y + window.h / 2)
-		light.Size = UDim2.fromScale(across, across)
-	end
+	view.light.Position = UDim2.fromScale(window.x + window.w / 2, window.y + window.h / 2)
+	view.light.Size = UDim2.fromScale(shape.glow * GLOW, shape.glow * GLOW)
 	put(view.viewport, window)
 	put(view.name, shape.name)
 	put(view.line, shape.line)
@@ -161,7 +156,7 @@ local function arrange(view: Banner, shape: AwardCard.Shape)
 end
 
 -- Sizes the banner from the screen and places it: in the middle, but always
--- below the goal chip, whose cheer may still be on (as the NEW FILM banner).
+-- below the goal chip, whose cheer may still be on (as the new film's).
 local function fit(view: Banner)
 	local size = view.gui.AbsoluteSize
 	if size.X <= 0 or size.Y <= 0 then
@@ -181,7 +176,6 @@ local function row(parent: Instance, name: string, color: Color3): TextLabel
 	local label = Kit.label(parent, {
 		name = name,
 		color = color,
-		stroke = true,
 		minText = 9,
 		maxText = 24,
 	})
@@ -209,28 +203,15 @@ local function build(): Banner
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
 
-	-- A night-purple card with a gold ring, like the NEW FILM banner's.
+	-- A dark board in a red frame, like the new film's.
 	local card = Instance.new("Frame")
 	card.Name = "Card"
-	local ring =
-		Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0.07, 0), OUTLINE)
-	ring.Color = Theme.Colors.gold
+	Kit.plate(card, "frame")
 	card.Parent = root
 
 	-- A soft round light behind the award, then the award.
-	local lights: { Frame } = {}
-	for _, glow in GLOWS do
-		local light = Instance.new("Frame")
-		light.Name = "Light"
-		light.AnchorPoint = Vector2.new(0.5, 0.5)
-		light.SizeConstraint = Enum.SizeConstraint.RelativeXX
-		light.BackgroundColor3 = Theme.Colors.gold
-		light.BackgroundTransparency = glow.clear
-		light.BorderSizePixel = 0
-		Kit.corner(light, UDim.new(0.5, 0))
-		light.Parent = root
-		table.insert(lights, light)
-	end
+	local light = Kit.picture(root, "glow", { name = "Light", anchor = Vector2.new(0.5, 0.5) })
+	light.SizeConstraint = Enum.SizeConstraint.RelativeXX
 	local viewport = Instance.new("ViewportFrame")
 	viewport.Name = "View"
 	viewport.BackgroundTransparency = 1
@@ -247,7 +228,6 @@ local function build(): Banner
 		name = "Title",
 		color = Theme.Colors.heading,
 		font = "title",
-		stroke = true,
 		minText = 12,
 		maxText = 34,
 	})
@@ -255,10 +235,10 @@ local function build(): Banner
 	local line = row(root, "Line", Theme.Colors.text)
 	local count = row(root, "Count", Theme.Colors.heading)
 
-	local later = Kit.button(root, { name = "Later", text = "LATER", style = "plain" })
+	local later = Kit.button(root, { name = "Later", text = "Later", style = "plain" })
 	later.ZIndex = 2
 	later.Activated:Connect(close)
-	local place = Kit.button(root, { name = "Place", text = "PLACE IT", style = "go" })
+	local place = Kit.button(root, { name = "Place", text = "Place it", style = "go" })
 	place.ZIndex = 2
 	place.Activated:Connect(function()
 		local entry = showing
@@ -268,32 +248,17 @@ local function build(): Banner
 		end
 	end)
 
-	-- The ribbon, over the card's top.
-	local ribbon = Instance.new("Frame")
-	ribbon.Name = "Ribbon"
-	ribbon.ZIndex = 3
-	Kit.surface(ribbon, Theme.Buttons.gold.top, Theme.Buttons.gold.bottom, UDim.new(0.3, 0), OUTLINE)
-	ribbon.Parent = root
-	local ribbonLabel = Kit.label(ribbon, {
-		name = "Label",
-		text = "YOU WON AN AWARD!",
-		size = UDim2.fromScale(0.9, 0.78),
-		position = UDim2.fromScale(0.5, 0.54),
-		anchor = Vector2.new(0.5, 0.5),
-		color = Theme.Colors.ink,
-		font = "title",
-		minText = 12,
-		maxText = 36,
-	})
-	ribbonLabel.ZIndex = 3
+	-- The lit sign, over the card's top.
+	local sign = Kit.sign(root, "Sign", "You won an award!", 44)
+	sign.ZIndex = 3
 
 	local made: Banner = {
 		gui = gui,
 		root = root,
 		scale = scale,
 		card = card,
-		ribbon = ribbon,
-		lights = lights,
+		sign = sign,
+		light = light,
 		viewport = viewport,
 		camera = camera,
 		name = name,
@@ -356,7 +321,7 @@ local function present(entry: Entry)
 	local view = banner or build()
 	banner = view
 	local def = entry.def
-	view.name.Text = string.upper(def.name)
+	view.name.Text = def.name
 	view.line.Text = def.wonFor or ""
 	view.count.Text = `{numberOf[def.id] or total} of {total} awards`
 	local model = BuildItems.create(def, nil, nil, true)

@@ -1,8 +1,8 @@
 --!strict
 -- HudController: the HUD (docs/05-UI.md section 4).
 --
---   * Cash pill, top centre, in Roblox's top bar row: counts up when money
---     comes in (with a pop and a green flash), down when you spend. On a
+--   * Cash, on a paper ticket, top centre, in Roblox's top bar row: counts up
+--     when money comes in (with a pop and a green flash), down when you spend. On a
 --     phone it sits further left, so the stars chip (StarsController) fits
 --     between it and the gear (Logic/TopRow).
 --   * Left rail: Build (opens build mode, and the rail hides until you
@@ -20,7 +20,7 @@
 --     2: rarely used, so the far corner): opens SETTINGS (Ui/SettingsPanel).
 --     It hides in build mode, like the rail.
 --
---   * A gold "2X" on the cash pill's corner while you have 2x Cash (D-059):
+--   * A red "2x" tag on the ticket's corner while you have 2x Cash (D-059):
 --     the server's Pass_<key> attribute says so.
 --
 -- Toasts and the Legendary banner: ToastController. "N waiting" over your
@@ -169,33 +169,17 @@ local function buildCashPill(): (Frame, TextLabel, ScreenGui)
 	-- TopbarSafeInsets: the strip of Roblox's top bar between its own
 	-- buttons, so the pill costs no height on a phone.
 	local gui = Kit.screenGui("HudTop", HUD_ORDER, Enum.ScreenInsets.TopbarSafeInsets)
-	-- A dark purple pill with a gold ring, a big coin over its left end and
-	-- the amount in Luckiest Guy (no "$": the coin says it).
-	local pill = Instance.new("Frame")
-	pill.Name = "Cash"
-	pill.AnchorPoint = Vector2.new(0.5, 0.5)
-	local ring = Kit.surface(pill, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 3)
-	ring.Color = Theme.Colors.gold
-
-	local coin = Kit.icon(pill, "coin", {
-		name = "Coin",
-		position = UDim2.fromScale(0, 0.5),
-		size = UDim2.fromScale(1.25, 1.25),
-		anchor = Vector2.new(0.3, 0.5),
-	})
-	coin.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	coin.ZIndex = 2
-
-	local amount = Kit.label(pill, {
-		name = "Amount",
+	-- A paper ticket with the money lying on its left end and the amount
+	-- printed on it (no "$": the notes say it).
+	local ticket = Kit.tag(gui, {
+		name = "Cash",
+		piece = "ticket",
 		text = "0",
-		size = UDim2.fromScale(0.74, 0.72),
-		position = UDim2.fromScale(0.57, 0.52),
+		icon = "cash",
 		anchor = Vector2.new(0.5, 0.5),
 		maxText = Theme.CASH_TEXT_MAX,
-		stroke = true,
-		font = "title",
 	})
+	local pill, amount = ticket.frame, ticket.label
 
 	-- In the middle of the strip, or further left where the stars chip and
 	-- the gear need the room (TopRow: a phone).
@@ -208,14 +192,13 @@ local function buildCashPill(): (Frame, TextLabel, ScreenGui)
 		pill.Size = UDim2.fromOffset(row.pillWidth, row.pillHeight)
 		pill.Position = UDim2.new(0, row.pillLeft + row.pillWidth / 2, 0.5, 0)
 	end
-	pill.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 	place()
 	return pill, amount, gui
 end
 
--- A gold "2X" on the cash pill's top right corner while you have a cash
+-- A red "2x" tag on the ticket's top right corner while you have a cash
 -- pass (2x Cash, D-059). The server's Pass_<key> attribute says so.
 local function watchCashPass(pill: Frame)
 	local def: Config.PassDef? = nil
@@ -228,30 +211,19 @@ local function watchCashPass(pill: Frame)
 	if def == nil then
 		return
 	end
-	local chip = Instance.new("Frame")
-	chip.Name = "CashPass"
-	chip.AnchorPoint = Vector2.new(0.5, 0.5)
-	chip.Position = UDim2.fromScale(0.96, 0.3) -- low enough that the screen's top edge never cuts it
-	chip.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	chip.Size = UDim2.fromScale(0.95, 0.62)
-	chip.Rotation = 8
-	chip.ZIndex = 3
-	chip.Visible = false
-	local gold = Theme.Buttons.gold
-	Kit.surface(chip, gold.top, gold.bottom, UDim.new(0.5, 0), 2)
-	local text = Kit.label(chip, {
-		name = "Text",
-		text = `{def.cashMultiplier}X`,
-		size = UDim2.fromScale(0.84, 0.8),
-		position = UDim2.fromScale(0.5, 0.55),
+	local chip = Kit.tag(pill, {
+		name = "CashPass",
+		piece = "chip_stop",
+		text = `{def.cashMultiplier}x`,
 		anchor = Vector2.new(0.5, 0.5),
-		minText = 9,
+		position = UDim2.fromScale(0.96, 0.3), -- low enough that the screen's top edge never cuts it
+		size = UDim2.fromScale(0.95, 0.62),
+		rotation = 8,
 		maxText = 22,
-		stroke = true,
-		font = "title",
-	})
-	text.ZIndex = 4
-	chip.Parent = pill
+	}).frame
+	chip.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	chip.ZIndex = 4
+	chip.Visible = false
 	local attribute = PassState.attribute(def.key)
 	local function show()
 		local has = player:GetAttribute(attribute) == true
@@ -266,22 +238,19 @@ local function watchCashPass(pill: Frame)
 	show()
 end
 
--- The settings gear: a square candy button at the right end of the top bar
--- row, as tall as Roblox's own buttons there.
-local function buildGear(gui: ScreenGui): TextButton
-	local gear = Kit.button(gui, {
-		name = "Settings",
-		icon = "gear",
-		style = "plain",
-		anchor = Vector2.new(1, 0.5),
-		position = UDim2.new(1, -TopRow.GEAR_MARGIN, 0.5, 0),
-		size = UDim2.fromScale(TopRow.GEAR, TopRow.GEAR),
-	})
-	gear.SizeConstraint = Enum.SizeConstraint.RelativeYY
+-- The settings gear: a toy at the right end of the top bar row, as tall as
+-- Roblox's own buttons there.
+local function buildGear(gui: ScreenGui): Kit.Toy
+	local gear = Kit.toy(gui, "Settings", "gear", 1)
+	local button = gear.button
+	button.AnchorPoint = Vector2.new(1, 0.5)
+	button.Position = UDim2.new(1, -TopRow.GEAR_MARGIN, 0.5, 0)
+	button.Size = UDim2.fromScale(TopRow.GEAR, TopRow.GEAR)
+	button.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	local limits = Instance.new("UISizeConstraint")
 	limits.MinSize = Vector2.new(TopRow.GEAR_MIN, TopRow.GEAR_MIN)
 	limits.MaxSize = Vector2.new(TopRow.GEAR_MAX, TopRow.GEAR_MAX)
-	limits.Parent = gear
+	limits.Parent = button
 	return gear
 end
 
@@ -395,8 +364,8 @@ local function buildRail(gui: ScreenGui): Rail
 
 	local buttons: Rail = {
 		frame = rail,
-		build = Kit.iconButton(rail, "hammer", "Build", 1),
-		upgrades = Kit.iconButton(rail, "star", "Upgrades", 2),
+		build = Kit.iconButton(rail, "build", "Build", 1),
+		upgrades = Kit.iconButton(rail, "upgrades", "Upgrades", 2),
 		staff = Kit.iconButton(rail, "staff", "Staff", 3),
 		shop = Kit.iconButton(rail, "shop", "Shop", 4),
 	}
@@ -423,8 +392,8 @@ function HudController.start()
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local menus = UpgradesPanel.mount({
-		upgrades = Panels.add(UPGRADES, "UPGRADES"),
-		staff = Panels.add(STAFF, "STAFF"),
+		upgrades = Panels.add(UPGRADES, "Upgrades"),
+		staff = Panels.add(STAFF, "Staff"),
 		toast = ToastController.show,
 		onTooExpensive = HudController.shakeCash,
 		onAffordable = function(upgrades: boolean, staff: boolean)
@@ -433,9 +402,9 @@ function HudController.start()
 			rail.staff.setBadge(staff)
 		end,
 	})
-	SettingsPanel.mount(Panels.add(SETTINGS, "SETTINGS"))
+	SettingsPanel.mount(Panels.add(SETTINGS, "Settings"))
 	local shop = ShopPanel.mount({
-		panel = Panels.add(SHOP, "SHOP"),
+		panel = Panels.add(SHOP, "Shop"),
 		toast = ToastController.show,
 	})
 
@@ -483,7 +452,7 @@ function HudController.start()
 	rail.shop.button.Activated:Connect(function()
 		openMenu(SHOP)
 	end)
-	gear.Activated:Connect(function()
+	gear.button.Activated:Connect(function()
 		openMenu(SETTINGS)
 	end)
 	openCardMenu = function(id: string)
@@ -521,7 +490,7 @@ function HudController.start()
 	BuildController.onChanged(function(open: boolean)
 		-- One thing at a time (section 5.1): build mode has its own DONE.
 		rail.frame.Visible = not open
-		gear.Visible = not open
+		gear.button.Visible = not open
 		if open then
 			Panels.close()
 		end
@@ -533,7 +502,7 @@ function HudController.start()
 		if name == SHOP then
 			shop.opened() -- asks Roblox for prices it hasn't said yet
 		end
-		Kit.styleButton(gear, if name == SETTINGS then "gold" else "plain")
+		gear.setActive(name == SETTINGS)
 	end)
 end
 

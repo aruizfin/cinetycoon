@@ -1,5 +1,5 @@
 --!strict
--- NewFilmController: the NEW FILM! banner (Decision D-083, PROPOSED;
+-- NewFilmController: the "New film!" banner (Decision D-083, PROPOSED;
 -- docs/34-FILM-UNLOCKS.md). [Release]
 --
 -- A new player's cinema starts with 6 films and wins the other 8 as bonus
@@ -8,16 +8,16 @@
 -- middle of the screen for a few seconds, no tap needed (taps go through
 -- it to the game):
 --
---   * a red velvet ribbon: NEW FILM!
+--   * a lit sign: NEW FILM!
 --   * the film's own title card, playing with the old-film flicker
 --     (Ui/FilmPlayer; a still with Reduced Motion or EFFECTS LOW)
 --   * its title, and "Its premiere is your next show!" (the server puts it
 --     on the next show whose doors haven't opened; that screen's sign says
 --     PREMIERE)
---   * a row of film tiles, gold for each film owned and red for the new
---     one, and "7 of 14 films".
+--   * a row of bulbs, lit for each film owned, a star for the new one, and
+--     "7 of 14 films".
 --
--- It waits a moment after a goal's own cheer (the chip's GOAL DONE! and
+-- It waits a moment after a goal's own cheer (the chip's "Goal done!" and
 -- its coins go first), and while the guide, build mode, a menu or the star
 -- banner has the screen; still busy after WAIT_SECONDS, a toast says it
 -- instead. Films won together (/films next twice) show one after the other.
@@ -50,7 +50,7 @@ local Panels = require(Ui:WaitForChild("Panels"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
 local GUI_ORDER = 6 -- with the star banner: over the goal chip (4) and the toasts (5)
-local AFTER_GOAL_SECONDS = 1.6 -- the chip's GOAL DONE! and its coins go first
+local AFTER_GOAL_SECONDS = 1.6 -- the chip's "Goal done!" and its coins go first
 local SHOW_SECONDS = 4.5
 local CHECK_SECONDS = 0.25 -- how often a waiting banner looks whether it can show
 local WAIT_SECONDS = 45 -- still busy after this long: a toast says it instead
@@ -65,16 +65,17 @@ local FILM_ASPECT = 2.4 -- the title card's frame: its width in its heights
 -- The banner's shape, in its own widths (1 = its width): how tall it is,
 -- and where each row starts and how tall it is.
 local TALL = 0.83
-local CARD_TOP = 0.06 -- the ribbon hangs over the card's top edge
-local FILM_TOP = 0.15
-local FILM_SIDE = 0.06
+local SIGN_TALL = 0.17
+local CARD_TOP = 0.085 -- the sign hangs over the card's top edge
+local FILM_TOP = 0.18
+local FILM_SIDE = 0.075
 local TITLE_TOP = 0.545
-local TITLE_TALL = 0.085
+local TITLE_TALL = 0.115
 local LINE_TOP = 0.635
-local LINE_TALL = 0.06
-local COUNT_TOP = 0.715
+local LINE_TALL = 0.075
+local COUNT_TOP = 0.72
 local COUNT_TALL = 0.055
-local OUTLINE = 4 -- px: the CanvasGroup cuts off what is outside it, so the outlines go inside
+local EDGE = 6 -- px: the CanvasGroup cuts off what is outside it, so the card's shadow goes inside
 local MIDDLE = 0.44 -- the banner's middle, as a share of the screen's height
 local WIDTH_SHARE = 0.36 -- of the screen's width
 local HEIGHT_SHARE = 0.62 -- the most of the screen's height it takes
@@ -82,9 +83,6 @@ local MIN_WIDTH, MAX_WIDTH = 250, 440 -- px
 
 local NEW_TEXT = "Its premiere is your next show!"
 local LATE_TEXT = "Now playing at your cinema!"
-
-local OWNED_TOP = Color3.fromRGB(255, 235, 122)
-local EMPTY_TILE = Color3.fromRGB(71, 37, 140)
 
 type Entry = { title: string, owned: number, total: number, at: number }
 
@@ -96,7 +94,8 @@ type Banner = {
 	screen: Frame,
 	title: TextLabel,
 	line: TextLabel,
-	tiles: { Frame },
+	bulbs: { Frame },
+	star: GuiObject, -- over the new film's bulb
 	count: TextLabel,
 }
 
@@ -109,7 +108,7 @@ local banner: Banner? = nil
 local showing = false
 
 -- Something else has the screen: the guide's steps, build mode, a menu, or
--- the star banner at the top (on a phone it would cover this one's ribbon).
+-- the star banner at the top (on a phone it would cover this one's sign).
 local function busy(): boolean
 	return TutorialController.isRunning()
 		or BuildController.isOpen()
@@ -157,17 +156,15 @@ local function build(): Banner
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
 
-	-- A night-purple card with a gold ring, like the star banner's.
+	-- A dark board in a red frame, like the star banner's.
 	local card = Instance.new("Frame")
 	card.Name = "Card"
-	card.Position = UDim2.new(0, OUTLINE, y(CARD_TOP), 0)
-	card.Size = UDim2.new(1, -2 * OUTLINE, 1 - y(CARD_TOP), -OUTLINE)
-	local ring =
-		Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0.07, 0), OUTLINE)
-	ring.Color = Theme.Colors.gold
+	card.Position = UDim2.new(0, EDGE, y(CARD_TOP), 0)
+	card.Size = UDim2.new(1, -2 * EDGE, 1 - y(CARD_TOP), -EDGE)
+	Kit.plate(card, "frame")
 	card.Parent = root
 
-	-- The film's title card, in a dark frame with a plum outline.
+	-- The film's title card, with a brass edge.
 	local screen = Instance.new("Frame")
 	screen.Name = "Screen"
 	screen.Position = UDim2.fromScale(FILM_SIDE, y(FILM_TOP))
@@ -176,8 +173,8 @@ local function build(): Banner
 	screen.BorderSizePixel = 0
 	screen.ClipsDescendants = true
 	screen.ZIndex = 2
-	Kit.corner(screen, UDim.new(0.04, 0))
-	Kit.stroke(screen, Theme.Colors.ink, 3)
+	Kit.corner(screen, UDim.new(0.03, 0))
+	Kit.stroke(screen, Theme.Colors.bulbRing, 2.5)
 	screen.Parent = root
 	local film = FilmPlayer.new(screen, FILM_ASPECT, Config.FILM_SECONDS, Config.FILM_FPS, 1)
 
@@ -188,7 +185,6 @@ local function build(): Banner
 		anchor = Vector2.new(0.5, 0),
 		color = Theme.Colors.heading,
 		font = "title",
-		stroke = true,
 		minText = 12,
 		maxText = 34,
 	})
@@ -198,13 +194,12 @@ local function build(): Banner
 		size = UDim2.fromScale(1 - 2 * FILM_SIDE, y(LINE_TALL)),
 		position = UDim2.fromScale(0.5, y(LINE_TOP)),
 		anchor = Vector2.new(0.5, 0),
-		stroke = true,
 		minText = 10,
 		maxText = 24,
 	})
 	line.ZIndex = 2
 
-	-- The films owned: one tile a film, then "7 of 14 films".
+	-- The films owned: one bulb a film, then "7 of 14 films".
 	local row = Instance.new("Frame")
 	row.Name = "Films"
 	row.BackgroundTransparency = 1
@@ -220,23 +215,29 @@ local function build(): Banner
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, 2)
 	list.Parent = row
-	local tiles: { Frame } = {}
+	local bulbs: { Frame } = {}
 	for index = 1, #Config.FILM_TITLES do
-		local tile = Instance.new("Frame")
-		tile.Name = `Film{index}`
-		tile.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		tile.Size = UDim2.fromScale(0.62, 0.9)
-		tile.LayoutOrder = index
-		tile.ZIndex = 2
-		Kit.surface(tile, EMPTY_TILE, EMPTY_TILE, UDim.new(0.2, 0), 1)
-		tile.Parent = row
-		table.insert(tiles, tile)
+		local bulb = Instance.new("Frame")
+		bulb.Name = `Film{index}`
+		bulb.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		bulb.Size = UDim2.fromScale(0.68, 0.68)
+		bulb.LayoutOrder = index
+		bulb.ZIndex = 2
+		Kit.plate(bulb, "bulb_off")
+		bulb.Parent = row
+		table.insert(bulbs, bulb)
 	end
+	local star = Kit.icon(bulbs[1], "star", {
+		name = "New",
+		size = UDim2.fromScale(2.3, 2.3),
+		position = UDim2.fromScale(0.5, 0.45),
+		anchor = Vector2.new(0.5, 0.5),
+	})
+	star.ZIndex = 3
 	local count = Kit.label(row, {
 		name = "Count",
-		size = UDim2.fromScale(4.4, 1),
+		size = UDim2.fromScale(4.8, 1.3),
 		color = Theme.Colors.heading,
-		stroke = true,
 		minText = 9,
 		maxText = 22,
 		order = #Config.FILM_TITLES + 1,
@@ -244,28 +245,20 @@ local function build(): Banner
 	count.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	count.ZIndex = 2
 
-	-- The ribbon: NEW FILM! in cream on red velvet, over the card's top.
-	local ribbon = Instance.new("Frame")
-	ribbon.Name = "Ribbon"
-	ribbon.AnchorPoint = Vector2.new(0.5, 0)
-	ribbon.Position = UDim2.new(0.5, 0, 0, OUTLINE)
-	ribbon.Size = UDim2.new(0.5, 0, y(0.12), -OUTLINE)
-	ribbon.ZIndex = 3
-	Kit.surface(ribbon, Theme.Colors.velvetTop, Theme.Colors.velvetBottom, UDim.new(0.3, 0), OUTLINE)
-	ribbon.Parent = root
-	local ribbonLabel = Kit.label(ribbon, {
-		name = "Label",
-		text = "NEW FILM!",
-		size = UDim2.fromScale(0.86, 0.78),
-		position = UDim2.fromScale(0.5, 0.54),
+	-- The lit sign, over the card's top.
+	local sign = Kit.sign(root, "Sign", "New film!", 48)
+	sign.AnchorPoint = Vector2.new(0.5, 0)
+	sign.Position = UDim2.fromScale(0.5, y(0.004))
+	sign.Size = UDim2.fromScale(0.62, y(SIGN_TALL))
+	sign.ZIndex = 3
+	local clapper = Kit.icon(sign, "clapper", {
+		size = UDim2.fromScale(1.24, 1.24),
+		position = UDim2.fromScale(0.02, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
-		color = Theme.Colors.creamTop,
-		font = "title",
-		stroke = true,
-		minText = 12,
-		maxText = 40,
+		rotation = -8,
 	})
-	ribbonLabel.ZIndex = 3
+	clapper.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	clapper.ZIndex = 3
 
 	local made: Banner = {
 		gui = gui,
@@ -275,7 +268,8 @@ local function build(): Banner
 		screen = screen,
 		title = title,
 		line = line,
-		tiles = tiles,
+		bulbs = bulbs,
+		star = star,
 		count = count,
 	}
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
@@ -300,16 +294,12 @@ local function draw(view: Banner, reel: FilmReels.Film?, filmTime: number, move:
 	return ok
 end
 
-local function paintTiles(view: Banner, owned: number)
-	for index, tile in view.tiles do
-		local top, bottom = EMPTY_TILE, EMPTY_TILE
-		if index == owned then
-			top, bottom = Theme.Colors.velvetTop, Theme.Colors.velvetBottom
-		elseif index < owned then
-			top, bottom = OWNED_TOP, Theme.Colors.gold
-		end
-		Kit.gradient(tile, top, bottom)
+local function lightBulbs(view: Banner, owned: number)
+	for index, bulb in view.bulbs do
+		Kit.plate(bulb, if index <= owned then "bulb_on" else "bulb_off")
 	end
+	local newest = view.bulbs[math.clamp(owned, 1, #view.bulbs)]
+	view.star.Parent = newest
 end
 
 -- Shows one film won, then the next waiting (if any).
@@ -319,10 +309,10 @@ local function present(entry: Entry)
 	banner = view
 	fit(view) -- the goal chip may have come or gone since
 	local reel = FilmReels.byTitle[entry.title]
-	view.title.Text = string.upper(entry.title)
+	view.title.Text = entry.title
 	view.line.Text = if os.clock() - entry.at <= FRESH_SECONDS then NEW_TEXT else LATE_TEXT
 	view.count.Text = `{entry.owned} of {entry.total} films`
-	paintTiles(view, entry.owned)
+	lightBulbs(view, entry.owned)
 	view.root.Visible = true
 	view.root.GroupTransparency = 1
 	local animate = moving()

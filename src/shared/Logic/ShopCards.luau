@@ -4,13 +4,13 @@
 -- (tests/ShopCards.spec.luau); Ui/ShopPanel draws what these return.
 --
 -- A card's button:
---   SOON     the pass is not on Roblox yet (id 0): tapping says so
+--   Soon     the pass is not on Roblox yet (id 0): tapping says so
 --   R$ 249   you can buy it: green, with Roblox's price for this player
 --            (regional prices: never a price typed into the game)
---   BUY      the same when Roblox can't say the price right now
+--   Buy      the same when Roblox can't say the price right now
 --   ...      Roblox's purchase window is open
---   OWNED    you have it (a free trial too): gold, nothing to do
---   OFF SALE the pass is on Roblox but not for sale
+--   Owned    you have it (a free trial too): gold, nothing to do
+--   Off sale the pass is on Roblox but not for sale
 --
 -- Layout: side by side as tall tiles when the Shop's body is tall enough
 -- (a PC, a tablet), else one row per pass (a phone held sideways), with a
@@ -72,22 +72,22 @@ end
 -- `info`: what Roblox said about it (nil: not asked yet, or no answer).
 function ShopCards.look(placeholder: boolean, has: boolean, buying: boolean, info: Info?): Look
 	if has then
-		return { state = "owned", text = "OWNED", style = "gold" }
+		return { state = "owned", text = "Owned", style = "gold" }
 	end
 	if placeholder then
-		return { state = "soon", text = "SOON", style = "disabled" }
+		return { state = "soon", text = "Soon", style = "disabled" }
 	end
 	if buying then
 		return { state = "buying", text = "...", style = "disabled" }
 	end
 	if info and not info.forSale then
-		return { state = "offsale", text = "OFF SALE", style = "dark" }
+		return { state = "offsale", text = "Off sale", style = "dark" }
 	end
 	local price = if info then info.price else nil
 	if price and price > 0 then
 		return { state = "buy", text = ShopCards.robux(price), style = "go" }
 	end
-	return { state = "buy", text = "BUY", style = "go" }
+	return { state = "buy", text = "Buy", style = "go" }
 end
 
 -- Reads GetProductInfoAsync's answer for a pass. Nil when it is not a table

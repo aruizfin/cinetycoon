@@ -18,7 +18,8 @@ local player = Players.LocalPlayer
 
 local Panels = {}
 
-local SCRIM_TRANSPARENCY = 0.5
+local SCRIM_TRANSPARENCY = 0.45
+local SCRIM_PAST = 300 -- px the dark area reaches past the safe area: under the notch and Roblox's bar
 
 local gui: ScreenGui? = nil
 local scrim: TextButton? = nil
@@ -32,15 +33,17 @@ local function screen(): (ScreenGui, TextButton)
 		return existingGui, existingScrim
 	end
 	local newGui = Kit.screenGui("Panels", 3)
+	newGui.ClipToDeviceSafeArea = false -- the dark area covers the whole screen
 	-- The dark area behind a panel: it takes the taps (the world and the
 	-- thumbstick stay still) and closes the panel.
 	local newScrim = Instance.new("TextButton")
 	newScrim.Name = "Scrim"
 	newScrim.AutoButtonColor = false
 	newScrim.Text = ""
-	newScrim.BackgroundColor3 = Theme.Colors.ink -- a night-purple dim, not grey
+	newScrim.BackgroundColor3 = Theme.Colors.night -- a warm dark, not grey
 	newScrim.BackgroundTransparency = 1
-	newScrim.Size = UDim2.fromScale(1, 1)
+	newScrim.Position = UDim2.fromOffset(-SCRIM_PAST, -SCRIM_PAST)
+	newScrim.Size = UDim2.new(1, 2 * SCRIM_PAST, 1, 2 * SCRIM_PAST)
 	newScrim.Visible = false
 	newScrim.ZIndex = 1
 	newScrim.Parent = newGui

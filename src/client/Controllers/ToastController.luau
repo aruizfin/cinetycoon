@@ -3,17 +3,18 @@
 -- 4.3) and the Legendary banner (section 4.4). It replaces the placeholder
 -- AnnouncementController.
 --
---   * Toasts: info (purple, 3 s), success (green, 3 s), warning (amber,
---     5 s), error (red, 4 s) and rarity (gold text, 5 s: a Legendary guest
---     in someone else's cinema), each with its icon on the left (D-035).
+--   * Toasts: small paper cards, as wide as their words (D-104), whose icon
+--     and tint say the kind: info (3 s), success (3 s), warning (5 s), error
+--     (4 s) and rarity (gold card stock, 5 s: a Legendary guest in someone
+--     else's cinema).
 --     At most 3 show; a 4th pushes the oldest out. While a menu is open only
---     one shows, so they never pile up over its title plate (playtest
+--     one shows, so they never pile up over its sign (playtest
 --     2026-12-09, finding 7: two "hired!" toasts covered STAFF). The same
 --     text twice in a row becomes one toast with "x2".
 --   * Banner: a star guest arriving at YOUR cinema ("LEGENDARY GUEST!"), or a
---     Mythic arriving anywhere on the server ("MYTHIC GUEST!", D-045). It
---     slides down with a bounce, a shine sweeps across, it stays 4 s; a
---     second one waits its turn.
+--     Mythic arriving anywhere on the server ("MYTHIC GUEST!", D-045), on a
+--     lit sign over a dark board with bulbs. It slides down with a bounce, a
+--     shine sweeps across, it stays 4 s; a second one waits its turn.
 --   * Legendary, Mythic and rarity messages also go in the chat, in gold.
 --   * Sticky toasts stay until taken back (stick / unstick): build mode's
 --     warnings that stay (section 5.7). They sit above the passing toasts,
@@ -31,7 +32,7 @@
 -- Sounds (D-063, shared/Audio): a success chimes, an error buzzes, topic
 -- "land" (land bought, a floor unlocked, a basement dug) plays a short
 -- fanfare; info, warnings and rarity toasts are quiet, and so are
--- showQuiet's (the NEXT GOAL chip's ka-ching is its sound). A chime keeps
+-- showQuiet's (the goal chip's ka-ching is its sound). A chime keeps
 -- quiet right after the sound of what you did (a hire's bell, the coins of
 -- something you sold in build mode): one action, one sound. All the menu
 -- sounds load at start, here.
@@ -58,7 +59,8 @@ local MAX_TEXT = 200 -- characters; the server's messages are far shorter
 local BANNER_SECONDS = 4
 local BANNER_TITLE = "LEGENDARY GUEST!"
 local MYTHIC_TITLE = "MYTHIC GUEST!"
-local ICON_SHARE = 1.7 -- a toast's icon, per px of its text size
+local ICON_SHARE = 2.1 -- a toast's icon, per px of its text size
+local MARGIN_TOP, MARGIN_BOTTOM = 3, 6 -- px round a toast's card, for its shadow and an icon taller than it
 local GOLD_HEX = "#FFC828"
 local SOUND_GAP = 0.15 -- seconds: toasts closer together than this make one sound
 local LAND_TOPIC = "land" -- Systems/Land: land bought, a floor unlocked, a basement dug
@@ -73,11 +75,17 @@ local KINDS: { [string]: true } = {
 	mythic = true,
 }
 
-type Toast = {
-	frame: CanvasGroup,
-	card: Frame,
+-- A card with an icon and words on it: what a toast and a sticky show.
+type Notice = {
+	card: GuiObject,
 	icon: GuiObject,
 	label: TextLabel,
+	holder: GuiObject?, -- a toast's CanvasGroup, as tall as the card and its shadow
+}
+
+type Toast = {
+	frame: CanvasGroup,
+	notice: Notice,
 	text: string,
 	kind: string,
 	count: number,
@@ -87,8 +95,7 @@ type Toast = {
 
 type Sticky = {
 	button: TextButton,
-	icon: GuiObject,
-	label: TextLabel,
+	notice: Notice,
 	onTap: (() -> ())?,
 }
 
@@ -96,7 +103,7 @@ local stack: Frame? = nil
 local toasts: { Toast } = {} -- oldest first
 local stickies: { [string]: Sticky } = {}
 local topOffset = 0 -- px the toasts sit lower: the most any source asks for (setTopOffset)
-local offsets: { [string]: number } = {} -- by source: "build" (under build mode's top bar), "goal" (under the NEXT GOAL chip)
+local offsets: { [string]: number } = {} -- by source: "build" (under build mode's top bar), "goal" (under the goal chip)
 local nextOrder = 0
 local textSize = 16
 local muted: { [string]: boolean? } = {} -- topics whose server messages are dropped (mute)
@@ -118,64 +125,70 @@ local banner: Banner? = nil
 local bannerQueue: { BannerEntry } = {}
 local bannerBusy = false
 
-local BANNER_SHOWN = UDim2.fromScale(0.5, 0.03)
+local BANNER_SHOWN = UDim2.fromScale(0.5, 0) -- over the goal chip
 local BANNER_HIDDEN = UDim2.fromScale(0.5, -0.4)
 
 -- TOASTS -------------------------------------------------------------------------
 
--- A toast's face, top and bottom colours, by kind.
-local function faceOf(kind: string): (Color3, Color3)
-	local colors = Theme.Toasts[kind] or Theme.Toasts.info
-	return colors[1], colors[2]
+-- What a notice of `kind` is printed on.
+local function paint(card: GuiObject, kind: string)
+	if kind == "rarity" then
+		Kit.plate(card, "card_gold")
+	else
+		local paper = Theme.Toasts[kind] or Theme.Toasts.info
+		Kit.plate(card, "card")
+		Kit.paper(card, paper[1], paper[2])
+	end
 end
 
--- Fills a toast's card (or a sticky's button): its kind's icon on the left
--- and its outlined text after it. The card grows with the text.
-local function fill(card: GuiObject, kind: string, text: string): (GuiObject, TextLabel)
-	local top, bottom = faceOf(kind)
-	Kit.gradient(card, top, bottom)
-	local iconSize = math.floor(textSize * ICON_SHARE)
-	local padding = Instance.new("UIPadding")
-	padding.Name = "Padding"
-	padding.PaddingTop = UDim.new(0, 7)
-	padding.PaddingBottom = UDim.new(0, 7)
-	padding.PaddingLeft = UDim.new(0, iconSize + 16)
-	padding.PaddingRight = UDim.new(0, 12)
-	padding.Parent = card
-	-- In the padding on the left (a negative offset from the text's side).
-	local icon = Kit.icon(card, Theme.ToastIcons[kind] or "sparkle", {
-		name = "Icon",
-		size = UDim2.fromOffset(iconSize, iconSize),
-		position = UDim2.new(0, -(iconSize + 8), 0.5, 0),
-		anchor = Vector2.new(0, 0.5),
-	})
+-- Sizes a notice to its words, at most as wide as the stack. Its icon lies
+-- over the card's left end.
+local function layoutNotice(notice: Notice)
+	local list = stack
+	if list == nil then
+		return
+	end
+	local card, icon, label = notice.card, notice.icon, notice.label
+	local side = math.floor(textSize * ICON_SHARE)
+	local over = math.floor(side * 0.2) -- the icon's part outside the card
+	local left = side - over + math.floor(textSize * 0.35)
+	local right = math.floor(textSize * 0.8)
+	label.TextSize = textSize
+	label.Size = UDim2.fromOffset(math.max(list.AbsoluteSize.X - 2 * over - left - right, 0), 0)
+	label.Position = UDim2.new(0, left, 0.5, 0)
+	local words = label.TextBounds
+	local height = math.max(math.ceil(words.Y + textSize * 0.7), math.floor(side * 0.92))
+	card.Size = UDim2.fromOffset(left + math.ceil(words.X) + right, height)
+	icon.Size = UDim2.fromOffset(side, side)
+	icon.Position = UDim2.new(0, side // 2 - over, 0.5, 0)
+	local holder = notice.holder
+	if holder then
+		card.Position = UDim2.new(0.5, over // 2, 0, MARGIN_TOP)
+		holder.Size = UDim2.new(1, 0, 0, height + MARGIN_TOP + MARGIN_BOTTOM)
+	end
+end
+
+-- Makes `card` a notice: its kind's icon and `text` on it.
+local function write(card: GuiObject, kind: string, text: string, holder: GuiObject?): Notice
+	paint(card, kind)
+	local icon = Kit.icon(card, Theme.ToastIcons[kind] or "sparkle", { anchor = Vector2.new(0.5, 0.5) })
+	icon.ZIndex = 2
 	local label = Instance.new("TextLabel")
 	label.Name = "Text"
 	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 0)
+	label.AnchorPoint = Vector2.new(0, 0.5)
 	label.AutomaticSize = Enum.AutomaticSize.Y
-	label.Font = Theme.FONT
-	label.TextSize = textSize
+	label.FontFace = Theme.Fonts.body
 	label.TextWrapped = true
 	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.TextColor3 = if kind == "rarity" then Theme.Colors.heading else Theme.Colors.text
+	label.TextColor3 = Theme.Colors.ink
 	label.Text = text
-	Kit.outline(label, Theme.TEXT_MAX)
 	label.Parent = card
-	return icon, label
-end
-
--- After the screen's height changes: the text size, and the icon and the
--- room for it.
-local function resizeCard(card: GuiObject, icon: GuiObject, label: TextLabel)
-	label.TextSize = textSize
-	local iconSize = math.floor(textSize * ICON_SHARE)
-	icon.Size = UDim2.fromOffset(iconSize, iconSize)
-	icon.Position = UDim2.new(0, -(iconSize + 8), 0.5, 0)
-	local padding = card:FindFirstChild("Padding")
-	if padding and padding:IsA("UIPadding") then
-		padding.PaddingLeft = UDim.new(0, iconSize + 16)
-	end
+	local notice: Notice = { card = card, icon = icon, label = label, holder = holder }
+	label:GetPropertyChangedSignal("TextBounds"):Connect(function()
+		layoutNotice(notice)
+	end)
+	return notice
 end
 
 local function ensureStack(): Frame
@@ -194,19 +207,23 @@ local function ensureStack(): Frame
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 2)
 	layout.Parent = list
-	Kit.onHeight(gui, function(height: number)
-		textSize = Theme.textSize(height, 0.05, 14, 24)
+	stack = list
+	local function layoutAll()
 		for _, toast in toasts do
-			resizeCard(toast.card, toast.icon, toast.label)
+			layoutNotice(toast.notice)
 		end
 		for _, sticky in stickies do
-			resizeCard(sticky.button, sticky.icon, sticky.label)
+			layoutNotice(sticky.notice)
 		end
+	end
+	Kit.onHeight(gui, function(height: number)
+		textSize = Theme.textSize(height, 0.055, 16, 27)
+		layoutAll()
 	end)
+	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutAll)
 	gui.Parent = player:WaitForChild("PlayerGui")
-	stack = list
 	return list
 end
 
@@ -298,7 +315,7 @@ local function present(text: string, kind: string?, topic: string?)
 	local newest = toasts[#toasts]
 	if newest and not newest.leaving and newest.text == text and newest.kind == k then
 		newest.count += 1
-		newest.label.Text = `{text}  x{newest.count}`
+		newest.notice.label.Text = `{text}  x{newest.count}`
 		Kit.pop(newest.frame, 1.05)
 		schedule(newest)
 		return
@@ -307,36 +324,30 @@ local function present(text: string, kind: string?, topic: string?)
 	dropLeaving(list)
 
 	nextOrder += 1
-	-- A CanvasGroup, so the toast fades as one; it clips, so the card sits
-	-- 3 px inside it, where its outline still shows.
+	-- A CanvasGroup, so the toast fades as one; it clips, so it is bigger
+	-- than the card (layoutNotice).
 	local frame = Instance.new("CanvasGroup")
 	frame.Name = "Toast"
 	frame.LayoutOrder = nextOrder
-	frame.Size = UDim2.fromScale(1, 0)
-	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.BackgroundTransparency = 1
 	frame.GroupTransparency = 1
-	Kit.padding(frame, 3)
 	local card = Instance.new("Frame")
 	card.Name = "Card"
-	card.Size = UDim2.fromScale(1, 0)
-	card.AutomaticSize = Enum.AutomaticSize.Y
-	Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0, 12))
+	card.AnchorPoint = Vector2.new(0.5, 0)
 	card.Parent = frame
-	local icon, label = fill(card, k, text)
+	local notice = write(card, k, text, frame)
 	local scale = Instance.new("UIScale")
 	scale.Name = "KitScale" -- Kit.pop reuses it
 	scale.Scale = if GuiService.ReducedMotionEnabled then 1 else 0.9
 	scale.Parent = frame
 	frame.Parent = list
+	layoutNotice(notice)
 
 	Kit.tween(frame, "fade", Theme.Tweens.slide, { GroupTransparency = 0 })
 	Kit.tween(scale, "scale", Theme.Tweens.slide, { Scale = 1 })
 	local toast: Toast = {
 		frame = frame,
-		card = card,
-		icon = icon,
-		label = label,
+		notice = notice,
 		text = text,
 		kind = k,
 		count = 1,
@@ -354,7 +365,7 @@ function ToastController.show(text: string, kind: string?)
 end
 
 -- The same, without a sound: for a toast whose sound plays elsewhere (the
--- NEXT GOAL chip's ka-ching).
+-- goal chip's ka-ching).
 function ToastController.showQuiet(text: string, kind: string?)
 	present(text, kind, QUIET)
 end
@@ -362,8 +373,8 @@ end
 -- Moves the toasts `pixels` lower, or back up with 0, for `source`
 -- (default "build"); they sit as low as the lowest source asks. Build
 -- mode puts them under its top bar, so a toast never covers the turn
--- buttons or DONE (the catalog test found one over the < button); the
--- NEXT GOAL chip ("goal", D-054) and the award banner ("award", D-093)
+-- buttons or Done (the catalog test found one over the < button); the
+-- goal chip ("goal", D-054) and the award banner ("award", D-093)
 -- put them under themselves.
 function ToastController.setTopOffset(pixels: number, source: string?)
 	offsets[source or "build"] = math.max(pixels, 0)
@@ -397,32 +408,27 @@ end
 
 -- Shows a toast that stays until `unstick(id)`, above the passing toasts,
 -- such as "Guests can't reach 4 seats. Tap to show them." `kind` as in
--- show (default "warning"); a tap on it calls `onTap`. The same id again
--- changes its text, colour and callback.
+-- show (default "warning"), for its icon: a sticky is gold card stock, as
+-- it can be tapped. A tap on it calls `onTap`. The same id again changes its
+-- text, icon and callback.
 function ToastController.stick(id: string, text: string, kind: string?, onTap: (() -> ())?)
 	local list = ensureStack()
 	local k = if kind and Theme.TOAST_SECONDS[kind] then kind else "warning"
 	local existing = stickies[id]
 	if existing then
-		existing.label.Text = text
-		local top, bottom = faceOf(k)
-		Kit.gradient(existing.button, top, bottom)
-		Kit.setIcon(existing.icon, Theme.ToastIcons[k] or "sparkle")
+		existing.notice.label.Text = text
+		Kit.setIcon(existing.notice.icon, Theme.ToastIcons[k] or "sparkle")
 		existing.onTap = onTap
 		return
 	end
-	-- Like a toast, with a gold outline: it can be tapped.
 	local button = Instance.new("TextButton")
 	button.Name = `Sticky_{id}`
 	button.LayoutOrder = -1 -- above the passing toasts (theirs count up from 1)
-	button.Size = UDim2.fromScale(1, 0)
-	button.AutomaticSize = Enum.AutomaticSize.Y
 	button.AutoButtonColor = false
 	button.Text = ""
-	local outline = Kit.surface(button, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0, 12), 3)
-	outline.Color = Theme.Colors.gold
-	local icon, label = fill(button, k, text)
-	local sticky: Sticky = { button = button, icon = icon, label = label, onTap = onTap }
+	local notice = write(button, "rarity", text)
+	Kit.setIcon(notice.icon, Theme.ToastIcons[k] or "sparkle")
+	local sticky: Sticky = { button = button, notice = notice, onTap = onTap }
 	button.Activated:Connect(function()
 		Kit.press(button)
 		local tap = sticky.onTap
@@ -432,6 +438,7 @@ function ToastController.stick(id: string, text: string, kind: string?, onTap: (
 	end)
 	button.Parent = list
 	stickies[id] = sticky
+	layoutNotice(notice)
 	Kit.pop(button, 1.05)
 end
 
@@ -454,67 +461,64 @@ local function ensureBanner(): Banner
 		return existing
 	end
 	local gui = Kit.screenGui("Banner", 6)
-	-- A CanvasGroup, so the banner and its shine fade as one; the card sits
-	-- 4 px inside it, where its outline still shows.
+	-- A CanvasGroup, so all of it fades as one; it clips, so the board stays
+	-- a little inside it, where its shadow still shows.
 	local root = Instance.new("CanvasGroup")
 	root.Name = "Legendary"
 	root.AnchorPoint = Vector2.new(0.5, 0)
 	root.Position = BANNER_HIDDEN
-	root.Size = UDim2.fromScale(0.6, 0.26)
+	root.Size = UDim2.fromScale(0.6, 0.29)
 	root.BackgroundTransparency = 1
 	root.Visible = false
 	local limits = Instance.new("UISizeConstraint")
-	limits.MaxSize = Vector2.new(760, 210)
+	limits.MaxSize = Vector2.new(760, 230)
 	limits.Parent = root
 
-	-- A night-purple card with a gold ring and marquee bulbs top and bottom.
-	local card = Instance.new("Frame")
-	card.Name = "Card"
-	card.Position = UDim2.fromOffset(4, 4)
-	card.Size = UDim2.new(1, -8, 1, -8)
-	local ring = Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0.2, 0), 4)
-	ring.Color = Theme.Colors.gold
-	card.Parent = root
-	Kit.bulbs(card, { count = 17, y = 0.09, size = 0.07, from = 0.06, to = 0.94, watch = root })
-	Kit.bulbs(card, { count = 17, y = 0.91, size = 0.07, from = 0.06, to = 0.94, watch = root })
+	-- Over a cinema's door: a lit sign on a dark board with bulbs under it,
+	-- and a star at each end.
+	local board = Instance.new("Frame")
+	board.Name = "Board"
+	board.AnchorPoint = Vector2.new(0.5, 1)
+	board.Position = UDim2.new(0.5, 0, 1, -6)
+	board.Size = UDim2.new(0.94, 0, 0.72, -6)
+	Kit.plate(board, "frame")
+	board.Parent = root
+	Kit.bulbs(board, { count = 15, y = 0.86, size = 0.11, from = 0.07, to = 0.93, watch = root })
 
-	local title = Kit.label(card, {
-		name = "Title",
-		text = BANNER_TITLE,
-		size = UDim2.fromScale(0.66, 0.36),
-		position = UDim2.fromScale(0.5, 0.17),
-		anchor = Vector2.new(0.5, 0),
-		color = Theme.Colors.heading,
-		maxText = 44,
-		stroke = true,
-		font = "title",
-	})
-	for _, x in { 0.1, 0.9 } do
-		local star = Kit.icon(card, "star", {
+	local sign, title = Kit.sign(root, "Sign", BANNER_TITLE, 52)
+	sign.AnchorPoint = Vector2.new(0.5, 0)
+	sign.Position = UDim2.fromScale(0.5, 0.02)
+	sign.Size = UDim2.fromScale(0.76, 0.5)
+	sign.ZIndex = 2
+	for _, side in { { at = 0.01, lean = -10 }, { at = 0.99, lean = 10 } } do
+		local star = Kit.icon(sign, "star", {
 			name = "Star",
-			size = UDim2.fromScale(0.36, 0.36),
-			position = UDim2.fromScale(x, 0.35),
+			size = UDim2.fromScale(1.02, 1.02),
+			position = UDim2.fromScale(side.at, 0.46),
 			anchor = Vector2.new(0.5, 0.5),
+			rotation = side.lean,
 		})
 		star.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		star.ZIndex = 4
 	end
-	local body = Kit.label(card, {
+	local body = Kit.label(board, {
 		name = "Body",
-		size = UDim2.fromScale(0.86, 0.3),
-		position = UDim2.fromScale(0.5, 0.56),
-		anchor = Vector2.new(0.5, 0),
+		size = UDim2.fromScale(0.9, 0.52),
+		position = UDim2.fromScale(0.5, 0.54),
+		anchor = Vector2.new(0.5, 0.5),
+		font = "title",
 		maxText = 28,
-		stroke = true,
 	})
+	body.ZIndex = 2
 
-	-- The shine: a white stripe that a UIGradient slides across once.
+	-- The shine: a white stripe that a UIGradient slides across the sign once.
 	local shineFrame = Instance.new("Frame")
 	shineFrame.Name = "Shine"
 	shineFrame.BackgroundColor3 = Color3.new(1, 1, 1)
 	shineFrame.BorderSizePixel = 0
 	shineFrame.Size = UDim2.fromScale(1, 1)
 	shineFrame.ZIndex = 3
-	shineFrame.Parent = card
+	shineFrame.Parent = sign
 	Kit.corner(shineFrame, UDim.new(0.2, 0))
 	local shine = Instance.new("UIGradient")
 	shine.Rotation = 20
@@ -575,8 +579,8 @@ function ToastController.banner(text: string, title: string?)
 	showNextBanner()
 end
 
--- Whether the star banner is on the screen now, or about to be: the NEW
--- FILM banner (NewFilmController, D-083) waits for it, so on a small screen
+-- Whether the star banner is on the screen now, or about to be: the new
+-- film's banner (NewFilmController, D-083) waits for it, so on a small screen
 -- they never cover each other.
 function ToastController.bannerOn(): boolean
 	return bannerBusy

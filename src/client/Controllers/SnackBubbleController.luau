@@ -2,15 +2,15 @@
 -- SnackBubbleController: what a guest orders, over their head (D-032,
 -- docs/11-SNACK-MENU.md section 3). A guest in the snack line shows their
 -- order (hot dog and soda icons). A guest who wanted a food you don't sell
--- shows it with a "?" icon, in a red ring, for a few seconds on the way to
+-- shows it with a "?" icon, in a red rim, for a few seconds on the way to
 -- their seat, so you see why they skipped the snack bar and what to add to
 -- the menu.
 --
 -- Display only: the server (GuestNpcs) tags those guests "SnackBubble" and
 -- sets SnackOrder ("HotDog,Soda") or SnackMissed ("HotDog") on the model.
 -- Icons come from Shared/Logic/IconAtlas (SNACKS, by snack id), the same as
--- the Upgrades panel's Menu rows; the bubble is the Marquee Night pill
--- (D-035, docs/14-UI-STYLE.md) with a gold ring.
+-- the Upgrades panel's Menu rows; the bubble is cut from card, with a tail
+-- that points at who says it (D-104, docs/14-UI-STYLE.md).
 --
 -- Bubbles are sized in studs, like signs: a line of guests keeps its bubbles
 -- apart at any distance. Over a Rare or better guest the bubble sits above
@@ -25,7 +25,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local IconAtlas = require(Shared:WaitForChild("Logic"):WaitForChild("IconAtlas"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
-local Theme = require(Ui:WaitForChild("Theme"))
 
 local TAG = "SnackBubble"
 local BUBBLE_NAME = "SnackBubble"
@@ -38,11 +37,14 @@ local PAD_STUDS = 0.5 -- the bubble's ends
 local HEAD_GAP_STUDS = 0.6 -- from the top of the head to the bubble
 local MAX_DISTANCE = 60 -- studs
 local HEAD_WAIT_SECONDS = 5
+-- The tail under a bubble, in the bubble's heights: how wide and tall its
+-- picture is, and where it starts, on the bubble's own bottom edge.
+local TAIL_WIDE, TAIL_TALL, TAIL_TOP = 0.43, 0.51, 0.83
 
 type Bubble = {
 	gui: BillboardGui,
 	frame: Frame,
-	stroke: UIStroke,
+	tail: ImageLabel,
 	icons: Frame,
 	head: BasePart,
 	shown: string, -- the icons shown, as one key ("hotdog,soda"); "" when hidden
@@ -86,20 +88,28 @@ local function makeBubble(head: BasePart): Bubble
 	gui.MaxDistance = MAX_DISTANCE
 	gui.LightInfluence = 0
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.ClipsDescendants = false -- its shadow and its tail reach past it
 	gui.Enabled = false
-	-- A dark purple pill with a gold ring (red for "you don't sell that").
+	-- White card in a dark rim (red for "you don't sell that").
 	local frame = Instance.new("Frame")
 	frame.Name = "Bubble"
+	Kit.plate(frame, "bubble")
 	frame.Parent = gui
-	local stroke = Kit.surface(frame, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 2)
-	stroke.Color = Theme.Colors.gold
+	local tail = Kit.picture(frame, "tail", {
+		name = "Tail",
+		size = UDim2.fromScale(TAIL_WIDE, TAIL_TALL),
+		position = UDim2.fromScale(0.5, TAIL_TOP),
+		anchor = Vector2.new(0.5, 0),
+	})
+	tail.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	-- The icons side by side in the middle, one square each.
 	local icons = Instance.new("Frame")
 	icons.Name = "Icons"
 	icons.BackgroundTransparency = 1
 	icons.AnchorPoint = Vector2.new(0.5, 0.5)
-	icons.Position = UDim2.fromScale(0.5, 0.5)
-	icons.Size = UDim2.fromScale(0.84, 0.84)
+	icons.Position = UDim2.fromScale(0.5, 0.47)
+	icons.Size = UDim2.fromScale(0.84, 0.8)
+	icons.ZIndex = 2
 	icons.Parent = frame
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -111,7 +121,7 @@ local function makeBubble(head: BasePart): Bubble
 	return {
 		gui = gui,
 		frame = frame,
-		stroke = stroke,
+		tail = tail,
 		icons = icons,
 		head = head,
 		shown = "",
@@ -141,6 +151,7 @@ local function place(bubble: Bubble, icons: number)
 	local width = icons * ICON_STUDS + PAD_STUDS
 	local head = bubble.head
 	local tag = head:FindFirstChild(RARITY_TAG_NAME)
+	bubble.tail.Visible = tag == nil -- it would lie on their name
 	if tag and tag:IsA("BillboardGui") and tag.Size.Y.Scale > 0 then
 		local top = tag.StudsOffset.Y + tag.Size.Y.Scale / 2
 		bubble.gui.Size = UDim2.fromScale(width, ICON_STUDS)
@@ -175,7 +186,8 @@ local function update(model: Instance)
 	if key ~= bubble.shown then
 		bubble.shown = key
 		showIcons(bubble, names)
-		bubble.stroke.Color = if missed then Theme.Colors.stop else Theme.Colors.gold
+		Kit.plate(bubble.frame, if missed then "bubble_no" else "bubble")
+		Kit.setPicture(bubble.tail, if missed then "tail_no" else "tail")
 		place(bubble, #names)
 		bubble.gui.Enabled = true
 		Kit.pop(bubble.frame, 1.2)

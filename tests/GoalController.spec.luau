@@ -1,6 +1,6 @@
 --!strict
 -- Runs the REAL client/Controllers/GoalController.luau on fake instances and
--- a clock the test moves: the NEXT GOAL chip folding to its icon while the
+-- a clock the test moves: the goal chip folding to its icon while the
 -- player watches a film (D-098), and what opens it. The rule itself is in
 -- tests/GoalFold.spec, "watching" in tests/CinemaLightController.spec.
 
@@ -99,9 +99,7 @@ local function startClient(reducedMotion: boolean?): Client
 	local slides, sliding = 0, 0
 	local function nothing() end
 	local Kit = {
-		surface = nothing,
-		gradient = nothing,
-		corner = nothing,
+		plate = nothing,
 		setIcon = nothing,
 		highlight = nothing,
 		pop = nothing,
@@ -120,6 +118,15 @@ local function startClient(reducedMotion: boolean?): Client
 			local label = object(props.name)
 			label.Text = props.text or ""
 			return label
+		end,
+		-- A tag's words are named after it: "RewardWords".
+		tag = function(_parent: any, props: any): any
+			local label = object(`{props.name}Words`)
+			label.Text = props.text or ""
+			return { frame = object(props.name), label = label, icon = object(`{props.name}Icon`) }
+		end,
+		bar = function(_parent: any, name: string): any
+			return { frame = object(name), room = object(), fill = object(), set = nothing }
 		end,
 		tween = function(target: any, _channel: string, _info: any, goal: { [string]: any }): any
 			local tween: any = { Completed = newSignal(), live = true }
@@ -382,7 +389,7 @@ local function startClient(reducedMotion: boolean?): Client
 		return made.Header.Text
 	end
 	function client.reward(): string
-		return made.Amount.Text
+		return made.RewardWords.Text
 	end
 	function client.slides(): number
 		return slides
@@ -407,7 +414,7 @@ return function(t: TestKit.Kit)
 		return client
 	end
 
-	describe("the NEXT GOAL chip at the film (the real controller)", function()
+	describe("the goal chip at the film (the real controller)", function()
 		it("folds to its icon at its right end, and opens after the film", function()
 			local client = atTheFilm()
 			expect(client.width()).toBe(ICON)
@@ -451,18 +458,18 @@ return function(t: TestKit.Kit)
 			client.done("cleaner3", 500)
 			-- At once, before a frame passes: the coins fly from the reward's place.
 			expect(client.face()).toBe("open")
-			expect(client.header()).toBe("GOAL DONE!")
+			expect(client.header()).toBe("Goal done!")
 			expect(client.reward()).toBe("+$500")
 			client.goal("packedshow", 12)
 			client.run(2)
 			expect(client.face()).toBe("open")
-			expect(client.header()).toBe("GOAL DONE!")
+			expect(client.header()).toBe("Goal done!")
 			client.run(1)
 			expect(client.face()).toBe("open")
-			expect(client.header()).toBe("NEW GOAL! 13/51")
+			expect(client.header()).toBe("New goal! 13/51")
 			client.run(4)
 			expect(client.face()).toBe("folded")
-			expect(client.header()).toBe("NEXT GOAL 13/51")
+			expect(client.header()).toBe("Next goal 13/51")
 		end)
 
 		it("cheers in full too when the next goal arrives first and it is just sliding open", function()
@@ -471,7 +478,7 @@ return function(t: TestKit.Kit)
 			expect(client.face()).toBe("sliding")
 			client.done("cleaner3", 500)
 			expect(client.face()).toBe("open")
-			expect(client.header()).toBe("GOAL DONE!")
+			expect(client.header()).toBe("Goal done!")
 			client.run(1)
 			expect(client.face()).toBe("open")
 		end)

@@ -1,21 +1,22 @@
 --!strict
--- GoalController: the NEXT GOAL chip (D-054, docs/24-GOALS.md). [MVP]
+-- GoalController: the next goal's chip (D-054, docs/24-GOALS.md). [MVP]
 --
 -- Playtest 2026-12-09, finding 1: after the 5-step guide a new player had
--- nothing to aim for. The chip, top centre right under the cash, shows one
--- goal at a time from Logic/GoalChain ("Hire a Cleaner", "Reach 20
--- seats"), its reward and how far along it is:
+-- nothing to aim for. The chip, top centre right under the cash, is a dark
+-- plate in a brass rim (D-104). It shows one goal at a time from
+-- Logic/GoalChain ("Hire a Cleaner", "Reach 20 seats"), its reward and how
+-- far along it is:
 --
---   * The bar: a count ("13/16 seats", "Lv 1/3", "Best show: 14/20") or,
---     for a goal that is one thing to buy, your cash toward its price
---     ("$312 / $400", then "Ready to buy!"). The chip's outline turns gold
---     while you can pay for the next step.
---   * The reward: cash ("+$750"), or a star and AWARD for a late goal that
---     wins a golden statue instead (D-093). The YOU WON AN AWARD! banner
---     (AwardController) shows it when it is won.
---   * A red NEW FILM pill by the reward when the goal also wins a film the
+--   * The bar: gold for a count ("13/16 seats", "Lv 1/3", "Best show:
+--     14/20"), or green, like all that is money, for your cash toward the
+--     price of a goal that is one thing to buy ("$312 / $400", then "Ready to
+--     buy!"). The chip gets a gold ring while you can pay for the next step.
+--   * The reward: a ticket with cash on it ("+$750"), or with the golden
+--     statue a late goal wins instead ("Award", D-093). The banner "You won
+--     an award!" (AwardController) shows it when it is won.
+--   * A red "New film" tag by the reward when the goal also wins a film the
 --     player doesn't own yet (D-083, docs/34-FILM-UNLOCKS.md); the header
---     says GOAL 2/27 then, to leave it room. The NEW FILM banner
+--     says "Goal 2/51" then, to leave it room. The "New film" banner
 --     (NewFilmController) shows the film when it is won.
 --   * A tap takes you there: build mode on the right tab (seats, screens),
 --     on the land's price tags, the Upgrades or Staff menu at the goal's
@@ -26,12 +27,12 @@
 --     furthest behind, "Put 10 things on Floor 2" build mode up there
 --     (D-093).
 --   * When the server says a goal is done (the GoalDone remote) the chip
---     cheers: GOAL DONE!, a green flash, the reward's coins fly to the
+--     cheers: "Goal done!", a green flash, the reward's coins fly to the
 --     cash, a "ka-ching" (an award: no coins, its banner comes after);
---     then the next goal pops in as NEW GOAL! Done
+--     then the next goal pops in as "New goal!" Done
 --     while the chip is hidden (a menu or build mode open, where most
 --     goals get done), a toast says so at once, and the next goal pops in
---     as NEW GOAL! when the chip comes back.
+--     as "New goal!" when the chip comes back.
 --
 -- It folds to its icon while the player watches a film in its room (D-098,
 -- Logic/GoalFold), so the film's title and the guests' jokes show. A tap on
@@ -84,17 +85,18 @@ local Theme = require(Ui:WaitForChild("Theme"))
 -- under the toasts (5), which sit under the chip while it shows.
 local GUI_ORDER = 4
 local CHECK_SECONDS = 0.25 -- how often it looks at what hides it, and at the chat
-local CHEER_SECONDS = 2.2 -- GOAL DONE! on the chip
+local CHEER_SECONDS = 2.2 -- "Goal done!" on the chip
 local CHEER_SECONDS_QUEUED = 1.2 -- when more done goals wait their turn (/goals N)
-local NEW_SECONDS = 2.5 -- the header says NEW GOAL! this long
+local NEW_SECONDS = 2.5 -- the header says "New goal!" this long
 local COINS = 6
 local COIN_SECONDS = 0.55
 local SOUND_VOLUME = 0.6
 local LAND_HINT = "Tap a price tag to buy that land."
 local BOOTH_HINT = "Sell tickets yourself or train your Cashier, and keep the seats clean!"
 local TICKETS_HINT = "Your tickets and your Cashier's both count. Keep the seats clean!"
-local FILM_PILL = "NEW FILM"
-local AWARD_PILL = "AWARD"
+local FILM_TAG = "New film"
+local AWARD_TAG = "Award"
+local MONEY_FILL, COUNT_FILL = "fill_go", "fill_gold" -- the bar of cash toward a price, and of a count
 local LAST_TEXT = "Every goal done! Keep growing your cinema."
 local GOAL_ATTRIBUTES: { [string]: true } = {
 	GoalId = true,
@@ -108,24 +110,22 @@ local GOAL_ATTRIBUTES: { [string]: true } = {
 type Chip = {
 	gui: ScreenGui,
 	button: TextButton,
-	disc: Frame,
 	icon: GuiObject,
 	body: Frame, -- all but the icon: gone while it is folded (D-098)
 	header: TextLabel,
 	goal: TextLabel,
 	reward: Frame,
-	rewardIcon: GuiObject, -- a coin
-	prize: ImageLabel, -- the award itself, in the coin's place (D-093)
+	rewardIcon: GuiObject, -- cash
+	prize: ImageLabel, -- the award itself, in the cash's place (D-093)
 	prizeId: string?, -- the award it shows
 	rewardLabel: TextLabel,
-	filmPill: Frame, -- NEW FILM (D-083)
-	track: Frame,
-	fill: Frame,
-	bar: TextLabel,
+	filmTag: Frame, -- "New film" (D-083)
+	meter: Kit.Bar,
+	bar: TextLabel, -- the words on it
 	width: number, -- px, set by layout
 	height: number,
-	headerWidth: number, -- px the header has without the NEW FILM pill
-	filmSpace: number, -- px the pill takes from it
+	headerWidth: number, -- px the header has without the "New film" tag
+	filmSpace: number, -- px the tag takes from it
 	share: number, -- how full the bar is drawn
 	shift: number, -- px right of the middle, clear of the chat (dodge)
 	fold: GoalFold.State,
@@ -145,7 +145,7 @@ local shown = false -- the chip is on screen
 local cheers: { Cheer } = {} -- goals done while it showed, waiting their turn to cheer
 local cheering: Cheer? = nil
 local lastShownId: string? = nil -- the goal the chip showed last
-local newUntil = 0 -- os.clock() until the header says NEW GOAL!
+local newUntil = 0 -- os.clock() until the header says "New goal!"
 local peekUntil = 0 -- os.clock() until a tap on the folded chip keeps it open
 local cash = 0
 
@@ -183,8 +183,9 @@ end
 
 -- CHIP -------------------------------------------------------------------------------
 
--- A cream card like the guide's (D-035): a gold disc with the goal's icon,
--- "NEXT GOAL 3/17" over the goal, the reward in a gold pill, and the bar.
+-- A dark plate in a brass rim, like the stars above it (D-104): the goal's
+-- icon on its left end, "Next goal 3/51" over the goal and the bar, and the
+-- reward's ticket stuck on its top right corner.
 local function buildChip(): Chip
 	local gui = Kit.screenGui("Goals", GUI_ORDER)
 	local button = Instance.new("TextButton")
@@ -193,19 +194,11 @@ local function buildChip(): Chip
 	button.AutoButtonColor = false
 	button.AnchorPoint = Vector2.new(0.5, 0)
 	button.Visible = false -- `place` puts it on the screen
-	Kit.surface(button, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0, 14))
+	Kit.plate(button, "plaque")
 	button.Parent = gui
 
-	local gold = Theme.Buttons.gold
-	local disc = Instance.new("Frame")
-	disc.Name = "Disc"
-	Kit.surface(disc, gold.top, gold.bottom, UDim.new(0.5, 0), 2)
-	disc.Parent = button
-	local icon = Kit.icon(disc, "star", {
-		size = UDim2.fromScale(0.7, 0.7),
-		position = UDim2.fromScale(0.5, 0.5),
-		anchor = Vector2.new(0.5, 0.5),
-	})
+	local icon = Kit.icon(button, "star", { anchor = Vector2.new(0.5, 0.5) })
+	icon.ZIndex = 2
 
 	local body = Instance.new("Frame")
 	body.Name = "Body"
@@ -215,116 +208,86 @@ local function buildChip(): Chip
 	local header = Kit.label(body, {
 		name = "Header",
 		align = Enum.TextXAlignment.Left,
-		color = Theme.Cards.dim,
+		color = Theme.Colors.heading,
 		font = "title",
 		minText = 8,
-		maxText = 18,
+		maxText = 19,
 	})
 	local goal = Kit.label(body, {
 		name = "Goal",
 		align = Enum.TextXAlignment.Left,
-		color = Theme.Cards.text,
+		font = "title",
 		minText = 9,
-		maxText = 24,
+		maxText = 26,
 	})
 
-	local reward = Instance.new("Frame")
-	reward.Name = "Reward"
-	reward.AnchorPoint = Vector2.new(1, 0)
-	Kit.surface(reward, gold.top, gold.bottom, UDim.new(0.5, 0), 2)
-	reward.Parent = body
-	local coin = Kit.icon(reward, "coin", {
-		name = "Coin",
-		size = UDim2.fromScale(1.2, 1.2),
-		position = UDim2.fromScale(0, 0.5),
-		anchor = Vector2.new(0.35, 0.5),
-	})
-	coin.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	coin.ZIndex = 2
-	local prize = Instance.new("ImageLabel")
-	prize.Name = "Prize"
-	prize.BackgroundTransparency = 1
-	prize.AnchorPoint = Vector2.new(0.4, 0.55)
-	prize.Position = UDim2.fromScale(0, 0.5)
-	prize.Size = UDim2.fromScale(1.6, 1.6)
-	prize.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	prize.ScaleType = Enum.ScaleType.Fit
-	prize.ZIndex = 2
-	prize.Visible = false
-	prize.Parent = reward
-	local rewardLabel = Kit.label(reward, {
-		name = "Amount",
-		size = UDim2.fromScale(0.76, 0.9), -- 13 px on a phone (11 at 0.78)
-		position = UDim2.fromScale(0.6, 0.52),
+	local meter = Kit.bar(body, "Track", COUNT_FILL)
+	local bar = Kit.label(meter.frame, {
+		name = "Bar",
+		size = UDim2.fromScale(0.92, 1.06),
+		position = UDim2.fromScale(0.5, 0.48),
 		anchor = Vector2.new(0.5, 0.5),
-		color = Theme.Colors.ink,
 		font = "title",
+		stroke = true, -- it lies over the fill and the dark
 		minText = 8,
 		maxText = 18,
-	})
-
-	-- NEW FILM: red velvet like the theatre's seats, left of the reward.
-	local filmPill = Instance.new("Frame")
-	filmPill.Name = "NewFilm"
-	filmPill.AnchorPoint = Vector2.new(1, 0)
-	filmPill.Visible = false
-	Kit.surface(filmPill, Theme.Colors.velvetTop, Theme.Colors.velvetBottom, UDim.new(0.5, 0), 2)
-	filmPill.Parent = body
-	Kit.label(filmPill, {
-		name = "Label",
-		text = FILM_PILL,
-		size = UDim2.fromScale(0.84, 0.86),
-		position = UDim2.fromScale(0.5, 0.54),
-		anchor = Vector2.new(0.5, 0.5),
-		color = Theme.Colors.creamTop,
-		font = "title",
-		minText = 8,
-		maxText = 16,
-	})
-
-	local track = Instance.new("Frame")
-	track.Name = "Track"
-	Kit.surface(track, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.5, 0), 2)
-	track.Parent = body
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.Visible = false
-	Kit.gradient(fill, Theme.Buttons.go.top, Theme.Buttons.go.bottom)
-	Kit.corner(fill, UDim.new(0.5, 0))
-	fill.Parent = track
-	local bar = Kit.label(track, {
-		name = "Bar",
-		size = UDim2.fromScale(0.94, 0.82),
-		position = UDim2.fromScale(0.5, 0.5),
-		anchor = Vector2.new(0.5, 0.5),
-		color = Theme.Colors.ink,
-		minText = 8,
-		maxText = 16,
 	})
 	bar.ZIndex = 2
 	-- Kit.label's TextWrapped stays on: turning it off turns TextScaled off
 	-- too, and every line then drew at 8 px (PR 55's Studio test). Scaled
 	-- text in a row this flat stays on one line and shrinks to fit instead.
 
+	local reward = Kit.tag(body, {
+		name = "Reward",
+		piece = "ticket",
+		icon = "cash",
+		anchor = Vector2.new(0.5, 0.5),
+		rotation = 2.5,
+		minText = 8,
+		maxText = 22,
+	})
+	reward.frame.ZIndex = 3
+	local prize = Instance.new("ImageLabel")
+	prize.Name = "Prize"
+	prize.BackgroundTransparency = 1
+	prize.AnchorPoint = Vector2.new(0.2, 0.55)
+	prize.Position = UDim2.fromScale(0, 0.5)
+	prize.Size = UDim2.fromScale(1.6, 1.6)
+	prize.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	prize.ScaleType = Enum.ScaleType.Fit
+	prize.ZIndex = 3
+	prize.Visible = false
+	prize.Parent = reward.frame
+
+	-- A red tag, left of the reward.
+	local film = Kit.tag(body, {
+		name = "NewFilm",
+		piece = "chip_stop",
+		text = FILM_TAG,
+		anchor = Vector2.new(0.5, 0.5),
+		rotation = -2.5,
+		minText = 8,
+		maxText = 18,
+	})
+	film.frame.ZIndex = 2
+	film.frame.Visible = false
+	local cashIcon = reward.icon :: GuiObject -- asked for above
+
 	gui.Parent = player:WaitForChild("PlayerGui")
 	return {
 		gui = gui,
 		button = button,
-		disc = disc,
 		icon = icon,
 		body = body,
 		header = header,
 		goal = goal,
-		reward = reward,
-		rewardIcon = coin,
+		reward = reward.frame,
+		rewardIcon = cashIcon,
 		prize = prize,
 		prizeId = nil,
-		rewardLabel = rewardLabel,
-		filmPill = filmPill,
-		track = track,
-		fill = fill,
+		rewardLabel = reward.label,
+		filmTag = film.frame,
+		meter = meter,
 		bar = bar,
 		width = 0,
 		height = 0,
@@ -339,8 +302,8 @@ local function buildChip(): Chip
 	}
 end
 
--- The reward pill's picture: a coin, or the award the goal wins (its card's
--- picture; the star icon until that is uploaded).
+-- What is on the reward's ticket: cash, or the award the goal wins (its
+-- card's picture; the statue icon until that is uploaded).
 local function showPrize(view: Chip, award: string?)
 	if view.prizeId ~= award then
 		view.prizeId = award
@@ -354,13 +317,13 @@ local function showPrize(view: Chip, award: string?)
 		view.prize.Visible = page ~= nil
 		view.rewardIcon.Visible = page == nil
 	end
-	Kit.setIcon(view.rewardIcon, if award then "star" else "coin")
+	Kit.setIcon(view.rewardIcon, if award then "award" else "cash")
 end
 
--- The header's width: less the NEW FILM pill's room while it shows.
+-- The header's width: less the "New film" tag's room while it shows.
 local function fitHeader(view: Chip)
-	local width = view.headerWidth - (if view.filmPill.Visible then view.filmSpace else 0)
-	view.header.Size = UDim2.fromOffset(math.max(width, 0), math.floor(view.height * 0.23))
+	local width = view.headerWidth - (if view.filmTag.Visible then view.filmSpace else 0)
+	view.header.Size = UDim2.fromOffset(math.max(width, 0), math.floor(view.height * 0.31))
 end
 
 -- Puts the chip where it belongs: whole, or folded to its icon (D-098). It
@@ -422,31 +385,32 @@ local function layout(view: Chip)
 	end
 	view.width, view.height = width, height
 	place(view, false)
-	local pad = math.floor(height * 0.1)
-	local disc = height - 2 * pad
-	view.disc.Size = UDim2.fromOffset(disc, disc)
-	view.disc.Position = UDim2.fromOffset(pad, pad)
-	local left = pad + disc + math.floor(height * 0.14)
+	-- The icon is as tall as the plate and lies over its rim. Folded, the
+	-- plate is a square with the icon in its middle.
+	view.icon.Size = UDim2.fromOffset(height, height)
+	view.icon.Position = UDim2.fromOffset(math.floor(height / 2), math.floor(height / 2))
+	local pad = math.floor(height * 0.15) -- inside the rim
+	local left = math.floor(height * 1.08)
 	local inner = width - left - pad
-	local rewardWidth = math.floor(math.max(width * 0.24, height * 1.2))
-	view.reward.Size = UDim2.fromOffset(rewardWidth, math.floor(height * 0.28))
-	view.reward.Position = UDim2.fromOffset(width - pad, math.floor(height * 0.05))
-	-- NEW FILM: as tall as the reward, 1.4 chip heights wide (its letters
-	-- about 13 px on a phone), a small gap left of it.
-	local gap = math.max(math.floor(pad * 0.8), 3)
-	local filmWidth = math.floor(height * 1.4)
-	view.filmPill.Size = UDim2.fromOffset(filmWidth, math.floor(height * 0.28))
-	view.filmPill.Position = UDim2.fromOffset(width - pad - rewardWidth - gap, math.floor(height * 0.05))
-	-- Rows: header 6-29%, goal 32-63%, bar 65-93% (the bar's words were
-	-- 10 px on a phone at 67-91%).
-	view.headerWidth = inner - rewardWidth - pad
+	-- The reward's ticket sticks out over the plate's top edge a little.
+	local tagHeight = math.floor(height * 0.36)
+	local rewardWidth = math.floor(math.max(width * 0.28, height * 1.3))
+	local rewardLeft = width - math.floor(pad * 0.6) - rewardWidth
+	view.reward.Size = UDim2.fromOffset(rewardWidth, tagHeight)
+	view.reward.Position = UDim2.fromOffset(rewardLeft + rewardWidth // 2, math.floor(height * 0.15))
+	local gap = math.max(math.floor(height * 0.06), 3)
+	local filmWidth = math.floor(height * 1.3)
+	view.filmTag.Size = UDim2.fromOffset(filmWidth, math.floor(height * 0.33))
+	view.filmTag.Position = UDim2.fromOffset(rewardLeft - gap - filmWidth // 2, math.floor(height * 0.17))
+	-- Rows, by the middle of each: the header, the goal, the bar.
+	view.headerWidth = rewardLeft - gap - left
 	view.filmSpace = filmWidth + gap
 	fitHeader(view)
-	view.header.Position = UDim2.fromOffset(left, math.floor(height * 0.06))
-	view.goal.Size = UDim2.fromOffset(inner, math.floor(height * 0.31))
-	view.goal.Position = UDim2.fromOffset(left, math.floor(height * 0.32))
-	view.track.Size = UDim2.fromOffset(inner, math.floor(height * 0.28))
-	view.track.Position = UDim2.fromOffset(left, math.floor(height * 0.65))
+	view.header.Position = UDim2.fromOffset(left, math.floor(height * 0.07))
+	view.goal.Size = UDim2.fromOffset(inner, math.floor(height * 0.4))
+	view.goal.Position = UDim2.fromOffset(left, math.floor(height * 0.29))
+	view.meter.frame.Size = UDim2.fromOffset(inner, math.floor(height * 0.26))
+	view.meter.frame.Position = UDim2.fromOffset(left, math.floor(height * 0.66))
 	if shown then
 		ToastController.setTopOffset(height + Theme.PADDING, "goal")
 	end
@@ -517,7 +481,7 @@ local function render()
 	local count = #GoalChain.CHAIN
 	local number = GoalChain.number(goal.id) or attribute("GoalNumber")
 	if entry == nil and goal.id ~= lastShownId then
-		-- A goal the chip has not shown yet: after one done, NEW GOAL!
+		-- A goal the chip has not shown yet: after one done, "New goal!"
 		if lastShownId ~= nil then
 			newUntil = os.clock() + NEW_SECONDS
 		end
@@ -530,36 +494,35 @@ local function render()
 	-- says which (GoalFilm). Not while it cheers: the banner shows it.
 	local film = player:GetAttribute("GoalFilm")
 	local withFilm = entry == nil and type(film) == "string" and film ~= ""
-	if view.filmPill.Visible ~= withFilm then
-		view.filmPill.Visible = withFilm
+	if view.filmTag.Visible ~= withFilm then
+		view.filmTag.Visible = withFilm
 		fitHeader(view)
 	end
-	local header = if withFilm then `GOAL {number}/{count}` else `NEXT GOAL {number}/{count}`
+	local header = if withFilm then `Goal {number}/{count}` else `Next goal {number}/{count}`
 	if entry then
-		header = "GOAL DONE!"
+		header = "Goal done!"
 	elseif os.clock() < newUntil then
-		header = if withFilm then "NEW GOAL!" else `NEW GOAL! {number}/{count}`
+		header = if withFilm then "New goal!" else `New goal! {number}/{count}`
 	end
 	setText(view.header, header)
-	view.header.TextColor3 = if entry then Theme.Cards.nextValue else Theme.Cards.dim
 	setText(view.goal, goal.text)
 	Kit.setIcon(view.icon, if entry then "check" else goal.icon)
 	showPrize(view, goal.award)
 	setText(
 		view.rewardLabel,
-		if goal.award then AWARD_PILL else `+{Format.price(if entry then entry.reward else goal.reward)}`
+		if goal.award then AWARD_TAG else `+{Format.price(if entry then entry.reward else goal.reward)}`
 	)
 
 	local cost = if entry then 0 else attribute("GoalCost")
-	local share, words = 1, "DONE!"
+	local share, words = 1, "Done!"
 	if entry == nil then
 		share, words = GoalChain.barOf(goal, attribute("GoalProgress"), cost, cash, Format.price)
 	end
 	setText(view.bar, words)
+	Kit.plate(view.meter.fill, if cost > 0 or entry then MONEY_FILL else COUNT_FILL)
 	if math.abs(share - view.share) > 0.001 then
 		view.share = share
-		view.fill.Visible = share > 0
-		Kit.tween(view.fill, "size", Theme.Tweens.count, { Size = UDim2.fromScale(share, 1) })
+		view.meter.set(share, true)
 	end
 	Kit.highlight(view.button, cost > 0 and cash >= cost)
 	fold(view)
@@ -567,7 +530,7 @@ end
 
 -- CHEERS ------------------------------------------------------------------------------
 
--- The reward's coins fly from the chip's gold pill to the cash (not with
+-- The reward's coins fly from its ticket to the cash (not with
 -- Reduced Motion, nor the Settings' EFFECTS LOW).
 local function coinBurst(view: Chip)
 	local pill = HudController.cashPill()
@@ -577,7 +540,7 @@ local function coinBurst(view: Chip)
 	local origin = view.gui.AbsolutePosition
 	local from = view.reward.AbsolutePosition + view.reward.AbsoluteSize / 2 - origin
 	local pillHeight = pill.AbsoluteSize.Y
-	local to = pill.AbsolutePosition + Vector2.new(pillHeight * 0.25, pillHeight / 2) - origin -- its coin
+	local to = pill.AbsolutePosition + Vector2.new(pillHeight * 0.3, pillHeight / 2) - origin -- its icon
 	local size = math.floor(view.height * 0.4)
 	local burst = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local fly = TweenInfo.new(COIN_SECONDS, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
@@ -654,7 +617,7 @@ local function startCheer(view: Chip, entry: Cheer)
 			return
 		end
 		cheering = nil
-		-- Whatever comes next pops in as NEW GOAL!, even if the server's
+		-- Whatever comes next pops in as "New goal!", even if the server's
 		-- next goal arrived before this cheer did.
 		lastShownId = entry.goal.id
 		-- None left: the chain's last goal, or for a save that had done the
@@ -760,7 +723,7 @@ end
 
 -- How far down the chip reaches, in px under the top bar (the space of
 -- AbsolutePosition), whether or not something hides it now; 0 with no goal
--- to show. The NEW FILM and award banners (NewFilmController,
+-- to show. The new film's and the award's banners (NewFilmController,
 -- AwardController) start below it.
 function GoalController.bottom(): number
 	local view = chip
@@ -770,7 +733,7 @@ function GoalController.bottom(): number
 	return view.gui.AbsolutePosition.Y + Theme.PADDING + view.height
 end
 
--- Whether a done goal still waits for its GOAL DONE!: goals done together
+-- Whether a done goal still waits for its "Goal done!": goals done together
 -- cheer one after the other, and an award's banner comes after its own
 -- (AwardController).
 function GoalController.cheersLater(goalId: string): boolean

@@ -36,7 +36,7 @@ Theme.TITLE_FONT_NAME = "Nunito"
 -- Nunito's letters are small for their text size: a capital is 0.53 of it,
 -- where the older fonts' were 0.58 and 0.71. Kit lets text grow this much
 -- past the size asked for, so a 24 looks as big as a 24 did.
-Theme.TEXT_GROW = table.freeze({ title = 1.25, body = 1.1, sign = 1.2 })
+Theme.TEXT_GROW = table.freeze({ title = 1.2, body = 1.1, sign = 1.2 })
 
 -- Sizes. Buttons size from the screen's HEIGHT (landscape phones are short):
 -- 13% of a small phone's free area is under 44 px, so it gets the 44 px
@@ -77,6 +77,7 @@ export type Colors = {
 	error: Color3,
 	textOnGold: Color3,
 	ink: Color3, -- words on paper, and the edge of plain shapes
+	night: Color3, -- the dark over the game while a menu is open
 	heading: Color3, -- headings on the dark back ("Tickets and snacks")
 	panelTop: Color3,
 	panelBottom: Color3,
@@ -116,6 +117,7 @@ Theme.Colors = table.freeze({
 	error = Color3.fromRGB(200, 24, 42),
 	textOnGold = Color3.fromRGB(74, 35, 6), -- #4A2306
 	ink = Color3.fromRGB(51, 18, 31), -- #33121F, words on paper; the edge of plain shapes
+	night = Color3.fromRGB(24, 6, 24), -- #180618
 	heading = Color3.fromRGB(255, 215, 90), -- #FFD75A, headings on the dark back
 	-- A menu's frame and the build drawer.
 	panelTop = Color3.fromRGB(66, 24, 54), -- #421836
