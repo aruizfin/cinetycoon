@@ -248,13 +248,15 @@ local function buildCard(): Card
 		skip.Position = UDim2.new(1, -8, 0.5, 0)
 		local left = math.floor(height * 1.04)
 		local tagHeight = math.floor(math.clamp(height * 0.36, 22, 32))
-		tag.frame.Size = UDim2.fromOffset(math.floor(tagHeight * 4.4), tagHeight)
+		local letters = utf8.len(tag.label.Text) or #tag.label.Text
+		tag.frame.Size = UDim2.fromOffset(math.floor(tagHeight * (0.5 + 0.355 * letters)), tagHeight) -- as wide as its words
 		tag.frame.Position = UDim2.fromOffset(left - 2, 0)
 		local top = tagHeight // 2 -- under the tag
 		hint.Position = UDim2.fromOffset(left, top)
 		hint.Size = UDim2.new(1, -(left + key + 6 + 8 + 10), 1, -top - 3)
 	end
 	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	tag.label:GetPropertyChangedSignal("Text"):Connect(layout)
 	layout()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
