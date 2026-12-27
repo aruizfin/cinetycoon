@@ -5,7 +5,9 @@ MVP Legendary, Ciak Ciak Pellicano (DECIDED, D-024), and, built early, Muah
 Muah Stellina (D-081), wave 4's Glu Glu Tricheco (D-090) and, since D-094,
 the first Rares and the first Epic: Occhio Occhio Tarsio and wave
 2's Bu Bu Opossum and Mah Mah Volpe ([section 8](#8-in-the-game-the-first-rares-and-the-first-epic-d-094)),
-then the second Epic, Hop Hop Scoiattolo (D-096). The rest are concepts. Research behind this page, including every name and idea checked:
+then the second Epic, Hop Hop Scoiattolo (D-096). Of the three Legendaries a
+new player meets the walrus first and Stellina second, and has to earn the
+Pellicano (D-103, [STAR-GUESTS.md](STAR-GUESTS.md) section 7). The rest are concepts. Research behind this page, including every name and idea checked:
 [ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
 
 ![The creatures in the game (the Pellicano, Stellina, Diamond Stellina, the walrus, the tarsier, the opossum, the fox and the squirrel, all as blocky stand-ins) and wave 1's concepts next to a 5-stud avatar](img/roster/LINEUP.jpg)

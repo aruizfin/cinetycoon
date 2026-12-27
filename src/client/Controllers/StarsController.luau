@@ -14,12 +14,15 @@
 --     there says the rules in a toast.
 --   * The CINEMA STARS card (Panels): the five stars, the bonus, what the
 --     next star needs over a bar with the appeal on it, DECORATE beside it
---     (build mode on the Decor tab) and the two rules. Its rows fit a phone
---     held sideways without a scroll bar.
+--     (build mode on the Decor tab), the two rules and, where a phone held
+--     sideways leaves room without a scroll bar, what the headliner wants.
 --   * A star earned: the chip pops and flashes gold with a fanfare, and the
 --     banner says "3-STAR CINEMA!" once build mode and the guide are closed
 --     (most stars are earned in build mode, and the banner would cover UNDO
 --     and DONE). A star lost (a decoration sold) gets a toast.
+--   * The headliner, Ciak Ciak Pellicano, only visits a 3-star cinema (D-103,
+--     Logic/Headliner): the first star's banner tells the player so, the
+--     third's that he is on the way (Logic/HeadlinerWords).
 --
 -- The stars are emoji (Theme.Emoji.star): the icon set has no plain star,
 -- and emoji draw in any font. An unlit star is a faint one.
@@ -37,10 +40,12 @@ local Audio = require(Shared:WaitForChild("Audio"))
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local Appeal = require(Logic:WaitForChild("Appeal"))
+local HeadlinerWords = require(Logic:WaitForChild("HeadlinerWords"))
 local TopRow = require(Logic:WaitForChild("TopRow"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
+local HeadlinerController = require(Controllers:WaitForChild("HeadlinerController"))
 local HudController = require(Controllers:WaitForChild("HudController"))
 local ToastController = require(Controllers:WaitForChild("ToastController"))
 local TutorialController = require(Controllers:WaitForChild("TutorialController"))
@@ -60,6 +65,7 @@ local STAR = Theme.Emoji.star
 local UNLIT = 0.72 -- an unlit star's transparency
 local CHECK_SECONDS = 0.5 -- how often it looks at the guide and build mode
 local ROW_MAX_WIDTH = 600
+local GUEST_ROW_FROM = 186 -- px: a card's body this tall has room for the headliner's line too
 local BONUS_COLOR = Theme.Buttons.go.top -- a light green that reads on the plum pill
 
 type Chip = {
@@ -86,6 +92,7 @@ type Card = {
 	next: TextLabel,
 	fill: Frame,
 	rules: { TextLabel },
+	guest: TextLabel, -- the headliner's line (D-103)
 	decorate: TextButton,
 }
 
@@ -326,18 +333,21 @@ end
 -- Sizes the card's rows from its body's height, like the Welcome Back
 -- card, so a phone's short card needs no scroll bar: the stars take what
 -- the other rows leave (24 to 84 px). The rows and their gaps fit a body
--- 162 px tall; a phone held sideways gives about 175 to 215.
+-- 162 px tall, with the headliner's line 186; a phone held sideways gives
+-- about 175 to 215.
 local function fitCard(view: Card)
 	local body = view.panel.body
 	local height = body.AbsoluteSize.Y
 	if height <= 0 then
 		return
 	end
-	local room = height - 18 - 4 * Theme.PADDING -- the body's padding, the gaps between 5 rows, 2 px spare
+	local lines = #view.rules + (if height >= GUEST_ROW_FROM then 1 else 0)
+	view.guest.Visible = lines > #view.rules
+	local room = height - 18 - (2 + lines) * Theme.PADDING -- the body's padding, the gaps between the rows, 2 px spare
 	local bonus = math.floor(math.clamp(room * 0.12, 16, 40))
 	local meter = math.floor(math.clamp(room * 0.22, Theme.MIN_TAP, 72)) -- DECORATE is as tall
 	local rule = math.floor(math.clamp(room * 0.1, 14, 34))
-	local starSize = math.floor(math.clamp(room - bonus - meter - 2 * rule, 24, 84))
+	local starSize = math.floor(math.clamp(room - bonus - meter - lines * rule, 24, 84))
 	view.starsRow.Size = UDim2.new(1, 0, 0, starSize)
 	for _, label in view.stars do
 		label.Size = UDim2.fromOffset(starSize, starSize)
@@ -351,6 +361,7 @@ local function fitCard(view: Card)
 	for _, label in view.rules do
 		label.Size = UDim2.new(1, 0, 0, rule)
 	end
+	view.guest.Size = UDim2.new(1, 0, 0, rule)
 end
 
 local function buildCard(): Card
@@ -434,20 +445,26 @@ local function buildCard(): Card
 		`{STAR} Lights and decorations add appeal: the pricier, the more.`,
 		`{STAR} Only the first {rules().perKind} of each one count, so mix them up!`,
 	}
-	local ruleLabels: { TextLabel } = {}
-	for index, text in ruleTexts do
+	local function ruleLine(name: string, text: string, order: number, color: Color3?): TextLabel
 		local label = Kit.label(body, {
-			name = `Rule{index}`,
+			name = name,
 			text = text,
-			order = 3 + index,
+			order = order,
 			size = UDim2.new(1, 0, 0, 24),
 			align = Enum.TextXAlignment.Left,
+			color = color,
 			stroke = true,
 			maxText = 24,
 		})
 		widthLimit(label, ROW_MAX_WIDTH)
-		table.insert(ruleLabels, label)
+		return label
 	end
+	local ruleLabels: { TextLabel } = {}
+	for index, text in ruleTexts do
+		table.insert(ruleLabels, ruleLine(`Rule{index}`, text, 3 + index))
+	end
+	-- renderCard writes it: how the headliner stands with this cinema.
+	local guest = ruleLine("Guest", "", 4 + #ruleTexts, Theme.Colors.heading)
 
 	local decorate = Kit.button(meterRow, {
 		name = "Decorate",
@@ -471,6 +488,7 @@ local function buildCard(): Card
 		next = nextLabel,
 		fill = fill,
 		rules = ruleLabels,
+		guest = guest,
 		decorate = decorate,
 	}
 	decorate.Activated:Connect(function()
@@ -502,12 +520,12 @@ local function renderCard()
 		view.bonus.TextColor3 = Theme.Colors.heading
 	end
 	setText(view.appeal, `Appeal {points}`)
+	local star = HeadlinerController.star()
+	setText(view.guest, `{STAR} {HeadlinerWords.card(star)}`)
 	local nextAt = Appeal.nextStar(rules(), points)
 	if nextAt then
-		setText(
-			view.next,
-			`{nextAt - points} more for {plural(stars + 1, "star")} (+{percentText(stars + 1)})`
-		)
+		local brings = HeadlinerWords.reward(star, stars + 1, percentText(stars + 1))
+		setText(view.next, `{nextAt - points} more for {plural(stars + 1, "star")} ({brings})`)
 	else
 		setText(view.next, "Top star: the best cinema in town!")
 	end
@@ -530,9 +548,13 @@ end
 
 local function banner(stars: number)
 	local title = `{stars}-STAR CINEMA!`
-	local text = if stars >= #rules().stars
-		then `The best cinema in town! Every ticket and snack pays {percentText(stars)} more.`
-		else `Every ticket and snack now pays {percentText(stars)} more.`
+	local percent = percentText(stars)
+	local text = HeadlinerWords.banner(HeadlinerController.star(), stars, percent)
+		or (
+			if stars >= #rules().stars
+				then `The best cinema in town! Every ticket and snack pays {percent} more.`
+				else `Every ticket and snack now pays {percent} more.`
+		)
 	ToastController.banner(text, title)
 end
 
@@ -565,6 +587,7 @@ local function changed(before: number?, stars: number)
 		SoundBank.playCue(Audio.ui.land)
 		if bannerFree() then
 			banner(stars)
+			return
 		elseif cheerFrom == nil then
 			cheerFrom = before
 		end

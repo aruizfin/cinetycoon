@@ -167,7 +167,8 @@ send one into your cinema.
 
 A Legendary guest is the Pellicano or, since D-081 (PROPOSED), Muah Muah
 Stellina: BoxOffice picks the species when it rolls the guest
-(`Logic/SpeciesPick`; a save's first star is always the Pellicano) and the
+(`Logic/SpeciesPick`; since D-103 the Pellicano only visits a cinema with 3
+cinema stars, [STAR-GUESTS.md](STAR-GUESTS.md) section 7) and the
 guest carries it. `src/server/Systems/GuestNpcs.luau` uses the hook points
 like this:
 

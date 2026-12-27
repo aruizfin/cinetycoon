@@ -52,13 +52,13 @@ return function(t: TestKit.Kit)
 	end
 
 	describe("who walks in for each rarity (D-094, D-096)", function()
-		it("two Rares and two Epics, and the stars as they were", function()
+		it("two Rares and two Epics, and the stars in the order a new save meets them (D-103)", function()
 			for _, line in
 				{
 					'Rare = { "OcchioOcchioTarsio", "BuBuOpossum" }',
 					'Epic = { "MahMahVolpe", "HopHopScoiattolo" }',
-					'Legendary = { "CiakCiakPellicano", "MuahMuahStellina", "GluGluTricheco" }',
-					'Mythic = { "GoldenPellicano", "DiamondStellina" }',
+					'Legendary = { "GluGluTricheco", "MuahMuahStellina", "CiakCiakPellicano" }',
+					'Mythic = { "DiamondStellina", "GoldenPellicano" }',
 				}
 			do
 				expect(has(creatures, line)).toBe(true)

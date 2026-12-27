@@ -188,6 +188,41 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	-- As the server rolls who comes in a star's place while it waits outside
+	-- (Systems/BoxOffice, rollOrdinary; D-103).
+	describe("Whoever comes in a waiting star's place", function()
+		local crowd: Crowd.Rules = GameConfig.Crowd
+		local tiers: { Rarity.Tier } = GameConfig.RarityTiers :: any
+		local function kinds(sold: number): { [string]: number }
+			local open = Rarity.among(tiers, function(id)
+				local tier = assert(Rarity.find(tiers, id))
+				return not tier.announce and Crowd.comes(crowd, sold, id)
+			end)
+			local seen: { [string]: number } = {}
+			for step = 0, 3999 do -- every place of the die
+				local id = Rarity.roll(open, function()
+					return step / 4000
+				end)
+				seen[id] = (seen[id] or 0) + 1
+			end
+			return seen
+		end
+
+		it("is no Epic while the first star is still to come, and never another star", function()
+			for _, sold in { 45, 60, 79 } do
+				local seen = kinds(sold)
+				expect((seen.Common or 0) > 3000 and (seen.Rare or 0) > 0).toBe(true)
+				expect(seen.Epic).toBeNil()
+				expect(seen.Legendary).toBeNil()
+				expect(seen.Mythic).toBeNil()
+			end
+			local later = kinds(5000)
+			expect((later.Epic or 0) > 0).toBe(true)
+			expect(later.Legendary).toBeNil()
+			expect(later.Mythic).toBeNil()
+		end)
+	end)
+
 	describe("The game's own crowd", function()
 		local crowd: Crowd.Rules = GameConfig.Crowd
 		local function guestsAMinute(seats: number, sold: number): number
