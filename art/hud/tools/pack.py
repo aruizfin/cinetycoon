@@ -37,7 +37,7 @@ PAGES = [
     [
         ("ticket", "tickets"), ("popcorn", None), ("soda", None), ("hotdog", None),
         ("nachos", None), ("wings", None), ("register", None), ("broom", None),
-        ("cutlery", "scoop"), ("award", None), ("twox", None), ("clapper", None),
+        ("cutlery", "scoop"), ("award", None), ("photo", None), ("clapper", None),
         ("moon", None), ("speaker", None), ("note", None), ("now_showing", None),
     ],
     [
@@ -50,7 +50,7 @@ PAGES = [
         ("seat_row", None), ("poster", None), ("delete", None), ("fill_room", None),
         ("roof", None), ("roof_hide", None), ("view", None), ("view_free", None),
         ("turn_left", None), ("turn_right", None), ("floor_up", None), ("floor_down", None),
-        ("sidewalk", None), ("bulb", None), ("run", None),
+        ("sidewalk", None), ("bulb", None), ("run", None), ("camera", None),
     ],
 ]
 

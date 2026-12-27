@@ -522,7 +522,7 @@ Theme.Emoji = table.freeze({
 	star_off = "☆",
 	up = "⬆",
 	award = "🏆",
-	twox = "💰",
+	photo = "🖼",
 	clapper = "🎬",
 	moon = "🌙",
 	speaker = "🔊",
@@ -540,6 +540,7 @@ Theme.Emoji = table.freeze({
 	sidewalk = "🚶",
 	bulb = "💡",
 	run = "👟",
+	camera = "📷",
 } :: { [string]: string })
 
 -- How long each kind of toast stays, in seconds (section 4.3). "rarity" is

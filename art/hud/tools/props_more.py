@@ -142,16 +142,6 @@ def one_coin():
     coin(1.0)
 
 
-def two_x():
-    """The 2x Cash pass."""
-    bill(2.2, 1.15, 0.34, loc=(0.05, 0.25, 0.17), rot=(0, 0, -7))
-    bill(2.2, 1.15, 0.34, loc=(-0.05, 0.22, 0.52), rot=(0, 0, 6))
-    coin(0.62, loc=(-0.72, -0.50, 0.60), rot=(-14, 0, -10))
-    g = empty((0.62, -0.62, 0.62), (-22, 0, 4))
-    slab(star_shape(0.98, 0.80, 14, 0.05), 0.24, mat("#E3262F", rough=0.3, coat=0.4, wear=0.4), bevel=0.07, parent=g)
-    words("2X", 0.92, mat("#FFF6E4", rough=0.4, wear=0), FONT_SIGN, thick=0.07, bevel=0.02, loc=(0, -0.16, -0.02), parent=g)
-
-
 def award():
     """A golden popcorn statue on a dark base: the cinema awards."""
     rnd = random.Random(3)
@@ -565,6 +555,50 @@ def camera():
     ball(0.10, mat("#FF3B3B", rough=0.3, wear=0, emit=1.2), loc=(0.70, -0.46, 0.30))
 
 
+def photo_camera():
+    """A photo camera, for a star on the red carpet: cream and red, a big
+    lens, and its flash going off."""
+    cream = mat(CREAM, rough=0.34, coat=0.45, wear=0.4)
+    red = mat(RED, rough=0.55, wear=0.35, bump=0.35, grain="felt")
+    dark = mat("#232A40", rough=0.4, coat=0.3, wear=0.3)
+    ring = steel("#DCE4EE", 0.24)
+    g = gold_paint()
+    slab(rect_shape(2.5, 1.66, 0.34), 0.86, cream, bevel=0.15)
+    slab(rect_shape(2.52, 0.86, 0.06), 0.88, red, bevel=0.10, loc=(0, 0, -0.13))
+    # The viewfinder's hump, the shutter, and the wheel that winds the film.
+    slab([(-0.62, 0), (0.62, 0), (0.44, 0.42), (-0.44, 0.42)], 0.72, cream, bevel=0.10, loc=(0, 0, 0.76))
+    cyl(0.23, 0.22, g, loc=(-0.88, 0, 0.92), bevel=0.05)
+    cyl(0.22, 0.16, dark, loc=(0.90, 0, 0.88), bevel=0.04)
+    # The lens: a steel collar, a dark barrel, and glass deep enough not to
+    # look like an eye.
+    for r, h, y, material in ((0.72, 0.24, -0.50, ring), (0.62, 0.40, -0.66, dark), (0.52, 0.12, -0.88, g)):
+        cyl(r, h, material, loc=(0, y, -0.10), rot=(90, 0, 0), bevel=0.05)
+    ball(0.45, mat("#123C86", rough=0.08, coat=1.0, wear=0, emit=0.10), loc=(0, -0.88, -0.10), scale=(1, 0.42, 1))
+    torus(0.27, 0.035, mat("#3FA2F5", rough=0.15, coat=0.8, wear=0, emit=0.5), loc=(0, -1.03, -0.10), rot=(90, 0, 0))
+    shine = mat("#FFFFFF", rough=0.2, wear=0, emit=1.4)
+    ball(0.12, shine, loc=(-0.17, -1.05, 0.09), rot=(0, -35, 0), scale=(1.5, 0.3, 0.8))
+    ball(0.05, shine, loc=(0.17, -1.05, -0.27), scale=(1, 0.4, 1))
+    # The flash.
+    slab(rect_shape(0.52, 0.30, 0.07), 0.16, ring, bevel=0.05, loc=(0, -0.36, 0.95))
+    slab(rect_shape(0.40, 0.19, 0.05), 0.10, mat("#FFF7D0", rough=0.3, wear=0, emit=2.2), bevel=0.03, loc=(0, -0.43, 0.95))
+
+
+def photo():
+    """A star's photo, framed and hung: it wears its sunglasses."""
+    gold = gold_paint()
+    dark = mat(INK, rough=0.25, coat=0.6, wear=0)
+    slab(rect_shape(2.36, 2.20, 0.12), 0.34, gold, holes=(rect_shape(1.90, 1.74, 0.05),), bevel=0.11)
+    slab(rect_shape(2.10, 1.94, 0.05), 0.10, mat(PAPER, rough=0.6, wear=0.1), bevel=0.02, loc=(0, 0.02, 0))
+    slab(rect_shape(1.66, 1.50, 0.04), 0.05, mat("#2F7FE0", rough=0.5, wear=0, emit=0.12), bevel=0.02, loc=(0, -0.05, 0))
+    slab(star_shape(0.74, 0.55, soft=0.10), 0.26, mat("#FFD02E", rough=0.3, coat=0.5, wear=0.5, emit=0.10), bevel=0.10, loc=(0, -0.18, -0.04))
+    for x in (-0.20, 0.20):
+        slab(rounded([(-0.17, 0.10), (0.17, 0.10), (0.12, -0.12), (-0.12, -0.12)], 0.05), 0.09, dark, bevel=0.03, loc=(x, -0.36, 0.06))
+    box((0.16, 0.06, 0.06), dark, loc=(0, -0.36, 0.13), bevel=0.02)
+    # The string it hangs by, and its nail.
+    tube([(-0.62, 0.04, 1.06), (0, 0.04, 1.62), (0.62, 0.04, 1.06)], 0.055, mat("#8A5A2E", rough=0.7, wear=0.2), smooth=False)
+    ball(0.13, brass(), loc=(0, -0.02, 1.62))
+
+
 def roof():
     """A little house top with red tiles."""
     red = mat("#D8232F", rough=0.45, coat=0.2, wear=0.5)
@@ -792,7 +826,6 @@ MORE = {
     "lock": (lock, {"azimuth": -20, "elevation": 12}),
     "pin": (pin, {"azimuth": -28, "elevation": 26}),
     "coin": (one_coin, {"azimuth": -20, "elevation": 12}),
-    "twox": (two_x, {"azimuth": -14, "elevation": 30}),
     "award": (award, {"azimuth": -16, "elevation": 12}),
     "hotdog": (hotdog, {"azimuth": -16, "elevation": 34}),
     "nachos": (nachos, {"azimuth": -16, "elevation": 20}),
@@ -816,6 +849,8 @@ MORE = {
     "room": (room, {"azimuth": -40, "elevation": 34}),
     "stairs": (stairs, {"azimuth": -34, "elevation": 24}),
     "delete": (trash, {"azimuth": -16, "elevation": 20}),
+    "camera": (photo_camera, {"azimuth": -20, "elevation": 14}),
+    "photo": (photo, {"azimuth": -18, "elevation": 8}),
     "roof": (roof, {"azimuth": -30, "elevation": 22}),
     "roof_hide": (roof_hide, {"azimuth": -30, "elevation": 20}),
     "view": (view, {"azimuth": -28, "elevation": 14}),

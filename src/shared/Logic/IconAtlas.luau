@@ -1,6 +1,6 @@
 --!strict
 -- IconAtlas: the game's own icon set (docs/14-UI-STYLE.md). What the UI
--- shows are 63 small 3D objects modelled and rendered in Blender for this
+-- shows are 64 small 3D objects modelled and rendered in Blender for this
 -- game (D-104, art/hud), on pages 6 to 9; the catalog's cards also fall back
 -- on some of the older flat icons (D-035, art/icons), on pages 1 to 5. A
 -- page is a picture of 4 x 4 cells, 256 px each. The UI shows one cell with
@@ -77,7 +77,7 @@ IconAtlas.CELLS = table.freeze({
 	broom = cell(7, 3, 1),
 	cutlery = cell(7, 0, 2), -- the snack worker: a scoop of popcorn
 	award = cell(7, 1, 2), -- a prize won (D-093)
-	twox = cell(7, 2, 2), -- 2x Cash
+	photo = cell(7, 2, 2), -- a photo of a star, framed (D-103)
 	clapper = cell(7, 3, 2), -- a film won
 	moon = cell(7, 0, 3), -- while you were away
 	speaker = cell(7, 1, 3), -- sounds
@@ -116,6 +116,7 @@ IconAtlas.CELLS = table.freeze({
 	sidewalk = cell(9, 0, 3),
 	bulb = cell(9, 1, 3), -- lights and effects
 	run = cell(9, 2, 3), -- sprint
+	camera = cell(9, 3, 3), -- take a photo of a star (D-103)
 	-- Pages 1 to 4, the older flat icons: catalog items whose card picture
 	-- (Logic/CardPictures) is missing.
 	ticket_booth = cell(2, 2, 2),

@@ -1,6 +1,6 @@
 # HUD art (D-104)
 
-The small 3D objects the interface is made of: 63 icons and 38 pieces
+The small 3D objects the interface is made of: 64 icons and 38 pieces
 (buttons, cards, frames, the lit sign, tags, bars, bulbs, speech bubbles).
 Each one is modelled in code in Blender, lit by the same lamps and shot by the
 same camera, so they look like they came out of one prop cupboard. All
@@ -66,7 +66,8 @@ its folder, not only the one you changed.
    camera. Build it from the shapes and materials in `kit3d.py`: no flat
    drawings, no text except on a real sign, and make it readable at 30 px (big
    shapes, two or three colours, one clear silhouette).
-2. Put its name in `PAGES` in `pack.py`. Page 9 has one free cell.
+2. Put its name in `PAGES` in `pack.py`. Pages 6 to 9 are full, so the next
+   new icon starts page 10, or takes the place of one the game no longer uses.
 3. Render, finish, pack. Add the same cell to `IconAtlas.CELLS`
    (`src/shared/Logic/IconAtlas.luau`).
 4. Upload the page that changed (below) and run `lune run tests/run`: the

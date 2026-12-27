@@ -1,6 +1,6 @@
 # Icons (D-035)
 
-**Since D-104 the interface shows 63 icons made in 3D**: they are on pages 6
+**Since D-104 the interface shows 64 icons made in 3D**: they are on pages 6
 to 9 of `atlas/` and come from [art/hud](../hud/README.md), which is where a
 new icon goes. This file is about the 65 flat icons before them, on pages 1 to
 5. The game still uses some of those: as the stand-in while a rendered page
