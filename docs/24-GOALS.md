@@ -229,6 +229,10 @@ tab, chip "Awards") that no money buys.
 - The server keeps no list of its own: an award is won while its goal is
   among `profile.goals`, and `Systems/Build` refuses one that is not
   (`NeedsGoal`), in single placements and in drags.
+- **One award no goal wins:** the Star Wall (D-103,
+  [38-STAR-PHOTOS.md](38-STAR-PHOTOS.md)), won with your first photo of a
+  star. It stands first in the Awards group, is not one of the "9 awards" the
+  banner counts, and adds what its photos are worth instead of 100.
 
 ### D-097: staff first, then the 4th screen
 
@@ -515,7 +519,7 @@ title and the guests' speech bubbles, which is where the jokes are.
   that point at things in the world (an arrow to the land tag) [Release].
 - The last three goals only count tickets: something to look at, not
   something to do. By then a player needs new content (more films, more
-  items, the Guestbook), not a longer list.
+  items, the photos of the stars), not a longer list.
 - Watch in the playtest: does the chip get read, and does the tap help or
   surprise? Are the long saves at the end (10 tiles, the 3rd screen) a
   wall?
