@@ -21,6 +21,10 @@
 --     answer lags the purchase, one of the checks after it picks it up.
 --     A cheater can send that event hundreds of times a second, so each
 --     player has one run of checks at a time (checkAfterPurchase).
+--   * In Studio every pass starts switched off, whatever Roblox says
+--     (D-100): it says the team's own accounts own them all, and a whole
+--     playtest ran at double cash that way. "/pass DoubleCash on" or a test
+--     purchase switches one on. Live servers never do this.
 -- A failed call changes nothing, and a placeholder pass (id 0) is never
 -- owned. Nothing about passes is saved: Roblox is the record.
 --
@@ -159,8 +163,12 @@ local function onPlayerAdded(player: Player)
 	if states[player] then
 		return
 	end
-	states[player] = PassState.new()
+	local state = PassState.new()
+	states[player] = state
 	for _, def in Config.Passes do
+		if RunService:IsStudio() then
+			PassState.force(state, def.key, false) -- a playtest starts as a new player would (see the top)
+		end
 		publish(player, def.key) -- false until Roblox says otherwise
 	end
 	task.spawn(function()
@@ -182,7 +190,10 @@ local function onPurchaseFinished(player: Instance, passId: number, wasPurchased
 	if wasPurchased == true then
 		if RunService:IsStudio() then
 			-- Studio's test purchases never show in Roblox's ownership check.
-			if PassState.bought(state, def.key) then
+			local before = PassState.has(state, def.key)
+			PassState.bought(state, def.key)
+			PassState.force(state, def.key, nil) -- not switched off any more
+			if PassState.has(state, def.key) ~= before then
 				changed(player, def.key)
 			end
 		else
