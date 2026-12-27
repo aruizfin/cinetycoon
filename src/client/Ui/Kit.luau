@@ -1658,6 +1658,7 @@ local SIGN_ICON = 1.42 -- a menu's icon on its sign, per pixel of the sign's hei
 local SIGN_ICON_IN = 0.7 -- how far that icon reaches over the sign and a little more: the title keeps off it (at both ends, so it stays in the middle)
 local SIGN_END = 0.3 -- the title's room at the sign's ends with no icon there
 local SIGN_SHINE = 0.72 -- how clear the sign's light on the menu's back is
+local SIGN_CAPS_TOP, SIGN_CAPS_BOTTOM = 0.26, 0.81 -- where Oswald's capitals are in the height of their line (from the font file)
 local PANEL_FROM = 0.78 -- how big a menu is as it comes
 
 export type Panel = {
@@ -1668,6 +1669,7 @@ export type Panel = {
 	width: () -> number,
 	fit: (bodyHeight: number?) -> (),
 	hug: (layout: (room: number) -> number) -> (),
+	letters: () -> (Vector2, Vector2),
 }
 
 -- A click on `object` stays on it: under all it holds lies a clear button
@@ -1702,7 +1704,8 @@ end
 -- little in it: `layout` sizes what is in the body for a body `room` px
 -- tall, the most there is, and returns how tall it came out, padding and
 -- all; the frame ends there, so no menu is half empty on a big screen. It
--- runs again whenever the screen's size changes.
+-- runs again whenever the screen's size changes. letters() is where the
+-- title's capitals are on the screen now: their top left and bottom right.
 function Kit.panel(parent: Instance, name: string, title: string, onClose: () -> ()): Panel
 	-- The root is a CanvasGroup, so the whole panel fades as one. A
 	-- CanvasGroup clips what it holds, so it is a little bigger than the
@@ -1905,6 +1908,13 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 				end
 			end)
 			again()
+		end,
+		letters = function(): (Vector2, Vector2)
+			local line = letters.TextBounds
+			local middle = letters.AbsolutePosition + letters.AbsoluteSize / 2
+			local top = middle.Y - line.Y / 2
+			return Vector2.new(middle.X - line.X / 2, top + line.Y * SIGN_CAPS_TOP),
+				Vector2.new(middle.X + line.X / 2, top + line.Y * SIGN_CAPS_BOTTOM)
 		end,
 		show = function()
 			showing = true

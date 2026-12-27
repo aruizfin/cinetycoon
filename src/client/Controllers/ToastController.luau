@@ -9,8 +9,9 @@
 --     else's cinema).
 --     At most 3 show; a 4th pushes the oldest out. While a menu is open only
 --     one shows, so they never pile up over its sign (playtest
---     2026-12-09, finding 7: two "hired!" toasts covered STAFF). The same
---     text twice in a row becomes one toast with "x2".
+--     2026-12-09, finding 7: two "hired!" toasts covered STAFF); where it
+--     would cut the sign's letters in half (a phone), it lies right on them.
+--     The same text twice in a row becomes one toast with "x2".
 --   * Banner: a star guest arriving at YOUR cinema ("LEGENDARY GUEST!"), or a
 --     Mythic arriving anywhere on the server ("MYTHIC GUEST!", D-045), on a
 --     lit sign over a dark board with bulbs. It slides down with a bounce,
@@ -43,7 +44,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TextChatService = game:GetService("TextChatService")
 
-local Audio = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Audio"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared:WaitForChild("Audio"))
+local TextFit = require(Shared:WaitForChild("Logic"):WaitForChild("TextFit"))
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
@@ -62,6 +65,7 @@ local BANNER_TITLE = "LEGENDARY GUEST!"
 local MYTHIC_TITLE = "MYTHIC GUEST!"
 local ICON_SHARE = 2.1 -- a toast's icon, per px of its text size
 local MARGIN_TOP, MARGIN_BOTTOM = 3, 6 -- px round a toast's card, for its shadow and an icon taller than it
+local MENU_LANDS = Theme.Tweens.open.Time + 0.05 -- seconds: an opening menu is where it stays then
 local GOLD_HEX = "#FFC828"
 local SOUND_GAP = 0.15 -- seconds: toasts closer together than this make one sound
 local LAND_TOPIC = "land" -- Systems/Land: land bought, a floor unlocked, a basement dug
@@ -82,6 +86,7 @@ type Notice = {
 	icon: GuiObject,
 	label: TextLabel,
 	holder: GuiObject?, -- a toast's CanvasGroup, as tall as the card and its shadow
+	least: number, -- px: the card is at least this wide (stand)
 }
 
 type Toast = {
@@ -105,6 +110,8 @@ local toasts: { Toast } = {} -- oldest first
 local stickies: { [string]: Sticky } = {}
 local topOffset = 0 -- px the toasts sit lower: the most any source asks for (setTopOffset)
 local offsets: { [string]: number } = {} -- by source: "build" (under build mode's top bar), "goal" (under the goal chip)
+local menuLanded = false -- a menu is open and its opening bounce is over
+local standsAt = -1 -- px: where the stack is, or slides to (stand)
 local nextOrder = 0
 local textSize = 16
 local muted: { [string]: boolean? } = {} -- topics whose server messages are dropped (mute)
@@ -160,13 +167,57 @@ local function layoutNotice(notice: Notice)
 	label.Position = UDim2.new(0, left, 0.5, 0)
 	local words = label.TextBounds
 	local height = math.max(math.ceil(words.Y + textSize * 0.7), math.floor(side * 0.92))
-	card.Size = UDim2.fromOffset(left + math.ceil(words.X) + right, height)
+	card.Size = UDim2.fromOffset(math.max(left + math.ceil(words.X) + right, notice.least), height)
 	icon.Size = UDim2.fromOffset(side, side)
 	icon.Position = UDim2.new(0, side // 2 - over, 0.5, 0)
 	local holder = notice.holder
 	if holder then
 		card.Position = UDim2.new(0.5, over // 2, 0, MARGIN_TOP)
 		holder.Size = UDim2.new(1, 0, 0, height + MARGIN_TOP + MARGIN_BOTTOM)
+	end
+end
+
+-- Puts the stack under the cash, as low as the lowest source asks
+-- (setTopOffset). While a menu is open the one toast there is lies right on
+-- the letters of its sign, and hides all of them, where it would hide half
+-- of them: on a phone the sign is just under the cash.
+local function stand(slide: boolean)
+	local list = stack
+	local gui = if list then list.Parent else nil
+	if list == nil or gui == nil or not gui:IsA("ScreenGui") then
+		return
+	end
+	local usual = Theme.PADDING + topOffset
+	local down = 0
+	local newest = toasts[#toasts]
+	if newest and next(stickies) == nil then
+		local notice = newest.notice
+		local from: Vector2?, to: Vector2? = nil, nil
+		if menuLanded then
+			from, to = Panels.letters()
+		end
+		local least = 0
+		if from and to then
+			local top = gui.AbsolutePosition.Y + usual + MARGIN_TOP
+			down = TextFit.cover(top, notice.card.Size.Y.Offset, from.Y, to.Y) - top
+			least = if down > 0 then math.ceil(to.X - from.X + 2 * textSize) else 0
+		end
+		if least ~= notice.least then
+			notice.least = least
+			layoutNotice(notice)
+		end
+	end
+	local top = math.floor(usual + down + 0.5)
+	if top == standsAt then
+		return
+	end
+	standsAt = top
+	local place = UDim2.new(0.5, 0, 0, top)
+	if slide and not GuiService.ReducedMotionEnabled then
+		Kit.tween(list, "place", Theme.Tweens.slide, { Position = place })
+	else
+		Kit.forget(list)
+		list.Position = place
 	end
 end
 
@@ -186,9 +237,10 @@ local function write(card: GuiObject, kind: string, text: string, holder: GuiObj
 	label.TextColor3 = Theme.Colors.ink
 	label.Text = text
 	label.Parent = card
-	local notice: Notice = { card = card, icon = icon, label = label, holder = holder }
+	local notice: Notice = { card = card, icon = icon, label = label, holder = holder, least = 0 }
 	label:GetPropertyChangedSignal("TextBounds"):Connect(function()
 		layoutNotice(notice)
+		stand(false)
 	end)
 	return notice
 end
@@ -203,7 +255,6 @@ local function ensureStack(): Frame
 	list.Name = "Stack"
 	list.BackgroundTransparency = 1
 	list.AnchorPoint = Vector2.new(0.5, 0)
-	list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING + topOffset)
 	list.Size = UDim2.fromScale(0.56, 0.5)
 	list.Parent = gui
 	local layout = Instance.new("UIListLayout")
@@ -212,6 +263,7 @@ local function ensureStack(): Frame
 	layout.Padding = UDim.new(0, 2)
 	layout.Parent = list
 	stack = list
+	stand(false)
 	local function layoutAll()
 		for _, toast in toasts do
 			layoutNotice(toast.notice)
@@ -219,6 +271,7 @@ local function ensureStack(): Frame
 		for _, sticky in stickies do
 			layoutNotice(sticky.notice)
 		end
+		stand(false)
 	end
 	Kit.onHeight(gui, function(height: number)
 		textSize = Theme.noteSize(height)
@@ -359,6 +412,7 @@ local function present(text: string, kind: string?, topic: string?)
 		leaving = false,
 	}
 	table.insert(toasts, toast)
+	stand(false)
 	schedule(toast)
 end
 
@@ -386,14 +440,8 @@ function ToastController.setTopOffset(pixels: number, source: string?)
 	for _, each in offsets do
 		most = math.max(most, each)
 	end
-	if most == topOffset then
-		return
-	end
 	topOffset = most
-	local list = stack
-	if list then
-		list.Position = UDim2.new(0.5, 0, 0, Theme.PADDING + topOffset)
-	end
+	stand(false)
 end
 
 -- Drops the server's messages under `topic` (the Announce remote's third
@@ -656,11 +704,22 @@ function ToastController.hold(topic: string, on: boolean)
 end
 
 function ToastController.start()
-	-- A menu opening over a pile of toasts keeps only the newest.
+	-- A menu opening over a pile of toasts keeps only the newest, which
+	-- slides onto the menu's sign where it would cut its letters, and back up
+	-- when the menu is gone.
 	Panels.onChanged(function(name: string?)
-		if name ~= nil then
-			trim(MAX_TOASTS_OVER_MENU)
+		menuLanded = false
+		stand(true)
+		if name == nil then
+			return
 		end
+		trim(MAX_TOASTS_OVER_MENU)
+		task.delay(MENU_LANDS, function()
+			if Panels.current() == name then
+				menuLanded = true
+				stand(true)
+			end
+		end)
 	end)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Announce")
 	assert(remote:IsA("RemoteEvent"), "Announce must be a RemoteEvent")

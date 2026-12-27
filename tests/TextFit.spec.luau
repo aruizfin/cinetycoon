@@ -75,6 +75,36 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("cover", function()
+		-- The sign of a menu on an iPhone 7: its letters from 109 to 129 px.
+		it("leaves a card alone that touches no words", function()
+			expect(TextFit.cover(69, 32, 109, 129)).toBe(69)
+			expect(TextFit.cover(69, 40, 109, 129)).toBe(69)
+			expect(TextFit.cover(129, 40, 109, 129)).toBe(129)
+		end)
+		it("puts one that would cut them right over their middle", function()
+			expect(TextFit.cover(69, 46, 109, 129)).toBe(96)
+			expect(TextFit.cover(100, 30, 109, 129)).toBe(104)
+		end)
+		it("then hides all of them", function()
+			for usual = 40, 128 do
+				for _, tall in { 24, 32, 46, 60 } do
+					local top = TextFit.cover(usual, tall, 109, 129)
+					local clear = top + tall <= 109 or top >= 129
+					local whole = top <= 109 and top + tall >= 129
+					-- Lower than their middle allows it only goes down, never up.
+					expect(clear or whole or top == usual).toBe(true)
+					if usual <= (109 + 129 - tall) / 2 then
+						expect(clear or whole).toBe(true)
+					end
+				end
+			end
+		end)
+		it("never puts a card over what is above its usual place", function()
+			expect(TextFit.cover(69, 90, 109, 129)).toBe(74)
+			expect(TextFit.cover(69, 120, 109, 129)).toBe(69)
+		end)
+	end)
 	describe("block", function()
 		local opening = "Pick something to build, or tap what you built. Slide two fingers to look around."
 

@@ -119,6 +119,16 @@ function Panels.current(): string?
 	return openName
 end
 
+-- Where the letters on the open panel's sign are, in px on the screen (top
+-- left, bottom right), or nil. Not before its opening bounce is over.
+function Panels.letters(): (Vector2?, Vector2?)
+	local current = if openName then panels[openName] else nil
+	if current == nil then
+		return nil, nil
+	end
+	return current.letters()
+end
+
 -- `listener(name)` runs whenever a panel opens or closes (nil = none open).
 function Panels.onChanged(listener: (name: string?) -> ())
 	table.insert(listeners, listener)

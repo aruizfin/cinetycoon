@@ -8,7 +8,8 @@
 -- job in one size, the biggest that fits all of them; this says what fits.
 -- And a line that is too long breaks at any word: "Pick something to build,
 -- or tap what you built. Slide two / fingers to look around." Ui/Kit.note
--- breaks it where a sentence ends (`block`).
+-- breaks it where a sentence ends (`block`). And a card over words hides them
+-- whole or not at all (`cover`).
 
 local TextFit = {}
 
@@ -228,6 +229,17 @@ function TextFit.block(
 		size, lines, widest = wholeSize, wholeLines, wholeWidest
 	end
 	return { size = size, text = table.concat(lines, "\n"), wide = widest * size, tall = #lines * size }
+end
+
+-- Where a card `tall` px high stands that may come down on words: its top
+-- edge. At `usual` while it leaves them alone there, else right over their
+-- middle. Half over them it cuts the letters in two, like a notice on the
+-- sign of a menu did on an iPhone 7 (seen in Studio, 2026-12-27).
+function TextFit.cover(usual: number, tall: number, wordsTop: number, wordsBottom: number): number
+	if usual + tall <= wordsTop or usual >= wordsBottom then
+		return usual
+	end
+	return math.max(usual, (wordsTop + wordsBottom - tall) / 2)
 end
 
 return TextFit
