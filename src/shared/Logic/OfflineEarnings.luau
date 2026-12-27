@@ -33,7 +33,7 @@ export type Rules = {
 
 -- What the cinema has, as its staff would run it alone.
 export type Facts = {
-	guestSeats: number, -- seats that bring guests (BuildGrid.guestSeats)
+	guestSeats: number, -- seats that bring guests (BuildGrid.guestSeats), times a new cinema's share of them (Crowd.share)
 	showCycleSeconds: number, -- each seat brings one guest per show (Config.SHOW_CYCLE_SECONDS)
 	cashierRate: number, -- tickets a minute (StaffWork.rate; 0 = not hired)
 	snackWorkerRate: number, -- snack orders a minute

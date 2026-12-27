@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 21
+ProfileSchema.CURRENT_VERSION = 22
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -332,6 +332,16 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- server refuse the save instead of dropping them from the goals done,
 	-- which a newer server would then pay again.
 	[20] = function(data)
+		return data
+	end,
+	-- v21 -> v22 (D-100, docs/37-EARLY-GAME.md): six more goals in the
+	-- first hour (25 and 100 tickets, the first two stars, all staff to Lv 3
+	-- and to Lv 4), and that hour in a new order. Nothing to change: every
+	-- goal done stays done, wherever it stands now, and an older save gets
+	-- the new ones first, once each. The bump makes an older server refuse
+	-- the save instead of dropping them from the goals done, which a newer
+	-- server would then pay again.
+	[21] = function(data)
 		return data
 	end,
 }

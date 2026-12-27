@@ -113,6 +113,28 @@ return function(t: TestKit.Kit)
 			expect(math.abs((counts.Rare or 0) / rolls - 0.11) < 0.01).toBeTruthy()
 			expect(math.abs((counts.Legendary or 0) / rolls - 0.005) < 0.002).toBeTruthy()
 		end)
+		it("leaves out the tiers that can't come yet, and only those (D-100)", function()
+			local list: { Rarity.Tier } = {
+				{ id = "Common", weight = 60, payMultiplier = 1, announce = false },
+				{ id = "Rare", weight = 30, payMultiplier = 2, announce = false },
+				{ id = "Legendary", weight = 10, payMultiplier = 25, announce = true },
+			} :: any
+			local young = Rarity.among(list, function(id)
+				return id == "Common"
+			end)
+			for _, value in { 0, 0.5, 0.99 } do
+				expect(Rarity.roll(young, function()
+					return value
+				end)).toBe("Common")
+			end
+			-- The list it was given is untouched, and comes back when all come.
+			expect(list[2].weight).toBe(30)
+			expect(young[1]).toBe(list[1])
+			expect(young[3].payMultiplier).toBe(25)
+			expect(Rarity.among(list, function()
+				return true
+			end)).toBe(list)
+		end)
 		it("refuses a table where every weight is 0", function()
 			expect(function()
 				Rarity.roll(
@@ -568,7 +590,7 @@ return function(t: TestKit.Kit)
 		it("caps bad luck at 1,000 guests without a star", function()
 			expect(luck.cap).toBe(1000)
 			expect(luck.tier).toBe("Legendary")
-			expect(luck.firstFrom).toBe(30)
+			expect(luck.firstFrom).toBe(45) -- D-100: not among the first guests
 			expect(luck.firstBy).toBe(60)
 		end)
 		it(

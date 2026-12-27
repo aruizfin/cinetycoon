@@ -208,8 +208,8 @@ return function(t: TestKit.Suite)
 			local walls = room({}, 10, 10, 17, 13)
 			local enough = BuildGrid.fitMany(PARAMS, CATALOG, contextFor({}), {}, walls, 16, 200, 10000)
 			expect(#enough.ok).toBe(#walls)
-			expect(enough.total).toBe(15 * 4 + 8 * 2)
-			-- $40: two Walls ($15 each) and the Short Wall ($8) round the corner.
+			expect(enough.total).toBe(15 * 4 + 10 * 2)
+			-- $40: two Walls ($15 each) and the Short Wall ($10) round the corner.
 			local short = BuildGrid.fitMany(PARAMS, CATALOG, contextFor({}), {}, walls, 16, 200, 40)
 			expect(spots(short.ok)).toEqual({ "wall 10,10,0", "wall 14,10,0", "wall_short 17,11,1" })
 			for index = 4, #walls do

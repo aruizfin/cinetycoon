@@ -10,6 +10,7 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local realTask = require("@lune/task")
 local TestKit = require("./TestKit")
+local Crowd = require("../src/shared/Logic/Crowd")
 local Economy = require("../src/shared/Logic/Economy")
 local OfflineRules = require("../src/shared/Logic/OfflineEarnings")
 local SnackOrders = require("../src/shared/Logic/SnackOrders")
@@ -48,6 +49,7 @@ local CONFIG = {
 	SHOW_CYCLE_SECONDS = 75,
 	TICKET_BASE_PRICE = 5,
 	TICKET_PRICE_PER_LEVEL = 2,
+	Crowd = { from = 0.5, fullAt = 100 }, -- a new cinema: half its guests, all of them after 100 tickets
 	OfflineEarnings = { share = 0.2, maxSeconds = 4 * HOUR, minSeconds = 5 * 60 },
 }
 
@@ -190,6 +192,7 @@ local function startServer(): Server
 		Shared = folder({
 			Config = token("Config", CONFIG),
 			Logic = folder({
+				Crowd = token("Crowd", Crowd),
 				Economy = token("Economy", Economy),
 				OfflineEarnings = token("OfflineRules", OfflineRules),
 				SnackOrders = token("SnackOrders", SnackOrders),
@@ -432,6 +435,17 @@ return function(t: TestKit.Kit)
 			elapse(2)
 			expect(#server.paid).toBe(0)
 			expect(profile.lastOnline).toBe(server.now())
+			server.stop()
+		end)
+
+		it("pays a young cinema for the guests it has, not for a full house (D-100)", function()
+			local server = startServer()
+			-- The test's crowd: half of it at the first ticket, all of it at 100.
+			server.join({ lastOnline = server.now() - HOUR, ticketsSold = 50 })
+			elapse(2)
+			expect(#server.paid).toBe(1)
+			-- 9.6 guests a minute x 3/4 at $5 = $36 a minute; 20% of it, an hour.
+			expect(server.paid[1].amount).toBe(432)
 			server.stop()
 		end)
 

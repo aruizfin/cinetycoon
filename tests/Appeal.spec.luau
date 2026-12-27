@@ -55,6 +55,27 @@ local function near(a: number, b: number): boolean
 	return math.abs(a - b) < 1e-9
 end
 
+-- The least cash that adds `points` to the starter cinema: its gifts already
+-- count toward the first few of each item (D-100).
+local function leastCash(points: number): number
+	local standing: { [string]: number } = {}
+	for _, id in starterIds() do
+		standing[id] = (standing[id] or 0) + 1
+	end
+	local best = table.create(points + 1, math.huge) -- best[p + 1]: the least cash for p points or more
+	best[1] = 0
+	for _, def in decorations() do
+		local adds = Appeal.pointsOf(RULES, def)
+		for _ = (standing[def.id] or 0) + 1, if def.award then 0 else RULES.perKind do
+			for have = points, 0, -1 do
+				local to = math.min(points, have + adds)
+				best[to + 1] = math.min(best[to + 1], best[have + 1] + def.price)
+			end
+		end
+	end
+	return best[points + 1]
+end
+
 -- The decorations cash buys: all but the awards (D-093), which cost nothing
 -- and are won.
 local function bought(): { Appeal.ItemDef }
@@ -180,23 +201,26 @@ return function(t: TestKit.Kit)
 			expect(score.stars).toBe(0)
 		end)
 
-		it("gives the starter cinema its first star with any 2 decorations that still count", function()
-			local start = starterIds()
-			for _, first in decorations() do
-				local one = Appeal.score(RULES, find, with(start, first.id))
-				if Appeal.adds(RULES, Appeal.score(RULES, find, start), first) == 0 then
-					continue -- the starter has 4 already (Marquee Post): its card says MAX
-				end
-				for _, second in decorations() do
-					if Appeal.adds(RULES, one, second) > 0 then
-						local two = Appeal.score(RULES, find, with(start, first.id, second.id))
-						expect(two.stars >= 1).toBe(true)
-					end
+		it("asks for real decorating before the first star: $280 at the very least (D-100)", function()
+			-- It took one $20 plant: "I'm getting them too easy, I already have 1
+			-- star" (Andres's playtest of 2026-12-27).
+			local start = Appeal.score(RULES, find, starterIds())
+			expect(leastCash(RULES.stars[1] - start.points)).toBe(280)
+			local least = { 280, 820, 1800, 3385, 6520 } -- docs/33-CINEMA-STARS.md
+			for star, at in RULES.stars do
+				expect(leastCash(at - start.points)).toBe(least[star])
+			end
+			-- The three decorations the goal before it asks for aren't enough,
+			-- unless they are dear ones.
+			for _, def in bought() do
+				if def.price <= 150 then
+					local three = Appeal.score(RULES, find, with(starterIds(), def.id, def.id, def.id))
+					expect(three.stars).toBe(0)
 				end
 			end
 		end)
 
-		it("keeps a cinema of cheap items ($15 or less, as many as you like) at one star", function()
+		it("earns no star with cheap items only ($15 or less, as many as you like)", function()
 			local ids = starterIds()
 			for _, def in bought() do
 				if def.price <= 15 then
@@ -205,7 +229,7 @@ return function(t: TestKit.Kit)
 					end
 				end
 			end
-			expect(Appeal.score(RULES, find, ids).stars).toBe(1)
+			expect(Appeal.score(RULES, find, ids).stars).toBe(0)
 		end)
 
 		it("has room for five stars in the catalog, without an award", function()
@@ -241,12 +265,12 @@ return function(t: TestKit.Kit)
 	describe("stars", function()
 		it("are earned at each step's appeal", function()
 			expect(Appeal.starsFor(RULES, 0)).toBe(0)
-			expect(Appeal.starsFor(RULES, 139)).toBe(0)
-			expect(Appeal.starsFor(RULES, 140)).toBe(1)
-			expect(Appeal.starsFor(RULES, 349)).toBe(1)
-			expect(Appeal.starsFor(RULES, 350)).toBe(2)
-			expect(Appeal.starsFor(RULES, 1399)).toBe(4)
-			expect(Appeal.starsFor(RULES, 1400)).toBe(5)
+			expect(Appeal.starsFor(RULES, 249)).toBe(0)
+			expect(Appeal.starsFor(RULES, 250)).toBe(1)
+			expect(Appeal.starsFor(RULES, 449)).toBe(1)
+			expect(Appeal.starsFor(RULES, 450)).toBe(2)
+			expect(Appeal.starsFor(RULES, 1499)).toBe(4)
+			expect(Appeal.starsFor(RULES, 1500)).toBe(5)
 			expect(Appeal.starsFor(RULES, 1e6)).toBe(5)
 		end)
 
@@ -274,14 +298,14 @@ return function(t: TestKit.Kit)
 
 		it("give the meter its two ends, and none at the top star", function()
 			local nextAt, floorAt = Appeal.nextStar(RULES, 0)
-			expect(nextAt).toBe(140)
+			expect(nextAt).toBe(250)
 			expect(floorAt).toBe(0)
 			nextAt, floorAt = Appeal.nextStar(RULES, 720)
-			expect(nextAt).toBe(1000)
-			expect(floorAt).toBe(650)
+			expect(nextAt).toBe(750)
+			expect(floorAt).toBe(450)
 			nextAt, floorAt = Appeal.nextStar(RULES, 2140)
 			expect(nextAt).toBeNil()
-			expect(floorAt).toBe(1400)
+			expect(floorAt).toBe(1500)
 		end)
 	end)
 

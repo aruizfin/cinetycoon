@@ -43,6 +43,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
+local Crowd = require(Logic:WaitForChild("Crowd"))
 local Economy = require(Logic:WaitForChild("Economy"))
 local OfflineRules = require(Logic:WaitForChild("OfflineEarnings"))
 local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
@@ -75,8 +76,11 @@ local OfflineEarnings = {}
 local entries: { [Player]: Entry } = {}
 
 -- What the player's cinema earns a minute with nobody at the counters: its
--- staff's rates, its seats, its ticket price and its menu now.
+-- staff's rates, its seats, its ticket price and its menu now. A new cinema
+-- isn't full while you're away either (D-100, as in BoxOffice).
 function OfflineEarnings.rate(player: Player): OfflineRules.Rate
+	local profile = PlayerData.get(player)
+	local sold = if profile then profile.stats.ticketsSold else math.huge
 	local menu = Config.SnackMenu
 	local levels: SnackOrders.Levels = {}
 	for _, item in menu.items do
@@ -86,7 +90,7 @@ function OfflineEarnings.rate(player: Player): OfflineRules.Rate
 		return StaffWork.rate(Config.Upgrades[role], Upgrades.level(player, role))
 	end
 	return OfflineRules.rate({
-		guestSeats = Build.guestSeats(player),
+		guestSeats = Build.guestSeats(player) * Crowd.share(Config.Crowd, sold),
 		showCycleSeconds = Config.SHOW_CYCLE_SECONDS,
 		cashierRate = staff("Cashier"),
 		snackWorkerRate = staff("SnackWorker"),

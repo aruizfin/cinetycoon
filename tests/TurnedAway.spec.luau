@@ -1,23 +1,12 @@
 --!strict
-local fs = require("@lune/fs")
+local GameConfig = require("./GameConfig")
 local TestKit = require("./TestKit")
 local TurnedAway = require("../src/shared/Logic/TurnedAway")
 
 local TEXT = TurnedAway.TEXT
 
--- Config uses Roblox types (Color3), so the Cleaner's seats a minute at each
--- level and a show's length are read from its text.
-local CONFIG = fs.readFile("src/shared/Config.luau")
-local SHOW_SECONDS = assert(tonumber(string.match(CONFIG, "SHOW_CYCLE_SECONDS = (%d+)")))
-local CLEANS: { number } = {}
-for rate in
-	string.gmatch(
-		assert(string.match(assert(string.match(CONFIG, "\n\tCleaner = (%b{})")), "rates = (%b{})")),
-		"%d+"
-	)
-do
-	table.insert(CLEANS, assert(tonumber(rate)))
-end
+local SHOW_SECONDS: number = GameConfig.SHOW_CYCLE_SECONDS
+local CLEANS: { number } = GameConfig.Upgrades.Cleaner.rates -- seats a minute at each level
 
 local function facts(overrides: { [string]: any }?): TurnedAway.Facts
 	local base: TurnedAway.Facts = {
@@ -146,15 +135,15 @@ return function(t: TestKit.Kit)
 
 		it("says so in numbers when the dirty seats take longer than a show to clean", function()
 			expect(behind(56, 3, 72)).toBe("56 of your 72 seats are dirty! Train your Cleaner to keep up.")
-			expect(behind(28, 3, 48)).toBe("28 of your 48 seats are dirty! Train your Cleaner to keep up.")
-			expect(behind(27, 3)).toBeNil() -- 74 s: done before the next film ends
+			expect(behind(46, 3, 48)).toBe("46 of your 48 seats are dirty! Train your Cleaner to keep up.")
+			expect(behind(45, 3)).toBeNil() -- 75 s: done as the next film ends
 			expect(behind(12, 1)).toBeNil() -- the starter cinema, all of it
 			expect(behind(0, 3)).toBeNil()
 		end)
 
 		it("never blames a Cleaner who keeps up, right after a full screen's film", function()
-			-- From level 6, which keeps up with 2 full screens (D-068).
-			for _, level in { 6, 7, 8, 9 } do
+			-- From level 4, which keeps up with 2 full screens (D-100).
+			for _, level in { 4, 5, 6, 7, 8, 9 } do
 				expect(behind(24, level)).toBeNil()
 			end
 			expect(behind(24, 3)).toBeNil() -- one full screen: goal 12's level
@@ -162,7 +151,7 @@ return function(t: TestKit.Kit)
 		end)
 
 		-- Round 4, run 3: 54 to 59 of 96 seats dirty with a level 7 Cleaner,
-		-- whose pace on paper (58 a minute) needs less than a show for them.
+		-- whose pace on paper (64 a minute) needs less than a show for them.
 		it("says so when most of the seats were dirty over a whole show, and still are", function()
 			expect(behind(56, 7)).toBeNil()
 			expect(behind(56, 7, 96, true)).toBe(

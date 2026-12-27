@@ -305,6 +305,44 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	-- Roblox says the team's accounts own every pass, so a whole playtest ran
+	-- at double cash (D-100).
+	describe("Passes at the start in Studio", function()
+		it("are off even for an account that owns them", function()
+			local server = startServer(true)
+			server.owns[CASH_PASS] = true
+			local player = server.join(101)
+			realTask.wait(3 * TIME_SCALE)
+			expect(hasCash(server, player)).toBe(false)
+			expect(player.attributes[PassState.attribute("DoubleCash")]).toBe(false)
+			expect(server.Passes.cashMultiplier(player)).toBe(1)
+			expect(server.Passes.cashKnown(player)).toBe(true) -- offline earnings don't wait for more
+			server.stop()
+		end)
+
+		it("follow Roblox again after /pass X, and go on with /pass X on", function()
+			local server = startServer(true)
+			server.owns[CASH_PASS] = true
+			local player = server.join(101)
+			expect(server.Passes.setForTesting(player, "doublecash", nil)).toBe("DoubleCash")
+			expect(hasCash(server, player)).toBe(true) -- Roblox's answer
+			server.Passes.setForTesting(player, "DoubleCash", false)
+			expect(hasCash(server, player)).toBe(false)
+			server.Passes.setForTesting(player, "DoubleCash", true)
+			expect(hasCash(server, player)).toBe(true)
+			server.stop()
+		end)
+
+		it("start as Roblox says on a live server", function()
+			local server = startServer(false)
+			server.owns[CASH_PASS] = true
+			local player = server.join(101)
+			expect(hasCash(server, player)).toBe(true)
+			expect(server.Passes.cashMultiplier(player)).toBe(2)
+			server.stop()
+		end)
+	end)
+
 	describe("Any server", function()
 		it("gives nothing for a purchase window closed without buying", function()
 			for _, isStudio in { false, true } do

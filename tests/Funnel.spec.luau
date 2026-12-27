@@ -1,6 +1,7 @@
 --!strict
 local TestKit = require("./TestKit")
 local Funnel = require("../src/shared/Logic/Funnel")
+local Tutorial = require("../src/shared/Logic/Tutorial")
 
 -- A brand-new save: nothing done yet.
 local function fresh(): Funnel.Facts
@@ -33,7 +34,7 @@ return function(t: TestKit.Kit)
 				table.insert(ids, entry.id)
 			end
 			expect(table.concat(ids, ",")).toBe(
-				"joined,ticket,snack,upgrade,clean,build,item,hire,land,screen2"
+				"joined,ticket,snack,clean,upgrade,build,item,hire,land,screen2"
 			)
 		end)
 		it("gives every step a short name of its own", function()
@@ -48,6 +49,7 @@ return function(t: TestKit.Kit)
 			for index = 2, 6 do
 				local name = Funnel.STEPS[index].name
 				expect(string.sub(name, 1, 8)).toBe(`Guide {index - 1}:`)
+				expect(Funnel.STEPS[index].id).toBe(Tutorial.STEPS[index - 1])
 			end
 		end)
 	end)
@@ -62,9 +64,9 @@ return function(t: TestKit.Kit)
 			expect(Funnel.reached(facts)).toBe(2)
 			facts.snacksSold = 1
 			expect(Funnel.reached(facts)).toBe(3)
-			facts.levels = { TicketBooth = 1 }
-			expect(Funnel.reached(facts)).toBe(4)
 			facts.cleaned = true
+			expect(Funnel.reached(facts)).toBe(4)
+			facts.levels = { TicketBooth = 1 }
 			expect(Funnel.reached(facts)).toBe(5)
 			facts.buildOpened = true
 			expect(Funnel.reached(facts)).toBe(6)
@@ -164,7 +166,7 @@ return function(t: TestKit.Kit)
 					table.insert(sent, number)
 				end
 			end
-			-- Session 1: joins, sells, serves, buys an upgrade, cleans, leaves.
+			-- Session 1: joins, sells, serves, cleans, buys an upgrade, leaves.
 			local facts = fresh()
 			local logged = Funnel.alreadyLogged(Funnel.reached(facts))
 			local steps: { number }
@@ -174,28 +176,28 @@ return function(t: TestKit.Kit)
 			steps, logged = step(logged, facts)
 			send(steps)
 			facts.snacksSold = 2
-			facts.levels = { TicketBooth = 1 }
-			steps, logged = step(logged, facts)
-			send(steps)
 			facts.cleaned = true
 			steps, logged = step(logged, facts)
 			send(steps)
+			facts.levels = { TicketBooth = 1 }
+			steps, logged = step(logged, facts)
+			send(steps)
 			expect(table.concat(sent, ",")).toBe("1,2,3,4,5")
-			-- Session 2: the save shows steps 1 to 4 (a clean leaves no mark).
+			-- Session 2: the save shows steps 1 to 3 (a clean leaves no mark).
 			local saved = fresh()
 			saved.ticketsSold = 30
 			saved.snacksSold = 20
 			saved.levels = { TicketBooth = 2 }
 			logged = Funnel.alreadyLogged(Funnel.reached(saved))
-			expect(logged).toBe(4)
+			expect(logged).toBe(3)
 			steps, logged = step(logged, saved)
 			expect(#steps).toBe(0) -- "Joined" is not sent again
-			saved.cleaned = true -- cleans again: step 5 again, which Roblox counts once
+			saved.cleaned = true -- cleans again: steps 4 and 5 again, which Roblox counts once
 			saved.buildOpened = true
 			saved.itemsBought = 1
 			steps, logged = step(logged, saved)
 			send(steps)
-			expect(table.concat(sent, ",")).toBe("1,2,3,4,5,5,6,7")
+			expect(table.concat(sent, ",")).toBe("1,2,3,4,5,4,5,6,7")
 		end)
 	end)
 

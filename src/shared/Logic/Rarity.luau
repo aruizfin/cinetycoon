@@ -38,6 +38,25 @@ function Rarity.roll(tiers: { Tier }, rng: () -> number): string
 	return lastEnabled :: string
 end
 
+-- The same tiers with the ones that can't come yet (`comes` says no)
+-- switched off: a new cinema meets its first creatures one kind at a time
+-- (D-100, Logic/Crowd). The very list it was given when every tier comes.
+function Rarity.among(tiers: { Tier }, comes: (id: string) -> boolean): { Tier }
+	local open: { Tier } = {}
+	local all = true
+	for index, tier in tiers do
+		if tier.weight > 0 and not comes(tier.id) then
+			local off = table.clone(tier)
+			off.weight = 0
+			open[index] = off
+			all = false
+		else
+			open[index] = tier
+		end
+	end
+	return if all then tiers else open
+end
+
 function Rarity.find(tiers: { Tier }, id: string): Tier?
 	for _, tier in tiers do
 		if tier.id == id then

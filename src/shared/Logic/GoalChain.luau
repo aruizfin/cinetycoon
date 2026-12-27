@@ -11,6 +11,15 @@
 -- award for the cinema, a golden statue, instead of cash (`award`, D-093):
 -- a player that far has more cash than things to spend it on.
 --
+-- The first half hour brings one new thing at a time (D-100,
+-- docs/37-EARLY-GAME.md): a name, then just selling, then each helper when
+-- their job has become too much for one pair of hands (the Cleaner, the
+-- Cashier, the Snack Worker), decorations in between, the first star, land
+-- once the first room is full, and the 2nd screen near minute 25. Films come
+-- minutes apart. Every bigger room is followed by the training its staff
+-- needs for it, and now and then a goal asks for nothing but tickets: time
+-- to look around, and to spend some money on whatever you like.
+--
 -- A goal is done when the player's cinema and save reach its target:
 -- seats placed, screens placed, land tiles owned (the 4 start tiles
 -- included), decorations placed, an upgrade's level, the most guests
@@ -124,23 +133,59 @@ local CHAIN: { Goal } = {
 		icon = "now_showing",
 		kind = "name",
 		target = 1,
-		reward = 50,
+		reward = 25,
 		bar = "count",
 		go = "Name",
+	}),
+	goal({
+		-- The guide is over and nothing has to be bought: a couple of minutes
+		-- to do what it taught, and to save up (D-100).
+		id = "tickets25",
+		text = "Sell 25 tickets",
+		icon = "ticket",
+		kind = "tickets",
+		target = 25,
+		reward = 50,
+		bar = "count",
+		go = "Booth",
 	}),
 	goal({
 		id = "seats16",
 		-- The starter cinema has 12 and the guide's build step adds one, so
 		-- "Build 4 more seats" over a bar at 13/16 read like a bug (playtest
-		-- 2026-12-24, finding 4). Said like goal 7, "Reach 20 seats".
+		-- 2026-12-24, finding 4). Said like the next one, "Reach 20 seats".
 		text = "Reach 16 seats",
 		icon = "seat_row",
 		kind = "seats",
 		target = 16, -- the starter cinema has 12
-		reward = 75,
+		reward = 50,
 		bar = "count",
-		film = "Love in Row F", -- rows of seats: two heads lean together in row F
 		go = "Seating",
+	}),
+	goal({
+		-- The first helper (D-100): a film leaves its whole room dirty at
+		-- once, while guests wait at both counters. The HUD's STAFF button
+		-- comes in with this goal (HudReveal).
+		id = "cleaner",
+		text = "Hire a Cleaner",
+		icon = "broom",
+		kind = "level",
+		upgrade = "Cleaner",
+		target = 1,
+		reward = 50,
+		bar = "cash",
+		go = "Cleaner",
+	}),
+	goal({
+		id = "popcorn3",
+		text = "Upgrade Popcorn to Lv 3",
+		icon = "popcorn",
+		kind = "level",
+		upgrade = "PopcornMachine",
+		target = 3,
+		reward = 50,
+		bar = "count",
+		go = "PopcornMachine",
 	}),
 	goal({
 		id = "booth3",
@@ -149,43 +194,20 @@ local CHAIN: { Goal } = {
 		kind = "level",
 		upgrade = "TicketBooth",
 		target = 3,
-		reward = 75,
+		reward = 50,
 		bar = "count",
-		film = "The Last Usher", -- the box office: "TICKET, PLEASE."
 		go = "TicketBooth",
 	}),
 	goal({
-		id = "decor5", -- (its first target; ids are never renamed)
-		text = "Buy 3 decorations",
-		icon = "plant",
-		kind = "decor",
-		target = 3, -- the starter cinema's own decorations are gifts and don't count (D-056); a plant is $20, a lamp $35
-		reward = 100,
-		bar = "count",
-		go = "Decor",
-	}),
-	goal({
-		id = "cleaner",
-		text = "Hire a Cleaner",
-		icon = "broom",
+		id = "cashier",
+		text = "Hire a Cashier",
+		icon = "register",
 		kind = "level",
-		upgrade = "Cleaner",
+		upgrade = "Cashier",
 		target = 1,
 		reward = 100,
 		bar = "cash",
-		film = "Night of the Sticky Floor", -- the usher's shoes stick to the floor
-		go = "Cleaner",
-	}),
-	goal({
-		id = "soda",
-		text = "Add Soda to the menu",
-		icon = "soda",
-		kind = "level",
-		upgrade = "Soda",
-		target = 1,
-		reward = 75,
-		bar = "cash",
-		go = "Soda",
+		go = "Cashier",
 	}),
 	goal({
 		id = "seats20",
@@ -198,38 +220,65 @@ local CHAIN: { Goal } = {
 		go = "Seating",
 	}),
 	goal({
-		id = "popcorn3",
-		text = "Upgrade Popcorn to Lv 3",
-		icon = "popcorn",
+		-- The first of its kind too: the stars chip comes in with it
+		-- (HudReveal). After two helpers, so decorating has your hands free,
+		-- and not while the first Legendary is in the cinema (D-100).
+		id = "decor5", -- (its first target; ids are never renamed)
+		text = "Buy 3 decorations",
+		icon = "plant",
+		kind = "decor",
+		target = 3, -- the starter cinema's own decorations are gifts and don't count (D-056); a plant is $20, a lamp $35
+		reward = 50,
+		bar = "count",
+		go = "Decor",
+	}),
+	goal({
+		id = "soda",
+		text = "Add Soda to the menu",
+		icon = "soda",
 		kind = "level",
-		upgrade = "PopcornMachine",
-		target = 3,
+		upgrade = "Soda",
+		target = 1,
+		reward = 50,
+		bar = "cash",
+		go = "Soda",
+	}),
+	goal({
+		-- The first film to win, a moment of its own: nothing to buy, and
+		-- nothing else new for minutes around it (D-100; the first one came
+		-- before minute 3 and the next every 80 seconds).
+		id = "tickets100",
+		text = "Sell 100 tickets",
+		icon = "ticket",
+		kind = "tickets",
+		target = 100,
 		reward = 100,
 		bar = "count",
-		film = "The Popcorn Heist", -- a vault with a golden popcorn bucket
-		go = "PopcornMachine",
+		film = "The Last Usher",
+		go = "Booth",
 	}),
 	goal({
-		id = "land5",
-		text = "Buy a land tile",
-		icon = "pin",
-		kind = "land",
-		target = 5,
-		reward = 150,
-		bar = "cash",
-		go = "Land",
+		-- About $280 of decorations at least (docs/33-CINEMA-STARS.md): the 3
+		-- of the goal above are a start, not a star (D-100).
+		id = "star1",
+		text = "Earn your first cinema star",
+		icon = "star",
+		kind = "stars",
+		target = 1,
+		reward = 100,
+		bar = "count",
+		go = "Decor",
 	}),
 	goal({
-		id = "cashier",
-		text = "Hire a Cashier",
-		icon = "register",
+		id = "snackworker",
+		text = "Hire a Snack Worker",
+		icon = "cutlery",
 		kind = "level",
-		upgrade = "Cashier",
+		upgrade = "SnackWorker",
 		target = 1,
 		reward = 200,
 		bar = "cash",
-		film = "One Adult, Please", -- three kids in a coat at the box office
-		go = "Cashier",
+		go = "SnackWorker",
 	}),
 	goal({
 		id = "seats24",
@@ -242,37 +291,21 @@ local CHAIN: { Goal } = {
 		go = "Seating",
 	}),
 	goal({
-		-- A level 1 Cleaner cleans 10 seats a minute, about half of what a
-		-- full screen dirties (24 seats: 19 a minute), so the goal comes once
-		-- the screen is full, not at minute 30 (D-079, playtest 2026-12-25,
-		-- finding 1). Lv 3 cleans 22.
+		-- A level 1 Cleaner cleans 12 seats a minute and a full screen dirties
+		-- 19 (24 seats), so this comes right after the screen is full (D-079,
+		-- playtest 2026-12-25, finding 1): nobody should have to clean up
+		-- among the guests. Lv 3 cleans 36, enough for the next room's first
+		-- seats too.
 		id = "cleaner3",
 		text = "Train your Cleaner to Lv 3",
 		icon = "broom",
 		kind = "level",
 		upgrade = "Cleaner",
 		target = 3,
-		reward = 500,
+		reward = 300,
 		bar = "count",
+		film = "Night of the Sticky Floor",
 		go = "Cleaner",
-	}),
-	goal({
-		-- The first goal you do rather than buy (D-083; playtests 2026-12-24
-		-- finding 9, 2026-12-25 finding 7). A screen brings a guest a seat
-		-- every 75 s, 24 a show, but a level 1 Cashier sells 12.5 a show:
-		-- 20 in one show means selling tickets yourself for a minute (or a
-		-- Cashier at level 3). The Cleaner of goal 12 cleans 20 seats in
-		-- time for them to sit. Counts your best show since you joined, so
-		-- the bar only goes up.
-		id = "packedshow",
-		text = "Get 20 guests into one show",
-		icon = "now_showing",
-		kind = "crowd",
-		target = 20,
-		reward = 250,
-		bar = "count",
-		film = "The Butter Did It", -- a packed house where everyone is a suspect
-		go = "Booth",
 	}),
 	goal({
 		id = "booth5",
@@ -281,20 +314,19 @@ local CHAIN: { Goal } = {
 		kind = "level",
 		upgrade = "TicketBooth",
 		target = 5,
-		reward = 200,
+		reward = 300, -- a start on the land it asks for next
 		bar = "count",
 		go = "TicketBooth",
 	}),
 	goal({
-		id = "snackworker",
-		text = "Hire a Snack Worker",
-		icon = "cutlery",
-		kind = "level",
-		upgrade = "SnackWorker",
-		target = 1,
-		reward = 250,
+		id = "land5",
+		text = "Buy a land tile",
+		icon = "pin",
+		kind = "land",
+		target = 5,
+		reward = 150,
 		bar = "cash",
-		go = "SnackWorker",
+		go = "Land",
 	}),
 	goal({
 		id = "hotdog",
@@ -314,7 +346,7 @@ local CHAIN: { Goal } = {
 		kind = "level",
 		upgrade = "Cashier",
 		target = 2,
-		reward = 250,
+		reward = 350, -- a start on the next tile
 		bar = "cash",
 		go = "Cashier",
 	}),
@@ -329,6 +361,25 @@ local CHAIN: { Goal } = {
 		go = "Land",
 	}),
 	goal({
+		-- The first goal you do rather than buy (D-083; playtests 2026-12-24
+		-- finding 9, 2026-12-25 finding 7). A screen brings a guest a seat
+		-- every 75 s, 24 a show, and the level 2 Cashier of the goals before
+		-- it sells 25: 20 in one show means every seat clean in time, or a
+		-- minute of selling yourself. Counts your best show since you joined,
+		-- so the bar only goes up. A full first room pays for much of the
+		-- second one (D-100): with a small reward the box asked for one dear
+		-- thing for six minutes.
+		id = "packedshow",
+		text = "Get 20 guests into one show",
+		icon = "now_showing",
+		kind = "crowd",
+		target = 20,
+		reward = 1000,
+		bar = "count",
+		film = "The Butter Did It",
+		go = "Booth",
+	}),
+	goal({
 		id = "screen2",
 		text = "Open a 2nd screen",
 		icon = "screen",
@@ -336,7 +387,7 @@ local CHAIN: { Goal } = {
 		target = 2,
 		reward = 750,
 		bar = "cash",
-		film = "Ciak Ciak in Space", -- the Pellicano's own film, as the cinema grows
+		film = "Ciak Ciak in Space",
 		go = "Screens",
 	}),
 	goal({
@@ -350,6 +401,32 @@ local CHAIN: { Goal } = {
 		go = "Seating",
 	}),
 	goal({
+		-- A second room brings half as many guests again: nobody told the
+		-- player to train anyone for it until the third one stood, and both
+		-- counters and every seat were behind for half an hour (D-100).
+		id = "staff3",
+		text = "Train all 3 staff to Lv 3",
+		icon = "staff",
+		kind = "staff",
+		target = 9,
+		each = 3,
+		reward = 400,
+		bar = "count",
+		go = "Staff",
+	}),
+	goal({
+		-- The new room is bare, and a star pays 5% on every sale: something to
+		-- make rather than buy between the training and the land (D-100).
+		id = "stars2",
+		text = "Earn 2 cinema stars",
+		icon = "star",
+		kind = "stars",
+		target = 2,
+		reward = 400,
+		bar = "count",
+		go = "Decor",
+	}),
+	goal({
 		id = "booth8",
 		text = "Upgrade Ticket Booth to Lv 8",
 		icon = "ticket",
@@ -358,18 +435,8 @@ local CHAIN: { Goal } = {
 		target = 8,
 		reward = 400,
 		bar = "count",
+		film = "One Adult, Please",
 		go = "TicketBooth",
-	}),
-	goal({
-		id = "popcorn6",
-		text = "Upgrade Popcorn to Lv 6",
-		icon = "popcorn",
-		kind = "level",
-		upgrade = "PopcornMachine",
-		target = 6,
-		reward = 400,
-		bar = "count",
-		go = "PopcornMachine",
 	}),
 	goal({
 		id = "land8",
@@ -389,7 +456,61 @@ local CHAIN: { Goal } = {
 		target = 48,
 		reward = 750,
 		bar = "count",
+		film = "Love in Row F",
 		go = "Seating",
+	}),
+	goal({
+		-- The same once the second room is full: 48 seats bring 38 guests a
+		-- minute, what level 4 is made for (Balance.staffRates).
+		id = "staff4",
+		text = "Train all 3 staff to Lv 4",
+		icon = "staff",
+		kind = "staff",
+		target = 12,
+		each = 4,
+		reward = 600,
+		bar = "count",
+		go = "Staff",
+	}),
+	goal({
+		id = "popcorn6",
+		text = "Upgrade Popcorn to Lv 6",
+		icon = "popcorn",
+		kind = "level",
+		upgrade = "PopcornMachine",
+		target = 6,
+		reward = 400,
+		bar = "count",
+		film = "The Popcorn Heist",
+		go = "PopcornMachine",
+	}),
+	goal({
+		-- Before the long save for the 3rd screen, not after it (D-100): a
+		-- star about every quarter of an hour, and the third one brings the
+		-- Pellicano (D-103).
+		id = "stars3",
+		text = "Earn 3 cinema stars",
+		icon = "star",
+		kind = "stars",
+		target = 3,
+		reward = 1000,
+		bar = "count",
+		go = "Decor",
+	}),
+	goal({
+		-- Staff first, then the next room (D-097's rule, D-100): 48 seats
+		-- bring 38 guests a minute, and at Lv 4 the Cleaner cleans after 32. The
+		-- bot's half hour of saving for the 3rd screen was half an hour of
+		-- dirty seats.
+		id = "staff5",
+		text = "Train all 3 staff to Lv 5",
+		icon = "staff",
+		kind = "staff",
+		target = 15,
+		each = 5,
+		reward = 1000,
+		bar = "count",
+		go = "Staff",
 	}),
 	goal({
 		id = "land10",
@@ -405,15 +526,15 @@ local CHAIN: { Goal } = {
 		-- A milestone you reach by running the cinema (D-083): tickets sold
 		-- by you or your Cashier, since the save began. It comes while you
 		-- save up for the 3rd screen, so it holds nothing up: a player who
-		-- follows the chip has sold about 900 to 1,000 by then.
+		-- follows the chip has sold about 900 by then.
 		id = "tickets1000",
 		text = "Sell 1,000 tickets",
 		icon = "ticket",
 		kind = "tickets",
 		target = 1000,
-		reward = 500,
+		reward = 1500,
 		bar = "count",
-		film = "Granny's Grand Prix", -- a race to the finish: GRANNY WINS!
+		film = "Granny's Grand Prix",
 		go = "TicketBooth",
 	}),
 	goal({
@@ -444,7 +565,7 @@ local CHAIN: { Goal } = {
 	}),
 	goal({
 		-- 72 seats bring 57.6 guests a minute and a level 3 Cleaner cleans
-		-- after 22: the third room makes this the next problem. Lv 6 does 46.
+		-- after 26: the third room makes this the next problem. Lv 6 does 46.
 		id = "cleaner6",
 		text = "Train your Cleaner to Lv 6",
 		icon = "broom",
@@ -480,31 +601,10 @@ local CHAIN: { Goal } = {
 		go = "TicketBooth",
 	}),
 	goal({
-		id = "stars3",
-		text = "Earn 3 cinema stars",
-		icon = "star",
-		kind = "stars",
-		target = 3,
-		reward = 1000,
-		bar = "count",
-		go = "Decor",
-	}),
-	goal({
-		id = "staff5",
-		text = "Train all 3 staff to Lv 5",
-		icon = "staff",
-		kind = "staff",
-		target = 15,
-		each = 5,
-		reward = 1000,
-		bar = "count",
-		go = "Staff",
-	}),
-	goal({
 		-- Staff first, then the 4th screen (D-097): with nobody helping, that
 		-- screen earns nothing extra until the Cashier and the Cleaner are both
 		-- Lv 9. This goal and the next fill the 3rd room by themselves: it
-		-- brings 57.6 guests a minute, a Lv 5 Cashier sells to 30 and a Lv 8
+		-- brings 57.6 guests a minute, a Lv 5 Cashier sells to 35 and a Lv 8
 		-- one to 60.
 		id = "cashier8",
 		text = "Train your Cashier to Lv 8",
@@ -667,7 +767,7 @@ local CHAIN: { Goal } = {
 		go = "Staff",
 	}),
 	goal({
-		-- The dearest thing in the game: $370,200 from level 1.
+		-- The dearest thing in the game: $370,000 from level 1.
 		id = "wings5",
 		text = "Upgrade Wings to Lv 5",
 		icon = "wings",
@@ -834,6 +934,27 @@ end
 -- 1-based place of a goal in the chain, or nil.
 function GoalChain.number(id: string): number?
 	return indexOf[id]
+end
+
+-- The place of the first goal that wants somebody hired, and of the first
+-- that wants decorations: by then the HUD's STAFF button and stars chip are
+-- in (HudReveal, D-100). One past the last goal if there is none.
+function GoalChain.firstHire(): number
+	for index, entry in CHAIN do
+		if entry.kind == "level" and entry.upgrade and table.find(GoalChain.STAFF, entry.upgrade) then
+			return index
+		end
+	end
+	return #CHAIN + 1
+end
+
+function GoalChain.firstDecoration(): number
+	for index, entry in CHAIN do
+		if entry.kind == "decor" then
+			return index
+		end
+	end
+	return #CHAIN + 1
 end
 
 -- Whether the award `itemId` (a BuildCatalog id) is won: the goal that
