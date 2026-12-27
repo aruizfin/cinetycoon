@@ -7,9 +7,9 @@
 | Tag | [MVP] |
 | Decision | D-101, step 1 (PROPOSED until he merges it). It changes D-041 |
 | Save | No change |
-| Code tested | Main `d91a688` + this PR's 15 scripts, 169 scripts, listing `1147600183` |
-| Tested | Offline 2026-12-27: unit tests, the whole game (server and client) outside Studio, and its own menus and name tags drawn on six screen sizes. Studio: waits for its turn |
-| Result | Offline **PASS**: 9 of 9. Studio: not yet |
+| Code tested | Main `d91a688` + this PR's 15 scripts, 169 scripts, listing `LISTING` |
+| Tested | Offline 2026-12-27: unit tests, the whole game (server and client) outside Studio, and its own menus and name tags drawn on six screen sizes. Studio 2026-12-27, 09:35 to 11:10 UTC, on Andres's laptop: a PC window of 1530 x 596 and a simulated iPhone 7 (666 x 374), on test stores only |
+| Result | Offline **PASS**: 9 of 9. Studio **PASS**: 12 of 12, after 16 fixes found there. FINAL |
 | Score | Comes with the Studio test |
 | Expected score (before the test) | 7/10: you can see who works for you, how fast they are and how to train them without looking for a menu; but there is still one person for each job, and they are as slow and as dear as before until "Slow down the early game" merges |
 
@@ -43,34 +43,53 @@ her. The STAFF menu had it. Nothing told him so:
 | # | Check | Result | Evidence |
 | --- | --- | --- | --- |
 | 1 | The same three people at every visit, other ones for other players, no two alike in one team, every hair on the approved list | PASS | `tests/StaffTeam.spec.luau`, 10 tests |
-| 2 | What they say: the job before you hire them, the line when they keep up, "Train me!" when the wait is over 25 s (75 s of dirty seats), never "Train me!" at level 10, short enough for a phone | PASS | `tests/StaffTalk.spec.luau`, 14 tests |
-| 3 | The name's sizes, near and far; when the green arrow shows; they ask for 6 s and then are quiet for 19 | PASS | `tests/StaffTag.spec.luau`, 20 tests |
-| 4 | Each new part in the running game: the hello, its arrow, a tap, a click, TRAIN close to them and gone when you leave, the key, a long line, level 10, build mode, the work bar | PASS | 17 of 17 on a phone, 17 of 17 on a PC, no errors. It found two faults, both fixed: the key stayed on the name after you walked away, and "3 in line" showed in red while they were about to stop talking |
+| 2 | What they say: the job before you hire them, the line when they keep up, "Train me!" when the wait is over 25 s (75 s of dirty seats), never "Train me!" at level 10, short enough for a phone | PASS | `tests/StaffTalk.spec.luau`, 27 tests |
+| 3 | The name's sizes, near and far; when the green arrow shows; they ask for 6 s and then are quiet for 19 | PASS | `tests/StaffTag.spec.luau`, 31 tests |
+| 4 | Each new part in the running game: the hello, its arrow, a tap, a click, TRAIN close to them and gone when you leave, the key, a long line, level 10, build mode, the work bar | PASS | 20 of 20 on a phone, 20 of 20 on a PC, no errors. It found two faults, both fixed: the key stayed on the name after you walked away, and "3 in line" showed in red while they were about to stop talking |
 | 5 | The real menus and name tags on 667 x 375, 735 x 390, 932 x 430, 1024 x 768, 1280 x 720 and 1530 x 607 | PASS | Drawn from the game's own code. Everybody fits without scrolling. It found four faults, all fixed: letters of 8 px on the name tags, the job's badge over an eye, numbers on two lines, and rows of 52 px on a big phone |
 | 6 | A new player follows all 51 goals, on a phone and with a mouse | PASS | No errors and no warnings; every goal paid once |
-| 7 | Buttons pressed at random, 41 game minutes in three cinemas | PASS | No errors |
+| 7 | Buttons pressed at random, 41 game minutes in three cinemas, and 20 more on the final code (a phone and a PC) | PASS | No errors |
 | 8 | Nothing left in memory: 25 minutes in a full cinema | PASS | Open connections and waiting threads level off, as on main |
-| 9 | Everything else | PASS | 2,359 tests; StyLua, Selene and both type checks clean |
+| 9 | Everything else | PASS | 2,390 tests; StyLua, Selene and both type checks clean |
 
 ## Studio steps
 
-About 25 minutes, on test stores. Never on `PlayerData_v1` nor on
-`PlayerData_playtest3` (Andres's own cinema). Never save the place.
+On test stores (`PlayerData_staff101a` to `staff101d`; `staff101b` is a copy
+of a finished cinema with four screens). Never on `PlayerData_v1` nor on
+`PlayerData_playtest3`, Andres's own cinema. The place was never saved, and
+Studio was handed back on main `d91a688`.
 
-| # | Step | Expected | Result |
-| --- | --- | --- | --- |
-| S1 | Copy and listing | The build is main + this PR, by its fingerprints | |
-| S2 | New player, PC: hire a Cashier in the STAFF menu, close it | "Bill is your new Cashier! Click Bill to train.", the hire bell, a cheer in the portrait; then the hello under the gold arrow | |
-| S3 | Walk up to them | TRAIN with F on it; the counter's "E Sell ticket" still shows and works beside it | |
-| S4 | Press F; then a click on their body from 30 studs away | Both open their card, with a gold ring round it. A gold outline under the mouse | |
-| S5 | Look at all three from close by | Hats sit on the hair, no part floats or sinks in; the Cleaner holds the broom up, walks with it and sweeps at a seat | |
-| S6 | Train one twice | The level goes up over their head at once; "Thanks! I'm faster now!"; the bar fills faster | |
-| S7 | A full line at level 1 | "7 in line! Train me!" in red for 6 s, then quiet | |
-| S8 | A film on, the Cleaner in front of the picture | Their name is off the picture, and back beside it | |
-| S9 | iPhone 7 (667 x 375): the names, a tap on a name, a tap on a body, the STAFF menu | Readable; both taps open the card; all three rows in view | |
-| S10 | Build mode, and out again | The names go, and come back | |
-| S11 | Another player's worker | A lilac ring, no TRAIN, no arrow, nothing opens | |
-| S12 | Output and speed in a full cinema | No warnings or errors; the same frames a second as main | |
+| # | Step | Result |
+| --- | --- | --- |
+| S1 | The build is main + this PR | PASS by its fingerprints, at each of the nine versions |
+| S2 | New player, PC: hire a Cashier in the STAFF menu, close it | PASS. "Mark" cheers in his portrait, waves at the counter and says "Hi, I'm Mark! Click me!" under a gold arrow, in view from where you stand |
+| S3 | Walk up to them | PASS. TRAIN with F on it showed in 10 of 10 looks beside the counter, and "E Sell ticket" works beside it |
+| S4 | F; clicks on the body, the name and the pin | PASS. All open their card, with a gold ring round it. On the body 11 of 12 clicks in a new cinema; in a full one 9 of 12, the others on a guest walking past (fixed, see below) |
+| S5 | Look at all three from close by | PASS. Hats, gloves, apron and broom sit right. Over 45 seconds they smiled in 142 (Cashier), 160 (Snack Worker) and 180 (Cleaner) of 180 looks; the rest is Roblox's own pointing |
+| S6 | Train one | PASS. $1,088 paid, "Lv 2" over their head at once, "Thanks! I'm faster now!", a cheer |
+| S7 | More work than they can do | PASS. "12 in line! Train me!", "6 orders! Train me!", "6 dirty! Train me!", each for 6 seconds, then again after 25, with a worried face. When dirty seats stop the booth the Cashier says "Dirty seats!" and the Cleaner asks |
+| S8 | A film on, the Cleaner in front of the picture | PASS. From the lobby their name is a round broom over the film (84 of 89 looks), and a click on it opens their card. Beside them the whole name is back. In the dark room nothing covers the film |
+| S9 | iPhone 7, a brand-new player: hire, hello, card, train, all by tap | PASS. All three rows fit without scrolling, letters are 11 to 15 px. The hello reads "Hi, I'm Mark! Tap me!", and the tap on it, on the body and on TRAIN beside him each open his card |
+| S10 | Build mode, and out again | PASS. The names go, a click means the booth and not the Cashier, and both come back |
+| S11 | Another player's worker | PASS. A lilac ring, no TRAIN, no arrow, nothing opens |
+| S12 | A full cinema: four screens, everybody at level 10 | PASS. 60 frames a second, none slower than 50 ms, no errors in the Output. The Staff menu opened and closed 40 times leaves nothing in memory |
+
+## What Studio found, and what we did
+
+Each of these is fixed and looked at again in Studio.
+
+| Found | Fix |
+| --- | --- |
+| Two in three clicks on a body got lost: an arm or the broom moved under the mouse | One clear box round the whole body takes the click |
+| Faces were bored: a face set by the server never reaches a player, and Roblox's wave leaves the mouth flat | Each player's own game sets the face, again and again |
+| A cap and a paper hat cut into the hair; gloves and shoes had no colour of their own (Roblox paints a whole arm in one colour) | Hats fitted to the hair; gloves, cuffs and shoes are parts |
+| From the lobby the Cleaner's name never showed, because the film is always behind them | It folds to a round pin with their icon |
+| When dirty seats stop the booth, the Cashier said "Train me!", which would change nothing | They say "Dirty seats!", and the Cleaner asks |
+| Everybody asked for training at once | One at a time, every 25 seconds |
+| A gold outline stayed on a worker behind an open menu | We check the mouse ourselves |
+| iPhone 7: the NEXT GOAL box covers a third of the view, right over the Cashier's name, hello and TRAIN | The name hangs under their chin while the box is in the way: readable from 16 of 18 spots |
+| Full cinema: the names at the booths were pins nearly everywhere, over films that a wall hides | Only a film you can see folds a name: 34 of 36 looks show the whole name, it was 19 |
+| Full cinema: 3 of 12 clicks on the Cashier landed on a guest walking past | Clicks go through guests, not through walls. FINALCLICKS |
 
 ## Problems and rough edges
 
@@ -80,6 +99,12 @@ About 25 minutes, on test stores. Never on `PlayerData_v1` nor on
 - **TRAIN sits in the name, not in Roblox's own prompt** as the first
   picture of the plan showed: the counter's "E Sell ticket" would have lain
   on top of it.
+- From the spawn, the Cleaner's pin can cover two or three letters of the
+  film's title card.
+- On a phone the last word of a hello can touch the edge of the screen, and
+  from farther than 25 studs, looking down, the goal box still covers a name.
+- Guests keep Roblox's stern face next to our smiling staff. Idea [Release]:
+  let them smile too.
 - Each player gets their own three, so one player's Cashier is Penny and
   another one's is Buck. Nobody can choose yet: idea [Release].
 - One pair of eyes: do people see that the green arrow means "you can train
