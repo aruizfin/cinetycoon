@@ -1,0 +1,140 @@
+--!strict
+-- StaffTag: the name over a worker's head (D-101, docs/36-STAFF.md). From
+-- the bottom up:
+--   bar     fills once per job, so you see how fast they work (yours only)
+--   pill    their job's icon, "Penny", "Lv 1", and a green arrow while you
+--           can afford to train them; close to you it also says TRAIN
+--   talk    what they say: "7 in line! Train me!" (Logic/StaffTalk)
+--   arrow   the gold arrow over someone you just hired
+-- This has its sizes and rules; StaffController draws it.
+--
+-- Its size is part studs, part pixels: it shrinks with distance like a sign,
+-- but stays readable on a phone, and up close it stops at MAX. Playtest
+-- 2026-12-09, finding 8: a tag 150 x 30 px at any distance up to 60 studs
+-- away covered a screen's sign. This one shows within 40 studs and hides
+-- while it would cover a film (Logic/TagCover).
+--
+-- Pure and unit tested (tests/StaffTag.spec.luau): no Roblox APIs and no
+-- requires. Point and Box are TagCover's.
+
+local StaffTag = {}
+
+export type Size = { w: number, h: number }
+export type Point = { x: number, y: number, z: number }
+export type Box = { x0: number, y0: number, x1: number, y1: number }
+
+StaffTag.STUDS = table.freeze({ w = 3.4, h = 0.78 } :: Size) -- the pill's size in studs...
+StaffTag.PIXELS = table.freeze({ w = 56, h = 13 } :: Size) -- ...plus these px at any distance...
+StaffTag.MAX = table.freeze({ w = 150, h = 34 } :: Size) -- ...and never more px than these
+StaffTag.WIDE = 1.55 -- the whole tag's width, in pills: room for what they say, and for TRAIN by the name
+StaffTag.DISTANCE = 40 -- studs: farther than this it doesn't show
+StaffTag.PAD = 20 -- px of clear tap room round it (a pill on a phone is about 23 px tall)
+StaffTag.OVER_HEAD = 1.5 -- studs from the middle of the head to its bottom edge: clear of a hat
+
+export type Part = "bar" | "pill" | "talk" | "arrow"
+-- Where a part sits, as shares of the whole tag's height: its top edge, its height.
+export type Slot = { y: number, h: number }
+
+-- Bottom to top: each part's height, and the gap over it, in pill heights.
+local STACK: { { part: Part, height: number, gap: number } } = {
+	{ part = "bar", height = 0.2, gap = 0.1 },
+	{ part = "pill", height = 1, gap = 0.16 },
+	{ part = "talk", height = 0.95, gap = 0.1 },
+	{ part = "arrow", height = 1.2, gap = 0.2 }, -- the gap: room to bob
+}
+
+local tall = 0
+local tops: { [string]: number } = {} -- each part's top edge, in pill heights over the bottom
+for _, each in STACK do
+	tall += each.height
+	tops[each.part] = tall
+	tall += each.gap
+end
+
+StaffTag.TALL = tall -- the whole tag's height, in pills
+
+local slots: { [string]: Slot } = {}
+for _, each in STACK do
+	slots[each.part] = { y = 1 - tops[each.part] / tall, h = each.height / tall }
+end
+
+function StaffTag.slot(part: Part): Slot
+	return slots[part]
+end
+
+-- Studs over the middle of the head for the tag's bottom edge: over the hat,
+-- or higher where the counter has a roof (`roofLift`, Staff.luau).
+function StaffTag.lift(roofLift: number?): number
+	return math.max(StaffTag.OVER_HEAD, roofLift or 0)
+end
+
+-- The pill's px where a stud covers `pixelsPerStud`.
+function StaffTag.pill(pixelsPerStud: number): Size
+	return {
+		w = math.min(StaffTag.STUDS.w * pixelsPerStud + StaffTag.PIXELS.w, StaffTag.MAX.w),
+		h = math.min(StaffTag.STUDS.h * pixelsPerStud + StaffTag.PIXELS.h, StaffTag.MAX.h),
+	}
+end
+
+-- The box the tag covers on the screen: `at` is the point its bottom edge
+-- stands on, projected (z = studs in front of the camera), `pixelsAtOneStud`
+-- how many px a stud covers one stud away. `top`: the highest part it shows
+-- now; `wide`: whether it shows something as wide as the tag (what they say,
+-- or TRAIN). Nil when it is behind the camera.
+function StaffTag.box(at: Point, pixelsAtOneStud: number, top: Part, wide: boolean): Box?
+	if at.z <= 0 then
+		return nil
+	end
+	local pill = StaffTag.pill(pixelsAtOneStud / at.z)
+	local half = pill.w * (if wide then StaffTag.WIDE else 1) / 2
+	local bottom = at.y - StaffTag.PAD / 2
+	return { x0 = at.x - half, x1 = at.x + half, y0 = bottom - pill.h * tops[top], y1 = bottom }
+end
+
+-- The arrow on the pill: "train" while the next level is affordable,
+-- "urgent" when they can't keep up as well (it bounces), nil otherwise.
+-- `price` is the next level's, nil at the top level.
+export type Badge = "train" | "urgent"
+function StaffTag.badge(price: number?, cash: number, behind: boolean): Badge?
+	if price == nil or cash < price then
+		return nil
+	end
+	return if behind then "urgent" else "train"
+end
+
+-- A worker who can't keep up, and since when. `urgent`: they can't, and you
+-- can afford to train them (badge): they never ask for what you can't pay.
+-- It is over once they kept up for QUIET_AFTER seconds in a row, so a line
+-- that goes 6, 7, 6, 7 is one trouble and not four.
+StaffTag.QUIET_AFTER = 4
+export type Trouble = { since: number, last: number } -- when it began, when it was last seen
+function StaffTag.trouble(was: Trouble?, urgent: boolean, now: number): Trouble?
+	if urgent then
+		return { since = if was then was.since else now, last = now }
+	end
+	return if was and now - was.last < StaffTag.QUIET_AFTER then was else nil
+end
+
+-- Whether they say so over their head now: once it has gone on for
+-- SPEAK_AFTER seconds, for SPEAK_SECONDS, and again every SPEAK_EVERY
+-- seconds. People ask now and then; words that never go away are a sign,
+-- and nobody reads it.
+StaffTag.SPEAK_AFTER = 2
+StaffTag.SPEAK_SECONDS = 6
+StaffTag.SPEAK_EVERY = 25
+function StaffTag.speaks(trouble: Trouble?, now: number): boolean
+	if trouble == nil or trouble.last - trouble.since < StaffTag.SPEAK_AFTER then
+		return false
+	end
+	return (now - trouble.since - StaffTag.SPEAK_AFTER) % StaffTag.SPEAK_EVERY < StaffTag.SPEAK_SECONDS
+end
+
+-- Whether the bar under the pill shows: a job was done `since` seconds ago
+-- (nil: none yet), more waits, and the next is about due. A worker who
+-- waits ready serves the next guest at once: no bar until then.
+StaffTag.BAR_LATE = 0.75 -- seconds past the time a job takes before the bar goes
+function StaffTag.working(since: number?, rate: number, waiting: number): boolean
+	return since ~= nil and rate > 0 and waiting > 0 and since <= 60 / rate + StaffTag.BAR_LATE
+end
+
+return StaffTag

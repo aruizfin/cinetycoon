@@ -78,7 +78,7 @@ export type Row = {
 	-- grey button). 1 when you can afford it, and when it is maxed.
 	progress: number,
 	levelText: string, -- "Lv 6", "Not hired", "Not on menu"
-	ribbon: string?, -- "NOT ON MENU" or "NOT HIRED" over the card's top; nil otherwise
+	ribbon: string?, -- "NOT ON MENU" or "FOR HIRE" over the card's top; nil otherwise
 	effect: Effect,
 	detail: string, -- the effect as plain text ("$17 » $19 a ticket")
 }
@@ -186,7 +186,7 @@ function UpgradeRows.build(defs: { Def }, levels: { [string]: number }, cash: nu
 			affordable = affordable,
 			progress = if price == nil or price <= 0 then 1 else math.clamp(cash / price, 0, 1),
 			levelText = if notHired then "Not hired" elseif notOnMenu then "Not on menu" else `Lv {level}`,
-			ribbon = if notHired then "NOT HIRED" elseif notOnMenu then "NOT ON MENU" else nil,
+			ribbon = if notHired then "FOR HIRE" elseif notOnMenu then "NOT ON MENU" else nil,
 			effect = effect,
 			detail = UpgradeRows.effectText(effect),
 		}
@@ -227,34 +227,7 @@ function UpgradeRows.anyAffordable(rows: { Row }, sections: { Section }?): boole
 	return false
 end
 
--- A staff card's live line: what waits at the place they work ("Booth: 7
--- waiting"), `busy` when it is BUSY or more (the line turns red). nil for an
--- upgrade that is not staff.
-export type Status = { text: string, busy: boolean }
-
-UpgradeRows.BUSY = 5
-
-type StatusWords = { place: string, one: string, many: string }
-
-local STATUS: { [string]: StatusWords } = {
-	Cashier = { place = "Booth", one = "waiting", many = "waiting" },
-	SnackWorker = { place = "Snack bar", one = "order", many = "orders" },
-	Cleaner = { place = "To clean", one = "seat", many = "seats" },
-}
-
-function UpgradeRows.staffStatus(id: string, count: number): Status?
-	local words = STATUS[id]
-	if words == nil then
-		return nil
-	end
-	local n = math.max(0, math.floor(count))
-	return {
-		text = `{words.place}: {n} {if n == 1 then words.one else words.many}`,
-		busy = n >= UpgradeRows.BUSY,
-	}
-end
-
--- How many staff are hired, and how many kinds there are ("2 of 3 hired").
+-- How many staff are hired, and how many there are to hire ("2 of 3 hired").
 function UpgradeRows.hired(rows: { Row }): (number, number)
 	local hired, total = 0, 0
 	for _, row in rows do

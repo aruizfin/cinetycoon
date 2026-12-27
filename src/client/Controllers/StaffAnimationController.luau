@@ -26,13 +26,11 @@
 -- the pace stays steady and changes when the worker is trained, even
 -- mid-walk.
 --
--- Name tags: a worker's tag (Staff.luau's "StaffTag") hides on this screen
--- while it would sit on a cinema screen's picture, and shows again once it
--- is clear (Logic/TagCover). From behind the Cleaner, "CLEANER Lv 1" sat on
--- the film title (playtest 2026-12-24, finding 5).
+-- The cleaner holds their broom up in front of them (D-101): Roblox's tool
+-- hold, which poses the right arm only, so the legs walk on under it. The
+-- server's swing at each seat outranks it (Staff.luau, Action2).
 --
--- COSMETIC ONLY: animations played on this client are seen by this client,
--- and so is a hidden tag.
+-- COSMETIC ONLY: animations played on this client are seen by this client.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,19 +38,17 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
-local TagCover = require(Logic:WaitForChild("TagCover"))
+local StaffTeam = require(Logic:WaitForChild("StaffTeam"))
 local WalkPace = require(Logic:WaitForChild("WalkPace"))
 
 local TAG = "StaffWorker" -- Staff.luau tags every worker model
-local NAME_TAG = "StaffTag" -- the BillboardGui Staff.luau puts on each worker
-local SCREEN_TAG = "CinemaScreen" -- Shows.luau tags every screen model
-local PICTURE_NAME = "Screen" -- a screen model's picture part: the film shows on its front (ShowController)
-local TAG_CHECK_SECONDS = 0.1 -- how often the tags are checked against the pictures
+local ID_ATTRIBUTE = "StaffId" -- who they are: a StaffTeam.Member's id
 -- Roblox's main R15 idle, as guests use (GuestNpcs): its look-around variant
 -- 507766666 swings the arms like a stride.
 local IDLE_ANIMATION = "rbxassetid://507766388"
 local WALK_ANIMATION = "rbxassetid://507777826" -- Roblox's default R15 walk (pace: Logic/WalkPace)
 local RUN_ANIMATION = "rbxassetid://507767714" -- Roblox's default R15 run (pace: Logic/WalkPace)
+local HOLD_ANIMATION = "rbxassetid://507768375" -- Roblox's R15 tool hold: the right arm forward
 local SAMPLE_SECONDS = 0.05 -- how often the speed is measured: a stop shows within about this
 local WALKING_SPEED = 1 -- studs a second: faster than this is a walk
 local START_SPEED = 3 -- studs a second within ONE frame: a walk starts (well above a standing worker's jitter)
@@ -67,6 +63,7 @@ type Worker = {
 	idle: AnimationTrack?,
 	walk: AnimationTrack?,
 	run: AnimationTrack?,
+	hold: AnimationTrack?, -- the cleaner's broom
 	stride: AnimationTrack?, -- the walk or the run while it walks (WalkPace), else nil
 	pace: number, -- how fast the stride plays (1 = as made)
 	last: Vector3, -- where it was at the last measure
@@ -78,9 +75,6 @@ type Worker = {
 local StaffAnimationController = {}
 
 local workers: { [Model]: Worker } = {}
-local hiddenTags: { [BillboardGui]: boolean } = {} -- tags this client hid, so it shows them again
-local clearSince: { [BillboardGui]: number? } = {} -- when a hidden tag was first seen clear (TagCover.settle)
-local sinceTagCheck = 0
 
 local function loadTrack(animator: Animator, id: string, priority: Enum.AnimationPriority): AnimationTrack?
 	local animation = Instance.new("Animation")
@@ -193,6 +187,7 @@ local function add(instance: Instance)
 			idle = loadTrack(animator, IDLE_ANIMATION, Enum.AnimationPriority.Idle),
 			walk = loadTrack(animator, WALK_ANIMATION, Enum.AnimationPriority.Movement),
 			run = loadTrack(animator, RUN_ANIMATION, Enum.AnimationPriority.Movement),
+			hold = nil,
 			stride = nil,
 			pace = 1,
 			last = root.Position,
@@ -202,6 +197,15 @@ local function add(instance: Instance)
 		}
 		workers[model] = worker
 		setWalking(worker, false)
+		local id = model:GetAttribute(ID_ATTRIBUTE)
+		local member = if type(id) == "string" then StaffTeam.member(id) else nil
+		if member and member.role == "Cleaner" then
+			local hold = loadTrack(animator, HOLD_ANIMATION, Enum.AnimationPriority.Action)
+			worker.hold = hold
+			if hold then
+				hold:Play(0)
+			end
+		end
 	end)
 end
 
@@ -224,136 +228,10 @@ local function remove(instance: Instance)
 	drop(worker.idle)
 	drop(worker.walk)
 	drop(worker.run)
-end
-
--- What a screen's picture covers on this screen, with its front's middle
--- and the way it faces; nil if this camera can't see its front.
-type Picture = { box: TagCover.Box, centre: Vector3, normal: Vector3 }
-
-local function pictureOf(camera: Camera, model: Instance, view: Vector2): Picture?
-	local part = model:FindFirstChild(PICTURE_NAME)
-	if part == nil or not part:IsA("BasePart") then
-		return nil
-	end
-	local frame, size = part.CFrame, part.Size
-	local normal = frame.LookVector -- the Front face, where the film shows
-	local centre = frame.Position + normal * (size.Z / 2)
-	if (camera.CFrame.Position - centre):Dot(normal) <= 0 then
-		return nil -- seen from behind or edge on: no picture there
-	end
-	-- The front's corners in order round it, cut where the picture passes
-	-- the camera (TagCover.inFront), then projected.
-	local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
-	local around: { TagCover.Point } = {}
-	local depths: { number } = {}
-	for _, corner in
-		{ Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1), Vector3.new(1, 1, -1), Vector3.new(-1, 1, -1) }
-	do
-		local world = frame * (corner * size / 2)
-		table.insert(around, { x = world.X, y = world.Y, z = world.Z })
-		table.insert(depths, (world - eye):Dot(look))
-	end
-	local corners: { TagCover.Point } = {}
-	for _, point in TagCover.inFront(around, depths, TagCover.NEAR) do
-		local projected = camera:WorldToViewportPoint(Vector3.new(point.x, point.y, point.z))
-		table.insert(corners, { x = projected.X, y = projected.Y, z = projected.Z })
-	end
-	local box = TagCover.pictureBox(corners, view.X, view.Y)
-	return if box then { box = box, centre = centre, normal = normal } else nil
-end
-
-local function showTag(billboard: BillboardGui, shown: boolean)
-	if shown then
-		clearSince[billboard] = nil
-		if hiddenTags[billboard] then
-			hiddenTags[billboard] = nil
-			billboard.Enabled = true
-		end
-	elseif not hiddenTags[billboard] then
-		hiddenTags[billboard] = true
-		billboard.Enabled = false
-	end
-end
-
--- Each worker's tag is hidden while it would sit on a picture behind it,
--- and shows again once it has been clear for a moment (Logic/TagCover). The
--- tag's size is read off the tag: its Size in studs and its text's
--- UISizeConstraint.
-local function checkTags(camera: Camera)
-	for billboard in hiddenTags do
-		if billboard.Parent == nil then
-			hiddenTags[billboard] = nil
-			clearSince[billboard] = nil
-		end
-	end
-	local view = camera.ViewportSize
-	local eye = camera.CFrame.Position
-	local pictures: { Picture } = {}
-	for _, model in CollectionService:GetTagged(SCREEN_TAG) do
-		local picture = pictureOf(camera, model, view)
-		if picture then
-			table.insert(pictures, picture)
-		end
-	end
-	local atOneStud = view.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2))
-	for model in workers do
-		local billboard = model:FindFirstChild(NAME_TAG)
-		if billboard == nil or not billboard:IsA("BillboardGui") then
-			continue
-		end
-		local head: Instance? = billboard.Adornee
-		if head == nil or not head:IsA("BasePart") then
-			showTag(billboard, true)
-			continue
-		end
-		local middle = head.Position
-			+ billboard.StudsOffsetWorldSpace
-			+ camera.CFrame:VectorToWorldSpace(billboard.StudsOffset)
-		if (middle - eye).Magnitude > billboard.MaxDistance then
-			continue -- too far to show anyway: left as it is
-		end
-		local point = camera:WorldToViewportPoint(middle)
-		local label = billboard:FindFirstChildOfClass("TextLabel")
-		local limit = if label then label:FindFirstChildOfClass("UISizeConstraint") else nil
-		local maxSize = if limit then limit.MaxSize else Vector2.new(math.huge, math.huge)
-		local box = TagCover.tagBox(
-			{ x = point.X, y = point.Y, z = point.Z },
-			billboard.Size.X.Scale,
-			billboard.Size.Y.Scale,
-			atOneStud,
-			maxSize.X,
-			maxSize.Y
-		)
-		if box == nil then
-			continue -- behind the camera
-		end
-		local behind: { TagCover.Box } = {}
-		for _, picture in pictures do
-			if (middle - picture.centre):Dot(picture.normal) > 0 then
-				table.insert(behind, picture.box) -- the tag is in front of it
-			end
-		end
-		local wasHidden = hiddenTags[billboard] == true
-		local hidden, since = TagCover.settle(
-			wasHidden,
-			TagCover.hidden(box, behind, wasHidden),
-			clearSince[billboard],
-			os.clock()
-		)
-		showTag(billboard, not hidden)
-		clearSince[billboard] = since
-	end
+	drop(worker.hold)
 end
 
 local function step(dt: number)
-	sinceTagCheck += dt
-	if sinceTagCheck >= TAG_CHECK_SECONDS then
-		sinceTagCheck = 0
-		local camera = Workspace.CurrentCamera
-		if camera then
-			checkTags(camera)
-		end
-	end
 	for model, worker in workers do
 		if worker.root.Parent == nil or not model:IsDescendantOf(Workspace) then
 			remove(model)

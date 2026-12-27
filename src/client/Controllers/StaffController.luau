@@ -1,0 +1,900 @@
+--!strict
+-- StaffController: your staff as people you can walk up to (D-101,
+-- docs/36-STAFF.md). In his playtest of 2026-12-27 Andres had a cashier and
+-- found "not like a menu to see her name or to upgrade her": the menu was
+-- there, but nothing in the cinema led to it. Now every worker has their
+-- name over their head (sizes and rules: Logic/StaffTag), and on yours:
+--
+--   * a tap or a click, on the name or on the worker, opens their card in
+--     the Staff menu (HudController.openStaff);
+--   * close to them the name grows a green TRAIN button, with its key on it
+--     (F, or Y on a gamepad): a ProximityPrompt drawn our own way, so it
+--     never lies on top of the counter's "E Sell ticket";
+--   * a green arrow says you can afford to train them. When they can't keep
+--     up either, they say so now and then: "7 in line! Train me!"
+--     (Logic/StaffTalk);
+--   * a thin bar fills once per job, so you see how fast they work;
+--   * someone you just hired says hello under a gold arrow until you tap
+--     them. If they are out of sight, the arrow points at the STAFF button.
+--
+-- A name hides on this screen while it would sit on a cinema screen's
+-- picture, and shows again once it is clear (Logic/TagCover). From behind
+-- the Cleaner, "CLEANER Lv 1" sat on the film title (playtest 2026-12-24,
+-- finding 5). In build mode every name is gone: one thing at a time.
+--
+-- Display only: the server puts who a worker is on their model (Staff.luau),
+-- and training is the Staff menu's request, checked by the server.
+
+local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared:WaitForChild("Audio"))
+local Config = require(Shared:WaitForChild("Config"))
+local Logic = Shared:WaitForChild("Logic")
+local Economy = require(Logic:WaitForChild("Economy"))
+local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
+local StaffTag = require(Logic:WaitForChild("StaffTag"))
+local StaffTalk = require(Logic:WaitForChild("StaffTalk"))
+local StaffTeam = require(Logic:WaitForChild("StaffTeam"))
+local StaffWork = require(Logic:WaitForChild("StaffWork"))
+local TagCover = require(Logic:WaitForChild("TagCover"))
+
+local Client = script.Parent.Parent
+local PlayerSettings = require(Client:WaitForChild("PlayerSettings"))
+local SoundBank = require(Client:WaitForChild("SoundBank"))
+
+local Controllers = script.Parent
+local BuildController = require(Controllers:WaitForChild("BuildController"))
+local HudController = require(Controllers:WaitForChild("HudController"))
+local TutorialController = require(Controllers:WaitForChild("TutorialController"))
+
+local Ui = Client:WaitForChild("Ui")
+local Kit = require(Ui:WaitForChild("Kit"))
+local Panels = require(Ui:WaitForChild("Panels"))
+local Theme = require(Ui:WaitForChild("Theme"))
+
+local TAG = "StaffWorker" -- Staff.luau tags every worker's model, and says who they are in these:
+local ID_ATTRIBUTE = "StaffId"
+local OWNER_ATTRIBUTE = "StaffOwner"
+local LEVEL_ATTRIBUTE = "StaffLevel"
+local LIFT_ATTRIBUTE = "StaffTagLift"
+local SCREEN_TAG = "CinemaScreen" -- Shows.luau tags every screen model
+local PICTURE_NAME = "Screen" -- a screen model's picture part: the film shows on its front (ShowController)
+local COUNTER_ROLES: { [string]: StaffTeam.Role } = { ticket = "Cashier", snack = "SnackWorker" } -- by ServiceFx kind
+
+local FOLDER_NAME = "StaffTags" -- in PlayerGui: a BillboardGui takes taps only there
+local UPDATE_SECONDS = 0.25 -- how often the names are read again
+local COVER_SECONDS = 0.1 -- how often they are checked against the pictures
+local WAIT_SECONDS = 10 -- for a streamed-in worker's parts
+local NEAR_STUDS = 10 -- this close to a worker their name grows a TRAIN button
+local TRAIN_KEY = Enum.KeyCode.F -- (E is the counters' and the trash's)
+local TRAIN_BUTTON = Enum.KeyCode.ButtonY
+local CLEANED_STUDS = 10 -- a seat cleaned this close to your cleaner was theirs
+local HELLO_SECONDS = 12 -- how long someone new waves at you, while you could see it
+local STAFF_MENU = "Staff" -- HudController's rail button
+
+local GOLD_HEX = Theme.Colors.gold:ToHex()
+
+-- What only your own staff have.
+type Own = {
+	tap: TextButton,
+	train: TextButton,
+	key: Frame,
+	keyText: TextLabel,
+	up: Frame,
+	bar: Frame,
+	fill: Frame,
+	talk: Frame,
+	talkText: TextLabel,
+	arrow: GuiObject,
+	prompt: ProximityPrompt,
+	click: ClickDetector,
+	outline: Highlight?, -- while the mouse is over them
+	near: boolean, -- you are close: TRAIN shows
+	keyed: boolean, -- with its key on it (not on a touch screen)
+	doneAt: number?, -- when their last job was done (os.clock)
+	trouble: StaffTag.Trouble?, -- they can't keep up, and you can afford to train them
+	asked: string?, -- what they say about it now
+	greeting: boolean, -- they say hello under the gold arrow
+	bouncing: boolean,
+}
+
+type Worker = {
+	model: Model,
+	head: BasePart,
+	id: string, -- their Config.Upgrades id
+	role: StaffTeam.Role,
+	name: string,
+	gui: BillboardGui,
+	body: Frame,
+	pill: Frame,
+	icon: GuiObject,
+	label: TextLabel,
+	own: Own?,
+	top: StaffTag.Part, -- the highest part that shows now (StaffTag.box)
+	wide: boolean,
+	covered: boolean, -- a picture is behind it now
+	clearSince: number?, -- when a covered one was first seen clear (TagCover.settle)
+	inView: boolean, -- on this screen now, and close enough to show
+}
+
+local player = Players.LocalPlayer
+
+local StaffController = {}
+
+local workers: { [Model]: Worker } = {}
+local owned: { [string]: number } = {} -- your levels as last seen, by upgrade id
+local greet: { [string]: number? } = {} -- someone just hired -> seconds of hello left
+local pointing = false -- at the STAFF button
+local folder: Folder? = nil
+
+-- The names' folder in PlayerGui (made again if it went).
+local function tagFolder(): Folder
+	local existing = folder
+	if existing and existing.Parent then
+		return existing
+	end
+	local made = Instance.new("Folder")
+	made.Name = FOLDER_NAME
+	made.Parent = player:WaitForChild("PlayerGui")
+	folder = made
+	return made
+end
+
+local function numberAttribute(instance: Instance, name: string): number?
+	local value = instance:GetAttribute(name)
+	return if type(value) == "number" then value else nil
+end
+
+local function ownLevel(id: string): number
+	return numberAttribute(player, `Upgrade_{id}`) or 0
+end
+
+local function getCash(): number
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local value = leaderstats and leaderstats:FindFirstChild("Cash")
+	return if value and value:IsA("NumberValue") then value.Value else 0
+end
+
+local function touching(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
+-- DRAWING ------------------------------------------------------------------------
+
+local function setText(label: TextLabel, text: string)
+	if label.Text ~= text then
+		label.Text = text
+	end
+end
+
+-- Puts `object` in the slot of `part`: `x` and `width` as shares of the tag's width.
+local function put(object: GuiObject, part: StaffTag.Part, x: number, width: number)
+	local slot = StaffTag.slot(part)
+	object.AnchorPoint = Vector2.zero
+	object.Position = UDim2.fromScale(x, slot.y)
+	object.Size = UDim2.fromScale(width, slot.h)
+end
+
+local PILL_SHARE = 1 / StaffTag.WIDE -- the pill's share of the tag's width
+local KEY_SHARE = 0.62 -- the key's side, in pill heights
+
+-- The name in the middle; close to one of yours it moves to the left and
+-- the pill grows to hold TRAIN beside it.
+local function layout(worker: Worker)
+	local own = worker.own
+	local train = own ~= nil and own.train.Visible
+	local left = if train then 0 else (1 - PILL_SHARE) / 2
+	local slot = StaffTag.slot("pill")
+	put(worker.pill, "pill", left, if train then 1 else PILL_SHARE)
+	-- The icon over the pill's left end, a little bigger than the pill.
+	worker.icon.Position = UDim2.fromScale(left + PILL_SHARE * 0.09, slot.y + slot.h / 2)
+	-- The green arrow takes the right end while it shows.
+	local arrow = own ~= nil and own.up.Visible
+	local right = if arrow then 0.8 else 0.94
+	worker.label.Position = UDim2.fromScale(left + PILL_SHARE * 0.21, slot.y + slot.h * 0.12)
+	worker.label.Size = UDim2.fromScale(PILL_SHARE * (right - 0.21), slot.h * 0.78)
+	if own then
+		own.up.Position = UDim2.fromScale(left + PILL_SHARE * 0.9, slot.y + slot.h / 2)
+	end
+end
+
+local function makePill(body: Frame, id: string, mine: boolean): (Frame, GuiObject, TextLabel)
+	-- The Marquee Night pill (D-035): dark purple, a gold ring on yours, a
+	-- lilac one on other players' staff.
+	local pill = Instance.new("Frame")
+	pill.Name = "Pill"
+	local ring = Kit.surface(pill, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 2)
+	ring.Color = if mine then Theme.Colors.gold else Theme.Colors.textDim
+	pill.Parent = body
+	local icon = Kit.icon(body, IconAtlas.UPGRADES[id] or IconAtlas.FALLBACK, {
+		size = UDim2.fromScale(StaffTag.slot("pill").h * 1.15, StaffTag.slot("pill").h * 1.15),
+		anchor = Vector2.new(0.5, 0.5),
+	})
+	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	icon.ZIndex = 3
+	local label = Kit.label(body, {
+		name = "Who",
+		minText = 8,
+		maxText = 22,
+		rich = true,
+		stroke = true,
+	})
+	label.ZIndex = 3
+	return pill, icon, label
+end
+
+-- A white bubble with what they say.
+local function makeTalk(body: Frame): (Frame, TextLabel)
+	local talk = Instance.new("Frame")
+	talk.Name = "Talk"
+	Kit.surface(talk, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.45, 0), 2)
+	put(talk, "talk", 0, 1)
+	talk.Visible = false
+	talk.ZIndex = 2
+	talk.Parent = body
+	local text = Kit.label(talk, {
+		name = "Text",
+		size = UDim2.fromScale(0.92, 0.74),
+		position = UDim2.fromScale(0.5, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+		color = Theme.Cards.busy,
+		minText = 8,
+		maxText = 20,
+	})
+	text.ZIndex = 3
+	return talk, text
+end
+
+-- The bar under the name: it fills once per job.
+local function makeBar(body: Frame): (Frame, Frame)
+	local bar = Instance.new("Frame")
+	bar.Name = "Work"
+	bar.BackgroundColor3 = Theme.Colors.ink
+	bar.BackgroundTransparency = 0.25
+	bar.BorderSizePixel = 0
+	Kit.corner(bar, UDim.new(0.5, 0))
+	put(bar, "bar", (1 - PILL_SHARE * 0.7) / 2, PILL_SHARE * 0.7)
+	bar.Visible = false
+	bar.Parent = body
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.fromScale(0, 1)
+	Kit.gradient(fill, Theme.Buttons.go.top, Theme.Buttons.go.bottom)
+	Kit.corner(fill, UDim.new(0.5, 0))
+	fill.Parent = bar
+	return bar, fill
+end
+
+-- A green spot with a gold arrow up: you can afford their next level.
+local function makeUp(body: Frame): Frame
+	local up = Instance.new("Frame")
+	up.Name = "CanTrain"
+	up.AnchorPoint = Vector2.new(0.5, 0.5)
+	up.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	up.Size = UDim2.fromScale(StaffTag.slot("pill").h * 0.74, StaffTag.slot("pill").h * 0.74)
+	Kit.surface(up, Theme.Buttons.go.top, Theme.Buttons.go.bottom, UDim.new(0.5, 0), 1.5)
+	up.Visible = false
+	up.ZIndex = 3
+	up.Parent = body
+	local arrow = Kit.icon(up, "arrow", {
+		size = UDim2.fromScale(0.82, 0.82),
+		position = UDim2.fromScale(0.5, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+		rotation = 180, -- drawn pointing down
+	})
+	arrow.ZIndex = 4
+	return up
+end
+
+-- TRAIN, inside the pill's right end, with its key on the corner.
+local function makeTrain(body: Frame): (TextButton, Frame, TextLabel)
+	local slot = StaffTag.slot("pill")
+	local train = Kit.button(body, { name = "Train", text = "Train", style = "go", maxText = 22 })
+	train.Position = UDim2.fromScale(PILL_SHARE + 0.005, slot.y + slot.h * 0.09)
+	train.Size = UDim2.fromScale(1 - PILL_SHARE - 0.02, slot.h * 0.82)
+	train.Selectable = false -- a gamepad has its own button for it
+	train.Visible = false
+	train.ZIndex = 3
+	local key = Instance.new("Frame")
+	key.Name = "Key"
+	key.AnchorPoint = Vector2.new(0.6, 0.45)
+	key.Position = UDim2.fromScale(1, slot.y)
+	key.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	key.Size = UDim2.fromScale(slot.h * KEY_SHARE, slot.h * KEY_SHARE)
+	Kit.surface(key, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.25, 0), 1.5)
+	key.Visible = false
+	key.ZIndex = 6
+	key.Parent = body
+	local keyText = Kit.label(key, {
+		name = "Text",
+		size = UDim2.fromScale(0.8, 0.8),
+		position = UDim2.fromScale(0.5, 0.54),
+		anchor = Vector2.new(0.5, 0.5),
+		color = Theme.Colors.ink,
+		minText = 8,
+		maxText = 18,
+		font = "title",
+	})
+	keyText.ZIndex = 7
+	return train, key, keyText
+end
+
+-- Their card in the Staff menu, from a tap, a click or the key.
+local function openCard(worker: Worker)
+	if BuildController.isOpen() then
+		return
+	end
+	greet[worker.id] = nil -- they found it
+	Kit.pop(worker.body, 1.1)
+	SoundBank.playClick(Audio.ui.tap)
+	HudController.openStaff(worker.id)
+end
+
+-- A gold outline round the worker while the mouse is over them.
+local function hover(worker: Worker, on: boolean)
+	local own = worker.own
+	if own == nil then
+		return
+	end
+	local current = own.outline
+	if current then
+		current:Destroy()
+		own.outline = nil
+	end
+	if on and not touching() and not BuildController.isOpen() then
+		local outline = Instance.new("Highlight")
+		outline.FillTransparency = 1
+		outline.OutlineColor = Theme.Colors.gold
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded
+		outline.Parent = worker.model
+		own.outline = outline
+	end
+end
+
+local function makeOwn(body: Frame, model: Model, root: BasePart): Own
+	local train, key, keyText = makeTrain(body)
+	local bar, fill = makeBar(body)
+	local talk, talkText = makeTalk(body)
+	local up = makeUp(body)
+	local arrow = Kit.icon(body, "arrow", { name = "Here", anchor = Vector2.new(0.5, 0) })
+	local slot = StaffTag.slot("arrow")
+	arrow.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	arrow.Size = UDim2.fromScale(slot.h, slot.h)
+	arrow.Position = UDim2.fromScale(0.5, slot.y)
+	arrow.Visible = false
+	-- One clear button over the name and what they say (update sizes it).
+	local tap = Instance.new("TextButton")
+	tap.Name = "Tap"
+	tap.BackgroundTransparency = 1
+	tap.Text = ""
+	tap.AutoButtonColor = false
+	tap.Selectable = false -- a gamepad's selection stays on the menus
+	tap.AnchorPoint = Vector2.new(0.5, 1)
+	tap.ZIndex = 10
+	tap.Parent = body
+
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "Train"
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- the name draws it (TRAIN)
+	prompt.KeyboardKeyCode = TRAIN_KEY
+	prompt.GamepadKeyCode = TRAIN_BUTTON
+	prompt.MaxActivationDistance = NEAR_STUDS
+	prompt.RequiresLineOfSight = false -- they stand behind a counter
+	prompt.ActionText = "Train"
+	prompt.Parent = root
+	local click = Instance.new("ClickDetector")
+	click.MaxActivationDistance = StaffTag.DISTANCE
+	click.Parent = model
+	return {
+		tap = tap,
+		train = train,
+		key = key,
+		keyText = keyText,
+		up = up,
+		bar = bar,
+		fill = fill,
+		talk = talk,
+		talkText = talkText,
+		arrow = arrow,
+		prompt = prompt,
+		click = click,
+		outline = nil,
+		near = false,
+		keyed = false,
+		doneAt = nil,
+		trouble = nil,
+		asked = nil,
+		greeting = false,
+		bouncing = false,
+	}
+end
+
+local function makeWorker(model: Model, head: BasePart, root: BasePart, member: StaffTeam.Member): Worker
+	local owner = numberAttribute(model, OWNER_ATTRIBUTE) or 0
+	local mine = owner == player.UserId
+	local person = StaffTeam.person(owner, member.id)
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = `{member.id}Tag`
+	gui.Adornee = head
+	local studs, px, most = StaffTag.STUDS, StaffTag.PIXELS, StaffTag.MAX
+	local wide, tall = StaffTag.WIDE, StaffTag.TALL
+	gui.Size =
+		UDim2.new(studs.w * wide, px.w * wide + StaffTag.PAD, studs.h * tall, px.h * tall + StaffTag.PAD)
+	gui.SizeOffset = Vector2.new(0, 0.5) -- its bottom edge stands on the point over the head
+	gui.MaxDistance = StaffTag.DISTANCE
+	gui.LightInfluence = 0 -- readable in a dark cinema
+	gui.ResetOnSpawn = false
+	gui.Active = mine -- a tap opens their card instead of going through to the world
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.BackgroundTransparency = 1
+	body.AnchorPoint = Vector2.new(0.5, 1)
+	body.Position = UDim2.new(0.5, 0, 1, -StaffTag.PAD / 2)
+	body.Size = UDim2.new(1, -StaffTag.PAD, 1, -StaffTag.PAD)
+	local limit = Instance.new("UISizeConstraint")
+	limit.MaxSize = Vector2.new(most.w * wide, most.h * tall)
+	limit.Parent = body
+	body.Parent = gui
+
+	local pill, icon, label = makePill(body, member.id, mine)
+	local worker: Worker = {
+		model = model,
+		head = head,
+		id = member.id,
+		role = member.role,
+		name = if person then person.name else member.id,
+		gui = gui,
+		body = body,
+		pill = pill,
+		icon = icon,
+		label = label,
+		own = if mine then makeOwn(body, model, root) else nil,
+		top = "pill",
+		wide = false,
+		covered = false,
+		clearSince = nil,
+		inView = false,
+	}
+	layout(worker)
+	local own = worker.own
+	if own then
+		own.tap.Activated:Connect(function()
+			Kit.press(own.train)
+			openCard(worker)
+		end)
+		own.click.MouseClick:Connect(function()
+			openCard(worker)
+		end)
+		own.click.MouseHoverEnter:Connect(function()
+			hover(worker, true)
+		end)
+		own.click.MouseHoverLeave:Connect(function()
+			hover(worker, false)
+		end)
+		own.prompt.PromptShown:Connect(function(input: Enum.ProximityPromptInputType)
+			own.near = true
+			own.keyed = input ~= Enum.ProximityPromptInputType.Touch
+			setText(own.keyText, if input == Enum.ProximityPromptInputType.Gamepad then "Y" else "F")
+		end)
+		own.prompt.PromptHidden:Connect(function()
+			own.near = false
+		end)
+		own.prompt.Triggered:Connect(function()
+			openCard(worker)
+		end)
+	end
+	gui.Parent = tagFolder() -- on this client only
+	return worker
+end
+
+-- READING ------------------------------------------------------------------------
+
+-- The green spot and the gold arrow move only while they have something to say.
+local function bounce(own: Own, on: boolean)
+	if own.bouncing == on then
+		return
+	end
+	own.bouncing = on
+	local slot = StaffTag.slot("arrow")
+	local arrow = own.arrow
+	if on and not GuiService.ReducedMotionEnabled then
+		arrow.Position = UDim2.fromScale(0.5, slot.y)
+		Kit.tween(arrow, "bob", Theme.Tweens.bob, { Position = UDim2.fromScale(0.5, slot.y - slot.h * 0.16) })
+	else
+		Kit.forget(arrow)
+	end
+end
+
+local function drawOwn(worker: Worker, own: Own, level: number, cash: number, now: number)
+	local def = Config.Upgrades[worker.id]
+	local rate = StaffWork.rate(def, level)
+	local waiting = numberAttribute(player, StaffTalk.COUNTS[worker.role] or "") or 0
+	local price = Economy.upgradeCost(level, def)
+	local badge = StaffTag.badge(price, cash, StaffTalk.behind(worker.role, waiting, rate))
+	own.trouble = StaffTag.trouble(own.trouble, badge == "urgent", now)
+
+	local said: string? = nil
+	if own.greeting then
+		said = StaffTalk.hello(worker.name, touching())
+	elseif StaffTag.speaks(own.trouble, now) then
+		-- When the line gets shorter meanwhile they repeat themselves: a calm
+		-- "3 in line" in the same red would only confuse.
+		local line = StaffTalk.line(worker.role, waiting, rate, price == nil, true)
+		said = if line and line.mood == "busy" then line.text else own.asked
+	end
+	own.asked = if own.greeting then nil else said
+	local talks = said ~= nil
+	if said then
+		setText(own.talkText, said)
+		own.talkText.TextColor3 = if own.greeting then Theme.Colors.ink else Theme.Cards.busy
+	end
+	if talks and not own.talk.Visible then
+		Kit.pop(own.talk, 1.15)
+	end
+	own.talk.Visible = talks
+	own.arrow.Visible = own.greeting
+	bounce(own, own.greeting)
+
+	local train = own.near and price ~= nil
+	local moved = own.train.Visible ~= train
+	own.train.Visible = train
+	own.key.Visible = train and own.keyed
+	if train then
+		Kit.styleButton(own.train, if badge then "go" else "plain")
+	end
+	local arrow = badge ~= nil and not train -- TRAIN says it already
+	moved = moved or own.up.Visible ~= arrow
+	own.up.Visible = arrow
+	if moved then
+		layout(worker)
+		Kit.pop(worker.pill, 1.06)
+	end
+
+	own.bar.Visible = StaffTag.working(if own.doneAt then now - own.doneAt else nil, rate, waiting)
+
+	worker.wide = talks or train
+	worker.top = if own.greeting then "arrow" elseif talks then "talk" else "pill"
+	-- The clear button covers what shows, with PAD px round it.
+	local bottom = StaffTag.slot("pill")
+	local top = StaffTag.slot(if talks then "talk" else "pill")
+	own.tap.Position = UDim2.new(0.5, 0, bottom.y + bottom.h, StaffTag.PAD / 2)
+	own.tap.Size = UDim2.new(
+		if worker.wide then 1 else PILL_SHARE,
+		StaffTag.PAD,
+		bottom.y + bottom.h - top.y,
+		StaffTag.PAD
+	)
+end
+
+local function drop(model: Model)
+	local worker = workers[model]
+	if worker == nil then
+		return
+	end
+	workers[model] = nil
+	local own = worker.own
+	if own then
+		hover(worker, false)
+		Kit.forget(own.arrow)
+		Kit.forget(own.fill)
+		own.prompt:Destroy()
+		own.click:Destroy()
+	end
+	worker.gui:Destroy()
+end
+
+-- Whether someone new could catch your eye now: no menu, no build mode and
+-- no new-player guide in the way.
+local function canGreet(): boolean
+	return not BuildController.isOpen() and Panels.current() == nil and not TutorialController.isRunning()
+end
+
+-- Someone you just hired says hello for HELLO_SECONDS, or until you tap
+-- them. While they are out of sight, the arrow is on the STAFF button.
+local function greetNew(dt: number)
+	local id = next(greet)
+	local free = canGreet()
+	local newcomer: Worker? = nil
+	for _, worker in workers do
+		local own = worker.own
+		if own then
+			own.greeting = free and worker.id == id
+			if own.greeting then
+				newcomer = worker
+			end
+		end
+	end
+	if id ~= nil and free then
+		local left = (greet[id] or 0) - dt
+		greet[id] = if left > 0 then left else nil
+	end
+	local wanted = id ~= nil and free and not (newcomer ~= nil and newcomer.inView)
+	if wanted ~= pointing then
+		pointing = wanted
+		if wanted then
+			HudController.point(STAFF_MENU)
+		elseif not TutorialController.isRunning() then
+			HudController.point(nil) -- (the guide has its own say on that arrow)
+		end
+	end
+end
+
+local function update(dt: number)
+	local now = os.clock()
+	local building = BuildController.isOpen()
+	local cash = getCash()
+	greetNew(dt)
+	for model, worker in workers do
+		if not model:IsDescendantOf(Workspace) or worker.head.Parent == nil then
+			drop(model)
+			continue
+		end
+		local own = worker.own
+		local level = if own then ownLevel(worker.id) else numberAttribute(model, LEVEL_ATTRIBUTE) or 0
+		local text = worker.name
+		if level > 0 then
+			text ..= ` <font color="#{GOLD_HEX}">Lv {level}</font>`
+		end
+		setText(worker.label, text)
+		worker.gui.StudsOffsetWorldSpace =
+			Vector3.new(0, StaffTag.lift(numberAttribute(model, LIFT_ATTRIBUTE)), 0)
+		if own then
+			drawOwn(worker, own, level, cash, now)
+			own.click.MaxActivationDistance = if building then 0 else StaffTag.DISTANCE
+			if building and own.outline then
+				hover(worker, false)
+			end
+		end
+		worker.gui.Enabled = not building
+			and not worker.covered
+			and (own ~= nil or not PlayerSettings.hidden(model))
+	end
+end
+
+-- THE FILMS -----------------------------------------------------------------------
+
+-- What a screen's picture covers on this screen, with its front's middle
+-- and the way it faces; nil if this camera can't see its front.
+type Picture = { box: TagCover.Box, centre: Vector3, normal: Vector3 }
+
+local function pictureOf(camera: Camera, model: Instance, view: Vector2): Picture?
+	local part = model:FindFirstChild(PICTURE_NAME)
+	if part == nil or not part:IsA("BasePart") then
+		return nil
+	end
+	local frame, size = part.CFrame, part.Size
+	local normal = frame.LookVector -- the Front face, where the film shows
+	local centre = frame.Position + normal * (size.Z / 2)
+	if (camera.CFrame.Position - centre):Dot(normal) <= 0 then
+		return nil -- seen from behind or edge on: no picture there
+	end
+	-- The front's corners in order round it, cut where the picture passes
+	-- the camera (TagCover.inFront), then projected.
+	local eye, look = camera.CFrame.Position, camera.CFrame.LookVector
+	local around: { TagCover.Point } = {}
+	local depths: { number } = {}
+	for _, corner in
+		{ Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1), Vector3.new(1, 1, -1), Vector3.new(-1, 1, -1) }
+	do
+		local world = frame * (corner * size / 2)
+		table.insert(around, { x = world.X, y = world.Y, z = world.Z })
+		table.insert(depths, (world - eye):Dot(look))
+	end
+	local corners: { TagCover.Point } = {}
+	for _, point in TagCover.inFront(around, depths, TagCover.NEAR) do
+		local projected = camera:WorldToViewportPoint(Vector3.new(point.x, point.y, point.z))
+		table.insert(corners, { x = projected.X, y = projected.Y, z = projected.Z })
+	end
+	local box = TagCover.pictureBox(corners, view.X, view.Y)
+	return if box then { box = box, centre = centre, normal = normal } else nil
+end
+
+-- Each name is hidden while it would sit on a picture behind it, and shows
+-- again once it has been clear for a moment (Logic/TagCover). Also notes
+-- which ones are on this screen at all.
+local function checkCover(camera: Camera)
+	local view = camera.ViewportSize
+	local eye = camera.CFrame.Position
+	local pictures: { Picture } = {}
+	for _, model in CollectionService:GetTagged(SCREEN_TAG) do
+		local picture = pictureOf(camera, model, view)
+		if picture then
+			table.insert(pictures, picture)
+		end
+	end
+	local atOneStud = view.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2))
+	for _, worker in workers do
+		worker.inView = false
+		local over = worker.head.Position + worker.gui.StudsOffsetWorldSpace
+		if (over - eye).Magnitude > StaffTag.DISTANCE then
+			continue -- too far to show anyway: left as it is
+		end
+		local point = camera:WorldToViewportPoint(over)
+		local box =
+			StaffTag.box({ x = point.X, y = point.Y, z = point.Z }, atOneStud, worker.top, worker.wide)
+		if box == nil then
+			continue -- behind the camera
+		end
+		local behind: { TagCover.Box } = {}
+		for _, picture in pictures do
+			if (over - picture.centre):Dot(picture.normal) > 0 then
+				table.insert(behind, picture.box) -- the name is in front of it
+			end
+		end
+		local was = worker.covered
+		local covered, since =
+			TagCover.settle(was, TagCover.hidden(box, behind, was), worker.clearSince, os.clock())
+		worker.covered = covered
+		worker.clearSince = since
+		if covered then
+			worker.gui.Enabled = false -- at once; update shows it again
+		end
+		worker.inView = not covered and box.x1 > 0 and box.x0 < view.X and box.y1 > 0 and box.y0 < view.Y
+	end
+end
+
+-- THEIR WORK -----------------------------------------------------------------------
+
+-- Yours with job `role` nearest to `position` (nil when none is within
+-- `reach` studs).
+local function nearestOwn(role: StaffTeam.Role, position: Vector3, reach: number): Worker?
+	local best: Worker? = nil
+	local least = reach
+	for _, worker in workers do
+		if worker.own and worker.role == role then
+			local away = (worker.head.Position - position).Magnitude
+			if away <= least then
+				best, least = worker, away
+			end
+		end
+	end
+	return best
+end
+
+-- They did a job: the bar starts over and fills in the time the next takes.
+local function jobDone(worker: Worker?)
+	local own = if worker then worker.own else nil
+	if worker == nil or own == nil then
+		return
+	end
+	own.doneAt = os.clock()
+	local seconds = StaffWork.secondsPerJob(StaffWork.rate(Config.Upgrades[worker.id], ownLevel(worker.id)))
+	if seconds == math.huge then
+		return
+	end
+	own.fill.Size = UDim2.fromScale(0, 1)
+	Kit.tween(
+		own.fill,
+		"fill",
+		TweenInfo.new(seconds, Enum.EasingStyle.Linear),
+		{ Size = UDim2.fromScale(1, 1) }
+	)
+end
+
+-- The server's sale and clean effects: actorUserId 0 is staff.
+local function onSale(payload: unknown)
+	if type(payload) ~= "table" then
+		return
+	end
+	local data = payload :: { [string]: unknown }
+	local counter = data.counter
+	local role = COUNTER_ROLES[tostring(data.kind)]
+	if
+		data.actorUserId == 0
+		and role ~= nil
+		and typeof(counter) == "Instance"
+		and counter:IsA("BasePart")
+	then
+		jobDone(nearestOwn(role, counter.Position, CLEANED_STUDS))
+	end
+end
+
+local function onClean(payload: unknown)
+	if type(payload) ~= "table" then
+		return
+	end
+	local data = payload :: { [string]: unknown }
+	local position = data.position
+	if data.actorUserId == 0 and typeof(position) == "Vector3" then
+		jobDone(nearestOwn("Cleaner", position, CLEANED_STUDS))
+	end
+end
+
+local function remote(name: string): RemoteEvent
+	local instance = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild(name)
+	assert(instance:IsA("RemoteEvent"), `{name} must be a RemoteEvent`)
+	return instance
+end
+
+-- COMING AND GOING -------------------------------------------------------------------
+
+local function add(instance: Instance)
+	if not instance:IsA("Model") or workers[instance] then
+		return
+	end
+	local model = instance
+	task.spawn(function()
+		local id = model:GetAttribute(ID_ATTRIBUTE)
+		local member = if type(id) == "string" then StaffTeam.member(id) else nil
+		local head = model:WaitForChild("Head", WAIT_SECONDS)
+		local root = model:WaitForChild("HumanoidRootPart", WAIT_SECONDS)
+		if member == nil or head == nil or not head:IsA("BasePart") then
+			return
+		end
+		if
+			root == nil
+			or not root:IsA("BasePart")
+			or workers[model]
+			or not model:IsDescendantOf(Workspace)
+			or not CollectionService:HasTag(model, TAG)
+		then
+			return -- set up already, or gone while its parts arrived
+		end
+		workers[model] = makeWorker(model, head, root, member)
+		update(0)
+	end)
+end
+
+function StaffController.init() end
+
+function StaffController.start()
+	for id in Config.Upgrades do
+		owned[id] = numberAttribute(player, `Upgrade_{id}`) or -1 -- -1: the server hasn't said yet
+	end
+	player.AttributeChanged:Connect(function(attribute: string)
+		local id = string.match(attribute, "^Upgrade_(.+)$")
+		if id == nil or StaffTeam.member(id) == nil then
+			return
+		end
+		local before, level = owned[id], ownLevel(id)
+		owned[id] = level
+		if before == 0 and level >= 1 then
+			greet[id] = HELLO_SECONDS
+		end
+	end)
+
+	CollectionService:GetInstanceAddedSignal(TAG):Connect(add)
+	CollectionService:GetInstanceRemovedSignal(TAG):Connect(function(instance: Instance)
+		if instance:IsA("Model") then
+			drop(instance)
+		end
+	end)
+	for _, instance in CollectionService:GetTagged(TAG) do
+		add(instance)
+	end
+	remote("ServiceFx").OnClientEvent:Connect(onSale)
+	remote("CleanFx").OnClientEvent:Connect(onClean)
+	BuildController.onChanged(function()
+		update(0) -- at once: the names go, or come back
+	end)
+
+	local sinceUpdate, sinceCover = 0, 0
+	RunService.Heartbeat:Connect(function(dt: number)
+		sinceUpdate += dt
+		sinceCover += dt
+		if sinceCover >= COVER_SECONDS then
+			sinceCover = 0
+			local camera = Workspace.CurrentCamera
+			if camera and next(workers) ~= nil then
+				checkCover(camera)
+			end
+		end
+		if sinceUpdate >= UPDATE_SECONDS then
+			local passed = sinceUpdate
+			sinceUpdate = 0
+			update(passed)
+		end
+	end)
+end
+
+return StaffController

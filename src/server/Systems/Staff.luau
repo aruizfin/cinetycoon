@@ -10,13 +10,20 @@
 --                   nearest seat a guest holds, else the oldest trash:
 --                   Shows.nextToClean, D-071) and cleans it like holding E
 --                   (Cleaning.clean); from level 6 it walks faster (D-072)
--- The cashier and the snack worker stand behind their counter in uniform
--- and point when they make a sale; the cleaner walks around what is built
--- and up and down stairs (Build.route), to the nearest of the seats it
--- should clean first. The people are cosmetic: if one fails to load, the
--- work is still done. Their walk and idle play on each client
+-- The cashier and the snack worker stand behind their counter and point when
+-- they make a sale; the cleaner walks around what is built and up and down
+-- stairs (Build.route), to the nearest of the seats it should clean first,
+-- and swings the broom at each. The people are cosmetic: if one fails to
+-- load, the work is still done. Their walk and idle play on each client
 -- (StaffAnimationController), from how fast a worker moves on that screen,
--- so a walk never ends in a glide; the server plays only the point.
+-- so a walk never ends in a glide; the server plays only the point and the
+-- swing.
+--
+-- Who they are (D-101): a person with a name, skin and hair of their own,
+-- the same in every session (Logic/StaffTeam), in the uniform of their job
+-- (StaffOutfit). The model says who it is in attributes (StaffId,
+-- StaffOwner, StaffLevel); each client draws the name over them and opens
+-- their card on a tap (StaffController).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -25,6 +32,8 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local StaffOutfit = require(Shared:WaitForChild("StaffOutfit"))
+local StaffTeam = require(Shared:WaitForChild("Logic"):WaitForChild("StaffTeam"))
 local StaffWork = require(Shared:WaitForChild("Logic"):WaitForChild("StaffWork"))
 
 local Systems = script.Parent
@@ -39,45 +48,34 @@ local GuestNpcs = require(Systems:WaitForChild("GuestNpcs"))
 local FOLDER_NAME = "Staff" -- reserved: the code owns this folder inside each plot
 local GUEST_GROUP = "Guests" -- staff walk like guests: through players, guests and what is built
 local TICK_SECONDS = 0.25
-local BEHIND_COUNTER = 2.9 -- studs behind a counter part's middle where its worker stands
+local BEHIND_COUNTER = 2.9 -- studs behind a counter part's middle where its worker stands...
+local BACK_ATTRIBUTE = "WorkerBack" -- ...unless the counter part says another distance here (D-102)
 local CLEANER_REACH = 2 -- flat studs from the spot behind a seat at which the cleaner cleans it
 local OTHER_FLOOR_STUDS = 200 -- of one film's trash, one a floor away counts as this much further
 local WALK_SLACK = 3 -- seconds past the time a walk should take; a cleaner still on the way then steps there
 local RETRY_SECONDS = 30 -- after a worker failed to load
-local TAG_CLEARANCE = 0.4 -- studs between a counter's top and its worker's name tag
--- A worker's name tag is sized in studs, so it shrinks with distance like a
--- sign, up to TAG_MAX_PIXELS up close, and shows within TAG_MAX_DISTANCE
--- (playtest 2026-12-09, finding 8: 150 x 30 px at any distance, up to 60
--- studs away, "CLEANER Lv 2" covered a screen's "15 SEATS TO CLEAN").
-local TAG_STUDS = Vector2.new(4, 0.8)
-local TAG_MAX_PIXELS = Vector2.new(130, 26)
-local TAG_MAX_DISTANCE = 40
+local TAG_CLEARANCE = 0.4 -- studs between a counter's top and its worker's name
 
-local STAFF_TAG = "StaffWorker" -- each client walks and idles these (StaffAnimationController)
+-- What each client needs to know about a worker (StaffController), on its model.
+local ID_ATTRIBUTE = "StaffId" -- their Config.Upgrades id
+local OWNER_ATTRIBUTE = "StaffOwner" -- whose worker: a user id
+local LEVEL_ATTRIBUTE = "StaffLevel"
+local LIFT_ATTRIBUTE = "StaffTagLift" -- studs over the middle of their head where a name clears the counter's roof
+
+local STAFF_TAG = "StaffWorker" -- each client walks, idles and names these
 local POINT_ANIMATION = "rbxassetid://507770453" -- Roblox's built-in "point" emote: hands over a sale
-local POINT_STOP_SECONDS = 0.15 -- the cleaner's point fades this fast as it walks off
+local SWING_ANIMATION = "rbxassetid://522635514" -- Roblox's built-in tool swing: the cleaner's broom
+local POINT_STOP_SECONDS = 0.15 -- the cleaner's swing fades this fast as it walks off
 
--- A staff role: its Config.Upgrades id ("Cashier", "SnackWorker" or "Cleaner").
-type Role = string
+-- A staff role: its Config.Upgrades id.
+type Role = StaffTeam.Role
 local ROLES: { Role } = { "Cashier", "SnackWorker", "Cleaner" }
-
-type Uniform = { shirt: Color3, pants: Color3, title: string }
-local UNIFORMS: { [Role]: Uniform } = {
-	Cashier = { shirt = Color3.fromRGB(200, 40, 50), pants = Color3.fromRGB(30, 30, 40), title = "CASHIER" },
-	SnackWorker = {
-		shirt = Color3.fromRGB(245, 190, 40),
-		pants = Color3.fromRGB(30, 30, 40),
-		title = "SNACK BAR",
-	},
-	Cleaner = { shirt = Color3.fromRGB(60, 160, 90), pants = Color3.fromRGB(40, 60, 90), title = "CLEANER" },
-}
 
 type Worker = {
 	model: Model,
 	humanoid: Humanoid,
 	root: BasePart,
-	tag: TextLabel, -- "CASHIER Lv 2" over their head
-	point: AnimationTrack?,
+	point: AnimationTrack?, -- the cleaner's: the swing
 }
 
 type PlotStaff = {
@@ -88,7 +86,8 @@ type PlotStaff = {
 	workers: { [Role]: Worker },
 	loading: { [Role]: boolean },
 	retryAt: { [Role]: number }, -- after a worker failed to load (os.clock)
-	levels: { [Role]: number }, -- shown on the name tags
+	levels: { [Role]: number }, -- as their models say (LEVEL_ATTRIBUTE)
+	people: { [string]: StaffTeam.Person }, -- who each of them is
 	cleanTarget: string?, -- the seat the cleaner is on the way to
 	cleanDeadline: number, -- (os.clock) a cleaner still on the way then steps there
 	cleanToken: number, -- bumped on every new walk, so a stale one stops
@@ -97,7 +96,6 @@ type PlotStaff = {
 local Staff = {}
 
 local byOwner: { [Player]: PlotStaff } = {}
-local random = Random.new()
 
 local function rateOf(owner: Player, role: Role): number
 	return StaffWork.rate(Config.Upgrades[role], Upgrades.level(owner, role))
@@ -154,83 +152,29 @@ end
 
 -- WORKERS (cosmetic) ---------------------------------------------------------
 
-local function pick<T>(list: { T }): T?
-	return if #list > 0 then list[random:NextInteger(1, #list)] else nil
-end
-
--- A worker in their uniform's plain colours, with a hair from the guests'
--- outfits (D-062), so they look like people too. With `plain`, no hair:
--- what they wear if Roblox can't load it.
-local function makeDescription(uniform: Uniform, plain: boolean): HumanoidDescription
-	local outfits = Config.GuestOutfits
-	local skin = pick(outfits.skinTones) or Color3.fromRGB(234, 192, 134)
-	local description = Instance.new("HumanoidDescription")
-	description.HeadColor = skin
-	description.LeftArmColor = skin
-	description.RightArmColor = skin
-	description.TorsoColor = uniform.shirt
-	description.LeftLegColor = uniform.pants
-	description.RightLegColor = uniform.pants
-	local hair = if plain then nil else pick(outfits.hair)
-	if hair then
-		description.HairAccessory = tostring(hair.id)
-	end
-	return description
-end
-
-local function nameTag(model: Model, title: string): TextLabel
-	local billboard = Instance.new("BillboardGui")
-	billboard.Name = "StaffTag"
-	billboard.Size = UDim2.fromScale(TAG_STUDS.X, TAG_STUDS.Y) -- studs (a BillboardGui's scale)
-	billboard.StudsOffset = Vector3.new(0, 3, 0)
-	billboard.MaxDistance = TAG_MAX_DISTANCE
-	local label = Instance.new("TextLabel")
-	-- Up close the tag would grow past TAG_MAX_PIXELS: the label stops
-	-- there, centred over the worker's head.
-	label.AnchorPoint = Vector2.new(0.5, 0.5)
-	label.Position = UDim2.fromScale(0.5, 0.5)
-	label.Size = UDim2.fromScale(1, 1)
-	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = TAG_MAX_PIXELS
-	limit.Parent = label
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.3
-	label.Text = title
-	label.Parent = billboard
-	local head = model:FindFirstChild("Head")
-	if head and head:IsA("BasePart") then
-		billboard.Adornee = head
-	end
-	billboard.Parent = model
-	return label
-end
-
 -- Where a counter's worker stands: behind its counter part, on the floor,
 -- facing the line.
 local function counterSpot(counter: BasePart, worker: Worker): CFrame
 	local floor = counter.Position.Y - counter.Size.Y / 2
-	local behind = (counter.CFrame * CFrame.new(0, 0, BEHIND_COUNTER)).Position
+	local own = counter:GetAttribute(BACK_ATTRIBUTE)
+	local back = if type(own) == "number" then own else BEHIND_COUNTER
+	local behind = (counter.CFrame * CFrame.new(0, 0, back)).Position
 	local position = Vector3.new(behind.X, floor + standingOffset(worker), behind.Z)
 	local look = counter.CFrame.LookVector * Vector3.new(1, 0, 1)
 	return CFrame.lookAt(position, position + (if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis))
 end
 
 -- A counter style can stand taller than the plain counter (D-043: the Glass
--- Booth is 8.6 studs): its worker's name tag rises to clear its roof.
-local function clearTag(worker: Worker, counter: BasePart)
-	local tag = worker.tag.Parent
+-- Booth is 8.6 studs): its worker's name rises to clear its roof.
+local function clearRoof(worker: Worker, counter: BasePart)
 	local head = worker.model:FindFirstChild("Head")
 	local item = counter:FindFirstAncestorOfClass("Model")
-	if not (tag and tag:IsA("BillboardGui") and head and head:IsA("BasePart") and item) then
+	if not (head and head:IsA("BasePart") and item) then
 		return
 	end
 	local box, size = item:GetBoundingBox()
 	local top = box.Position.Y + size.Y / 2
-	local lift = math.max(0, top + TAG_CLEARANCE - (head.Position.Y + tag.StudsOffset.Y))
-	tag.StudsOffsetWorldSpace = Vector3.new(0, lift, 0)
+	worker.model:SetAttribute(LIFT_ATTRIBUTE, math.max(0, top + TAG_CLEARANCE - head.Position.Y))
 end
 
 local function placeAtCounter(entry: PlotStaff, role: Role)
@@ -240,7 +184,7 @@ local function placeAtCounter(entry: PlotStaff, role: Role)
 		return
 	end
 	worker.model:PivotTo(counterSpot(counter, worker))
-	clearTag(worker, counter)
+	clearRoof(worker, counter)
 end
 
 local function spawnWorker(entry: PlotStaff, role: Role)
@@ -249,11 +193,11 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 	end
 	entry.loading[role] = true
 	task.spawn(function()
-		local uniform = UNIFORMS[role]
+		local person = entry.people[role]
 		local function build(plain: boolean): (boolean, any)
 			return pcall(function()
 				return Players:CreateHumanoidModelFromDescriptionAsync(
-					makeDescription(uniform, plain),
+					StaffOutfit.describe(role, person, plain),
 					Enum.HumanoidRigType.R15
 				)
 			end)
@@ -285,6 +229,9 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 			animate:Destroy() -- does nothing on a server NPC; each client walks it (STAFF_TAG)
 		end
 		model.Name = role
+		model:SetAttribute(ID_ATTRIBUTE, role)
+		model:SetAttribute(OWNER_ATTRIBUTE, entry.owner.UserId)
+		StaffOutfit.dress(model, role, person)
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 		humanoid.WalkSpeed = walkSpeedOf(entry.owner, role)
@@ -315,11 +262,16 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 			model = model,
 			humanoid = humanoid,
 			root = root,
-			tag = nameTag(model, uniform.title),
-			point = loadTrack(rig, POINT_ANIMATION, Enum.AnimationPriority.Action, false),
+			-- Over the arm that holds the broom (each client's, at Action).
+			point = loadTrack(
+				rig,
+				if role == "Cleaner" then SWING_ANIMATION else POINT_ANIMATION,
+				Enum.AnimationPriority.Action2,
+				false
+			),
 		}
 		entry.workers[role] = worker
-		entry.levels[role] = -1 -- the tag shows the level on the next tick
+		entry.levels[role] = -1 -- told on the next tick (updateLevels)
 		CollectionService:AddTag(model, STAFF_TAG) -- before it is parented, so it arrives tagged
 		if role == "Cleaner" then
 			entry.cleanTarget = nil -- pick the seat again next tick, so they walk to it
@@ -339,14 +291,14 @@ local function spawnWorker(entry: PlotStaff, role: Role)
 	end)
 end
 
--- A worker's level shows on their tag, and sets how fast they walk (D-072).
-local function updateTags(entry: PlotStaff)
+-- A worker's level shows by their name, and sets how fast they walk (D-072).
+local function updateLevels(entry: PlotStaff)
 	for _, role in ROLES do
 		local worker = entry.workers[role]
 		local level = Upgrades.level(entry.owner, role)
 		if worker and entry.levels[role] ~= level then
 			entry.levels[role] = level
-			worker.tag.Text = `{UNIFORMS[role].title} Lv {level}`
+			worker.model:SetAttribute(LEVEL_ATTRIBUTE, level)
 			worker.humanoid.WalkSpeed = walkSpeedOf(entry.owner, role)
 		end
 	end
@@ -373,10 +325,10 @@ end
 local function walkCleaner(entry: PlotStaff, worker: Worker, target: Vector3)
 	entry.cleanToken += 1
 	local token = entry.cleanToken
-	-- The point after a clean is Roblox's emote, which poses the legs too: it
-	-- outranks the stride, so left playing (1.8 s) it held the legs still
-	-- while the body glided to the next seat (PR 74's Studio check: 61% of
-	-- the cleaner's walking at level 5).
+	-- A gesture outranks the stride, and Roblox's emotes pose the legs too:
+	-- left playing, the point the cleaner made until D-101 (1.8 s) held the
+	-- legs still while the body glided to the next seat (PR 74's Studio
+	-- check: 61% of the cleaner's walking at level 5).
 	local gesture = worker.point
 	if gesture and gesture.IsPlaying then
 		gesture:Stop(POINT_STOP_SECONDS)
@@ -535,7 +487,7 @@ local function work(entry: PlotStaff, dt: number)
 	if rateOf(owner, "Cleaner") > 0 then
 		workCleaner(entry)
 	end
-	updateTags(entry)
+	updateLevels(entry)
 end
 
 local function onSale(owner: Player, sale: BoxOffice.Sale)
@@ -584,6 +536,7 @@ local function onAssigned(owner: Player, plot: Model)
 		loading = {},
 		retryAt = {},
 		levels = {},
+		people = StaffTeam.team(owner.UserId),
 		cleanTarget = nil,
 		cleanDeadline = 0,
 		cleanToken = 0,

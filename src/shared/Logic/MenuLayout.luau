@@ -15,7 +15,8 @@
 --     under the header, so each upgrade is a row instead (icon, name, level
 --     and numbers, the button on the right), two rows in view at once.
 -- Staff menu: one row of cards (or a grid when the body is narrow), or rows
--- on a short body, like Upgrades.
+-- on a short body, like Upgrades. Everyone is in view at once where they can
+-- be: the header goes before anyone does (D-101).
 --
 -- Every card is at least MIN_CARD_WIDTH x MIN_CARD_HEIGHT px, so its
 -- 44 px button (Theme.MIN_TAP), icon and two lines of text always fit. A
@@ -38,7 +39,7 @@ export type UpgradesLayout = {
 
 export type StaffLayout = {
 	mode: "cards" | "rows",
-	header: Rect,
+	header: Rect?, -- "YOUR TEAM"; nil where the rows need its room
 	cards: { Rect },
 	height: number,
 }
@@ -46,14 +47,16 @@ export type StaffLayout = {
 MenuLayout.GAP = 10 -- px between cards
 MenuLayout.MIN_CARD_WIDTH = 120
 MenuLayout.MIN_CARD_HEIGHT = 168
-MenuLayout.MIN_STAFF_HEIGHT = 210 -- staff cards also show where they work
+MenuLayout.MIN_STAFF_HEIGHT = 236 -- a staff card also has a face, a job and what they say
 MenuLayout.HERO_WIDTH = 1.2 -- the ticket card's width, in snack cards
 MenuLayout.MAX_ASPECT = 1.45 -- a card is at most this many times as tall as wide
-MenuLayout.MAX_STAFF_ASPECT = 1.4
+MenuLayout.MAX_STAFF_ASPECT = 1.75
 MenuLayout.HERO_COLUMNS = 3 -- snack columns beside the hero card
 MenuLayout.ROW_GAP = 8 -- px between rows
 MenuLayout.ROW_MIN_HEIGHT = 56 -- a row's 44 px button with room round it
 MenuLayout.ROW_MAX_HEIGHT = 76
+MenuLayout.STAFF_ROW_MIN = 50 -- a staff row may be this low if that shows everyone at once
+MenuLayout.STAFF_ROW_GOOD = 64 -- lower than this, the rows are worth more than the header over them
 
 -- The header's height (a title and a line under it) for a body `height` px tall.
 function MenuLayout.headerHeight(height: number): number
@@ -183,11 +186,38 @@ function MenuLayout.upgradesFit(width: number, height: number, snackCount: numbe
 	return h
 end
 
+-- `count` rows that all fit in a body `height` px tall under `top` px of
+-- header, as tall as they can be; nil when they would be too low.
+local function allRows(width: number, height: number, top: number, count: number, least: number): StaffLayout?
+	local gap = MenuLayout.ROW_GAP
+	local h = math.min((height - top - (count - 1) * gap) // count, MenuLayout.ROW_MAX_HEIGHT)
+	if h < least then
+		return nil
+	end
+	local rows: { Rect } = {}
+	for index = 1, count do
+		table.insert(rows, rect(0, top + (index - 1) * (h + gap), width, h))
+	end
+	return {
+		mode = "rows",
+		header = if top > 0 then rect(0, 0, width, top) else nil,
+		cards = rows,
+		height = top + count * (h + gap) - gap,
+	}
+end
+
 -- The Staff menu for a body `width` x `height` px with `count` staff cards.
+-- On a short body (a phone held sideways) they are rows: all in view under
+-- the header, or without it, or else two at once and the rest a scroll away.
 function MenuLayout.staff(width: number, height: number, count: number): StaffLayout
 	local gap = MenuLayout.GAP
 	local header = MenuLayout.headerHeight(height)
 	if height - header < MenuLayout.MIN_STAFF_HEIGHT then
+		local all = allRows(width, height, header, count, MenuLayout.STAFF_ROW_GOOD)
+			or allRows(width, height, 0, count, MenuLayout.STAFF_ROW_MIN)
+		if all then
+			return all
+		end
 		local rects, bottom = rowRects(width, height - header, header, count)
 		return { mode = "rows", header = rect(0, 0, width, header), cards = rects, height = bottom }
 	end

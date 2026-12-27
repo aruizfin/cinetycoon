@@ -8,8 +8,8 @@
 -- Pure and unit tested (tests/TagCover.spec.luau): no Roblox APIs. Boxes are
 -- in viewport pixels, x to the right and y down, the space of
 -- Camera:WorldToViewportPoint; a projected point's z is its depth in studs
--- in front of the camera (0 or less: behind it). StaffAnimationController
--- measures the tags and the pictures and hides the tags.
+-- in front of the camera (0 or less: behind it). StaffController measures the
+-- tags (Logic/StaffTag) and the pictures and hides the tags.
 
 local TagCover = {}
 
@@ -53,7 +53,7 @@ end
 -- The box a picture covers on the screen, from its corners projected.
 -- Nil when they are all behind the camera (or there are none). When only
 -- some are, the picture reaches past the camera's side and fills the view:
--- the whole viewport. StaffAnimationController cuts the picture at the
+-- the whole viewport. StaffController cuts the picture at the
 -- camera first (inFront), so the corners it projects are all in front.
 function TagCover.pictureBox(corners: { Point }, viewWidth: number, viewHeight: number): Box?
 	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
@@ -75,33 +75,6 @@ function TagCover.pictureBox(corners: { Point }, viewWidth: number, viewHeight: 
 		return { x0 = 0, y0 = 0, x1 = viewWidth, y1 = viewHeight }
 	end
 	return { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
-end
-
--- The box of a tag centred on `centre` (its middle, projected): `width` x
--- `height` studs at its depth, `pixelsAtOneStud` being how many px one stud
--- covers one stud away (viewport height / (2 tan(field of view / 2))), and
--- never bigger than `maxWidth` x `maxHeight` px, its text's size limit. Nil
--- when the tag is behind the camera.
-function TagCover.tagBox(
-	centre: Point,
-	width: number,
-	height: number,
-	pixelsAtOneStud: number,
-	maxWidth: number,
-	maxHeight: number
-): Box?
-	if centre.z <= 0 then
-		return nil
-	end
-	local scale = pixelsAtOneStud / centre.z
-	local halfWidth = math.min(width * scale, maxWidth) / 2
-	local halfHeight = math.min(height * scale, maxHeight) / 2
-	return {
-		x0 = centre.x - halfWidth,
-		y0 = centre.y - halfHeight,
-		x1 = centre.x + halfWidth,
-		y1 = centre.y + halfHeight,
-	}
 end
 
 local function near(a: Box, b: Box, margin: number): boolean
