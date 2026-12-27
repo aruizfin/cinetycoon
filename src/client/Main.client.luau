@@ -105,6 +105,10 @@ local ordered: { { name: string, controller: Controller } } = {
 		controller = require(Controllers:WaitForChild("PhotoController")) :: Controller,
 	},
 	{
+		name = "PhotoTapController",
+		controller = require(Controllers:WaitForChild("PhotoTapController")) :: Controller,
+	},
+	{
 		name = "StarWallController",
 		controller = require(Controllers:WaitForChild("StarWallController")) :: Controller,
 	},

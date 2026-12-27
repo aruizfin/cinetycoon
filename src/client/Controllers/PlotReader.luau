@@ -71,15 +71,30 @@ function PlotReader.layout(folder: Instance?): { Placement }
 	return layout
 end
 
--- The model of guest `guestId` in the cinema of the player with this user
--- id (GuestNpcs: "Guest<id>" in the plot's Guests folder). Nil when they are
--- not drawn, or not loaded on this screen.
-function PlotReader.guest(ownerUserId: number, guestId: number): Model?
+-- The guests drawn in the cinema of the player with this user id, as far as
+-- they are loaded on this screen (GuestNpcs: the plot's Guests folder).
+function PlotReader.guests(ownerUserId: number): { Model }
+	local models: { Model } = {}
 	for _, plot in CollectionService:GetTagged("Plot") do
 		if plot:GetAttribute("OwnerUserId") == ownerUserId then
 			local guests = plot:FindFirstChild("Guests")
-			local model = if guests then guests:FindFirstChild(string.format("Guest%d", guestId)) else nil
-			return if model and model:IsA("Model") then model else nil
+			for _, model in if guests then guests:GetChildren() else {} do
+				if model:IsA("Model") then
+					table.insert(models, model)
+				end
+			end
+		end
+	end
+	return models
+end
+
+-- The model of guest `guestId` there. Nil when they are not drawn, or not
+-- loaded on this screen.
+function PlotReader.guest(ownerUserId: number, guestId: number): Model?
+	local name = string.format("Guest%d", guestId)
+	for _, model in PlotReader.guests(ownerUserId) do
+		if model.Name == name then
+			return model
 		end
 	end
 	return nil
