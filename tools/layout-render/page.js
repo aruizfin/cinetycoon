@@ -76,6 +76,7 @@ window.renderView = (data, view, W, H) => {
 	const group = new THREE.Group();
 	for (const part of data.parts) {
 		if (part.unseen) continue;
+		if (part.board) group.add(...boardMeshes(part));
 		if ((part.transparency || 0) >= 0.99) continue;
 		group.add(meshFor(part));
 	}

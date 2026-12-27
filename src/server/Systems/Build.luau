@@ -2153,7 +2153,7 @@ function Build.refresh(player: Player)
 	local storedAreas: any = profile.floorAreas -- put back if the cinema can't load (below)
 	setAreas(player, state, profile, laid)
 	local stored: any = profile.layout
-	local layout, nextId, dropped = BuildGrid.sanitize(
+	local layout, nextId, dropped, moved = BuildGrid.sanitize(
 		params,
 		catalog,
 		stored,
@@ -2234,6 +2234,14 @@ function Build.refresh(player: Player)
 			"success"
 		)
 	end
+	if moved > 0 and #dropped == 0 then
+		-- A counter an update left no room for where it stood (D-102).
+		Remotes.get("Announce"):FireClient(
+			player,
+			"Your snack bar is bigger now, so it moved over a little. Check where it stands!",
+			"info"
+		)
+	end
 	-- Each wall drawn as tall as the walls stacked on it want (D-049) the
 	-- first time, not again in recompute's fitWalls.
 	state.occupancy = BuildGrid.occupancy(params, catalog, layout)
@@ -2244,6 +2252,32 @@ function Build.refresh(player: Player)
 	state.unreachable = 0
 	checkReach(state) -- a saved cinema that is walled in: say so once
 	changed(player)
+end
+
+-- Draws every placed `itemId` again, in every cinema: its art has come in
+-- (Systems/ItemArt).
+function Build.redraw(itemId: string)
+	local drawn: { Player } = {}
+	for player, state in states do
+		local profile = PlayerData.get(player)
+		if profile == nil then
+			continue -- drawn with its new art once the save loads
+		end
+		local any = false
+		for _, placement in profile.layout do
+			if placement.itemId == itemId and state.models[placement.placedId] then
+				removeModel(state, placement.placedId)
+				addModel(state, placement)
+				any = true
+			end
+		end
+		if any then
+			table.insert(drawn, player)
+		end
+	end
+	for _, player in drawn do
+		changed(player)
+	end
 end
 
 -- Where guests stand in a counter's line, in the world (spot 1 at the

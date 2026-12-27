@@ -1,6 +1,6 @@
 --!strict
--- The starter cinema new players get (D-056, docs/25-STARTER-CINEMA.md). It
--- has to look like a cinema and still work like the bare one did: guests
+-- The starter cinema new players get (D-056, D-102, docs/25-STARTER-CINEMA.md).
+-- It has to look like a cinema and still work like the bare one did: guests
 -- walk in at its open front and out again, both lines keep every spot,
 -- every seat is reached in clear lines, the owner's spawn and the front's
 -- middle stay open, there is room for the next seats, and every piece is a
@@ -30,8 +30,9 @@ end
 local SPAWN_X, SPAWN_Z = 0, -58
 local ENTRANCE_X, EXIT_X = -30, 30
 local SEAT_APPROACH_STUDS = 2.5 -- Build.SEAT_APPROACH_STUDS: where a guest walks to for a seat
--- The front row's cells between the two marquee posts by the street.
-local FRONT_OPEN_FROM, FRONT_OPEN_TO = 24, 39
+-- The front row's cells a guest can walk through: the opening of the Grand
+-- Entrance, 12 of its 16 cells (D-102). Glass stands to each side of it.
+local FRONT_OPEN_FROM, FRONT_OPEN_TO = 26, 37
 
 local function starter(): { Placement }
 	return (BuildGrid.fromStarter(BuildCatalog.starter, 1))
@@ -173,18 +174,22 @@ return function(t: TestKit.Kit)
 		end)
 
 		it("leaves most of the 200 items for the player", function()
-			-- Floors count toward the cap. 60 is the most the starter may use.
-			expect(#BuildCatalog.starter <= 60).toBe(true)
-			expect(SETTINGS.maxItems - #BuildCatalog.starter >= 140).toBe(true)
+			-- Floors count toward the cap: 16 of these are floor tiles, which floors of
+			-- any size (docs/36-BUILDING-REBUILD.md) make 3 pieces.
+			expect(#BuildCatalog.starter <= 72).toBe(true)
+			expect(SETTINGS.maxItems - #BuildCatalog.starter >= 128).toBe(true)
 		end)
 
-		it("keeps the front open between the marquee posts, and the way to the spawn", function()
+		it("keeps the front open under the Grand Entrance, and the way to the spawn", function()
 			-- Guests walk in and out there, and the camera, 12 studs behind the
-			-- owner over the sidewalk, sees in over no wall.
+			-- owner over the sidewalk, looks in under the sign: at both booths, the
+			-- seats and the screen behind them.
 			local grid = gridFor(starter())
 			for x = FRONT_OPEN_FROM, FRONT_OPEN_TO do
 				assert(GuestPath.isOpen(grid, x, 0), `front cell {x} is blocked`)
 			end
+			expect(GuestPath.isOpen(grid, FRONT_OPEN_FROM - 1, 0)).toBe(false)
+			expect(GuestPath.isOpen(grid, FRONT_OPEN_TO + 1, 0)).toBe(false)
 			local spawn = cellOf(SPAWN_X, SPAWN_Z)
 			for z = 0, spawn.z + 1 do
 				for x = spawn.x - 2, spawn.x + 2 do
@@ -291,7 +296,7 @@ return function(t: TestKit.Kit)
 				-- D-065, playtest round 2 finding 1: a screen is wider than a tile, so
 				-- the second goes on two tiles side by side; on the tiles beside the
 				-- lobby, or behind the cinema, its seats are reached through the
-				-- lobby's side doorways, with no wall to swap first.
+				-- lobby's side exits, with no wall to swap first.
 				local rooms = {
 					{ -- tiles (1,1) and (1,2), on the ticket booth's side
 						tiles = { "1,1", "1,2" },
@@ -305,18 +310,18 @@ return function(t: TestKit.Kit)
 						seats = { { x = 59, z = 8 }, { x = 56, z = 8 }, { x = 53, z = 8 } },
 						seatTurn = 3,
 					},
-					{ -- tiles (2,3) and (3,3), behind the cinema: round by a side doorway
+					{ -- tiles (2,3) and (3,3), behind the cinema: round by a side exit
 						tiles = { "2,3", "3,3" },
 						screen = { x = 22, z = 47, rotation = 0 },
 						seats = { { x = 24, z = 43 }, { x = 24, z = 40 }, { x = 24, z = 37 } },
 						seatTurn = 2,
 					},
 				}
-				-- The same with the old lobby's window walls where the doorways are.
+				-- The same with window walls where the exits are.
 				local function walled(): { Placement }
 					local layout = starter()
 					for _, placement in layout do
-						if placement.itemId == "doorway" then
+						if placement.itemId == "door_exit" then
 							placement.itemId = "window_wall"
 						end
 					end
@@ -381,7 +386,7 @@ return function(t: TestKit.Kit)
 					local _, approaches = seatsOf(opened)
 					expect(#approaches).toBe(36)
 					expect(unreached(opened)).toBe(0)
-					-- Behind the old window walls the new room's 24 seats were cut off.
+					-- Behind window walls the new room's 24 seats are cut off.
 					expect(unreached(withRoom(walled()))).toBe(24)
 				end
 			end

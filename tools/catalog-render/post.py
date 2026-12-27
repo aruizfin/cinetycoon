@@ -16,9 +16,9 @@ The index only grows: an item keeps its cell for good (an uploaded page
 keeps its id until it changes), and new items take the next free cells, in
 the catalog's order. A page that changes is uploaded again (a new id in
 Logic/CardPictures.PAGES); with "new-page" the new items start a page of
-their own instead, so the pages already uploaded stay as they are. A page
-none of whose items is in <raw dir> is left alone too: render only what is
-new. Prints the Logic/CardPictures.CELLS lines of every item (a redrawn
+their own instead, so the pages already uploaded stay as they are. Render
+only what is new: a page none of whose items is in <raw dir> is left alone,
+and on one that changes the other items keep the pictures they had. Prints the Logic/CardPictures.CELLS lines of every item (a redrawn
 picture can change its box). Also writes preview.jpg, every picture on a
 card colour, for a quick look. Needs Pillow.
 """
@@ -87,7 +87,8 @@ def main():
             index = {k: tuple(v[:3]) for k, v in json.load(f).items()}
     with open(items_path) as f:
         ids = [item["id"] for item in json.load(f)]
-    used = set(index.values())
+    drawn = set(index.values())  # the cells that have a picture already
+    used = set(drawn)
     slot = 0
     if "new-page" in sys.argv[4:]:
         slot = max((cell[0] for cell in used), default=0) * GRID * GRID
@@ -113,11 +114,17 @@ def main():
         if len(missing) == len(here) and os.path.exists(file):
             pages[page] = Image.open(file).convert("RGBA")  # nothing new on it: its file stays
             continue
-        if missing:
-            raise SystemExit("no render for " + ", ".join(missing))
+        before = Image.open(file).convert("RGBA") if os.path.exists(file) else None
+        lost = [i for i in missing if before is None or index[i] not in drawn]
+        if lost:
+            raise SystemExit("no render for " + ", ".join(lost))
         sheet = Image.new("RGBA", (CELL * GRID, CELL * GRID), (0, 0, 0, 0))
         for item_id, (_, col, row) in here:
-            sheet.alpha_composite(picture(renders[item_id]), (col * CELL, row * CELL))
+            at = (col * CELL, row * CELL)
+            if item_id in missing:
+                sheet.paste(before.crop((*at, at[0] + CELL, at[1] + CELL)), at)  # as it was
+            else:
+                sheet.alpha_composite(picture(renders[item_id]), at)
         sheet.save(file, optimize=True)
         pages[page] = sheet
     # Page by page, row by row, like the pictures read.

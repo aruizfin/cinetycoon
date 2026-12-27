@@ -74,9 +74,11 @@ end
 -- The starter cinema before D-056, kept here as it was: the walks below
 -- (and the PR #14 Studio test they follow) were drawn on it. The starter
 -- cinema new players get now has its own tests (StarterCinema.spec.luau).
+-- Only the snack bar starts a cell further back than it did: it is 3 deep
+-- now (D-102), and its front, where the line starts, is where it was.
 local CLASSIC_STARTER: { BuildGrid.StarterEntry } = {
 	{ itemId = "ticket_booth", x = 23, z = 5, rotation = 2 },
-	{ itemId = "snack_bar", x = 37, z = 5, rotation = 2 },
+	{ itemId = "snack_bar", x = 37, z = 4, rotation = 2 },
 	{ itemId = "screen", x = 22, z = 30, rotation = 0 },
 	{ itemId = "seat_row", x = 28, z = 20, rotation = 2 },
 	{ itemId = "seat_row", x = 28, z = 23, rotation = 2 },

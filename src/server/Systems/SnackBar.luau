@@ -1,22 +1,25 @@
 --!strict
 -- SnackBar: the machines on each player's snack bar show what it sells
--- (D-032, docs/11-SNACK-MENU.md section 7). A soda fountain, a hot dog
--- roller, a nacho warmer and a wing warmer appear on the counter as each
--- item is added to the menu (Upgrades panel), next to the popcorn machine
--- every snack bar comes with. Looks only: nothing here changes money or
--- orders (BoxOffice and Logic/SnackOrders do).
+-- (D-032, docs/11-SNACK-MENU.md section 7). The popcorn machine and the soda
+-- fountain are there from the start (D-102), the fountain with a COMING SOON
+-- card on its taps; hot dogs, nachos and wings join them as each is added to
+-- the menu (Upgrades panel). Looks only: nothing here changes money or orders
+-- (BoxOffice and Logic/SnackOrders do).
 --
--- The machines are parts in the snack bar's own model, placed from its
--- "Counter" part (the greybox, or the team's art), so they move and go
--- with it. They don't collide, don't take paint (no Paint attribute) and
--- don't catch clicks or rays (CanQuery off). Placing machines yourself in
--- build mode is [Release] (docs/11-SNACK-MENU.md section 6).
+-- A snack bar made of meshes has every machine in it, named by menu id: this
+-- shows and hides them. One drawn from parts gets its machines built here,
+-- each at its Slot<Id> attachment on the "Counter" part (Shared/BoothModels).
+-- They are in the snack bar's own model, so they move and go with it. They
+-- don't collide, don't take paint (no Paint attribute) and don't catch
+-- clicks or rays (CanQuery off). Placing machines yourself in build mode is
+-- [Release] (docs/11-SNACK-MENU.md section 6).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BoothModels = require(Shared:WaitForChild("BoothModels"))
 local Config = require(Shared:WaitForChild("Config"))
 local SnackOrders = require(Shared:WaitForChild("Logic"):WaitForChild("SnackOrders"))
 
@@ -27,18 +30,7 @@ local Build = require(Systems:WaitForChild("Build"))
 
 local SNACK_TAG = "SnackCounter"
 local FOLDER_NAME = "SnackMachines"
-local GREYBOX_WIDTH = 8 -- the greybox counter (BuildItems): slots spread with a wider or narrower one
-local GREYBOX_DEPTH = 4
-local BACK_Z = 0.9 -- the row the popcorn machine stands in, toward the staff side (+Z)
-
--- Where each machine stands along the counter (studs from its middle, on
--- the greybox), right to left from the popcorn machine at 2.6.
-local SLOT_X: { [string]: number } = {
-	Soda = 1.2,
-	HotDog = -0.2,
-	Nachos = -1.6,
-	Wings = -3.0,
-}
+local FROM_THE_START = "Soda" -- its machine stands there before it is on the menu
 
 local STEEL = Color3.fromRGB(196, 198, 206)
 local DARK = Color3.fromRGB(40, 40, 46)
@@ -195,6 +187,18 @@ local function levelsOf(player: Player): SnackOrders.Levels
 	return levels
 end
 
+-- The COMING SOON card on the soda fountain's taps.
+local function setCard(model: Model, shown: boolean)
+	local card = model:FindFirstChild(BoothModels.SODA_SOON)
+	if card and card:IsA("BasePart") then
+		card.Transparency = if shown then 0 else 1
+		local gui = card:FindFirstChildOfClass("SurfaceGui")
+		if gui then
+			gui.Enabled = shown
+		end
+	end
+end
+
 -- Makes the player's snack bar show one machine for each item on the menu.
 local function sync(player: Player)
 	local counter = counterOf(player)
@@ -211,21 +215,27 @@ local function sync(player: Player)
 	end
 	local machines = folder :: Instance
 	local levels = levelsOf(player)
-	local spreadX = counter.Size.X / GREYBOX_WIDTH
-	local spreadZ = counter.Size.Z / GREYBOX_DEPTH
 	for _, item in Config.SnackMenu.items do
+		local onMenu = SnackOrders.onMenu(item, levels)
+		if item.id == FROM_THE_START then
+			setCard(model, not onMenu)
+		end
+		local wanted = onMenu or item.id == FROM_THE_START
+		local mesh = model:FindFirstChild(item.id)
+		if mesh and mesh:IsA("MeshPart") then
+			mesh.Transparency = if wanted then 0 else 1
+			continue
+		end
 		local build = BUILDERS[item.id]
-		local x = SLOT_X[item.id]
-		if build == nil or x == nil then
+		local slot = counter:FindFirstChild(`Slot{item.id}`)
+		if build == nil or slot == nil or not slot:IsA("Attachment") then
 			continue -- popcorn: its machine comes with the snack bar
 		end
 		local machine = machines:FindFirstChild(item.id)
-		local wanted = SnackOrders.onMenu(item, levels)
 		if wanted and machine == nil then
 			local newMachine = Instance.new("Model")
 			newMachine.Name = item.id
-			local base = counter.CFrame * CFrame.new(x * spreadX, counter.Size.Y / 2, BACK_Z * spreadZ)
-			build(newMachine, base)
+			build(newMachine, slot.WorldCFrame)
 			newMachine.Parent = machines
 		elseif machine and not wanted then
 			machine:Destroy() -- /menu 0, or a reset

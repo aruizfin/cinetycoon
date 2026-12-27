@@ -7,7 +7,8 @@
 //   THREE_DIR=... node tools/layout-render/render.mjs /tmp/scene.json <out dir> [views]
 //
 // THREE_DIR: a folder holding three.module.js (node_modules/three/build after
-// `npm install three@0.170.0` in a scratch folder). views: a comma list of
+// `npm install three@0.170.0` in a scratch folder). MODELS_DIR: the booths'
+// Blender models (catalog-render/models.mjs). views: a comma list of
 // spawn, street, front, overview, plan, side, inside, showroom (default
 // spawn,street,overview,plan). Writes <view>.jpg, 1600 x 640. The spawn view
 // copies Roblox's default camera: 12.5 studs behind the owner's head, a
@@ -17,6 +18,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { loadModels } from "../catalog-render/models.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -79,6 +81,7 @@ await page.route("http://render.local/**", async (route) => {
 });
 await page.goto("http://render.local/index.html");
 await page.waitForFunction(() => window.ready === true, null, { timeout: 30000 });
+await loadModels(page, scene.parts);
 for (const view of views) {
 	const url = await page.evaluate(([d, v, w, h]) => window.renderView(d, v, w, h), [scene, view, W, H]);
 	writeFileSync(join(outDir, view + ".jpg"), Buffer.from(url.split(",")[1], "base64"));

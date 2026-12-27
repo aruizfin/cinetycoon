@@ -36,6 +36,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BoothModels = require(Shared:WaitForChild("BoothModels"))
 local Config = require(Shared:WaitForChild("Config"))
 local FilmReels = require(Shared:WaitForChild("FilmReels"))
 local Logic = Shared:WaitForChild("Logic")
@@ -472,7 +473,14 @@ local function watchBooth(instance: Instance)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = SOLD_OUT_NAME
 	billboard.Size = UDim2.fromScale(9, 3) -- studs: it shrinks with distance, like a sign
-	billboard.StudsOffset = Vector3.new(0, counter.Size.Y / 2 + 6.5, 0) -- over the booth's roof
+	local top = counter:GetAttribute(BoothModels.TOP) -- the booth's highest point (D-102)
+	billboard.StudsOffset = Vector3.new(
+		0,
+		if type(top) == "number"
+			then top - counter.Size.Y / 2 + 1.7 -- the sign's middle: its lower edge just over the booth
+			else counter.Size.Y / 2 + 6.5,
+		0
+	)
 	billboard.LightInfluence = 0
 	billboard.MaxDistance = 150
 	billboard.Enabled = false

@@ -9,10 +9,13 @@
 // `npm install three@0.170.0` in a scratch folder). Writes <id>.png, a
 // transparent picture `size` px square (default 512), the item seen from the
 // front-right and above. post.py adds the outline and packs the pages.
+//
+// The items with Blender meshes (D-102) also need MODELS_DIR (models.mjs).
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { loadModels } from "./models.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -214,7 +217,112 @@ function wedgeGeometry(sx, sy, sz) {
 	return geo;
 }
 
+const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+// The booths' meshes, their pictures and the font of their signs.
+let meshes = {};
+const pictures = new Map();
+window.loadModels = async (ids) => {
+	const face = new FontFace("Sign", "url(http://render.local/models/LuckiestGuy-Regular.ttf)");
+	document.fonts.add(await face.load());
+	meshes = await (await fetch("http://render.local/models/meshes.json")).json();
+	for (const id of ids) {
+		const picture = await new THREE.TextureLoader().loadAsync("http://render.local/models/" + id + ".png");
+		picture.colorSpace = THREE.SRGBColorSpace;
+		picture.anisotropy = 8;
+		pictures.set(id, picture);
+	}
+};
+
+// Where a part is: its CFrame as a matrix.
+function placeOf(part) {
+	const c = part.cframe;
+	return new THREE.Matrix4().set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1);
+}
+
+// A Blender mesh, drawn as Roblox does: round its own middle, stretched to
+// the part's size.
+function blenderMesh(part) {
+	const data = meshes[part.mesh];
+	const geometry = new THREE.BufferGeometry();
+	geometry.setAttribute("position", new THREE.Float32BufferAttribute(data.p, 3));
+	geometry.setAttribute("normal", new THREE.Float32BufferAttribute(data.n, 3));
+	if (data.u.length > 0) geometry.setAttribute("uv", new THREE.Float32BufferAttribute(data.u, 2));
+	geometry.center();
+	const made = geometry.boundingBox.getSize(new THREE.Vector3());
+	geometry.scale(part.size[0] / made.x, part.size[1] / made.y, part.size[2] / made.z);
+	const material = materialFor(part);
+	material.side = THREE.FrontSide;
+	if (part.picture) {
+		material.map = pictures.get(part.picture);
+		material.roughness = 0.6;
+	} else if (data.c.length > 0) {
+		const shade = new Float32Array(data.c.length * 3);
+		data.c.forEach((c, i) => shade.fill(linear(c), i * 3, i * 3 + 3));
+		geometry.setAttribute("color", new THREE.BufferAttribute(shade, 3));
+		material.vertexColors = true;
+	} else if (part.material === "Neon" && part.mesh.endsWith("/Face")) {
+		material.emissiveIntensity = 0.7; // a lit sign, not a lamp
+	}
+	const mesh = new THREE.Mesh(geometry, material);
+	mesh.matrixAutoUpdate = false;
+	mesh.matrix.copy(placeOf(part));
+	mesh.castShadow = part.material !== "Glass" && part.material !== "Neon";
+	mesh.receiveShadow = true;
+	return mesh;
+}
+
+// What an unseen part shows on its faces: words and frames on clear ground.
+function boardMeshes(part) {
+	const [sx, sy, sz] = part.size;
+	const place = placeOf(part);
+	const css = (rgb) => "rgb(" + rgb.map((v) => Math.round(v * 255)).join(",") + ")";
+	return ["Front", "Back"].filter((face) => part.board.some((entry) => entry.face === face)).map((face) => {
+		const canvas = document.createElement("canvas");
+		const scale = Math.min(200, 2000 / sx);
+		canvas.width = Math.round(sx * scale);
+		canvas.height = Math.round(sy * scale);
+		const g = canvas.getContext("2d");
+		for (const entry of part.board) {
+			if (entry.face !== face) continue;
+			const [x, y, w, h] = [entry.box[0] * canvas.width, entry.box[1] * canvas.height, entry.box[2] * canvas.width, entry.box[3] * canvas.height];
+			if (entry.fill) {
+				const ramp = g.createLinearGradient(0, y, 0, y + h);
+				ramp.addColorStop(0, css(entry.fill));
+				ramp.addColorStop(1, css(entry.fillTo ?? entry.fill));
+				g.fillStyle = ramp;
+				g.fillRect(x, y, w, h);
+			} else if (entry.text) {
+				const lines = entry.text.split(String.fromCharCode(10));
+				let size = h / lines.length;
+				g.font = size + "px Sign";
+				const widest = Math.max(...lines.map((line) => g.measureText(line).width));
+				size *= Math.min(1, w / widest);
+				g.font = size + "px Sign";
+				g.fillStyle = css(entry.color);
+				g.textAlign = "center";
+				lines.forEach((line, i) => {
+					const m = g.measureText(line);
+					const middle = y + h / 2 + (i - (lines.length - 1) / 2) * size;
+					g.fillText(line, x + w / 2, middle + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+				});
+			}
+		}
+		const texture = new THREE.CanvasTexture(canvas);
+		texture.colorSpace = THREE.SRGBColorSpace;
+		texture.anisotropy = 8;
+		const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, toneMapped: false });
+		const mesh = new THREE.Mesh(new THREE.PlaneGeometry(sx, sy), material);
+		const turn = new THREE.Matrix4().makeTranslation(0, 0, face === "Front" ? -sz / 2 - 0.01 : sz / 2 + 0.01);
+		if (face === "Front") turn.multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+		mesh.matrixAutoUpdate = false;
+		mesh.matrix.copy(place).multiply(turn);
+		return mesh;
+	});
+}
+
 function meshFor(part) {
+	if (part.mesh) return blenderMesh(part);
 	const [sx, sy, sz] = part.size;
 	let geometry, material;
 	if (part.shape === "Cylinder") {
@@ -251,10 +359,8 @@ function meshFor(part) {
 		}
 	}
 	const mesh = new THREE.Mesh(geometry, material);
-	const c = part.cframe;
-	const m = new THREE.Matrix4().set(c[3], c[4], c[5], c[0], c[6], c[7], c[8], c[1], c[9], c[10], c[11], c[2], 0, 0, 0, 1);
 	mesh.matrixAutoUpdate = false;
-	mesh.matrix.copy(m);
+	mesh.matrix.copy(placeOf(part));
 	const see = (part.transparency || 0) < 0.9;
 	mesh.castShadow = see && part.material !== "Glass" && part.material !== "Neon";
 	mesh.receiveShadow = true;
@@ -266,6 +372,7 @@ window.renderItem = (item) => {
 	const group = new THREE.Group();
 	for (const part of item.parts) {
 		if (part.unseen) continue;
+		if (part.board) group.add(...boardMeshes(part));
 		if ((part.transparency || 0) >= 0.99) continue;
 		group.add(meshFor(part));
 	}
@@ -350,6 +457,7 @@ await page.route("http://render.local/**", async (route) => {
 });
 await page.goto("http://render.local/index.html");
 await page.waitForFunction(() => window.ready === true, null, { timeout: 30000 });
+await loadModels(page, items.flatMap((item) => item.parts));
 let done = 0;
 for (const item of items) {
 	const url = await page.evaluate((it) => window.renderItem(it), item);

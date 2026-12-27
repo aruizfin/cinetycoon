@@ -2006,14 +2006,61 @@ function BuildGrid.reserveAround(
 	end
 end
 
+-- The nearest place to `placement` where its item fits, turned the same way
+-- if it can be: it steps forward (the way it faces) before it steps aside,
+-- of two places as near. Nil when it fits nowhere on the player's land.
+function BuildGrid.nearestFit(
+	params: Params,
+	catalog: Catalog,
+	context: Context,
+	placement: Placement
+): Placement?
+	if
+		not isWhole(placement.x)
+		or not isWhole(placement.z)
+		or not BuildGrid.isRotation(placement.rotation)
+	then
+		return nil
+	end
+	for turn = 0, 3 do
+		local candidate = table.clone(placement)
+		candidate.rotation = (placement.rotation + turn) % 4
+		local fx, fz = BuildGrid.rotate(0, -1, candidate.rotation)
+		local best: { x: number, z: number }? = nil
+		local bestCost = math.huge
+		for z = 0, params.rows - 1 do
+			for x = 0, params.cols - 1 do
+				local dx, dz = x - placement.x, z - placement.z
+				-- Less than one step's worth, so it only settles a tie.
+				local forward = (dx * fx + dz * fz) / (params.cols + params.rows)
+				local cost = dx * dx + dz * dz - forward
+				if cost < bestCost then
+					candidate.x, candidate.z = x, z
+					if BuildGrid.check(params, catalog, context, candidate, nil) then
+						best, bestCost = { x = x, z = z }, cost
+					end
+				end
+			end
+		end
+		if best then
+			candidate.x, candidate.z = best.x, best.z
+			return candidate
+		end
+	end
+	return nil
+end
+
 -- Cleans a layout loaded from a save: drops junk, unknown items, items over
 -- their limit or the cinema's cap, and anything that no longer fits (in
--- save order, so earlier items win). Keeps valid placedIds; gives new ones
--- to entries without. Keeps the paint of items that take paint, cleaned by
--- `cleanPaint` (without one, every item gets its own look back). Returns
--- the clean layout, the next free placedId and the saved items it left out
--- (entries with an item id; junk is not listed), which `dropRefund` prices
--- (D-076).
+-- save order, so earlier items win). A counter is never dropped for its
+-- place (D-102): every cinema needs it, so when an update leaves no room
+-- where it stood (the snack bar got deeper), it moves to the nearest place
+-- that has (`nearestFit`) and nothing round it has to go. Keeps valid
+-- placedIds; gives new ones to entries without. Keeps the paint of items
+-- that take paint, cleaned by `cleanPaint` (without one, every item gets its
+-- own look back). Returns the clean layout, the next free placedId, the saved
+-- items it left out (entries with an item id; junk is not listed), which
+-- `dropRefund` prices (D-076), and how many counters it moved.
 function BuildGrid.sanitize(
 	params: Params,
 	catalog: Catalog,
@@ -2023,41 +2070,47 @@ function BuildGrid.sanitize(
 	maxItems: number,
 	cleanPaint: PaintCleaner?,
 	upper: Upper?
-): ({ Placement }, number, { any })
+): ({ Placement }, number, { any }, number)
 	local clean: { Placement } = {}
 	local dropped: { any } = {}
 	local needsId: { Placement } = {}
 	local usedIds: { [number]: boolean } = {}
 	local counts: { [string]: number } = {} -- by kind: every style of an item counts as it (D-043)
 	local maxId = 0
+	local moved = 0
 	local context: Context =
 		{ owned = owned, occupancy = BuildGrid.emptyOccupancy(), reserved = reserved, upper = upper }
 	if type(saved) ~= "table" then
-		return clean, 1, dropped
+		return clean, 1, dropped, moved
 	end
 	-- Wall pieces on top of others (D-053) come after the rest, so the
-	-- walls they stand on are in first.
+	-- walls they stand on are in first. Counters come last: one with no room
+	-- any more goes round what is there.
 	local entries: { any } = {}
 	local onTop: { any } = {}
-	for _, entry in saved do
-		if type(entry) == "table" and type(entry.lift) == "number" and entry.lift > 0 then
-			local item = if type(entry.itemId) == "string" then catalog[entry.itemId] else nil
-			if item and item.toCeiling then
-				table.insert(onTop, entry)
-				continue
-			end
+	local counters: { any } = {}
+	local savedAt: { [any]: number } = {} -- where a counter stands in the save's own order
+	for index, entry in saved do
+		local item = if type(entry) == "table" and type(entry.itemId) == "string"
+			then catalog[entry.itemId]
+			else nil
+		if item and item.lane then
+			table.insert(counters, entry)
+			savedAt[entry] = index
+		elseif item and item.toCeiling and type(entry.lift) == "number" and entry.lift > 0 then
+			table.insert(onTop, entry)
+		else
+			table.insert(entries, entry)
 		end
-		table.insert(entries, entry)
 	end
-	for _, entry in onTop do
-		table.insert(entries, entry)
-	end
+	table.move(onTop, 1, #onTop, #entries + 1, entries)
+	table.move(counters, 1, #counters, #entries + 1, entries)
 	for _, entry in entries do
 		if type(entry) ~= "table" or type(entry.itemId) ~= "string" then
 			continue -- junk: nothing anyone paid for
 		end
 		local item = catalog[entry.itemId]
-		if item == nil or #clean >= maxItems then
+		if item == nil or (#clean >= maxItems and item.lane == nil) then
 			table.insert(dropped, entry)
 			continue
 		end
@@ -2082,15 +2135,25 @@ function BuildGrid.sanitize(
 			gift = if entry.gift == true then true else nil, -- a starter piece stays one (D-056)
 		}
 		if not BuildGrid.check(params, catalog, context, placement, nil) then
-			-- On top of a wall that isn't there any more (D-053): down on the floor, if it fits.
-			if not BuildGrid.isOnTop(item, placement) then
-				table.insert(dropped, entry)
-				continue
-			end
-			placement.lift = nil
-			if not BuildGrid.check(params, catalog, context, placement, nil) then
-				table.insert(dropped, entry)
-				continue
+			if item.lane then
+				local place = BuildGrid.nearestFit(params, catalog, context, placement)
+				if place == nil then
+					table.insert(dropped, entry)
+					continue
+				end
+				placement = place
+				moved += 1
+			else
+				-- On top of a wall that isn't there any more (D-053): down on the floor, if it fits.
+				if not BuildGrid.isOnTop(item, placement) then
+					table.insert(dropped, entry)
+					continue
+				end
+				placement.lift = nil
+				if not BuildGrid.check(params, catalog, context, placement, nil) then
+					table.insert(dropped, entry)
+					continue
+				end
 			end
 		end
 		if cleanPaint and item.paintable then
@@ -2106,13 +2169,13 @@ function BuildGrid.sanitize(
 		end
 		counts[kind] = count + 1
 		BuildGrid.occupy(params, catalog, context.occupancy, placement)
-		table.insert(clean, placement)
+		table.insert(clean, math.min(savedAt[entry] or math.huge, #clean + 1), placement)
 	end
 	for _, placement in needsId do
 		maxId += 1
 		placement.placedId = maxId
 	end
-	return clean, maxId + 1, dropped
+	return clean, maxId + 1, dropped, moved
 end
 
 -- What to give back for saved items an update no longer allows (D-076),

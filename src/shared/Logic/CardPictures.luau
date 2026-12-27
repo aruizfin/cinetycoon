@@ -22,12 +22,12 @@ CardPictures.GRID = 4 -- cells per side of a page
 -- art/cards/atlas/uploaded.json. "" = not uploaded yet: the cards show their
 -- icons. A changed page is a new upload with a new id here.
 CardPictures.PAGES = table.freeze({
-	"rbxassetid://74402625767104",
+	"", -- the booths drawn again in their Blender meshes (D-102): waits for its upload
 	"rbxassetid://79247574074359",
 	"rbxassetid://76875575117598",
 	"rbxassetid://71943700636817",
-	"rbxassetid://139016569939603", -- drawn again for wave 2 (its cells 1 to 15), uploaded again
-	"rbxassetid://107319373171044", -- wave 2 (D-043)
+	"", -- wave 2 (D-043); its three booths drawn again (D-102): waits for its upload
+	"", -- wave 2, and the Grand Entrance (D-102): waits for its upload
 	"rbxassetid://71861161589018", -- the awards (D-093)
 } :: { string })
 
@@ -53,12 +53,12 @@ end
 -- item's for good; new items take the next free cells.
 CardPictures.CELLS = table.freeze({
 	-- Page 1: counters and seats.
-	ticket_booth = cell(1, 0, 0, 19, 10, 218, 236),
-	ticket_retro = cell(1, 1, 0, 25, 10, 206, 236),
-	ticket_glass = cell(1, 2, 0, 24, 10, 207, 236),
-	snack_bar = cell(1, 3, 0, 19, 10, 218, 236),
-	snack_candy = cell(1, 0, 1, 21, 10, 213, 236),
-	snack_diner = cell(1, 1, 1, 21, 10, 214, 236),
+	ticket_booth = cell(1, 0, 0, 27, 10, 202, 236),
+	ticket_retro = cell(1, 1, 0, 27, 10, 202, 236),
+	ticket_glass = cell(1, 2, 0, 27, 10, 202, 236),
+	snack_bar = cell(1, 3, 0, 27, 10, 201, 236),
+	snack_candy = cell(1, 0, 1, 27, 10, 201, 236),
+	snack_diner = cell(1, 1, 1, 27, 10, 201, 236),
 	seat = cell(1, 2, 1, 19, 10, 218, 236),
 	seat_pair = cell(1, 3, 1, 10, 36, 236, 183),
 	seat_row = cell(1, 0, 2, 10, 58, 236, 139),
@@ -123,9 +123,9 @@ CardPictures.CELLS = table.freeze({
 	-- Page 5: the last decor. Free cells: the next items start here.
 	wet_floor = cell(5, 0, 0, 52, 10, 152, 236),
 	-- Wave 2 (D-043)
-	ticket_marquee = cell(5, 1, 0, 28, 10, 200, 236),
-	ticket_neon = cell(5, 2, 0, 28, 10, 199, 236),
-	snack_neon = cell(5, 3, 0, 28, 10, 199, 236),
+	ticket_marquee = cell(5, 1, 0, 27, 10, 202, 236),
+	ticket_neon = cell(5, 2, 0, 27, 10, 202, 236),
+	snack_neon = cell(5, 3, 0, 27, 10, 201, 236),
 	recliner_row = cell(5, 0, 1, 10, 46, 236, 163),
 	cinema_bed = cell(5, 1, 1, 10, 39, 236, 178),
 	bench_row = cell(5, 2, 1, 10, 72, 236, 112),
@@ -153,6 +153,7 @@ CardPictures.CELLS = table.freeze({
 	star_trophy = cell(6, 0, 3, 57, 10, 141, 236),
 	arcade = cell(6, 1, 3, 40, 10, 175, 236),
 	popcorn_cart = cell(6, 2, 3, 54, 10, 147, 236),
+	marquee_front = cell(6, 3, 3, 10, 15, 236, 225),
 	-- Page 7: the awards (D-093).
 	award_broom = cell(7, 0, 0, 46, 10, 164, 236),
 	award_nacho = cell(7, 1, 0, 34, 10, 188, 236),

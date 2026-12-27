@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 21
+ProfileSchema.CURRENT_VERSION = 22
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -122,6 +122,15 @@ local FILMS_V18: { string } = {
 	"Rescue Me Later",
 	"Revenge of the Nachos",
 	"Granny's Grand Prix",
+}
+
+-- The snack bar and its styles when the snack bar got a cell deeper (D-102).
+-- Frozen here on purpose too: a style made later never stood in an older save.
+local DEEPER_SNACK_BARS: { [string]: boolean } = {
+	snack_bar = true,
+	snack_candy = true,
+	snack_diner = true,
+	snack_neon = true,
 }
 
 -- MIGRATIONS[n] turns version n data into version n + 1 data.
@@ -332,6 +341,27 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- server refuse the save instead of dropping them from the goals done,
 	-- which a newer server would then pay again.
 	[20] = function(data)
+		return data
+	end,
+	-- v21 -> v22 (D-102, docs/40-BOOTHS-AND-FIRST-CINEMA.md): the snack bar is
+	-- a cell deeper. It grows at its back, so its front, its line and the way
+	-- to it stay where they were: a placement is saved by its corner with the
+	-- lowest x and z, so that corner moves back a cell where the back is on
+	-- that side (turned 2: it faces +Z; turned 3: it faces +X). Where there is
+	-- no room behind it, loading moves it to the nearest place that has
+	-- (BuildGrid.sanitize), and nothing else goes.
+	[21] = function(data)
+		if type(data.layout) == "table" then
+			for _, entry in data.layout do
+				if type(entry) == "table" and DEEPER_SNACK_BARS[entry.itemId] then
+					if entry.rotation == 2 and type(entry.z) == "number" then
+						entry.z -= 1
+					elseif entry.rotation == 3 and type(entry.x) == "number" then
+						entry.x -= 1
+					end
+				end
+			end
+		end
 		return data
 	end,
 }
