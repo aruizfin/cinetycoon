@@ -66,20 +66,20 @@ Skin.PIECES = table.freeze({
 	sign = piece({ 8, 8, 186, 194 }, { 11, 11, 11, 15 }, { 85, 93, 85, 97 }),
 	-- A measure and what fills it.
 	bar = piece({ 216, 686, 92, 74 }, { 0, 0, 0, 0 }, { 38, 36, 38, 36 }),
-	fill_go = piece({ 592, 686, 66, 50 }, { 0, 0, 0, 0 }, { 29, 24, 29, 24 }),
-	fill_gold = piece({ 666, 686, 66, 50 }, { 0, 0, 0, 0 }, { 29, 24, 29, 24 }),
+	fill_go = piece({ 594, 686, 66, 50 }, { 0, 0, 0, 0 }, { 29, 24, 29, 24 }),
+	fill_gold = piece({ 668, 686, 66, 50 }, { 0, 0, 0, 0 }, { 29, 24, 29, 24 }),
 	-- What a guest asks for, and the bubble's tail ("_no": you don't sell it).
 	bubble = piece({ 418, 390, 140, 142 }, { 11, 11, 11, 15 }, { 64, 62, 64, 68 }),
 	bubble_no = piece({ 566, 390, 140, 142 }, { 11, 11, 11, 15 }, { 64, 62, 64, 68 }),
-	tail = piece({ 316, 686, 64, 62 }, { 0, 0, 0, 0 }),
-	tail_no = piece({ 388, 686, 64, 62 }, { 0, 0, 0, 0 }),
+	tail = piece({ 316, 686, 65, 62 }, { 0, 0, 0, 0 }),
+	tail_no = piece({ 389, 686, 65, 62 }, { 0, 0, 0, 0 }),
 	-- Never stretched: the "!" on a rail button, a slider's handle, a dab of
 	-- paint (white: tint it), marquee bulbs, a soft light.
 	badge = piece({ 344, 570, 105, 106 }, { 7, 7, 7, 9 }),
 	knob = piece({ 457, 570, 99, 101 }, { 10, 10, 10, 14 }),
 	dab = piece({ 714, 390, 130, 128 }, { 9, 9, 9, 12 }),
-	bulb_on = piece({ 526, 686, 58, 58 }, { 0, 0, 0, 0 }),
-	bulb_off = piece({ 460, 686, 58, 58 }, { 0, 0, 0, 0 }),
+	bulb_on = piece({ 528, 686, 58, 58 }, { 0, 0, 0, 0 }),
+	bulb_off = piece({ 462, 686, 58, 58 }, { 0, 0, 0, 0 }),
 	glow = piece({ 852, 390, 128, 128 }, { 0, 0, 0, 0 }),
 } :: { [string]: Piece })
 

@@ -299,7 +299,7 @@ local function fitCard(view: Card, height: number): number
 	end
 	view.bonus.Size = UDim2.new(1, 0, 0, bonus)
 	view.meterRow.Size = UDim2.new(1, 0, 0, meter)
-	local width = math.min(view.panel.body.AbsoluteSize.X - 28, ROW_MAX_WIDTH) -- the body's side padding
+	local width = math.min(view.panel.width(), ROW_MAX_WIDTH)
 	local button = math.floor(math.clamp(width * 0.36, 120, 220))
 	view.decorate.Size = UDim2.new(0, button, 1, 0)
 	view.meter.Size = UDim2.new(1, -(button + Theme.PADDING), 1, 0)

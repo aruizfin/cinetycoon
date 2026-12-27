@@ -1439,6 +1439,7 @@ export type Panel = {
 	body: ScrollingFrame,
 	show: () -> (),
 	hide: () -> (),
+	width: () -> number,
 	fit: (bodyHeight: number?) -> (),
 	hug: (layout: (room: number) -> number) -> (),
 }
@@ -1448,7 +1449,8 @@ export type Panel = {
 -- (and its icon, Theme.PanelIcons, on the board's left end), a red key with
 -- an X on the top right corner, and a scrolling body laid out top to bottom.
 -- show() opens it with a 0.25 s bounce; hide() fades it out in 0.15 s.
--- `onClose` runs when the X is pressed. fit(h) asks for a body h px tall
+-- `onClose` runs when the X is pressed. width() is the room for what is in
+-- the body, side to side, in px. fit(h) asks for a body h px tall
 -- (its content and padding): when that is taller than usual, the frame
 -- grows down to the screen's bottom edge, then up, to show it whole, never
 -- past the screen (the rest scrolls); fit(nil) goes back to the usual size
@@ -1618,6 +1620,13 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	return {
 		root = root,
 		body = body,
+		width = function(): number
+			-- The opening bounce shrinks AbsoluteSize while it plays: divide it
+			-- back out.
+			local factor = if scale.Scale > 0 then scale.Scale else 1
+			local sides = bodyPadding.PaddingLeft.Offset + bodyPadding.PaddingRight.Offset
+			return math.max(math.floor(body.AbsoluteSize.X / factor + 0.5) - sides, 0)
+		end,
 		fit = function(bodyHeight: number?)
 			local before = wantedBody
 			if bodyHeight == before or (bodyHeight and before and math.abs(bodyHeight - before) < 1) then

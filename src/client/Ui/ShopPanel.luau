@@ -48,8 +48,7 @@ local CORNER = 6 -- px: a card's corners (the focus ring follows them)
 local RING = 3 -- px the focus ring stands out past a card's edge
 local RING_PULSES = 3
 local RING_PULSE = TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-local PAD_X = 28 -- the body's padding left and right (Kit.panel): 12 + 16
-local PAD_Y = 16 -- and top and bottom: 4 + 12
+local PAD_Y = 16 -- the body's padding top and bottom (Kit.panel): 4 + 12
 local SMALL_PRINT = "One-time buys, yours to keep. The whole game stays free to play."
 
 local ShopPanel = {}
@@ -349,7 +348,7 @@ function ShopPanel.mount(options: Options): Mounted
 	-- Places the cards in the body's room (ShopCards.layout): `most` px at
 	-- most (Kit.panel's hug). Returns how tall they came out.
 	local function fit(most: number): number
-		local width, height = body.AbsoluteSize.X - PAD_X, most - PAD_Y
+		local width, height = options.panel.width(), most - PAD_Y
 		if width <= 0 or height <= 0 then
 			return most
 		end

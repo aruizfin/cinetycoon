@@ -121,7 +121,7 @@ def bubble(rim, tail=False):
     """A speech bubble cut from card: what a guest asks for. The tail is a
     piece of its own, so the bubble can be any width."""
     edge = mat(rim, rough=0.6, wear=0.0, bump=0)
-    face = mat("#FFF3D9", rough=0.75, wear=0.15, bump=0)
+    face = mat("#FFFFFF", rough=0.75, wear=0.0, bump=0)  # white: it stands out from the paper of a card
     if tail:
         out = rounded([(-0.36, 0.24), (0.36, 0.24), (0.02, -0.30)], 0.10)
         inn = rounded([(-0.29, 0.34), (0.29, 0.34), (0.015, -0.175)], 0.07)
