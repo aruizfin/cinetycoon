@@ -55,12 +55,12 @@ her. The STAFF menu had it. Nothing told him so:
 ## Together with PR #116 (2026-12-27, 22:10 UTC)
 
 PR #116 (round prices, faster staff, a calm first half hour) merged first. Main
-`96c9369` is in this branch now. The code of the two never touched the same
-lines; one test needed both changes ("FOR HIRE" with the new numbers).
+with it is in this branch now. The code of the two never touched the same lines;
+one test needed both changes ("FOR HIRE" with the new numbers).
 
 | Check, outside Studio | Result |
 | --- | --- |
-| Unit tests | 2,485 pass |
+| Unit tests | 2,489 pass (with PR #112's names over stars in too) |
 | StyLua, Selene, both type checks | Clean |
 | Each new part of the staff (check 4 above) | 20 of 20 on a phone, 20 of 20 on a PC |
 | A new player follows all 57 goals, on a phone and with a mouse, and comes back 12 times | No errors and no warnings; every goal paid once |
