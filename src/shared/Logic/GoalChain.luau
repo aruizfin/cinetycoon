@@ -498,10 +498,10 @@ local CHAIN: { Goal } = {
 		go = "Decor",
 	}),
 	goal({
-		-- Staff first, then the next room (D-097's rule, D-100): 48 seats
-		-- bring 38 guests a minute, and at Lv 4 the Cleaner cleans after 32. The
-		-- bot's half hour of saving for the 3rd screen was half an hour of
-		-- dirty seats.
+		-- Staff first, then the next room (D-097's rule, D-100): Lv 4 only
+		-- just keeps up with 48 seats (38 guests a minute), and the save for
+		-- the 3rd screen is long. Without this goal the bot spent it beside a
+		-- full line and dirty seats.
 		id = "staff5",
 		text = "Train all 3 staff to Lv 5",
 		icon = "staff",
@@ -564,8 +564,8 @@ local CHAIN: { Goal } = {
 		go = "Seating",
 	}),
 	goal({
-		-- 72 seats bring 57.6 guests a minute and a level 3 Cleaner cleans
-		-- after 26: the third room makes this the next problem. Lv 6 does 46.
+		-- 72 seats bring 57.6 guests a minute and a level 5 Cleaner cleans 53
+		-- seats: the third room makes this the next problem. Lv 6 cleans 58.
 		id = "cleaner6",
 		text = "Train your Cleaner to Lv 6",
 		icon = "broom",
@@ -604,7 +604,7 @@ local CHAIN: { Goal } = {
 		-- Staff first, then the 4th screen (D-097): with nobody helping, that
 		-- screen earns nothing extra until the Cashier and the Cleaner are both
 		-- Lv 9. This goal and the next fill the 3rd room by themselves: it
-		-- brings 57.6 guests a minute, a Lv 5 Cashier sells to 35 and a Lv 8
+		-- brings 57.6 guests a minute, a Lv 5 Cashier sells to 45 and a Lv 8
 		-- one to 60.
 		id = "cashier8",
 		text = "Train your Cashier to Lv 8",
