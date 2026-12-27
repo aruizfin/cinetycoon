@@ -175,6 +175,9 @@ return function(t: TestKit.Kit)
 			local reveal = Balance.reveal
 			expect(reveal.staffFrom > Tutorial.NEEDED.ticket).toBe(true)
 			expect(reveal.shopFrom ~= reveal.staffFrom and reveal.shopFrom ~= reveal.starsFrom).toBe(true)
+			-- After the first film, which 100 tickets win: not in the same moment.
+			local film = GoalChain.CHAIN[GoalChain.number("tickets100") :: number]
+			expect(reveal.shopFrom >= film.target + 10).toBe(true)
 		end)
 	end)
 end

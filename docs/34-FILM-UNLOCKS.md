@@ -83,14 +83,14 @@ a player who buys what the chip asks for, from joining.
 
 | # | Goal | Reward | Film it wins | Active | Casual | It was goal |
 | --- | --- | --- | --- | --- | --- | --- |
-| 11 | **Sell 100 tickets** (new in D-100) | $100 | The Last Usher ("TICKET, PLEASE.") | 13:23 | 13:25 | 3, Ticket Booth to Lv 3, 4:27 |
-| 15 | Train your Cleaner to Lv 3 | $300 | Night of the Sticky Floor (the usher's shoes stick) | 14:51 | 14:58 | 5, Hire a Cleaner, 6:06 |
-| 21 | Get 20 guests into one show | $1,000 | The Butter Did It (a packed house, everyone a suspect) | 20:52 | 20:58 | 13, 15:55 |
-| 22 | Open a 2nd screen | $750 | Ciak Ciak in Space (the Pellicano's own film) | 23:24 | 23:29 | 19, 26:01 |
-| 26 | Upgrade Ticket Booth to Lv 8 | $400 | One Adult, Please (three kids in a coat at the box office) | 27:41 | 27:48 | 10, Hire a Cashier, 12:25 |
-| 28 | Fill 2 screens: 48 seats | $750 | Love in Row F (two heads lean together in row F) | 31:50 | 31:57 | 2, Reach 16 seats, 3:00 |
-| 30 | Upgrade Popcorn to Lv 6 | $400 | The Popcorn Heist (a golden popcorn bucket) | 34:20 | 34:27 | 8, Popcorn to Lv 3, 7:10 |
-| 34 | Sell 1,000 tickets | $1,500 | Granny's Grand Prix (a race to the finish) | 45:24 | 45:31 | 26, 43:14 |
+| 12 | **Sell 100 tickets** (new in D-100) | $100 | The Last Usher ("TICKET, PLEASE.") | 13:30 | 13:32 | 3, Ticket Booth to Lv 3, 4:27 |
+| 15 | Train your Cleaner to Lv 3 | $300 | Night of the Sticky Floor (the usher's shoes stick) | 14:18 | 14:24 | 5, Hire a Cleaner, 6:06 |
+| 21 | Get 20 guests into one show | $1,000 | The Butter Did It (a packed house, everyone a suspect) | 21:07 | 21:12 | 13, 15:55 |
+| 22 | Open a 2nd screen | $750 | Ciak Ciak in Space (the Pellicano's own film) | 23:38 | 23:43 | 19, 26:01 |
+| 26 | Upgrade Ticket Booth to Lv 8 | $400 | One Adult, Please (three kids in a coat at the box office) | 27:55 | 28:02 | 10, Hire a Cashier, 12:25 |
+| 28 | Fill 2 screens: 48 seats | $750 | Love in Row F (two heads lean together in row F) | 32:04 | 32:10 | 2, Reach 16 seats, 3:00 |
+| 30 | Upgrade Popcorn to Lv 6 | $400 | The Popcorn Heist (a golden popcorn bucket) | 34:34 | 34:41 | 8, Popcorn to Lv 3, 7:10 |
+| 34 | Sell 1,000 tickets | $1,500 | Granny's Grand Prix (a race to the finish) | 45:38 | 45:45 | 26, 43:14 |
 
 (The casual player keeps up now: with half the crowd at first, half of each
 minute is enough to serve everybody.)

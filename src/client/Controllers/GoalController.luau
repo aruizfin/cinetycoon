@@ -104,6 +104,7 @@ local GOAL_ATTRIBUTES: { [string]: true } = {
 	GoalTarget = true,
 	GoalCost = true,
 	GoalFilm = true,
+	CinemaAppeal = true, -- the way to the star a goal wants (Systems/Appeal)
 }
 
 type Chip = {
@@ -554,7 +555,9 @@ local function render()
 	local cost = if entry then 0 else attribute("GoalCost")
 	local share, words = 1, "DONE!"
 	if entry == nil then
-		share, words = GoalChain.barOf(goal, attribute("GoalProgress"), cost, cash, Format.price)
+		local star = if goal.kind == "stars" then Config.Appeal.stars[goal.target] else nil
+		local appeal = if star then { points = attribute("CinemaAppeal"), needed = star } else nil
+		share, words = GoalChain.barOf(goal, attribute("GoalProgress"), cost, cash, Format.price, appeal)
 	end
 	setText(view.bar, words)
 	if math.abs(share - view.share) > 0.001 then

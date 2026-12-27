@@ -763,9 +763,9 @@ return function(t: TestKit.Kit)
 				"tickets25",
 				"cashier",
 				"soda",
+				"snackworker",
 				"tickets100",
 				"star1",
-				"snackworker",
 			})
 		end)
 		it("starts a new save with no film won: the opening reel isn't saved (D-083)", function()

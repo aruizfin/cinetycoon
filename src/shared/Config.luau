@@ -93,6 +93,7 @@ export type CrowdRules = {
 	lineEach: number,
 	ordersFrom: number,
 	sureOrders: number,
+	patience: number,
 	tiersFrom: { [string]: number },
 	hello: { guest: number, tier: string },
 }
@@ -211,7 +212,7 @@ export type Config = {
 	MIN_GUEST_SEATS: number, -- walk-ins: a cinema with fewer seats still gets guests as if it had this many
 	GUEST_QUEUE_MAX: number, -- most guests in the ticket line; a crowded lobby holds fewer (Build.lineRoom)
 	GUEST_STREET_MAX: number, -- most guests on their way in from the street at once (D-070; GuestQueue streetMax)
-	SNACK_PATIENCE_SECONDS: number, -- a ticket holder gives up on the snack after this long
+	SNACK_PATIENCE_SECONDS: number, -- a ticket holder gives up on the snack after this long (later in a new cinema: Crowd.patience)
 
 	-- Showtimes and cleaning (D-028, PROPOSED; docs/07-SHOWTIMES.md)
 	FILM_SECONDS: number, -- the film at the end of each SHOW_CYCLE_SECONDS show; the doors are open before it
@@ -714,8 +715,9 @@ local Config: Config = {
 	-- first creatures have come: Balance.crowd.tiersFrom) and their second
 	-- (D-067) between tickets 270 and 330, or 15 minutes after the first if
 	-- that is sooner: about minute 23 whether you sell fast or by hand (the
-	-- 2026-12-24 playtest met no star from minute 4 to 33). Nobody waits more
-	-- than 1,000 guests for a star (the average gap is about 340, so a
+	-- 2026-12-24 playtest met no star from minute 4 to 33). None comes by luck
+	-- between those two, so each is a moment of its own (D-100). Nobody waits
+	-- more than 1,000 guests for a star (the average gap is about 340, so a
 	-- Legendary comes about 1 in 372 guests: D-045).
 	LegendaryLuck = {
 		tier = "Legendary",

@@ -315,20 +315,54 @@ return function(t: TestKit.Kit)
 			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 100, 15 * MINUTE)).toBe("Common")
 			expect(Rarity.rollWithLuck(LADDER, rng, RULES, streak, 120, 25 * MINUTE)).toBe("Legendary")
 		end)
-		it("is not forced when a second star came by luck", function()
+		it("is the next star: none comes by luck between the first and it (D-100)", function()
 			local streak = Rarity.newStreak()
 			firstStar(streak, 0)
-			expect(Rarity.rollWithLuck(LADDER, fixed(LEGENDARY), RULES, streak, 120, 5 * MINUTE)).toBe(
+			streak.secondAt = 300
+			for sold = 31, 299 do
+				for _, value in { LEGENDARY, MYTHIC } do
+					expect(Rarity.rollWithLuck(LADDER, fixed(value), RULES, streak, sold, MINUTE)).toBe(
+						"Common"
+					)
+				end
+			end
+			expect(streak.seen).toBe(1)
+			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 300, MINUTE)).toBe("Legendary")
+			-- After it, luck brings them as always.
+			expect(Rarity.rollWithLuck(LADDER, fixed(LEGENDARY), RULES, streak, 301, MINUTE)).toBe(
 				"Legendary"
 			)
-			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 300, 20 * MINUTE)).toBe("Common")
-			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 330, 40 * MINUTE)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, fixed(MYTHIC), RULES, streak, 302, MINUTE)).toBe("Mythic")
 		end)
-		it("counts a Mythic as the second star", function()
+		it("leaves the other rarities' chances as they are while it waits for it (D-100)", function()
+			local withRares: { Rarity.Tier } = {
+				{ id = "Common", weight = 80, payMultiplier = 1, announce = false },
+				{ id = "Rare", weight = 10, payMultiplier = 2, announce = false },
+				{ id = "Legendary", weight = 10, payMultiplier = 15, announce = true },
+			}
 			local streak = Rarity.newStreak()
-			firstStar(streak, 0)
-			expect(Rarity.rollWithLuck(LADDER, fixed(MYTHIC), RULES, streak, 120, 5 * MINUTE)).toBe("Mythic")
-			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 300, 20 * MINUTE)).toBe("Common")
+			streak.startTickets, streak.seen, streak.secondAt, streak.lastAt = 0, 1, 300, 0
+			-- The Common and the Rare share the dice: 8 to 1, as before.
+			expect(Rarity.rollWithLuck(withRares, fixed(0.88), RULES, streak, 100, 0)).toBe("Common")
+			expect(Rarity.rollWithLuck(withRares, fixed(0.89), RULES, streak, 101, 0)).toBe("Rare")
+			expect(Rarity.rollWithLuck(withRares, fixed(0.999), RULES, streak, 102, 0)).toBe("Rare")
+		end)
+		it("lets luck bring them again from `secondBy` tickets on, second star or not", function()
+			-- Back at 300 tickets with the second one's ticket behind it.
+			local streak = Rarity.newStreak()
+			expect(Rarity.rollWithLuck(LADDER, fixed(LEGENDARY), RULES, streak, 300, 0)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, fixed(LEGENDARY), RULES, streak, 329, MINUTE)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, fixed(LEGENDARY), RULES, streak, 330, MINUTE)).toBe(
+				"Legendary"
+			)
+		end)
+		it("still takes a star that comes by luck before the first one's ticket as the first", function()
+			local streak = Rarity.newStreak()
+			expect(Rarity.rollWithLuck(LADDER, fixed(MYTHIC), RULES, streak, 10, 0)).toBe("Mythic")
+			expect(Rarity.rollWithLuck(LADDER, fixed(LEGENDARY), RULES, streak, 60, MINUTE)).toBe("Common")
+			expect(Rarity.rollWithLuck(LADDER, fixed(COMMON), RULES, streak, 100, 15 * MINUTE)).toBe(
+				"Legendary"
+			)
 		end)
 		it("waits for the first star: no second one before it", function()
 			local streak = Rarity.newStreak()

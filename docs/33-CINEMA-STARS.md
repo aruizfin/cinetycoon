@@ -116,11 +116,11 @@ out once the room for decorations is full):
 
 | Star | Sales | Active player | Casual player | Follows the goals | Decorations bought so far |
 | --- | --- | --- | --- | --- | --- |
-| 1 | +5% | 19:26 | 19:33 | 13:24 (goal 12) | $280 (14) |
-| 2 | +10% | 22:42 | 24:51 | 24:54 (goal 25) | $820 (30) |
-| 3 | +15% | 28:34 | 38:44 | 34:48 (goal 31) | $1,893 (52) |
-| 4 | +20% | 49:57 | 50:12 | 118:11 | $6,020 (83) |
-| 5 | +25% | 57:37 | 79:22 | 118:11 (goal 49) | $16,100 (91, with swaps); a goal follower with a 2nd floor needs $6,020 |
+| 1 | +5% | 19:26 | 19:33 | 13:30 (goal 13) | $280 (14) |
+| 2 | +10% | 22:42 | 24:51 | 25:07 (goal 25) | $820 (30) |
+| 3 | +15% | 28:34 | 38:44 | 35:01 (goal 31) | $1,893 (52) |
+| 4 | +20% | 49:57 | 50:12 | 118:24 | $6,020 (83) |
+| 5 | +25% | 57:37 | 79:22 | 118:24 (goal 49) | $16,100 (91, with swaps); a goal follower with a 2nd floor needs $6,020 |
 
 | By minute 240 | Earned with stars | Without (`nostars`) | Difference |
 | --- | --- | --- | --- |
@@ -243,4 +243,4 @@ tycoon mechanic, not a reason to try the game, and where a decoration stands
 doesn't count yet.
 
 DECISION (D-082, PROPOSED): Cinema stars [Release, built early]: Lights and Decor items add appeal by price (5 to 100; only the first 4 of each item count), appeal 140/350/650/1,000/1,400 gives 1 to 5 stars, and each star adds 5% to every ticket and snack sale (offline earnings too), paid in whole dollars. Counted by the server from the saved layout after every change; no save change. Seats stay looks-only (D-030); cinema level unlocks stay [Release].
-DECISION (D-100, PROPOSED): The star marks are 250/450/750/1,100/1,500 appeal [MVP], and stars 1, 2 and 3 are goals 12, 25 and 31; the bonus, the items' appeal and the rules stay as D-082 has them.
+DECISION (D-100, PROPOSED): The star marks are 250/450/750/1,100/1,500 appeal [MVP], and stars 1, 2 and 3 are goals 13, 25 and 31; the bonus, the items' appeal and the rules stay as D-082 has them.

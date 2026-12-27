@@ -66,6 +66,9 @@ Balance.crowd = {
 	lineEach = 10,
 	ordersFrom = 3,
 	sureOrders = 2,
+	-- 30 seconds for a snack once the crowd is full (Config). Until then
+	-- more: about 75 when the goals first send you decorating.
+	patience = 90,
 	-- One kind at a time: the small ones first, then the first Legendary
 	-- (Config.LegendaryLuck brings it by ticket 60), the Epics once it left.
 	tiersFrom = { Rare = 15, Legendary = 45, Epic = 80, Mythic = 300 } :: { [string]: number },
@@ -90,7 +93,9 @@ Balance.offline = {
 -- tickets sold: at the latest, if the goal that needs one hasn't come first.
 Balance.reveal = {
 	staffFrom = 60,
-	shopFrom = 90,
+	-- No goal asks for the shop: between the first film won (100 tickets) and
+	-- the first star, a quiet minute with all three helpers at work.
+	shopFrom = 110,
 	starsFrom = 80,
 }
 

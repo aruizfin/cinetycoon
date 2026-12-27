@@ -28,17 +28,19 @@ export type Rules = {
 	lineEach: number, -- tickets sold for each place more (up to the lobby's own room)
 	ordersFrom: number, -- tickets sold before anyone orders a snack
 	sureOrders: number, -- everyone orders until this many orders were served (the guide asks for them)
+	patience: number, -- seconds the first guests wait for their snack; the game's own number from `fullAt` on
 	tiersFrom: { [string]: number }, -- rarity tier id -> tickets sold before one can come
 	hello: { guest: number, tier: string }, -- a new cinema's guest number `guest` is of rarity tier `tier`, for sure
 }
 
+-- How known a cinema is: 0 at its first ticket, 1 from `fullAt` on.
+local function known(rules: Rules, ticketsSold: number): number
+	return if rules.fullAt <= 0 then 1 else math.clamp(ticketsSold / rules.fullAt, 0, 1)
+end
+
 -- The share of the cinema's seats that bring a guest each show.
 function Crowd.share(rules: Rules, ticketsSold: number): number
-	if rules.fullAt <= 0 then
-		return 1
-	end
-	local grown = math.clamp(ticketsSold / rules.fullAt, 0, 1)
-	return rules.from + (1 - rules.from) * grown
+	return rules.from + (1 - rules.from) * known(rules, ticketsSold)
 end
 
 -- Places in the ticket line: `room` is what the lobby holds. A young
@@ -57,6 +59,14 @@ end
 -- guide's snack step never waits on luck.
 function Crowd.surelyOrders(rules: Rules, snacksServed: number): boolean
 	return snacksServed < rules.sureOrders
+end
+
+-- Seconds a guest waits for their snack before they give up on it; `usual`
+-- is what they wait in a cinema everybody knows. A new one's goals send its
+-- owner into build mode for a minute at a time, with nobody else to serve:
+-- in 30 seconds four guests left the snack bar with an angry face.
+function Crowd.patience(rules: Rules, ticketsSold: number, usual: number): number
+	return usual + math.max(rules.patience - usual, 0) * (1 - known(rules, ticketsSold))
 end
 
 -- Whether a guest of this rarity can come yet. A tier with no number comes

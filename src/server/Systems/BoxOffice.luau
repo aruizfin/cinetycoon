@@ -859,7 +859,11 @@ function BoxOffice.start()
 					return young or isStar(guest)
 				end,
 				canSell = Shows.soldOut(player) == nil,
-				snackPatience = Config.SNACK_PATIENCE_SECONDS,
+				snackPatience = Crowd.patience(
+					Config.Crowd,
+					ticketsSold(player),
+					Config.SNACK_PATIENCE_SECONDS
+				),
 				rollRarity = function()
 					local rarity = rollRarity(player)
 					return rarity, pickSpecies(player, rarity)

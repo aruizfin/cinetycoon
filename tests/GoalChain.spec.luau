@@ -359,6 +359,21 @@ return function(t: TestKit.Kit)
 			expect(free).toEqual({ "tickets25", "tickets100", "tickets1000" })
 		end)
 
+		it("hires the Snack Worker before it sends you away from the snack bar", function()
+			-- Played in Studio (D-100). "Sell 100 tickets" came right after Soda:
+			-- the Cashier sells those, so minutes 11 to 13 had nothing in them for
+			-- the player to do. Then came the star, a minute or two of decorating
+			-- with nobody at the snack bar: guests left it with angry faces.
+			local snacks = GoalChain.number("snackworker") :: number
+			expect(GoalChain.CHAIN[snacks - 1].id).toBe("soda")
+			expect(GoalChain.CHAIN[snacks].bar).toBe("cash") -- something to save up for
+			expect(GoalChain.CHAIN[snacks + 1].id).toBe("tickets100")
+			expect(GoalChain.CHAIN[snacks + 2].id).toBe("star1")
+			for _, id in { "cleaner", "cashier" } do
+				expect((GoalChain.number(id) :: number) < snacks).toBe(true)
+			end
+		end)
+
 		it("says when the HUD's STAFF button and stars chip come in (HudReveal)", function()
 			expect(GoalChain.firstHire()).toBe(GoalChain.number("cleaner"))
 			expect(GoalChain.firstDecoration()).toBe(GoalChain.number("decor5"))
@@ -559,7 +574,7 @@ return function(t: TestKit.Kit)
 			end
 			-- The first near minute 13, then one every few minutes (D-100; it
 			-- was one before minute 3, and four more in the next ten).
-			expect(numbers).toEqual({ 11, 15, 21, 22, 26, 28, 30, 34 })
+			expect(numbers).toEqual({ 12, 15, 21, 22, 26, 28, 30, 34 })
 			expect(numbers[#numbers] < GoalChain.number("screen3") :: number).toBe(true)
 		end)
 
@@ -739,6 +754,30 @@ return function(t: TestKit.Kit)
 			expect(words).toBe("21/24 levels")
 			_, words = GoalChain.barOf(GoalChain.byId.upstairs, 3, 0, 900, price)
 			expect(words).toBe("3/10 things")
+		end)
+
+		it("shows the way to the star a goal wants, which every decoration moves (D-100)", function()
+			local star1 = GoalChain.byId.star1
+			local share, words = GoalChain.barOf(star1, 0, 0, 900, price, { points = 150, needed = 250 })
+			expect(words).toBe("150/250 appeal")
+			expect(share).toBe(0.6)
+			share, words = GoalChain.barOf(star1, 0, 0, 900, price, { points = 165, needed = 250 })
+			expect(words).toBe("165/250 appeal")
+			expect(share).toBe(0.66)
+			_, words =
+				GoalChain.barOf(GoalChain.byId.stars5, 4, 0, 900, price, { points = 1240, needed = 1500 })
+			expect(words).toBe("1,240/1,500 appeal")
+			-- Never past the star, and the count once the star is there.
+			share, words = GoalChain.barOf(star1, 0, 0, 900, price, { points = 260, needed = 250 })
+			expect(words).toBe("250/250 appeal")
+			expect(share).toBe(1)
+			share, words = GoalChain.barOf(star1, 1, 0, 900, price, { points = 260, needed = 250 })
+			expect(words).toBe("1/1 stars")
+			expect(share).toBe(1)
+			-- Only a star's goal: the others don't look at it.
+			_, words =
+				GoalChain.barOf(GoalChain.byId.tickets100, 73, 0, 900, price, { points = 150, needed = 250 })
+			expect(words).toBe("73/100 tickets")
 		end)
 
 		it("falls back to the count when there is nothing to buy", function()

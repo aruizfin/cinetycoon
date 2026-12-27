@@ -105,7 +105,7 @@ return function(t: TestKit.Kit)
 					)
 				end
 			end
-			for goal = 1, 12 do
+			for goal = 1, 14 do
 				table.insert(
 					states,
 					fresh({ guide = "over", tickets = 14 + 7 * goal, goal = goal, upgrades = true })

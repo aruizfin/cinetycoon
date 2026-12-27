@@ -108,31 +108,31 @@ so the first goals can be done during the guide.
 | 8 | Reach 20 seats | $100 |  | Seating | 11:15 | 11:23 |
 | 9 | Buy 3 decorations (bought ones only: the starter's are gifts, D-056) | $50 |  | Decor | 11:16 | 11:24 |
 | 10 | Add Soda to the menu | $50 |  | Soda card | 11:25 | 11:33 |
-| 11 | **Sell 100 tickets** (new) | $100 | The Last Usher | A hint | 13:23 | 13:25 |
-| 12 | **Earn your first cinema star** (new; D-082: about $250 of decorations) | $100 |  | Decor | 13:24 | 13:27 |
-| 13 | Hire a Snack Worker | $200 |  | Snack Worker card | 14:22 | 14:28 |
-| 14 | Fill your screen: 24 seats | $150 |  | Seating | 14:22 | 14:28 |
-| 15 | Train your Cleaner to Lv 3 | $300 | Night of the Sticky Floor | Cleaner card | 14:51 | 14:58 |
-| 16 | Upgrade Ticket Booth to Lv 5 | $300 |  | Ticket Booth card | 15:11 | 15:18 |
-| 17 | Buy a land tile (5 owned) | $150 |  | Land | 17:09 | 17:15 |
-| 18 | Add Hot Dogs to the menu | $150 |  | Hot Dog card | 18:05 | 18:11 |
-| 19 | Train your Cashier to Lv 2 | $350 |  | Cashier card | 18:19 | 18:25 |
-| 20 | Own 6 land tiles (the 2nd screen needs 6) | $250 |  | Land | 20:52 | 20:58 |
-| 21 | Get 20 guests into one show (D-083: the most seated in one screen at once this session; "Best show: 14/20") | $1,000 | The Butter Did It | A hint: sell tickets yourself or train your Cashier, keep the seats clean | 20:52 | 20:58 |
-| 22 | Open a 2nd screen | $750 | Ciak Ciak in Space | Screens | 23:24 | 23:29 |
-| 23 | Reach 36 seats | $300 |  | Seating | 23:25 | 23:30 |
-| 24 | **Train all 3 staff to Lv 3** (new): what a second room needs | $400 |  | The card of the one furthest behind | 24:44 | 24:51 |
-| 25 | **Earn 2 cinema stars** (new): the new room is bare | $400 |  | Decor | 24:54 | 25:01 |
-| 26 | Upgrade Ticket Booth to Lv 8 | $400 | One Adult, Please | Ticket Booth card | 27:41 | 27:48 |
-| 27 | Own 8 land tiles | $600 |  | Land | 31:49 | 31:56 |
-| 28 | Fill 2 screens: 48 seats | $750 | Love in Row F | Seating | 31:50 | 31:57 |
-| 29 | **Train all 3 staff to Lv 4** (new) | $600 |  | The card of the one furthest behind | 34:18 | 34:25 |
-| 30 | Upgrade Popcorn to Lv 6 | $400 | The Popcorn Heist | Popcorn card | 34:20 | 34:27 |
-| 31 | Earn 3 cinema stars (it stood after the 3rd screen) | $1,000 |  | Decor | 34:48 | 34:55 |
-| 32 | Train all 3 staff to Lv 5 (it stood after the 3rd screen) | $1,000 |  | The card of the one furthest behind | 39:46 | 39:53 |
-| 33 | Own 10 land tiles (the 3rd screen needs 10) | $1,000 |  | Land | 45:24 | 45:31 |
-| 34 | Sell 1,000 tickets (D-083: every ticket ever sold, the Cashier's too) | $1,500 | Granny's Grand Prix | Ticket Booth card | 45:24 | 45:31 |
-| 35 | Open a 3rd screen | $2,000 |  | Screens | 51:42 | 51:49 |
+| 11 | Hire a Snack Worker: the third helper, before decorating takes you out of the lobby | $200 |  | Snack Worker card | 13:06 | 13:13 |
+| 12 | **Sell 100 tickets** (new) | $100 | The Last Usher | A hint | 13:30 | 13:32 |
+| 13 | **Earn your first cinema star** (new; D-082: about $250 of decorations) | $100 |  | Decor | 13:31 | 13:33 |
+| 14 | Fill your screen: 24 seats | $150 |  | Seating | 13:31 | 13:33 |
+| 15 | Train your Cleaner to Lv 3 | $300 | Night of the Sticky Floor | Cleaner card | 14:18 | 14:24 |
+| 16 | Upgrade Ticket Booth to Lv 5 | $300 |  | Ticket Booth card | 15:27 | 15:34 |
+| 17 | Buy a land tile (5 owned) | $150 |  | Land | 17:25 | 17:31 |
+| 18 | Add Hot Dogs to the menu | $150 |  | Hot Dog card | 18:20 | 18:26 |
+| 19 | Train your Cashier to Lv 2 | $350 |  | Cashier card | 18:34 | 18:40 |
+| 20 | Own 6 land tiles (the 2nd screen needs 6) | $250 |  | Land | 21:07 | 21:12 |
+| 21 | Get 20 guests into one show (D-083: the most seated in one screen at once this session; "Best show: 14/20") | $1,000 | The Butter Did It | A hint: sell tickets yourself or train your Cashier, keep the seats clean | 21:07 | 21:12 |
+| 22 | Open a 2nd screen | $750 | Ciak Ciak in Space | Screens | 23:38 | 23:43 |
+| 23 | Reach 36 seats | $300 |  | Seating | 23:39 | 23:44 |
+| 24 | **Train all 3 staff to Lv 3** (new): what a second room needs | $400 |  | The card of the one furthest behind | 24:58 | 25:05 |
+| 25 | **Earn 2 cinema stars** (new): the new room is bare | $400 |  | Decor | 25:08 | 25:15 |
+| 26 | Upgrade Ticket Booth to Lv 8 | $400 | One Adult, Please | Ticket Booth card | 27:55 | 28:02 |
+| 27 | Own 8 land tiles | $600 |  | Land | 32:03 | 32:09 |
+| 28 | Fill 2 screens: 48 seats | $750 | Love in Row F | Seating | 32:04 | 32:10 |
+| 29 | **Train all 3 staff to Lv 4** (new) | $600 |  | The card of the one furthest behind | 34:32 | 34:39 |
+| 30 | Upgrade Popcorn to Lv 6 | $400 | The Popcorn Heist | Popcorn card | 34:34 | 34:41 |
+| 31 | Earn 3 cinema stars (it stood after the 3rd screen) | $1,000 |  | Decor | 35:02 | 35:09 |
+| 32 | Train all 3 staff to Lv 5 (it stood after the 3rd screen) | $1,000 |  | The card of the one furthest behind | 40:00 | 40:07 |
+| 33 | Own 10 land tiles (the 3rd screen needs 10) | $1,000 |  | Land | 45:38 | 45:45 |
+| 34 | Sell 1,000 tickets (D-083: every ticket ever sold, the Cashier's too) | $1,500 | Granny's Grand Prix | Ticket Booth card | 45:38 | 45:45 |
+| 35 | Open a 3rd screen | $2,000 |  | Screens | 51:56 | 52:03 |
 | | **The first 35** | **$14,725** | **8 films** | | | |
 | 36 to 57 | The late goals: the table in "The late goals (D-093)" | $38,500 | 9 awards | | | |
 
@@ -165,28 +165,28 @@ done!" showed, the chip went away, and nothing said what comes next: the
 
 | # | Goal | Reward | Tap goes to | Active | Casual | Casual, 40 min a day | 2x Cash, 40 min a day |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 35 | Open a 3rd screen | $2,000 | Screens | 51:42 | 51:49 | 45:42, day 2 | 36:34, day 1 |
-| 36 | Fill 3 screens: 72 seats | $500 | Seating | 51:43 | 51:50 | 45:43, day 2 | 36:34, day 1 |
-| 37 | Train your Cleaner to Lv 6 (72 seats bring 57.6 guests a minute; Lv 5 cleans up after 53, Lv 6 after 58) | **Golden Broom** | Cleaner card | 52:14 | 52:23 | 46:11, day 2 | 36:35, day 1 |
-| 38 | Add Nachos to the menu | **Golden Nacho** | Nachos card | 53:34 | 53:46 | 46:11, day 2 | 36:35, day 1 |
-| 39 | Upgrade Ticket Booth to Lv 10 | $1,000 | Ticket Booth card | 56:00 | 56:19 | 47:34, day 2 | 36:35, day 1 |
-| 40 | Train your Cashier to Lv 8 (D-097: sells to a full 3rd room by themselves) | $1,500 | Cashier card | 64:17 | 64:49 | 55:40, day 2 | 37:44, day 1 |
-| 41 | Train your Cleaner to Lv 8 (D-095, moved up by D-097: a full 3rd room needs it) | $1,500 | Cleaner card | 67:24 | 67:56 | 58:37, day 2 | 39:04, day 1 |
-| 42 | Own 12 land tiles | $1,500 | Land | 73:16 | 73:48 | 64:11, day 2 | 40:01, day 2 |
-| 43 | Train your Cashier to Lv 9 (D-097: what the 4th room needs) | $2,000 | Cashier card | 78:34 | 79:07 | 69:14, day 2 | 40:02, day 2 |
-| 44 | Train your Cleaner to Lv 9 (D-097: the same) | $2,000 | Cleaner card | 80:46 | 81:19 | 71:19, day 2 | 40:03, day 2 |
-| 45 | Get land for a 4th screen (14 tiles) | $2,500 | Land | 92:30 | 93:03 | 80:01, day 3 | 40:31, day 2 |
-| 46 | Open a 4th screen | **The Pellicano** | Screens | 109:55 | 110:28 | 89:34, day 3 | 47:59, day 2 |
-| 47 | Fill 4 screens: 96 seats | $2,000 | Seating | 110:18 | 110:52 | 89:57, day 3 | 48:09, day 2 |
-| 48 | Add Wings to the menu | **Golden Wing** | Wings card | 117:04 | 117:51 | 96:40, day 3 | 51:06, day 2 |
-| 49 | Earn all 5 cinema stars | **The Stellina** | Decor | 118:11 | 119:01 | 97:48, day 3 | 51:06, day 2 |
-| 50 | Put 10 things on Floor 2 | $2,000 | Build mode on Floor 2, Decor | 118:32 | 119:22 | 98:08, day 3 | 51:15, day 2 |
-| 51 | Train all 3 staff to Lv 8 (only the Snack Worker is left, since D-097) | $4,000 | The card of the one furthest behind | 125:35 | 126:41 | 105:10, day 3 | 54:28, day 2 |
-| 52 | Own all 16 land tiles | **The Tricheco** | Land | 141:25 | 143:05 | 120:01, day 4 | 61:37, day 2 |
-| 53 | Train all 3 staff to Lv 10 (enough for 4 full screens, D-068) | $8,000 | The card of the one furthest behind | 161:00 | 162:57 | 130:35, day 4 | 70:27, day 2 |
-| 54 | Upgrade Wings to Lv 5 (the dearest thing in the game) | $10,000 | Wings card | 245:31 | 247:28 | 200:01, day 6 | 98:28, day 3 |
-| 55 | Sell 10,000 tickets | **Silver Ticket** | A hint | 245:31 | 247:28 | 200:01, day 6 | 156:37, day 4 |
-| 56 | Sell 25,000 tickets | **Gold Ticket** | A hint | 375:02 | 375:14 | 368:29, day 10 | 351:56, day 9 |
+| 35 | Open a 3rd screen | $2,000 | Screens | 51:56 | 52:03 | 45:54, day 2 | 36:39, day 1 |
+| 36 | Fill 3 screens: 72 seats | $500 | Seating | 51:57 | 52:04 | 45:55, day 2 | 36:39, day 1 |
+| 37 | Train your Cleaner to Lv 6 (72 seats bring 57.6 guests a minute; Lv 5 cleans up after 53, Lv 6 after 58) | **Golden Broom** | Cleaner card | 52:28 | 52:37 | 46:23, day 2 | 36:40, day 1 |
+| 38 | Add Nachos to the menu | **Golden Nacho** | Nachos card | 53:48 | 53:59 | 46:23, day 2 | 36:40, day 1 |
+| 39 | Upgrade Ticket Booth to Lv 10 | $1,000 | Ticket Booth card | 56:14 | 56:33 | 47:46, day 2 | 36:40, day 1 |
+| 40 | Train your Cashier to Lv 8 (D-097: sells to a full 3rd room by themselves) | $1,500 | Cashier card | 64:31 | 65:03 | 55:51, day 2 | 37:51, day 1 |
+| 41 | Train your Cleaner to Lv 8 (D-095, moved up by D-097: a full 3rd room needs it) | $1,500 | Cleaner card | 67:38 | 68:10 | 58:49, day 2 | 39:11, day 1 |
+| 42 | Own 12 land tiles | $1,500 | Land | 73:30 | 74:02 | 64:23, day 2 | 40:01, day 2 |
+| 43 | Train your Cashier to Lv 9 (D-097: what the 4th room needs) | $2,000 | Cashier card | 78:48 | 79:21 | 69:25, day 2 | 40:02, day 2 |
+| 44 | Train your Cleaner to Lv 9 (D-097: the same) | $2,000 | Cleaner card | 81:00 | 81:33 | 71:31, day 2 | 40:03, day 2 |
+| 45 | Get land for a 4th screen (14 tiles) | $2,500 | Land | 92:44 | 93:16 | 80:01, day 3 | 40:38, day 2 |
+| 46 | Open a 4th screen | **The Pellicano** | Screens | 110:09 | 110:41 | 89:45, day 3 | 48:05, day 2 |
+| 47 | Fill 4 screens: 96 seats | $2,000 | Seating | 110:32 | 111:06 | 90:09, day 3 | 48:16, day 2 |
+| 48 | Add Wings to the menu | **Golden Wing** | Wings card | 117:18 | 118:05 | 96:52, day 3 | 51:12, day 2 |
+| 49 | Earn all 5 cinema stars | **The Stellina** | Decor | 118:25 | 119:15 | 98:00, day 3 | 51:12, day 2 |
+| 50 | Put 10 things on Floor 2 | $2,000 | Build mode on Floor 2, Decor | 118:46 | 119:36 | 98:20, day 3 | 51:22, day 2 |
+| 51 | Train all 3 staff to Lv 8 (only the Snack Worker is left, since D-097) | $4,000 | The card of the one furthest behind | 125:49 | 126:55 | 105:22, day 3 | 54:35, day 2 |
+| 52 | Own all 16 land tiles | **The Tricheco** | Land | 141:39 | 143:19 | 120:01, day 4 | 61:43, day 2 |
+| 53 | Train all 3 staff to Lv 10 (enough for 4 full screens, D-068) | $8,000 | The card of the one furthest behind | 161:14 | 163:11 | 130:46, day 4 | 70:33, day 2 |
+| 54 | Upgrade Wings to Lv 5 (the dearest thing in the game) | $10,000 | Wings card | 245:45 | 247:42 | 200:01, day 6 | 98:35, day 3 |
+| 55 | Sell 10,000 tickets | **Silver Ticket** | A hint | 245:45 | 247:42 | 200:01, day 6 | 156:43, day 4 |
+| 56 | Sell 25,000 tickets | **Gold Ticket** | A hint | 375:15 | 375:27 | 368:40, day 10 | 352:02, day 9 |
 | 57 | Sell 100,000 tickets | **Diamond Ticket** | A hint | about 22.5 hours of play | about 22.5 hours | about day 34 |  |
 | | **The late 22** | **$38,500 and 9 awards** | | | | | |
 

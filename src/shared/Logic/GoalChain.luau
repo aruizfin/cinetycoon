@@ -244,9 +244,26 @@ local CHAIN: { Goal } = {
 		go = "Soda",
 	}),
 	goal({
-		-- The first film to win, a moment of its own: nothing to buy, and
-		-- nothing else new for minutes around it (D-100; the first one came
-		-- before minute 3 and the next every 80 seconds).
+		-- The third helper, and the first thing to save up for: the snacks are
+		-- yours alone to sell until then. Before the 100 tickets, which the
+		-- Cashier sells without you, and before the star, which takes you out
+		-- of the lobby for a minute or two. The other way round minutes 11 to
+		-- 13 had nothing in them for you to do, and guests gave up on their
+		-- snacks while you decorated (played in Studio, D-100).
+		id = "snackworker",
+		text = "Hire a Snack Worker",
+		icon = "cutlery",
+		kind = "level",
+		upgrade = "SnackWorker",
+		target = 1,
+		reward = 200,
+		bar = "cash",
+		go = "SnackWorker",
+	}),
+	goal({
+		-- The first film to win, a moment of its own: nothing to buy, and all
+		-- three helpers at work (D-100; the first film came before minute 3
+		-- and the next every 80 seconds).
 		id = "tickets100",
 		text = "Sell 100 tickets",
 		icon = "ticket",
@@ -259,7 +276,7 @@ local CHAIN: { Goal } = {
 	}),
 	goal({
 		-- About $280 of decorations at least (docs/33-CINEMA-STARS.md): the 3
-		-- of the goal above are a start, not a star (D-100).
+		-- you bought already are a start, not a star (D-100).
 		id = "star1",
 		text = "Earn your first cinema star",
 		icon = "star",
@@ -268,17 +285,6 @@ local CHAIN: { Goal } = {
 		reward = 100,
 		bar = "count",
 		go = "Decor",
-	}),
-	goal({
-		id = "snackworker",
-		text = "Hire a Snack Worker",
-		icon = "cutlery",
-		kind = "level",
-		upgrade = "SnackWorker",
-		target = 1,
-		reward = 200,
-		bar = "cash",
-		go = "SnackWorker",
 	}),
 	goal({
 		id = "seats24",
@@ -1013,18 +1019,25 @@ local function grouped(count: number): string
 	return digits
 end
 
+-- How near the star is that a goal wants: the cinema's appeal now, and what
+-- that star takes (Config.Appeal.stars).
+export type Appeal = { points: number, needed: number }
+
 -- What the chip's bar says for `entry`, and how full it is (0 to 1). For
 -- a goal with one thing left to buy: your `cash` toward `cost`, the price
 -- of that thing ("$312 / $400", then "Ready to buy!"); with more than one,
 -- the count goes first ("11/12: $3,200 / $8,543", D-093). Otherwise, or
 -- with nothing to buy: the count ("13/16 seats", "Lv 1/3", "Best show:
--- 14/20"). `price` writes money (Logic/Format.price on the client).
+-- 14/20"). A goal for a star shows the way there, `appeal`, which every
+-- decoration moves ("150/250 appeal": "0/1 stars" stood still while you
+-- decorated, D-100). `price` writes money (Logic/Format.price on the client).
 function GoalChain.barOf(
 	entry: Goal,
 	progress: number,
 	cost: number,
 	cash: number,
-	price: (number) -> string
+	price: (number) -> string,
+	appeal: Appeal?
 ): (number, string)
 	local count = math.clamp(progress, 0, entry.target)
 	if entry.bar == "cash" and cost > 0 then
@@ -1042,6 +1055,9 @@ function GoalChain.barOf(
 		return share, `Lv {count}/{entry.target}`
 	elseif entry.kind == "crowd" then
 		return share, `Best show: {count}/{entry.target}` -- the most so far, not the show on now
+	elseif entry.kind == "stars" and appeal ~= nil and count < entry.target and appeal.needed > 0 then
+		local points = math.clamp(appeal.points, 0, appeal.needed)
+		return points / appeal.needed, `{grouped(points)}/{grouped(appeal.needed)} appeal`
 	end
 	return share, `{grouped(count)}/{grouped(entry.target)} {UNITS[entry.kind]}`
 end

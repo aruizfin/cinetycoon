@@ -13,6 +13,7 @@ local RULES: Crowd.Rules = {
 	lineEach = 10,
 	ordersFrom = 3,
 	sureOrders = 2,
+	patience = 90,
 	tiersFrom = { Rare = 15, Legendary = 45 },
 	hello = { guest = 3, tier = "Rare" },
 }
@@ -79,6 +80,24 @@ return function(t: TestKit.Kit)
 			expect(Crowd.surelyOrders(RULES, 0)).toBe(true)
 			expect(Crowd.surelyOrders(RULES, 1)).toBe(true)
 			expect(Crowd.surelyOrders(RULES, 2)).toBe(false)
+		end)
+	end)
+
+	describe("Crowd.patience", function()
+		it("starts at `patience` and comes down to the usual wait with a full crowd", function()
+			near(Crowd.patience(RULES, 0, 30), 90)
+			near(Crowd.patience(RULES, 100, 30), 60)
+			near(Crowd.patience(RULES, 200, 30), 30)
+			near(Crowd.patience(RULES, 100_000, 30), 30)
+			near(Crowd.patience(RULES, -5, 30), 90)
+		end)
+		it("never makes a new cinema's guests less patient than the usual ones", function()
+			near(Crowd.patience(RULES, 0, 120), 120)
+		end)
+		it("is the usual wait with the rule switched off", function()
+			local off = table.clone(RULES)
+			off.fullAt = 0
+			near(Crowd.patience(off, 0, 30), 30)
 		end)
 	end)
 
@@ -185,6 +204,14 @@ return function(t: TestKit.Kit)
 			-- (measured with the bot). 16 seats and 60 tickets: about when the
 			-- Cleaner is hired.
 			expect(guestsAMinute(16, 60) < 9).toBe(true)
+		end)
+		it("lets a new owner build for a minute without losing a snack sale", function()
+			-- The first decorations and the first star come at about 60 to 110
+			-- tickets, with nobody hired for the snack bar yet.
+			for sold = 0, 110 do
+				expect(Crowd.patience(crowd, sold, GameConfig.SNACK_PATIENCE_SECONDS) >= 60).toBe(true)
+			end
+			expect(Crowd.patience(crowd, crowd.fullAt, GameConfig.SNACK_PATIENCE_SECONDS)).toBe(30)
 		end)
 		it("keeps the line short while the owner is alone", function()
 			expect(Crowd.lineMax(crowd, 0, 12)).toBe(3)

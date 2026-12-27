@@ -98,7 +98,8 @@ export type LuckRules = {
 	firstFrom: number, -- the first one comes at a random ticketsSold from here...
 	firstBy: number, -- ...to here (keep it below newSaveTickets)
 	-- D-067: a second one, so a new player's first half hour is not one star
-	-- and then nothing. It comes at a random ticketsSold from here...
+	-- and then nothing, and none by luck before it (D-100). It comes at a
+	-- random ticketsSold from here...
 	secondFrom: number,
 	secondBy: number, -- ...to here (keep it above newSaveTickets): a session that starts at or past it gets none
 	secondAfterMinutes: number, -- ...or this long after the first one, if that comes sooner
@@ -166,8 +167,17 @@ local function secondDue(
 	return now ~= nil and lastAt ~= nil and now - lastAt >= rules.secondAfterMinutes * 60
 end
 
--- Like roll(), but forces `rules.tier` when the luck rules say so, and
--- updates `streak`. `ticketsSold` is the save's lifetime count (math.huge
+-- D-100: true between a save's first star and its second one, when none
+-- comes by luck. Played in real time, the second came 30 seconds after the
+-- first: 4 in 10 new players would have met one so soon, and two in a minute
+-- are just two more guests. From `secondBy` tickets on, luck brings them too.
+local function quiet(rules: LuckRules, streak: Streak, ticketsSold: number): boolean
+	return ticketsSold < rules.secondBy and starsMet(rules, streak) == 1
+end
+
+-- Like roll(), but forces `rules.tier` when the luck rules say so, keeps it
+-- and the rarer ones away while they say that (`quiet`), and updates
+-- `streak`. `ticketsSold` is the save's lifetime count (math.huge
 -- if unknown, which turns the new-save rules off). `now` is a clock in
 -- seconds (the server passes os.clock()) for the second one's minutes; nil
 -- leaves only its ticket. A tier with weight 0 is never forced.
@@ -199,7 +209,13 @@ function Rarity.rollWithLuck(
 			forced = secondDue(rules, streak, rng, ticketsSold, now)
 		end
 	end
-	local id = if forced then rules.tier else Rarity.roll(tiers, rng)
+	local pool = tiers
+	if not forced and quiet(rules, streak, ticketsSold) then
+		pool = Rarity.among(tiers, function(id)
+			return not Rarity.atLeast(tiers, id, rules.tier)
+		end)
+	end
+	local id = if forced then rules.tier else Rarity.roll(pool, rng)
 	-- Someone who just met a Mythic needs no forced Legendary.
 	if Rarity.atLeast(tiers, id, rules.tier) then
 		streak.since = 0
