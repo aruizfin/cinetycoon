@@ -5,9 +5,9 @@ have to work a lot on the building", with 8 screenshots. It comes in steps,
 each its own Pull Request, tested and scored on its own. This page is the
 plan and, step by step, how each part works.
 
-## What he ran into
+## What Andres ran into
 
-| # | In his words | Why it happened |
+| # | In Andres's words | Why it happened |
 | --- | --- | --- |
 | 1 | "There's these spaces, man. That's not cool." "I can't put them together." | A wall is 1 stud thick in the middle of its 2-stud square. Where one ends against the side of another, half a stud stays open; at a corner the longer one sticks out half a stud |
 | 2 | "I can put the poster next to a poster. There have to be a space there" | The Wall Poster's frame is 2.8 studs wide on a 4-stud footprint |
@@ -21,7 +21,7 @@ plan and, step by step, how each part works.
 ## How the best builders do it
 
 Read on 2026-12-27: wikis, update posts and guides; no game was copied, only
-how it works. He also named "Super Retail Tycoon"; no Roblox game has that
+how it works. Andres also named "Super Retail Tycoon"; no Roblox game has that
 name, so this reads Retail Tycoon 2.
 
 | | Bloxburg | Restaurant Tycoon 3 | Retail Tycoon 2 | The Sims 4 |
