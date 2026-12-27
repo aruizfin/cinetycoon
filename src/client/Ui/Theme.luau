@@ -1,26 +1,42 @@
 --!strict
 -- Theme: every colour, font, size and animation the UI uses, in one place
--- (docs/05-UI.md section 10). The look is "Marquee Night" (D-035,
--- docs/14-UI-STYLE.md): dark purple boards, gold marquee bulbs, red velvet
--- title plates, chunky "candy" buttons with a dark plum outline, and white
--- letters outlined in the same plum. Restyling the game means editing this
+-- (docs/05-UI.md section 10). The look is "Prop Cupboard" (D-104,
+-- docs/14-UI-STYLE.md): everything on the screen is a small real thing from
+-- a cinema, modelled in Blender. The cash is a paper ticket, a menu is a red
+-- lacquered frame under a lit letter board, a button is a key you push in,
+-- and the icons are toys. Dark plum backs, cream paper, brass and red; green
+-- only for what spends or earns money. Restyling the game means editing this
 -- file; nobody hand-edits ScreenGuis in Studio.
 --
--- Icons are the game's own pictures (Shared/Logic/IconAtlas, shown by
--- Kit.icon). The emoji below stand in for them until the pictures are
--- uploaded to Roblox.
+-- The rendered pieces are in Shared/Logic/Skin (put on by Ui/Kit) and the
+-- icons in Shared/Logic/IconAtlas (Kit.icon). The plain colours below draw
+-- the same shapes until those pictures are uploaded and loaded.
 
 local Theme = {}
 
--- Fonts (D-035). TITLE_FONT (Luckiest Guy) for titles, buttons, tabs,
--- captions and the cash: write those in CAPITALS (Kit.button does it for
--- you), its small letters look odd. FONT (Fredoka One) for what people read:
--- hints, names, details and prices (Luckiest Guy's $ reads badly).
+-- Fonts (D-104). Words are written as people write them ("Buy land"), never
+-- in capitals, except on the lit sign over a menu, whose letters are capitals
+-- on real cinemas too.
+--   title: buttons, names, numbers, headings. Nunito at its heaviest.
+--   body: what people read: hints, notes, details. Nunito, a little lighter.
+--   sign: the letters on a menu's sign. Oswald, narrow like the real ones.
+local NUNITO = "rbxasset://fonts/families/Nunito.json"
+Theme.Fonts = table.freeze({
+	title = Font.new(NUNITO, Enum.FontWeight.Heavy),
+	body = Font.new(NUNITO, Enum.FontWeight.ExtraBold),
+	sign = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
+})
+-- The older way to name a font, for code that sets `Font` (words over the
+-- world). New code sets FontFace from Theme.Fonts.
 Theme.FONT = Enum.Font.FredokaOne
-Theme.TITLE_FONT = Enum.Font.LuckiestGuy
--- The same two by name, for rich text: `<font face="FredokaOne">$40</font>`.
-Theme.FONT_NAME = "FredokaOne"
-Theme.TITLE_FONT_NAME = "LuckiestGuy"
+Theme.TITLE_FONT = Enum.Font.FredokaOne
+-- By name, for rich text: `<font face="Nunito" weight="900">$40</font>`.
+Theme.FONT_NAME = "Nunito"
+Theme.TITLE_FONT_NAME = "Nunito"
+-- Nunito's letters are small for their text size: a capital is 0.53 of it,
+-- where the older fonts' were 0.58 and 0.71. Kit lets text grow this much
+-- past the size asked for, so a 24 looks as big as a 24 did.
+Theme.TEXT_GROW = table.freeze({ title = 1.25, body = 1.1, sign = 1.2 })
 
 -- Sizes. Buttons size from the screen's HEIGHT (landscape phones are short):
 -- 13% of a small phone's free area is under 44 px, so it gets the 44 px
@@ -31,9 +47,9 @@ Theme.MIN_TAP = 44
 Theme.MAX_TAP = 80
 Theme.CORNER = UDim.new(0.22, 0)
 Theme.PADDING = 8 -- px between things
-Theme.LIP = 0.14 -- share of a candy button's height that is its darker 3D edge
-Theme.OUTLINE = 2.5 -- px: the plum outline round buttons, cards and pills
-Theme.BOARD_OUTLINE = 4 -- px: the plum outline round panels and plates
+Theme.LIP = 0.25 -- share of a plain key's height that is its darker front edge
+Theme.OUTLINE = 2 -- px: the edge round plain keys, cards and plates
+Theme.BOARD_OUTLINE = 4 -- px: the edge round plain frames and signs
 Theme.BULB_SECONDS = 0.5 -- the marquee bulbs' chase, per step
 
 -- Text: sized from the screen's height, inside these bounds (px).
@@ -53,15 +69,15 @@ export type Colors = {
 	text: Color3,
 	textDim: Color3,
 	disabled: Color3,
+	unlit: Color3, -- an icon you can't use now is shown in the dark: its tint
 	badge: Color3,
 	info: Color3,
 	success: Color3,
 	warning: Color3,
 	error: Color3,
 	textOnGold: Color3,
-	-- Marquee Night (D-035).
-	ink: Color3, -- every outline, and text on light faces
-	heading: Color3, -- section headers ("COUNTERS")
+	ink: Color3, -- words on paper, and the edge of plain shapes
+	heading: Color3, -- headings on the dark back ("Tickets and snacks")
 	panelTop: Color3,
 	panelBottom: Color3,
 	rowTop: Color3,
@@ -81,108 +97,126 @@ export type Colors = {
 }
 
 Theme.Colors = table.freeze({
-	panel = Color3.fromRGB(58, 31, 118),
+	panel = Color3.fromRGB(58, 20, 46),
 	panelTransparency = 0,
-	row = Color3.fromRGB(85, 48, 166),
-	button = Color3.fromRGB(122, 85, 240),
-	gold = Color3.fromRGB(255, 194, 31),
-	go = Color3.fromRGB(47, 191, 74),
-	stop = Color3.fromRGB(229, 51, 75),
+	row = Color3.fromRGB(255, 243, 217),
+	button = Color3.fromRGB(255, 235, 196),
+	gold = Color3.fromRGB(255, 200, 58), -- #FFC83A, brass and picked things
+	go = Color3.fromRGB(53, 182, 44), -- #35B62C
+	stop = Color3.fromRGB(224, 48, 58), -- #E0303A
 	text = Color3.new(1, 1, 1),
-	textDim = Color3.fromRGB(212, 198, 255),
-	disabled = Color3.fromRGB(143, 136, 163),
-	badge = Color3.fromRGB(240, 38, 63),
-	-- Toast colours (docs/05-UI.md section 4.3); Theme.Toasts has their gradients.
-	info = Color3.fromRGB(106, 69, 224),
-	success = Color3.fromRGB(47, 184, 74),
-	warning = Color3.fromRGB(245, 154, 27),
-	error = Color3.fromRGB(224, 51, 75),
-	textOnGold = Color3.fromRGB(30, 11, 51),
-	ink = Color3.fromRGB(30, 11, 51), -- #1E0B33
-	heading = Color3.fromRGB(255, 210, 63), -- #FFD23F
-	panelTop = Color3.fromRGB(78, 42, 150), -- #4E2A96
-	panelBottom = Color3.fromRGB(42, 20, 89), -- #2A1459
-	rowTop = Color3.fromRGB(99, 64, 181), -- #6340B5
-	rowBottom = Color3.fromRGB(71, 37, 140), -- #47258C
-	cardTop = Color3.fromRGB(255, 255, 255),
-	cardBottom = Color3.fromRGB(226, 213, 255), -- #E2D5FF
-	velvetTop = Color3.fromRGB(255, 99, 120), -- #FF6378
-	velvetBottom = Color3.fromRGB(201, 31, 62), -- #C91F3E
-	pillTop = Color3.fromRGB(74, 38, 144), -- #4A2690
-	pillBottom = Color3.fromRGB(36, 16, 74), -- #24104A
-	creamTop = Color3.fromRGB(255, 248, 232), -- #FFF8E8
-	creamBottom = Color3.fromRGB(255, 231, 184), -- #FFE7B8
-	bulb = Color3.fromRGB(255, 246, 194), -- #FFF6C2
-	bulbDim = Color3.fromRGB(196, 140, 40),
-	bulbRing = Color3.fromRGB(255, 176, 31), -- #FFB01F
-	innerLine = Color3.new(1, 1, 1),
+	textDim = Color3.fromRGB(226, 201, 213), -- #E2C9D5, notes on the dark back
+	disabled = Color3.fromRGB(140, 135, 148),
+	unlit = Color3.fromRGB(128, 116, 134),
+	badge = Color3.fromRGB(240, 48, 60),
+	-- What a notice is about (Theme.Toasts has their paper).
+	info = Color3.fromRGB(46, 134, 224),
+	success = Color3.fromRGB(43, 138, 34),
+	warning = Color3.fromRGB(224, 138, 16),
+	error = Color3.fromRGB(200, 24, 42),
+	textOnGold = Color3.fromRGB(74, 35, 6), -- #4A2306
+	ink = Color3.fromRGB(51, 18, 31), -- #33121F, words on paper; the edge of plain shapes
+	heading = Color3.fromRGB(255, 215, 90), -- #FFD75A, headings on the dark back
+	-- A menu's frame and the build drawer.
+	panelTop = Color3.fromRGB(66, 24, 54), -- #421836
+	panelBottom = Color3.fromRGB(47, 15, 39), -- #2F0F27
+	-- Paper: rows, cards, notices, the guide.
+	rowTop = Color3.fromRGB(255, 245, 222), -- #FFF5DE
+	rowBottom = Color3.fromRGB(255, 236, 200), -- #FFECC8
+	cardTop = Color3.fromRGB(255, 246, 226), -- #FFF6E2
+	cardBottom = Color3.fromRGB(255, 238, 206), -- #FFEECE
+	creamTop = Color3.fromRGB(255, 247, 230), -- #FFF7E6
+	creamBottom = Color3.fromRGB(255, 237, 203), -- #FFEDCB
+	-- A red tag.
+	velvetTop = Color3.fromRGB(235, 66, 74), -- #EB424A
+	velvetBottom = Color3.fromRGB(200, 24, 42), -- #C8182A
+	-- A dark plate in a brass rim.
+	pillTop = Color3.fromRGB(60, 24, 52), -- #3C1834
+	pillBottom = Color3.fromRGB(42, 12, 38), -- #2A0C26
+	bulb = Color3.fromRGB(255, 224, 122), -- #FFE07A
+	bulbDim = Color3.fromRGB(141, 90, 58),
+	bulbRing = Color3.fromRGB(233, 169, 44), -- #E9A92C
+	innerLine = Color3.fromRGB(255, 201, 58),
 } :: Colors)
 
--- Candy buttons (Kit.button, Kit.styleButton): a face that goes from `top`
--- to `bottom`, a darker `lip` under it, and the text colour.
+-- Keys (Kit.button, Kit.styleButton): the words on them, and the plain
+-- colours they are drawn in while the rendered key is not there: a face from
+-- `top` to `bottom` and a darker `lip` under it.
 export type ButtonColors = {
 	top: Color3,
 	bottom: Color3,
 	lip: Color3,
 	text: Color3,
+	edge: Color3?, -- a thin edge round the letters, for white words (nil: none)
+	piece: string?, -- the rendered key (Shared/Logic/Skin); nil: a dab of paint in the face's colour
 }
 
 export type ButtonStyle = "go" | "gold" | "stop" | "plain" | "disabled" | "dark" | "light"
 
 Theme.Buttons = table.freeze({
-	-- BUY, PLACE, HIRE: the thing to press.
+	-- Buy, Place, Hire, Collect: what spends or earns money. Nothing else is green.
 	go = {
-		top = Color3.fromRGB(155, 247, 122),
-		bottom = Color3.fromRGB(47, 191, 74),
-		lip = Color3.fromRGB(27, 127, 48),
-		text = Theme.Colors.text,
+		top = Color3.fromRGB(92, 204, 78),
+		bottom = Color3.fromRGB(53, 182, 44),
+		lip = Color3.fromRGB(28, 96, 24),
+		text = Color3.new(1, 1, 1),
+		edge = Color3.fromRGB(28, 90, 20), -- #1C5A14
+		piece = "key_go",
 	},
-	-- DONE, the picked tab, the open rail button.
+	-- Done, the picked tab, what is on.
 	gold = {
-		top = Color3.fromRGB(255, 235, 122),
-		bottom = Color3.fromRGB(255, 176, 31),
-		lip = Color3.fromRGB(184, 111, 0),
-		text = Theme.Colors.text,
+		top = Color3.fromRGB(255, 208, 92),
+		bottom = Color3.fromRGB(255, 184, 28),
+		lip = Color3.fromRGB(150, 92, 12),
+		text = Theme.Colors.textOnGold,
+		piece = "key_gold",
 	},
-	-- X, SELL, CANCEL.
+	-- Close, Sell.
 	stop = {
-		top = Color3.fromRGB(255, 138, 138),
-		bottom = Color3.fromRGB(229, 51, 75),
-		lip = Color3.fromRGB(147, 21, 47),
-		text = Theme.Colors.text,
+		top = Color3.fromRGB(240, 92, 98),
+		bottom = Color3.fromRGB(224, 48, 58),
+		lip = Color3.fromRGB(120, 16, 30),
+		text = Color3.new(1, 1, 1),
+		edge = Color3.fromRGB(122, 15, 28), -- #7A0F1C
+		piece = "key_stop",
 	},
 	-- Everything else.
 	plain = {
-		top = Color3.fromRGB(168, 139, 255),
-		bottom = Color3.fromRGB(106, 71, 230),
-		lip = Color3.fromRGB(61, 37, 148),
-		text = Theme.Colors.text,
+		top = Color3.fromRGB(255, 244, 220),
+		bottom = Color3.fromRGB(255, 235, 196),
+		lip = Color3.fromRGB(150, 116, 96),
+		text = Theme.Colors.ink,
+		piece = "key_cream",
 	},
 	-- Can't use it now (still tappable, so the game can say why).
 	disabled = {
-		top = Color3.fromRGB(178, 171, 194),
-		bottom = Color3.fromRGB(119, 112, 138),
-		lip = Color3.fromRGB(76, 70, 89),
-		text = Theme.Colors.text,
+		top = Color3.fromRGB(164, 159, 170),
+		bottom = Color3.fromRGB(140, 135, 148),
+		lip = Color3.fromRGB(78, 70, 86),
+		text = Color3.fromRGB(255, 255, 255),
+		edge = Color3.fromRGB(74, 66, 82),
+		piece = "key_off",
 	},
-	-- Nothing to do here (MAX), a price tag over land.
+	-- Nothing to do here (the top level), a price tag over land.
 	dark = {
-		top = Color3.fromRGB(78, 42, 150),
-		bottom = Color3.fromRGB(46, 22, 96),
-		lip = Color3.fromRGB(23, 10, 51),
+		top = Color3.fromRGB(96, 78, 108),
+		bottom = Color3.fromRGB(74, 58, 85),
+		lip = Color3.fromRGB(34, 20, 40),
 		text = Theme.Colors.heading,
+		piece = "key_dark",
 	},
-	-- A light card.
+	-- The same key as plain (older code).
 	light = {
-		top = Color3.fromRGB(255, 255, 255),
-		bottom = Color3.fromRGB(226, 213, 255),
-		lip = Color3.fromRGB(165, 143, 214),
+		top = Color3.fromRGB(255, 246, 224),
+		bottom = Color3.fromRGB(255, 236, 198),
+		lip = Color3.fromRGB(150, 116, 96),
 		text = Theme.Colors.ink,
+		piece = "key_cream",
 	},
 } :: { [string]: ButtonColors })
 
--- A candy face for any colour (a paint swatch): lighter at the top, darker
--- lip, and white or plum text, whichever reads on it.
+-- A dab of paint in any colour (a paint swatch): lighter at the top, a
+-- darker lip, and white or dark text, whichever reads on it.
 function Theme.candy(color: Color3): ButtonColors
 	local light = 0.299 * color.R + 0.587 * color.G + 0.114 * color.B
 	return {
@@ -193,22 +227,151 @@ function Theme.candy(color: Color3): ButtonColors
 	}
 end
 
--- Toast gradients by kind (section 4.3), top to bottom.
+-- Notices by kind (section 4.3): the paper, top to bottom. Always light: the
+-- words on it are Colors.ink, and the icon says the kind.
 Theme.Toasts = table.freeze({
-	info = { Color3.fromRGB(156, 128, 255), Color3.fromRGB(91, 55, 214) },
-	success = { Color3.fromRGB(126, 234, 98), Color3.fromRGB(39, 168, 69) },
-	warning = { Color3.fromRGB(255, 211, 107), Color3.fromRGB(240, 138, 18) },
-	error = { Color3.fromRGB(255, 138, 138), Color3.fromRGB(212, 42, 69) },
-	rarity = { Color3.fromRGB(78, 42, 150), Color3.fromRGB(42, 20, 89) },
+	info = { Color3.fromRGB(255, 248, 232), Color3.fromRGB(255, 240, 212) },
+	success = { Color3.fromRGB(244, 252, 220), Color3.fromRGB(226, 244, 192) },
+	warning = { Color3.fromRGB(255, 240, 196), Color3.fromRGB(255, 226, 154) },
+	error = { Color3.fromRGB(255, 232, 224), Color3.fromRGB(255, 210, 200) },
+	rarity = { Color3.fromRGB(255, 236, 170), Color3.fromRGB(255, 218, 118) },
 } :: { [string]: { Color3 } })
 
--- Each toast's icon (an IconAtlas name).
+-- Each notice's icon (an IconAtlas name).
 Theme.ToastIcons = table.freeze({
 	info = "sparkle",
 	success = "check",
-	warning = "pin",
-	error = "close",
+	warning = "bell",
+	error = "question",
 	rarity = "star",
+} :: { [string]: string })
+
+-- PIECES --------------------------------------------------------------------------
+-- What each rendered piece (Shared/Logic/Skin) looks like in plain colours,
+-- while its picture is not there: Kit.plate draws this first.
+export type Plate = {
+	top: Color3,
+	bottom: Color3,
+	edge: Color3,
+	thickness: number, -- px, the edge
+	corner: UDim,
+	text: Color3, -- words on it
+	textEdge: Color3?, -- a thin edge round them, for white words on a colour
+}
+
+local C = Theme.Colors
+local B = Theme.Buttons
+
+local RED = Color3.fromRGB(200, 24, 42)
+local RIM = Color3.fromRGB(42, 18, 38)
+local CARD_EDGE = Color3.fromRGB(150, 116, 96)
+local WHITE = Color3.new(1, 1, 1)
+local ROUND = UDim.new(0.5, 0)
+local CARD_CORNER = UDim.new(0, 5)
+local TAG_CORNER = UDim.new(0.3, 0)
+
+local function plate(
+	face: { Color3 },
+	edge: Color3,
+	thickness: number,
+	corner: UDim,
+	text: Color3?,
+	textEdge: Color3?
+): Plate
+	return {
+		top = face[1],
+		bottom = face[2],
+		edge = edge,
+		thickness = thickness,
+		corner = corner,
+		text = text or C.ink,
+		textEdge = textEdge,
+	}
+end
+
+-- A tag in a key's colours.
+local function tag(style: string): Plate
+	local key = B[style]
+	return plate({ key.top, key.bottom }, RIM, 1.5, TAG_CORNER, key.text, key.edge)
+end
+
+Theme.Plates = table.freeze({
+	ticket = plate({ C.creamTop, C.creamBottom }, RED, 2, UDim.new(0, 5)),
+	plaque = plate({ C.pillTop, C.pillBottom }, C.gold, 2.5, UDim.new(0.3, 0), WHITE),
+	card = plate({ C.cardTop, C.cardBottom }, CARD_EDGE, 1.5, CARD_CORNER),
+	card_gold = plate(
+		{ Color3.fromRGB(255, 231, 150), Color3.fromRGB(255, 219, 118) },
+		C.gold,
+		3,
+		CARD_CORNER
+	),
+	card_dim = plate({ Color3.fromRGB(208, 194, 188), Color3.fromRGB(190, 176, 170) }, RIM, 1.5, CARD_CORNER),
+	frame = plate({ C.panelTop, C.panelBottom }, RED, 5, UDim.new(0, 12), WHITE),
+	sign = plate(
+		{ Color3.fromRGB(255, 252, 240), Color3.fromRGB(255, 240, 208) },
+		RED,
+		5,
+		UDim.new(0.2, 0),
+		Color3.fromRGB(36, 16, 24) -- #241018, the board's black letters
+	),
+	bar = plate({ Color3.fromRGB(30, 8, 26), Color3.fromRGB(48, 20, 42) }, C.gold, 2, ROUND, WHITE),
+	fill_go = plate({ B.go.top, B.go.bottom }, B.go.lip, 0, ROUND),
+	fill_gold = plate({ B.gold.top, B.gold.bottom }, B.gold.lip, 0, ROUND),
+	bubble = plate({ C.creamTop, C.creamBottom }, RIM, 2.5, UDim.new(0.34, 0)),
+	bubble_no = plate({ C.creamTop, C.creamBottom }, C.stop, 3, UDim.new(0.34, 0)),
+	chip_go = tag("go"),
+	chip_gold = tag("gold"),
+	chip_stop = plate({ C.velvetTop, C.velvetBottom }, RIM, 1.5, TAG_CORNER, WHITE, B.stop.edge),
+	chip_cream = tag("plain"),
+	chip_dark = plate({ C.pillTop, C.pillBottom }, RIM, 1.5, TAG_CORNER, WHITE),
+	chip_off = tag("disabled"),
+	badge = plate({ Color3.fromRGB(255, 96, 104), C.badge }, WHITE, 2, ROUND, WHITE),
+	knob = plate({ C.creamTop, C.creamBottom }, C.gold, 3, ROUND),
+	bulb_on = plate({ C.bulb, C.bulb }, C.bulbRing, 1.5, ROUND),
+	bulb_off = plate({ C.bulbDim, C.bulbDim }, C.bulbRing, 1.5, ROUND),
+} :: { [string]: Plate })
+
+-- The piece that a pair of colours stands for, so a Kit.surface made with
+-- them gets it. Colours that are no pair here stay plain.
+local PIECES: { [string]: string } = {}
+
+local function pairKey(top: Color3, bottom: Color3): string
+	return top:ToHex() .. bottom:ToHex()
+end
+
+for _, entry in
+	{
+		{ C.panelTop, C.panelBottom, "frame" },
+		{ C.rowTop, C.rowBottom, "card" },
+		{ C.cardTop, C.cardBottom, "card" },
+		{ C.creamTop, C.creamBottom, "card" },
+		{ C.velvetTop, C.velvetBottom, "chip_stop" },
+		{ C.pillTop, C.pillBottom, "plaque" },
+		{ B.go.top, B.go.bottom, "chip_go" },
+		{ B.gold.top, B.gold.bottom, "chip_gold" },
+		{ B.stop.top, B.stop.bottom, "chip_stop" },
+		{ B.plain.top, B.plain.bottom, "chip_cream" },
+		{ B.light.top, B.light.bottom, "chip_cream" },
+		{ B.disabled.top, B.disabled.bottom, "chip_off" },
+		{ B.dark.top, B.dark.bottom, "chip_dark" },
+	} :: { { any } }
+do
+	PIECES[pairKey(entry[1], entry[2])] = entry[3]
+end
+
+function Theme.pieceOf(top: Color3, bottom: Color3): string?
+	return PIECES[pairKey(top, bottom)]
+end
+
+-- The icon on a menu's sign, by the panel's name (Ui/Panels.add).
+Theme.PanelIcons = table.freeze({
+	Upgrades = "upgrades",
+	Staff = "staff",
+	Shop = "shop",
+	Settings = "gear",
+	CinemaStars = "star",
+	CinemaName = "now_showing",
+	WelcomeBack = "moon",
 } :: { [string]: string })
 
 -- Emoji stand-ins (older code, and text that holds an icon).
@@ -354,6 +517,31 @@ Theme.Emoji = table.freeze({
 	room = "🏠",
 	stairs = "📶", -- no stairs emoji, and 🪜 is too new for some fonts
 	staff = "🤵", -- the Staff menu (D-041)
+	-- The icons D-104 added.
+	build = "🔨",
+	upgrades = "⭐",
+	cash = "💰",
+	star_off = "⭐",
+	up = "⬆",
+	award = "🏆",
+	twox = "💰",
+	clapper = "🎬",
+	moon = "🌙",
+	speaker = "🔊",
+	note = "🎵",
+	delete = "🗑",
+	fill_room = "🎨",
+	roof = "🏠",
+	roof_hide = "👁",
+	view = "🎥",
+	view_free = "🎥",
+	turn_left = "⬅",
+	turn_right = "➡",
+	floor_up = "⬆",
+	floor_down = "⬇",
+	sidewalk = "🚶",
+	bulb = "💡",
+	run = "👟",
 } :: { [string]: string })
 
 -- How long each kind of toast stays, in seconds (section 4.3). "rarity" is
@@ -399,31 +587,31 @@ function Theme.tapSize(height: number): number
 	return math.floor(math.clamp(height * Theme.BUTTON_HEIGHT, Theme.MIN_TAP, Theme.MAX_TAP))
 end
 
--- The Upgrades and Staff menus' cards (D-041, docs/19-MENUS.md): light
--- cards (Colors.cardTop to cardBottom) with plum text, so they read as
--- things to buy on the dark board.
+-- The Upgrades and Staff menus' cards (D-041, docs/19-MENUS.md): paper
+-- cards (Colors.cardTop to cardBottom) with dark words, so they read as
+-- things to buy on the menu's dark back.
 export type CardColors = {
 	text: Color3, -- names and numbers
-	dim: Color3, -- "LV 5", notes ("18% of guests want one"), a staff card's live line
+	dim: Color3, -- "Lv 5", notes ("18% of guests want one"), a staff card's live line
 	nextValue: Color3, -- what the next level gives ("$19"), green
 	pipOn: Color3, -- a level you own
 	pipOff: Color3,
-	ribbon: Color3, -- the NOT ON MENU / NOT HIRED tab over a card's top
+	ribbon: Color3, -- the "Not on the menu" / "Not hired" tab over a card's top
 	ribbonText: Color3,
 	status: Color3, -- the pill behind a staff card's live line
 	busy: Color3, -- that line when a lot is waiting
 }
 
 Theme.Cards = table.freeze({
-	text = Color3.fromRGB(30, 11, 51), -- Colors.ink
-	dim = Color3.fromRGB(106, 71, 230), -- Buttons.plain's bottom
-	nextValue = Color3.fromRGB(31, 158, 58),
-	pipOn = Color3.fromRGB(255, 194, 31), -- Colors.gold
-	pipOff = Color3.fromRGB(255, 255, 255),
-	ribbon = Color3.fromRGB(58, 31, 118), -- Colors.panel
-	ribbonText = Color3.fromRGB(255, 210, 63), -- Colors.heading
-	status = Color3.fromRGB(233, 225, 255),
-	busy = Color3.fromRGB(224, 51, 75), -- Colors.error
+	text = Theme.Colors.ink,
+	dim = Color3.fromRGB(138, 90, 46), -- #8A5A2E, brown ink
+	nextValue = Color3.fromRGB(43, 138, 34), -- #2B8A22
+	pipOn = Color3.fromRGB(242, 165, 22), -- #F2A516
+	pipOff = Color3.fromRGB(227, 207, 174), -- #E3CFAE
+	ribbon = Color3.fromRGB(200, 24, 42), -- red, like the frame
+	ribbonText = Color3.new(1, 1, 1),
+	status = Color3.fromRGB(246, 224, 186),
+	busy = Color3.fromRGB(200, 24, 42), -- Colors.error
 } :: CardColors)
 
 return table.freeze(Theme)

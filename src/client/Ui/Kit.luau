@@ -1,47 +1,64 @@
 --!strict
--- Kit: the UI building blocks (docs/05-UI.md section 10) in the Marquee
--- Night style (D-035, docs/14-UI-STYLE.md): screens, outlined labels, candy
--- buttons, icons, the left rail's icon buttons, panels with a velvet title
--- plate, marquee bulbs, plus the animation vocabulary (press, pop, shake,
--- flash). Everything takes its colours, sizes and timings from Theme.
+-- Kit: the UI building blocks (docs/05-UI.md section 10) in the game's style
+-- (D-104, docs/14-UI-STYLE.md): screens, labels, plates and cards, keys you
+-- push in, icons, the left rail's buttons, menus in a red frame under a lit
+-- sign, marquee bulbs, plus the animation vocabulary (pop, shake, flash).
+-- Everything takes its colours, sizes and timings from Theme.
+--
+-- What things are made of: Kit.plate puts a rendered piece (Logic/Skin: a
+-- card, a ticket, a key) on a GuiObject. The piece is a child called "Skin",
+-- under everything else in the object, that reaches a little past it (its
+-- shadow). Until the pieces' picture has loaded, the object shows the same
+-- shape in plain colours, so nothing waits for it. Give an object with a
+-- piece no layout and no padding of its own (they would move the piece too):
+-- put those on a Frame inside it.
 --
 -- Sizes follow the plan's rules (section 3): containers use Scale, buttons
 -- size from the screen's height with a 44 to 80 px tap target, and text is
 -- scaled inside a min and max size.
 --
--- A candy button is one TextButton: its own background is the face (white,
--- coloured by a UIGradient with a darker lip at the bottom), and children
--- draw the gloss, the icon and the text. Set its Text, RichText and
--- TextColor3 as usual (a child label shows them, outlined); change its
--- colours with Kit.styleButton, never with BackgroundColor3 or
--- TextTransparency.
+-- A key (Kit.button) is one TextButton. Set its Text, RichText and TextColor3
+-- as usual (a child label shows them, on the key's face); change its colours
+-- with Kit.styleButton, never with BackgroundColor3 or TextTransparency.
 
+local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Audio = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Audio"))
-local IconAtlas =
-	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("IconAtlas"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Audio = require(Shared:WaitForChild("Audio"))
+local IconAtlas = require(Shared:WaitForChild("Logic"):WaitForChild("IconAtlas"))
+local Skin = require(Shared:WaitForChild("Logic"):WaitForChild("Skin"))
 
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Kit = {}
 
--- Names of a candy button's parts (Kit.styleButton and Kit.highlight find them).
-local FACE = "Face"
-local OUTLINE = "Outline"
-local GLOSS = "Gloss"
+-- Names of the parts Kit gives an object (it finds them again by name).
+local FACE = "Face" -- the plain look's colours
+local OUTLINE = "Outline" -- the plain look's edge, and the gold ring of what is picked
+local SKIN = "Skin" -- the rendered piece
+local PLAIN = "Plain" -- a child only the plain look needs: the piece has it painted on
 local LABEL = "Label"
 local ICON = "Icon"
+local LETTERS = "TextOutline"
+local PIECE_ATTRIBUTE = "KitPiece"
 local STYLE_ATTRIBUTE = "KitStyle"
 
-local ICON_WITH_TEXT = 0.62 -- an icon beside text: its side, per pixel of the button's height
-local ICON_ALONE = 0.68 -- an icon with no text
-local ICON_GAP = 0.08 -- between the left edge, the icon and the text, per pixel of height
-local HIGHLIGHT_THICKNESS = 3.5 -- px: a picked card's or chip's gold outline
+local ICON_WITH_TEXT = 0.8 -- an icon beside text: its side, per pixel of the key's height
+local ICON_ALONE = 0.82 -- an icon with no text
+local ICON_GAP = 0.1 -- between the icon and the text, per pixel of height
+local KEY_SIDE = 0.18 -- a key's rounded ends, which its words keep off, per pixel of height
+local KEY_TEXT = 0.94 -- the words' line on a key: Nunito has air over and under its letters
+local KEY_RISE = 0.03 -- how far a key comes up to meet the mouse, per pixel of height
+local KEY_DOWN_SECONDS = 0.09 -- a pushed key stays in at least this long, so a quick tap shows
+local RAIL_ICON = 1.14 -- a rail button's icon, per pixel of its tap target
+local RAIL_ICON_NEAR = 1.26 -- under the mouse
+local HIGHLIGHT_THICKNESS = 3.5 -- px: a picked thing's gold ring
 local PANEL_EDGE = 6 -- px a panel grown to fit (Kit.panel's fit) keeps from the screen's edges
+local LOAD_AGAIN_SECONDS = { 5, 15, 45 } -- the pieces' picture didn't load: when to try again
 
 -- LIVE TWEENS ------------------------------------------------------------------
 -- One live tween per instance and channel ("scale", "position", "color",
@@ -143,8 +160,155 @@ function Kit.padding(parent: GuiObject, pixels: number): UIPadding
 	return padding
 end
 
+-- PIECES ---------------------------------------------------------------------------
+
+local pageShown = false -- the pieces' picture has loaded
+local pageAsked = false
+local pageGivenUp = false
+local plainOnes: { GuiObject } = {} -- wait for it, in their plain look
+
+-- Its size on the screen, but not counting a pop (Kit.pop), which grows it
+-- and everything in it together.
+local function restingSize(object: GuiObject): Vector2
+	local pop = object:FindFirstChild("KitScale")
+	if pop and pop:IsA("UIScale") and pop.Scale > 0 then
+		return object.AbsoluteSize / pop.Scale
+	end
+	return object.AbsoluteSize
+end
+
+-- Lays `object`'s piece over it: as big as the object, its shadow outside,
+-- and `lift` (a share of its height) higher. In shares of the object, so
+-- they stay together while a menu bounces open.
+local function fitPiece(object: GuiObject, skin: ImageLabel, lift: number?)
+	local name = object:GetAttribute(PIECE_ATTRIBUTE)
+	local size = restingSize(object)
+	if type(name) ~= "string" or size.X < 1 or size.Y < 1 then
+		return -- not on screen yet
+	end
+	local placed = Skin.place(name, size.X, size.Y)
+	if placed == nil then
+		return
+	end
+	skin.SliceScale = placed.scale
+	skin.Position = UDim2.fromScale(-placed.left / size.X, -placed.top / size.Y - (lift or 0))
+	skin.Size =
+		UDim2.fromScale(1 + (placed.left + placed.right) / size.X, 1 + (placed.top + placed.bottom) / size.Y)
+end
+
+-- Cuts piece `name` out of the page for `picture` to show.
+local function cutPiece(picture: ImageLabel, name: string)
+	local piece = Skin.PIECES[name]
+	if piece == nil then
+		return
+	end
+	local rect, slice = piece.rect, piece.slice
+	picture.ImageRectOffset = Vector2.new(rect[1], rect[2])
+	picture.ImageRectSize = Vector2.new(rect[3], rect[4])
+	if slice then
+		picture.ScaleType = Enum.ScaleType.Slice
+		picture.SliceCenter = Rect.new(slice[1], slice[2], rect[3] - slice[3], rect[4] - slice[4])
+	else
+		picture.ScaleType = Enum.ScaleType.Stretch
+	end
+end
+
+local function skinOf(object: Instance): ImageLabel?
+	local skin = object:FindFirstChild(SKIN)
+	return if skin and skin:IsA("ImageLabel") then skin else nil
+end
+
+-- Puts `object`'s piece on it, in place of its plain look.
+local function wear(object: GuiObject)
+	local name = object:GetAttribute(PIECE_ATTRIBUTE)
+	if type(name) ~= "string" or skinOf(object) then
+		return
+	end
+	local skin = Instance.new("ImageLabel")
+	skin.Name = SKIN
+	skin.BackgroundTransparency = 1
+	skin.Image = Skin.PAGE
+	skin.ImageTransparency = object.BackgroundTransparency
+	skin.ZIndex = -1 -- under everything in the object
+	cutPiece(skin, name)
+	fitPiece(object, skin)
+	skin.Parent = object
+
+	object.BackgroundTransparency = 1
+	local outline = object:FindFirstChild(OUTLINE)
+	if outline and outline:IsA("UIStroke") then
+		outline.Enabled = false
+	end
+	local plain = object:FindFirstChild(PLAIN)
+	if plain and plain:IsA("GuiObject") then
+		plain.Visible = false
+	end
+	object:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		fitPiece(object, skin)
+	end)
+	-- Code that fades the object's background fades its piece.
+	object:GetPropertyChangedSignal("BackgroundTransparency"):Connect(function()
+		local wanted = object.BackgroundTransparency
+		if wanted < 1 then
+			skin.ImageTransparency = wanted
+			object.BackgroundTransparency = 1
+		end
+	end)
+end
+
+-- Loads the pieces' picture, once, and then puts every piece on. When it
+-- can't load, everything keeps its plain look.
+local function loadPage()
+	if pageAsked then
+		return
+	end
+	pageAsked = true
+	task.spawn(function()
+		for try = 1, #LOAD_AGAIN_SECONDS + 1 do
+			if try > 1 then
+				task.wait(LOAD_AGAIN_SECONDS[try - 1])
+			end
+			local probe = Instance.new("ImageLabel")
+			probe.Image = Skin.PAGE
+			pcall(function()
+				ContentProvider:PreloadAsync({ probe }, function(_: string, status: Enum.AssetFetchStatus)
+					pageShown = pageShown or status == Enum.AssetFetchStatus.Success
+				end)
+			end)
+			probe:Destroy()
+			if pageShown then
+				for _, object in plainOnes do
+					wear(object)
+				end
+				break
+			end
+		end
+		pageGivenUp = not pageShown
+		table.clear(plainOnes)
+	end)
+end
+
+-- Gives `object`, drawn in its plain look, the piece `name`.
+local function dress(object: GuiObject, name: string)
+	local before = object:GetAttribute(PIECE_ATTRIBUTE)
+	if before == name then
+		return
+	end
+	object:SetAttribute(PIECE_ATTRIBUTE, name)
+	local skin = skinOf(object)
+	if skin then
+		cutPiece(skin, name)
+		fitPiece(object, skin)
+	elseif pageShown then
+		wear(object)
+	elseif before == nil and Skin.PAGE ~= "" and not pageGivenUp then
+		table.insert(plainOnes, object)
+		loadPage()
+	end
+end
+
 -- The colours of a face from `top` to `bottom`; with `lip`, the bottom
--- Theme.LIP of it is that darker colour (a candy button's 3D edge).
+-- Theme.LIP of it is that darker colour (a plain key's front edge).
 function Kit.faceColors(top: Color3, bottom: Color3, lip: Color3?): ColorSequence
 	if lip == nil then
 		return ColorSequence.new(top, bottom)
@@ -159,7 +323,8 @@ function Kit.faceColors(top: Color3, bottom: Color3, lip: Color3?): ColorSequenc
 end
 
 -- Gives `object` a top-to-bottom gradient face: its background turns white
--- so the colours show as they are. Reuses the face it already has.
+-- so the colours show as they are. Reuses the face it already has. On an
+-- object made of a piece, the colours pick the piece (Theme.pieceOf).
 function Kit.gradient(object: GuiObject, top: Color3, bottom: Color3, lip: Color3?): UIGradient
 	local existing = object:FindFirstChild(FACE)
 	local face: UIGradient
@@ -173,11 +338,54 @@ function Kit.gradient(object: GuiObject, top: Color3, bottom: Color3, lip: Color
 	end
 	object.BackgroundColor3 = Color3.new(1, 1, 1)
 	face.Color = Kit.faceColors(top, bottom, lip)
+	if object:GetAttribute(PIECE_ATTRIBUTE) ~= nil then
+		local piece = Theme.pieceOf(top, bottom)
+		if piece then
+			dress(object, piece)
+		end
+	end
 	return face
 end
 
--- The Marquee Night surface on a Frame: a gradient face, round corners and
--- a plum outline (Theme.OUTLINE px unless `outline`).
+-- A plain shape's corners and edge: the ones it has, or new ones.
+local function shape(object: GuiObject, corner: UDim, edge: Color3, thickness: number): UIStroke
+	local round = object:FindFirstChildOfClass("UICorner") or Kit.corner(object)
+	round.CornerRadius = corner
+	local existing = object:FindFirstChild(OUTLINE)
+	local outline: UIStroke
+	if existing and existing:IsA("UIStroke") then
+		outline = existing
+		outline.Color = edge
+		outline.Thickness = thickness
+	else
+		outline = Kit.stroke(object, edge, thickness)
+		outline.Name = OUTLINE
+	end
+	return outline
+end
+
+-- Makes `object` out of the rendered piece `name` (Logic/Skin): "card",
+-- "ticket", "plaque", "frame", "chip_go"... Call it again to change the
+-- piece. Its colours, corners and edge come with it (Theme.Plates).
+function Kit.plate(object: GuiObject, name: string)
+	if object:GetAttribute(PIECE_ATTRIBUTE) == name then
+		return
+	end
+	local plain = Theme.Plates[name]
+	if plain and skinOf(object) == nil then
+		object.BackgroundTransparency = 0
+		object.BorderSizePixel = 0
+		object.BackgroundColor3 = Color3.new(1, 1, 1)
+		shape(object, plain.corner, plain.edge, plain.thickness)
+		Kit.gradient(object, plain.top, plain.bottom)
+	end
+	dress(object, name)
+end
+
+-- Makes `object` a plate in the colours from `top` to `bottom`, which say
+-- what it is (Theme.pieceOf): Colors.cardTop to cardBottom is card stock,
+-- Buttons.go's are a green tag. `radius` and `outline` are its plain look's
+-- corners and edge. Colours that are no piece stay a plain shape.
 function Kit.surface(
 	object: GuiObject,
 	top: Color3,
@@ -185,26 +393,64 @@ function Kit.surface(
 	radius: UDim?,
 	outline: number?
 ): UIStroke
+	local piece = Theme.pieceOf(top, bottom)
+	local plain = if piece then Theme.Plates[piece] else nil
 	object.BackgroundTransparency = 0
 	object.BorderSizePixel = 0
 	Kit.gradient(object, top, bottom)
-	Kit.corner(object, radius)
-	local stroke = Kit.stroke(object, Theme.Colors.ink, outline or Theme.OUTLINE)
-	stroke.Name = OUTLINE
+	local stroke = shape(
+		object,
+		radius or Theme.CORNER,
+		if plain then plain.edge else Theme.Colors.ink,
+		outline or Theme.OUTLINE
+	)
+	if piece then
+		dress(object, piece)
+	end
 	return stroke
 end
 
--- An outline round `label`'s letters (plum unless `color`), about a tenth
--- of their height, so white text reads on any face and over the 3D world.
--- `maxText` is the most px the letters can be.
-function Kit.outline(label: GuiObject, maxText: number, color: Color3?): UIStroke
+export type PictureProps = {
+	name: string?,
+	size: UDim2?,
+	position: UDim2?,
+	anchor: Vector2?,
+}
+
+-- A piece that is only a picture (a bubble's tail, a soft light), where
+-- nothing plain stands in for it: blank until the pieces have loaded.
+function Kit.picture(parent: Instance, piece: string, props: PictureProps): ImageLabel
+	local picture = Instance.new("ImageLabel")
+	picture.Name = props.name or "Picture"
+	picture.BackgroundTransparency = 1
+	picture.Image = Skin.PAGE
+	picture.Size = props.size or UDim2.fromScale(1, 1)
+	picture.Position = props.position or UDim2.new()
+	picture.AnchorPoint = props.anchor or Vector2.zero
+	cutPiece(picture, piece)
+	picture.Parent = parent
+	return picture
+end
+
+-- Shows another piece in a picture from Kit.picture.
+function Kit.setPicture(picture: ImageLabel, piece: string)
+	cutPiece(picture, piece)
+end
+
+-- TEXT ------------------------------------------------------------------------------
+
+-- An outline round `label`'s letters (dark unless `color`), so white text
+-- reads over the 3D world. `maxText` is the most px the letters can be, and
+-- `share` how thick it is, per px of them (default 9%).
+function Kit.outline(label: GuiObject, maxText: number, color: Color3?, share: number?): UIStroke
 	local stroke = Instance.new("UIStroke")
-	stroke.Name = "TextOutline"
+	stroke.Name = LETTERS
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	stroke.Color = color or Theme.Colors.ink
+	local twice = 2 * (share or 0.09)
 	local function fit()
 		local size = math.min(label.AbsoluteSize.Y, maxText)
-		local thickness = math.clamp(math.floor(size * 0.18) / 2, 1, 3) -- 9% of the letters, in half px
+		local thickness = math.clamp(math.floor(size * twice) / 2, 1, 3) -- in half px
 		if stroke.Thickness ~= thickness then
 			stroke.Thickness = thickness
 		end
@@ -214,6 +460,8 @@ function Kit.outline(label: GuiObject, maxText: number, color: Color3?): UIStrok
 	stroke.Parent = label
 	return stroke
 end
+
+export type FontName = "title" | "body" | "sign"
 
 export type LabelProps = {
 	name: string?,
@@ -227,36 +475,47 @@ export type LabelProps = {
 	maxText: number?,
 	order: number?,
 	rich: boolean?,
-	-- A plum outline round the letters (Kit.outline): white text on a
-	-- coloured face, and any text over the 3D world.
+	-- A dark outline round the letters (Kit.outline): for words over the 3D
+	-- world. Words on a plate need none.
 	stroke: boolean?,
-	-- "title": Theme.TITLE_FONT (Luckiest Guy; write the text in CAPITALS).
-	-- Default "body": Theme.FONT.
-	font: ("title" | "body")?,
+	font: FontName?, -- Theme.Fonts; default "body"
 }
 
+-- How big text may get in `font`, in px of TextSize, to look as big as
+-- `size` did in the older fonts (Theme.TEXT_GROW).
+local function textPx(size: number, font: FontName): number
+	return math.floor(size * Theme.TEXT_GROW[font] + 0.5)
+end
+
+-- Text scaled to its box, never smaller than `least` or bigger than `most` px.
+local function scaled(label: TextLabel, least: number, most: number)
+	label.TextScaled = true
+	label.TextWrapped = true
+	local limits = Instance.new("UITextSizeConstraint")
+	limits.MinTextSize = math.min(least, most)
+	limits.MaxTextSize = most
+	limits.Parent = label
+end
+
 -- A scaled text label that never gets smaller than minText or bigger than
--- maxText (px).
+-- maxText (px). Give it a tall box: Nunito keeps a quarter of its line free,
+-- over and under the letters, so the box may reach over its neighbours.
 function Kit.label(parent: Instance, props: LabelProps): TextLabel
-	local maxText = props.maxText or Theme.TEXT_MAX
+	local font: FontName = props.font or "body"
+	local maxText = textPx(props.maxText or Theme.TEXT_MAX, font)
 	local label = Instance.new("TextLabel")
 	label.Name = props.name or "Label"
 	label.BackgroundTransparency = 1
-	label.Font = if props.font == "title" then Theme.TITLE_FONT else Theme.FONT
+	label.FontFace = Theme.Fonts[font]
 	label.Text = props.text or ""
 	label.RichText = props.rich == true
 	label.TextColor3 = props.color or Theme.Colors.text
-	label.TextScaled = true
-	label.TextWrapped = true
 	label.TextXAlignment = props.align or Enum.TextXAlignment.Center
 	label.Size = props.size or UDim2.fromScale(1, 1)
 	label.Position = props.position or UDim2.new()
 	label.AnchorPoint = props.anchor or Vector2.zero
 	label.LayoutOrder = props.order or 0
-	local limits = Instance.new("UITextSizeConstraint")
-	limits.MinTextSize = props.minText or Theme.TEXT_MIN
-	limits.MaxTextSize = maxText
-	limits.Parent = label
+	scaled(label, props.minText or Theme.TEXT_MIN, maxText)
 	if props.stroke then
 		Kit.outline(label, maxText)
 	end
@@ -327,15 +586,15 @@ function Kit.setIcon(object: GuiObject, icon: string)
 	end
 end
 
--- CANDY BUTTONS ------------------------------------------------------------------------
+-- KEYS --------------------------------------------------------------------------------
 
 export type ButtonProps = {
 	name: string?,
 	text: string?,
 	style: Theme.ButtonStyle?, -- its colours (Theme.Buttons); default "plain"
-	color: Color3?, -- instead of a style: a face of this colour (a paint swatch)
+	color: Color3?, -- instead of a style: a dab of paint in this colour (a paint swatch)
 	icon: string?, -- an IconAtlas icon left of the text, or alone with no text
-	font: ("title" | "body")?, -- default "title": shown in CAPITALS
+	font: FontName?, -- default "title"
 	size: UDim2?,
 	position: UDim2?,
 	anchor: Vector2?,
@@ -344,63 +603,160 @@ export type ButtonProps = {
 	order: number?,
 }
 
-local function applyColors(button: GuiObject, colors: Theme.ButtonColors, gloss: boolean)
+-- What a key is doing now, besides its style.
+type Key = {
+	down: boolean, -- pushed in
+	near: boolean, -- the mouse is over it
+	piece: string?, -- its rendered key when up; nil: a dab of paint
+}
+
+-- Weak, so a destroyed button's entry goes with it. A key's own functions
+-- hold its entry for as long as the button lives.
+local keys: { [Instance]: Key } = setmetatable({} :: any, { __mode = "k" })
+
+local function lettersOf(label: Instance): UIStroke?
+	local letters = label:FindFirstChild(LETTERS)
+	return if letters and letters:IsA("UIStroke") then letters else nil
+end
+
+-- Where a key's icon and words go: in the middle of its face, which sinks
+-- when the key is pushed. An icon and its words are centred together. All in
+-- shares of the key, so a menu's opening bounce doesn't shift them.
+local function layoutKey(button: TextButton, key: Key)
+	local size = restingSize(button)
+	if size.X < 1 or size.Y < 1 then
+		return
+	end
+	local tall = size.Y / size.X -- the key's height, per pixel of its width
+	local piece = key.piece
+	local top, bottom, sink = Skin.face(piece or "dab", size.Y)
+	local middle = (top + bottom) / 2
+	if key.down then
+		middle += sink
+	elseif key.near and piece then
+		middle -= KEY_RISE
+	end
+	local found = button:FindFirstChild(ICON)
+	local icon = if found and found:IsA("GuiObject") then found else nil
+	local label = button:FindFirstChild(LABEL)
+	if button.Text == "" or label == nil or not label:IsA("TextLabel") then
+		if icon then
+			icon.AnchorPoint = Vector2.new(0.5, 0.5)
+			icon.Position = UDim2.fromScale(0.5, middle)
+			icon.Size = UDim2.fromScale(ICON_ALONE * tall, ICON_ALONE)
+		end
+		return
+	end
+	local side = KEY_SIDE * tall
+	if icon == nil then
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		label.Size = UDim2.fromScale(math.max(1 - 2 * side, 0), KEY_TEXT)
+		label.Position = UDim2.fromScale(side, middle - KEY_TEXT / 2)
+		return
+	end
+	local wide = ICON_WITH_TEXT * tall
+	local gap = ICON_GAP * tall
+	local room = math.max(1 - 1.4 * side - wide - gap, 0) -- the icon may reach over the rounded end
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.Size = UDim2.fromScale(room, KEY_TEXT)
+	local words = math.min(label.TextBounds.X / button.AbsoluteSize.X, room)
+	local left = math.max((1 - wide - gap - words) / 2, 0.4 * side)
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.fromScale(left, middle)
+	icon.Size = UDim2.fromScale(wide, ICON_WITH_TEXT)
+	label.Position = UDim2.fromScale(left + wide + gap, middle - KEY_TEXT / 2)
+end
+
+-- Draws a key as it is now: its piece up or pushed in, and what is on it.
+local function drawKey(button: TextButton, key: Key)
+	local piece = key.piece
+	if piece then
+		dress(button, if key.down then piece .. "_down" else piece)
+	end
+	local skin = skinOf(button)
+	if skin then
+		fitPiece(button, skin, if key.near and not key.down and piece then KEY_RISE else 0)
+	end
+	layoutKey(button, key)
+end
+
+local function paintKey(button: GuiObject, colors: Theme.ButtonColors)
 	local face = button:FindFirstChild(FACE)
 	if face and face:IsA("UIGradient") then
 		face.Color = Kit.faceColors(colors.top, colors.bottom, colors.lip)
 	end
-	local shine = button:FindFirstChild(GLOSS)
-	if shine and shine:IsA("GuiObject") then
-		shine.Visible = gloss
+	local key = keys[button]
+	if key == nil or not button:IsA("TextButton") then
+		return
 	end
-	if button:IsA("TextButton") then
-		button.TextColor3 = colors.text -- the label shows it
+	key.piece = colors.piece
+	button.TextColor3 = colors.text -- the label shows it
+	local label = button:FindFirstChild(LABEL)
+	local letters = if label then lettersOf(label) else nil
+	if letters then
+		local edge = colors.edge
+		letters.Enabled = edge ~= nil
+		if edge then
+			letters.Color = edge
+		end
 	end
+	drawKey(button, key)
 end
 
--- Gives a candy button (Kit.button) the colours of `style`.
+-- Gives a key (Kit.button) the colours of `style`.
 function Kit.styleButton(button: GuiObject, style: Theme.ButtonStyle)
 	if button:GetAttribute(STYLE_ATTRIBUTE) == style then
 		return
 	end
 	button:SetAttribute(STYLE_ATTRIBUTE, style)
-	applyColors(button, Theme.Buttons[style], style ~= "disabled" and style ~= "light")
+	paintKey(button, Theme.Buttons[style])
 end
 
--- Gives a candy button a face of `color` (Theme.candy).
+-- Makes a key (Kit.button) a dab of paint in `color`.
 function Kit.colorButton(button: GuiObject, color: Color3)
-	local key = `#{color:ToHex()}`
-	if button:GetAttribute(STYLE_ATTRIBUTE) == key then
+	local name = `#{color:ToHex()}`
+	if button:GetAttribute(STYLE_ATTRIBUTE) == name then
 		return
 	end
-	button:SetAttribute(STYLE_ATTRIBUTE, key)
-	applyColors(button, Theme.candy(color), true)
+	button:SetAttribute(STYLE_ATTRIBUTE, name)
+	paintKey(button, Theme.candy(color))
 end
 
--- A gold outline round a candy button, card or chip that is picked (or back
--- to plum with `on` false).
+-- Marks what is picked, or takes the mark away: a card turns gold, and
+-- anything else gets a gold ring. (A picked key says it with its colour:
+-- Kit.styleButton "gold".)
 function Kit.highlight(object: GuiObject, on: boolean)
+	local piece = object:GetAttribute(PIECE_ATTRIBUTE)
+	if piece == "card" or piece == "card_gold" then
+		Kit.plate(object, if on then "card_gold" else "card")
+		return
+	end
 	local outline = object:FindFirstChild(OUTLINE)
 	if outline and outline:IsA("UIStroke") then
 		outline.Color = if on then Theme.Colors.gold else Theme.Colors.ink
 		outline.Thickness = if on then HIGHLIGHT_THICKNESS else Theme.OUTLINE
+		if skinOf(object) then
+			local isKey = type(piece) == "string" and string.match(piece, "^key") ~= nil
+			outline.Enabled = on and not isKey
+		end
 	end
 end
 
--- A rounded "candy" button: a gradient face with a gloss, a darker 3D lip
--- at the bottom and a plum outline, with outlined text (and an icon). It
--- squashes when pressed (Press, 0.1 s) and clicks quietly (Audio.ui.tap).
+-- A key you push in: a coloured face with a front edge, and words (and an
+-- icon) on it. It sinks while a finger or the mouse holds it, comes up a
+-- little to meet the mouse, and clicks quietly (Audio.ui.tap).
 function Kit.button(parent: Instance, props: ButtonProps): TextButton
-	local maxText = props.maxText or Theme.TEXT_MAX
+	local font: FontName = props.font or "title"
+	local maxText = textPx(props.maxText or Theme.TEXT_MAX, font)
 	local button = Instance.new("TextButton")
 	button.Name = props.name or "Button"
 	button.AutoButtonColor = false
 	button.BackgroundColor3 = Color3.new(1, 1, 1) -- the Face gradient colours it
 	button.BorderSizePixel = 0
-	button.Font = Theme.TITLE_FONT
+	button.FontFace = Theme.Fonts[font]
 	button.Text = props.text or ""
 	button.RichText = props.rich == true
-	button.TextTransparency = 1 -- the Label child shows the text, outlined and over the gloss
+	button.TextTransparency = 1 -- the Label child shows the text, on the key's face
 	button.Size = props.size or UDim2.fromScale(1, 1)
 	button.Position = props.position or UDim2.new()
 	button.AnchorPoint = props.anchor or Vector2.zero
@@ -413,99 +769,198 @@ function Kit.button(parent: Instance, props: ButtonProps): TextButton
 	face.Rotation = 90
 	face.Parent = button
 
-	local gloss = Instance.new("Frame")
-	gloss.Name = GLOSS
-	gloss.BackgroundColor3 = Color3.new(1, 1, 1)
-	gloss.BackgroundTransparency = 0.72
-	gloss.BorderSizePixel = 0
-	gloss.AnchorPoint = Vector2.new(0.5, 0)
-	gloss.Position = UDim2.fromScale(0.5, 0.08)
-	gloss.Size = UDim2.fromScale(0.84, 0.28)
-	gloss.Parent = button
-	Kit.corner(gloss, UDim.new(0.5, 0))
-
-	local icon: GuiObject? = nil
 	if props.icon then
-		local made = Kit.icon(button, props.icon, { name = ICON })
-		made.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		made.ZIndex = 2
-		icon = made
+		local icon = Kit.icon(button, props.icon, { name = ICON })
+		icon.ZIndex = 2
 	end
-
 	local label = Instance.new("TextLabel")
 	label.Name = LABEL
 	label.BackgroundTransparency = 1
-	label.Font = if props.font == "body" then Theme.FONT else Theme.TITLE_FONT
-	label.TextScaled = true
-	label.TextWrapped = true
+	label.FontFace = Theme.Fonts[font]
 	label.ZIndex = 3
-	local limits = Instance.new("UITextSizeConstraint")
-	limits.MinTextSize = Theme.TEXT_MIN
-	limits.MaxTextSize = maxText
-	limits.Parent = label
-	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0.06, 0)
-	padding.PaddingRight = UDim.new(0.06, 0)
-	padding.PaddingTop = UDim.new(0.1, 0)
-	padding.PaddingBottom = UDim.new(0.06, 0)
-	padding.Parent = label
-	Kit.outline(label, maxText)
+	scaled(label, Theme.TEXT_MIN, maxText)
+	Kit.outline(label, maxText, nil, 0.055)
 	label.Parent = button
 
-	local faceShare = 1 - Theme.LIP -- the label and icon sit on the face, above the lip
-	-- Where the icon and the text go. Uses the button's height-to-width
-	-- ratio, which a press (UIScale) does not change.
-	local function layout()
-		local hasText = button.Text ~= ""
-		local width = button.AbsoluteSize.X
-		local ratio = if width > 0 then button.AbsoluteSize.Y / width else 0
-		local current = icon
-		if current == nil then
-			label.Position = UDim2.new()
-			label.Size = UDim2.fromScale(1, faceShare)
-		elseif hasText then
-			current.AnchorPoint = Vector2.new(0, 0.5)
-			current.Position = UDim2.fromScale(ratio * ICON_GAP, faceShare / 2)
-			current.Size = UDim2.fromScale(ICON_WITH_TEXT, ICON_WITH_TEXT)
-			local left = ratio * (ICON_GAP + ICON_WITH_TEXT)
-			label.Position = UDim2.fromScale(left, 0)
-			label.Size = UDim2.fromScale(math.max(1 - left, 0), faceShare)
-		else
-			current.AnchorPoint = Vector2.new(0.5, 0.5)
-			current.Position = UDim2.fromScale(0.5, faceShare / 2)
-			current.Size = UDim2.fromScale(ICON_ALONE, ICON_ALONE)
-		end
-	end
+	local key: Key = { down = false, near = false, piece = nil }
+	keys[button] = key
 
 	-- The label shows the button's Text, RichText and TextColor3, so code
 	-- can keep setting those on the button.
 	local function mirror()
-		local text = button.Text
 		label.RichText = button.RichText
-		label.Text = if button.RichText or label.Font ~= Theme.TITLE_FONT then text else string.upper(text)
+		label.Text = button.Text
 		label.TextColor3 = button.TextColor3
-		label.Visible = text ~= ""
-		layout()
+		label.Visible = button.Text ~= ""
+		layoutKey(button, key)
 	end
 	button:GetPropertyChangedSignal("Text"):Connect(mirror)
 	button:GetPropertyChangedSignal("RichText"):Connect(mirror)
 	button:GetPropertyChangedSignal("TextColor3"):Connect(mirror)
-	button:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	label:GetPropertyChangedSignal("TextBounds"):Connect(function()
+		layoutKey(button, key)
+	end)
+	button:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		layoutKey(button, key)
+	end)
+
+	-- Pushed in while held, and for a moment after a quick tap.
+	local pushedAt, releasedAt = 0, 0
+	local function push()
+		pushedAt = os.clock()
+		if not key.down then
+			key.down = true
+			drawKey(button, key)
+		end
+	end
+	local function release()
+		if not key.down then
+			return
+		end
+		local mine = pushedAt
+		task.delay(math.max(KEY_DOWN_SECONDS - (os.clock() - mine), 0), function()
+			if key.down and pushedAt == mine and button.GuiState ~= Enum.GuiState.Press then
+				key.down = false
+				releasedAt = os.clock()
+				drawKey(button, key)
+			end
+		end)
+	end
+	button:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local state = button.GuiState
+		local near = state == Enum.GuiState.Hover
+		if state == Enum.GuiState.Press then
+			push()
+		elseif key.down then
+			key.near = near
+			release()
+		elseif key.near ~= near then
+			key.near = near
+			drawKey(button, key)
+		end
+	end)
 
 	local color = props.color
 	if color then
 		Kit.colorButton(button, color)
+		dress(button, "dab")
 	else
 		Kit.styleButton(button, props.style or "plain")
 	end
 	mirror()
 
 	button.Activated:Connect(function()
-		Kit.press(button)
+		-- A gamepad or a keyboard has no press to see: push it for them.
+		if not key.down and os.clock() - releasedAt > KEY_DOWN_SECONDS then
+			push()
+			release()
+		end
 		SoundBank.playClick(Audio.ui.tap) -- a quiet click (D-063)
 	end)
 	button.Parent = parent
 	return button
+end
+
+-- TAGS --------------------------------------------------------------------------------
+
+export type TagProps = {
+	name: string?,
+	piece: string, -- "ticket" (money), "chip_stop", "chip_gold"...
+	text: string?,
+	icon: string?, -- an IconAtlas icon over its left end
+	size: UDim2?,
+	position: UDim2?,
+	anchor: Vector2?,
+	maxText: number?,
+	minText: number?,
+	rich: boolean?,
+	order: number?,
+	rotation: number?, -- degrees: a tag stuck on by hand sits a little crooked
+}
+
+export type Tag = {
+	frame: Frame,
+	label: TextLabel,
+	icon: GuiObject?,
+}
+
+-- A small tag with a word or an amount on it: a price, "2x", a reward.
+function Kit.tag(parent: Instance, props: TagProps): Tag
+	local frame = Instance.new("Frame")
+	frame.Name = props.name or "Tag"
+	frame.Size = props.size or UDim2.fromScale(1, 1)
+	frame.Position = props.position or UDim2.new()
+	frame.AnchorPoint = props.anchor or Vector2.zero
+	frame.LayoutOrder = props.order or 0
+	frame.Rotation = props.rotation or 0
+	Kit.plate(frame, props.piece)
+	local look = Theme.Plates[props.piece]
+	local maxText = props.maxText or Theme.TEXT_MAX
+	local label = Kit.label(frame, {
+		name = LABEL,
+		text = props.text,
+		font = "title",
+		color = look.text,
+		rich = props.rich,
+		minText = props.minText or 9,
+		maxText = maxText,
+	})
+	label.AnchorPoint = Vector2.new(0.5, 0.5)
+	label.ZIndex = 2
+	if look.textEdge then
+		Kit.outline(label, textPx(maxText, "title"), look.textEdge, 0.055)
+	end
+	local icon: GuiObject? = nil
+	if props.icon then
+		local made = Kit.icon(frame, props.icon, { name = ICON, anchor = Vector2.new(0.5, 0.5) })
+		made.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		made.Size = UDim2.fromScale(1.24, 1.24)
+		made.ZIndex = 3
+		icon = made
+	end
+	-- The words on the tag's face, right of the icon.
+	local function layout()
+		local width, height = frame.AbsoluteSize.X, frame.AbsoluteSize.Y
+		if width < 1 or height < 1 then
+			return
+		end
+		local ratio = height / width
+		local top, bottom = Skin.face(props.piece, height)
+		local middle = (top + bottom) / 2
+		local left = ratio * 0.24
+		if icon then
+			icon.Position = UDim2.fromScale(ratio * 0.36, middle)
+			left = ratio * 0.98
+		end
+		local room = math.max(1 - left - ratio * 0.24, 0)
+		label.Position = UDim2.fromScale(left + room / 2, middle)
+		label.Size = UDim2.fromScale(room, 1.06)
+	end
+	frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+	layout()
+	frame.Parent = parent
+	return { frame = frame, label = label, icon = icon }
+end
+
+-- A lit letter board, like the one over a cinema's door: `text` on it in
+-- black capitals. Size it and place it like any Frame.
+function Kit.sign(parent: Instance, name: string, text: string, maxText: number?): (Frame, TextLabel)
+	local board = Instance.new("Frame")
+	board.Name = name
+	Kit.plate(board, "sign")
+	local letters = Kit.label(board, {
+		name = "Title",
+		text = string.upper(text),
+		font = "sign",
+		color = Theme.Plates.sign.text,
+		size = UDim2.fromScale(0.86, 0.72),
+		position = UDim2.fromScale(0.5, 0.48),
+		anchor = Vector2.new(0.5, 0.5),
+		maxText = maxText or 44,
+	})
+	letters.ZIndex = 2
+	board.Parent = parent
+	return board, letters
 end
 
 -- ICON BUTTON (the left rail) --------------------------------------------------------
@@ -519,13 +974,40 @@ export type IconButton = {
 	setLocked: (locked: boolean) -> (),
 }
 
--- A square candy button sized from the screen's height (13%, 44 to 80 px),
--- with an icon (an IconAtlas name) in it and a short caption under it. Its
--- parent should be as tall as the screen. Active = gold; badge = a red "!";
--- disabled = grey (it still fires Activated, so the caller can say why);
--- locked = a padlock on its corner.
+-- The little red "!" on the top right corner of something with news in it.
+local function newBadge(parent: GuiObject): Frame
+	local badge = Instance.new("Frame")
+	badge.Name = "Badge"
+	badge.AnchorPoint = Vector2.new(0.5, 0.5)
+	badge.Position = UDim2.fromScale(0.94, 0.12)
+	badge.Size = UDim2.fromScale(0.4, 0.4)
+	badge.Visible = false
+	badge.ZIndex = 5
+	local mark = Kit.label(badge, {
+		name = PLAIN, -- the rendered one has it painted on
+		text = "!",
+		font = "title",
+		minText = 8,
+		maxText = 20,
+	})
+	mark.ZIndex = 2
+	Kit.plate(badge, "badge")
+	badge.Parent = parent
+	return badge
+end
+
+-- A toy on the left rail: an icon with nothing behind it, as big as its tap
+-- target (13% of the screen's height, 44 to 80 px), and a caption under it.
+-- Its parent should be as tall as the screen. Active = lit from behind, with
+-- a gold caption; badge = a red "!"; disabled = in the dark (it still fires
+-- Activated, so the caller can say why); locked = a padlock on its corner.
 function Kit.iconButton(parent: Instance, icon: string, caption: string, order: number): IconButton
-	local button = Kit.button(parent, { name = caption, icon = icon, order = order })
+	local button = Instance.new("TextButton")
+	button.Name = caption
+	button.AutoButtonColor = false
+	button.BackgroundTransparency = 1
+	button.Text = ""
+	button.LayoutOrder = order
 	button.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	button.Size = UDim2.fromScale(Theme.BUTTON_HEIGHT, Theme.BUTTON_HEIGHT)
 	local limits = Instance.new("UISizeConstraint")
@@ -533,63 +1015,77 @@ function Kit.iconButton(parent: Instance, icon: string, caption: string, order: 
 	limits.MaxSize = Vector2.new(Theme.MAX_TAP, Theme.MAX_TAP)
 	limits.Parent = button
 
+	local glow = Kit.picture(button, "glow", {
+		name = "Glow",
+		size = UDim2.fromScale(2, 2),
+		position = UDim2.fromScale(0.5, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+	})
+	glow.Visible = false
+	glow.ZIndex = 0
+	local toy = Kit.icon(button, icon, {
+		size = UDim2.fromScale(RAIL_ICON, RAIL_ICON),
+		position = UDim2.fromScale(0.5, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+	})
+	toy.ZIndex = 1
 	local captionLabel = Kit.label(button, {
 		name = "Caption",
-		text = string.upper(caption),
-		size = UDim2.fromScale(1.8, 0.3),
-		position = UDim2.new(0.5, 0, 1, 3),
+		text = caption,
+		size = UDim2.fromScale(1.8, 0.38),
+		position = UDim2.fromScale(0.5, 0.99),
 		anchor = Vector2.new(0.5, 0),
-		minText = 10,
+		minText = 12,
 		maxText = 18,
 		stroke = true,
 		font = "title",
 	})
-
-	-- A red "!" on the top right corner: something to do inside.
-	local badge = Instance.new("Frame")
-	badge.Name = "Badge"
-	badge.AnchorPoint = Vector2.new(0.5, 0.5)
-	badge.Position = UDim2.fromScale(0.9, 0.1)
-	badge.Size = UDim2.fromScale(0.36, 0.36)
-	badge.Visible = false
-	badge.ZIndex = 4
-	Kit.gradient(badge, Color3.fromRGB(255, 107, 107), Theme.Colors.badge)
-	Kit.corner(badge, UDim.new(0.5, 0))
-	Kit.stroke(badge, Theme.Colors.text, 2)
-	local mark = Kit.label(badge, {
-		name = "Mark",
-		text = "!",
-		size = UDim2.fromScale(0.8, 0.8),
-		position = UDim2.fromScale(0.5, 0.55),
-		anchor = Vector2.new(0.5, 0.5),
-		minText = 8,
-		maxText = 20,
-		stroke = true,
-		font = "title",
-	})
-	mark.ZIndex = 5
-	badge.Parent = button
-
+	captionLabel.ZIndex = 3
+	local badge = newBadge(button)
 	local lock = Kit.icon(button, "lock", {
 		name = "Lock",
-		size = UDim2.fromScale(0.44, 0.44),
-		position = UDim2.fromScale(0.88, 0.12),
+		size = UDim2.fromScale(0.5, 0.5),
+		position = UDim2.fromScale(0.86, 0.14),
 		anchor = Vector2.new(0.5, 0.5),
 	})
 	lock.Visible = false
 	lock.ZIndex = 4
 
-	local active = false
-	local enabled = true
+	local active, enabled, near = false, true, false
 	local function restyle()
-		Kit.styleButton(button, if not enabled then "disabled" elseif active then "gold" else "plain")
+		glow.Visible = active
+		captionLabel.TextColor3 = if active then Theme.Colors.heading else Theme.Colors.text
+		captionLabel.TextTransparency = if enabled then 0 else 0.35
+		if toy:IsA("ImageLabel") then
+			toy.ImageColor3 = if enabled then Color3.new(1, 1, 1) else Theme.Colors.unlit
+		end
 	end
+	-- It grows to meet the mouse, and stays a little bigger while its menu is open.
+	local function resize()
+		local size = if near or active then RAIL_ICON_NEAR else RAIL_ICON
+		Kit.tween(toy, "size", Theme.Tweens.press, { Size = UDim2.fromScale(size, size) })
+	end
+	button:GetPropertyChangedSignal("GuiState"):Connect(function()
+		local over = button.GuiState == Enum.GuiState.Hover or button.GuiState == Enum.GuiState.Press
+		if near ~= over then
+			near = over
+			resize()
+		end
+	end)
+	button.Activated:Connect(function()
+		Kit.press(toy)
+		SoundBank.playClick(Audio.ui.tap)
+	end)
+	button.Parent = parent
 
 	return {
 		button = button,
 		setActive = function(value: boolean)
-			active = value
-			restyle()
+			if active ~= value then
+				active = value
+				restyle()
+				resize()
+			end
 		end,
 		setBadge = function(shown: boolean)
 			if shown and not badge.Visible then
@@ -600,12 +1096,13 @@ function Kit.iconButton(parent: Instance, icon: string, caption: string, order: 
 			end
 		end,
 		setEnabled = function(value: boolean)
-			enabled = value
-			restyle()
-			captionLabel.TextTransparency = if value then 0 else 0.35
+			if enabled ~= value then
+				enabled = value
+				restyle()
+			end
 		end,
 		setCaption = function(text: string)
-			captionLabel.Text = string.upper(text)
+			captionLabel.Text = text
 		end,
 		setLocked = function(locked: boolean)
 			lock.Visible = locked
@@ -637,7 +1134,7 @@ local function chase()
 			elseif marquee.watch.Visible then
 				for number, bulb in marquee.bulbs do
 					local on = GuiService.ReducedMotionEnabled or ((number % 2 == 0) == lit)
-					bulb.BackgroundColor3 = if on then Theme.Colors.bulb else Theme.Colors.bulbDim
+					Kit.plate(bulb, if on then "bulb_on" else "bulb_off")
 				end
 			end
 		end
@@ -668,11 +1165,8 @@ function Kit.bulbs(parent: GuiObject, props: BulbProps): { Frame }
 		bulb.Position = UDim2.fromScale(x, props.y)
 		bulb.SizeConstraint = Enum.SizeConstraint.RelativeYY
 		bulb.Size = UDim2.fromScale(props.size, props.size)
-		bulb.BackgroundColor3 = Theme.Colors.bulb
-		bulb.BorderSizePixel = 0
 		bulb.ZIndex = 2
-		Kit.corner(bulb, UDim.new(0.5, 0))
-		Kit.stroke(bulb, Theme.Colors.bulbRing, 1.5)
+		Kit.plate(bulb, "bulb_on")
 		bulb.Parent = parent
 		table.insert(bulbs, bulb)
 	end
@@ -686,6 +1180,9 @@ end
 
 -- PANEL ---------------------------------------------------------------------------------
 
+local SIGN_TEXT_MAX = 44
+local SIGN_ICON = 1.42 -- a menu's icon on its sign, per pixel of the sign's height
+
 export type Panel = {
 	root: CanvasGroup,
 	body: ScrollingFrame,
@@ -694,12 +1191,13 @@ export type Panel = {
 	fit: (bodyHeight: number?) -> (),
 }
 
--- A centred panel (70% x 75% of the screen, at most 720 x 520 px): a purple
--- board with a red velvet title plate and marquee bulbs over its top edge, a
--- red X on its top right corner and a scrolling body laid out top to bottom.
+-- A menu (70% x 75% of the screen, at most 720 x 520 px): a dark back in a
+-- red lacquered frame, a lit letter board with its title over the top edge
+-- (and its icon, Theme.PanelIcons, on the board's left end), a red key with
+-- an X on the top right corner, and a scrolling body laid out top to bottom.
 -- show() opens it with a 0.25 s bounce; hide() fades it out in 0.15 s.
 -- `onClose` runs when the X is pressed. fit(h) asks for a body h px tall
--- (its content and padding): when that is taller than usual, the board
+-- (its content and padding): when that is taller than usual, the frame
 -- grows down to the screen's bottom edge, then up, to show it whole, never
 -- past the screen (the rest scrolls); fit(nil) goes back to the usual size
 -- (playtest 2026-12-09, finding 9: on a 1530 x 607 window the Upgrades
@@ -707,7 +1205,7 @@ export type Panel = {
 function Kit.panel(parent: Instance, name: string, title: string, onClose: () -> ()): Panel
 	-- The root is a CanvasGroup, so the whole panel fades as one. A
 	-- CanvasGroup clips what it holds, so it is a little bigger than the
-	-- board: the plate and the X stick out over the board's edges.
+	-- frame: the sign, its icon and the X stick out over the frame's edges.
 	local root = Instance.new("CanvasGroup")
 	root.Name = name
 	root.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -724,48 +1222,28 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 
 	local board = Instance.new("Frame")
 	board.Name = "Board"
-	Kit.surface(board, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0, 18), Theme.BOARD_OUTLINE)
+	Kit.plate(board, "frame")
 	board.Parent = root
-	-- A thin light line just inside the edge.
-	local inner = Instance.new("Frame")
-	inner.Name = "InnerLine"
-	inner.BackgroundTransparency = 1
-	inner.Position = UDim2.fromOffset(5, 5)
-	inner.Size = UDim2.new(1, -10, 1, -10)
-	inner.Parent = board
-	Kit.corner(inner, UDim.new(0, 14))
-	local line = Kit.stroke(inner, Theme.Colors.innerLine, 1.5)
-	line.Transparency = 0.82
 
-	local plate = Instance.new("Frame")
-	plate.Name = "Plate"
-	plate.AnchorPoint = Vector2.new(0.5, 0.5)
-	plate.ZIndex = 3
-	Kit.surface(
-		plate,
-		Theme.Colors.velvetTop,
-		Theme.Colors.velvetBottom,
-		UDim.new(0.3, 0),
-		Theme.BOARD_OUTLINE
-	)
-	local plateLimits = Instance.new("UISizeConstraint")
-	plateLimits.MinSize = Vector2.new(160, 0)
-	plateLimits.MaxSize = Vector2.new(400, math.huge)
-	plateLimits.Parent = plate
-	plate.Parent = root
-	Kit.bulbs(plate, { count = 11, y = 0.17, size = 0.13, from = 0.06, to = 0.94, watch = root })
-	Kit.bulbs(plate, { count = 11, y = 0.83, size = 0.13, from = 0.06, to = 0.94, watch = root })
-	local titleLabel = Kit.label(plate, {
-		name = "Title",
-		text = string.upper(title),
-		size = UDim2.fromScale(0.86, 0.46),
-		position = UDim2.fromScale(0.5, 0.5),
-		anchor = Vector2.new(0.5, 0.5),
-		maxText = 34,
-		stroke = true,
-		font = "title",
-	})
-	titleLabel.ZIndex = 4
+	local sign = Kit.sign(root, "Plate", title, SIGN_TEXT_MAX)
+	sign.AnchorPoint = Vector2.new(0.5, 0.5)
+	sign.ZIndex = 3
+	local signLimits = Instance.new("UISizeConstraint")
+	signLimits.MinSize = Vector2.new(180, 0)
+	signLimits.MaxSize = Vector2.new(420, math.huge)
+	signLimits.Parent = sign
+	local signIcon = Theme.PanelIcons[name]
+	if signIcon then
+		-- It leans on the board's left end.
+		local toy = Kit.icon(sign, signIcon, {
+			size = UDim2.fromScale(SIGN_ICON, SIGN_ICON),
+			position = UDim2.fromScale(0.015, 0.44),
+			anchor = Vector2.new(0.5, 0.5),
+			rotation = -8,
+		})
+		toy.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		toy.ZIndex = 3
+	end
 
 	local close = Kit.button(root, {
 		name = "Close",
@@ -786,7 +1264,7 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
 	body.ScrollBarThickness = 6
-	body.ScrollBarImageColor3 = Theme.Colors.textDim
+	body.ScrollBarImageColor3 = Theme.Colors.gold
 	body.ZIndex = 2
 	body.Parent = board
 	local layout = Instance.new("UIListLayout")
@@ -796,33 +1274,35 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	layout.Parent = body
 	local bodyPadding = Instance.new("UIPadding")
 	bodyPadding.PaddingTop = UDim.new(0, 4)
-	bodyPadding.PaddingLeft = UDim.new(0, 12)
-	bodyPadding.PaddingRight = UDim.new(0, 16) -- room for the scroll bar
 	bodyPadding.PaddingBottom = UDim.new(0, 12)
 	bodyPadding.Parent = body
 
 	local wantedBody: number? = nil -- fit's ask, in px
 	local lastHeight: number? = nil
 
-	-- Sizes from the screen's height: the plate and the X, and the room the
-	-- root keeps round the board for them.
+	-- Sizes from the screen's height: the sign and the X, and the room the
+	-- root keeps round the frame for them.
 	local function resize(height: number)
 		lastHeight = height
-		local plateHeight = math.floor(math.clamp(height * 0.13, 40, 76))
+		local signHeight = math.floor(math.clamp(height * 0.14, 44, 80))
 		local closeSize = math.floor(math.clamp(height * 0.11, Theme.MIN_TAP, 60))
-		local top = math.max(plateHeight, closeSize) // 2 + 2
-		local side = closeSize // 2 + 2
-		local bottom = 4
-		local bodyTop = plateHeight // 2 + 8
+		local top = math.ceil(math.max(signHeight * SIGN_ICON * 0.54, closeSize / 2)) + 2
+		local side = closeSize // 2 + 3
+		local bottom = 6 -- the frame's shadow
+		local bodyTop = signHeight // 2 + 6
+		local usualBoard = math.min(height * 0.75, 520)
 		root.Size = UDim2.new(0.7, 2 * side, 0.75, top + bottom)
 		root.Position = UDim2.fromScale(0.5, 0.52)
 		limits.MaxSize = Vector2.new(720 + 2 * side, 520 + top + bottom)
+		-- Inside the frame's red edge and gold line.
+		local placed = Skin.place("frame", 720, usualBoard)
+		local inset = if placed then math.ceil(placed.scale * Skin.FRAME_EDGE) else 6
 		-- Grown to fit (fit): down to the screen's bottom edge first, so the
-		-- plate stays put while it can, then up.
+		-- sign stays put while it can, then up.
 		local wanted = wantedBody
 		if wanted then
-			local usual = math.min(height * 0.75, 520) + top + bottom
-			local grown = math.min(top + bottom + bodyTop + wanted + 6, height - 2 * PANEL_EDGE)
+			local usual = usualBoard + top + bottom
+			local grown = math.min(top + bottom + bodyTop + wanted + inset, height - 2 * PANEL_EDGE)
 			if grown > usual then
 				local usualTop = height * 0.52 - usual / 2
 				local topY = math.max(PANEL_EDGE, math.min(usualTop, height - PANEL_EDGE - grown))
@@ -833,12 +1313,16 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 		end
 		board.Position = UDim2.fromOffset(side, top)
 		board.Size = UDim2.new(1, -2 * side, 1, -(top + bottom))
-		plate.Position = UDim2.new(0.5, 0, 0, top)
-		plate.Size = UDim2.new(0.5, 0, 0, plateHeight)
+		sign.Position = UDim2.new(0.5, 0, 0, top)
+		sign.Size = UDim2.new(0.5, 0, 0, signHeight)
 		close.Position = UDim2.new(1, -side, 0, top)
 		close.Size = UDim2.fromOffset(closeSize, closeSize)
-		body.Position = UDim2.fromOffset(0, bodyTop)
-		body.Size = UDim2.new(1, 0, 1, -(bodyTop + 6))
+		-- What is in it starts 12 px from the frame's left edge and ends 16 px
+		-- from its right one (room for the scroll bar), whatever the inset.
+		body.Position = UDim2.fromOffset(inset, bodyTop)
+		body.Size = UDim2.new(1, -2 * inset, 1, -(bodyTop + inset))
+		bodyPadding.PaddingLeft = UDim.new(0, 12 - inset)
+		bodyPadding.PaddingRight = UDim.new(0, 16 - inset)
 	end
 	local screen = if parent:IsA("ScreenGui") then parent else parent:FindFirstAncestorOfClass("ScreenGui")
 	if screen then
@@ -898,7 +1382,8 @@ local function scaleOf(object: GuiObject): UIScale
 	return scale
 end
 
--- Press: squash to 0.92 and back (0.1 s each). Every button.
+-- Press: squash to 0.92 and back (0.1 s each). For what you tap that is not
+-- a key: a card, a chip, a toy on the rail (a key sinks by itself).
 function Kit.press(object: GuiObject)
 	local scale = scaleOf(object)
 	local down = Kit.tween(scale, "scale", Theme.Tweens.press, { Scale = 0.92 })
@@ -956,9 +1441,16 @@ end
 
 local flashHome: { [GuiObject]: Color3 } = {}
 
--- Flash: the background jumps to `color` and fades back (0.35 s). On a
--- gradient face (white background) it tints the face.
+-- Flash: the object's piece turns `color` and fades back (0.35 s). In its
+-- plain look the background does.
 function Kit.flash(object: GuiObject, color: Color3)
+	local skin = skinOf(object)
+	if skin then
+		-- Halfway: the piece keeps its light and shade, and what is on it reads.
+		skin.ImageColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
+		Kit.tween(skin, "color", Theme.Tweens.flash, { ImageColor3 = Color3.new(1, 1, 1) })
+		return
+	end
 	local home = flashHome[object] or object.BackgroundColor3
 	flashHome[object] = home
 	object.BackgroundColor3 = color

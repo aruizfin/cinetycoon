@@ -65,7 +65,7 @@ def clean(im):
 def icons(src):
     index_path = os.path.join(ICONS, "index.json")
     index = json.load(open(index_path))
-    names = {n for page in PAGES for n, _ in page}
+    names = {n for page in PAGES for n, _ in page} | {"hammer"}  # "hammer" is "build" now
     index = {k: v for k, v in index.items() if v[0] < FIRST_PAGE and k not in names}
     room = CELL - 2 * CLEAR
     for number, page in enumerate(PAGES, FIRST_PAGE):
@@ -79,8 +79,9 @@ def icons(src):
             sheet.paste(im, (col * CELL + (CELL - im.width) // 2, row * CELL + (CELL - im.height) // 2))
             index[name] = [number, col, row]
         clean(sheet).save(os.path.join(ICONS, f"icons-{number}.png"))
+    rows = sorted(index.items(), key=lambda e: (e[1][0], e[1][2], e[1][1]))
     with open(index_path, "w") as f:
-        f.write(json.dumps(index) + "\n")
+        f.write("{\n" + ",\n".join(f'  "{k}": {json.dumps(v)}' for k, v in rows) + "\n}\n")
     print(f"{len(index)} icons")
 
 

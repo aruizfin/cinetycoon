@@ -65,27 +65,46 @@ return function(t: TestKit.Kit)
 					error(`{name} is in IconAtlas but not in the art`)
 				end
 			end
-			expect(count).toBe(65)
+			expect(count).toBe(88)
 		end)
 	end)
 
 	describe("find", function()
 		it("gives the cell's top left corner in px", function()
-			local _, x, y = IconAtlas.find("hammer")
-			expect(x).toBe(0)
-			expect(y).toBe(0)
-			_, x, y = IconAtlas.find("turnRight") -- page 1, column 3, row 3
-			expect(x).toBe(768)
-			expect(y).toBe(768)
-			_, x, y = IconAtlas.find("giant_popcorn") -- page 4, column 2, row 1
+			local _, x, y = IconAtlas.find("giant_popcorn") -- page 4, column 2, row 1
 			expect(x).toBe(512)
 			expect(y).toBe(256)
 		end)
 
 		it("gives the page's image id, or nil for a name with no icon", function()
-			local page = IconAtlas.find("hammer")
-			expect(page).toBe(IconAtlas.PAGES[1])
+			local page = IconAtlas.find("giant_popcorn")
+			expect(page).toBe(IconAtlas.PAGES[4])
 			expect(IconAtlas.find("no_such_icon")).toBeNil()
+		end)
+
+		it("gives the flat icon a rendered one replaced while its page is not up", function()
+			for name, cell in IconAtlas.CELLS do
+				local page, x, y = IconAtlas.find(name)
+				if IconAtlas.PAGES[cell.page] ~= "" then
+					expect(page).toBe(IconAtlas.PAGES[cell.page])
+					expect(x).toBe(cell.col * IconAtlas.CELL)
+					expect(y).toBe(cell.row * IconAtlas.CELL)
+				end
+			end
+			if IconAtlas.PAGES[8] == "" then
+				local page, x, y = IconAtlas.find("turnRight") -- was page 1, column 3, row 3
+				expect(page).toBe(IconAtlas.PAGES[1])
+				expect(x).toBe(768)
+				expect(y).toBe(768)
+			end
+		end)
+
+		it("still knows the names older code uses", function()
+			local page, x, y = IconAtlas.find("hammer")
+			local new, newX, newY = IconAtlas.find("build")
+			expect(page).toBe(new)
+			expect(x).toBe(newX)
+			expect(y).toBe(newY)
 		end)
 
 		it("uses image ids or nothing yet", function()
@@ -146,7 +165,7 @@ return function(t: TestKit.Kit)
 		end)
 
 		it("has an icon for every rail button, Staff included (D-041)", function()
-			for _, name in { "hammer", "star", "staff", "shop" } do
+			for _, name in { "build", "upgrades", "staff", "shop" } do
 				if IconAtlas.CELLS[name] == nil then
 					error(`rail icon {name} is missing`)
 				end
