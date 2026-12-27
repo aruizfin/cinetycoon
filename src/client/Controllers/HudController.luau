@@ -73,6 +73,8 @@ local player = Players.LocalPlayer
 local HudController = {}
 
 local cashPill: Frame? = nil
+local topRow: TopRow.Row? = nil -- where the cash, the stars chip and the gear go now
+local onTopRow: { () -> () } = {}
 local railButtons: { [string]: Kit.IconButton } = {} -- by caption: "Build", "Upgrades", "Staff", "Shop"
 local affordable = false -- something in the Upgrades menu costs no more than your cash
 local pointer: GuiObject? = nil
@@ -131,6 +133,17 @@ function HudController.cashPill(): Frame?
 	return cashPill
 end
 
+-- Where the things in the top row go now (Logic/TopRow), nil before it is on
+-- screen. `changed` runs whenever that changes. For the stars chip
+-- (StarsController), which stands in the row too.
+function HudController.topRow(): TopRow.Row?
+	return topRow
+end
+
+function HudController.onTopRow(changed: () -> ())
+	table.insert(onTopRow, changed)
+end
+
 -- A hand bobbing next to a rail button ("Build", "Upgrades"); nil takes it
 -- away. The new-player guide (TutorialController) uses it.
 function HudController.point(name: string?)
@@ -166,7 +179,9 @@ end
 
 -- CASH PILL -------------------------------------------------------------------------
 
-local function buildCashPill(): (Frame, TextLabel, ScreenGui)
+-- `screen`: a gui as wide as the screen, in whose middle the goal, the
+-- notices and the menus are.
+local function buildCashPill(screen: ScreenGui): (Frame, TextLabel, ScreenGui)
 	-- TopbarSafeInsets: the strip of Roblox's top bar between its own
 	-- buttons, so the pill costs no height on a phone.
 	local gui = Kit.screenGui("HudTop", HUD_ORDER, Enum.ScreenInsets.TopbarSafeInsets)
@@ -183,19 +198,27 @@ local function buildCashPill(): (Frame, TextLabel, ScreenGui)
 	})
 	local pill, amount = ticket.frame, ticket.label
 
-	-- In the middle of the strip, or further left where the stars chip and
+	-- In the middle of the screen, or further left where the stars chip and
 	-- the gear need the room (TopRow: a phone).
 	local function place()
 		local strip = gui.AbsoluteSize
-		if strip.X <= 0 or strip.Y <= 0 then
+		if strip.X <= 0 or strip.Y <= 0 or screen.AbsoluteSize.X <= 0 then
 			return -- not on screen yet
 		end
-		local row = TopRow.place(strip.X, strip.Y)
+		local middle = screen.AbsolutePosition.X + screen.AbsoluteSize.X / 2 - gui.AbsolutePosition.X
+		local row = TopRow.place(strip.X, strip.Y, middle)
+		topRow = row
 		pill.Size = UDim2.fromOffset(row.pillWidth, row.pillHeight)
 		pill.Position = UDim2.new(0, row.pillLeft + row.pillWidth / 2, 0.5, 0)
+		for _, changed in onTopRow do
+			changed()
+		end
 	end
 	gui.Parent = player:WaitForChild("PlayerGui")
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	for _, each in { gui, screen } do
+		each:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+		each:GetPropertyChangedSignal("AbsolutePosition"):Connect(place)
+	end
 	place()
 	return pill, amount, gui
 end
@@ -382,14 +405,14 @@ end
 function HudController.init() end
 
 function HudController.start()
-	local pill, amount, top = buildCashPill()
+	local gui = Kit.screenGui("Hud", HUD_ORDER)
+	local pill, amount, top = buildCashPill(gui)
 	cashPill = pill
 	BuildController.keepTagsClear(pill) -- build mode's land price tags stay out from under it
 	task.spawn(watchCash, pill, amount)
 	watchCashPass(pill)
 	local gear = buildGear(top)
 
-	local gui = Kit.screenGui("Hud", HUD_ORDER)
 	local rail = buildRail(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 

@@ -31,6 +31,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Audio = require(Shared:WaitForChild("Audio"))
 local IconAtlas = require(Shared:WaitForChild("Logic"):WaitForChild("IconAtlas"))
 local Skin = require(Shared:WaitForChild("Logic"):WaitForChild("Skin"))
+local TextFit = require(Shared:WaitForChild("Logic"):WaitForChild("TextFit"))
 
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -568,6 +569,75 @@ function Kit.label(parent: Instance, props: LabelProps): TextLabel
 	end
 	label.Parent = parent
 	return label
+end
+
+-- How much `object` is grown right now by the pops (UIScale) of what it is in.
+local function popOver(object: GuiObject): number
+	local scale = 1
+	local at: Instance? = object
+	while at and at:IsA("GuiObject") do
+		local pop = at:FindFirstChildWhichIsA("UIScale")
+		if pop then
+			scale *= pop.Scale
+		end
+		at = at.Parent
+	end
+	return math.max(scale, 0.01)
+end
+
+-- For the words that do the same job in a list (what its keys say, the line
+-- under each name). Scaled each to its own box, "Buy $40" comes out half
+-- again as big as "Add $25,000" on the next key. Hand every label or
+-- Kit.button of the list to the function this gives: they are all written in
+-- one size, the biggest that fits each of them (Logic/TextFit), and again
+-- when a word or a box changes.
+function Kit.oneSize(): (object: TextLabel | TextButton) -> ()
+	local limits: { [TextLabel]: UITextSizeConstraint } = {}
+	local most: { [TextLabel]: number } = {} -- what each may be on its own
+	local waiting = false
+
+	local function fit()
+		waiting = false
+		local size = math.huge
+		for label, limit in limits do
+			local box = label.AbsoluteSize / popOver(label)
+			local words = if label.RichText then TextFit.plain(label.Text) else label.Text
+			if words ~= "" and box.X >= 1 and box.Y >= 1 then
+				size = math.min(size, TextFit.size(words, box.X, box.Y, limit.MinTextSize, most[label]))
+			end
+		end
+		if size == math.huge then
+			return -- nothing on screen yet
+		end
+		for label, limit in limits do
+			limit.MaxTextSize = math.clamp(size, limit.MinTextSize, most[label])
+		end
+	end
+	local function soon()
+		if not waiting then
+			waiting = true
+			task.defer(fit)
+		end
+	end
+
+	return function(object: TextLabel | TextButton)
+		local found = if object:IsA("TextButton") then object:FindFirstChild(LABEL) else object
+		local limit = if found then found:FindFirstChildWhichIsA("UITextSizeConstraint") else nil
+		if found == nil or not found:IsA("TextLabel") or limit == nil or limits[found] then
+			return
+		end
+		local label: TextLabel = found
+		limits[label] = limit
+		most[label] = limit.MaxTextSize
+		label:GetPropertyChangedSignal("Text"):Connect(soon)
+		label:GetPropertyChangedSignal("AbsoluteSize"):Connect(soon)
+		label.Destroying:Connect(function()
+			limits[label] = nil
+			most[label] = nil
+			soon()
+		end)
+		soon()
+	end
 end
 
 -- ICONS ---------------------------------------------------------------------------------

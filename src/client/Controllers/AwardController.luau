@@ -247,6 +247,9 @@ local function build(): Banner
 			BuildController.openOnAward(entry.def.id)
 		end
 	end)
+	local oneSize = Kit.oneSize()
+	oneSize(later)
+	oneSize(place)
 
 	-- The lit sign, over the card's top.
 	local sign = Kit.sign(root, "Sign", "You won an award!", 44)

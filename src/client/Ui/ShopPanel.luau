@@ -227,6 +227,8 @@ function ShopPanel.mount(options: Options): Mounted
 
 	local cards: { Card } = {}
 	local byKey: { [string]: Card } = {}
+	-- The cards' lines are written in one size, and so are their keys.
+	local pitches, keys = Kit.oneSize(), Kit.oneSize()
 	local infos: { [string]: ShopCards.Info } = {} -- what Roblox said, per pass
 	local asking: { [string]: boolean } = {}
 	local buyingSince: { [string]: number } = {} -- os.clock() when its purchase window opened
@@ -285,6 +287,8 @@ function ShopPanel.mount(options: Options): Mounted
 
 	for _, def in Config.Passes do
 		local card = makeCard(content, def)
+		pitches(card.pitch)
+		keys(card.button)
 		card.button.Activated:Connect(function()
 			press(card)
 		end)

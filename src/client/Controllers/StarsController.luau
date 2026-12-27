@@ -60,7 +60,6 @@ local BODY_ENDS = 6 -- px: a little air under the last line on a big screen
 local BONUS_COLOR = Theme.Colors.creamBottom -- on the chip's dark plate
 
 type Chip = {
-	gui: ScreenGui,
 	button: TextButton,
 	stars: { GuiObject },
 	count: TextLabel,
@@ -160,7 +159,7 @@ local function buildChip(gui: ScreenGui): Chip
 		align = Enum.TextXAlignment.Left,
 		font = "title",
 		minText = 9,
-		maxText = 32,
+		maxText = 28, -- as big as the bonus next to it
 	})
 	count.ZIndex = 2
 	local bonus = Kit.label(button, {
@@ -191,7 +190,6 @@ local function buildChip(gui: ScreenGui): Chip
 	words.ZIndex = 2
 
 	return {
-		gui = gui,
 		button = button,
 		stars = stars,
 		count = count,
@@ -207,11 +205,10 @@ end
 -- tall, clear of its 2x tag and of the settings gear), drawn the way the
 -- room there allows.
 local function place(view: Chip)
-	local strip = view.gui.AbsoluteSize
-	if strip.X <= 0 or strip.Y <= 0 then
+	local row = HudController.topRow()
+	if row == nil then
 		return -- not on screen yet
 	end
-	local row = TopRow.place(strip.X, strip.Y)
 	local building = BuildController.isOpen()
 	local face: TopRow.Face, width = TopRow.chip(row, building)
 	local height = row.pillHeight
@@ -578,7 +575,7 @@ function StarsController.start()
 		place(view)
 		renderChip()
 	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(replace)
+	HudController.onTopRow(replace)
 
 	known = starsNow()
 	player:GetAttributeChangedSignal(STARS_ATTRIBUTE):Connect(function()

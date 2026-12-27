@@ -139,8 +139,8 @@ Cash pass. Knobs to try: `stars=150,350,650,1000,1400 bonus=0.04 room=40`.
 
 - **The stars chip**, right of the cash in Roblox's top bar row, a dark plate
   in a brass rim (D-104): five stars (the earned ones lit) and the bonus
-  ("+15%"). A tablet or a phone has no room for five, so there it is one star
-  with the count ("⭐3 +15%"). To keep the bonus on a phone, the cash
+  ("+15%"). A phone has no room for five, so there it is one star with the
+  count ("⭐3 +15%"). To keep the bonus on a phone, the cash
   moves left and then gives up spare width (`Logic/TopRow`: with the cash
   always in the middle, the chip covered the settings gear on phones up to
   705 px wide). Only under about 660 px is it one star and the count. Tap:

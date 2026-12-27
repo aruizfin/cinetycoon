@@ -45,6 +45,30 @@ return function(t: TestKit.Kit)
 			expect(row.pillLeft).toBe((TABLET - 242) / 2)
 			expect((TopRow.chip(row, false))).toBe("compact")
 		end)
+		it("puts the pill in the middle of the screen, not of the strip", function()
+			-- Roblox's buttons take the strip's left 208 px on every screen.
+			for _, width in { TABLET, PC, 1800 } do
+				local middle = (width + 208) / 2 - 208
+				local row = TopRow.place(width, STRIP, middle)
+				expect(math.abs(row.pillLeft + row.pillWidth / 2 - middle) <= 1).toBe(true)
+				local _, chipWidth = TopRow.chip(row, false)
+				expect(row.chipLeft + chipWidth < gearLeft(width, STRIP)).toBe(true)
+			end
+		end)
+		it("has room for the five stars on a tablet that way", function()
+			expect((TopRow.chip(TopRow.place(TABLET, STRIP, (TABLET - 208) / 2), false))).toBe("full")
+		end)
+		it("never puts the pill further right for it", function()
+			for width = 300, 2000, 7 do
+				local plain = TopRow.place(width, STRIP)
+				for _, middle in { -50, 0, width / 4, width / 2, width, 3 * width } do
+					local row = TopRow.place(width, STRIP, middle)
+					expect(row.pillLeft <= plain.pillLeft).toBe(true)
+					expect(row.pillLeft >= 0).toBe(true)
+					expect(row.pillWidth <= plain.pillWidth).toBe(true)
+				end
+			end
+		end)
 		it("moves the pill left on a phone, only as far as the chip needs", function()
 			local row = TopRow.place(541, STRIP) -- iPhone 14
 			expect(row.pillWidth).toBe(242)

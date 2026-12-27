@@ -91,6 +91,7 @@ says what it means:
 | `Kit.paper(card, top, bottom)` | Tints a card: notices by kind (`Theme.Toasts`) |
 | `Kit.highlight(object, true)` | Marks what is picked: a card turns gold, anything else gets a gold ring |
 | `Kit.label`, `Kit.icon` | Text that fits its box, and an icon from the atlas |
+| `Kit.oneSize()` | Words that do the same job, written in one size: the biggest that fits all of them. Hand it every key or label of the list |
 
 ## Rules for new UI code
 
@@ -101,7 +102,10 @@ says what it means:
 3. A Frame made of a piece has no `UIListLayout` and no `UIPadding` of its
    own: they would move the piece. Put them on a clear Frame inside it.
 4. Green is for money. One green key on a card.
-5. Normal case, short words. If a word doesn't fit, use a shorter word.
+5. Normal case, short words. If a word doesn't fit, use a shorter word. Words
+   that do the same job in a list (the prices on its keys, the line under each
+   name) go through `Kit.oneSize()`. Roblox fits each to its own box, and
+   "Buy $40" half again as big as "Add $25,000" next to it looks automatic.
 6. Give a label a box about 1.3 times as tall as its letters: Nunito keeps
    air over and under them. No capital is under 7 px tall on a phone (a
    `TextSize` of about 14).
