@@ -195,7 +195,7 @@ bounces.
 | D-041 menus as cards | A level is a strip of bulbs, ribbons are red tags, buttons say "Buy", not "BUY" | The cards, their order and what they say |
 | D-054, D-098 the goal | A dark plate with its reward's ticket stuck on | The goals, when it folds |
 | D-049 sprint | A red running shoe on the phone's RUN button instead of the word | Where it is, tapped on and off, gold while on |
-| D-031, D-044, D-049, D-053, D-065 build mode | A picture on every tool's key, hints and prices on a dark plate, "Place", not "PLACE" | The tools, where they are and what they do |
+| D-031, D-044, D-049, D-053, D-065 build mode ([before and after](img/build-mode-prop-cupboard.jpg)) | A picture on every tool's key, hints and prices on a dark plate, "Place", not "PLACE" | The tools, where they are and what they do |
 | D-048 settings, D-058 name, D-059 Shop, D-078 Welcome back, D-082 stars, D-083 new film, D-093 award | Their look | What they do |
 
 ## Later
