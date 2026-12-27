@@ -2050,17 +2050,36 @@ function BuildGrid.nearestFit(
 	return nil
 end
 
+-- `placement` where it is, or just inside the plot when it sticks out. Nil for
+-- junk.
+local function keptInside(params: Params, item: ItemShape, placement: Placement): Placement?
+	if
+		not isWhole(placement.x)
+		or not isWhole(placement.z)
+		or not BuildGrid.isRotation(placement.rotation)
+	then
+		return nil
+	end
+	local width, depth = BuildGrid.size(item, placement.rotation)
+	local kept = table.clone(placement)
+	kept.x = math.clamp(placement.x, 0, params.cols - width)
+	kept.z = math.clamp(placement.z, 0, params.rows - depth)
+	return kept
+end
+
 -- Cleans a layout loaded from a save: drops junk, unknown items, items over
 -- their limit or the cinema's cap, and anything that no longer fits (in
 -- save order, so earlier items win). A counter is never dropped for its
 -- place (D-102): every cinema needs it, so when an update leaves no room
 -- where it stood (the snack bar got deeper), it moves to the nearest place
--- that has (`nearestFit`) and nothing round it has to go. Keeps valid
--- placedIds; gives new ones to entries without. Keeps the paint of items
--- that take paint, cleaned by `cleanPaint` (without one, every item gets its
--- own look back). Returns the clean layout, the next free placedId, the saved
--- items it left out (entries with an item id; junk is not listed), which
--- `dropRefund` prices (D-076), and how many counters it moved.
+-- that has (`nearestFit`) and nothing round it has to go. In a cinema so full
+-- that there is none, it stays, its back in what stands behind it, until the
+-- player makes room. Keeps valid placedIds; gives new ones to entries
+-- without. Keeps the paint of items that take paint, cleaned by `cleanPaint`
+-- (without one, every item gets its own look back). Returns the clean layout,
+-- the next free placedId, the saved items it left out (entries with an item
+-- id; junk is not listed), which `dropRefund` prices (D-076), and how many
+-- counters it moved.
 function BuildGrid.sanitize(
 	params: Params,
 	catalog: Catalog,
@@ -2084,8 +2103,9 @@ function BuildGrid.sanitize(
 		return clean, 1, dropped, moved
 	end
 	-- Wall pieces on top of others (D-053) come after the rest, so the
-	-- walls they stand on are in first. Counters come last: one with no room
-	-- any more goes round what is there.
+	-- walls they stand on are in first. Counters come last, the smallest
+	-- first: one with no room any more goes round what is there, and round
+	-- the other counter.
 	local entries: { any } = {}
 	local onTop: { any } = {}
 	local counters: { any } = {}
@@ -2103,8 +2123,17 @@ function BuildGrid.sanitize(
 			table.insert(entries, entry)
 		end
 	end
+	local function cellsOf(entry: any): number
+		local item = catalog[entry.itemId]
+		return item.width * item.depth
+	end
+	table.sort(counters, function(a: any, b: any): boolean
+		local cellsA, cellsB = cellsOf(a), cellsOf(b)
+		return cellsA < cellsB or (cellsA == cellsB and savedAt[a] < savedAt[b])
+	end)
 	table.move(onTop, 1, #onTop, #entries + 1, entries)
 	table.move(counters, 1, #counters, #entries + 1, entries)
+	local placedCounters: { { at: number, placement: Placement } } = {}
 	for _, entry in entries do
 		if type(entry) ~= "table" or type(entry.itemId) ~= "string" then
 			continue -- junk: nothing anyone paid for
@@ -2137,12 +2166,19 @@ function BuildGrid.sanitize(
 		if not BuildGrid.check(params, catalog, context, placement, nil) then
 			if item.lane then
 				local place = BuildGrid.nearestFit(params, catalog, context, placement)
+					or keptInside(params, item, placement)
 				if place == nil then
-					table.insert(dropped, entry)
+					table.insert(dropped, entry) -- junk where its place should be
 					continue
 				end
+				if
+					place.x ~= placement.x
+					or place.z ~= placement.z
+					or place.rotation ~= placement.rotation
+				then
+					moved += 1
+				end
 				placement = place
-				moved += 1
 			else
 				-- On top of a wall that isn't there any more (D-053): down on the floor, if it fits.
 				if not BuildGrid.isOnTop(item, placement) then
@@ -2169,7 +2205,18 @@ function BuildGrid.sanitize(
 		end
 		counts[kind] = count + 1
 		BuildGrid.occupy(params, catalog, context.occupancy, placement)
-		table.insert(clean, math.min(savedAt[entry] or math.huge, #clean + 1), placement)
+		if item.lane then
+			table.insert(placedCounters, { at = savedAt[entry], placement = placement })
+		else
+			table.insert(clean, placement)
+		end
+	end
+	-- The counters go back to where the save had them in its list.
+	table.sort(placedCounters, function(a, b): boolean
+		return a.at < b.at
+	end)
+	for _, counter in placedCounters do
+		table.insert(clean, math.min(counter.at, #clean + 1), counter.placement)
 	end
 	for _, placement in needsId do
 		maxId += 1

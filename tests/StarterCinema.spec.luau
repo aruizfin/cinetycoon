@@ -237,8 +237,7 @@ return function(t: TestKit.Kit)
 				-- Every cell, not only frontDoor's pick here: the ticket line's first
 				-- spot (x = -14 studs) and every seat's approach spot sit on cell
 				-- edges, so in the game the world-to-plot sum can put them on either
-				-- side. This exact sum picks cell 27 to walk in and 35 to leave by;
-				-- Studio measured 24 and 34.
+				-- side, and guests then come in or leave by another cell.
 				local layout = starter()
 				local grid = gridFor(layout)
 				local ticket = lineOf(layout, "ticket_booth")

@@ -511,6 +511,103 @@ return function(t: TestKit.Kit)
 			expect(#clean).toBe(0)
 			expect(nextId).toBe(1)
 		end)
+		-- An update made a counter deeper (D-102): it finds room, and nothing the
+		-- player built goes for it. In these the counter was 2 deep (z 20, 21,
+		-- its front at z 20) and is 3 deep now.
+		describe("a counter that got deeper (D-102)", function()
+			local deeper = table.clone(CATALOG)
+			deeper.counter = table.clone(CATALOG.counter)
+			deeper.counter.depth = 3
+
+			local function load(saved: { any }, owned: { [string]: boolean }?)
+				return BuildGrid.sanitize(PARAMS, deeper, saved, owned or START_TILES, {}, 100)
+			end
+
+			it("stays where it is with room behind it", function()
+				local saved = { place("box", 20, 4, 0, 3), place("counter", 30, 20, 0, 5) }
+				local clean, _, dropped, moved = load(saved)
+				expect(clean).toEqual(saved)
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(0)
+			end)
+			it("steps forward when something stands right behind it", function()
+				local behind = place("box", 30, 22, 0, 6)
+				local clean, _, dropped, moved =
+					load({ place("counter", 30, 20, 0, 5), behind, place("box", 40, 4, 0, 7) })
+				-- In the save's own order, everything else as it was.
+				expect(clean).toEqual({ place("counter", 30, 19, 0, 5), behind, place("box", 40, 4, 0, 7) })
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(1)
+			end)
+			it("steps aside when its line would then stand on something", function()
+				-- A box past the end of its lane (8 studs = 4 cells: z 16 to 19) too.
+				local behind, ahead = place("box", 30, 22, 0, 6), place("box", 31, 14, 0, 7)
+				local clean, _, dropped, moved = load({ place("counter", 30, 20, 0, 5), behind, ahead })
+				expect(#clean).toBe(3)
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(1)
+				expect(clean[1].z).toBe(20)
+				expect(clean[1].rotation).toBe(0)
+				expect(math.abs(clean[1].x - 30) <= 4).toBe(true)
+			end)
+			it("comes back inside at the edge of the plot", function()
+				-- Turned round at the street edge, its back outside: the save update
+				-- puts it a cell further back, off the plot.
+				local clean, _, dropped, moved = load({ place("counter", 30, -1, 2, 5) })
+				expect(clean).toEqual({ place("counter", 30, 0, 2, 5) })
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(1)
+			end)
+			it("comes back onto the player's land at the edge of it", function()
+				-- The start land ends at z 32, and the counter's back was on z 31.
+				local clean, _, dropped, moved = load({ place("counter", 30, 30, 0, 5) })
+				expect(clean).toEqual({ place("counter", 30, 29, 0, 5) })
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(1)
+			end)
+			it("turns to fit when it can't as it stood", function()
+				-- One free strip along the street: 4 deep, from side to side.
+				local saved: { any } = { place("counter", 20, 1, 1, 1) }
+				for z = 6, 30, 2 do
+					for x = 16, 46, 2 do
+						table.insert(saved, place("box", x, z, 0, #saved + 1))
+					end
+				end
+				local clean, _, dropped = BuildGrid.sanitize(PARAMS, deeper, saved, START_TILES, {}, 1000)
+				expect(#dropped).toBe(0)
+				expect(#clean).toBe(#saved)
+			end)
+			it("stays, its back in what is behind it, in a cinema with no room at all", function()
+				local saved: { any } = { place("counter", 30, 20, 0, 1) }
+				for z = 0, 30, 2 do
+					for x = 16, 46, 2 do
+						local inCounter = x >= 30 and x < 34 and z == 20
+						local inLane = x >= 30 and x < 34 and z >= 16 and z < 20
+						if not inCounter and not inLane then
+							table.insert(saved, place("box", x, z, 0, #saved + 1))
+						end
+					end
+				end
+				local clean, _, dropped, moved =
+					BuildGrid.sanitize(PARAMS, deeper, saved, START_TILES, {}, 1000)
+				expect(clean).toEqual(saved)
+				expect(#dropped).toBe(0)
+				expect(moved).toBe(0)
+			end)
+			it("comes in past the item cap: a cinema needs it", function()
+				local saved =
+					{ place("box", 20, 4, 0, 1), place("box", 24, 4, 0, 2), place("counter", 30, 20, 0, 3) }
+				local clean = BuildGrid.sanitize(PARAMS, deeper, saved, START_TILES, {}, 2)
+				expect(clean).toEqual(saved)
+			end)
+			it("is dropped when its place is junk", function()
+				local saved: { any } =
+					{ { itemId = "counter", x = "30", z = 20, rotation = 0, placedId = 1 } }
+				local clean, _, dropped = load(saved)
+				expect(#clean).toBe(0)
+				expect(#dropped).toBe(1)
+			end)
+		end)
 		it("keeps the paint of items that take paint, cleaned (D-030)", function()
 			local palette = { colors = BuildCatalog.colorById, finishes = BuildCatalog.finishById }
 			local function clean(color: unknown, finish: unknown): (string?, string?)
