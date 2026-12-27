@@ -58,6 +58,8 @@ local COIN_ORDER = 5 -- the flying coins: over the HUD's cash (4)
 local COINS = 8
 local ROW_MAX_WIDTH = 600
 local STAMP_ROTATION = 8 -- the "2x" tag leans like the one on the cash counter
+local STAMP_TALL = 0.38 -- how tall it is, per px of the ticket's height
+local STAMP_LOW = 0.18 -- its middle this far under the ticket's top edge, per px of its own height
 local TICKET_WIDE = 4.4 -- the money's ticket: its width in its heights
 local SMALL_MONEY = 64 -- px: a row this low is all ticket
 local TWO_LINES = 44 -- px: a line this tall takes a sentence on each of two
@@ -153,9 +155,11 @@ local function place(view: Card)
 	local height = math.floor(row.Y * (if row.Y < SMALL_MONEY then 1 else 0.84)) -- a small phone needs every pixel
 	local width = math.floor(math.min(height * TICKET_WIDE, row.X * 0.8))
 	view.ticket.Size = UDim2.fromOffset(width, height)
-	local tagHeight = math.floor(height * 0.42)
+	local tagHeight = math.floor(height * STAMP_TALL)
 	view.stamp.Size = UDim2.fromOffset(math.floor(tagHeight * 1.7), tagHeight)
-	view.stamp.Position = UDim2.new(0.5, width // 2 - math.floor(tagHeight * 0.3), 0.5, -height // 2)
+	-- Low on its corner, clear of the line over the money, and far enough
+	-- right to leave the last digit free.
+	view.stamp.Position = UDim2.new(0.5, width // 2, 0.5, math.floor(tagHeight * STAMP_LOW) - height // 2)
 end
 
 -- Sizes for a body `height` px tall, the most it can be (Kit.panel's hug),

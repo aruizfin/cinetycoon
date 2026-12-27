@@ -127,7 +127,7 @@ local banner: Banner? = nil
 local bannerQueue: { BannerEntry } = {}
 local bannerBusy = false
 
-local BANNER_SHOWN = UDim2.fromScale(0.5, 0) -- over the goal chip
+local BANNER_SHOWN = UDim2.new(0.5, 0, 0, -4) -- over the goal chip, and the reward that sticks out on top of it
 local BANNER_HIDDEN = UDim2.fromScale(0.5, -0.4)
 
 -- TOASTS -------------------------------------------------------------------------

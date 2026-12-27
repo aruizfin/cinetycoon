@@ -1557,7 +1557,7 @@ end
 
 local SIGN_TEXT_MAX = 44
 local SIGN_ICON = 1.42 -- a menu's icon on its sign, per pixel of the sign's height
-local SIGN_ICON_IN = 0.6 -- how far that icon reaches over the sign, which the title keeps off (at both ends: it stays in the middle)
+local SIGN_ICON_IN = 0.7 -- how far that icon reaches over the sign and a little more: the title keeps off it (at both ends, so it stays in the middle)
 local SIGN_END = 0.3 -- the title's room at the sign's ends with no icon there
 local SIGN_SHINE = 0.72 -- how clear the sign's light on the menu's back is
 local PANEL_FROM = 0.78 -- how big a menu is as it comes

@@ -65,16 +65,17 @@ local CARD_STILL = 4.2
 local FILM_ASPECT = 2.4 -- the title card's frame: its width in its heights
 -- The banner's shape, in its own widths (1 = its width): how tall it is,
 -- and where each row starts and how tall it is.
-local TALL = 0.83
+local TALL = 0.85
+local SIGN_TOP = 0.024 -- the clapper on it is taller than the sign, and the CanvasGroup would cut its top off
 local SIGN_TALL = 0.17
-local CARD_TOP = 0.085 -- the sign hangs over the card's top edge
-local FILM_TOP = 0.18
+local CARD_TOP = 0.105 -- the sign hangs over the card's top edge
+local FILM_TOP = 0.2
 local FILM_SIDE = 0.075
-local TITLE_TOP = 0.545
+local TITLE_TOP = 0.565
 local TITLE_TALL = 0.115
-local LINE_TOP = 0.635
+local LINE_TOP = 0.655
 local LINE_TALL = 0.075
-local COUNT_TOP = 0.72
+local COUNT_TOP = 0.74
 local COUNT_TALL = 0.055
 local EDGE = 6 -- px: the CanvasGroup cuts off what is outside it, so the card's shadow goes inside
 local MIDDLE = 0.44 -- the banner's middle, as a share of the screen's height
@@ -251,7 +252,7 @@ local function build(): Banner
 	-- The lit sign, over the card's top.
 	local sign = Kit.sign(root, "Sign", "New film!", 48)
 	sign.AnchorPoint = Vector2.new(0.5, 0)
-	sign.Position = UDim2.fromScale(0.5, y(0.004))
+	sign.Position = UDim2.fromScale(0.5, y(SIGN_TOP))
 	sign.Size = UDim2.fromScale(0.62, y(SIGN_TALL))
 	sign.ZIndex = 3
 	local clapper = Kit.icon(sign, "clapper", {

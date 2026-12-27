@@ -140,7 +140,10 @@ same way looks like a web page, however good its pictures are.
    (`Kit.button` sees to it): letters from edge to edge look like nobody
    looked.
 7. Every button is at least 44 px (`Theme.MIN_TAP`).
-8. A new icon or piece is modelled in [art/hud](../art/hud/README.md), never
+8. Things may lie over an edge, never over words: a red tag sits on a
+   card's corner or top edge, clear of the lines round it. What leans over a
+   sign's top needs room inside the CanvasGroup, or its tip is cut off.
+9. A new icon or piece is modelled in [art/hud](../art/hud/README.md), never
    an emoji and never taken from another game.
 
 ## How a piece gets on the screen
