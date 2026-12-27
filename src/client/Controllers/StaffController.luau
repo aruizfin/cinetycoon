@@ -207,6 +207,7 @@ end
 
 local PILL_SHARE = 1 / StaffTag.WIDE -- the pill's share of the tag's width
 local HIGH_SHARE = StaffTag.MAX.h / StaffTag.MAX.w * PILL_SHARE -- the pill's height as a share of the tag's width
+local BEFORE_CHEST = 2 -- studs toward the camera from the middle of the head, under the chin
 local KEY_SHARE = 0.62 -- the key's side, in pill heights
 
 local BAR_SHARE = PILL_SHARE * 0.7
@@ -259,13 +260,18 @@ local function layout(worker: Worker)
 	end
 end
 
--- Stands the tag over the hat, or hangs it under the chin.
+-- Stands the tag over the hat, or hangs it under the chin: there it is
+-- before their chest, and in front of everything while you need it, because
+-- your own avatar is often between the camera and them.
 local function stand(worker: Worker)
+	local gui, body, own = worker.gui, worker.body, worker.own
 	local over = worker.place == "over"
-	worker.gui.StudsOffsetWorldSpace = Vector3.new(0, if over then worker.lift else -StaffTag.UNDER_HEAD, 0)
-	worker.gui.SizeOffset = Vector2.new(0, if over then 0.5 else -0.5)
-	worker.body.AnchorPoint = Vector2.new(0.5, if over then 1 else 0)
-	worker.body.Position =
+	gui.StudsOffsetWorldSpace = Vector3.new(0, if over then worker.lift else -StaffTag.UNDER_HEAD, 0)
+	gui.StudsOffset = Vector3.new(0, 0, if over then 0 else BEFORE_CHEST)
+	gui.SizeOffset = Vector2.new(0, if over then 0.5 else -0.5)
+	gui.AlwaysOnTop = not over and own ~= nil and (own.near or own.talk.Visible)
+	body.AnchorPoint = Vector2.new(0.5, if over then 1 else 0)
+	body.Position =
 		UDim2.new(0.5, 0, if over then 1 else 0, if over then -StaffTag.PAD / 2 else StaffTag.PAD / 2)
 end
 
@@ -684,10 +690,11 @@ local function drawOwn(worker: Worker, own: Own, level: number, cash: number, no
 	return if StaffTalk.mood(role, waiting, rate, why) == "busy" then "sad" else "happy"
 end
 
--- Whole, folded to its pin or gone, from what is behind it now, and the
--- clear button with it: over what shows, with PAD px round it.
+-- Whole, folded to its pin or gone, from what is behind it now, in its
+-- place, and the clear button with it: over what shows, with PAD px round it.
 local function reshape(worker: Worker)
 	local own = worker.own
+	stand(worker)
 	local greeting = own ~= nil and own.greeting
 	local wanted = own ~= nil and (own.near or own.talk.Visible)
 	local shape: StaffTag.Shape =
@@ -785,7 +792,6 @@ local function update(dt: number)
 		end
 		setText(worker.label, text)
 		worker.lift = StaffTag.lift(numberAttribute(model, LIFT_ATTRIBUTE))
-		stand(worker)
 		local mood: StaffOutfit.Mood = "happy"
 		if own then
 			mood = drawOwn(worker, own, level, cash, now)
@@ -910,7 +916,6 @@ local function checkCover(camera: Camera)
 				moved = true
 				worker.place = if under then "under" else "over"
 				layout(worker)
-				stand(worker)
 				Kit.pop(worker.body, 1.06)
 			end
 		end
