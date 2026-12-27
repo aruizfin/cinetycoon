@@ -2,7 +2,7 @@
 
 **Status: DECIDED** (Andres's pick out of four ideas, 2026-12-27), **[Release]**.
 Built and played in Studio, 7/10 (section 10). Every number is in
-`Config.Photos` and Andres's to change. It needs a save change.
+`Config.Photos` and Andres's to change. The save is v23 since.
 
 ## 1. The gap
 
@@ -187,7 +187,7 @@ own screenshots leave out labels that are always on top, the "Photo" button
 too; and right after `/resetdata` hire somebody (`/staff 3`) before you call a
 star, or it stands behind the empty booth.
 
-Test log: `docs/testing/`, "star photos".
+Test log: [testing/PR-119-star-photos.md](testing/PR-119-star-photos.md).
 
 ## 10. Score
 
