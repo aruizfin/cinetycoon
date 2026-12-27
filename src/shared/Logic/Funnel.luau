@@ -2,9 +2,9 @@
 -- Funnel: where new players stop, step by step (D-069, docs/17 section
 -- 8.1). One onboarding funnel of ten steps for Roblox's Analytics dashboard
 -- (Creator Hub > Analytics > Funnels): joining, the new-player guide's five
--- steps (D-029, Logic/Tutorial), then the first item built, the first hire,
--- the first land tile and the 2nd screen, in the order the NEXT GOAL chain
--- (D-054) asks for them.
+-- steps (D-029, in the order of D-100: Logic/Tutorial), then the first item
+-- built, the first hire, the first land tile and the 2nd screen, in the
+-- order the NEXT GOAL chain (D-054) asks for them.
 --
 -- A step counts once every step before it is done too: the funnel is the
 -- longest run of done steps from the first, so "reached step 8" always
@@ -21,8 +21,8 @@ export type StepId =
 	"joined"
 	| "ticket"
 	| "snack"
-	| "upgrade"
 	| "clean"
+	| "upgrade"
 	| "build"
 	| "item"
 	| "hire"
@@ -33,7 +33,8 @@ export type Step = {
 	id: StepId,
 	-- What the dashboard shows. Never rename or reorder steps once players
 	-- have logged them: the dashboard warns and splits the chart. Add new
-	-- ones at the end.
+	-- ones at the end. (D-100 swapped steps 4 and 5 with the guide's, before
+	-- the game was public: only Studio had logged them.)
 	name: string,
 }
 
@@ -61,8 +62,8 @@ local STEPS: { Step } = {
 	{ id = "joined", name = "Joined" },
 	{ id = "ticket", name = "Guide 1: sold a ticket" },
 	{ id = "snack", name = "Guide 2: served a snack" },
-	{ id = "upgrade", name = "Guide 3: bought an upgrade" },
-	{ id = "clean", name = "Guide 4: cleaned a seat" },
+	{ id = "clean", name = "Guide 3: cleaned a seat" },
+	{ id = "upgrade", name = "Guide 4: bought an upgrade" },
 	{ id = "build", name = "Guide 5: opened build mode" },
 	{ id = "item", name = "Built an item" },
 	{ id = "hire", name = "Hired staff" },

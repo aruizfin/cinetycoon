@@ -112,7 +112,7 @@ templates that wipe your build (we keep a backup instead).
 
 | Rule | Why |
 | --- | --- |
-| **Owned = in your cinema + in storage.** Every price and limit counts owned items: the screen prices (the 2nd costs $2,500, the 3rd $12,000, the 4th $40,000), the most you can have (4 screens, 4 projectors, 8 stairs) and the sell refund | Otherwise: store your 2nd screen, buy a "2nd" screen again for $2,500, place both, and your 3rd screen cost $2,500 instead of $12,000 |
+| **Owned = in your cinema + in storage.** Every price and limit counts owned items: the screen prices (the 2nd costs $2,500, the 3rd $12,000, the 4th $50,000), the most you can have (4 screens, 4 projectors, 8 stairs) and the sell refund | Otherwise: store your 2nd screen, buy a "2nd" screen again for $2,500, place both, and your 3rd screen cost $2,500 instead of $12,000 |
 | **A layout is positions and paint, not items.** Saving or editing a slot costs nothing; BUILD IT pays only for what you don't own | Clash of Clans' rule; nothing is given away |
 | **Switching and storing never clean.** A seat keeps its trash when it moves and in storage; after a switch, as many seats have trash as before | Cleaning is part of the loop (D-028): a switch must not become a free "clean everything" button |
 | **The plot's own things don't change.** Land, the floor tiles you bought (or unlocked, if the floors rework lands), upgrades, staff, the snack menu and cash belong to the plot, not to a layout | They are bought once and never sold |

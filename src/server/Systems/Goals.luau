@@ -34,11 +34,13 @@
 --                 BUILD button (AwardReminder)
 --
 -- A goal done before its turn (you hired the Cashier while the chip still
--- said "Hire a Cleaner") is paid when its turn comes, at once, in session
--- or after a rejoin. Only a save from before the chain (save v12 or older,
--- marked goalsCatchUp by its migration) has the goals its cinema already
--- meets marked done WITHOUT their rewards on its first load: no windfall,
--- and the chip starts at the first goal that save has not reached.
+-- said "Hire a Cleaner") is paid when its turn comes, in session or after a
+-- rejoin, a few seconds after the goal before it (Config.GOAL_GAP_SECONDS:
+-- three rewards in two seconds were three nobody read, D-100). Only a save
+-- from before the chain (save v12 or older, marked goalsCatchUp by its
+-- migration) has the goals its cinema already meets marked done WITHOUT
+-- their rewards on its first load: no windfall, and the chip starts at the
+-- first goal that save has not reached.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -61,12 +63,13 @@ local Appeal = require(Systems:WaitForChild("Appeal"))
 local Films = require(Systems:WaitForChild("Films"))
 local Shows = require(Systems:WaitForChild("Shows"))
 
-local TICK_SECONDS = 0.5 -- at most one goal is done per tick
+local TICK_SECONDS = 0.5 -- at most one goal is done per tick, GOAL_GAP_SECONDS apart (D-100)
 
 type Profile = ProfileSchema.Profile
 
 type State = {
 	ready: boolean, -- the cinema was drawn after the load (and an old save caught up)
+	nextAt: number, -- os.clock() when the next goal may be done: the last one's cheer is over
 }
 
 local Goals = {}
@@ -215,7 +218,8 @@ local function tick(player: Player, state: State)
 		return
 	end
 	local goal = GoalChain.current(profile.goals)
-	if goal and GoalChain.isDone(goal, facts) then
+	if goal and os.clock() >= state.nextAt and GoalChain.isDone(goal, facts) then
+		state.nextAt = os.clock() + Config.GOAL_GAP_SECONDS
 		complete(player, profile, goal)
 	end
 	publish(player, profile, facts)
@@ -242,6 +246,7 @@ function Goals.setForTesting(player: Player, number: number)
 	end
 	profile.goals = GoalChain.firstIds(number - 1)
 	state.ready = true
+	state.nextAt = 0
 	publish(player, profile, factsOf(player, profile))
 end
 
@@ -250,7 +255,7 @@ function Goals.init() end
 function Goals.start()
 	PlayerData.onLoaded(function(player, profile)
 		profile.goals = GoalChain.clean(profile.goals)
-		states[player] = { ready = false }
+		states[player] = { ready = false, nextAt = 0 }
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil

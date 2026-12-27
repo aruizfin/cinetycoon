@@ -12,8 +12,7 @@ local PARAMS: LandGrid.Params = {
 		{ col = 2, row = 2 },
 		{ col = 3, row = 2 },
 	},
-	baseCost = 500,
-	costGrowth = 1.5,
+	prices = { 1000, 1500, 2000 },
 }
 
 return function(t: TestKit.Kit)
@@ -99,10 +98,13 @@ return function(t: TestKit.Kit)
 	end)
 
 	describe("nextCost", function()
-		it("starts at the base cost and grows", function()
-			expect(LandGrid.nextCost(PARAMS, 0)).toBe(500)
-			expect(LandGrid.nextCost(PARAMS, 1)).toBe(750)
-			expect(LandGrid.nextCost(PARAMS, 2)).toBe(1125)
+		it("goes up the price list, one price for each tile bought", function()
+			expect(LandGrid.nextCost(PARAMS, 0)).toBe(1000)
+			expect(LandGrid.nextCost(PARAMS, 1)).toBe(1500)
+			expect(LandGrid.nextCost(PARAMS, 2)).toBe(2000)
+		end)
+		it("stays at the last price past the end of the list", function()
+			expect(LandGrid.nextCost(PARAMS, 9)).toBe(2000)
 		end)
 	end)
 

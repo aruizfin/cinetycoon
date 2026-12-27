@@ -10,10 +10,9 @@ export type PriceParams = {
 	pricePerLevel: number,
 }
 
+-- What each level costs, level 1 first (Balance.prices, D-100).
 export type CostParams = {
-	baseCost: number,
-	costGrowth: number,
-	maxLevel: number,
+	prices: { number },
 }
 
 -- Price of one sale (ticket or snack) at a given upgrade level (0 = not upgraded).
@@ -26,10 +25,7 @@ end
 -- Returns nil when the upgrade is already maxed.
 function Economy.upgradeCost(ownedLevel: number, params: CostParams): number?
 	assert(ownedLevel >= 0, "ownedLevel must be >= 0")
-	if ownedLevel >= params.maxLevel then
-		return nil
-	end
-	return math.floor(params.baseCost * params.costGrowth ^ ownedLevel + 0.5)
+	return params.prices[ownedLevel + 1]
 end
 
 -- Adds money safely: rejects NaN, infinity and negative amounts, and caps the

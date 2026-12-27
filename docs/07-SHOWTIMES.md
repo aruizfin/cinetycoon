@@ -67,7 +67,8 @@ from filling it ([20-GUEST-ARRIVALS.md](20-GUEST-ARRIVALS.md)).
 | 8 | Signs in the world, not the HUD: over each screen NEXT SHOW or NOW SHOWING with the title, a countdown and the seats to clean (only seats that see that screen: a row with its back to every screen has a show clock by rule 3, but no sign counts it; the Cleaner's card counts every seat); on the booth SOLD OUT in red with the reason ("Full house: build more seats"), or DIRTY SEATS in orange ("Clean them to sell more") when trash holds it up. | You always know what to do next, and the HUD stays clear (D-020). Trash once read SOLD OUT too, and looked like a full house (playtest 2026-12-09, finding 5). A screen placed a moment ago said "8 SEATS TO CLEAN" before it had a seat, for a backwards row in the next room (round 4 playtest, run 2). |
 
 **Not changed:** arrivals (steady, one guest per seat per 75 s, D-021), the
-line's room (D-027), the 30 s snack patience, prices (D-022), and money: a
+line's room (D-027), the 30 s snack patience (longer in a new cinema since
+D-100), prices (D-022), and money: a
 guest still pays at the counters, not when the film ends.
 
 **Already decided elsewhere:** cleaning limits income. D-021 says guests per

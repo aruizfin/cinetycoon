@@ -27,7 +27,8 @@
 --   lune run tools/economy-sim -- 240 goals follow casual day=40  -- a player who comes back
 --                                             every day for 40 minutes: each night away pays
 --                                             the most offline earnings (4 h, D-023) on the
---                                             way back in, and each goal says its day (D-093)
+--                                             way back in, and each goal says its day (D-093);
+--                                             share=0.2 tries another share of offline pay
 --   lune run tools/economy-sim -- 240 goals follow day=40 pass  -- the same with the 2X Cash
 --                                             pass (D-059): sales and offline money doubled,
 --                                             goal rewards not
@@ -43,10 +44,10 @@
 --                                             -- the same with other star steps, bonus a
 --                                             star or room for decorations
 --
--- Pure Luau, no Roblox APIs. The numbers in PROPOSED are copied from
--- docs/ECONOMY.md; when the team accepts them they move into Config.luau and
--- this table should read from there instead. The staff rates are Config's
--- (tests/StaffWork.spec.luau checks Config against the same lists).
+-- Pure Luau, no Roblox APIs. Every price, the staff rates and the young
+-- cinema's crowd are the game's own (src/shared/Balance.luau, D-100, and
+-- BuildCatalog.luau). The rest of PROPOSED is a copy of Config.luau's
+-- numbers (it makes Roblox colours, so it can't be loaded here): change both.
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -54,21 +55,22 @@ local FilmLoop = require("../src/shared/Logic/FilmLoop")
 local GoalChain = require("../src/shared/Logic/GoalChain")
 local Appeal = require("../src/shared/Logic/Appeal")
 local BuildCatalog = require("../src/shared/BuildCatalog")
+local Balance = require("../src/shared/Balance")
+local Crowd = require("../src/shared/Logic/Crowd")
 
 -- PROPOSED NUMBERS ---------------------------------------------------------
 
 type Ladder = { number } -- price of the 1st, 2nd, 3rd ... purchase
 
--- A staff role: what hiring costs, and jobs a minute at levels 1 to 10.
-type StaffDef = { hire: number, rates: { number } }
+-- A staff role: what each level costs (the first is the hire) and the jobs
+-- a minute they do at it.
+type StaffDef = { prices: { number }, rates: { number } }
 
--- A snack on the menu. Popcorn has no unlock (it is always sold).
+-- A snack on the menu. Popcorn has no `prices` (it is always sold).
 type MenuItem = {
 	id: string,
 	weight: number, -- share of hungry guests who crave this food; 0 = the drink (an add-on)
-	unlock: number?, -- price of level 1 (puts it on the menu)
-	growth: number?, -- each level after costs this much more
-	levels: number?,
+	prices: { number }?, -- each level's price; the first puts it on the menu
 	base: number?, -- sale price at level 1
 	perLevel: number?,
 }
@@ -80,8 +82,8 @@ local PROPOSED = {
 	snackBase = 3,
 	snackPerLevel = 1,
 	priceLevels = 10,
-	ticketUpgrade = { baseCost = 50, growth = 1.6 },
-	snackUpgrade = { baseCost = 40, growth = 1.5 },
+	ticketUpgrade = Balance.prices.TicketBooth,
+	snackUpgrade = Balance.prices.PopcornMachine,
 	-- Common x1, Rare x2 at 220 in 4,000 and Epic x5 at 70 (D-094), Legendary
 	-- x15 at about 1 in 372 (1 in 400, plus D-039's no-star cap), Mythic x50
 	-- at 1 in 4,000 (D-045) = x1.17. It was x1.05 before D-094.
@@ -91,18 +93,27 @@ local PROPOSED = {
 	showCycleSeconds = 75,
 	starterSeats = 12,
 	seatsPerScreen = 24,
-	seatPrice = 50,
-	screenPrices = { 2500, 12000, 40000 } :: Ladder, -- 2nd, 3rd, 4th screen (1st is in the starter cinema)
+	seatPrice = BuildCatalog.byId.seat.price,
+	-- 2nd, 3rd, 4th screen (the 1st is in the starter cinema)
+	screenPrices = table.move(BuildCatalog.byId.screen.prices :: Ladder, 2, 4, 1, {} :: Ladder),
 	screenLandNeeded = { 6, 10, 14 } :: Ladder, -- tiles owned before that screen fits
 
 	-- Room: seats that fit on your land with aisles, walls and the lobby
-	starterRoom = 20, -- the 2 x 2 start area (counters and lobby take the rest)
+	starterRoom = 24, -- the 2 x 2 start area: the starter cinema keeps room for the first screen's 24 (docs/25)
 	roomPerTile = 8,
 
-	-- Land (today's Config values, unchanged)
+	-- Land
 	landTiles = 12,
-	landBaseCost = 500,
-	landGrowth = 1.5,
+	landPrices = Balance.landPrices :: Ladder,
+
+	-- The young cinema's crowd (D-100, Logic/Crowd), and the guide: goals
+	-- (and buying what they ask for) start when it ends.
+	crowd = Balance.crowd :: Crowd.Rules,
+	guideSeconds = 210,
+	-- The Legendaries every new save gets early (Config.LegendaryLuck): the
+	-- middle of each one's window of tickets, or that long after the first.
+	earlyLegendaries = { 52, 300 } :: { number },
+	secondLegendaryMinutes = 15,
 
 	-- Your own hands: seconds of work per guest, and how much of each minute
 	-- an active player actually spends working (walking, camera, chatting)
@@ -112,14 +123,11 @@ local PROPOSED = {
 	activeShare = 0.8,
 
 	-- Staff: one of each role, hired once, then trained level by level.
-	-- Level 1 is the hire. Training to level n costs hire * growth^(n-1).
-	-- Jobs a minute at each level, as Config.Upgrades (D-068: levels 1 to 5
-	-- as D-022 and D-054 set them, then each level adds twice as much).
+	-- Level 1 is the hire.
 	staffMaxLevel = 10,
-	staffGrowth = 1.45,
-	cashier = { hire = 750, rates = { 10, 15, 20, 25, 30, 40, 50, 60, 70, 80 } } :: StaffDef, -- tickets
-	snackWorker = { hire = 1000, rates = { 5, 9, 13, 17, 21, 29, 37, 45, 53, 61 } } :: StaffDef, -- snack orders
-	cleaner = { hire = 400, rates = { 10, 16, 22, 28, 34, 46, 58, 70, 82, 94 } } :: StaffDef, -- guests' trash
+	cashier = { prices = Balance.prices.Cashier, rates = Balance.staffRates.Cashier } :: StaffDef, -- tickets
+	snackWorker = { prices = Balance.prices.SnackWorker, rates = Balance.staffRates.SnackWorker } :: StaffDef, -- snack orders
+	cleaner = { prices = Balance.prices.Cleaner, rates = Balance.staffRates.Cleaner } :: StaffDef, -- guests' trash
 	decorPrice = 30, -- a typical decoration (goals mode: "Buy 3 decorations", with `nostars`)
 
 	-- Cinema stars (D-082, PROPOSED; docs/33-CINEMA-STARS.md): Config.Appeal's
@@ -144,7 +152,7 @@ local PROPOSED = {
 			{ upTo = math.huge, points = 100 },
 		},
 		award = 100, -- a statue won from a late goal (D-093)
-		stars = { 140, 350, 650, 1000, 1400 },
+		stars = { 250, 450, 750, 1100, 1500 },
 		bonusPerStar = 0.05,
 	} :: Appeal.Rules,
 	-- Decorations a cinema with 4 screens has room for under the 200-item
@@ -152,11 +160,11 @@ local PROPOSED = {
 	-- items leave 55, the starter's 8 gifts in. A planner keeps that room.
 	decorRoom = 55,
 
-	-- Offline earnings (Config.OfflineEarnings; D-023 DECIDED, D-078
-	-- PROPOSED): this share of what the staff earn with nobody at the
-	-- counters, stars left out, for up to this many minutes away.
-	offlineShare = 0.2,
-	offlineMaxMinutes = 240,
+	-- Offline earnings (Balance.offline; D-023, D-078, D-100): this share of
+	-- what the staff earn with nobody at the counters, star guests left out,
+	-- for up to this many minutes away. "share=0.2": try another share.
+	offlineShare = Balance.offline.share,
+	offlineMaxMinutes = Balance.offline.maxSeconds // 60,
 
 	-- The snack menu (D-032, docs/11-SNACK-MENU.md). Not every guest buys a
 	-- snack: some aren't hungry, and each hungry guest wants one food (their
@@ -169,13 +177,13 @@ local PROPOSED = {
 		drinkAddOn = 0.5, -- a food order adds a soda (when soda is on your menu)
 		-- Popcorn is the starter item; its price is snackBase + snackPerLevel x
 		-- level (the Popcorn Machine upgrade). The others are added with their
-		-- first level (`unlock`) and get pricier with each level after it.
+		-- first level and get pricier with each level after it.
 		items = {
 			{ id = "Popcorn", weight = 50 },
-			{ id = "Soda", weight = 0, unlock = 150, growth = 1.6, levels = 5, base = 4, perLevel = 1 },
-			{ id = "Hot dog", weight = 24, unlock = 500, growth = 1.6, levels = 5, base = 14, perLevel = 2 },
-			{ id = "Nachos", weight = 16, unlock = 3000, growth = 1.6, levels = 5, base = 20, perLevel = 3 },
-			{ id = "Wings", weight = 10, unlock = 25000, growth = 1.6, levels = 5, base = 32, perLevel = 5 },
+			{ id = "Soda", weight = 0, prices = Balance.prices.Soda, base = 4, perLevel = 1 },
+			{ id = "Hot dog", weight = 24, prices = Balance.prices.HotDog, base = 14, perLevel = 2 },
+			{ id = "Nachos", weight = 16, prices = Balance.prices.Nachos, base = 20, perLevel = 3 },
+			{ id = "Wings", weight = 10, prices = Balance.prices.Wings, base = 32, perLevel = 5 },
 		} :: { MenuItem },
 	},
 }
@@ -381,12 +389,13 @@ local function copy(s: State): State
 	return c
 end
 
-local function upgradeCost(owned: number, def: { baseCost: number, growth: number }): number
-	return math.floor(def.baseCost * def.growth ^ owned + 0.5)
+-- The price of the next level (or tile) with `owned` of them already.
+local function upgradeCost(owned: number, prices: { number }): number
+	return prices[owned + 1]
 end
 
 local function landCost(owned: number): number
-	return math.floor(P.landBaseCost * P.landGrowth ^ owned + 0.5)
+	return P.landPrices[owned + 1]
 end
 
 local function room(s: State): number
@@ -400,9 +409,9 @@ end
 -- "oldstaff": the rates before D-068, +5, +4 and +6 jobs a minute every
 -- level (the Cashier's level 1 is D-054's 10).
 local OLD_STAFF: { [string]: StaffDef } = {
-	cashier = { hire = 750, rates = { 10, 15, 20, 25, 30, 35, 40, 45, 50, 55 } },
-	snackWorker = { hire = 1000, rates = { 5, 9, 13, 17, 21, 25, 29, 33, 37, 41 } },
-	cleaner = { hire = 400, rates = { 10, 16, 22, 28, 34, 40, 46, 52, 58, 64 } },
+	cashier = { prices = P.cashier.prices, rates = { 10, 15, 20, 25, 30, 35, 40, 45, 50, 55 } },
+	snackWorker = { prices = P.snackWorker.prices, rates = { 5, 9, 13, 17, 21, 25, 29, 33, 37, 41 } },
+	cleaner = { prices = P.cleaner.prices, rates = { 10, 16, 22, 28, 34, 40, 46, 52, 58, 64 } },
 }
 
 local function staffRate(def: StaffDef, level: number): number
@@ -413,7 +422,7 @@ local function staffRate(def: StaffDef, level: number): number
 end
 
 local function staffCost(def: StaffDef, owned: number): number
-	return math.floor(def.hire * P.staffGrowth ^ owned + 0.5)
+	return upgradeCost(owned, def.prices)
 end
 
 -- Sale price of a menu item at the levels in `s` (nil when not on the menu).
@@ -432,6 +441,9 @@ end
 -- they bring on average (D-032). With `noMenu`, every guest buys a popcorn.
 local function snackMix(s: State): (number, number)
 	local popcorn = P.snackBase + P.snackPerLevel * s.snackLevel
+	if not Crowd.orders(P.crowd, s.tickets) then
+		return 0, 0
+	end
 	if noMenu then
 		return 1, popcorn
 	end
@@ -469,9 +481,28 @@ export type Rates = {
 	income: number, -- cash per minute
 }
 
+-- What the average guest pays more for the creatures among them: none come
+-- to a cinema that has only just opened (Crowd.comes).
+local function rarityBonus(s: State): number
+	local bonus = P.rarityAverage
+	if not Crowd.comes(P.crowd, s.tickets, "Rare") then
+		return 1
+	end
+	if not Crowd.comes(P.crowd, s.tickets, "Epic") then
+		bonus -= 4 * 70 / 4000
+	end
+	if not Crowd.comes(P.crowd, s.tickets, "Legendary") then
+		bonus -= 14 / 372
+	end
+	if not Crowd.comes(P.crowd, s.tickets, "Mythic") then
+		bonus -= 49 / 4000
+	end
+	return bonus
+end
+
 -- Guests and income per minute. `active` = the player is at the counters.
 local function rates(s: State, active: boolean): Rates
-	local demand = s.seats * 60 / P.showCycleSeconds
+	local demand = s.seats * 60 / P.showCycleSeconds * Crowd.share(P.crowd, s.tickets)
 	local hand = if active then 60 * P.activeShare else 0
 	local cashierRate = staffRate(P.cashier, s.cashier)
 	local workerRate = staffRate(P.snackWorker, s.snackWorker)
@@ -507,7 +538,7 @@ local function rates(s: State, active: boolean): Rates
 	local ticketPrice = P.ticketBase + P.ticketPerLevel * s.ticketLevel
 	-- Every sale pays its stars' bonus too (D-082), staff's and hands' alike.
 	local stars = if noStars then 1 else Appeal.multiplier(P.appeal, s.stars)
-	local income = (guests * ticketPrice + snacks * orderValue) * P.rarityAverage * stars
+	local income = (guests * ticketPrice + snacks * orderValue) * rarityBonus(s) * stars
 	return { guests = guests, snacks = snacks, income = income }
 end
 
@@ -519,8 +550,26 @@ local function addSeats(s: State, budget: number): number
 	return n
 end
 
+-- Whether the new-player guide still runs: it has the player buy one price
+-- upgrade, and the goals come after it.
+local function inGuide(s: State): boolean
+	return goalsOn and s.t < P.guideSeconds
+end
+
 local function options(s: State): { Option }
 	local list: { Option } = {}
+	if inGuide(s) then
+		if s.ticketLevel + s.snackLevel == 0 then
+			table.insert(list, {
+				name = "Ticket price lv1",
+				cost = upgradeCost(0, P.ticketUpgrade),
+				apply = function(x)
+					x.ticketLevel += 1
+				end,
+			})
+		end
+		return list
+	end
 	if s.ticketLevel < P.priceLevels then
 		table.insert(list, {
 			name = `Ticket price lv{s.ticketLevel + 1}`,
@@ -542,15 +591,15 @@ local function options(s: State): { Option }
 	-- Snack menu (D-032): add an item, then raise its price level by level.
 	if not noMenu then
 		for _, item in P.menu.items do
-			local unlock = item.unlock
-			if unlock == nil then
+			local prices = item.prices
+			if prices == nil then
 				continue -- popcorn: the Popcorn Machine above
 			end
 			local level = s.menu[item.id] or 0
-			if level < (item.levels :: number) then
+			if level < #prices then
 				table.insert(list, {
 					name = if level == 0 then `Add {item.id}` else `{item.id} price lv{level + 1}`,
-					cost = math.floor(unlock * (item.growth :: number) ^ level + 0.5),
+					cost = upgradeCost(level, prices),
 					apply = function(x)
 						x.menu[item.id] = (x.menu[item.id] or 0) + 1
 					end,
@@ -818,6 +867,10 @@ for _, arg in args do
 	if bonus then
 		P.appeal.bonusPerStar = tonumber(bonus) :: number
 	end
+	local share = string.match(arg, "^share=([%d%.]+)$")
+	if share then
+		P.offlineShare = tonumber(share) :: number
+	end
 	local room = string.match(arg, "^room=(%d+)$")
 	if room then
 		P.decorRoom = tonumber(room) :: number
@@ -864,6 +917,7 @@ local offlineRows: { OfflineRow } = {}
 type NightRow = { day: number, pay: number, goals: number, screens: number, cash: number }
 local nights: { NightRow } = {}
 local boughtAll: number? = nil
+local earlyStars: { number } = {}
 
 -- "3 (0:25 in)": the day of play and the time into it, with "day=40".
 local function dayText(t: number): string
@@ -887,8 +941,11 @@ while s.t < minutes * 60 do
 		local best: Option? = nil
 		local bestPayback = math.huge
 		local list = options(s)
-		local goal = if goalsOn then GoalChain.current(goalsDone) else nil
-		if follow or (goal and goal.kind == "decor") then
+		local goal = if goalsOn and not inGuide(s) then GoalChain.current(goalsDone) else nil
+		if goal ~= nil and GoalChain.isDone(goal, goalFacts(s)) then
+			break -- paid (and the next one shown) at the end of this second
+		end
+		if (follow and goal ~= nil) or (goal and goal.kind == "decor") then
 			-- Saved up for before anything else (decorations earn nothing,
 			-- so only a goal gets them bought).
 			best = goalOption(s, list)
@@ -935,7 +992,7 @@ while s.t < minutes * 60 do
 		end
 	end
 
-	if boughtAll == nil then
+	if boughtAll == nil and not inGuide(s) then -- the guide lets nothing be bought but its own
 		local earns = false
 		for _, o in options(s) do
 			earns = earns or payback(s, o) < math.huge
@@ -949,6 +1006,24 @@ while s.t < minutes * 60 do
 	s.earned += r.income * passBoost / 60
 	s.tickets += r.guests / 60
 	s.t += 1
+	-- The early Legendaries every new save gets (Config.LegendaryLuck).
+	local due = P.earlyLegendaries[#earlyStars + 1]
+	if due then
+		local last = earlyStars[#earlyStars]
+		if s.tickets >= due or (last ~= nil and s.t - last >= P.secondLegendaryMinutes * 60) then
+			local orders, value = snackMix(s)
+			local sale = P.ticketBase
+				+ P.ticketPerLevel * s.ticketLevel
+				+ (if orders > 0 then value / orders else 0)
+			table.insert(earlyStars, s.t)
+			s.cash += 14 * sale * passBoost
+			s.earned += 14 * sale * passBoost
+			table.insert(
+				s.log,
+				`{fmtTime(s.t)}  LEGENDARY {#earlyStars}  (+{fmtMoney(14 * sale * passBoost)})`
+			)
+		end
+	end
 	if dayMinutes and s.t % (dayMinutes * 60) == 0 then
 		-- The night away, paid as the player comes back the next day (the
 		-- server's rule: the staff's sales, no star guests, D-023, D-078).
@@ -964,7 +1039,7 @@ while s.t < minutes * 60 do
 			cash = s.cash,
 		})
 	end
-	if goalsOn then
+	if goalsOn and not inGuide(s) then
 		payGoals(s)
 	end
 	while #screenTimes < s.screens do
@@ -1019,7 +1094,7 @@ for _, key in { "Ticket", "Popcorn", "Hire", "FirstLand", "Screen", "FullPlot" }
 end
 if not noMenu then
 	for _, item in P.menu.items do
-		if item.unlock then
+		if item.prices then
 			local t = milestones[`Add {item.id}`]
 			print(string.format("  add %-12s %s", item.id, if t then fmtTime(t) else "  never"))
 		end
@@ -1199,9 +1274,11 @@ if showStars and not noStars then
 end
 
 -- "staff" (D-068): a cinema with `screens` full screens, every price and
--- menu level bought and all three staff at `level`.
+-- menu level bought and all three staff at `level`, long since known in town
+-- (its whole crowd comes, D-100).
 local function fullCinema(screens: number, level: number): State
 	local x = newState()
+	x.tickets = 10_000
 	x.seats = P.seatsPerScreen * screens
 	x.screens = screens
 	x.tiles = P.landTiles
@@ -1209,8 +1286,8 @@ local function fullCinema(screens: number, level: number): State
 	x.snackLevel = P.priceLevels
 	x.cashier, x.snackWorker, x.cleaner = level, level, level
 	for _, item in P.menu.items do
-		if item.unlock then
-			x.menu[item.id] = item.levels :: number
+		if item.prices then
+			x.menu[item.id] = #item.prices
 		end
 	end
 	return x
@@ -1220,7 +1297,7 @@ if showStaff then
 	print("")
 	print("Staff alone (AFK), every seat full, prices and menu maxed: income a minute (guests a minute)")
 	print("staff lv |       1 screen |      2 screens |      3 screens |      4 screens")
-	for level = 5, P.staffMaxLevel do
+	for level = 3, P.staffMaxLevel do
 		local line = string.format("%8d", level)
 		for screens = 1, 4 do
 			local r = rates(fullCinema(screens, level), false)
@@ -1277,7 +1354,7 @@ end
 if showOffline then
 	print("")
 	print(
-		`Offline earnings (D-023, D-078): {P.offlineShare * 100}% of the staff's income with nobody at the counters, no star guests{if noStars
+		`Offline earnings (D-023, D-078, D-100): {P.offlineShare * 100}% of the staff's income with nobody at the counters, no star guests{if noStars
 			then ""
 			else ", the cinema's stars count (D-082)"}, up to {P.offlineMaxMinutes // 60} h away`
 	)

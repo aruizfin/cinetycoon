@@ -8,6 +8,7 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
+local GameConfig = require("./GameConfig")
 local TestKit = require("./TestKit")
 local BuildCatalog = require("../src/shared/BuildCatalog")
 local CinemaLight = require("../src/shared/Logic/CinemaLight")
@@ -18,12 +19,7 @@ local Color3: any = roblox.Color3
 local Vector3: any = roblox.Vector3
 local Enum: any = roblox.Enum
 
--- The game's own Config, which makes Color3 values as it loads.
-local Config: any = luau.load(fs.readFile("src/shared/Config.luau"), {
-	debugName = "Config",
-	environment = { Color3 = Color3 },
-})()
-
+local Config: any = GameConfig
 local SOURCE_PATH = "src/client/Controllers/CinemaLightController.luau"
 local FRAME = 1 / 60
 local CELL = BuildCatalog.settings.cellSize

@@ -1,27 +1,9 @@
 --!strict
 local fs = require("@lune/fs")
+local GameConfig = require("./GameConfig")
 local TestKit = require("./TestKit")
 local Economy = require("../src/shared/Logic/Economy")
 local HoldToBuy = require("../src/shared/Logic/HoldToBuy")
-
--- Config uses Roblox types (Color3), so its numbers are read from its text.
-local function upgradeBlock(id: string): string
-	local block = string.match(fs.readFile("src/shared/Config.luau"), `\n\t{id} = (%b\{\})`)
-	return assert(block, `Config.Upgrades.{id} not found`)
-end
-
-local function numberIn(block: string, name: string): number
-	return assert(tonumber(string.match(block, `{name} = ([%d%.]+)`)), name)
-end
-
-local function costOf(id: string): Economy.CostParams
-	local block = upgradeBlock(id)
-	return {
-		baseCost = numberIn(block, "baseCost"),
-		costGrowth = numberIn(block, "costGrowth"),
-		maxLevel = numberIn(block, "maxLevel"),
-	}
-end
 
 -- The server's limit on RequestUpgrade (Systems/Upgrades: RateLimiter.new(x)).
 local function serverLimit(): number
@@ -92,7 +74,7 @@ return function(t: TestKit.Kit)
 		-- A hold on `id` from `level` with `cash`: the levels it buys and what
 		-- it spends, stopping where the menu does.
 		local function hold(id: string, level: number, cash: number): (number, number)
-			local cost = costOf(id)
+			local cost = GameConfig.Upgrades[id]
 			local spent, count = 0, 0
 			while true do
 				local price = Economy.upgradeCost(level + count, cost)
@@ -130,7 +112,7 @@ return function(t: TestKit.Kit)
 
 		it("leaves cheap levels alone: ten in one hold when you are rich", function()
 			local levels = hold("TicketBooth", 0, 50000)
-			expect(levels).toBe(costOf("TicketBooth").maxLevel)
+			expect(levels).toBe(GameConfig.Upgrades.TicketBooth.maxLevel)
 		end)
 	end)
 

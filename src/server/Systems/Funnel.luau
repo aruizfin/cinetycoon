@@ -2,7 +2,7 @@
 -- Funnel: tells Roblox's Analytics how far each new player gets (D-069,
 -- docs/17 section 8.1), so the closed beta shows where strangers quit. One
 -- onboarding funnel of ten steps (Logic/Funnel): joined, the guide's five
--- (sell, serve, upgrade, clean, open build mode), the first item built, the
+-- (sell, serve, clean, upgrade, open build mode), the first item built, the
 -- first hire, the first land tile and the 2nd screen. Creator Hub >
 -- Analytics > Funnels draws it about a day later.
 --

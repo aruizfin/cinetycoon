@@ -1,26 +1,32 @@
 --!strict
 -- TutorialController: the guided first minutes for a new player (D-029,
--- PROPOSED; docs/08-ONBOARDING.md). Five steps, one at a time (Logic/Tutorial):
--- sell a ticket, serve popcorn, buy an upgrade, clean a seat, open build mode.
+-- D-100; docs/08-ONBOARDING.md, docs/37-EARLY-GAME.md). Five steps, one at a
+-- time (Logic/Tutorial): sell 3 tickets, serve 2 snacks, clean 3 seats, buy
+-- an upgrade, open build mode.
 --
---   * A hint card, bottom centre: "STEP 1 OF 5", what to do, and Skip.
+--   * A hint card, bottom centre: "STEP 1 OF 5 · 2/3", what to do, and Skip.
 --   * A hand bobbing over the thing to use (your booth, your snack bar, the
 --     nearest seat with trash) and a gold line on the floor from your feet to
---     it, so you can find it when it is behind the camera.
---   * For the Upgrades and Build steps, a hand next to that rail button
+--     it, so you can find it when it is behind the camera. While a step can't
+--     be done yet, they lead to the work that waits meanwhile
+--     (Tutorial.target).
+--   * The Upgrades and Build buttons come in when their step can be done
+--     (HudController.guide, Logic/HudReveal), with a hand next to them
 --     (HudController.point).
 --
--- The guide only points; it changes nothing (step 3 turns the camera
--- toward your screen, Tutorial.LOOK_AT_SCREEN). A step ends when the server
+-- The guide only points; it changes nothing (the clean step turns the camera
+-- toward your screen, Tutorial.LOOK_AT_SCREEN). A step counts when the server
 -- says you did it: the ServiceFx and CleanFx remotes name who did a sale or
--- a clean, and Upgrade_<id> attributes go up when you buy. It starts when the
--- server sets the "TutorialRun" attribute on your Player (Systems/Onboarding:
--- a save that never sold a ticket, or the /tutorial dev command). While build
--- mode or a panel is open, the guide steps back. While it runs, the "your
--- line is full" notices stay quiet (ToastController.mute): the card already
--- says what to do (playtest 2026-12-09, finding 7). After it, they wait
--- while build mode is open and the newest shows on DONE
--- (ToastController.hold; playtest 2026-12-25, finding 4).
+-- a clean, and Upgrade_<id> attributes go up when you buy. The build step
+-- ends as you leave build mode: the next goal waits until you have looked
+-- around in there. The guide starts when the server sets the "TutorialRun"
+-- attribute on your Player (Systems/Onboarding: a save that never sold a
+-- ticket, or the /tutorial dev command). While build mode or a panel is
+-- open, the guide steps back. While it runs, the "your line is full"
+-- notices stay quiet (ToastController.mute): the card already says what to
+-- do (playtest 2026-12-09, finding 7). After it, they wait while build mode
+-- is open and the newest shows on DONE (ToastController.hold; playtest
+-- 2026-12-25, finding 4).
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -30,7 +36,10 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
+local Economy = require(Logic:WaitForChild("Economy"))
 local Tutorial = require(Logic:WaitForChild("Tutorial"))
 local TurnedAway = require(Logic:WaitForChild("TurnedAway"))
 
@@ -45,7 +54,9 @@ local Theme = require(Ui:WaitForChild("Theme"))
 local Panels = require(Ui:WaitForChild("Panels"))
 
 local RUN_ATTRIBUTE = "TutorialRun"
+local SOLD_ATTRIBUTE = "TicketsSold" -- the save's tickets (Systems/BoxOffice): there once the save is in
 local UPGRADE_PREFIX = "Upgrade_"
+local SEAT_ID = "seat" -- what the build step waits for the cash for
 local PLOT_TAG = "Plot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
 local ITEM_ATTRIBUTE = "ItemId" -- on each build item's model (Systems/Build)
@@ -59,7 +70,7 @@ local TURN_BIND = "TutorialLookAtScreen"
 local HAND_LIFT = 2.5 -- studs between the top of the target (see topOf) and the hand
 local LINE_LIFT = 0.3 -- studs over the floor
 
--- What each step points at in the world: a tag on a part in your plot.
+-- What a step points at in the world: a tag on a part in your plot.
 local WORLD_TAG: { [string]: string } = {
 	ticket = "TicketCounter",
 	snack = "SnackCounter",
@@ -156,6 +167,34 @@ local function topOf(target: BasePart): number
 	return target.Position.Y + halfHeight(target)
 end
 
+local function cash(): number
+	local leaderstats = player:FindFirstChild("leaderstats")
+	local value = leaderstats and leaderstats:FindFirstChild("Cash")
+	return if value and value:IsA("NumberValue") then value.Value else 0
+end
+
+-- What the cheapest next level in the Upgrades menu costs.
+local function cheapestUpgrade(): number
+	local cheapest = math.huge
+	for id, def in Config.Upgrades do
+		if def.category ~= "Staff" then
+			local price = Economy.upgradeCost(numberAttribute(UPGRADE_PREFIX .. id), def)
+			cheapest = math.min(cheapest, price or math.huge)
+		end
+	end
+	return if cheapest == math.huge then 0 else cheapest -- 0: they are all bought (/tutorial)
+end
+
+-- What the thing a step buys costs (0 for the steps that buy nothing).
+local function priceFor(step: Tutorial.Step): number
+	if step == "upgrade" then
+		return cheapestUpgrade()
+	elseif step == "build" then
+		return BuildCatalog.byId[SEAT_ID].price
+	end
+	return 0
+end
+
 -- The nearest part of yours with `tag`.
 local function nearestMine(tag: string): BasePart?
 	local root = rootPart()
@@ -180,7 +219,7 @@ local function buildCard(): Card
 	-- Bottom centre, between a phone's thumbstick and jump button. Only Skip
 	-- takes taps: the card itself is not Active, so a thumb landing on it
 	-- still moves the character. A cream card with plum text (D-035), and
-	-- "STEP 1 OF 5" on a purple tab over its top edge.
+	-- "STEP 1 OF 5 · 2/3" on a purple tab over its top edge.
 	local frame = Instance.new("Frame")
 	frame.Name = "Card"
 	frame.AnchorPoint = Vector2.new(0.5, 1)
@@ -214,13 +253,13 @@ local function buildCard(): Card
 	tab.Name = "StepTab"
 	tab.AnchorPoint = Vector2.new(0, 0.5)
 	tab.Position = UDim2.fromOffset(4, -8) -- over the card's top edge (8 px of padding above)
-	tab.Size = UDim2.new(0.3, 0, 0, 24)
+	tab.Size = UDim2.new(0.42, 0, 0, 24)
 	tab.ZIndex = 2
 	local plain = Theme.Buttons.plain
 	Kit.surface(tab, plain.top, plain.bottom, UDim.new(0.4, 0))
 	local tabLimits = Instance.new("UISizeConstraint")
-	tabLimits.MinSize = Vector2.new(96, 0)
-	tabLimits.MaxSize = Vector2.new(150, math.huge)
+	tabLimits.MinSize = Vector2.new(136, 0)
+	tabLimits.MaxSize = Vector2.new(200, math.huge)
 	tabLimits.Parent = tab
 	tab.Parent = frame
 	local step = Kit.label(tab, {
@@ -456,18 +495,27 @@ end
 
 -- STEPS -------------------------------------------------------------------------------
 
+-- The work waiting in your cinema now.
+local function jobsNow(): Tutorial.Jobs
+	return {
+		ticket = numberAttribute("GuestsWaiting") > 0,
+		snack = numberAttribute("SnackOrders") > 0,
+		clean = nearestMine(WORLD_TAG.clean) ~= nil,
+	}
+end
+
 -- Whether the player can do `step` right now.
-local function isReady(step: Tutorial.Step, target: BasePart?): boolean
+local function isReady(step: Tutorial.Step, jobs: Tutorial.Jobs): boolean
 	if step == "ticket" then
-		return numberAttribute("GuestsWaiting") > 0
+		return jobs.ticket
 	elseif step == "snack" then
-		return numberAttribute("SnackOrders") > 0
+		return jobs.snack
+	elseif step == "clean" then
+		return jobs.clean
 	elseif step == "upgrade" then
 		return HudController.canAffordUpgrade()
-	elseif step == "clean" then
-		return target ~= nil
 	end
-	return true
+	return cash() >= priceFor(step)
 end
 
 local function finish()
@@ -476,6 +524,7 @@ local function finish()
 	lastStep = nil
 	pointAt(nil)
 	HudController.point(nil)
+	HudController.guide(nil, false)
 	if state and Tutorial.finished(state) then
 		donePending = true
 	else
@@ -487,8 +536,7 @@ end
 
 -- The last card: "ALL DONE!" for a few seconds, once no menu is open. The
 -- card's screen is drawn over build mode's and the panels', so an open menu
--- hides it: the last step's card when Build was the last step (it finishes
--- as build mode opens), or ALL DONE itself, which then ends early.
+-- hides it, and ends ALL DONE early.
 local function showDone(busy: boolean)
 	if busy then
 		if donePending or doneUntil > 0 then
@@ -524,6 +572,11 @@ local function update()
 	local busy = BuildController.isOpen() or Panels.current() ~= nil
 	local state = run
 	if state == nil then
+		-- No guide, or not any more. Before the save is in, nobody knows yet.
+		local known = numberAttribute(RUN_ATTRIBUTE) > 0 or numberAttribute(SOLD_ATTRIBUTE) > 0
+		if known and not running() then
+			HudController.guide(nil, false)
+		end
 		showDone(busy)
 		return
 	end
@@ -542,13 +595,16 @@ local function update()
 		lookAtScreen()
 	end
 
-	local tag = WORLD_TAG[step]
-	local target = if tag then nearestMine(tag) else nil
-	local ready = isReady(step, target)
-	showCard(`STEP {Tutorial.number(step)} OF {#Tutorial.STEPS}`, Tutorial.hint(step, ready), not busy)
-	pointAt(if busy then nil else target)
-	local button = RAIL_BUTTON[step]
-	HudController.point(if button and not busy and (step ~= "upgrade" or ready) then button else nil)
+	local jobs = jobsNow()
+	local ready = isReady(step, jobs)
+	local at = Tutorial.target(step, ready, jobs)
+	local tag = if at then WORLD_TAG[at] else nil
+	local target = if tag and not busy then nearestMine(tag) else nil
+	local hint = Tutorial.hint(step, ready, Tutorial.count(state, step), priceFor(step))
+	showCard(Tutorial.title(state, step), hint, not busy)
+	pointAt(target)
+	HudController.guide(step, ready) -- first: it brings in the button to point at
+	HudController.point(if ready and not busy then RAIL_BUTTON[step] else nil)
 end
 
 local function did(step: Tutorial.Step)
@@ -599,7 +655,7 @@ local function onAttribute(name: string)
 	end
 	local hired: Tutorial.Step? = if before < 1 then STEP_FOR_HIRE[name] else nil
 	local changed = Tutorial.record(state, "upgrade")
-	if hired and Tutorial.record(state, hired) then
+	if hired and Tutorial.complete(state, hired) then
 		changed = true
 	end
 	if changed then
@@ -656,7 +712,7 @@ function TutorialController.start()
 		end
 	end)
 	BuildController.onChanged(function(open: boolean)
-		if open then
+		if not open then
 			did("build")
 		end
 		update()
