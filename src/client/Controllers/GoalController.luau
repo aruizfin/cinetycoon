@@ -20,7 +20,7 @@
 --   * A tap takes you there: build mode on the right tab (seats, screens),
 --     on the land's price tags, the Upgrades or Staff menu at the goal's
 --     card, lit up in gold, or the naming card (the first goal, D-058).
---     "Get 20 guests into one show" and "Sell 10,000 tickets" have no one
+--     "Get 20 guests into one show" and "Sell 25 tickets" have no one
 --     place: a tap says how (sell tickets yourself or train the Cashier,
 --     keep the seats clean). "Train all 3 staff" opens the card of the one
 --     furthest behind, "Put 10 things on Floor 2" build mode up there
@@ -93,6 +93,7 @@ local SOUND_VOLUME = 0.6
 local LAND_HINT = "Tap a price tag to buy that land."
 local BOOTH_HINT = "Sell tickets yourself or train your Cashier, and keep the seats clean!"
 local TICKETS_HINT = "Your tickets and your Cashier's both count. Keep the seats clean!"
+local FIRST_TICKETS_HINT = "Press Sell ticket at your booth when a guest waits there." -- no Cashier yet
 local FILM_PILL = "NEW FILM"
 local AWARD_PILL = "AWARD"
 local LAST_TEXT = "Every goal done! Keep growing your cinema."
@@ -103,6 +104,7 @@ local GOAL_ATTRIBUTES: { [string]: true } = {
 	GoalTarget = true,
 	GoalCost = true,
 	GoalFilm = true,
+	CinemaAppeal = true, -- the way to the star a goal wants (Systems/Appeal)
 }
 
 type Chip = {
@@ -553,7 +555,9 @@ local function render()
 	local cost = if entry then 0 else attribute("GoalCost")
 	local share, words = 1, "DONE!"
 	if entry == nil then
-		share, words = GoalChain.barOf(goal, attribute("GoalProgress"), cost, cash, Format.price)
+		local star = if goal.kind == "stars" then Config.Appeal.stars[goal.target] else nil
+		local appeal = if star then { points = attribute("CinemaAppeal"), needed = star } else nil
+		share, words = GoalChain.barOf(goal, attribute("GoalProgress"), cost, cash, Format.price, appeal)
 	end
 	setText(view.bar, words)
 	if math.abs(share - view.share) > 0.001 then
@@ -734,7 +738,11 @@ local function onTap()
 		NameCard.open() -- the first goal: name your cinema (D-058)
 	elseif go == "Booth" then
 		-- A full show or tickets sold have no one place to go (D-083).
-		ToastController.show(if goal.kind == "tickets" then TICKETS_HINT else BOOTH_HINT, "info")
+		local alone = goal.kind == "tickets" and (staffLevels().Cashier or 0) < 1
+		ToastController.show(
+			if alone then FIRST_TICKETS_HINT elseif goal.kind == "tickets" then TICKETS_HINT else BOOTH_HINT,
+			"info"
+		)
 	elseif go == "Staff" then
 		HudController.openCard(GoalChain.behind(staffLevels())) -- the one to train next (D-093)
 	elseif go == "Upstairs" then

@@ -1,48 +1,34 @@
 --!strict
-local fs = require("@lune/fs")
+local GameConfig = require("./GameConfig")
 local TestKit = require("./TestKit")
 local StaffWork = require("../src/shared/Logic/StaffWork")
+local SnackOrders = require("../src/shared/Logic/SnackOrders")
 local BuildCatalog = require("../src/shared/BuildCatalog")
 
--- Config uses Roblox types (Color3), so read the staff numbers from its text.
-type Entry = { [string]: number | string, rates: { number } }
+local STAFF = { "Cashier", "SnackWorker", "Cleaner" }
 
-local function configSource(): string
-	return fs.readFile("src/shared/Config.luau")
-end
+-- What levels 9 and 10 each add, before and since D-100: twice what a level
+-- added before D-068.
+local TOP_STEPS = { Cashier = 10, SnackWorker = 8, Cleaner = 12 }
 
-local function staffEntry(id: string): Entry
-	local block = string.match(configSource(), `\n\t{id} = (%b\{\})`)
-	assert(block, `Config.Upgrades.{id} not found`)
-	local rates: { number } = {}
-	local list = string.match(block, "rates = (%b{})")
-	assert(list, `Config.Upgrades.{id} has no rates`)
-	for number in string.gmatch(list, "[%d%.]+") do
-		table.insert(rates, tonumber(number) :: number)
-	end
-	local entry: Entry = { rates = rates }
-	for key, value in string.gmatch(block, "(%w+) = ([^,\n]+),") do
-		if key ~= "rates" then
-			local number = tonumber(value)
-			entry[key] = if number then number else string.gsub(value, '"', "")
-		end
-	end
-	return entry
-end
-
--- A number Config sets as `NAME = 1.5,` (the first one in the file).
-local function configNumber(name: string): number
-	local value = string.match(configSource(), `\n%s*{name} = ([%d%.]+)`)
-	assert(value, `Config {name} not found`)
-	return tonumber(value) :: number
-end
-
--- The staff numbers before D-068: rateBase + ratePerLevel x (level - 1).
-local BEFORE_D068 = {
-	Cashier = { base = 10, perLevel = 5 }, -- 10 at level 1 since D-054
-	SnackWorker = { base = 5, perLevel = 4 },
-	Cleaner = { base = 10, perLevel = 6 },
+-- The seats each level is made for (Balance.staffRates).
+local ROOMS = {
+	{ level = 1, seats = 12 },
+	{ level = 2, seats = 24 },
+	{ level = 3, seats = 36 },
+	{ level = 4, seats = 48 },
+	{ level = 8, seats = 72 },
+	{ level = 10, seats = 96 },
 }
+
+local function staffEntry(id: string): any
+	return GameConfig.Upgrades[id]
+end
+
+-- Guests a minute a cinema of `seats` gets at a full crowd (D-021).
+local function guestsAMinute(seats: number): number
+	return seats * 60 / GameConfig.SHOW_CYCLE_SECONDS
+end
 
 return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
@@ -59,18 +45,17 @@ return function(t: TestKit.Kit)
 			expect(StaffWork.rate({ rates = {} }, 3)).toBe(0)
 		end)
 
-		it("Config has the cashier, snack worker and cleaner of the economy plan", function()
+		it("Config has the cashier, snack worker and cleaner of the economy plan (D-100)", function()
 			local expected = {
-				Cashier = { baseCost = 750, rates = { 10, 15, 20, 25, 30, 40, 50, 60, 70, 80 } },
-				SnackWorker = { baseCost = 1000, rates = { 5, 9, 13, 17, 21, 29, 37, 45, 53, 61 } },
-				Cleaner = { baseCost = 400, rates = { 10, 16, 22, 28, 34, 46, 58, 70, 82, 94 } },
+				Cashier = { hire = 300, rates = { 15, 20, 30, 40, 45, 50, 55, 60, 70, 80 } },
+				SnackWorker = { hire = 400, rates = { 10, 14, 20, 27, 31, 35, 40, 45, 53, 61 } },
+				Cleaner = { hire = 200, rates = { 12, 24, 36, 48, 53, 58, 64, 70, 82, 94 } },
 			}
 			for id, want in expected do
 				local entry = staffEntry(id)
 				expect(entry.id).toBe(id)
 				expect(entry.category).toBe("Staff")
-				expect(entry.baseCost).toBe(want.baseCost)
-				expect(entry.costGrowth).toBe(1.45)
+				expect(entry.prices[1]).toBe(want.hire)
 				expect(entry.maxLevel).toBe(10)
 				expect(#entry.rates).toBe(10) -- one per level
 				for level, rate in want.rates do
@@ -79,39 +64,62 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
-		-- The first hour (staff up to level 5) plays as before; past it,
-		-- training costs x1.45 a level, so a level adds more, not the same.
-		it("keeps levels 1 to 5 as before D-068, then each level adds twice as much", function()
-			for id, before in BEFORE_D068 do
+		-- "I have this guy who's helping me with the ticket booth, like he's
+		-- slow" (Andres's playtest of 2026-12-27): a hire takes over the job in
+		-- the starter cinema at its busiest, and one training does in a room of
+		-- 24 seats with popcorn and soda on the menu.
+		it("a new hire keeps up with 12 seats, and one training with a full screen (D-100)", function()
+			local menu = GameConfig.SnackMenu
+			local popcorn = SnackOrders.buyShare(menu, {})
+			local withSoda = SnackOrders.buyShare(menu, { Soda = 1 })
+			local starter, full =
+				guestsAMinute(12), guestsAMinute(BuildCatalog.byId.screen.audience :: number)
+			expect(StaffWork.rate(staffEntry("Cashier"), 1) >= starter).toBe(true)
+			expect(StaffWork.rate(staffEntry("Cleaner"), 1) >= starter).toBe(true)
+			expect(StaffWork.rate(staffEntry("SnackWorker"), 1) >= starter * popcorn).toBe(true)
+			expect(StaffWork.rate(staffEntry("Cashier"), 2) >= full).toBe(true)
+			expect(StaffWork.rate(staffEntry("Cleaner"), 2) >= full).toBe(true)
+			expect(StaffWork.rate(staffEntry("SnackWorker"), 2) >= full * withSoda).toBe(true)
+		end)
+
+		it("makes every training a step up, and the late ones bigger (D-068)", function()
+			for _, id in STAFF do
 				local entry = staffEntry(id)
-				for level = 1, 5 do
-					expect(StaffWork.rate(entry, level)).toBe(before.base + before.perLevel * (level - 1))
-				end
-				for level = 6, 10 do
+				for level = 2, 10 do
 					local step = StaffWork.rate(entry, level) - StaffWork.rate(entry, level - 1)
-					expect(step).toBe(2 * before.perLevel)
+					expect(step >= 4).toBe(true)
+					if level >= 9 then
+						expect(step).toBe(TOP_STEPS[id])
+					end
 				end
 			end
 		end)
 
-		-- 2, 3 and 4 full screens at levels 6, 8 and 10: each seat brings a
-		-- guest every show cycle, every guest leaves a seat to clean, and with
-		-- the whole menu 3 guests in 4 order a snack (SnackMenu.hungryShare).
-		it("keeps up with 2 full screens at level 6, 3 at level 8 and 4 at level 10", function()
+		-- "It is so expensive these guys. To train them and hire them, and
+		-- also I do it just so faster" (Andres's playtest of 2026-12-27).
+		-- Each room has its level now, so the training a goal asks for empties
+		-- the line: every seat brings a guest every show cycle, every guest
+		-- leaves a seat to clean, and the hungry ones order a snack.
+		it("has a level for each room, and the one before doesn't fill it (D-100)", function()
+			local menu = GameConfig.SnackMenu
 			local screen = BuildCatalog.byId.screen
-			local perScreen = screen.audience :: number
-			expect(screen.maxCount).toBe(4)
-			local cycle = configNumber("SHOW_CYCLE_SECONDS")
-			local hungry = configNumber("hungryShare")
+			expect((screen.audience :: number) * (screen.maxCount :: number)).toBe(ROOMS[#ROOMS].seats)
 			local cashier, snackWorker, cleaner =
 				staffEntry("Cashier"), staffEntry("SnackWorker"), staffEntry("Cleaner")
-			for screens, level in { [2] = 6, [3] = 8, [4] = 10 } do
-				local guests = screens * perScreen * 60 / cycle
-				expect(StaffWork.rate(cashier, level) >= guests).toBe(true)
-				expect(StaffWork.rate(cleaner, level) >= guests).toBe(true)
-				expect(StaffWork.rate(snackWorker, level) >= guests * hungry).toBe(true)
+			-- The menu a player has by then, as the goals go.
+			local upTo48 = SnackOrders.buyShare(menu, { Soda = 1, HotDog = 1 })
+			for _, room in ROOMS do
+				local guests = guestsAMinute(room.seats)
+				local hungry = if room.seats > 48 then menu.hungryShare else upTo48
+				expect(StaffWork.rate(cashier, room.level) >= guests).toBe(true)
+				-- The Cleaner has a fifth to spare: they walk between the rooms
+				-- (the bot's Cleaner at 42 a minute left 20 of 48 seats dirty).
+				expect(StaffWork.rate(cleaner, room.level) >= guests * 1.2).toBe(true)
+				expect(StaffWork.rate(snackWorker, room.level) >= guests * hungry).toBe(true)
 				-- ...and the level before doesn't: each one is worth training.
-				expect(StaffWork.rate(cashier, level - 1) < guests).toBe(true)
+				if room.level > 1 then
+					expect(StaffWork.rate(cashier, room.level - 1) < guests).toBe(true)
+				end
 			end
 		end)
 	end)
@@ -184,16 +192,7 @@ return function(t: TestKit.Kit)
 	describe("the cleaner's walk (D-072)", function()
 		-- Studs a second in Config's entry for `id`, one per level (none: {}).
 		local function walkSpeeds(id: string): { number }
-			local block = string.match(configSource(), `\n\t{id} = (%b\{\})`)
-			assert(block, `Config.Upgrades.{id} not found`)
-			local speeds: { number } = {}
-			local list = string.match(block, "walkSpeeds = (%b{})")
-			if list then
-				for number in string.gmatch(list, "[%d%.]+") do
-					table.insert(speeds, tonumber(number) :: number)
-				end
-			end
-			return speeds
+			return staffEntry(id).walkSpeeds or {}
 		end
 
 		it("walks at the level's speed, else the default", function()
@@ -210,8 +209,8 @@ return function(t: TestKit.Kit)
 		-- level walks 1.6 studs a second faster, up to a player's walk.
 		it("keeps levels 1 to 5 at the staff speed, then adds 1.6 a level up to a player's walk", function()
 			local speeds = walkSpeeds("Cleaner")
-			local staff = configNumber("STAFF_WALK_SPEED")
-			local player = configNumber("PLAYER_WALK_SPEED")
+			local staff: number = GameConfig.STAFF_WALK_SPEED
+			local player: number = GameConfig.PLAYER_WALK_SPEED
 			expect(#speeds).toBe(staffEntry("Cleaner").maxLevel :: number) -- one per level
 			for level = 1, 5 do
 				expect(StaffWork.walkSpeed({ walkSpeeds = speeds }, level, staff)).toBe(staff)

@@ -80,7 +80,7 @@ Before it, a line about the place: "Booth: 7 waiting", red from 5.)
 | Icon | The upgrade's own icon |
 | Name | "Popcorn" |
 | Level | "LV 5" and a gold pip per level owned (10 or 5 pips) |
-| Effect | What it gives now and at the next level, the next number in green: "$8 » $9 each", "$17 » $19 a ticket", "Sells 16 » 21 tickets a minute" |
+| Effect | What it gives now and at the next level, the next number in green: "$8 » $9 each", "$17 » $19 a ticket", "Sells 15 » 20 tickets a minute" |
 | Note | "18% of guests want one" (a snack not on the menu), "Every guest pays" (tickets) |
 | Ribbon | NOT ON MENU or FOR HIRE over the card's top, instead of the level |
 | Button | BUY / ADD / HIRE / TRAIN with the price. Green when you can afford it; grey with a **green fill** for how much of the price you have; "..." while the server answers; dark MAX at the top level. A tap you can't afford shakes the cash pill and says how much more you need |

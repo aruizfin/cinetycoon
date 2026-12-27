@@ -9,8 +9,8 @@
 | Save | No change |
 | Code tested | Commit `916f845` (its scripts = `c7b8150`): main `d91a688` + this PR's 18 scripts (6 new), 169 scripts, listing `1592148297` |
 | Tested | Offline 2026-12-27: unit tests, the whole game (server and client) outside Studio, and its own menus and name tags drawn on six screen sizes. Studio 2026-12-27, 09:35 to 11:10 UTC and the final version again 15:17 to 15:29 UTC, on Andres's laptop: a PC window of 1530 x 596 and a simulated iPhone 7 (666 x 374), on test stores only |
-| Result | Offline **PASS**: 9 of 9. Studio **PASS**: 13 of 13, after 16 fixes found there. Not tried on a real phone |
-| Score | **7/10**: you can see who works for you and how fast they are, and one tap on them trains them, on a phone too: a player who has just hired a Cashier finds Mark and his TRAIN button without looking for a menu; held back by one person for each job, and by staff who are still slow and dear until the new prices and speeds (D-100) merge |
+| Result | Offline **PASS**: 9 of 9, and once more together with PR #116. Studio **PASS**: 13 of 13, after 16 fixes found there. Not tried on a real phone |
+| Score | **7/10**: you can see who works for you and how fast they are, and one tap on them trains them, on a phone too: a player who has just hired a Cashier finds Mark and his TRAIN button without looking for a menu; held back by one person for each job. At its test they were slow and dear too; PR #116's prices and speeds came in with main since |
 | Expected score (before the test) | 7/10: you can see who works for you, how fast they are and how to train them without looking for a menu; but there is still one person for each job, and they are as slow and as dear as before until "Slow down the early game" merges |
 
 ## What was wrong
@@ -51,6 +51,24 @@ her. The STAFF menu had it. Nothing told him so:
 | 7 | Buttons pressed at random, 41 game minutes in three cinemas, and 20 more on the final code (a phone and a PC) | PASS | No errors |
 | 8 | Nothing left in memory: 25 minutes in a full cinema | PASS | Open connections and waiting threads level off, as on main |
 | 9 | Everything else | PASS | 2,390 tests; StyLua, Selene and both type checks clean |
+
+## Together with PR #116 (2026-12-27, 22:10 UTC)
+
+PR #116 (round prices, faster staff, a calm first half hour) merged first. Main
+`96c9369` is in this branch now. The code of the two never touched the same
+lines; one test needed both changes ("FOR HIRE" with the new numbers).
+
+| Check, outside Studio | Result |
+| --- | --- |
+| Unit tests | 2,485 pass |
+| StyLua, Selene, both type checks | Clean |
+| Each new part of the staff (check 4 above) | 20 of 20 on a phone, 20 of 20 on a PC |
+| A new player follows all 57 goals, on a phone and with a mouse, and comes back 12 times | No errors and no warnings; every goal paid once |
+| Buttons pressed at random, 10 game minutes in a cinema with four screens and one with three | 571 presses, no errors |
+
+Studio has not seen exactly these two together. It has seen them with PR #117's
+new look and step 2 on top (19:43 to 20:28 UTC the same day): 14 of 14 steps
+passed on a PC and on the simulated iPhone 7.
 
 ## Studio steps
 
@@ -99,8 +117,9 @@ Each of these is fixed and looked at again in Studio.
   the clicks is a little wider than the body (1 of the 20 clicks in S13). The
   menu shows all three anyway. Step 2 fixes it, where two people stand side by
   side.
-- **They are still slow and still dear.** This PR changes no number. The
-  prices and speeds agreed with D-100 are in `docs/36-STAFF.md`.
+- **They were slow and dear at this test.** This PR changes no number. PR #116
+  did (D-100): a new Cashier costs $300 instead of $750 and sells 15 tickets a
+  minute instead of 10.
 - **One person for each job.** Several is step 2.
 - **TRAIN sits in the name, not in Roblox's own prompt** as the first
   picture of the plan showed: the counter's "E Sell ticket" would have lain

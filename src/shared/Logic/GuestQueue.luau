@@ -48,6 +48,7 @@ export type State = {
 	nextId: number,
 	sales: { number }, -- state clock of each ticket sold during the last two walks in, oldest first (D-070)
 	walkSeconds: number, -- how long guests took to walk in lately, from the tickets sold (0: none yet)
+	firstIn: number?, -- the very first guest sets off at this clock, even if `arrivalSeconds` is longer (nil: no hurry)
 }
 
 export type TickParams = {
@@ -69,7 +70,9 @@ export type TickResult = {
 	walkedAway: { Guest }, -- walked in, found every place at the booth taken and left (no money)
 }
 
-function GuestQueue.new(): State
+-- `firstIn`: seconds until the first guest sets off. A new cinema's guests
+-- come many seconds apart (D-100), and nobody should start by waiting.
+function GuestQueue.new(firstIn: number?): State
 	return {
 		waiting = {},
 		snackOrders = {},
@@ -79,6 +82,7 @@ function GuestQueue.new(): State
 		nextId = 1,
 		sales = {},
 		walkSeconds = 0,
+		firstIn = firstIn,
 	}
 end
 
@@ -127,6 +131,12 @@ function GuestQueue.tick(state: State, dt: number, params: TickParams): TickResu
 	local streetMax = params.streetMax or math.huge
 	local function full(): boolean
 		return atBooth + onStreet >= params.maxWaiting + perWalk or onStreet >= streetMax
+	end
+
+	local firstIn = state.firstIn
+	if firstIn ~= nil and state.nextId == 1 and state.clock >= firstIn then
+		-- Nobody has come yet: the first one sets off in this step.
+		state.arrivalTimer = math.max(state.arrivalTimer, params.arrivalSeconds - dt)
 	end
 
 	if full() then

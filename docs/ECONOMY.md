@@ -15,10 +15,125 @@ Change a number at the top of the file, run it again, and compare.
 Research behind the targets: [Cinema Tycoon: Lessons from Restaurant
 Tycoon](https://claude.ai/artifact/EQ671sUACTDCt2CCkXsHK2).
 
+**Amended by D-100 (DECIDED, 2026-12-27), [MVP]:** a calmer first half
+hour, round prices, cheaper hires and faster staff
+([37-EARLY-GAME.md](37-EARLY-GAME.md) has the why, the sources and the before
+and after). **Section 0 has every number as it is today.** Where a later
+section gives another price, rate or time, it tells how the plan got here.
+
+## 0. Today's numbers (D-100)
+
+They live in one file, `src/shared/Balance.luau` (upgrades, staff, land, the
+crowd), and in the build catalog (`BuildCatalog`) for what you place. The
+game, the simulation and the tests read that same table, so a number is
+changed in one place.
+
+**What each level costs.** Every price is a round number: fives under $100,
+tens under $200, fifties under $1,000, five hundreds under $10,000, thousands
+from there (`tests/Balance.spec.luau` checks each one). The formulas they
+replace (such as $400 x 1.45 a level) gave prices like $841.
+
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | All levels |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Ticket Booth (+$2 a ticket) | $40 | $80 | $150 | $250 | $400 | $650 | $1,000 | $1,500 | $2,500 | $3,500 | $10,070 |
+| Popcorn Machine (+$1 a popcorn) | $30 | $50 | $80 | $150 | $200 | $300 | $450 | $700 | $1,000 | $1,500 | $4,460 |
+| Soda (added at level 1, then +$1) | $150 | $250 | $400 | $600 | $1,000 |  |  |  |  |  | $2,400 |
+| Hot Dogs (added at level 1, then +$2) | $500 | $800 | $1,500 | $2,000 | $3,500 |  |  |  |  |  | $8,300 |
+| Nachos (added at level 1, then +$3) | $3,000 | $5,000 | $7,500 | $12,000 | $20,000 |  |  |  |  |  | $47,500 |
+| Wings (added at level 1, then +$5) | $25,000 | $40,000 | $65,000 | $100,000 | $165,000 |  |  |  |  |  | $395,000 |
+| Cleaner (hired at level 1) | $200 | $150 | $350 | $800 | $1,500 | $2,500 | $4,000 | $6,000 | $8,000 | $12,000 | $35,500 |
+| Cashier (hired at level 1) | $300 | $250 | $600 | $1,500 | $3,000 | $5,000 | $7,500 | $11,000 | $16,000 | $22,000 | $67,150 |
+| Snack Worker (hired at level 1) | $400 | $350 | $800 | $2,000 | $4,000 | $6,500 | $9,500 | $14,000 | $20,000 | $28,000 | $85,550 |
+
+- **The first training costs less than the hire**, as in Restaurant Tycoon 3
+  ($250, then $200): one cheap, clear step right after hiring somebody.
+- **Each list costs in all about what it did before** (96 to 111%): the first
+  levels are cheaper, the last ones make up for it.
+
+**How fast staff work: a level for each room.** Every training a goal asks
+for is made for the room the goal before it built, so paying for it empties
+the line. In the first version of D-100 it didn't: 2 full screens needed
+level 6 (D-068), the goals asked for 3 and 4, and the newcomer bot had
+everybody trained and the line still full. Andres saw the same kind of thing
+in the beta: "your line is full", "it is so expensive these guys", "I do it
+just so faster".
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Keeps up with | 12 seats | 24, a full screen | 36 | 48, two screens | | | | 72, three | | 96, four |
+| Guests a minute they bring | 9.6 | 19.2 | 28.8 | 38.4 | | | | 57.6 | | 76.8 |
+| Cashier, tickets a minute | 15 | 20 | 30 | 40 | 45 | 50 | 55 | 60 | 70 | 80 |
+| Snack Worker, orders a minute | 10 | 14 | 20 | 27 | 31 | 35 | 40 | 45 | 53 | 61 |
+| Cleaner, seats a minute | 12 | 24 | 36 | 48 | 53 | 58 | 64 | 70 | 82 | 94 |
+
+The Cleaner has a quarter to spare, because they also walk: up to level 4
+they clean as many seats a minute as their room has. Levels 5 to 7 are steps
+on the way to the third room, and levels 8 to 10 are D-068's, so the late
+game earns what it did.
+
+**Land and rooms.**
+
+| Land tile | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Price | $1,000 | $1,500 | $2,000 | $3,000 | $4,000 | $5,500 | $7,500 | $10,000 | $14,000 | $20,000 | $28,000 | $42,000 |
+
+| | 1st | 2nd | 3rd | 4th |
+| --- | --- | --- | --- | --- |
+| Screen | In the starter cinema | $2,500, needs 6 tiles | $12,000, needs 10 | $50,000, needs 14 |
+| Curtain Screen (looks only) | | $4,500 | $14,000 | $52,000 |
+| Projector | $150 | $500 | $1,500 | $4,000 |
+| Old Projector (looks only) | $650 | $1,000 | $2,000 | $4,500 |
+
+A seat is $50 wherever it stands. A projector for a bigger cinema costs more
+(Andres: "projectors should be more expensive ... in the main one, maybe
+not, but like you're expanding your cinema").
+
+**The crowd grows with the tickets you have sold** (`Logic/Crowd`). Every
+seat still brings one guest a show (D-021), but a new cinema isn't known yet:
+
+| Tickets sold | 0 | 50 | 100 | 150 | 200 | 250 and more |
+| --- | --- | --- | --- | --- | --- | --- |
+| Share of the seats that bring a guest | 50% | 60% | 70% | 80% | 90% | 100% |
+| Guests a minute with 12 seats | 4.8 | 5.8 | 6.7 | 7.7 | 8.6 | 9.6 |
+| Places in the ticket line | 3 | 8 | 12 | 12 | 12 | 12 |
+| Seconds a guest waits for a snack | 90 | 78 | 66 | 54 | 42 | 30 |
+
+**A goal follower's first four hours** (`lune run tools/economy-sim -- 400
+goals follow`, active, no pass):
+
+| Minute | Income a minute | Staff alone | Guests a minute | Seats | Screens | Land tiles | Cashier / Snack Worker / Cleaner | Earned so far |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | $33 | $0 | 4.9 | 12 | 1 | 4 | 0/0/0 | $27 |
+| 5 | $60 | $0 | 5.3 | 12 | 1 | 4 | 0/0/0 | $296 |
+| 10 | $133 | $0 | 8.5 | 17 | 1 | 4 | 0/0/1 | $1,164 |
+| 15 | $304 | $304 | 14.2 | 24 | 1 | 4 | 1/1/3 | $3,378 |
+| 20 | $456 | $441 | 17.2 | 24 | 1 | 5 | 2/1/3 | $6,255 |
+| 30 | $1,115 | $1,072 | 31.2 | 39 | 2 | 7 | 3/3/3 | $18.2k |
+| 45 | $1,509 | $1,509 | 38.4 | 48 | 2 | 9 | 5/5/5 | $44.0k |
+| 60 | $2,728 | $2,280 | 57.6 | 72 | 3 | 10 | 6/5/6 | $80.9k |
+| 90 | $2,728 | $2,537 | 57.6 | 72 | 3 | 13 | 9/5/9 | $171.2k |
+| 120 | $3,929 | $3,406 | 76.8 | 96 | 4 | 14 | 9/6/9 | $267.1k |
+| 180 | $4,237 | $4,237 | 76.8 | 96 | 4 | 16 | 10/10/10 | $529.5k |
+| 240 | $4,322 | $4,322 | 76.8 | 96 | 4 | 16 | 10/10/10 | $787.5k |
+
+**The pace targets now.** The old ones (section 3) asked for something to buy
+at every moment; Andres's playtest showed what was missing, room to
+understand it. A person can't do three jobs at once, so the first question is
+how often all three wait at the same time.
+
+| Target | Where it is measured |
+| --- | --- |
+| In the first 10 minutes tickets, snacks and seats all wait for you at once at most 20% of the time (it was 59%), at most 50% until minute 30 (78%) | The newcomer bot, [37-EARLY-GAME.md](37-EARLY-GAME.md) |
+| At most 3 guests in line on average in the first 10 minutes (6.9), at most 3 messages a minute (3.8) | The same |
+| Never two new things within 20 seconds, never more than about 2 minutes without something new or something to buy | The same |
+| The first hire at 6 to 10 minutes, the first land tile at 15 to 20, the 2nd screen at 23 to 28, the 3rd at 45 to 60 | The sim and the bot |
+| The long game keeps its length: the 4th screen at about 1:50 of play (1:54 before D-100), all the land at about 2:21 (2:26) | The sim |
+
 ## 1. The problem with today's numbers
 
-Today the only things to buy are three price upgrades and land. Guests arrive
-every 4 seconds no matter what you build, so building does not earn money.
+("Today" here is 2026-12-05, before build mode.) Today the only things to
+buy are three price upgrades and land. Guests arrive every 4 seconds no
+matter what you build, so building does not earn money.
 
 | Sink today | Total cost | What it does |
 | --- | --- | --- |
@@ -50,7 +165,7 @@ the first 30 minutes stay within 3% and every target below still holds.
 
 | Link | What sets it | How you grow it | Tag |
 | --- | --- | --- | --- |
-| **Seats bring guests** | Each seat brings one guest per show cycle (75 s: the film plus getting in and out). 12 seats = 9.6 guests a minute | Place more seats; seats need room (land) and a screen (24 seats each) | [MVP] |
+| **Seats bring guests** | Each seat brings one guest per show cycle (75 s: the film plus getting in and out). 12 seats = 9.6 guests a minute. Since D-100 a new cinema gets half of them at first, all of them after 250 tickets (section 0) | Place more seats; seats need room (land) and a screen (24 seats each) | [MVP] |
 | **Your hands** | Selling a ticket takes about 2 s, a popcorn 3 s (walk + hold), picking up one guest's trash 1 s. You work about 80% of each minute | Hire staff so your hands are free for the rest | [MVP] |
 | **Staff** | Cashier sells tickets, snack worker serves snack orders, cleaner picks up trash, each at a set rate per minute | Train them (levels 1 to 10) | [MVP] |
 | **Prices** | Ticket $5 + $2 a level, popcorn $3 + $1 a level (today's Config); since D-032 also soda $4 + $1, hot dog $14 + $2, nachos $20 + $3, wings $32 + $5 | Ticket Booth and Popcorn upgrades; each other menu item is added once, then raised in 4 levels | [MVP] |
@@ -58,9 +173,12 @@ the first 30 minutes stay within 3% and every target below still holds.
 
 Two things fall out of this on purpose:
 
-- **Busy hands early, staff later.** At the start your hands are the limit,
-  and you feel it: 12 seats bring more guests than one person can fully
-  serve, so some leave without popcorn. The first hire frees your hands.
+- **Learn each job, then hire for it (D-100).** It was "busy hands early,
+  staff later": 12 seats brought more guests than one person can serve, from
+  the first minute, so that you would feel why to hire. In Andres's playtest
+  it felt like a flood. Now one person keeps up at the start, the crowd
+  grows while you learn, and each hire comes just before that job becomes
+  too much. The staff is still what lets the cinema grow.
 - **Legendaries scale with your cinema.** Rarity is rolled per guest, so a
   bigger cinema sees more of them. Since D-045 (1 in 400): about 1 every 38
   minutes with the starter 12 seats, every 10 minutes with 48 seats and every
@@ -68,6 +186,8 @@ Two things fall out of this on purpose:
   building, and a star stays an event even in a big cinema.
 
 ## 3. Income over the first two hours
+
+(How the plan got here, up to D-097. Today's table is in section 0.)
 
 From `lune run tools/economy-sim` (active player who always buys the thing
 that pays itself back fastest). "AFK" is what staff earn with you away from
@@ -177,23 +297,30 @@ their extra money brings the end up to 15 minutes of play closer.
 
 MVP items are all for sale from the start (no level locks; those are
 [Release], per GAME_VISION section 4). The order below is what the simulation
-buys, which is the order the shop should **sort and highlight** things in.
+buys following the goals, which is the order the shop should **sort and
+highlight** things in.
 
 | Typical time | Purchase | Price | Why it comes here |
 | --- | --- | --- | --- |
-| 0 to 13 min | Ticket Booth levels 1 to 7 | $50 to $839 | Cheapest income: every guest buys a ticket |
-| 6 min | First 8 extra seats (fills the 2 x 2 start area to 20) | $50 each | More guests per minute |
-| 14 min | **Hire cleaner** | $400 | Your first hire: frees about 15 s of your minute |
-| 16 min | **First land tile** + seats on it | $500 | Room for more seats |
-| 21 to 24 min | **Hire cashier, hire snack worker** | $750, $1,000 | Now the staff, not you, set the speed |
-| 22 to 33 min | Popcorn Machine levels 1 to 8 | $40 to $683 | Pays once a snack worker serves every guest |
-| 38 min | **Second screen** (needs 6 tiles) + 12 seats | $2,500 | Seats were capped at 24 on one screen |
-| 40 to 80 min | Staff training, land tiles 3 and 4, price levels 9 and 10 | $1k to $6k | Keep service fast enough for 48 seats |
-| 85 to 90 min | **Third screen** (needs 10 tiles) | $12,000 | Next big jump |
-| 70 to 190 min | Staff training to levels 6 to 9, more land, wings | $2.5k to $25k | 3 full screens need level 8 staff, 4 need level 10 (D-068) |
-| about 2 h 40 | **Fourth screen** (needs 14 tiles) | $40,000 | Last income item in the MVP. It came at about 3 h 50 before D-068, and level 10 staff couldn't serve it |
-| after it | Staff level 10 | $11k to $28k | Fills the 4th screen with nobody at the counters (D-068) |
-| any time | The last 2 land tiles, decor | $29k, $43k; decor $10 to $2,500 | Show-off space, and lights and decor earn cinema stars: +5% a star on every sale (D-082) |
+| 1 to 5 min | Ticket Booth levels 1 and 2, the guide's first seat | $40, $80, $50 | The guide's steps: an upgrade, a seat |
+| 6 min | 4 more seats | $50 each | More guests a minute; the Staff button comes in |
+| 8 min | **Hire a Cleaner** | $200 | The first hire takes over the job nobody likes |
+| 9 min | Popcorn 1 to 3, Ticket Booth 3 | $30 to $80, $150 | Cheap steps, one kind at a time |
+| 10 min | **Hire a Cashier** | $300 | The line is what grows next |
+| 11 min | 4 more seats, 3 decorations, Soda | $50 each, about $50, $150 | Two helpers work, so your hands are free to decorate |
+| 13 min | **Hire a Snack Worker** | $400 | Before the star: decorating takes you away from the snack bar |
+| 14 to 15 min | Decorations for a first star, 4 more seats (24 in all), Cleaner to 3 | About $250, $50 each, $150, $350 | Now the staff, not you, sets the speed |
+| 17 to 21 min | **Two land tiles**, Hot Dogs, Cashier 2 | $1,000, $1,500, $500, $250 | Room for a second screen |
+| 24 min | **2nd screen** (needs 6 tiles) and 12 seats | $2,500 | Seats were capped at 24 on one screen |
+| 24 to 40 min | All staff to 3, then 4, then 5, two land tiles, 12 seats, prices, decorations for stars 2 and 3 | $350 to $4,000 | Keeps the service good enough for 48 seats before the next big jump |
+| 45 and 52 min | Land tiles 5 and 6, then the **3rd screen** (needs 10 tiles) | $4,000, $5,500, $12,000 | The next big jump |
+| 52 to 93 min | Cleaner 6, Nachos, Cashier and Cleaner to 8 and 9, land | $2,500 to $20,000 | A 3rd room needs level 8 staff, the 4th level 9 and more (D-068, D-097) |
+| about 1:50 | **4th screen** (needs 14 tiles) | $50,000 | The last room |
+| after it | Wings, all 5 stars, Snack Worker 6 to 8, the last 2 land tiles, all staff to 10 | $25,000, decor, $28,000 and $42,000, up to $28,000 | Wings to level 5 ($165,000) is the last of all, at about 4:10 |
+
+(Times: an active player who buys what the NEXT GOAL chip asks for. Before
+D-100 this table had the order of a player who always buys what pays back
+fastest: the Cleaner at 14 minutes, the 2nd screen at 38, the 4th at 2:40.)
 
 ### Price list [MVP]
 
@@ -201,13 +328,13 @@ buys, which is the order the shop should **sort and highlight** things in.
 | --- | --- | --- | --- |
 | Seat | $50 | +1 guest per 75 s | Needs room and a screen with a free slot. Sell back for half |
 | Seat row (4) | $200 | 4 seats | Same price per seat, faster to place |
-| Screen | 1st free (starter), 2nd $2,500, 3rd $12,000, 4th $40,000 | Up to 24 seats each | 2nd needs 6 land tiles owned, 3rd 10, 4th 14 |
+| Screen | 1st free (starter), 2nd $2,500, 3rd $12,000, 4th $50,000 (D-100; the 4th was $40,000) | Up to 24 seats each | 2nd needs 6 land tiles owned, 3rd 10, 4th 14 |
 | Ticket booth, snack bar | Starter only | | Exactly one each (D-017) |
-| Cashier | Hire $750, then x1.45 per level | 10 tickets/min, +5 per level to level 5, then +10 (80 at level 10; 55 until D-068). 6 at level 1 until D-054: the first hire could not keep the starter's 12 seats (9.6 guests a minute) full | One per role in the MVP |
-| Snack worker | Hire $1,000, then x1.45 per level | 5 orders/min, +4 per level to level 5, then +8 (61 at level 10; 41 until D-068) | |
-| Snack menu (D-032) | Soda $150, hot dog $500, nachos $3,000, wings $25,000 to add; then x1.6 per level, 5 levels | One more thing guests buy | See [11-SNACK-MENU.md](11-SNACK-MENU.md) |
-| Cleaner | Hire $400, then x1.45 per level | 10 guests' trash/min, +6 per level to level 5, then +12 (94 at level 10; 64 until D-068) | |
-| Land tile | $500 x 1.5 per tile bought (today's Config) | Room for about 8 more seats | Must touch land you own |
+| Cashier | Hire $300, then section 0's list | 15 tickets a minute, 80 at level 10 (D-100; 10 at level 1 since D-054, 6 before) | One per role in the MVP |
+| Snack Worker | Hire $400, then section 0's list | 10 orders a minute, 61 at level 10 (D-100; 5 at level 1 before) | |
+| Snack menu (D-032) | Soda $150, hot dog $500, nachos $3,000, wings $25,000 to add; then 4 more levels each, section 0's list | One more thing guests buy | See [11-SNACK-MENU.md](11-SNACK-MENU.md) |
+| Cleaner | Hire $200, then section 0's list | 12 guests' trash a minute, 94 at level 10 (D-100; 10 at level 1 before) | |
+| Land tile | $1,000 for the first, $42,000 for the last (D-100; it was $500 x 1.5 a tile) | Room for about 8 more seats | Must touch land you own |
 | Decor (walls, doors, windows, floor, plants, posters, lights, bins, neon signs) | $5 to $2,500 | Walls, doors, windows and floors: looks only. Lights and decor add appeal: cinema stars, each +5% on every ticket and snack sale (D-082 PROPOSED, [33-CINEMA-STARS.md](33-CINEMA-STARS.md)) | Only the first 4 of each item count |
 
 Room per land tile (about 8 seats with aisles, walls and lobby) and seats per
@@ -226,6 +353,14 @@ come back as a [Post-release] hard mode, never in the MVP.
 
 Multiple staff per role (two cashiers at one booth) is [Release], together
 with a second ticket booth.
+
+**D-100 (2026-12-27)** made the hires cheaper ($200, $300 and $400; they were
+$400, $750 and $1,000) and levels 1 to 7 faster: "why to upgrade your
+terrain is 500, but to grab an employee is 750" and "it is so expensive these
+guys. To train them and hire them, and also I do it just so faster" (Andres's
+playtest). Land and staff changed places: the first tile is $1,000 now.
+Section 0 has both tables. The numbers of the sections below are from before
+it; from level 8 on they are the same.
 
 UI: hiring and training go in the Upgrades panel planned in
 [docs/05-UI.md](05-UI.md) (PR #5), as a "Staff" section under the counter
@@ -246,7 +381,8 @@ each level adds twice as much: the cashier +10 instead of +5, the snack
 worker +8 instead of +4, the cleaner +12 instead of +6. Training costs don't
 change (x1.45 a level), so the later, pricier levels now buy more. Each
 screen past the 2nd needs about two more levels: 2 full screens need level
-6, 3 need level 8 and 4 need level 10 (`tests/StaffWork.spec.luau` checks it).
+6, 3 need level 8 and 4 need level 10. (D-100: 2 full screens need level 4
+now; `tests/StaffWork.spec.luau` checks today's rule.)
 
 | Level | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -553,16 +689,16 @@ price changes. The cleaner sim, 25 minutes, tickets a minute after minute 10:
 
 ## 6. Offline earnings [Release, built early]
 
-D-023 (DECIDED) set the rate and the cap. How it is paid is D-078
-(PROPOSED: Andres's to change, numbers in `Config.OfflineEarnings` only).
+D-023 set the idea and the 4 hours, D-100 the share (5%, it was
+20%). How it is paid is D-078 (PROPOSED). The numbers are `Balance.offline`.
 Code: `Logic/OfflineEarnings` (the rules), `Systems/OfflineEarnings` (the
 payout), `WelcomeBackController` (the card); save v17 (`lastOnline`).
 
 | Rule | Value | Status | Why |
 | --- | --- | --- | --- |
-| Rate | 20% of what your staff earn a minute with nobody at the counters: the AFK model of section 3, with every guest paying like a Common (no star guests), times the cinema stars' bonus (D-082: x1.25 at five stars) | D-023 DECIDED | No Cashier or no Cleaner, no offline earnings: it rewards hiring and training |
+| Rate | 5% of what your staff earn a minute with nobody at the counters: the AFK model of section 3, with every guest paying like a Common (no star guests), times the cinema stars' bonus (D-082: x1.25 at five stars) | D-100 (D-023 said 20%) | A night buys one big thing. No Cashier or no Cleaner, no offline earnings: it rewards hiring and training |
 | Cap | 4 hours of time away | D-023 DECIDED | A welcome-back gift, not a replacement for playing |
-| Minimum | Under 5 minutes away pays nothing | D-078 PROPOSED | A rejoin or a dropped connection is not a "welcome back". It can't be farmed anyway: being in the game always earns 5 times more |
+| Minimum | Under 5 minutes away pays nothing | D-078 PROPOSED | A rejoin or a dropped connection is not a "welcome back". It can't be farmed anyway: being in the game always earns 20 times more |
 | 2x Cash | Doubles it, like every sale. No separate "offline" pass | D-078 PROPOSED (D-023 planned it) | Convenience only (GAME_VISION section 8) |
 | When | Once on join, as soon as your cinema is drawn and Roblox has said whether you own 2x Cash (25 s at most) | D-078 PROPOSED | Without that wait a 2x Cash owner could be paid single |
 | The card | "WELCOME BACK!": how long you were away, the money big and gold with the cash pill's gold 2X tag when doubled, the rule in one line, COLLECT. Coins fly to the cash as it closes | D-078 PROPOSED | The welcome-back moment is the point. The money is already in when the card shows: closing it any way keeps it |
@@ -581,28 +717,41 @@ Saves from before v17 have no `lastOnline`, so their first join on the update
 pays nothing (nobody is paid for time before it). The client only shows the
 card.
 
-**What it pays** (`lune run tools/economy-sim -- 360 offline`, the sim's
-player; staff income before cinema stars, D-082):
+**What it pays** (`lune run tools/economy-sim -- 240 goals follow casual
+offline`, a player who follows the goals; the cinema's stars counted):
 
 | Played so far | Staff alone a minute | Back after 1 h | Back after 4 h or more | Earned so far | 4 h away is worth |
 | --- | --- | --- | --- | --- | --- |
-| 15 min (no staff yet) | $0 | $0 | $0 | $3,050 | the hire hint toast |
-| 20 min | $190 | $2,279 | $9,119 | $4,924 | 20 min of active play |
-| 30 min | $278 | $3,336 | $13.3k | $10.2k | 23 min |
-| 60 min | $875 | $10.5k | $42.0k | $38.1k | 31 min |
-| 2 h | $2,088 | $25.1k | $100.2k | $154.4k | 39 min |
-| 4 h and on | $3,068 to $3,120 | $37k | about $150k | $531k and up | 42 min |
+| 10 min (only a Cleaner) | $0 | $0 | $0 | $1,147 | the hire hint toast |
+| 15 min | $259 | $775 | $3,102 | $3,346 | 10 min of active play |
+| 20 min | $375 | $1,123 | $4,494 | $6,212 | 10 min |
+| 30 min | $913 | $2,738 | $11.0k | $18.1k | 10 min |
+| 45 min | $1,284 | $3,852 | $15.4k | $43.8k | 10 min |
+| 60 min | $1,941 | $5,822 | $23.3k | $79.7k | 9 min |
+| 2 h | $2,818 | $8,452 | $33.8k | $263.8k | 9 min |
+| 4 h | $3,679 | $11.0k | $44.1k | $779.1k | 10 min |
 
-With cinema stars (D-082) the sim's player has 3 stars by minute 30 and 5
-by minute 75, so the staff earn up to 25% more: 4 hours away late in the
-game pays about $187k instead of $150k, still 42 minutes of active play.
+**Why 5% and not D-023's 20%.** D-100 trains the staff in the first hour, so
+they earn three times as much by minute 40 as they did in the beta, and a
+fifth of that is too much. The same player, 40 minutes a day (`-- 400 goals
+follow casual day=40`, `share=0.2` for the middle column):
 
-Honest read: for a first session of 20 to 30 minutes it is generous. Coming
-back the next day pays about as much as the whole first session earned
-(enough for the 3rd screen at $12k). That is the hook D-023 wants for day 2,
-and it only pays players who hired staff. Later it shrinks to about 40
-minutes of play. If playtests find it too much, lower `share` or
-`maxSeconds` in Config; nothing else changes.
+| | The beta, 20% | D-100's staff, 20% | D-100's staff, 5% |
+| --- | --- | --- | --- |
+| The first night pays | $19,000 | $61,600 | **$15,400** |
+| Day 2: the 3rd screen | 15:44 in | 2:49 in, with five more goals in the same second | **5:42 in** |
+| The second night pays | $95,900 | $128,300 | **$27,000** |
+| Day 3: the 4th screen | 18:41 in | At once, with six more goals in the same six seconds | **9:34 in** |
+| Everything that earns more is bought | Day 4 | Day 4 | **Day 6** |
+
+So a night buys the next big thing and leaves something to play for, on every
+day. 10% was tried too ($30,800): day 2 and day 3 opened the same way as with
+20%. Idle games start small as well: Cookie Clicker's first offline upgrade
+pays [5% for one hour](https://cookieclicker.wiki.gg/wiki/Prestige) and sells
+more of both. The card shows the money, not the percentage.
+
+If it feels stingy in a playtest, raise `Balance.offline.share`; nothing else
+changes.
 
 **Testing in Studio.** `/away 60` pays now as if you had been away 60
 minutes (card and all); `/away 60 rejoin` makes your save say you left 60
@@ -621,7 +770,8 @@ reason the MVP must not end too early.
 
 ## 7. Config changes to make (pipeline thread) [MVP]
 
-Decided, not in the code yet: the build-mode and showtimes PRs make these changes. Values in
+(The plan's list of 2026-12-05, all done long ago. Today's values are in
+section 0.) Decided, not in the code yet: the build-mode and showtimes PRs make these changes. Values in
 **bold** change today's code.
 
 **Done in the build-mode PR (D-027):** `Upgrades.Lobby` removed (save v3
@@ -673,6 +823,7 @@ staff (own PR) and show timers (showtimes PR; plan and simulation in
 | How many seats fit on one land tile? | Count after the first build-mode playtest | Change `roomPerTile` |
 | Does saving 12 minutes for screen 3 feel boring? | Ask playtesters around minute 80 | Lower screen 3 to $9k |
 | Is the first hour too fast on the 2x Cash pass? | One playtester with the pass on | Raise screen and land prices, not sale prices |
+| **Answered 2026-12-27 (Andres, with the pass on):** the first minutes were too fast with or without it | The pass brought staff, films and rooms about twice as soon; the flood of guests was ours ([37-EARLY-GAME.md](37-EARLY-GAME.md), "What the 2x did") | D-100: the opening crowd, the order of new things and the prices; Studio starts without passes |
 
 ## 9. How much each piece helps the game (1 to 10)
 
@@ -706,7 +857,7 @@ $5,600 to $12,000 of decorations, at minute 74 for the sim's player) and the
 
 DECISION (D-021, DECIDED): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
 DECISION (D-022, DECIDED): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles; amends D-001), staff hired once and trained to level 10 (x1.45) with no wages, 12 starter seats; land and price upgrades unchanged.
-DECISION (D-023, DECIDED): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
+DECISION (D-023, DECIDED; its 20% becomes 5% with D-100): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
 DECISION (D-078, PROPOSED): Offline earnings are paid once on join, after the cinema is drawn and the 2x Cash answer (2x Cash doubles them), from the save's lastOnline (save v17) to the join; under 5 minutes away pays nothing; a WELCOME BACK card shows it, or a toast naming who to hire when the staff earned nothing.
 DECISION (D-068): Staff levels 6 to 10 add twice as much as levels 2 to 5 (level 10: cashier 80, snack worker 61, cleaner 94 a minute), so level 10 staff keep up with 4 full screens; levels 1 to 5 and every price unchanged. Changes D-022's staff numbers.
 DECISION (D-070, DECIDED): Only guests at the booth take the ticket line's places; guests set off from the street as the booth's pace makes room for them (at most 32 on their way), so 4 full screens take in all 76.8 guests a minute. A guest who walks in to a full line walks out (a star never); "Train your Cashier" only while the booth's line is full.
@@ -714,3 +865,4 @@ DECISION (D-071, DECIDED): The cleaner cleans the seats guests hold nearest firs
 DECISION (D-072, DECIDED): The cleaner walks faster from level 6, 1.6 studs a second a level up to 24 (a player's walk) at level 10; levels 1 to 5 keep 16, so the first hour is the same. With D-070 and D-071 a level 10 cleaner then keeps 4 full screens selling (Studio: 75.2 tickets a minute after 10 minutes, against 58.6 at 16).
 DECISION (D-082, PROPOSED): Cinema stars [Release, built early]: lights and decor add appeal by price (only the first 4 of each item count), 140/350/650/1,000/1,400 appeal gives 1 to 5 stars, each +5% on every ticket and snack sale and on offline earnings, paid in whole dollars; counted by the server from the layout, no save change (docs/33-CINEMA-STARS.md).
 DECISION (D-094, DECIDED 2026-12-26): The first Rares (Occhio Occhio Tarsio, Bu Bu Opossum) and the first Epic (Mah Mah Volpe) come as guests [Release, built early]: Rare 220 and Epic 70 in 4,000, half of what D-045 planned, paying x2 and x5; the average guest pays x1.17 instead of x1.05 and no milestone moves by a day. The Legendary and Mythic odds stay.
+DECISION (D-100, DECIDED): The first half hour is calmer [MVP]: a new cinema draws half its guests and all of them after 250 tickets sold, new things come one at a time, hires cost $200/$300/$400 and work faster, land starts at $1,000, the 4th screen is $50,000, a night away pays 5% instead of 20%, and every price is a round number in src/shared/Balance.luau. Changes D-021's opening, D-022's prices and rates, D-023's share, D-028's pace target (docs/37-EARLY-GAME.md).

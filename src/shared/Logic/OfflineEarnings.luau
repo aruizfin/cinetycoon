@@ -1,6 +1,6 @@
 --!strict
 -- OfflineEarnings: what a cinema's staff earn while its owner is away
--- (D-023, DECIDED; how it is paid: D-078, PROPOSED; docs/ECONOMY.md section
+-- (D-023; how it is paid: D-078; how much: D-100; docs/ECONOMY.md section
 -- 6). Pure: no Roblox APIs and no requires, so the server
 -- (Systems/OfflineEarnings) pays with it and the unit tests
 -- (tests/OfflineEarnings.spec.luau) check it.
@@ -26,14 +26,14 @@
 local OfflineEarnings = {}
 
 export type Rules = {
-	share: number, -- of the staff's income a minute (D-023: 0.2)
-	maxSeconds: number, -- time away counted at most (D-023: 4 hours)
-	minSeconds: number, -- away for less pays nothing (D-078: 5 minutes)
+	share: number, -- of the staff's income a minute
+	maxSeconds: number, -- time away counted at most
+	minSeconds: number, -- away for less pays nothing
 }
 
 -- What the cinema has, as its staff would run it alone.
 export type Facts = {
-	guestSeats: number, -- seats that bring guests (BuildGrid.guestSeats)
+	guestSeats: number, -- seats that bring guests (BuildGrid.guestSeats), times a new cinema's share of them (Crowd.share)
 	showCycleSeconds: number, -- each seat brings one guest per show (Config.SHOW_CYCLE_SECONDS)
 	cashierRate: number, -- tickets a minute (StaffWork.rate; 0 = not hired)
 	snackWorkerRate: number, -- snack orders a minute

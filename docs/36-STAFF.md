@@ -14,8 +14,8 @@ The menu existed: the rail's STAFF button, with a TRAIN button per worker
 | Step | What | Tag | State |
 | --- | --- | --- | --- |
 | 1 | People with a name, a face and a uniform; a tap on them opens their card; TRAIN when you stand close; they say what they need | [MVP] | This document, sections 2 to 5 |
-| 2 | More than one of each: up to 7 people, with 5 bigger levels each | [MVP] PROPOSED | Section 6: its own PR, because it changes D-022 and D-034 |
-| Prices and speed | Hiring from $200, round prices, faster people | [MVP] | "Slow down the early game" (D-100) owns every price and rate; the numbers are agreed with it |
+| 2 | More than one of each: two people for each job, six in all, with 5 bigger levels each | [MVP] PROPOSED | Section 6: its own PR, because it changes D-022 and D-034 |
+| Prices and speed | Hiring from $200, round prices, faster people | [MVP] | Built: D-100 ([37-EARLY-GAME.md](37-EARLY-GAME.md), PR #116) owns every price and rate; the numbers are agreed with it |
 
 ## 1. What good games do
 
@@ -131,13 +131,13 @@ booth: a second booth with its own staff stays [Release] (D-043).
 
 | | Now | Step 2 |
 | --- | --- | --- |
-| People | 3 | Up to 7: 2 cashiers, 2 snack workers, 3 cleaners |
+| People | 3 | Six: 2 cashiers, 2 snack workers, 2 cleaners |
 | Levels | 10 small ones each | 5 bigger ones each |
-| Hiring the second | | About $3,000 |
-| Old saves (v21) | | v22: levels 6 to 10 become a second person, nothing is lost |
+| Hiring the second | | $2,000 to $4,000, ten times the first |
+| Old saves | | Levels 6 to 10 become a second person, nothing is lost |
 
 It needs new numbers for the late game (offline earnings, the 4th screen),
-7 reworded goals and its own Studio test. It comes as its own PR.
+8 reworded goals and its own Studio test. It comes as its own PR.
 
 ## 7. Later
 

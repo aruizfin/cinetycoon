@@ -19,8 +19,7 @@ export type Params = {
 	rows: number,
 	tileSize: number, -- studs per tile side
 	startTiles: { Tile },
-	baseCost: number, -- price of the first purchased tile
-	costGrowth: number, -- each purchase multiplies the next price by this
+	prices: { number }, -- what the 1st, 2nd, 3rd ... purchased tile costs
 }
 
 export type Owned = { [string]: boolean } -- tile key -> true
@@ -131,9 +130,12 @@ function LandGrid.touchesOwned(owned: Owned, col: number, row: number): boolean
 	return false
 end
 
--- Price of the next tile, given how many have been purchased so far.
+-- Price of the next tile, given how many have been purchased so far. Past
+-- the list (a save with more tiles than the grid holds now) it stays at the
+-- last price.
 function LandGrid.nextCost(params: Params, purchasedCount: number): number
-	return math.floor(params.baseCost * params.costGrowth ^ purchasedCount + 0.5)
+	local prices = params.prices
+	return prices[math.min(purchasedCount + 1, #prices)]
 end
 
 -- Can this tile be bought right now? Returns (true, nil) or (false, reason).
