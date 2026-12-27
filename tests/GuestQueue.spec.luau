@@ -473,6 +473,36 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("walkIn (a star who waited outside, D-103)", function()
+		it("sets off for the booth now, and can buy once it has walked in", function()
+			local state = GuestQueue.new()
+			GuestQueue.tick(state, 1, params({ walkInSeconds = 10 }))
+			local star = GuestQueue.walkIn(state, 10, "Legendary", "GluGluTricheco")
+			expect(star.rarity).toBe("Legendary")
+			expect(star.species).toBe("GluGluTricheco")
+			expect(star.arrivedAt).toBe(1)
+			expect(GuestQueue.isReady(state, star)).toBe(false)
+			GuestQueue.tick(state, 10, params({ walkInSeconds = 10 }))
+			expect(GuestQueue.isReady(state, star)).toBe(true)
+		end)
+
+		it("comes to a full line too, and stays in it", function()
+			local state = GuestQueue.new()
+			local function isStar(guest: GuestQueue.Guest): boolean
+				return guest.rarity == "Legendary"
+			end
+			local full = params({ maxWaiting = 2, walkInSeconds = 5, stays = isStar })
+			for _ = 1, 10 do
+				GuestQueue.tick(state, 4, full)
+			end
+			expect(GuestQueue.readyCount(state)).toBe(2)
+			local star = GuestQueue.walkIn(state, 5, "Legendary", nil)
+			expect(#GuestQueue.tick(state, 5, full).walkedAway).toBe(0)
+			expect(GuestQueue.readyCount(state)).toBe(3)
+			expect(table.find(state.waiting, star) ~= nil).toBe(true)
+		end)
+	end)
+
 	describe("addGuest", function()
 		it("ignores the line limit (dev commands)", function()
 			local state = GuestQueue.new()

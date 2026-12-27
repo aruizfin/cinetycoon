@@ -32,7 +32,8 @@ common to the rarest: `Rarity.atLeast` reads a later tier as at least as good.
 Luck rules (`Config.LegendaryLuck`, per session on the server, no save change):
 
 - D-039's early first Legendary stays: a save under 100 tickets meets its
-  first Legendary between its 30th and 60th ticket.
+  first Legendary between its 30th and 60th ticket. (Since D-103 a star
+  waits outside while its owner is in build mode: section 7.)
 - D-067 (2026-12-24) adds a second early star: a save that has met one star
   gets a Legendary between its 270th and 330th ticket, or 15 minutes after
   its first star if that is sooner, unless a second came by luck. A session
@@ -136,7 +137,8 @@ and toasts, then fires `StarArrival` to every client with the cinema's
 
 ## 7. Who comes first, and who has to be earned (D-103)
 
-**PROPOSED, [MVP], 2026-12-27.** From Andres's beta playtest. In his first
+**DECIDED, [MVP], 2026-12-27** (Andres's pick "Catch it on camera", whose
+card said this order comes with it). From his beta playtest. In his first
 minutes: "Chuck Pelican, the best one, has already came into my cinema". And
 how he would start the game instead: "a legendary guest arriving, but not the
 main one that you have statues at the middle of the city". It was backwards:
@@ -155,12 +157,9 @@ The rules (`src/shared/Logic/Headliner.luau`, numbers in `Config.Headliner`):
 1. He stays away until the cinema has 3 stars or its owner did the goal
    "Earn 3 cinema stars". Then he keeps visiting, whatever is sold: for the
    rest of the session, and for good once the goal is done.
-2. The third star brings him. Most stars are earned in build mode, and in the
-   playtest a star walked in while its owner was building, so he waits
-   outside until build mode is closed (and the guide is done), and a notice
-   there says so: 8 seconds later he is the next guest. The banner of the star is up for 4 of them. If
-   the owner's screen never says where they are, he comes 60 seconds after
-   the star.
+2. The third star brings him. Most are earned in build mode, so he waits
+   outside until it is closed, however long that takes, and comes 20 seconds
+   after the star's own banner ("Stars wait for you", below).
 3. His banner says why: "Ciak Ciak Pellicano came for your 3 stars! It pays
    x15."
 4. That visit is one more star, on top of the luck rules. After it he shares
@@ -170,12 +169,38 @@ The rules (`src/shared/Logic/Headliner.luau`, numbers in `Config.Headliner`):
    coming back can't call him. Selling the star and buying it again can't
    either.
 
-What tells the player:
+### Stars wait for you
+
+In the playtest the walrus walked in while its owner was placing walls: the
+best moment of those minutes, behind the building grid. Now every star guest
+waits outside while its owner is in build mode (or the guide runs), whether
+luck brings it or the third star does (`src/shared/Logic/StarWait.luau`,
+numbers in `Config.StarWait`):
+
+| Rule | Number |
+| --- | --- |
+| It walks in this long after build mode is closed, full line or not | 3 s |
+| Every big banner has this long to itself: another star guest's, or a cinema star's (up as build mode closes), with the goal's reward and the next goal behind it | 20 s |
+| It waits no longer than this, so who builds for an hour meets as many. Only the Pellicano's first visit waits as long as it takes | 2 min |
+
+- Build mode rings a bell once and says "LEGENDARY guest outside! Press DONE to
+  let them in." (a Mythic's too; the Pellicano's notice says his
+  name).
+- With build mode closed nothing changes: a star comes as it is rolled. An
+  ordinary guest takes its place in the street while it waits, so the line
+  never stops, and who the star is (its creature) is picked as it walks in,
+  so a new save still meets them in their order.
+- The server only learns from the player's screen whether they can see the
+  street (the remote `StreetInView`). A client that lies makes its own stars
+  wait, two minutes at most. One that leaves while a star waits loses that
+  visit; a new save's first star comes again.
+
+### What tells the player about the Pellicano
 
 | Where | Before | On the way | After |
 | --- | --- | --- | --- |
 | The banner of a new cinema star | "Sales +5%. Earn 3 stars and Ciak Ciak Pellicano visits!", then "Sales +10%. One more star and Ciak Ciak Pellicano visits!" | "Sales +15%. Ciak Ciak Pellicano is on the way!" | As before D-103 |
-| Build mode, as the third star is earned there | | A gold notice: "Ciak Ciak Pellicano is on the way! Press DONE and watch the street." | |
+| Build mode, while he waits outside | | A gold notice: "Ciak Ciak Pellicano is on the way! Press DONE." | |
 | The CINEMA STARS card | "Ciak Ciak Pellicano only visits 3-star cinemas.", and the third star is "+15% and the Pellicano!" | "... is on the way!" | "... visits your cinema." |
 | The goal "Earn 3 cinema stars" | A red PELLICANO pill, like NEW FILM | None | None |
 | His statue's plaque | ONLY VISITS 3-STAR CINEMAS, YOUR CINEMA and 3 stars, lit as you earn them | ON THE WAY TO YOU! | A FAN OF YOUR CINEMA |
@@ -190,26 +215,31 @@ after the third star and before his visit (from build mode, say) meets him as
 one of their next stars instead, with no special banner; and a session that
 starts between tickets 60 and 330 counts the first star as met and Stellina
 as the next, even if she came by the clock before that. The plaque can't list
-who came to a cinema for the same reason: that needs a save (v26, with
-whichever of the four star ideas Andres picks).
+who came to a cinema for the same reason: that comes with the photos of
+"Catch it on camera" [Release], which need a save (v26).
 
 Checked offline on the whole game: 300 new saves with the real luck rules
 (`tests/SpeciesPick.spec.luau`), all 51 goals played by a bot on a phone and
-with a mouse, and 19 checks of his own cases (waiting while the owner builds
-for two minutes, one visit only, leaving and coming back, a reset cinema).
+with a mouse, and 42 checks of special cases (stars that wait, one behind
+the other, a full line, two minutes of building, one visit only, leaving and
+coming back, a reset cinema).
 
 | Where | What |
 | --- | --- |
-| `src/shared/Logic/Headliner.luau`, `Config.Headliner` | The rules and their numbers. `tests/Headliner.spec.luau` |
-| `src/server/Systems/Headliner.luau` | Counts each cinema's stars and the goal; the player attribute `Headliner` (`"away"`, `"coming"`, `"visits"`); the remote `HeadlinerReady`. `tests/HeadlinerSystem.spec.luau` runs it |
+| `src/shared/Logic/Headliner.luau`, `Config.Headliner` | Who has to be earned, and by what. `tests/Headliner.spec.luau` |
+| `src/server/Systems/Headliner.luau` | Counts each cinema's stars and the goal; the player attribute `Headliner` (`"away"`, `"coming"`, `"visits"`). `tests/HeadlinerSystem.spec.luau` runs it |
+| `src/shared/Logic/StarWait.luau`, `Config.StarWait` | When a star walks in, and the notice in build mode. `tests/StarWait.spec.luau` |
+| `src/server/Systems/StarWait.luau` | Who waits outside each cinema; the player attribute `StarOutside`; the remote `StreetInView`. `tests/HeadlinerSystem.spec.luau` runs it too |
 | `src/server/Systems/BoxOffice.luau`, `src/shared/Logic/SpeciesPick.luau`, `src/shared/Creatures/init.luau` | His first visit, who may come, and the order of the lists |
-| `src/shared/Logic/HeadlinerWords.luau` | Every line above |
-| `src/client/Controllers/HeadlinerController.luau` | The plaque, and telling the server when the owner can see the street |
-| `src/client/Controllers/StarsController.luau`, `GoalController.luau` | The banners, the notice in build mode, the card and the pill |
+| `src/shared/Logic/HeadlinerWords.luau` | Every line about him |
+| `src/client/Controllers/HeadlinerController.luau` | The plaque |
+| `src/client/Controllers/StarWaitController.luau` | Tells the server when the owner can see the street; the bell and the notice in build mode |
+| `src/client/Controllers/StarsController.luau`, `GoalController.luau` | The banners, the card and the pill |
 
-> **DECISION (D-103, PROPOSED 2026-12-27) [MVP]:** a new save meets Glu Glu
+> **DECISION (D-103, DECIDED 2026-12-27) [MVP]:** a new save meets Glu Glu
 > Tricheco first and Muah Muah Stellina second; Ciak Ciak Pellicano only visits
-> a cinema with 3 cinema stars, and the third star brings him.
+> a cinema with 3 cinema stars, and the third star brings him. Every star
+> guest waits outside while its owner is in build mode, two minutes at most.
 
 ## 8. Later ideas (not decided)
 

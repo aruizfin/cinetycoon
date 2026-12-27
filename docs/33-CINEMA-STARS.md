@@ -63,9 +63,9 @@ Sources: [Sportskeeda, "How to increase atmosphere in Restaurant Tycoon 3"](http
    dollars: a $5 ticket at three stars pays $5, $6, $6, $6 (the cents carry
    to the next sale, so the bonus is paid in full).
 
-6. **The third star brings the Pellicano** (D-103, PROPOSED, [MVP]): Ciak
-   Ciak Pellicano, the star guest with the statue on the plaza, only visits a
-   cinema with 3 stars, and comes the moment it earns them
+6. **The third star brings the Pellicano** (D-103, [MVP]): Ciak Ciak
+   Pellicano, the star guest with the statue on the plaza, only visits a
+   cinema with 3 stars, and comes 20 seconds after the third star's banner
    ([creatures/STAR-GUESTS.md](creatures/STAR-GUESTS.md), section 7).
 
 Selling a decoration takes its appeal away (and gives half its price back,
@@ -174,11 +174,10 @@ Cash pass. Knobs to try: `stars=150,350,650,1000,1400 bonus=0.04 room=40`.
   or, until he visits, what brings the Pellicano ("Sales +5%. Earn 3 stars
   and Ciak Ciak Pellicano visits!", D-103).
   It waits until build mode closes (most stars are earned there, and it
-  would cover UNDO and DONE) and the guide ends. The star that brings the
-  Pellicano has a notice in build mode too, because he waits for its owner:
-  "Ciak Ciak Pellicano is on the way! Press DONE and watch the street."
-  **A star lost** (a
-  decoration sold): "Your cinema is down to 2 stars: sales +10%."
+  would cover UNDO and DONE) and the guide ends. So does the Pellicano, whom
+  the third star brings: a notice in build mode says that he waits
+  (`StarWaitController`). **A star lost** (a decoration sold): "Your cinema
+  is down to 2 stars: sales +10%."
 - **On the street**: from the first star on, a dark board stands on top of
   the cinema's street sign with one star for each it has, on both faces, lit
   the same day and evening. Everyone in the server sees it, so a good-looking

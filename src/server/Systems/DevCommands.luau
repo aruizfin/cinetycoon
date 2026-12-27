@@ -318,7 +318,8 @@ local COMMANDS: { [string]: Handler } = {
 			streak.lastAt = now - math.max(0, amount) * 60
 		end
 		local luck = Rarity.describeLuck(Config.LegendaryLuck, streak, profile.stats.ticketsSold, now)
-		local text = `Luck: {luck}; the Pellicano: {Headliner.status(player) or "not counted yet"}.`
+		local text = `Luck: {luck}; waiting outside: {player:GetAttribute("StarOutside") or "no star"}; `
+			.. `the Pellicano: {Headliner.status(player) or "not counted yet"}.`
 		print(`[DevCommands] {text}`)
 		announce(player, text, "info")
 	end,

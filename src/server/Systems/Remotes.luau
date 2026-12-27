@@ -37,7 +37,7 @@ local REMOTE_NAMES = {
 	"WelcomeBack", -- server -> one client: { amount: number, away: number, counted: number, capped: boolean, boost: number, share: number, maxSeconds: number }, what the staff earned while the player was away, ALREADY PAID (OfflineEarnings, D-023, D-078): the Welcome Back card shows it. Never listened to.
 	"RequestCinemaName", -- client -> server: (requestId: number, name: string), the name for your cinema's sign (CinemaNames, D-058): the server cleans it (Logic/CinemaName), runs Roblox's text filter for everyone and saves it
 	"CinemaNameResult", -- server -> one client: (requestId: number, ok: boolean, problem: string?, seconds: number?), problem = a Logic/CinemaName.Problem ("short", "filtered", "wait", ...), seconds = how long until a rename is allowed (problem "wait")
-	"HeadlinerReady", -- client -> server: (free: boolean), whether the player can see the street now (out of build mode), sent while the Pellicano's first visit is owed (HeadlinerController, D-103): it only says when that visit starts (Headliner)
+	"StreetInView", -- client -> server: (free: boolean), whether the player can see the street now: out of build mode, with the guide done (StarWaitController, D-103). A star guest waits outside until they can (StarWait), two minutes at most
 	"BuildOpened", -- client -> server: (), build mode just opened (FunnelController): a hint for the new-player funnel only (Funnel, D-069). It changes nothing in the game; the server reads no arguments, one a second at most
 }
 

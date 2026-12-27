@@ -86,6 +86,8 @@ Audio.star = {
 	cheer = cue(9112766176, "Crowd Cheer And Applause 1 (SFX)", PSE, 41.5, 0.5, 6),
 	-- One camera flash.
 	shutter = cue(9113678227, "Camera Shutter 1 (SFX)", PSE, 1.3, 0.35),
+	-- A star waits outside while you build (StarWaitController): the service bell.
+	door = cue(9114058328, "Desk Bell Counter Service 1 (SFX)", PSE, 5.8, 0.45, 1.6),
 } :: { [string]: Cue }
 
 -- A FILM'S AUDIENCE (MusicController), from the screen, at the moments in

@@ -194,7 +194,7 @@ finding 5: both early stars were the same Pellicano). Every Legendary guest
 is now Ciak Ciak Pellicano or Muah Muah Stellina, and every Mythic the Golden
 Pellicano or Diamond Stellina, at the same odds and pay (D-045). The
 Pellicano stays the headliner: the icon, the statue (D-024). No save change.
-Since D-103 (PROPOSED) she is every new save's second star, and he only
+Since D-103 she is every new save's second star, and he only
 visits a cinema with 3 cinema stars ([STAR-GUESTS.md](STAR-GUESTS.md),
 section 7); before it he was the very first star.
 

@@ -1,22 +1,18 @@
 --!strict
--- Headliner: the star guest a cinema has to earn (D-103, PROPOSED). [MVP]
+-- Headliner: the star guest a cinema has to earn (D-103). [MVP]
 -- Ciak Ciak Pellicano, whose statue stands on the plaza, stays away until
 -- the cinema has 3 cinema stars (Systems/Appeal, D-082). The rules and their
 -- reasons are in Logic/Headliner, his numbers in Config.Headliner.
 --
--- BoxOffice asks who stays away from a cinema (`away`) as it picks each star,
--- and whether his first visit is due (`due`) as each guest comes. This
--- system only counts: the cinema's stars and the goal that asks for them,
--- both the server's own.
+-- BoxOffice asks who stays away from a cinema (`away`) as it picks each star.
+-- This system only counts: the cinema's stars and the goal that asks for
+-- them, both the server's own. The moment they earn him he waits at the door
+-- with the other stars (Systems/StarWait) until his owner can see him.
 --
 -- Player attribute (display only: the star banners, the CINEMA STARS card,
 -- the goal's pill, the statue's plaque):
 --   Headliner   "away", "coming" (his first visit is on its way) or
 --               "visits"; unset until the cinema is first counted
---
--- The HeadlinerReady remote is a client's hint that its player can see the
--- street, or can't (build mode is open): when a visit it already earned
--- starts. A client that lies only moves its own visit.
 --
 -- Nothing is saved: the goal is (profile.goals), and the stars come from the
 -- layout. A player who leaves before he came meets him as their next star.
@@ -28,21 +24,18 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local Rules = require(Logic:WaitForChild("Headliner"))
-local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 
 local Systems = script.Parent
 local PlayerData = require(Systems:WaitForChild("PlayerData"))
-local Remotes = require(Systems:WaitForChild("Remotes"))
 local Appeal = require(Systems:WaitForChild("Appeal"))
+local StarWait = require(Systems:WaitForChild("StarWait"))
 
 local ATTRIBUTE = "Headliner"
 local TICK_SECONDS = 0.5
-local READY_COOLDOWN_SECONDS = 0.2
 
 local Headliner = {}
 
 local states: { [Player]: Rules.State } = {}
-local limiter = RateLimiter.new(READY_COOLDOWN_SECONDS)
 
 -- Whether the player did the goal that asks for his stars (in their save).
 function Headliner.goalDone(player: Player): boolean
@@ -63,7 +56,10 @@ local function count(player: Player)
 	if state == nil or Appeal.score(player) == nil then
 		return -- its cinema isn't counted yet
 	end
-	Rules.count(state, Config.Headliner, Appeal.stars(player), Headliner.goalDone(player), os.clock())
+	local rules = Config.Headliner
+	if Rules.count(state, rules, Appeal.stars(player), Headliner.goalDone(player)) then
+		StarWait.add(player, { rarity = rules.tier, species = rules.species, patient = true })
+	end
 	publish(player, state)
 end
 
@@ -81,12 +77,6 @@ function Headliner.away(player: Player): { [string]: boolean }
 	return Rules.away(states[player] or Rules.new(), Config.Headliner, Headliner.goalDone(player))
 end
 
--- Whether this player's next guest is him, on his first visit.
-function Headliner.due(player: Player): boolean
-	local state = states[player]
-	return state ~= nil and Rules.due(state, Config.Headliner, os.clock())
-end
-
 -- He is walking in to this player's cinema.
 function Headliner.arrived(player: Player)
 	local state = states[player]
@@ -99,6 +89,7 @@ end
 -- Starts over, as if the player had just joined (/luck new, /resetdata).
 function Headliner.refresh(player: Player)
 	if states[player] then
+		StarWait.clear(player)
 		states[player] = Rules.new()
 		count(player)
 	end
@@ -113,17 +104,8 @@ function Headliner.start()
 	end)
 	-- As it happens, so the star's banner knows he is on his way.
 	Appeal.onChanged(count)
-	-- client -> server: (free: boolean).
-	Remotes.get("HeadlinerReady").OnServerEvent:Connect(function(player: Player, free: unknown)
-		local state = states[player]
-		if state == nil or type(free) ~= "boolean" or not limiter:allow(player, os.clock()) then
-			return
-		end
-		Rules.setFree(state, free, os.clock())
-	end)
 	Players.PlayerRemoving:Connect(function(player)
 		states[player] = nil
-		limiter:forget(player)
 	end)
 	-- A cinema's first count with no star at all, and a goal done, fire
 	-- nothing here: look often.

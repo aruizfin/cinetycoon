@@ -1,33 +1,36 @@
 --!strict
--- Runs the REAL server/Systems/Headliner.luau against fake systems (D-103):
--- the star guest a cinema has to earn stays away until the server counts 3
--- cinema stars, visits once its owner is out of build mode, and a client can
--- only say where its player is: never that he should come.
+-- Runs the REAL server/Systems/StarWait.luau and Headliner.luau against fake
+-- systems (D-103): star guests wait outside while their owner is in build
+-- mode, the one a cinema has to earn stays away until the server counts 3
+-- cinema stars, and a client can only say where its player is: never that
+-- anybody should come.
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local TestKit = require("./TestKit")
 local HeadlinerRules = require("../src/shared/Logic/Headliner")
 local RateLimiter = require("../src/shared/Logic/RateLimiter")
+local StarWaitRules = require("../src/shared/Logic/StarWait")
 
-local SOURCE_PATH = "src/server/Systems/Headliner.luau"
 local PELLICANO, GOLDEN = "CiakCiakPellicano", "GoldenPellicano"
 
--- Config uses Roblox types (Color3): only its Headliner table, from its text.
-local function configRules(): HeadlinerRules.Rules
+-- Config uses Roblox types (Color3): only the table asked for, from its text.
+local function configTable(name: string): any
 	local source = fs.readFile("src/shared/Config.luau")
-	local block = string.match(source, "\n\tHeadliner = (%b{})")
-	assert(block, "Config's Headliner table not found")
-	return luau.load(`return {block}`)() :: HeadlinerRules.Rules
+	local block = string.match(source, `\n\t{name} = (%b\{\})`)
+	assert(block, `Config's {name} table not found`)
+	return luau.load(`return {block}`)()
 end
 
 type Server = {
 	Headliner: any,
-	rules: HeadlinerRules.Rules,
+	StarWait: any,
+	wait: StarWaitRules.Rules,
 	join: (goals: { string }?) -> any, -- a player whose save has these goals done
 	stars: (player: any, stars: number) -> (), -- their cinema is counted: this many stars
 	doGoal: (player: any, id: string) -> (),
-	say: (player: any, free: unknown) -> (), -- their client's HeadlinerReady
+	say: (player: any, free: unknown) -> (), -- their client's StreetInView
+	comes: (player: any) -> string?, -- the species (or the rarity) of the star that walks in now
 	leave: (player: any) -> (),
 	run: (seconds: number) -> (),
 }
@@ -56,7 +59,8 @@ local function folder(children: { [string]: any }): any
 end
 
 local function startServer(): Server
-	local rules = configRules()
+	local rules: HeadlinerRules.Rules = configTable("Headliner")
+	local wait: StarWaitRules.Rules = configTable("StarWait")
 	local now = 1000
 	local waiting: { { at: number, thread: thread } } = {}
 	local profiles: { [any]: any } = {}
@@ -72,7 +76,7 @@ local function startServer(): Server
 		return key
 	end
 
-	local systems = folder({
+	local built: { [string]: any } = {
 		PlayerData = token("PlayerData", {
 			get = function(player: any): any
 				return profiles[player]
@@ -83,7 +87,7 @@ local function startServer(): Server
 		}),
 		Remotes = token("Remotes", {
 			get = function(name: string): any
-				assert(name == "HeadlinerReady", `unexpected remote {name}`)
+				assert(name == "StreetInView", `unexpected remote {name}`)
 				return { OnServerEvent = ready }
 			end,
 		}),
@@ -98,53 +102,68 @@ local function startServer(): Server
 				table.insert(changed, callback)
 			end,
 		}),
-	})
+	}
+	local systems = folder(built)
 	local services: { [string]: any } = {
 		Players = { PlayerRemoving = playerRemoving },
 		ReplicatedStorage = folder({
 			Shared = folder({
-				Config = token("Config", { Headliner = rules }),
+				Config = token("Config", { Headliner = rules, StarWait = wait }),
 				Logic = folder({
 					Headliner = token("HeadlinerRules", HeadlinerRules),
 					RateLimiter = token("RateLimiter", RateLimiter),
+					StarWait = token("StarWaitRules", StarWaitRules),
 				}),
 			}),
 		}),
 	}
-	local Headliner = luau.load(fs.readFile(SOURCE_PATH), {
-		debugName = "Headliner",
-		environment = {
-			game = {
-				GetService = function(_, name: string): any
-					return assert(services[name], `no fake service {name}`)
-				end,
-			},
-			script = { Parent = systems },
-			os = {
-				clock = function(): number
-					return now
-				end,
-			},
-			task = {
-				spawn = function(call: () -> ())
-					assert(coroutine.resume(coroutine.create(call)))
-				end,
-				wait = function(seconds: number)
-					table.insert(waiting, { at = now + seconds, thread = coroutine.running() })
-					coroutine.yield()
-				end,
-			},
-			require = function(key: any): any
-				return assert(modules[key], "unexpected require")
+	local environment = {
+		game = {
+			GetService = function(_, name: string): any
+				return assert(services[name], `no fake service {name}`)
 			end,
 		},
-	})()
-	Headliner.init()
-	Headliner.start()
+		script = { Parent = systems },
+		os = {
+			clock = function(): number
+				return now
+			end,
+		},
+		task = {
+			spawn = function(call: () -> ())
+				assert(coroutine.resume(coroutine.create(call)))
+			end,
+			wait = function(seconds: number)
+				table.insert(waiting, { at = now + seconds, thread = coroutine.running() })
+				coroutine.yield()
+			end,
+		},
+		require = function(key: any): any
+			return assert(modules[key], "unexpected require")
+		end,
+	}
+	local function load(name: string): any
+		local system = luau.load(fs.readFile(`src/server/Systems/{name}.luau`), {
+			debugName = name,
+			environment = environment,
+		})()
+		built[name] = token(name, system)
+		return system
+	end
+	-- As Main.server does: each required, then started, in this order.
+	local StarWait = load("StarWait")
+	local Headliner = load("Headliner")
+	for _, system in { StarWait, Headliner } do
+		system.init()
+	end
+	for _, system in { StarWait, Headliner } do
+		system.start()
+	end
 
 	return {
 		Headliner = Headliner,
-		rules = rules,
+		StarWait = StarWait,
+		wait = wait,
 		join = function(goals: { string }?): any
 			local attributes: { [string]: any } = {}
 			local player = {
@@ -176,6 +195,13 @@ local function startServer(): Server
 		say = function(player: any, free: unknown)
 			ready:Fire(player, free)
 		end,
+		comes = function(player: any): string?
+			local star = StarWait.next(player)
+			if star and star.species == PELLICANO then
+				Headliner.arrived(player) -- as BoxOffice does
+			end
+			return if star then star.species or star.rarity else nil
+		end,
 		leave = function(player: any)
 			playerRemoving:Fire(player)
 			profiles[player] = nil
@@ -203,6 +229,106 @@ end
 return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
 
+	describe("Star guests at the door, on the server (D-103)", function()
+		it("lets a star in at once, or when its owner is out of build mode", function()
+			local server = startServer()
+			local player = server.join()
+			server.say(player, true)
+			server.run(60)
+			server.StarWait.add(player, { rarity = "Legendary" })
+			expect(player:GetAttribute("StarOutside")).toBe("Legendary")
+			expect(server.comes(player)).toBe("Legendary")
+			expect(player:GetAttribute("StarOutside")).toBeNil()
+			server.say(player, false)
+			server.run(60)
+			server.StarWait.add(player, { rarity = "Mythic" })
+			server.run(server.wait.maxSeconds - 10)
+			expect(server.comes(player)).toBeNil()
+			expect(player:GetAttribute("StarOutside")).toBe("Mythic")
+			server.say(player, true)
+			expect(server.comes(player)).toBeNil()
+			server.run(server.wait.settleSeconds)
+			expect(server.comes(player)).toBe("Mythic")
+			expect(server.comes(player)).toBeNil()
+		end)
+
+		it("never keeps one longer than two minutes, whatever a client says", function()
+			local server = startServer()
+			local player = server.join()
+			server.StarWait.add(player, { rarity = "Legendary" })
+			for _ = 1, server.wait.maxSeconds - 1 do
+				server.say(player, false)
+				server.run(1)
+			end
+			expect(server.comes(player)).toBeNil()
+			server.run(1)
+			expect(server.comes(player)).toBe("Legendary")
+		end)
+
+		it("takes nothing but true or false from a client, five times a second", function()
+			local server = startServer()
+			local player = server.join()
+			for _, junk in { 3, "true", {}, math.huge } :: { any } do
+				server.say(player, junk)
+				server.run(1)
+			end
+			server.say(player, nil)
+			server.StarWait.add(player, { rarity = "Legendary" })
+			server.run(60)
+			expect(server.comes(player)).toBeNil() -- not a word yet: still loading
+			-- Two answers in one moment: the second is dropped.
+			server.say(player, false)
+			server.say(player, true)
+			server.run(10)
+			expect(server.comes(player)).toBeNil()
+			server.say(player, true) -- the client says it again every 5 seconds
+			server.run(server.wait.settleSeconds)
+			expect(server.comes(player)).toBe("Legendary")
+			-- Nothing a client says brings anybody.
+			for _ = 1, 20 do
+				server.say(player, true)
+				server.run(30)
+				expect(server.comes(player)).toBeNil()
+			end
+		end)
+
+		it("leaves the banner of a cinema star its time", function()
+			local server = startServer()
+			local player = server.join()
+			server.say(player, true)
+			server.stars(player, 0)
+			server.run(60)
+			server.stars(player, 1)
+			server.StarWait.add(player, { rarity = "Legendary" })
+			server.run(server.wait.bannerSeconds - 1)
+			expect(server.comes(player)).toBeNil()
+			server.run(1)
+			expect(server.comes(player)).toBe("Legendary")
+			-- A star lost (a decoration sold) has no banner.
+			server.run(60)
+			server.stars(player, 0)
+			server.StarWait.add(player, { rarity = "Legendary" })
+			expect(server.comes(player)).toBe("Legendary")
+		end)
+
+		it("keeps each player's own door, and forgets it when they leave", function()
+			local server = startServer()
+			local one, other = server.join(), server.join()
+			server.say(one, false)
+			server.say(other, true)
+			server.run(60)
+			server.StarWait.add(one, { rarity = "Legendary" })
+			expect(other:GetAttribute("StarOutside")).toBeNil()
+			expect(server.comes(other)).toBeNil()
+			server.leave(one)
+			server.StarWait.add(one, { rarity = "Mythic" }) -- too late
+			server.say(one, true)
+			server.run(300)
+			expect(server.comes(one)).toBeNil()
+			server.StarWait.clear(one)
+		end)
+	end)
+
 	describe("The headliner on the server (D-103)", function()
 		it("says nothing before the cinema is counted, and he stays away", function()
 			local server = startServer()
@@ -210,7 +336,6 @@ return function(t: TestKit.Kit)
 			server.run(5)
 			expect(player:GetAttribute("Headliner")).toBeNil()
 			expect(server.Headliner.status(player)).toBeNil()
-			expect(server.Headliner.due(player)).toBe(false)
 			local away = server.Headliner.away(player)
 			expect(away[PELLICANO] and away[GOLDEN]).toBe(true)
 		end)
@@ -231,70 +356,23 @@ return function(t: TestKit.Kit)
 			server.stars(player, 1)
 			server.stars(player, 2)
 			expect(player:GetAttribute("Headliner")).toBe("away")
+			server.say(player, false) -- in build mode
 			server.stars(player, 3)
 			expect(player:GetAttribute("Headliner")).toBe("coming") -- at once, for the star's banner
-			server.say(player, false) -- in build mode
+			expect(player:GetAttribute("StarOutside")).toBeNil() -- his notice has words of its own
 			server.run(600)
-			expect(server.Headliner.due(player)).toBe(false)
-			server.say(player, true)
-			server.run(server.rules.settleSeconds - 0.5)
-			expect(server.Headliner.due(player)).toBe(false)
-			server.run(0.5)
-			expect(server.Headliner.due(player)).toBe(true)
+			expect(server.comes(player)).toBeNil() -- he waits as long as it takes
+			server.say(player, true) -- the star's banner goes up now
+			server.run(server.wait.bannerSeconds - 0.5)
+			expect(server.comes(player)).toBeNil()
 			expect(server.Headliner.away(player)[PELLICANO]).toBe(true) -- no star of the luck rules is him
-			server.Headliner.arrived(player)
+			server.run(0.5)
+			expect(server.comes(player)).toBe(PELLICANO)
 			expect(player:GetAttribute("Headliner")).toBe("visits")
-			expect(server.Headliner.due(player)).toBe(false)
+			server.run(600)
+			expect(server.comes(player)).toBeNil() -- one visit
 			local away = server.Headliner.away(player)
 			expect(away[PELLICANO] or away[GOLDEN]).toBe(false)
-		end)
-
-		it("sends him to an owner whose client never says a word", function()
-			local server = startServer()
-			local player = server.join()
-			server.stars(player, 0)
-			server.run(1)
-			server.stars(player, 3)
-			server.run(server.rules.silentSeconds - 1)
-			expect(server.Headliner.due(player)).toBe(false)
-			server.run(1)
-			expect(server.Headliner.due(player)).toBe(true)
-		end)
-
-		it("takes nothing but true or false from a client, five times a second", function()
-			local server = startServer()
-			local player = server.join()
-			-- Nothing a client says earns him.
-			server.stars(player, 0)
-			server.run(1)
-			for _, junk in { true, 3, "coming", {}, math.huge } :: { any } do
-				server.say(player, junk)
-				server.run(1)
-			end
-			server.run(600)
-			expect(player:GetAttribute("Headliner")).toBe("away")
-			expect(server.Headliner.due(player)).toBe(false)
-			-- Junk is not a word either: the silent rule still runs.
-			server.stars(player, 3)
-			for _, junk in { 3, "true", {} } :: { any } do
-				server.say(player, junk)
-				server.run(1)
-			end
-			server.say(player, nil)
-			server.run(server.rules.silentSeconds)
-			expect(server.Headliner.due(player)).toBe(true)
-			-- Two answers in one moment: the second is dropped.
-			local other = server.join()
-			server.stars(other, 0)
-			server.run(1)
-			server.stars(other, 3)
-			server.say(other, false)
-			server.say(other, true)
-			server.run(server.rules.silentSeconds + server.rules.settleSeconds)
-			expect(server.Headliner.due(other)).toBe(false)
-			server.say(other, true) -- the client says it again every 5 seconds
-			server.run(server.rules.settleSeconds)
-			expect(server.Headliner.due(other)).toBe(true)
 		end)
 
 		it("owes no visit to who joins with the stars, or with the goal done", function()
@@ -308,7 +386,7 @@ return function(t: TestKit.Kit)
 				expect(player:GetAttribute("Headliner")).toBe("visits")
 				server.say(player, true)
 				server.run(600)
-				expect(server.Headliner.due(player)).toBe(false)
+				expect(server.comes(player)).toBeNil()
 				expect(server.Headliner.away(player)[PELLICANO]).toBe(false)
 			end
 			-- He came to the one with the goal long ago; maybe never to the other.
@@ -330,8 +408,9 @@ return function(t: TestKit.Kit)
 			local away = server.Headliner.away(player)
 			expect(away[PELLICANO] and away[GOLDEN]).toBe(true)
 			server.say(player, true)
-			server.run(server.rules.settleSeconds)
-			expect(server.Headliner.due(player)).toBe(true)
+			server.run(server.wait.bannerSeconds)
+			expect(server.comes(player)).toBe(PELLICANO)
+			expect(server.comes(player)).toBeNil()
 		end)
 
 		it("keeps each player's own count, and forgets it when they leave", function()
@@ -345,28 +424,29 @@ return function(t: TestKit.Kit)
 			server.say(plain, true)
 			server.run(120)
 			expect(plain:GetAttribute("Headliner")).toBe("away")
-			expect(server.Headliner.due(pretty)).toBe(true)
-			expect(server.Headliner.due(plain)).toBe(false)
+			expect(server.comes(plain)).toBeNil()
 			server.leave(pretty)
 			expect(server.Headliner.status(pretty)).toBeNil()
-			expect(server.Headliner.due(pretty)).toBe(false)
 			server.stars(pretty, 5) -- a late redraw after they left
 			server.say(pretty, true)
 			server.Headliner.arrived(pretty)
 			server.run(120)
 			expect(server.Headliner.status(pretty)).toBeNil()
+			expect(server.comes(pretty)).toBeNil()
 		end)
 
 		it("starts over for a test, as if the player had just joined", function()
 			local server = startServer()
 			local player = server.join()
 			server.stars(player, 0)
+			server.say(player, true)
 			server.run(1)
 			server.stars(player, 3)
-			server.Headliner.arrived(player)
 			server.stars(player, 1)
-			server.Headliner.refresh(player)
+			server.Headliner.refresh(player) -- while he waits: he goes home
 			expect(player:GetAttribute("Headliner")).toBe("away")
+			server.run(600)
+			expect(server.comes(player)).toBeNil()
 			server.stars(player, 3)
 			expect(player:GetAttribute("Headliner")).toBe("coming")
 			server.Headliner.refresh(player) -- with the stars: nothing owed
@@ -377,21 +457,30 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
-	describe("the headliner in the rest of the server", function()
+	describe("the stars in the rest of the server", function()
 		local boxOffice = fs.readFile("src/server/Systems/BoxOffice.luau")
 		local main = fs.readFile("src/server/Main.server.luau")
 
 		it("starts after the stars it counts and before the ticket line that asks it", function()
-			local appeal = assert(string.find(main, "Appeal", 1, true))
-			local headliner = assert(string.find(main, "Headliner", 1, true))
-			local office = assert(string.find(main, "BoxOffice", 1, true))
-			expect(appeal < headliner and headliner < office).toBe(true)
+			local at = 0
+			for _, name in { "Appeal", "StarWait", "Headliner", "BoxOffice" } do
+				local found = assert(string.find(main, `name = "{name}"`, 1, true), `no {name}`)
+				expect(found > at).toBe(true)
+				at = found
+			end
 		end)
 
-		it("is asked before the luck rules, and for each star picked", function()
-			local due = assert(string.find(boxOffice, "if Headliner.due(player) then", 1, true))
-			local roll = assert(string.find(boxOffice, "local rarity = rollRarity(player)", 1, true))
-			expect(due < roll).toBe(true)
+		it("sends every star that luck brings to the door, and lets it in from there", function()
+			-- One place rolls the street's guests, and a star it rolls waits.
+			local street = assert(string.match(boxOffice, "local function nextGuest%(.-\nend\n"))
+			expect(string.find(street, "if announces(rarity) then", 1, true) ~= nil).toBe(true)
+			expect(string.find(street, "StarWait.add(player, { rarity = rarity })", 1, true) ~= nil).toBe(
+				true
+			)
+			expect(string.find(street, "Rarity.roll(ORDINARY_TIERS", 1, true) ~= nil).toBe(true)
+			local tick = assert(string.match(boxOffice, "GuestQueue%.tick%(.*"))
+			expect(string.find(tick, "return nextGuest(player)", 1, true) ~= nil).toBe(true)
+			expect(string.find(tick, "= nextStar(player)", 1, true) ~= nil).toBe(true)
 			expect(string.find(boxOffice, "away = Headliner.away(player)", 1, true) ~= nil).toBe(true)
 		end)
 	end)

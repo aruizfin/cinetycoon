@@ -126,16 +126,22 @@ export type LegendaryLuck = {
 	cap: number,
 }
 
--- Logic/Headliner Rules (D-103, PROPOSED): the star guest who only visits a
--- cinema that has earned him, and how his first visit starts.
+-- Logic/StarWait Rules (D-103): a star guest waits outside until
+-- its owner can see it.
+export type StarWaitRules = {
+	settleSeconds: number, -- it walks in this long after they are out of build mode
+	bannerSeconds: number, -- ...and this long after the last big banner: a cinema star's or another star guest's
+	maxSeconds: number, -- it waits no longer than this
+}
+
+-- Logic/Headliner Rules (D-103): the star guest who only visits a
+-- cinema that has earned him.
 export type HeadlinerRules = {
 	species: string, -- a Creatures species id
 	gold: string, -- his Mythic look, never before him
 	tier: string, -- the rarity he comes at
 	stars: number, -- the cinema stars he wants (Appeal.stars)
 	goal: string, -- the Logic/GoalChain goal that asks for as many: once done, he keeps coming
-	settleSeconds: number, -- his first visit starts this long after the owner is out of build mode
-	silentSeconds: number, -- ...or this long after the star, if their screen never says where they are
 }
 
 -- A gamepass sold in the Shop (D-059, docs/26-GAMEPASSES.md). Same shape as
@@ -227,6 +233,7 @@ export type Config = {
 	LEGENDARY_SCALE: number, -- only for the avatar stand-in if a Legendary creature fails to build
 	RarityTiers: { RarityTier },
 	LegendaryLuck: LegendaryLuck,
+	StarWait: StarWaitRules,
 	Headliner: HeadlinerRules,
 	GuestOutfits: GuestOutfits,
 
@@ -729,7 +736,17 @@ local Config: Config = {
 		cap = 1000,
 	},
 
-	-- D-103 (PROPOSED, Andres's playtest of 2026-12-27): the Pellicano is no
+	-- D-103 (Andres's playtest of 2026-12-27): the walrus walked in
+	-- behind the building grid. A star waits outside until its owner is out of
+	-- build mode, and the banner of a cinema star, mostly earned there, has
+	-- its 4 seconds, the goal's reward and the next goal behind it first.
+	StarWait = {
+		settleSeconds = 3,
+		bannerSeconds = 20,
+		maxSeconds = 120,
+	},
+
+	-- D-103 (Andres's playtest of 2026-12-27): the Pellicano is no
 	-- gift any more. A new save meets the walrus and Stellina first
 	-- (Creatures' order); he comes once the cinema has 3 cinema stars, about
 	-- an hour in for a player who follows the goals (docs/24-GOALS.md).
@@ -739,8 +756,6 @@ local Config: Config = {
 		tier = "Legendary",
 		stars = 3,
 		goal = "stars3",
-		settleSeconds = 8, -- the 3-STAR CINEMA! banner is up for 4 of them
-		silentSeconds = 60,
 	},
 	GuestOutfits = GuestOutfits,
 

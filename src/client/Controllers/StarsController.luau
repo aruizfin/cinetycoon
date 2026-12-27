@@ -22,8 +22,7 @@
 --     and DONE). A star lost (a decoration sold) gets a toast.
 --   * The headliner, Ciak Ciak Pellicano, only visits a 3-star cinema (D-103,
 --     Logic/Headliner): the first star's banner tells the player so, the
---     third's that he is on the way (Logic/HeadlinerWords). Earned in build
---     mode, a notice there says it at once: he waits until it is closed.
+--     third's that he is on the way (Logic/HeadlinerWords).
 --
 -- The stars are emoji (Theme.Emoji.star): the icon set has no plain star,
 -- and emoji draw in any font. An unlit star is a faint one.
@@ -587,13 +586,6 @@ local function changed(before: number?, stars: number)
 			return
 		elseif cheerFrom == nil then
 			cheerFrom = before
-		end
-		-- The headliner's star, earned in build mode: he waits until it is
-		-- closed (Logic/Headliner), so say it now.
-		local star = HeadlinerController.star()
-		local waits = HeadlinerWords.waits(star, before, stars)
-		if waits and BuildController.isOpen() then
-			ToastController.showQuiet(waits, "rarity")
 		end
 		return
 	end

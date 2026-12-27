@@ -312,6 +312,19 @@ function GuestQueue.trimSnackOrders(state: State, max: number): { Guest }
 	return trimBack(state.snackOrders, max)
 end
 
+-- A star guest who waited outside for the owner to look (Logic/StarWait,
+-- D-103) sets off for the booth now, whether the line has room or not: a
+-- star stays in a full one (`stays`, D-070).
+function GuestQueue.walkIn(state: State, seconds: number, rarity: string, species: string?): Guest
+	local guest = newGuest(state, rarity, species)
+	if seconds > 0 then
+		guest.arrivedAt = state.clock
+		guest.readyAt = state.clock + seconds
+	end
+	table.insert(state.waiting, guest)
+	return guest
+end
+
 -- Adds a guest straight to the line, ignoring the line limit.
 -- For dev commands only (/guests, /legendary).
 function GuestQueue.addGuest(state: State, rarity: string, species: string?): Guest

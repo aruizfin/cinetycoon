@@ -401,7 +401,7 @@ The same sim, today's code, before and after the move:
 - A goal with a film (D-083) also wins it when it is paid, if the player
   doesn't own it yet (`Films.unlock`: the NEW FILM! banner, and the film
   premieres on the next show).
-- "Earn 3 cinema stars" brings Ciak Ciak Pellicano (D-103, PROPOSED,
+- "Earn 3 cinema stars" brings Ciak Ciak Pellicano (D-103,
   [creatures/STAR-GUESTS.md](creatures/STAR-GUESTS.md) section 7): the chip
   shows a red PELLICANO pill in NEW FILM's place until he comes. Once the
   goal is done he keeps visiting, so the save needs nothing new. A goal has

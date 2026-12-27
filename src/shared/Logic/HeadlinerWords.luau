@@ -1,9 +1,9 @@
 --!strict
--- What the game says about its headliner (D-103, PROPOSED; Logic/Headliner):
--- the star guest who only visits a cinema with enough cinema stars. A player
--- should know what he wants long before he comes, and why he came when he
--- does, so the banner of each star earned, the CINEMA STARS card, the goal's
--- pill and the statue's plaque all say it.
+-- What the game says about its headliner (D-103; Logic/Headliner): the star
+-- guest who only visits a cinema with enough cinema stars. A player should
+-- know what he wants long before he comes, and why he came when he does, so
+-- the banner of each star earned, the CINEMA STARS card, the goal's pill,
+-- the statue's plaque and a notice in build mode all say it.
 -- Pure: no Roblox APIs and no requires. tests/Headliner.spec.luau checks
 -- that every line fits where it stands.
 
@@ -47,14 +47,10 @@ function HeadlinerWords.banner(star: Star, stars: number, percent: string): stri
 	return `Sales +{percent}. Earn {star.stars} stars and {star.name} visits!`
 end
 
--- The notice in build mode as the cinema goes from `before` to `stars`
--- there: when that earns him, he waits until its owner has closed it. Nil
--- for any other star, and once he visits.
-function HeadlinerWords.waits(star: Star, before: number, stars: number): string?
-	if star.status == "visits" or before >= star.stars or stars < star.stars then
-		return nil
-	end
-	return `{star.name} is on the way! Press DONE and watch the street.`
+-- The notice in build mode while his first visit is on its way: he waits
+-- until its owner has closed it (Logic/StarWait). Nil at any other time.
+function HeadlinerWords.waits(star: Star): string?
+	return if star.status == "coming" then `{star.name} is on the way! Press DONE.` else nil
 end
 
 -- On his first visit his own banner says what brought him, after his name
