@@ -12,7 +12,8 @@
 // spawn,street,overview,plan). Writes <view>.jpg, 1600 x 640. The spawn view
 // copies Roblox's default camera: 12.5 studs behind the owner's head, a
 // little above, 70 degree field of view. GUESTS=n stands n guests in each
-// line (default 6), and every seat gets someone.
+// line (default 6), and every seat gets someone. CAMERAS adds views of your
+// own, as JSON: {"corner":{"pos":[x,y,z],"at":[x,y,z],"fov":50}}.
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -63,6 +64,7 @@ scene.cameras = {
 	side: { pos: [70, 30, -40], at: [0, 4, -30] },
 	inside: { pos: [0, 12, -30], at: [0, 6, 0] },
 	showroom: { pos: [0, 12, -84], at: [0, 4, -52], fov: 50 },
+	...JSON.parse(process.env.CAMERAS || "{}"),
 };
 scene.guests = Number(process.env.GUESTS || 6);
 

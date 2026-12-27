@@ -78,6 +78,7 @@ local Remotes = require(Systems:WaitForChild("Remotes"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local BuildItems = require(Shared:WaitForChild("BuildItems"))
 local PaintLook = require(Shared:WaitForChild("PaintLook"))
+local WallLook = require(Shared:WaitForChild("WallLook"))
 
 type Placement = BuildGrid.Placement
 type Profile = ProfileSchema.Profile
@@ -377,32 +378,26 @@ local function setAttributes(model: Model, placement: Placement)
 	model:SetAttribute("Finish", placement.finish)
 end
 
--- How tall a wall that reaches the ceiling is drawn where it stands: the
--- room's height where a floor is over it (slice F3), up to the level above
--- where a wall piece stands on it there (D-049), as tall as the player
--- made it in the open, nil for its own height; on top of another wall,
--- from there up (D-053), never shorter than its model draws right.
-local function ceilingFor(state: PlotState, def: BuildCatalog.ItemDef, placement: Placement): number?
-	if not def.toCeiling then
-		return nil
-	end
-	local reach = BuildGrid.wallReach(params, state.upper, state.occupancy, def, placement)
-	local level = BuildGrid.levelOf(placement)
-	return BuildCatalog.wallHeight(level, reach, BuildGrid.liftOf(placement), placement.tall, def.tallMin)
-end
-
-local function addModel(state: PlotState, placement: Placement)
-	local def = BuildCatalog.byId[placement.itemId]
-	if def == nil then
-		return
-	end
-	local model =
-		BuildItems.create(def, placement.color, placement.finish, false, ceilingFor(state, def, placement))
+local function drawModel(
+	state: PlotState,
+	def: BuildCatalog.ItemDef,
+	placement: Placement,
+	look: BuildItems.Look?
+)
+	local model = BuildItems.create(def, placement.color, placement.finish, false, look)
 	model.Name = `{def.id}_{placement.placedId}`
 	setAttributes(model, placement)
 	model:PivotTo(itemCFrame(state, def, placement))
 	model.Parent = state.folder
 	state.models[placement.placedId] = model
+end
+
+-- A wall piece waits for fitWalls, which knows what it stands beside.
+local function addModel(state: PlotState, placement: Placement)
+	local def = BuildCatalog.byId[placement.itemId]
+	if def and def.joins == nil then
+		drawModel(state, def, placement)
+	end
 end
 
 local function moveModel(state: PlotState, placement: Placement)
@@ -424,21 +419,28 @@ local function removeModel(state: PlotState, placedId: number)
 	end
 end
 
--- Draws again each wall whose ceiling changed: a floor bought over it, or
--- the wall moved under one or out from under one (slice F3), or a wall
--- piece put on it or taken off it upstairs (D-049).
+-- Draws each new wall piece as it is where it stands (WallLook), and again
+-- each one whose look changed: a floor bought over it, or the wall moved
+-- under one or out from under one (slice F3), a wall piece put on it or
+-- taken off it upstairs (D-049), or one beside it built, moved or gone, so
+-- its end still meets what is there (D-099).
 local function fitWalls(state: PlotState, layout: { Placement })
+	local place: WallLook.Place = { params = params, upper = state.upper, occupancy = state.occupancy }
+	local walls = WallLook.walls(place, layout)
 	for _, placement in layout do
 		local def = BuildCatalog.byId[placement.itemId]
-		local model = state.models[placement.placedId]
+		if def == nil or def.joins == nil then
+			continue
+		end
+		local look = WallLook.of(place, walls, def, placement)
+		local model: Model? = state.models[placement.placedId]
 		if
-			def
-			and def.toCeiling
-			and model
-			and model:GetAttribute(BuildItems.CEILING) ~= ceilingFor(state, def, placement)
+			model == nil
+			or model:GetAttribute(BuildItems.CEILING) ~= look.ceiling
+			or model:GetAttribute(BuildItems.ENDS) ~= look.ends
 		then
 			removeModel(state, placement.placedId)
-			addModel(state, placement)
+			drawModel(state, def, placement, look)
 		end
 	end
 end
@@ -2242,13 +2244,10 @@ function Build.refresh(player: Player)
 			"success"
 		)
 	end
-	-- Each wall drawn as tall as the walls stacked on it want (D-049) the
-	-- first time, not again in recompute's fitWalls.
-	state.occupancy = BuildGrid.occupancy(params, catalog, layout)
 	for _, placement in layout do
 		addModel(state, placement)
 	end
-	recompute(state, layout)
+	recompute(state, layout) -- draws the walls too (fitWalls)
 	state.unreachable = 0
 	checkReach(state) -- a saved cinema that is walled in: say so once
 	changed(player)

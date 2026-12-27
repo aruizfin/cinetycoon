@@ -73,6 +73,14 @@ for the walls it builds from parts, which are their final art (D-030); art
 placed in `ReplicatedStorage > BuildItems` keeps its own height and would
 leave a gap under the ceiling, so leave these items to the code.
 
+**Walls that meet** (D-099, [36-BUILDING-REBUILD.md](36-BUILDING-REBUILD.md)):
+the same pieces, the Half Wall and the two railings (`joins` in the catalog)
+are drawn a little longer or shorter at each end, to the face of the wall
+beside them. The code moves the ends of the parts it builds
+(`BuildItems.fitEnds`): what lies along the wall and reaches its end grows
+or is cut, and a post near a shorter end moves in with it. One more reason
+to leave these items to the code: art keeps its own length.
+
 **Paint** (D-030): mark the parts that make the item's look (cushions,
 backs, wall panels, frames, a floor's top, a pot) with `Paint = true`. Leave
 glass, neon, a screen's picture, legs, posts and small trim unmarked: they
@@ -174,7 +182,7 @@ five parts, and its model carries the projector's tag like the plain one.
 | `plant` | Plant | Decor | $20 | 1 x 1 | 2 x 2 | 4 | The pot takes paint |
 | `palm` | Palm Plant | Decor | $40 | 1 x 1 | 2 x 2 | 6.5 | A small palm in a pot (D-043) |
 | `poster` | Film Poster | Decor | $25 | 1 x 1 | 2 x 2 | 5 | Fictional films only (D-002); the frame takes paint |
-| `wall_poster_small` | Wall Poster | Decor | $40 | 2 x 1 | 4 x 2 | 6 | A framed poster with a little lamp; hangs on the wall behind it (wave 2) |
+| `wall_poster_small` | Wall Poster | Decor | $40 | 2 x 1 | 4 x 2 | 6 | A framed poster with a little lamp; hangs on the wall behind it (wave 2). As wide as its squares: side by side they touch (D-099) |
 | `topiary` | Topiary | Decor | $45 | 1 x 1 | 2 x 2 | 5 | Two clipped balls of leaves in a white pot (wave 2) |
 | `bin` | Bin | Decor | $10 | 1 x 1 | 2 x 2 | 2 | |
 | `lamp` | Lamp | Lights | $35 | 1 x 1 | 2 x 2 | 8 | In the Lights tab since D-043 |

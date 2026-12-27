@@ -93,6 +93,7 @@ local BuildPreview = require(script.Parent:WaitForChild("BuildPreview"))
 local DragPreview = require(script.Parent:WaitForChild("DragPreview"))
 local FloorPreview = require(script.Parent:WaitForChild("FloorPreview"))
 local GhostTouch = require(script.Parent:WaitForChild("GhostTouch"))
+local GhostWalls = require(script.Parent:WaitForChild("GhostWalls"))
 local SeatAim = require(script.Parent:WaitForChild("SeatAim"))
 local ToastController = require(script.Parent:WaitForChild("ToastController"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
@@ -566,19 +567,6 @@ local function getView(): View?
 	return fresh
 end
 
--- How tall a wall is drawn where it would stand: up to the floor over it,
--- or to the wall on top of it (D-049), as tall as ▲ ▼ made it, or from the
--- wall it sits on up to the ceiling (D-053), as the server draws it
--- (BuildItems.create, docs/16-FLOORS.md slice F3).
-local function ceilingOf(current: View, def: BuildCatalog.ItemDef, placement: Placement): number?
-	if not def.toCeiling then
-		return nil
-	end
-	local reach = BuildGrid.wallReach(params, current.grid.upper, current.grid.occupancy, def, placement)
-	local level = BuildGrid.levelOf(placement)
-	return BuildCatalog.wallHeight(level, reach, BuildGrid.liftOf(placement), placement.tall, def.tallMin)
-end
-
 local function cash(): number
 	local leaderstats = player:FindFirstChild("leaderstats")
 	local value = leaderstats and leaderstats:FindFirstChild("Cash")
@@ -987,8 +975,8 @@ local function drawGhost()
 		floor *= CFrame.new(math.sin(now * 70) * SHAKE_STUDS, 0, 0)
 	end
 	local width, depth = def.width * params.cellSize, def.depth * params.cellSize
-	local ceiling = ceilingOf(current, def, placement) -- a wall as tall as it will be (D-049, D-053)
-	local height = math.max(ceiling or def.height, 0.4)
+	local look = GhostWalls.look(params, current, def, placement, movingId) -- a wall as it will stand
+	local height = math.max(look.ceiling or def.height, 0.4)
 	g.body.Size = Vector3.new(width, height, depth)
 	g.body.CFrame = floor * CFrame.new(0, height / 2, 0)
 	-- The item itself, in the paint it will come in (the one it has when
@@ -1011,7 +999,7 @@ local function drawGhost()
 				elseif not ok then "bad"
 				elseif swapping or blind then "swap"
 				else "ok",
-			ceiling = ceiling,
+			look = look,
 		},
 	})
 	g.front.Size = Vector3.new(width, 0.3, 0.6)
@@ -1965,6 +1953,7 @@ function Drags.boxes(d: Drag): { DragPreview.Box }
 		return boxes
 	end
 	local paint = Copy.paintFor(d.itemId)
+	local looks = GhostWalls.looks(params, current, d.entries)
 	for index, entry in d.entries do
 		local def = BuildCatalog.byId[entry.itemId]
 		if def then
@@ -1982,7 +1971,7 @@ function Drags.boxes(d: Drag): { DragPreview.Box }
 					then "bad"
 					elseif SeatAim.blind(params, current.layout, def, entry) then "swap" -- sees no screen
 					else "ok",
-				ceiling = ceilingOf(current, def, entry),
+				look = looks[index],
 			}
 			table.insert(boxes, box)
 		end
@@ -4474,6 +4463,7 @@ function FloorTool.refresh()
 	local fit, wanted = shown.walls, shown.wanted
 	if fit and wanted and #wanted > 0 then
 		local boxes: { DragPreview.Box } = {}
+		local looks = GhostWalls.looks(params, current, wanted)
 		for index, entry in wanted do
 			local def = BuildCatalog.byId[entry.itemId]
 			if def then
@@ -4486,7 +4476,7 @@ function FloorTool.refresh()
 						* CFrame.new(cx, basePart.Size.Y / 2 + Floors.lift(entry.level), cz)
 						* CFrame.Angles(0, entry.rotation * math.pi / 2, 0),
 					tint = if fit.reasons[index] then "bad" else "ok",
-					ceiling = ceilingOf(current, def, entry),
+					look = looks[index],
 				}
 				table.insert(boxes, box)
 			end
