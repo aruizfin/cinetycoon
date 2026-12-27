@@ -43,6 +43,7 @@ local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 local RedCarpet = require(Shared:WaitForChild("RedCarpet"))
+local CarpetShow = require(Logic:WaitForChild("CarpetShow"))
 local CreaturePose = require(Logic:WaitForChild("CreaturePose"))
 local IslandLayout = require(Logic:WaitForChild("IslandLayout"))
 local PhotoMoments = require(Logic:WaitForChild("PhotoMoments"))
@@ -63,10 +64,10 @@ local REQUEST_COOLDOWN_SECONDS = 0.15
 local MODELS_NAME = "PhotoModels"
 local MODEL_WAIT_SECONDS = 20 -- a species' mesh gets this long to load for its photos
 local GUESTS_FOLDER = "Guests" -- GuestNpcs' folder in a plot, a model a guest: "Guest<id>"
-local KERB = 0.25 -- studs: the road lies this much under the sidewalk (IslandGreybox: GROUND, CURB)
-local CLOSING_SECONDS = 3 -- the carpet stays this long after its star has left it
+-- The carpet stays this long after its star has left it: every screen puts it
+-- away in its own time (RedCarpetController), a slow connection included.
+local CLOSING_SECONDS = CarpetShow.DOWN_SECONDS + 1
 local FOCUS_STUDS = 150 -- an owner farther away than this gets the carpet's surroundings streamed in
-local CAMERA_HEIGHT = 5.6 -- studs: the photographer's eye
 
 local Photos = {}
 
@@ -314,7 +315,7 @@ local function placesFor(player: Player): Places?
 	local set = IslandLayout.photoSet(Greybox.islandParams())
 	local threshold = lastOf(way) -- in the doorway
 	local curb = threshold.Y
-	local road = curb - KERB
+	local road = curb - RedCarpet.KERB
 	-- The lot's frame, as Greybox puts the guests' ways in it: 0 at the
 	-- middle of the plot's front edge, the street in front of it at -Z.
 	local front = base.CFrame * CFrame.new(0, 0, -base.Size.Z / 2)
@@ -337,7 +338,7 @@ local function placesFor(player: Player): Places?
 		comes = comes,
 		mark = CFrame.lookAt(mark, camera),
 		goes = goes,
-		camera = camera + Vector3.new(0, CAMERA_HEIGHT, 0),
+		camera = camera + Vector3.new(0, RedCarpet.CAMERA_HEIGHT, 0),
 	}
 end
 
@@ -379,7 +380,7 @@ local function finish(player: Player, stop: Stop, now: number)
 		keep(player, stop.species, stop.rarity, best, best.stars)
 	end
 	focusOn(player, nil)
-	stop.carpet:SetAttribute("Closing", true)
+	stop.carpet:SetAttribute(RedCarpet.CLOSING, true)
 	for _, callback in overCallbacks do
 		task.spawn(callback, player, stop.guestId, walkOn(player, stop.places))
 	end
@@ -434,9 +435,10 @@ function Photos.begin(player: Player, guestId: number, species: string?, rarity:
 	end
 	local carpet = RedCarpet.build(Plots.cinemaName(player))
 	carpet:PivotTo(places.mark)
-	carpet:SetAttribute("OwnerUserId", player.UserId)
-	carpet:SetAttribute("GuestId", guestId)
-	carpet:SetAttribute("Rarity", rarity)
+	carpet:SetAttribute(RedCarpet.OWNER, player.UserId)
+	carpet:SetAttribute(RedCarpet.GUEST, guestId)
+	carpet:SetAttribute(RedCarpet.RARITY, rarity)
+	carpet:SetAttribute(RedCarpet.SINCE, Workspace:GetServerTimeNow())
 	CollectionService:AddTag(carpet, RedCarpet.TAG)
 	pcall(function()
 		-- All of it at once, never half a wall.

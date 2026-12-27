@@ -41,10 +41,12 @@ local PhotoLayout = require(Logic:WaitForChild("PhotoLayout"))
 local PhotoMoments = require(Logic:WaitForChild("PhotoMoments"))
 local PhotoStop = require(Logic:WaitForChild("PhotoStop"))
 local PhotoWords = require(Logic:WaitForChild("PhotoWords"))
+local RedCarpet = require(Shared:WaitForChild("RedCarpet"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
 local CreatureController = require(Controllers:WaitForChild("CreatureController"))
+local PlotReader = require(Controllers:WaitForChild("PlotReader"))
 local ToastController = require(Controllers:WaitForChild("ToastController"))
 
 local Client = Controllers.Parent
@@ -61,9 +63,6 @@ local PhotoStrip = require(Ui:WaitForChild("PhotoStrip"))
 local PANEL = "Photo" -- what Panels says is open while the camera or its card is
 local NOTICE = "photo" -- the notice that stays (ToastController.stick)
 local STAR_WALL = "star_wall"
-local PLOT_TAG = "Plot"
-local OWNER_ATTRIBUTE = "OwnerUserId" -- Plots
-local GUESTS = "Guests" -- GuestNpcs: "Guest<id>" models in it
 local RENDER_NAME = "PhotoCamera"
 local SNAP_ACTION = "PhotoSnap"
 local CLOSE_ACTION = "PhotoClose"
@@ -178,16 +177,7 @@ end
 -- THE STAR ---------------------------------------------------------------------
 
 local function starOf(guestId: number): Model?
-	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
-		if plot:GetAttribute(OWNER_ATTRIBUTE) == player.UserId then
-			local guests = plot:FindFirstChild(GUESTS)
-			local model = if guests then guests:FindFirstChild(string.format("Guest%d", guestId)) else nil
-			if model and model:IsA("Model") then
-				return model
-			end
-		end
-	end
-	return nil
+	return PlotReader.guest(player.UserId, guestId)
 end
 
 local function tallOf(model: Model?): number
@@ -197,8 +187,9 @@ end
 
 -- WHAT IS IN THE WAY -----------------------------------------------------------
 
--- Puts away every other screen, the avatars and the star's own label. Gives
--- the function that brings them back.
+-- Puts away every other screen, the avatars, the star's own label and the
+-- camera on its tripod (the player looks through it). Gives what to do every
+-- frame, and what brings all of it back.
 local function clearView(guestId: number): (() -> (), () -> ())
 	local gui = player:WaitForChild("PlayerGui")
 	local screens: { ScreenGui } = {}
@@ -217,7 +208,21 @@ local function clearView(guestId: number): (() -> (), () -> ())
 	end
 	local added = gui.ChildAdded:Connect(putAway)
 
+	local tripod: { BasePart } = {}
+	for _, carpet in CollectionService:GetTagged(RedCarpet.TAG) do
+		if carpet:GetAttribute(RedCarpet.OWNER) == player.UserId then
+			for _, item in carpet:GetChildren() do
+				if item:IsA("BasePart") and string.sub(item.Name, 1, 6) == "Tripod" then
+					table.insert(tripod, item)
+				end
+			end
+		end
+	end
+
 	local function show(clear: number)
+		for _, part in tripod do
+			part.LocalTransparencyModifier = clear
+		end
 		for _, part in parts do
 			part.LocalTransparencyModifier = clear
 		end

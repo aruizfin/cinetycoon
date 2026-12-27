@@ -4,9 +4,9 @@
 --
 -- A premiere on the street: a wall with the cinema's name all over it, a
 -- gold star to stand on, a red carpet toward the door between velvet ropes,
--- and two studio lights. The server puts it up as a star comes and takes it
--- away afterwards (Systems/Photos); each client makes it pop up and brings
--- the crowd (RedCarpetController).
+-- two studio lights and an old press camera on its tripod. The server puts it
+-- up as a star comes and takes it away afterwards (Systems/Photos); each
+-- client makes it pop up and brings the fans (RedCarpetController).
 --
 -- Its frame: the star's mark is the origin, on the ground, and the star
 -- looks along -Z, at the camera. The star comes round the wall from +X, so
@@ -21,10 +21,23 @@ RedCarpet.HALF_CARPET = 3.7 -- studs from its middle to its edge
 RedCarpet.ROPE_X = 4.9 -- the ropes, either side
 RedCarpet.BEHIND = 5.5 -- the wall's front, behind the mark (IslandLayout's WALL_TO_MARK)
 RedCarpet.AHEAD = 12 -- the carpet's end, in front of it (MARK_TO_CARPET_END)
+RedCarpet.POST_GAP = 3.2 -- from one rope post to the next
+RedCarpet.CAMERA = 19 -- the photo camera, in front of the mark (MARK_TO_CAMERA)
+RedCarpet.CAMERA_HEIGHT = 5.6 -- its lens, over the street
+RedCarpet.KERB = 0.25 -- the street lies this much under the sidewalk (IslandGreybox: GROUND, CURB)
+
+-- Attributes: whose it is and who comes, when it was put up (the server's
+-- clock), and that the star has left it.
+RedCarpet.OWNER = "OwnerUserId"
+RedCarpet.GUEST = "GuestId"
+RedCarpet.RARITY = "Rarity"
+RedCarpet.SINCE = "Since"
+RedCarpet.CLOSING = "Closing"
+RedCarpet.PARTS = "Parts" -- how many parts it has: a screen waits until it has them all
+RedCarpet.FIRST_POST = 4.4 -- the first post's place, beside the wall
 
 local THICK = 0.12
 local TRIM = 0.35
-local POST_GAP = 3.2
 
 local COLORS = {
 	wall = Color3.fromRGB(74, 40, 140), -- Marquee Night's purple (docs/05-UI.md)
@@ -36,6 +49,9 @@ local COLORS = {
 	name = Color3.fromRGB(255, 255, 255),
 	star = Color3.fromRGB(255, 206, 72),
 	light = Color3.fromRGB(255, 246, 226),
+	wood = Color3.fromRGB(150, 98, 58),
+	black = Color3.fromRGB(16, 14, 22),
+	silver = Color3.fromRGB(205, 210, 220),
 }
 
 -- The wall says the cinema's name in a pattern, like the ones behind real
@@ -160,7 +176,7 @@ local function ropes(model: Model, x: number, fromZ: number)
 			rope(model, x, last, z)
 		end
 		last = z
-		z -= POST_GAP
+		z -= RedCarpet.POST_GAP
 	end
 end
 
@@ -181,6 +197,70 @@ local function studioLight(model: Model, x: number)
 	beam.Color = COLORS.light
 	beam.Shadows = false
 	beam.Parent = glow
+end
+
+-- The camera the photos are taken with: a box on three legs with a big lens
+-- and a silver flash, turned to the star. Every part's name starts with
+-- "Tripod": whoever looks through it doesn't see it (PhotoController).
+local function tripod(model: Model)
+	local at = CFrame.new(0, RedCarpet.CAMERA_HEIGHT, -RedCarpet.CAMERA)
+	local top = at.Position - Vector3.new(0, 0.6, 0)
+	for leg = 0, 2 do
+		local angle = leg * 2 * math.pi / 3 + math.pi
+		-- On the sidewalk's edge.
+		local foot = Vector3.new(at.X + 1.5 * math.sin(angle), RedCarpet.KERB, at.Z + 1.5 * math.cos(angle))
+		local length = (top - foot).Magnitude
+		local stick = part(
+			model,
+			"TripodLeg",
+			Vector3.new(0.24, 0.24, length),
+			CFrame.lookAt((top + foot) / 2, foot),
+			COLORS.wood
+		)
+		stick.Material = Enum.Material.Wood
+	end
+	part(model, "TripodPlate", Vector3.new(0.9, 0.2, 0.9), at * CFrame.new(0, -0.65, 0), COLORS.dark)
+	part(model, "TripodBox", Vector3.new(1.7, 1.2, 1), at, COLORS.dark)
+	metal(part(model, "TripodBand", Vector3.new(1.76, 0.22, 1.06), at * CFrame.new(0, 0.3, 0), COLORS.brass))
+	-- Cylinders lie along X: turned, these look along Z, at the star.
+	local along = CFrame.Angles(0, math.pi / 2, 0)
+	local lens = part(
+		model,
+		"TripodLens",
+		Vector3.new(0.7, 0.95, 0.95),
+		at * CFrame.new(0, -0.05, 0.8) * along,
+		COLORS.black
+	)
+	lens.Shape = Enum.PartType.Cylinder
+	local ring = metal(
+		part(
+			model,
+			"TripodRing",
+			Vector3.new(0.12, 1.08, 1.08),
+			at * CFrame.new(0, -0.05, 1.12) * along,
+			COLORS.brass
+		)
+	)
+	ring.Shape = Enum.PartType.Cylinder
+	local dish = metal(
+		part(
+			model,
+			"TripodDish",
+			Vector3.new(0.18, 1.3, 1.3),
+			at * CFrame.new(-1.05, 1.15, 0.2) * along,
+			COLORS.silver
+		)
+	)
+	dish.Shape = Enum.PartType.Cylinder
+	local bulb = part(
+		model,
+		"TripodBulb",
+		Vector3.new(0.42, 0.42, 0.42),
+		at * CFrame.new(-1.05, 1.15, 0.45),
+		COLORS.light
+	)
+	bulb.Shape = Enum.PartType.Ball
+	part(model, "TripodArm", Vector3.new(0.18, 0.8, 0.18), at * CFrame.new(-0.95, 0.6, 0), COLORS.dark)
 end
 
 -- A red carpet for the cinema called `cinema` (filtered already:
@@ -260,10 +340,18 @@ function RedCarpet.build(cinema: string): Model
 		)
 	end
 
-	ropes(model, -RedCarpet.ROPE_X, 4.4)
-	ropes(model, RedCarpet.ROPE_X, 4.4 - 2 * POST_GAP)
+	ropes(model, -RedCarpet.ROPE_X, RedCarpet.FIRST_POST)
+	ropes(model, RedCarpet.ROPE_X, RedCarpet.FIRST_POST - 2 * RedCarpet.POST_GAP)
 	studioLight(model, -11)
 	studioLight(model, 11)
+	tripod(model)
+	local parts = 0
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") then
+			parts += 1
+		end
+	end
+	model:SetAttribute(RedCarpet.PARTS, parts)
 	return model
 end
 
