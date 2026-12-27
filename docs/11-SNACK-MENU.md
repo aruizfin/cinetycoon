@@ -62,10 +62,13 @@ part of going to the movies, but not every ticket comes with a snack
 5. **Serving.** One order is one hold of E (about 0.5 s, D-018) or one job
    for the snack worker, however many items it has. It pays every item's
    price, times the guest's rarity (D-010). The worker's rate counts
-   orders: "Serves 5 orders a minute".
+   orders: "Serves 10 orders a minute" (5 at level 1 until D-100).
 6. **Patience.** As before: an order not served within 30 s is given up
    (grumpy face, D-018), and building into the snack line sends the
-   newest orders to their seats (D-027).
+   newest orders to their seats (D-027). A new cinema's guests wait longer
+   (D-100, DECIDED): 90 s at the first ticket, about 75 s when the goals
+   first send the player decorating, 30 s from 250 tickets sold on
+   (`Crowd.patience`).
 7. **Server authority.** The roll, the menu levels and every price live on
    the server. The client only shows them; it never sends an order or a
    price. Menu items are ordinary upgrades (`RequestUpgrade`, like staff):
@@ -78,7 +81,8 @@ the menu, 75% do, and half of them add a soda.
 ## 4. The menu [MVP]
 
 Every item but popcorn is added with its first level and gets $1 to $5
-pricier with each level after it (5 levels; each costs x1.6 the last).
+pricier with each level after it (5 levels; each cost x1.6 the last until
+D-100 rounded them: [ECONOMY.md](ECONOMY.md) section 0 has today's list).
 Popcorn keeps its 10 Popcorn Machine levels ($3 + $1 a level; Config
 unchanged).
 

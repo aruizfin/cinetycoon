@@ -738,7 +738,7 @@ return function(t: TestKit.Kit)
 			expect(screen.sellable).toBe(true) -- the others can be sold
 			expect(screen.maxCount).toBe(4)
 			expect(screen.audience).toBe(24)
-			expect(screen.prices).toEqual({ 0, 2500, 12000, 40000 })
+			expect(screen.prices).toEqual({ 0, 2500, 12000, 50000 }) -- D-100
 			expect(screen.landNeeded).toEqual({ 4, 6, 10, 14 })
 			expect(BuildCatalog.byId.seat.price).toBe(50)
 			expect(BuildCatalog.byId.seat_row.price).toBe(50 * #(BuildCatalog.byId.seat_row.seats or {}))

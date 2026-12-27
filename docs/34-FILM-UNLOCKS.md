@@ -14,6 +14,17 @@ MVP is done. Like offline earnings (D-078), this is built early on Andres's
 own ask. It touches no MVP system's rules: the loop, prices and rewards
 stay as they are (two goals are added).
 
+**Amended by D-100 (DECIDED, 2026-12-27), [MVP]:** the same 6 opening films
+and the same 8 to win, later and on other goals. Andres liked them ("I think
+the new films concept is pretty cool from your part. That's well done. But
+I'm getting them too easier"), and a hire and a film came at the same
+moment ("Cashier hire, new premiere unlock, staff. I mean, it's going too
+fast"). With the 2x pass he played with, a newcomer bot wins 7 films in the
+first 12 and a half minutes. Now the first new film comes at about 13
+minutes, for the 100th ticket, no goal wins a film and brings in something
+new to run at once, and the 8th comes before the 3rd screen. Sections 2 to 4
+have today's numbers.
+
 ## 1. Why
 
 - **Every goal is a purchase** (playtests 2026-12-24 finding 9 and
@@ -35,8 +46,7 @@ stay as they are (two goals are added).
    film), Rescue Me Later (fairy tale) and Revenge of the Nachos (monster
    movie). Each screen plays them in turn.
 2. **8 goals also win a film.** The NEXT GOAL chip shows a red **NEW FILM**
-   pill beside the reward ("GOAL 2/27 · NEW FILM · +$75"). The cash
-   rewards stay as they were.
+   pill beside the reward ("GOAL 11/57 · NEW FILM · +$100").
 3. **NEW FILM!** When the goal is done the chip cheers as before; a moment
    later a card pops up in the middle of the screen, below the chip, for
    about 4 seconds (no tap needed, taps go through it): a red velvet
@@ -53,15 +63,17 @@ stay as they are (two goals are added).
    **PREMIERE** in gold where it says NEXT SHOW, and on the strip under the
    film where it says NOW SHOWING. Then the film joins the loop.
 5. **Two goals you do, not buy** (the playtests' finding):
-   - **Get 20 guests into one show** (goal 13, +$250, wins The Butter Did
-     It). A level 1 Cashier sells 12.5 tickets a show, so the player sells
-     at the booth themselves (and keeps the seats clean) to pack a show, or
-     trains the Cashier. The bar reads "Best show: 14/20"; a tap says how:
-     "Sell tickets yourself or train your Cashier, and keep the seats
-     clean!"
-   - **Sell 1,000 tickets** (goal 26, +$500, wins Granny's Grand Prix):
+   - **Get 20 guests into one show** (goal 21, +$1,000, wins The Butter Did
+     It). A new Cashier sells 18.75 tickets a show and goal 19 trains them to
+     level 2 (25 a show), so with 24 clean seats it comes by itself; sooner
+     if you sell at the booth too. The bar reads "Best show: 14/20"; a tap
+     says how: "Sell tickets yourself or train your Cashier, and keep the
+     seats clean!"
+   - **Sell 1,000 tickets** (goal 34, +$1,500, wins Granny's Grand Prix):
      every ticket counts, the Cashier's too ("640/1,000 tickets"). It sits
-     while the player saves up for the 3rd screen, so it holds nothing up.
+     while the player saves up for the 3rd screen, so it holds nothing up. (A
+     2x Cash owner has the money first and waits about 11 minutes for the
+     tickets.)
 
 ## 3. The films and the goals
 
@@ -69,22 +81,22 @@ Each film goes with the goal it jokes about. Times: `lune run
 tools/economy-sim -- 120 goals follow` (active) and `... follow casual`:
 a player who buys what the chip asks for, from joining.
 
-| # | Goal | Reward | Film it wins | Active | Casual |
-| --- | --- | --- | --- | --- | --- |
-| 2 | Reach 16 seats | $75 | Love in Row F (two heads lean together in row F) | 3:00 | 3:54 |
-| 3 | Upgrade Ticket Booth to Lv 3 | $75 | The Last Usher ("TICKET, PLEASE.") | 4:27 | 6:01 |
-| 5 | Hire a Cleaner | $100 | Night of the Sticky Floor (the usher's shoes stick) | 6:06 | 8:22 |
-| 8 | Upgrade Popcorn to Lv 3 | $100 | The Popcorn Heist (a golden popcorn bucket) | 7:10 | 9:42 |
-| 10 | Hire a Cashier | $200 | One Adult, Please (three kids in a coat at the box office) | 12:25 | 17:07 |
-| 13 | **Get 20 guests into one show** (new) | $250 | The Butter Did It (a packed house, everyone a suspect) | 15:55 | 21:21 |
-| 19 | Open a 2nd screen | $750 | Ciak Ciak in Space (the Pellicano's own film) | 26:01 | 31:57 |
-| 26 | **Sell 1,000 tickets** (new) | $500 | Granny's Grand Prix (a race to the finish) | 43:14 | 50:38 |
+| # | Goal | Reward | Film it wins | Active | Casual | It was goal |
+| --- | --- | --- | --- | --- | --- | --- |
+| 12 | **Sell 100 tickets** (new in D-100) | $100 | The Last Usher ("TICKET, PLEASE.") | 13:30 | 13:32 | 3, Ticket Booth to Lv 3, 4:27 |
+| 15 | Train your Cleaner to Lv 3 | $300 | Night of the Sticky Floor (the usher's shoes stick) | 14:18 | 14:24 | 5, Hire a Cleaner, 6:06 |
+| 21 | Get 20 guests into one show | $1,000 | The Butter Did It (a packed house, everyone a suspect) | 21:07 | 21:12 | 13, 15:55 |
+| 22 | Open a 2nd screen | $750 | Ciak Ciak in Space (the Pellicano's own film) | 23:38 | 23:43 | 19, 26:01 |
+| 26 | Upgrade Ticket Booth to Lv 8 | $400 | One Adult, Please (three kids in a coat at the box office) | 27:55 | 28:02 | 10, Hire a Cashier, 12:25 |
+| 28 | Fill 2 screens: 48 seats | $750 | Love in Row F (two heads lean together in row F) | 32:04 | 32:10 | 2, Reach 16 seats, 3:00 |
+| 30 | Upgrade Popcorn to Lv 6 | $400 | The Popcorn Heist (a golden popcorn bucket) | 34:34 | 34:41 | 8, Popcorn to Lv 3, 7:10 |
+| 34 | Sell 1,000 tickets | $1,500 | Granny's Grand Prix (a race to the finish) | 45:38 | 45:45 | 26, 43:14 |
 
-The chain goes from 25 goals to 27 and its rewards from $8,975 to $9,725
-([24-GOALS.md](24-GOALS.md) has the whole chain). The sim's casual player
-sells by hand half of each minute; a real player who never touches the
-booth reaches goal 13 later (about minute 24, once the Cashier is trained
-to level 2 at goal 17, 18.75 tickets a show, plus a few by hand).
+(The casual player keeps up now: with half the crowd at first, half of each
+minute is enough to serve everybody.)
+
+D-083 took the chain from 25 goals to 27 and its rewards from $8,975 to $9,725
+([24-GOALS.md](24-GOALS.md) has the whole chain, 57 goals today).
 
 ## 4. The first hour (sim)
 
@@ -97,9 +109,16 @@ every show. "Repeats" counts shows of a film already seen on that screen.
 | Casual, today (all 14) | 17:30 | 8 / 14 / 14 / 14 | 0 / 2 / 10 / 34 | 0 |
 | Casual, D-083 | 12:30 | 8 / 11 / 12 / 14 | 0 / 5 / 12 / 34 | 8 |
 | Active, D-083 | 10:00 | 8 / 12 / 13 / 14 | 0 / 4 / 11 / 34 | 8 |
+| Active and casual, D-100 | 7:30 | 6 / 8 / 10 / 14 | 2 / 8 / 14 / 34 | 8 |
 
-And the money (same sim, main's code with the cinema stars (D-082)
-before, and this PR's after):
+**The price of winning films later (D-100):** the screen has shown all 6
+opening films by 7:30 and repeats them until the first new one at about
+13 minutes; by minute 20 a player has seen 8 different films instead of 12.
+By the hour it is the same 14. If that feels thin, the softer option below
+(8 films to start) is one line.
+
+And the money when D-083 came (same sim, main's code with the cinema stars
+(D-082) before, and that PR's after):
 
 | Player | Income at 20 / 30 / 60 min | Earned by 60 / 120 min | 2nd screen |
 | --- | --- | --- | --- |
@@ -117,7 +136,7 @@ before, and this PR's after):
   In exchange the player gets 8 "new film" moments, one every 1 to 19
   minutes in the first hour.
 - **Softer option** (Andres's call): start with 8 films (add The Popcorn
-  Heist and The Last Usher to the opening reel; goals 3 and 8 then win
+  Heist and The Last Usher to the opening reel; goals 12 and 30 then win
   nothing). One line in `Config.OPENING_FILMS` and the test that lists
   which goals win a film.
 
@@ -255,3 +274,7 @@ DECISION (PROPOSED): D-083 [Release, built early]: new cinemas start with
 19 and 26 (cash unchanged); a film won premieres on the next show. New
 goals 13 "Get 20 guests into one show" (+$250) and 26 "Sell 1,000 tickets"
 (+$500); the server picks each show's film. Save v18; old saves keep all 14.
+
+DECISION (DECIDED): D-100 [MVP]: the 8 films to win come on goals 12, 15,
+21, 22, 26, 28, 30 and 34 of today's chain (about 13 to 46 minutes in, never
+together with something new to run); the opening reel stays 6 films.

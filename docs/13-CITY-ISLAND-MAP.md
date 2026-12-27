@@ -169,8 +169,8 @@ the team decorates the real thing: [docs/04-BUILDING-A-PLOT.md](04-BUILDING-A-PL
    studs back). The start tiles become columns 3 and 4. A save migration
    (save v5) moves every saved land key one column right and every placed
    item 16 grid cells (32 studs) right; rows stay. The map doesn't move.
-2. **Prices.** Today's curve ($500, x1.5 a tile) would put tile 36 in the
-   millions. The sim used flat steps after the 16th tile ($45k, then $5k
+2. **Prices.** The curve of that day ($500, x1.5 a tile) would put tile 36 in
+   the millions; D-100's list ($1,000 to $42,000) stops at the 16th tile. The sim used flat steps after the 16th tile ($45k, then $5k
    more each) as a placeholder; the real numbers come from a Release
    economy pass.
 3. **Screens 5 and 6** with their own land needs, and **more staff

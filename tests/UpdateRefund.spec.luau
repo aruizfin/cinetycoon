@@ -46,8 +46,7 @@ local LAND: LandGrid.Params = {
 		{ col = 2, row = 2 },
 		{ col = 3, row = 2 },
 	},
-	baseCost = 500,
-	costGrowth = 1.5,
+	prices = { 1000, 1500, 2000 },
 }
 
 local FLOOR_PRICES = { [-1] = 1500, [1] = 1000, [2] = 2000, [3] = 4000 }
@@ -308,7 +307,7 @@ return function(t: TestKit.Kit)
 			expect(LandGrid.lostTilesRefund(LAND, 1, 2)).toBe(
 				LandGrid.nextCost(LAND, 1) + LandGrid.nextCost(LAND, 2)
 			)
-			expect(LandGrid.lostTilesRefund(LAND, 1, 2)).toBe(750 + 1125)
+			expect(LandGrid.lostTilesRefund(LAND, 1, 2)).toBe(1500 + 2000)
 			expect(LandGrid.lostTilesRefund(LAND, 3, 0)).toBe(0)
 		end)
 

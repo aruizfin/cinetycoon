@@ -203,13 +203,13 @@ return function(t: TestKit.Kit)
 			expect(#server.changes).toBe(0) -- no star, nothing to tell
 		end)
 
-		it("give a star for two decorations, and every sale pays 5% more", function()
+		it("give a star at 250 appeal, and every sale pays 5% more", function()
 			local server = startServer()
 			local player, profile = server.join()
 			server.change(player)
-			place(profile, "plant", "bin")
+			place(profile, "star_trophy", "plant", "plant") -- 130 + 100 + 10 + 10
 			server.change(player)
-			expect(player:GetAttribute("CinemaAppeal")).toBe(145)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(250)
 			expect(player:GetAttribute("CinemaStars")).toBe(1)
 			expect(near(server.Appeal.multiplier(player), 1.05)).toBe(true)
 			expect(#server.changes).toBe(1)
@@ -223,12 +223,12 @@ return function(t: TestKit.Kit)
 			local player, profile = server.join()
 			server.change(player)
 			expect(server.signs[player]).toBeNil() -- no star: the board stays hidden
-			place(profile, "star_trophy", "star_trophy", "arcade", "popcorn_cart")
+			place(profile, "star_trophy", "star_trophy", "arcade", "popcorn_cart", "spotlight")
 			server.change(player)
-			expect(server.signs[player]).toBe("⭐⭐") -- 130 + 200 + 50 + 40 = 420
+			expect(server.signs[player]).toBe("⭐⭐") -- 130 + 200 + 50 + 40 + 30 = 450
 			sell(profile, "star_trophy")
 			server.change(player)
-			expect(server.signs[player]).toBe("⭐") -- 320
+			expect(server.signs[player]).toBe("⭐") -- 350
 			sell(profile, "star_trophy")
 			sell(profile, "arcade")
 			sell(profile, "popcorn_cart")
@@ -239,11 +239,11 @@ return function(t: TestKit.Kit)
 		it("take the star back when a decoration is sold", function()
 			local server = startServer()
 			local player, profile = server.join()
-			place(profile, "plant", "bin")
+			place(profile, "star_trophy", "plant", "plant")
 			server.change(player)
 			sell(profile, "plant")
 			server.change(player)
-			expect(player:GetAttribute("CinemaAppeal")).toBe(135)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(240)
 			expect(player:GetAttribute("CinemaStars")).toBe(0)
 			expect(server.Appeal.multiplier(player)).toBe(1)
 			expect(server.changes[#server.changes].stars).toBe(0)
@@ -258,7 +258,7 @@ return function(t: TestKit.Kit)
 			end
 			server.change(player)
 			expect(player:GetAttribute("CinemaAppeal")).toBe(150) -- 4 bins count: 130 + 4 x 5
-			expect(player:GetAttribute("CinemaStars")).toBe(1)
+			expect(player:GetAttribute("CinemaStars")).toBe(0) -- 30 of them would be 280: a star
 			local score = server.Appeal.score(player)
 			assert(score, "counted")
 			expect(score.counted.bin).toBe(30)
@@ -278,7 +278,7 @@ return function(t: TestKit.Kit)
 				"arcade",
 				"popcorn_cart"
 			)
-			place(profile, "spotlight") -- 130 + 400 + 50 + 40 + 30 = 650: three stars
+			place(profile, "spotlight", "arcade", "arcade") -- 130 + 400 + 3 x 50 + 40 + 30 = 750: three stars
 			server.change(player)
 			expect(server.Appeal.stars(player)).toBe(3)
 			local paid = {}
@@ -295,10 +295,10 @@ return function(t: TestKit.Kit)
 			local server = startServer()
 			local rich, richProfile = server.join()
 			local other = server.join()
-			place(richProfile, "star_trophy", "star_trophy", "arcade", "popcorn_cart")
+			place(richProfile, "star_trophy", "star_trophy", "arcade", "popcorn_cart", "spotlight")
 			server.change(rich)
 			server.change(other)
-			expect(server.Appeal.stars(rich)).toBe(2) -- 130 + 200 + 50 + 40 = 420
+			expect(server.Appeal.stars(rich)).toBe(2) -- 130 + 200 + 50 + 40 + 30 = 450
 			expect(server.Appeal.stars(other)).toBe(0)
 			server.leave(rich)
 			expect(server.Appeal.score(rich)).toBeNil()

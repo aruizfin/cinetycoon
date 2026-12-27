@@ -14,6 +14,10 @@
 --     shelf, the first time. While Roblox's chat window is open, the
 --     rail starts below it, and its buttons shrink when the room left is
 --     short (never under a 44 px tap).
+--   * A new player's rail starts empty, and each button pops in when they
+--     first need it (D-100, Logic/HudReveal): Upgrades and Build with the
+--     guide's steps, Staff and the stars chip (StarsController) with the
+--     first goals that want them, Shop a while later.
 --   * The rail and the cash pill draw over an open menu's dark backdrop, so
 --     you see your cash while you buy and switch menus with one tap.
 --   * The settings gear, at the right end of Roblox's top bar row (section
@@ -40,6 +44,8 @@ local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local AwardReminder = require(Logic:WaitForChild("AwardReminder"))
 local Format = require(Logic:WaitForChild("Format"))
+local GoalChain = require(Logic:WaitForChild("GoalChain"))
+local HudReveal = require(Logic:WaitForChild("HudReveal"))
 local MenuLayout = require(Logic:WaitForChild("MenuLayout"))
 local PassState = require(Logic:WaitForChild("PassState"))
 local TopRow = require(Logic:WaitForChild("TopRow"))
@@ -76,6 +82,11 @@ local railButtons: { [string]: Kit.IconButton } = {} -- by caption: "Build", "Up
 local affordable = false -- something in the Upgrades menu costs no more than your cash
 local pointer: GuiObject? = nil
 local pointedAt: string? = nil
+-- The buttons that came in for this player (they stay), and where the
+-- new-player guide is: nil until it says so, "over" without one (D-100).
+local revealed: { [HudReveal.Name]: boolean } = {}
+local guideStep: string? = nil
+local guideReady = false
 local openStaffMenu: ((focusId: string?) -> ())? = nil -- set once the menus exist
 local openCardMenu: ((id: string) -> ())? = nil -- set once the menus exist
 local openShopMenu: ((focusKey: string?) -> ())? = nil -- set once the Shop exists
@@ -97,10 +108,11 @@ end
 
 -- Opens the Staff menu at `focusId`'s card ("Cashier"), lit up in gold, or
 -- just opens it (nil). A counter's "7 waiting" bubble calls it: from the
--- problem straight to who fixes it. Nothing happens in build mode.
+-- problem straight to who fixes it. Nothing happens in build mode, or
+-- before the STAFF button is in (D-100): hiring comes with its own goal.
 function HudController.openStaff(focusId: string?)
 	local open = openStaffMenu
-	if open then
+	if open and HudController.shows("Staff") then
 		open(focusId)
 	end
 end
@@ -128,6 +140,74 @@ end
 -- (GoalController, D-054).
 function HudController.cashPill(): Frame?
 	return cashPill
+end
+
+-- REVEAL ----------------------------------------------------------------------------
+
+local function numberAttribute(name: string): number?
+	local value = player:GetAttribute(name)
+	return if type(value) == "number" then value else nil
+end
+
+-- Whether anything of `staff` (the staff, or all but them) is owned.
+local function ownsAny(staff: boolean): boolean
+	for id, def in Config.Upgrades do
+		if (def.category == "Staff") == staff and (numberAttribute(`Upgrade_{id}`) or 0) >= 1 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Brings in the buttons this player needs now (HudReveal) with a pop, and
+-- keeps the ones that came. A returning player's come in together, still.
+local function reveal()
+	local facts: HudReveal.Facts = {
+		tickets = numberAttribute("TicketsSold"),
+		guide = guideStep,
+		guideReady = guideReady,
+		upgrades = ownsAny(false),
+		hired = ownsAny(true),
+		stars = numberAttribute("CinemaStars") or 0,
+		goal = numberAttribute("GoalNumber") or 0,
+		staffGoal = GoalChain.firstHire(),
+		starsGoal = GoalChain.firstDecoration(),
+	}
+	local quiet = next(revealed) == nil and (guideStep == nil or guideStep == "over")
+	for _, name: HudReveal.Name in HudReveal.NAMES do -- annotated: the old solver widens it to string otherwise
+		if not revealed[name] and HudReveal.shows(name, facts, Config.HudReveal) then
+			revealed[name] = true
+		end
+		local rail = railButtons[name]
+		local visible = revealed[name] == true
+		if rail and rail.button.Visible ~= visible then
+			rail.button.Visible = visible
+			if visible and not quiet then
+				Kit.pop(rail.button, 1.35)
+			end
+		end
+	end
+end
+
+-- Whether `name`'s button (or the "Stars" chip) is in for this player.
+function HudController.shows(name: HudReveal.Name): boolean
+	return revealed[name] == true
+end
+
+-- Where the new-player guide is (TutorialController says so): its step now
+-- and whether that can be done, or nil when it is over, skipped or was
+-- never needed. A guide that starts again (/tutorial) starts from an empty
+-- rail again.
+function HudController.guide(step: string?, ready: boolean)
+	local now = step or "over"
+	if now == guideStep and ready == guideReady then
+		return
+	end
+	if step and guideStep == "over" then
+		table.clear(revealed)
+	end
+	guideStep, guideReady = now, ready
+	reveal()
 end
 
 -- A hand bobbing next to a rail button ("Build", "Upgrades"); nil takes it
@@ -404,6 +484,9 @@ local function buildRail(gui: ScreenGui): Rail
 	railButtons.Upgrades = buttons.upgrades
 	railButtons.Staff = buttons.staff
 	railButtons.Shop = buttons.shop
+	for _, each in railButtons do
+		each.button.Visible = false -- until reveal() says who this player is
+	end
 	task.spawn(fitRail, gui, buttons, layout, padding)
 	return buttons
 end
@@ -456,6 +539,7 @@ function HudController.start()
 	end
 	task.spawn(function()
 		while true do
+			reveal()
 			rail.build.setEnabled(BuildController.blockedReason() == nil)
 			AwardReminder.update(
 				reminder,
