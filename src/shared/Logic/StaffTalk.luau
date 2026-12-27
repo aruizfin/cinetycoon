@@ -112,10 +112,25 @@ function StaffTalk.line(role: string, count: number, rate: number, maxed: boolea
 	return { text = waiting, mood = "calm" }
 end
 
+-- A finger taps, a mouse clicks.
+local function verb(touch: boolean): string
+	return if touch then "Tap" else "Click"
+end
+
 -- What someone you just hired says over their head: who they are, and that
 -- a tap opens their card.
 function StaffTalk.hello(name: string, touch: boolean): string
-	return `Hi, I'm {name}! {if touch then "Tap" else "Click"} me!`
+	return `Hi, I'm {name}! {verb(touch)} me!`
+end
+
+-- The notice as you hire them.
+function StaffTalk.hired(name: string, job: string, touch: boolean): string
+	return `{name} is your new {job}! {verb(touch)} {name} to train.`
+end
+
+-- The line under YOUR TEAM: the menu's second door, and how many you have.
+function StaffTalk.team(hired: number, total: number, touch: boolean): string
+	return `{verb(touch)} your staff in the cinema to see their card · {hired} of {total} hired`
 end
 
 return StaffTalk

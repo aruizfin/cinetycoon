@@ -229,6 +229,10 @@ local function numberAttribute(name: string): number
 	return if type(value) == "number" then value else 0
 end
 
+local function touching(): boolean
+	return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+end
+
 -- Your team by place (StaffTeam): always the same people for you.
 local TEAM = StaffTeam.team(player.UserId)
 
@@ -564,10 +568,7 @@ function UpgradesPanel.mount(options: Options): Menus
 		end
 		if staffOpen then
 			local hired, total = UpgradeRows.hired(rows)
-			setText(
-				teamHeader.line,
-				`Tap your staff in the cinema to see their card · {hired} of {total} hired`
-			)
+			setText(teamHeader.line, StaffTalk.team(hired, total, touching()))
 		end
 		local upgrades = UpgradeRows.anyAffordable(rows, UPGRADE_SECTIONS)
 		local staff = UpgradeRows.anyAffordable(rows, STAFF_SECTIONS)
@@ -698,10 +699,7 @@ function UpgradesPanel.mount(options: Options): Menus
 				thank(id, if level == 1 then StaffTalk.HIRED else StaffTalk.TRAINED)
 			end
 			if person and level == 1 then
-				options.toast(
-					`{person.name} is your new {def.displayName}! Tap {person.name} to train.`,
-					"success"
-				)
+				options.toast(StaffTalk.hired(person.name, def.displayName, touching()), "success")
 			elseif snack and not snack.starter and level == 1 then
 				options.toast(`{snack.name} added to the menu!`, "success")
 			end

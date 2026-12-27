@@ -141,5 +141,19 @@ return function(t: TestKit.Kit)
 			expect(StaffTalk.hello("Penny", true)).toBe("Hi, I'm Penny! Tap me!")
 			expect(StaffTalk.hello("Penny", false)).toBe("Hi, I'm Penny! Click me!")
 		end)
+		it("says tap with a finger and click with a mouse everywhere", function()
+			expect(StaffTalk.hired("Penny", "Cashier", true)).toBe(
+				"Penny is your new Cashier! Tap Penny to train."
+			)
+			expect(StaffTalk.hired("Penny", "Cashier", false)).toBe(
+				"Penny is your new Cashier! Click Penny to train."
+			)
+			expect(StaffTalk.team(1, 3, true)).toBe(
+				"Tap your staff in the cinema to see their card · 1 of 3 hired"
+			)
+			expect(StaffTalk.team(3, 3, false)).toBe(
+				"Click your staff in the cinema to see their card · 3 of 3 hired"
+			)
+		end)
 	end)
 end
