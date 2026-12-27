@@ -107,8 +107,8 @@ Each of these is fixed and looked at again in Studio.
   on top of it.
 - From the spawn, the Cleaner's pin can cover two or three letters of the
   film's title card.
-- From the spawn the goal box lies over the Cashier's hello, so it shows at
-  their chest and not under a gold arrow, on a PC too.
+- From some angles the goal box lies over the Cashier's hello on a PC too. It
+  then shows at their chest, without the gold arrow.
 - On a phone the last word of a hello can touch the edge of the screen, and
   from farther than 25 studs, looking down, the goal box still covers a name.
 - Guests keep Roblox's stern face next to our smiling staff. Idea [Release]:
