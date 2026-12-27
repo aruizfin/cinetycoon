@@ -1,6 +1,6 @@
 --!strict
 -- CreatureStill: a copy of a creature that stands still in one of its moves,
--- for its photo (D-103, "Catch it on camera"; docs/36-STAR-PHOTOS.md).
+-- for its photo (D-103, "Catch it on camera"; docs/38-STAR-PHOTOS.md).
 -- [Release]
 --
 -- The copies come from ReplicatedStorage.PhotoModels: Systems/Photos puts one

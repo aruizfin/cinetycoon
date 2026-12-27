@@ -1,6 +1,6 @@
 --!strict
 -- Everything the game says about photos of star guests (D-103, "Catch it on
--- camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- camera"; docs/38-STAR-PHOTOS.md). [Release]
 -- Pure: no Roblox APIs and no requires; the kinds below are the ones of
 -- Logic/Photos and Logic/PhotoStop. tests/PhotoWords.spec.luau checks that
 -- every line fits where it stands and that every creature has its words.

@@ -1,7 +1,7 @@
 --!strict
 -- Pure rules for how the red carpet in front of a cinema comes and goes on a
 -- player's screen, and for the fans behind its ropes (D-103, "Catch it on
--- camera"; docs/36-STAR-PHOTOS.md). RedCarpetController moves the parts. No
+-- camera"; docs/38-STAR-PHOTOS.md). RedCarpetController moves the parts. No
 -- Roblox APIs: runs in CI tests.
 --
 -- It pops up out of the street, from the wall to the camera: the wall jumps

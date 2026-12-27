@@ -1,6 +1,6 @@
 --!strict
 -- PhotoWorth: the sticker on a new photo that says what it adds to the
--- cinema, "⭐ +20" (D-103, "Catch it on camera"; docs/36-STAR-PHOTOS.md).
+-- cinema, "⭐ +20" (D-103, "Catch it on camera"; docs/38-STAR-PHOTOS.md).
 -- [Release]
 --
 -- The same words in the same plum as the ribbon on a decoration's card in

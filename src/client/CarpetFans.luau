@@ -1,6 +1,6 @@
 --!strict
 -- CarpetFans: the crowd behind the ropes of a red carpet (D-103,
--- docs/36-STAR-PHOTOS.md): blocky people in the guests' own outfit colours,
+-- docs/38-STAR-PHOTOS.md): blocky people in the guests' own outfit colours,
 -- who hold phones up, wave, carry a sign with the star's name, and jump when
 -- it makes its big move. Logic/CarpetShow says where they stand and what
 -- they do; this builds them on this screen only and moves them.

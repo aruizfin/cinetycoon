@@ -1,6 +1,6 @@
 --!strict
 -- PhotoPicture: an instant photo of a creature (D-103, "Catch it on
--- camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 -- A cream paper with the creature on a burst of rays, in the very second the
 -- player caught, its name and its stars underneath, and its signature

@@ -1,6 +1,6 @@
 --!strict
 -- A star's stop on the red carpet (D-103, "Catch it on camera";
--- docs/36-STAR-PHOTOS.md). [Release]
+-- docs/38-STAR-PHOTOS.md). [Release]
 -- Pure: no Roblox APIs and no requires. The server keeps one State while a
 -- star stands outside a cinema (Systems/Photos); the owner's screen scores a
 -- photo with the same `score`, so it can say PERFECT! at once. The seconds

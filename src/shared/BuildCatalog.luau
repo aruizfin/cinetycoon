@@ -73,7 +73,7 @@ export type ItemDef = {
 	award: boolean?,
 	plaque: string?, -- an award: the words on its plaque
 	wonFor: string?, -- an award: what it is for, on the banner as it is won
-	-- The Star Wall (D-103, docs/36-STAR-PHOTOS.md): an award won with the
+	-- The Star Wall (D-103, docs/38-STAR-PHOTOS.md): an award won with the
 	-- player's first photo of a star, not with a goal. The photos on it add
 	-- the appeal, the wall itself adds none (Logic/Appeal).
 	photos: boolean?,

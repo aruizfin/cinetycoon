@@ -1,6 +1,6 @@
 --!strict
 -- Where each photo hangs on the Star Wall (D-103, "Catch it on camera";
--- docs/36-STAR-PHOTOS.md). [Release]
+-- docs/38-STAR-PHOTOS.md). [Release]
 -- Pure data: no Roblox APIs and no requires. Shared/BuildItems builds the
 -- wall and its empty frames from it, StarWallController puts the photos in
 -- them on every screen. tests/StarWallLayout.spec.luau holds it to the

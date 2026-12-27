@@ -1,6 +1,6 @@
 --!strict
 -- PhotoTaps: which Rares and Epics carry a "Photo" button right now (D-103,
--- "Catch it on camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- "Catch it on camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 -- Pure: no requires, no Roblox APIs (tests/PhotoTaps.spec.luau).
 --

@@ -1,6 +1,6 @@
 --!strict
 -- RedCarpetController: brings the red carpet in front of a cinema to life
--- (D-103, "Catch it on camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- (D-103, "Catch it on camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 -- The server puts the carpet on the street as a star comes and takes it away
 -- when the star has gone (Systems/Photos, shared/RedCarpet). On every screen

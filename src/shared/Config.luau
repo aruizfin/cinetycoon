@@ -780,7 +780,7 @@ local Config: Config = {
 	},
 
 	-- D-103 (Andres's pick of 2026-12-27, "Catch it on camera";
-	-- docs/36-STAR-PHOTOS.md): a star stops on the red carpet for its photo,
+	-- docs/38-STAR-PHOTOS.md): a star stops on the red carpet for its photo,
 	-- then buys its ticket. The first star's ticket pays for a new cinema's
 	-- Cashier, so it never waits long (D-100's pace). PROPOSED numbers: edit
 	-- them here only.

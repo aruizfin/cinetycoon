@@ -79,7 +79,7 @@ export type Profile = {
 	-- reel (Config.OPENING_FILMS) isn't saved, like the start land tiles.
 	-- Logic/FilmLoop.owned adds both, and the films of the goals done.
 	films: { string },
-	-- v22 (D-103, docs/36-STAR-PHOTOS.md): the creatures who came, by
+	-- v22 (D-103, docs/38-STAR-PHOTOS.md): the creatures who came, by
 	-- species id (ids are never renamed), with their best photo.
 	photos: { [string]: Photo },
 }
@@ -347,7 +347,7 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	[20] = function(data)
 		return data
 	end,
-	-- v21 -> v22 (D-103, docs/36-STAR-PHOTOS.md): photos of the creatures
+	-- v21 -> v22 (D-103, docs/38-STAR-PHOTOS.md): photos of the creatures
 	-- who came. Nobody has one yet, and nobody counted the visits before: a
 	-- save from before meets them all again for its Star Wall.
 	[21] = function(data)

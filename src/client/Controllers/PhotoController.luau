@@ -1,6 +1,6 @@
 --!strict
 -- PhotoController: the photo camera (D-103, "Catch it on camera";
--- docs/36-STAR-PHOTOS.md). [Release]
+-- docs/38-STAR-PHOTOS.md). [Release]
 --
 -- A star stops on the red carpet in front of this player's cinema and makes
 -- its moves (Systems/Photos). Then:

@@ -1,6 +1,6 @@
 --!strict
 -- PhotoCard: the photo of this visit, big, and what it is good for (D-103,
--- "Catch it on camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- "Catch it on camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 -- An instant photo that develops in front of you, and beside it: how good it
 -- is, where it hangs, and what the star's next visit can bring. A star that

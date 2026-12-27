@@ -1,6 +1,6 @@
 --!strict
 -- How each creature's photo is framed (D-103, "Catch it on camera";
--- docs/36-STAR-PHOTOS.md). [Release]
+-- docs/38-STAR-PHOTOS.md). [Release]
 -- Pure data: no Roblox APIs and no requires. The camera of a photo looks at
 -- the creature as it stands in its own frame: feet on y = 0, facing -Z.
 -- Ui/PhotoPicture draws it; the numbers were picked on pictures of the real

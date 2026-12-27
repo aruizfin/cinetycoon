@@ -1,6 +1,6 @@
 --!strict
 -- PhotoScreen: what is on the screen while the photo camera is out (D-103,
--- "Catch it on camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- "Catch it on camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 --   * On top: who poses, what to wait for ("Snap when Glu Glu's brain
 --     freezes!") and a line that runs out.

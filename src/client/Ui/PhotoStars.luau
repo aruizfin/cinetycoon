@@ -1,6 +1,6 @@
 --!strict
 -- PhotoStars: the stars a photo got, one to three, side by side (D-103,
--- "Catch it on camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- "Catch it on camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 -- Under a photo on the wall (Ui/PhotoPicture), over the camera's picture and
 -- on the card afterwards (PhotoController). The ones it didn't get are

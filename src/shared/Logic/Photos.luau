@@ -1,6 +1,6 @@
 --!strict
 -- The photos of the creatures who came to a cinema (D-103, "Catch it on
--- camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- camera"; docs/38-STAR-PHOTOS.md). [Release]
 -- Pure: no Roblox APIs and no requires. The server keeps them in the save
 -- (`photos`, one per species, Systems/Photos) and writes them on the player
 -- (`encode`), so every screen can draw everybody's Star Wall (`decode`).

@@ -1,6 +1,6 @@
 --!strict
 -- PhotoStrip: a card of paper at the bottom of the screen with a creature's
--- picture on it (D-103, "Catch it on camera"; docs/36-STAR-PHOTOS.md).
+-- picture on it (D-103, "Catch it on camera"; docs/38-STAR-PHOTOS.md).
 -- [Release]
 --
 --   * A star waits on its carpet: "Glu Glu poses for you!", a Take photo

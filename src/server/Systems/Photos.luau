@@ -1,6 +1,6 @@
 --!strict
 -- Photos: catch a star on camera (D-103, Andres's pick of 2026-12-27;
--- docs/36-STAR-PHOTOS.md). [Release]
+-- docs/38-STAR-PHOTOS.md). [Release]
 --
 -- A star doesn't walk straight to the ticket line. A red carpet stands on
 -- the street in front of the cinema (shared/RedCarpet), the star stops on it

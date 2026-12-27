@@ -306,7 +306,7 @@ end
 
 -- THE RED CARPET -------------------------------------------------------------
 
--- The photo spot in front of a cinema (D-103, docs/36-STAR-PHOTOS.md), in
+-- The photo spot in front of a cinema (D-103, docs/38-STAR-PHOTOS.md), in
 -- the lot's own frame like the guests' ways: a wall on the far side of the
 -- ring road that looks at the cinema, a mark in front of it for the star, and
 -- a red carpet from there toward the door. So its owner sees the star from

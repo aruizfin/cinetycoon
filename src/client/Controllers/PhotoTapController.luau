@@ -1,6 +1,6 @@
 --!strict
 -- PhotoTapController: the photo of a Rare or an Epic (D-103, "Catch it on
--- camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 -- A star poses on a red carpet; a Rare or an Epic just walks by. Until its
 -- photo is on the Star Wall, a small "Photo" button floats over it in the

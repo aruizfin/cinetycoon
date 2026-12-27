@@ -1,6 +1,6 @@
 --!strict
 -- PhotoLayout: where everything of the star photos goes on a screen (D-103,
--- "Catch it on camera"; docs/36-STAR-PHOTOS.md), in pixels of the screen the
+-- "Catch it on camera"; docs/38-STAR-PHOTOS.md), in pixels of the screen the
 -- game has. [Release]
 -- Pure: no Roblox APIs and no requires. Unit tested at phones', tablets' and
 -- PCs' sizes (tests/PhotoLayout.spec.luau). Controllers/PhotoController

@@ -1,6 +1,6 @@
 --!strict
 -- The moment to catch in each creature's photo (D-103, "Catch it on
--- camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- camera"; docs/38-STAR-PHOTOS.md). [Release]
 -- Pure data and small sums: no Roblox APIs and no requires.
 -- tests/PhotoMoments.spec.luau holds the times to the moves themselves
 -- (Logic/CreaturePose) and the moves to the species sheets.

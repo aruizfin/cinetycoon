@@ -1,6 +1,6 @@
 --!strict
 -- RedCarpet: the photo spot in front of a cinema (D-103, "Catch it on
--- camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 -- A premiere on the street: a wall with the cinema's name all over it, a
 -- gold star to stand on, a red carpet toward the door between velvet ropes,

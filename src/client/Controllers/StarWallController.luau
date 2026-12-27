@@ -1,6 +1,6 @@
 --!strict
 -- StarWallController: the photos on the Star Walls (D-103, "Catch it on
--- camera"; docs/36-STAR-PHOTOS.md). [Release]
+-- camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 -- The server places a Star Wall with an empty frame for every creature there
 -- is to meet (Shared/BuildItems, tag "StarWall"). This hangs the photos of
