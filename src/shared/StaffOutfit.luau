@@ -3,10 +3,15 @@
 -- Logic/StaffTeam (their skin and hair) in the uniform of their job, made of
 -- plain parts, so you know who does what from across the lobby:
 --   Cashier      -> an usher: red jacket, gold shoulders and buttons, a bow
---                   tie, a round red cap
---   Snack worker -> yellow shirt, a white apron, a paper hat
+--                   tie, white gloves, a round red cap
+--   Snack worker -> yellow shirt with short sleeves, a white apron, a paper
+--                   hat
 --   Cleaner      -> green shirt and cap, blue dungarees, yellow gloves and a
 --                   broom in the right hand
+--
+-- Roblox draws a whole arm or leg of such a body in one colour, whatever
+-- colour its hand or foot has (PR 114's Studio test), so the gloves, the
+-- shoes and the short sleeves are parts too.
 --
 -- The server dresses the workers in the cinema (Systems/Staff) and each
 -- client the portraits on the Staff menu's cards (Ui/StaffPortrait), with
@@ -25,7 +30,14 @@ local StaffOutfit = {}
 
 local FOLDER = "Uniform" -- the uniform's parts, inside the worker's model
 local BROOM = "Broom" -- the broom's pieces are named "Broom..."
-local HAIR_THICK = 0.12 -- studs of hair under a hat: it sits this much lower on a bald head
+
+local HAT_ON_BALD = Vector3.new(0, -0.12, 0) -- a hat sits this much lower without hair under it
+-- Studs a hat moves forward, over a fringe that would poke through its
+-- front, by hair (Config.GuestOutfits.hair).
+local HAT_ON: { [number]: Vector3 } = {
+	[376548738] = Vector3.new(0, 0.04, -0.2), -- the Brown Charmer's tuft
+	[376526888] = Vector3.new(0, 0.02, -0.16), -- the Straight Blonde fringe
+}
 
 local RED = Color3.fromRGB(200, 40, 50)
 local DARK_RED = Color3.fromRGB(150, 24, 36)
@@ -54,10 +66,19 @@ type Piece = {
 
 export type Uniform = {
 	shirt: Color3,
+	bareArms: boolean, -- their skin shows under short sleeves; else long sleeves
 	pants: Color3,
-	shoes: Color3,
-	hands: Color3?, -- gloves; nil = bare hands
 	pieces: { Piece },
+}
+
+-- What their face does. "happy": at work. "glad": you just hired or trained
+-- them. "sad": they can't keep up.
+export type Mood = "happy" | "glad" | "sad"
+
+local FACES: { [Mood]: { smile: number, frown: number, open: number } } = {
+	happy = { smile = 1, frown = 0, open = 0 },
+	glad = { smile = 1, frown = 0, open = 0.7 },
+	sad = { smile = 0, frown = 1, open = 0 },
 }
 
 -- A cylinder standing up: its length (X) turned to the limb's Y.
@@ -72,6 +93,21 @@ local function piece(
 	shape: ("Block" | "Ball" | "Cylinder" | "Wedge")?
 ): Piece
 	return { name = name, limb = limb, size = size, at = at, color = color, shape = shape }
+end
+
+-- The same on both arms or legs: `limb` without its side ("Hand").
+local function pair(name: string, limb: string, size: Vector3, y: number, color: Color3): { Piece }
+	return {
+		piece(name, `Left{limb}`, size, CFrame.new(0, y, 0), color),
+		piece(name, `Right{limb}`, size, CFrame.new(0, y, 0), color),
+	}
+end
+local GLOVE_SIZE = Vector3.new(1.05, 0.36, 1.09) -- round a hand
+local SHOE_SIZE = Vector3.new(1.06, 0.36, 1.06) -- round a foot
+local SLEEVE_SIZE = Vector3.new(1.06, 0.86, 1.06) -- round the top of an upper arm
+
+local function extend(pieces: { Piece }, more: { Piece })
+	table.move(more, 1, #more, #pieces + 1, pieces)
 end
 
 -- Half of a bow tie: two wedges back to back make a triangle whose tip is at
@@ -127,14 +163,11 @@ local CASHIER: { Piece } = {
 	piece("Button", "UpperTorso", Vector3.new(0.17, 0.17, 0.17), CFrame.new(0, 0.2, -0.5), GOLD, "Ball"),
 	piece("Button", "UpperTorso", Vector3.new(0.17, 0.17, 0.17), CFrame.new(0, -0.2, -0.5), GOLD, "Ball"),
 	piece("Button", "UpperTorso", Vector3.new(0.17, 0.17, 0.17), CFrame.new(0, -0.6, -0.5), GOLD, "Ball"),
-	piece("Shoulder", "LeftUpperArm", Vector3.new(1.06, 0.14, 1.06), CFrame.new(0, 0.55, 0), GOLD),
-	piece("Shoulder", "RightUpperArm", Vector3.new(1.06, 0.14, 1.06), CFrame.new(0, 0.55, 0), GOLD),
 }
-for _, side in { -1, 1 } do
-	for _, half in bow(side) do
-		table.insert(CASHIER, half)
-	end
-end
+extend(CASHIER, pair("Shoulder", "UpperArm", Vector3.new(1.06, 0.14, 1.06), 0.55, GOLD))
+extend(CASHIER, pair("Glove", "Hand", GLOVE_SIZE, 0, WHITE))
+extend(CASHIER, bow(-1))
+extend(CASHIER, bow(1))
 
 local SNACK_WORKER: { Piece } = {
 	-- A paper hat: long, narrow and white, with a red band.
@@ -148,12 +181,19 @@ local SNACK_WORKER: { Piece } = {
 		YELLOW,
 		"Cylinder"
 	),
-	-- The apron: a bib, a skirt over the legs, a red tie round the waist.
+	-- The apron: a bib, a red tie round the waist and a skirt, which hangs
+	-- out in front of the knees.
 	piece("Bib", "UpperTorso", Vector3.new(1.3, 1.15, 0.1), CFrame.new(0, -0.1, -0.53), WHITE),
 	piece("Tie", "UpperTorso", Vector3.new(2.08, 0.2, 1.08), CFrame.new(0, -0.7, 0), RED),
-	piece("Skirt", "LowerTorso", Vector3.new(1.9, 1.15, 0.1), CFrame.new(0, -0.5, -0.56), WHITE),
-	piece("Pocket", "LowerTorso", Vector3.new(0.9, 0.4, 0.08), CFrame.new(0, -0.45, -0.63), YELLOW),
+	piece(
+		"Skirt",
+		"LowerTorso",
+		Vector3.new(1.9, 1.05, 0.1),
+		CFrame.new(0, 0, -0.56) * CFrame.Angles(math.rad(18), 0, 0) * CFrame.new(0, -0.52, 0),
+		WHITE
+	),
 }
+extend(SNACK_WORKER, pair("Sleeve", "UpperArm", SLEEVE_SIZE, 0.22, YELLOW))
 -- Two red stripes down the bib, like a popcorn bucket's.
 for _, x in { -0.42, 0.42 } do
 	table.insert(
@@ -213,10 +253,13 @@ local CLEANER: { Piece } = {
 	),
 }
 
+extend(CLEANER, pair("Glove", "Hand", GLOVE_SIZE, 0, GLOVE))
+extend(CLEANER, pair("Shoe", "Foot", SHOE_SIZE, 0, NIGHT))
+
 StaffOutfit.UNIFORMS = {
-	Cashier = { shirt = RED, pants = NIGHT, shoes = NIGHT, hands = WHITE, pieces = CASHIER },
-	SnackWorker = { shirt = YELLOW, pants = NIGHT, shoes = NIGHT, pieces = SNACK_WORKER },
-	Cleaner = { shirt = GREEN, pants = DENIM, shoes = NIGHT, hands = GLOVE, pieces = CLEANER },
+	Cashier = { shirt = RED, bareArms = false, pants = NIGHT, pieces = CASHIER },
+	SnackWorker = { shirt = YELLOW, bareArms = true, pants = NIGHT, pieces = SNACK_WORKER },
+	Cleaner = { shirt = GREEN, bareArms = false, pants = DENIM, pieces = CLEANER },
 } :: { [StaffTeam.Role]: Uniform }
 
 -- What Roblox needs to build `person`: the default R15 body in the uniform's
@@ -229,10 +272,11 @@ function StaffOutfit.describe(
 ): HumanoidDescription
 	local uniform = StaffOutfit.UNIFORMS[role]
 	local skin = Config.GuestOutfits.skinTones[person.skin] or Color3.fromRGB(234, 192, 134)
+	local arms = if uniform.bareArms then skin else uniform.shirt
 	local description = Instance.new("HumanoidDescription")
 	description.HeadColor = skin
-	description.LeftArmColor = skin
-	description.RightArmColor = skin
+	description.LeftArmColor = arms
+	description.RightArmColor = arms
 	description.TorsoColor = uniform.shirt
 	description.LeftLegColor = uniform.pants
 	description.RightLegColor = uniform.pants
@@ -242,36 +286,15 @@ function StaffOutfit.describe(
 	return description
 end
 
-local function paint(model: Model, limb: string, color: Color3)
-	local part = model:FindFirstChild(limb)
-	if part and part:IsA("BasePart") then
-		part.Color = color
-	end
-end
-
--- Dresses a model made from `describe`: short sleeves, shoes and gloves in
--- the uniform's colours, and its parts, welded on. Call it before the model
--- goes into the Workspace. `broom` = false leaves the broom out (a portrait).
+-- Puts the uniform's parts on a model made from `describe`, welded to its
+-- limbs. Call it before the model goes into the Workspace. `broom` = false
+-- leaves the broom out (a portrait).
 function StaffOutfit.dress(model: Model, role: StaffTeam.Role, person: StaffTeam.Person, broom: boolean?)
 	local uniform = StaffOutfit.UNIFORMS[role]
-	local bodyColors = model:FindFirstChildOfClass("BodyColors")
-	if bodyColors then
-		bodyColors:Destroy() -- it would paint the whole arm in the skin again
-	end
-	for _, limb in { "LeftUpperArm", "RightUpperArm" } do
-		paint(model, limb, uniform.shirt)
-	end
-	for _, limb in { "LeftFoot", "RightFoot" } do
-		paint(model, limb, uniform.shoes)
-	end
-	local gloves = uniform.hands
-	if gloves then
-		paint(model, "LeftHand", gloves)
-		paint(model, "RightHand", gloves)
-	end
 	local folder = Instance.new("Folder")
 	folder.Name = FOLDER
-	local onHair = CFrame.new(0, if person.hair > 0 then 0 else -HAIR_THICK, 0)
+	local bald = model:FindFirstChildOfClass("Accessory") == nil -- also when their hair didn't load
+	local onHead = CFrame.new(if bald then HAT_ON_BALD else HAT_ON[person.hair] or Vector3.zero)
 	for _, spec in uniform.pieces do
 		local limb = model:FindFirstChild(spec.limb)
 		local isBroom = string.sub(spec.name, 1, #BROOM) == BROOM
@@ -300,7 +323,7 @@ function StaffOutfit.dress(model: Model, role: StaffTeam.Role, person: StaffTeam
 		part.CanQuery = false -- a click goes through to the worker under it
 		part.Massless = true
 		part.CastShadow = isBroom -- the body already casts one
-		local at = if spec.limb == "Head" then onHair * spec.at else spec.at
+		local at = if spec.limb == "Head" then onHead * spec.at else spec.at
 		part.CFrame = limb.CFrame * at -- outside the Workspace a weld moves nothing
 		local weld = Instance.new("Weld")
 		weld.Part0 = limb
@@ -310,6 +333,25 @@ function StaffOutfit.dress(model: Model, role: StaffTeam.Role, person: StaffTeam
 		part.Parent = folder
 	end
 	folder.Parent = model
+end
+
+-- Their face, on this client: Roblox's default head is a dynamic one, whose
+-- mouth moves (FaceControls). Each client does it for the workers it sees,
+-- because what the server sets on a face never reaches the clients. False
+-- when they have no such face (or it hasn't arrived yet).
+function StaffOutfit.face(model: Model, mood: Mood): boolean
+	local head = model:FindFirstChild("Head")
+	local controls = if head then head:FindFirstChildOfClass("FaceControls") else nil
+	if controls == nil then
+		return false
+	end
+	local face = FACES[mood]
+	controls.LeftLipCornerPuller = face.smile
+	controls.RightLipCornerPuller = face.smile
+	controls.LeftLipCornerDown = face.frown
+	controls.RightLipCornerDown = face.frown
+	controls.JawDrop = face.open
+	return true
 end
 
 return StaffOutfit

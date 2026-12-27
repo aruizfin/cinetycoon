@@ -51,6 +51,11 @@ local TICKET_TAG = "TicketCounter"
 local PICTURE_NAME = "Screen" -- the picture part of a screen model (docs/06-BUILD-ITEMS.md)
 local SIGN_NAME = "ShowSign"
 local SOLD_OUT_NAME = "SoldOutSign"
+-- Studs from the counter's top to the sign's middle: over the booth's roof
+-- and over the Cashier's name (StaffController), which covered "to sell
+-- more" from the doors 2 studs lower. Its top is 13.7 studs up, under the
+-- 15 of a floor above.
+local SOLD_OUT_ABOVE = 8.5
 local UPDATE_SECONDS = 0.2
 local FILM_SHARE = 0.85 -- the film's share of the picture's height; the strip under it has the rest
 local PROFILE_LABEL = "FilmPlayer" -- MicroProfiler (docs/15-PERFORMANCE.md)
@@ -472,7 +477,7 @@ local function watchBooth(instance: Instance)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = SOLD_OUT_NAME
 	billboard.Size = UDim2.fromScale(9, 3) -- studs: it shrinks with distance, like a sign
-	billboard.StudsOffset = Vector3.new(0, counter.Size.Y / 2 + 6.5, 0) -- over the booth's roof
+	billboard.StudsOffset = Vector3.new(0, counter.Size.Y / 2 + SOLD_OUT_ABOVE, 0)
 	billboard.LightInfluence = 0
 	billboard.MaxDistance = 150
 	billboard.Enabled = false

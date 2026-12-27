@@ -4,6 +4,8 @@ local TestKit = require("./TestKit")
 local StaffTalk = require("../src/shared/Logic/StaffTalk")
 local StaffTeam = require("../src/shared/Logic/StaffTeam")
 
+local STOPS = { "trash", "noSeats", "full" } -- Showtimes.SoldOut
+
 return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
 
@@ -114,6 +116,82 @@ return function(t: TestKit.Kit)
 			expect(#StaffTalk.HIRED <= 26).toBe(true)
 			expect(#StaffTalk.TRAINED <= 26).toBe(true)
 		end)
+		it("says what stops the cashier: training would help nobody", function()
+			expect(StaffTalk.line("Cashier", 12, 15, false, false, "trash")).toEqual({
+				text = "Dirty seats! I can't sell.",
+				mood = "busy",
+			})
+			expect(StaffTalk.line("Cashier", 12, 15, false, false, "noSeats")).toEqual({
+				text = "No seats! I can't sell.",
+				mood = "busy",
+			})
+			expect(StaffTalk.line("Cashier", 12, 15, false, false, "full")).toEqual({
+				text = "Full house! Sold out!",
+				mood = "good",
+			})
+			for _, why in STOPS do
+				for _, short in { false, true } do
+					local line = StaffTalk.line("Cashier", 12, 15, false, short, why)
+					expect(line ~= nil and #line.text <= (if short then 21 else 26)).toBe(true)
+				end
+			end
+		end)
+		it("with nobody in line a stop doesn't matter", function()
+			expect(StaffTalk.line("Cashier", 0, 15, false, false, "trash")).toEqual({
+				text = "No line. All good!",
+				mood = "good",
+			})
+		end)
+		it("doesn't ask for the job because of a line that nobody could serve", function()
+			expect(StaffTalk.line("Cashier", 12, 0, false, false, "trash")).toEqual({
+				text = "Hire me! I sell tickets.",
+				mood = "calm",
+			})
+		end)
+	end)
+
+	describe("stop", function()
+		it("knows each reason the booth can't sell, and nothing else", function()
+			for _, why in STOPS do
+				expect(StaffTalk.stop(nil, why, 5)).toEqual({ why = why, at = 5 })
+			end
+			expect(StaffTalk.stop(nil, "", 5)).toBeNil() -- it can sell
+			expect(StaffTalk.stop(nil, nil, 5)).toBeNil() -- the server hasn't said yet
+			expect(StaffTalk.stop(nil, "rain", 5)).toBeNil()
+		end)
+		it("lasts a few seconds more, so the words don't flicker", function()
+			-- One seat is cleaned (at 10), sold, and the booth waits again (at 12).
+			local stop = StaffTalk.stop(nil, "trash", 9)
+			stop = StaffTalk.stop(stop, "", 10)
+			expect(stop ~= nil and stop.why).toBe("trash")
+			stop = StaffTalk.stop(stop, "trash", 12)
+			stop = StaffTalk.stop(stop, "", 12 + StaffTalk.STOP_SECONDS - 0.1)
+			expect(stop ~= nil and stop.why).toBe("trash")
+			expect(StaffTalk.stop(stop, "", 12 + StaffTalk.STOP_SECONDS)).toBeNil()
+		end)
+		it("changes at once to another reason", function()
+			local stop = StaffTalk.stop({ why = "trash", at = 1 }, "full", 2)
+			expect(stop ~= nil and stop.why).toBe("full")
+		end)
+		it("comes from an attribute only a cashier has", function()
+			expect(StaffTalk.STOP.Cashier).toBe("SoldOut")
+			expect(StaffTalk.STOP.SnackWorker).toBeNil()
+			expect(StaffTalk.STOP.Cleaner).toBeNil()
+		end)
+	end)
+
+	describe("mood", function()
+		it("is worried when they can't keep up or can't work", function()
+			expect(StaffTalk.mood("Cashier", 7, 15)).toBe("busy")
+			expect(StaffTalk.mood("Cashier", 1, 15, "trash")).toBe("busy")
+			expect(StaffTalk.mood("Cleaner", 16, 12)).toBe("busy")
+		end)
+		it("is fine otherwise", function()
+			expect(StaffTalk.mood("Cashier", 0, 15)).toBe("good")
+			expect(StaffTalk.mood("Cashier", 0, 15, "trash")).toBe("good")
+			expect(StaffTalk.mood("Cashier", 12, 15, "full")).toBe("good")
+			expect(StaffTalk.mood("Cashier", 3, 15)).toBe("calm")
+		end)
 	end)
 
 	describe("behind", function()
@@ -133,6 +211,12 @@ return function(t: TestKit.Kit)
 		it("is never said of someone who isn't hired", function()
 			expect(StaffTalk.behind("Cashier", 50, 0)).toBe(false)
 			expect(StaffTalk.behind("TicketBooth", 50, 1)).toBe(false)
+		end)
+		it("is never said of someone who is stopped: faster wouldn't help", function()
+			for _, why in STOPS do
+				expect(StaffTalk.behind("Cashier", 50, 15, why)).toBe(false)
+			end
+			expect(StaffTalk.behind("Cashier", 50, 15, "rain")).toBe(true)
 		end)
 	end)
 

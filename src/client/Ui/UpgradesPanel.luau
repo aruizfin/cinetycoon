@@ -47,6 +47,7 @@ local Format = require(Logic:WaitForChild("Format"))
 local HoldToBuy = require(Logic:WaitForChild("HoldToBuy"))
 local MenuLayout = require(Logic:WaitForChild("MenuLayout"))
 local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
+local StaffOutfit = require(Shared:WaitForChild("StaffOutfit"))
 local StaffTalk = require(Logic:WaitForChild("StaffTalk"))
 local StaffTeam = require(Logic:WaitForChild("StaffTeam"))
 local StaffWork = require(Logic:WaitForChild("StaffWork"))
@@ -243,6 +244,13 @@ local function waitingFor(id: string): number
 	return if attribute then numberAttribute(attribute) else 0
 end
 
+-- What stops them now, as the server says it (StaffTalk.STOP).
+local function stopFor(id: string): unknown
+	local member = StaffTeam.member(id)
+	local attribute = if member then StaffTalk.STOP[member.role] else nil
+	return if attribute then player:GetAttribute(attribute) else nil
+end
+
 -- A section header: a gold title and a line under it.
 type Header = { frame: Frame, title: TextLabel, line: TextLabel }
 
@@ -307,12 +315,14 @@ end
 -- The room a panel's body gives its content, in px: its size less its
 -- padding. The opening bounce (a UIScale on the panel) shrinks AbsoluteSize
 -- while it plays, so this divides it back out.
+-- Whole pixels, rounded down: cards half a pixel taller than the body gave a
+-- menu a scroll bar with nothing to scroll to (PR 114's Studio test).
 local function bodySize(panel: Kit.Panel): (number, number)
 	local scale = panel.root:FindFirstChildOfClass("UIScale")
 	local factor = if scale and scale.Scale > 0 then scale.Scale else 1
 	local size = panel.body.AbsoluteSize / factor
 	local padX, padY = bodyPadding(panel)
-	return math.floor(size.X + 0.5) - padX, math.floor(size.Y + 0.5) - padY
+	return math.floor(size.X + 0.05) - padX, math.floor(size.Y + 0.05) - padY
 end
 
 -- Calls `layout(width, height)` with the body's room now and whenever it
@@ -345,6 +355,7 @@ function UpgradesPanel.mount(options: Options): Menus
 	local released: { [string]: number } = {} -- id -> when a hold that sent something let go
 	local placed: { [string]: MenuLayout.Rect } = {} -- where each card is, in its menu's content
 	local counts: { [string]: number } = {} -- how much waits for each worker
+	local stops: { [string]: StaffTalk.Stop? } = {} -- what stops each one now
 	local thanks: { [string]: string } = {} -- what someone just hired or trained says for a moment
 	local staffRows = false -- the Staff menu shows rows: fewer words
 	local lastUpgrades: boolean? = nil
@@ -521,15 +532,28 @@ function UpgradesPanel.mount(options: Options): Menus
 			return nil
 		end
 		local rate = DEPS.rate(row.id, row.level)
-		return StaffTalk.line(member.role, counts[row.id] or 0, rate, row.verb == "MAX", staffRows)
+		local stop = stops[row.id]
+		local why = if stop then stop.why else nil
+		return StaffTalk.line(member.role, counts[row.id] or 0, rate, row.verb == "MAX", staffRows, why)
 	end
 
-	-- They say `word` for a moment, and cheer.
-	local function thank(id: string, word: string)
+	-- Their face on the card: glad as they thank you, worried when they work
+	-- for you and it is too much.
+	local function faceOf(row: UpgradeRows.Row, says: StaffTalk.Line?): StaffOutfit.Mood
+		if thanks[row.id] then
+			return "glad"
+		end
+		return if says and says.mood == "busy" and row.level > 0 then "sad" else "happy"
+	end
+
+	-- They say `word` for a moment, and wave (`new`: just hired) or cheer.
+	local function thank(id: string, word: string, new: boolean)
 		thanks[id] = word
 		local card = cards[id]
 		local portrait = if card then card.portrait else nil
-		if portrait then
+		if portrait and new then
+			portrait.greet()
+		elseif portrait then
 			portrait.cheer()
 		end
 		task.delay(StaffTalk.THANKS_SECONDS, function()
@@ -552,13 +576,18 @@ function UpgradesPanel.mount(options: Options): Menus
 			local staff = row.section == "Staff"
 			if card and (if staff then staffOpen else upgradesOpen) then
 				local hold = holds[row.id]
+				local says = if staff then saysOf(row) else nil
 				card.draw(row, {
 					-- A hold's own requests don't flash "...": each level pops instead.
 					waiting = waiting[row.id] ~= nil and not (hold ~= nil and hold.sent > 0),
 					note = if row.section == "Counters" then TICKET_NOTE else nil,
 					who = if staff and TEAM[row.id] then TEAM[row.id].name else nil,
-					says = if staff then saysOf(row) else nil,
+					says = says,
 				})
+				local portrait = card.portrait
+				if portrait then
+					portrait.face(faceOf(row, says))
+				end
 			end
 		end
 		if upgradesOpen then
@@ -624,15 +653,20 @@ function UpgradesPanel.mount(options: Options): Menus
 		refresh() -- a row says it in fewer words than a card
 	end)
 
-	-- How much waits for each worker. True if a number changed.
-	local function readCounts(): boolean
+	-- How much waits for each worker, and what stops them. True if any of it
+	-- changed.
+	local function readWork(): boolean
 		local changed = false
+		local now = os.clock()
 		for _, id in STAFF_IDS do
 			local value = waitingFor(id)
-			if counts[id] ~= value then
-				counts[id] = value
-				changed = true
-			end
+			local was = stops[id]
+			local stop = StaffTalk.stop(was, stopFor(id), now)
+			local before = if was then was.why else nil
+			local after = if stop then stop.why else nil
+			changed = changed or counts[id] ~= value or before ~= after
+			counts[id] = value
+			stops[id] = stop
 		end
 		return changed
 	end
@@ -642,7 +676,7 @@ function UpgradesPanel.mount(options: Options): Menus
 		panel.root:GetPropertyChangedSignal("Visible"):Connect(function()
 			if panel.root.Visible then
 				if panel == options.staff then
-					readCounts()
+					readWork()
 				end
 				refresh()
 			end
@@ -657,18 +691,17 @@ function UpgradesPanel.mount(options: Options): Menus
 		end)
 	end
 
-	-- While the Staff menu is open, what they say follows the cinema.
+	-- While the Staff menu is open, what they say follows the cinema. Read
+	-- while it is closed too: a stop lasts a few seconds (StaffTalk.stop).
 	task.spawn(function()
 		while true do -- the menus live as long as the player (ResetOnSpawn off)
-			if options.staff.root.Visible then
-				local ok, err = pcall(function()
-					if readCounts() then
-						refresh()
-					end
-				end)
-				if not ok then
-					warn(`Staff menu: {err}`)
+			local ok, err = pcall(function()
+				if readWork() and options.staff.root.Visible then
+					refresh()
 				end
+			end)
+			if not ok then
+				warn(`Staff menu: {err}`)
 			end
 			task.wait(STATUS_SECONDS)
 		end
@@ -696,7 +729,8 @@ function UpgradesPanel.mount(options: Options): Menus
 			end
 			local person = TEAM[id]
 			if person then
-				thank(id, if level == 1 then StaffTalk.HIRED else StaffTalk.TRAINED)
+				local new = level == 1
+				thank(id, if new then StaffTalk.HIRED else StaffTalk.TRAINED, new)
 			end
 			if person and level == 1 then
 				options.toast(StaffTalk.hired(person.name, def.displayName, touching()), "success")

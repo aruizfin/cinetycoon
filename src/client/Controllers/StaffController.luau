@@ -17,10 +17,15 @@
 --   * someone you just hired says hello under a gold arrow until you tap
 --     them. If they are out of sight, the arrow points at the STAFF button.
 --
+-- Everyone's staff smile; yours look worried while they can't keep up.
+--
 -- A name hides on this screen while it would sit on a cinema screen's
 -- picture, and shows again once it is clear (Logic/TagCover). From behind
 -- the Cleaner, "CLEANER Lv 1" sat on the film title (playtest 2026-12-24,
--- finding 5). In build mode every name is gone: one thing at a time.
+-- finding 5). Close to one of yours, or while they say hello, their name
+-- stays: at the starter's booth the screen is right behind the Cashier, and
+-- it hid where you need it most (PR 114's Studio test). In build mode every
+-- name is gone: one thing at a time.
 --
 -- Display only: the server puts who a worker is on their model (Staff.luau),
 -- and training is the Staff menu's request, checked by the server.
@@ -39,6 +44,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local Economy = require(Logic:WaitForChild("Economy"))
 local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
+local StaffOutfit = require(Shared:WaitForChild("StaffOutfit"))
 local StaffTag = require(Logic:WaitForChild("StaffTag"))
 local StaffTalk = require(Logic:WaitForChild("StaffTalk"))
 local StaffTeam = require(Logic:WaitForChild("StaffTeam"))
@@ -77,6 +83,8 @@ local TRAIN_KEY = Enum.KeyCode.F -- (E is the counters' and the trash's)
 local TRAIN_BUTTON = Enum.KeyCode.ButtonY
 local CLEANED_STUDS = 10 -- a seat cleaned this close to your cleaner was theirs
 local HELLO_SECONDS = 12 -- how long someone new waves at you, while you could see it
+local CLICK_SIZE = Vector3.new(5, 6.6, 3.4) -- the clear box that takes your clicks: round the body, hat and all
+local CLICK_AT = CFrame.new(0, 0.3, 0) -- its middle, from the root's
 local STAFF_MENU = "Staff" -- HudController's rail button
 
 local GOLD_HEX = Theme.Colors.gold:ToHex()
@@ -95,11 +103,13 @@ type Own = {
 	arrow: GuiObject,
 	prompt: ProximityPrompt,
 	click: ClickDetector,
+	box: Part, -- round their body: what a click lands on
 	outline: Highlight?, -- while the mouse is over them
 	near: boolean, -- you are close: TRAIN shows
 	keyed: boolean, -- with its key on it (not on a touch screen)
 	doneAt: number?, -- when their last job was done (os.clock)
 	trouble: StaffTag.Trouble?, -- they can't keep up, and you can afford to train them
+	stop: StaffTalk.Stop?, -- what stops them: no training helps there
 	asked: string?, -- what they say about it now
 	greeting: boolean, -- they say hello under the gold arrow
 	bouncing: boolean,
@@ -117,6 +127,7 @@ type Worker = {
 	icon: GuiObject,
 	label: TextLabel,
 	own: Own?,
+	mood: StaffOutfit.Mood?, -- what their face does now
 	top: StaffTag.Part, -- the highest part that shows now (StaffTag.box)
 	wide: boolean,
 	covered: boolean, -- a picture is behind it now
@@ -390,6 +401,25 @@ local function makeOwn(body: Frame, model: Model, root: BasePart): Own
 	prompt.RequiresLineOfSight = false -- they stand behind a counter
 	prompt.ActionText = "Train"
 	prompt.Parent = root
+	-- One clear box round the whole body takes the mouse and the finger. On
+	-- the body itself a click got lost whenever another part of it swayed
+	-- under the mouse between press and release (PR 114's Studio test: most
+	-- of them did).
+	local box = Instance.new("Part")
+	box.Name = "Click"
+	box.Size = CLICK_SIZE
+	box.Transparency = 1
+	box.CanCollide = false
+	box.CanTouch = false
+	box.CastShadow = false
+	box.Massless = true
+	box.CFrame = root.CFrame * CLICK_AT
+	local weld = Instance.new("Weld")
+	weld.Part0 = root
+	weld.Part1 = box
+	weld.C0 = CLICK_AT
+	weld.Parent = box
+	box.Parent = model
 	local click = Instance.new("ClickDetector")
 	click.MaxActivationDistance = StaffTag.DISTANCE
 	click.Parent = model
@@ -406,11 +436,13 @@ local function makeOwn(body: Frame, model: Model, root: BasePart): Own
 		arrow = arrow,
 		prompt = prompt,
 		click = click,
+		box = box,
 		outline = nil,
 		near = false,
 		keyed = false,
 		doneAt = nil,
 		trouble = nil,
+		stop = nil,
 		asked = nil,
 		greeting = false,
 		bouncing = false,
@@ -459,6 +491,7 @@ local function makeWorker(model: Model, head: BasePart, root: BasePart, member: 
 		icon = icon,
 		label = label,
 		own = if mine then makeOwn(body, model, root) else nil,
+		mood = nil,
 		top = "pill",
 		wide = false,
 		covered = false,
@@ -515,12 +548,18 @@ local function bounce(own: Own, on: boolean)
 	end
 end
 
-local function drawOwn(worker: Worker, own: Own, level: number, cash: number, now: number)
+-- Draws one of yours. Returns how they feel about it.
+local function drawOwn(worker: Worker, own: Own, level: number, cash: number, now: number): StaffOutfit.Mood
 	local def = Config.Upgrades[worker.id]
+	local role = worker.role
 	local rate = StaffWork.rate(def, level)
-	local waiting = numberAttribute(player, StaffTalk.COUNTS[worker.role] or "") or 0
+	local waiting = numberAttribute(player, StaffTalk.COUNTS[role] or "") or 0
+	local stopName = StaffTalk.STOP[role]
+	local stop = StaffTalk.stop(own.stop, if stopName then player:GetAttribute(stopName) else nil, now)
+	own.stop = stop
+	local why = if stop then stop.why else nil
 	local price = Economy.upgradeCost(level, def)
-	local badge = StaffTag.badge(price, cash, StaffTalk.behind(worker.role, waiting, rate))
+	local badge = StaffTag.badge(price, cash, StaffTalk.behind(role, waiting, rate, why))
 	own.trouble = StaffTag.trouble(own.trouble, badge == "urgent", now)
 
 	local said: string? = nil
@@ -529,7 +568,7 @@ local function drawOwn(worker: Worker, own: Own, level: number, cash: number, no
 	elseif StaffTag.speaks(own.trouble, now) then
 		-- When the line gets shorter meanwhile they repeat themselves: a calm
 		-- "3 in line" in the same red would only confuse.
-		local line = StaffTalk.line(worker.role, waiting, rate, price == nil, true)
+		local line = StaffTalk.line(role, waiting, rate, price == nil, true, why)
 		said = if line and line.mood == "busy" then line.text else own.asked
 	end
 	own.asked = if own.greeting then nil else said
@@ -574,6 +613,10 @@ local function drawOwn(worker: Worker, own: Own, level: number, cash: number, no
 		bottom.y + bottom.h - top.y,
 		StaffTag.PAD
 	)
+	if own.greeting then
+		return "glad"
+	end
+	return if StaffTalk.mood(role, waiting, rate, why) == "busy" then "sad" else "happy"
 end
 
 local function drop(model: Model)
@@ -589,6 +632,7 @@ local function drop(model: Model)
 		Kit.forget(own.fill)
 		own.prompt:Destroy()
 		own.click:Destroy()
+		own.box:Destroy()
 	end
 	worker.gui:Destroy()
 end
@@ -648,12 +692,17 @@ local function update(dt: number)
 		setText(worker.label, text)
 		worker.gui.StudsOffsetWorldSpace =
 			Vector3.new(0, StaffTag.lift(numberAttribute(model, LIFT_ATTRIBUTE)), 0)
+		local mood: StaffOutfit.Mood = "happy"
 		if own then
-			drawOwn(worker, own, level, cash, now)
+			mood = drawOwn(worker, own, level, cash, now)
 			own.click.MaxActivationDistance = if building then 0 else StaffTag.DISTANCE
+			own.box.CanQuery = not building
 			if building and own.outline then
 				hover(worker, false)
 			end
+		end
+		if worker.mood ~= mood and StaffOutfit.face(model, mood) then
+			worker.mood = mood
 		end
 		worker.gui.Enabled = not building
 			and not worker.covered
@@ -700,8 +749,9 @@ local function pictureOf(camera: Camera, model: Instance, view: Vector2): Pictur
 end
 
 -- Each name is hidden while it would sit on a picture behind it, and shows
--- again once it has been clear for a moment (Logic/TagCover). Also notes
--- which ones are on this screen at all.
+-- again once it has been clear for a moment (Logic/TagCover); not the one
+-- of yours you stand next to, or who says hello. Also notes which ones are
+-- on this screen at all.
 local function checkCover(camera: Camera)
 	local view = camera.ViewportSize
 	local eye = camera.CFrame.Position
@@ -730,6 +780,10 @@ local function checkCover(camera: Camera)
 			if (over - picture.centre):Dot(picture.normal) > 0 then
 				table.insert(behind, picture.box) -- the name is in front of it
 			end
+		end
+		local own = worker.own
+		if own and (own.near or own.greeting) then
+			table.clear(behind)
 		end
 		local was = worker.covered
 		local covered, since =

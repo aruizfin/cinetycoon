@@ -2,15 +2,18 @@
 -- StaffPortrait: a worker's face on their card in the Staff menu (D-101,
 -- docs/36-STAFF.md): the same person in the same uniform as in the cinema
 -- (Logic/StaffTeam, Shared/StaffOutfit), alive in a little window on their
--- job's colour, with their job's icon in the corner. They cheer when you
--- hire or train them.
+-- job's colour, with their job's icon in the corner. They wave when you
+-- hire them, cheer when you train them, and look worried when they can't
+-- keep up.
 --
--- The model is made once, the first time the menu opens, and it only moves
--- while the menu is open. Until Roblox has it (or if it can't), the card
--- shows the job's icon, as it did before.
+-- The model is made once, a few seconds after you join (or as the menu
+-- opens, if that comes first), and it only moves while the menu is open.
+-- Until Roblox has all of it (or if it can't), the card shows the job's
+-- icon, as it did before.
 --
 -- Cosmetic only, on this client.
 
+local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,16 +32,21 @@ local StaffPortrait = {}
 
 local IDLE_ANIMATION = "rbxassetid://507766388" -- Roblox's R15 idle, as in the cinema (StaffAnimationController)
 local CHEER_ANIMATION = "rbxassetid://507770677" -- Roblox's built-in cheer
+local WAVE_ANIMATION = "rbxassetid://507770239" -- Roblox's built-in wave
 local FIELD_OF_VIEW = 26
 local FROM = Vector3.new(-1.5, 0.5, -7) -- studs from the middle of the head: a little to their right, in front
-local BELOW = 0.42 -- studs under the middle of the head: the window's middle, so the shoulders show
+local BELOW = 0.2 -- studs under the middle of the head: the window's middle, so the shoulders and a tall hat show
+local EARLY_SECONDS = 12 -- after joining: the models are made then, so the first open shows faces at once
+local HAIR_SECONDS = 6 -- how long the model waits for its hair, at most: without it the hat floats
 local RETRY_SECONDS = 30 -- after the model failed to load
 
 export type Portrait = {
 	frame: Frame,
 	place: (x: number, y: number, width: number, height: number) -> (),
 	setOpen: (open: boolean) -> (), -- the menu opened or closed
-	cheer: () -> (),
+	face: (mood: StaffOutfit.Mood) -> (),
+	greet: () -> (), -- they wave: you just hired them
+	cheer: () -> (), -- you just trained them
 }
 
 local function loadTrack(animator: Animator, id: string, priority: Enum.AnimationPriority): AnimationTrack?
@@ -69,6 +77,21 @@ local function build(role: StaffTeam.Role, person: StaffTeam.Person): Model?
 		end
 	end
 	return nil
+end
+
+-- Waits until Roblox has the model's hair, for HAIR_SECONDS at most.
+local function waitForHair(model: Model)
+	local done = false
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync({ model :: Instance })
+		end)
+		done = true
+	end)
+	local since = os.clock()
+	while not done and os.clock() - since < HAIR_SECONDS do
+		task.wait()
+	end
 end
 
 -- A portrait of the worker at place `id` (a StaffTeam.Member's id) in
@@ -126,8 +149,11 @@ function StaffPortrait.new(parent: Instance, id: string): Portrait
 	badgeIcon.ZIndex = 4
 	frame.Parent = parent
 
+	local figure: Model? = nil
 	local idle: AnimationTrack? = nil
-	local happy: AnimationTrack? = nil
+	local cheer: AnimationTrack? = nil
+	local wave: AnimationTrack? = nil
+	local mood: StaffOutfit.Mood = "happy"
 	local open = false
 	local loading = false
 	local ready = false
@@ -141,8 +167,16 @@ function StaffPortrait.new(parent: Instance, id: string): Portrait
 				idle:Stop(0)
 			end
 		end
-		if happy and not open then
-			happy:Stop(0)
+		for _, once in { cheer, wave } do
+			if once and not open then
+				once:Stop(0)
+			end
+		end
+	end
+
+	local function playOnce(track: AnimationTrack?)
+		if open and track and not GuiService.ReducedMotionEnabled then
+			track:Play(0.1)
 		end
 	end
 
@@ -154,6 +188,9 @@ function StaffPortrait.new(parent: Instance, id: string): Portrait
 		loading = true
 		task.spawn(function()
 			local model = build(role, who)
+			if model then
+				waitForHair(model)
+			end
 			loading = false
 			if model == nil then
 				retryAt = os.clock() + RETRY_SECONDS
@@ -190,21 +227,29 @@ function StaffPortrait.new(parent: Instance, id: string): Portrait
 					made.Parent = humanoid
 					animator = made
 				end
-				idle = loadTrack(animator :: Animator, IDLE_ANIMATION, Enum.AnimationPriority.Idle)
-				happy = loadTrack(animator :: Animator, CHEER_ANIMATION, Enum.AnimationPriority.Action)
-				if idle then
-					idle.Looped = true
+				local still = loadTrack(animator :: Animator, IDLE_ANIMATION, Enum.AnimationPriority.Idle)
+				if still then
+					still.Looped = true
 				end
-				if happy then
-					happy.Looped = false
+				idle = still
+				cheer = loadTrack(animator :: Animator, CHEER_ANIMATION, Enum.AnimationPriority.Action)
+				wave = loadTrack(animator :: Animator, WAVE_ANIMATION, Enum.AnimationPriority.Action)
+				for _, once in { cheer, wave } do
+					if once then
+						once.Looped = false
+					end
 				end
 			end
+			figure = model
+			StaffOutfit.face(model, mood)
 			ready = true
 			standIn.Visible = false
 			badge.Visible = true
 			move()
 		end)
 	end
+
+	task.delay(EARLY_SECONDS, load)
 
 	return {
 		frame = frame,
@@ -223,10 +268,19 @@ function StaffPortrait.new(parent: Instance, id: string): Portrait
 			end
 			move()
 		end,
-		cheer = function()
-			if open and happy and not GuiService.ReducedMotionEnabled then
-				happy:Play(0.1)
+		face = function(wanted: StaffOutfit.Mood)
+			if mood ~= wanted then
+				mood = wanted
+				if figure then
+					StaffOutfit.face(figure, wanted)
+				end
 			end
+		end,
+		greet = function()
+			playOnce(wave)
+		end,
+		cheer = function()
+			playOnce(cheer)
 		end,
 	}
 end

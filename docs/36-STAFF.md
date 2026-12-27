@@ -37,9 +37,11 @@ We take how they work, never their pictures, names or texts.
   same people every visit, other people in your friend's cinema. Nothing is
   saved for it.
 * **Uniforms you can tell apart from across the street**: a red usher's
-  jacket and cap; a yellow shirt, a white apron and a paper hat; a green shirt
-  and cap, blue dungarees and a **broom**, which the cleaner carries and
-  sweeps with.
+  jacket, white gloves and a cap; a yellow shirt, a white apron and a paper
+  hat; a green shirt and cap, blue dungarees, yellow gloves and a **broom**,
+  which the cleaner carries and sweeps with.
+* **They smile**, and look worried while they can't keep up. With Roblox's
+  plain mouth all 24 looked bored (first Studio pass).
 
 ## 3. Step 1: in the cinema
 
@@ -47,7 +49,7 @@ Over every worker is a name tag. On your own staff it does more:
 
 | You see | When | Rule |
 | --- | --- | --- |
-| "Penny **Lv 1**" with the job's icon, a gold ring round it | Always, within 40 studs. Lilac ring on other players' staff | Hides while it would lie over a film (`Logic/TagCover`) and in build mode |
+| "Penny **Lv 1**" with the job's icon, a gold ring round it | Always, within 40 studs. Lilac ring on other players' staff | Hides while it would lie over a film (`Logic/TagCover`), but never close to your own: at the starter's booth the screen is right behind the cashier. Hides in build mode |
 | A **green spot with an arrow up** | You can afford their next level | |
 | A **TRAIN** button in the tag, with its key: F, or Y on a gamepad | You stand within 10 studs | A ProximityPrompt we draw ourselves, so it never lies on the counter's "E Sell ticket" |
 | "**7 in line! Train me!**" | They can't keep up and you can afford to train them | They ask for 6 seconds, then every 25 seconds, not all the time. They never ask for what you can't pay |
@@ -56,19 +58,32 @@ Over every worker is a name tag. On your own staff it does more:
 
 A tap or a click on the tag **or on the person**, or F close to them, opens
 the Staff menu at their card. The mouse draws a gold line round them first.
+The click lands on one clear box round the whole body: on the body itself
+two clicks in three were lost, because an arm or the broom moved under the
+mouse between press and release.
 
 **Can't keep up** is about time, not about a number: the work that waits
 takes them longer than 25 seconds (75 for the cleaner, who has until the
 next film ends). Seven guests are a problem for a level 1 cashier and
 nothing for a level 5 one.
 
+**Can't sell** is another matter: with every seat dirty the booth stops, the
+line grows, and a faster cashier would change nothing. "12 in line! Train
+me!" sent you to buy the wrong thing. So a cashier who is stopped asks for
+nothing over their head (the DIRTY SEATS sign is up there), and says why on
+their card.
+
 ## 4. Step 1: the Staff menu
 
 * Each card has their **face** (a live portrait, they breathe), their name,
   their job, the level, what they do now and at the next level, and what
   they **say**: "No line. All good!", "3 in line", "12 in line! Train me!"
-  in red, "Hire me! I sell tickets." before you hire them.
-* Hire or train them and they cheer: "Thanks! I'm faster now!"
+  in red, "Dirty seats! I can't sell." in red, "Full house! Sold out!",
+  "Hire me! I sell tickets." before you hire them.
+* Hire them and they wave: "Thanks! I start right now!" Train them and they
+  cheer: "Thanks! I'm faster now!"
+* The faces are made a few seconds after you join, so they are there the
+  first time you open the menu.
 * On a phone held sideways all three show at once. The menu's title line
   gives its room to the people when they would get rows under 64 px.
 * The ribbon says **FOR HIRE** instead of NOT HIRED.
@@ -83,13 +98,23 @@ No price, no speed, no save change.
 | Script | Does |
 | --- | --- |
 | `Logic/StaffTeam` | The 24 people and who works for whom |
-| `StaffOutfit` | Uniforms, hats, the broom |
+| `StaffOutfit` | Uniforms, hats, the broom, faces |
 | `Logic/StaffTag` | The tag's sizes and rules: what shows, when they speak |
 | `Logic/StaffTalk` | What they say, and what "can't keep up" means |
 | `Controllers/StaffController` | Draws the tags, takes the taps, says hello |
 | `Ui/StaffPortrait` | The face on a card |
 | `Ui/UpgradesPanel`, `Ui/UpgradeCards`, `Logic/MenuLayout` | The menu |
 | `Systems/Staff` (server) | Who a worker is (attributes on their model), their clothes |
+| `Systems/Shows` (server) | Tells the owner what stops the booth: `SoldOut` on the Player ("", "trash", "noSeats", "full") |
+| `Controllers/ShowController` | The DIRTY SEATS and SOLD OUT sign hangs 2 studs higher, clear of the cashier's name |
+
+Two things Roblox does that this had to work around (Studio, 2026-12-27):
+
+* It draws a whole arm or leg of an R15 body in one colour, whatever colour
+  its hand or foot has. So gloves, shoes and short sleeves are parts of the
+  uniform, like the hats.
+* What the server sets on a face (`FaceControls`) never reaches the clients.
+  So each client puts the smile on the workers it sees.
 
 ## 6. Step 2: more than one of each (PROPOSED)
 
