@@ -351,6 +351,75 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("the red carpet (D-103)", function()
+		local set = IslandLayout.photoSet(P)
+		local roadNear, roadFar = -P.sidewalk, -(P.sidewalk + P.roadWidth)
+		local BIGGEST_STAR = 3.2 -- half of the walrus, across (Creatures/GluGluTricheco)
+
+		it("stands on the ring road, in front of its own lot", function()
+			local area = set.area
+			expect(area.z - area.depth / 2 >= roadFar).toBe(true)
+			expect(area.z + area.depth / 2 <= roadNear).toBe(true)
+			expect(math.abs(area.x) + area.width / 2 <= P.lotSize / 2 - 8).toBe(true)
+			for _, point in { set.wall, set.mark, set.carpetEnd } do
+				expect(IslandLayout.contains(area, point.x, point.z)).toBe(true)
+			end
+		end)
+
+		it("looks at the cinema: the wall behind the star, the camera in front of it", function()
+			expect(set.wall.z < set.mark.z).toBe(true)
+			expect(set.mark.z < set.carpetEnd.z).toBe(true)
+			expect(set.carpetEnd.z < set.camera.z).toBe(true)
+			for _, point in { set.mark, set.carpetEnd, set.camera } do
+				expect(point.x).toBe(set.wall.x)
+			end
+		end)
+
+		it("keeps everyone who walks the street out of the picture", function()
+			local lane = IslandLayout.defaultWalks()
+			-- From the camera to the wall, as wide as the picture gets there.
+			local depth = set.camera.z - set.wall.z
+			for _, doors in { { -30, 30 }, { 30, -30 }, { -9, 7 }, { -60, -44 }, { 60, 80 } } do
+				local walks = IslandLayout.guestWalks(P, doors[1], doors[2], lane)
+				for _, way in { walks.ins[1], walks.ins[2], walks.outs[1], walks.outs[2] } do
+					for index = 2, #way do
+						for step = 0, 40 do
+							local a, b = way[index - 1], way[index]
+							local x = a.x + (b.x - a.x) * step / 40
+							local z = a.z + (b.z - a.z) * step / 40
+							local ahead = set.camera.z - z
+							local wide = math.max(8, ahead * 0.75) -- half of it: a wide phone, 45 degrees tall
+							local inPicture = ahead > 0
+								and ahead < depth
+								and math.abs(x - set.camera.x) < wide
+							expect(inPicture).toBe(false)
+							expect(IslandLayout.contains(set.area, x, z)).toBe(false)
+						end
+					end
+				end
+			end
+		end)
+
+		it("brings the star round the wall to its mark, and down the carpet to the door", function()
+			local comes, goes = set.comes, set.goes
+			expect(comes[#comes]).toEqual(set.mark)
+			expect(comes[1].z < roadFar).toBe(true) -- it appears on the plaza's sidewalk
+			local wallHalf = 7.7 -- the wall is 15.4 studs wide (Systems/Photos)
+			for index = 2, #comes do
+				local a, b = comes[index - 1], comes[index]
+				for step = 0, 20 do
+					local x = a.x + (b.x - a.x) * step / 20
+					local z = a.z + (b.z - a.z) * step / 20
+					local beside = math.abs(x - set.wall.x) - wallHalf
+					local inFront = z - set.wall.z
+					expect(math.max(beside, inFront) >= BIGGEST_STAR).toBe(true)
+				end
+			end
+			expect(goes[1].x).toBe(set.carpetEnd.x)
+			expect(goes[1].z > set.carpetEnd.z and goes[1].z < roadNear).toBe(true)
+		end)
+	end)
+
 	describe("geometry", function()
 		it("finds overlaps between turned boxes, and not between touching ones", function()
 			local a: IslandLayout.Box = { x = 0, z = 0, width = 10, depth = 10, yaw = 0 }

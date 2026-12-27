@@ -757,6 +757,27 @@ local Config: Config = {
 		stars = 3,
 		goal = "stars3",
 	},
+
+	-- D-103 (Andres's pick of 2026-12-27, "Catch it on camera";
+	-- docs/36-STAR-PHOTOS.md): a star stops on the red carpet for its photo,
+	-- then buys its ticket. PROPOSED numbers: edit them here only.
+	Photos = {
+		shots = 3,
+		comeSeconds = 30,
+		waitSeconds = 60,
+		shortWaitSeconds = 20,
+		shootSeconds = 30,
+		byeSeconds = 1.6,
+		firstRest = 1.4,
+		rest = { 1, 2 },
+		idleRest = { 3, 5 },
+		graceSeconds = 0.06,
+		lagSeconds = 1,
+		silverVisits = 3,
+		goldVisits = 10,
+		appealPerStar = 10,
+		tapStuds = 45, -- a Rare or an Epic this near its owner has its photo taken with one tap
+	},
 	GuestOutfits = GuestOutfits,
 
 	PLOT_COUNT = 6, -- on the island map, each on a 192 x 192 lot (D-034, Logic/IslandLayout)
@@ -834,6 +855,9 @@ end
 table.freeze(RarityTiers)
 table.freeze(Config.LegendaryLuck)
 table.freeze(Config.Headliner)
+table.freeze(Config.Photos.rest)
+table.freeze(Config.Photos.idleRest)
+table.freeze(Config.Photos)
 table.freeze(Config.OfflineEarnings)
 for _, step in Config.Appeal.byPrice do
 	table.freeze(step)

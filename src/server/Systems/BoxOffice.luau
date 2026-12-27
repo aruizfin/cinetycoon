@@ -604,11 +604,11 @@ local function sellTicket(player: Player, state: GuestQueue.State, part: BasePar
 	if soldOut then
 		return soldOut
 	end
-	local front = state.waiting[1]
-	if front == nil then
+	local buyer = GuestQueue.nextToBuy(state)
+	if buyer == nil then
 		return "empty"
 	end
-	local order, missed = rollOrder(player, front)
+	local order, missed = rollOrder(player, buyer)
 	local guest = GuestQueue.sellTicket(state, order)
 	if guest == nil then
 		return "empty"

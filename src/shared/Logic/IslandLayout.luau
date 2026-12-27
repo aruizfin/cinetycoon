@@ -304,6 +304,59 @@ function IslandLayout.guestWalks(
 	}
 end
 
+-- THE RED CARPET -------------------------------------------------------------
+
+-- The photo spot in front of a cinema (D-103, docs/36-STAR-PHOTOS.md), in
+-- the lot's own frame like the guests' ways: a wall on the far side of the
+-- ring road that looks at the cinema, a mark in front of it for the star, and
+-- a red carpet from there toward the door. So its owner sees the star from
+-- the lobby, and nobody walks through the picture: guests keep to the
+-- sidewalk and the zebra crossing, and no car drives on the ring road.
+export type PhotoSet = {
+	wall: Point, -- the middle of the wall's foot
+	mark: Point, -- where the star stands, looking at the cinema
+	carpetEnd: Point, -- the carpet's end, on the cinema's side
+	camera: Point, -- where the photographer stands
+	comes: { Point }, -- the star's way in: from the plaza's sidewalk, round the wall
+	goes: { Point }, -- its way on, toward the door: down the carpet
+	area: Box, -- everything on it, the fans too (`yaw` 0: along the lot's front)
+}
+
+local SET_X = -22 -- left of the zebra crossing, with room for the fans
+local SET_HALF_WIDTH = 11 -- to the outer edge of the fans
+local WALL_TO_MARK = 5.5
+local MARK_TO_CAMERA = 19
+local MARK_TO_CARPET_END = 12
+local WALL_FROM_FAR_KERB = 4 -- studs of road left behind the wall
+local ROUND_THE_WALL = 12 -- studs beside its middle where the star comes past
+
+function IslandLayout.photoSet(p: Params): PhotoSet
+	local farKerb = -(p.sidewalk + p.roadWidth)
+	local wallZ = farKerb + WALL_FROM_FAR_KERB
+	local markZ = wallZ + WALL_TO_MARK
+	local endZ = markZ + MARK_TO_CARPET_END
+	local side = SET_X - ROUND_THE_WALL
+	return {
+		wall = { x = SET_X, z = wallZ },
+		mark = { x = SET_X, z = markZ },
+		carpetEnd = { x = SET_X, z = endZ },
+		camera = { x = SET_X, z = markZ + MARK_TO_CAMERA },
+		comes = {
+			{ x = side, z = farKerb - p.sidewalk / 2 },
+			{ x = side, z = markZ - 1.5 },
+			{ x = SET_X, z = markZ },
+		},
+		goes = { { x = SET_X, z = endZ + 1 } },
+		area = {
+			x = SET_X,
+			z = (wallZ + endZ) / 2,
+			width = 2 * SET_HALF_WIDTH,
+			depth = endZ - wallZ + 2,
+			yaw = 0,
+		},
+	}
+end
+
 -- GEOMETRY -------------------------------------------------------------------
 
 -- The four corners of a box, going round.

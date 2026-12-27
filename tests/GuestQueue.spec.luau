@@ -503,6 +503,80 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("a star on the red carpet (D-103)", function()
+		it("takes no place in the line, on the street or at the booth", function()
+			local full = params({ arrivalSeconds = 1, walkInSeconds = 1, maxWaiting = 2, streetMax = 2 })
+			local plain, starred = GuestQueue.new(), GuestQueue.new()
+			local star = GuestQueue.walkAside(starred, "Legendary", "GluGluTricheco")
+			expect(star.aside).toBe(true)
+			expect(star.species).toBe("GluGluTricheco")
+			for _ = 1, 20 do
+				local a = GuestQueue.tick(plain, 0.5, full)
+				local b = GuestQueue.tick(starred, 0.5, full)
+				expect(#b.arrived).toBe(#a.arrived)
+				expect(b.turnedAway).toBe(a.turnedAway)
+				expect(#b.walkedAway).toBe(#a.walkedAway)
+			end
+			expect(GuestQueue.readyCount(starred)).toBe(GuestQueue.readyCount(plain))
+			expect(#starred.waiting).toBe(#plain.waiting + 1)
+		end)
+
+		it("holds nobody up: the booth sells past it", function()
+			local state = GuestQueue.new()
+			local star = GuestQueue.walkAside(state, "Legendary", nil)
+			expect(GuestQueue.nextToBuy(state)).toBeNil()
+			expect(GuestQueue.sellTicket(state, POPCORN)).toBeNil()
+			local person = GuestQueue.addGuest(state, "Common")
+			expect(GuestQueue.nextToBuy(state)).toBe(person)
+			expect(GuestQueue.sellTicket(state, POPCORN)).toBe(person)
+			expect(ids(state.waiting)).toEqual({ star.id })
+		end)
+
+		it("isn't sent away when the player builds into the line", function()
+			local state = GuestQueue.new()
+			local star = GuestQueue.walkAside(state, "Legendary", nil)
+			GuestQueue.addGuest(state, "Common")
+			expect(#GuestQueue.trimWaiting(state, 0)).toBe(1)
+			expect(ids(state.waiting)).toEqual({ star.id })
+		end)
+
+		it("walks up to the end of the line afterwards, and buys its ticket there", function()
+			local state = GuestQueue.new()
+			local star = GuestQueue.walkAside(state, "Legendary", nil)
+			local first = GuestQueue.addGuest(state, "Common")
+			local second = GuestQueue.addGuest(state, "Common")
+			expect(GuestQueue.comeBack(state, star.id, 3)).toBe(true)
+			expect(GuestQueue.comeBack(state, star.id, 3)).toBe(false)
+			expect(ids(state.waiting)).toEqual({ first.id, second.id, star.id })
+			expect(GuestQueue.isReady(state, star)).toBe(false)
+			GuestQueue.tick(
+				state,
+				3,
+				params({
+					arrivalSeconds = 1000,
+					maxWaiting = 2,
+					stays = function()
+						return true
+					end,
+				})
+			)
+			expect(GuestQueue.isReady(state, star)).toBe(true)
+			for _, guest in { first, second, star } do
+				expect(GuestQueue.sellTicket(state, POPCORN)).toBe(guest)
+			end
+			-- Its stop isn't part of how long guests walk in (D-070).
+			expect(state.walkSeconds).toBe(0)
+		end)
+
+		it("comes back only if it is aside", function()
+			local state = GuestQueue.new()
+			local person = GuestQueue.addGuest(state, "Common")
+			expect(GuestQueue.comeBack(state, person.id, 3)).toBe(false)
+			expect(GuestQueue.comeBack(state, 99, 3)).toBe(false)
+			expect(GuestQueue.isReady(state, person)).toBe(true)
+		end)
+	end)
+
 	describe("addGuest", function()
 		it("ignores the line limit (dev commands)", function()
 			local state = GuestQueue.new()
