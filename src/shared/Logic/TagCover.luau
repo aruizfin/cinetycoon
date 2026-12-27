@@ -10,7 +10,9 @@
 -- in viewport pixels, x to the right and y down, the space of
 -- Camera:WorldToViewportPoint; a projected point's z is its depth in studs
 -- in front of the camera (0 or less: behind it). StaffController measures the
--- tags (Logic/StaffTag) and the pictures and hides the tags.
+-- tags (Logic/StaffTag) and the pictures and hides the tags. A picture you
+-- can't see from here covers nothing: StaffController looks past the tag at
+-- each of its `looks`.
 
 local TagCover = {}
 
@@ -94,6 +96,28 @@ function TagCover.hidden(tag: Box, pictures: { Box }, wasHidden: boolean, clear:
 		end
 	end
 	return false
+end
+
+-- Where to look past the tag for the film: the points of a grid over it and
+-- `margin` px round it, as many across as down, its edges included. A
+-- picture's box on this screen is more than the picture: it goes on where a
+-- wall hides the film, and round a picture seen at a slant. By boxes alone a
+-- four-screen cinema folded the names at the booths nearly everywhere, over
+-- films nobody could see from there (PR 114's Studio test).
+TagCover.GRID = 3
+export type Look = { x: number, y: number }
+function TagCover.looks(tag: Box, margin: number): { Look }
+	local points: { Look } = {}
+	local last = TagCover.GRID - 1
+	for down = 0, last do
+		for across = 0, last do
+			table.insert(points, {
+				x = tag.x0 - margin + (tag.x1 - tag.x0 + 2 * margin) * across / last,
+				y = tag.y0 - margin + (tag.y1 - tag.y0 + 2 * margin) * down / last,
+			})
+		end
+	end
+	return points
 end
 
 -- Whether a tag is hidden after this check, and when it was first seen clear

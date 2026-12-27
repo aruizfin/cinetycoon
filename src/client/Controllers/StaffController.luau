@@ -20,7 +20,7 @@
 -- Everyone's staff smile; yours look worried while they can't keep up.
 --
 -- A name folds to a round pin with the job's icon while it would sit on a
--- cinema screen's picture, and opens again once it is clear (Logic/TagCover,
+-- film you can see, and opens again once it is clear (Logic/TagCover,
 -- StaffTag.shape). From behind the Cleaner, "CLEANER Lv 1" sat on the film
 -- title (playtest 2026-12-24, finding 5). Close to one of yours, or while
 -- they have something to say, the name stays: at the starter's booth the
@@ -81,6 +81,8 @@ local COUNTER_ROLES: { [string]: StaffTeam.Role } = { ticket = "Cashier", snack 
 local FOLDER_NAME = "StaffTags" -- in PlayerGui: a BillboardGui takes taps only there
 local UPDATE_SECONDS = 0.25 -- how often the names are read again
 local COVER_SECONDS = 0.1 -- how often they are checked against the pictures
+local SIGHT_STEPS = 12 -- see-through things in a row that a look at a film passes
+local SIGHT_SHORT = 0.5 -- studs before the picture where that look ends: the screen itself is no wall
 local WAIT_SECONDS = 10 -- for a streamed-in worker's parts
 local NEAR_STUDS = 10 -- this close to a worker their name grows a TRAIN button
 local TRAIN_KEY = Enum.KeyCode.F -- (E is the counters' and the trash's)
@@ -809,8 +811,8 @@ end
 -- THE FILMS -----------------------------------------------------------------------
 
 -- What a screen's picture covers on this screen, with its front's middle
--- and the way it faces; nil if this camera can't see its front.
-type Picture = { box: TagCover.Box, centre: Vector3, normal: Vector3 }
+-- and the way it faces; nil if this camera is behind it.
+type Picture = { box: TagCover.Box, centre: Vector3, normal: Vector3, frame: CFrame, size: Vector3 }
 
 local function pictureOf(camera: Camera, model: Instance, view: Vector2): Picture?
 	local part = model:FindFirstChild(PICTURE_NAME)
@@ -841,7 +843,56 @@ local function pictureOf(camera: Camera, model: Instance, view: Vector2): Pictur
 		table.insert(corners, { x = projected.X, y = projected.Y, z = projected.Z })
 	end
 	local box = TagCover.pictureBox(corners, view.X, view.Y)
-	return if box then { box = box, centre = centre, normal = normal } else nil
+	return if box then { box = box, centre = centre, normal = normal, frame = frame, size = size } else nil
+end
+
+-- Whether you can see `point` from `eye`: no wall between them. What you see
+-- through (glass, an item's clear Hitbox) and what moves (a guest) is no
+-- wall, and `sight` skips it from then on.
+local function inSight(eye: Vector3, point: Vector3, sight: RaycastParams): boolean
+	local way = point - eye
+	way -= way.Unit * SIGHT_SHORT
+	for _ = 1, SIGHT_STEPS do
+		local hit = Workspace:Raycast(eye, way, sight)
+		if hit == nil then
+			return true
+		end
+		local part = hit.Instance
+		if part.Anchored and math.max(part.Transparency, part.LocalTransparencyModifier) < 0.5 then
+			return false
+		end
+		sight:AddToFilter(part)
+	end
+	return true
+end
+
+-- Whether some of the film shows behind the name, or within `margin` px of
+-- it (TagCover.looks).
+local function filmBehind(
+	camera: Camera,
+	picture: Picture,
+	tag: TagCover.Box,
+	margin: number,
+	sight: RaycastParams
+): boolean
+	for _, look in TagCover.looks(tag, margin) do
+		local ray = camera:ViewportPointToRay(look.x, look.y)
+		local facing = ray.Direction:Dot(picture.normal)
+		if facing >= 0 then
+			continue -- looks away from it
+		end
+		local away = (picture.centre - ray.Origin):Dot(picture.normal) / facing
+		local point = ray.Origin + ray.Direction * away
+		local onIt = picture.frame:PointToObjectSpace(point)
+		if
+			math.abs(onIt.X) <= picture.size.X / 2
+			and math.abs(onIt.Y) <= picture.size.Y / 2
+			and inSight(ray.Origin, point, sight)
+		then
+			return true
+		end
+	end
+	return false
 end
 
 -- What the game's own buttons cover at the top of this screen, in viewport
@@ -859,10 +910,10 @@ local function hudBoxes(view: Vector2): { TagCover.Box }
 	return boxes
 end
 
--- Each name folds while it would sit on a picture behind it, and opens again
--- once it has been clear for a moment (Logic/TagCover, reshape). One of
--- yours hangs under their chin while a button is over its place. Also notes
--- which ones are on this screen at all.
+-- Each name folds while it would sit on a film you can see behind it, and
+-- opens again once it has been clear for a moment (Logic/TagCover, reshape).
+-- One of yours hangs under their chin while a button is over its place. Also
+-- notes which ones are on this screen at all.
 local function checkCover(camera: Camera)
 	local view = camera.ViewportSize
 	local eye = camera.CFrame.Position
@@ -875,6 +926,8 @@ local function checkCover(camera: Camera)
 	end
 	local buttons = hudBoxes(view)
 	local atOneStud = view.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2))
+	local sight = RaycastParams.new()
+	sight.FilterType = Enum.RaycastFilterType.Exclude
 	for _, worker in workers do
 		worker.inView = false
 		local over = worker.head.Position + Vector3.new(0, worker.lift, 0)
@@ -887,15 +940,19 @@ local function checkCover(camera: Camera)
 		if box == nil then
 			continue -- behind the camera
 		end
-		local behind: { TagCover.Box } = {}
+		local was = worker.covered
+		local film = false
 		for _, picture in pictures do
-			if (over - picture.centre):Dot(picture.normal) > 0 then
-				table.insert(behind, picture.box) -- the name is in front of it
+			if
+				(over - picture.centre):Dot(picture.normal) > 0 -- the name is in front of it
+				and TagCover.hidden(box, { picture.box }, was)
+				and filmBehind(camera, picture, box, if was then TagCover.CLEAR else TagCover.MARGIN, sight)
+			then
+				film = true
+				break
 			end
 		end
-		local was = worker.covered
-		local covered, since =
-			TagCover.settle(was, TagCover.hidden(box, behind, was), worker.clearSince, os.clock())
+		local covered, since = TagCover.settle(was, film, worker.clearSince, os.clock())
 		worker.covered = covered
 		worker.clearSince = since
 		local moved = covered ~= was

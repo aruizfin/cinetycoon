@@ -84,6 +84,33 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("looks", function()
+		local tag: Box = { x0 = 100, y0 = 200, x1 = 250, y1 = 234 }
+
+		it("looks past the tag at its corners, its edges and its middle", function()
+			local looks = TagCover.looks(tag, 0)
+			expect(#looks).toBe(TagCover.GRID * TagCover.GRID)
+			expect(looks[1]).toEqual({ x = 100, y = 200 })
+			expect(looks[5]).toEqual({ x = 175, y = 217 })
+			expect(looks[9]).toEqual({ x = 250, y = 234 })
+		end)
+		it("looks as far round it as a picture may be to count", function()
+			local shown = TagCover.looks(tag, TagCover.MARGIN)
+			expect(shown[1]).toEqual({ x = 100 - TagCover.MARGIN, y = 200 - TagCover.MARGIN })
+			local hidden = TagCover.looks(tag, TagCover.CLEAR)
+			expect(hidden[9]).toEqual({ x = 250 + TagCover.CLEAR, y = 234 + TagCover.CLEAR })
+		end)
+		it("leaves no gap a cinema screen fits through", function()
+			-- 40 studs wide, 100 studs away: the farthest a four-screen cinema
+			-- puts one. Between two looks round a full-size, folded name:
+			local wide = StaffTag.MAX.w + 2 * TagCover.CLEAR
+			local tall = StaffTag.MAX.h + 2 * TagCover.CLEAR
+			local px = AT_ONE_STUD / 100
+			expect(wide / (TagCover.GRID - 1) < 40 * px).toBe(true)
+			expect(tall / (TagCover.GRID - 1) < 12 * px).toBe(true)
+		end)
+	end)
+
 	-- Points in the camera's own space: x right, y up, z its depth in front.
 	local function project(point: Point): Point
 		return {
