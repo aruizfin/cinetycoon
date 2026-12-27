@@ -143,9 +143,9 @@ and toasts, then fires `StarArrival` to every client with the cinema's
 ## 7. Who comes first, and who has to be earned (D-103)
 
 **DECIDED, [MVP], 2026-12-27** (Andres's pick "Catch it on camera", whose
-card said this order comes with it). From his beta playtest. In his first
+card said this order comes with it). From Andres's beta playtest, in its first
 minutes: "Chuck Pelican, the best one, has already came into my cinema". And
-how he would start the game instead: "a legendary guest arriving, but not the
+how the game should start instead: "a legendary guest arriving, but not the
 main one that you have statues at the middle of the city". It was backwards:
 the star with the statue was the gift every new player got (D-081's first
 rule), and the ones nobody had heard of came after it.
