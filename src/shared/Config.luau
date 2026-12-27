@@ -144,6 +144,26 @@ export type HeadlinerRules = {
 	goal: string, -- the Logic/GoalChain goal that asks for as many: once done, he keeps coming
 }
 
+-- Logic/PhotoStop and Logic/Photos Rules (D-103): a star's stop on the red
+-- carpet, and what its photos are worth.
+export type PhotoRules = {
+	shots: number, -- photos a visit
+	comeSeconds: number, -- the walk to its mark takes this long at most
+	waitSeconds: number, -- then it waits this long for its owner's camera
+	shortWaitSeconds: number, -- ...once there is nothing left to win from it
+	shootSeconds: number, -- the camera is out this long at most
+	byeSeconds: number, -- after the last photo it stands there this long, for the screen to look at
+	firstRest: number, -- before its first move for the camera
+	rest: { number }, -- between two moves for the camera, from and to
+	idleRest: { number }, -- between two moves while it waits, from and to
+	graceSeconds: number, -- a photo this much too early or too late is still perfect
+	lagSeconds: number, -- how far behind the server a press of the button may be
+	silverVisits: number, -- the frame turns silver at this many visits...
+	goldVisits: number, -- ...and gold at this many
+	appealPerStar: number, -- each star of a photo, while the Star Wall stands
+	tapStuds: number, -- a Rare or an Epic this near its owner has its photo taken with one tap
+}
+
 -- A gamepass sold in the Shop (D-059, docs/26-GAMEPASSES.md). Same shape as
 -- PassState.Def (shared/Logic/PassState.luau), which holds the rules.
 export type PassDef = {
@@ -235,6 +255,7 @@ export type Config = {
 	LegendaryLuck: LegendaryLuck,
 	StarWait: StarWaitRules,
 	Headliner: HeadlinerRules,
+	Photos: PhotoRules,
 	GuestOutfits: GuestOutfits,
 
 	-- Plots (each player owns one cinema on a shared server)
@@ -760,13 +781,15 @@ local Config: Config = {
 
 	-- D-103 (Andres's pick of 2026-12-27, "Catch it on camera";
 	-- docs/36-STAR-PHOTOS.md): a star stops on the red carpet for its photo,
-	-- then buys its ticket. PROPOSED numbers: edit them here only.
+	-- then buys its ticket. The first star's ticket pays for a new cinema's
+	-- Cashier, so it never waits long (D-100's pace). PROPOSED numbers: edit
+	-- them here only.
 	Photos = {
 		shots = 3,
 		comeSeconds = 30,
-		waitSeconds = 60,
+		waitSeconds = 45,
 		shortWaitSeconds = 20,
-		shootSeconds = 30,
+		shootSeconds = 25,
 		byeSeconds = 1.6,
 		firstRest = 1.4,
 		rest = { 1, 2 },
@@ -776,7 +799,7 @@ local Config: Config = {
 		silverVisits = 3,
 		goldVisits = 10,
 		appealPerStar = 10,
-		tapStuds = 45, -- a Rare or an Epic this near its owner has its photo taken with one tap
+		tapStuds = 45,
 	},
 	GuestOutfits = GuestOutfits,
 

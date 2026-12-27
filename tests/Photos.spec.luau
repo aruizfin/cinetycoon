@@ -100,6 +100,24 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("the camera", function()
+		it("comes with the first star: a Rare has no photo before that", function()
+			local function isStar(species: string): boolean
+				return species == STAR
+			end
+			local album: Photos.Album = {}
+			expect(Photos.metStar(album, isStar)).toBe(false)
+			Photos.visit(album, "BuBuOpossum")
+			expect(Photos.metStar(album, isStar)).toBe(false)
+			Photos.visit(album, STAR)
+			expect(Photos.metStar(album, isStar)).toBe(true)
+			-- A photo counts too: its ticket comes after it.
+			local early: Photos.Album = {}
+			Photos.keep(early, STAR, shot(1))
+			expect(Photos.metStar(early, isStar)).toBe(true)
+		end)
+	end)
+
 	describe("one line of text for every screen", function()
 		local album: Photos.Album = {
 			GluGluTricheco = { stars = 3, visits = 12, action = "BrainFreeze", at = 1.62, signed = true },

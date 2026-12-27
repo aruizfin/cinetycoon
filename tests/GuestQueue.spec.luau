@@ -473,36 +473,6 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
-	describe("walkIn (a star who waited outside, D-103)", function()
-		it("sets off for the booth now, and can buy once it has walked in", function()
-			local state = GuestQueue.new()
-			GuestQueue.tick(state, 1, params({ walkInSeconds = 10 }))
-			local star = GuestQueue.walkIn(state, 10, "Legendary", "GluGluTricheco")
-			expect(star.rarity).toBe("Legendary")
-			expect(star.species).toBe("GluGluTricheco")
-			expect(star.arrivedAt).toBe(1)
-			expect(GuestQueue.isReady(state, star)).toBe(false)
-			GuestQueue.tick(state, 10, params({ walkInSeconds = 10 }))
-			expect(GuestQueue.isReady(state, star)).toBe(true)
-		end)
-
-		it("comes to a full line too, and stays in it", function()
-			local state = GuestQueue.new()
-			local function isStar(guest: GuestQueue.Guest): boolean
-				return guest.rarity == "Legendary"
-			end
-			local full = params({ maxWaiting = 2, walkInSeconds = 5, stays = isStar })
-			for _ = 1, 10 do
-				GuestQueue.tick(state, 4, full)
-			end
-			expect(GuestQueue.readyCount(state)).toBe(2)
-			local star = GuestQueue.walkIn(state, 5, "Legendary", nil)
-			expect(#GuestQueue.tick(state, 5, full).walkedAway).toBe(0)
-			expect(GuestQueue.readyCount(state)).toBe(3)
-			expect(table.find(state.waiting, star) ~= nil).toBe(true)
-		end)
-	end)
-
 	describe("a star on the red carpet (D-103)", function()
 		it("takes no place in the line, on the street or at the booth", function()
 			local full = params({ arrivalSeconds = 1, walkInSeconds = 1, maxWaiting = 2, streetMax = 2 })
@@ -566,6 +536,23 @@ return function(t: TestKit.Kit)
 			end
 			-- Its stop isn't part of how long guests walk in (D-070).
 			expect(state.walkSeconds).toBe(0)
+		end)
+
+		it("comes to a full line too, and stays in it", function()
+			local state = GuestQueue.new()
+			local function isStar(guest: GuestQueue.Guest): boolean
+				return guest.rarity == "Legendary"
+			end
+			local full = params({ maxWaiting = 2, walkInSeconds = 5, stays = isStar })
+			for _ = 1, 10 do
+				GuestQueue.tick(state, 4, full)
+			end
+			expect(GuestQueue.readyCount(state)).toBe(2)
+			local star = GuestQueue.walkAside(state, "Legendary", nil)
+			expect(GuestQueue.comeBack(state, star.id, 5)).toBe(true)
+			expect(#GuestQueue.tick(state, 5, full).walkedAway).toBe(0)
+			expect(GuestQueue.readyCount(state)).toBe(3)
+			expect(table.find(state.waiting, star) ~= nil).toBe(true)
 		end)
 
 		it("comes back only if it is aside", function()

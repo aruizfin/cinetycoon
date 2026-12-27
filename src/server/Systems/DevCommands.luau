@@ -32,6 +32,10 @@
 -- "/films all" gives every film, "/films reset" takes back the films won:
 -- "/goals 1" first for a new player's films), "/stars" (your cinema's
 -- appeal, stars and sales bonus, and each decoration that counts, D-082),
+-- "/photo" (a star comes and stops on your red carpet; "/photo stellina"
+-- names it, "/photo all" gives a perfect photo of every creature, "/photo
+-- visits 3" counts three more visits of each, "/photo none" empties the
+-- album, D-103),
 -- "/resetdata". They save
 -- hours of grinding when testing late-game states and rare guests.
 --
@@ -51,6 +55,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Creatures = require(Shared:WaitForChild("Creatures"))
 local ShowcaseCinema = require(Shared:WaitForChild("ShowcaseCinema"))
 local Rarity = require(Shared:WaitForChild("Logic"):WaitForChild("Rarity"))
 
@@ -69,6 +74,7 @@ local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local OfflineEarnings = require(Systems:WaitForChild("OfflineEarnings"))
 local Films = require(Systems:WaitForChild("Films"))
+local Photos = require(Systems:WaitForChild("Photos"))
 local Appeal = require(Systems:WaitForChild("Appeal"))
 local Headliner = require(Systems:WaitForChild("Headliner"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
@@ -384,6 +390,23 @@ local COMMANDS: { [string]: Handler } = {
 		print(`[DevCommands] {text}. Counted: {table.concat(kinds, ", ")}`)
 		announce(player, text, "info")
 	end,
+	-- "/photo": a star comes and stops on your red carpet (D-103), as every
+	-- star does ("/legendary" ones walk straight to the line). "/photo
+	-- diamond" names it. "/photo all", "/photo visits 3" and "/photo none"
+	-- change the album.
+	photo = function(player, args)
+		local first = string.lower(args[1] or "")
+		if first == "all" or first == "none" or first == "visits" then
+			Photos.setForTesting(player, first, tonumber(args[2]))
+			return
+		end
+		local query = if first ~= "" then first else nil
+		local legendary = query == nil or Creatures.findSpecies("Legendary", query) ~= nil
+		local rarity = if legendary then "Legendary" else "Mythic"
+		if not BoxOffice.starForTesting(player, rarity, query) then
+			announce(player, "A star is on your red carpet already.", "warning")
+		end
+	end,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then
 			Cash.refresh(player)
@@ -391,6 +414,7 @@ local COMMANDS: { [string]: Handler } = {
 			Settings.publish(player) -- back to the defaults
 			Land.refresh(player) -- back to the start tiles
 			Build.refresh(player) -- back to the starter cinema
+			Photos.refresh(player) -- no photos
 			Goals.refresh(player) -- back to the first goal
 			-- A new save's luck: Glu Glu first, and the Pellicano to be
 			-- earned again.

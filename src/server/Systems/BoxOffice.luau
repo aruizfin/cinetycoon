@@ -9,6 +9,8 @@
 --   waits outside while its owner is in build mode (Systems/StarWait,
 --   D-103). The one everybody wants, the Pellicano, only visits a cinema
 --   with 3 cinema stars (Systems/Headliner, D-103): earning them brings him.
+--   Before its ticket a star stops on the red carpet for its photo
+--   (Systems/Photos, D-103).
 --
 -- The snack menu (D-032, DECIDED; docs/11-SNACK-MENU.md): with each ticket
 -- the server rolls the guest's order from what this player sells
@@ -76,6 +78,7 @@ local Shows = require(Systems:WaitForChild("Shows"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local Appeal = require(Systems:WaitForChild("Appeal"))
 local Headliner = require(Systems:WaitForChild("Headliner"))
+local Photos = require(Systems:WaitForChild("Photos"))
 local StarWait = require(Systems:WaitForChild("StarWait"))
 
 local TICKET_TAG = "TicketCounter"
@@ -250,8 +253,11 @@ end
 
 -- The star who walks in to this player's cinema now, if it is time for one:
 -- the headliner, or a creature picked only now, so that a new save meets
--- them in their order.
+-- them in their order. One at a time on the red carpet.
 local function nextStar(player: Player): (string?, string?)
+	if Photos.busy(player) then
+		return nil, nil
+	end
 	local star = StarWait.next(player)
 	if star == nil then
 		return nil, nil
@@ -337,8 +343,10 @@ end
 -- Every client rolls a red carpet out of this cinema's door, toward the
 -- street, while the star walks in (StarArrivalController, D-045): where
 -- guests step on, in front of the way in the player built (Build.doors,
--- D-049). Cosmetic: the payload only says where and which tier.
-local function rollOutCarpet(player: Player, rarity: string)
+-- D-049). A star with a stop (`stage`, Systems/Photos) has a carpet of its
+-- own on the street first: searchlights over that one, and the door's as it
+-- walks in. Cosmetic: the payload only says where and which tier.
+local function rollOutCarpet(player: Player, rarity: string, stage: CFrame?)
 	local plot = Plots.getPlot(player)
 	local doors = Build.doors(player)
 	local base = if plot then plot.PrimaryPart else nil
@@ -352,9 +360,10 @@ local function rollOutCarpet(player: Player, rarity: string)
 	end
 	local at = doors.entrance
 	Remotes.get("StarArrival"):FireAllClients({
-		cframe = CFrame.lookAt(at, at + out.Unit),
+		cframe = stage or CFrame.lookAt(at, at + out.Unit),
 		rarity = rarity,
 		ownerUserId = player.UserId,
+		stage = stage ~= nil,
 	})
 end
 
@@ -395,7 +404,39 @@ local function announceArrivals(player: Player, guests: { Guest })
 					announce:FireClient(other, text, if mythic then "mythic" else "rarity")
 				end
 			end
+			local places = Photos.places(player, guest.id)
+			rollOutCarpet(player, guest.rarity, if places then places.mark else nil)
+		end
+	end
+end
+
+-- A star comes: it stops on its red carpet first (Systems/Photos), or walks
+-- straight to the line where there is no street for one.
+local function starComes(
+	player: Player,
+	state: GuestQueue.State,
+	rarity: string,
+	species: string?,
+	walkInSeconds: number
+): Guest
+	local star = GuestQueue.walkAside(state, rarity, species)
+	if not Photos.begin(player, star.id, species, rarity) then
+		GuestQueue.comeBack(state, star.id, walkInSeconds)
+	end
+	return star
+end
+
+-- Its stop is over: up to the end of the line, along the door's carpet.
+local function starGoesOn(player: Player, guestId: number, seconds: number)
+	local state = queues[player]
+	if state == nil then
+		return
+	end
+	for _, guest in state.waiting do
+		if guest.id == guestId and GuestQueue.comeBack(state, guestId, seconds) then
 			rollOutCarpet(player, guest.rarity)
+			changed(player)
+			return
 		end
 	end
 end
@@ -627,6 +668,7 @@ local function sellTicket(player: Player, state: GuestQueue.State, part: BasePar
 	if profile then
 		profile.stats.ticketsSold += 1
 	end
+	Photos.visited(player, guest.species) -- who bought a ticket came (D-103)
 	announceSale(player, {
 		kind = "ticket",
 		guest = guest,
@@ -854,12 +896,27 @@ function BoxOffice.addGuestsForTesting(player: Player, count: number, rarity: st
 	changed(player)
 end
 
+-- For the /photo dev command: a star comes now, the way every star does,
+-- with its stop on the red carpet. False while another one is on it.
+function BoxOffice.starForTesting(player: Player, rarity: string, species: string?): boolean
+	local state = queues[player]
+	if state == nil or Photos.busy(player) then
+		return false
+	end
+	local picked = testSpecies(player, rarity, species)
+	local star = starComes(player, state, rarity, picked, Config.GUEST_WALK_IN_SECONDS)
+	announceArrivals(player, { star })
+	changed(player)
+	return true
+end
+
 function BoxOffice.init() end
 
 function BoxOffice.start()
 	watchTag(TICKET_TAG, "Sell ticket", onSellTicket)
 	watchTag(SNACK_TAG, SNACK_IDLE_TEXT, onServeSnack)
 	Build.onChanged(fitLines)
+	Photos.onOver(starGoesOn)
 
 	PlayerData.onLoaded(function(player)
 		queues[player] = GuestQueue.new()
@@ -909,8 +966,7 @@ function BoxOffice.start()
 			})
 			local starRarity, starSpecies = nextStar(player)
 			if starRarity then
-				local star = GuestQueue.walkIn(state, walkInSeconds, starRarity, starSpecies)
-				table.insert(result.arrived, star)
+				table.insert(result.arrived, starComes(player, state, starRarity, starSpecies, walkInSeconds))
 			end
 			if #result.gaveUp > 0 then
 				for _, guest in result.gaveUp do

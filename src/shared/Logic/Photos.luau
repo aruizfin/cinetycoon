@@ -15,6 +15,8 @@
 --   3. A Mythic's frame is gold from the start: nobody waits for 10 of them.
 --   4. A Rare or an Epic is one tap: no stars to rate, always in wood.
 --   5. A visit is a ticket sold: who only stood outside didn't come.
+--   6. The camera comes with the first star. Until then nobody asks for a
+--      Rare's photo: a new player's first minutes are about selling tickets.
 
 local Photos = {}
 
@@ -106,6 +108,16 @@ function Photos.frame(photo: Photo, rarity: string, rules: Rules): Frame
 		return "gold"
 	end
 	return if photo.visits >= rules.silverVisits then "silver" else "wood"
+end
+
+-- Has a star come yet (rule 6)? `isStar` says which species are stars.
+function Photos.metStar(album: Album, isStar: (species: string) -> boolean): boolean
+	for species, photo in album do
+		if (photo.visits > 0 or photo.stars > 0) and isStar(species) then
+			return true
+		end
+	end
+	return false
 end
 
 -- How many species have their photo on the wall.

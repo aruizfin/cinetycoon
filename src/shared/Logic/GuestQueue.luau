@@ -331,21 +331,9 @@ function GuestQueue.trimSnackOrders(state: State, max: number): { Guest }
 	return trimBack(state.snackOrders, max)
 end
 
--- A star guest who waited outside for the owner to look (Logic/StarWait,
--- D-103) sets off for the booth now, whether the line has room or not: a
--- star stays in a full one (`stays`, D-070).
-function GuestQueue.walkIn(state: State, seconds: number, rarity: string, species: string?): Guest
-	local guest = newGuest(state, rarity, species)
-	if seconds > 0 then
-		guest.arrivedAt = state.clock
-		guest.readyAt = state.clock + seconds
-	end
-	table.insert(state.waiting, guest)
-	return guest
-end
-
--- A star guest who stops on the red carpet first, for its photo
--- (Logic/PhotoStop, D-103).
+-- A star comes (Logic/StarWait, D-103), whether the line has room or not: it
+-- stays in a full one (`stays`, D-070). It stands aside first, on the red
+-- carpet for its photo (Logic/PhotoStop), until comeBack.
 function GuestQueue.walkAside(state: State, rarity: string, species: string?): Guest
 	local guest = newGuest(state, rarity, species)
 	guest.aside = true
@@ -353,8 +341,8 @@ function GuestQueue.walkAside(state: State, rarity: string, species: string?): G
 	return guest
 end
 
--- Its stop is over: it walks up to the end of the line in `seconds`. False
--- if it isn't aside (any more).
+-- It sets off for the end of the line now, a walk of `seconds`. False if it
+-- isn't aside (any more).
 function GuestQueue.comeBack(state: State, guestId: number, seconds: number): boolean
 	for index, guest in state.waiting do
 		if guest.id == guestId and guest.aside then
