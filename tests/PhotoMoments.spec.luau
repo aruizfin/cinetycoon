@@ -122,7 +122,9 @@ return function(t: TestKit.Kit)
 			expect(moment.from < CreaturePose.SNAP_SLAM_TIME and moment.to > CreaturePose.SNAP_SLAM_TIME).toBe(
 				true
 			)
-			expect(moment.best >= CreaturePose.SNAP_SLAM_TIME).toBe(true)
+			-- A perfect photo shows him with his beak open, on its way down.
+			local open = CreaturePose.snapCurve(moment.best)
+			expect(open > 0.2 and open < 0.8).toBe(true)
 			expect(moment.inARow > 1 and moment.gap > 0).toBe(true)
 		end)
 	end)

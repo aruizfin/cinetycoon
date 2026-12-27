@@ -235,16 +235,14 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
-		it(
-			"keeps the pose of the picture inside the move, and inside the moment when it is perfect",
-			function()
-				local shot = PhotoStop.score(CLAP, "Snap", CLAP.from - GRACE / 2, GRACE)
-				expect(shot.at).toBe(CLAP.from)
-				expect(PhotoStop.score(CLAP, "Snap", CLAP.seconds + 0.1, GRACE).at).toBe(CLAP.seconds)
-				expect(PhotoStop.score(CLAP, "Snap", -4, GRACE).at).toBe(0)
-				expect(PhotoStop.score(CLAP, nil, 0, GRACE).action).toBeNil()
+		it("keeps the pose of the picture inside the move, and shows a perfect one at its best", function()
+			for _, seconds in { CLAP.from - GRACE / 2, CLAP.best, CLAP.to } do
+				expect(PhotoStop.score(CLAP, "Snap", seconds, GRACE).at).toBe(CLAP.best)
 			end
-		)
+			expect(PhotoStop.score(CLAP, "Snap", CLAP.seconds + 0.1, GRACE).at).toBe(CLAP.seconds)
+			expect(PhotoStop.score(CLAP, "Snap", -4, GRACE).at).toBe(0)
+			expect(PhotoStop.score(CLAP, nil, 0, GRACE).action).toBeNil()
+		end)
 	end)
 
 	describe("taking photos", function()

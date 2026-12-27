@@ -42,6 +42,7 @@ export type Moment = {
 	action: string,
 	from: number,
 	to: number,
+	best: number,
 	seconds: number,
 	other: string?,
 	otherSeconds: number?,
@@ -202,13 +203,9 @@ function PhotoStop.score(moment: Moment, action: string?, seconds: number, grace
 	elseif seconds > moment.to + grace then
 		return { stars = 2, verdict = "late", action = action, at = at }
 	end
-	-- Within the grace, the picture shows the moment itself.
-	return {
-		stars = 3,
-		verdict = "perfect",
-		action = action,
-		at = math.clamp(seconds, moment.from, moment.to),
-	}
+	-- Whoever caught the moment gets the picture of it at its best: the
+	-- Pellicano's beak is open for less than half of his.
+	return { stars = 3, verdict = "perfect", action = action, at = moment.best }
 end
 
 -- The owner presses the button: `serial` is the move on their screen (nil:

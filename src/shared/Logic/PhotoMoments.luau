@@ -25,7 +25,7 @@ export type Moment = {
 	action: string, -- the move to catch (a CreaturePose action)
 	from: number, -- a photo is perfect from this many seconds into it...
 	to: number, -- ...until this many
-	best: number, -- the second it looks its best
+	best: number, -- the second it looks its best: what a perfect photo shows
 	seconds: number, -- how long the whole move takes
 	wait: string, -- what to wait for: "Snap when Glu Glu's brain freezes!"
 	other: string?, -- a star's other move, in between
@@ -64,7 +64,7 @@ local CLAP: Moment = {
 	action = "Snap",
 	from = 0.22, -- the beak is wide open...
 	to = 0.56, -- ...it claps, and the wings are out
-	best = 0.38,
+	best = 0.33, -- on its way down: open, with both eyes over it
 	seconds = 0.6,
 	wait = "Snap when the Pellicano claps his beak!",
 	other = "Honk",
