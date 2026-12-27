@@ -27,6 +27,7 @@ export type Invite = {
 	go: Box,
 	close: Box, -- as big as a finger; the X drawn in it is smaller
 	time: Box,
+	worth: Box, -- a sticker on the picture's corner: what the photo adds
 }
 
 export type Camera = {
@@ -54,6 +55,7 @@ export type Card = {
 	first: Box, -- the left button of two
 	second: Box, -- the right one
 	only: Box, -- one button alone
+	worth: Box, -- a sticker on the photo's corner: what it adds
 }
 
 PhotoLayout.TAP = 44 -- px: the least a finger needs
@@ -72,6 +74,12 @@ end
 -- The space kept to the screen's edges.
 local function edge(height: number): number
 	return between(height * 0.028, 8, 22)
+end
+
+-- A sticker `high` px high over a picture's top left corner, which is at
+-- `x`, `y`: `out` of its height sticks out of it.
+local function sticker(x: number, y: number, high: number, out: number): Box
+	return box(x - high * (out + 0.1), y - high * out, high * 2.6, high)
 end
 
 -- `button`: with its button, else just the picture and its words.
@@ -94,6 +102,7 @@ function PhotoLayout.invite(width: number, height: number, button: boolean): Inv
 		close = box(wide - pad * 1.6 + 1, -tap * 0.55, tap, tap),
 		-- The time it still waits: a thin line along the card's bottom.
 		time = box(pad * 2.4 + inside, high - pad * 1.05, words, between(high * 0.055, 4, 6)),
+		worth = sticker(pad, pad, between(high * 0.29, 19, 27), 0.62),
 	}
 end
 
@@ -180,6 +189,7 @@ function PhotoLayout.card(width: number, height: number): Card
 		first = box(left, buttonTop, half, buttonHigh),
 		second = box(left + half + gap, buttonTop, half, buttonHigh),
 		only = box(left, buttonTop, words, buttonHigh),
+		worth = sticker(inner * 0.15, high * 0.03, between(high * 0.135, 27, 46), 0.3),
 	}
 end
 

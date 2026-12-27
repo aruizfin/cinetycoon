@@ -94,9 +94,9 @@ end
 -- Where it goes. `stands`: the player's Star Wall stands in the cinema.
 function PhotoWords.outcome(outcome: Outcome, stands: boolean): string
 	if not stands then
-		return "Hang it on your new Star Wall."
+		return "Hang it on your Star Wall!"
 	elseif outcome == "new" then
-		return "It hangs on your Star Wall now."
+		return "It's on your Star Wall now!"
 	elseif outcome == "better" or outcome == "same" then
 		return "It takes the old one's place."
 	elseif outcome == "signed" then
@@ -111,15 +111,15 @@ function PhotoWords.nextTime(photo: Photo, rarity: string, rules: Rules): string
 	if rarity ~= "Legendary" and rarity ~= "Mythic" then
 		return nil
 	elseif photo.stars < PERFECT then
-		return "Next visit: catch its big moment for 3 stars."
+		return "Next time: its big moment for 3 stars!"
 	elseif not photo.signed then
-		return "Next visit: one more photo and it signs."
+		return "Next time: one more photo and it signs."
 	elseif rarity == "Mythic" then
 		return nil -- its frame is gold from the start
 	elseif photo.visits < rules.silverVisits then
-		return `At {rules.silverVisits} visits its frame turns silver.`
+		return `{rules.silverVisits} visits turn its frame silver.`
 	elseif photo.visits < rules.goldVisits then
-		return `At {rules.goldVisits} visits its frame turns gold.`
+		return `{rules.goldVisits} visits turn its frame gold.`
 	end
 	return nil
 end

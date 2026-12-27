@@ -35,6 +35,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Audio = require(Shared:WaitForChild("Audio"))
+local CatalogCards = require(Logic:WaitForChild("CatalogCards"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 local PhotoLayout = require(Logic:WaitForChild("PhotoLayout"))
@@ -631,7 +632,11 @@ local function onKept(data: { [string]: any })
 		return
 	end
 	local outcome: PhotoWords.Outcome = data.outcome
-	local stands = BuildController.hasItem(STAR_WALL)
+	local stands = data.hangs == true -- a Star Wall stands in the cinema
+	-- What the photo adds to it, in the words of a decoration's card.
+	local worth = if type(data.appeal) == "number" and data.appeal > 0
+		then CatalogCards.appealText(data.appeal)
+		else nil
 	-- This visit's photo, which may not be the one that stays on the wall. The
 	-- star signs the one on the wall, so that one is on the card then.
 	local shown: { [string]: any } = if outcome == "signed" then album else data
@@ -664,6 +669,7 @@ local function onKept(data: { [string]: any })
 			photo = photo,
 			title = PhotoWords.signature(info.displayName),
 			line = PhotoWords.outcome(outcome, stands),
+			worth = worth,
 			seconds = TAP_SECONDS,
 			button = if stands then nil else "Hang it",
 			icon = if stands then nil else "photo",
@@ -699,6 +705,7 @@ local function onKept(data: { [string]: any })
 		title = PhotoWords.title(outcome, stars),
 		line = PhotoWords.outcome(outcome, stands),
 		more = PhotoWords.nextTime(album, rarity, Config.Photos),
+		worth = worth,
 		signs = outcome == "signed",
 		hang = if stands
 			then nil

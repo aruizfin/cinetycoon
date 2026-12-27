@@ -36,6 +36,7 @@ local FIELD_OF_VIEW = 30
 -- holds the name and the stars.
 local WINDOW = { x = 0.05, y = 0.045, w = 0.9, h = 0.7 }
 local STRIP = { x = 0.05, y = 0.765, w = 0.9, h = 0.2 }
+local TITLE = { x = 0.08, w = 0.84 } -- in the strip: the longest name keeps off the paper's edges
 local PLAIN = Color3.fromRGB(150, 146, 156) -- the light from everywhere...
 local LAMP = Color3.fromRGB(255, 250, 240) -- ...and from over the photographer's shoulder
 -- The burst of rays behind the creature: every second 15 degrees is lit.
@@ -266,8 +267,8 @@ function PhotoPicture.new(parent: Instance, props: Props): Frame
 			Kit.label(paper, {
 				name = "Title",
 				text = title,
-				size = UDim2.fromScale(STRIP.w, if alone then STRIP.h * 0.72 else STRIP.h * 0.54),
-				position = UDim2.fromScale(STRIP.x, STRIP.y + (if alone then STRIP.h * 0.14 else 0)),
+				size = UDim2.fromScale(TITLE.w, if alone then STRIP.h * 0.72 else STRIP.h * 0.54),
+				position = UDim2.fromScale(TITLE.x, STRIP.y + (if alone then STRIP.h * 0.14 else 0)),
 				color = Theme.Colors.ink,
 				minText = 6,
 				maxText = maxText,

@@ -40,6 +40,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
+local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 local RedCarpet = require(Shared:WaitForChild("RedCarpet"))
@@ -49,6 +50,7 @@ local IslandLayout = require(Logic:WaitForChild("IslandLayout"))
 local PhotoMoments = require(Logic:WaitForChild("PhotoMoments"))
 local Album = require(Logic:WaitForChild("Photos"))
 local PhotoStop = require(Logic:WaitForChild("PhotoStop"))
+local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
 local Rarity = require(Logic:WaitForChild("Rarity"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 
@@ -195,12 +197,25 @@ local function publish(player: Player)
 	end
 end
 
+-- Whether a Star Wall stands in the cinema of this save.
+local function wallStands(profile: ProfileSchema.Profile): boolean
+	for _, entry in profile.layout do
+		local def = BuildCatalog.byId[entry.itemId]
+		if def and def.photos then
+			return true
+		end
+	end
+	return false
+end
+
 -- A photo goes in the album (or doesn't), and its owner sees the card.
 local function keep(player: Player, species: string, rarity: string, shot: Album.Shot, stars: number)
-	local album = albumOf(player)
-	if album == nil then
+	local profile = PlayerData.get(player)
+	if profile == nil then
 		return
 	end
+	local album = profile.photos
+	local before = Album.appeal(album, Config.Photos)
 	local outcome = Album.keep(album, species, shot)
 	publish(player)
 	tell(player, {
@@ -213,6 +228,8 @@ local function keep(player: Player, species: string, rarity: string, shot: Album
 		action = shot.action,
 		at = shot.at,
 		photo = table.clone(album[species]),
+		appeal = Album.appeal(album, Config.Photos) - before, -- what it adds while the wall stands
+		hangs = wallStands(profile),
 	})
 end
 

@@ -78,6 +78,11 @@ return function(t: TestKit.Kit)
 				check(without.card.w < with.card.w - 100, "narrower")
 				expect(without.title).toEqual(with.title)
 				check(without.title.x + without.title.w <= without.card.w, "its words fit")
+				-- The sticker with what the photo adds: over the picture's corner.
+				local worth = without.worth
+				check(overlap(worth, without.picture), "it sticks to the picture")
+				check(not overlap(worth, without.title), "and covers no words")
+				check(without.card.x + worth.x >= 0 and worth.h >= 18, "on the screen, and readable")
 			end)
 		end
 	end)
@@ -147,6 +152,11 @@ return function(t: TestKit.Kit)
 				check(not overlap(card.first, card.second), "two buttons")
 				check(card.first.h >= PhotoLayout.TAP and card.first.w >= 60, "a thumb hits them")
 				check(card.title.w >= 120, `room for words: {card.title.w}`)
+				local worth = card.worth
+				check(overlap(worth, card.photo), "the sticker is on the photo")
+				check(worth.y + worth.h < card.photo.y + card.photo.h * 0.2, "in its top corner")
+				check(worth.x + worth.w < card.photo.x + card.photo.w * 0.6, "off the star's face")
+				check(card.card.x + worth.x >= 0 and card.card.y + worth.y >= 0, "all of it on the screen")
 			end)
 		end
 	end)

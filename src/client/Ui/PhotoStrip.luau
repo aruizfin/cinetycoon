@@ -21,10 +21,12 @@ local PhotoLayout = require(Logic:WaitForChild("PhotoLayout"))
 local Ui = script.Parent
 local Kit = require(Ui:WaitForChild("Kit"))
 local PhotoPicture = require(Ui:WaitForChild("PhotoPicture"))
+local PhotoWorth = require(Ui:WaitForChild("PhotoWorth"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
 local GUI_ORDER = 4 -- with the HUD: under toasts, over the world
 local CROSS = 0.62 -- the X that shows, per pixel of the X a finger can hit
+local WORTH_AFTER = 0.5 -- seconds: once it has slid in
 local SLIDE_IN = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local SLIDE_OUT = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
@@ -33,6 +35,7 @@ export type Props = {
 	photo: PhotoPicture.Photo?, -- nil: the creature just standing there
 	title: string,
 	line: string,
+	worth: string?, -- what the photo adds to the cinema: "⭐ +10"
 	seconds: number, -- how long the card may stay: the line at its bottom
 	button: string?, -- what its button says; nil: no button
 	icon: string?,
@@ -114,6 +117,7 @@ function PhotoStrip.show(props: Props): () -> ()
 	})
 	picture.ClipsDescendants = true
 	Kit.corner(picture, UDim.new(0.12, 0))
+	local worth = if props.worth then PhotoWorth.new(root, props.worth, WORTH_AFTER) else nil
 	local title = Kit.label(root, {
 		name = "Title",
 		text = props.title,
@@ -213,6 +217,9 @@ function PhotoStrip.show(props: Props): () -> ()
 		put(title, layout.title)
 		put(line, layout.line)
 		put(time, layout.time)
+		if worth then
+			put(worth, layout.worth)
+		end
 		if button then
 			put(button, layout.go)
 		end

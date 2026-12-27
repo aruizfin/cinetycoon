@@ -20,6 +20,7 @@ local PhotoLayout = require(Logic:WaitForChild("PhotoLayout"))
 local Ui = script.Parent
 local Kit = require(Ui:WaitForChild("Kit"))
 local PhotoPicture = require(Ui:WaitForChild("PhotoPicture"))
+local PhotoWorth = require(Ui:WaitForChild("PhotoWorth"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
 local GUI_ORDER = 7 -- where the camera was
@@ -29,6 +30,7 @@ local DEVELOP = TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InO
 local UNDEVELOPED = Color3.fromRGB(62, 50, 58)
 local SIGN_AFTER = 0.9 -- seconds: once the picture is there
 local LETTER_SECONDS = 0.07
+local WORTH_AFTER = 0.8 -- seconds: as the picture comes clear
 
 export type Photo = PhotoPicture.Photo
 
@@ -39,6 +41,7 @@ export type Props = {
 	title: string,
 	line: string,
 	more: string?,
+	worth: string?, -- what it adds to the cinema: "⭐ +20"
 	signs: boolean, -- it signs now, in front of you
 	hang: (() -> ())?, -- its "Hang it" button; nil: the wall already stands
 	seconds: number?, -- it goes by itself after this long; nil: it waits
@@ -121,6 +124,7 @@ function PhotoCard.show(props: Props): () -> ()
 	})
 	paper.ZIndex = 3
 	develop(paper, props.signs)
+	local worth = if props.worth then PhotoWorth.new(root, props.worth, WORTH_AFTER) else nil
 
 	local function words(name: string, text: string, color: Color3, most: number): TextLabel
 		return Kit.label(root, {
@@ -184,6 +188,9 @@ function PhotoCard.show(props: Props): () -> ()
 		put(title, layout.title)
 		put(line, layout.line)
 		put(more, layout.more)
+		if worth then
+			put(worth, layout.worth)
+		end
 		if first and second then
 			put(first, layout.first)
 			put(second, layout.second)
