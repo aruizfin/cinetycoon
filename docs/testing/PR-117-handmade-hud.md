@@ -8,27 +8,28 @@
 | Code tested | `claude/project-thread-osh2wn`: `Ui/Kit`, `Ui/Theme`, `Logic/Skin`, `Logic/IconAtlas`, `Shared/Fonts`, every HUD screen, the signs of the cinema and the town |
 | Decision | D-104, PROPOSED: it replaces the look of D-035. No save change, no new remote, no price or rule |
 | Tested | 2026-12-27, by Claude, **outside Studio only**: the test suite in Lune, the game's own screens drawn on 10 screen sizes, and the whole game played by bots on a stand-in for Roblox. Studio waits for the five pictures (Andres's yes) |
-| Result | PASS outside Studio, 13 of 13. **Studio: not yet** |
-| Score | **8/10, provisional**: The screen now looks made for a cinema: every button, card and icon is a modelled and lit object, what it is made of says what it means, and the words are easy to read on a small phone. Held at 8 because it is judged from pictures only, build mode keeps its old layout, and a nicer HUD makes players trust the game but is not what they come back for |
+| Result | PASS outside Studio, 14 of 14. **Studio: not yet** |
+| Score | **8/10, provisional**: The screen now looks made for a cinema: every button, card and icon is a modelled and lit object, what it is made of says what it means, and the words are easy to read on a small phone. Held at 8 because it is judged from pictures only, build mode has the new look but still its old layout, and a nicer HUD makes players trust the game but is not what they come back for |
 | Expected score | **8/10**, written down before the Studio test |
 
 ## Checks outside Studio
 
 | # | Check | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | Whole suite and checks | PASS | 2,361 passed, 0 failed (49 new, for the pieces, the icons, the top row, how big words can be and how the cash counts); StyLua, Selene, luau-lsp strict clean |
+| 1 | Whole suite and checks | PASS | 2,372 passed, 0 failed (60 new, for the pieces, the icons, the top row, how big words can be, where a sentence breaks and how the cash counts); StyLua, Selene, luau-lsp strict clean |
 | 2 | The code knows where each piece and icon is on its picture | PASS | `tests/Skin.spec.luau`, `tests/IconAtlas.spec.luau`, against the art's own lists |
 | 3 | A piece always fits what it dresses, from 8 x 8 px to 2000 x 1200 | PASS | `tests/Skin.spec.luau` |
 | 4 | No word too small, no button under 44 px, nothing covered or cut off, in 34 screens | PASS | Drawn from the real client code on 10 screen sizes, from a 667 x 375 phone to a 1920 x 1080 PC. It found 13 things, all fixed: the "New film" tag lay on the reward's picture, the Shop's cards sat 12 px too far left, speech bubbles had the colour of the paper cards. Looked at all of them once more at the end, 300 pictures, with a new check for what is cut off: 4 more, fixed. The "2x" tag touched the line over the money on the Welcome back card, the clapper board on the "New film!" card had its top cut off, "Name your cinema" touched its icon on the smallest iPhone, and a sliver of the goal's reward showed over the star banner |
-| 5 | Without the pictures (not uploaded, or they don't load) every screen still works | PASS | The same shapes in plain colours with the old flat icons; a bot pressed 366 things at random on it with 0 errors |
+| 5 | Without the pictures (not uploaded, or they don't load) every screen still works | PASS | The same shapes in plain colours with the old flat icons; a bot pressed 1,200 things at random on it with 0 errors. Build mode's Copy, Move and Line showed the name of their icon instead of a picture ("copy Copy"): they have a stand-in now, and a test looks for one on every icon |
 | 6 | The whole game, first ticket to goal 51, on a phone and with a mouse | PASS | All 51 goals on both, with the pieces on, 12 times leaving and coming back: 0 errors, 0 warnings |
-| 7 | Anything pressed at random, a new cinema and a full one, leaving and coming back | PASS | 13 runs, phone and mouse, 6,500 presses and taps. The first runs found a real fault: a button its own tap removes (build mode's Move, Sell, Cancel) was drawn again a moment later, which would have kept it in memory for good. Fixed; 0 errors since |
+| 7 | Anything pressed at random, a new cinema and a full one, leaving and coming back | PASS | 17 runs, phone and mouse, 8,800 presses and taps. The first runs found a real fault: a button its own tap removes (build mode's Move, Sell, Cancel) was drawn again a moment later, which would have kept it in memory for good. Fixed; 0 errors since |
 | 8 | Nothing piles up in memory while somebody plays | PASS | A full cinema for 9 minutes with somebody pressing everything: what grows is the same short list as on main (guest prompts, trash), and nothing of the new pieces is in it. They keep about 500 more event connections open from the start (1,488 against 964), and that number stays |
 | 9 | Fewer things to draw than before | PASS | iPhone 14, objects and outlines: HUD 134 and 24, now 108 and 15; Upgrades 402 and 86, now 372 and 62; Shop 253 and 56, now 156 and 21; Settings 326 and 73, now 237 and 34 |
 | 10 | Every button still does what it did | PASS | The bots play by pressing the game's own buttons; no handler changed |
 | 11 | The town's signs and the guests' names fit their places in the new letters | PASS | The town drawn from the map's own code (`tools/island-render`): CINE stands whole under the tower's crown, which hid half of the C ([picture](../img/town-tower-cine.jpg)). Every guest's name comes out as tall as before, worked out from the fonts |
 | 12 | A second look at every screen with fresh eyes, for what still gives a machine away | PASS | Three things, all fixed. The cash was 104 px right of the middle on a PC, because Roblox's own buttons push our top strip aside. Words with the same job had different sizes: "Buy $40" half again as big as "Add $25,000" next to it (a menu used up to 16 sizes at once, now 9 to 13). Long prices filled their key from end to end |
 | 13 | How it moves: 31 seconds of play filmed from the real client code, on a PC and on an iPhone 14, looked at frame by frame (Welcome back, a sale, three buys, a goal, Settings, a new star, a new film) | PASS | Still pictures had hidden 12 things, all fixed. The cash jumped up before its coins had left. A Buy key flashed grey after each press, and a new level changed without a sign (these two are in the Upgrades and Staff cards, which go in after #114). Menus and banners faded like a web page. Things held by a corner slid sideways as they popped. A key hardly moved under the mouse. A goal's check and a new star were just there, and the star banner covered the star at once. The green light of a goal done hardly showed on its dark plate. The goal came back on top of a menu still closing |
+| 14 | Build mode, drawn in 20 of its states on the 10 sizes: 200 pictures | PASS | It had 10 weak spots, all fixed. The hint and the price over what you hold were thin letters on whatever stood behind them: now on a dark plate, with a line break where a sentence ends. The keys were words alone (now Place, Cancel, Rotate, Copy, Move, Line, Sell and Back have their picture), half of them in capitals. The names on the item cards were 11 px on a phone, now 15, and no longer of three sizes in one row. The cards touched the drawer's gold edge. "Fits a screen" on the land signs was plain green text. A price you can't pay was dark red on a dark plate. The red trash can could hardly be seen on the red Sell key: it is zinc now |
 
 ## Studio steps (after the upload)
 
@@ -50,8 +51,13 @@
    `/tutorial`, `/legendary`, `/away 60`, `/films next`, `/goals`.
 7. **Over the world**: the bubble over a counter and a guest's order while the
    camera moves close and far: the bubble keeps its shape and its tail.
-8. **Build mode** on a PC and on a phone: tabs, cards, PLACE, MOVE, SELL and
-   CANCEL, the paint keys show their colour.
+8. **Build mode** on a PC and on a phone: the tabs, the cards (every name one
+   size, the star beside "+15" whole), Place, Move, Sell and Cancel with their
+   pictures, the "R" and "C" tags inside their key's corner on a PC, the paint
+   keys show their colour. The plate under the hint fits its words, with one
+   line and with two, and so does the one under the price over a new chair
+   and under a wall's total. The land signs: a gold chip with a screen on
+   "Fits a screen", a price you can't pay in light red, from near and far.
 9. **Signs**: the screen's titles, SOLD OUT, the booths, the posters, the star
    board and the land boards in the new letters. In town: CINE from the plaza
    (all of it under the lit crown), a shop, a street sign, a billboard. The
@@ -77,10 +83,11 @@
 - **Not seen in Roblox yet.** Everything above is the real client code, but
   drawn by a stand-in. Fonts and the 9-slice are where Roblox could differ.
 - **No real phone yet.**
-- **Build mode keeps its layout.** It has the new buttons, colours and icons,
-  but its screen is still the old one. The building rebuild (D-099) makes a
-  new one, with pictures on its keys (Move, Copy, Line and more are in these
-  icon pages already).
+- **Build mode keeps its layout.** It has the whole new look, but its keys
+  and its catalog stand where they stood. The building rebuild (D-099) makes
+  a new layout, and gets this look as an add-on.
+- On the two smallest phones (under 300 px of game) the hint over the catalog
+  is in letters of 12 px.
 - **The Upgrades and Staff cards are not in here.** They are ready in the new
   look, and go in once the staff pull request (#114) is merged, because it
   changes the same files.
@@ -91,6 +98,6 @@
 
 ## Score
 
-**8/10, provisional.** The screen now looks made for a cinema: every button, card and icon is a modelled and lit object, what it is made of says what it means, and the words are easy to read on a small phone. Held at 8 because it is judged from pictures only, build mode keeps its old layout, and a nicer HUD makes players trust the game but is not what they come back for
+**8/10, provisional.** The screen now looks made for a cinema: every button, card and icon is a modelled and lit object, what it is made of says what it means, and the words are easy to read on a small phone. Held at 8 because it is judged from pictures only, build mode has the new look but still its old layout, and a nicer HUD makes players trust the game but is not what they come back for
 
 **What would raise it:** Seen running in Studio and on a real phone with no lag: keeps the 8. The new build mode (D-099) in the same style: about 9.

@@ -99,6 +99,23 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		it("has an emoji for every icon with no picture yet (Theme.Emoji)", function()
+			-- Without one the key would show the icon's name: "copy Copy".
+			local source = fs.readFile("src/client/Ui/Theme.luau")
+			local block = string.match(source, "\nTheme%.Emoji = table%.freeze(%b())")
+			assert(block, "Theme.Emoji not found")
+			local emoji: { [string]: boolean } = {}
+			for name in string.gmatch(block, '\n\t([%w_]+) = "') do
+				emoji[name] = true
+			end
+			for name in IconAtlas.CELLS do
+				local page = IconAtlas.find(name)
+				if (page == nil or page == "") and not emoji[name] then
+					error(`{name} has no picture and no emoji`)
+				end
+			end
+		end)
+
 		it("still knows the names older code uses", function()
 			local page, x, y = IconAtlas.find("hammer")
 			local new, newX, newY = IconAtlas.find("build")
