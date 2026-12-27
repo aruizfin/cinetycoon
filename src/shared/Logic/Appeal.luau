@@ -14,7 +14,9 @@
 --      step its price fits under), so a pricier one adds more, but less
 --      for each dollar: a $10 bin adds 5, a $2,500 Star Trophy 100. An
 --      award (D-093), which no money buys, adds `award`, as much as the
---      priciest.
+--      priciest. The Star Wall (D-103) adds what its photos are worth
+--      (`extra`: 10 for each of their stars, Logic/Photos), and nothing
+--      by itself.
 --   3. The first `perKind` of each item count. More look nice and add
 --      nothing, so a row of 200 bins is worth 4 bins.
 --   4. Stars: the cinema has as many as the `stars` steps its appeal
@@ -49,6 +51,7 @@ export type ItemDef = {
 	price: number,
 	styleOf: string?, -- styles of one item share its count (BuildGrid.kindOf)
 	award: boolean?, -- won from a goal, not bought (D-093)
+	photos: boolean?, -- the Star Wall (D-103): its photos add the appeal
 }
 
 export type Score = {
@@ -68,7 +71,7 @@ end
 
 -- One `def`'s appeal: 0 when its tab adds none.
 function Appeal.pointsOf(rules: Rules, def: ItemDef): number
-	if not counts(rules, def) then
+	if not counts(rules, def) or def.photos then
 		return 0
 	end
 	if def.award then
@@ -100,13 +103,25 @@ end
 -- The appeal of a cinema whose placed items are `itemIds` (one entry per
 -- placed item, as a save's layout lists them). `find` gives each item's
 -- definition (BuildCatalog.byId[itemId]); ids it doesn't know add nothing.
-function Appeal.score(rules: Rules, find: (itemId: string) -> ItemDef?, itemIds: { string }): Score
+-- `photos`: what the player's photos are worth (Logic/Photos.appeal), which
+-- counts once a Star Wall shows them (D-103).
+function Appeal.score(
+	rules: Rules,
+	find: (itemId: string) -> ItemDef?,
+	itemIds: { string },
+	photos: number?
+): Score
 	local counted: { [string]: number } = {}
 	local points = 0
+	local shown = false
 	for _, itemId in itemIds do
 		local def = find(itemId)
 		if def == nil then
 			continue
+		end
+		if def.photos and not shown then
+			shown = true
+			points += photos or 0
 		end
 		local each = Appeal.pointsOf(rules, def)
 		if each <= 0 then

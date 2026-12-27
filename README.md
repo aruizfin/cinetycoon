@@ -71,6 +71,8 @@ src/
 │       ├── WalkPace.luau         walk or run, and how fast the legs move for a walker's speed
 │       ├── CreatureSpec.luau     the shared creature skeleton + species sheet rules
 │       ├── CreaturePose.luau     creature idle, waddle, sit, "CIAK!" snap poses
+│       ├── PhotoStop.luau        a star's stop for its photo: the clock, the moves, the score
+│       ├── Photos.luau           the photos you have: frames, signature, appeal
 │       ├── ProfileSchema.luau    save format + migrations
 │       ├── SessionLock.luau      who owns a save right now
 │       └── RateLimiter.luau      anti-spam cooldowns
@@ -93,7 +95,8 @@ src/
 │       ├── Staff.luau            hired staff: cashier, snack worker, cleaner
 │       ├── GuestNpcs.luau        draws guests as avatars walking the lines
 │       ├── Onboarding.luau       starts the new-player guide (TutorialRun attribute)
-│       └── DevCommands.luau      /cash /setcash /guests /rare /epic /legendary /skip /staff /tutorial /resetdata
+│       ├── Photos.luau           a star's stop on the red carpet and the photos you take of it (D-103)
+│       └── DevCommands.luau      /cash /setcash /guests /rare /epic /legendary /photo /skip /staff /tutorial /resetdata
 └── client/                 -> ReplicatedStorage > Client
     ├── Main.client.luau       boots client controllers (RunContext = Client)
     ├── SoundBank.luau         every sale and creature sound, loaded once
@@ -116,6 +119,9 @@ src/
         ├── BuildLand.luau               build mode's land: the grid, price tags on land for sale
         ├── BuildFx.luau                 build mode's pop when an item lands or land is bought
         ├── CreatureController.luau      animates creature guests, arrival and "CIAK!" effects
+        ├── PhotoController.luau         a star's photo: the invitation, the camera, the card (D-103)
+        ├── StarWallController.luau      the photos on every Star Wall
+        ├── RedCarpetController.luau     the red carpet in the street and its crowd
         ├── StaffAnimationController.luau  staff stride and idle: when they move on screen, at the pace of their speed
         └── TutorialController.luau      the new-player guide: hint card, hand and floor line
 tests/                      unit tests, run with `lune run tests/run` (PlayerData.spec runs the real
@@ -151,4 +157,5 @@ lune run tests/run         # unit tests
 | `/guests 10` | Add 10 guests to your line |
 | `/rare`, `/epic` | Add a Rare or an Epic guest to your line (`/rare 2 opossum`: how many, and any part of its name) |
 | `/legendary` | Add a Legendary guest to your line (`/legendary 3` for three) |
+| `/photo` | A star stops on your red carpet for its photo (`/photo stellina`, `/photo diamond`); `/photo all`, `/photo visits 3`, `/photo none` change your photos |
 | `/resetdata` | Reset your save to a new player |

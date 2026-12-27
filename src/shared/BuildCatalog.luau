@@ -73,6 +73,10 @@ export type ItemDef = {
 	award: boolean?,
 	plaque: string?, -- an award: the words on its plaque
 	wonFor: string?, -- an award: what it is for, on the banner as it is won
+	-- The Star Wall (D-103, docs/38-STAR-PHOTOS.md): an award won with the
+	-- player's first photo of a star, not with a goal. The photos on it add
+	-- the appeal, the wall itself adds none (Logic/Appeal).
+	photos: boolean?,
 	icon: string, -- picture for the catalog card ("rbxassetid://..."), "" until the art exists
 }
 
@@ -215,6 +219,7 @@ local function item(
 		award: boolean?, -- D-093: won from a goal, not bought
 		plaque: string?,
 		wonFor: string?,
+		photos: boolean?, -- D-103: won with the first photo, not with a goal
 	}
 ): ItemDef
 	local required = def.required == true
@@ -262,9 +267,12 @@ local function item(
 		award = def.award,
 		plaque = def.plaque,
 		wonFor = def.wonFor,
+		photos = def.photos,
 		icon = "",
 	}
 end
+
+local STAR_WALL = "star_wall" -- D-103: Systems/Goals, Appeal and the client's StarWallController look for it
 
 -- An award (D-093, docs/24-GOALS.md): a golden statue on a plinth, won from
 -- a late goal of the NEXT GOAL chain (GoalChain `award`). It costs nothing
@@ -1439,6 +1447,22 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 2.4,
 	}),
+	-- THE STAR WALL (D-103): the photos of the creatures who came hang on it.
+	-- Free, one to a cinema, won with the first photo, so it leads the Awards
+	-- shelf. A flat panel: against a wall, or free in the lobby.
+	item({
+		id = STAR_WALL,
+		name = "Star Wall",
+		category = "Decor",
+		group = "Awards",
+		price = 0,
+		width = 10,
+		depth = 1,
+		height = 11,
+		maxCount = 1,
+		award = true,
+		photos = true,
+	}),
 	-- AWARDS (D-093), in the order their goals come. Three things you run a
 	-- cinema with, the three Legendary creatures as film awards ("and The
 	-- Pellicano goes to..."), and three big tickets.
@@ -1902,6 +1926,7 @@ local BuildCatalog = {
 	roomHeight = roomHeight,
 	wallHeight = wallHeight,
 	retiredPrices = table.freeze(retiredPrices),
+	STAR_WALL = STAR_WALL, -- the Star Wall's id (D-103)
 }
 
 -- A style shares its base's tables (`style`): each is frozen once.

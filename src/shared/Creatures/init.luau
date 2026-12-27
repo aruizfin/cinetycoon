@@ -667,14 +667,16 @@ end
 
 -- Server: plays a one-shot action on every client (a served gag's pose).
 -- Cosmetic only; safe to call any time, including on a creature still loading.
-function Creatures.playAction(model: Model, action: Action)
+-- Returns its number: a photo says which one it caught (Systems/Photos).
+function Creatures.playAction(model: Model, action: Action): number
 	if not CreaturePose.isAction(action) then
 		warn(`[Creatures] unknown action "{action}"`)
-		return
+		return 0
 	end
 	actionSerial += 1
 	-- One attribute, so the name and the counter always arrive together.
 	model:SetAttribute("Action", `{action}:{actionSerial}`)
+	return actionSerial
 end
 
 -- Server: a creature's arrival gag on every client: a Rare or an Epic plays

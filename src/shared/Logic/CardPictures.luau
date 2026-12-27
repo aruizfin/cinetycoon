@@ -17,7 +17,7 @@ local CardPictures = {}
 CardPictures.CELL = 256 -- px per cell
 CardPictures.GRID = 4 -- cells per side of a page
 
--- The 7 pages, Image assets of the game's group ("rbxassetid://<id>"),
+-- The 8 pages, Image assets of the game's group ("rbxassetid://<id>"),
 -- from art/cards/atlas/cinetycoon-cards-N.png, each recorded in
 -- art/cards/atlas/uploaded.json. "" = not uploaded yet: the cards show their
 -- icons. A changed page is a new upload with a new id here.
@@ -29,10 +29,11 @@ CardPictures.PAGES = table.freeze({
 	"rbxassetid://139016569939603", -- drawn again for wave 2 (its cells 1 to 15), uploaded again
 	"rbxassetid://107319373171044", -- wave 2 (D-043)
 	"rbxassetid://71861161589018", -- the awards (D-093)
+	"", -- the Star Wall (D-103)
 } :: { string })
 
 export type Cell = {
-	page: number, -- 1 to 7, an index into PAGES
+	page: number, -- 1 to 8, an index into PAGES
 	col: number, -- 0 to 3, from the left
 	row: number, -- 0 to 3, from the top
 	-- The picture's box in its cell, in px from the cell's top-left corner.
@@ -163,6 +164,8 @@ CardPictures.CELLS = table.freeze({
 	award_silver = cell(7, 2, 1, 25, 10, 205, 236),
 	award_gold = cell(7, 3, 1, 25, 10, 205, 236),
 	award_diamond = cell(7, 0, 2, 25, 10, 205, 236),
+	-- Page 8: the Star Wall (D-103).
+	star_wall = cell(8, 0, 0, 10, 17, 236, 222),
 } :: { [string]: Cell })
 
 -- An item's picture: its page, then the box to show in px on that page (its

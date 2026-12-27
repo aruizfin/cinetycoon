@@ -52,7 +52,7 @@ her. The STAFF menu had it. Nothing told him so:
 | 8 | Nothing left in memory: 25 minutes in a full cinema | PASS | Open connections and waiting threads level off, as on main |
 | 9 | Everything else | PASS | 2,390 tests; StyLua, Selene and both type checks clean |
 
-## Together with PR #116 (2026-12-27, 22:10 UTC)
+## Together with PR #116 (2026-12-27, 22:10 to 22:30 UTC)
 
 PR #116 (round prices, faster staff, a calm first half hour) merged first. Main
 with it is in this branch now. The code of the two never touched the same lines;
@@ -60,7 +60,7 @@ one test needed both changes ("FOR HIRE" with the new numbers).
 
 | Check, outside Studio | Result |
 | --- | --- |
-| Unit tests | All pass: 2,552 (with PRs #112 and #118 in main too) |
+| Unit tests | All pass: 2,761 (with PRs #112, #118 and #119 in main too) |
 | StyLua, Selene, both type checks | Clean |
 | Each new part of the staff (check 4 above) | 20 of 20 on a phone, 20 of 20 on a PC |
 | A new player follows all 57 goals, on a phone and with a mouse, and comes back 12 times | No errors and no warnings; every goal paid once |

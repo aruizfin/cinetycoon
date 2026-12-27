@@ -139,5 +139,14 @@ return function(t: TestKit.Kit)
 			expect(BuildWords.explain("NeedsGoal", won)).toBe(REASONS.NeedsGoal)
 			expect(BuildWords.limit(won)).toBe("The Pellicano is on show already. Tap it to move it.")
 		end)
+
+		it("the Star Wall before the first photo says how to win it (D-103)", function()
+			expect(BuildWords.explain("NeedsGoal", factsOf("star_wall", 0, 4, 60))).toBe(
+				"Take a photo of a star guest to win your Star Wall."
+			)
+			expect(BuildWords.limit(factsOf("star_wall", 1, 4, 60))).toBe(
+				"Star Wall is on show already. Tap it to move it."
+			)
+		end)
 	end)
 end

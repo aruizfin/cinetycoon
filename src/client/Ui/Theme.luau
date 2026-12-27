@@ -354,6 +354,8 @@ Theme.Emoji = table.freeze({
 	room = "🏠",
 	stairs = "📶", -- no stairs emoji, and 🪜 is too new for some fonts
 	staff = "🤵", -- the Staff menu (D-041)
+	camera = "📷", -- catch it on camera (D-103)
+	photo = "🖼",
 } :: { [string]: string })
 
 -- How long each kind of toast stays, in seconds (section 4.3). "rarity" is

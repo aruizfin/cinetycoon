@@ -2,9 +2,10 @@
 -- PlotReader: a cinema as the server shows it to every client, read back
 -- from its plot: the attributes on the placed items (Build.luau) and on the
 -- land tiles (Land.luau), and the plot's markers. For build mode's preview
--- (BuildController). Nothing here is trusted by anyone: the server checks
--- every request against its own save.
+-- (BuildController), and the stars' photos (PhotoController). Nothing here is
+-- trusted by anyone: the server checks every request against its own save.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -68,6 +69,35 @@ function PlotReader.layout(folder: Instance?): { Placement }
 		end
 	end
 	return layout
+end
+
+-- The guests drawn in the cinema of the player with this user id, as far as
+-- they are loaded on this screen (GuestNpcs: the plot's Guests folder).
+function PlotReader.guests(ownerUserId: number): { Model }
+	local models: { Model } = {}
+	for _, plot in CollectionService:GetTagged("Plot") do
+		if plot:GetAttribute("OwnerUserId") == ownerUserId then
+			local guests = plot:FindFirstChild("Guests")
+			for _, model in if guests then guests:GetChildren() else {} do
+				if model:IsA("Model") then
+					table.insert(models, model)
+				end
+			end
+		end
+	end
+	return models
+end
+
+-- The model of guest `guestId` there. Nil when they are not drawn, or not
+-- loaded on this screen.
+function PlotReader.guest(ownerUserId: number, guestId: number): Model?
+	local name = string.format("Guest%d", guestId)
+	for _, model in PlotReader.guests(ownerUserId) do
+		if model.Name == name then
+			return model
+		end
+	end
+	return nil
 end
 
 -- Owned land and how many tiles, from the "Owned" attributes in the plot's
