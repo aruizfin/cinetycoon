@@ -96,6 +96,7 @@ local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 local CreatureSpec = require(Logic:WaitForChild("CreatureSpec"))
+local Fonts = require(Shared:WaitForChild("Fonts"))
 local GuestDrawing = require(Logic:WaitForChild("GuestDrawing"))
 local Audience = require(Logic:WaitForChild("Audience"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
@@ -354,17 +355,19 @@ local function overHead(
 	return billboard, frame
 end
 
--- A line of a name tag: `from` to `to` of its height.
+-- A line of a name tag: `from` to `to` of its height. The font keeps air over
+-- and under its letters, so the line's box is a little taller than that.
 local function tagLine(tag: Frame, text: string, color: Color3, from: number, to: number)
 	local label = Instance.new("TextLabel")
-	label.Position = UDim2.fromScale(0, from)
-	label.Size = UDim2.fromScale(1, to - from)
+	local air = 0.06 * (to - from)
+	label.Position = UDim2.fromScale(0, from - air)
+	label.Size = UDim2.fromScale(1, to - from + 2 * air)
 	label.BackgroundTransparency = 1
 	label.Text = text
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0
 	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
+	label.FontFace = Fonts.title
 	label.Parent = tag
 end
 
@@ -452,7 +455,7 @@ local function decorate(model: Model, rarity: string)
 		label.TextColor3 = color
 		label.TextStrokeTransparency = 0
 		label.TextScaled = true
-		label.Font = Enum.Font.FredokaOne
+		label.FontFace = Fonts.title
 		if rarity == "Mythic" then
 			label.TextColor3 = Color3.new(1, 1, 1) -- the gradient colours white text
 			local gradient = Instance.new("UIGradient")

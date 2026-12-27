@@ -284,7 +284,22 @@ tiled roofs sit on their walls and nothing floats.
 ```sh
 lune run tools/island-render/export /tmp/island.json
 lune run tools/layout-render/export /tmp/starter.json
-THREE_DIR=<three@0.170 build folder> node tools/island-render/render.mjs /tmp/island.json /tmp/starter.json <out folder> spawn,back,plaza,mouth,street,aerial,overview
+THREE_DIR=<three@0.170 build folder> node tools/island-render/render.mjs /tmp/island.json /tmp/starter.json <out folder> spawn,back,plaza,tower,mouth,street,aerial,overview
 ```
 
 `ISLAND_DICE=<n>` throws other dice (for the spread of part counts).
+`FONTS_DIR=<folder with Oswald.ttf>` draws the signs in their own letters.
+
+## 12. The signs' letters (2026-12-27)
+
+Part of the new look and PROPOSED with it (D-104,
+[docs/14-UI-STYLE.md](14-UI-STYLE.md)). Every sign of the town (shops,
+streets, the statue's plaque, "NOW SHOWING" on the billboards) is written in
+Oswald (`Shared/Fonts`), like the signs in a cinema and over the menus. A film
+keeps its own lettering.
+
+**CINE on the tower** is four labels a side now, one for each letter: 9 studs
+tall instead of 7, closer together, and all of them under the lit crown, which
+covered half of the C. No parts added, 12 more labels.
+
+![The plaza's tower before and after, drawn with tools/island-render](img/town-tower-cine.jpg)

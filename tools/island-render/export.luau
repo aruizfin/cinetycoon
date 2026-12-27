@@ -177,6 +177,7 @@ local function load(path: string, scriptParent: any): any
 end
 
 modules.Config = load("src/shared/Config.luau", nil) -- it makes Color3s
+modules.Fonts = load("src/shared/Fonts.luau", nil)
 modules.IslandGreybox = load("src/server/Systems/IslandGreybox.luau", nil)
 local Greybox = load("src/server/Systems/Greybox.luau", moduleRef("Systems"))
 
@@ -193,18 +194,30 @@ local function rgb(color): { number }
 	return { round(color.R), round(color.G), round(color.B) }
 end
 
--- Text on a part: plain labels (shop signs, street signs, the tower), and
--- the films' billboards (a gradient sheet with three lines).
+-- Where a label's text goes on its face, down from the top (shares of the
+-- face's height), and how big it can get: scaled text tops out at 100 pixels.
+local function lineOf(label, pixelsPerStud: number): any
+	local tall = label.Size.Y.Scale
+	return {
+		text = label.Text,
+		y = label.Position.Y.Scale - label.AnchorPoint.Y * tall,
+		h = tall,
+		most = 100 / pixelsPerStud, -- studs
+		font = string.match(label.FontFace.Family, "([^/]+)%.json$"),
+		color = rgb(label.TextColor3),
+	}
+end
+
+-- Text on a part: signs (a shop's, a street's, the tower's letters one by
+-- one), and the films' billboards (a gradient sheet with three lines).
 local function guiOf(part): { any }
 	local out = {}
 	for _, gui in part:GetChildren() do
 		if gui.ClassName == "SurfaceGui" then
+			local sign = { face = gui.Face.Name, kind = "sign", lines = {} }
 			for _, child in gui:GetChildren() do
 				if child.ClassName == "TextLabel" then
-					table.insert(
-						out,
-						{ face = gui.Face.Name, text = child.Text, color = rgb(child.TextColor3) }
-					)
+					table.insert(sign.lines, lineOf(child, gui.PixelsPerStud))
 				elseif child.ClassName == "Frame" then
 					local board = {
 						face = gui.Face.Name,
@@ -219,16 +232,14 @@ local function guiOf(part): { any }
 							board.top = rgb(keys[1].Value)
 							board.bottom = rgb(keys[#keys].Value)
 						elseif piece.ClassName == "TextLabel" then
-							table.insert(board.lines, {
-								text = piece.Text,
-								y = piece.Position.Y.Scale,
-								h = piece.Size.Y.Scale,
-								color = rgb(piece.TextColor3),
-							})
+							table.insert(board.lines, lineOf(piece, gui.PixelsPerStud))
 						end
 					end
 					table.insert(out, board)
 				end
+			end
+			if #sign.lines > 0 then
+				table.insert(out, sign)
 			end
 		end
 	end

@@ -62,7 +62,7 @@ says what it means:
 | --- | --- |
 | `title`: Nunito, its heaviest | Buttons, names, numbers, headings |
 | `body`: Nunito, a little lighter | Hints, notes, details |
-| `sign`: Oswald, bold | The letters on a sign: a menu's title, "SNACKS" over a counter, "NEXT SHOW" on a screen |
+| `sign`: Oswald, bold | The letters on a sign: a menu's title, "SNACKS" over a counter, "NEXT SHOW" on a screen, a shop's name in town, CINE on the plaza's tower |
 
 * **Write words as people write them**: "Buy land", "Next goal 11/51", "2x".
   Capitals are only for the letters of a real sign.
@@ -154,7 +154,6 @@ bounces.
 
 | Idea | Tag |
 | --- | --- |
-| Signs in the town and names over guests in the same lettering | [Release] |
 | Card pictures of what you build, rendered with the same lamp | [Release], with the new build menu |
 | Sounds made for the keys (a push, a click back up) | [Release] |
 

@@ -114,6 +114,7 @@ end
 
 local PaintLook = load("src/shared/PaintLook.luau")
 modules.PaintLook = PaintLook
+modules.Fonts = load("src/shared/Fonts.luau")
 local BuildItems = load("src/shared/BuildItems.luau", "BuildItems._greybox = greybox")
 
 local settings = BuildCatalog.settings

@@ -1,7 +1,8 @@
 --!strict
 -- Fonts: the game's lettering (D-104, docs/14-UI-STYLE.md), in one place for
 -- the HUD (Ui/Theme.Fonts is this) and for words out in the world: the
--- signs of a cinema, the boards on its land, the names over heads.
+-- signs of a cinema and of the town, the boards on the land, the names over
+-- heads. A film keeps its own lettering (FilmReels).
 --
 -- Words are written as people write them ("Buy land"). Capitals only for
 -- the letters of a real sign ("SNACKS", "SOLD OUT", the sign over a menu),
