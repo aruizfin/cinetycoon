@@ -66,6 +66,7 @@ local HUD_ORDER = 4
 local RAIL_BOTTOM = 0.16 -- share of the screen kept free under the rail (the thumbstick)
 local CHAT_GAP = 8 -- px between Roblox's chat window and the rail
 local CHAT_CHECK_SECONDS = 0.5
+local CASH_END = 0.72 -- what the amount keeps off at the ticket's right end, per pixel of its height: the "2x" tag is stuck there
 
 local player = Players.LocalPlayer
 
@@ -178,6 +179,7 @@ local function buildCashPill(): (Frame, TextLabel, ScreenGui)
 		icon = "cash",
 		anchor = Vector2.new(0.5, 0.5),
 		maxText = Theme.CASH_TEXT_MAX,
+		rightEnd = CASH_END,
 	})
 	local pill, amount = ticket.frame, ticket.label
 

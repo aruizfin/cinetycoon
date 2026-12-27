@@ -39,7 +39,7 @@ local MAX_DISTANCE = 60 -- studs
 local HEAD_WAIT_SECONDS = 5
 -- The tail under a bubble, in the bubble's heights: how wide and tall its
 -- picture is, and where it starts, on the bubble's own bottom edge.
-local TAIL_WIDE, TAIL_TALL, TAIL_TOP = 0.43, 0.51, 0.83
+local TAIL_WIDE, TAIL_TALL, TAIL_TOP = 0.55, 0.53, 0.82
 
 type Bubble = {
 	gui: BillboardGui,

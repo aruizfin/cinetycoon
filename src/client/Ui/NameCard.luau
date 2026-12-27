@@ -38,6 +38,7 @@ local SAME_TEXT = "That's its name now. Type a new one!"
 
 local PLACEHOLDER = Color3.fromRGB(168, 146, 128) -- letters not put on the board yet
 local PROBLEM = Color3.fromRGB(255, 150, 150) -- a red that reads on the menu's dark back
+local BODY_ENDS = 6 -- px: a little air under the button on a big screen
 
 local player = Players.LocalPlayer
 
@@ -155,15 +156,13 @@ local function onResult(requestId: unknown, ok: unknown, problem: unknown, secon
 	say(view, CinemaName.message(why, if type(seconds) == "number" then seconds else nil))
 end
 
--- Sizes from the body's height: the sign as big as it fits (64 to 170 px),
--- the line under it, and a tap-sized button.
-local function fit(view: Card)
-	local height = view.panel.body.AbsoluteSize.Y
-	if height <= 0 then
-		return
-	end
-	local room = height - 16 - 2 * Theme.PADDING -- the body's padding and the list's gaps
-	local signHeight = math.floor(math.clamp(room * 0.52, 64, 170))
+-- Sizes from the most the body can be (Kit.panel's hug): the sign as big as
+-- it fits (64 to 150 px), the line under it, and a tap-sized button.
+-- Returns how tall it came out.
+local function fit(view: Card, height: number): number
+	local around = 16 + 2 * Theme.PADDING -- the body's padding and the list's gaps
+	local room = height - around
+	local signHeight = math.floor(math.clamp(room * 0.52, 64, 150))
 	local hintHeight = math.floor(math.clamp(room * 0.14, 24, 36))
 	local buttonHeight = math.floor(math.clamp(room * 0.26, Theme.MIN_TAP, 64))
 	view.sign.Size = UDim2.new(1, 0, 0, signHeight)
@@ -172,6 +171,7 @@ local function fit(view: Card)
 	local clearSize = math.floor(math.clamp(signHeight * 0.42, Theme.MIN_TAP, 56))
 	view.clear.Size = UDim2.fromOffset(clearSize, clearSize)
 	view.box.Size = UDim2.new(1, -(clearSize + 64), 0.66, 0)
+	return signHeight + hintHeight + buttonHeight + around + BODY_ENDS
 end
 
 local function build(): Card
@@ -298,10 +298,9 @@ local function build(): Card
 	save.Activated:Connect(function()
 		send(view)
 	end)
-	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		fit(view)
+	panel.hug(function(room: number): number
+		return fit(view, room)
 	end)
-	fit(view)
 
 	local result = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("CinemaNameResult")
 	assert(result:IsA("RemoteEvent"), "CinemaNameResult must be a RemoteEvent")

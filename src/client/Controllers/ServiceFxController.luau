@@ -30,6 +30,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local PayoutText = require(Shared:WaitForChild("Logic"):WaitForChild("PayoutText"))
 local PlayerSettings = require(script.Parent.Parent:WaitForChild("PlayerSettings"))
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
+local Kit = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("Kit"))
 
 local MAX_FX_DISTANCE = 150 -- skip effects on cinemas too far away to see
 local SEAT_PROBE_RADIUS = 0.5 -- around a seat's cushion top (Build.seatCFrame)
@@ -273,21 +274,18 @@ local function floatText(counter: BasePart, text: string, color: Color3)
 	billboard.Size = UDim2.fromOffset(220, 50)
 	billboard.StudsOffset = Vector3.new(0, counter.Size.Y / 2 + 2, 0)
 	billboard.AlwaysOnTop = true
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
-	label.TextScaled = true
-	label.TextColor3 = color
-	label.TextStrokeTransparency = 0
-	label.Text = text
-	label.Parent = billboard
+	local label =
+		Kit.label(billboard, { text = text, color = color, font = "title", stroke = true, maxText = 42 })
 	billboard.Parent = player:WaitForChild("PlayerGui")
 
 	local info = TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(billboard, info, { StudsOffset = billboard.StudsOffset + Vector3.new(0, 3, 0) })
 		:Play()
-	local fade = TweenService:Create(label, info, { TextTransparency = 1, TextStrokeTransparency = 1 })
+	local fade = TweenService:Create(label, info, { TextTransparency = 1 })
+	local letters = label:FindFirstChildOfClass("UIStroke")
+	if letters then
+		TweenService:Create(letters, info, { Transparency = 1 }):Play()
+	end
 	fade.Completed:Connect(function()
 		billboard:Destroy()
 	end)

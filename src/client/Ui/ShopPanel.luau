@@ -346,12 +346,12 @@ function ShopPanel.mount(options: Options): Mounted
 		end
 	)
 
-	-- Places the cards in the body's room (ShopCards.layout).
-	local function fit()
-		local size = body.AbsoluteSize
-		local width, height = size.X - PAD_X, size.Y - PAD_Y
+	-- Places the cards in the body's room (ShopCards.layout): `most` px at
+	-- most (Kit.panel's hug). Returns how tall they came out.
+	local function fit(most: number): number
+		local width, height = body.AbsoluteSize.X - PAD_X, most - PAD_Y
 		if width <= 0 or height <= 0 then
-			return
+			return most
 		end
 		local layout = ShopCards.layout(width, height, #cards)
 		for index, card in cards do
@@ -368,9 +368,9 @@ function ShopPanel.mount(options: Options): Mounted
 		smallPrint.Position = UDim2.fromOffset(footer.x, footer.y)
 		smallPrint.Size = UDim2.fromOffset(footer.w, footer.h)
 		content.Size = UDim2.new(1, 0, 0, layout.height)
+		return layout.height + PAD_Y
 	end
-	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
+	options.panel.hug(fit)
 	drawAll()
 
 	-- Asks Roblox for each pass's price for this player (once each; again

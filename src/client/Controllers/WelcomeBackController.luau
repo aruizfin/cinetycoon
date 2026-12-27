@@ -61,6 +61,9 @@ local COIN_SECONDS = 0.6
 local ROW_MAX_WIDTH = 600
 local STAMP_ROTATION = 8 -- the "2x" tag leans like the one on the cash counter
 local TICKET_WIDE = 4.4 -- the money's ticket: its width in its heights
+local SMALL_MONEY = 64 -- px: a row this low is all ticket
+local TWO_LINES = 44 -- px: a line this tall takes a sentence on each of two
+local BODY_ENDS = 6 -- px: a little air under the button on a big screen
 
 -- What the server paid (the WelcomeBack remote), checked.
 type Payment = {
@@ -83,6 +86,7 @@ type Card = {
 	stampText: TextLabel,
 	rule: TextLabel,
 	collect: TextButton,
+	roomy: boolean, -- its lines have room for two each
 }
 
 local WelcomeBackController = {}
@@ -120,26 +124,35 @@ local function read(data: unknown): Payment?
 	}
 end
 
-local function awayText(payment: Payment): string
+-- `gap` goes between its two sentences: a space, or a new line where there
+-- is room for two.
+local function awayText(payment: Payment, gap: string): string
 	local away = OfflineRules.describeTime(payment.away)
 	if payment.capped then
 		local counted = OfflineRules.describeTime(payment.counted)
-		return `You were away {away}. Your staff earned for {counted}, the most that counts.`
+		return `You were away {away}.{gap}Your staff earned for {counted}, the most that counts.`
 	end
-	return `You were away {away}. Your staff kept the cinema running!`
+	return `You were away {away}.{gap}Your staff kept the cinema running!`
 end
 
-local function ruleText(payment: Payment): string
+local function ruleText(payment: Payment, gap: string): string
 	local percent = math.floor(payment.share * 100 + 0.5)
 	local most = OfflineRules.describeTime(payment.maxSeconds)
-	return `Staff earn {percent}% of their sales while you're away, for up to {most}. Train them to earn more!`
+	return `Staff earn {percent}% of their sales while you're away, for up to {most}.{gap}Train them to earn more!`
+end
+
+-- The lines over and under the money.
+local function write(view: Card, payment: Payment)
+	local gap = if view.roomy then "\n" else " "
+	view.away.Text = awayText(payment, gap)
+	view.rule.Text = ruleText(payment, gap)
 end
 
 -- The ticket in the middle of its row, and the "2x" tag stuck on its top
 -- right corner.
 local function place(view: Card)
 	local row = view.money.AbsoluteSize
-	local height = math.floor(row.Y * 0.84)
+	local height = math.floor(row.Y * (if row.Y < SMALL_MONEY then 1 else 0.84)) -- a small phone needs every pixel
 	local width = math.floor(math.min(height * TICKET_WIDE, row.X * 0.8))
 	view.ticket.Size = UDim2.fromOffset(width, height)
 	local tagHeight = math.floor(height * 0.42)
@@ -147,14 +160,12 @@ local function place(view: Card)
 	view.stamp.Position = UDim2.new(0.5, width // 2 - math.floor(tagHeight * 0.3), 0.5, -height // 2)
 end
 
--- Sizes from the body's height, like the naming card: the money as big as
--- it fits (56 to 140 px), a line above and under it and a tap-sized button.
-local function fit(view: Card)
-	local height = view.panel.body.AbsoluteSize.Y
-	if height <= 0 then
-		return
-	end
-	local room = height - 16 - 3 * Theme.PADDING -- the body's padding and the list's gaps
+-- Sizes for a body `height` px tall, the most it can be (Kit.panel's hug),
+-- like the naming card: the money as big as it fits (40 to 140 px), a line
+-- above and under it and a tap-sized button. Returns how tall it came out.
+local function fit(view: Card, height: number): number
+	local around = 16 + 3 * Theme.PADDING -- the body's padding and the list's gaps
+	local room = height - around
 	local away = math.floor(math.clamp(room * 0.2, 24, 56))
 	local rule = math.floor(math.clamp(room * 0.16, 20, 44))
 	local collect = math.floor(math.clamp(room * 0.22, Theme.MIN_TAP, 64))
@@ -165,7 +176,13 @@ local function fit(view: Card)
 	view.money.Size = UDim2.new(1, 0, 0, money)
 	view.rule.Size = UDim2.new(1, 0, 0, rule)
 	view.collect.Size = UDim2.new(0.5, 0, 0, collect)
+	view.roomy = away >= TWO_LINES
+	local payment = shown
+	if payment then
+		write(view, payment)
+	end
 	place(view)
+	return away + money + rule + collect + around + BODY_ENDS
 end
 
 local function widthLimit(object: GuiObject, width: number)
@@ -243,28 +260,27 @@ local function build(): Card
 		stampText = stamp.label,
 		rule = rule,
 		collect = collect,
+		roomy = false,
 	}
 	collect.Activated:Connect(function()
 		if Panels.current() == PANEL then
 			Panels.close()
 		end
 	end)
-	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		fit(view)
-	end)
 	money:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		place(view)
 	end)
-	fit(view)
+	panel.hug(function(room: number): number
+		return fit(view, room)
+	end)
 	return view
 end
 
 local function fill(view: Card, payment: Payment)
-	view.away.Text = awayText(payment)
+	write(view, payment)
 	view.amount.Text = `+${PayoutText.withCommas(payment.amount)}`
 	view.stampText.Text = `{PayoutText.withCommas(payment.boost)}x`
 	view.stamp.Visible = payment.boost > 1
-	view.rule.Text = ruleText(payment)
 	place(view)
 end
 

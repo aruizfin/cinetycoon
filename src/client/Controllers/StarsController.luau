@@ -56,6 +56,7 @@ local TITLE = "Cinema stars"
 local LIT, UNLIT = "star", "star_off" -- a star you have, and one you don't yet
 local CHECK_SECONDS = 0.5 -- how often it looks at the guide and build mode
 local ROW_MAX_WIDTH = 600
+local BODY_ENDS = 6 -- px: a little air under the last line on a big screen
 local BONUS_COLOR = Theme.Colors.creamBottom -- on the chip's dark plate
 
 type Chip = {
@@ -283,13 +284,11 @@ end
 -- card, so a phone's short card needs no scroll bar: the stars take what
 -- the other rows leave (24 to 84 px). The rows and their gaps fit a body
 -- 162 px tall; a phone held sideways gives about 175 to 215.
-local function fitCard(view: Card)
-	local body = view.panel.body
-	local height = body.AbsoluteSize.Y
-	if height <= 0 then
-		return
-	end
-	local room = height - 18 - 4 * Theme.PADDING -- the body's padding, the gaps between 5 rows, 2 px spare
+-- `height` is the most the body can be (Kit.panel's hug); returns how tall
+-- the rows came out.
+local function fitCard(view: Card, height: number): number
+	local around = 18 + 4 * Theme.PADDING -- the body's padding, the gaps between 5 rows, 2 px spare
+	local room = height - around
 	local bonus = math.floor(math.clamp(room * 0.15, 20, 44))
 	local meter = math.floor(math.clamp(room * 0.24, Theme.MIN_TAP, 76)) -- Decorate is as tall
 	local rule = math.floor(math.clamp(room * 0.11, 16, 34))
@@ -300,7 +299,7 @@ local function fitCard(view: Card)
 	end
 	view.bonus.Size = UDim2.new(1, 0, 0, bonus)
 	view.meterRow.Size = UDim2.new(1, 0, 0, meter)
-	local width = math.min(body.AbsoluteSize.X - 28, ROW_MAX_WIDTH) -- the body's side padding
+	local width = math.min(view.panel.body.AbsoluteSize.X - 28, ROW_MAX_WIDTH) -- the body's side padding
 	local button = math.floor(math.clamp(width * 0.36, 120, 220))
 	view.decorate.Size = UDim2.new(0, button, 1, 0)
 	view.meter.Size = UDim2.new(1, -(button + Theme.PADDING), 1, 0)
@@ -309,6 +308,7 @@ local function fitCard(view: Card)
 		line.icon.Size = UDim2.fromOffset(math.floor(rule * 1.45), math.floor(rule * 1.45))
 		line.words.Size = UDim2.new(1, -math.floor(rule * 1.6), 1.2, 0)
 	end
+	return starSize + bonus + meter + 2 * rule + around + BODY_ENDS
 end
 
 local function buildCard(): Card
@@ -444,10 +444,9 @@ local function buildCard(): Card
 		Panels.close()
 		BuildController.openOn("Decor")
 	end)
-	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		fitCard(view)
+	panel.hug(function(room: number): number
+		return fitCard(view, room)
 	end)
-	fitCard(view)
 	return view
 end
 

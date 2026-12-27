@@ -220,10 +220,19 @@ local function skinOf(object: Instance): ImageLabel?
 	return if skin and skin:IsA("ImageLabel") then skin else nil
 end
 
--- What colours an object's piece (Kit.paper): white leaves it as it is.
+-- What colours an object's piece (Kit.paper, a paint swatch): white leaves
+-- it as it is.
 local function tintOf(object: Instance): Color3
 	local tint = object:GetAttribute(TINT_ATTRIBUTE)
 	return if typeof(tint) == "Color3" then tint else Color3.new(1, 1, 1)
+end
+
+local function tintPiece(object: GuiObject, tint: Color3)
+	object:SetAttribute(TINT_ATTRIBUTE, tint)
+	local skin = skinOf(object)
+	if skin then
+		skin.ImageColor3 = tint
+	end
 end
 
 -- Puts `object`'s piece on it, in place of its plain look.
@@ -424,18 +433,14 @@ end
 function Kit.paper(object: GuiObject, top: Color3, bottom: Color3)
 	Kit.gradient(object, top, bottom) -- its plain look
 	local card = Theme.Plates.card.bottom
-	object:SetAttribute(
-		TINT_ATTRIBUTE,
+	tintPiece(
+		object,
 		Color3.new(
 			math.min(bottom.R / card.R, 1),
 			math.min(bottom.G / card.G, 1),
 			math.min(bottom.B / card.B, 1)
 		)
 	)
-	local skin = skinOf(object)
-	if skin then
-		skin.ImageColor3 = tintOf(object)
-	end
 end
 
 export type PictureProps = {
@@ -748,6 +753,7 @@ function Kit.colorButton(button: GuiObject, color: Color3)
 	end
 	button:SetAttribute(STYLE_ATTRIBUTE, name)
 	paintKey(button, Theme.candy(color))
+	tintPiece(button, color) -- the dab is white: the colour is all the paint's
 end
 
 -- Marks what is picked, or takes the mark away: a card turns gold, and
@@ -910,6 +916,7 @@ export type TagProps = {
 	rich: boolean?,
 	order: number?,
 	rotation: number?, -- degrees: a tag stuck on by hand sits a little crooked
+	rightEnd: number?, -- what its words keep off at the right, per pixel of its height (another tag is stuck there)
 }
 
 export type Tag = {
@@ -967,7 +974,8 @@ function Kit.tag(parent: Instance, props: TagProps): Tag
 			icon.Position = UDim2.fromScale(ratio * TAG_ICON_AT, middle)
 			left = ratio * (TAG_ICON_AT + TAG_ICON / 2)
 		end
-		local room = math.max(1 - left - ends, 0)
+		local right = if props.rightEnd then ratio * props.rightEnd else ends
+		local room = math.max(1 - left - right, 0)
 		label.Position = UDim2.fromScale(left + room / 2, middle)
 		label.Size = UDim2.fromScale(room, 1.06)
 	end
@@ -1180,13 +1188,14 @@ function Kit.iconButton(parent: Instance, icon: string, caption: string, order: 
 		name = "Caption",
 		text = caption,
 		size = UDim2.fromScale(1.8, 0.4),
-		position = UDim2.fromScale(0.5, 0.98),
+		position = UDim2.fromScale(0.5, 0.96),
 		anchor = Vector2.new(0.5, 0),
 		minText = 12,
 		maxText = 18,
 		stroke = true,
 		font = "title",
 	})
+	captionLabel.TextYAlignment = Enum.TextYAlignment.Top -- right under its icon, also where its box is tall
 	captionLabel.ZIndex = 3
 	local badge = newBadge(button)
 	local lock = Kit.icon(button, "lock", {
@@ -1297,6 +1306,8 @@ end
 
 local SIGN_TEXT_MAX = 44
 local SIGN_ICON = 1.42 -- a menu's icon on its sign, per pixel of the sign's height
+local SIGN_ICON_IN = 0.6 -- how far that icon reaches over the sign, which the title keeps off (at both ends: it stays in the middle)
+local SIGN_END = 0.3 -- the title's room at the sign's ends with no icon there
 local SIGN_SHINE = 0.72 -- how clear the sign's light on the menu's back is
 
 export type Panel = {
@@ -1305,6 +1316,7 @@ export type Panel = {
 	show: () -> (),
 	hide: () -> (),
 	fit: (bodyHeight: number?) -> (),
+	hug: (layout: (room: number) -> number) -> (),
 }
 
 -- A menu (70% x 75% of the screen, at most 720 x 520 px): a dark back in a
@@ -1317,7 +1329,11 @@ export type Panel = {
 -- grows down to the screen's bottom edge, then up, to show it whole, never
 -- past the screen (the rest scrolls); fit(nil) goes back to the usual size
 -- (playtest 2026-12-09, finding 9: on a 1530 x 607 window the Upgrades
--- board cut off its bottom row of buttons).
+-- board cut off its bottom row of buttons). hug(layout) is for a card with
+-- little in it: `layout` sizes what is in the body for a body `room` px
+-- tall, the most there is, and returns how tall it came out, padding and
+-- all; the frame ends there, so no menu is half empty on a big screen. It
+-- runs again whenever the screen's size changes.
 function Kit.panel(parent: Instance, name: string, title: string, onClose: () -> ()): Panel
 	-- The root is a CanvasGroup, so the whole panel fades as one. A
 	-- CanvasGroup clips what it holds, so it is a little bigger than the
@@ -1355,7 +1371,7 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	})
 	shine.ImageTransparency = SIGN_SHINE
 
-	local sign = Kit.sign(root, "Plate", title, SIGN_TEXT_MAX)
+	local sign, letters = Kit.sign(root, "Plate", title, SIGN_TEXT_MAX)
 	sign.AnchorPoint = Vector2.new(0.5, 0.5)
 	sign.ZIndex = 3
 	local signLimits = Instance.new("UISizeConstraint")
@@ -1367,7 +1383,7 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 		-- It leans on the board's left end.
 		local toy = Kit.icon(sign, signIcon, {
 			size = UDim2.fromScale(SIGN_ICON, SIGN_ICON),
-			position = UDim2.fromScale(0.015, 0.44),
+			position = UDim2.fromScale(-0.005, 0.44),
 			anchor = Vector2.new(0.5, 0.5),
 			rotation = -8,
 		})
@@ -1408,6 +1424,7 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	bodyPadding.Parent = body
 
 	local wantedBody: number? = nil -- fit's ask, in px
+	local hugged: ((room: number) -> number)? = nil -- hug's
 	local lastHeight: number? = nil
 
 	-- Sizes from the screen's height: the sign and the X, and the room the
@@ -1440,11 +1457,19 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 				root.Position = UDim2.new(0.5, 0, 0, topY + grown / 2)
 				limits.MaxSize = Vector2.new(720 + 2 * side, grown)
 			end
+		elseif hugged then
+			local room = usualBoard - bodyTop - inset
+			local needed = math.ceil(hugged(room))
+			if needed < room then
+				root.Size = UDim2.new(0.7, 2 * side, 0, top + bodyTop + needed + inset + bottom)
+			end
 		end
 		board.Position = UDim2.fromOffset(side, top)
 		board.Size = UDim2.new(1, -2 * side, 1, -(top + bottom))
 		sign.Position = UDim2.new(0.5, 0, 0, top)
-		sign.Size = UDim2.new(0.5, 0, 0, signHeight)
+		sign.Size = UDim2.new(0.56, 0, 0, signHeight)
+		letters.Size =
+			UDim2.new(1, -2 * math.floor(signHeight * (if signIcon then SIGN_ICON_IN else SIGN_END)), 0.86, 0)
 		close.Position = UDim2.new(1, -side, 0, top)
 		close.Size = UDim2.fromOffset(closeSize, closeSize)
 		window.Position = UDim2.fromOffset(inset, inset)
@@ -1479,6 +1504,17 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 			if height then
 				resize(height)
 			end
+		end,
+		hug = function(sizeUp: (room: number) -> number)
+			hugged = sizeUp
+			local function again()
+				local height = lastHeight
+				if height then
+					resize(height)
+				end
+			end
+			body:GetPropertyChangedSignal("AbsoluteSize"):Connect(again) -- its width, that is: `room` is the height
+			again()
 		end,
 		show = function()
 			showing = true

@@ -220,7 +220,7 @@ local function build(): Banner
 		local bulb = Instance.new("Frame")
 		bulb.Name = `Film{index}`
 		bulb.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		bulb.Size = UDim2.fromScale(0.68, 0.68)
+		bulb.Size = UDim2.fromScale(0.57, 0.57)
 		bulb.LayoutOrder = index
 		bulb.ZIndex = 2
 		Kit.plate(bulb, "bulb_off")
@@ -236,10 +236,11 @@ local function build(): Banner
 	star.ZIndex = 3
 	local count = Kit.label(row, {
 		name = "Count",
-		size = UDim2.fromScale(4.8, 1.3),
+		size = UDim2.fromScale(4.9, 1.3),
 		color = Theme.Colors.heading,
 		minText = 9,
 		maxText = 22,
+		align = Enum.TextXAlignment.Right,
 		order = #Config.FILM_TITLES + 1,
 	})
 	count.SizeConstraint = Enum.SizeConstraint.RelativeYY

@@ -123,10 +123,10 @@ def bubble(rim, tail=False):
     edge = mat(rim, rough=0.6, wear=0.0, bump=0)
     face = mat("#FFF3D9", rough=0.75, wear=0.15, bump=0)
     if tail:
-        out = rounded([(-0.27, 0.22), (0.27, 0.22), (0.0, -0.30)], 0.06)
-        inn = rounded([(-0.17, 0.30), (0.17, 0.30), (0.0, -0.13)], 0.04)
+        out = rounded([(-0.36, 0.24), (0.36, 0.24), (0.02, -0.30)], 0.10)
+        inn = rounded([(-0.29, 0.34), (0.29, 0.34), (0.015, -0.175)], 0.07)
         slab(out, 0.12, edge, bevel=0.03, loc=(0, 0.03, 0), grid=150)
-        slab(inn, 0.16, face, bevel=0.04, loc=(0, -0.03, 0), grid=150)
+        slab(inn, 0.16, face, bevel=0.05, loc=(0, -0.03, 0), grid=150)
         return
     w, h, r = 1.0, 1.0, 0.34
     slab(rect_shape(w + 0.17, h + 0.17, r + 0.08), 0.12, edge, bevel=0.04, loc=(0, 0.05, 0), grid=170)
@@ -186,7 +186,7 @@ PARTS = {
     "fill_gold": (lambda: fill("#FFBE22"), (80, 64), 14, (36, 31, 36, 31)),
     **{f"chip_{s}": (lambda s=s: chip(s), (88, 90), 18, (38, 38, 38, 44)) for s in CHIPS},
     **{f"bubble{n}": (lambda c=c: bubble(c), (136, 136), 12, (62, 62, 62, 62)) for n, c in BUBBLE_RIMS.items()},
-    **{f"tail{n}": (lambda c=c: bubble(c, True), (72, 68), 12, None) for n, c in BUBBLE_RIMS.items()},
+    **{f"tail{n}": (lambda c=c: bubble(c, True), (88, 72), 12, None) for n, c in BUBBLE_RIMS.items()},
     "dab": (dab, (160, 168), 18, None),
     "knob": (knob, (104, 108), 14, None),
     "badge": (badge, (168, 168), 14, None),
