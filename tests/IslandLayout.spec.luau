@@ -375,6 +375,19 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		it("stands as close as the sidewalk lets it, and moves out with a deeper one", function()
+			expect(set.camera).toEqual({ x = -22, z = -9.5 }) -- half a stud in from the kerb
+			expect(set.wall).toEqual({ x = -22, z = -34 })
+			local deeper = IslandLayout.defaults()
+			deeper.sidewalk, deeper.roadWidth = 14, 24 -- the far kerb stays where it is
+			local moved = IslandLayout.photoSet(deeper)
+			expect(moved.camera.z).toBe(-13)
+			expect(moved.carpetEnd.z).toBe(-20)
+			expect(moved.mark.z).toBe(-32)
+			expect(moved.wall.z).toBe(-37.5) -- the wall never leaves the road
+			expect(moved.area.z - moved.area.depth / 2 >= -38).toBe(true)
+		end)
+
 		it("keeps everyone who walks the street out of the picture", function()
 			local lane = IslandLayout.defaultWalks()
 			-- From the camera to the wall, as wide as the picture gets there.

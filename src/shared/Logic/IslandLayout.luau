@@ -327,20 +327,26 @@ local SET_HALF_WIDTH = 11 -- to the outer edge of the fans
 local WALL_TO_MARK = 5.5
 local MARK_TO_CAMERA = 19
 local MARK_TO_CARPET_END = 12
-local WALL_FROM_FAR_KERB = 4 -- studs of road left behind the wall
+local CAMERA_FROM_KERB = 0.5 -- studs in from the edge of the lot's sidewalk
+local BEHIND_THE_WALL = 0.5 -- studs of road left there, at the very least
 local ROUND_THE_WALL = 12 -- studs beside its middle where the star comes past
 
 function IslandLayout.photoSet(p: Params): PhotoSet
 	local farKerb = -(p.sidewalk + p.roadWidth)
-	local wallZ = farKerb + WALL_FROM_FAR_KERB
-	local markZ = wallZ + WALL_TO_MARK
+	-- As close to the cinema as it can be with the camera outside everyone
+	-- who walks the lot's sidewalk: the rest follows from there.
+	local nearest = CAMERA_FROM_KERB - p.sidewalk
+	local farthest = farKerb + BEHIND_THE_WALL + WALL_TO_MARK + MARK_TO_CAMERA
+	local cameraZ = math.max(nearest, farthest)
+	local markZ = cameraZ - MARK_TO_CAMERA
+	local wallZ = markZ - WALL_TO_MARK
 	local endZ = markZ + MARK_TO_CARPET_END
 	local side = SET_X - ROUND_THE_WALL
 	return {
 		wall = { x = SET_X, z = wallZ },
 		mark = { x = SET_X, z = markZ },
 		carpetEnd = { x = SET_X, z = endZ },
-		camera = { x = SET_X, z = markZ + MARK_TO_CAMERA },
+		camera = { x = SET_X, z = cameraZ },
 		comes = {
 			{ x = side, z = farKerb - p.sidewalk / 2 },
 			{ x = side, z = markZ - 1.5 },
@@ -349,9 +355,9 @@ function IslandLayout.photoSet(p: Params): PhotoSet
 		goes = { { x = SET_X, z = endZ + 1 } },
 		area = {
 			x = SET_X,
-			z = (wallZ + endZ) / 2,
+			z = (wallZ - BEHIND_THE_WALL + endZ + 1) / 2,
 			width = 2 * SET_HALF_WIDTH,
-			depth = endZ - wallZ + 2,
+			depth = endZ + 1 - (wallZ - BEHIND_THE_WALL),
 			yaw = 0,
 		},
 	}

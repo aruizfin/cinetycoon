@@ -36,6 +36,8 @@ local Workspace = game:GetService("Workspace")
 
 local Audio = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Audio"))
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local IslandLayout =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("IslandLayout"))
 local RedCarpet = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RedCarpet"))
 local CameraFlash = require(script.Parent.Parent:WaitForChild("CameraFlash"))
 local PlayerSettings = require(script.Parent.Parent:WaitForChild("PlayerSettings"))
@@ -80,7 +82,7 @@ local STYLES: { [string]: Style } = {
 	},
 }
 
-local CARPET_LENGTH = 11 -- studs: from the door (a stud in from the plot's edge) over the 10-stud sidewalk to the kerb
+local CARPET_LENGTH = 1 + IslandLayout.defaults().sidewalk -- studs: from the door (a stud in from the plot's edge) over the sidewalk to the kerb
 local MAX_LIFT = 2 -- studs the carpet may rise to lie on the sidewalk: a kerb, never a wall or a car roof
 local CARPET_WIDTH = 6 -- doorways are 6 wide
 local CARPET_THICKNESS = 0.12
