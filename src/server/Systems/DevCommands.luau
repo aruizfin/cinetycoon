@@ -392,7 +392,9 @@ local COMMANDS: { [string]: Handler } = {
 			Land.refresh(player) -- back to the start tiles
 			Build.refresh(player) -- back to the starter cinema
 			Goals.refresh(player) -- back to the first goal
-			Headliner.refresh(player) -- the Pellicano has to be earned again
+			-- A new save's luck: Glu Glu first, and the Pellicano to be
+			-- earned again.
+			BoxOffice.luckForTesting(player, true)
 			CinemaNames.refresh(player) -- back to "<DisplayName>'s Cinema"
 		end
 	end,

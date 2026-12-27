@@ -38,14 +38,15 @@ local function startServer(isStudio: boolean): Server
 	local playersByUserId: { [number]: any } = {}
 	local commands: { [string]: Command } = {}
 
-	-- Any function on a spy module notes "<Module>.<function>" and returns nil.
+	-- Any function on a spy module notes "<Module>.<function>" and returns
+	-- nil, but for the ones that say whether they did it: they did.
 	local function spy(moduleName: string): any
 		return setmetatable({}, {
 			__index = function(_, key: string): any
 				return function(...: any): any
 					table.insert(calls, `{moduleName}.{key}`)
 					table.insert(callArgs, { ... })
-					return nil
+					return if key == "resetForTesting" then true else nil
 				end
 			end,
 		})
@@ -262,6 +263,16 @@ return function(t: TestKit.Kit)
 			expect(server.callArgs[2]).toEqual({ player, 2, "Mythic", "diamond" })
 			expect(server.callArgs[3]).toEqual({ player, 3, "Legendary", "pell" })
 			expect(server.callArgs[4]).toEqual({ player, 1, "Legendary" })
+		end)
+
+		it("/resetdata starts the star luck over too: Glu Glu comes first again (D-103)", function()
+			local server = startServer(true)
+			local player = server.join(101)
+			server.say(101, "/resetdata")
+			expect(server.calls[1]).toBe("PlayerData.resetForTesting")
+			local luck = table.find(server.calls, "BoxOffice.luckForTesting")
+			expect(luck).toBeTruthy()
+			expect(server.callArgs[luck :: number]).toEqual({ player, true })
 		end)
 
 		it("/rare and /epic bring the creatures that are no stars, the same way (D-094)", function()
