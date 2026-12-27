@@ -96,6 +96,7 @@ seat still brings one guest a show (D-021), but a new cinema isn't known yet:
 | Share of the seats that bring a guest | 50% | 60% | 70% | 80% | 90% | 100% |
 | Guests a minute with 12 seats | 4.8 | 5.8 | 6.7 | 7.7 | 8.6 | 9.6 |
 | Places in the ticket line | 3 | 8 | 12 | 12 | 12 | 12 |
+| Seconds a guest waits for a snack | 90 | 78 | 66 | 54 | 42 | 30 |
 
 **A goal follower's first four hours** (`lune run tools/economy-sim -- 400
 goals follow`, active, no pass):
@@ -105,15 +106,15 @@ goals follow`, active, no pass):
 | 1 | $33 | $0 | 4.9 | 12 | 1 | 4 | 0/0/0 | $27 |
 | 5 | $60 | $0 | 5.3 | 12 | 1 | 4 | 0/0/0 | $296 |
 | 10 | $133 | $0 | 8.5 | 17 | 1 | 4 | 0/0/1 | $1,164 |
-| 15 | $305 | $306 | 14.3 | 24 | 1 | 4 | 1/1/3 | $3,461 |
-| 20 | $458 | $442 | 17.3 | 24 | 1 | 5 | 2/1/3 | $6,367 |
-| 30 | $1,115 | $1,072 | 31.2 | 39 | 2 | 7 | 3/3/3 | $18.5k |
-| 45 | $1,509 | $1,509 | 38.4 | 48 | 2 | 9 | 5/5/5 | $44.4k |
-| 60 | $2,728 | $2,280 | 57.6 | 72 | 3 | 10 | 6/5/6 | $81.5k |
-| 90 | $2,728 | $2,537 | 57.6 | 72 | 3 | 13 | 9/5/9 | $171.9k |
-| 120 | $3,929 | $3,406 | 76.8 | 96 | 4 | 14 | 9/6/9 | $268.0k |
-| 180 | $4,237 | $4,237 | 76.8 | 96 | 4 | 16 | 10/10/10 | $530.5k |
-| 240 | $4,322 | $4,322 | 76.8 | 96 | 4 | 16 | 10/10/10 | $788.5k |
+| 15 | $304 | $304 | 14.2 | 24 | 1 | 4 | 1/1/3 | $3,378 |
+| 20 | $456 | $441 | 17.2 | 24 | 1 | 5 | 2/1/3 | $6,255 |
+| 30 | $1,115 | $1,072 | 31.2 | 39 | 2 | 7 | 3/3/3 | $18.2k |
+| 45 | $1,509 | $1,509 | 38.4 | 48 | 2 | 9 | 5/5/5 | $44.0k |
+| 60 | $2,728 | $2,280 | 57.6 | 72 | 3 | 10 | 6/5/6 | $80.9k |
+| 90 | $2,728 | $2,537 | 57.6 | 72 | 3 | 13 | 9/5/9 | $171.2k |
+| 120 | $3,929 | $3,406 | 76.8 | 96 | 4 | 14 | 9/6/9 | $267.1k |
+| 180 | $4,237 | $4,237 | 76.8 | 96 | 4 | 16 | 10/10/10 | $529.5k |
+| 240 | $4,322 | $4,322 | 76.8 | 96 | 4 | 16 | 10/10/10 | $787.5k |
 
 **The pace targets now.** The old ones (section 3) asked for something to buy
 at every moment; Andres's playtest showed what was missing, room to
@@ -122,8 +123,8 @@ how often all three wait at the same time.
 
 | Target | Where it is measured |
 | --- | --- |
-| In the first 10 minutes tickets, snacks and seats all wait for you at once at most 20% of the time (it was 61%), at most 50% until minute 30 (80%) | The newcomer bot, [37-EARLY-GAME.md](37-EARLY-GAME.md) |
-| At most 3 guests in line on average in the first 10 minutes (7.6), at most 3 messages a minute (3.8) | The same |
+| In the first 10 minutes tickets, snacks and seats all wait for you at once at most 20% of the time (it was 59%), at most 50% until minute 30 (78%) | The newcomer bot, [37-EARLY-GAME.md](37-EARLY-GAME.md) |
+| At most 3 guests in line on average in the first 10 minutes (6.9), at most 3 messages a minute (3.8) | The same |
 | Never two new things within 20 seconds, never more than about 2 minutes without something new or something to buy | The same |
 | The first hire at 6 to 10 minutes, the first land tile at 15 to 20, the 2nd screen at 23 to 28, the 3rd at 45 to 60 | The sim and the bot |
 | The long game keeps its length: the 4th screen at about 1:50 of play (1:54 before D-100), all the land at about 2:21 (2:26) | The sim |
@@ -306,8 +307,9 @@ highlight** things in.
 | 8 min | **Hire a Cleaner** | $200 | The first hire takes over the job nobody likes |
 | 9 min | Popcorn 1 to 3, Ticket Booth 3 | $30 to $80, $150 | Cheap steps, one kind at a time |
 | 10 min | **Hire a Cashier** | $300 | The line is what grows next |
-| 11 to 14 min | 8 more seats (24 in all), 3 decorations, Soda, decorations for a first star | $50 each, about $50, $150, about $250 | Two helpers work, so your hands are free to decorate |
-| 14 to 15 min | **Hire a Snack Worker**, Cleaner to 3 | $400, $150, $350 | Now the staff, not you, sets the speed |
+| 11 min | 4 more seats, 3 decorations, Soda | $50 each, about $50, $150 | Two helpers work, so your hands are free to decorate |
+| 13 min | **Hire a Snack Worker** | $400 | Before the star: decorating takes you away from the snack bar |
+| 14 to 15 min | Decorations for a first star, 4 more seats (24 in all), Cleaner to 3 | About $250, $50 each, $150, $350 | Now the staff, not you, sets the speed |
 | 17 to 21 min | **Two land tiles**, Hot Dogs, Cashier 2 | $1,000, $1,500, $500, $250 | Room for a second screen |
 | 24 min | **2nd screen** (needs 6 tiles) and 12 seats | $2,500 | Seats were capped at 24 on one screen |
 | 24 to 40 min | All staff to 3, then 4, then 5, two land tiles, 12 seats, prices, decorations for stars 2 and 3 | $350 to $4,000 | Keeps the service good enough for 48 seats before the next big jump |
@@ -721,13 +723,13 @@ offline`, a player who follows the goals; the cinema's stars counted):
 | Played so far | Staff alone a minute | Back after 1 h | Back after 4 h or more | Earned so far | 4 h away is worth |
 | --- | --- | --- | --- | --- | --- |
 | 10 min (only a Cleaner) | $0 | $0 | $0 | $1,147 | the hire hint toast |
-| 15 min | $260 | $779 | $3,116 | $3,428 | 10 min of active play |
-| 20 min | $376 | $1,127 | $4,509 | $6,322 | 10 min |
-| 30 min | $913 | $2,738 | $11.0k | $18.3k | 10 min |
-| 45 min | $1,284 | $3,852 | $15.4k | $44.2k | 10 min |
-| 60 min | $1,941 | $5,822 | $23.3k | $80.3k | 9 min |
-| 2 h | $2,818 | $8,452 | $33.8k | $264.7k | 9 min |
-| 4 h | $3,679 | $11.0k | $44.1k | $780.1k | 10 min |
+| 15 min | $259 | $775 | $3,102 | $3,346 | 10 min of active play |
+| 20 min | $375 | $1,123 | $4,494 | $6,212 | 10 min |
+| 30 min | $913 | $2,738 | $11.0k | $18.1k | 10 min |
+| 45 min | $1,284 | $3,852 | $15.4k | $43.8k | 10 min |
+| 60 min | $1,941 | $5,822 | $23.3k | $79.7k | 9 min |
+| 2 h | $2,818 | $8,452 | $33.8k | $263.8k | 9 min |
+| 4 h | $3,679 | $11.0k | $44.1k | $779.1k | 10 min |
 
 **Why 5% and not D-023's 20%.** D-100 trains the staff in the first hour, so
 they earn three times as much by minute 40 as they did in the beta, and a

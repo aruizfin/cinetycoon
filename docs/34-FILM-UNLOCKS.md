@@ -136,7 +136,7 @@ And the money when D-083 came (same sim, main's code with the cinema stars
   In exchange the player gets 8 "new film" moments, one every 1 to 19
   minutes in the first hour.
 - **Softer option** (Andres's call): start with 8 films (add The Popcorn
-  Heist and The Last Usher to the opening reel; goals 11 and 30 then win
+  Heist and The Last Usher to the opening reel; goals 12 and 30 then win
   nothing). One line in `Config.OPENING_FILMS` and the test that lists
   which goals win a film.
 
@@ -275,6 +275,6 @@ DECISION (PROPOSED): D-083 [Release, built early]: new cinemas start with
 goals 13 "Get 20 guests into one show" (+$250) and 26 "Sell 1,000 tickets"
 (+$500); the server picks each show's film. Save v18; old saves keep all 14.
 
-DECISION (PROPOSED): D-100 [MVP]: the 8 films to win come on goals 11, 15,
+DECISION (PROPOSED): D-100 [MVP]: the 8 films to win come on goals 12, 15,
 21, 22, 26, 28, 30 and 34 of today's chain (about 13 to 46 minutes in, never
 together with something new to run); the opening reel stays 6 films.

@@ -136,20 +136,29 @@ so the first goals can be done during the guide.
 | | **The first 35** | **$14,725** | **8 films** | | | |
 | 36 to 57 | The late goals: the table in "The late goals (D-093)" | $38,500 | 9 awards | | | |
 
-The sim's player never waits, reads or walks, so a person is a little later
-at first: the newcomer bot (37-EARLY-GAME.md) hires the Cleaner at 7:42,
-the Cashier at 9:10 and opens the 2nd screen at 24:22.
+The sim's player never waits, reads or walks, so a person differs a little:
+the newcomer bot (37-EARLY-GAME.md, three games) hires the Cleaner at about
+7:40, the Cashier at 9:20 and the Snack Worker at 12:20, and opens the 2nd
+screen at about 24:00.
 
 - **One new thing per goal**, and never a hire and a new film at once
   (`tests/GoalChain.spec.luau`).
-- **Three goals ask for nothing but tickets** (2, 11 and 34): time to look
+- **Three goals ask for nothing but tickets** (2, 12 and 34): time to look
   around and to spend some money on whatever you like. A 2x Cash owner has
   money before tickets, so they wait longer there.
+- **All three helpers come before the first star** (4, 7 and 11). At first
+  the Snack Worker stood after the star, at minute 15. Played in real time,
+  minutes 11 to 14 were flat, and eleven guests gave up on their snack while
+  the player decorated: nobody else was at the snack bar (D-100,
+  [37-EARLY-GAME.md](37-EARLY-GAME.md) section 13).
+- **The star goal's bar shows the way there**: "165/250 appeal", and every
+  decoration moves it (`GoalChain.barOf`). "0/1 stars" stood still while you
+  decorated.
 - **Every bigger room is followed by the training it needs:** Lv 3 after 36
   seats, Lv 4 after 48, Lv 5 before the land for the 3rd screen. Before D-100
   no goal between the 2nd and the 3rd screen asked for training, and the bot
   spent that half hour with full lines and dirty seats.
-- **A star about every quarter of an hour** in the first hour (12, 25, 31):
+- **A star about every quarter of an hour** in the first hour (13, 25, 31):
   something to make between things to buy.
 - The long waits are the 10th land tile and the 3rd screen ($12,000), about 6
   minutes of saving each for a player who buys nothing else; the bar shows
@@ -208,7 +217,7 @@ now.
   than without them; D-097 gives 10 to 12 of those back, so that the screen
   earns from the day it opens.
 - **A next step every day.** The free player at 40 minutes a day does
-  goals 1 to 32 on day 1, 33 to 44 on day 2, 45 to 51 on day 3, 52 and 53 on
+  goals 1 to 31 on day 1, 32 to 44 on day 2, 45 to 51 on day 3, 52 and 53 on
   day 4, and has bought everything that earns money as day 6 begins. Then
   come the ticket goals, for about a month. A 2x Cash owner is through the
   shopping in the middle of day 3.
