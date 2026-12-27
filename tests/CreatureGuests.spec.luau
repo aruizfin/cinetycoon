@@ -209,6 +209,9 @@ return function(t: TestKit.Kit)
 			expect(at(grumpy, 'overHead("Grumpy",') < star).toBe(true)
 			expect(star < at(grumpy, "UDim2.new(GRUMPY_STUDS, 0, GRUMPY_STUDS, clear)")).toBe(true)
 			expect(has(grumpy, "local clear = STAR_TAG_PIXELS.Y")).toBe(true)
+			-- By its bottom edge: up close the face is smaller than its room.
+			expect(has(grumpy, "frame.AnchorPoint = Vector2.new(0.5, 1)")).toBe(true)
+			expect(has(grumpy, "frame.Position = UDim2.new(0.5, 0, 1, -clear)")).toBe(true)
 		end)
 	end)
 

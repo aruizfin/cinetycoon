@@ -1011,7 +1011,8 @@ local function showGrumpy(npc: Npc)
 		local clear = STAR_TAG_PIXELS.Y
 		billboard.StudsOffset = Vector3.new(0, NAME_TAG_UP + GRUMPY_STUDS / 2, 0)
 		billboard.Size = UDim2.new(GRUMPY_STUDS, 0, GRUMPY_STUDS, clear)
-		frame.Position = UDim2.new(0.5, 0, 0.5, -clear / 2)
+		frame.AnchorPoint = Vector2.new(0.5, 1)
+		frame.Position = UDim2.new(0.5, 0, 1, -clear)
 		frame.Size = UDim2.new(1, 0, 1, -clear)
 	end
 	local label = Instance.new("TextLabel")
