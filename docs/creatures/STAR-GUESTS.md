@@ -214,14 +214,14 @@ The plaque is the same part as before, a little bigger; each player's own
 screen writes its strip (`HeadlinerController`), so everyone reads about their
 own cinema.
 
-**Nothing new is saved.** The goal is in the save already, and the stars are
+**Nothing new is saved for this.** The goal is in the save already, and the stars are
 counted from the layout. Two things follow, both small: a player who leaves
 after the third star and before his visit (from build mode, say) meets him as
 one of their next stars instead, with no special banner; and a session that
 starts between tickets 60 and 330 counts the first star as met and Stellina
-as the next, even if she came by the clock before that. The plaque can't list
-who came to a cinema for the same reason: that comes with the photos of
-"Catch it on camera" [Release], which need a save (v26).
+as the next, even if she came by the clock before that. The plaque doesn't
+list who came to a cinema for the same reason: the photos on the Star Wall do
+([38-STAR-PHOTOS.md](../38-STAR-PHOTOS.md), [Release]), and they are saved.
 
 Checked offline on the whole game: 300 new saves with the real luck rules
 (`tests/SpeciesPick.spec.luau`), all 51 goals played by a bot on a phone and
@@ -251,7 +251,8 @@ coming back, a reset cinema).
 | Idea | Tag | Rough cost |
 | --- | --- | --- |
 | Wave 1 creatures (D-038): 4 Rares, 2 Epics, a second Legendary | [Release] | 20 to 30 h |
-| Guestbook (D-013) with a Star Wall and stars on the sidewalk for each star served | [Release] | 10 to 15 h |
+| The Star Wall: built as "Catch it on camera" (D-103, [38-STAR-PHOTOS.md](../38-STAR-PHOTOS.md)), a star's photo you take yourself; it replaces the Guestbook (D-013) | [Release] | Built |
+| A star on the sidewalk for each star guest who came | [Release] | 3 to 5 h |
 | Stars attracted by your films and decor (the Pellicano by 3 cinema stars: built, section 7); a Mythic only comes to a well-rated cinema | [Release] | 6 to 10 h |
 | Premiere Nights: a short server event with better star odds for everyone | [Release] | 8 to 12 h |
 | Star Buzz bar that fills as you serve, hinting a star is near | [Release] | 4 to 6 h |

@@ -32,6 +32,7 @@ local modules: { [string]: any } = {
 	CiakCiakPellicano = require("../../src/shared/Creatures/CiakCiakPellicano"),
 	MuahMuahStellina = require("../../src/shared/Creatures/MuahMuahStellina"),
 	GluGluTricheco = require("../../src/shared/Creatures/GluGluTricheco"),
+	StarWallLayout = require("../../src/shared/Logic/StarWallLayout"), -- D-103
 }
 local function moduleRef(name: string)
 	-- A folder too: Shared:WaitForChild("Logic"):WaitForChild("BuildPaint").

@@ -29,7 +29,8 @@
 --                 ("" for none, D-083): the chip's NEW FILM pill
 --   AwardsWon     the awards won, their BuildCatalog ids in the chain's
 --                 order with commas between ("" for none, D-093): build
---                 mode's Awards cards (the others show as locked)
+--                 mode's Awards cards (the others show as locked). The Star
+--                 Wall comes first, once the player has a photo (D-103)
 --   AwardsToPlace those of them not standing in the cinema: the "!" on the
 --                 BUILD button (AwardReminder)
 --
@@ -52,6 +53,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Economy = require(Logic:WaitForChild("Economy"))
 local GoalChain = require(Logic:WaitForChild("GoalChain"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
+local Photos = require(Logic:WaitForChild("Photos"))
 local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
 
 local Systems = script.Parent
@@ -158,8 +160,16 @@ local function publish(player: Player, profile: Profile, facts: GoalChain.Facts?
 	for _, entry in profile.layout do
 		standing[entry.itemId] = true
 	end
-	set(player, "AwardsToPlace", table.concat(GoalChain.awardsToPlace(profile.goals, standing), ","))
-	set(player, "AwardsWon", table.concat(GoalChain.awards(profile.goals), ","))
+	local toPlace, won = GoalChain.awardsToPlace(profile.goals, standing), GoalChain.awards(profile.goals)
+	if Photos.count(profile.photos) > 0 then
+		-- The Star Wall is won with a photo, not with a goal (D-103).
+		table.insert(won, 1, BuildCatalog.STAR_WALL)
+		if not standing[BuildCatalog.STAR_WALL] then
+			table.insert(toPlace, 1, BuildCatalog.STAR_WALL)
+		end
+	end
+	set(player, "AwardsToPlace", table.concat(toPlace, ","))
+	set(player, "AwardsWon", table.concat(won, ","))
 	local goal, number = GoalChain.current(profile.goals)
 	if goal == nil then
 		set(player, "GoalId", "")

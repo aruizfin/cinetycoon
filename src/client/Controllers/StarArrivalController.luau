@@ -6,6 +6,12 @@
 -- see from the other plots, while the star walks in from the street. A
 -- Mythic gets a gold carpet, four gold searchlights and a confetti burst.
 --
+-- A star that stops for a photo (D-103, `stage`) stands on a red carpet of
+-- its own on the street first, with its own crowd and flashes
+-- (RedCarpetController): there it gets only the searchlights and the
+-- confetti, for as long as it stays. The door's carpet comes as it walks in,
+-- without searchlights: it had them on the street.
+--
 -- Settings (docs/05-UI.md section 8): Effects: Low skips the confetti;
 -- Other cinemas: Hide skips the carpet, flashes and confetti at someone
 -- else's cinema (its star is not drawn there), but keeps the searchlights:
@@ -16,8 +22,8 @@
 -- Motion skips the flash's light). Both come from the carpet.
 --
 -- COSMETIC ONLY. The server decides who is a star and when; this reads the
--- StarArrival remote's { cframe, rarity, ownerUserId } and draws effects that
--- only this client sees. Camera flashes stay under three a second and are
+-- StarArrival remote's { cframe, rarity, ownerUserId, stage } and draws effects
+-- that only this client sees. Camera flashes stay under three a second and are
 -- skipped when the player turned on Reduced Motion.
 
 local CollectionService = game:GetService("CollectionService")
@@ -29,13 +35,18 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Audio = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Audio"))
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local IslandLayout =
+	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("IslandLayout"))
+local RedCarpet = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RedCarpet"))
+local CameraFlash = require(script.Parent.Parent:WaitForChild("CameraFlash"))
 local PlayerSettings = require(script.Parent.Parent:WaitForChild("PlayerSettings"))
 local SoundBank = require(script.Parent.Parent:WaitForChild("SoundBank"))
 
 local StarArrivalController = {}
 
 type Style = {
-	seconds: number, -- how long the carpet stays out (the star's walk in)
+	seconds: number, -- how long the door's carpet stays out (the star's walk in)
 	carpet: Color3,
 	trim: Color3,
 	trimMaterial: Enum.Material, -- Neon glows
@@ -71,7 +82,7 @@ local STYLES: { [string]: Style } = {
 	},
 }
 
-local CARPET_LENGTH = 11 -- studs: from the door (a stud in from the plot's edge) over the 10-stud sidewalk to the kerb
+local CARPET_LENGTH = 1 + IslandLayout.defaults().sidewalk -- studs: from the door (a stud in from the plot's edge) over the sidewalk to the kerb
 local MAX_LIFT = 2 -- studs the carpet may rise to lie on the sidewalk: a kerb, never a wall or a car roof
 local CARPET_WIDTH = 6 -- doorways are 6 wide
 local CARPET_THICKNESS = 0.12
@@ -83,6 +94,8 @@ local BEAM_SWEEP = math.rad(24) -- how far each searchlight swings to each side
 local BEAM_SPEED = 0.8 -- radians a second of the swing
 local NEAR_STUDS = 300 -- the carpet, flashes and confetti only this close; searchlights from anywhere
 local MAX_VISITS = 4 -- carpets at once; the oldest goes first
+-- A star's stop for its photo, at the very most: `leaves` ends it.
+local STAGE_SECONDS = Config.Photos.comeSeconds + Config.Photos.waitSeconds + Config.Photos.shootSeconds
 
 -- How the carpet's sounds carry: full within the first distance, gone at
 -- the second (studs). The cheer reaches into your cinema; a shutter's click
@@ -121,9 +134,12 @@ type Strip = {
 
 type Visit = {
 	folder: Folder,
-	origin: CFrame, -- the door, looking out to the street
+	origin: CFrame, -- the door, looking out to the street; on a stage, the star's mark
+	owner: number?,
+	stage: boolean, -- it stands on a carpet of its own: only searchlights and confetti here
 	style: Style,
 	started: number,
+	seconds: number, -- how long all of it stays
 	nextFlash: number,
 	near: boolean,
 	strips: { Strip },
@@ -246,10 +262,12 @@ local function rollUp(visit: Visit)
 	end
 end
 
--- Searchlights stand at the street end of the carpet and swing over it.
+-- Searchlights stand at the street end of the carpet and swing over it; a
+-- stage has them behind its wall.
 local function addSearchlights(visit: Visit)
 	local style = visit.style
-	local streetEnd = visit.origin * CFrame.new(0, 0, -CARPET_LENGTH)
+	local streetEnd = visit.origin
+		* CFrame.new(0, 0, if visit.stage then RedCarpet.BEHIND + 4 else -CARPET_LENGTH)
 	for index = 1, style.beams do
 		local color = style.beamColors[(index - 1) % #style.beamColors + 1]
 		local side = if index % 2 == 0 then 1 else -1
@@ -316,18 +334,7 @@ local function flash(visit: Visit)
 	local x = side * (CARPET_WIDTH / 2 + random:NextNumber(1.5, 3.5))
 	local spot = visit.origin
 		* CFrame.new(x, random:NextNumber(3.5, 5.5), -random:NextNumber(2, CARPET_LENGTH - 1))
-	local pop = effectPart("Flash", Vector3.new(0.5, 0.5, 0.5), Color3.new(1, 1, 1), Enum.Material.Neon)
-	pop.Shape = Enum.PartType.Ball
-	pop.CFrame = spot
-	local light = Instance.new("PointLight")
-	light.Brightness = 6
-	light.Range = 14
-	light.Shadows = false
-	light.Parent = pop
-	pop.Parent = visit.folder
-	task.delay(0.08, function()
-		pop:Destroy()
-	end)
+	CameraFlash.pop(visit.folder, spot.Position)
 end
 
 local function finish(visit: Visit)
@@ -336,6 +343,16 @@ local function finish(visit: Visit)
 		table.remove(visits, index)
 	end
 	visit.folder:Destroy()
+end
+
+-- Does this player's star stand, or did it just stand, on its own carpet?
+local function isOnStage(ownerUserId: number?): boolean
+	for _, visit in visits do
+		if visit.stage and visit.owner ~= nil and visit.owner == ownerUserId then
+			return true
+		end
+	end
+	return false
 end
 
 local function onStarArrival(payload: unknown)
@@ -348,7 +365,8 @@ local function onStarArrival(payload: unknown)
 	end
 	local rarity = data.rarity :: string
 	local door = data.cframe :: CFrame
-	local origin = door + Vector3.new(0, groundLift(door), 0)
+	local stage = data.stage == true
+	local origin = if stage then door else door + Vector3.new(0, groundLift(door), 0)
 	local style = STYLES[rarity] or STYLES.Legendary
 	if #visits >= MAX_VISITS then
 		finish(visits[1])
@@ -368,8 +386,11 @@ local function onStarArrival(payload: unknown)
 	local visit: Visit = {
 		folder = visitFolder,
 		origin = origin,
+		owner = if type(owner) == "number" then owner else nil,
+		stage = stage,
 		style = style,
 		started = now,
+		seconds = if stage then STAGE_SECONDS else style.seconds,
 		nextFlash = now + ROLL_SECONDS,
 		near = near,
 		strips = {},
@@ -378,12 +399,18 @@ local function onStarArrival(payload: unknown)
 	}
 	table.insert(visits, visit)
 	if near then
-		rollOut(visit)
+		if not stage then
+			rollOut(visit)
+		end
 		if style.confetti and not GuiService.ReducedMotionEnabled and not PlayerSettings.lowEffects() then
 			confetti(visit)
 		end
 	end
-	addSearchlights(visit)
+	-- A star that posed on its own carpet has its searchlights there. The
+	-- door's stand where its photographer's camera is, so it gets none here.
+	if stage or not isOnStage(visit.owner) then
+		addSearchlights(visit)
+	end
 end
 
 local function step()
@@ -391,14 +418,14 @@ local function step()
 	for index = #visits, 1, -1 do
 		local visit = visits[index]
 		local age = now - visit.started
-		local left = visit.style.seconds - age
+		local left = visit.seconds - age
 		if left <= -0.7 then
 			finish(visit)
 			continue
 		end
 		if left <= 0 and not visit.ending then
 			visit.ending = true
-			if visit.near then
+			if visit.near and not visit.stage then
 				rollUp(visit)
 			end
 		end
@@ -420,7 +447,7 @@ local function step()
 			light.beam.Transparency = transparency
 		end
 
-		if visit.near and not visit.ending and now >= visit.nextFlash then
+		if visit.near and not visit.stage and not visit.ending and now >= visit.nextFlash then
 			if not GuiService.ReducedMotionEnabled then
 				flash(visit)
 			end
@@ -429,6 +456,17 @@ local function step()
 				SoundBank.playCue(Audio.star.shutter, carpet.part, SHUTTER_SOUND)
 			end
 			visit.nextFlash = now + random:NextNumber(visit.style.flashGap.Min, visit.style.flashGap.Max)
+		end
+	end
+end
+
+-- The star of this player's cinema has left its carpet on the street
+-- (RedCarpetController): the searchlights over it fade.
+function StarArrivalController.leaves(ownerUserId: number)
+	local now = os.clock()
+	for _, visit in visits do
+		if visit.stage and visit.owner == ownerUserId then
+			visit.seconds = math.min(visit.seconds, now - visit.started + FADE_SECONDS)
 		end
 	end
 end
