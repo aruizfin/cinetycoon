@@ -114,7 +114,8 @@ local COLORS = {
 	neonCyan = Color3.fromRGB(70, 230, 255),
 	bottle = Color3.fromRGB(45, 80, 62),
 	purple = Color3.fromRGB(95, 55, 150),
-	night = Color3.fromRGB(36, 24, 70), -- an empty frame of the Star Wall (D-103)
+	navy = Color3.fromRGB(40, 58, 118), -- an empty frame of the Star Wall (D-103)...
+	night = Color3.fromRGB(24, 34, 72), -- ...and what is in it
 	-- The awards (D-093): a creature's darkest and lightest gold.
 	goldDark = Color3.fromRGB(150, 100, 24),
 	goldLight = Color3.fromRGB(255, 212, 92),
@@ -2223,7 +2224,7 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 		metal(plate)
 		for _, spot in StarWallLayout.SPOTS do
 			local border = 2 * StarWallLayout.BORDER
-			board(`Frame{spot.species}`, spot, 0.32, 0.32, COLORS.purple)
+			board(`Frame{spot.species}`, spot, 0.32, 0.32, COLORS.navy)
 			local inside =
 				{ x = spot.x, y = spot.y, width = spot.width - border, height = spot.height - border }
 			local photo = board(`Photo{spot.species}`, inside, 0.15, 0.06, COLORS.night)

@@ -135,7 +135,7 @@ local VIEWS: { [string]: View } = {
 
 -- The dark shape of a creature whose photo is still to come: the same
 -- picture at night.
-PhotoViews.NIGHT = { light = "3A2A6E", dark = "2A1C55", shape = "120A2B" }
+PhotoViews.NIGHT = { light = "2B3A72", dark = "1D2A58", shape = "0B1128" }
 
 function PhotoViews.of(species: string?): View?
 	return if species then VIEWS[species] else nil

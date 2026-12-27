@@ -2,10 +2,12 @@
 -- PhotoCard: the photo of this visit, big, and what it is good for (D-103,
 -- "Catch it on camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
--- An instant photo that develops in front of you, and beside it: how good it
--- is, where it hangs, and what the star's next visit can bring. A star that
--- signs writes its name on it letter by letter. The first one has a "Hang
--- it" button: the Star Wall is won with it (build mode, BuildController).
+-- An instant photo that develops in front of you, and beside it: a lit sign
+-- that says how good it is, where it hangs, a light bulb for every photo
+-- there is (a new one's lights up as you look), and what the star's next
+-- visit can bring. A star that signs writes its name on it letter by letter.
+-- The first one has a "Hang it" button: the Star Wall is won with it (build
+-- mode, BuildController).
 --
 -- Logic/PhotoLayout says where things go, Logic/PhotoWords what it says and
 -- PhotoController when. Looks only.
@@ -16,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
 local PhotoLayout = require(Logic:WaitForChild("PhotoLayout"))
+local PhotoWords = require(Logic:WaitForChild("PhotoWords"))
 
 local Ui = script.Parent
 local Kit = require(Ui:WaitForChild("Kit"))
@@ -41,7 +44,10 @@ export type Props = {
 	title: string,
 	line: string,
 	more: string?,
-	worth: string?, -- what it adds to the cinema: "⭐ +20"
+	worth: number?, -- the appeal it adds to the cinema
+	have: number, -- photos in the album, with this one...
+	all: number, -- ...of so many
+	new: boolean, -- the first photo of this creature
 	signs: boolean, -- it signs now, in front of you
 	hang: (() -> ())?, -- its "Hang it" button; nil: the wall already stands
 	seconds: number?, -- it goes by itself after this long; nil: it waits
@@ -108,7 +114,7 @@ function PhotoCard.show(props: Props): () -> ()
 	root.Name = "Card"
 	root.AnchorPoint = Vector2.new(0.5, 0.5)
 	root.Active = true
-	Kit.surface(root, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0.07, 0), Theme.BOARD_OUTLINE)
+	Kit.plate(root, "frame")
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
 
@@ -126,19 +132,24 @@ function PhotoCard.show(props: Props): () -> ()
 	develop(paper, props.signs)
 	local worth = if props.worth then PhotoWorth.new(root, props.worth, WORTH_AFTER) else nil
 
+	local sign = Kit.sign(root, "Sign", props.title, 44)
+	sign.ZIndex = 2
 	local function words(name: string, text: string, color: Color3, most: number): TextLabel
-		return Kit.label(root, {
-			name = name,
-			text = text,
-			color = color,
-			minText = 9,
-			maxText = most,
-			stroke = true,
-		})
+		return Kit.label(root, { name = name, text = text, color = color, minText = 9, maxText = most })
 	end
-	local title = words("Title", props.title, Theme.Colors.heading, 44)
 	local line = words("Line", props.line, Theme.Colors.text, 26)
 	local more = words("More", props.more or "", Theme.Colors.textDim, 22)
+	local lights = Kit.lights(root, "Album", props.all)
+	local count = words("Count", PhotoWords.plate(props.have, props.all), Theme.Colors.heading, 20)
+	count.TextXAlignment = Enum.TextXAlignment.Left
+	lights.set(if props.new then props.have - 1 else props.have)
+	if props.new then
+		task.delay(WORTH_AFTER, function()
+			if root.Parent then
+				lights.set(props.have)
+			end
+		end)
+	end
 
 	local gone = false
 	local function close()
@@ -185,8 +196,17 @@ function PhotoCard.show(props: Props): () -> ()
 		root.Size = UDim2.fromOffset(card.w, card.h)
 		root.Position = UDim2.fromOffset(card.x + card.w // 2, card.y + card.h // 2)
 		put(paper, layout.photo)
-		put(title, layout.title)
+		put(sign, layout.sign)
 		put(line, layout.line)
+		-- The strip and its words, side by side in the middle.
+		local strip = layout.album
+		local long = strip.h * Kit.lightsLength(props.all)
+		local wordsWide = math.min(strip.h * 6.4, strip.w - long)
+		local from = strip.x + (strip.w - long - wordsWide) / 2
+		lights.frame.Position = UDim2.fromOffset(from, strip.y)
+		lights.frame.Size = UDim2.fromOffset(long, strip.h)
+		count.Position = UDim2.fromOffset(from + long + strip.h * 0.5, strip.y - strip.h * 0.25)
+		count.Size = UDim2.fromOffset(wordsWide - strip.h * 0.5, strip.h * 1.5)
 		put(more, layout.more)
 		if worth then
 			put(worth, layout.worth)
@@ -207,6 +227,7 @@ function PhotoCard.show(props: Props): () -> ()
 	if moving then
 		scale.Scale = 0.6
 		Kit.tween(scale, "scale", Theme.Tweens.open, { Scale = 1 })
+		Kit.lightUp(sign)
 	end
 	local seconds = props.seconds
 	if seconds then

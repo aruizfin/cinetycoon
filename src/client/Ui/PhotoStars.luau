@@ -4,19 +4,16 @@
 --
 -- Under a photo on the wall (Ui/PhotoPicture), over the camera's picture and
 -- on the card afterwards (PhotoController). The ones it didn't get are
--- there too, faint: there is more to win.
---
--- The stars are emoji (Theme.Emoji.star), as on the cinema stars' chip: the
--- icon set has no plain star, and emoji draw in any font.
+-- there too, dark: there is more to win. The same stars as on the cinema
+-- stars' chip (StarsController).
 
 local Kit = require(script.Parent:WaitForChild("Kit"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local PhotoStars = {}
 
 local COUNT = 3
 local GAP = 0.12 -- between two, per pixel of their height
-local FAINT = 0.76 -- a star it didn't get
+local LIT, UNLIT = "star", "star_off" -- a star it got, and one it didn't
 
 export type Props = {
 	size: UDim2, -- the stars are as tall as this, and sit in its middle
@@ -35,16 +32,13 @@ function PhotoStars.new(parent: Instance, count: number, props: Props): (Frame, 
 	row.AnchorPoint = props.anchor or Vector2.zero
 	local stars: { GuiObject } = {}
 	for index = 1, COUNT do
-		local star = Kit.label(row, {
-			name = `Star{index}`,
-			text = Theme.Emoji.star,
-			anchor = Vector2.new(0.5, 0.5),
-			minText = 1,
-			maxText = 200,
-		})
+		local star = Kit.icon(
+			row,
+			if index <= count then LIT else UNLIT,
+			{ name = `Star{index}`, anchor = Vector2.new(0.5, 0.5) }
+		)
 		-- Square, by the row's height, whatever its width is.
 		star.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		star.TextTransparency = if index <= count then 0 else FAINT
 		table.insert(stars, star)
 	end
 	local function spread()
@@ -58,6 +52,12 @@ function PhotoStars.new(parent: Instance, count: number, props: Props): (Frame, 
 	spread()
 	row.Parent = parent
 	return row, stars
+end
+
+-- One of the row's stars is won: it lights up and is stamped on.
+function PhotoStars.win(star: GuiObject)
+	Kit.setIcon(star, LIT)
+	Kit.stamp(star)
 end
 
 return PhotoStars

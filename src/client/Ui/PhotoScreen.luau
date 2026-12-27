@@ -3,11 +3,11 @@
 -- "Catch it on camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 --   * On top: who poses, what to wait for ("Snap when Glu Glu's brain
---     freezes!") and a line that runs out.
+--     freezes!") and a bar that runs out.
 --   * In the middle: the star, between the corners of a viewfinder.
 --   * On the left: a photo of the moment to wait for, and the three photos
 --     of this visit as they are taken.
---   * On the right: a big round button. A tap anywhere on the picture takes
+--   * On the right: a big key. A tap anywhere on the picture takes
 --     a photo too, so the eyes stay on the star.
 --   * After a photo: a white flash, its stars one by one, and what it
 --     caught ("Too early!").
@@ -34,6 +34,7 @@ local GUI_ORDER = 7 -- over everything the game has
 local CORNER = 0.13 -- a viewfinder corner's arm, per pixel of the viewfinder's height
 local STAR_GAP = 0.09 -- seconds between the stars of a photo popping up
 local VERDICT_SECONDS = 1.15 -- then its words and stars go
+local SNAP_TEXT = 36 -- px: the most the button's word gets
 local OVER = 80 -- px: the dark top edge starts this much higher, under Roblox's bar
 local TILTS = { -4, 3, -2 } -- degrees: the photos lie as they fall
 local FLASH = TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -154,11 +155,8 @@ function PhotoScreen.new(props: Props): Screen
 		maxText = 34,
 		stroke = true,
 	})
-	local time = bar(gui, "Time", Theme.Colors.ink, 0.45)
-	Kit.corner(time, UDim.new(0.5, 0))
-	local timeLeft = bar(time, "Left", Theme.Colors.gold, 0)
-	timeLeft.Size = UDim2.fromScale(1, 1)
-	Kit.corner(timeLeft, UDim.new(0.5, 0))
+	local time = Kit.bar(gui, "Time", "fill_gold")
+	time.set(1)
 
 	local close = Kit.button(gui, { name = "Close", icon = "close", style = "stop" })
 	close.ZIndex = 5
@@ -205,10 +203,6 @@ function PhotoScreen.new(props: Props): Screen
 
 	-- The button under the thumb.
 	local snap = Kit.button(gui, { name = "Snap", style = "gold" })
-	local round = snap:FindFirstChildOfClass("UICorner")
-	if round then
-		round.CornerRadius = UDim.new(0.5, 0)
-	end
 	snap.ZIndex = 4
 	local snapIcon = Kit.icon(snap, "camera", {
 		name = "Camera",
@@ -223,11 +217,20 @@ function PhotoScreen.new(props: Props): Screen
 		size = UDim2.fromScale(0.78, 0.25),
 		position = UDim2.fromScale(0.5, 0.71),
 		anchor = Vector2.new(0.5, 0.5),
-		color = snap.TextColor3,
-		maxText = 36,
-		stroke = true,
+		font = "title",
+		maxText = SNAP_TEXT,
 	})
 	snapLabel.ZIndex = 3
+	-- Its word has the colours of any key's.
+	local snapEdge = Kit.outline(snapLabel, SNAP_TEXT)
+	local function styleSnap(style: Theme.ButtonStyle)
+		local colors = Theme.Buttons[style]
+		Kit.styleButton(snap, style)
+		snapLabel.TextColor3 = colors.text
+		snapEdge.Enabled = colors.edge ~= nil
+		snapEdge.Color = colors.edge or colors.text
+	end
+	styleSnap("gold")
 	snap.MouseButton1Down:Connect(function()
 		props.onSnap()
 	end)
@@ -259,7 +262,7 @@ function PhotoScreen.new(props: Props): Screen
 		shade.Size = UDim2.fromOffset(places.shade.w * 3, places.shade.h + OVER)
 		put(title, places.title)
 		put(tip, places.tip)
-		put(time, places.time)
+		put(time.frame, places.time)
 		put(close, places.close)
 		-- Turned a little, about its own middle.
 		put(target, places.target)
@@ -290,8 +293,7 @@ function PhotoScreen.new(props: Props): Screen
 		leftLabel.Text = if shot.stars >= 3
 			then PhotoWords.verdict("perfect")
 			else PhotoWords.left(photosLeft)
-		Kit.styleButton(snap, if photosLeft > 0 then "gold" else "disabled")
-		snapLabel.TextColor3 = snap.TextColor3
+		styleSnap(if photosLeft > 0 then "gold" else "disabled")
 	end
 
 	-- The photo itself, in its place on the left.
@@ -345,9 +347,8 @@ function PhotoScreen.new(props: Props): Screen
 		for index = 1, shot.stars do
 			task.delay((index - 1) * STAR_GAP, function()
 				local star = each[index]
-				if stars == row and star and star:IsA("TextLabel") then
-					star.TextTransparency = 0
-					Kit.pop(star, 1.45)
+				if stars == row and star then
+					PhotoStars.win(star)
 				end
 			end)
 		end
@@ -371,7 +372,7 @@ function PhotoScreen.new(props: Props): Screen
 			return frame, if whole > 0 then whole else height + down
 		end,
 		setTime = function(share: number)
-			timeLeft.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
+			time.set(share)
 		end,
 		taken = function(index: number, shot: Shot, photosLeft: number)
 			flash.BackgroundTransparency = if GuiService.ReducedMotionEnabled then 0.7 else 0.05

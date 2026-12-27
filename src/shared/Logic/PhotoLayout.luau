@@ -49,8 +49,9 @@ export type Card = {
 	card: Box,
 	-- The rest is measured from the card's top left corner.
 	photo: Box, -- it sticks out over the card's edges, at an angle
-	title: Box,
+	sign: Box, -- what happened, on a lit sign over the card's top edge
 	line: Box, -- where the photo goes
+	album: Box, -- how many photos the player has
 	more: Box, -- what the next visit can bring
 	first: Box, -- the left button of two
 	second: Box, -- the right one
@@ -100,8 +101,8 @@ function PhotoLayout.invite(width: number, height: number, button: boolean): Inv
 		go = box(wide - pad * 1.6 - goWide, (high - goHigh) / 2, goWide, goHigh),
 		-- On the card's corner, past the button: nobody hits it for the other.
 		close = box(wide - pad * 1.6 + 1, -tap * 0.55, tap, tap),
-		-- The time it still waits: a thin line along the card's bottom.
-		time = box(pad * 2.4 + inside, high - pad * 1.05, words, between(high * 0.055, 4, 6)),
+		-- The time it still waits: a thin bar along the card's bottom.
+		time = box(pad * 2.4 + inside, high - pad * 1.35, words, between(high * 0.085, 6, 8)),
 		worth = sticker(pad, pad, between(high * 0.29, 19, 27), 0.62),
 	}
 end
@@ -111,7 +112,7 @@ function PhotoLayout.camera(width: number, height: number): Camera
 	local cross = between(height * 0.1, PhotoLayout.TAP, 60)
 	local titleHigh = between(height * 0.088, 25, 64)
 	local tipHigh = between(height * 0.066, 19, 42)
-	local timeHigh = between(height * 0.016, 5, 11)
+	local timeHigh = between(height * 0.022, 8, 15)
 	local middle = width / 2
 	-- The words over the picture keep clear of the X on both sides, so they
 	-- sit in the middle of the screen.
@@ -180,12 +181,19 @@ function PhotoLayout.card(width: number, height: number): Card
 	local buttonTop = high - inner - buttonHigh
 	local gap = high * 0.035
 	local half = (words - gap) / 2
+	-- Between the sign and the button: words, the album, words.
+	local signHigh = high * 0.21
+	local albumHigh = between(high * 0.068, 13, 24)
+	local wordsTop = signHigh * 0.5 + inner * 0.6
+	local wordsHigh = (buttonTop - wordsTop - albumHigh - 3 * gap) / 2
+	local albumTop = wordsTop + wordsHigh + gap
 	return {
 		card = box((width - wide) / 2, (height - high) / 2, wide, high),
 		photo = box(inner * 0.15, -high * 0.02, photoWide, photoHigh),
-		title = box(left, inner * 1.1, words, high * 0.17),
-		line = box(left, inner * 1.1 + high * 0.185, words, high * 0.17),
-		more = box(left, inner * 1.1 + high * 0.375, words, high * 0.17),
+		sign = box(left, -signHigh * 0.5, words, signHigh),
+		line = box(left, wordsTop, words, wordsHigh),
+		album = box(left, albumTop, words, albumHigh),
+		more = box(left, albumTop + albumHigh + gap, words, wordsHigh),
 		first = box(left, buttonTop, half, buttonHigh),
 		second = box(left + half + gap, buttonTop, half, buttonHigh),
 		only = box(left, buttonTop, words, buttonHigh),

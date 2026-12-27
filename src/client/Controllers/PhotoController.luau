@@ -35,7 +35,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Audio = require(Shared:WaitForChild("Audio"))
-local CatalogCards = require(Logic:WaitForChild("CatalogCards"))
 local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 local PhotoLayout = require(Logic:WaitForChild("PhotoLayout"))
@@ -44,6 +43,7 @@ local PhotoStop = require(Logic:WaitForChild("PhotoStop"))
 local PhotoWords = require(Logic:WaitForChild("PhotoWords"))
 local Photos = require(Logic:WaitForChild("Photos"))
 local RedCarpet = require(Shared:WaitForChild("RedCarpet"))
+local StarWallLayout = require(Logic:WaitForChild("StarWallLayout"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
@@ -660,10 +660,8 @@ local function onKept(data: { [string]: any })
 	end
 	local outcome: PhotoWords.Outcome = data.outcome
 	local stands = data.hangs == true -- a Star Wall stands in the cinema
-	-- What the photo adds to it, in the words of a decoration's card.
-	local worth = if type(data.appeal) == "number" and data.appeal > 0
-		then CatalogCards.appealText(data.appeal)
-		else nil
+	-- What the photo adds to it.
+	local worth: number? = if type(data.appeal) == "number" and data.appeal > 0 then data.appeal else nil
 	-- This visit's photo, which may not be the one that stays on the wall. The
 	-- star signs the one on the wall, so that one is on the card then.
 	local shown: { [string]: any } = if outcome == "signed" then album else data
@@ -700,6 +698,7 @@ local function onKept(data: { [string]: any })
 			seconds = TAP_SECONDS,
 			button = if stands then nil else "Hang it",
 			icon = if stands then nil else "photo",
+			style = "go", -- it places the wall, like the card's
 			onTap = function()
 				done()
 				hang()
@@ -734,6 +733,9 @@ local function onKept(data: { [string]: any })
 		line = PhotoWords.outcome(outcome, stands),
 		more = PhotoWords.nextTime(album, rarity, Config.Photos),
 		worth = worth,
+		have = all,
+		all = #StarWallLayout.SPOTS,
+		new = outcome == "new",
 		signs = outcome == "signed",
 		hang = if stands
 			then nil

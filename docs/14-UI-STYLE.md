@@ -42,7 +42,7 @@ says what it means:
 | The same in **gold** | Picked, on, or yours | `card_gold`, `key_gold` |
 | A white **speech bubble** with a tail | Somebody says it: a guest's order, a worker | `bubble`, `tail` |
 | A red lacquered **frame** under a lit letter **board** | A menu, or big news | `frame`, `sign` |
-| A strip of **light bulbs** | How many out of a few: a level, the films you own | `bulb_on`, `bulb_off` |
+| A strip of **light bulbs** | How many out of a few: a level, the films you own, the photos you took | `bulb_on`, `bulb_off` |
 | A thick **key** | Press it: it sinks under your finger | `key_...` |
 | A **toy** with no box round it | A menu of its own: Build, Upgrades, Staff, Shop, the gear | the icons |
 

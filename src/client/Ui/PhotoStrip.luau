@@ -4,7 +4,7 @@
 -- [Release]
 --
 --   * A star waits on its carpet: "Glu Glu poses for you!", a Take photo
---     button, an X, and a line that runs out while it waits.
+--     button, an X, and a bar that runs out while it waits.
 --   * A Rare or an Epic was photographed: its new photo for a few seconds.
 --
 -- It slides in from under the screen and out again. One at a time: showing
@@ -27,6 +27,7 @@ local Theme = require(Ui:WaitForChild("Theme"))
 local GUI_ORDER = 4 -- with the HUD: under toasts, over the world
 local CROSS = 0.62 -- the X that shows, per pixel of the X a finger can hit
 local WORTH_AFTER = 0.5 -- seconds: once it has slid in
+local TIME_STEP = 0.1 -- seconds between two looks at the time left
 local SLIDE_IN = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local SLIDE_OUT = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 
@@ -35,10 +36,11 @@ export type Props = {
 	photo: PhotoPicture.Photo?, -- nil: the creature just standing there
 	title: string,
 	line: string,
-	worth: string?, -- what the photo adds to the cinema: "⭐ +10"
+	worth: number?, -- the appeal the photo adds to the cinema
 	seconds: number, -- how long the card may stay: the line at its bottom
 	button: string?, -- what its button says; nil: no button
 	icon: string?,
+	style: Theme.ButtonStyle?, -- of the button; default "gold"
 	onTap: (() -> ())?,
 	onClose: (() -> ())?, -- nil: no X
 }
@@ -47,7 +49,6 @@ local PhotoStrip = {}
 
 type Shown = {
 	root: Frame,
-	left: Frame, -- of the line that runs out
 	resized: RBXScriptConnection,
 }
 
@@ -80,7 +81,6 @@ local function takeAway(which: Shown)
 		shown = nil
 	end
 	which.resized:Disconnect()
-	Kit.forget(which.left)
 	local root = which.root
 	if root.Parent == nil then
 		return
@@ -107,7 +107,7 @@ function PhotoStrip.show(props: Props): () -> ()
 	local root = Instance.new("Frame")
 	root.Name = "Card"
 	root.Active = true -- a tap beside its button is not a tap on the world
-	Kit.surface(root, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0.16, 0))
+	Kit.plate(root, "card")
 
 	local picture = PhotoPicture.new(root, {
 		species = props.species,
@@ -137,20 +137,8 @@ function PhotoStrip.show(props: Props): () -> ()
 	title.TextYAlignment = Enum.TextYAlignment.Bottom
 	line.TextYAlignment = Enum.TextYAlignment.Top
 
-	local time = Instance.new("Frame")
-	time.Name = "Time"
-	time.BackgroundColor3 = Theme.Colors.ink
-	time.BackgroundTransparency = 0.82
-	time.BorderSizePixel = 0
-	Kit.corner(time, UDim.new(0.5, 0))
-	local left = Instance.new("Frame")
-	left.Name = "Left"
-	left.BackgroundColor3 = Theme.Colors.gold
-	left.BorderSizePixel = 0
-	left.Size = UDim2.fromScale(1, 1)
-	Kit.corner(left, UDim.new(0.5, 0))
-	left.Parent = time
-	time.Parent = root
+	local time = Kit.bar(root, "Time", "fill_gold")
+	time.set(1)
 
 	local gone = false
 	local card: Shown
@@ -167,7 +155,7 @@ function PhotoStrip.show(props: Props): () -> ()
 			name = "Go",
 			text = props.button,
 			icon = props.icon,
-			style = "gold",
+			style = props.style or "gold",
 			maxText = 26,
 		})
 		made.Activated:Connect(function()
@@ -216,7 +204,7 @@ function PhotoStrip.show(props: Props): () -> ()
 		put(picture, layout.picture)
 		put(title, layout.title)
 		put(line, layout.line)
-		put(time, layout.time)
+		put(time.frame, layout.time)
 		if worth then
 			put(worth, layout.worth)
 		end
@@ -231,7 +219,6 @@ function PhotoStrip.show(props: Props): () -> ()
 	local home = fit()
 	card = {
 		root = root,
-		left = left,
 		resized = gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 			local box = fit()
 			if box then
@@ -250,9 +237,14 @@ function PhotoStrip.show(props: Props): () -> ()
 		end
 	end
 	root.Parent = gui
-	Kit.tween(left, "size", TweenInfo.new(math.max(props.seconds, 0.1), Enum.EasingStyle.Linear), {
-		Size = UDim2.fromScale(0, 1),
-	})
+	-- The time runs out, for as long as the card is there.
+	local from = os.clock()
+	task.spawn(function()
+		while shown == card do
+			time.set(1 - (os.clock() - from) / math.max(props.seconds, 0.1))
+			task.wait(TIME_STEP)
+		end
+	end)
 	return hide
 end
 
