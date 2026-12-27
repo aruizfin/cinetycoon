@@ -22,7 +22,7 @@
 | 4 | No word too small, no button under 44 px, nothing covered or cut off, in 34 screens | PASS | Drawn from the real client code on 10 screen sizes, from a 667 x 375 phone to a 1920 x 1080 PC. It found 13 things, all fixed: the "New film" tag lay on the reward's picture, the Shop's cards sat 12 px too far left, speech bubbles had the colour of the paper cards. Looked at all of them once more at the end, 300 pictures, with a new check for what is cut off: 4 more, fixed. The "2x" tag touched the line over the money on the Welcome back card, the clapper board on the "New film!" card had its top cut off, "Name your cinema" touched its icon on the smallest iPhone, and a sliver of the goal's reward showed over the star banner |
 | 5 | Without the pictures (not uploaded, or they don't load) every screen still works | PASS | The same shapes in plain colours with the old flat icons; a bot pressed 1,200 things at random on it with 0 errors. Build mode's Copy, Move and Line showed the name of their icon instead of a picture ("copy Copy"): they have a stand-in now, and a test looks for one on every icon |
 | 6 | The whole game, first ticket to goal 51, on a phone and with a mouse | PASS | All 51 goals on both, with the pieces on, 12 times leaving and coming back: 0 errors, 0 warnings |
-| 7 | Anything pressed at random, a new cinema and a full one, leaving and coming back | PASS | 17 runs, phone and mouse, 8,800 presses and taps. The first runs found a real fault: a button its own tap removes (build mode's Move, Sell, Cancel) was drawn again a moment later, which would have kept it in memory for good. Fixed; 0 errors since |
+| 7 | Anything pressed at random, a new cinema and a full one, leaving and coming back | PASS | 21 runs, phone and mouse, 10,400 presses and taps. The first runs found a real fault: a button its own tap removes (build mode's Move, Sell, Cancel) was drawn again a moment later, which would have kept it in memory for good. Fixed; 0 errors since |
 | 8 | Nothing piles up in memory while somebody plays | PASS | A full cinema for 9 minutes with somebody pressing everything: what grows is the same short list as on main (guest prompts, trash), and nothing of the new pieces is in it. They keep about 500 more event connections open from the start (1,488 against 964), and that number stays |
 | 9 | Fewer things to draw than before | PASS | iPhone 14, objects and outlines: HUD 134 and 24, now 108 and 15; Upgrades 402 and 86, now 372 and 62; Shop 253 and 56, now 156 and 21; Settings 326 and 73, now 237 and 34 |
 | 10 | Every button still does what it did | PASS | The bots play by pressing the game's own buttons; no handler changed |
@@ -50,7 +50,9 @@
    with a film wears the red "New film" tag. During a film it folds to its
    icon.
 6. **Notices, the guide, the banner, Welcome back, New film, the award**:
-   `/tutorial`, `/legendary`, `/away 60`, `/films next`, `/goals`.
+   `/tutorial`, `/legendary`, `/away 60`, `/films next`, `/goals`. Open a
+   menu while the "New film!" card is up: it goes at once, and comes back
+   when the menu is closed.
 7. **Over the world**: the bubble over a counter and a guest's order while the
    camera moves close and far: the bubble keeps its shape and its tail.
 8. **Build mode** on a PC and on a phone: the tabs, the cards (every name one
@@ -92,6 +94,10 @@
   menu closed it. The staff thread found it in Studio and tried the same fix
   there on its own branch: three clicks on the menu left it open, one beside
   it closed it. Step 4 checks it on this code.
+- **The "New film!" and award cards lay over a menu** opened while they were
+  up, for 4 and 9 seconds (main too, seen in Studio by the staff thread).
+  They make room now. Checked in the stand-in: 17 of 17 moments right, where
+  the code before had 6 wrong.
 - On the two smallest phones (under 300 px of game) the hint over the catalog
   is in letters of 12 px.
 - **The Upgrades and Staff cards are not in here.** They are ready in the new

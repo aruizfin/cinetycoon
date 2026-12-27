@@ -47,7 +47,8 @@ stay as they are (two goals are added).
    new one) with "7 of 14 films". A short fanfare plays. While the guide,
    build mode, a menu or a star guest's banner has the screen it waits
    (on a phone the two would overlap); after 45 s of that a toast says it
-   instead.
+   instead. Open a menu or build mode while the card is up and it goes at
+   once; if it stood for less than 2.5 s it comes back when you close that.
 4. **The premiere.** The film plays on the next show whose doors haven't
    opened yet, on whichever screen opens next. That screen's sign says
    **PREMIERE** in gold where it says NEXT SHOW, and on the strip under the

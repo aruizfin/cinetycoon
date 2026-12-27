@@ -20,7 +20,9 @@
 -- It waits a moment after a goal's own cheer (the chip's "Goal done!" and
 -- its coins go first), and while the guide, build mode, a menu or the star
 -- banner has the screen; still busy after WAIT_SECONDS, a toast says it
--- instead. Films won together (/films next twice) show one after the other.
+-- instead. A menu or build mode that you open while it is up sends it away
+-- at once; if you had no time to read it, it comes back after. Films won
+-- together (/films next twice) show one after the other.
 --
 -- Display only: the server decides which films a player owns.
 
@@ -52,6 +54,7 @@ local Theme = require(Ui:WaitForChild("Theme"))
 local GUI_ORDER = 6 -- with the star banner: over the goal chip (4) and the toasts (5)
 local AFTER_GOAL_SECONDS = 1.6 -- the chip's "Goal done!" and its coins go first
 local SHOW_SECONDS = 4.5
+local READ_SECONDS = 2.5 -- a menu took its place sooner than this: it shows again after
 local STAR_SECONDS = 0.45 -- the star on the new film's bulb pops once the banner stands
 local CHECK_SECONDS = 0.25 -- how often a waiting banner looks whether it can show
 local WAIT_SECONDS = 45 -- still busy after this long: a toast says it instead
@@ -109,6 +112,7 @@ local NewFilmController = {}
 local queue: { Entry } = {}
 local banner: Banner? = nil
 local showing = false
+local makeRoom: (() -> ())? = nil -- takes the banner on the screen away, for a menu
 
 -- Something else has the screen: the guide's steps, build mode, a menu, or
 -- the star banner at the top (on a phone it would cover this one's sign).
@@ -352,7 +356,13 @@ local function present(entry: Entry)
 		draw(view, reel, CARD_STILL, false)
 	end
 
-	task.delay(SHOW_SECONDS, function()
+	local closed = false
+	local function shut()
+		if closed then
+			return
+		end
+		closed = true
+		makeRoom = nil
 		if moving() then
 			Kit.tween(view.scale, "scale", Theme.Tweens.close, { Scale = Theme.CLOSE_TO })
 		end
@@ -364,13 +374,25 @@ local function present(entry: Entry)
 		view.root.Visible = false
 		view.player.blank()
 		showing = false
-	end)
+	end
+	makeRoom = function()
+		if os.clock() - started < READ_SECONDS then
+			table.insert(queue, 1, entry) -- (step shows it once the menu is closed)
+		end
+		shut()
+	end
+	task.delay(SHOW_SECONDS, shut)
 end
 
 -- Looks whether the next film won can show: not before the goal's own
 -- cheer, not while something else has the screen (a toast after
 -- WAIT_SECONDS of that), one at a time.
 local function step()
+	local leave = makeRoom
+	if leave and BuildController.isOpen() then
+		leave()
+		return
+	end
 	local entry = queue[1]
 	if showing or entry == nil then
 		return
@@ -417,6 +439,12 @@ function NewFilmController.start()
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("FilmUnlocked")
 	assert(remote:IsA("RemoteEvent"), "FilmUnlocked must be a RemoteEvent")
 	remote.OnClientEvent:Connect(onUnlocked)
+	Panels.onChanged(function(open: string?)
+		local leave = makeRoom
+		if open and leave then
+			leave()
+		end
+	end)
 	task.spawn(function()
 		while true do
 			local ok, problem = pcall(step :: () -> any)

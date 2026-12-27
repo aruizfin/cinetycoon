@@ -216,8 +216,10 @@ tab, chip "Awards") that no money buys.
 - **When it is won** a banner shows it turning in the light: YOU WON AN
   AWARD!, its name, what for, "3 of 9 awards", "Later" and "Place it" (build
   mode with the award in hand). It waits while build mode or a menu is
-  open; a toast says it at once there. For these goals the chip's reward
-  ticket says "Award", with a small picture of the statue.
+  open; a toast says it at once there. Open one of them while the banner is
+  up and it goes at once; after a menu it comes back if it stood for less
+  than 3 s. For these goals the chip's reward ticket says "Award", with a
+  small picture of the statue.
 - **Each adds 100 appeal** (D-082), as much as the priciest decoration:
   the highest appeal goes from 2,140 to 3,040. Five stars never need one.
 - **Everybody sees them**: visitors walk past your plinths. That is the

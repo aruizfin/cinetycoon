@@ -19,9 +19,11 @@
 -- while the guide, build mode, a menu, the star banner or the new film's
 -- banner has the screen: most of these goals are done in build mode or the
 -- Staff menu, where a toast says it at once (GoalController). It lets that
--- toast finish too, since it comes up in the same place. Awards won
--- together show one after the other. One already on show by then (the
--- player found it first) is not shown.
+-- toast finish too, since it comes up in the same place. A menu or build
+-- mode that you open while it is up sends it away at once; after a menu it
+-- comes back if you had no time to read it. Awards won together show one
+-- after the other. One already on show by then (the player found it first)
+-- is not shown.
 --
 -- Display only: the server decides which awards are won (Systems/Goals) and
 -- checks it again when one is placed (Systems/Build).
@@ -63,6 +65,7 @@ local GUI_ORDER = 4
 local TOAST_ROOM = 44 -- px under the banner: a toast of one line on a PC, two on a phone
 local AFTER_GOAL_SECONDS = 1.8 -- the chip's "Goal done!" goes first
 local SHOW_SECONDS = 9 -- long enough to read it and press "Place it"
+local READ_SECONDS = 3 -- a menu took its place sooner than this: it shows again after
 local CHECK_SECONDS = 0.25 -- how often a waiting banner looks whether it can show
 local FORGET_SECONDS = 600 -- still busy after this long: the toast has said it
 local TOAST_SECONDS = 8 -- the longest it waits for toasts to go: in a busy cinema they keep coming
@@ -103,6 +106,7 @@ local AwardController = {}
 local queue: { Entry } = {}
 local banner: Banner? = nil
 local showing: Entry? = nil
+local shownAt = 0 -- os.clock() when the banner on the screen came
 local closeNow: (() -> ())? = nil -- takes the banner on the screen away
 local toastsSince: number? = nil -- os.clock() since when only toasts are in the way
 
@@ -346,6 +350,7 @@ local function present(entry: Entry)
 	end
 	SoundBank.playCue(Audio.star.cheer) -- applause, as an award deserves
 	local started = os.clock()
+	shownAt = started
 	local connection: RBXScriptConnection? = nil
 	if animate then
 		connection = RunService.Heartbeat:Connect(function()
@@ -436,6 +441,16 @@ function AwardController.start()
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("GoalDone")
 	assert(remote:IsA("RemoteEvent"), "GoalDone must be a RemoteEvent")
 	remote.OnClientEvent:Connect(onGoalDone)
+	Panels.onChanged(function(open: string?)
+		local entry = showing
+		if open == nil or entry == nil or closeNow == nil then
+			return
+		end
+		if os.clock() - shownAt < READ_SECONDS then
+			table.insert(queue, 1, entry) -- (step shows it once the menu is closed)
+		end
+		close()
+	end)
 	task.spawn(function()
 		while true do
 			local ok, problem = pcall(step :: () -> any)
