@@ -133,7 +133,10 @@ local function guiOf(part): { any }
 		if child.ClassName == "SurfaceGui" then
 			for _, label in child:GetChildren() do
 				if label.ClassName == "TextLabel" then
-					table.insert(out, { face = child.Face.Name, text = label.Text, color = rgb(label.TextColor3) })
+					table.insert(
+						out,
+						{ face = child.Face.Name, text = label.Text, color = rgb(label.TextColor3) }
+					)
 				end
 			end
 		end
@@ -143,8 +146,17 @@ end
 
 local function lightOf(part): any
 	for _, child in part:GetChildren() do
-		if child.ClassName == "PointLight" or child.ClassName == "SpotLight" or child.ClassName == "SurfaceLight" then
-			return { kind = child.ClassName, color = rgb(child.Color), range = child.Range, brightness = child.Brightness }
+		if
+			child.ClassName == "PointLight"
+			or child.ClassName == "SpotLight"
+			or child.ClassName == "SurfaceLight"
+		then
+			return {
+				kind = child.ClassName,
+				color = rgb(child.Color),
+				range = child.Range,
+				brightness = child.Brightness,
+			}
 		end
 	end
 	return nil
@@ -169,8 +181,13 @@ for _, placement in layout do
 	local height = def.height
 	if def.toCeiling then
 		-- In the open (no floor over it, nothing stacked): as tall as it was made (D-053).
-		height = BuildCatalog.wallHeight(BuildGrid.levelOf(placement), nil, placement.lift, placement.tall, def.tallMin)
-			or def.height
+		height = BuildCatalog.wallHeight(
+			BuildGrid.levelOf(placement),
+			nil,
+			placement.lift,
+			placement.tall,
+			def.tallMin
+		) or def.height
 	end
 	local model = BuildItems._greybox(def, height)
 	if def.paintable and (placement.color or placement.finish) then
@@ -201,7 +218,8 @@ for _, placement in layout do
 				color = rgb(descendant.Color),
 				material = descendant.Material.Name,
 				transparency = descendant.Transparency,
-				unseen = descendant:GetAttribute("Walkable") == true or descendant:GetAttribute("Guard") == true,
+				unseen = descendant:GetAttribute("Walkable") == true
+					or descendant:GetAttribute("Guard") == true,
 				gui = guiOf(descendant),
 				light = lightOf(descendant),
 			})
@@ -215,7 +233,17 @@ local spots = {}
 for _, placement in layout do
 	local def = BuildCatalog.byId[placement.itemId]
 	if def.lane then
-		for index, spot in BuildGrid.lineSpots(params, def, placement, settings.lineSpots, settings.lineSpacing, settings.lineGap, settings.lineFold) do
+		for index, spot in
+			BuildGrid.lineSpots(
+				params,
+				def,
+				placement,
+				settings.lineSpots,
+				settings.lineSpacing,
+				settings.lineGap,
+				settings.lineFold
+			)
+		do
 			table.insert(spots, { kind = "line", x = spot.x, z = spot.z, n = index })
 		end
 	end

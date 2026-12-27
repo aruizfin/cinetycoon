@@ -3013,6 +3013,7 @@ local function cardFor(def: ItemDef, noSwap: boolean?, appeal: number?): Catalog
 		styleSwap = styleSwap,
 		appeal = appeal,
 		goal = if def.award then (BuildController.awardGoal(def.id)) else nil,
+		photo = def.photos and not BuildController.hasWon(def.id),
 	})
 end
 
@@ -5446,11 +5447,17 @@ function BuildController.awardGoal(itemId: string): (number?, string?)
 	if goal == nil then
 		return nil, nil
 	end
-	local won = player:GetAttribute("AwardsWon")
-	if type(won) == "string" and table.find(string.split(won, ","), itemId) then
+	if BuildController.hasWon(itemId) then
 		return nil, nil
 	end
 	return GoalChain.number(goal.id), goal.text
+end
+
+-- Whether the player has won the award `itemId` (D-093), or the Star Wall
+-- with their first photo (D-103).
+function BuildController.hasWon(itemId: string): boolean
+	local won = player:GetAttribute("AwardsWon")
+	return type(won) == "string" and table.find(string.split(won, ","), itemId) ~= nil
 end
 
 -- Whether the player's cinema has an `itemId` standing in it now.

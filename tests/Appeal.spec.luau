@@ -134,7 +134,7 @@ return function(t: TestKit.Kit)
 
 		it("gives every light and decoration in the catalog some appeal", function()
 			for _, def in BuildCatalog.items do
-				if def.category == "Lights" or def.category == "Decor" then
+				if (def.category == "Lights" or def.category == "Decor") and not def.photos then
 					expect(Appeal.pointsOf(RULES, def) > 0).toBe(true)
 				end
 			end
@@ -223,7 +223,7 @@ return function(t: TestKit.Kit)
 		it("gives an award as much as the priciest decoration, though it costs nothing (D-093)", function()
 			local awards = {}
 			for _, def in BuildCatalog.items do
-				if def.award then
+				if def.award and not def.photos then
 					table.insert(awards, def.id)
 					expect(def.price).toBe(0)
 					expect(Appeal.pointsOf(RULES, def)).toBe(100)
@@ -235,6 +235,20 @@ return function(t: TestKit.Kit)
 			-- One of each: the second is not even for sale, and its card says MAX.
 			local one = Appeal.score(RULES, find, { awards[1] })
 			expect(Appeal.adds(RULES, one, BuildCatalog.byId[awards[2]])).toBe(100)
+		end)
+	end)
+
+	describe("the Star Wall (D-103)", function()
+		it("adds what its photos are worth, once, and nothing by itself", function()
+			expect(Appeal.pointsOf(RULES, BuildCatalog.byId.star_wall)).toBe(0)
+			local ids = { "plant", "star_wall" }
+			local plant = Appeal.score(RULES, find, { "plant" }).points
+			expect(Appeal.score(RULES, find, ids).points).toBe(plant)
+			expect(Appeal.score(RULES, find, ids, 50).points).toBe(plant + 50)
+			-- Photos nobody can see add nothing, and a second wall no more.
+			expect(Appeal.score(RULES, find, { "plant" }, 50).points).toBe(plant)
+			expect(Appeal.score(RULES, find, { "star_wall", "star_wall" }, 50).points).toBe(50)
+			expect(Appeal.score(RULES, find, { "star_wall" }, 140).stars).toBe(1)
 		end)
 	end)
 

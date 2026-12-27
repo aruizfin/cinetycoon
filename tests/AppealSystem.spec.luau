@@ -31,6 +31,7 @@ type Server = {
 	leave: (player: any) -> (),
 	changes: { Change },
 	signs: { [any]: string }, -- the stars over each player's street sign
+	photograph: (player: any, points: number) -> (), -- their photos are worth this now (D-103)
 }
 
 local function newSignal(): any
@@ -59,6 +60,8 @@ end
 local function startServer(): Server
 	local profiles: { [any]: any } = {}
 	local buildCallbacks: { (any) -> () } = {}
+	local photoCallbacks: { (any) -> () } = {}
+	local photoPoints: { [any]: number } = {}
 	local playerRemoving = newSignal()
 	local changes: { Change } = {}
 	local signs: { [any]: string } = {}
@@ -84,6 +87,14 @@ local function startServer(): Server
 		Build = token("Build", {
 			onChanged = function(callback: (any) -> ())
 				table.insert(buildCallbacks, callback)
+			end,
+		}),
+		Photos = token("Photos", {
+			appeal = function(player: any): number
+				return photoPoints[player] or 0
+			end,
+			onChanged = function(callback: (any) -> ())
+				table.insert(photoCallbacks, callback)
 			end,
 		}),
 	})
@@ -156,6 +167,12 @@ local function startServer(): Server
 		end,
 		changes = changes,
 		signs = signs,
+		photograph = function(player: any, points: number)
+			photoPoints[player] = points
+			for _, callback in photoCallbacks do
+				callback(player)
+			end
+		end,
 	}
 end
 
@@ -201,6 +218,25 @@ return function(t: TestKit.Kit)
 			expect(server.Appeal.points(player)).toBe(130)
 			expect(server.Appeal.multiplier(player)).toBe(1)
 			expect(#server.changes).toBe(0) -- no star, nothing to tell
+		end)
+
+		it("count the photos once a Star Wall shows them (D-103)", function()
+			local server = startServer()
+			local player, profile = server.join()
+			server.photograph(player, 30) -- before the cinema is drawn: nothing to count
+			expect(server.Appeal.score(player)).toBeNil()
+			server.change(player)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(130) -- no wall yet
+			place(profile, "star_wall")
+			server.change(player)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(160)
+			expect(player:GetAttribute("CinemaStars")).toBe(1)
+			server.photograph(player, 60) -- a new photo counts at once
+			expect(player:GetAttribute("CinemaAppeal")).toBe(190)
+			sell(profile, "star_wall")
+			server.change(player)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(130)
+			expect(player:GetAttribute("CinemaStars")).toBe(0)
 		end)
 
 		it("give a star for two decorations, and every sale pays 5% more", function()

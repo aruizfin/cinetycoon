@@ -510,13 +510,17 @@ return function(t: TestKit.Kit)
 			local layout = starter()
 			local count = 0
 			for _, def in BuildCatalog.items do
-				if def.award then
+				if def.award and not def.photos then
 					count += 1
 					local statue = build(layout, owned(), def.id, 32, 24) -- looking at the seats
 					expect(statue.z < 17).toBe(true)
 				end
 			end
 			expect(count).toBe(9)
+		end)
+		it("finds the Star Wall a place in a new cinema's lobby (D-103)", function()
+			local wall = build(starter(), owned(), "star_wall", 32, 24)
+			expect(wall.z < 17).toBe(true)
 		end)
 	end)
 
