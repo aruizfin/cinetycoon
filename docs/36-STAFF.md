@@ -61,9 +61,11 @@ A tap or a click on the tag **or on the person**, or F close to them, opens
 the Staff menu at their card. The mouse draws a gold line round them first,
 and it goes when the mouse leaves: checked by us, because Roblox stops
 telling while a menu or a button is under the mouse.
-The click lands on one clear box round the whole body: on the body itself
-two clicks in three were lost, because an arm or the broom moved under the
-mouse between press and release.
+A click or a tap means the one clear box round their whole body, and it goes
+through guests and glass, not through walls (`StaffController`,
+`workerAlong`). Roblox's own clicks got lost: two in three while an arm or
+the broom moved under the mouse, and 3 in 12 in a full cinema, on a guest
+walking past.
 
 **Can't keep up** is about time, not about a number: the work that waits
 takes them longer than 25 seconds (75 for the cleaner, who has until the

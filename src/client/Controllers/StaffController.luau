@@ -81,8 +81,8 @@ local COUNTER_ROLES: { [string]: StaffTeam.Role } = { ticket = "Cashier", snack 
 local FOLDER_NAME = "StaffTags" -- in PlayerGui: a BillboardGui takes taps only there
 local UPDATE_SECONDS = 0.25 -- how often the names are read again
 local COVER_SECONDS = 0.1 -- how often they are checked against the pictures
-local SIGHT_STEPS = 12 -- see-through things in a row that a look at a film passes
-local SIGHT_SHORT = 0.5 -- studs before the picture where that look ends: the screen itself is no wall
+local SIGHT_STEPS = 12 -- see-through things and guests in a row that a look passes (inSight)
+local SIGHT_SHORT = 0.5 -- studs before its point where a look ends: what you look at is no wall itself
 local WAIT_SECONDS = 10 -- for a streamed-in worker's parts
 local NEAR_STUDS = 10 -- this close to a worker their name grows a TRAIN button
 local TRAIN_KEY = Enum.KeyCode.F -- (E is the counters' and the trash's)
@@ -405,18 +405,79 @@ local function openCard(worker: Worker)
 	HudController.openStaff(worker.id)
 end
 
+-- Whether you can see `point` from `eye`: no wall between them. What you see
+-- through (glass, an item's clear Hitbox) and what moves (a guest) is no
+-- wall, and `sight` skips it from then on.
+local function inSight(eye: Vector3, point: Vector3, sight: RaycastParams): boolean
+	local way = point - eye
+	way -= way.Unit * SIGHT_SHORT
+	for _ = 1, SIGHT_STEPS do
+		local hit = Workspace:Raycast(eye, way, sight)
+		if hit == nil then
+			return true
+		end
+		local part = hit.Instance
+		if part.Anchored and math.max(part.Transparency, part.LocalTransparencyModifier) < 0.5 then
+			return false
+		end
+		sight:AddToFilter(part)
+	end
+	return true
+end
+
+local function newSight(): RaycastParams
+	local sight = RaycastParams.new()
+	sight.FilterType = Enum.RaycastFilterType.Exclude
+	return sight
+end
+
+-- Yours along a ray from the camera, if you can see them there. A guest in
+-- between doesn't count: in a full cinema they walk past your staff all day,
+-- and every fourth click landed on one (PR 114's Studio test).
+local function workerAlong(ray: Ray): Worker?
+	local boxes: { Instance } = {}
+	for _, worker in workers do
+		if worker.own then
+			table.insert(boxes, worker.own.box)
+		end
+	end
+	if #boxes == 0 then
+		return nil
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = boxes
+	local hit = Workspace:Raycast(ray.Origin, ray.Direction * StaffTag.OWN_DISTANCE, params)
+	if hit == nil or not inSight(ray.Origin, hit.Position, newSight()) then
+		return nil
+	end
+	for _, worker in workers do
+		if worker.own and worker.own.box == hit.Instance then
+			return worker
+		end
+	end
+	return nil
+end
+
+-- Yours under the mouse.
+local function workerAtMouse(): Worker?
+	local camera = Workspace.CurrentCamera
+	local mouse = UserInputService:GetMouseLocation()
+	return if camera then workerAlong(camera:ViewportPointToRay(mouse.X, mouse.Y)) else nil
+end
+
 -- A gold outline round the worker while the mouse is on them or their name.
 local function hover(worker: Worker, on: boolean)
 	local own = worker.own
 	if own == nil then
 		return
 	end
+	local wanted = on and not touching() and not BuildController.isOpen()
 	local current = own.outline
-	if current then
+	if current and not wanted then
 		current:Destroy()
 		own.outline = nil
-	end
-	if on and not touching() and not BuildController.isOpen() then
+	elseif wanted and current == nil then
 		local outline = Instance.new("Highlight")
 		outline.FillTransparency = 1
 		outline.OutlineColor = Theme.Colors.gold
@@ -426,20 +487,16 @@ local function hover(worker: Worker, on: boolean)
 	end
 end
 
--- Whether the mouse is on them still: on their name, or on their body with
--- nothing in between. Roblox stops telling while a menu or a button is under
--- the mouse, so an outline stayed on for good: asked while one shows.
+-- Whether the mouse is on them still: on their name, or on their body.
+-- Roblox stops telling while a menu or a button is under the mouse, so an
+-- outline stayed on for good: asked while one shows.
 local function pointedAt(worker: Worker, own: Own): boolean
-	local camera = Workspace.CurrentCamera
-	if camera == nil or Panels.current() ~= nil then
+	if Panels.current() ~= nil then
 		return false
 	elseif worker.gui.Enabled and own.tap.GuiState ~= Enum.GuiState.Idle then
 		return true
 	end
-	local mouse = UserInputService:GetMouseLocation()
-	local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
-	local hit = Workspace:Raycast(ray.Origin, ray.Direction * worker.reach * 2)
-	return hit ~= nil and hit.Instance:IsDescendantOf(worker.model)
+	return workerAtMouse() == worker
 end
 
 local function makeOwn(body: Frame, model: Model, root: BasePart): Own
@@ -472,10 +529,10 @@ local function makeOwn(body: Frame, model: Model, root: BasePart): Own
 	prompt.RequiresLineOfSight = false -- they stand behind a counter
 	prompt.ActionText = "Train"
 	prompt.Parent = root
-	-- One clear box round the whole body takes the mouse and the finger. On
-	-- the body itself a click got lost whenever another part of it swayed
-	-- under the mouse between press and release (PR 114's Studio test: most
-	-- of them did).
+	-- One clear box round the whole body takes the mouse and the finger
+	-- (workerAlong). The ClickDetector on it only gives the hand cursor and says
+	-- when the mouse comes: its own clicks got lost whenever the body swayed
+	-- or a guest walked by between press and release (PR 114's Studio test).
 	local box = Instance.new("Part")
 	box.Name = "Click"
 	box.Size = CLICK_SIZE
@@ -580,9 +637,6 @@ local function makeWorker(model: Model, head: BasePart, root: BasePart, member: 
 			Kit.press(own.train)
 			openCard(worker)
 		end)
-		own.click.MouseClick:Connect(function()
-			openCard(worker)
-		end)
 		for _, over in { own.click.MouseHoverEnter, own.tap.MouseEnter } :: { RBXScriptSignal } do
 			over:Connect(function()
 				hover(worker, true)
@@ -590,7 +644,7 @@ local function makeWorker(model: Model, head: BasePart, root: BasePart, member: 
 		end
 		for _, away in { own.click.MouseHoverLeave, own.tap.MouseLeave } :: { RBXScriptSignal } do
 			away:Connect(function()
-				hover(worker, false)
+				hover(worker, pointedAt(worker, own)) -- (a guest walked in between)
 			end)
 		end
 		own.prompt.PromptShown:Connect(function(input: Enum.ProximityPromptInputType)
@@ -846,26 +900,6 @@ local function pictureOf(camera: Camera, model: Instance, view: Vector2): Pictur
 	return if box then { box = box, centre = centre, normal = normal, frame = frame, size = size } else nil
 end
 
--- Whether you can see `point` from `eye`: no wall between them. What you see
--- through (glass, an item's clear Hitbox) and what moves (a guest) is no
--- wall, and `sight` skips it from then on.
-local function inSight(eye: Vector3, point: Vector3, sight: RaycastParams): boolean
-	local way = point - eye
-	way -= way.Unit * SIGHT_SHORT
-	for _ = 1, SIGHT_STEPS do
-		local hit = Workspace:Raycast(eye, way, sight)
-		if hit == nil then
-			return true
-		end
-		local part = hit.Instance
-		if part.Anchored and math.max(part.Transparency, part.LocalTransparencyModifier) < 0.5 then
-			return false
-		end
-		sight:AddToFilter(part)
-	end
-	return true
-end
-
 -- Whether you see the film past the pixel (x, y).
 local function filmAt(camera: Camera, picture: Picture, look: TagCover.Look, sight: RaycastParams): boolean
 	local ray = camera:ViewportPointToRay(look.x, look.y)
@@ -937,8 +971,7 @@ local function checkCover(camera: Camera)
 	end
 	local buttons = hudBoxes(view)
 	local atOneStud = view.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2))
-	local sight = RaycastParams.new()
-	sight.FilterType = Enum.RaycastFilterType.Exclude
+	local sight = newSight()
 	for _, worker in workers do
 		worker.inView = false
 		local over = worker.head.Position + Vector3.new(0, worker.lift, 0)
@@ -1120,6 +1153,27 @@ function StaffController.start()
 	for _, instance in CollectionService:GetTagged(TAG) do
 		add(instance)
 	end
+	-- A click or a tap on one of yours opens their card.
+	UserInputService.InputBegan:Connect(function(input: InputObject, taken: boolean)
+		if taken or input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+			return
+		end
+		local worker = workerAtMouse()
+		if worker then
+			openCard(worker)
+		end
+	end)
+	UserInputService.TouchTap:Connect(function(fingers: { Vector2 }, taken: boolean)
+		local camera = Workspace.CurrentCamera
+		if taken or camera == nil or #fingers ~= 1 then
+			return
+		end
+		local at = fingers[1]
+		local worker = workerAlong(camera:ScreenPointToRay(at.X, at.Y)) -- (under the top bar)
+		if worker then
+			openCard(worker)
+		end
+	end)
 	remote("ServiceFx").OnClientEvent:Connect(onSale)
 	remote("CleanFx").OnClientEvent:Connect(onClean)
 	BuildController.onChanged(function()
