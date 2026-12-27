@@ -220,25 +220,6 @@ return function(t: TestKit.Kit)
 			expect(#server.changes).toBe(0) -- no star, nothing to tell
 		end)
 
-		it("count the photos once a Star Wall shows them (D-103)", function()
-			local server = startServer()
-			local player, profile = server.join()
-			server.photograph(player, 30) -- before the cinema is drawn: nothing to count
-			expect(server.Appeal.score(player)).toBeNil()
-			server.change(player)
-			expect(player:GetAttribute("CinemaAppeal")).toBe(130) -- no wall yet
-			place(profile, "star_wall")
-			server.change(player)
-			expect(player:GetAttribute("CinemaAppeal")).toBe(160)
-			expect(player:GetAttribute("CinemaStars")).toBe(1)
-			server.photograph(player, 60) -- a new photo counts at once
-			expect(player:GetAttribute("CinemaAppeal")).toBe(190)
-			sell(profile, "star_wall")
-			server.change(player)
-			expect(player:GetAttribute("CinemaAppeal")).toBe(130)
-			expect(player:GetAttribute("CinemaStars")).toBe(0)
-		end)
-
 		it("give a star for two decorations, and every sale pays 5% more", function()
 			local server = startServer()
 			local player, profile = server.join()
@@ -341,6 +322,29 @@ return function(t: TestKit.Kit)
 			expect(server.Appeal.multiplier(rich)).toBe(1)
 			server.change(rich) -- a late redraw after they left counts nothing
 			expect(server.Appeal.score(rich)).toBeNil()
+		end)
+	end)
+
+	describe("Photos on a Star Wall (D-103)", function()
+		it("count once the wall stands, and a new photo counts at once", function()
+			local firstStar = configRules().stars[1]
+			local server = startServer()
+			local player, profile = server.join()
+			server.photograph(player, 30) -- before the cinema is drawn: nothing to count
+			expect(server.Appeal.score(player)).toBeNil()
+			server.change(player)
+			local without: number = player:GetAttribute("CinemaAppeal")
+			expect(player:GetAttribute("CinemaStars")).toBe(0) -- no wall yet: no photo shows
+			place(profile, "star_wall")
+			server.change(player)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(without + 30)
+			server.photograph(player, firstStar - without)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(firstStar)
+			expect(player:GetAttribute("CinemaStars")).toBe(1)
+			sell(profile, "star_wall")
+			server.change(player)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(without)
+			expect(player:GetAttribute("CinemaStars")).toBe(0)
 		end)
 	end)
 end

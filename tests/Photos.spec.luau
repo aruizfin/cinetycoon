@@ -7,9 +7,21 @@ local roblox = require("@lune/roblox")
 local TestKit = require("./TestKit")
 local Photos = require("../src/shared/Logic/Photos")
 
+-- The game's own Config, as the game loads it: it makes Color3 values, and may
+-- ask for a module next to it.
 local Config: any = luau.load(fs.readFile("src/shared/Config.luau"), {
 	debugName = "Config",
-	environment = { Color3 = (roblox :: any).Color3 },
+	environment = {
+		Color3 = (roblox :: any).Color3,
+		script = { Parent = setmetatable({}, {
+			__index = function(_, name)
+				return name
+			end,
+		}) },
+		require = function(name: string): any
+			return luau.load(fs.readFile(`src/shared/{name}.luau`))() -- a copy of its own
+		end,
+	},
 })()
 local RULES: Photos.Rules = Config.Photos
 

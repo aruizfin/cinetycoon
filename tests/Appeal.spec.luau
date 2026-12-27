@@ -248,7 +248,7 @@ return function(t: TestKit.Kit)
 			-- Photos nobody can see add nothing, and a second wall no more.
 			expect(Appeal.score(RULES, find, { "plant" }, 50).points).toBe(plant)
 			expect(Appeal.score(RULES, find, { "star_wall", "star_wall" }, 50).points).toBe(50)
-			expect(Appeal.score(RULES, find, { "star_wall" }, 140).stars).toBe(1)
+			expect(Appeal.score(RULES, find, { "star_wall" }, RULES.stars[1]).stars).toBe(1)
 		end)
 	end)
 
