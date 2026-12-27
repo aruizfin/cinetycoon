@@ -27,6 +27,8 @@ local ordered: { { name: string, system: System } } = {
 	{ name = "Build", system = require(Systems:WaitForChild("Build")) :: System },
 	{ name = "Films", system = require(Systems:WaitForChild("Films")) :: System },
 	{ name = "Appeal", system = require(Systems:WaitForChild("Appeal")) :: System },
+	{ name = "StarWait", system = require(Systems:WaitForChild("StarWait")) :: System },
+	{ name = "Headliner", system = require(Systems:WaitForChild("Headliner")) :: System },
 	{ name = "Shows", system = require(Systems:WaitForChild("Shows")) :: System },
 	{ name = "BoxOffice", system = require(Systems:WaitForChild("BoxOffice")) :: System },
 	{ name = "SnackBar", system = require(Systems:WaitForChild("SnackBar")) :: System },

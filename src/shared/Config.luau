@@ -151,6 +151,24 @@ export type LegendaryLuck = {
 	cap: number,
 }
 
+-- Logic/StarWait Rules (D-103): a star guest waits outside until
+-- its owner can see it.
+export type StarWaitRules = {
+	settleSeconds: number, -- it walks in this long after they are out of build mode
+	bannerSeconds: number, -- ...and this long after the last big banner: a cinema star's or another star guest's
+	maxSeconds: number, -- it waits no longer than this
+}
+
+-- Logic/Headliner Rules (D-103): the star guest who only visits a
+-- cinema that has earned him.
+export type HeadlinerRules = {
+	species: string, -- a Creatures species id
+	gold: string, -- his Mythic look, never before him
+	tier: string, -- the rarity he comes at
+	stars: number, -- the cinema stars he wants (Appeal.stars)
+	goal: string, -- the Logic/GoalChain goal that asks for as many: once done, he keeps coming
+}
+
 -- A gamepass sold in the Shop (D-059, docs/26-GAMEPASSES.md). Same shape as
 -- PassState.Def (shared/Logic/PassState.luau), which holds the rules.
 export type PassDef = {
@@ -243,6 +261,8 @@ export type Config = {
 	LEGENDARY_SCALE: number, -- only for the avatar stand-in if a Legendary creature fails to build
 	RarityTiers: { RarityTier },
 	LegendaryLuck: LegendaryLuck,
+	StarWait: StarWaitRules,
+	Headliner: HeadlinerRules,
 	GuestOutfits: GuestOutfits,
 
 	-- Plots (each player owns one cinema on a shared server)
@@ -729,6 +749,28 @@ local Config: Config = {
 		secondAfterMinutes = 15,
 		cap = 1000,
 	},
+
+	-- D-103 (Andres's playtest of 2026-12-27): the walrus walked in
+	-- behind the building grid. A star waits outside until its owner is out of
+	-- build mode, and the banner of a cinema star, mostly earned there, has
+	-- its 4 seconds, the goal's reward and the next goal behind it first.
+	StarWait = {
+		settleSeconds = 3,
+		bannerSeconds = 20,
+		maxSeconds = 120,
+	},
+
+	-- D-103 (Andres's playtest of 2026-12-27): the Pellicano is no
+	-- gift any more. A new save meets the walrus and Stellina first
+	-- (Creatures' order); he comes once the cinema has 3 cinema stars, about
+	-- minute 35 for a player who follows the goals (docs/24-GOALS.md).
+	Headliner = {
+		species = "CiakCiakPellicano",
+		gold = "GoldenPellicano",
+		tier = "Legendary",
+		stars = 3,
+		goal = "stars3",
+	},
 	GuestOutfits = GuestOutfits,
 
 	PLOT_COUNT = 6, -- on the island map, each on a 192 x 192 lot (D-034, Logic/IslandLayout)
@@ -800,6 +842,7 @@ for _, tier in RarityTiers do
 end
 table.freeze(RarityTiers)
 table.freeze(Config.LegendaryLuck)
+table.freeze(Config.Headliner)
 table.freeze(Config.OfflineEarnings)
 for _, step in Config.Appeal.byPrice do
 	table.freeze(step)

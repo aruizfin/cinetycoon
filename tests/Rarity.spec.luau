@@ -465,6 +465,55 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("the early stars a save met before this session (D-103)", function()
+		local RULES: Rarity.LuckRules = {
+			tier = "Legendary",
+			newSaveTickets = 100,
+			firstFrom = 30,
+			firstBy = 60,
+			secondFrom = 270,
+			secondBy = 330,
+			secondAfterMinutes = 15,
+			cap = 1000,
+		}
+		it("are none, then one from firstBy, then both from secondBy", function()
+			for start, met in
+				{ [0] = 0, [59] = 0, [60] = 1, [99] = 1, [100] = 1, [329] = 1, [330] = 2, [9999] = 2 }
+			do
+				expect(Rarity.metBefore(RULES, Rarity.newStreak(), start)).toBe(met)
+			end
+		end)
+		it("don't change as this session sells on", function()
+			local tiers = { { id = "Common", weight = 1, payMultiplier = 1, announce = false } }
+			local streak = Rarity.newStreak()
+			Rarity.rollWithLuck(tiers, fixed(0), RULES, streak, 20, 0)
+			for _, tickets in { 21, 60, 330, 5000 } do
+				expect(Rarity.metBefore(RULES, streak, tickets)).toBe(0)
+			end
+		end)
+		it("count the first star for everyone who left at firstBy or later", function()
+			-- Whatever sessions they played before: whoever is at ticket 60 has
+			-- met one, since each session under it brings the first by then.
+			local tiers: { Rarity.Tier } = {
+				{ id = "Common", weight = 399, payMultiplier = 1, announce = false },
+				{ id = "Legendary", weight = 1, payMultiplier = 15, announce = true },
+			}
+			local rng = seeded(1030)
+			for _ = 1, 300 do
+				local streak, stars = Rarity.newStreak(), 0
+				for tickets = 0, RULES.firstBy do
+					if tickets % 7 == 6 and rng() < 0.4 then
+						streak = Rarity.newStreak() -- they left and came back
+					end
+					if Rarity.rollWithLuck(tiers, rng, RULES, streak, tickets, tickets * 4) ~= "Common" then
+						stars += 1
+					end
+				end
+				expect(stars >= 1).toBe(true)
+			end
+		end)
+	end)
+
 	describe("describeLuck (the /luck dev command)", function()
 		local RULES: Rarity.LuckRules = {
 			tier = "Legendary",

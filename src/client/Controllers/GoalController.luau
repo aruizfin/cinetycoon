@@ -16,7 +16,9 @@
 --   * A red NEW FILM pill by the reward when the goal also wins a film the
 --     player doesn't own yet (D-083, docs/34-FILM-UNLOCKS.md); the header
 --     says GOAL 2/27 then, to leave it room. The NEW FILM banner
---     (NewFilmController) shows the film when it is won.
+--     (NewFilmController) shows the film when it is won. "Earn 3 cinema
+--     stars" has a PELLICANO pill there: it brings the star guest who only
+--     visits a cinema with 3 stars (D-103, HeadlinerController).
 --   * A tap takes you there: build mode on the right tab (seats, screens),
 --     on the land's price tags, the Upgrades or Staff menu at the goal's
 --     card, lit up in gold, or the naming card (the first goal, D-058).
@@ -62,11 +64,13 @@ local CardPictures = require(Logic:WaitForChild("CardPictures"))
 local Format = require(Logic:WaitForChild("Format"))
 local GoalChain = require(Logic:WaitForChild("GoalChain"))
 local GoalFold = require(Logic:WaitForChild("GoalFold"))
+local HeadlinerWords = require(Logic:WaitForChild("HeadlinerWords"))
 local ScreenDodge = require(Logic:WaitForChild("ScreenDodge"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
 local CinemaLightController = require(Controllers:WaitForChild("CinemaLightController"))
+local HeadlinerController = require(Controllers:WaitForChild("HeadlinerController"))
 local HudController = require(Controllers:WaitForChild("HudController"))
 local ToastController = require(Controllers:WaitForChild("ToastController"))
 local TutorialController = require(Controllers:WaitForChild("TutorialController"))
@@ -105,6 +109,7 @@ local GOAL_ATTRIBUTES: { [string]: true } = {
 	GoalCost = true,
 	GoalFilm = true,
 	CinemaAppeal = true, -- the way to the star a goal wants (Systems/Appeal)
+	Headliner = true, -- the PELLICANO pill (D-103)
 }
 
 type Chip = {
@@ -120,14 +125,15 @@ type Chip = {
 	prize: ImageLabel, -- the award itself, in the coin's place (D-093)
 	prizeId: string?, -- the award it shows
 	rewardLabel: TextLabel,
-	filmPill: Frame, -- NEW FILM (D-083)
+	pill: Frame, -- NEW FILM (D-083) or PELLICANO (D-103)
+	pillLabel: TextLabel,
 	track: Frame,
 	fill: Frame,
 	bar: TextLabel,
 	width: number, -- px, set by layout
 	height: number,
-	headerWidth: number, -- px the header has without the NEW FILM pill
-	filmSpace: number, -- px the pill takes from it
+	headerWidth: number, -- px the header has without the pill
+	pillSpace: number, -- px the pill takes from it
 	share: number, -- how full the bar is drawn
 	shift: number, -- px right of the middle, clear of the chat (dodge)
 	fold: GoalFold.State,
@@ -265,14 +271,15 @@ local function buildChip(): Chip
 		maxText = 18,
 	})
 
-	-- NEW FILM: red velvet like the theatre's seats, left of the reward.
-	local filmPill = Instance.new("Frame")
-	filmPill.Name = "NewFilm"
-	filmPill.AnchorPoint = Vector2.new(1, 0)
-	filmPill.Visible = false
-	Kit.surface(filmPill, Theme.Colors.velvetTop, Theme.Colors.velvetBottom, UDim.new(0.5, 0), 2)
-	filmPill.Parent = body
-	Kit.label(filmPill, {
+	-- NEW FILM: red velvet like the theatre's seats, left of the reward. Or
+	-- PELLICANO, on the goal that brings him: a goal never has both.
+	local pill = Instance.new("Frame")
+	pill.Name = "Pill"
+	pill.AnchorPoint = Vector2.new(1, 0)
+	pill.Visible = false
+	Kit.surface(pill, Theme.Colors.velvetTop, Theme.Colors.velvetBottom, UDim.new(0.5, 0), 2)
+	pill.Parent = body
+	local pillLabel = Kit.label(pill, {
 		name = "Label",
 		text = FILM_PILL,
 		size = UDim2.fromScale(0.84, 0.86),
@@ -324,14 +331,15 @@ local function buildChip(): Chip
 		prize = prize,
 		prizeId = nil,
 		rewardLabel = rewardLabel,
-		filmPill = filmPill,
+		pill = pill,
+		pillLabel = pillLabel,
 		track = track,
 		fill = fill,
 		bar = bar,
 		width = 0,
 		height = 0,
 		headerWidth = 0,
-		filmSpace = 0,
+		pillSpace = 0,
 		share = 0,
 		shift = 0,
 		fold = GoalFold.new(),
@@ -359,9 +367,9 @@ local function showPrize(view: Chip, award: string?)
 	Kit.setIcon(view.rewardIcon, if award then "star" else "coin")
 end
 
--- The header's width: less the NEW FILM pill's room while it shows.
+-- The header's width: less the pill's room while it shows.
 local function fitHeader(view: Chip)
-	local width = view.headerWidth - (if view.filmPill.Visible then view.filmSpace else 0)
+	local width = view.headerWidth - (if view.pill.Visible then view.pillSpace else 0)
 	view.header.Size = UDim2.fromOffset(math.max(width, 0), math.floor(view.height * 0.23))
 end
 
@@ -433,16 +441,16 @@ local function layout(view: Chip)
 	local rewardWidth = math.floor(math.max(width * 0.24, height * 1.2))
 	view.reward.Size = UDim2.fromOffset(rewardWidth, math.floor(height * 0.28))
 	view.reward.Position = UDim2.fromOffset(width - pad, math.floor(height * 0.05))
-	-- NEW FILM: as tall as the reward, 1.4 chip heights wide (its letters
-	-- about 13 px on a phone), a small gap left of it.
+	-- The pill: as tall as the reward, 1.4 chip heights wide (NEW FILM's
+	-- letters about 13 px on a phone), a small gap left of it.
 	local gap = math.max(math.floor(pad * 0.8), 3)
-	local filmWidth = math.floor(height * 1.4)
-	view.filmPill.Size = UDim2.fromOffset(filmWidth, math.floor(height * 0.28))
-	view.filmPill.Position = UDim2.fromOffset(width - pad - rewardWidth - gap, math.floor(height * 0.05))
+	local pillWidth = math.floor(height * 1.4)
+	view.pill.Size = UDim2.fromOffset(pillWidth, math.floor(height * 0.28))
+	view.pill.Position = UDim2.fromOffset(width - pad - rewardWidth - gap, math.floor(height * 0.05))
 	-- Rows: header 6-29%, goal 32-63%, bar 65-93% (the bar's words were
 	-- 10 px on a phone at 67-91%).
 	view.headerWidth = inner - rewardWidth - pad
-	view.filmSpace = filmWidth + gap
+	view.pillSpace = pillWidth + gap
 	fitHeader(view)
 	view.header.Position = UDim2.fromOffset(left, math.floor(height * 0.06))
 	view.goal.Size = UDim2.fromOffset(inner, math.floor(height * 0.31))
@@ -529,18 +537,27 @@ local function render()
 	end
 
 	-- The goal wins a film the player doesn't own yet (D-083): the server
-	-- says which (GoalFilm). Not while it cheers: the banner shows it.
+	-- says which (GoalFilm). Or it brings the headliner, who hasn't come yet
+	-- (D-103). Not while it cheers: a banner shows what it won.
 	local film = player:GetAttribute("GoalFilm")
-	local withFilm = entry == nil and type(film) == "string" and film ~= ""
-	if view.filmPill.Visible ~= withFilm then
-		view.filmPill.Visible = withFilm
+	local pill: string? = nil
+	if entry == nil and type(film) == "string" and film ~= "" then
+		pill = FILM_PILL
+	elseif entry == nil and goal.headliner then
+		pill = HeadlinerWords.pill(HeadlinerController.star())
+	end
+	if pill then
+		setText(view.pillLabel, pill)
+	end
+	if view.pill.Visible ~= (pill ~= nil) then
+		view.pill.Visible = pill ~= nil
 		fitHeader(view)
 	end
-	local header = if withFilm then `GOAL {number}/{count}` else `NEXT GOAL {number}/{count}`
+	local header = if pill then `GOAL {number}/{count}` else `NEXT GOAL {number}/{count}`
 	if entry then
 		header = "GOAL DONE!"
 	elseif os.clock() < newUntil then
-		header = if withFilm then "NEW GOAL!" else `NEW GOAL! {number}/{count}`
+		header = if pill then "NEW GOAL!" else `NEW GOAL! {number}/{count}`
 	end
 	setText(view.header, header)
 	view.header.TextColor3 = if entry then Theme.Cards.nextValue else Theme.Cards.dim
