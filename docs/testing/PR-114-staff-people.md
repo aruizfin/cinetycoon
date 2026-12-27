@@ -9,7 +9,7 @@
 | Save | No change |
 | Code tested | Commit `916f845` (its scripts = `c7b8150`): main `d91a688` + this PR's 18 scripts (6 new), 169 scripts, listing `1592148297` |
 | Tested | Offline 2026-12-27: unit tests, the whole game (server and client) outside Studio, and its own menus and name tags drawn on six screen sizes. Studio 2026-12-27, 09:35 to 11:10 UTC and the final version again 15:17 to 15:29 UTC, on Andres's laptop: a PC window of 1530 x 596 and a simulated iPhone 7 (666 x 374), on test stores only |
-| Result | Offline **PASS**: 9 of 9, and once more together with PR #116. Studio **PASS**: 13 of 13, after 16 fixes found there. Not tried on a real phone |
+| Result | Offline **PASS**: 9 of 9, and once more together with PR #116. Studio **PASS**: 13 of 13, after 16 fixes found there. One fault found after that (the counter's key lay over the name) is fixed and measured outside Studio only. Not tried on a real phone |
 | Score | **7/10**: you can see who works for you and how fast they are, and one tap on them trains them, on a phone too: a player who has just hired a Cashier finds Mark and his TRAIN button without looking for a menu; held back by one person for each job. At its test they were slow and dear too; PR #116's prices and speeds came in with main since |
 | Expected score (before the test) | 7/10: you can see who works for you, how fast they are and how to train them without looking for a menu; but there is still one person for each job, and they are as slow and as dear as before until "Slow down the early game" merges |
 
@@ -69,6 +69,31 @@ one test needed both changes ("FOR HIRE" with the new numbers).
 Studio has not seen exactly these two together. It has seen them with PR #117's
 new look and step 2 on top (19:43 to 20:28 UTC the same day): 14 of 14 steps
 passed on a PC and on the simulated iPhone 7.
+
+## Found after the Studio turns (2026-12-27, 22:30 to 23:00 UTC)
+
+When the NEXT GOAL box sends a name under the chin, it hangs right in front of
+the counter. Roblox puts the counter's own key ("E Sell ticket") there too, in
+front of everything. S3 below was played before names could hang under the
+chin, and nobody looked at both together after that.
+
+The fix: the key moves down until the name, and what they say under it, is
+free. It moves once and then holds still, so it doesn't run away from a thumb.
+
+Measured in the real code outside Studio: the player at the booth and at the
+snack bar, in 270 spots each, all round the counter and looking down 12 to 30
+degrees. How often the key covered more than an eighth of the name:
+
+| Screen | Before | Now |
+| --- | --- | --- |
+| iPhone 7 (667 x 375) and iPhone 14 (844 x 390) | 270 of 270 | 0 |
+| Andres's laptop, Studio's window (1530 x 596) | 227 of 270 | 0 |
+| PC, 1280 x 720 | 36 of 270 | 0 |
+| iPad (1024 x 768) | 21 of 270 | 0 |
+| Andres's laptop, the whole screen (1536 x 864) | 0 | 0 |
+
+To look at in Studio, next time it is free: the key and the name together, on
+the laptop and on the iPhone 7.
 
 ## Studio steps
 

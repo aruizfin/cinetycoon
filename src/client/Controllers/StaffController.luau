@@ -27,7 +27,8 @@
 -- screen is right behind the Cashier (PR 114's Studio test). While you watch
 -- a film in its room the pins go too. In build mode every name is gone: one
 -- thing at a time. Where the top bar or the NEXT GOAL box covers one of
--- yours, it hangs under their chin instead (StaffTag.Place).
+-- yours, it hangs under their chin instead (StaffTag.Place), and the counter's
+-- own key ("Sell ticket") makes way for it (StaffTag.keyDown).
 --
 -- Display only: the server puts who a worker is on their model (Staff.luau),
 -- and training is the Staff menu's request, checked by the server.
@@ -35,6 +36,7 @@
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -77,6 +79,7 @@ local LIFT_ATTRIBUTE = "StaffTagLift"
 local SCREEN_TAG = "CinemaScreen" -- Shows.luau tags every screen model
 local PICTURE_NAME = "Screen" -- a screen model's picture part: the film shows on its front (ShowController)
 local COUNTER_ROLES: { [string]: StaffTeam.Role } = { ticket = "Cashier", snack = "SnackWorker" } -- by ServiceFx kind
+local COUNTER_TAGS: { [string]: StaffTeam.Role } = { TicketCounter = "Cashier", SnackCounter = "SnackWorker" } -- by a counter part's tag
 
 local FOLDER_NAME = "StaffTags" -- in PlayerGui: a BillboardGui takes taps only there
 local UPDATE_SECONDS = 0.25 -- how often the names are read again
@@ -92,6 +95,7 @@ local HELLO_SECONDS = 12 -- how long someone new waves at you, while you could s
 local CLICK_SIZE = Vector3.new(5, 6.6, 3.4) -- the clear box that takes your clicks: round the body, hat and all
 local CLICK_AT = CFrame.new(0, 0.3, 0) -- its middle, from the root's
 local STAFF_MENU = "Staff" -- HudController's rail button
+local KEY_HEIGHT = 72 -- px: Roblox's own key on a prompt
 
 local GOLD_HEX = Theme.Colors.gold:ToHex()
 
@@ -151,6 +155,7 @@ local player = Players.LocalPlayer
 local StaffController = {}
 
 local workers: { [Model]: Worker } = {}
+local keys: { [ProximityPrompt]: StaffTeam.Role } = {} -- your counters' prompts that show now, and who works there
 local owned: { [string]: number } = {} -- your levels as last seen, by upgrade id
 local greet: { [string]: number? } = {} -- someone just hired -> seconds of hello left
 local pointing = false -- at the STAFF button
@@ -1024,6 +1029,41 @@ local function checkCover(camera: Camera)
 	end
 end
 
+-- The key on each counter goes down until the names that hang there are free
+-- (StaffTag.keyDown), and back when they are over the hats again.
+local function moveKeys(camera: Camera)
+	local atOneStud = camera.ViewportSize.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2))
+	for prompt, role in keys do
+		local counter = prompt.Parent
+		if counter == nil or not counter:IsA("BasePart") then
+			keys[prompt] = nil
+			continue
+		end
+		local middle = camera:WorldToViewportPoint(counter.Position).Y
+		local low = -math.huge
+		for _, worker in workers do
+			local gui = worker.gui
+			if worker.own == nil or worker.role ~= role or worker.place == "over" or not gui.Enabled then
+				continue
+			end
+			local from = camera:WorldToViewportPoint(
+				worker.head.Position
+					+ gui.StudsOffsetWorldSpace
+					+ camera.CFrame:VectorToWorldSpace(gui.StudsOffset)
+			)
+			if from.Z > 0 then
+				local hangs = StaffTag.hangs(atOneStud / from.Z, worker.top, worker.shape == "pin")
+				low = math.max(low, from.Y + hangs - middle)
+			end
+		end
+		local was = -prompt.UIOffset.Y -- (its Y goes up)
+		local down = StaffTag.keyDown(low, KEY_HEIGHT, was)
+		if down ~= was then
+			prompt.UIOffset = Vector2.new(0, -down)
+		end
+	end
+end
+
 -- THEIR WORK -----------------------------------------------------------------------
 
 -- Yours with job `role` nearest to `position` (nil when none is within
@@ -1174,6 +1214,20 @@ function StaffController.start()
 			openCard(worker)
 		end
 	end)
+	ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt)
+		local counter, camera = prompt.Parent, Workspace.CurrentCamera
+		for tag, role in COUNTER_TAGS do
+			if counter and CollectionService:HasTag(counter, tag) then
+				keys[prompt] = role
+			end
+		end
+		if camera and keys[prompt] then
+			moveKeys(camera) -- at once: it comes up where it stays
+		end
+	end)
+	ProximityPromptService.PromptHidden:Connect(function(prompt: ProximityPrompt)
+		keys[prompt] = nil
+	end)
 	remote("ServiceFx").OnClientEvent:Connect(onSale)
 	remote("CleanFx").OnClientEvent:Connect(onClean)
 	BuildController.onChanged(function()
@@ -1189,6 +1243,9 @@ function StaffController.start()
 			local camera = Workspace.CurrentCamera
 			if camera and next(workers) ~= nil then
 				checkCover(camera)
+			end
+			if camera then
+				moveKeys(camera)
 			end
 		end
 		if sinceUpdate >= UPDATE_SECONDS then

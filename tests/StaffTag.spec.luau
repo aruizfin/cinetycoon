@@ -142,6 +142,44 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("the key of their counter", function()
+		local KEY = 72 -- px: Roblox's own
+		it("knows where a hanging name ends, and what they say under it", function()
+			local pixels = PHONE / 16
+			local pill = StaffTag.pill(pixels).h
+			local name = StaffTag.hangs(pixels, "pill", false)
+			expect(math.abs(name - StaffTag.PAD / 2 - pill) < 1e-6).toBe(true)
+			expect(StaffTag.hangs(pixels, "talk", false) > name + pill).toBe(true)
+			local pin = StaffTag.hangs(pixels, "talk", true)
+			expect(math.abs(pin - StaffTag.PAD / 2 - pill * StaffTag.PIN) < 1e-6).toBe(true)
+		end)
+		it("stays on the counter while no name hangs before it", function()
+			expect(StaffTag.keyDown(-math.huge, KEY, 0)).toBe(0)
+			expect(StaffTag.keyDown(-60, KEY, 0)).toBe(0)
+		end)
+		it("goes down until the name is free, and no more than a step too far", function()
+			for low = -70, 90 do
+				local down = StaffTag.keyDown(low, KEY, 0)
+				local free = down - KEY / 2 - low
+				expect(free >= StaffTag.KEY_GAP).toBe(true)
+				expect(down == 0 or free < StaffTag.KEY_GAP + StaffTag.KEY_STEP).toBe(true)
+			end
+		end)
+		it("goes further down for what they say, and stays there once it is said", function()
+			local name = StaffTag.hangs(LAPTOP / 20, "pill", false) - 40
+			local words = StaffTag.hangs(LAPTOP / 20, "talk", false) - 40
+			local first = StaffTag.keyDown(name, KEY, 0)
+			local down = StaffTag.keyDown(words, KEY, first)
+			expect(down > first).toBe(true)
+			expect(StaffTag.keyDown(name, KEY, down)).toBe(down)
+			expect(StaffTag.keyDown(name - 8, KEY, down)).toBe(down) -- you took a step
+		end)
+		it("comes back up once the name is over their hat, or you stand right before them", function()
+			expect(StaffTag.keyDown(-math.huge, KEY, 104)).toBe(0)
+			expect(StaffTag.keyDown(-30, KEY, 104)).toBe(24)
+		end)
+	end)
+
 	describe("shape", function()
 		it("is the whole tag with nothing behind it", function()
 			for _, watching in { false, true } do

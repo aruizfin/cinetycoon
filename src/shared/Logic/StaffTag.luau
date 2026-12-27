@@ -151,6 +151,35 @@ function StaffTag.box(at: Point, pixelsAtOneStud: number, top: Part, wide: boole
 	}
 end
 
+-- THE KEY OF THEIR COUNTER. Roblox puts a prompt's key ("Sell ticket") over
+-- the middle of its counter, in front of everything, and that is where a name
+-- under the chin hangs. In a window as low as Andres's laptop's the key lay on
+-- the name, or on TRAIN, in 8 of 10 looks, and on a phone in all of them. So
+-- the key makes way: it goes down until the name is free.
+
+-- Px from the point a tag hangs from down to the lower edge of what shows of
+-- it (`last` and `pin`: see `span`), where a stud covers `pixelsPerStud`.
+function StaffTag.hangs(pixelsPerStud: number, last: Part, pin: boolean): number
+	local _, bottom = StaffTag.span("under", last, pin)
+	return StaffTag.PAD / 2 + StaffTag.pill(pixelsPerStud).h * StaffTag.TALL * bottom
+end
+
+-- How many px a key `height` px tall goes down when the names before its
+-- counter reach `low` px below the middle of its place (less than 0: above
+-- it). `was` is what this said last. While that is enough, and not far more
+-- than enough, it stays: a key under your thumb shouldn't move each time
+-- they say something, or you take a step.
+StaffTag.KEY_GAP = 12 -- px between a name and the key: a thumb may miss either by a little
+StaffTag.KEY_STEP = 8 -- px: it moves in steps of these...
+StaffTag.KEY_SLACK = 64 -- ...and back up once it is this far lower than it has to be: more than what they say takes
+function StaffTag.keyDown(low: number, height: number, was: number): number
+	local needed = low + StaffTag.KEY_GAP + height / 2
+	if was >= needed and was - needed <= StaffTag.KEY_SLACK then
+		return was
+	end
+	return math.max(0, math.ceil(needed / StaffTag.KEY_STEP)) * StaffTag.KEY_STEP
+end
+
 -- The arrow on the pill: "train" while the next level is affordable,
 -- "urgent" when they can't keep up as well (it bounces), nil otherwise.
 -- `price` is the next level's, nil at the top level.
