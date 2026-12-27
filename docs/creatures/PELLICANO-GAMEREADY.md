@@ -83,7 +83,9 @@ to keep them.
 
 Every Pellicano guest (a Legendary, and the Golden Pellicano as a Mythic) and
 the statue on the plaza is this model; since D-081 a star can also be Muah
-Muah Stellina ([STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md)).
+Muah Stellina ([STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md)), and since D-103
+he only visits a cinema with 3 cinema stars ([STAR-GUESTS.md](STAR-GUESTS.md),
+section 7).
 Nothing was saved into the place: the code loads the uploaded mesh and builds
 the rig itself, so a new version of the model is a new asset id in the sheet.
 

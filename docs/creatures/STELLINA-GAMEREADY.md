@@ -193,8 +193,10 @@ Diamond Stellina's `mesh` look is `textureId` `76414947529163` and `material`
 finding 5: both early stars were the same Pellicano). Every Legendary guest
 is now Ciak Ciak Pellicano or Muah Muah Stellina, and every Mythic the Golden
 Pellicano or Diamond Stellina, at the same odds and pay (D-045). The
-Pellicano stays the headliner: a save's very first star, the icon, the
-statue (D-024). No save change.
+Pellicano stays the headliner: the icon, the statue (D-024). No save change.
+Since D-103 she is every new save's second star, and he only
+visits a cinema with 3 cinema stars ([STAR-GUESTS.md](STAR-GUESTS.md),
+section 7); before it he was the very first star.
 
 ![Stellina's moments in the game: the red-carpet pose, the wink, the kiss](img/roster/MuahMuahStellina_MOMENTS.jpg)
 
@@ -205,7 +207,7 @@ statue (D-024). No save change.
 | Diamond Stellina | `src/shared/Creatures/DiamondStellina.luau` | The Mythic: the same mesh in her diamond texture, on Glass; shades, lips, pearls, boa, gloves and heels stay, so she still reads as Stellina. Not gold, which is the Golden Pellicano's. She takes a quarter of a Mythic's pink and gold glow (`Logic/StarLook` `GLOW`): in all of it her body washed out to white. Her stand-in turns the gold to ice-blue glass and the freckles to glowing white |
 | Gags | Each sheet's `gags`; `Logic/CreatureSpec` (rules), `Logic/CreaturePose` (poses), `CreatureController` (words, sounds, bursts) | A creature's two moments are data now: the pose, the word, its colour, where it pops up and a burst. The Pellicano's are its honk and CIAK! as before. A new creature with existing poses needs no client code |
 | A served star's moment | `GuestNpcs` (`starMoment`), `Creatures.playServed` | A served star stays at the snack counter until its gag ends (the length of its pose: 0.6 s for CIAK!, 1.2 s for the kiss), the line waiting behind it; then it takes its snacks and walks to its seat. Served by a quick snack worker while it still walks up, it gets to the counter first. A gag with `atYou` (the kiss) is played facing the cinema's owner, if they are within 30 studs |
-| Which one comes | `Logic/SpeciesPick`, `BoxOffice` | Picked when the guest is rolled, so the banner names it ("Muah Muah Stellina is arriving!"): a save's very first star is the headliner, then the creatures this session hasn't met, never the same one twice in a row. Each rarity keeps its own list |
+| Which one comes | `Logic/SpeciesPick`, `BoxOffice` | Picked when the guest is rolled, so the banner names it ("Muah Muah Stellina is arriving!"): a new save's stars in their order (the walrus, Stellina, and the Pellicano once the cinema has 3 stars: D-103), then the creatures this session hasn't met, never the same one twice in a row. Each rarity keeps its own list |
 | Dev commands | `DevCommands` | `/legendary stellina`, `/legendary 3 pellicano`, `/mythic diamond` (any part of a name); `/luck new` forgets who came |
 
 **Her arrival (StarPose, 2.6 s).** As she walks in she strikes a red-carpet

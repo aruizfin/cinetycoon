@@ -75,8 +75,14 @@ Sources: [Sportskeeda, "How to increase atmosphere in Restaurant Tycoon 3"](http
    dollars: a $5 ticket at three stars pays $5, $6, $6, $6 (the cents carry
    to the next sale, so the bonus is paid in full).
 
+6. **The third star brings the Pellicano** (D-103, [MVP]): Ciak Ciak
+   Pellicano, the star guest with the statue on the plaza, only visits a
+   cinema with 3 stars, and comes 20 seconds after the third star's banner
+   ([creatures/STAR-GUESTS.md](creatures/STAR-GUESTS.md), section 7).
+
 Selling a decoration takes its appeal away (and gives half its price back,
-as any sale does), so stars can go down as well as up.
+as any sale does), so stars can go down as well as up. The Pellicano keeps
+visiting all the same.
 
 ### Why the bonus is on sales, not on guests
 
@@ -169,7 +175,10 @@ player, the first for $20.)
   ("Lights and decorations add appeal: the pricier, the more." and "Only the
   first 4 of each one count, so mix them up!"). Its rows size to the card,
   and the meter and DECORATE share a row, so a phone held sideways (a body
-  about 175 px tall) needs no scroll bar.
+  about 175 px tall) needs no scroll bar. Since D-103 the third star reads
+  "(+15% and the Pellicano!)", and a card with room for it (a body from 186
+  px) ends with what he wants: "Ciak Ciak Pellicano only visits 3-star
+  cinemas."
 - **In build mode** the chip becomes the meter: the count and a bar to the
   next star ("720/1000"), so every decoration placed shows what it did
   (one star and the count where the row has no room for a useful bar); a
@@ -178,10 +187,14 @@ player, the first for $20.)
   what one more adds ("⭐ +15"), grey "⭐ MAX" once 4 count. (Gold at first:
   the gold star didn't show on it.)
 - **A star earned**: the chip pops and flashes gold with a fanfare, and the
-  banner says "3-STAR CINEMA!" / "Every ticket and snack now pays 15% more."
+  banner says "3-STAR CINEMA!" / "Every ticket and snack now pays 15% more.",
+  or, until he visits, what brings the Pellicano ("Sales +5%. Earn 3 stars
+  and Ciak Ciak Pellicano visits!", D-103).
   It waits until build mode closes (most stars are earned there, and it
-  would cover UNDO and DONE) and the guide ends. **A star lost** (a
-  decoration sold): "Your cinema is down to 2 stars: sales +10%."
+  would cover UNDO and DONE) and the guide ends. So does the Pellicano, whom
+  the third star brings: a notice in build mode says that he waits
+  (`StarWaitController`). **A star lost** (a decoration sold): "Your cinema
+  is down to 2 stars: sales +10%."
 - **On the street**: from the first star on, a dark board stands on top of
   the cinema's street sign with one star for each it has, on both faces, lit
   the same day and evening. Everyone in the server sees it, so a good-looking

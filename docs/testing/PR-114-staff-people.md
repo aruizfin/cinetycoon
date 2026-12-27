@@ -60,7 +60,7 @@ one test needed both changes ("FOR HIRE" with the new numbers).
 
 | Check, outside Studio | Result |
 | --- | --- |
-| Unit tests | 2,489 pass (with PR #112's names over stars in too) |
+| Unit tests | All pass: 2,552 (with PRs #112 and #118 in main too) |
 | StyLua, Selene, both type checks | Clean |
 | Each new part of the staff (check 4 above) | 20 of 20 on a phone, 20 of 20 on a PC |
 | A new player follows all 57 goals, on a phone and with a mouse, and comes back 12 times | No errors and no warnings; every goal paid once |
