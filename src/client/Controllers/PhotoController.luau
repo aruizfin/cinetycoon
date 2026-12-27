@@ -82,6 +82,10 @@ local TAP_SECONDS = 4.5 -- the small photo of a Rare or an Epic
 local KICK_SECONDS = 0.35 -- the lens jumps a little closer at a photo...
 local KICK = 0.05 -- ...by this much
 local TALL = 7.6 -- studs: a star whose height isn't known yet
+-- Once the card is up the star walks off, right past the camera: it rises
+-- out of the way in the meantime, by this many studs up and back.
+local RISE_SECONDS = 1.5
+local RISE_UP, RISE_BACK = 7, 3
 local HIDE_AGAIN_SECONDS = 0.5 -- how often it looks for new avatars to hide
 
 -- What stays on the screen while the camera is out.
@@ -118,6 +122,7 @@ type Session = {
 	answered: number, -- how many of them the server has judged
 	nextShot: number,
 	screen: PhotoScreen.Screen?,
+	rise: { at: number, from: CFrame }?, -- since the card is up
 	giveBack: (() -> ())?, -- everything as it was before
 }
 
@@ -302,11 +307,31 @@ local function kick(now: number): number
 	return if since < 1 then KICK * (1 - since) ^ 2 else 0
 end
 
+-- The card is up: the camera rises, or the star fills the screen behind it
+-- on its way to the cinema.
+local function rise(current: Session, camera: Camera)
+	if not moving() then
+		return
+	end
+	local now = os.clock()
+	local start = current.rise or { at = now, from = camera.CFrame }
+	current.rise = start
+	local mark, eye = current.visit.mark.Position, current.visit.eye
+	local away = (eye - mark) * Vector3.new(1, 0, 1)
+	local over = eye + Vector3.yAxis * RISE_UP + away.Unit * RISE_BACK
+	local done = math.clamp((now - start.at) / RISE_SECONDS, 0, 1)
+	local share = 0.5 - math.cos(done * math.pi) / 2 -- slow at both ends
+	camera.CFrame = start.from:Lerp(CFrame.lookAt(over, mark), share)
+end
+
 -- Points the camera at the star so that it stands in the viewfinder.
 local function aim(current: Session, tall: number)
 	local camera = Workspace.CurrentCamera
 	local screen = current.screen
-	if camera == nil or screen == nil then
+	if camera == nil then
+		return
+	elseif screen == nil then
+		rise(current, camera)
 		return
 	end
 	local now = os.clock()
