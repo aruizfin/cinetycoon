@@ -375,7 +375,7 @@ local function openCard(worker: Worker)
 	HudController.openStaff(worker.id)
 end
 
--- A gold outline round the worker while the mouse is over them.
+-- A gold outline round the worker while the mouse is on them or their name.
 local function hover(worker: Worker, on: boolean)
 	local own = worker.own
 	if own == nil then
@@ -394,6 +394,22 @@ local function hover(worker: Worker, on: boolean)
 		outline.Parent = worker.model
 		own.outline = outline
 	end
+end
+
+-- Whether the mouse is on them still: on their name, or on their body with
+-- nothing in between. Roblox stops telling while a menu or a button is under
+-- the mouse, so an outline stayed on for good: asked while one shows.
+local function pointedAt(worker: Worker, own: Own): boolean
+	local camera = Workspace.CurrentCamera
+	if camera == nil or Panels.current() ~= nil then
+		return false
+	elseif worker.gui.Enabled and own.tap.GuiState ~= Enum.GuiState.Idle then
+		return true
+	end
+	local mouse = UserInputService:GetMouseLocation()
+	local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+	local hit = Workspace:Raycast(ray.Origin, ray.Direction * worker.reach * 2)
+	return hit ~= nil and hit.Instance:IsDescendantOf(worker.model)
 end
 
 local function makeOwn(body: Frame, model: Model, root: BasePart): Own
@@ -537,12 +553,16 @@ local function makeWorker(model: Model, head: BasePart, root: BasePart, member: 
 		own.click.MouseClick:Connect(function()
 			openCard(worker)
 		end)
-		own.click.MouseHoverEnter:Connect(function()
-			hover(worker, true)
-		end)
-		own.click.MouseHoverLeave:Connect(function()
-			hover(worker, false)
-		end)
+		for _, over in { own.click.MouseHoverEnter, own.tap.MouseEnter } :: { RBXScriptSignal } do
+			over:Connect(function()
+				hover(worker, true)
+			end)
+		end
+		for _, away in { own.click.MouseHoverLeave, own.tap.MouseLeave } :: { RBXScriptSignal } do
+			away:Connect(function()
+				hover(worker, false)
+			end)
+		end
 		own.prompt.PromptShown:Connect(function(input: Enum.ProximityPromptInputType)
 			own.near = true
 			own.keyed = input ~= Enum.ProximityPromptInputType.Touch
@@ -745,7 +765,7 @@ local function update(dt: number)
 			mood = drawOwn(worker, own, level, cash, now)
 			own.click.MaxActivationDistance = if building then 0 else worker.reach
 			own.box.CanQuery = not building
-			if building and own.outline then
+			if own.outline and (building or not pointedAt(worker, own)) then
 				hover(worker, false)
 			end
 		end
