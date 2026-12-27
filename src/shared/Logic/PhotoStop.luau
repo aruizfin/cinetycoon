@@ -208,6 +208,17 @@ function PhotoStop.score(moment: Moment, action: string?, seconds: number, grace
 	return { stars = 3, verdict = "perfect", action = action, at = moment.best }
 end
 
+-- Is this photo the one to keep? Of two with as many stars it is the one
+-- nearer to the moment; else the newer.
+local function beats(shot: Shot, best: Shot, moment: Moment): boolean
+	if shot.stars ~= best.stars then
+		return shot.stars > best.stars
+	elseif shot.action ~= moment.action or best.action ~= moment.action then
+		return shot.action == moment.action or best.action ~= moment.action
+	end
+	return math.abs(shot.at - moment.best) <= math.abs(best.at - moment.best)
+end
+
 -- The owner presses the button: `serial` is the move on their screen (nil:
 -- none), `seconds` how long ago it began there. Nil when no photo is taken.
 function PhotoStop.snap(
@@ -238,7 +249,7 @@ function PhotoStop.snap(
 	end
 	table.insert(state.shots, shot)
 	local best = state.best
-	if best == nil or shot.stars >= best.stars then
+	if best == nil or beats(shot, best, moment) then
 		state.best = shot
 	end
 	if shot.stars >= 3 or #state.shots >= rules.shots then

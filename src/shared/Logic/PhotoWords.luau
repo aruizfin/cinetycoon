@@ -51,6 +51,11 @@ function PhotoWords.inviteLine(goal: Goal): string
 	return "Your photo is signed. One more for fun?"
 end
 
+-- The star went on in the very moment its owner came.
+function PhotoWords.missed(name: string): string
+	return `{PhotoWords.short(name)} had to go. Next time!`
+end
+
 -- THE CAMERA -----------------------------------------------------------------
 
 function PhotoWords.left(count: number): string

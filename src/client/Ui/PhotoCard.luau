@@ -1,0 +1,211 @@
+--!strict
+-- PhotoCard: the photo of this visit, big, and what it is good for (D-103,
+-- "Catch it on camera"; docs/36-STAR-PHOTOS.md). [Release]
+--
+-- An instant photo that develops in front of you, and beside it: how good it
+-- is, where it hangs, and what the star's next visit can bring. A star that
+-- signs writes its name on it letter by letter. The first one has a "Hang
+-- it" button: the Star Wall is won with it (build mode, BuildController).
+--
+-- Logic/PhotoLayout says where things go, Logic/PhotoWords what it says and
+-- PhotoController when. Looks only.
+
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
+local PhotoLayout = require(Logic:WaitForChild("PhotoLayout"))
+
+local Ui = script.Parent
+local Kit = require(Ui:WaitForChild("Kit"))
+local PhotoPicture = require(Ui:WaitForChild("PhotoPicture"))
+local Theme = require(Ui:WaitForChild("Theme"))
+
+local GUI_ORDER = 7 -- where the camera was
+local DARK = 0.45 -- how clear the dark behind it is
+local TILT = -4 -- degrees
+local DEVELOP = TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+local UNDEVELOPED = Color3.fromRGB(62, 50, 58)
+local SIGN_AFTER = 0.9 -- seconds: once the picture is there
+local LETTER_SECONDS = 0.07
+
+export type Photo = PhotoPicture.Photo
+
+export type Props = {
+	species: string,
+	photo: Photo,
+	name: string,
+	title: string,
+	line: string,
+	more: string?,
+	signs: boolean, -- it signs now, in front of you
+	hang: (() -> ())?, -- its "Hang it" button; nil: the wall already stands
+	seconds: number?, -- it goes by itself after this long; nil: it waits
+	onClose: () -> (), -- once it is gone, whatever took it away
+}
+
+local PhotoCard = {}
+
+local function put(object: GuiObject, box: PhotoLayout.Box)
+	object.Position = UDim2.fromOffset(box.x, box.y)
+	object.Size = UDim2.fromOffset(box.w, box.h)
+end
+
+-- The picture comes out of the dark, like an instant photo's.
+local function develop(paper: Frame, signs: boolean)
+	local picture = paper:FindFirstChild("Picture")
+	if picture == nil then
+		return
+	end
+	local veil = Instance.new("Frame")
+	veil.Name = "Undeveloped"
+	veil.BackgroundColor3 = UNDEVELOPED
+	veil.BorderSizePixel = 0
+	veil.Size = UDim2.fromScale(1, 1)
+	veil.ZIndex = 4
+	veil.Parent = picture
+	Kit.tween(veil, "fade", DEVELOP, { BackgroundTransparency = 1 })
+	local signature = picture:FindFirstChild("Signature")
+	if signs and signature and signature:IsA("TextLabel") then
+		local label = signature
+		label.MaxVisibleGraphemes = 0
+		task.delay(SIGN_AFTER, function()
+			for letters = 1, utf8.len(label.Text) or 0 do
+				if label.Parent == nil then
+					return
+				end
+				label.MaxVisibleGraphemes = letters
+				task.wait(LETTER_SECONDS)
+			end
+			label.MaxVisibleGraphemes = -1
+		end)
+	end
+end
+
+-- Shows the card. Call the function it returns to take it away.
+function PhotoCard.show(props: Props): () -> ()
+	local gui = Kit.screenGui("PhotoCard", GUI_ORDER)
+	local moving = not GuiService.ReducedMotionEnabled
+
+	-- The dark behind it takes every tap that is not for the card. On a
+	-- screen of its own: it reaches under the notch and Roblox's bar.
+	local darkGui = Kit.screenGui("PhotoCardDark", GUI_ORDER - 1, Enum.ScreenInsets.None)
+	local dark = Instance.new("TextButton")
+	dark.Name = "Dark"
+	dark.AutoButtonColor = false
+	dark.Text = ""
+	dark.BackgroundColor3 = Theme.Colors.ink
+	dark.BackgroundTransparency = 1
+	dark.Size = UDim2.fromScale(1, 1)
+	dark.Parent = darkGui
+	Kit.tween(dark, "fade", Theme.Tweens.slide, { BackgroundTransparency = DARK })
+
+	local root = Instance.new("Frame")
+	root.Name = "Card"
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root.Active = true
+	Kit.surface(root, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0.07, 0), Theme.BOARD_OUTLINE)
+	local scale = Instance.new("UIScale")
+	scale.Parent = root
+
+	local paper = PhotoPicture.new(root, {
+		species = props.species,
+		photo = props.photo,
+		title = props.name,
+		rated = true,
+		outlined = true,
+		maxText = 40,
+		name = "Print",
+		rotation = TILT,
+	})
+	paper.ZIndex = 3
+	develop(paper, props.signs)
+
+	local function words(name: string, text: string, color: Color3, most: number): TextLabel
+		return Kit.label(root, {
+			name = name,
+			text = text,
+			color = color,
+			minText = 9,
+			maxText = most,
+			stroke = true,
+		})
+	end
+	local title = words("Title", props.title, Theme.Colors.heading, 44)
+	local line = words("Line", props.line, Theme.Colors.text, 26)
+	local more = words("More", props.more or "", Theme.Colors.textDim, 22)
+
+	local gone = false
+	local function close()
+		if gone then
+			return
+		end
+		gone = true
+		Kit.tween(dark, "fade", Theme.Tweens.close, { BackgroundTransparency = 1 })
+		local out = Kit.tween(scale, "scale", Theme.Tweens.close, { Scale = if moving then 0.7 else 1 })
+		out.Completed:Once(function()
+			Kit.forget(dark)
+			gui:Destroy()
+			darkGui:Destroy()
+			props.onClose()
+		end)
+	end
+
+	local first: TextButton?, second: TextButton?, only: TextButton? = nil, nil, nil
+	local hang = props.hang
+	if hang then
+		local later = Kit.button(root, { name = "Later", text = "Later", style = "plain", maxText = 26 })
+		later.Activated:Connect(close)
+		local place = Kit.button(root, { name = "Hang", text = "Hang it", style = "go", maxText = 26 })
+		place.Activated:Connect(function()
+			if not gone then
+				close()
+				hang()
+			end
+		end)
+		first, second = later, place
+	else
+		local done = Kit.button(root, { name = "Done", text = "Done", style = "gold", maxText = 26 })
+		done.Activated:Connect(close)
+		only = done
+	end
+
+	local function fit()
+		local size = gui.AbsoluteSize
+		if size.X <= 0 or size.Y <= 0 then
+			return
+		end
+		local layout = PhotoLayout.card(size.X, size.Y)
+		local card = layout.card
+		root.Size = UDim2.fromOffset(card.w, card.h)
+		root.Position = UDim2.fromOffset(card.x + card.w // 2, card.y + card.h // 2)
+		put(paper, layout.photo)
+		put(title, layout.title)
+		put(line, layout.line)
+		put(more, layout.more)
+		if first and second then
+			put(first, layout.first)
+			put(second, layout.second)
+		elseif only then
+			put(only, layout.only)
+		end
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	root.Parent = gui
+	local home = Players.LocalPlayer:WaitForChild("PlayerGui")
+	darkGui.Parent = home
+	gui.Parent = home
+	fit()
+	if moving then
+		scale.Scale = 0.6
+		Kit.tween(scale, "scale", Theme.Tweens.open, { Scale = 1 })
+	end
+	local seconds = props.seconds
+	if seconds then
+		task.delay(seconds, close)
+	end
+	return close
+end
+
+return PhotoCard

@@ -54,6 +54,15 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		it("a star that just left is no reproach, and fits a notice on a phone", function()
+			for _, name in NAMES do
+				local line = PhotoWords.missed(name)
+				check(#line <= 53, `"{line}" has {#line} letters`)
+				check(plain(line), line)
+			end
+			expect(PhotoWords.missed("Glu Glu Tricheco")).toBe("Glu Glu had to go. Next time!")
+		end)
+
 		it("photos left: one is one", function()
 			expect(PhotoWords.left(3)).toBe("3 photos left")
 			expect(PhotoWords.left(1)).toBe("1 photo left")

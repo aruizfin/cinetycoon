@@ -1,0 +1,175 @@
+--!strict
+-- The photos' three screens (D-103) at the sizes people play at: everything
+-- is on the screen, big enough for a finger, and nothing lies over the star.
+local TestKit = require("./TestKit")
+local PhotoLayout = require("../src/shared/Logic/PhotoLayout")
+
+type Box = PhotoLayout.Box
+
+-- What the game has of each screen (without Roblox's top bar, the notch and
+-- the home bar), as tests/AwardCard.spec.luau.
+local SCREENS = {
+	{ name = "iPhone SE (2016)", width = 568, height = 262, phone = true },
+	{ name = "a small phone with a home bar", width = 705, height = 281, phone = true },
+	{ name = "Galaxy A06", width = 776, height = 302, phone = true },
+	{ name = "iPhone 14", width = 750, height = 311, phone = true },
+	{ name = "iPhone 7", width = 667, height = 317, phone = true },
+	{ name = "Galaxy S25 Ultra", width = 861, height = 354, phone = true },
+	{ name = "iPhone 16 Pro Max", width = 832, height = 361, phone = true },
+	{ name = "a short PC window", width = 1530, height = 549, phone = false },
+	{ name = "a PC", width = 1280, height = 662, phone = false },
+	{ name = "a big PC", width = 1920, height = 1022, phone = false },
+	{ name = "iPad", width = 1080, height = 732, phone = false },
+}
+
+local function overlap(a: Box, b: Box): boolean
+	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+local function within(inner: Box, x: number, y: number, w: number, h: number): boolean
+	return inner.x >= x and inner.y >= y and inner.x + inner.w <= x + w and inner.y + inner.h <= y + h
+end
+
+return function(t: TestKit.Kit)
+	local describe, it, expect = t.describe, t.it, t.expect
+
+	local function check(ok: boolean, message: string)
+		if not ok then
+			error(message, 2)
+		end
+	end
+
+	describe("PhotoLayout: the invitation", function()
+		for _, screen in SCREENS do
+			it(`{screen.name}: at the bottom, clear of both thumbs`, function()
+				local invite = PhotoLayout.invite(screen.width, screen.height, true)
+				local card = invite.card
+				check(within(card, 0, 0, screen.width, screen.height), "the card is on the screen")
+				check(card.y > screen.height * 0.6, "the middle of the screen stays free")
+				if screen.phone then
+					-- Roblox's JUMP is 70 px on a small phone, 25 px in from the
+					-- edge; the thumb rests on the left.
+					check(card.x >= 70, `the thumbstick's side: {card.x}`)
+					check(screen.width - card.x - card.w >= 70, "JUMP's side")
+				end
+			end)
+
+			it(`{screen.name}: its parts are inside it and side by side`, function()
+				local invite = PhotoLayout.invite(screen.width, screen.height, true)
+				local w, h = invite.card.w, invite.card.h
+				local parts = { invite.picture, invite.title, invite.line, invite.go, invite.time }
+				for index, part in parts do
+					check(within(part, 0, 0, w, h), `part {index} is in the card`)
+				end
+				check(not overlap(invite.picture, invite.title), "picture and title")
+				check(not overlap(invite.title, invite.line), "title and line")
+				check(not overlap(invite.title, invite.go), "title and button")
+				check(not overlap(invite.line, invite.go), "line and button")
+				check(not overlap(invite.go, invite.close), "button and X")
+				check(invite.go.h >= PhotoLayout.TAP and invite.go.w >= 100, "a thumb hits it")
+				expect(invite.close.w).toBe(PhotoLayout.TAP)
+				local right = invite.card.x + invite.close.x + invite.close.w
+				check(right <= screen.width, "the X is on the screen")
+			end)
+
+			it(`{screen.name}: without its button it is just as short`, function()
+				local with = PhotoLayout.invite(screen.width, screen.height, true)
+				local without = PhotoLayout.invite(screen.width, screen.height, false)
+				check(without.card.w < with.card.w - 100, "narrower")
+				expect(without.title).toEqual(with.title)
+				check(without.title.x + without.title.w <= without.card.w, "its words fit")
+			end)
+		end
+	end)
+
+	describe("PhotoLayout: the camera", function()
+		for _, screen in SCREENS do
+			local camera = PhotoLayout.camera(screen.width, screen.height)
+			local all: { [string]: Box } = {
+				title = camera.title,
+				tip = camera.tip,
+				time = camera.time,
+				close = camera.close,
+				frame = camera.frame,
+				target = camera.target,
+				left = camera.left,
+				snap = camera.snap,
+			}
+			for index, slot in camera.slots do
+				all[`slot{index}`] = slot
+			end
+
+			it(`{screen.name}: everything is on the screen and nothing lies over another`, function()
+				for name, one in all do
+					check(within(one, 0, 0, screen.width, screen.height), `{name} is on the screen`)
+					for other, two in all do
+						if name < other then
+							check(not overlap(one, two), `{name} lies over {other}`)
+						end
+					end
+				end
+			end)
+
+			it(`{screen.name}: the picture is big, the button too`, function()
+				check(camera.frame.h >= screen.height * 0.6, "the viewfinder's height")
+				check(camera.frame.w >= camera.frame.h * 0.8, "it is no strip")
+				check(camera.snap.w >= 76, "the button")
+				check(camera.close.w >= PhotoLayout.TAP, "the X")
+				check(camera.target.w >= 60, `what to wait for: {camera.target.w}`)
+				check(#camera.slots == 3, "three photos")
+			end)
+
+			it(`{screen.name}: what a photo caught shows under the star's face`, function()
+				local frame = camera.frame
+				check(within(camera.stars, frame.x, frame.y, frame.w, frame.h), "the stars")
+				check(within(camera.verdict, frame.x, frame.y, frame.w, frame.h), "the words")
+				check(camera.stars.y >= frame.y + frame.h * 0.55, "the face stays free")
+				check(not overlap(camera.stars, camera.verdict), "stars over words")
+			end)
+		end
+	end)
+
+	describe("PhotoLayout: the card", function()
+		for _, screen in SCREENS do
+			it(`{screen.name}: the photo beside its words, two buttons for a thumb`, function()
+				local card = PhotoLayout.card(screen.width, screen.height)
+				local w, h = card.card.w, card.card.h
+				check(within(card.card, 0, 0, screen.width, screen.height), "on the screen")
+				check(card.card.y + card.photo.y >= 0, "the photo is on the screen")
+				check(card.card.y + card.photo.y + card.photo.h <= screen.height, "all of it")
+				for index, part in { card.title, card.line, card.more, card.first, card.second, card.only } do
+					check(within(part, 0, 0, w, h), `part {index} is in the card`)
+					check(not overlap(part, card.photo), `part {index} is beside the photo`)
+				end
+				check(not overlap(card.title, card.line), "title and line")
+				check(not overlap(card.line, card.more), "line and more")
+				check(not overlap(card.more, card.only), "more and button")
+				check(not overlap(card.first, card.second), "two buttons")
+				check(card.first.h >= PhotoLayout.TAP and card.first.w >= 60, "a thumb hits them")
+				check(card.title.w >= 120, `room for words: {card.title.w}`)
+			end)
+		end
+	end)
+
+	describe("PhotoLayout: the lens", function()
+		it("a star fills the viewfinder, feet to head", function()
+			for _, screen in SCREENS do
+				local frame = PhotoLayout.camera(screen.width, screen.height).frame
+				local lens = PhotoLayout.lens(7.6, 19, frame, screen.height)
+				-- Its height on the screen, in px, seen from straight ahead.
+				local studs = 2 * 19 * math.tan(math.rad(lens.fov / 2)) -- the screen's height out there
+				local px = 7.6 / studs * screen.height
+				check(math.abs(px - frame.h * 0.84) <= 1, `{screen.name}: {px} of {frame.h}`)
+				-- Its middle is the viewfinder's.
+				local up = math.tan(lens.pitch) * 19 / studs * screen.height
+				local middle = screen.height / 2 + up
+				check(math.abs(middle - (frame.y + frame.h / 2)) <= 1, `{screen.name}: {middle}`)
+			end
+		end)
+
+		it("a giant close by never bends the picture", function()
+			local frame = PhotoLayout.camera(1280, 662).frame
+			expect(PhotoLayout.lens(60, 10, frame, 662).fov).toBe(70)
+		end)
+	end)
+end

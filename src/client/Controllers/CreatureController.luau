@@ -127,6 +127,7 @@ type Rig = {
 	standingY: number?, -- the root's height while it last walked (where the Humanoid holds it)
 	timeOffset: number, -- so two creatures never move in sync
 	action: CreaturePose.Action?,
+	played: CreaturePose.Action?, -- the last one it started, also when it is over (CreatureController.actionOf)
 	actionStart: number,
 	lastSerial: number,
 	sparkles: ParticleEmitter?, -- a Legendary's star sparkles (its projector light)
@@ -382,6 +383,7 @@ type Moment = {
 local function startAction(rig: Rig, action: CreaturePose.Action, moment: Moment?)
 	endCues(rig) -- the last gag's props go back first
 	rig.action = action
+	rig.played = action
 	rig.actionStart = os.clock()
 	if moment == nil then
 		return
@@ -772,6 +774,7 @@ local function addRig(instance: Instance)
 		standingY = nil,
 		timeOffset = random:NextNumber(0, 100),
 		action = nil,
+		played = nil,
 		actionStart = 0,
 		lastSerial = 0,
 		sparkles = nil,
@@ -945,6 +948,20 @@ local function preloadTextures()
 	for _, decal in decals do
 		decal:Destroy()
 	end
+end
+
+-- The creature's last move as this screen shows it: its name, the server's
+-- count of it (0: this screen started it itself, on its arrival) and how many
+-- seconds ago it began. A photo is judged by it (PhotoController, D-103): what
+-- counts is what the player saw. Nil for a creature that isn't drawn here, or
+-- made no move yet.
+function CreatureController.actionOf(model: Model): (string?, number, number)
+	local rig = rigs[model]
+	local played = if rig then rig.played else nil
+	if rig == nil or played == nil then
+		return nil, 0, 0
+	end
+	return played, rig.lastSerial, os.clock() - rig.actionStart
 end
 
 function CreatureController.init() end

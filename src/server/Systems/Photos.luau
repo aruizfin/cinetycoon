@@ -207,7 +207,10 @@ local function keep(player: Player, species: string, rarity: string, shot: Album
 		species = species,
 		rarity = rarity,
 		outcome = outcome,
-		stars = stars, -- this photo's: the one on the wall may have more
+		-- This photo: the one on the wall may be a better one.
+		stars = stars,
+		action = shot.action,
+		at = shot.at,
 		photo = table.clone(album[species]),
 	})
 end
@@ -371,7 +374,7 @@ local function finish(player: Player, stop: Stop, now: number)
 	stop.closed = now
 	local best = stop.state.best
 	PhotoStop.close(stop.state)
-	tell(player, { kind = "over" })
+	tell(player, { kind = "over", kept = best ~= nil })
 	if best then
 		keep(player, stop.species, stop.rarity, best, best.stars)
 	end
@@ -536,6 +539,8 @@ local function snap(player: Player, serial: unknown, seconds: unknown)
 		kind = "taken",
 		stars = shot.stars,
 		verdict = shot.verdict,
+		action = shot.action,
+		at = shot.at,
 		left = PhotoStop.left(stop.state, Config.Photos),
 	})
 	-- Everybody on the street sees the flash.
