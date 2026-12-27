@@ -166,6 +166,7 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Game Vision v0.2: creatures are the guests ("cinema for monsters"), decision D-007.
 
 ### Fixed
+- A click on a menu, between two of its cards or on its sign, no longer closes it (docs/05-UI.md, found in Studio by the staff thread). Only its X, or a click beside it, does.
 - The game no longer takes more memory the longer you play (from Claude's last playthrough before the beta). Every little animation on your screen, a counter that pops with each sale, a button you press, a card that slides in, stayed in memory after it was over: in a full cinema about 75 MB more every hour, which a small phone can't spare on a long visit. Now each one is let go when it ends.
 - Rare and Epic name tags no longer pile up (docs/creatures/ROSTER.md, from Claude's round 5 playtest). "Occhio Occhio Tarsio" was as wide on screen from the street as from a step away, so three in your line hid each other, the film and half of build mode. The tags now shrink with distance like your staff's, and so does the angry face of a guest who gives up on the line, which also moved off their name.
 - The goal "Put 10 things on Floor 2" opens build mode on Decor (docs/24-GOALS.md, from Claude's round 5 playtest). It opened on the seats, and by then every seat card says FULL.

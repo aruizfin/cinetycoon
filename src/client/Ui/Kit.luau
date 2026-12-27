@@ -1670,6 +1670,22 @@ export type Panel = {
 	hug: (layout: (room: number) -> number) -> (),
 }
 
+-- A click on `object` stays on it: under all it holds lies a clear button
+-- that takes what nothing else does. Active alone let a click between two of
+-- a menu's cards through to the dark area behind, which closed the menu
+-- (seen in Studio, 2026-12-27).
+local function solid(object: GuiObject)
+	local floor = Instance.new("TextButton")
+	floor.Name = "Floor"
+	floor.AutoButtonColor = false
+	floor.BackgroundTransparency = 1
+	floor.Selectable = false
+	floor.Size = UDim2.fromScale(1, 1)
+	floor.Text = ""
+	floor.ZIndex = -10
+	floor.Parent = object
+end
+
 -- A menu (70% x 75% of the screen, at most 720 x 520 px): a dark back in a
 -- red lacquered frame, a lit letter board with its title over the top edge
 -- (and its icon, Theme.PanelIcons, on the board's left end), a red key with
@@ -1698,7 +1714,6 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	root.BackgroundTransparency = 1
 	root.GroupTransparency = 1
 	root.Visible = false
-	root.Active = true -- taps on the panel stay on it (they would close it)
 	root.ZIndex = 2
 	local limits = Instance.new("UISizeConstraint")
 	limits.Parent = root
@@ -1708,6 +1723,7 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	local board = Instance.new("Frame")
 	board.Name = "Board"
 	Kit.plate(board, "frame")
+	solid(board)
 	board.Parent = root
 
 	-- The lit sign shines on the board under it.
@@ -1727,6 +1743,7 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	local sign, letters = Kit.sign(root, "Plate", title, SIGN_TEXT_MAX)
 	sign.AnchorPoint = Vector2.new(0.5, 0.5)
 	sign.ZIndex = 3
+	solid(sign) -- (its upper half is over the board's edge)
 	local signLimits = Instance.new("UISizeConstraint")
 	signLimits.MinSize = Vector2.new(180, 0)
 	signLimits.MaxSize = Vector2.new(420, math.huge)

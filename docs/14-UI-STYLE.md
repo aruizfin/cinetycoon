@@ -118,7 +118,7 @@ same way looks like a web page, however good its pictures are.
 | `Kit.bar` | A measure: a brass slot and its fill (`fill_gold` for a count, `fill_go` for cash toward a price) |
 | `Kit.lights` | A strip of bulbs: `set(3)` lights three, and a bulb that is new pops |
 | `Kit.tail(bubble, "bottom")` | The tail of a speech bubble, at its bottom, top or left |
-| `Kit.panel` | A menu: frame, sign, the icon on the sign's left end (`Theme.PanelIcons`), a red X. `hug` ends the frame where its contents do, `fit` lets it grow, `width()` is the room inside |
+| `Kit.panel` | A menu: frame, sign, the icon on the sign's left end (`Theme.PanelIcons`), a red X. `hug` ends the frame where its contents do, `fit` lets it grow, `width()` is the room inside. A click on it stays on it |
 | `Kit.sign`, `Kit.bulbs` | The lit board for a title, and bulbs that chase along an edge |
 | `Kit.paper(card, top, bottom)` | Tints a card: notices by kind (`Theme.Toasts`) |
 | `Kit.pop`, `Kit.stamp`, `Kit.press`, `Kit.flash`, `Kit.shake`, `Kit.lightUp` | How things move (above) |

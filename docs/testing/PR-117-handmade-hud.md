@@ -43,7 +43,9 @@
    it goes down for a moment.
 4. **Every menu**: Upgrades, Staff, Shop, Settings, Cinema Stars, the name
    card. The sign is lit, the X closes it, nothing is cut off at the edges.
-   The words on a menu's keys are all one size.
+   The words on a menu's keys are all one size. A click between two cards, on
+   a card's name or on the sign leaves the menu open, a click beside it
+   closes it.
 5. **The goal**: finish one ("Goal done!", the coins fly to the cash). A goal
    with a film wears the red "New film" tag. During a film it folds to its
    icon.
@@ -86,6 +88,10 @@
 - **Build mode keeps its layout.** It has the whole new look, but its keys
   and its catalog stand where they stood. The building rebuild (D-099) makes
   a new layout, and gets this look as an add-on.
+- **A fault from main, fixed here:** a click on an empty place inside any
+  menu closed it. The staff thread found it in Studio and tried the same fix
+  there on its own branch: three clicks on the menu left it open, one beside
+  it closed it. Step 4 checks it on this code.
 - On the two smallest phones (under 300 px of game) the hint over the catalog
   is in letters of 12 px.
 - **The Upgrades and Staff cards are not in here.** They are ready in the new
