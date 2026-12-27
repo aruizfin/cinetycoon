@@ -196,8 +196,8 @@ return function(t: TestKit.Kit)
 		end)
 
 		it("fits every star's name", function()
-			-- "Muah Muah Stellina", the widest, is 220 px wide at 22 px tall in
-			-- Fredoka One. A longer name would come out smaller than that.
+			-- "Muah Muah Stellina", the widest, is 218 of the label's 220 px at
+			-- full height in Studio. A longer name would come out smaller.
 			for _, sheet in { Pellicano, Stellina, Tricheco, Golden, Diamond } :: { any } do
 				expect(#sheet.displayName > 0 and #sheet.displayName <= 19).toBe(true)
 			end
