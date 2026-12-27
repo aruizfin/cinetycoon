@@ -5,7 +5,8 @@ playtest of 2026-12-27: "I think the HUD is really still a little bit AI
 made. You have to work with Blender and use your 3D power to make the game
 look better." It replaces the look of Marquee Night (D-035, 2026-12-06; Git
 has the old version of this file). What each button does and where it sits
-stays as it was.
+stays as it was, except the cash, which is now in the middle of the screen,
+over the goal.
 
 ![The new look on a phone: the HUD before and after, Upgrades, Staff, Shop, Welcome back, a new film, painting](img/ui-style-prop-cupboard.jpg)
 
@@ -108,7 +109,9 @@ says what it means:
    "Buy $40" half again as big as "Add $25,000" next to it looks automatic.
 6. Give a label a box about 1.3 times as tall as its letters: Nunito keeps
    air over and under them. No capital is under 7 px tall on a phone (a
-   `TextSize` of about 14).
+   `TextSize` of about 14). On a key the words stay smaller than the key
+   (`Kit.button` sees to it): letters from edge to edge look like nobody
+   looked.
 7. Every button is at least 44 px (`Theme.MIN_TAP`).
 8. A new icon or piece is modelled in [art/hud](../art/hud/README.md), never
    an emoji and never taken from another game.
