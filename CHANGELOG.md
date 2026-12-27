@@ -165,6 +165,8 @@ Versions: `0.x.y` until launch. `x` = milestone, `y` = fix or small update.
 - Game Vision v0.2: creatures are the guests ("cinema for monsters"), decision D-007.
 
 ### Fixed
+- Walls meet (D-099, docs/36-BUILDING-REBUILD.md, from Andres's playtest). Where two walls came together there was a gap you could see light through, and at a corner one of them stuck out. Now every corner, T and pillar closes: walls, windows, doorways, half walls and railings reach exactly to what is beside them, in what you built before too, and the ghost shows it before you place it. Nothing moves and nothing costs anything.
+- Posters go side by side (from Andres's playtest). The Wall Poster, the Film Poster, the Now Showing board and the wall signs are as wide as their squares, so two in a row touch.
 - The game no longer takes more memory the longer you play (from Claude's last playthrough before the beta). Every little animation on your screen, a counter that pops with each sale, a button you press, a card that slides in, stayed in memory after it was over: in a full cinema about 75 MB more every hour, which a small phone can't spare on a long visit. Now each one is let go when it ends.
 - Rare and Epic name tags no longer pile up (docs/creatures/ROSTER.md, from Claude's round 5 playtest). "Occhio Occhio Tarsio" was as wide on screen from the street as from a step away, so three in your line hid each other, the film and half of build mode. The tags now shrink with distance like your staff's, and so does the angry face of a guest who gives up on the line, which also moved off their name.
 - The goal "Put 10 things on Floor 2" opens build mode on Decor (docs/24-GOALS.md, from Claude's round 5 playtest). It opened on the seats, and by then every seat card says FULL.

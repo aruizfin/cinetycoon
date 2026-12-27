@@ -79,6 +79,7 @@ export type ItemShape = {
 	tallMax: number?, -- and its tallest: the top of its floor
 	stackable: boolean?, -- goes on top of another wall piece (D-053): walls, windows, pillars, not doorways
 	holdsTop: boolean?, -- a stackable piece can stand on top of it (D-053): wall pieces and the Half Wall
+	joins: string?, -- its ends meet its neighbours (D-099, WallJoints): "wall", "post" (a pillar) or "rail"
 }
 
 export type Catalog = { [string]: ItemShape }
@@ -387,6 +388,69 @@ end
 -- float). Seats, screens, stairs, carpets and the rest need the floor.
 function BuildGrid.floats(item: ItemShape): boolean
 	return item.toCeiling == true or BuildGrid.canLift(item)
+end
+
+-- WALLS THAT MEET (D-099, docs/36-BUILDING-REBUILD.md) --------------------------
+
+-- A wall piece as Logic/WallJoints reads it (the same shape as its Piece).
+export type WallPiece = {
+	x0: number,
+	z0: number,
+	x1: number,
+	z1: number,
+	alongX: boolean,
+	post: boolean,
+	thin: boolean,
+	level: number,
+	low: number,
+	high: number,
+}
+
+-- `placement` for WallJoints, or nil when its ends meet nothing (a seat).
+-- `drawn`: how tall it is drawn where that isn't its own height (wallHeight).
+function BuildGrid.wallPiece(item: ItemShape, placement: Placement, drawn: number?): WallPiece?
+	local joins = item.joins
+	if joins == nil then
+		return nil
+	end
+	local rect = BuildGrid.footprint(item, placement)
+	local low, high = BuildGrid.spanOf(item, placement)
+	return {
+		x0 = rect.x0,
+		z0 = rect.z0,
+		x1 = rect.x1,
+		z1 = rect.z1,
+		alongX = placement.rotation % 2 == 0,
+		post = joins == "post",
+		thin = joins == "rail",
+		level = BuildGrid.levelOf(placement),
+		low = low,
+		high = if drawn then low + drawn else high,
+	}
+end
+
+-- Is there nothing at all on cell (x, z) of `level` (but `ignore`, a placed
+-- id): no item, nothing hung over it, no line, landing or stairwell? Two
+-- walls may close a corner there. A floor doesn't count.
+function BuildGrid.isBare(
+	params: Params,
+	occupancy: Occupancy,
+	x: number,
+	z: number,
+	level: number,
+	ignore: number?
+): boolean
+	if x < 0 or z < 0 or x >= params.cols or z >= params.rows then
+		return false
+	end
+	local cell = BuildGrid.cellIndex(params, x, z, level)
+	for _, map in { occupancy.items, occupancy.overhead, occupancy.lanes } do
+		local owner = map[cell]
+		if owner ~= nil and owner ~= ignore then
+			return false
+		end
+	end
+	return occupancy.landings[cell] == nil and occupancy.wells[cell] == nil
 end
 
 local function isInside(params: Params, rect: Rect): boolean

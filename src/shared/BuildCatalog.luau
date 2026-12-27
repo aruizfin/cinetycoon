@@ -63,6 +63,10 @@ export type ItemDef = {
 	tallMax: number?,
 	stackable: boolean?,
 	holdsTop: boolean?,
+	-- Its ends meet its neighbours with no gap (D-099, Logic/WallJoints): a
+	-- "wall" (every wall, window and doorway, and the Half Wall), a "post"
+	-- (pillars) or a "rail" (the glass and brass railings). nil = no.
+	joins: string?,
 	-- Comes in styles (D-043): the id of the plain one, on it too. Every style
 	-- of one item shares its size, its rules and one count: a cinema with
 	-- its 1 Ticket Booth has no room for a Glass Booth, but either swaps in
@@ -212,6 +216,7 @@ local function item(
 		lift: boolean?, -- D-049: raised and lowered like the lights and decor (those always are)
 		tallMin: number?, -- D-053: a wall piece's shortest height (nil: 2 studs)
 		holdsTop: boolean?, -- D-053: a wall piece goes on top of it (every `toCeiling` one does)
+		joins: string?, -- D-099: how its ends meet others (every `toCeiling` one's do)
 		award: boolean?, -- D-093: won from a goal, not bought
 		plaque: string?,
 		wonFor: string?,
@@ -259,6 +264,7 @@ local function item(
 		tallMax = if wall then settings.levelHeight else nil,
 		stackable = if wall and def.walkway == nil then true else nil,
 		holdsTop = if wall or def.holdsTop then true else nil,
+		joins = def.joins or (if not wall then nil elseif def.width > 1 then "wall" else "post"),
 		award = def.award,
 		plaque = def.plaque,
 		wonFor = def.wonFor,
@@ -342,6 +348,7 @@ local function style(
 		styleOf = base.id,
 		tallMin = base.tallMin,
 		holdsTop = base.holdsTop,
+		joins = base.joins,
 	})
 end
 
@@ -735,6 +742,7 @@ local items: { ItemDef } = {
 		depth = 1,
 		height = 4, -- you see over it; guests still walk round it
 		holdsTop = true, -- D-053: glass or a wall on top of it
+		joins = "wall",
 	}),
 	-- Wood panels to waist height under a rail (a wainscot), plain wall over.
 	item({
@@ -927,6 +935,7 @@ local items: { ItemDef } = {
 		width = 4,
 		depth = 1,
 		height = 3.6,
+		joins = "rail",
 	}),
 	item({
 		id = "railing_brass",
@@ -937,6 +946,7 @@ local items: { ItemDef } = {
 		width = 4,
 		depth = 1,
 		height = 3.6,
+		joins = "rail",
 	}),
 	-- Modern posts with a black belt between them, for queues.
 	item({

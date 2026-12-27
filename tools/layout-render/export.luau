@@ -27,6 +27,8 @@ local CFrame = roblox.CFrame
 local modules: { [string]: any } = {
 	BuildCatalog = BuildCatalog,
 	BuildPaint = require("../../src/shared/Logic/BuildPaint"), -- PaintLook's Hologram lift
+	BuildGrid = BuildGrid,
+	WallJoints = require("../../src/shared/Logic/WallJoints"),
 	-- The golden statues (D-093) are made of the creatures' part sheets.
 	CreatureSpec = require("../../src/shared/Logic/CreatureSpec"),
 	CiakCiakPellicano = require("../../src/shared/Creatures/CiakCiakPellicano"),
@@ -114,10 +116,15 @@ end
 
 local PaintLook = load("src/shared/PaintLook.luau")
 modules.PaintLook = PaintLook
-local BuildItems = load("src/shared/BuildItems.luau", "BuildItems._greybox = greybox")
+local BuildItems = load("src/shared/BuildItems.luau", "BuildItems._greybox = greybox\nBuildItems._fitEnds = fitEnds")
+local WallLook = load("src/shared/WallLook.luau")
 
 local settings = BuildCatalog.settings
 local params = BuildGrid.paramsFor(4, 4, 32, settings.cellSize)
+local catalog = {}
+for _, def in BuildCatalog.items do
+	catalog[def.id] = def
+end
 
 local function round(value: number): number
 	return math.floor(value * 1000 + 0.5) / 1000
@@ -161,18 +168,21 @@ else
 	layout = BuildGrid.fromStarter(BuildCatalog.starter, 1)
 end
 
+-- No floors over it, so walls stand as tall as they were made (D-053), each
+-- end up to the wall beside it (D-099).
+local place = { params = params, upper = nil, occupancy = BuildGrid.occupancy(params, catalog, layout) }
+local walls = WallLook.walls(place, layout)
+
 local parts = {}
 local items = {}
 for _, placement in layout do
 	local def = BuildCatalog.byId[placement.itemId]
 	assert(def, `unknown item {placement.itemId}`)
-	local height = def.height
-	if def.toCeiling then
-		-- In the open (no floor over it, nothing stacked): as tall as it was made (D-053).
-		height = BuildCatalog.wallHeight(BuildGrid.levelOf(placement), nil, placement.lift, placement.tall, def.tallMin)
-			or def.height
+	local look = WallLook.of(place, walls, def, placement)
+	local model = BuildItems._greybox(def, look.ceiling or def.height)
+	if look.ends then
+		BuildItems._fitEnds(model, def, look.ends)
 	end
-	local model = BuildItems._greybox(def, height)
 	if def.paintable and (placement.color or placement.finish) then
 		PaintLook.remember(model)
 		PaintLook.apply(model, placement.color, placement.finish)

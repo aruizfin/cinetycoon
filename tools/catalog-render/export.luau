@@ -27,6 +27,7 @@ local Instance = roblox.Instance
 local modules: { [string]: any } = {
 	BuildCatalog = BuildCatalog,
 	BuildPaint = require("../../src/shared/Logic/BuildPaint"), -- PaintLook's Hologram lift
+	WallJoints = require("../../src/shared/Logic/WallJoints"),
 	-- The golden statues (D-093) are made of the creatures' part sheets.
 	CreatureSpec = require("../../src/shared/Logic/CreatureSpec"),
 	CiakCiakPellicano = require("../../src/shared/Creatures/CiakCiakPellicano"),

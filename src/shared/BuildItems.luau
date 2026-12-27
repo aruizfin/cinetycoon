@@ -23,7 +23,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local PaintLook = require(Shared:WaitForChild("PaintLook"))
-local CreatureSpec = require(Shared:WaitForChild("Logic"):WaitForChild("CreatureSpec"))
+local Logic = Shared:WaitForChild("Logic")
+local CreatureSpec = require(Logic:WaitForChild("CreatureSpec"))
+local WallJoints = require(Logic:WaitForChild("WallJoints"))
 -- The three Legendary creatures' part sheets (plain data): the golden
 -- statues late goals win (D-093) are made of them.
 local Creatures = Shared:WaitForChild("Creatures")
@@ -34,6 +36,12 @@ local Tricheco: CreatureSpec.Species = require(Creatures:WaitForChild("GluGluTri
 type ItemDef = BuildCatalog.ItemDef
 
 local BuildItems = {}
+
+-- How a wall piece is drawn where it stands (worked out by WallLook).
+export type Look = {
+	ceiling: number?, -- studs tall, for one that reaches the ceiling: a floor is over it, or the player made it so
+	ends: Vector2?, -- studs longer (below 0: shorter) at its own -X (X) and +X (Y)
+}
 
 -- Placed items pass through guests until guests can path around them
 -- (GuestNpcs sets the rule); players still bump into walls.
@@ -52,10 +60,15 @@ BuildItems.GUARD = "Guard"
 -- to reach, a floor being over it (nil: it stands in the open). Build draws
 -- it again when that changes (docs/16-FLOORS.md, slice F3).
 BuildItems.CEILING = "Ceiling"
+-- On a wall piece whose ends reach past its own cells or stop short of them
+-- to meet its neighbours (D-099, WallLook): how far, as it was drawn. Build
+-- draws it again when that changes too.
+BuildItems.ENDS = "Ends"
 local ART_FOLDER_NAME = "BuildItems"
 local CELL = BuildCatalog.settings.cellSize
 local SEAT_TOP = BuildCatalog.settings.seatTop
 local DOOR_POST = 1 -- studs: a doorway post's width
+local CAP_OVER = 0.02 -- studs: a pillar's cap over the walls that end inside it, or their tops would flicker
 local ARM_TOP = 2 -- studs: armrests stop here, under a seated guest's hands
 local RAIL_HEIGHT = 3 -- studs: a stair's rail over the ramp's line
 local GUARD_OVER = 8 -- studs: a stair's guards reach this far over its top (over a jump)
@@ -462,17 +475,18 @@ local function neonCounter(model: Model, sign: string, main: Color3, second: Col
 end
 
 -- A sign on the wall behind it (its back, +Z, like the Wall Sconce): a dark
--- board, its word in `color`, a glowing tube of that colour round it.
+-- board, its word in `color`, a glowing tube of that colour round it, as
+-- wide as its 2 squares: signs side by side touch (D-099).
 local function wallSign(model: Model, word: string, color: Color3)
 	local board = paintable(
-		part(model, "SignBoard", Vector3.new(3.6, 1.5, 0.2), Vector3.new(0, 6.9, 1.4), COLORS.screen)
+		part(model, "SignBoard", Vector3.new(3.7, 1.5, 0.2), Vector3.new(0, 6.9, 1.4), COLORS.screen)
 	)
 	text(board, Enum.NormalId.Front, word, color)
 	bulb(board, 10, 0.8, color)
 	for _, y in { 7.725, 6.075 } do
-		glow(part(model, "Tube", Vector3.new(3.9, 0.15, 0.15), Vector3.new(0, y, 1.3), color), color)
+		glow(part(model, "Tube", Vector3.new(4, 0.15, 0.15), Vector3.new(0, y, 1.3), color), color)
 	end
-	for _, x in { -1.875, 1.875 } do
+	for _, x in { -1.925, 1.925 } do
 		glow(part(model, "Tube", Vector3.new(0.15, 1.5, 0.15), Vector3.new(x, 6.9, 1.3), color), color)
 	end
 end
@@ -780,7 +794,7 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 			)
 		)
 		part(model, "Foot", Vector3.new(2, 0.3, 2), Vector3.new(0, 0.15, 0), COLORS.trim)
-		part(model, "Cap", Vector3.new(2, 0.3, 2), Vector3.new(0, height - 0.15, 0), COLORS.trim)
+		part(model, "Cap", Vector3.new(2, 0.3, 2), Vector3.new(0, height - 0.15 + CAP_OVER, 0), COLORS.trim)
 	end,
 	doorway = doorFrame,
 	doorway_wide = doorFrame,
@@ -981,7 +995,7 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 	poster = function(model)
 		part(model, "Post", Vector3.new(0.3, 4.5, 0.3), Vector3.new(0, 2.25, 0.3), COLORS.frame)
 		local board =
-			paintable(part(model, "Board", Vector3.new(1.8, 2.6, 0.2), Vector3.new(0, 3.4, 0), COLORS.frame))
+			paintable(part(model, "Board", Vector3.new(CELL, 2.6, 0.2), Vector3.new(0, 3.4, 0), COLORS.frame))
 		text(board, Enum.NormalId.Front, "COMING SOON", Color3.fromRGB(255, 200, 40))
 	end,
 	bin = function(model)
@@ -1011,13 +1025,12 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 		for _, x in { -width / 2 + 0.6, width / 2 - 0.6 } do
 			part(model, "Leg", Vector3.new(0.3, 3.2, 0.3), Vector3.new(x, 1.6, 0), COLORS.frame)
 		end
-		local board = paintable(
-			part(model, "Board", Vector3.new(width - 0.2, 2.6, 0.4), Vector3.new(0, 4.3, 0), COLORS.wine)
-		)
+		local board =
+			paintable(part(model, "Board", Vector3.new(width, 2.6, 0.4), Vector3.new(0, 4.3, 0), COLORS.wine))
 		text(board, Enum.NormalId.Front, "NOW SHOWING", COLORS.light)
 		-- Marquee lights along its top and bottom edges.
 		for _, y in { 5.7, 2.9 } do
-			part(model, "Lights", Vector3.new(width - 0.2, 0.2, 0.5), Vector3.new(0, y, 0), COLORS.light).Material =
+			part(model, "Lights", Vector3.new(width, 0.2, 0.5), Vector3.new(0, y, 0), COLORS.light).Material =
 				Enum.Material.Neon
 		end
 	end,
@@ -1318,7 +1331,7 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 	column_round = function(model, _def, height)
 		paintable(upright(model, "Shaft", height - 1.2, 1.5, Vector3.new(0, height / 2, 0), COLORS.wall))
 		metal(upright(model, "Foot", 0.6, 1.95, Vector3.new(0, 0.3, 0), COLORS.brass))
-		metal(upright(model, "Cap", 0.6, 1.95, Vector3.new(0, height - 0.3, 0), COLORS.brass))
+		metal(upright(model, "Cap", 0.6, 1.95, Vector3.new(0, height - 0.3 + CAP_OVER, 0), COLORS.brass))
 		metal(upright(model, "Ring", 0.2, 1.7, Vector3.new(0, height - 1.0, 0), COLORS.brass))
 	end,
 	-- A red carpet strip with gold edges; a line of them makes a runner.
@@ -2036,11 +2049,19 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 	sign_snacks = function(model)
 		wallSign(model, "SNACKS", COLORS.yellow)
 	end,
-	-- A framed poster on the wall behind it, a little lamp over it.
-	wall_poster_small = function(model)
-		metal(part(model, "Frame", Vector3.new(2.8, 4, 0.2), Vector3.new(0, 3.6, 1.4), COLORS.brass))
+	-- A framed poster on the wall behind it, a little lamp over it. The
+	-- frame is as wide as its squares: posters side by side touch (D-099).
+	wall_poster_small = function(model, def)
+		local width = def.width * CELL
+		metal(part(model, "Frame", Vector3.new(width, 4, 0.2), Vector3.new(0, 3.6, 1.4), COLORS.brass))
 		local poster = paintable(
-			part(model, "Poster", Vector3.new(2.4, 3.6, 0.1), Vector3.new(0, 3.6, 1.27), COLORS.stadium)
+			part(
+				model,
+				"Poster",
+				Vector3.new(width - 0.4, 3.6, 0.1),
+				Vector3.new(0, 3.6, 1.27),
+				COLORS.stadium
+			)
 		)
 		text(poster, Enum.NormalId.Front, "TONIGHT", COLORS.yellow)
 		metal(part(model, "LampArm", Vector3.new(0.2, 0.2, 0.7), Vector3.new(0, 5.85, 1.15), COLORS.brass))
@@ -2332,6 +2353,34 @@ local function greybox(def: ItemDef, height: number): Model
 	return model
 end
 
+-- Moves the two ends of a wall piece's model so it meets its neighbours
+-- (Look.ends, D-099): what lies along the wall grows to its new end or is
+-- cut there, and what stands near a shorter end moves in with it
+-- (WallJoints.fit). Its squares and its hitbox stay the same.
+local IN_LINE = 0.25 -- studs: a part this near the wall's middle line is the wall; the rest hangs on it
+
+local function fitEnds(model: Model, def: ItemDef, ends: Vector2)
+	local half = def.width * CELL / 2
+	for _, child in model:GetChildren() do
+		if child:IsA("Part") then
+			local size, at, turned = child.Size, child.CFrame.Position, child.CFrame.Rotation
+			local straight = child.Shape ~= Enum.PartType.Ball and turned == CFrame.identity
+			local across = if straight then size.X else math.max(size.Y, size.Z)
+			local hangs = math.abs(at.Z) > IN_LINE
+			local start, stop = at.X - across / 2, at.X + across / 2
+			local left, right =
+				WallJoints.fit(-stop, -start, half, half + ends.X, not straight or (hangs and ends.X > 0))
+			start, stop = -right, -left
+			start, stop =
+				WallJoints.fit(start, stop, half, half + ends.Y, not straight or (hangs and ends.Y > 0))
+			if straight then
+				child.Size = Vector3.new(stop - start, size.Y, size.Z)
+			end
+			child.CFrame = CFrame.new((start + stop) / 2, at.Y, at.Z) * turned
+		end
+	end
+end
+
 local function artFor(def: ItemDef): Model?
 	local folder = ReplicatedStorage:FindFirstChild(ART_FOLDER_NAME)
 	local art = folder and folder:FindFirstChild(def.id)
@@ -2378,21 +2427,27 @@ end
 -- `preview`: a build-mode ghost on one player's screen. It is the same model,
 -- but nothing touches, collides with or hits it, and it has no hitbox, no
 -- tags and nothing from PREVIEW_DROPS.
--- `ceiling`: for a wall that reaches the ceiling (`toCeiling`) with a floor
--- over it, the room's height (BuildCatalog.roomHeight): it is drawn that
--- tall (docs/16-FLOORS.md, slice F3). Art keeps its own height.
+-- `look`: how a wall piece is drawn where it stands (WallLook): as tall as
+-- the room under a floor (docs/16-FLOORS.md, slice F3), its ends up to the
+-- walls beside it (D-099). Art keeps its own size.
 function BuildItems.create(
 	def: ItemDef,
 	color: string?,
 	finish: string?,
 	preview: boolean?,
-	ceiling: number?
+	look: Look?
 ): Model
 	local art = artFor(def)
+	local ceiling = if look then look.ceiling else nil
+	local ends = if look then look.ends else nil
 	local height = if art == nil and def.toCeiling and ceiling then ceiling else def.height
 	local model = art or greybox(def, height)
-	if def.toCeiling then
+	if ends and art == nil then
+		fitEnds(model, def, ends)
+	end
+	if def.joins then
 		model:SetAttribute(BuildItems.CEILING, ceiling)
+		model:SetAttribute(BuildItems.ENDS, ends)
 	end
 	local pivot = model:GetPivot()
 	model.PrimaryPart = nil

@@ -11,7 +11,8 @@
 -- test of PR #31). A strong fill with a solid outline says "preview" instead.
 --
 -- A set keeps its models and reuses them while the pointer moves: a model is
--- only built again when its item, paint or ceiling changes. Each tint is one
+-- only built again when its item, paint or look (how tall, where its ends
+-- reach) changes. Each tint is one
 -- Highlight over all the set's models in that tint (Roblox draws at most 31
 -- Highlights at once), so even a 64-item drag costs at most four, a tint
 -- nothing uses is switched off, and a hidden set leaves the world.
@@ -34,11 +35,11 @@ export type Item = {
 	finish: string?,
 	cframe: CFrame, -- its pivot: the middle of its footprint on the floor, turned
 	tint: Tint,
-	ceiling: number?, -- a wall under a floor: drawn up to it, as the server will (BuildItems.create)
+	look: BuildItems.Look?, -- a wall piece as the server will draw it there (WallLook)
 }
 
 type Slot = {
-	key: string, -- item, paint and ceiling: the model is built again when it changes
+	key: string, -- item, paint and look: the model is built again when it changes
 	model: Model,
 }
 
@@ -59,6 +60,13 @@ export type Set = {
 local TINTS: { Tint } = { "ok", "bad", "swap", "wait" }
 
 local BuildPreview = {}
+
+local function keyOf(item: Item): string
+	local look = item.look
+	local ceiling = if look then look.ceiling else nil
+	local ends = if look then look.ends else nil
+	return `{item.itemId}|{item.color or ""}|{item.finish or ""}|{ceiling or ""}|{ends or ""}`
+end
 
 -- A new set of previews named `name`, tinted with `colors`.
 function BuildPreview.new(name: string, colors: { [Tint]: Color3 }): Set
@@ -99,13 +107,13 @@ function BuildPreview.new(name: string, colors: { [Tint]: Color3 }): Set
 		for index, item in items do
 			local def = BuildCatalog.byId[item.itemId]
 			if def then
-				local key = `{item.itemId}|{item.color or ""}|{item.finish or ""}|{item.ceiling or ""}`
+				local key = keyOf(item)
 				local slot = slots[index]
 				if slot == nil or slot.key ~= key then
 					if slot then
 						slot.model:Destroy()
 					end
-					local model = BuildItems.create(def, item.color, item.finish, true, item.ceiling)
+					local model = BuildItems.create(def, item.color, item.finish, true, item.look)
 					model.Name = item.itemId
 					slot = { key = key, model = model }
 					slots[index] = slot
