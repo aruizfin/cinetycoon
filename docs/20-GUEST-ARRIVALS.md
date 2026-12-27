@@ -230,7 +230,7 @@ numbers don't change.
 
 ### A new cinema draws a small crowd (D-100) [MVP]
 
-**PROPOSED (D-100), 2026-12-27.** From Andres's playtest: "it's a lot of
+**DECIDED (D-100), 2026-12-27.** From Andres's playtest: "it's a lot of
 people. I think that's good that there's a lot of movement in the game, but
 you're starting, you shouldn't have this many people." The starter's 12 seats
 brought 9.6 guests a minute from the first second, more than one person can

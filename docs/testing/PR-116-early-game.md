@@ -5,7 +5,7 @@
 | PR | [#116](https://github.com/aruizfin/cinetycoon/pull/116) |
 | Follows | Andres's playtest of the beta (2026-12-27, 07:47 to 08:24 UTC): "it's too fast", "I can't understand what's happening" |
 | Tag | [MVP] |
-| Decision | D-100 (PROPOSED). It changes many earlier ones, D-023's 20% offline earnings among them: [37-EARLY-GAME.md](../37-EARLY-GAME.md) section 10 |
+| Decision | D-100 (DECIDED by Andres's card "Merge it", 2026-12-27 21:55 UTC). It changes many earlier ones, D-023's 20% offline earnings among them: [37-EARLY-GAME.md](../37-EARLY-GAME.md) section 10 |
 | Save | A version bump only (v22 in this branch), no new field |
 | Code tested | First session: main `d91a688` + this PR's 26 scripts as of `2679d95` (166 scripts, listing `2462758834`). Second session, with five fixes: the code of `e6810a0` (166 scripts, listing `1360212334`) |
 | Tested | Offline 2026-12-27: unit tests, the economy simulator, 15 games of a newcomer bot on the game's real code (8 of this version, 7 of the beta). Studio 2026-12-27, by Claude: 14:46 to 15:12 UTC (stores `PlayerData_early1` to `early4`) and 15:32 to 15:55 UTC (`PlayerData_early5`), a PC's window (1530 x 596) and a simulated iPhone 7 |

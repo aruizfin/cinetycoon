@@ -14,7 +14,7 @@ MVP is done. Like offline earnings (D-078), this is built early on Andres's
 own ask. It touches no MVP system's rules: the loop, prices and rewards
 stay as they are (two goals are added).
 
-**Amended by D-100 (PROPOSED, 2026-12-27), [MVP]:** the same 6 opening films
+**Amended by D-100 (DECIDED, 2026-12-27), [MVP]:** the same 6 opening films
 and the same 8 to win, later and on other goals. Andres liked them ("I think
 the new films concept is pretty cool from your part. That's well done. But
 I'm getting them too easier"), and a hire and a film came at the same
@@ -275,6 +275,6 @@ DECISION (PROPOSED): D-083 [Release, built early]: new cinemas start with
 goals 13 "Get 20 guests into one show" (+$250) and 26 "Sell 1,000 tickets"
 (+$500); the server picks each show's film. Save v18; old saves keep all 14.
 
-DECISION (PROPOSED): D-100 [MVP]: the 8 films to win come on goals 12, 15,
+DECISION (DECIDED): D-100 [MVP]: the 8 films to win come on goals 12, 15,
 21, 22, 26, 28, 30 and 34 of today's chain (about 13 to 46 minutes in, never
 together with something new to run); the opening reel stays 6 films.

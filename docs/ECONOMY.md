@@ -15,7 +15,7 @@ Change a number at the top of the file, run it again, and compare.
 Research behind the targets: [Cinema Tycoon: Lessons from Restaurant
 Tycoon](https://claude.ai/artifact/EQ671sUACTDCt2CCkXsHK2).
 
-**Amended by D-100 (PROPOSED, 2026-12-27), [MVP]:** a calmer first half
+**Amended by D-100 (DECIDED, 2026-12-27), [MVP]:** a calmer first half
 hour, round prices, cheaper hires and faster staff
 ([37-EARLY-GAME.md](37-EARLY-GAME.md) has the why, the sources and the before
 and after). **Section 0 has every number as it is today.** Where a later
@@ -689,14 +689,14 @@ price changes. The cleaner sim, 25 minutes, tickets a minute after minute 10:
 
 ## 6. Offline earnings [Release, built early]
 
-D-023 set the idea and the 4 hours, D-100 the share (PROPOSED: 5%, it was
+D-023 set the idea and the 4 hours, D-100 the share (5%, it was
 20%). How it is paid is D-078 (PROPOSED). The numbers are `Balance.offline`.
 Code: `Logic/OfflineEarnings` (the rules), `Systems/OfflineEarnings` (the
 payout), `WelcomeBackController` (the card); save v17 (`lastOnline`).
 
 | Rule | Value | Status | Why |
 | --- | --- | --- | --- |
-| Rate | 5% of what your staff earn a minute with nobody at the counters: the AFK model of section 3, with every guest paying like a Common (no star guests), times the cinema stars' bonus (D-082: x1.25 at five stars) | D-100 PROPOSED (D-023 said 20%) | A night buys one big thing. No Cashier or no Cleaner, no offline earnings: it rewards hiring and training |
+| Rate | 5% of what your staff earn a minute with nobody at the counters: the AFK model of section 3, with every guest paying like a Common (no star guests), times the cinema stars' bonus (D-082: x1.25 at five stars) | D-100 (D-023 said 20%) | A night buys one big thing. No Cashier or no Cleaner, no offline earnings: it rewards hiring and training |
 | Cap | 4 hours of time away | D-023 DECIDED | A welcome-back gift, not a replacement for playing |
 | Minimum | Under 5 minutes away pays nothing | D-078 PROPOSED | A rejoin or a dropped connection is not a "welcome back". It can't be farmed anyway: being in the game always earns 20 times more |
 | 2x Cash | Doubles it, like every sale. No separate "offline" pass | D-078 PROPOSED (D-023 planned it) | Convenience only (GAME_VISION section 8) |
@@ -857,7 +857,7 @@ $5,600 to $12,000 of decorations, at minute 74 for the sim's player) and the
 
 DECISION (D-021, DECIDED): Guests per minute come from seats (one guest per seat per 75 s show cycle), limited by ticket, popcorn and cleaning speed; building seats, screens and land is what raises income. Replaces the fixed 4 s arrival.
 DECISION (D-022, DECIDED): MVP prices per docs/ECONOMY.md: flat $50 seats, screens $2.5k/$12k/$40k (max 4, needs 6/10/14 tiles; amends D-001), staff hired once and trained to level 10 (x1.45) with no wages, 12 starter seats; land and price upgrades unchanged.
-DECISION (D-023, DECIDED; its 20% becomes 5% with D-100, PROPOSED): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
+DECISION (D-023, DECIDED; its 20% becomes 5% with D-100): Offline earnings [Release] = 20% of staff-only income, capped at 4 hours, computed by the server on join.
 DECISION (D-078, PROPOSED): Offline earnings are paid once on join, after the cinema is drawn and the 2x Cash answer (2x Cash doubles them), from the save's lastOnline (save v17) to the join; under 5 minutes away pays nothing; a WELCOME BACK card shows it, or a toast naming who to hire when the staff earned nothing.
 DECISION (D-068): Staff levels 6 to 10 add twice as much as levels 2 to 5 (level 10: cashier 80, snack worker 61, cleaner 94 a minute), so level 10 staff keep up with 4 full screens; levels 1 to 5 and every price unchanged. Changes D-022's staff numbers.
 DECISION (D-070, DECIDED): Only guests at the booth take the ticket line's places; guests set off from the street as the booth's pace makes room for them (at most 32 on their way), so 4 full screens take in all 76.8 guests a minute. A guest who walks in to a full line walks out (a star never); "Train your Cashier" only while the booth's line is full.
@@ -865,4 +865,4 @@ DECISION (D-071, DECIDED): The cleaner cleans the seats guests hold nearest firs
 DECISION (D-072, DECIDED): The cleaner walks faster from level 6, 1.6 studs a second a level up to 24 (a player's walk) at level 10; levels 1 to 5 keep 16, so the first hour is the same. With D-070 and D-071 a level 10 cleaner then keeps 4 full screens selling (Studio: 75.2 tickets a minute after 10 minutes, against 58.6 at 16).
 DECISION (D-082, PROPOSED): Cinema stars [Release, built early]: lights and decor add appeal by price (only the first 4 of each item count), 140/350/650/1,000/1,400 appeal gives 1 to 5 stars, each +5% on every ticket and snack sale and on offline earnings, paid in whole dollars; counted by the server from the layout, no save change (docs/33-CINEMA-STARS.md).
 DECISION (D-094, DECIDED 2026-12-26): The first Rares (Occhio Occhio Tarsio, Bu Bu Opossum) and the first Epic (Mah Mah Volpe) come as guests [Release, built early]: Rare 220 and Epic 70 in 4,000, half of what D-045 planned, paying x2 and x5; the average guest pays x1.17 instead of x1.05 and no milestone moves by a day. The Legendary and Mythic odds stay.
-DECISION (D-100, PROPOSED): The first half hour is calmer [MVP]: a new cinema draws half its guests and all of them after 250 tickets sold, new things come one at a time, hires cost $200/$300/$400 and work faster, land starts at $1,000, the 4th screen is $50,000, a night away pays 5% instead of 20%, and every price is a round number in src/shared/Balance.luau. Changes D-021's opening, D-022's prices and rates, D-023's share, D-028's pace target (docs/37-EARLY-GAME.md).
+DECISION (D-100, DECIDED): The first half hour is calmer [MVP]: a new cinema draws half its guests and all of them after 250 tickets sold, new things come one at a time, hires cost $200/$300/$400 and work faster, land starts at $1,000, the 4th screen is $50,000, a night away pays 5% instead of 20%, and every price is a round number in src/shared/Balance.luau. Changes D-021's opening, D-022's prices and rates, D-023's share, D-028's pace target (docs/37-EARLY-GAME.md).

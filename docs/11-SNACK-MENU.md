@@ -66,7 +66,7 @@ part of going to the movies, but not every ticket comes with a snack
 6. **Patience.** As before: an order not served within 30 s is given up
    (grumpy face, D-018), and building into the snack line sends the
    newest orders to their seats (D-027). A new cinema's guests wait longer
-   (D-100, PROPOSED): 90 s at the first ticket, about 75 s when the goals
+   (D-100, DECIDED): 90 s at the first ticket, about 75 s when the goals
    first send the player decorating, 30 s from 250 tickets sold on
    (`Crowd.patience`).
 7. **Server authority.** The roll, the menu levels and every price live on

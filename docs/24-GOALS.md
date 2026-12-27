@@ -47,7 +47,7 @@ chain has 51 goals and pays $50,225. Section "D-097: staff first, then the
 4th screen" says why. The late goals' table has the new order and today's
 times.
 
-**Amended by D-100 (PROPOSED, 2026-12-27), [MVP]:** the first hour in a new
+**Amended by D-100 (DECIDED, 2026-12-27), [MVP]:** the first hour in a new
 order, one new thing at a time ([37-EARLY-GAME.md](37-EARLY-GAME.md)), from
 Andres's playtest: everything came at once and films and stars came too
 easily. Six goals are new ("Sell 25 tickets", "Sell 100 tickets", the first

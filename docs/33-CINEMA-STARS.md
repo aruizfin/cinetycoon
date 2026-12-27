@@ -7,7 +7,7 @@ Game Vision lists "Star rating" as [Release]; this builds its simplest form
 now, because the playtests and the scoreboard keep finding that decorating
 does nothing.
 
-**Amended by D-100 (PROPOSED, 2026-12-27), [MVP]:** stars take more
+**Amended by D-100 (DECIDED, 2026-12-27), [MVP]:** stars take more
 decorating. The first one came for any two decorations, while a new player
 is still learning the counters (minute 3 to 5; Andres's playtest: "I'm
 getting them too easier. I already have 1 star"). The five marks are now
@@ -243,4 +243,4 @@ tycoon mechanic, not a reason to try the game, and where a decoration stands
 doesn't count yet.
 
 DECISION (D-082, PROPOSED): Cinema stars [Release, built early]: Lights and Decor items add appeal by price (5 to 100; only the first 4 of each item count), appeal 140/350/650/1,000/1,400 gives 1 to 5 stars, and each star adds 5% to every ticket and snack sale (offline earnings too), paid in whole dollars. Counted by the server from the saved layout after every change; no save change. Seats stay looks-only (D-030); cinema level unlocks stay [Release].
-DECISION (D-100, PROPOSED): The star marks are 250/450/750/1,100/1,500 appeal [MVP], and stars 1, 2 and 3 are goals 13, 25 and 31; the bonus, the items' appeal and the rules stay as D-082 has them.
+DECISION (D-100, DECIDED): The star marks are 250/450/750/1,100/1,500 appeal [MVP], and stars 1, 2 and 3 are goals 13, 25 and 31; the bonus, the items' appeal and the rules stay as D-082 has them.

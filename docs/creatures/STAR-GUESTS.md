@@ -38,7 +38,7 @@ Luck rules (`Config.LegendaryLuck`, per session on the server, no save change):
   gets a Legendary between its 270th and 330th ticket, or 15 minutes after
   its first star if that is sooner. A session that starts at 330 tickets or
   more gets none.
-- D-100 (PROPOSED, 2026-12-27): between those two no star comes by luck. In
+- D-100 (DECIDED, 2026-12-27): between those two no star comes by luck. In
   the Studio playtest the second came 30 seconds after the first, which about
   4 in 10 new players would have met: two in a minute are just two more guests.
 - Nobody goes more than **1,000** guests without a star (it was 400). At

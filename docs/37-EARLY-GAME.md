@@ -1,6 +1,6 @@
 # The first half hour
 
-**Status: PROPOSED (D-100), 2026-12-27.** [MVP]. From Andres's live playtest
+**Status: DECIDED (D-100), 2026-12-27.** [MVP]. From Andres's live playtest
 of the beta (2026-12-27, 07:47 to 08:24 UTC). Every number is a first guess
 until somebody new has played it; they live in one small file,
 `src/shared/Balance.luau`.
@@ -294,7 +294,8 @@ this.
 
 ## 10. Earlier decisions this changes
 
-All PROPOSED until Andres approves the merge.
+All DECIDED by Andres's card "Merge it" (2026-12-27, 21:55 UTC), which named
+the 5% a night.
 
 | Decision | What it said | What it becomes |
 | --- | --- | --- |
@@ -431,7 +432,7 @@ no person has played it yet.
 place where each of them stops to ask what to do.
 
 ```text
-DECISION (D-100, PROPOSED 2026-12-27) [MVP]: the first half hour is slow and
+DECISION (D-100, DECIDED 2026-12-27) [MVP]: the first half hour is slow and
 clear. A new cinema opens with half its crowd and is full at 250 tickets; jobs,
 buttons, helpers, films, stars and creatures come one at a time (a small
 creature first, as the third guest); staff cost $200 to $400 and land from

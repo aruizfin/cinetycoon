@@ -8,7 +8,7 @@ Part of step 9 of the plan in [02-STUDIO-PROCESS.md](02-STUDIO-PROCESS.md):
 "Onboarding: name your cinema, first sale within 30 s"; naming your cinema
 waits for the next save change (section 4).
 
-**Amended by D-100 (PROPOSED, 2026-12-27):** Andres played it and could not
+**Amended by D-100 (DECIDED, 2026-12-27):** Andres played it and could not
 follow it: "you want me to show me how to build while there's also, I have to
 clean and I have to do a lot of things". So each job is now done a few times
 before the next one comes, cleaning comes before the first upgrade (the order
@@ -121,7 +121,7 @@ can be skipped. Starts for saves with no ticket sold; no save change.
 ```
 
 ```text
-DECISION (D-100, PROPOSED 2026-12-27), the guide's part: each job is learned by
+DECISION (D-100, DECIDED 2026-12-27), the guide's part: each job is learned by
 doing it a few times before the next one comes: 3 tickets, 2 snacks, 3 seats,
 then the first upgrade, then build mode. The Upgrades and Build buttons come in
 with their step. While a step waits, the hand points at the work there is.
