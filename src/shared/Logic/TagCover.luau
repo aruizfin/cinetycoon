@@ -24,6 +24,7 @@ TagCover.CLEAR = 40 -- px: a hidden tag shows again only this far from every pic
 TagCover.HUD_CLEAR = 12 -- px: the same for the boxes of the game's own buttons, which never move
 TagCover.NEAR = 0.1 -- studs: a picture passing the camera is cut this far in front of it (inFront)
 TagCover.SHOW_AFTER = 0.5 -- s: a hidden tag shows again only once it has been clear this long (settle)
+TagCover.CLOSE_AFTER = 2 -- s: the same while a film is off it but less than CLEAR px away (folds)
 
 -- The part of a flat shape in front of the camera: `points` in order round
 -- it (any space, as {x, y, z}), `depths` how far in front of the camera each
@@ -81,7 +82,8 @@ function TagCover.pictureBox(corners: { Point }, viewWidth: number, viewHeight: 
 	return { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 end
 
-local function near(a: Box, b: Box, margin: number): boolean
+-- Whether two boxes touch, or are less than `margin` px apart.
+function TagCover.near(a: Box, b: Box, margin: number): boolean
 	return a.x0 < b.x1 + margin and b.x0 < a.x1 + margin and a.y0 < b.y1 + margin and b.y0 < a.y1 + margin
 end
 
@@ -91,7 +93,7 @@ end
 function TagCover.hidden(tag: Box, pictures: { Box }, wasHidden: boolean, clear: number?): boolean
 	local margin = if wasHidden then clear or TagCover.CLEAR else TagCover.MARGIN
 	for _, picture in pictures do
-		if near(tag, picture, margin) then
+		if TagCover.near(tag, picture, margin) then
 			return true
 		end
 	end
@@ -130,12 +132,14 @@ end
 -- again 0.1 s apart (PR 66 Studio test, twice in 45 minutes). With a 6-to-16
 -- px gap and 0.3 s, a tag swinging 40 px across the picture's edge once a
 -- second still came back for 0.1 to 0.25 s each swing (PR 71 Studio test);
--- 6 to 40 px and 0.5 s keep it hidden until it is well clear.
+-- 6 to 40 px and 0.5 s keep it hidden until it is well clear. `after`: other
+-- than SHOW_AFTER seconds.
 function TagCover.settle(
 	hidden: boolean,
 	covered: boolean,
 	clearSince: number?,
-	now: number
+	now: number,
+	after: number?
 ): (boolean, number?)
 	if covered then
 		return true, nil
@@ -145,10 +149,26 @@ function TagCover.settle(
 	local since = clearSince or now
 	-- A millisecond of slack: checks 0.1 s apart don't add up to exactly 0.3
 	-- in floating point, and a tag shouldn't wait a fourth check for that.
-	if now - since >= TagCover.SHOW_AFTER - 0.001 then
+	if now - since >= (after or TagCover.SHOW_AFTER) - 0.001 then
 		return false, nil
 	end
 	return true, since
+end
+
+-- The same for a name and the films behind it. `on`: one is behind it or
+-- touches it; `by`: one is less than CLEAR px away. It folds at once, and
+-- opens SHOW_AFTER seconds after it is well clear, or CLOSE_AFTER seconds
+-- after it is just off the film: nothing swings then. Without that, a name
+-- 30 px from a film seen through a window stayed folded for as long as you
+-- stood there (PR 114's Studio test). `clocks` keeps the two times from
+-- check to check.
+export type Clocks = { well: number?, just: number? }
+function TagCover.folds(hidden: boolean, on: boolean, by: boolean, clocks: Clocks, now: number): boolean
+	local close, well = TagCover.settle(hidden, on or by, clocks.well, now)
+	local still, just = TagCover.settle(hidden, on, clocks.just, now, TagCover.CLOSE_AFTER)
+	clocks.well = well
+	clocks.just = just
+	return close and still
 end
 
 return TagCover

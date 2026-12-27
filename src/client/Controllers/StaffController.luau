@@ -137,8 +137,8 @@ type Worker = {
 	top: StaffTag.Part, -- the part farthest from the pill that shows now (StaffTag.box)
 	wide: boolean,
 	shape: StaffTag.Shape,
-	covered: boolean, -- a picture is behind it now
-	clearSince: number?, -- when a covered one was first seen clear (TagCover.settle)
+	covered: boolean, -- a film is behind it now
+	clear: TagCover.Clocks, -- since when a covered one is clear of it
 	place: StaffTag.Place,
 	freeSince: number?, -- the same for one under the chin: when its place over the head was first free
 	lift: number, -- studs from the middle of the head up to it, over the head
@@ -565,7 +565,7 @@ local function makeWorker(model: Model, head: BasePart, root: BasePart, member: 
 		wide = false,
 		shape = "whole",
 		covered = false,
-		clearSince = nil,
+		clear = {},
 		place = "over",
 		freeSince = nil,
 		lift = StaffTag.OVER_HEAD,
@@ -866,30 +866,41 @@ local function inSight(eye: Vector3, point: Vector3, sight: RaycastParams): bool
 	return true
 end
 
--- Whether some of the film shows behind the name, or within `margin` px of
--- it (TagCover.looks).
+-- Whether you see the film past the pixel (x, y).
+local function filmAt(camera: Camera, picture: Picture, look: TagCover.Look, sight: RaycastParams): boolean
+	local ray = camera:ViewportPointToRay(look.x, look.y)
+	local facing = ray.Direction:Dot(picture.normal)
+	if facing >= 0 then
+		return false -- looks away from it
+	end
+	local point = ray.Origin + ray.Direction * ((picture.centre - ray.Origin):Dot(picture.normal) / facing)
+	local onIt = picture.frame:PointToObjectSpace(point)
+	return math.abs(onIt.X) <= picture.size.X / 2
+		and math.abs(onIt.Y) <= picture.size.Y / 2
+		and inSight(ray.Origin, point, sight)
+end
+
+-- Whether some of a film shows behind the name `over` a worker's head, or
+-- within `margin` px of its box.
 local function filmBehind(
 	camera: Camera,
-	picture: Picture,
-	tag: TagCover.Box,
+	pictures: { Picture },
+	over: Vector3,
+	box: TagCover.Box,
 	margin: number,
 	sight: RaycastParams
 ): boolean
-	for _, look in TagCover.looks(tag, margin) do
-		local ray = camera:ViewportPointToRay(look.x, look.y)
-		local facing = ray.Direction:Dot(picture.normal)
-		if facing >= 0 then
-			continue -- looks away from it
-		end
-		local away = (picture.centre - ray.Origin):Dot(picture.normal) / facing
-		local point = ray.Origin + ray.Direction * away
-		local onIt = picture.frame:PointToObjectSpace(point)
+	for _, picture in pictures do
 		if
-			math.abs(onIt.X) <= picture.size.X / 2
-			and math.abs(onIt.Y) <= picture.size.Y / 2
-			and inSight(ray.Origin, point, sight)
+			(over - picture.centre):Dot(picture.normal) <= 0 -- the name is behind the screen
+			or not TagCover.near(box, picture.box, margin)
 		then
-			return true
+			continue
+		end
+		for _, look in TagCover.looks(box, margin) do
+			if filmAt(camera, picture, look, sight) then
+				return true
+			end
 		end
 	end
 	return false
@@ -941,20 +952,10 @@ local function checkCover(camera: Camera)
 			continue -- behind the camera
 		end
 		local was = worker.covered
-		local film = false
-		for _, picture in pictures do
-			if
-				(over - picture.centre):Dot(picture.normal) > 0 -- the name is in front of it
-				and TagCover.hidden(box, { picture.box }, was)
-				and filmBehind(camera, picture, box, if was then TagCover.CLEAR else TagCover.MARGIN, sight)
-			then
-				film = true
-				break
-			end
-		end
-		local covered, since = TagCover.settle(was, film, worker.clearSince, os.clock())
+		local on = filmBehind(camera, pictures, over, box, TagCover.MARGIN, sight)
+		local by = was and not on and filmBehind(camera, pictures, over, box, TagCover.CLEAR, sight)
+		local covered = TagCover.folds(was, on, by, worker.clear, os.clock())
 		worker.covered = covered
-		worker.clearSince = since
 		local moved = covered ~= was
 		local own = worker.own
 		if own then

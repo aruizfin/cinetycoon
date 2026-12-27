@@ -201,6 +201,54 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("folds", function()
+		-- The name's checks, 0.1 s apart: when it opened, nil if it never did.
+		local function opens(checks: number, on: (number) -> boolean, by: (number) -> boolean): number?
+			local hidden = true
+			local clocks: TagCover.Clocks = {}
+			for check = 0, checks do
+				local now = check / 10
+				hidden = TagCover.folds(hidden, on(now), by(now), clocks, now)
+				if not hidden then
+					return now
+				end
+			end
+			return nil
+		end
+		local function never(_now: number): boolean
+			return false
+		end
+		local function always(_now: number): boolean
+			return true
+		end
+
+		it("folds a name at once when a film is behind it", function()
+			expect(TagCover.folds(false, true, false, {}, 10)).toBe(true)
+			expect(TagCover.folds(false, false, false, {}, 10)).toBe(false)
+		end)
+		it("opens it soon once every film is well away", function()
+			expect(opens(50, never, never)).toBe(TagCover.SHOW_AFTER)
+		end)
+		it("opens it beside a film after a calm moment", function()
+			expect(opens(50, never, always)).toBe(TagCover.CLOSE_AFTER)
+			expect(opens(50, always, always)).toBeNil()
+		end)
+		it("keeps it folded while it swings across a film's edge", function()
+			-- As in the test over this one: 76 +- 20 px beside the edge.
+			local picture: Box = { x0 = 500, y0 = 190, x1 = 1410, y1 = 460 }
+			for _, perSecond in { 0.5, 1, 2 } do
+				local function within(margin: number): (number) -> boolean
+					return function(now: number): boolean
+						local d = 76 + 20 * math.sin(2 * math.pi * perSecond * now)
+						local tag: Box = { x0 = 1410 + d - 65, y0 = 300, x1 = 1410 + d + 65, y1 = 326 }
+						return TagCover.near(tag, picture, margin)
+					end
+				end
+				expect(opens(200, within(TagCover.MARGIN), within(TagCover.CLEAR))).toBeNil()
+			end
+		end)
+	end)
+
 	describe("inFront", function()
 		it("keeps a shape wholly in front as it is", function()
 			local square: { Point } = {
