@@ -1,0 +1,77 @@
+# PR #117: A handmade look for everything on the screen ("Prop Cupboard")
+
+| | |
+| --- | --- |
+| PR | [#117](https://github.com/aruizfin/cinetycoon/pull/117) |
+| Follows | Andres's beta playtest of 2026-12-27: "I think the HUD is really still a little bit AI made. You have to work with Blender and use your 3D power to make the game look better" |
+| Tag | [Release] |
+| Code tested | `claude/project-thread-osh2wn`: `Ui/Kit`, `Ui/Theme`, `Logic/Skin`, `Logic/IconAtlas`, `Shared/Fonts` and every HUD screen |
+| Decision | D-104, PROPOSED: it replaces the look of D-035. No save change, no new remote, no price or rule |
+| Tested | 2026-12-27, by Claude, **outside Studio only**: the test suite in Lune, the game's own screens drawn on 10 screen sizes, and the whole game played by bots on a stand-in for Roblox. Studio waits for the five pictures (Andres's yes) |
+| Result | PASS outside Studio, 10 of 10. **Studio: not yet** |
+| Score | **8/10, provisional**: The screen now looks made for a cinema: every button, card and icon is a modelled and lit object, what it is made of says what it means, and the words are easy to read on a small phone. Held at 8 because it is judged from pictures only, build mode keeps its old layout, and a nicer HUD makes players trust the game but is not what they come back for |
+| Expected score | **8/10**, written down before the Studio test |
+
+## Checks outside Studio
+
+| # | Check | Result | Evidence |
+| --- | --- | --- | --- |
+| 1 | Whole suite and checks | PASS | 2,329 passed, 0 failed (17 new, for the pieces and the icons); StyLua, Selene, luau-lsp strict clean |
+| 2 | The code knows where each piece and icon is on its picture | PASS | `tests/Skin.spec.luau`, `tests/IconAtlas.spec.luau`, against the art's own lists |
+| 3 | A piece always fits what it dresses, from 8 x 8 px to 2000 x 1200 | PASS | `tests/Skin.spec.luau` |
+| 4 | No word too small, no button under 44 px, nothing covered or cut off, in 34 screens | PASS | Drawn from the real client code on 10 screen sizes, from a 667 x 375 phone to a 1920 x 1080 PC. It found 13 things, all fixed: the "New film" tag lay on the reward's picture, the Shop's cards sat 12 px too far left, speech bubbles had the colour of the paper cards |
+| 5 | Without the pictures (not uploaded, or they don't load) every screen still works | PASS | The same shapes in plain colours with the old flat icons; a bot pressed 366 things at random on it with 0 errors |
+| 6 | The whole game, first ticket to goal 51, on a phone and with a mouse | PASS | All 51 goals on both, with the pieces on, 12 times leaving and coming back: 0 errors, 0 warnings |
+| 7 | Anything pressed at random, a new cinema and a full one, leaving and coming back | PASS | 6 runs, phone and mouse, 3,300 presses and taps. The first runs found a real fault: a button its own tap removes (build mode's Move, Sell, Cancel) was drawn again a moment later, which would have kept it in memory for good. Fixed; 0 errors since |
+| 8 | Nothing piles up in memory while somebody plays | PASS | A full cinema for 9 minutes with somebody pressing everything: what grows is the same short list as on main (guest prompts, trash), and nothing of the new pieces is in it. They keep about 500 more event connections open from the start (1,488 against 964), and that number stays |
+| 9 | Fewer things to draw than before | PASS | iPhone 14, objects and outlines: HUD 134 and 24, now 108 and 15; Upgrades 402 and 86, now 372 and 62; Shop 253 and 56, now 156 and 21; Settings 326 and 73, now 237 and 34 |
+| 10 | Every button still does what it did | PASS | The bots play by pressing the game's own buttons; no handler changed |
+
+## Studio steps (after the upload)
+
+1. **Output**: play solo on a new save. No warning about a picture that didn't
+   load, no error.
+2. **The pieces**: the cash ticket, the stars, the goal, the rail. The ends of
+   each keep their shape, no seam in the middle, no light rim.
+3. **Press and hold** a button with the mouse, then by touch on a simulated
+   phone: it goes down while held and comes back up. Tab to it with a gamepad:
+   it goes down for a moment.
+4. **Every menu**: Upgrades, Staff, Shop, Settings, Cinema Stars, the name
+   card. The sign is lit, the X closes it, nothing is cut off at the edges.
+5. **The goal**: finish one ("Goal done!", the coins fly to the cash). A goal
+   with a film wears the red "New film" tag. During a film it folds to its
+   icon.
+6. **Notices, the guide, the banner, Welcome back, New film, the award**:
+   `/tutorial`, `/legendary`, `/away 60`, `/films next`, `/goals`.
+7. **Over the world**: the bubble over a counter and a guest's order while the
+   camera moves close and far: the bubble keeps its shape and its tail.
+8. **Build mode** on a PC and on a phone: tabs, cards, PLACE, MOVE, SELL and
+   CANCEL, the paint keys show their colour.
+9. **Signs in the cinema**: the screen's titles, SOLD OUT, the booths, the
+   posters, the star board and the land boards in the new letters.
+10. **Phone sizes**: `iphone_7`, `samsung_galaxy_a06`, `iphone_14`, an iPad
+    (docs/testing/README.md, "Phone sizes").
+11. **Smoothness**: frames per second with every menu opened in turn in a full
+    cinema, and the same on main. Andres felt his mouse lag in the beta.
+12. **Reduced Motion** and Effects on Low: the bulbs stay lit, nothing bounces.
+
+## Problems and rough edges
+
+- **Not seen in Roblox yet.** Everything above is the real client code, but
+  drawn by a stand-in. Fonts and the 9-slice are where Roblox could differ.
+- **No real phone yet.**
+- **Build mode keeps its layout.** It has the new buttons, colours and icons,
+  but its screen is still the old one. The building rebuild (D-099) makes a
+  new one.
+- **The Upgrades and Staff cards are not in here.** They are ready in the new
+  look, and go in once the staff pull request (#114) is merged, because it
+  changes the same files.
+- On a small phone a menu shows about two rows of cards at a time.
+- The town's signs and the names over guests still have the old lettering
+  [Release].
+
+## Score
+
+**8/10, provisional.** The screen now looks made for a cinema: every button, card and icon is a modelled and lit object, what it is made of says what it means, and the words are easy to read on a small phone. Held at 8 because it is judged from pictures only, build mode keeps its old layout, and a nicer HUD makes players trust the game but is not what they come back for
+
+**What would raise it:** Seen running in Studio and on a real phone with no lag: keeps the 8. The new build mode (D-099) in the same style, and the town's signs and the guests' names in the same letters: about 9.
