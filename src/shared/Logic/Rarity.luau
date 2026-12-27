@@ -98,13 +98,14 @@ function Rarity.newStreak(): Streak
 end
 
 -- How many of the early stars this save met before this session, as far as
--- its tickets can tell: none while the first-one rule still runs, one past
--- it (`newSaveTickets`), both from `secondBy` on. So SpeciesPick (D-103)
--- knows which new creature is next. `ticketsSold` is for a session with no
--- guest rolled yet.
+-- its tickets can tell: one from `firstBy` on, when the first has come to
+-- everyone, and both from `secondBy` on. So SpeciesPick (D-103) knows which
+-- new creature is next, also for the star that welcomes back a save which
+-- left between `firstBy` and `newSaveTickets`. `ticketsSold` is for a
+-- session with no guest rolled yet.
 function Rarity.metBefore(rules: LuckRules, streak: Streak, ticketsSold: number): number
 	local start = streak.startTickets or ticketsSold
-	return if start >= rules.secondBy then 2 elseif start >= rules.newSaveTickets then 1 else 0
+	return if start >= rules.secondBy then 2 elseif start >= rules.firstBy then 1 else 0
 end
 
 -- How many stars this save has met, as far as this session can tell: the

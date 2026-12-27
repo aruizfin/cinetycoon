@@ -207,7 +207,7 @@ No save change, no Mythic version.
 | Props | `Logic/CreatureSpec` (`MeshSpec.props`), `Creatures/init.luau` | A model can now have rigid meshes of its own, each welded to a bone's part or the root. The server loads them with the body and builds them hidden or shown as at rest |
 | Cues | `Logic/CreatureSpec` (`Gag.cues`), `CreatureController` | A gag can now have more steps, each at its time: show or hide props, a burst (`snow`, `puff`, `slurp`), a sound and how much of it to play. Each client plays them, and the props go back when the gag ends |
 | Poses | `Logic/CreaturePose` | `Brrr` and `BrainFreeze`. A creature with something standing in front of it takes smaller steps and looks around less, so its straws stay in its cups |
-| Which one comes | `Creatures/init.luau` (`BY_RARITY`), `Logic/SpeciesPick` | Third in the Legendary list. The server rolls the rarity first, then the creature, so the walrus shares the 1 in 400 and adds nothing to it (tested: the same dice give the same stars with two Legendaries or three) |
+| Which one comes | `Creatures/init.luau` (`BY_RARITY`), `Logic/SpeciesPick` | First in the Legendary list since D-103: a new save's very first star (third until then). The server rolls the rarity first, then the creature, so the walrus shares the 1 in 400 and adds nothing to it (tested: the same dice give the same stars with two Legendaries or three) |
 | Dev command | `DevCommands` | `/legendary tricheco` (any part of its name) |
 
 **Arrival (Brrr, 1.6 s).** It waddles in shivering, shoulders up, teeth
@@ -243,8 +243,9 @@ description: swap any that sounds wrong): fast comic snaps for its teeth, a
 comic slurp, gulps from a soda can, and ice freezing. Table in
 [docs/29](../29-SOUND-AND-MUSIC.md), section 3.
 
-**Who meets it.** Simulated with the real luck rules, 300 new saves: the first
-star is the Pellicano (298) or its golden Mythic (2); the second, about minute
+**Who meets it.** Since D-103 every new player, as their very first star, at
+about minute 5 ([STAR-GUESTS.md](STAR-GUESTS.md), section 7). Before it, simulated
+with the real luck rules, 300 new saves: the first star is the Pellicano (298) or its golden Mythic (2); the second, about minute
 20, is the walrus (161), Stellina (127) or a Mythic (12); 280 meet the walrus as
 their second or third star.
 

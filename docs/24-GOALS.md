@@ -139,7 +139,7 @@ done!" showed, the chip went away, and nothing said what comes next: the
 | 29 | Train your Cleaner to Lv 6 (72 seats bring 57.6 guests a minute; Lv 3 cleans up after 22, Lv 6 after 46) | **Golden Broom** | Cleaner card | 55:55 | 66:03 | 56:41, day 2 | 33:48, day 1 |
 | 30 | Add Nachos to the menu | **Golden Nacho** | Nachos card | 57:53 | 68:40 | 58:51, day 2 | 33:48, day 1 |
 | 31 | Upgrade Ticket Booth to Lv 10 | $1,000 | Ticket Booth card | 60:07 | 73:14 | 61:16, day 2 | 33:48, day 1 |
-| 32 | Earn 3 cinema stars (D-082) | $1,000 | Decor | 60:07 | 73:14 | 61:16, day 2 | 33:48, day 1 |
+| 32 | Earn 3 cinema stars (D-082; the third brings the Pellicano, D-103) | $1,000 | Decor | 60:07 | 73:14 | 61:16, day 2 | 33:48, day 1 |
 | 33 | Train all 3 staff to Lv 5 | $1,000 | The card of the one furthest behind | 66:59 | 81:12 | 67:38, day 2 | 34:14, day 1 |
 | 34 | Train your Cashier to Lv 8 (D-097: sells to a full 3rd room by themselves) | $1,500 | Cashier card | 75:48 | 90:41 | 77:07, day 2 | 38:10, day 1 |
 | 35 | Train your Cleaner to Lv 8 (D-095, moved up by D-097: a full 3rd room needs it) | $1,500 | Cleaner card | 78:42 | 93:43 | 80:01, day 3 | 39:26, day 1 |
@@ -401,6 +401,11 @@ The same sim, today's code, before and after the move:
 - A goal with a film (D-083) also wins it when it is paid, if the player
   doesn't own it yet (`Films.unlock`: the NEW FILM! banner, and the film
   premieres on the next show).
+- "Earn 3 cinema stars" brings Ciak Ciak Pellicano (D-103, PROPOSED,
+  [creatures/STAR-GUESTS.md](creatures/STAR-GUESTS.md) section 7): the chip
+  shows a red PELLICANO pill in NEW FILM's place until he comes. Once the
+  goal is done he keeps visiting, so the save needs nothing new. A goal has
+  one pill at most (`tests/Headliner.spec.luau`).
 - A goal stays done: selling seats or a decoration afterwards takes nothing
   back.
 - A goal done before its turn (you hired the Cashier while the chip still

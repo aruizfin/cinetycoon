@@ -287,10 +287,14 @@ return function(t: TestKit.Kit)
 		end)
 
 		it("meets Stellina first when it comes back after its first star", function()
-			for seed = 1, 100 do
-				local stars = session(seed, { start = 150, guests = 300, every = 4, away = AWAY })
-				expect(#stars >= 1).toBe(true)
-				expect(stars[1].species == STELLINA or stars[1].species == DIAMOND).toBe(true)
+			-- Also in the session that starts so early (ticket 60 to 99) that
+			-- the first-star rule brings one at once.
+			for _, start in { 60, 80, 99, 100, 150 } do
+				for seed = 1, 40 do
+					local stars = session(seed, { start = start, guests = 300, every = 4, away = AWAY })
+					expect(#stars >= 1).toBe(true)
+					expect(stars[1].species == STELLINA or stars[1].species == DIAMOND).toBe(true)
+				end
 			end
 		end)
 

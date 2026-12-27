@@ -18,8 +18,8 @@ stopped feeling special, and nothing sat above it to chase.
 | Tier | Weight (per 4,000) | Chance | Pays | Who | On arrival |
 | --- | --- | --- | --- | --- | --- |
 | Common | 3,989 (3,699 since D-094) | 99.7% (92.5%) | x1 | A Roblox-avatar person | Nothing |
-| Legendary | 10 | 1 in 400 (about 1 in 372 with the cap) | x15 | Ciak Ciak Pellicano | Red carpet, 2 searchlights, camera flashes; banner for the owner, gold toast for everyone else |
-| Mythic | 1 | 1 in 4,000 | x50 | Golden Pellicano | Gold carpet, 4 gold searchlights, flashes, confetti; "MYTHIC GUEST!" banner for everyone |
+| Legendary | 10 | 1 in 400 (about 1 in 372 with the cap) | x15 | Glu Glu Tricheco, Muah Muah Stellina, and Ciak Ciak Pellicano once the cinema has 3 stars (section 7) | Red carpet, 2 searchlights, camera flashes; banner for the owner, gold toast for everyone else |
+| Mythic | 1 | 1 in 4,000 | x50 | Diamond Stellina, and the Golden Pellicano once the Pellicano came | Gold carpet, 4 gold searchlights, flashes, confetti; "MYTHIC GUEST!" banner for everyone |
 
 At [Release], Rare and Epic come on with their creatures. This page planned
 440 (11%) and 140 (3.5%), with Common at 3,409; **D-094 (DECIDED, built early)
@@ -122,25 +122,101 @@ and toasts, then fires `StarArrival` to every client with the cinema's
 
 ## 6. Studio test
 
-1. `/legendary`: the banner says "Ciak Ciak Pellicano is arriving! It pays
-   x15."; a red carpet rolls from the door to the kerb, lying on the
-   sidewalk, with two searchlights and flashes, and rolls up after 14 s. No
-   errors in Output.
-2. `/mythic`: a gold Pellicano with a rainbow MYTHIC tag, sparkles and glow;
-   "MYTHIC GUEST!" banner; gold carpet, four searchlights, confetti. Serve it:
-   x50 and a big coin burst.
+1. `/legendary` on a new save: the banner says "Glu Glu Tricheco is
+   arriving! It pays x15."; a red carpet rolls from the door to the kerb,
+   lying on the sidewalk, with two searchlights and flashes, and rolls up
+   after 14 s. No errors in Output.
+2. `/mythic golden`: a gold Pellicano with a rainbow MYTHIC tag, sparkles and
+   glow; "MYTHIC GUEST!" banner; gold carpet, four searchlights, confetti.
+   Serve it: x50 and a big coin burst.
 3. Two players: the Mythic banner shows on both screens; a Legendary gives the
    other player the gold toast; both see the searchlights.
 4. Reduced Motion on: no flashes or confetti; the carpet and searchlights stay.
 5. `/legendary 4` on `/showcase`: frame time stays in the performance budget.
 
-## 7. Later ideas (not decided)
+## 7. Who comes first, and who has to be earned (D-103)
+
+**PROPOSED, [MVP], 2026-12-27.** From Andres's beta playtest. In his first
+minutes: "Chuck Pelican, the best one, has already came into my cinema". And
+how he would start the game instead: "a legendary guest arriving, but not the
+main one that you have statues at the middle of the city". It was backwards:
+the star with the statue was the gift every new player got (D-081's first
+rule), and the ones nobody had heard of came after it.
+
+| Star | Comes | About |
+| --- | --- | --- |
+| Glu Glu Tricheco | First, between tickets 30 and 60 (D-039's time) | Minute 5 |
+| Muah Muah Stellina | Second, between tickets 270 and 330 or 15 minutes later (D-067's time) | Minute 20 |
+| Ciak Ciak Pellicano | When the cinema has 3 cinema stars (D-082) | Minute 28 for a player who decorates on purpose; an hour of play for one who follows the goals (goal 32) |
+| Golden Pellicano | By luck like any Mythic, but never before him | |
+
+The rules (`src/shared/Logic/Headliner.luau`, numbers in `Config.Headliner`):
+
+1. He stays away until the cinema has 3 stars or its owner did the goal
+   "Earn 3 cinema stars". Then he keeps visiting, whatever is sold: for the
+   rest of the session, and for good once the goal is done.
+2. The third star brings him. Most stars are earned in build mode, and in the
+   playtest a star walked in while its owner was building, so he waits
+   outside until build mode is closed (and the guide is done): 8 seconds
+   later he is the next guest. The banner of the star is up for 4 of them. If
+   the owner's screen never says where they are, he comes 60 seconds after
+   the star.
+3. His banner says why: "Ciak Ciak Pellicano came to see your 3-star cinema!
+   It pays x15."
+4. That visit is one more star, on top of the luck rules. After it he shares
+   the 1 in 400 with the other two: a creature this session hasn't met first,
+   never the same one twice in a row.
+5. A cinema that has 3 stars as its owner joins owes no visit, so leaving and
+   coming back can't call him. Selling the star and buying it again can't
+   either.
+
+What tells the player:
+
+| Where | Before | On the way | After |
+| --- | --- | --- | --- |
+| The banner of a new cinema star | "Sales +5%. Earn 3 stars and Ciak Ciak Pellicano visits!", then "Sales +10%. One more star and Ciak Ciak Pellicano visits!" | "Sales +15%. Ciak Ciak Pellicano is on the way!" | As before D-103 |
+| The CINEMA STARS card | "Ciak Ciak Pellicano only visits 3-star cinemas.", and the third star is "+15% and the Pellicano!" | "... is on the way!" | "... visits your cinema." |
+| The goal "Earn 3 cinema stars" | A red PELLICANO pill, like NEW FILM | None | None |
+| His statue's plaque | ONLY VISITS 3-STAR CINEMAS, YOUR CINEMA and 3 stars, lit as you earn them | ON THE WAY TO YOU! | A FAN OF YOUR CINEMA |
+
+The plaque is the same part as before, a little bigger; each player's own
+screen writes its strip (`HeadlinerController`), so everyone reads about their
+own cinema.
+
+**Nothing new is saved.** The goal is in the save already, and the stars are
+counted from the layout. Two things follow, both small: a player who leaves
+after the third star and before his visit (from build mode, say) meets him as
+one of their next stars instead, with no special banner; and a session that
+starts between tickets 60 and 330 counts the first star as met and Stellina
+as the next, even if she came by the clock before that. The plaque can't list
+who came to a cinema for the same reason: that needs a save (v26, with
+whichever of the four star ideas Andres picks).
+
+Checked offline on the whole game: 300 new saves with the real luck rules
+(`tests/SpeciesPick.spec.luau`), all 51 goals played by a bot on a phone and
+with a mouse, and 19 checks of his own cases (waiting while the owner builds
+for two minutes, one visit only, leaving and coming back, a reset cinema).
+
+| Where | What |
+| --- | --- |
+| `src/shared/Logic/Headliner.luau`, `Config.Headliner` | The rules and their numbers. `tests/Headliner.spec.luau` |
+| `src/server/Systems/Headliner.luau` | Counts each cinema's stars and the goal; the player attribute `Headliner` (`"away"`, `"coming"`, `"visits"`); the remote `HeadlinerReady`. `tests/HeadlinerSystem.spec.luau` runs it |
+| `src/server/Systems/BoxOffice.luau`, `src/shared/Logic/SpeciesPick.luau`, `src/shared/Creatures/init.luau` | His first visit, who may come, and the order of the lists |
+| `src/shared/Logic/HeadlinerWords.luau` | Every line above |
+| `src/client/Controllers/HeadlinerController.luau` | The plaque, and telling the server when the owner can see the street |
+| `src/client/Controllers/StarsController.luau`, `GoalController.luau` | The banners, the card and the pill |
+
+> **DECISION (D-103, PROPOSED 2026-12-27) [MVP]:** a new save meets Glu Glu
+> Tricheco first and Muah Muah Stellina second; Ciak Ciak Pellicano only visits
+> a cinema with 3 cinema stars, and the third star brings him.
+
+## 8. Later ideas (not decided)
 
 | Idea | Tag | Rough cost |
 | --- | --- | --- |
 | Wave 1 creatures (D-038): 4 Rares, 2 Epics, a second Legendary | [Release] | 20 to 30 h |
 | Guestbook (D-013) with a Star Wall and stars on the sidewalk for each star served | [Release] | 10 to 15 h |
-| Stars attracted by your films and decor; a Mythic only comes to a well-rated cinema | [Release] | 6 to 10 h |
+| Stars attracted by your films and decor (the Pellicano by 3 cinema stars: built, section 7); a Mythic only comes to a well-rated cinema | [Release] | 6 to 10 h |
 | Premiere Nights: a short server event with better star odds for everyone | [Release] | 8 to 12 h |
 | Star Buzz bar that fills as you serve, hinting a star is near | [Release] | 4 to 6 h |
 | A Secret tier (1 in 40,000), gold and diamond versions of each creature | [Post-release] | |

@@ -10,8 +10,9 @@
 -- tests/Headliner.spec.luau checks the rules:
 --
 --   1. He stays away until the cinema has `stars` stars, or its owner did
---      the NEXT GOAL that asks for them (`goal`, which the save keeps): from
---      then on he keeps visiting, whatever is sold or rebuilt.
+--      the NEXT GOAL that asks for them (`goal`, which the save keeps). Then
+--      he keeps visiting, whatever is sold or rebuilt: for the rest of the
+--      session, and for good once the goal is done.
 --   2. The moment it earns them he is on his way: his first visit starts
 --      `settleSeconds` after the owner is free to see it. Most stars are
 --      earned in build mode, so he waits outside until they close it. An
