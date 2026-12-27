@@ -281,11 +281,11 @@ local function letters(gui: SurfaceGui, text: string, color: Color3, down: numbe
 end
 
 -- A sign: text on one face of a part. A line of text keeps air over and
--- under its letters, so its box goes a tenth of a line past the part's
--- edges and the letters fill the sign.
+-- under its letters, so its box goes a little past the part's edges and the
+-- letters fill the sign.
 local function label(target: BasePart, face: Enum.NormalId, text: string, color: Color3)
 	local gui = writing(face, 20)
-	letters(gui, text, color, 0.5, 1 + 0.2 / #string.split(text, "\n"))
+	letters(gui, text, color, 0.5, 1 + 0.15 / #string.split(text, "\n"))
 	gui.Parent = target
 end
 
