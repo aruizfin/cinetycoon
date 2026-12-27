@@ -151,6 +151,16 @@ local NAME_TAG_STUDS = Vector2.new(6, 1.3)
 local NAME_TAG_MAX_PIXELS = Vector2.new(170, 36)
 local NAME_TAG_MAX_DISTANCE = 40
 local NAME_TAG_UP = 2.5 -- studs, from the head's middle to the tag's
+-- A star's label is as big at any distance, so the street can read it: its
+-- name down to STAR_TAG_NAME of the height, its rarity from there down to
+-- STAR_TAG_RARITY. The 16 px under that are empty: the label grows up from
+-- where LEGENDARY alone stood (20 px under its middle), not down over the
+-- star's face, and what goes over it (the order bubble, the angry face) can
+-- count on its whole height.
+local STAR_TAG_PIXELS = Vector2.new(220, 72)
+local STAR_TAG_NAME = 0.4
+local STAR_TAG_RARITY = 7 / 9
+local STAR_TAG_MAX_DISTANCE = 150
 local BUBBLE_TAG = "SnackBubble" -- each client draws this guest's SnackOrder / SnackMissed
 local MISSED_SECONDS = 3 -- how long "🌭?" stays over a guest who wanted what you don't sell
 local GAG_TURN_STUDS = 30 -- a served star whose gag is for you (Stellina's kiss) turns to you if you are this close
@@ -355,7 +365,7 @@ local function overHead(
 end
 
 -- A line of a name tag: `from` to `to` of its height.
-local function tagLine(tag: Frame, text: string, color: Color3, from: number, to: number)
+local function tagLine(tag: GuiBase2d, text: string, color: Color3, from: number, to: number): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Position = UDim2.fromScale(0, from)
 	label.Size = UDim2.fromScale(1, to - from)
@@ -366,6 +376,13 @@ local function tagLine(tag: Frame, text: string, color: Color3, from: number, to
 	label.TextScaled = true
 	label.Font = Enum.Font.FredokaOne
 	label.Parent = tag
+	return label
+end
+
+-- A creature guest's species; nil for a person.
+local function speciesOf(model: Model): Creatures.Species?
+	local speciesId = model:GetAttribute("Species")
+	return if type(speciesId) == "string" then Creatures.getSpecies(speciesId) else nil
 end
 
 -- A Rare's or an Epic's name tag (D-094): its name, and under it its rarity
@@ -374,8 +391,7 @@ end
 -- full room isn't a wall of names.
 local function addNameTag(model: Model, rarity: string, color: Color3)
 	local head = model:FindFirstChild("Head")
-	local speciesId = model:GetAttribute("Species")
-	local species = if type(speciesId) == "string" then Creatures.getSpecies(speciesId) else nil
+	local species = speciesOf(model)
 	if head == nil or not head:IsA("BasePart") or species == nil then
 		return
 	end
@@ -386,6 +402,29 @@ local function addNameTag(model: Model, rarity: string, color: Color3)
 	tagLine(frame, species.displayName, Color3.new(1, 1, 1), 0, 0.6)
 	tagLine(frame, string.upper(rarity), color, 0.6, 1)
 	tag.Parent = head
+end
+
+-- A star's label: its name over LEGENDARY or MYTHIC, in front of everything.
+-- A placeholder avatar has no name to show, just its rarity.
+local function addStarLabel(model: Model, head: BasePart, rarity: string, color: Color3)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = RARITY_TAG -- the order bubble sits over it (SnackBubbleController)
+	billboard.Size = UDim2.fromOffset(STAR_TAG_PIXELS.X, STAR_TAG_PIXELS.Y)
+	billboard.StudsOffset = Vector3.new(0, NAME_TAG_UP, 0)
+	billboard.AlwaysOnTop = true
+	billboard.MaxDistance = STAR_TAG_MAX_DISTANCE
+	local species = speciesOf(model)
+	if species then
+		tagLine(billboard, species.displayName, Color3.new(1, 1, 1), 0, STAR_TAG_NAME)
+	end
+	local tier = tagLine(billboard, string.upper(rarity), color, STAR_TAG_NAME, STAR_TAG_RARITY)
+	if rarity == "Mythic" then
+		tier.TextColor3 = Color3.new(1, 1, 1) -- the gradient colours white text
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = RAINBOW
+		gradient.Parent = tier
+	end
+	billboard.Parent = head
 end
 
 local function removeNameTag(model: Model)
@@ -439,28 +478,7 @@ local function decorate(model: Model, rarity: string)
 
 	local head = model:FindFirstChild("Head")
 	if head and head:IsA("BasePart") then
-		local billboard = Instance.new("BillboardGui")
-		billboard.Name = RARITY_TAG -- the order bubble sits over it (SnackBubbleController)
-		billboard.Size = UDim2.fromOffset(180, 40)
-		billboard.StudsOffset = Vector3.new(0, 2.5, 0)
-		billboard.AlwaysOnTop = true
-		billboard.MaxDistance = 150
-		local label = Instance.new("TextLabel")
-		label.Size = UDim2.fromScale(1, 1)
-		label.BackgroundTransparency = 1
-		label.Text = string.upper(rarity)
-		label.TextColor3 = color
-		label.TextStrokeTransparency = 0
-		label.TextScaled = true
-		label.Font = Enum.Font.FredokaOne
-		if rarity == "Mythic" then
-			label.TextColor3 = Color3.new(1, 1, 1) -- the gradient colours white text
-			local gradient = Instance.new("UIGradient")
-			gradient.Color = RAINBOW
-			gradient.Parent = label
-		end
-		label.Parent = billboard
-		billboard.Parent = head
+		addStarLabel(model, head, rarity, color)
 
 		-- Each client lights a Legendary creature with its projector light
 		-- (CreatureController, D-047). Everyone else gets a light in their
@@ -987,6 +1005,16 @@ local function showGrumpy(npc: Npc)
 		then NAME_TAG_UP + (NAME_TAG_STUDS.Y + GRUMPY_STUDS) / 2
 		else 2.2
 	local billboard, frame = overHead("Grumpy", size, GRUMPY_MAX_PIXELS, up, 120)
+	if npc.star then
+		-- A star's label is sized in pixels: the face stands on its top edge
+		-- at any distance, like the order bubble (SnackBubbleController).
+		local clear = STAR_TAG_PIXELS.Y
+		billboard.StudsOffset = Vector3.new(0, NAME_TAG_UP + GRUMPY_STUDS / 2, 0)
+		billboard.Size = UDim2.new(GRUMPY_STUDS, 0, GRUMPY_STUDS, clear)
+		frame.AnchorPoint = Vector2.new(0.5, 1)
+		frame.Position = UDim2.new(0.5, 0, 1, -clear)
+		frame.Size = UDim2.new(1, 0, 1, -clear)
+	end
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
@@ -1603,8 +1631,7 @@ local function holdSnacks(model: Model, root: BasePart, items: { string })
 	if model:FindFirstChild(HELD_NAME) then
 		return
 	end
-	local speciesId = model:GetAttribute("Species")
-	local species = if type(speciesId) == "string" then Creatures.getSpecies(speciesId) else nil
+	local species = speciesOf(model)
 	local habits = if species then species.habits else nil
 	local scale = model:GetScale()
 	local carried = CreatureSpec.carried(habits, items) -- two hands
