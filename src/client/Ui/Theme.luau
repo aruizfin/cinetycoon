@@ -598,6 +598,12 @@ function Theme.noteSize(height: number): number
 	return Theme.textSize(height, 0.055, 16, 27)
 end
 
+-- The key on a prompt over the world ("Sell ticket", Ui/PromptKey), in px: a
+-- finger's size on a phone. Bigger on a big screen, but it stands in the view.
+function Theme.promptHeight(height: number): number
+	return math.floor(math.clamp(height * 0.085, Theme.MIN_TAP + 2, 64))
+end
+
 -- A tap target's side in px for a screen `height` px tall.
 function Theme.tapSize(height: number): number
 	return math.floor(math.clamp(height * Theme.BUTTON_HEIGHT, Theme.MIN_TAP, Theme.MAX_TAP))

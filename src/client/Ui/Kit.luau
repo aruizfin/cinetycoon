@@ -21,7 +21,8 @@
 -- A key (Kit.button) is one TextButton. Set its Text, RichText and TextColor3
 -- as usual (a child label shows them, on the key's face); change its colours
 -- with Kit.styleButton, never with BackgroundColor3 or TextTransparency.
--- Kit.fillButton turns part of a grey key green: how much of its price you have.
+-- Kit.fillButton turns part of a key into another colour: how much of a grey
+-- key's price you have, how long you have held one down (Ui/PromptKey).
 
 local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
@@ -48,7 +49,7 @@ local PLAIN = "Plain" -- a child only the plain look needs: the piece has it pai
 local LABEL = "Label"
 local ICON = "Icon"
 local LETTERS = "TextOutline"
-local FILL = "Fill" -- the green part of a grey key (Kit.fillButton)
+local FILL = "Fill" -- the part of a key in another colour (Kit.fillButton)
 local PIECE_ATTRIBUTE = "KitPiece"
 local TINT_ATTRIBUTE = "KitTint"
 local STYLE_ATTRIBUTE = "KitStyle"
@@ -739,9 +740,13 @@ export type ButtonProps = {
 type Key = {
 	down: boolean, -- pushed in
 	near: boolean, -- the mouse is over it
+	held: boolean, -- something else than a finger or the mouse holds it in (Kit.holdKey)
+	pushedAt: number, -- when it last went in and came up (os.clock)
+	releasedAt: number,
 	piece: string?, -- its rendered key when up; nil: a dab of paint
-	filled: number, -- how much of it is green (Kit.fillButton), 0 to 1
-	green: Frame?, -- the green key that shows that much of itself
+	filled: number, -- how much of it is in another colour (Kit.fillButton), 0 to 1
+	fill: Frame?, -- the key in that colour, which shows that much of itself
+	fillStyle: Theme.ButtonStyle, -- that colour
 }
 
 -- Weak, so a destroyed button's entry goes with it. A key's own functions
@@ -814,15 +819,42 @@ local function drawKey(button: TextButton, key: Key)
 	if skin then
 		fitPiece(button, skin, lift)
 	end
-	local green = key.green
-	if green and key.filled > 0 then
-		dress(green, if key.down then "key_go_down" else "key_go")
-		local greenSkin = skinOf(green)
-		if greenSkin then
-			fitPiece(green, greenSkin, lift)
+	local fill = key.fill
+	local fillPiece = Theme.Buttons[key.fillStyle].piece
+	if fill and fillPiece and key.filled > 0 then
+		dress(fill, if key.down then fillPiece .. "_down" else fillPiece)
+		local fillSkin = skinOf(fill)
+		if fillSkin then
+			fitPiece(fill, fillSkin, lift)
 		end
 	end
 	layoutKey(button, key)
+end
+
+-- Pushed in while something holds it, and for a moment after a quick tap.
+local function pushKey(button: TextButton, key: Key)
+	key.pushedAt = os.clock()
+	if not key.down then
+		key.down = true
+		drawKey(button, key)
+	end
+end
+
+local function releaseKey(button: TextButton, key: Key)
+	if not key.down then
+		return
+	end
+	local mine = key.pushedAt
+	task.delay(math.max(KEY_DOWN_SECONDS - (os.clock() - mine), 0), function()
+		local held = key.held or button.GuiState == Enum.GuiState.Press
+		if key.down and key.pushedAt == mine and not held then
+			key.down = false
+			key.releasedAt = os.clock()
+			if button.Parent then -- a tap can take its own button away (build mode's Move)
+				drawKey(button, key)
+			end
+		end
+	end)
 end
 
 local function paintKey(button: GuiObject, colors: Theme.ButtonColors)
@@ -857,43 +889,62 @@ function Kit.styleButton(button: GuiObject, style: Theme.ButtonStyle)
 	paintKey(button, Theme.Buttons[style])
 end
 
--- Turns the left `share` (0 to 1) of a grey key green: how much of its price
--- you have. 0 makes it all grey again.
-function Kit.fillButton(button: TextButton, share: number)
+-- The same key once more, over `button`: Kit.fillButton shows part of it.
+local function newFill(button: TextButton): Frame
+	local cut = Instance.new("Frame")
+	cut.Name = FILL
+	cut.BackgroundTransparency = 1
+	cut.ClipsDescendants = true
+	cut.ZIndex = 0 -- under the words and the icon
+	local made = Instance.new("Frame")
+	made.Name = "Key"
+	made.BorderSizePixel = 0
+	Kit.corner(made)
+	made.Parent = cut
+	cut.Parent = button
+	return made
+end
+
+-- Turns the left `share` (0 to 1) of a key into `style` (green): how much of
+-- a grey key's price you have. 0 makes it all its own colour again.
+function Kit.fillButton(button: TextButton, share: number, style: Theme.ButtonStyle?)
 	local key = keys[button]
 	if key == nil then
 		return
 	end
 	local filled = math.clamp(share, 0, 1)
-	if filled == key.filled then
+	local fillStyle: Theme.ButtonStyle = if style and filled > 0 then style else key.fillStyle
+	if filled == key.filled and fillStyle == key.fillStyle then
 		return
 	end
 	key.filled = filled
-	local green = key.green
-	if green == nil then
-		-- The same key in green, over the grey one, cut off where your cash ends.
-		local cut = Instance.new("Frame")
-		cut.Name = FILL
-		cut.BackgroundTransparency = 1
-		cut.ClipsDescendants = true
-		cut.ZIndex = 0 -- under the words and the icon
-		local made = Instance.new("Frame")
-		made.Name = "Green"
-		made.BorderSizePixel = 0
-		local go = Theme.Buttons.go
-		Kit.gradient(made, go.top, go.bottom, go.lip)
-		Kit.corner(made)
-		made.Parent = cut
-		cut.Parent = button
-		key.green = made
-		green = made
+	local fill = key.fill or newFill(button)
+	if fill ~= key.fill or fillStyle ~= key.fillStyle then
+		key.fill, key.fillStyle = fill, fillStyle
+		local colors = Theme.Buttons[fillStyle]
+		Kit.gradient(fill, colors.top, colors.bottom, colors.lip)
 	end
-	local cut = (green :: Frame).Parent :: Frame
+	local cut = fill.Parent :: Frame
 	cut.Visible = filled > 0
 	if filled > 0 then
-		cut.Size = UDim2.fromScale(filled, 1);
-		(green :: Frame).Size = UDim2.fromScale(1 / filled, 1)
+		cut.Size = UDim2.fromScale(filled, 1)
+		fill.Size = UDim2.fromScale(1 / filled, 1)
 		drawKey(button, key)
+	end
+end
+
+-- Pushes a key in and keeps it there, or lets it come up again. For what
+-- holds a key without touching it: the E of a keyboard (Ui/PromptKey).
+function Kit.holdKey(button: TextButton, held: boolean)
+	local key = keys[button]
+	if key == nil or key.held == held then
+		return
+	end
+	key.held = held
+	if held then
+		pushKey(button, key)
+	else
+		releaseKey(button, key)
 	end
 end
 
@@ -968,7 +1019,17 @@ function Kit.button(parent: Instance, props: ButtonProps): TextButton
 	Kit.outline(label, maxText, nil, KEY_EDGE)
 	label.Parent = button
 
-	local key: Key = { down = false, near = false, piece = nil, filled = 0, green = nil }
+	local key: Key = {
+		down = false,
+		near = false,
+		held = false,
+		pushedAt = 0,
+		releasedAt = 0,
+		piece = nil,
+		filled = 0,
+		fill = nil,
+		fillStyle = "go",
+	}
 	keys[button] = key
 
 	-- The label shows the button's Text, RichText and TextColor3, so code
@@ -990,38 +1051,14 @@ function Kit.button(parent: Instance, props: ButtonProps): TextButton
 		layoutKey(button, key)
 	end)
 
-	-- Pushed in while held, and for a moment after a quick tap.
-	local pushedAt, releasedAt = 0, 0
-	local function push()
-		pushedAt = os.clock()
-		if not key.down then
-			key.down = true
-			drawKey(button, key)
-		end
-	end
-	local function release()
-		if not key.down then
-			return
-		end
-		local mine = pushedAt
-		task.delay(math.max(KEY_DOWN_SECONDS - (os.clock() - mine), 0), function()
-			if key.down and pushedAt == mine and button.GuiState ~= Enum.GuiState.Press then
-				key.down = false
-				releasedAt = os.clock()
-				if button.Parent then -- a tap can take its own button away (build mode's Move)
-					drawKey(button, key)
-				end
-			end
-		end)
-	end
 	button:GetPropertyChangedSignal("GuiState"):Connect(function()
 		local state = button.GuiState
 		local near = state == Enum.GuiState.Hover
 		if state == Enum.GuiState.Press then
-			push()
+			pushKey(button, key)
 		elseif key.down then
 			key.near = near
-			release()
+			releaseKey(button, key)
 		elseif key.near ~= near then
 			key.near = near
 			drawKey(button, key)
@@ -1039,9 +1076,9 @@ function Kit.button(parent: Instance, props: ButtonProps): TextButton
 
 	button.Activated:Connect(function()
 		-- A gamepad or a keyboard has no press to see: push it for them.
-		if not key.down and os.clock() - releasedAt > KEY_DOWN_SECONDS then
-			push()
-			release()
+		if not key.down and os.clock() - key.releasedAt > KEY_DOWN_SECONDS then
+			pushKey(button, key)
+			releaseKey(button, key)
 		end
 		SoundBank.playClick(Audio.ui.tap) -- a quiet click (D-063)
 	end)
@@ -1984,6 +2021,30 @@ function Kit.pop(object: GuiObject, size: number?)
 			Kit.tween(scale, "scale", Theme.Tweens.popDown, { Scale = 1 })
 		end
 	end)
+end
+
+local LAND_FROM = 0.72 -- how big a small thing is as it comes, and as it goes
+
+-- Land: a small thing that has just come is there at once and settles with a
+-- bounce, as a menu does.
+function Kit.land(object: GuiObject)
+	if GuiService.ReducedMotionEnabled then
+		return
+	end
+	local scale = scaleOf(object)
+	scale.Scale = LAND_FROM
+	Kit.tween(scale, "scale", Theme.Tweens.open, { Scale = 1 })
+end
+
+-- Leave: it shrinks, twice as fast as it came. `gone` runs after it (at once
+-- with Reduced Motion).
+function Kit.leave(object: GuiObject, gone: () -> ())
+	if GuiService.ReducedMotionEnabled then
+		gone()
+		return
+	end
+	Kit.tween(scaleOf(object), "scale", Theme.Tweens.close, { Scale = LAND_FROM })
+	task.delay(Theme.Tweens.close.Time, gone)
 end
 
 local STAMP_FROM = 1.9 -- how big a mark is over the paper

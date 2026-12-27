@@ -5,10 +5,10 @@
 | PR | [#117](https://github.com/aruizfin/cinetycoon/pull/117) |
 | Follows | Andres's beta playtest of 2026-12-27: "I think the HUD is really still a little bit AI made. You have to work with Blender and use your 3D power to make the game look better" |
 | Tag | [Release] |
-| Code tested | `claude/project-thread-osh2wn`: `Ui/Kit`, `Ui/Theme`, `Logic/Skin`, `Logic/IconAtlas`, `Shared/Fonts`, every HUD screen, the signs of the cinema and the town |
+| Code tested | `claude/project-thread-osh2wn`: `Ui/Kit`, `Ui/Theme`, `Logic/Skin`, `Logic/IconAtlas`, `Shared/Fonts`, every HUD screen, the prompts in your cinema (`Ui/PromptKey`), the signs of the cinema and the town |
 | Decision | D-104, PROPOSED: it replaces the look of D-035. No save change, no new remote, no price or rule |
 | Tested | 2026-12-27, by Claude, **outside Studio**: the test suite in Lune, the game's own screens drawn on 10 screen sizes, and the whole game played by bots on a stand-in for Roblox. Its own Studio test waits for the five pictures (Andres's yes). Without them the code has run in Studio already, inside the staff thread's test (check 17) |
-| Result | PASS, 18 of 18. **Its own Studio test: not yet** |
+| Result | PASS, 19 of 19. **Its own Studio test: not yet** |
 | Score | **8/10, provisional**: The screen now looks made for a cinema: every button, card and icon is a modelled and lit object, what it is made of says what it means, and the words are easy to read on a small phone. Held at 8 because it is judged from pictures only, build mode has the new look but still its old layout, and a nicer HUD makes players trust the game but is not what they come back for |
 | Expected score | **8/10**, written down before the Studio test |
 
@@ -16,13 +16,13 @@
 
 | # | Check | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | Whole suite and checks | PASS | 2,376 passed, 0 failed (64 new, for the pieces, the icons, the top row, how big words can be, where a sentence breaks, where a notice lies and how the cash counts); StyLua, Selene, luau-lsp strict clean |
+| 1 | Whole suite and checks | PASS | 2,412 passed, 0 failed (100 new, for the pieces, the icons, the top row, how big words can be, where a sentence breaks, where a notice lies, how the cash counts and the prompts); StyLua, Selene, luau-lsp strict clean |
 | 2 | The code knows where each piece and icon is on its picture | PASS | `tests/Skin.spec.luau`, `tests/IconAtlas.spec.luau`, against the art's own lists |
 | 3 | A piece always fits what it dresses, from 8 x 8 px to 2000 x 1200 | PASS | `tests/Skin.spec.luau` |
 | 4 | No word too small, no button under 44 px, nothing covered or cut off, in 34 screens | PASS | Drawn from the real client code on 10 screen sizes, from a 667 x 375 phone to a 1920 x 1080 PC. It found 13 things, all fixed: the "New film" tag lay on the reward's picture, the Shop's cards sat 12 px too far left, speech bubbles had the colour of the paper cards. Looked at all of them once more at the end, 300 pictures, with a new check for what is cut off: 4 more, fixed. The "2x" tag touched the line over the money on the Welcome back card, the clapper board on the "New film!" card had its top cut off, "Name your cinema" touched its icon on the smallest iPhone, and a sliver of the goal's reward showed over the star banner |
 | 5 | Without the pictures (not uploaded, or they don't load) every screen still works | PASS | The same shapes in plain colours with the old flat icons; a bot pressed 1,200 things at random on it with 0 errors. Build mode's Copy, Move and Line showed the name of their icon instead of a picture ("copy Copy"): they have a stand-in now, and a test looks for one on every icon |
 | 6 | The whole game, first ticket to goal 51, on a phone and with a mouse | PASS | All 51 goals on both, with the pieces on, 12 times leaving and coming back: 0 errors, 0 warnings |
-| 7 | Anything pressed at random, a new cinema and a full one, leaving and coming back | PASS | 23 runs, phone and mouse, 11,500 presses and taps. The first runs found a real fault: a button its own tap removes (build mode's Move, Sell, Cancel) was drawn again a moment later, which would have kept it in memory for good. Fixed; 0 errors since |
+| 7 | Anything pressed at random, a new cinema and a full one, leaving and coming back | PASS | 27 runs, phone and mouse, 12,900 presses and taps. The first runs found a real fault: a button its own tap removes (build mode's Move, Sell, Cancel) was drawn again a moment later, which would have kept it in memory for good. Fixed; 0 errors since |
 | 8 | Nothing piles up in memory while somebody plays | PASS | A full cinema for 9 minutes with somebody pressing everything: what grows is the same short list as on main (guest prompts, trash), and nothing of the new pieces is in it. They keep about 500 more event connections open from the start (1,488 against 964), and that number stays |
 | 9 | Fewer things to draw than before | PASS | iPhone 14, objects and outlines: HUD 134 and 24, now 108 and 15; Upgrades 402 and 86, now 372 and 62; Shop 253 and 56, now 156 and 21; Settings 326 and 73, now 237 and 34 |
 | 10 | Every button still does what it did | PASS | The bots play by pressing the game's own buttons; no handler changed |
@@ -32,8 +32,9 @@
 | 14 | Build mode, drawn in 20 of its states on the 10 sizes: 200 pictures | PASS | [Before and after](../img/build-mode-prop-cupboard.jpg). It had 10 weak spots, all fixed. The hint and the price over what you hold were thin letters on whatever stood behind them: now on a dark plate, with a line break where a sentence ends. The keys were words alone (now Place, Cancel, Rotate, Copy, Move, Line, Sell and Back have their picture), half of them in capitals. The names on the item cards were 11 px on a phone, now 15, and no longer of three sizes in one row. The cards touched the drawer's gold edge. "Fits a screen" on the land signs was plain green text. A price you can't pay was dark red on a dark plate. The red trash can could hardly be seen on the red Sell key: it is zinc now |
 | 15 | The "New film!" and award cards make room for a menu | PASS | 17 of 17 moments right in the whole game on the stand-in: a menu opened while the card is up sends it away at once, and it comes back when that closes only if there was no time to read it. The code before had 6 wrong: the card lay over the menu for 4 and 9 seconds |
 | 16 | A notice over an open menu, long and short, over 7 menus and cards on the 10 sizes: 180 pictures | PASS | None cuts the letters on the menu's sign any more: 55 lie right over them, 125 clear of them. The code before cut them in 52 of the same 180: a notice of two lines on every phone, any notice over Upgrades on a wide, low PC window (1530 x 607), and in Studio a short one over Staff on an iPhone 7 |
-| 17 | The code in the real Studio, without the five pictures (plain colours and the old icons), inside the staff thread's test of two people per job, on a PC and a simulated iPhone 7 | PASS | No errors in the Output, 59 frames a second in a full cinema. In 10 pictures of theirs the letters, their sizes, the frames, the signs, the keys and the names over heads are as they were drawn here. Three of them (the HUD and the Staff menu on the PC, the Staff menu on the phone) measured against the same screens drawn here: 60 words, all as wide as drawn and at most 1.6 px away on the PC, 2.4 px on the phone. It found three old faults of the menus, all fixed: a click between two cards closed the menu (tried again there with this code: it stays open), and checks 15 and 16 |
+| 17 | The code in the real Studio, without the five pictures (plain colours and the old icons), inside the staff thread's test of two people per job, on a PC and a simulated iPhone 7 | PASS | No errors in the Output, 59 frames a second in a full cinema. In 10 pictures of theirs the letters, their sizes, the frames, the signs, the keys and the names over heads are as they were drawn here. Three of them (the HUD and the Staff menu on the PC, the Staff menu on the phone) measured against the same screens drawn here: 60 of their 63 words, at most 1.6 px away and as wide as drawn on the PC, at most 2.4 px away and 3% wider on the phone (its picture is only 563 px wide, and three tiny words in it are too blurred to measure). It found three old faults of the menus, all fixed: a click between two cards closed the menu (tried again there with this code: it stays open), and checks 15 and 16 |
 | 18 | Every word in every screen, as wide as Roblox really draws it | PASS | The pictures of check 17 show that Roblox rounds a text's size up to a whole pixel of the screen: 20 px on a laptop at 125% comes out as 20.8, so its words are 4% wider. The drawings do the same now. 52 screens on 11 sizes (the ten and the laptop's own window) drawn again, 18,797 words, with the staff cards of the next step on top: none breaks into another line, none is cut, none is wider than its room, nothing new is covered. 118 of them come out 1 px smaller |
+| 19 | The prompts you press in your cinema ("Sell ticket", "Serve hot dog + soda", "Clean", "Buy land $750") as our own keys instead of Roblox's black plates | PASS | [The first minute](../img/first-ticket-key.jpg), on a Studio photo of that moment. 34 tests run the real code: a hold to the end, a hold let go too soon, a guest who comes or leaves, a prompt that goes while a finger is on it, and nothing left listening afterwards. The bots now play with these keys: all 51 goals on a phone and with a mouse, 470 presses on them, 0 errors, and 1,450 random presses with 0 errors. Drawn in ten states on the 11 sizes and filmed: nothing small, cut off or crooked. Roblox decides when a prompt shows and when it goes off, as before; the server is the same. How it feels under a thumb is for Studio (step 13) |
 
 ## Studio steps (after the upload)
 
@@ -84,7 +85,16 @@
     comes back after it. Earn a star with decorations: the star is stamped
     first, the banner comes down after it and goes back up. With the new
     cards in (#114): buy a level, its bulb pops and the key never turns grey.
-13. **Reduced Motion** and Effects on Low: the bulbs stay lit, nothing bounces,
+13. **The prompts**, with the E, with the mouse and by touch on a simulated
+    phone. "Sell ticket" is grey, turns green as a guest arrives, goes grey
+    after the last one; SOLD OUT too. Hold "Serve": gold runs to the end, the
+    key pops, the snack is served. Let go too soon: "Hold it" for a second,
+    nothing served. A finger beside the key, inside 12 px, still presses it.
+    "Buy land" on a sign you can't pay is green as far as your cash goes.
+    "Clean" on a dirty seat: gone as soon as the seat is clean. Walk away,
+    open build mode, switch to the other counter: no key stays behind. "Train"
+    on a worker's name still looks as it did. No black plate anywhere.
+14. **Reduced Motion** and Effects on Low: the bulbs stay lit, nothing bounces,
     no coins, and the cash still ends on the right number.
 
 ## Problems and rough edges

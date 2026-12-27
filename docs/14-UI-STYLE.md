@@ -50,7 +50,7 @@ says what it means:
 
 | Style (`Kit.styleButton`) | Colour | For |
 | --- | --- | --- |
-| `go` | Green | What spends or earns money: Buy, Hire, Train, Collect, Place. **Nothing else is green** |
+| `go` | Green | What spends or earns money: Buy, Hire, Train, Collect, Place, Sell ticket, Serve. **Nothing else is green** |
 | `plain` | Cream | Everything else |
 | `gold` | Gold | Done, the picked tab, a switch that is on, something you own |
 | `stop` | Red | Close, Sell |
@@ -93,6 +93,7 @@ same way looks like a web page, however good its pictures are.
 | A level | Its new bulb lights up with a pop | `Kit.lights` |
 | Money you win | Coins jump out of the prize, turn over in the air and land on your cash, which counts up as they land, never before | `HudController.payIn` |
 | A key | It comes up a little to meet the mouse and sinks for as long as you hold it | `Kit.button` |
+| A key in the world ("Sell ticket", "Clean") | It lands when you come near. While you hold it, it is down and gold runs along it, then it pops. Pressed while it is grey, it shakes | `Ui/PromptKey`: `Kit.land`, `Kit.holdKey`, `Kit.fillButton`, `Kit.leave` |
 | A dark plate with news | It is lit from behind: green for done, gold for new | `Kit.flash` |
 
 * **From the middle.** Roblox grows an object from its `AnchorPoint`, so a
@@ -111,7 +112,7 @@ same way looks like a web page, however good its pictures are.
 | --- | --- |
 | `Kit.plate(object, "card")` | Makes any Frame out of a piece. Call it again to change the piece |
 | `Kit.surface(object, top, bottom)` | The same, from a pair of Theme colours (`Theme.pieceOf`), for older code |
-| `Kit.button` | A key: `text`, `icon`, `style`, or `color` for a dab of paint. Set `Text` as usual; change its look only with `Kit.styleButton`, `Kit.colorButton`, `Kit.fillButton` |
+| `Kit.button` | A key: `text`, `icon`, `style`, or `color` for a dab of paint. Set `Text` as usual; change its look only with `Kit.styleButton`, `Kit.colorButton`, `Kit.fillButton` (from the left, green or another style) |
 | `Kit.iconButton`, `Kit.toy` | A toy with its caption: glows while its menu is open, a red "!" badge, in the dark when you can't use it |
 | `Kit.tag` | A ticket or a red tag with a word or an amount on it, and an icon over its left end |
 | `Kit.note` | A line or two on a dark plate just big enough for them, for words over the 3D world. Gives the label to write on |
@@ -121,7 +122,7 @@ same way looks like a web page, however good its pictures are.
 | `Kit.panel` | A menu: frame, sign, the icon on the sign's left end (`Theme.PanelIcons`), a red X. `hug` ends the frame where its contents do, `fit` lets it grow, `width()` is the room inside. A click on it stays on it |
 | `Kit.sign`, `Kit.bulbs` | The lit board for a title, and bulbs that chase along an edge |
 | `Kit.paper(card, top, bottom)` | Tints a card: notices by kind (`Theme.Toasts`) |
-| `Kit.pop`, `Kit.stamp`, `Kit.press`, `Kit.flash`, `Kit.shake`, `Kit.lightUp` | How things move (above) |
+| `Kit.pop`, `Kit.stamp`, `Kit.press`, `Kit.holdKey`, `Kit.land`, `Kit.leave`, `Kit.flash`, `Kit.shake`, `Kit.lightUp` | How things move (above) |
 | `Kit.box(object, x, y, width, height)` | Places a thing in pixels, held by its middle |
 | `Kit.highlight(object, true)` | Marks what is picked: a card turns gold, anything else gets a gold ring |
 | `Kit.label`, `Kit.icon` | Text that fits its box, and an icon from the atlas |
@@ -158,6 +159,9 @@ same way looks like a web page, however good its pictures are.
    sign's top needs room inside the CanvasGroup, or its tip is cut off.
 9. A new icon or piece is modelled in [art/hud](../art/hud/README.md), never
    an emoji and never taken from another game.
+10. A `ProximityPrompt` on something in your cinema is never Roblox's black
+    plate: its holder's tag goes in `PlotPromptController`, and what its key
+    says and its colour in `Logic/PromptLook`.
 
 ## How a piece gets on the screen
 
@@ -195,7 +199,7 @@ bounces.
 | Decision | What changes | What stays |
 | --- | --- | --- |
 | D-035 Marquee Night | The whole look: purple boards, candy buttons, Luckiest Guy and Fredoka One, capitals, flat icons | Our own icons, everything built from Theme and Kit, red signs and marquee bulbs |
-| D-020 UI plan | The left rail's buttons have no box | Where everything is, sizes, one menu at a time |
+| D-020 UI plan | The left rail's buttons have no box. The counter prompts are our own keys, not Roblox's black plates | Where everything is, sizes, one menu at a time, how a prompt works |
 | D-041 menus as cards | A level is a strip of bulbs, ribbons are red tags, buttons say "Buy", not "BUY" | The cards, their order and what they say |
 | D-054, D-098 the goal | A dark plate with its reward's ticket stuck on | The goals, when it folds |
 | D-049 sprint | A red running shoe on the phone's RUN button instead of the word | Where it is, tapped on and off, gold while on |
