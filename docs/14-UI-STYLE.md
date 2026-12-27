@@ -144,7 +144,9 @@ same way looks like a web page, however good its pictures are.
    air over and under them. No capital is under 7 px tall on a phone (a
    `TextSize` of about 14). On a key the words stay smaller than the key
    (`Kit.button` sees to it): letters from edge to edge look like nobody
-   looked.
+   looked. Leave a line 5% of its room free anyway: Roblox rounds a text's
+   size up to a whole pixel of the screen, so on a laptop at 125% a word of
+   20 px is as wide as one of 20.8 (measured in Studio, 2026-12-27).
 7. Every button is at least 44 px (`Theme.MIN_TAP`). A tool's key has a
    picture of what it does beside its word (`Ui/ActionBar`, by its id): on a
    phone you find it by the picture. The keyboard's key for it is a small
