@@ -170,7 +170,7 @@ end
 local pageShown = false -- the pieces' picture has loaded
 local pageAsked = false
 local pageGivenUp = false
-local plainOnes: { GuiObject } = {} -- wait for it, in their plain look
+local plainOnes: { [GuiObject]: RBXScriptConnection } = {} -- wait for it, in their plain look
 
 -- Its size on the screen, but not counting a pop (Kit.pop), which grows it
 -- and everything in it together.
@@ -306,7 +306,8 @@ local function loadPage()
 			end)
 			probe:Destroy()
 			if pageShown then
-				for _, object in plainOnes do
+				for object, watch in plainOnes do
+					watch:Disconnect()
 					wear(object)
 				end
 				break
@@ -331,7 +332,9 @@ local function dress(object: GuiObject, name: string)
 	elseif pageShown then
 		wear(object)
 	elseif before == nil and Skin.PAGE ~= "" and not pageGivenUp then
-		table.insert(plainOnes, object)
+		plainOnes[object] = object.Destroying:Once(function()
+			plainOnes[object] = nil -- gone before the picture came
+		end)
 		loadPage()
 	end
 end
@@ -918,7 +921,9 @@ function Kit.button(parent: Instance, props: ButtonProps): TextButton
 			if key.down and pushedAt == mine and button.GuiState ~= Enum.GuiState.Press then
 				key.down = false
 				releasedAt = os.clock()
-				drawKey(button, key)
+				if button.Parent then -- a tap can take its own button away (build mode's Move)
+					drawKey(button, key)
+				end
 			end
 		end)
 	end
