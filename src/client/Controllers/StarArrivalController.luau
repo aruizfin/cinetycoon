@@ -9,7 +9,8 @@
 -- A star that stops for a photo (D-103, `stage`) stands on a red carpet of
 -- its own on the street first, with its own crowd and flashes
 -- (RedCarpetController): there it gets only the searchlights and the
--- confetti, for as long as it stays. The door's carpet comes as it walks in.
+-- confetti, for as long as it stays. The door's carpet comes as it walks in,
+-- without searchlights: it had them on the street.
 --
 -- Settings (docs/05-UI.md section 8): Effects: Low skips the confetti;
 -- Other cinemas: Hide skips the carpet, flashes and confetti at someone
@@ -342,6 +343,16 @@ local function finish(visit: Visit)
 	visit.folder:Destroy()
 end
 
+-- Does this player's star stand, or did it just stand, on its own carpet?
+local function isOnStage(ownerUserId: number?): boolean
+	for _, visit in visits do
+		if visit.stage and visit.owner ~= nil and visit.owner == ownerUserId then
+			return true
+		end
+	end
+	return false
+end
+
 local function onStarArrival(payload: unknown)
 	if type(payload) ~= "table" then
 		return
@@ -393,7 +404,11 @@ local function onStarArrival(payload: unknown)
 			confetti(visit)
 		end
 	end
-	addSearchlights(visit)
+	-- A star that posed on its own carpet has its searchlights there. The
+	-- door's stand where its photographer's camera is, so it gets none here.
+	if stage or not isOnStage(visit.owner) then
+		addSearchlights(visit)
+	end
 end
 
 local function step()
