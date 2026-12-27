@@ -15,6 +15,8 @@ local Scoiattolo = require("../src/shared/Creatures/HopHopScoiattolo")
 local Pellicano = require("../src/shared/Creatures/CiakCiakPellicano")
 local Stellina = require("../src/shared/Creatures/MuahMuahStellina")
 local Tricheco = require("../src/shared/Creatures/GluGluTricheco")
+local Golden = require("../src/shared/Creatures/GoldenPellicano")
+local Diamond = require("../src/shared/Creatures/DiamondStellina")
 
 return function(t: TestKit.Kit)
 	local describe, it, expect = t.describe, t.it, t.expect
@@ -137,8 +139,13 @@ return function(t: TestKit.Kit)
 			)
 			local studs = at(place, "tag.Size.Y.Scale > 0")
 			expect(studs < at(place, "tag.StudsOffset.Y + tag.Size.Y.Scale / 2")).toBe(true)
-			expect(studs < at(place, "elseif tag then")).toBe(true)
-			expect(at(place, "elseif tag then") < at(place, "RARITY_TAG_CLEAR")).toBe(true)
+			-- A star's: half the label and a gap, twice (the gui is centred).
+			-- Read off the label, so the two can't drift apart.
+			local pixels = at(place, 'elseif tag and tag:IsA("BillboardGui") then')
+			expect(studs < pixels).toBe(true)
+			expect(pixels < at(place, "local clear = tag.Size.Y.Offset + 2 * STAR_TAG_GAP")).toBe(true)
+			expect(has(place, "UDim2.new(width, 0, ICON_STUDS, clear)")).toBe(true)
+			expect(has(place, "tag.StudsOffset.Y + ICON_STUDS / 2")).toBe(true)
 		end)
 
 		it("takes the tag off when they sit, so a full room is no wall of names", function()
@@ -146,6 +153,65 @@ return function(t: TestKit.Kit)
 			expect(
 				at(sit, "if not npc.star and Creatures.isCreature(npc.model) then") < at(sit, "removeNameTag")
 			).toBe(true)
+		end)
+	end)
+
+	-- Andres's playtest, 2026-12-27: "I don't know why I can't see his name,
+	-- but he seems like una foca." A star's label only said LEGENDARY.
+	describe("a star's label (GuestNpcs)", function()
+		local label = functionIn(npcs, "local function addStarLabel(")
+
+		it("says who it is over how rare it is", function()
+			local decorate = functionIn(npcs, "local function decorate(")
+			expect(has(decorate, "addStarLabel(model, head, rarity, color)")).toBe(true)
+			local name = at(
+				label,
+				"\t\ttagLine(billboard, species.displayName, Color3.new(1, 1, 1), 0, STAR_TAG_NAME)"
+			)
+			-- A placeholder avatar has no species: LEGENDARY alone, no error.
+			expect(at(label, "\tif species then\n") < name).toBe(true)
+			local tier = at(
+				label,
+				"\n\tlocal tier = tagLine(billboard, string.upper(rarity), color, STAR_TAG_NAME, STAR_TAG_RARITY)"
+			)
+			expect(name < tier).toBe(true)
+			expect(tier < at(label, 'if rarity == "Mythic" then')).toBe(true)
+			expect(has(label, "gradient.Color = RAINBOW")).toBe(true)
+		end)
+
+		it("reads from the street: in front of everything, as big at any distance", function()
+			expect(has(label, "billboard.AlwaysOnTop = true")).toBe(true)
+			expect(has(label, "UDim2.fromOffset(STAR_TAG_PIXELS.X, STAR_TAG_PIXELS.Y)")).toBe(true)
+			expect(number("STAR_TAG_MAX_DISTANCE") >= 150).toBe(true)
+			-- A third of the smallest phone's width (667 px) at most, and
+			-- wider than a Rare's tag ever gets.
+			local wide, high = pair("STAR_TAG_PIXELS")
+			local rare = pair("NAME_TAG_MAX_PIXELS")
+			expect(wide <= 222 and wide > rare).toBe(true)
+			-- LEGENDARY still ends 20 px under the label's middle: the name
+			-- went on top of it, not down over the star's face.
+			local bottom = (7 / 9 - 0.5) * high
+			expect(has(npcs, "local STAR_TAG_RARITY = 7 / 9")).toBe(true)
+			expect(math.abs(bottom - 20) < 0.01).toBe(true)
+		end)
+
+		it("fits every star's name", function()
+			-- "Muah Muah Stellina", the widest, is 218 of the label's 220 px at
+			-- full height in Studio. A longer name would come out smaller.
+			for _, sheet in { Pellicano, Stellina, Tricheco, Golden, Diamond } :: { any } do
+				expect(#sheet.displayName > 0 and #sheet.displayName <= 19).toBe(true)
+			end
+		end)
+
+		it("keeps an angry star's face over it, by pixels", function()
+			local grumpy = functionIn(npcs, "local function showGrumpy(")
+			local star = at(grumpy, "if npc.star then")
+			expect(at(grumpy, 'overHead("Grumpy",') < star).toBe(true)
+			expect(star < at(grumpy, "UDim2.new(GRUMPY_STUDS, 0, GRUMPY_STUDS, clear)")).toBe(true)
+			expect(has(grumpy, "local clear = STAR_TAG_PIXELS.Y")).toBe(true)
+			-- By its bottom edge: up close the face is smaller than its room.
+			expect(has(grumpy, "frame.AnchorPoint = Vector2.new(0.5, 1)")).toBe(true)
+			expect(has(grumpy, "frame.Position = UDim2.new(0.5, 0, 1, -clear)")).toBe(true)
 		end)
 	end)
 

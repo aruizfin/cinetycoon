@@ -29,8 +29,7 @@ local Kit = require(Ui:WaitForChild("Kit"))
 local TAG = "SnackBubble"
 local BUBBLE_NAME = "SnackBubble"
 local RARITY_TAG_NAME = "RarityTag" -- GuestNpcs' rarity label over the head
-local RARITY_TAG_STUDS = 2.5 -- that label's StudsOffset (GuestNpcs.decorate)
-local RARITY_TAG_CLEAR = 52 -- px: twice (half a star's 40 px label + a 6 px gap)
+local STAR_TAG_GAP = 6 -- px: from a star's label to the bubble
 local NAME_TAG_GAP_STUDS = 0.2 -- from a Rare's or an Epic's name tag to the bubble
 local ICON_STUDS = 1.1 -- the bubble's height, and the width of each icon
 local PAD_STUDS = 0.5 -- the bubble's ends
@@ -149,13 +148,15 @@ local function place(bubble: Bubble, icons: number)
 		bubble.gui.Size = UDim2.fromScale(width, ICON_STUDS)
 		bubble.gui.StudsOffset = Vector3.new(0, top + NAME_TAG_GAP_STUDS + ICON_STUDS / 2, 0)
 		bubble.frame.Size = UDim2.fromScale(1, 1)
-	elseif tag then
-		-- The gui is the bubble plus RARITY_TAG_CLEAR px under it, centred
-		-- half a bubble over the label's middle: the bubble's bottom edge
-		-- sits RARITY_TAG_CLEAR / 2 px over that middle at any distance.
-		bubble.gui.Size = UDim2.new(width, 0, ICON_STUDS, RARITY_TAG_CLEAR)
-		bubble.gui.StudsOffset = Vector3.new(0, RARITY_TAG_STUDS + ICON_STUDS / 2, 0)
-		bubble.frame.Size = UDim2.new(1, 0, 1, -RARITY_TAG_CLEAR)
+	elseif tag and tag:IsA("BillboardGui") then
+		-- A star's label, in pixels. The gui is the bubble plus `clear` px
+		-- under it, centred half a bubble over the label's middle: the
+		-- bubble's bottom edge sits clear / 2 px over that middle (half the
+		-- label and the gap) at any distance.
+		local clear = tag.Size.Y.Offset + 2 * STAR_TAG_GAP
+		bubble.gui.Size = UDim2.new(width, 0, ICON_STUDS, clear)
+		bubble.gui.StudsOffset = Vector3.new(0, tag.StudsOffset.Y + ICON_STUDS / 2, 0)
+		bubble.frame.Size = UDim2.new(1, 0, 1, -clear)
 	else
 		bubble.gui.Size = UDim2.fromScale(width, ICON_STUDS)
 		bubble.gui.StudsOffset = Vector3.new(0, head.Size.Y / 2 + HEAD_GAP_STUDS + ICON_STUDS / 2, 0)
