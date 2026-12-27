@@ -770,6 +770,18 @@ function GoalController.bottom(): number
 	return view.gui.AbsolutePosition.Y + Theme.PADDING + view.height
 end
 
+-- What the chip covers now, in px under the top bar (the space of
+-- AbsolutePosition); nil while it doesn't show. The name over a worker of
+-- yours keeps clear of it (StaffController).
+function GoalController.box(): Rect?
+	local view = chip
+	if view == nil or not shown then
+		return nil
+	end
+	local from = view.button.AbsolutePosition
+	return Rect.new(from, from + view.button.AbsoluteSize)
+end
+
 -- Whether a done goal still waits for its GOAL DONE!: goals done together
 -- cheer one after the other, and an award's banner comes after its own
 -- (AwardController).

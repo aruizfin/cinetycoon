@@ -26,7 +26,8 @@
 -- they have something to say, the name stays: at the starter's booth the
 -- screen is right behind the Cashier (PR 114's Studio test). While you watch
 -- a film in its room the pins go too. In build mode every name is gone: one
--- thing at a time.
+-- thing at a time. Where the top bar or the NEXT GOAL box covers one of
+-- yours, it hangs under their chin instead (StaffTag.Place).
 --
 -- Display only: the server puts who a worker is on their model (Staff.luau),
 -- and training is the Staff menu's request, checked by the server.
@@ -59,6 +60,7 @@ local SoundBank = require(Client:WaitForChild("SoundBank"))
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
 local CinemaLightController = require(Controllers:WaitForChild("CinemaLightController"))
+local GoalController = require(Controllers:WaitForChild("GoalController"))
 local HudController = require(Controllers:WaitForChild("HudController"))
 local TutorialController = require(Controllers:WaitForChild("TutorialController"))
 
@@ -130,11 +132,14 @@ type Worker = {
 	icon: GuiObject,
 	label: TextLabel,
 	own: Own?,
-	top: StaffTag.Part, -- the highest part that shows now (StaffTag.box)
+	top: StaffTag.Part, -- the part farthest from the pill that shows now (StaffTag.box)
 	wide: boolean,
 	shape: StaffTag.Shape,
 	covered: boolean, -- a picture is behind it now
 	clearSince: number?, -- when a covered one was first seen clear (TagCover.settle)
+	place: StaffTag.Place,
+	freeSince: number?, -- the same for one under the chin: when its place over the head was first free
+	lift: number, -- studs from the middle of the head up to it, over the head
 	inView: boolean, -- on this screen now, and close enough to show
 	reach: number, -- studs: how far it shows
 }
@@ -193,9 +198,8 @@ local function setText(label: TextLabel, text: string)
 	end
 end
 
--- Puts `object` in the slot of `part`: `x` and `width` as shares of the tag's width.
-local function put(object: GuiObject, part: StaffTag.Part, x: number, width: number)
-	local slot = StaffTag.slot(part)
+-- Puts `object` in a slot of the tag: `x` and `width` as shares of its width.
+local function put(object: GuiObject, slot: StaffTag.Slot, x: number, width: number)
 	object.AnchorPoint = Vector2.zero
 	object.Position = UDim2.fromScale(x, slot.y)
 	object.Size = UDim2.fromScale(width, slot.h)
@@ -205,31 +209,44 @@ local PILL_SHARE = 1 / StaffTag.WIDE -- the pill's share of the tag's width
 local HIGH_SHARE = StaffTag.MAX.h / StaffTag.MAX.w * PILL_SHARE -- the pill's height as a share of the tag's width
 local KEY_SHARE = 0.62 -- the key's side, in pill heights
 
+local BAR_SHARE = PILL_SHARE * 0.7
+local SLOT_HEIGHT = StaffTag.slot("pill", "over").h -- the pill's height as a share of the tag's
+local ARROW = StaffTag.slot("arrow", "over")
+
 -- The name in the middle; close to one of yours it moves to the left and
 -- the pill grows to hold TRAIN beside it. Folded, only the icon in its ring.
+-- What they say and the bar are over and under it, or both under it while it
+-- hangs under their chin.
 local function layout(worker: Worker)
 	local own = worker.own
-	local slot = StaffTag.slot("pill")
+	local place: StaffTag.Place = worker.place
+	local slot = StaffTag.slot("pill", place)
 	local pin = worker.shape == "pin"
+	if own then
+		put(own.talk, StaffTag.slot("talk", place), 0, 1)
+		put(own.bar, StaffTag.slot("bar", place), (1 - BAR_SHARE) / 2, BAR_SHARE)
+		own.train.Position = UDim2.fromScale(PILL_SHARE + 0.005, slot.y + slot.h * 0.09)
+		own.key.Position = UDim2.fromScale(1, slot.y)
+	end
 	worker.label.Visible = not pin
 	worker.pill.SizeConstraint = if pin
 		then Enum.SizeConstraint.RelativeYY
 		else Enum.SizeConstraint.RelativeXY
 	if pin then
-		local high = slot.h * StaffTag.PIN
-		local top = slot.y + slot.h - high -- it stands where the pill does
+		local top, bottom = StaffTag.span(place, "pill", true)
 		worker.pill.AnchorPoint = Vector2.new(0.5, 0)
 		worker.pill.Position = UDim2.fromScale(0.5, top)
-		worker.pill.Size = UDim2.fromScale(high, high)
-		worker.icon.Position = UDim2.fromScale(0.5, top + high / 2)
+		worker.pill.Size = UDim2.fromScale(bottom - top, bottom - top)
+		worker.icon.Position = UDim2.fromScale(0.5, (top + bottom) / 2)
 		if own then
-			own.up.Position = UDim2.fromScale(0.5 + HIGH_SHARE * StaffTag.PIN * 0.45, slot.y + slot.h * 0.85)
+			own.up.Position =
+				UDim2.fromScale(0.5 + HIGH_SHARE * StaffTag.PIN * 0.45, bottom - (bottom - top) * 0.1)
 		end
 		return
 	end
 	local train = own ~= nil and own.train.Visible
 	local left = if train then 0 else (1 - PILL_SHARE) / 2
-	put(worker.pill, "pill", left, if train then 1 else PILL_SHARE)
+	put(worker.pill, slot, left, if train then 1 else PILL_SHARE)
 	-- The icon over the pill's left end, a little bigger than the pill.
 	worker.icon.Position = UDim2.fromScale(left + PILL_SHARE * 0.09, slot.y + slot.h / 2)
 	-- The green arrow takes the right end while it shows.
@@ -242,6 +259,16 @@ local function layout(worker: Worker)
 	end
 end
 
+-- Stands the tag over the hat, or hangs it under the chin.
+local function stand(worker: Worker)
+	local over = worker.place == "over"
+	worker.gui.StudsOffsetWorldSpace = Vector3.new(0, if over then worker.lift else -StaffTag.UNDER_HEAD, 0)
+	worker.gui.SizeOffset = Vector2.new(0, if over then 0.5 else -0.5)
+	worker.body.AnchorPoint = Vector2.new(0.5, if over then 1 else 0)
+	worker.body.Position =
+		UDim2.new(0.5, 0, if over then 1 else 0, if over then -StaffTag.PAD / 2 else StaffTag.PAD / 2)
+end
+
 local function makePill(body: Frame, id: string, mine: boolean): (Frame, GuiObject, TextLabel)
 	-- The Marquee Night pill (D-035): dark purple, a gold ring on yours, a
 	-- lilac one on other players' staff.
@@ -251,7 +278,7 @@ local function makePill(body: Frame, id: string, mine: boolean): (Frame, GuiObje
 	ring.Color = if mine then Theme.Colors.gold else Theme.Colors.textDim
 	pill.Parent = body
 	local icon = Kit.icon(body, IconAtlas.UPGRADES[id] or IconAtlas.FALLBACK, {
-		size = UDim2.fromScale(StaffTag.slot("pill").h * 1.15, StaffTag.slot("pill").h * 1.15),
+		size = UDim2.fromScale(SLOT_HEIGHT * 1.15, SLOT_HEIGHT * 1.15),
 		anchor = Vector2.new(0.5, 0.5),
 	})
 	icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
@@ -272,7 +299,6 @@ local function makeTalk(body: Frame): (Frame, TextLabel)
 	local talk = Instance.new("Frame")
 	talk.Name = "Talk"
 	Kit.surface(talk, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.45, 0), 2)
-	put(talk, "talk", 0, 1)
 	talk.Visible = false
 	talk.ZIndex = 2
 	talk.Parent = body
@@ -297,7 +323,6 @@ local function makeBar(body: Frame): (Frame, Frame)
 	bar.BackgroundTransparency = 0.25
 	bar.BorderSizePixel = 0
 	Kit.corner(bar, UDim.new(0.5, 0))
-	put(bar, "bar", (1 - PILL_SHARE * 0.7) / 2, PILL_SHARE * 0.7)
 	bar.Visible = false
 	bar.Parent = body
 	local fill = Instance.new("Frame")
@@ -316,7 +341,7 @@ local function makeUp(body: Frame): Frame
 	up.Name = "CanTrain"
 	up.AnchorPoint = Vector2.new(0.5, 0.5)
 	up.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	up.Size = UDim2.fromScale(StaffTag.slot("pill").h * 0.74, StaffTag.slot("pill").h * 0.74)
+	up.Size = UDim2.fromScale(SLOT_HEIGHT * 0.74, SLOT_HEIGHT * 0.74)
 	Kit.surface(up, Theme.Buttons.go.top, Theme.Buttons.go.bottom, UDim.new(0.5, 0), 1.5)
 	up.Visible = false
 	up.ZIndex = 3
@@ -333,19 +358,16 @@ end
 
 -- TRAIN, inside the pill's right end, with its key on the corner.
 local function makeTrain(body: Frame): (TextButton, Frame, TextLabel)
-	local slot = StaffTag.slot("pill")
 	local train = Kit.button(body, { name = "Train", text = "Train", style = "go", maxText = 22 })
-	train.Position = UDim2.fromScale(PILL_SHARE + 0.005, slot.y + slot.h * 0.09)
-	train.Size = UDim2.fromScale(1 - PILL_SHARE - 0.02, slot.h * 0.82)
+	train.Size = UDim2.fromScale(1 - PILL_SHARE - 0.02, SLOT_HEIGHT * 0.82)
 	train.Selectable = false -- a gamepad has its own button for it
 	train.Visible = false
 	train.ZIndex = 3
 	local key = Instance.new("Frame")
 	key.Name = "Key"
 	key.AnchorPoint = Vector2.new(0.6, 0.45)
-	key.Position = UDim2.fromScale(1, slot.y)
 	key.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	key.Size = UDim2.fromScale(slot.h * KEY_SHARE, slot.h * KEY_SHARE)
+	key.Size = UDim2.fromScale(SLOT_HEIGHT * KEY_SHARE, SLOT_HEIGHT * KEY_SHARE)
 	Kit.surface(key, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.25, 0), 1.5)
 	key.Visible = false
 	key.ZIndex = 6
@@ -418,10 +440,9 @@ local function makeOwn(body: Frame, model: Model, root: BasePart): Own
 	local talk, talkText = makeTalk(body)
 	local up = makeUp(body)
 	local arrow = Kit.icon(body, "arrow", { name = "Here", anchor = Vector2.new(0.5, 0) })
-	local slot = StaffTag.slot("arrow")
 	arrow.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	arrow.Size = UDim2.fromScale(slot.h, slot.h)
-	arrow.Position = UDim2.fromScale(0.5, slot.y)
+	arrow.Size = UDim2.fromScale(ARROW.h, ARROW.h)
+	arrow.Position = UDim2.fromScale(0.5, ARROW.y)
 	arrow.Visible = false
 	-- One clear button over the name and what they say (update sizes it).
 	local tap = Instance.new("TextButton")
@@ -504,7 +525,6 @@ local function makeWorker(model: Model, head: BasePart, root: BasePart, member: 
 	local wide, tall = StaffTag.WIDE, StaffTag.TALL
 	gui.Size =
 		UDim2.new(studs.w * wide, px.w * wide + StaffTag.PAD, studs.h * tall, px.h * tall + StaffTag.PAD)
-	gui.SizeOffset = Vector2.new(0, 0.5) -- its bottom edge stands on the point over the head
 	local reach = if mine then StaffTag.OWN_DISTANCE else StaffTag.DISTANCE
 	gui.MaxDistance = reach
 	gui.LightInfluence = 0 -- readable in a dark cinema
@@ -514,8 +534,6 @@ local function makeWorker(model: Model, head: BasePart, root: BasePart, member: 
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
-	body.AnchorPoint = Vector2.new(0.5, 1)
-	body.Position = UDim2.new(0.5, 0, 1, -StaffTag.PAD / 2)
 	body.Size = UDim2.new(1, -StaffTag.PAD, 1, -StaffTag.PAD)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(most.w * wide, most.h * tall)
@@ -540,10 +558,14 @@ local function makeWorker(model: Model, head: BasePart, root: BasePart, member: 
 		shape = "whole",
 		covered = false,
 		clearSince = nil,
+		place = "over",
+		freeSince = nil,
+		lift = StaffTag.OVER_HEAD,
 		inView = false,
 		reach = reach,
 	}
 	layout(worker)
+	stand(worker)
 	local own = worker.own
 	if own then
 		own.tap.Activated:Connect(function()
@@ -587,11 +609,15 @@ local function bounce(own: Own, on: boolean)
 		return
 	end
 	own.bouncing = on
-	local slot = StaffTag.slot("arrow")
 	local arrow = own.arrow
 	if on and not GuiService.ReducedMotionEnabled then
-		arrow.Position = UDim2.fromScale(0.5, slot.y)
-		Kit.tween(arrow, "bob", Theme.Tweens.bob, { Position = UDim2.fromScale(0.5, slot.y - slot.h * 0.16) })
+		arrow.Position = UDim2.fromScale(0.5, ARROW.y)
+		Kit.tween(
+			arrow,
+			"bob",
+			Theme.Tweens.bob,
+			{ Position = UDim2.fromScale(0.5, ARROW.y - ARROW.h * 0.16) }
+		)
 	else
 		Kit.forget(arrow)
 	end
@@ -629,8 +655,9 @@ local function drawOwn(worker: Worker, own: Own, level: number, cash: number, no
 		Kit.pop(own.talk, 1.15)
 	end
 	own.talk.Visible = talks
-	own.arrow.Visible = own.greeting
-	bounce(own, own.greeting)
+	local pointed = own.greeting and worker.place == "over"
+	own.arrow.Visible = pointed
+	bounce(own, pointed)
 
 	local train = own.near and price ~= nil
 	local moved = own.train.Visible ~= train
@@ -672,13 +699,12 @@ local function reshape(worker: Worker)
 	if own then
 		local pin = shape == "pin"
 		own.bar.Visible = own.working and not pin
-		local bottom = StaffTag.slot("pill")
-		local top = if pin then bottom.h * StaffTag.PIN else bottom.y + bottom.h - StaffTag.slot(worker.top).y
-		own.tap.Position = UDim2.new(0.5, 0, bottom.y + bottom.h, StaffTag.PAD / 2)
+		local top, bottom = StaffTag.span(worker.place, worker.top, pin)
+		own.tap.Position = UDim2.new(0.5, 0, bottom, StaffTag.PAD / 2)
 		own.tap.Size = UDim2.new(
 			if pin then HIGH_SHARE * StaffTag.PIN elseif worker.wide then 1 else PILL_SHARE,
 			StaffTag.PAD,
-			top,
+			bottom - top,
 			StaffTag.PAD
 		)
 	end
@@ -758,8 +784,8 @@ local function update(dt: number)
 			text ..= ` <font color="#{GOLD_HEX}">Lv {level}</font>`
 		end
 		setText(worker.label, text)
-		worker.gui.StudsOffsetWorldSpace =
-			Vector3.new(0, StaffTag.lift(numberAttribute(model, LIFT_ATTRIBUTE)), 0)
+		worker.lift = StaffTag.lift(numberAttribute(model, LIFT_ATTRIBUTE))
+		stand(worker)
 		local mood: StaffOutfit.Mood = "happy"
 		if own then
 			mood = drawOwn(worker, own, level, cash, now)
@@ -812,8 +838,24 @@ local function pictureOf(camera: Camera, model: Instance, view: Vector2): Pictur
 	return if box then { box = box, centre = centre, normal = normal } else nil
 end
 
+-- What the game's own buttons cover at the top of this screen, in viewport
+-- px: the top bar, and the NEXT GOAL box while it shows.
+local function hudBoxes(view: Vector2): { TagCover.Box }
+	local bar = GuiService:GetGuiInset().Y
+	local boxes: { TagCover.Box } = { { x0 = 0, y0 = -math.huge, x1 = view.X, y1 = bar } }
+	local goal = GoalController.box()
+	if goal then
+		table.insert(
+			boxes,
+			{ x0 = goal.Min.X, y0 = goal.Min.Y + bar, x1 = goal.Max.X, y1 = goal.Max.Y + bar }
+		)
+	end
+	return boxes
+end
+
 -- Each name folds while it would sit on a picture behind it, and opens again
--- once it has been clear for a moment (Logic/TagCover, reshape). Also notes
+-- once it has been clear for a moment (Logic/TagCover, reshape). One of
+-- yours hangs under their chin while a button is over its place. Also notes
 -- which ones are on this screen at all.
 local function checkCover(camera: Camera)
 	local view = camera.ViewportSize
@@ -825,16 +867,17 @@ local function checkCover(camera: Camera)
 			table.insert(pictures, picture)
 		end
 	end
+	local buttons = hudBoxes(view)
 	local atOneStud = view.Y / (2 * math.tan(math.rad(camera.FieldOfView) / 2))
 	for _, worker in workers do
 		worker.inView = false
-		local over = worker.head.Position + worker.gui.StudsOffsetWorldSpace
+		local over = worker.head.Position + Vector3.new(0, worker.lift, 0)
 		if (over - eye).Magnitude > worker.reach then
 			continue -- too far to show anyway: left as it is
 		end
-		local point = camera:WorldToViewportPoint(over)
-		local box =
-			StaffTag.box({ x = point.X, y = point.Y, z = point.Z }, atOneStud, worker.top, worker.wide)
+		local projected = camera:WorldToViewportPoint(over)
+		local point: StaffTag.Point = { x = projected.X, y = projected.Y, z = projected.Z }
+		local box = StaffTag.box(point, atOneStud, worker.top, worker.wide)
 		if box == nil then
 			continue -- behind the camera
 		end
@@ -849,10 +892,33 @@ local function checkCover(camera: Camera)
 			TagCover.settle(was, TagCover.hidden(box, behind, was), worker.clearSince, os.clock())
 		worker.covered = covered
 		worker.clearSince = since
-		if covered ~= was then
+		local moved = covered ~= was
+		local own = worker.own
+		if own then
+			-- The words count, not the gold arrow: it may pass behind a button.
+			local words =
+				StaffTag.box(point, atOneStud, if own.talk.Visible then "talk" else "pill", worker.wide)
+			local hung = worker.place == "under"
+			local under, freeSince = TagCover.settle(
+				hung,
+				words ~= nil and TagCover.hidden(words, buttons, hung, TagCover.HUD_CLEAR),
+				worker.freeSince,
+				os.clock()
+			)
+			worker.freeSince = freeSince
+			if under ~= hung then
+				moved = true
+				worker.place = if under then "under" else "over"
+				layout(worker)
+				stand(worker)
+				Kit.pop(worker.body, 1.06)
+			end
+		end
+		if moved then
 			reshape(worker) -- at once
 		end
-		worker.inView = box.x1 > 0 and box.x0 < view.X and box.y1 > 0 and box.y0 < view.Y
+		local face = camera:WorldToViewportPoint(worker.head.Position)
+		worker.inView = face.X > 0 and face.X < view.X and face.Y > 0 and face.Y < view.Y
 	end
 end
 

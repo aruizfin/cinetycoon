@@ -6,7 +6,8 @@
 --           can afford to train them; close to you it also says TRAIN
 --   talk    what they say: "7 in line! Train me!" (Logic/StaffTalk)
 --   arrow   the gold arrow over someone you just hired
--- This has its sizes and rules; StaffController draws it.
+-- Where the goal box or the top bar is in the way it hangs under their chin
+-- instead (Place). This has its sizes and rules; StaffController draws it.
 --
 -- Its size is part studs, part pixels: it shrinks with distance like a sign,
 -- but stays readable on a phone, and up close it stops at MAX. Playtest
@@ -35,18 +36,30 @@ StaffTag.OWN_DISTANCE = 70 -- ...but yours do: from the booth to the last row of
 StaffTag.PIN = 1.5 -- the folded tag, a round pin: its height and width in pill heights
 StaffTag.PAD = 20 -- px of clear tap room round it (a pill on a phone is about 23 px tall)
 StaffTag.OVER_HEAD = 1.5 -- studs from the middle of the head to its bottom edge: clear of a hat
+StaffTag.UNDER_HEAD = 0.6 -- studs from there down to its top edge while it hangs under the chin
 
 export type Part = "bar" | "pill" | "talk" | "arrow"
 -- Where a part sits, as shares of the whole tag's height: its top edge, its height.
 export type Slot = { y: number, h: number }
 
--- Bottom to top: each part's height, and the gap over it, in pill heights.
+-- Where the tag is: "over" the hat, or "under" the chin, like the name under
+-- a portrait, while the top bar or the NEXT GOAL box covers its place up
+-- there. On an iPhone 7 that box lay over the Cashier's name and TRAIN from
+-- nearly everywhere (PR 114's Studio test). What they say is under the name
+-- then, and there is no gold arrow.
+export type Place = "over" | "under"
+
+-- Over the head, bottom to top: each part's height, and the gap over it, in
+-- pill heights.
 local STACK: { { part: Part, height: number, gap: number } } = {
 	{ part = "bar", height = 0.2, gap = 0.1 },
 	{ part = "pill", height = 1, gap = 0.16 },
 	{ part = "talk", height = 0.95, gap = 0.1 },
 	{ part = "arrow", height = 1.2, gap = 0.2 }, -- the gap: room to bob
 }
+-- Under the chin, top to bottom, HANGING_GAP pill heights apart.
+local HANGING: { Part } = { "pill", "bar", "talk" }
+local HANGING_GAP = 0.1
 
 local tall = 0
 local tops: { [string]: number } = {} -- each part's top edge, in pill heights over the bottom
@@ -58,13 +71,32 @@ end
 
 StaffTag.TALL = tall -- the whole tag's height, in pills
 
-local slots: { [string]: Slot } = {}
+local over: { [string]: Slot } = {}
 for _, each in STACK do
-	slots[each.part] = { y = 1 - tops[each.part] / tall, h = each.height / tall }
+	over[each.part] = { y = 1 - tops[each.part] / tall, h = each.height / tall }
+end
+local under: { [string]: Slot } = {}
+local lowest = 0
+for _, part in HANGING do
+	under[part] = { y = lowest, h = over[part].h }
+	lowest += over[part].h + HANGING_GAP / tall
+end
+under.arrow = under.talk -- (it doesn't show there)
+
+function StaffTag.slot(part: Part, place: Place): Slot
+	return if place == "over" then over[part] else under[part]
 end
 
-function StaffTag.slot(part: Part): Slot
-	return slots[part]
+-- What shows of the tag, as shares of its height from the top: from the
+-- pill to `last`, the part farthest from it that shows now, or only the pin.
+function StaffTag.span(place: Place, last: Part, pin: boolean): (number, number)
+	local pill, far = StaffTag.slot("pill", place), StaffTag.slot(last, place)
+	if pin then
+		local high = pill.h * StaffTag.PIN
+		local top = if place == "over" then pill.y + pill.h - high else pill.y
+		return top, top + high
+	end
+	return math.min(pill.y, far.y), math.max(pill.y + pill.h, far.y + far.h)
 end
 
 -- How the tag shows now. "whole": all of it; "pin": only the job's icon in
@@ -97,8 +129,8 @@ function StaffTag.pill(pixelsPerStud: number): Size
 	}
 end
 
--- The box the tag covers on the screen: `at` is the point its bottom edge
--- stands on, projected (z = studs in front of the camera), `pixelsAtOneStud`
+-- The box the tag covers on the screen over their head: `at` is the point
+-- its bottom edge stands on, projected (z = studs in front of the camera), `pixelsAtOneStud`
 -- how many px a stud covers one stud away. `top`: the highest part it shows
 -- now; `wide`: whether it shows something as wide as the tag (what they say,
 -- or TRAIN). Nil when it is behind the camera.

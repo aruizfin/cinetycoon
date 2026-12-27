@@ -50,6 +50,7 @@ Over every worker is a name tag. On your own staff it does more:
 | You see | When | Rule |
 | --- | --- | --- |
 | "Penny **Lv 1**" with the job's icon, a gold ring round it | Always, within 70 studs: from the booth to the last row of a first cinema. Lilac ring on other players' staff, within 40 | While it would lie over a film it folds to a **round pin** with the job's icon (`Logic/TagCover`), so you always see where your cleaner is. It opens when you come close or they have something to say. While you watch the film in its room the pin goes too (D-098: the film gets the screen). Gone in build mode |
+| The same tag **under their chin** | The top bar or the NEXT GOAL box covers its place over the head | On an iPhone 7 that box lay over the Cashier's name and TRAIN from nearly everywhere. The name goes back up half a second after its place is free. What they say is under the name then, and the gold arrow stays away. Your own staff only |
 | A **green spot with an arrow up** | You can afford their next level | |
 | A **TRAIN** button in the tag, with its key: F, or Y on a gamepad | You stand within 10 studs | A ProximityPrompt we draw ourselves, so it never lies on the counter's "E Sell ticket" |
 | "**7 in line! Train me!**" | They can't keep up and you can afford to train them | They ask for 6 seconds, then every 25 seconds, not all the time. They never ask for what you can't pay |
@@ -57,7 +58,9 @@ Over every worker is a name tag. On your own staff it does more:
 | "**Hi, I'm Penny! Tap me!**" under a gold arrow | You just hired them, for 12 seconds or until you tap | If they aren't in view, the arrow points at the STAFF button. Not during the guide, not over a menu |
 
 A tap or a click on the tag **or on the person**, or F close to them, opens
-the Staff menu at their card. The mouse draws a gold line round them first.
+the Staff menu at their card. The mouse draws a gold line round them first,
+and it goes when the mouse leaves: checked by us, because Roblox stops
+telling while a menu or a button is under the mouse.
 The click lands on one clear box round the whole body: on the body itself
 two clicks in three were lost, because an arm or the broom moved under the
 mouse between press and release.

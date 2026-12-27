@@ -19,6 +19,7 @@ export type Box = { x0: number, y0: number, x1: number, y1: number }
 
 TagCover.MARGIN = 6 -- px: a tag this close to a picture counts as on it
 TagCover.CLEAR = 40 -- px: a hidden tag shows again only this far from every picture, so it never flickers at an edge
+TagCover.HUD_CLEAR = 12 -- px: the same for the boxes of the game's own buttons, which never move
 TagCover.NEAR = 0.1 -- studs: a picture passing the camera is cut this far in front of it (inFront)
 TagCover.SHOW_AFTER = 0.5 -- s: a hidden tag shows again only once it has been clear this long (settle)
 
@@ -84,9 +85,9 @@ end
 
 -- Whether the tag with box `tag` is hidden, given the boxes of the pictures
 -- behind it: while it comes within MARGIN px of one; once hidden (`wasHidden`)
--- until it is CLEAR px from all of them.
-function TagCover.hidden(tag: Box, pictures: { Box }, wasHidden: boolean): boolean
-	local margin = if wasHidden then TagCover.CLEAR else TagCover.MARGIN
+-- until it is `clear` px (CLEAR) from all of them.
+function TagCover.hidden(tag: Box, pictures: { Box }, wasHidden: boolean, clear: number?): boolean
+	local margin = if wasHidden then clear or TagCover.CLEAR else TagCover.MARGIN
 	for _, picture in pictures do
 		if near(tag, picture, margin) then
 			return true

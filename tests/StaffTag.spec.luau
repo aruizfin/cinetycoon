@@ -1,6 +1,7 @@
 --!strict
 local TestKit = require("./TestKit")
 local StaffTag = require("../src/shared/Logic/StaffTag")
+local TagCover = require("../src/shared/Logic/TagCover")
 
 -- How many px one stud covers one stud away, in a window `height` px tall at
 -- Roblox's default 70 degree field of view.
@@ -19,20 +20,77 @@ return function(t: TestKit.Kit)
 		it("stacks the parts from the bottom up, none over another", function()
 			local below = 1
 			for _, part in PARTS do
-				local slot = StaffTag.slot(part)
+				local slot = StaffTag.slot(part, "over")
 				expect(slot.y + slot.h <= below + 1e-9).toBe(true)
 				expect(slot.y > 0).toBe(true)
 				below = slot.y
 			end
-			local bar = StaffTag.slot("bar")
+			local bar = StaffTag.slot("bar", "over")
 			expect(math.abs(bar.y + bar.h - 1) < 1e-9).toBe(true) -- the bar is the bottom edge
 		end)
 		it("measures them in pills", function()
-			expect(math.abs(StaffTag.slot("pill").h * StaffTag.TALL - 1) < 1e-9).toBe(true)
+			expect(math.abs(StaffTag.slot("pill", "over").h * StaffTag.TALL - 1) < 1e-9).toBe(true)
 		end)
 		it("leaves the gold arrow room to bob", function()
-			local arrow = StaffTag.slot("arrow")
+			local arrow = StaffTag.slot("arrow", "over")
 			expect(arrow.y - arrow.h * 0.16 >= 0).toBe(true)
+		end)
+		it("hangs under the chin with the name first, then the bar, then what they say", function()
+			local above = 0
+			for _, part in { "pill", "bar", "talk" } :: { StaffTag.Part } do
+				local slot = StaffTag.slot(part, "under")
+				expect(slot.y >= above).toBe(true)
+				expect(slot.h).toBe(StaffTag.slot(part, "over").h) -- as big as over the head
+				above = slot.y + slot.h
+			end
+			expect(StaffTag.slot("pill", "under").y).toBe(0)
+			expect(above <= 1).toBe(true)
+		end)
+	end)
+
+	describe("span", function()
+		it("is what you can tap: from the name to the words", function()
+			local over, under = StaffTag.slot("talk", "over"), StaffTag.slot("talk", "under")
+			local pillOver, pillUnder = StaffTag.slot("pill", "over"), StaffTag.slot("pill", "under")
+			local y0, y1 = StaffTag.span("over", "talk", false)
+			expect(y0).toBe(over.y)
+			expect(y1).toBe(pillOver.y + pillOver.h)
+			y0, y1 = StaffTag.span("under", "talk", false)
+			expect(y0).toBe(pillUnder.y)
+			expect(y1).toBe(under.y + under.h)
+			y0, y1 = StaffTag.span("under", "pill", false)
+			expect(y1 - y0).toBe(pillUnder.h)
+		end)
+		it("is the pin while it is folded, on the edge the name stands on", function()
+			local pill = StaffTag.slot("pill", "over")
+			local y0, y1 = StaffTag.span("over", "talk", true)
+			expect(math.abs((y1 - y0) / pill.h - StaffTag.PIN) < 1e-9).toBe(true)
+			expect(math.abs(y1 - (pill.y + pill.h)) < 1e-9).toBe(true)
+			y0, y1 = StaffTag.span("under", "talk", true)
+			expect(y0).toBe(0)
+			expect(math.abs(y1 / pill.h - StaffTag.PIN) < 1e-9).toBe(true)
+		end)
+	end)
+
+	describe("the NEXT GOAL box", function()
+		-- Where the box and the Cashier's name were in Studio, you beside them
+		-- with the usual camera (PR 114's test), in viewport px.
+		local HEAD_ABOVE = StaffTag.OVER_HEAD + StaffTag.UNDER_HEAD
+		it("covers the name on an iPhone 7, and not under the chin", function()
+			local goal: { TagCover.Box } = { { x0 = 280, y0 = 66, x1 = 593, y1 = 122 } }
+			local at = { x = 333, y = 126, z = 18.5 }
+			local name = StaffTag.box(at, PHONE, "pill", true)
+			assert(name, "no box")
+			expect(TagCover.hidden(name, goal, false, TagCover.HUD_CLEAR)).toBe(true)
+			local top = at.y + HEAD_ABOVE * PHONE / at.z + StaffTag.PAD / 2
+			expect(top > 122 + TagCover.MARGIN).toBe(true)
+		end)
+		it("leaves it alone on a laptop", function()
+			local goal: { TagCover.Box } = { { x0 = 592, y0 = 66, x1 = 938, y1 = 128 } }
+			local name = StaffTag.box({ x = 765, y = 201, z = 18.5 }, atOneStud(596), "pill", true)
+			assert(name, "no box")
+			expect(TagCover.hidden(name, goal, false, TagCover.HUD_CLEAR)).toBe(false)
+			expect(TagCover.hidden(name, goal, true, TagCover.HUD_CLEAR)).toBe(false) -- and it goes back up
 		end)
 	end)
 
