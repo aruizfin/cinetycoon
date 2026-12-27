@@ -12,22 +12,17 @@
 -- icons in Shared/Logic/IconAtlas (Kit.icon). The plain colours below draw
 -- the same shapes until those pictures are uploaded and loaded.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Theme = {}
 
--- Fonts (D-104). Words are written as people write them ("Buy land"), never
--- in capitals, except on the lit sign over a menu, whose letters are capitals
--- on real cinemas too.
---   title: buttons, names, numbers, headings. Nunito at its heaviest.
---   body: what people read: hints, notes, details. Nunito, a little lighter.
---   sign: the letters on a menu's sign. Oswald, narrow like the real ones.
-local NUNITO = "rbxasset://fonts/families/Nunito.json"
-Theme.Fonts = table.freeze({
-	title = Font.new(NUNITO, Enum.FontWeight.Heavy),
-	body = Font.new(NUNITO, Enum.FontWeight.ExtraBold),
-	sign = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
-})
--- The older way to name a font, for code that sets `Font` (words over the
--- world). New code sets FontFace from Theme.Fonts.
+-- Fonts (Shared/Fonts): title (buttons, names, numbers, headings), body
+-- (hints, notes, details) and sign (the letters on a menu's sign). Words are
+-- written as people write them ("Buy land"), never in capitals, except on a
+-- sign.
+Theme.Fonts = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Fonts"))
+-- The older way to name a font, for code that sets `Font` (build mode's words
+-- over the world). New code sets FontFace from Theme.Fonts.
 Theme.FONT = Enum.Font.FredokaOne
 Theme.TITLE_FONT = Enum.Font.FredokaOne
 -- By name, for rich text: `<font face="Nunito" weight="900">$40</font>`.

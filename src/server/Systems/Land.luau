@@ -25,6 +25,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local Fonts = require(Shared:WaitForChild("Fonts"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
 local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
@@ -129,7 +130,7 @@ local function textFace(board: BasePart, face: Enum.NormalId, text: string)
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
+	label.FontFace = Fonts.sign
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(255, 255, 255)
 	label.TextStrokeTransparency = 0.3

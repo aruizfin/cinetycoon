@@ -22,6 +22,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local Fonts = require(Shared:WaitForChild("Fonts"))
 local PaintLook = require(Shared:WaitForChild("PaintLook"))
 local CreatureSpec = require(Shared:WaitForChild("Logic"):WaitForChild("CreatureSpec"))
 -- The three Legendary creatures' part sheets (plain data): the golden
@@ -218,7 +219,7 @@ local function text(target: BasePart, face: Enum.NormalId, value: string, color:
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
+	label.FontFace = Fonts.sign
 	label.TextScaled = true
 	label.TextColor3 = color
 	label.Text = value

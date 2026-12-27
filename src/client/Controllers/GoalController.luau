@@ -402,11 +402,13 @@ local function layout(view: Chip)
 	view.reward.Position = UDim2.fromOffset(rewardLeft + rewardWidth // 2, math.floor(height * 0.15))
 	local gap = math.max(math.floor(height * 0.06), 3)
 	local pillWidth = math.floor(height * 1.38)
+	-- The tag ends clear of the ticket's icon, which sticks out at its left.
+	local pillRight = rewardLeft - gap - math.floor(tagHeight * 0.25)
 	view.pill.Size = UDim2.fromOffset(pillWidth, math.floor(height * 0.33))
-	view.pill.Position = UDim2.fromOffset(rewardLeft - gap - pillWidth // 2, math.floor(height * 0.17))
+	view.pill.Position = UDim2.fromOffset(pillRight - pillWidth // 2, math.floor(height * 0.17))
 	-- Rows, by the middle of each: the header, the goal, the bar.
 	view.headerWidth = rewardLeft - gap - left
-	view.pillSpace = pillWidth + gap
+	view.pillSpace = rewardLeft - pillRight + pillWidth
 	fitHeader(view)
 	view.header.Position = UDim2.fromOffset(left, math.floor(height * 0.07))
 	view.goal.Size = UDim2.fromOffset(inner, math.floor(height * 0.4))

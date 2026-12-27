@@ -22,6 +22,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logic = Shared:WaitForChild("Logic")
 local Config = require(Shared:WaitForChild("Config"))
 local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
+local Fonts = require(Shared:WaitForChild("Fonts"))
 local IslandLayout = require(Logic:WaitForChild("IslandLayout"))
 local LandGrid = require(Logic:WaitForChild("LandGrid"))
 
@@ -80,7 +81,7 @@ local function textOn(target: BasePart, face: Enum.NormalId, text: string, color
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.TextScaled = true
-	label.Font = Enum.Font.FredokaOne
+	label.FontFace = Fonts.sign
 	label.TextColor3 = color
 	label.Text = text
 	label.Parent = gui
