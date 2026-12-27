@@ -155,6 +155,7 @@ bounces.
 | Idea | Tag |
 | --- | --- |
 | Card pictures of what you build, rendered with the same lamp | [Release], with the new build menu |
+| The goal folds to its icon while you stand at a counter, as it does during a film (D-098): on a small phone it covers the workers behind it. Changes what D-054 does, so it is Andres's choice | [Release] |
 | Sounds made for the keys (a push, a click back up) | [Release] |
 
 ## Decision
