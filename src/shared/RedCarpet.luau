@@ -177,7 +177,7 @@ local function studioLight(model: Model, x: number)
 	beam.Face = Enum.NormalId.Front
 	beam.Angle = 62
 	beam.Range = 30
-	beam.Brightness = 2.4
+	beam.Brightness = 1.1
 	beam.Color = COLORS.light
 	beam.Shadows = false
 	beam.Parent = glow

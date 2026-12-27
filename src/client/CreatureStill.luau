@@ -122,9 +122,10 @@ local function dress(model: Model, root: BasePart, species: Species, gag: Creatu
 	for name, drop in CreatureSpec.droppedAt(gag, at) do
 		local part = model:FindFirstChild(name)
 		local weld = if part then part:FindFirstChild("Attach") else nil
-		if part and part:IsA("BasePart") and weld and weld:IsA("Weld") and weld.Part0 then
+		local holder = if weld and weld:IsA("Weld") then weld.Part0 else nil
+		if part and part:IsA("BasePart") and weld and weld:IsA("Weld") and holder then
 			local turn = weld.C0.Rotation
-			local spec = CreatureSpec.findPart(species, weld.Part0.Name)
+			local spec = CreatureSpec.findPart(species, holder.Name)
 			if spec and spec.rotation then
 				turn = turned(spec.rotation) * turn
 			end

@@ -124,6 +124,7 @@ local COLORS = {
 -- style of one (D-043: the Old Projector) carries its tag too.
 local MODEL_TAGS: { [string]: string } = {
 	projector = "CinemaProjector", -- its light during a film (ProjectorController, D-033)
+	star_wall = "StarWall", -- the photos in its frames (StarWallController, D-103)
 }
 
 local function part(model: Model, name: string, size: Vector3, position: Vector3, color: Color3): Part
@@ -2170,8 +2171,6 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 			part(model, "Sign", Vector3.new(2.4, 0.5, 0.1), Vector3.new(0, 5.65, -1.15), COLORS.cream)
 		text(sign, Enum.NormalId.Front, "POPCORN", COLORS.red)
 	end,
-	-- AWARDS (D-093), in the order their goals come.
-	-- A broom leaning proudly, for a Cleaner at level 6.
 	-- The Star Wall (D-103): a velvet panel in a brass frame under a lit
 	-- sign, with an empty frame for every creature there is to meet. Each
 	-- player's screen turns the frames wood, silver or gold and puts the
@@ -2234,6 +2233,8 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 			end
 		end
 	end,
+	-- AWARDS (D-093), in the order their goals come.
+	-- A broom leaning proudly, for a Cleaner at level 6.
 	award_broom = function(model, def)
 		local top = awardStand(model, def)
 		local lean = CFrame.new(0, top, 0) * CFrame.Angles(0, 0, math.rad(-10))

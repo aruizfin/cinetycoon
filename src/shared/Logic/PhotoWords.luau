@@ -121,10 +121,15 @@ end
 
 -- Its frame turned: a toast.
 function PhotoWords.framed(name: string, frame: Frame, visits: number): string
-	return `{plural(visits, "visit", "visits")}! {PhotoWords.short(name)}'s frame turned {frame}.`
+	return `{PhotoWords.visits(visits)}! {PhotoWords.short(name)}'s frame turned {frame}.`
 end
 
 -- ON THE STAR WALL -------------------------------------------------------------
+
+-- Beside a star's photo: how often it came.
+function PhotoWords.visits(count: number): string
+	return plural(count, "visit", "visits")
+end
 
 -- Under an empty frame. `wants`: the cinema stars it wants before it ever
 -- comes (the headliner, Logic/Headliner), if it does; `oneIn`: a Mythic is

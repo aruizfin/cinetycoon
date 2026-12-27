@@ -62,11 +62,12 @@ function Photos.goal(photo: Photo?): Goal
 end
 
 local function entry(album: Album, species: string): Photo
-	local photo = album[species]
-	if photo == nil then
-		photo = { stars = 0, visits = 0 }
-		album[species] = photo
+	local known = album[species]
+	if known then
+		return known
 	end
+	local photo: Photo = { stars = 0, visits = 0 }
+	album[species] = photo
 	return photo
 end
 

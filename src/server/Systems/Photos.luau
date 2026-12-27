@@ -28,9 +28,9 @@
 -- is, how many photos are left and what the network could have held up, and
 -- scores the photo itself. No photo pays money.
 --
--- PhotoModels in ReplicatedStorage holds one creature of each species that
--- is in somebody's photo: the meshes load on the server only (Creatures), so
--- the clients draw their photos with copies of these.
+-- PhotoModels in ReplicatedStorage holds one creature of each species a photo
+-- can show: the meshes load on the server only (Creatures), so the clients
+-- draw their photos with copies of these.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -124,36 +124,53 @@ end
 local modelsFolder: Folder? = nil
 local building: { [string]: boolean } = {}
 
--- One of each species that is in a photo, for the clients to copy: no
--- Humanoid (nothing to simulate), no creature tag (no controller moves it).
-local function ensureModel(species: string)
+-- Loads one of `species` for the clients to copy: no Humanoid (nothing to
+-- simulate), no creature tag (no controller moves it). Waits for its mesh.
+local function loadModel(species: string)
 	local folder = modelsFolder
 	if folder == nil or building[species] or folder:FindFirstChild(species) then
 		return
 	end
 	building[species] = true
-	task.spawn(function()
-		local model = Creatures.build(species, MODEL_WAIT_SECONDS)
-		building[species] = nil
-		if model == nil then
-			return
+	local model = Creatures.build(species, MODEL_WAIT_SECONDS)
+	building[species] = nil
+	if model == nil then
+		return
+	end
+	CollectionService:RemoveTag(model, Creatures.TAG)
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:Destroy()
+	end
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Anchored = true
+			item.CanCollide = false
+			item.CanQuery = false
+			item.CanTouch = false
 		end
-		CollectionService:RemoveTag(model, Creatures.TAG)
-		local humanoid = model:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid:Destroy()
-		end
-		for _, item in model:GetDescendants() do
-			if item:IsA("BasePart") then
-				item.Anchored = true
-				item.CanCollide = false
-				item.CanQuery = false
-				item.CanTouch = false
-			end
-		end
-		model.Name = species
-		model.Parent = folder
-	end)
+	end
+	model.Name = species
+	model.Parent = folder
+end
+
+-- The same without waiting, for a creature that is needed now. One whose
+-- mesh failed to load as the server started gets another try here.
+local function ensureModel(species: string)
+	task.spawn(loadModel, species)
+end
+
+-- Every creature a photo can show, one after another: a Star Wall shows the
+-- shape of the ones nobody has met yet.
+local function loadModels()
+	local names: { string } = {}
+	for species in PhotoMoments.all() do
+		table.insert(names, species)
+	end
+	table.sort(names)
+	for _, species in names do
+		loadModel(species)
+	end
 end
 
 -- THE ALBUM ------------------------------------------------------------------
@@ -266,7 +283,7 @@ function Photos.setForTesting(player: Player, action: string, visits: number?)
 					Album.visit(profile.photos, species)
 				end
 			else
-				local shot =
+				local shot: Album.Shot =
 					{ stars = if isStar(info.rarity) then 3 else 1, action = moment.action, at = moment.best }
 				Album.keep(profile.photos, species, shot)
 			end
@@ -276,6 +293,10 @@ function Photos.setForTesting(player: Player, action: string, visits: number?)
 end
 
 -- THE STOP -------------------------------------------------------------------
+
+local function lastOf(points: { Vector3 }): Vector3
+	return points[#points]
+end
 
 -- Where the carpet goes in front of this player's cinema (IslandLayout), and
 -- the star's way in and on. Nil for a plot without a street.
@@ -288,7 +309,8 @@ local function placesFor(player: Player): Places?
 		return nil
 	end
 	local set = IslandLayout.photoSet(Greybox.islandParams())
-	local curb = way[#way].Y
+	local threshold = lastOf(way) -- in the doorway
+	local curb = threshold.Y
 	local road = curb - KERB
 	-- The lot's frame, as Greybox puts the guests' ways in it: 0 at the
 	-- middle of the plot's front edge, the street in front of it at -Z.
@@ -305,7 +327,7 @@ local function placesFor(player: Player): Places?
 	for _, point in set.goes do
 		table.insert(goes, at(point, road))
 	end
-	table.insert(goes, way[#way])
+	table.insert(goes, threshold)
 	table.insert(goes, doors.entrance)
 	local mark, camera = at(set.mark, road), at(set.camera, road)
 	return {
@@ -586,6 +608,7 @@ function Photos.init()
 end
 
 function Photos.start()
+	task.spawn(loadModels)
 	PlayerData.onLoaded(Photos.refresh)
 	Remotes.get("PhotoRequest").OnServerEvent:Connect(onRequest)
 	Plots.onReleased(clear)
