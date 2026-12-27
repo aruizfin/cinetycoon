@@ -143,15 +143,6 @@ local skippedCallbacks: { (Player, Guest, string?) -> () } = {}
 local turnedAwayCallbacks: { (Player, number) -> () } = {}
 local awayTallies: { [Player]: TurnedAway.Tally } = {}
 
--- Everyone who comes with no banner: a star's place in the street goes to one
--- of them while it waits outside (D-103).
-local ORDINARY_TIERS: { Rarity.Tier } = {}
-for _, tier in Config.RarityTiers do
-	if not tier.announce then
-		table.insert(ORDINARY_TIERS, tier)
-	end
-end
-
 local streaks: { [Player]: Rarity.Streak } = {}
 local speciesMemory: { [Player]: SpeciesPick.Memory } = {} -- which creatures came this session (D-081)
 local firstVisits: { [Player]: boolean } = {} -- the headliner is walking in for the first time (D-103): his banner says why
@@ -234,6 +225,17 @@ local function announces(rarity: string): boolean
 	return tier ~= nil and tier.announce == true
 end
 
+-- Who comes along the street in a star's place: somebody with no banner, of
+-- a kind that comes to a cinema this young (D-100: no Epic before the first
+-- star has left).
+local function rollOrdinary(player: Player): string
+	local sold = ticketsSold(player)
+	local tiers = Rarity.among(Config.RarityTiers, function(id)
+		return not announces(id) and Crowd.comes(Config.Crowd, sold, id)
+	end)
+	return Rarity.roll(tiers, nextNumber)
+end
+
 -- The next guest who comes along the street: whoever luck picks. A star goes
 -- to the door instead, where it waits until its owner can see it (StarWait,
 -- D-103), and an ordinary guest comes in its place.
@@ -241,7 +243,7 @@ local function nextGuest(player: Player): (string, string?)
 	local rarity = rollRarity(player)
 	if announces(rarity) then
 		StarWait.add(player, { rarity = rarity })
-		rarity = Rarity.roll(ORDINARY_TIERS, nextNumber)
+		rarity = rollOrdinary(player)
 	end
 	return rarity, pickSpecies(player, rarity)
 end

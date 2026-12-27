@@ -477,7 +477,14 @@ return function(t: TestKit.Kit)
 			expect(string.find(street, "StarWait.add(player, { rarity = rarity })", 1, true) ~= nil).toBe(
 				true
 			)
-			expect(string.find(street, "Rarity.roll(ORDINARY_TIERS", 1, true) ~= nil).toBe(true)
+			expect(string.find(street, "rarity = rollOrdinary(player)", 1, true) ~= nil).toBe(true)
+			-- Who comes in its place: no other star, and nobody this cinema is
+			-- too young for (D-100; the odds are in Crowd.spec).
+			local ordinary = assert(string.match(boxOffice, "local function rollOrdinary%(.-\nend\n"))
+			expect(
+				string.find(ordinary, "not announces(id) and Crowd.comes(Config.Crowd, sold, id)", 1, true)
+					~= nil
+			).toBe(true)
 			local tick = assert(string.match(boxOffice, "GuestQueue%.tick%(.*"))
 			expect(string.find(tick, "return nextGuest(player)", 1, true) ~= nil).toBe(true)
 			expect(string.find(tick, "= nextStar(player)", 1, true) ~= nil).toBe(true)
