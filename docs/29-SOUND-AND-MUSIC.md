@@ -44,6 +44,7 @@ What we do with them:
 | The audience | At each FilmMoments moment (D-064): laugh, gasp, boo, aww, cheer; louder for a fuller room (35% with 1 guest, full at 12) | From the screen | SOUNDS |
 | A snore, a snort, a spill | A guest dozes (snores until they wake), wakes with a start at a `wake` moment (snort), spills their popcorn | From that guest, within 45 studs | SOUNDS |
 | A click | Every candy button, as it squashes | Your screen | SOUNDS |
+| A star at the door (D-103) | A star guest waits outside while you are in build mode: the service bell, once | Your screen | SOUNDS |
 | Buy, hire | An upgrade you bought lands (a register; a counter bell for someone hired) | Your screen | SOUNDS |
 | Build mode | The server says yes: placed, moved, turned, swapped, copied up, a floor laid (a thud, a little higher or lower each time); sold (coins); painted (a spray); UNDO, a starter gift removed, a floor taken up (a swish) | Your screen | SOUNDS |
 | Toasts | A success chimes, an error buzzes, land bought or a floor unlocked plays a short fanfare; info, warnings and the goal toast are quiet | Your screen | SOUNDS |
@@ -117,6 +118,7 @@ line each (section 8).
 | ui.undo | [Roblox GUI - Back](https://create.roblox.com/store/asset/17208186900) | Roblox | 1 s | 0.4 | all |
 | star.cheer | [Crowd Cheer And Applause 1 (SFX)](https://create.roblox.com/store/asset/9112766176) | Pro Sound Effects | 41.5 s | 0.5 | 6 s |
 | star.shutter | [Camera Shutter 1 (SFX)](https://create.roblox.com/store/asset/9113678227) | Pro Sound Effects | 1.3 s | 0.35 | all |
+| star.door | [Desk Bell Counter Service 1 (SFX)](https://create.roblox.com/store/asset/9114058328) | Pro Sound Effects | 5.8 s | 0.45 | 1.6 s |
 
 ### The audience (Pro Sound Effects)
 
@@ -228,6 +230,7 @@ reads MUSIC at its default and no save version is needed.
 | Build mode | `BuildFx.luau`, `BuildController.luau` | A sound per yes from the server |
 | Land | `src/server/Systems/Land.luau` | The land and floor toasts carry topic `land` |
 | The carpet | `StarArrivalController.luau` | The cheer and the shutters |
+| A star's photo (D-103) | `RedCarpetController.luau`, `PhotoController.luau`, `PhotoTapController.luau` | The crowd's cheer and gasps, the shutters, a perfect photo's cheer. No new sound: they are the carpet's and the audience's |
 | Settings | `Logic/SettingsRules`, `PlayerSettings`, `SettingsController`, `Ui/SettingsPanel` | MUSIC |
 
 **Budget.** At most two film tracks, two lobby tracks (while they

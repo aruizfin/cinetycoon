@@ -14,6 +14,7 @@ local BuildCatalog = require("../src/shared/BuildCatalog")
 local Economy = require("../src/shared/Logic/Economy")
 local GoalChain = require("../src/shared/Logic/GoalChain")
 local LandGrid = require("../src/shared/Logic/LandGrid")
+local Photos = require("../src/shared/Logic/Photos")
 local ProfileSchema = require("../src/shared/Logic/ProfileSchema")
 
 local Config: any = GameConfig
@@ -139,6 +140,7 @@ local function startServer(): Server
 					Economy = token("Economy", Economy),
 					GoalChain = token("GoalChain", GoalChain),
 					LandGrid = token("LandGrid", LandGrid),
+					Photos = token("Photos", Photos),
 					ProfileSchema = token("ProfileSchema", ProfileSchema),
 				}),
 			}),
@@ -383,6 +385,24 @@ return function(t: TestKit.Kit)
 			server.tick()
 			expect(player:GetAttribute("AwardsToPlace")).toBe("award_broom,award_nacho")
 			expect(player:GetAttribute("AwardsWon")).toBe("award_broom,award_nacho,award_pellicano")
+		end)
+
+		it("list the Star Wall among the awards once there is a photo (D-103)", function()
+			local server = startServer()
+			local profile = saveAt(39)
+			profile.photos = { GluGluTricheco = { stars = 0, visits = 2 } } -- it came, nobody took one
+			local player = server.join(profile, { seats = 72, screens = 3, stars = 3 })
+			server.tick(2)
+			expect(player:GetAttribute("AwardsWon")).toBe("award_broom,award_nacho")
+			profile.photos.GluGluTricheco.stars = 1
+			server.tick()
+			expect(player:GetAttribute("AwardsWon")).toBe("star_wall,award_broom,award_nacho")
+			expect(player:GetAttribute("AwardsToPlace")).toBe("star_wall,award_broom,award_nacho")
+			place(profile, "star_wall", 1)
+			server.tick()
+			expect(player:GetAttribute("AwardsToPlace")).toBe("award_broom,award_nacho")
+			expect(player:GetAttribute("AwardsWon")).toBe("star_wall,award_broom,award_nacho")
+			expect(#server.paid).toBe(0)
 		end)
 
 		it("count only what the player bought: no gift, no award", function()

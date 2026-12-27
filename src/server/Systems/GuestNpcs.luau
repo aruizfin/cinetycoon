@@ -108,6 +108,7 @@ local BoxOffice = require(Systems:WaitForChild("BoxOffice"))
 local Build = require(Systems:WaitForChild("Build"))
 local SeatedFigures = require(Systems:WaitForChild("SeatedFigures"))
 local Shows = require(Systems:WaitForChild("Shows"))
+local Photos = require(Systems:WaitForChild("Photos"))
 
 local FOLDER_NAME = "Guests" -- reserved: the code owns this folder inside each plot
 local GUEST_GROUP = "Guests"
@@ -236,6 +237,7 @@ type Npc = {
 	look: Audience.Look?, -- an avatar's colours and size, for the figure that may take their seat (nil: a creature, its own figure)
 	vanishing: boolean, -- fading out: removed in FADE_SECONDS
 	passerby: boolean, -- came to a full line and walks away again: in no line, sent nowhere (onTurnedAway)
+	onCarpet: Photos.Places?, -- a star on its mark on the red carpet, until its stop is over (standOnMark)
 	token: number, -- bumped on every new order, so stale walks stop
 	animator: Animator,
 	idleTrack: AnimationTrack?,
@@ -1067,6 +1069,26 @@ local function holdWhileWalking(entry: PlotNpcs, guest: GuestQueue.Guest, street
 	GuestQueue.holdFor(queue, guest, studs / Config.GUEST_WALK_SPEED)
 end
 
+-- A star is on its mark: it looks at the camera, and stays there until its
+-- stop is over (Systems/Photos; refresh sends it on).
+local function standOnMark(entry: PlotNpcs, npc: Npc, places: Photos.Places)
+	npc.onCarpet = places
+	npc.model:PivotTo(places.mark + Vector3.new(0, standingOffset(npc), 0))
+	Photos.onMark(entry.owner, npc.guestId, npc.model)
+	refresh(entry.owner) -- it may be over already: a slow model, a long way
+end
+
+-- Its stop is over: down the carpet and in at the door, then to the line.
+local function leaveCarpet(entry: PlotNpcs, npc: Npc, places: Photos.Places)
+	local now = Photos.places(entry.owner, npc.guestId) or places -- the door may have moved
+	npc.onCarpet = nil
+	npc.arriving = true
+	walkStreet(npc, now.goes, 1, function()
+		npc.arriving = false
+		refresh(entry.owner)
+	end)
+end
+
 -- Draws `guest` if the rules let them be drawn now (Logic/GuestDrawing): as
 -- they arrive, at the start of a way in from the street. At the plot's limit
 -- the guest who set off home first fades out to make room; a guest still not
@@ -1077,7 +1099,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 	if entry.spawning[guest.id] then
 		return
 	end
-	local fromDoor = guest.readyAt == nil and not passerby -- a dev command added them already in: no walk in
+	local fromDoor = guest.readyAt == nil and not passerby and not guest.aside -- a dev command added them already in: no walk in
 	if passerby then
 		local cap = Config.MAX_GUEST_NPCS_PER_PLOT
 		local doors = Build.doors(entry.owner)
@@ -1158,7 +1180,11 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 		local entrance = doors.entrance
 		local street: { Vector3 } = {}
 		local ways = doors.waysIn
-		if #ways > 0 then
+		-- A star comes to its mark on the red carpet first (Systems/Photos).
+		local stage = if guest.aside then Photos.places(entry.owner, guest.id) else nil
+		if stage then
+			street = table.clone(stage.comes)
+		elseif #ways > 0 then
 			local way = ways[random:NextInteger(1, #ways)]
 			street = if fromDoor then { way[#way] } else table.clone(way)
 			if not passerby then
@@ -1169,7 +1195,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 			model:Destroy() -- a way in too short to walk up and back
 			return
 		end
-		if not passerby and not fromDoor and #street >= 2 then
+		if not passerby and not fromDoor and not stage and #street >= 2 then
 			holdWhileWalking(entry, guest, street)
 		end
 		local start = street[1] or entrance
@@ -1225,6 +1251,7 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 			look = look,
 			vanishing = false,
 			passerby = passerby == true,
+			onCarpet = nil,
 			token = 0,
 			animator = rig,
 			idleTrack = if avatar
@@ -1261,6 +1288,10 @@ local function spawnNpc(entry: PlotNpcs, guest: GuestQueue.Guest, passerby: bool
 			npc.arriving = true
 			walkStreet(npc, street, 2, function()
 				npc.arriving = false
+				if stage then
+					standOnMark(entry, npc, stage)
+					return
+				end
 				if not avatar and not npc.star then
 					-- A Rare or an Epic does its thing as it comes in the
 					-- door, and walks on (D-094). A star's arrival started
@@ -1424,6 +1455,24 @@ refresh = function(owner: Player)
 			end
 		end
 	end
+	-- A star on the red carpet is in no line yet (Systems/Photos); one whose
+	-- stop is over sets off for it.
+	local waiting: { GuestQueue.Guest } = {}
+	for _, guest in state.waiting do
+		local npc = entry.npcs[guest.id]
+		if guest.aside then
+			present[guest.id] = true
+			if npc == nil then
+				spawnNpc(entry, guest)
+			end
+			continue
+		end
+		local places = if npc then npc.onCarpet else nil
+		if npc and places then
+			leaveCarpet(entry, npc, places)
+		end
+		table.insert(waiting, guest)
+	end
 	-- A served star has its moment at the snack counter (starMoment): the
 	-- line waits behind it. (One served while still walking in isn't there.)
 	local onStage: { number } = {}
@@ -1432,7 +1481,7 @@ refresh = function(owner: Player)
 			table.insert(onStage, guestId)
 		end
 	end
-	placeLine(state.waiting, ticketLine, "Line", {})
+	placeLine(waiting, ticketLine, "Line", {})
 	placeLine(state.snackOrders, snackLine, "Snack", onStage)
 	-- Orders over the heads of the snack line, and nowhere else.
 	local ordering: { [number]: string } = {}

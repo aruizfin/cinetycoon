@@ -70,6 +70,7 @@ export type ItemDef = {
 	seats: any,
 	maxCount: number?,
 	award: boolean?,
+	photos: boolean?, -- the Star Wall (D-103)
 }
 
 -- What BuildController knows as something can't be done.
@@ -110,6 +111,8 @@ function BuildWords.explain(reason: string?, facts: Facts): string
 	local def = facts.def
 	if def and reason == "NeedsGoal" and facts.goalNumber and facts.goalText then
 		return `Goal {facts.goalNumber} wins {def.name}: {facts.goalText}.`
+	elseif def and reason == "NeedsGoal" and def.photos then
+		return `Take a photo of a star guest to win your {def.name}.`
 	elseif reason == "LimitReached" and facts.items >= facts.maxItems then
 		local full = `Your cinema holds at most {facts.maxItems} things.`
 		-- A wall piece or a style can still take another's place (D-031, D-043): say how.

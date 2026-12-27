@@ -9,7 +9,7 @@
 
 local ProfileSchema = {}
 
-ProfileSchema.CURRENT_VERSION = 22
+ProfileSchema.CURRENT_VERSION = 23
 
 -- One placed build item (same shape as BuildGrid.Placement).
 export type LayoutEntry = {
@@ -32,6 +32,15 @@ export type FloorArea = {
 	cells: { number }, -- its rectangles of cells, four numbers each: x0, z0, x1, z1 ([x0, x1) x [z0, z1))
 	color: string?, -- paint colour id (BuildCatalog.colors); nil = the floor's own look
 	finish: string?, -- paint finish id (BuildCatalog.finishes)
+}
+
+-- A creature who came to the cinema, and its photo (Logic/Photos.Photo, D-103).
+export type Photo = {
+	stars: number, -- its best photo's, 1 to 3; 0 = no photo of it yet
+	visits: number, -- how many tickets it bought
+	action: string?, -- the move in the picture; nil = it just stands there
+	at: number?, -- how many seconds into the move
+	signed: boolean?, -- the star signed it
 }
 
 export type Profile = {
@@ -70,6 +79,9 @@ export type Profile = {
 	-- reel (Config.OPENING_FILMS) isn't saved, like the start land tiles.
 	-- Logic/FilmLoop.owned adds both, and the films of the goals done.
 	films: { string },
+	-- v23 (D-103, docs/38-STAR-PHOTOS.md): the creatures who came, by
+	-- species id (ids are never renamed), with their best photo.
+	photos: { [string]: Photo },
 }
 
 function ProfileSchema.new(): Profile
@@ -91,6 +103,7 @@ function ProfileSchema.new(): Profile
 		settings = {},
 		goals = {},
 		films = {},
+		photos = {},
 	}
 end
 
@@ -342,6 +355,13 @@ local MIGRATIONS: { [number]: (any) -> any } = {
 	-- the save instead of dropping them from the goals done, which a newer
 	-- server would then pay again.
 	[21] = function(data)
+		return data
+	end,
+	-- v22 -> v23 (D-103, docs/38-STAR-PHOTOS.md): photos of the creatures
+	-- who came. Nobody has one yet, and nobody counted the visits before: a
+	-- save from before meets them all again for its Star Wall.
+	[22] = function(data)
+		data.photos = {}
 		return data
 	end,
 }

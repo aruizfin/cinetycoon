@@ -29,6 +29,7 @@ local modules: { [string]: any } = {
 	WallJoints = WallJoints,
 	BuildPaint = require("../src/shared/Logic/BuildPaint"),
 	CreatureSpec = require("../src/shared/Logic/CreatureSpec"),
+	StarWallLayout = require("../src/shared/Logic/StarWallLayout"),
 	CiakCiakPellicano = require("../src/shared/Creatures/CiakCiakPellicano"),
 	MuahMuahStellina = require("../src/shared/Creatures/MuahMuahStellina"),
 	GluGluTricheco = require("../src/shared/Creatures/GluGluTricheco"),

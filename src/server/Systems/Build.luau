@@ -40,8 +40,9 @@
 -- with the pass (paletteFor, checked on each paint and placement; a paint
 -- request answers NeedsPass). Paint already on an item stays as it is.
 --
--- Awards (D-093, docs/24-GOALS.md): the golden statues late goals win. One
--- can be placed only once its goal is done (lockedAward, checked on every
+-- Awards (D-093, docs/24-GOALS.md): the golden statues late goals win, and
+-- the Star Wall (D-103), won with the player's first photo of a star. One
+-- can be placed only once it is won (lockedAward, checked on every
 -- placement: NeedsGoal), free, and removed for $0 as often as you like.
 
 local CollectionService = game:GetService("CollectionService")
@@ -64,6 +65,7 @@ local LandGrid = require(Logic:WaitForChild("LandGrid"))
 local PayoutText = require(Logic:WaitForChild("PayoutText"))
 local BuildJournal = require(Logic:WaitForChild("BuildJournal"))
 local GoalChain = require(Logic:WaitForChild("GoalChain"))
+local Photos = require(Logic:WaitForChild("Photos"))
 local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 
@@ -1165,10 +1167,16 @@ local function readLevel(value: unknown): (boolean, number?)
 	return true, value
 end
 
--- An award (D-093) the player has not won: its goal is not done yet.
+-- An award (D-093) the player has not won: its goal is not done yet, or, for
+-- the Star Wall (D-103), they have no photo to hang on it.
 local function lockedAward(profile: Profile, itemId: string): boolean
 	local def = BuildCatalog.byId[itemId]
-	return def ~= nil and def.award == true and not GoalChain.hasAward(profile.goals, itemId)
+	if def == nil or not def.award then
+		return false
+	elseif def.photos then
+		return Photos.count(profile.photos) == 0
+	end
+	return not GoalChain.hasAward(profile.goals, itemId)
 end
 
 local function onRequestPlace(

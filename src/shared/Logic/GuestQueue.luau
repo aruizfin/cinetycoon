@@ -26,6 +26,10 @@
 -- most of it still on the street: 4 full screens let in about 51 guests a
 -- minute of 76.8 (Studio test of PR 67). The booth sells to the first guest
 -- who is in, even if one ahead of them is still walking.
+--
+-- A star stops on the red carpet first, for its photo (D-103,
+-- Logic/PhotoStop): it stands `aside`, in no place of the line and on no way
+-- to it, until it comes back to walk up to the line's end.
 
 local GuestQueue = {}
 
@@ -37,6 +41,7 @@ export type Guest = {
 	order: { string }?, -- the snack order (SnackMenu item ids); nil until the ticket, empty = no snack
 	readyAt: number?, -- state clock when they have walked in from the street and can buy; nil = already in
 	arrivedAt: number?, -- state clock when they arrived on the street (nil: added already in)
+	aside: boolean?, -- a star on the red carpet (D-103): in `waiting`, but in no line until comeBack
 }
 
 export type State = {
@@ -119,15 +124,18 @@ function GuestQueue.tick(state: State, dt: number, params: TickParams): TickResu
 	local perWalk = if params.canSell == false then 0 else #sales / 2
 
 	-- At the booth: the guests who had walked in before this step. The rest
-	-- are on their way.
-	local atBooth = 0
+	-- are on their way, but for a star on the red carpet.
+	local atBooth, onStreet = 0, 0
 	for _, guest in state.waiting do
 		local readyAt = guest.readyAt
-		if readyAt == nil or readyAt <= before then
+		if guest.aside then
+			continue
+		elseif readyAt == nil or readyAt <= before then
 			atBooth += 1
+		else
+			onStreet += 1
 		end
 	end
-	local onStreet = #state.waiting - atBooth
 	local streetMax = params.streetMax or math.huge
 	local function full(): boolean
 		return atBooth + onStreet >= params.maxWaiting + perWalk or onStreet >= streetMax
@@ -210,7 +218,7 @@ end
 -- Has this guest walked in from the street yet (can they buy a ticket)?
 function GuestQueue.isReady(state: State, guest: Guest): boolean
 	local readyAt = guest.readyAt
-	return readyAt == nil or readyAt <= state.clock
+	return not guest.aside and (readyAt == nil or readyAt <= state.clock)
 end
 
 -- Keeps `guest` from buying for `seconds` more from now, while they are seen
@@ -238,21 +246,32 @@ function GuestQueue.readyCount(state: State): number
 	return count
 end
 
+-- Where in the line the guest stands who buys the next ticket: the first
+-- one who has walked in (D-070: a guest ahead of them still on the street
+-- doesn't hold them up). Nil if nobody is at the booth.
+local function nextIndex(state: State): number?
+	for index, guest in state.waiting do
+		if GuestQueue.isReady(state, guest) then
+			return index
+		end
+	end
+	return nil
+end
+
+-- The guest who buys the next ticket, or nil if nobody is at the booth.
+function GuestQueue.nextToBuy(state: State): Guest?
+	local index = nextIndex(state)
+	return if index then state.waiting[index] else nil
+end
+
 -- How much each sold ticket's walk in moves `walkSeconds` toward it.
 local WALK_WEIGHT = 0.2
 
--- Sells a ticket to the first guest in line who has walked in (D-070: a
--- guest ahead of them still on the street doesn't hold them up). With items
--- in `order` they join the snack orders with it; with none they skip the
--- snack bar. Returns that guest, or nil if nobody at the booth.
+-- Sells a ticket to the next guest to buy one (nextToBuy). With items in
+-- `order` they join the snack orders with it; with none they skip the snack
+-- bar. Returns that guest, or nil if nobody at the booth.
 function GuestQueue.sellTicket(state: State, order: { string }): Guest?
-	local index: number? = nil
-	for i, waiting in state.waiting do
-		if GuestQueue.isReady(state, waiting) then
-			index = i
-			break
-		end
-	end
+	local index = nextIndex(state)
 	if index == nil then
 		return nil
 	end
@@ -320,6 +339,31 @@ end
 -- they skip the snack.
 function GuestQueue.trimSnackOrders(state: State, max: number): { Guest }
 	return trimBack(state.snackOrders, max)
+end
+
+-- A star comes (Logic/StarWait, D-103), whether the line has room or not: it
+-- stays in a full one (`stays`, D-070). It stands aside first, on the red
+-- carpet for its photo (Logic/PhotoStop), until comeBack.
+function GuestQueue.walkAside(state: State, rarity: string, species: string?): Guest
+	local guest = newGuest(state, rarity, species)
+	guest.aside = true
+	table.insert(state.waiting, guest)
+	return guest
+end
+
+-- It sets off for the end of the line now, a walk of `seconds`. False if it
+-- isn't aside (any more).
+function GuestQueue.comeBack(state: State, guestId: number, seconds: number): boolean
+	for index, guest in state.waiting do
+		if guest.id == guestId and guest.aside then
+			table.remove(state.waiting, index)
+			guest.aside = nil
+			guest.readyAt = if seconds > 0 then state.clock + seconds else nil
+			table.insert(state.waiting, guest)
+			return true
+		end
+	end
+	return false
 end
 
 -- Adds a guest straight to the line, ignoring the line limit.

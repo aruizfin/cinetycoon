@@ -454,7 +454,7 @@ return function(t: TestKit.Kit)
 				end
 			end
 			for _, def in BuildCatalog.items do
-				if def.award then
+				if def.award and not def.photos then -- the Star Wall is won with a photo (D-103)
 					assert(given[def.id], `nothing wins {def.id}`)
 				else
 					expect(GoalChain.byAward[def.id]).toBeNil()
@@ -465,7 +465,7 @@ return function(t: TestKit.Kit)
 		it("list the awards in build mode in the order they are won", function()
 			local inCatalog = {}
 			for _, def in BuildCatalog.items do
-				if def.award then
+				if def.award and not def.photos then
 					table.insert(inCatalog, def.id)
 				end
 			end

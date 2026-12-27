@@ -122,7 +122,21 @@ function guiMaterial(part, gui, faceW, faceH) {
 	} else {
 		g.fillStyle = "rgb(" + part.color.map((c) => Math.round(c * 255)).join(",") + ")";
 		g.fillRect(0, 0, W, H);
-		drawLines(g, W, H, String(gui.text).split("\n"), gui.color);
+		if (gui.kind === "pieces") {
+			for (const piece of gui.pieces) {
+				g.save(); g.translate(piece.x * W, piece.y * H);
+				if (piece.fill) {
+					g.fillStyle = "rgb(" + piece.fill.map((c) => Math.round(c * 255)).join(",") + ")";
+					g.beginPath(); g.roundRect(0, 0, piece.w * W, piece.h * H, piece.round * Math.min(piece.w * W, piece.h * H)); g.fill();
+				} else {
+					g.globalAlpha = piece.alpha;
+					drawLines(g, piece.w * W, piece.h * H, [piece.text], piece.color);
+				}
+				g.restore();
+			}
+		} else {
+			drawLines(g, W, H, String(gui.text).split("\n"), gui.color);
+		}
 	}
 	const texture = new THREE.CanvasTexture(canvas);
 	texture.colorSpace = THREE.SRGBColorSpace;

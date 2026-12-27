@@ -120,6 +120,18 @@ return function(t: TestKit.Kit)
 			expect(placed.badge).toBe("1/1")
 		end)
 
+		it("locks the Star Wall until the first photo (D-103)", function()
+			local facts: CatalogCards.Facts = factsFor(starter(), "star_wall", 4, 0)
+			facts.photo = true
+			local locked = CatalogCards.card(facts)
+			expect(locked.kind).toBe("goal")
+			expect(locked.badge).toBe("PHOTO")
+			facts.photo = false
+			local won = CatalogCards.card(facts)
+			expect(won.kind).toBe("buy")
+			expect(won.price).toBe(0)
+		end)
+
 		it("keeps a wall piece pickable at the cinema's cap, to swap into a wall (D-031)", function()
 			-- 200 things: a new wall can't go in, but a doorway can take a
 			-- wall's place, so its card says SWAP instead of FULL.

@@ -38,14 +38,15 @@ local function startServer(isStudio: boolean): Server
 	local playersByUserId: { [number]: any } = {}
 	local commands: { [string]: Command } = {}
 
-	-- Any function on a spy module notes "<Module>.<function>" and returns nil.
+	-- Any function on a spy module notes "<Module>.<function>" and returns
+	-- nil, but for the ones that say whether they did it: they did.
 	local function spy(moduleName: string): any
 		return setmetatable({}, {
 			__index = function(_, key: string): any
 				return function(...: any): any
 					table.insert(calls, `{moduleName}.{key}`)
 					table.insert(callArgs, { ... })
-					return nil
+					return if key == "resetForTesting" or key == "starForTesting" then true else nil
 				end
 			end,
 		})
@@ -81,6 +82,8 @@ local function startServer(isStudio: boolean): Server
 		"OfflineEarnings",
 		"Films",
 		"Appeal",
+		"Photos",
+		"Headliner",
 		"Remotes",
 	}
 	local systems: { [string]: any } = {}
@@ -96,6 +99,12 @@ local function startServer(isStudio: boolean): Server
 	local shared = folder({
 		Config = token("Config", {}),
 		ShowcaseCinema = token("ShowcaseCinema", {}),
+		Creatures = token("Creatures", {
+			findSpecies = function(rarity: string, query: string?): string?
+				local known = { Legendary = "stellina", Mythic = "diamond" }
+				return if query ~= nil and known[rarity] == query then query else nil
+			end,
+		}),
 		Logic = logic,
 	})
 
@@ -261,6 +270,40 @@ return function(t: TestKit.Kit)
 			expect(server.callArgs[2]).toEqual({ player, 2, "Mythic", "diamond" })
 			expect(server.callArgs[3]).toEqual({ player, 3, "Legendary", "pell" })
 			expect(server.callArgs[4]).toEqual({ player, 1, "Legendary" })
+		end)
+
+		it("/resetdata starts the star luck over too: Glu Glu comes first again (D-103)", function()
+			local server = startServer(true)
+			local player = server.join(101)
+			server.say(101, "/resetdata")
+			expect(server.calls[1]).toBe("PlayerData.resetForTesting")
+			local luck = table.find(server.calls, "BoxOffice.luckForTesting")
+			expect(luck).toBeTruthy()
+			expect(server.callArgs[luck :: number]).toEqual({ player, true })
+		end)
+
+		it("/photo brings a star to the red carpet, or changes the album (D-103)", function()
+			local server = startServer(true)
+			local player = server.join(101)
+			server.say(101, "/photo")
+			server.say(101, "/photo Stellina")
+			server.say(101, "/photo diamond")
+			server.say(101, "/photo visits 3")
+			server.say(101, "/photo none")
+			local stars, album = {}, {}
+			for index, call in server.calls do
+				if call == "BoxOffice.starForTesting" then
+					table.insert(stars, server.callArgs[index])
+				elseif call == "Photos.setForTesting" then
+					table.insert(album, server.callArgs[index])
+				end
+			end
+			expect(stars).toEqual({
+				{ player, "Legendary" },
+				{ player, "Legendary", "stellina" },
+				{ player, "Mythic", "diamond" },
+			})
+			expect(album).toEqual({ { player, "visits", 3 }, { player, "none" } })
 		end)
 
 		it("/rare and /epic bring the creatures that are no stars, the same way (D-094)", function()

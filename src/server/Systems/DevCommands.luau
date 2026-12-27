@@ -23,7 +23,8 @@
 -- "/luck" (what the star luck rules will do next for you, D-039 and
 -- D-067; "/luck tickets 330" sets your tickets sold, "/luck minutes 15"
 -- makes your last star that long ago, "/luck new" starts them over as if
--- you had just joined), "/away 60" (pays now what your staff would have
+-- you had just joined; it says too whether the Pellicano is away, coming
+-- or visits, D-103), "/away 60" (pays now what your staff would have
 -- earned in 60 minutes away, card and all, D-023 and D-078; "/away 60
 -- rejoin" makes your save say you left 60 minutes ago instead: Stop and
 -- Play again to be paid by a real join), "/films" (how many films you own,
@@ -31,6 +32,10 @@
 -- "/films all" gives every film, "/films reset" takes back the films won:
 -- "/goals 1" first for a new player's films), "/stars" (your cinema's
 -- appeal, stars and sales bonus, and each decoration that counts, D-082),
+-- "/photo" (a star comes and stops on your red carpet; "/photo stellina"
+-- names it, "/photo all" gives a perfect photo of every creature, "/photo
+-- visits 3" counts three more visits of each, "/photo none" empties the
+-- album, D-103),
 -- "/resetdata". They save
 -- hours of grinding when testing late-game states and rare guests.
 --
@@ -50,6 +55,7 @@ local TextChatService = game:GetService("TextChatService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Creatures = require(Shared:WaitForChild("Creatures"))
 local ShowcaseCinema = require(Shared:WaitForChild("ShowcaseCinema"))
 local Rarity = require(Shared:WaitForChild("Logic"):WaitForChild("Rarity"))
 
@@ -68,7 +74,9 @@ local CinemaNames = require(Systems:WaitForChild("CinemaNames"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local OfflineEarnings = require(Systems:WaitForChild("OfflineEarnings"))
 local Films = require(Systems:WaitForChild("Films"))
+local Photos = require(Systems:WaitForChild("Photos"))
 local Appeal = require(Systems:WaitForChild("Appeal"))
+local Headliner = require(Systems:WaitForChild("Headliner"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local DevAccounts = require(Systems:WaitForChild("DevAccounts"))
 
@@ -295,7 +303,8 @@ local COMMANDS: { [string]: Handler } = {
 	-- notice and in the Output. "/luck tickets N" sets the save's tickets
 	-- sold (the rules read it at each guest), "/luck minutes M" makes the
 	-- last star (or the session's start) M minutes ago, "/luck new" starts
-	-- the session's luck over, as if you had just joined.
+	-- the session's luck over, as if you had just joined. The last words say
+	-- how the headliner stands with your cinema (D-103): away, coming, visits.
 	luck = function(player, args)
 		local profile = PlayerData.get(player)
 		if profile == nil then
@@ -314,8 +323,9 @@ local COMMANDS: { [string]: Handler } = {
 			streak.startTickets = streak.startTickets or profile.stats.ticketsSold
 			streak.lastAt = now - math.max(0, amount) * 60
 		end
-		local text =
-			`Luck: {Rarity.describeLuck(Config.LegendaryLuck, streak, profile.stats.ticketsSold, now)}.`
+		local luck = Rarity.describeLuck(Config.LegendaryLuck, streak, profile.stats.ticketsSold, now)
+		local text = `Luck: {luck}; waiting outside: {player:GetAttribute("StarOutside") or "no star"}; `
+			.. `the Pellicano: {Headliner.status(player) or "not counted yet"}.`
 		print(`[DevCommands] {text}`)
 		announce(player, text, "info")
 	end,
@@ -380,6 +390,23 @@ local COMMANDS: { [string]: Handler } = {
 		print(`[DevCommands] {text}. Counted: {table.concat(kinds, ", ")}`)
 		announce(player, text, "info")
 	end,
+	-- "/photo": a star comes and stops on your red carpet (D-103), as every
+	-- star does ("/legendary" ones walk straight to the line). "/photo
+	-- diamond" names it. "/photo all", "/photo visits 3" and "/photo none"
+	-- change the album.
+	photo = function(player, args)
+		local first = string.lower(args[1] or "")
+		if first == "all" or first == "none" or first == "visits" then
+			Photos.setForTesting(player, first, tonumber(args[2]))
+			return
+		end
+		local query = if first ~= "" then first else nil
+		local legendary = query == nil or Creatures.findSpecies("Legendary", query) ~= nil
+		local rarity = if legendary then "Legendary" else "Mythic"
+		if not BoxOffice.starForTesting(player, rarity, query) then
+			announce(player, "A star is on your red carpet already.", "warning")
+		end
+	end,
 	resetdata = function(player)
 		if PlayerData.resetForTesting(player) then
 			Cash.refresh(player)
@@ -387,7 +414,11 @@ local COMMANDS: { [string]: Handler } = {
 			Settings.publish(player) -- back to the defaults
 			Land.refresh(player) -- back to the start tiles
 			Build.refresh(player) -- back to the starter cinema
+			Photos.refresh(player) -- no photos
 			Goals.refresh(player) -- back to the first goal
+			-- A new save's luck: Glu Glu first, and the Pellicano to be
+			-- earned again.
+			BoxOffice.luckForTesting(player, true)
 			CinemaNames.refresh(player) -- back to "<DisplayName>'s Cinema"
 		end
 	end,
