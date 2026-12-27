@@ -230,6 +230,7 @@ reads MUSIC at its default and no save version is needed.
 | Build mode | `BuildFx.luau`, `BuildController.luau` | A sound per yes from the server |
 | Land | `src/server/Systems/Land.luau` | The land and floor toasts carry topic `land` |
 | The carpet | `StarArrivalController.luau` | The cheer and the shutters |
+| A star's photo (D-103) | `RedCarpetController.luau`, `PhotoController.luau`, `PhotoTapController.luau` | The crowd's cheer and gasps, the shutters, a perfect photo's cheer. No new sound: they are the carpet's and the audience's |
 | Settings | `Logic/SettingsRules`, `PlayerSettings`, `SettingsController`, `Ui/SettingsPanel` | MUSIC |
 
 **Budget.** At most two film tracks, two lobby tracks (while they

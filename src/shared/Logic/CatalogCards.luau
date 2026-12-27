@@ -15,6 +15,7 @@ local CatalogCards = {}
 -- "limit": dimmed with a "1/1" (or "FULL") badge, a tap says why.
 -- "goal": an award not won yet (D-093), dimmed with a "GOAL 40" badge, a tap
 -- says which goal wins it. Once won it is "buy" at $0: the card says FREE.
+-- The Star Wall (D-103) is one too, won with a photo: its badge is "PHOTO".
 -- At the cinema's cap a wall piece that can swap into a wall stays "buy",
 -- with a "SWAP" badge and no price (D-031): a swap keeps the count.
 -- A style of an item the cinema has all it can of (a counter, D-043), or
@@ -44,12 +45,14 @@ export type Facts = {
 	-- An award the player has not won yet (D-093): the number of the goal
 	-- that wins it. nil once it is won, and for everything else.
 	goal: number?,
+	-- The Star Wall (D-103) before the player's first photo of a star.
+	photo: boolean?,
 }
 
 export type Card = {
 	kind: Kind,
 	price: number?, -- shown on the card (nil: no price, the badge says why)
-	badge: string?, -- "1/1", "4/4", "FULL", "6 tiles", "GOAL 40"
+	badge: string?, -- "1/1", "4/4", "FULL", "6 tiles", "GOAL 40", "PHOTO"
 	short: number?, -- "expensive": the cash still missing
 	swapOnly: boolean?, -- "buy" only to swap into a wall: the cinema is full
 	appeal: number?, -- Facts.appeal: the card's stars ribbon ("⭐ +15"; "⭐ MAX" at 0)
@@ -58,6 +61,8 @@ export type Card = {
 local function cardOf(facts: Facts): Card
 	if facts.goal then
 		return { kind = "goal", price = nil, badge = `GOAL {facts.goal}` }
+	elseif facts.photo then
+		return { kind = "goal", price = nil, badge = "PHOTO" }
 	end
 	local reason = facts.addReason
 	local cost = facts.styleSwap

@@ -5,7 +5,8 @@
 -- Every item in build mode's Lights and Decor tabs adds appeal to the
 -- cinema it stands in (Logic/Appeal: more for a pricier one, and only the
 -- first Config.Appeal.perKind of each item count), the starter cinema's
--- gifts too. Appeal gives up to 5 stars (Config.Appeal.stars), and each
+-- gifts too. So do the photos on a Star Wall (D-103, Systems/Photos).
+-- Appeal gives up to 5 stars (Config.Appeal.stars), and each
 -- star makes every ticket and snack sale pay Config.Appeal.bonusPerStar
 -- more: BoxOffice pays every sale through Appeal.withStars, by hand or by
 -- staff (in whole dollars, the cents kept for the next sale), and
@@ -41,6 +42,7 @@ local Systems = script.Parent
 local PlayerData = require(Systems:WaitForChild("PlayerData"))
 local Plots = require(Systems:WaitForChild("Plots"))
 local Build = require(Systems:WaitForChild("Build"))
+local Photos = require(Systems:WaitForChild("Photos"))
 
 local STARS_ATTRIBUTE = "CinemaStars"
 local APPEAL_ATTRIBUTE = "CinemaAppeal"
@@ -67,7 +69,7 @@ function Appeal.refresh(player: Player)
 	for _, entry in profile.layout do
 		table.insert(ids, entry.itemId)
 	end
-	local score = AppealRules.score(Config.Appeal, findItem, ids)
+	local score = AppealRules.score(Config.Appeal, findItem, ids, Photos.appeal(player))
 	local before = scores[player]
 	scores[player] = score
 	player:SetAttribute(APPEAL_ATTRIBUTE, score.points)
@@ -126,6 +128,12 @@ function Appeal.init() end
 
 function Appeal.start()
 	Build.onChanged(Appeal.refresh)
+	Photos.onChanged(function(player)
+		-- Not before the cinema is drawn: its first count waits for that.
+		if scores[player] then
+			Appeal.refresh(player)
+		end
+	end)
 	Players.PlayerRemoving:Connect(function(player)
 		scores[player] = nil
 		carried[player] = nil

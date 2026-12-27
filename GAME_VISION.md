@@ -1,6 +1,6 @@
 # Game Vision: Creature Cinema Tycoon
 
-**Version 0.85 DRAFT, 2026-12-27.** This file is the design source of truth.
+**Version 0.86 DRAFT, 2026-12-27.** This file is the design source of truth.
 Anything marked **PROPOSED** is a recommendation waiting for the team's yes.
 When the team confirms, change it to **DECIDED**, log it in
 [DECISION_LOG.md](DECISION_LOG.md), and bump this file's version.
@@ -130,10 +130,10 @@ effect, so nobody sees a sale that did not happen.
 | Visiting other cinemas, likes, featured board | [Release] | |
 | Offline earnings | [Release] | DECIDED (D-023): a share of the staff's income (with the cinema stars' bonus since D-082), 4-hour cap; see [docs/ECONOMY.md](docs/ECONOMY.md) section 6. The share was 20%; DECIDED (D-100): 5%, because the staff is trained in the first hour now, and a night should buy the next big thing, not all of them. Built early: how it is paid is PROPOSED (D-078): on join, once the cinema is drawn and the 2x Cash answer is in (2x Cash doubles it), nothing under 5 minutes away, a WELCOME BACK card with COLLECT, or a toast naming who to hire when the staff earned nothing; save v17 keeps `lastOnline` (the server's clock). The "your cinema earned $X" phone notification is not built (needs an Open Cloud key and a scheduler outside Roblox) |
 | Film unlocks: a new cinema starts with 6 of the 14 films and wins the others from goals, each premiering on the next show | [Release], built early | PROPOSED (D-083, [docs/34-FILM-UNLOCKS.md](docs/34-FILM-UNLOCKS.md)), Andres's "movie unlocks": 8 goals also win a film (cash unchanged), with a NEW FILM pill on the chip, a NEW FILM! banner and a PREMIERE sign; two goals you do instead of buy ("Get 20 guests into one show", "Sell 1,000 tickets"; 27 goals). DECIDED (D-100): the films come later and further apart, the first with "Sell 100 tickets" (about minute 13, was 3) and one with each bigger step after it. The server picks each show's film. Save v18 keeps the films won; older saves keep all 14. No film shop. Trilogies, fanbases and making your own films stay [Post-release] |
-| Late goals: the goal chip goes on past the 3rd screen, and golden awards for the cinema | [Release], built early | DECIDED (D-093, one more goal in D-095, three more in D-097, [docs/24-GOALS.md](docs/24-GOALS.md)): 24 goals after the first 27, to the 4th screen (the Cashier and the Cleaner trained to Lv 9 before it, so it earns from the day it opens), then all a cinema can still grow into, then tickets sold (about 5 days at 40 minutes a day to the last purchase, a month to the last goal). Nine win an award, a golden statue no money buys, instead of cash: late players have more cash than things to buy. No luck goals (the Legendaries stand on plinths; meeting them is the Creature Guestbook's, D-013). Save v19, v20 with D-095, v21 with D-097. DECIDED (D-100): the same late goals and awards with new numbers (57 in all), "Train all 3 staff to Lv 5" before the 3rd screen by D-097's own rule |
+| Late goals: the goal chip goes on past the 3rd screen, and golden awards for the cinema | [Release], built early | DECIDED (D-093, one more goal in D-095, three more in D-097, [docs/24-GOALS.md](docs/24-GOALS.md)): 24 goals after the first 27, to the 4th screen (the Cashier and the Cleaner trained to Lv 9 before it, so it earns from the day it opens), then all a cinema can still grow into, then tickets sold (about 5 days at 40 minutes a day to the last purchase, a month to the last goal). Nine win an award, a golden statue no money buys, instead of cash: late players have more cash than things to buy. No luck goals (the Legendaries stand on plinths; meeting them is the Star Wall's, D-013). Save v19, v20 with D-095, v21 with D-097. DECIDED (D-100): the same late goals and awards with new numbers (57 in all), "Train all 3 staff to Lv 5" before the 3rd screen by D-097's own rule |
 | Popcorn and soda sizes, with an upsell the player chooses | [Release] | D-032: sizes the guest picks give the player no choice, so they wait for an upsell mechanic. Snack machines you place yourself in build mode: also [Release] |
 | Weekly update rhythm and short-form video | [Release] | |
-| Creature Guestbook: collect every species you have served, reward per tier | [Release] | PROPOSED (D-013) |
+| Catch it on camera: photos of the stars, and the Star Wall they hang on | [Release] | DECIDED (D-103, Andres's pick, [docs/38-STAR-PHOTOS.md](docs/38-STAR-PHOTOS.md); replaces D-013's Creature Guestbook): a star stops on a red carpet in front of your cinema, you have three photos to catch its best moment, and the photo hangs on your wall, gets signed and turns silver and gold with more visits. Rares and Epics are one tap. All nine creatures fit on the wall; photos add appeal, never cash. In code; a photo spot and single frames you place yourself come next |
 | Premiere nights | [Post-release] | |
 | Skill trees, film licensing, premium formats | [Post-release] | A premium cinema with its own menu (Andres's "wings in a premium cinema") belongs here (D-032); wings are on the MVP menu instead |
 | Co-op ownership, roleplay as staff | [Post-release] | |
@@ -214,7 +214,7 @@ bigger moment, and they stand out against a normal crowd.
 | Common | about 92.5% | x1 | A normal Roblox-avatar moviegoer | [MVP] |
 | Rare (D-094) | 1 in 18 (5.5%): about every 2 minutes with the starter 12 seats, twice a minute with 48 | x2 | Its own short gag at the door, quiet and small; a small name tag with RARE in blue, seen from close by | [Release], built early (DECIDED): Occhio Occhio Tarsio and Bu Bu Opossum |
 | Epic (D-094) | 1 in 57 (1.75%): about every 6 minutes with 12 seats, every minute and a half with 48 | x5 | The same, a little louder, with EPIC in violet and a few violet glints round it all visit | [Release], built early (DECIDED): Mah Mah Volpe and, since D-096, Hop Hop Scoiattolo |
-| Legendary | 1 in 400 (0.25%): about every 38 minutes with the starter 12 seats, every 10 with 48 | x15 | Red carpet out of your door, camera flashes, searchlights in the sky, banner, fanfare, server-wide chat message | [MVP] (1 species, the Pellicano, who since D-103 only visits a cinema with 3 cinema stars); a 2nd, Muah Muah Stellina, [Release] built early (D-081, PROPOSED); a 3rd, Glu Glu Tricheco the walrus, [Release] built early (D-090) |
+| Legendary | 1 in 400 (0.25%): about every 38 minutes with the starter 12 seats, every 10 with 48 | x15 | A stop on a red carpet in the street, where you take its photo (D-103), then a carpet out of your door, camera flashes, searchlights in the sky, banner, fanfare, server-wide chat message | [MVP] (1 species, the Pellicano, who since D-103 only visits a cinema with 3 cinema stars); a 2nd, Muah Muah Stellina, [Release] built early (D-081, PROPOSED); a 3rd, Glu Glu Tricheco the walrus, [Release] built early (D-090) |
 | Mythic (D-045) | 1 in 4,000: about every 7 hours with 12 seats, every 1 h 45 with 48, every 52 minutes with 96 | x50 | All of the Legendary's, in gold, plus confetti and its banner on every player's screen | [MVP] (the Golden Pellicano); Diamond Stellina, [Release] built early (D-081, PROPOSED) |
 
 MVP ships three tiers: Common, one Legendary and one Mythic, which prove the
@@ -304,13 +304,19 @@ Rules that keep it healthy:
   snack), so serving them well is a skill, not just luck. [Release], not
   built yet: today's Rares and Epics wait and choose like everyone, and always
   buy a snack.
-- [Release] (PROPOSED, D-013): a "Creature Guestbook" collection of every
-  species you have served, with a reward per tier. It gives rare guests a goal
-  beyond cash; completing a collection is the reward loop that keeps creature
-  games sticky, and it involves no gambling.
-- More star ideas, tagged and costed (a Star Wall and stars on the sidewalk,
-  films and decor that attract stars, Premiere Nights, a Star Buzz bar, a
-  Secret tier): [docs/creatures/STAR-GUESTS.md](docs/creatures/STAR-GUESTS.md).
+- **Catch it on camera [Release] (DECIDED, D-103,
+  [docs/38-STAR-PHOTOS.md](docs/38-STAR-PHOTOS.md)):** a star is something you
+  catch, not only watch. Before it walks in it stops on a red carpet in front
+  of your cinema, with a wall that has the cinema's name, ropes and a crowd of
+  fans, and waits up to 45 seconds. You get behind the camera and have three
+  photos for its best moment; the photo hangs on your Star Wall, where every
+  visitor sees it. The visits after that still count: a better photo, then the
+  star signs it, a silver frame at 3 visits and a gold one at 10. A Rare or an
+  Epic is one tap. It is the collection (it replaces D-013's Creature
+  Guestbook), it involves no gambling, and it pays in appeal, never in cash.
+- More star ideas, tagged and costed (stars on the sidewalk, films and decor
+  that attract stars, Premiere Nights, a Star Buzz bar, a Secret tier):
+  [docs/creatures/STAR-GUESTS.md](docs/creatures/STAR-GUESTS.md).
 
 ### Common guests: Roblox-avatar people (D-012)
 

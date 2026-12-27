@@ -100,9 +100,9 @@ part counts are measured from the sheets by `tools/creature-render/export.luau`.
 ## 3. Design cards
 
 Each card: the look, what it does, and why it is safe. "Release quirk" is the
-one small rule that makes it play differently once favourites and the
-Guestbook (D-013) exist. Sounds are search terms for the Creator Store, picked
-the way the Pellicano's were.
+one small rule that makes it play differently once favourites and the photos
+of the stars (D-103) exist. Sounds are search terms for the Creator Store,
+picked the way the Pellicano's were.
 
 ### Occhio Occhio Tarsio (Rare)
 
@@ -242,7 +242,8 @@ model v02, imported on 2026-12-25; the blocky stand-in below is what the game
 falls back on: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), "In the game".
 As built, her arrival is a red-carpet pose and a wink over her shades ("MUAH
 MUAH!") and her served gag an air kiss with hearts ("MUAH!"); the Lucciola
-flashes and the autograph tip wait for the Lucciola and the Guestbook.
+flashes wait for the Lucciola, and her autograph goes on the photo you take of
+her ([38-STAR-PHOTOS.md](../38-STAR-PHOTOS.md), D-103).
 
 ![Muah Muah Stellina in the game (blocky stand-in)](img/roster/MuahMuahStellina.jpg)
 
@@ -334,7 +335,7 @@ fox and the squirrel are the exception (D-091, D-092, D-096): they were made whe
 Andres asked for every creature to look better, and more Rare or Epic models wait
 for the same ask.
 
-**Collection pace (for the Guestbook, D-013).** At D-094's odds a starter cinema
+**Collection pace (for the Star Wall, D-103).** At D-094's odds a starter cinema
 (about 9.6 guests a minute) meets both of today's Rares in about 4 minutes on
 average (they take turns), one of the two Epics in about 6 and both in about 12
 (they take turns too, D-096), and all three Legendaries in
@@ -435,7 +436,7 @@ it was 170 x 36 px at any distance up to 60, so in a line three of them lay
 over each other, and over build mode). The snack bubble sits right over it.
 
 Not built, all [Release]: favourite films and snacks, the release quirks in the
-cards above, more demanding Rares, and the Guestbook (D-013).
+cards above and more demanding Rares.
 
 DECISION (D-094, DECIDED 2026-12-26): Occhio Occhio Tarsio and Bu Bu Opossum (Rare, x2,
 220 in 4,000) and Mah Mah Volpe (Epic, x5, 70 in 4,000) are guests, with their
