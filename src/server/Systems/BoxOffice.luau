@@ -5,7 +5,9 @@
 --   the guest orders snacks from the menu, or not (D-032) -> player serves
 --   the order (or the guest gives up) -> cash, multiplied by the guest's
 --   rarity (Decision D-010). A creature guest's species is picked with its
---   rarity (Logic/SpeciesPick, D-081), so its banner names it.
+--   rarity (Logic/SpeciesPick, D-081), so its banner names it. The one
+--   everybody wants, the Pellicano, only visits a cinema with 3 cinema
+--   stars (Systems/Headliner, D-103): earning them brings him.
 --
 -- The snack menu (D-032, DECIDED; docs/11-SNACK-MENU.md): with each ticket
 -- the server rolls the guest's order from what this player sells
@@ -71,6 +73,7 @@ local Build = require(Systems:WaitForChild("Build"))
 local Shows = require(Systems:WaitForChild("Shows"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local Appeal = require(Systems:WaitForChild("Appeal"))
+local Headliner = require(Systems:WaitForChild("Headliner"))
 
 local TICKET_TAG = "TicketCounter"
 local SNACK_TAG = "SnackCounter"
@@ -131,6 +134,7 @@ local awayTallies: { [Player]: TurnedAway.Tally } = {}
 
 local streaks: { [Player]: Rarity.Streak } = {}
 local speciesMemory: { [Player]: SpeciesPick.Memory } = {} -- which creatures came this session (D-081)
+local firstVisits: { [Player]: boolean } = {} -- the headliner is walking in for the first time (D-103): his banner says why
 
 local function nextNumber(): number
 	return random:NextNumber()
@@ -156,28 +160,62 @@ local function rollRarity(player: Player): string
 	)
 end
 
--- The species of a creature guest of this rarity, picked as it is rolled
--- so its banner can name it (Logic/SpeciesPick, D-081): a save's very first
--- star is the headliner (Ciak Ciak Pellicano), then the creatures it hasn't
--- met this session, never the same one twice in a row. Nil for a person.
-local function pickSpecies(player: Player, rarity: string): string?
-	local list = Creatures.speciesList(rarity)
-	if #list == 0 then
-		return nil
-	end
+local function memoryOf(player: Player): SpeciesPick.Memory
 	local memory = speciesMemory[player]
 	if memory == nil then
 		memory = SpeciesPick.new()
 		speciesMemory[player] = memory
 	end
-	-- Right after its roll, a star that is the save's first has it meeting one.
+	return memory
+end
+
+-- How many of a rarity's creatures, from the first listed, this save met
+-- before this session. The stars come in order until the save has met them
+-- all, which it has once it did the headliner's goal (D-103). The Rares
+-- and the Epics come in no order.
+local function knownBefore(player: Player, rarity: string, list: { string }): number
 	local tier = Rarity.find(Config.RarityTiers, rarity)
 	local streak = streaks[player]
-	local firstStar = tier ~= nil
-		and tier.announce == true
-		and streak ~= nil
-		and Rarity.starsMet(Config.LegendaryLuck, streak) == 1
-	return SpeciesPick.pick(memory, rarity, list, firstStar, nextNumber)
+	local profile = PlayerData.get(player)
+	if tier == nil or not tier.announce or streak == nil or profile == nil or Headliner.goalDone(player) then
+		return #list
+	end
+	return Rarity.metBefore(Config.LegendaryLuck, streak, profile.stats.ticketsSold)
+end
+
+-- The species of a creature guest of this rarity, picked as it is rolled
+-- so its banner can name it (Logic/SpeciesPick, D-081, D-103): a new save's
+-- stars in their order, then the creatures it hasn't met this session,
+-- never the same one twice in a row, and the headliner only where he
+-- visits. Nil for a person.
+local function pickSpecies(player: Player, rarity: string): string?
+	local list = Creatures.speciesList(rarity)
+	if #list == 0 then
+		return nil
+	end
+	local turn: SpeciesPick.Turn =
+		{ known = knownBefore(player, rarity, list), away = Headliner.away(player) }
+	local species = SpeciesPick.pick(memoryOf(player), rarity, list, turn, nextNumber)
+	if species == Config.Headliner.species then
+		Headliner.arrived(player)
+	end
+	return species
+end
+
+-- The headliner's first visit (D-103): he comes as the next guest. A star
+-- on top of the luck rules' own, so the early ones still come when they
+-- would have (Logic/Rarity): it only starts the count toward the next one
+-- (`cap`) over.
+local function firstVisit(player: Player): (string, string)
+	local rules = Config.Headliner
+	local streak = streaks[player]
+	if streak then
+		streak.since = 0
+	end
+	SpeciesPick.remember(memoryOf(player), rules.tier, rules.species)
+	Headliner.arrived(player)
+	firstVisits[player] = true
+	return rules.tier, rules.species
 end
 
 -- A dev command's creature: the species named (any part of its name), or
@@ -190,12 +228,7 @@ local function testSpecies(player: Player, rarity: string, query: string?): stri
 		end
 		return pickSpecies(player, rarity)
 	end
-	local memory = speciesMemory[player]
-	if memory == nil then
-		memory = SpeciesPick.new()
-		speciesMemory[player] = memory
-	end
-	SpeciesPick.remember(memory, rarity, named)
+	SpeciesPick.remember(memoryOf(player), rarity, named)
 	return named
 end
 
@@ -292,6 +325,7 @@ end
 -- A star guest (a tier that announces: Legendary, Mythic) is on its way. The
 -- owner gets the big banner; everyone else a gold toast, or the banner too
 -- for a Mythic; all see it in the chat (docs/05-UI.md 4.4). Then the carpet.
+-- The headliner's first visit says what brought him: the cinema's stars.
 local function announceArrivals(player: Player, guests: { Guest })
 	local announce = Remotes.get("Announce")
 	for _, guest in guests do
@@ -302,7 +336,13 @@ local function announceArrivals(player: Player, guests: { Guest })
 			-- Its creature by name (D-081), or the tier's only one.
 			local species = if guest.species then Creatures.getSpecies(guest.species) else nil
 			local name = if species then species.displayName else Creatures.nameFor(guest.rarity)
-			local ownerText = `{name or `A {upper} guest`} is arriving! It pays x{tier.payMultiplier}.`
+			local doing = "is arriving!"
+			if firstVisits[player] and guest.species == Config.Headliner.species then
+				firstVisits[player] = nil
+				local stars = math.max(Appeal.stars(player), Config.Headliner.stars)
+				doing = `came to see your {stars}-star cinema!`
+			end
+			local ownerText = `{name or `A {upper} guest`} {doing} It pays x{tier.payMultiplier}.`
 			announce:FireClient(player, ownerText, if mythic then "mythic" else "legendary")
 			-- The cinema by the name on its sign (D-058): its own, which
 			-- Roblox's text filter passed for everyone, or "<DisplayName>'s Cinema".
@@ -746,11 +786,13 @@ end
 -- For the /luck dev command (D-067): this player's luck state for the
 -- session (live: the command changes it to test the rules) and the clock
 -- the rules read. `fresh` starts the state over, as if the player had just
--- joined, which creatures came this session too (D-081).
+-- joined, which creatures came this session too (D-081), and whether the
+-- headliner's visit is owed (D-103).
 function BoxOffice.luckForTesting(player: Player, fresh: boolean?): (Rarity.Streak?, number)
 	if fresh and streaks[player] then
 		streaks[player] = Rarity.newStreak()
 		speciesMemory[player] = SpeciesPick.new()
+		Headliner.refresh(player)
 	end
 	return streaks[player], os.clock()
 end
@@ -790,6 +832,7 @@ function BoxOffice.start()
 		queues[player] = nil
 		streaks[player] = nil
 		speciesMemory[player] = nil
+		firstVisits[player] = nil
 		awayTallies[player] = nil
 		limiter:forget(player)
 		soldOutNotice:forget(player)
@@ -820,6 +863,9 @@ function BoxOffice.start()
 				canSell = Shows.soldOut(player) == nil,
 				snackPatience = Config.SNACK_PATIENCE_SECONDS,
 				rollRarity = function()
+					if Headliner.due(player) then
+						return firstVisit(player)
+					end
 					local rarity = rollRarity(player)
 					return rarity, pickSpecies(player, rarity)
 				end,

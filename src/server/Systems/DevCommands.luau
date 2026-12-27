@@ -23,7 +23,8 @@
 -- "/luck" (what the star luck rules will do next for you, D-039 and
 -- D-067; "/luck tickets 330" sets your tickets sold, "/luck minutes 15"
 -- makes your last star that long ago, "/luck new" starts them over as if
--- you had just joined), "/away 60" (pays now what your staff would have
+-- you had just joined; it says too whether the Pellicano is away, coming
+-- or visits, D-103), "/away 60" (pays now what your staff would have
 -- earned in 60 minutes away, card and all, D-023 and D-078; "/away 60
 -- rejoin" makes your save say you left 60 minutes ago instead: Stop and
 -- Play again to be paid by a real join), "/films" (how many films you own,
@@ -69,6 +70,7 @@ local Passes = require(Systems:WaitForChild("Passes"))
 local OfflineEarnings = require(Systems:WaitForChild("OfflineEarnings"))
 local Films = require(Systems:WaitForChild("Films"))
 local Appeal = require(Systems:WaitForChild("Appeal"))
+local Headliner = require(Systems:WaitForChild("Headliner"))
 local Remotes = require(Systems:WaitForChild("Remotes"))
 local DevAccounts = require(Systems:WaitForChild("DevAccounts"))
 
@@ -295,7 +297,8 @@ local COMMANDS: { [string]: Handler } = {
 	-- notice and in the Output. "/luck tickets N" sets the save's tickets
 	-- sold (the rules read it at each guest), "/luck minutes M" makes the
 	-- last star (or the session's start) M minutes ago, "/luck new" starts
-	-- the session's luck over, as if you had just joined.
+	-- the session's luck over, as if you had just joined. The last words say
+	-- how the headliner stands with your cinema (D-103): away, coming, visits.
 	luck = function(player, args)
 		local profile = PlayerData.get(player)
 		if profile == nil then
@@ -314,8 +317,8 @@ local COMMANDS: { [string]: Handler } = {
 			streak.startTickets = streak.startTickets or profile.stats.ticketsSold
 			streak.lastAt = now - math.max(0, amount) * 60
 		end
-		local text =
-			`Luck: {Rarity.describeLuck(Config.LegendaryLuck, streak, profile.stats.ticketsSold, now)}.`
+		local luck = Rarity.describeLuck(Config.LegendaryLuck, streak, profile.stats.ticketsSold, now)
+		local text = `Luck: {luck}; the Pellicano: {Headliner.status(player) or "not counted yet"}.`
 		print(`[DevCommands] {text}`)
 		announce(player, text, "info")
 	end,
@@ -388,6 +391,7 @@ local COMMANDS: { [string]: Handler } = {
 			Land.refresh(player) -- back to the start tiles
 			Build.refresh(player) -- back to the starter cinema
 			Goals.refresh(player) -- back to the first goal
+			Headliner.refresh(player) -- the Pellicano has to be earned again
 			CinemaNames.refresh(player) -- back to "<DisplayName>'s Cinema"
 		end
 	end,

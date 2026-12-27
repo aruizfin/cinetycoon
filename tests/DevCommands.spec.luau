@@ -81,6 +81,7 @@ local function startServer(isStudio: boolean): Server
 		"OfflineEarnings",
 		"Films",
 		"Appeal",
+		"Headliner",
 		"Remotes",
 	}
 	local systems: { [string]: any } = {}

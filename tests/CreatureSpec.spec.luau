@@ -338,11 +338,11 @@ return function(t: TestKit.Kit)
 		end)
 
 		it(
-			"is the species Creatures sends for a Mythic guest, its headliner (D-081 adds Diamond Stellina)",
+			"is a species Creatures sends for a Mythic guest, after Diamond Stellina (D-081, D-103)",
 			function()
 				local source = fs.readFile("src/shared/Creatures/init.luau")
 				expect(
-					string.find(source, 'Mythic = { "GoldenPellicano", "DiamondStellina" }', 1, true) ~= nil
+					string.find(source, 'Mythic = { "DiamondStellina", "GoldenPellicano" }', 1, true) ~= nil
 				).toBe(true)
 				expect(
 					string.find(source, "CreatureSpec.variant(Pellicano, GoldenPellicano)", 1, true) ~= nil

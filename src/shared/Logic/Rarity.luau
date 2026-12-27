@@ -97,15 +97,23 @@ function Rarity.newStreak(): Streak
 	return { since = 0, seen = 0, firstAt = nil, startTickets = nil, secondAt = nil, lastAt = nil }
 end
 
+-- How many of the early stars this save met before this session, as far as
+-- its tickets can tell: none while the first-one rule still runs, one past
+-- it (`newSaveTickets`), both from `secondBy` on. So SpeciesPick (D-103)
+-- knows which new creature is next. `ticketsSold` is for a session with no
+-- guest rolled yet.
+function Rarity.metBefore(rules: LuckRules, streak: Streak, ticketsSold: number): number
+	local start = streak.startTickets or ticketsSold
+	return if start >= rules.secondBy then 2 elseif start >= rules.newSaveTickets then 1 else 0
+end
+
 -- How many stars this save has met, as far as this session can tell: the
 -- ones that came this session, plus one if it began past the first-one
 -- rule (`newSaveTickets`), which gave every save its first one before that.
--- 1 right after a roll = that star was the save's first (SpeciesPick, D-081).
-function Rarity.starsMet(rules: LuckRules, streak: Streak): number
+local function starsMet(rules: LuckRules, streak: Streak): number
 	local start = streak.startTickets or 0
 	return streak.seen + (if start >= rules.newSaveTickets then 1 else 0)
 end
-local starsMet = Rarity.starsMet
 
 -- D-067: true when a save that has met exactly one star is owed its second
 -- now: at its `secondAt` ticket, if this session sold its way up to it (so

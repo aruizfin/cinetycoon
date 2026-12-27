@@ -126,6 +126,18 @@ export type LegendaryLuck = {
 	cap: number,
 }
 
+-- Logic/Headliner Rules (D-103, PROPOSED): the star guest who only visits a
+-- cinema that has earned him, and how his first visit starts.
+export type HeadlinerRules = {
+	species: string, -- a Creatures species id
+	gold: string, -- his Mythic look, never before him
+	tier: string, -- the rarity he comes at
+	stars: number, -- the cinema stars he wants (Appeal.stars)
+	goal: string, -- the Logic/GoalChain goal that asks for as many: once done, he keeps coming
+	settleSeconds: number, -- his first visit starts this long after the owner is out of build mode
+	silentSeconds: number, -- ...or this long after the star, if their screen never says where they are
+}
+
 -- A gamepass sold in the Shop (D-059, docs/26-GAMEPASSES.md). Same shape as
 -- PassState.Def (shared/Logic/PassState.luau), which holds the rules.
 export type PassDef = {
@@ -215,6 +227,7 @@ export type Config = {
 	LEGENDARY_SCALE: number, -- only for the avatar stand-in if a Legendary creature fails to build
 	RarityTiers: { RarityTier },
 	LegendaryLuck: LegendaryLuck,
+	Headliner: HeadlinerRules,
 	GuestOutfits: GuestOutfits,
 
 	-- Plots (each player owns one cinema on a shared server)
@@ -715,6 +728,20 @@ local Config: Config = {
 		secondAfterMinutes = 15,
 		cap = 1000,
 	},
+
+	-- D-103 (PROPOSED, Andres's playtest of 2026-12-27): the Pellicano is no
+	-- gift any more. A new save meets the walrus and Stellina first
+	-- (Creatures' order); he comes once the cinema has 3 cinema stars, about
+	-- an hour in for a player who follows the goals (docs/24-GOALS.md).
+	Headliner = {
+		species = "CiakCiakPellicano",
+		gold = "GoldenPellicano",
+		tier = "Legendary",
+		stars = 3,
+		goal = "stars3",
+		settleSeconds = 8, -- the 3-STAR CINEMA! banner is up for 4 of them
+		silentSeconds = 60,
+	},
 	GuestOutfits = GuestOutfits,
 
 	PLOT_COUNT = 6, -- on the island map, each on a 192 x 192 lot (D-034, Logic/IslandLayout)
@@ -791,6 +818,7 @@ for _, tier in RarityTiers do
 end
 table.freeze(RarityTiers)
 table.freeze(Config.LegendaryLuck)
+table.freeze(Config.Headliner)
 table.freeze(Config.OfflineEarnings)
 for _, step in Config.Appeal.byPrice do
 	table.freeze(step)

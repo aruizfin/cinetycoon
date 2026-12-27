@@ -66,6 +66,9 @@ export type Goal = {
 	-- An award this goal wins instead of cash (D-093): the id of a
 	-- BuildCatalog item marked `award`, a free statue only this goal opens.
 	award: string?,
+	-- This goal asks for what the headliner wants (D-103, Config.Headliner:
+	-- its `goal` is this one's id): the chip's PELLICANO pill until he comes.
+	headliner: boolean?,
 	bar: Bar,
 	-- Where a tap on the chip takes you: a build mode tab ("Seating"),
 	-- "Land" (build mode, where the land price tags are), "Upstairs" (build
@@ -484,8 +487,9 @@ local CHAIN: { Goal } = {
 		text = "Earn 3 cinema stars",
 		icon = "star",
 		kind = "stars",
-		target = 3,
+		target = 3, -- as many as the Pellicano wants (D-103)
 		reward = 1000,
+		headliner = true,
 		bar = "count",
 		go = "Decor",
 	}),
