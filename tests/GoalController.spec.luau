@@ -1,8 +1,10 @@
 --!strict
 -- Runs the REAL client/Controllers/GoalController.luau on fake instances and
 -- a clock the test moves: the goal chip folding to its icon while the
--- player watches a film (D-098), and what opens it. The rule itself is in
--- tests/GoalFold.spec, "watching" in tests/CinemaLightController.spec.
+-- player watches a film (D-098), and what opens it; and its red tag, for a
+-- goal that brings a film or the Pellicano (D-103). The rules are in
+-- tests/GoalFold.spec and tests/Headliner.spec, "watching" in
+-- tests/CinemaLightController.spec.
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -14,6 +16,7 @@ local CardPictures = require("../src/shared/Logic/CardPictures")
 local Format = require("../src/shared/Logic/Format")
 local GoalChain = require("../src/shared/Logic/GoalChain")
 local GoalFold = require("../src/shared/Logic/GoalFold")
+local HeadlinerWords = require("../src/shared/Logic/HeadlinerWords")
 local ScreenDodge = require("../src/shared/Logic/ScreenDodge")
 
 local Enum: any = roblox.Enum
@@ -73,8 +76,9 @@ type Client = {
 	watch: (on: boolean) -> (),
 	guide: (on: boolean) -> (), -- its last card points at the chip
 	menu: (open: boolean) -> (),
-	goal: (id: string, progress: number) -> (), -- the server's next goal
+	goal: (id: string, progress: number, film: string?) -> (), -- the server's next goal, and the film it wins
 	appeal: (points: number) -> (), -- the cinema's appeal, after a decoration
+	headliner: (status: string) -> (), -- how the Pellicano stands with the cinema
 	done: (id: string, reward: number) -> (),
 	tap: () -> (),
 	-- What the player sees: "open", "folded", "sliding" or "hidden".
@@ -82,6 +86,7 @@ type Client = {
 	width: () -> number,
 	middle: () -> number, -- px from the screen's middle
 	header: () -> string,
+	pill: () -> string?, -- the pill's words, if it shows
 	reward: () -> string,
 	bar: () -> string,
 	opened: { string }, -- the menus a tap opened
@@ -211,6 +216,7 @@ local function startClient(reducedMotion: boolean?): Client
 		Format = Format,
 		GoalChain = GoalChain,
 		GoalFold = GoalFold,
+		HeadlinerWords = HeadlinerWords,
 		ScreenDodge = ScreenDodge,
 		Config = {
 			Upgrades = { Cleaner = {} },
@@ -226,6 +232,15 @@ local function startClient(reducedMotion: boolean?): Client
 		CinemaLightController = {
 			isWatching = function(): boolean
 				return watching
+			end,
+		},
+		HeadlinerController = {
+			star = function(): HeadlinerWords.Star
+				return {
+					name = "Ciak Ciak Pellicano",
+					stars = 3,
+					status = HeadlinerWords.statusOf(attributes.Headliner),
+				}
 			end,
 		},
 		HudController = {
@@ -362,7 +377,7 @@ local function startClient(reducedMotion: boolean?): Client
 		panel = if open then "Staff" else nil
 		panelsChanged:Fire(panel)
 	end
-	function client.goal(id: string, progress: number)
+	function client.goal(id: string, progress: number, film: string?)
 		for name, value in
 			{
 				GoalId = id,
@@ -370,7 +385,7 @@ local function startClient(reducedMotion: boolean?): Client
 				GoalProgress = progress,
 				GoalTarget = GoalChain.byId[id].target or 0,
 				GoalCost = 0,
-				GoalFilm = "",
+				GoalFilm = film or "",
 			} :: { [string]: any }
 		do
 			attributes[name] = value
@@ -380,6 +395,10 @@ local function startClient(reducedMotion: boolean?): Client
 	function client.appeal(points: number)
 		attributes.CinemaAppeal = points
 		player.AttributeChanged:Fire("CinemaAppeal")
+	end
+	function client.headliner(status: string)
+		attributes.Headliner = status
+		player.AttributeChanged:Fire("Headliner")
 	end
 	function client.done(id: string, reward: number)
 		goalDone.OnClientEvent:Fire({ id = id, reward = reward })
@@ -407,6 +426,9 @@ local function startClient(reducedMotion: boolean?): Client
 	end
 	function client.header(): string
 		return made.Header.Text
+	end
+	function client.pill(): string?
+		return if made.Pill.Visible then made.PillWords.Text else nil
 	end
 	function client.reward(): string
 		return made.RewardWords.Text
@@ -557,6 +579,53 @@ return function(t: TestKit.Kit)
 			client.run(0.3)
 			expect(client.face()).toBe("open")
 			expect(client.slides()).toBe(0)
+		end)
+	end)
+
+	describe("the red tag on the goal chip (the real controller)", function()
+		local OF_ALL = `/{#GoalChain.CHAIN}`
+
+		it("says New film on a goal that wins one, and nothing on the others", function()
+			local client = startClient()
+			expect(client.pill()).toBeNil()
+			client.goal("cleaner3", 1, "Zombie Baker")
+			client.run(1)
+			expect(client.pill()).toBe("New film")
+			-- The header gives it room: no NEXT in front of the number.
+			expect(client.header()).toBe(`Goal {GoalChain.number("cleaner3")}{OF_ALL}`)
+			client.goal("cleaner3", 1)
+			client.run(1)
+			expect(client.pill()).toBeNil()
+			expect(client.header()).toBe(`Next goal {GoalChain.number("cleaner3")}{OF_ALL}`)
+		end)
+
+		it("says Pellicano on Earn 3 cinema stars until he comes (D-103)", function()
+			local client = startClient()
+			client.headliner("away")
+			client.run(1)
+			expect(client.pill()).toBeNil() -- another goal: nothing of his
+			client.goal("stars3", 1)
+			client.run(4)
+			expect(client.pill()).toBe("Pellicano")
+			expect(client.header()).toBe(`Goal {GoalChain.number("stars3")}{OF_ALL}`)
+			client.headliner("coming") -- the third star, a moment before the goal is done
+			client.run(0.2)
+			expect(client.pill()).toBeNil()
+			client.headliner("visits")
+			client.run(0.2)
+			expect(client.pill()).toBeNil()
+			expect(client.header()).toBe(`Next goal {GoalChain.number("stars3")}{OF_ALL}`)
+		end)
+
+		it("goes while the chip cheers for the goal", function()
+			local client = startClient()
+			client.goal("stars3", 2)
+			client.headliner("away")
+			client.run(4)
+			expect(client.pill()).toBe("Pellicano")
+			client.done("stars3", 1000)
+			expect(client.header()).toBe("Goal done!")
+			expect(client.pill()).toBeNil()
 		end)
 	end)
 end

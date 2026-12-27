@@ -25,6 +25,7 @@ local BuildCatalog = require(Shared:WaitForChild("BuildCatalog"))
 local Fonts = require(Shared:WaitForChild("Fonts"))
 local PaintLook = require(Shared:WaitForChild("PaintLook"))
 local CreatureSpec = require(Shared:WaitForChild("Logic"):WaitForChild("CreatureSpec"))
+local StarWallLayout = require(Shared:WaitForChild("Logic"):WaitForChild("StarWallLayout"))
 -- The three Legendary creatures' part sheets (plain data): the golden
 -- statues late goals win (D-093) are made of them.
 local Creatures = Shared:WaitForChild("Creatures")
@@ -113,6 +114,7 @@ local COLORS = {
 	neonCyan = Color3.fromRGB(70, 230, 255),
 	bottle = Color3.fromRGB(45, 80, 62),
 	purple = Color3.fromRGB(95, 55, 150),
+	night = Color3.fromRGB(36, 24, 70), -- an empty frame of the Star Wall (D-103)
 	-- The awards (D-093): a creature's darkest and lightest gold.
 	goldDark = Color3.fromRGB(150, 100, 24),
 	goldLight = Color3.fromRGB(255, 212, 92),
@@ -123,6 +125,7 @@ local COLORS = {
 -- style of one (D-043: the Old Projector) carries its tag too.
 local MODEL_TAGS: { [string]: string } = {
 	projector = "CinemaProjector", -- its light during a film (ProjectorController, D-033)
+	star_wall = "StarWall", -- the photos in its frames (StarWallController, D-103)
 }
 
 local function part(model: Model, name: string, size: Vector3, position: Vector3, color: Color3): Part
@@ -2168,6 +2171,68 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 		local sign =
 			part(model, "Sign", Vector3.new(2.4, 0.5, 0.1), Vector3.new(0, 5.65, -1.15), COLORS.cream)
 		text(sign, Enum.NormalId.Front, "POPCORN", COLORS.red)
+	end,
+	-- The Star Wall (D-103): a velvet panel in a brass frame under a lit
+	-- sign, with an empty frame for every creature there is to meet. Each
+	-- player's screen turns the frames wood, silver or gold and puts the
+	-- owner's photos in them (StarWallController), by the names "Frame" and
+	-- "Photo" and the creature's.
+	star_wall = function(model)
+		local half, height = StarWallLayout.WIDTH / 2, StarWallLayout.PANEL_TOP
+		-- The layout is as seen from the front, where +X is on the left.
+		local function board(name: string, box: any, z: number, thick: number, color: Color3): Part
+			return part(
+				model,
+				name,
+				Vector3.new(box.width, box.height, thick),
+				Vector3.new(-box.x, box.y, z),
+				color
+			)
+		end
+		local panel = { x = 0, y = height / 2, width = 2 * half - 0.8, height = height - 0.2 }
+		paintable(board("Panel", panel, 0.7, 0.5, COLORS.velvet)).Material = Enum.Material.Fabric
+		part(model, "Skirting", Vector3.new(2 * half - 0.8, 0.8, 0.7), Vector3.new(0, 0.4, 0.6), COLORS.panel).Material =
+			Enum.Material.Wood
+		metal(
+			part(
+				model,
+				"Rail",
+				Vector3.new(2 * half, 0.4, 0.8),
+				Vector3.new(0, height + 0.1, 0.55),
+				COLORS.brass
+			)
+		)
+		for _, x in { -half + 0.25, half - 0.25 } do
+			metal(
+				part(
+					model,
+					"Post",
+					Vector3.new(0.5, height, 0.8),
+					Vector3.new(x, height / 2, 0.55),
+					COLORS.brass
+				)
+			)
+		end
+		local sign = StarWallLayout.SIGN
+		metal(board("SignFrame", sign, 0.3, 0.6, COLORS.gold))
+		local face = { x = sign.x, y = sign.y, width = sign.width - 0.4, height = sign.height - 0.4 }
+		local letters = board("Sign", face, -0.02, 0.1, COLORS.charcoal)
+		text(letters, Enum.NormalId.Front, "STAR WALL", COLORS.gold)
+		bulb(letters, 16, 0.7, COLORS.light)
+		local plate = board("Plate", StarWallLayout.PLATE, 0.38, 0.16, COLORS.brass)
+		metal(plate)
+		for _, spot in StarWallLayout.SPOTS do
+			local border = 2 * StarWallLayout.BORDER
+			board(`Frame{spot.species}`, spot, 0.32, 0.32, COLORS.purple)
+			local inside =
+				{ x = spot.x, y = spot.y, width = spot.width - border, height = spot.height - border }
+			local photo = board(`Photo{spot.species}`, inside, 0.15, 0.06, COLORS.night)
+			text(photo, Enum.NormalId.Front, "?", COLORS.gold)
+			if spot.size == "star" or spot.size == "mythic" then
+				local lamp = { x = spot.x, y = spot.y + spot.height / 2 + 0.3, width = 1.5, height = 0.16 }
+				glow(board("Lamp", lamp, 0, 0.6, COLORS.light), COLORS.light)
+			end
+		end
 	end,
 	-- AWARDS (D-093), in the order their goals come.
 	-- A broom leaning proudly, for a Cleaner at level 6.

@@ -5,7 +5,12 @@
 --   the guest orders snacks from the menu, or not (D-032) -> player serves
 --   the order (or the guest gives up) -> cash, multiplied by the guest's
 --   rarity (Decision D-010). A creature guest's species is picked with its
---   rarity (Logic/SpeciesPick, D-081), so its banner names it.
+--   rarity (Logic/SpeciesPick, D-081), so its banner names it. A star
+--   waits outside while its owner is in build mode (Systems/StarWait,
+--   D-103). The one everybody wants, the Pellicano, only visits a cinema
+--   with 3 cinema stars (Systems/Headliner, D-103): earning them brings him.
+--   Before its ticket a star stops on the red carpet for its photo
+--   (Systems/Photos, D-103).
 --
 -- The snack menu (D-032, DECIDED; docs/11-SNACK-MENU.md): with each ticket
 -- the server rolls the guest's order from what this player sells
@@ -61,6 +66,7 @@ local Creatures = require(Shared:WaitForChild("Creatures"))
 local Crowd = require(Logic:WaitForChild("Crowd"))
 local Economy = require(Logic:WaitForChild("Economy"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
+local HeadlinerWords = require(Logic:WaitForChild("HeadlinerWords"))
 local Rarity = require(Logic:WaitForChild("Rarity"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
@@ -78,6 +84,9 @@ local Build = require(Systems:WaitForChild("Build"))
 local Shows = require(Systems:WaitForChild("Shows"))
 local Passes = require(Systems:WaitForChild("Passes"))
 local Appeal = require(Systems:WaitForChild("Appeal"))
+local Headliner = require(Systems:WaitForChild("Headliner"))
+local Photos = require(Systems:WaitForChild("Photos"))
+local StarWait = require(Systems:WaitForChild("StarWait"))
 
 local TICKET_TAG = "TicketCounter"
 local SNACK_TAG = "SnackCounter"
@@ -139,6 +148,7 @@ local awayTallies: { [Player]: TurnedAway.Tally } = {}
 
 local streaks: { [Player]: Rarity.Streak } = {}
 local speciesMemory: { [Player]: SpeciesPick.Memory } = {} -- which creatures came this session (D-081)
+local firstVisits: { [Player]: boolean } = {} -- the headliner is walking in for the first time (D-103): his banner says why
 
 local function nextNumber(): number
 	return random:NextNumber()
@@ -169,28 +179,107 @@ local function rollRarity(player: Player): string
 	return Rarity.rollWithLuck(tiers, nextNumber, Config.LegendaryLuck, streak, sold, os.clock())
 end
 
--- The species of a creature guest of this rarity, picked as it is rolled
--- so its banner can name it (Logic/SpeciesPick, D-081): a save's very first
--- star is the headliner (Ciak Ciak Pellicano), then the creatures it hasn't
--- met this session, never the same one twice in a row. Nil for a person.
-local function pickSpecies(player: Player, rarity: string): string?
-	local list = Creatures.speciesList(rarity)
-	if #list == 0 then
-		return nil
-	end
+local function memoryOf(player: Player): SpeciesPick.Memory
 	local memory = speciesMemory[player]
 	if memory == nil then
 		memory = SpeciesPick.new()
 		speciesMemory[player] = memory
 	end
-	-- Right after its roll, a star that is the save's first has it meeting one.
+	return memory
+end
+
+-- How many of a rarity's creatures, from the first listed, this save met
+-- before this session. The stars come in order until the save has met them
+-- all, which it has once it did the headliner's goal (D-103). The Rares
+-- and the Epics come in no order.
+local function knownBefore(player: Player, rarity: string, list: { string }): number
 	local tier = Rarity.find(Config.RarityTiers, rarity)
 	local streak = streaks[player]
-	local firstStar = tier ~= nil
-		and tier.announce == true
-		and streak ~= nil
-		and Rarity.starsMet(Config.LegendaryLuck, streak) == 1
-	return SpeciesPick.pick(memory, rarity, list, firstStar, nextNumber)
+	local profile = PlayerData.get(player)
+	if tier == nil or not tier.announce or streak == nil or profile == nil or Headliner.goalDone(player) then
+		return #list
+	end
+	return Rarity.metBefore(Config.LegendaryLuck, streak, profile.stats.ticketsSold)
+end
+
+-- The species of a creature guest of this rarity, picked as it is rolled
+-- so its banner can name it (Logic/SpeciesPick, D-081, D-103): a new save's
+-- stars in their order, then the creatures it hasn't met this session,
+-- never the same one twice in a row, and the headliner only where he
+-- visits. Nil for a person.
+local function pickSpecies(player: Player, rarity: string): string?
+	local list = Creatures.speciesList(rarity)
+	if #list == 0 then
+		return nil
+	end
+	local turn: SpeciesPick.Turn =
+		{ known = knownBefore(player, rarity, list), away = Headliner.away(player) }
+	local species = SpeciesPick.pick(memoryOf(player), rarity, list, turn, nextNumber)
+	if species == Config.Headliner.species then
+		Headliner.arrived(player)
+	end
+	return species
+end
+
+-- A star (a tier that announces: Legendary, Mythic): it gets the banner and
+-- the red carpet as it arrives.
+local function announces(rarity: string): boolean
+	local tier = Rarity.find(Config.RarityTiers, rarity)
+	return tier ~= nil and tier.announce == true
+end
+
+-- Who comes along the street in a star's place: somebody with no banner, of
+-- a kind that comes to a cinema this young (D-100: no Epic before the first
+-- star has left).
+local function rollOrdinary(player: Player): string
+	local sold = ticketsSold(player)
+	local tiers = Rarity.among(Config.RarityTiers, function(id)
+		return not announces(id) and Crowd.comes(Config.Crowd, sold, id)
+	end)
+	return Rarity.roll(tiers, nextNumber)
+end
+
+-- The next guest who comes along the street: whoever luck picks. A star goes
+-- to the door instead, where it waits until its owner can see it (StarWait,
+-- D-103), and an ordinary guest comes in its place.
+local function nextGuest(player: Player): (string, string?)
+	local rarity = rollRarity(player)
+	if announces(rarity) then
+		StarWait.add(player, { rarity = rarity })
+		rarity = rollOrdinary(player)
+	end
+	return rarity, pickSpecies(player, rarity)
+end
+
+-- The headliner's first visit (D-103). A star on top of the luck rules' own,
+-- so the early ones still come when they would have (Logic/Rarity): it only
+-- starts the count toward the next one (`cap`) over.
+local function firstVisit(player: Player): (string, string)
+	local rules = Config.Headliner
+	local streak = streaks[player]
+	if streak then
+		streak.since = 0
+	end
+	SpeciesPick.remember(memoryOf(player), rules.tier, rules.species)
+	Headliner.arrived(player)
+	firstVisits[player] = true
+	return rules.tier, rules.species
+end
+
+-- The star who walks in to this player's cinema now, if it is time for one:
+-- the headliner, or a creature picked only now, so that a new save meets
+-- them in their order. One at a time on the red carpet.
+local function nextStar(player: Player): (string?, string?)
+	if Photos.busy(player) then
+		return nil, nil
+	end
+	local star = StarWait.next(player)
+	if star == nil then
+		return nil, nil
+	elseif star.species == Config.Headliner.species then
+		return firstVisit(player)
+	end
+	return star.rarity, pickSpecies(player, star.rarity)
 end
 
 -- A dev command's creature: the species named (any part of its name), or
@@ -203,12 +292,7 @@ local function testSpecies(player: Player, rarity: string, query: string?): stri
 		end
 		return pickSpecies(player, rarity)
 	end
-	local memory = speciesMemory[player]
-	if memory == nil then
-		memory = SpeciesPick.new()
-		speciesMemory[player] = memory
-	end
-	SpeciesPick.remember(memory, rarity, named)
+	SpeciesPick.remember(memoryOf(player), rarity, named)
 	return named
 end
 
@@ -278,8 +362,10 @@ end
 -- Every client rolls a red carpet out of this cinema's door, toward the
 -- street, while the star walks in (StarArrivalController, D-045): where
 -- guests step on, in front of the way in the player built (Build.doors,
--- D-049). Cosmetic: the payload only says where and which tier.
-local function rollOutCarpet(player: Player, rarity: string)
+-- D-049). A star with a stop (`stage`, Systems/Photos) has a carpet of its
+-- own on the street first: searchlights over that one, and the door's as it
+-- walks in. Cosmetic: the payload only says where and which tier.
+local function rollOutCarpet(player: Player, rarity: string, stage: CFrame?)
 	local plot = Plots.getPlot(player)
 	local doors = Build.doors(player)
 	local base = if plot then plot.PrimaryPart else nil
@@ -293,22 +379,22 @@ local function rollOutCarpet(player: Player, rarity: string)
 	end
 	local at = doors.entrance
 	Remotes.get("StarArrival"):FireAllClients({
-		cframe = CFrame.lookAt(at, at + out.Unit),
+		cframe = stage or CFrame.lookAt(at, at + out.Unit),
 		rarity = rarity,
 		ownerUserId = player.UserId,
+		stage = stage ~= nil,
 	})
 end
 
--- A star (a tier that announces: Legendary, Mythic): it gets the banner and
--- the red carpet as it arrives, so it never walks away from a full line.
+-- A star never walks away from a full line (D-070).
 local function isStar(guest: Guest): boolean
-	local tier = Rarity.find(Config.RarityTiers, guest.rarity)
-	return tier ~= nil and tier.announce == true
+	return announces(guest.rarity)
 end
 
 -- A star guest (a tier that announces: Legendary, Mythic) is on its way. The
 -- owner gets the big banner; everyone else a gold toast, or the banner too
 -- for a Mythic; all see it in the chat (docs/05-UI.md 4.4). Then the carpet.
+-- The headliner's first visit says what brought him: the cinema's stars.
 local function announceArrivals(player: Player, guests: { Guest })
 	local announce = Remotes.get("Announce")
 	for _, guest in guests do
@@ -319,7 +405,12 @@ local function announceArrivals(player: Player, guests: { Guest })
 			-- Its creature by name (D-081), or the tier's only one.
 			local species = if guest.species then Creatures.getSpecies(guest.species) else nil
 			local name = if species then species.displayName else Creatures.nameFor(guest.rarity)
-			local ownerText = `{name or `A {upper} guest`} is arriving! It pays x{tier.payMultiplier}.`
+			local doing = "is arriving!"
+			if firstVisits[player] and guest.species == Config.Headliner.species then
+				firstVisits[player] = nil
+				doing = HeadlinerWords.came(math.max(Appeal.stars(player), Config.Headliner.stars))
+			end
+			local ownerText = `{name or `A {upper} guest`} {doing} It pays x{tier.payMultiplier}.`
 			announce:FireClient(player, ownerText, if mythic then "mythic" else "legendary")
 			-- The cinema by the name on its sign (D-058): its own, which
 			-- Roblox's text filter passed for everyone, or "<DisplayName>'s Cinema".
@@ -332,7 +423,39 @@ local function announceArrivals(player: Player, guests: { Guest })
 					announce:FireClient(other, text, if mythic then "mythic" else "rarity")
 				end
 			end
+			local places = Photos.places(player, guest.id)
+			rollOutCarpet(player, guest.rarity, if places then places.mark else nil)
+		end
+	end
+end
+
+-- A star comes: it stops on its red carpet first (Systems/Photos), or walks
+-- straight to the line where there is no street for one.
+local function starComes(
+	player: Player,
+	state: GuestQueue.State,
+	rarity: string,
+	species: string?,
+	walkInSeconds: number
+): Guest
+	local star = GuestQueue.walkAside(state, rarity, species)
+	if not Photos.begin(player, star.id, species, rarity) then
+		GuestQueue.comeBack(state, star.id, walkInSeconds)
+	end
+	return star
+end
+
+-- Its stop is over: up to the end of the line, along the door's carpet.
+local function starGoesOn(player: Player, guestId: number, seconds: number)
+	local state = queues[player]
+	if state == nil then
+		return
+	end
+	for _, guest in state.waiting do
+		if guest.id == guestId and GuestQueue.comeBack(state, guestId, seconds) then
 			rollOutCarpet(player, guest.rarity)
+			changed(player)
+			return
 		end
 	end
 end
@@ -560,11 +683,11 @@ local function sellTicket(player: Player, state: GuestQueue.State, part: BasePar
 	if soldOut then
 		return soldOut
 	end
-	local front = state.waiting[1]
-	if front == nil then
+	local buyer = GuestQueue.nextToBuy(state)
+	if buyer == nil then
 		return "empty"
 	end
-	local order, missed = rollOrder(player, front)
+	local order, missed = rollOrder(player, buyer)
 	local guest = GuestQueue.sellTicket(state, order)
 	if guest == nil then
 		return "empty"
@@ -583,6 +706,7 @@ local function sellTicket(player: Player, state: GuestQueue.State, part: BasePar
 	if profile then
 		profile.stats.ticketsSold += 1
 	end
+	Photos.visited(player, guest.species) -- who bought a ticket came (D-103)
 	announceSale(player, {
 		kind = "ticket",
 		guest = guest,
@@ -782,11 +906,13 @@ end
 -- For the /luck dev command (D-067): this player's luck state for the
 -- session (live: the command changes it to test the rules) and the clock
 -- the rules read. `fresh` starts the state over, as if the player had just
--- joined, which creatures came this session too (D-081).
+-- joined, which creatures came this session too (D-081), and whether the
+-- headliner's visit is owed (D-103).
 function BoxOffice.luckForTesting(player: Player, fresh: boolean?): (Rarity.Streak?, number)
 	if fresh and streaks[player] then
 		streaks[player] = Rarity.newStreak()
 		speciesMemory[player] = SpeciesPick.new()
+		Headliner.refresh(player)
 	end
 	return streaks[player], os.clock()
 end
@@ -808,12 +934,27 @@ function BoxOffice.addGuestsForTesting(player: Player, count: number, rarity: st
 	changed(player)
 end
 
+-- For the /photo dev command: a star comes now, the way every star does,
+-- with its stop on the red carpet. False while another one is on it.
+function BoxOffice.starForTesting(player: Player, rarity: string, species: string?): boolean
+	local state = queues[player]
+	if state == nil or Photos.busy(player) then
+		return false
+	end
+	local picked = testSpecies(player, rarity, species)
+	local star = starComes(player, state, rarity, picked, Config.GUEST_WALK_IN_SECONDS)
+	announceArrivals(player, { star })
+	changed(player)
+	return true
+end
+
 function BoxOffice.init() end
 
 function BoxOffice.start()
 	watchTag(TICKET_TAG, "Sell ticket", onSellTicket)
 	watchTag(SNACK_TAG, SNACK_IDLE_TEXT, onServeSnack)
 	Build.onChanged(fitLines)
+	Photos.onOver(starGoesOn)
 
 	PlayerData.onLoaded(function(player)
 		queues[player] = GuestQueue.new(FIRST_GUEST_SECONDS)
@@ -826,6 +967,7 @@ function BoxOffice.start()
 		queues[player] = nil
 		streaks[player] = nil
 		speciesMemory[player] = nil
+		firstVisits[player] = nil
 		awayTallies[player] = nil
 		limiter:forget(player)
 		soldOutNotice:forget(player)
@@ -846,11 +988,12 @@ function BoxOffice.start()
 			local readyBefore = GuestQueue.readyCount(state)
 			local doors = Build.doors(player)
 			local young = isYoung(player)
+			-- The street's walk in, longer when it was aimed at a door far
+			-- from where it was made to end (D-049).
+			local walkInSeconds = Config.GUEST_WALK_IN_SECONDS + (if doors then doors.extraSeconds else 0)
 			local result = GuestQueue.tick(state, step, {
 				arrivalSeconds = arrivalSeconds(player),
-				-- The street's walk in, longer when it was aimed at a door far
-				-- from where it was made to end (D-049).
-				walkInSeconds = Config.GUEST_WALK_IN_SECONDS + (if doors then doors.extraSeconds else 0),
+				walkInSeconds = walkInSeconds,
 				maxWaiting = maxWaiting(player),
 				streetMax = Config.GUEST_STREET_MAX,
 				-- A star who walks in to a full line stays in it (D-070), and
@@ -865,10 +1008,13 @@ function BoxOffice.start()
 					Config.SNACK_PATIENCE_SECONDS
 				),
 				rollRarity = function()
-					local rarity = rollRarity(player)
-					return rarity, pickSpecies(player, rarity)
+					return nextGuest(player)
 				end,
 			})
+			local starRarity, starSpecies = nextStar(player)
+			if starRarity then
+				table.insert(result.arrived, starComes(player, state, starRarity, starSpecies, walkInSeconds))
+			end
 			if #result.gaveUp > 0 then
 				for _, guest in result.gaveUp do
 					Shows.toSeat(player, guest.id) -- no popcorn: straight to the film

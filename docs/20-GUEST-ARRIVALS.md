@@ -51,7 +51,7 @@ grid cells.
 | Leaving | Out of the exit, then right along the sidewalk or back over the crossing to the plaza, and they fade out at the end |
 | Turned away on the street | A guest who has to leave while still walking in turns round and walks back the way they came. Since D-070 that is rare: a shorter line no longer sends away guests still on their way, and one who finds every place taken is at the booth by then and walks out ("Guests on their way in don't fill the line" below) |
 | The 20-guest limit | At the limit of drawn guests per plot (phones), the guest who set off down the street first fades out early, so a guest who has just come shows. A guest who can't be drawn before their walk in is over stays unseen for that visit instead of stepping in at the door (see "Busy cinemas" below) |
-| Legendary arrivals | The Pellicano walks in from the street like everyone; its honk stays at full volume 60 studs out (it appears 55 to 60 studs from the counters) |
+| Legendary arrivals | The Pellicano walks in from the street like everyone; its honk stays at full volume 60 studs out (it appears 55 to 60 studs from the counters). Since D-103 a star sets off only once its owner is out of build mode, 2 minutes later at most, also to a full line (`GuestQueue.walkIn`, [creatures/STAR-GUESTS.md](creatures/STAR-GUESTS.md) section 7). It doesn't take a place in the line yet: it stops on a red carpet in the street first, 45 s at most, for its photo ([38-STAR-PHOTOS.md](38-STAR-PHOTOS.md)), then walks to the door like everyone |
 | A plot with no street | A plot built by hand without the street markers works as before: guests appear at the entrance and vanish at the exit, with the fades |
 
 ### Numbers (first guesses, tune after a playtest)

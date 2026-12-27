@@ -828,16 +828,16 @@ return function(t: TestKit.Kit)
 		local build = fs.readFile("src/shared/Creatures/init.luau")
 		local client = fs.readFile("src/client/Controllers/CreatureController.luau")
 
-		it("comes third, after the Pellicano and Stellina, and has no Mythic", function()
+		it("comes first of the Legendaries (D-103), and has no Mythic", function()
 			expect(
 				string.find(
 					build,
-					'Legendary = { "CiakCiakPellicano", "MuahMuahStellina", "GluGluTricheco" }',
+					'Legendary = { "GluGluTricheco", "MuahMuahStellina", "CiakCiakPellicano" }',
 					1,
 					true
 				) ~= nil
 			).toBe(true)
-			expect(string.find(build, 'Mythic = { "GoldenPellicano", "DiamondStellina" }', 1, true) ~= nil).toBe(
+			expect(string.find(build, 'Mythic = { "DiamondStellina", "GoldenPellicano" }', 1, true) ~= nil).toBe(
 				true
 			)
 		end)

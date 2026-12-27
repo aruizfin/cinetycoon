@@ -8,7 +8,9 @@
 -- Legendary, Glu Glu Tricheco, the walrus with slushie straws. They share
 -- the Legendary chance: which one comes is picked after the rarity roll,
 -- when the guest is rolled (Logic/SpeciesPick, in BoxOffice), so its banner
--- can name it. [Release, built early] D-094: the first Rares, Occhio Occhio
+-- can name it. [MVP] D-103: the walrus comes first, Stellina second, and
+-- the Pellicano only once the cinema has 3 stars (Logic/Headliner).
+-- [Release, built early] D-094: the first Rares, Occhio Occhio
 -- Tarsio and Bu Bu Opossum, and the first Epic, Mah Mah Volpe; D-096: the
 -- second Epic, Hop Hop Scoiattolo. They are no stars (a tier's `announce`):
 -- no banner, no red carpet and no lights, only a small name tag, and their
@@ -31,7 +33,8 @@
 --
 -- HOOK POINTS, used by BoxOffice and GuestNpcs (server;
 -- docs/creatures/PELLICANO-DESIGN.md, "In the guest line"):
---   Creatures.speciesList(rarity)      -> the species that can come, headliner first
+--   Creatures.speciesList(rarity)      -> the species that can come, in the order a
+--                                         new save meets them (D-103)
 --   Creatures.speciesFor(rarity)       -> one of them at random, or nil for Common
 --   Creatures.findSpecies(rarity, q)   -> the one whose name has `q` in it (dev commands)
 --   Creatures.nameFor(rarity)          -> the name to announce, if only one species fits
@@ -95,21 +98,24 @@ local SPECIES: { [string]: Species } = {
 	HopHopScoiattolo = Scoiattolo,
 }
 
--- Which species can walk in for each rarity, the headliner first: a save's
--- very first star is always it (Logic/SpeciesPick), the face of the game's
--- icon, thumbnails and plaza statue. MVP: Legendary and Mythic (D-010,
+-- Which species can walk in for each rarity, in the order a new save meets
+-- the stars (D-103, Logic/SpeciesPick): Glu Glu Tricheco is its first,
+-- Muah Muah Stellina its second, and the headliner, Ciak Ciak Pellicano,
+-- the face of the game's icon, thumbnails and plaza statue, comes last: he
+-- only visits a cinema with 3 cinema stars (Logic/Headliner), and the
+-- Golden Pellicano never before him. MVP: Legendary and Mythic (D-010,
 -- D-045); D-081 adds Stellina to both, D-090 the walrus to Legendary (no
 -- Mythic walrus), D-094 the first two Rares and the first Epic, D-096 the
--- second. Adding a species here doesn't make its tier more common: the
--- rarity roll comes first, then a species of that rarity: the fox and the
--- squirrel share the fox's chance. A tier with no species here must keep
--- weight 0 in Config.RarityTiers (tests/Rarity.spec.luau). [Release]: the other
--- wave 1 Rares and Epics (D-038), and so on.
+-- second; those have no order. Adding a species here doesn't make its tier
+-- more common: the rarity roll comes first, then a species of that rarity:
+-- the fox and the squirrel share the fox's chance. A tier with no species
+-- here must keep weight 0 in Config.RarityTiers (tests/Rarity.spec.luau).
+-- [Release]: the other wave 1 Rares and Epics (D-038), and so on.
 local BY_RARITY: { [string]: { string } } = {
 	Rare = { "OcchioOcchioTarsio", "BuBuOpossum" },
 	Epic = { "MahMahVolpe", "HopHopScoiattolo" },
-	Legendary = { "CiakCiakPellicano", "MuahMuahStellina", "GluGluTricheco" },
-	Mythic = { "GoldenPellicano", "DiamondStellina" },
+	Legendary = { "GluGluTricheco", "MuahMuahStellina", "CiakCiakPellicano" },
+	Mythic = { "DiamondStellina", "GoldenPellicano" },
 }
 
 local MATERIALS: { [string]: Enum.Material } = {
@@ -413,8 +419,9 @@ function Creatures.nameFor(rarity: string): string?
 	return if species then species.displayName else nil
 end
 
--- The species that can arrive at this rarity, the headliner first (a copy;
--- empty for Common guests, who are people).
+-- The species that can arrive at this rarity, in the order a new save meets
+-- them, the headliner last (D-103; a copy; empty for Common guests, who are
+-- people).
 function Creatures.speciesList(rarity: string): { string }
 	local list = BY_RARITY[rarity]
 	return if list then table.clone(list) else {}
@@ -660,14 +667,16 @@ end
 
 -- Server: plays a one-shot action on every client (a served gag's pose).
 -- Cosmetic only; safe to call any time, including on a creature still loading.
-function Creatures.playAction(model: Model, action: Action)
+-- Returns its number: a photo says which one it caught (Systems/Photos).
+function Creatures.playAction(model: Model, action: Action): number
 	if not CreaturePose.isAction(action) then
 		warn(`[Creatures] unknown action "{action}"`)
-		return
+		return 0
 	end
 	actionSerial += 1
 	-- One attribute, so the name and the counter always arrive together.
 	model:SetAttribute("Action", `{action}:{actionSerial}`)
+	return actionSerial
 end
 
 -- Server: a creature's arrival gag on every client: a Rare or an Epic plays

@@ -273,6 +273,10 @@ tab, chip "Awards") that no money buys.
 - The server keeps no list of its own: an award is won while its goal is
   among `profile.goals`, and `Systems/Build` refuses one that is not
   (`NeedsGoal`), in single placements and in drags.
+- **One award no goal wins:** the Star Wall (D-103,
+  [38-STAR-PHOTOS.md](38-STAR-PHOTOS.md)), won with your first photo of a
+  star. It stands first in the Awards group, is not one of the "9 awards" the
+  banner counts, and adds what its photos are worth instead of 100.
 
 ### D-097: staff first, then the 4th screen
 
@@ -446,6 +450,11 @@ The same sim, today's code, before and after the move:
 - A goal with a film (D-083) also wins it when it is paid, if the player
   doesn't own it yet (`Films.unlock`: the NEW FILM! banner, and the film
   premieres on the next show).
+- "Earn 3 cinema stars" brings Ciak Ciak Pellicano (D-103,
+  [creatures/STAR-GUESTS.md](creatures/STAR-GUESTS.md) section 7): the chip
+  shows a red "Pellicano" tag in "New film"'s place until he comes. Once the
+  goal is done he keeps visiting, so the save needs nothing new. A goal has
+  one tag at most (`tests/Headliner.spec.luau`).
 - A goal stays done: selling seats or a decoration afterwards takes nothing
   back.
 - A goal done before its turn (you hired the Cashier while the chip still
@@ -560,7 +569,7 @@ title and the guests' speech bubbles, which is where the jokes are.
   that point at things in the world (an arrow to the land tag) [Release].
 - The last three goals only count tickets: something to look at, not
   something to do. By then a player needs new content (more films, more
-  items, the Guestbook), not a longer list.
+  items, the photos of the stars), not a longer list.
 - Watch in the playtest: does the chip get read, and does the tap help or
   surprise? Are the long saves at the end (10 tiles, the 3rd screen) a
   wall?

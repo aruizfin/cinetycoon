@@ -17,7 +17,9 @@
 --   * A red "New film" tag by the reward when the goal also wins a film the
 --     player doesn't own yet (D-083, docs/34-FILM-UNLOCKS.md); the header
 --     says "Goal 2/57" then, to leave it room. The "New film" banner
---     (NewFilmController) shows the film when it is won.
+--     (NewFilmController) shows the film when it is won. "Earn 3 cinema
+--     stars" has a "Pellicano" tag there: it brings the star guest who only
+--     visits a cinema with 3 stars (D-103, HeadlinerController).
 --   * A tap takes you there: build mode on the right tab (seats, screens),
 --     on the land's price tags, the Upgrades or Staff menu at the goal's
 --     card, lit up in gold, or the naming card (the first goal, D-058).
@@ -63,11 +65,13 @@ local CardPictures = require(Logic:WaitForChild("CardPictures"))
 local Format = require(Logic:WaitForChild("Format"))
 local GoalChain = require(Logic:WaitForChild("GoalChain"))
 local GoalFold = require(Logic:WaitForChild("GoalFold"))
+local HeadlinerWords = require(Logic:WaitForChild("HeadlinerWords"))
 local ScreenDodge = require(Logic:WaitForChild("ScreenDodge"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
 local CinemaLightController = require(Controllers:WaitForChild("CinemaLightController"))
+local HeadlinerController = require(Controllers:WaitForChild("HeadlinerController"))
 local HudController = require(Controllers:WaitForChild("HudController"))
 local ToastController = require(Controllers:WaitForChild("ToastController"))
 local TutorialController = require(Controllers:WaitForChild("TutorialController"))
@@ -105,6 +109,7 @@ local GOAL_ATTRIBUTES: { [string]: true } = {
 	GoalCost = true,
 	GoalFilm = true,
 	CinemaAppeal = true, -- the way to the star a goal wants (Systems/Appeal)
+	Headliner = true, -- the "Pellicano" tag (D-103)
 }
 
 type Chip = {
@@ -119,7 +124,7 @@ type Chip = {
 	prize: ImageLabel, -- the award itself, in the cash's place (D-093)
 	prizeId: string?, -- the award it shows
 	rewardLabel: TextLabel,
-	pill: Frame, -- the red tag by the reward: "New film" (D-083)
+	pill: Frame, -- the red tag by the reward: "New film" (D-083) or "Pellicano" (D-103)
 	pillLabel: TextLabel,
 	meter: Kit.Bar,
 	bar: TextLabel, -- the words on it
@@ -260,7 +265,8 @@ local function buildChip(): Chip
 	prize.Visible = false
 	prize.Parent = reward.frame
 
-	-- A red tag, left of the reward: "New film" (room for 9 letters).
+	-- A red tag, left of the reward: "New film", or "Pellicano" on the goal
+	-- that brings him (room for 9 letters). A goal never has both.
 	local pill = Kit.tag(body, {
 		name = "Pill",
 		piece = "chip_stop",
@@ -497,18 +503,27 @@ local function render()
 	end
 
 	-- The goal wins a film the player doesn't own yet (D-083): the server
-	-- says which (GoalFilm). Not while it cheers: the banner shows it.
+	-- says which (GoalFilm). Or it brings the headliner, who hasn't come yet
+	-- (D-103). Not while it cheers: a banner shows what it won.
 	local film = player:GetAttribute("GoalFilm")
-	local withFilm = entry == nil and type(film) == "string" and film ~= ""
-	if view.pill.Visible ~= withFilm then
-		view.pill.Visible = withFilm
+	local tag: string? = nil
+	if entry == nil and type(film) == "string" and film ~= "" then
+		tag = FILM_TAG
+	elseif entry == nil and goal.headliner then
+		tag = HeadlinerWords.pill(HeadlinerController.star())
+	end
+	if tag then
+		setText(view.pillLabel, tag)
+	end
+	if view.pill.Visible ~= (tag ~= nil) then
+		view.pill.Visible = tag ~= nil
 		fitHeader(view)
 	end
-	local header = if withFilm then `Goal {number}/{count}` else `Next goal {number}/{count}`
+	local header = if tag then `Goal {number}/{count}` else `Next goal {number}/{count}`
 	if entry then
 		header = "Goal done!"
 	elseif os.clock() < newUntil then
-		header = if withFilm then "New goal!" else `New goal! {number}/{count}`
+		header = if tag then "New goal!" else `New goal! {number}/{count}`
 	end
 	setText(view.header, header)
 	setText(view.goal, goal.text)

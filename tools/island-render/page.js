@@ -129,7 +129,19 @@ function guiMaterial(part, gui, faceW, faceH) {
 	} else {
 		g.fillStyle = "rgb(" + part.color.map((c) => Math.round(c * 255)).join(",") + ")";
 		g.fillRect(0, 0, W, H);
-		for (const line of gui.lines) {
+		if (gui.kind === "pieces") {
+			for (const piece of gui.pieces) {
+				g.save(); g.translate(piece.x * W, piece.y * H);
+				if (piece.fill) {
+					g.fillStyle = "rgb(" + piece.fill.map((c) => Math.round(c * 255)).join(",") + ")";
+					g.beginPath(); g.roundRect(0, 0, piece.w * W, piece.h * H, piece.round * Math.min(piece.w * W, piece.h * H)); g.fill();
+				} else {
+					g.globalAlpha = piece.alpha;
+					drawText(g, piece.w * W, piece.h * H, H / faceH, piece);
+				}
+				g.restore();
+			}
+		} else for (const line of gui.lines) {
 			g.save(); g.translate(0, line.y * H);
 			drawText(g, W, line.h * H, H / faceH, line);
 			g.restore();

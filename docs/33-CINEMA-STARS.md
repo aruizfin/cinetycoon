@@ -61,6 +61,7 @@ Sources: [Sportskeeda, "How to increase atmosphere in Restaurant Tycoon 3"](http
    | $401 to $600 | 50 | Arcade |
    | over $600 | 100 | Star Trophy ($2,500) |
    | not for sale: won from a goal (D-093, [24-GOALS.md](24-GOALS.md)) | 100 | The nine awards (Golden Broom, The Pellicano ...), one of each |
+   | the Star Wall (D-103, [38-STAR-PHOTOS.md](38-STAR-PHOTOS.md)) | 10 for each star of its photos | A perfect photo of a star guest 30, one of a Rare or an Epic 10: 190 with all nine creatures |
 
 3. **Only the first 4 of each item count.** More look nice and add nothing,
    so 200 bins are worth 4 bins. Styles of one item count together.
@@ -68,15 +69,21 @@ Sources: [Sportskeeda, "How to increase atmosphere in Restaurant Tycoon 3"](http
    (D-100). The starter cinema's gifts are worth 130, so the first star asks
    for 120 more: 12 lamps, plants and posters (4 of each), or 14 of the
    cheapest things for $280 in all. Every item 4 times is 2,140; the nine
-   awards add 900 more, so five stars never need one.
+   awards add 900 more and the photos 190, so five stars never need one.
 5. **Each star: +5% on every ticket and snack sale**, by hand or by staff,
    with the guest's rarity and 2x Cash: x1.25 at five stars. Offline
    earnings get it too (the staff's sales are sales). Cash stays in whole
    dollars: a $5 ticket at three stars pays $5, $6, $6, $6 (the cents carry
    to the next sale, so the bonus is paid in full).
 
+6. **The third star brings the Pellicano** (D-103, [MVP]): Ciak Ciak
+   Pellicano, the star guest with the statue on the plaza, only visits a
+   cinema with 3 stars, and comes 20 seconds after the third star's banner
+   ([creatures/STAR-GUESTS.md](creatures/STAR-GUESTS.md), section 7).
+
 Selling a decoration takes its appeal away (and gives half its price back,
-as any sale does), so stars can go down as well as up.
+as any sale does), so stars can go down as well as up. The Pellicano keeps
+visiting all the same.
 
 ### Why the bonus is on sales, not on guests
 
@@ -169,7 +176,10 @@ player, the first for $20.)
   ("Lights and decorations add appeal: the pricier, the more." and "Only the
   first 4 of each one count, so mix them up!"). Its rows size to the card,
   and the meter and "Decorate" share a row, so a phone held sideways (a body
-  about 175 px tall) needs no scroll bar.
+  about 175 px tall) needs no scroll bar. Since D-103 the third star reads
+  "(+15% and the Pellicano!)", and a card with room for it (a body from 194
+  px) ends with what he wants: "Ciak Ciak Pellicano only visits 3-star
+  cinemas."
 - **In build mode** the chip becomes the meter: the count and a bar to the
   next star ("720/1000"), so every decoration placed shows what it did
   (one star and the count where the row has no room for a useful bar); a
@@ -179,10 +189,14 @@ player, the first for $20.)
   the gold star didn't show on it.)
 - **A star earned**: the new star is stamped on the chip, which lights up
   gold with a fanfare, and once you have seen it land (0.7 s, D-104) the
-  banner says "3-STAR CINEMA!" / "Every ticket and snack now pays 15% more."
+  banner says "3-STAR CINEMA!" / "Every ticket and snack now pays 15% more.",
+  or, until he visits, what brings the Pellicano ("Sales +5%. Earn 3 stars
+  and Ciak Ciak Pellicano visits!", D-103).
   It waits until build mode closes (most stars are earned there, and it
-  would cover UNDO and DONE) and the guide ends. **A star lost** (a
-  decoration sold): "Your cinema is down to 2 stars: sales +10%."
+  would cover UNDO and DONE) and the guide ends. So does the Pellicano, whom
+  the third star brings: a notice in build mode says that he waits
+  (`StarWaitController`). **A star lost** (a decoration sold): "Your cinema
+  is down to 2 stars: sales +10%."
 - **On the street**: from the first star on, a dark board stands on top of
   the cinema's street sign with one star for each it has, on both faces, lit
   the same day and evening. Everyone in the server sees it, so a good-looking

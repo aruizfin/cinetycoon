@@ -5,7 +5,9 @@ MVP Legendary, Ciak Ciak Pellicano (DECIDED, D-024), and, built early, Muah
 Muah Stellina (D-081), wave 4's Glu Glu Tricheco (D-090) and, since D-094,
 the first Rares and the first Epic: Occhio Occhio Tarsio and wave
 2's Bu Bu Opossum and Mah Mah Volpe ([section 8](#8-in-the-game-the-first-rares-and-the-first-epic-d-094)),
-then the second Epic, Hop Hop Scoiattolo (D-096). The rest are concepts. Research behind this page, including every name and idea checked:
+then the second Epic, Hop Hop Scoiattolo (D-096). Of the three Legendaries a
+new player meets the walrus first and Stellina second, and has to earn the
+Pellicano (D-103, [STAR-GUESTS.md](STAR-GUESTS.md) section 7). The rest are concepts. Research behind this page, including every name and idea checked:
 [ROSTER-RESEARCH.md](ROSTER-RESEARCH.md).
 
 ![The creatures in the game (the Pellicano, Stellina, Diamond Stellina, the walrus, the tarsier, the opossum, the fox and the squirrel, all as blocky stand-ins) and wave 1's concepts next to a 5-stud avatar](img/roster/LINEUP.jpg)
@@ -98,9 +100,9 @@ part counts are measured from the sheets by `tools/creature-render/export.luau`.
 ## 3. Design cards
 
 Each card: the look, what it does, and why it is safe. "Release quirk" is the
-one small rule that makes it play differently once favourites and the
-Guestbook (D-013) exist. Sounds are search terms for the Creator Store, picked
-the way the Pellicano's were.
+one small rule that makes it play differently once favourites and the photos
+of the stars (D-103) exist. Sounds are search terms for the Creator Store,
+picked the way the Pellicano's were.
 
 ### Occhio Occhio Tarsio (Rare)
 
@@ -240,7 +242,8 @@ model v02, imported on 2026-12-25; the blocky stand-in below is what the game
 falls back on: [STELLINA-GAMEREADY.md](STELLINA-GAMEREADY.md), "In the game".
 As built, her arrival is a red-carpet pose and a wink over her shades ("MUAH
 MUAH!") and her served gag an air kiss with hearts ("MUAH!"); the Lucciola
-flashes and the autograph tip wait for the Lucciola and the Guestbook.
+flashes wait for the Lucciola, and her autograph goes on the photo you take of
+her ([38-STAR-PHOTOS.md](../38-STAR-PHOTOS.md), D-103).
 
 ![Muah Muah Stellina in the game (blocky stand-in)](img/roster/MuahMuahStellina.jpg)
 
@@ -332,7 +335,7 @@ fox and the squirrel are the exception (D-091, D-092, D-096): they were made whe
 Andres asked for every creature to look better, and more Rare or Epic models wait
 for the same ask.
 
-**Collection pace (for the Guestbook, D-013).** At D-094's odds a starter cinema
+**Collection pace (for the Star Wall, D-103).** At D-094's odds a starter cinema
 (about 9.6 guests a minute) meets both of today's Rares in about 4 minutes on
 average (they take turns), one of the two Epics in about 6 and both in about 12
 (they take turns too, D-096), and all three Legendaries in
@@ -433,7 +436,7 @@ it was 170 x 36 px at any distance up to 60, so in a line three of them lay
 over each other, and over build mode). The snack bubble sits right over it.
 
 Not built, all [Release]: favourite films and snacks, the release quirks in the
-cards above, more demanding Rares, and the Guestbook (D-013).
+cards above and more demanding Rares.
 
 DECISION (D-094, DECIDED 2026-12-26): Occhio Occhio Tarsio and Bu Bu Opossum (Rare, x2,
 220 in 4,000) and Mah Mah Volpe (Epic, x5, 70 in 4,000) are guests, with their

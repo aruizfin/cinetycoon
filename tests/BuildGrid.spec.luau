@@ -761,13 +761,13 @@ return function(t: TestKit.Kit)
 			end
 		end)
 		it(
-			"has 104: the 35 of D-030, D-033 and the stairs, waves 1 and 2 (D-043), the awards (D-093)",
+			"has 105: D-030's 35 with D-033 and the stairs, waves 1 and 2 (D-043), the awards (D-093), the Star Wall (D-103)",
 			function()
 				local perTab: { [string]: number } = {}
 				for _, def in BuildCatalog.items do
 					perTab[def.category] = (perTab[def.category] or 0) + 1
 				end
-				expect(#BuildCatalog.items).toBe(104)
+				expect(#BuildCatalog.items).toBe(105)
 				expect(perTab).toEqual({
 					Counters = 9,
 					Seating = 18,
@@ -775,7 +775,7 @@ return function(t: TestKit.Kit)
 					Walls = 24,
 					Floors = 14,
 					Lights = 8,
-					Decor = 26,
+					Decor = 27,
 				})
 				expect(BuildCatalog.categories).toEqual({
 					"Counters",
@@ -791,7 +791,7 @@ return function(t: TestKit.Kit)
 		it("has nine awards: free, one of each, small enough for any corner, with words (D-093)", function()
 			local count = 0
 			for _, def in BuildCatalog.items do
-				if def.award then
+				if def.award and not def.photos then
 					count += 1
 					expect(def.price).toBe(0)
 					expect(def.maxCount).toBe(1)
@@ -807,6 +807,25 @@ return function(t: TestKit.Kit)
 				end
 			end
 			expect(count).toBe(9)
+		end)
+		it("has one Star Wall, free, one to a cinema, first on the Awards shelf (D-103)", function()
+			local walls, first = {}, nil :: string?
+			for _, def in BuildCatalog.items do
+				if def.photos then
+					table.insert(walls, def)
+				end
+				if first == nil and def.group == "Awards" then
+					first = def.id
+				end
+			end
+			expect(#walls).toBe(1)
+			local wall = walls[1]
+			expect(wall.id).toBe(BuildCatalog.STAR_WALL)
+			expect(first).toBe(wall.id)
+			expect(wall.award).toBe(true)
+			expect(wall.price).toBe(0)
+			expect(wall.maxCount).toBe(1)
+			expect(wall.depth).toBe(1) -- flat: it stands against a wall
 		end)
 		it("prices every seat at $50 a seat, whatever it looks like (D-022, D-030)", function()
 			for _, def in BuildCatalog.items do

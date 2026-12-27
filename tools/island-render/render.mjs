@@ -11,7 +11,7 @@
 // `npm install three@0.170.0` in a scratch folder). FONTS_DIR (optional): a
 // folder with Oswald.ttf (Google Fonts), the signs' letters; without it they
 // are drawn in a stand-in. views: a comma list of
-// spawn, back, plaza, tower, mouth, street, aerial, overview (default all). Writes
+// spawn, back, plaza, statue, tower, mouth, street, aerial, overview (default all). Writes
 // <view>.jpg, 1600 x 760 (a phone held sideways). The spawn and back views
 // copy Roblox's default camera on plot 1: 12.5 studs behind the owner's head,
 // a little above, 70 degree field of view. The starter JSON is optional
@@ -36,7 +36,7 @@ if (!threeDir) {
 }
 const scene = JSON.parse(readFileSync(islandPath, "utf8"));
 if (starterPath !== "-") scene.starter = JSON.parse(readFileSync(starterPath, "utf8"));
-const views = (viewsArg || "spawn,back,plaza,tower,mouth,street,aerial,overview").split(",");
+const views = (viewsArg || "spawn,back,plaza,statue,tower,mouth,street,aerial,overview").split(",");
 mkdirSync(outDir, { recursive: true });
 const W = Number(process.env.WIDTH || 1600), H = Number(process.env.HEIGHT || 760);
 
@@ -74,12 +74,15 @@ const back = 12.5 * Math.cos(pitch), up = 12.5 * Math.sin(pitch);
 const lot1 = scene.lots[0];
 const wedge1 = scene.wedges[0];
 const corner = scene.apothem / Math.cos(Math.PI / scene.lots.length);
+const plaque = scene.parts.find((part) => part.name === "Plaque");
 scene.cameras = {
 	spawn: { pos: [head[0] - look[0] * back, head[1] + up, head[2] - look[2] * back], at: head },
 	back: { pos: [head[0] + look[0] * back, head[1] + up, head[2] + look[2] * back], at: [head[0] - look[0] * 40, head[1] + 2, head[2] - look[2] * 40] },
 	// On the plaza by the statue (where players appear), looking at the
 	// mouth of the town street between lots 1 and 2.
 	plaza: { pos: onCircle(lot1.yaw + 0.2, 70, 7), at: onCircle(wedge1, corner + 40, 12), shadowAt: onCircle(wedge1, corner, 0) },
+	// In front of the statue, near enough to read its plaque.
+	statue: { pos: apply(plaque.cframe, 5, 4, -17), at: apply(plaque.cframe, 0, 5.5, 0), shadowReach: 90 },
 	// On the plaza, the cinema tower in front.
 	tower: { pos: onCircle(lot1.yaw + 0.35, 88, 7), at: [0, 27, 0], shadowAt: [0, 0, 0] },
 	// On the plaza's sidewalk, the street's mouth straight ahead.

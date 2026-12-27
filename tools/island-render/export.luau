@@ -40,15 +40,12 @@ roblox.implementMethod("Terrain", "FillCylinder", function(_, cframe, height, ra
 	})
 end)
 roblox.implementMethod("Terrain", "FillBlock", function(_, cframe, size, material)
-	table.insert(
-		fills,
-		{
-			kind = "block",
-			cframe = { cframe:GetComponents() },
-			size = { size.X, size.Y, size.Z },
-			material = material.Name,
-		}
-	)
+	table.insert(fills, {
+		kind = "block",
+		cframe = { cframe:GetComponents() },
+		size = { size.X, size.Y, size.Z },
+		material = material.Name,
+	})
 end)
 roblox.implementMethod("Terrain", "SetMaterialColor", function() end)
 
@@ -81,11 +78,16 @@ local modules: { [string]: any } = {
 	LandGrid = require("../../src/shared/Logic/LandGrid"),
 	FilmReels = require("../../src/shared/FilmReels"),
 	BuildCatalog = require("../../src/shared/BuildCatalog"),
-	-- No creature meshes in Lune: the statue's figure is skipped.
+	HeadlinerWords = require("../../src/shared/Logic/HeadlinerWords"), -- the statue's plaque (D-103)
+	-- No creature meshes in Lune: the statue's figure is skipped. Its plaque
+	-- has its name.
 	Creatures = {
 		TAG = "Creature",
 		build = function()
 			return nil
+		end,
+		getSpecies = function(id: string)
+			return require(`../../src/shared/Creatures/{id}`)
 		end,
 	},
 }
@@ -209,12 +211,51 @@ local function lineOf(label, pixelsPerStud: number): any
 	}
 end
 
+-- A gui with several pieces, each where it stands on the face (0 to 1): the
+-- statue's plaque (its lines, and a strip with words and stars on it).
+local function piecesOf(
+	parent,
+	pixelsPerStud: number,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	into: { any }
+): { any }
+	for _, child in parent:GetChildren() do
+		if child:IsA("GuiObject") then
+			local at = (if child.ClassName == "TextLabel" then lineOf(child, pixelsPerStud) else {}) :: any
+			at.x = x + child.Position.X.Scale * w
+			at.y = y + child.Position.Y.Scale * h
+			at.w = child.Size.X.Scale * w
+			at.h = child.Size.Y.Scale * h
+			if child.ClassName == "TextLabel" then
+				at.alpha = round(1 - child.TextTransparency)
+			else
+				at.fill = rgb(child.BackgroundColor3)
+				local corner = child:FindFirstChildOfClass("UICorner")
+				at.round = if corner then corner.CornerRadius.Scale else 0
+			end
+			table.insert(into, at)
+			piecesOf(child, pixelsPerStud, at.x, at.y, at.w, at.h, into)
+		end
+	end
+	return into
+end
+
 -- Text on a part: signs (a shop's, a street's, the tower's letters one by
--- one), and the films' billboards (a gradient sheet with three lines).
+-- one), the films' billboards (a gradient sheet with three lines) and the
+-- statue's plaque (the one with a "Strip").
 local function guiOf(part): { any }
 	local out = {}
 	for _, gui in part:GetChildren() do
-		if gui.ClassName == "SurfaceGui" then
+		if gui.ClassName == "SurfaceGui" and gui:FindFirstChild("Strip") then
+			table.insert(out, {
+				face = gui.Face.Name,
+				kind = "pieces",
+				pieces = piecesOf(gui, gui.PixelsPerStud, 0, 0, 1, 1, {}),
+			})
+		elseif gui.ClassName == "SurfaceGui" then
 			local sign = { face = gui.Face.Name, kind = "sign", lines = {} }
 			for _, child in gui:GetChildren() do
 				if child.ClassName == "TextLabel" then

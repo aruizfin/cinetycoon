@@ -365,6 +365,10 @@ problem players only meet after 2 hours or more.
   The nine awards (D-093, [24-GOALS.md](24-GOALS.md): won from late goals,
   not for sale, 104 items in all) are on a page of their own, page 7,
   uploaded on 2026-12-25.
+  The **Star Wall** (`star_wall`, 10x1, 11 studs high, D-103,
+  [38-STAR-PHOTOS.md](38-STAR-PHOTOS.md)) stands beside them in the Awards
+  group: free, one to a cinema, won with the first photo of a star. Its card
+  shows an icon, not a picture of its own, so nothing was uploaded for it.
 * **Search and favourites** [Release], once the catalog passes about 120
   items.
 

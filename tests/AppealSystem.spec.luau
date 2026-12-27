@@ -31,6 +31,7 @@ type Server = {
 	leave: (player: any) -> (),
 	changes: { Change },
 	signs: { [any]: string }, -- the stars over each player's street sign
+	photograph: (player: any, points: number) -> (), -- their photos are worth this now (D-103)
 }
 
 local function newSignal(): any
@@ -59,6 +60,8 @@ end
 local function startServer(): Server
 	local profiles: { [any]: any } = {}
 	local buildCallbacks: { (any) -> () } = {}
+	local photoCallbacks: { (any) -> () } = {}
+	local photoPoints: { [any]: number } = {}
 	local playerRemoving = newSignal()
 	local changes: { Change } = {}
 	local signs: { [any]: string } = {}
@@ -84,6 +87,14 @@ local function startServer(): Server
 		Build = token("Build", {
 			onChanged = function(callback: (any) -> ())
 				table.insert(buildCallbacks, callback)
+			end,
+		}),
+		Photos = token("Photos", {
+			appeal = function(player: any): number
+				return photoPoints[player] or 0
+			end,
+			onChanged = function(callback: (any) -> ())
+				table.insert(photoCallbacks, callback)
 			end,
 		}),
 	})
@@ -156,6 +167,12 @@ local function startServer(): Server
 		end,
 		changes = changes,
 		signs = signs,
+		photograph = function(player: any, points: number)
+			photoPoints[player] = points
+			for _, callback in photoCallbacks do
+				callback(player)
+			end
+		end,
 	}
 end
 
@@ -305,6 +322,29 @@ return function(t: TestKit.Kit)
 			expect(server.Appeal.multiplier(rich)).toBe(1)
 			server.change(rich) -- a late redraw after they left counts nothing
 			expect(server.Appeal.score(rich)).toBeNil()
+		end)
+	end)
+
+	describe("Photos on a Star Wall (D-103)", function()
+		it("count once the wall stands, and a new photo counts at once", function()
+			local firstStar = configRules().stars[1]
+			local server = startServer()
+			local player, profile = server.join()
+			server.photograph(player, 30) -- before the cinema is drawn: nothing to count
+			expect(server.Appeal.score(player)).toBeNil()
+			server.change(player)
+			local without: number = player:GetAttribute("CinemaAppeal")
+			expect(player:GetAttribute("CinemaStars")).toBe(0) -- no wall yet: no photo shows
+			place(profile, "star_wall")
+			server.change(player)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(without + 30)
+			server.photograph(player, firstStar - without)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(firstStar)
+			expect(player:GetAttribute("CinemaStars")).toBe(1)
+			sell(profile, "star_wall")
+			server.change(player)
+			expect(player:GetAttribute("CinemaAppeal")).toBe(without)
+			expect(player:GetAttribute("CinemaStars")).toBe(0)
 		end)
 	end)
 end

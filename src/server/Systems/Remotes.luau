@@ -37,6 +37,10 @@ local REMOTE_NAMES = {
 	"WelcomeBack", -- server -> one client: { amount: number, away: number, counted: number, capped: boolean, boost: number, maxSeconds: number }, what the staff earned while the player was away, ALREADY PAID (OfflineEarnings, D-023, D-078): the Welcome Back card shows it. Never listened to.
 	"RequestCinemaName", -- client -> server: (requestId: number, name: string), the name for your cinema's sign (CinemaNames, D-058): the server cleans it (Logic/CinemaName), runs Roblox's text filter for everyone and saves it
 	"CinemaNameResult", -- server -> one client: (requestId: number, ok: boolean, problem: string?, seconds: number?), problem = a Logic/CinemaName.Problem ("short", "filtered", "wait", ...), seconds = how long until a rename is allowed (problem "wait")
+	"StreetInView", -- client -> server: (free: boolean), whether the player can see the street now: out of build mode, with the guide done (StarWaitController, D-103). A star guest waits outside until they can (StarWait), two minutes at most
+	"PhotoRequest", -- client -> server: (action: "open" | "snap" | "close" | "tap", ...), the owner's camera (Photos, D-103): take it out for the star on their carpet, take a photo ("snap", serial: number?, seconds: number: the star's move on their screen and how long ago it began there), put it away (or send the star on without one), or take the photo of a Rare or an Epic in their cinema ("tap", guestId: number). The server scores every photo itself
+	"PhotoNews", -- server -> one client: { kind: "stop" | "open" | "taken" | "over" | "kept" | "frame", ... }, what happens with their photos (Photos, PhotoController). Never listened to.
+	"PhotoFlash", -- server -> all clients: { position: Vector3, ownerUserId: number }, a photo was just taken on a red carpet: a flash there. Never listened to.
 	"BuildOpened", -- client -> server: (), build mode just opened (FunnelController): a hint for the new-player funnel only (Funnel, D-069). It changes nothing in the game; the server reads no arguments, one a second at most
 }
 

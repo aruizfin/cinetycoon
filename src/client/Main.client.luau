@@ -69,6 +69,10 @@ local ordered: { { name: string, controller: Controller } } = {
 		controller = require(Controllers:WaitForChild("StarArrivalController")) :: Controller,
 	},
 	{
+		name = "RedCarpetController",
+		controller = require(Controllers:WaitForChild("RedCarpetController")) :: Controller,
+	},
+	{
 		name = "StaffAnimationController",
 		controller = require(Controllers:WaitForChild("StaffAnimationController")) :: Controller,
 	},
@@ -91,6 +95,26 @@ local ordered: { { name: string, controller: Controller } } = {
 	{
 		name = "AwardController",
 		controller = require(Controllers:WaitForChild("AwardController")) :: Controller,
+	},
+	{
+		name = "HeadlinerController",
+		controller = require(Controllers:WaitForChild("HeadlinerController")) :: Controller,
+	},
+	{
+		name = "PhotoController",
+		controller = require(Controllers:WaitForChild("PhotoController")) :: Controller,
+	},
+	{
+		name = "PhotoTapController",
+		controller = require(Controllers:WaitForChild("PhotoTapController")) :: Controller,
+	},
+	{
+		name = "StarWallController",
+		controller = require(Controllers:WaitForChild("StarWallController")) :: Controller,
+	},
+	{
+		name = "StarWaitController",
+		controller = require(Controllers:WaitForChild("StarWaitController")) :: Controller,
 	},
 	{
 		name = "StarsController",

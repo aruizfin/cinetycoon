@@ -268,6 +268,7 @@ local ITEM_ALIASES: { [string]: string } = {
 	star_trophy = "star",
 	arcade = "screen",
 	popcorn_cart = "popcorn",
+	star_wall = "star", -- D-103 ("photo" once the HUD's new icon pages are in: D-104)
 	-- Awards (D-093): what each is won for.
 	award_broom = "broom",
 	award_nacho = "nachos",

@@ -151,6 +151,44 @@ export type LegendaryLuck = {
 	cap: number,
 }
 
+-- Logic/StarWait Rules (D-103): a star guest waits outside until
+-- its owner can see it.
+export type StarWaitRules = {
+	settleSeconds: number, -- it walks in this long after they are out of build mode
+	bannerSeconds: number, -- ...and this long after the last big banner: a cinema star's or another star guest's
+	maxSeconds: number, -- it waits no longer than this
+}
+
+-- Logic/Headliner Rules (D-103): the star guest who only visits a
+-- cinema that has earned him.
+export type HeadlinerRules = {
+	species: string, -- a Creatures species id
+	gold: string, -- his Mythic look, never before him
+	tier: string, -- the rarity he comes at
+	stars: number, -- the cinema stars he wants (Appeal.stars)
+	goal: string, -- the Logic/GoalChain goal that asks for as many: once done, he keeps coming
+}
+
+-- Logic/PhotoStop and Logic/Photos Rules (D-103): a star's stop on the red
+-- carpet, and what its photos are worth.
+export type PhotoRules = {
+	shots: number, -- photos a visit
+	comeSeconds: number, -- the walk to its mark takes this long at most
+	waitSeconds: number, -- then it waits this long for its owner's camera
+	shortWaitSeconds: number, -- ...once there is nothing left to win from it
+	shootSeconds: number, -- the camera is out this long at most
+	byeSeconds: number, -- after the last photo it stands there this long, for the screen to look at
+	firstRest: number, -- before its first move for the camera
+	rest: { number }, -- between two moves for the camera, from and to
+	idleRest: { number }, -- between two moves while it waits, from and to
+	graceSeconds: number, -- a photo this much too early or too late is still perfect
+	lagSeconds: number, -- how far behind the server a press of the button may be
+	silverVisits: number, -- the frame turns silver at this many visits...
+	goldVisits: number, -- ...and gold at this many
+	appealPerStar: number, -- each star of a photo, while the Star Wall stands
+	tapStuds: number, -- a Rare or an Epic this near its owner has its photo taken with one tap
+}
+
 -- A gamepass sold in the Shop (D-059, docs/26-GAMEPASSES.md). Same shape as
 -- PassState.Def (shared/Logic/PassState.luau), which holds the rules.
 export type PassDef = {
@@ -243,6 +281,9 @@ export type Config = {
 	LEGENDARY_SCALE: number, -- only for the avatar stand-in if a Legendary creature fails to build
 	RarityTiers: { RarityTier },
 	LegendaryLuck: LegendaryLuck,
+	StarWait: StarWaitRules,
+	Headliner: HeadlinerRules,
+	Photos: PhotoRules,
 	GuestOutfits: GuestOutfits,
 
 	-- Plots (each player owns one cinema on a shared server)
@@ -729,6 +770,51 @@ local Config: Config = {
 		secondAfterMinutes = 15,
 		cap = 1000,
 	},
+
+	-- D-103 (Andres's playtest of 2026-12-27): the walrus walked in
+	-- behind the building grid. A star waits outside until its owner is out of
+	-- build mode, and the banner of a cinema star, mostly earned there, has
+	-- its 4 seconds, the goal's reward and the next goal behind it first.
+	StarWait = {
+		settleSeconds = 3,
+		bannerSeconds = 20,
+		maxSeconds = 120,
+	},
+
+	-- D-103 (Andres's playtest of 2026-12-27): the Pellicano is no
+	-- gift any more. A new save meets the walrus and Stellina first
+	-- (Creatures' order); he comes once the cinema has 3 cinema stars, about
+	-- minute 35 for a player who follows the goals (docs/24-GOALS.md).
+	Headliner = {
+		species = "CiakCiakPellicano",
+		gold = "GoldenPellicano",
+		tier = "Legendary",
+		stars = 3,
+		goal = "stars3",
+	},
+
+	-- D-103 (Andres's pick of 2026-12-27, "Catch it on camera";
+	-- docs/38-STAR-PHOTOS.md): a star stops on the red carpet for its photo,
+	-- then buys its ticket. The first star's ticket pays for a new cinema's
+	-- Cashier, so it never waits long (D-100's pace). PROPOSED numbers: edit
+	-- them here only.
+	Photos = {
+		shots = 3,
+		comeSeconds = 30,
+		waitSeconds = 45,
+		shortWaitSeconds = 20,
+		shootSeconds = 25,
+		byeSeconds = 1.6,
+		firstRest = 1.4,
+		rest = { 1, 2 },
+		idleRest = { 3, 5 },
+		graceSeconds = 0.06,
+		lagSeconds = 1,
+		silverVisits = 3,
+		goldVisits = 10,
+		appealPerStar = 10,
+		tapStuds = 45,
+	},
 	GuestOutfits = GuestOutfits,
 
 	PLOT_COUNT = 6, -- on the island map, each on a 192 x 192 lot (D-034, Logic/IslandLayout)
@@ -800,6 +886,10 @@ for _, tier in RarityTiers do
 end
 table.freeze(RarityTiers)
 table.freeze(Config.LegendaryLuck)
+table.freeze(Config.Headliner)
+table.freeze(Config.Photos.rest)
+table.freeze(Config.Photos.idleRest)
+table.freeze(Config.Photos)
 table.freeze(Config.OfflineEarnings)
 for _, step in Config.Appeal.byPrice do
 	table.freeze(step)

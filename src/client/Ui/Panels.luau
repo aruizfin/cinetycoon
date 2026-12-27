@@ -114,7 +114,23 @@ function Panels.toggle(name: string)
 	end
 end
 
--- The open panel's name, or nil.
+-- Another screen takes over from the menus (the photo camera and its card,
+-- D-103): the open one closes, and everything that waits for a menu to close
+-- (the banners, the goal chip) waits for this too, until `release`.
+function Panels.occupy(name: string)
+	Panels.close()
+	openName = name
+	changed()
+end
+
+function Panels.release(name: string)
+	if openName == name and panels[name] == nil then
+		openName = nil
+		changed()
+	end
+end
+
+-- The open panel's name (or of the screen that took over), or nil.
 function Panels.current(): string?
 	return openName
 end

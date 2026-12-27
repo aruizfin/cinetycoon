@@ -38,7 +38,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BasementPit = require(Shared:WaitForChild("Logic"):WaitForChild("BasementPit"))
+local Config = require(Shared:WaitForChild("Config"))
 local CinemaLight = require(Shared:WaitForChild("Logic"):WaitForChild("CinemaLight"))
+local HeadlinerWords = require(Shared:WaitForChild("Logic"):WaitForChild("HeadlinerWords"))
 local IslandLayout = require(Shared:WaitForChild("Logic"):WaitForChild("IslandLayout"))
 local FilmReels = require(Shared:WaitForChild("FilmReels"))
 local Fonts = require(Shared:WaitForChild("Fonts"))
@@ -66,6 +68,7 @@ local SEA_FLOOR = -23
 local FLOOR_HEIGHT = 10 -- studs per storey of a town building
 local SEED = 34 -- the same town every time (D-034)
 local STATUE_MESH_WAIT = 20 -- seconds the plaza statue waits for the real Pellicano's mesh (D-066)
+local PLAQUE_TAG = "HeadlinerPlaque" -- on the statue's plaque: each client shows its own player's stars on it (HeadlinerController)
 
 local COLORS = {
 	asphalt = Color3.fromRGB(58, 60, 68),
@@ -617,7 +620,7 @@ end
 local function statueFigure(folder: Folder, at: CFrame)
 	-- Its game-ready model (D-066) once Roblox has loaded it; the server has
 	-- just started, so wait a little for it.
-	local ok, built = pcall(Creatures.build, "CiakCiakPellicano", STATUE_MESH_WAIT)
+	local ok, built = pcall(Creatures.build, Config.Headliner.species, STATUE_MESH_WAIT)
 	local model = if ok then built else nil
 	if model == nil then
 		warn("[IslandGreybox] no Pellicano statue: the creature did not build")
@@ -653,9 +656,66 @@ local function statueFigure(folder: Folder, at: CFrame)
 	end
 end
 
+-- The statue's plaque (D-103): his name, what he wants, and on a dark strip
+-- one place for each cinema star he wants. Each client lights as many as its
+-- own player's cinema has (HeadlinerController finds the strip's "Words" and
+-- "Star1", "Star2" ... by name): everyone reads their own.
+local function statuePlaque(plaque: BasePart)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Text"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 50
+	gui.LightInfluence = 0
+	local function line(parent: Instance, name: string, text: string, color: Color3): TextLabel
+		local textLabel = Instance.new("TextLabel")
+		textLabel.Name = name
+		textLabel.BackgroundTransparency = 1
+		textLabel.TextScaled = true
+		textLabel.FontFace = Fonts.sign
+		textLabel.TextColor3 = color
+		textLabel.Text = text
+		textLabel.Parent = parent
+		return textLabel
+	end
+	local wanted = Config.Headliner.stars
+	local species = Creatures.getSpecies(Config.Headliner.species)
+	local called = string.upper(if species then species.displayName else "Legendary guest")
+	local name = line(gui, "Who", called, COLORS.dark)
+	name.Position = UDim2.fromScale(0.04, 0.06)
+	name.Size = UDim2.fromScale(0.92, 0.3)
+	local wish = `ONLY VISITS {wanted}-STAR CINEMAS`
+	local wants = line(gui, "Wants", wish, COLORS.dark)
+	wants.Position = UDim2.fromScale(0.04, 0.37)
+	wants.Size = UDim2.fromScale(0.92, 0.23)
+
+	local strip = Instance.new("Frame")
+	strip.Name = "Strip"
+	strip.BackgroundColor3 = COLORS.dark
+	strip.BorderSizePixel = 0
+	strip.Position = UDim2.fromScale(0.08, 0.64)
+	strip.Size = UDim2.fromScale(0.84, 0.29)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = strip
+	strip.Parent = gui
+	local words = line(strip, "Words", HeadlinerWords.plaque("away"), COLORS.glow)
+	words.Position = UDim2.fromScale(0.06, 0.14)
+	words.Size = UDim2.fromScale(0.5, 0.72)
+	for index = 1, wanted do
+		local star = line(strip, `Star{index}`, "⭐", COLORS.white)
+		star.Position = UDim2.fromScale(0.59 + (index - 1) * 0.36 / wanted, 0.1)
+		star.Size = UDim2.fromScale(0.36 / wanted, 0.8)
+		star.TextTransparency = 0.72 -- not earned: StarsController's faint star
+	end
+	gui.Parent = plaque
+	CollectionService:AddTag(plaque, PLAQUE_TAG)
+end
+
 -- The Legendary guest, Ciak Ciak Pellicano (D-024), three times life size
--- on a marble plinth. The plinth goes up at once; the figure follows when
--- its model is ready (deferred, so the plaza's folder is in the map by then).
+-- on a marble plinth: the star guest every cinema has to earn (D-103). The
+-- plinth goes up at once; the figure follows when its model is ready
+-- (deferred, so the plaza's folder is in the map by then).
 local function statue(folder: Folder, at: CFrame)
 	task.defer(statueFigure, folder, at)
 	part(folder, "Plinth", Vector3.new(11, 3, 11), at * CFrame.new(0, 1.5, 0), COLORS.marble, {
@@ -668,12 +728,12 @@ local function statue(folder: Folder, at: CFrame)
 	local plaque = part(
 		folder,
 		"Plaque",
-		Vector3.new(8, 1.8, 0.3),
-		at * CFrame.new(0, 1.6, -5.6),
+		Vector3.new(10, 2.7, 0.3),
+		at * CFrame.new(0, 1.55, -5.6),
 		COLORS.gold,
 		{ material = Enum.Material.Metal, collide = false, query = false }
 	)
-	label(plaque, Enum.NormalId.Front, "CIAK CIAK PELLICANO\nLEGENDARY GUEST", COLORS.dark)
+	statuePlaque(plaque)
 end
 
 -- A flower bed: a wooden box and three round bushes of flowers.
