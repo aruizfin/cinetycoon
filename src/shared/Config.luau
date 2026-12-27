@@ -94,6 +94,7 @@ export type CrowdRules = {
 	ordersFrom: number,
 	sureOrders: number,
 	tiersFrom: { [string]: number },
+	hello: { guest: number, tier: string },
 }
 
 -- When the HUD's buttons come in for a new player, in tickets sold (D-100).
@@ -166,8 +167,8 @@ export type PassDef = {
 	cashMultiplier: number?, -- every ticket and snack sale is multiplied by this while you have it
 }
 
--- Offline earnings (D-023, DECIDED: 20% of the staff's income for up to 4
--- hours; D-078, PROPOSED: how it is paid; docs/ECONOMY.md section 6). Same
+-- Offline earnings (D-023: a share of the staff's income for up to 4 hours;
+-- D-078: how it is paid; D-100: the share; docs/ECONOMY.md section 6). Same
 -- shape as OfflineEarnings.Rules (shared/Logic/OfflineEarnings.luau), which
 -- holds the rules.
 export type OfflineRules = {
@@ -254,7 +255,7 @@ export type Config = {
 	-- Saving
 	AUTOSAVE_INTERVAL_SECONDS: number,
 
-	-- While you're away (D-023, D-078; Systems/OfflineEarnings)
+	-- While you're away (D-023, D-078, D-100; Systems/OfflineEarnings)
 	OfflineEarnings: OfflineRules,
 
 	-- Cinema stars (D-082; Systems/Appeal)
@@ -736,15 +737,7 @@ local Config: Config = {
 
 	AUTOSAVE_INTERVAL_SECONDS = 60,
 
-	-- D-023 (DECIDED): the staff earn 20% of what they sell with nobody at
-	-- the counters, for up to 4 hours away. D-078 (PROPOSED, Andres's to
-	-- change): under 5 minutes away pays nothing (a rejoin is not a welcome
-	-- back). PROPOSED numbers: edit them here only.
-	OfflineEarnings = {
-		share = 0.2,
-		maxSeconds = 4 * 60 * 60,
-		minSeconds = 5 * 60,
-	},
+	OfflineEarnings = Balance.offline,
 
 	-- D-082 (PROPOSED, Andres's to change): cinema stars. The starter
 	-- cinema's gifts make 130 appeal; all 25 decorations 4 times make 2,140.
@@ -836,6 +829,7 @@ table.freeze(Land.startTiles)
 table.freeze(Land.prices)
 table.freeze(Land)
 table.freeze(Config.Crowd.tiersFrom)
+table.freeze(Config.Crowd.hello)
 table.freeze(Config.Crowd)
 table.freeze(Config.HudReveal)
 return table.freeze(Config)

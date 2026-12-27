@@ -7,7 +7,12 @@
 -- seat to sit on and time to learn each job, and word spreads with every
 -- ticket sold until all of them do. The same count opens the rest one at a
 -- time: a short line that grows, guests who only want a ticket before the
--- first ones order a snack, and plain people before the first creatures.
+-- first ones order a snack, and the creatures one kind after the other.
+--
+-- One guest is set: the third of a new cinema is a small creature. They are
+-- what the game's icon promises, a new player decides in the first minute
+-- whether to stay, and this one asks for nothing new: it buys a ticket like
+-- the two before it, in the quiet moment before the first snack order.
 --
 -- It goes by the tickets sold in all (the save's stats), not by the clock:
 -- a player who takes their time gets a crowd that waits for them, and a
@@ -24,6 +29,7 @@ export type Rules = {
 	ordersFrom: number, -- tickets sold before anyone orders a snack
 	sureOrders: number, -- everyone orders until this many orders were served (the guide asks for them)
 	tiersFrom: { [string]: number }, -- rarity tier id -> tickets sold before one can come
+	hello: { guest: number, tier: string }, -- a new cinema's guest number `guest` is of rarity tier `tier`, for sure
 }
 
 -- The share of the cinema's seats that bring a guest each show.
@@ -57,6 +63,16 @@ end
 -- from the start.
 function Crowd.comes(rules: Rules, ticketsSold: number, tier: string): boolean
 	return ticketsSold >= (rules.tiersFrom[tier] or 0)
+end
+
+-- The rarity the next guest has for sure, or nil to roll it. `guest` counts
+-- the save's guests from 1 (Rarity.nextGuest): the tickets it had sold
+-- before this session, then everybody who came since. Whoever leaves before
+-- selling to that guest meets it again next time; once its ticket is sold,
+-- never again.
+function Crowd.sureTier(rules: Rules, ticketsSold: number, guest: number): string?
+	local hello = rules.hello
+	return if guest == hello.guest and ticketsSold < guest then hello.tier else nil
 end
 
 return Crowd

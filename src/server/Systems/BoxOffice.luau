@@ -152,15 +152,17 @@ local function ticketsSold(player: Player): number
 end
 
 -- The rarity of the next guest for this player: the weighted roll among the
--- tiers that come to a cinema this young (Config.Crowd, D-100), plus the
--- luck rules (Config.LegendaryLuck) that need the player's session streak.
--- os.clock() times the second early star's minutes (D-067).
+-- tiers that come to a cinema this young (Config.Crowd, D-100; a new one's
+-- third guest is a small creature for sure), plus the luck rules
+-- (Config.LegendaryLuck) that need the player's session streak. os.clock()
+-- times the second early star's minutes (D-067).
 local function rollRarity(player: Player): string
 	local sold = ticketsSold(player)
-	local tiers = Rarity.among(Config.RarityTiers, function(id)
-		return Crowd.comes(Config.Crowd, sold, id)
-	end)
 	local streak = streaks[player]
+	local sure = if streak then Crowd.sureTier(Config.Crowd, sold, Rarity.nextGuest(streak, sold)) else nil
+	local tiers = Rarity.among(Config.RarityTiers, function(id)
+		return if sure then id == sure else Crowd.comes(Config.Crowd, sold, id)
+	end)
 	if streak == nil then
 		return Rarity.roll(tiers, nextNumber)
 	end

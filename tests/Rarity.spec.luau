@@ -135,6 +135,19 @@ return function(t: TestKit.Kit)
 				return true
 			end)).toBe(list)
 		end)
+		it("keeps the whole list when nothing may come: a roll needs one (D-100)", function()
+			local list: { Rarity.Tier } = {
+				{ id = "Common", weight = 60, payMultiplier = 1, announce = false },
+				{ id = "Rare", weight = 0, payMultiplier = 2, announce = false },
+			}
+			expect(Rarity.among(list, function()
+				return false
+			end)).toBe(list)
+			-- The one asked for is switched off in the table itself.
+			expect(Rarity.among(list, function(id)
+				return id == "Rare"
+			end)).toBe(list)
+		end)
 		it("refuses a table where every weight is 0", function()
 			expect(function()
 				Rarity.roll(

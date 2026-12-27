@@ -1,12 +1,16 @@
 --!strict
 -- The rules of offline earnings (D-023, D-078; docs/ECONOMY.md section 6):
 -- what the staff earn a minute with nobody at the counters, the time that
--- counts, the payout and the words on the Welcome Back card.
+-- counts, the payout, the words on the Welcome Back card and what a night
+-- buys with the game's own numbers (D-100).
 
-local fs = require("@lune/fs")
-local luau = require("@lune/luau")
+local GameConfig = require("./GameConfig")
 local TestKit = require("./TestKit")
+local BuildCatalog = require("../src/shared/BuildCatalog")
+local Economy = require("../src/shared/Logic/Economy")
 local OfflineEarnings = require("../src/shared/Logic/OfflineEarnings")
+local SnackOrders = require("../src/shared/Logic/SnackOrders")
+local StaffWork = require("../src/shared/Logic/StaffWork")
 
 local RULES: OfflineEarnings.Rules = { share = 0.2, maxSeconds = 4 * 60 * 60, minSeconds = 5 * 60 }
 local NOW = 1_800_000_000
@@ -31,13 +35,39 @@ local function near(a: number, b: number): boolean
 	return math.abs(a - b) < 1e-9
 end
 
--- Config uses Roblox types (Color3), so load only its OfflineEarnings table
--- from its text: plain numbers.
-local function configRules(): OfflineEarnings.Rules
-	local source = fs.readFile("src/shared/Config.luau")
-	local block = string.match(source, "\n\tOfflineEarnings = (%b{})")
-	assert(block, "Config's OfflineEarnings table not found")
-	return luau.load(`return {block}`)() :: OfflineEarnings.Rules
+-- A cinema as its owner leaves it for the night.
+type Cinema = {
+	seats: number,
+	levels: { [string]: number }, -- upgrade id -> level
+	stars: number,
+}
+
+-- What a whole night away pays it, with the game's own numbers (as
+-- Systems/OfflineEarnings works it out).
+local function night(cinema: Cinema): number
+	local menu = GameConfig.SnackMenu
+	local levels: SnackOrders.Levels = {}
+	for _, item in menu.items do
+		levels[item.upgrade] = cinema.levels[item.upgrade] or 0
+	end
+	local function staff(role: string): number
+		return StaffWork.rate(GameConfig.Upgrades[role], cinema.levels[role] or 0)
+	end
+	local rate = OfflineEarnings.rate({
+		guestSeats = cinema.seats,
+		showCycleSeconds = GameConfig.SHOW_CYCLE_SECONDS,
+		cashierRate = staff("Cashier"),
+		snackWorkerRate = staff("SnackWorker"),
+		cleanerRate = staff("Cleaner"),
+		ticketPrice = Economy.salePrice(cinema.levels.TicketBooth, {
+			basePrice = GameConfig.TICKET_BASE_PRICE,
+			pricePerLevel = GameConfig.TICKET_PRICE_PER_LEVEL,
+		}),
+		ordersPerGuest = SnackOrders.buyShare(menu, levels),
+		cashPerGuest = SnackOrders.cashShare(menu, levels),
+	})
+	local bonus = 1 + GameConfig.Appeal.bonusPerStar * cinema.stars
+	return OfflineEarnings.payout(GameConfig.OfflineEarnings, NOW - 12 * HOUR, NOW, rate.cash * bonus, 1).amount
 end
 
 return function(t: TestKit.Kit)
@@ -176,12 +206,73 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
-	describe("Config.OfflineEarnings", function()
-		it("has D-023's 20% and 4 hours, and D-078's 5 minutes (PROPOSED)", function()
-			local rules = configRules()
-			expect(rules.share).toBe(0.2)
+	describe("The game's own offline earnings", function()
+		it("count 4 hours at most (D-023), and nothing under 5 minutes away (D-078)", function()
+			local rules: OfflineEarnings.Rules = GameConfig.OfflineEarnings
+			expect(rules.share).toBe(0.05) -- D-100; D-023's 20% before
 			expect(rules.maxSeconds).toBe(4 * HOUR)
 			expect(rules.minSeconds).toBe(5 * 60)
+		end)
+
+		-- The cinemas of a player who follows the goals 40 minutes a day
+		-- (tools/economy-sim, day=40).
+		local screens: { number } = {}
+		for _, def in BuildCatalog.items do
+			if def.id == "screen" then
+				screens = def.prices or {}
+			end
+		end
+		it("a night away buys one big thing, not everything at once (D-100)", function()
+			local day1 = night({
+				seats = 48,
+				levels = {
+					TicketBooth = 9,
+					PopcornMachine = 8,
+					Soda = 4,
+					HotDog = 1,
+					Cashier = 5,
+					SnackWorker = 5,
+					Cleaner = 5,
+				},
+				stars = 3,
+			})
+			-- Day 2 opens with the 3rd screen, and there is little left over.
+			assert(day1 >= screens[3] and day1 <= 1.5 * screens[3], `the first night pays {day1}`)
+			local day2 = night({
+				seats = 72,
+				levels = {
+					TicketBooth = 10,
+					PopcornMachine = 8,
+					Soda = 4,
+					HotDog = 1,
+					Nachos = 1,
+					Cashier = 9,
+					SnackWorker = 5,
+					Cleaner = 9,
+				},
+				stars = 3,
+			})
+			-- About half of the 4th one: something to play for on day 3.
+			assert(day2 >= 0.4 * screens[4] and day2 <= 0.8 * screens[4], `the second night pays {day2}`)
+		end)
+		it("pays more for every step of a better cinema", function()
+			local before = 0
+			for _, step in { { 12, 1 }, { 24, 2 }, { 36, 3 }, { 48, 4 }, { 72, 8 }, { 96, 10 } } do
+				local seats, level = step[1], step[2]
+				local pay = night({
+					seats = seats,
+					levels = {
+						TicketBooth = level,
+						PopcornMachine = level,
+						Cashier = level,
+						SnackWorker = level,
+						Cleaner = level,
+					},
+					stars = 0,
+				})
+				expect(pay > before).toBe(true)
+				before = pay
+			end
 		end)
 	end)
 end

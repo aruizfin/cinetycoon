@@ -27,7 +27,8 @@
 --   lune run tools/economy-sim -- 240 goals follow casual day=40  -- a player who comes back
 --                                             every day for 40 minutes: each night away pays
 --                                             the most offline earnings (4 h, D-023) on the
---                                             way back in, and each goal says its day (D-093)
+--                                             way back in, and each goal says its day (D-093);
+--                                             share=0.2 tries another share of offline pay
 --   lune run tools/economy-sim -- 240 goals follow day=40 pass  -- the same with the 2X Cash
 --                                             pass (D-059): sales and offline money doubled,
 --                                             goal rewards not
@@ -159,11 +160,11 @@ local PROPOSED = {
 	-- items leave 55, the starter's 8 gifts in. A planner keeps that room.
 	decorRoom = 55,
 
-	-- Offline earnings (Config.OfflineEarnings; D-023 DECIDED, D-078
-	-- PROPOSED): this share of what the staff earn with nobody at the
-	-- counters, stars left out, for up to this many minutes away.
-	offlineShare = 0.2,
-	offlineMaxMinutes = 240,
+	-- Offline earnings (Balance.offline; D-023, D-078, D-100): this share of
+	-- what the staff earn with nobody at the counters, star guests left out,
+	-- for up to this many minutes away. "share=0.2": try another share.
+	offlineShare = Balance.offline.share,
+	offlineMaxMinutes = Balance.offline.maxSeconds // 60,
 
 	-- The snack menu (D-032, docs/11-SNACK-MENU.md). Not every guest buys a
 	-- snack: some aren't hungry, and each hungry guest wants one food (their
@@ -866,6 +867,10 @@ for _, arg in args do
 	if bonus then
 		P.appeal.bonusPerStar = tonumber(bonus) :: number
 	end
+	local share = string.match(arg, "^share=([%d%.]+)$")
+	if share then
+		P.offlineShare = tonumber(share) :: number
+	end
 	local room = string.match(arg, "^room=(%d+)$")
 	if room then
 		P.decorRoom = tonumber(room) :: number
@@ -1349,7 +1354,7 @@ end
 if showOffline then
 	print("")
 	print(
-		`Offline earnings (D-023, D-078): {P.offlineShare * 100}% of the staff's income with nobody at the counters, no star guests{if noStars
+		`Offline earnings (D-023, D-078, D-100): {P.offlineShare * 100}% of the staff's income with nobody at the counters, no star guests{if noStars
 			then ""
 			else ", the cinema's stars count (D-082)"}, up to {P.offlineMaxMinutes // 60} h away`
 	)

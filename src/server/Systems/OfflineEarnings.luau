@@ -1,8 +1,8 @@
 --!strict
 -- OfflineEarnings: pays what a player's staff earned while they were away
--- (D-023, DECIDED: 20% of the staff's income for up to 4 hours; D-078,
--- PROPOSED: how it is paid; docs/ECONOMY.md section 6). [Release, built
--- early]
+-- (D-023: a share of the staff's income for up to 4 hours, Balance.offline;
+-- D-078, PROPOSED: how it is paid; docs/ECONOMY.md section 6). [Release,
+-- built early]
 --
 -- The save keeps `lastOnline` (ProfileSchema v17): the server's clock
 -- (os.time) the last time the player was in the game. On a join:
@@ -129,7 +129,6 @@ local function pay(player: Player, entry: Entry, now: number): OfflineRules.Payo
 			counted = payout.counted,
 			capped = payout.capped,
 			boost = payout.boost,
-			share = rules.share,
 			maxSeconds = rules.maxSeconds,
 		})
 		print(

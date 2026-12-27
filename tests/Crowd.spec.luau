@@ -4,6 +4,7 @@
 local GameConfig = require("./GameConfig")
 local TestKit = require("./TestKit")
 local Crowd = require("../src/shared/Logic/Crowd")
+local Rarity = require("../src/shared/Logic/Rarity")
 
 local RULES: Crowd.Rules = {
 	from = 0.4,
@@ -13,6 +14,7 @@ local RULES: Crowd.Rules = {
 	ordersFrom = 3,
 	sureOrders = 2,
 	tiersFrom = { Rare = 15, Legendary = 45 },
+	hello = { guest = 3, tier = "Rare" },
 }
 
 return function(t: TestKit.Kit)
@@ -90,6 +92,80 @@ return function(t: TestKit.Kit)
 		it("lets a tier without a number in from the start", function()
 			expect(Crowd.comes(RULES, 0, "Common")).toBe(true)
 			expect(Crowd.comes(RULES, 0, "Epic")).toBe(true)
+		end)
+	end)
+
+	describe("Crowd.sureTier", function()
+		it("makes the third guest of a new cinema a small creature, and only that one", function()
+			for guest = 1, 60 do
+				expect(Crowd.sureTier(RULES, 0, guest)).toBe(if guest == 3 then "Rare" else nil)
+			end
+		end)
+		it("lets it come until its ticket is sold", function()
+			expect(Crowd.sureTier(RULES, 2, 3)).toBe("Rare")
+			-- A session's first star starts the count again (Rarity.nextGuest):
+			-- by then this cinema's third guest is long gone.
+			expect(Crowd.sureTier(RULES, 3, 3)).toBe(nil)
+			expect(Crowd.sureTier(RULES, 58, 3)).toBe(nil)
+			expect(Crowd.sureTier(RULES, math.huge, math.huge)).toBe(nil)
+		end)
+	end)
+
+	-- The rolls as the server makes them (Systems/BoxOffice, rollRarity),
+	-- with the game's own tiers and luck: `sold` is the save's count at each.
+	local function roll(streak: Rarity.Streak, sold: number, rng: () -> number): string
+		local crowd: Crowd.Rules = GameConfig.Crowd
+		local sure = Crowd.sureTier(crowd, sold, Rarity.nextGuest(streak, sold))
+		local tiers = Rarity.among(GameConfig.RarityTiers :: any, function(id)
+			return if sure then id == sure else Crowd.comes(crowd, sold, id)
+		end)
+		return Rarity.rollWithLuck(tiers, rng, GameConfig.LegendaryLuck :: any, streak, sold)
+	end
+
+	describe("A new cinema's first guests", function()
+		it("are people, people, a small creature, then people again, whatever the luck", function()
+			for _, luck in { 0, 0.3, 0.94, 0.999999 } do
+				local streak = Rarity.newStreak()
+				for guest = 1, 12 do
+					-- One is always walking in while the ticket before is sold.
+					local id = roll(streak, math.max(guest - 2, 0), function()
+						return luck
+					end)
+					expect(id).toBe(if guest == 3 then "Rare" else "Common")
+				end
+			end
+		end)
+		it("bring it again to a player who left before selling to it", function()
+			local streak = Rarity.newStreak()
+			local function never(): number
+				return 0
+			end
+			expect(roll(streak, 2, never)).toBe("Rare") -- two tickets sold last time: this is guest 3
+			expect(roll(streak, 2, never)).toBe("Common")
+			local later = Rarity.newStreak()
+			expect(roll(later, 3, never)).toBe("Common") -- it bought its ticket last time
+			expect(roll(later, 3, never)).toBe("Common")
+		end)
+		it("never bring it after the first star, when the count starts again", function()
+			local streak = Rarity.newStreak()
+			local rares = 0
+			for sold = 0, 14 do
+				rares += if roll(streak, sold, function()
+						return 0
+					end) == "Rare"
+					then 1
+					else 0
+			end
+			expect(rares).toBe(1)
+			local met = false
+			for sold = 45, 75 do
+				local id = roll(streak, sold, function()
+					return 0
+				end)
+				met = met or id == "Legendary"
+				expect(id == "Rare").toBe(false) -- rolls of 0 are people unless a rule says otherwise
+			end
+			expect(met).toBe(true)
 		end)
 	end)
 

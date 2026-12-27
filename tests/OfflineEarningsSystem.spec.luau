@@ -326,7 +326,6 @@ return function(t: TestKit.Kit)
 				counted = HOUR,
 				capped = false,
 				boost = 1,
-				share = 0.2,
 				maxSeconds = 4 * HOUR,
 			})
 			expect(profile.lastOnline).toBe(server.now())

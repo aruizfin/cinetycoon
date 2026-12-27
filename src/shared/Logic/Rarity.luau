@@ -40,10 +40,11 @@ end
 
 -- The same tiers with the ones that can't come yet (`comes` says no)
 -- switched off: a new cinema meets its first creatures one kind at a time
--- (D-100, Logic/Crowd). The very list it was given when every tier comes.
+-- (D-100, Logic/Crowd). The very list it was given when every tier comes, and
+-- when none does (a roll needs one).
 function Rarity.among(tiers: { Tier }, comes: (id: string) -> boolean): { Tier }
 	local open: { Tier } = {}
-	local all = true
+	local all, none = true, true
 	for index, tier in tiers do
 		if tier.weight > 0 and not comes(tier.id) then
 			local off = table.clone(tier)
@@ -52,9 +53,10 @@ function Rarity.among(tiers: { Tier }, comes: (id: string) -> boolean): { Tier }
 			all = false
 		else
 			open[index] = tier
+			none = none and tier.weight <= 0
 		end
 	end
-	return if all then tiers else open
+	return if all or none then tiers else open
 end
 
 function Rarity.find(tiers: { Tier }, id: string): Tier?
@@ -125,6 +127,14 @@ function Rarity.starsMet(rules: LuckRules, streak: Streak): number
 	return streak.seen + (if start >= rules.newSaveTickets then 1 else 0)
 end
 local starsMet = Rarity.starsMet
+
+-- Which guest of this save the next one is, counting from 1: the tickets it
+-- had sold when the session began, then the guests rolled since. Only until
+-- the session's first star, which starts `since` again (D-100: it finds a
+-- new cinema's third guest, Crowd.sureTier).
+function Rarity.nextGuest(streak: Streak, ticketsSold: number): number
+	return (streak.startTickets or ticketsSold) + streak.since + 1
+end
 
 -- D-067: true when a save that has met exactly one star is owed its second
 -- now: at its `secondAt` ticket, if this session sold its way up to it (so

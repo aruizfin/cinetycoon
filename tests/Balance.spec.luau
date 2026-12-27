@@ -8,6 +8,8 @@ local Balance = require("../src/shared/Balance")
 local BuildCatalog = require("../src/shared/BuildCatalog")
 local Crowd = require("../src/shared/Logic/Crowd")
 local GoalChain = require("../src/shared/Logic/GoalChain")
+local Rarity = require("../src/shared/Logic/Rarity")
+local Tarsio = require("../src/shared/Creatures/OcchioOcchioTarsio")
 local Tutorial = require("../src/shared/Logic/Tutorial")
 
 -- The rule in Balance's header: fives under $100, tens under $200, fifties
@@ -149,10 +151,21 @@ return function(t: TestKit.Kit)
 				end
 				assert(known, `{id} is no tier`)
 			end
-			expect(from.Rare >= 15).toBe(true) -- people only while the guide runs
+			expect(from.Rare >= 15).toBe(true) -- people only while the guide runs, but for one
 			expect(from.Legendary - from.Rare >= 20).toBe(true)
 			expect(from.Epic - luck.firstBy >= 20).toBe(true) -- the first star had its moment
 			expect(from.Mythic > luck.secondFrom).toBe(true)
+		end)
+		it("the creature that says hello asks for nothing new and shouts nothing", function()
+			local hello = Balance.crowd.hello
+			-- It only wants a ticket, and comes before the first snack order.
+			expect(hello.guest <= Tutorial.NEEDED.ticket).toBe(true)
+			expect(hello.guest <= Balance.crowd.ordersFrom).toBe(true)
+			local tier = Rarity.find(GameConfig.RarityTiers :: any, hello.tier)
+			assert(tier, `{hello.tier} is no tier`)
+			expect(tier.weight > 0).toBe(true)
+			expect(tier.announce).toBe(false) -- no banner, no red carpet: that is the first Legendary's
+			expect(Tarsio.rarity).toBe(hello.tier) -- somebody of that kind exists
 		end)
 		it("the crowd is whole again long before the second screen's guests come", function()
 			expect(Crowd.share(Balance.crowd, Balance.crowd.fullAt)).toBe(1)

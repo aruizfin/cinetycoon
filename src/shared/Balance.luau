@@ -69,6 +69,21 @@ Balance.crowd = {
 	-- One kind at a time: the small ones first, then the first Legendary
 	-- (Config.LegendaryLuck brings it by ticket 60), the Epics once it left.
 	tiersFrom = { Rare = 15, Legendary = 45, Epic = 80, Mythic = 300 } :: { [string]: number },
+	-- One of the small ones says hello first: the third guest, about 40
+	-- seconds in. Like the two before it, it only wants a ticket.
+	hello = { guest = 3, tier = "Rare" },
+}
+
+-- What the staff earn while their owner is away (Logic/OfflineEarnings): this
+-- share of what they sell with nobody at the counters, for up to 4 hours. A
+-- night buys one big thing, not everything at once: about $15,000 after a
+-- first day of 40 minutes, the 3rd screen and a bit. With D-023's 20% it was
+-- $62,000 with D-100's staff, and day 2 opened with six goals done in the
+-- same second (docs/37-EARLY-GAME.md, "The first night away").
+Balance.offline = {
+	share = 0.05,
+	maxSeconds = 4 * 60 * 60,
+	minSeconds = 5 * 60, -- a rejoin or a dropped connection is not a welcome back (D-078)
 }
 
 -- When the HUD brings its buttons in for a new player (Logic/HudReveal), in
