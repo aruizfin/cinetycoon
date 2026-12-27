@@ -57,7 +57,9 @@
    (all of it under the lit crown), a shop, a street sign, a billboard. The
    name over a Rare and over a star.
 10. **Phone sizes**: `iphone_7`, `samsung_galaxy_a06`, `iphone_14`, an iPad
-    (docs/testing/README.md, "Phone sizes").
+    (docs/testing/README.md, "Phone sizes"). The shoe on the RUN button:
+    whole, in the middle, still there after build mode, the button gold while
+    running.
 11. **Smoothness**: frames per second with every menu opened in turn in a full
     cinema, and the same on main. Andres felt his mouse lag in the beta.
 12. **How it moves.** `/away 60`, then Collect: the coins turn over, the cash
@@ -77,7 +79,8 @@
 - **No real phone yet.**
 - **Build mode keeps its layout.** It has the new buttons, colours and icons,
   but its screen is still the old one. The building rebuild (D-099) makes a
-  new one.
+  new one, with pictures on its keys (Move, Copy, Line and more are in these
+  icon pages already).
 - **The Upgrades and Staff cards are not in here.** They are ready in the new
   look, and go in once the staff pull request (#114) is merged, because it
   changes the same files.

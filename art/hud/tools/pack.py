@@ -48,9 +48,9 @@ PAGES = [
     ],
     [
         ("seat_row", None), ("poster", None), ("delete", None), ("fill_room", None),
-        ("roof", None), ("roof_hide", None), ("view", None), ("view_free", None),
+        ("roof", None), ("move", None), ("view", None), ("view_free", None),
         ("turn_left", None), ("turn_right", None), ("floor_up", None), ("floor_down", None),
-        ("sidewalk", None), ("bulb", None), ("run", None), ("camera", None),
+        ("copy", None), ("line", None), ("run", None), ("camera", None),
     ],
 ]
 

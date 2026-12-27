@@ -620,6 +620,39 @@ def up():
     slab(arrow_shape(1.9, 2.2, shaft=0.46, head=0.54, soft=0.12), 0.56, mat("#3FC02F", rough=0.28, coat=0.5, wear=0.6, bump=0.02), bevel=0.17)
 
 
+def move():
+    """Four arrows out of one middle: carry it to another spot."""
+    r, neck, wing, bar = 1.30, 0.74, 0.50, 0.20
+    quarter = [(bar, bar), (bar, neck), (wing, neck), (0, r), (-wing, neck), (-bar, neck)]
+    pts = []
+    for turn_ in range(4):
+        for x, z in quarter:
+            for _ in range(turn_):
+                x, z = -z, x
+            pts.append((x, z))
+    slab(rounded(pts, 0.10), 0.46, blue_paint(), bevel=0.14)
+
+
+def copy():
+    """Two tiles that are the same, one in front of the other: one more of it."""
+    back = mat("#1F5FAE", rough=0.35, wear=0.6, coat=0.4, bump=0.02)
+    slab(rect_shape(1.52, 1.52, 0.34), 0.34, back, bevel=0.13, loc=(0.44, 0.30, 0.44))
+    slab(rect_shape(1.60, 1.60, 0.36), 0.40, blue_paint(), bevel=0.15, loc=(-0.30, -0.16, -0.30))
+    a, b = 0.13, 0.46
+    plus = rounded([(-a, -b), (a, -b), (a, -a), (b, -a), (b, a), (a, a), (a, b), (-a, b), (-a, a), (-b, a), (-b, -a), (-a, -a)], 0.07)
+    slab(plus, 0.18, mat("#FFF8EC", rough=0.4, coat=0.3, wear=0.1), bevel=0.06, loc=(-0.30, -0.40, -0.30))
+
+
+def line():
+    """Piece after piece, all in a row: draw a whole line of them."""
+    cream, red = mat("#FFE7C2", rough=0.6, wear=0.35), mat("#D8232F", rough=0.45, coat=0.2, wear=0.5)
+    for i in range(3):
+        x = -0.92 + i * 0.92
+        box((0.78, 0.78, 0.80), cream, loc=(x, 0.34, 0.40), bevel=0.08)
+        box((0.86, 0.86, 0.22), red, loc=(x, 0.34, 0.86), bevel=0.08)
+    slab(arrow_shape(1.20, 3.0, shaft=0.42, head=0.36, soft=0.10), 0.36, blue_paint(), bevel=0.12, loc=(0.06, -0.80, 0.18), rot=(-90, 0, -90))
+
+
 def _paint_roller(parent):
     dark = steel("#8A97A8", 0.3)
     cyl(0.24, 1.0, mat("#FFC21F", rough=0.6, bump=0.4, grain="felt", wear=0.25), rot=(0, 90, 0), bevel=0.06, parent=parent)
@@ -639,19 +672,6 @@ def fill_room():
         box((sx + 0.04, sy + 0.06, 0.12), red, loc=(x, y - (0 if y else 0.03), 0.72 if y else 0.708), bevel=0.04)
     r = empty((0.0, -0.36, 0.46), (-52, 0, 0), 1.18)
     _paint_roller(r)
-
-
-def roof_hide():
-    """The roof, with an eye on it: show or hide."""
-    roof()
-    e = empty((-0.12, -1.50, 0.60), (-10, 0, -18), 1.0)
-    lid = mat("#FFF6E4", rough=0.35, coat=0.4, wear=0.1)
-    pts = [(0.98 * math.cos(math.radians(a)) , 0.60 * math.sin(math.radians(a)) * (1 - 0.25 * abs(math.cos(math.radians(a))) ** 3)) for a in range(0, 360, 8)]
-    slab([(x * 1.12, z * 1.16) for x, z in pts], 0.16, mat(INK, rough=0.4, wear=0), bevel=0.06, loc=(0, 0.05, 0), parent=e)
-    slab(pts, 0.22, lid, bevel=0.09, parent=e)
-    ball(0.40, mat("#2F86E8", rough=0.2, coat=0.8, wear=0), loc=(0, -0.08, 0), scale=(1, 0.35, 1), parent=e)
-    ball(0.21, mat(INK, rough=0.2, coat=0.8, wear=0), loc=(0, -0.17, 0), scale=(1, 0.35, 1), parent=e)
-    ball(0.085, mat("#FFFFFF", rough=0.2, wear=0, emit=0.8), loc=(-0.12, -0.25, 0.13), scale=(1, 0.5, 1), parent=e)
 
 
 def view():
@@ -712,26 +732,6 @@ def floor_move(up_):
     slab(arrow_shape(1.18, 1.42, shaft=0.46, head=0.54, soft=0.09), 0.42, blue_paint(), bevel=0.13, loc=(0.96, -1.0, 0.92), rot=(0, 0 if up_ else 180, 0))
 
 
-def sidewalk():
-    """The strip in front of the cinema: kerb, slabs and a street lamp."""
-    stone, stone2 = mat("#C9BFCF", rough=0.85, wear=0.3, bump=0.15, shine=0.2), mat("#A99FB4", rough=0.85, wear=0.3, bump=0.15, shine=0.2)
-    road = mat("#4B4458", rough=0.9, wear=0.2, bump=0.2)
-    box((2.7, 0.86, 0.22), road, loc=(0, -0.94, 0.11), bevel=0.04)
-    for x in (-0.86, 0.10, 1.06):
-        box((0.44, 0.10, 0.03), mat("#FFD75A", rough=0.6, wear=0), loc=(x, -1.02, 0.235), bevel=0.005)
-    box((2.7, 0.24, 0.44), mat("#FFF0D2", rough=0.7, wear=0.4), loc=(0, -0.42, 0.22), bevel=0.05)
-    for i in range(3):
-        for j in range(2):
-            box((0.86, 0.80, 0.40), stone if (i + j) % 2 else stone2, loc=(-0.90 + i * 0.90, 0.12 + j * 0.84, 0.20), bevel=0.045)
-    pole = mat("#3A2A48", rough=0.4, coat=0.3, wear=0.5)
-    p = empty((0.72, 0.34, 0.40))
-    cyl(0.20, 0.18, pole, loc=(0, 0, 0.09), parent=p, bevel=0.04)
-    tube([(0, 0, 0.1), (0, 0, 1.86)], 0.085, pole, p, smooth=False)
-    ball(0.34, mat("#FFE9A0", rough=0.3, wear=0, emit=1.5), loc=(0, 0, 2.14), parent=p)
-    cyl(0.30, 0.10, pole, loc=(0, 0, 1.86), parent=p, bevel=0.03)
-    cyl(0.22, 0.12, pole, loc=(0, 0, 2.46), parent=p, bevel=0.04)
-
-
 # SETTINGS, AWAY ------------------------------------------------------------------------------------
 def speaker():
     red = mat("#E3262F", rough=0.32, coat=0.4, wear=0.5)
@@ -771,18 +771,6 @@ def moon():
     tube([(-0.52, -0.25, -0.18), (-0.42, -0.26, -0.24), (-0.30, -0.25, -0.18)], 0.036, ink)
     star_solid(0.30, 0.12, mat("#FFF3C4", rough=0.3, coat=0.4), loc=(0.62, 0, 0.42), bevel=0.02)
     star_solid(0.19, 0.08, mat("#FFF3C4", rough=0.3, coat=0.4), loc=(0.92, 0, -0.16), bevel=0.02)
-
-
-def bulb():
-    """A light bulb: the LIGHTS setting."""
-    glass = mat("#FFDf6E", rough=0.15, coat=0.9, wear=0, bump=0, emit=0.55)
-    lathe(smooth_profile([(0.0, 2.32), (0.34, 2.26), (0.72, 1.96), (0.86, 1.52), (0.74, 1.08), (0.46, 0.72), (0.38, 0.42)][::-1]), glass, close=False)
-    s = steel("#C3CEDC", 0.26)
-    for i in range(3):
-        torus(0.36, 0.085, s, loc=(0, 0, 0.36 - i * 0.16), rot=(0, 6, 0))
-    cyl(0.34, 0.50, s, loc=(0, 0, 0.18), bevel=0.05)
-    ball(0.20, mat(INK, rough=0.4, wear=0), loc=(0, 0, -0.10), scale=(1, 1, 0.6))
-    ball(0.20, mat("#FFFFFF", rough=0.2, wear=0, emit=0.9), loc=(-0.30, -0.66, 1.84), scale=(0.7, 0.3, 1.1), rot=(0, 24, 0))
 
 
 def run():
@@ -852,7 +840,6 @@ MORE = {
     "camera": (photo_camera, {"azimuth": -20, "elevation": 14}),
     "photo": (photo, {"azimuth": -18, "elevation": 8}),
     "roof": (roof, {"azimuth": -30, "elevation": 22}),
-    "roof_hide": (roof_hide, {"azimuth": -30, "elevation": 20}),
     "view": (view, {"azimuth": -28, "elevation": 14}),
     "view_free": (view_free, {"azimuth": -24, "elevation": 24}),
     "turn_left": (lambda: turn_view(False), {"azimuth": 0, "elevation": 44}),
@@ -860,11 +847,12 @@ MORE = {
     "floor_up": (lambda: floor_move(True), {"azimuth": -26, "elevation": 18}),
     "floor_down": (lambda: floor_move(False), {"azimuth": -26, "elevation": 18}),
     "fill_room": (fill_room, {"azimuth": -20, "elevation": 42}),
-    "sidewalk": (sidewalk, {"azimuth": -30, "elevation": 26}),
     "up": (up, FRONT),
+    "move": (move, {"azimuth": -8, "elevation": 10}),
+    "copy": (copy, {"azimuth": -14, "elevation": 10}),
+    "line": (line, {"azimuth": -42, "elevation": 46}),
     "speaker": (speaker, {"azimuth": -20, "elevation": 12}),
     "note": (note, FRONT),
     "moon": (moon, FRONT),
-    "bulb": (bulb, {"azimuth": -14, "elevation": 8}),
     "run": (run, {"azimuth": -20, "elevation": 14}),
 }
