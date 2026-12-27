@@ -244,11 +244,8 @@ local function waitingFor(id: string): number
 	return if attribute then numberAttribute(attribute) else 0
 end
 
--- What stops them now, as the server says it (StaffTalk.STOP).
-local function stopFor(id: string): unknown
-	local member = StaffTeam.member(id)
-	local attribute = if member then StaffTalk.STOP[member.role] else nil
-	return if attribute then player:GetAttribute(attribute) else nil
+local function attributeOf(name: string): unknown
+	return player:GetAttribute(name)
 end
 
 -- A section header: a gold title and a line under it.
@@ -355,7 +352,7 @@ function UpgradesPanel.mount(options: Options): Menus
 	local released: { [string]: number } = {} -- id -> when a hold that sent something let go
 	local placed: { [string]: MenuLayout.Rect } = {} -- where each card is, in its menu's content
 	local counts: { [string]: number } = {} -- how much waits for each worker
-	local stops: { [string]: StaffTalk.Stop? } = {} -- what stops each one now
+	local stop: StaffTalk.Stop? = nil -- what stops the booth now
 	local thanks: { [string]: string } = {} -- what someone just hired or trained says for a moment
 	local staffRows = false -- the Staff menu shows rows: fewer words
 	local lastUpgrades: boolean? = nil
@@ -532,7 +529,6 @@ function UpgradesPanel.mount(options: Options): Menus
 			return nil
 		end
 		local rate = DEPS.rate(row.id, row.level)
-		local stop = stops[row.id]
 		local why = if stop then stop.why else nil
 		return StaffTalk.line(member.role, counts[row.id] or 0, rate, row.verb == "MAX", staffRows, why)
 	end
@@ -653,20 +649,18 @@ function UpgradesPanel.mount(options: Options): Menus
 		refresh() -- a row says it in fewer words than a card
 	end)
 
-	-- How much waits for each worker, and what stops them. True if any of it
-	-- changed.
+	-- How much waits for each worker, and what stops the booth. True if any
+	-- of it changed.
 	local function readWork(): boolean
-		local changed = false
-		local now = os.clock()
+		local before = if stop then stop.why else nil
+		stop = StaffTalk.stop(stop, StaffTalk.reason(attributeOf), os.clock())
+		local changed = before ~= (if stop then stop.why else nil)
 		for _, id in STAFF_IDS do
 			local value = waitingFor(id)
-			local was = stops[id]
-			local stop = StaffTalk.stop(was, stopFor(id), now)
-			local before = if was then was.why else nil
-			local after = if stop then stop.why else nil
-			changed = changed or counts[id] ~= value or before ~= after
-			counts[id] = value
-			stops[id] = stop
+			if counts[id] ~= value then
+				counts[id] = value
+				changed = true
+			end
 		end
 		return changed
 	end

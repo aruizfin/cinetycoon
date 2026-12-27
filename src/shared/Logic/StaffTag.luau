@@ -11,8 +11,11 @@
 -- Its size is part studs, part pixels: it shrinks with distance like a sign,
 -- but stays readable on a phone, and up close it stops at MAX. Playtest
 -- 2026-12-09, finding 8: a tag 150 x 30 px at any distance up to 60 studs
--- away covered a screen's sign. This one shows within 40 studs and hides
--- while it would cover a film (Logic/TagCover).
+-- away covered a screen's sign. While this one would cover a film
+-- (Logic/TagCover) it folds to a round pin with the job's icon: hidden, as
+-- it was at first, the Cleaner's name never showed from the lobby, where the
+-- screen is always behind them (PR 114's Studio test). While you watch the
+-- film in its room even the pin goes (D-098: the film gets the screen).
 --
 -- Pure and unit tested (tests/StaffTag.spec.luau): no Roblox APIs and no
 -- requires. Point and Box are TagCover's.
@@ -27,7 +30,9 @@ StaffTag.STUDS = table.freeze({ w = 3.4, h = 0.78 } :: Size) -- the pill's size 
 StaffTag.PIXELS = table.freeze({ w = 56, h = 13 } :: Size) -- ...plus these px at any distance...
 StaffTag.MAX = table.freeze({ w = 150, h = 34 } :: Size) -- ...and never more px than these
 StaffTag.WIDE = 1.55 -- the whole tag's width, in pills: room for what they say, and for TRAIN by the name
-StaffTag.DISTANCE = 40 -- studs: farther than this it doesn't show
+StaffTag.DISTANCE = 40 -- studs: farther than this it doesn't show...
+StaffTag.OWN_DISTANCE = 70 -- ...but yours do: from the booth to the last row of a first cinema
+StaffTag.PIN = 1.5 -- the folded tag, a round pin: its height and width in pill heights
 StaffTag.PAD = 20 -- px of clear tap room round it (a pill on a phone is about 23 px tall)
 StaffTag.OVER_HEAD = 1.5 -- studs from the middle of the head to its bottom edge: clear of a hat
 
@@ -60,6 +65,22 @@ end
 
 function StaffTag.slot(part: Part): Slot
 	return slots[part]
+end
+
+-- How the tag shows now. "whole": all of it; "pin": only the job's icon in
+-- its ring; "gone".
+--   covered   a film's picture is behind the whole tag (TagCover)
+--   watching  you are in that room while its film is on
+--   wanted    you stand close to them, or they have something to say
+--   greeting  someone you just hired says hello: always whole
+export type Shape = "whole" | "pin" | "gone"
+function StaffTag.shape(covered: boolean, watching: boolean, wanted: boolean, greeting: boolean): Shape
+	if not covered or greeting then
+		return "whole"
+	elseif watching then
+		return "gone"
+	end
+	return if wanted then "whole" else "pin"
 end
 
 -- Studs over the middle of the head for the tag's bottom edge: over the hat,

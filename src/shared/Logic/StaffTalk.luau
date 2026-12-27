@@ -8,14 +8,17 @@
 --   keeping up        "3 in line"
 --   falling behind    "7 in line! Train me!" (red)
 --   can't sell        "Dirty seats! I can't sell." (the booth is held up:
---                     training the Cashier would help nobody)
+--                     training the Cashier would help nobody; the Cleaner
+--                     asks for it instead)
 --   just hired        "Thanks! I start right now!", and over their head
 --                     "Hi, I'm Penny! Tap me!"
 --   just trained      "Thanks! I'm faster now!"
 --
 -- Falling behind is about time, not about a number: the work that waits now
 -- takes them longer than PATIENCE seconds at their speed. Seven guests are a
--- problem for a level 1 Cashier (28 s) and nothing for a level 5 one.
+-- problem for a level 1 Cashier (28 s) and nothing for a level 5 one. Ten
+-- dirty seats are fine for a level 1 Cleaner (60 s: the film runs longer),
+-- unless guests stand in line for them (HURRY).
 --
 -- Pure and unit tested (tests/StaffTalk.spec.luau): no Roblox APIs and no
 -- requires.
@@ -65,13 +68,13 @@ local WORDS: { [string]: Words } = {
 
 -- What stops a Cashier who has guests waiting (the reasons of
 -- Showtimes.soldOut): no training helps there, so they say what does.
-local STOPS: { [string]: { text: string, short: string, mood: Mood } } = {
+type Held = { text: string, short: string, mood: Mood }
+local STOPS: { [string]: Held } = {
 	trash = { text = "Dirty seats! I can't sell.", short = "Dirty seats!", mood = "busy" },
 	noSeats = { text = "No seats! I can't sell.", short = "No seats!", mood = "busy" },
 	full = { text = "Full house! Sold out!", short = "Sold out!", mood = "good" },
 }
--- The Player attribute with that reason, "" for none (Shows publishes it).
-StaffTalk.STOP = table.freeze({ Cashier = "SoldOut" } :: { [string]: string })
+StaffTalk.SOLD_OUT = "SoldOut" -- the Player attribute with that reason, "" for none (Shows publishes it)
 -- A stop counts for this long after it ended. While the Cleaner frees one
 -- seat at a time, the booth sells a ticket and is held up again every few
 -- seconds: without this the Cashier would change their mind each time.
@@ -90,27 +93,49 @@ StaffTalk.COUNTS = table.freeze({
 -- counter; a cleaner has until the next film ends (Config.SHOW_CYCLE_SECONDS,
 -- as TurnedAway.behind).
 StaffTalk.PATIENCE = table.freeze({ Cashier = 25, SnackWorker = 25, Cleaner = 75 } :: { [string]: number })
+StaffTalk.HURRY = 25 -- the cleaner's while the booth can't sell for their dirty seats: guests stand in line for them
 StaffTalk.CROWD = 3 -- this many waiting and nobody hired: they ask for the job
 
 StaffTalk.HIRED = "Thanks! I start right now!"
 StaffTalk.TRAINED = "Thanks! I'm faster now!"
 StaffTalk.THANKS_SECONDS = 2.5 -- how long a card says one of these
 
--- What stops them at `now`: `why` is the attribute's value (STOP) and `was`
--- this function's last answer.
-function StaffTalk.stop(was: Stop?, why: unknown, now: number): Stop?
-	if type(why) == "string" and STOPS[why] ~= nil then
+-- Why the booth can't sell to the guests in line now: "trash", "noSeats" or
+-- "full"; nil when it can or nobody waits. `read` gives a Player attribute.
+function StaffTalk.reason(read: (name: string) -> unknown): string?
+	local why, line = read(StaffTalk.SOLD_OUT), read(StaffTalk.COUNTS.Cashier)
+	return if type(why) == "string"
+			and STOPS[why] ~= nil
+			and type(line) == "number"
+			and line > 0
+		then why
+		else nil
+end
+
+-- What stops the booth at `now`: `why` is `reason`'s answer and `was` this
+-- function's last one.
+function StaffTalk.stop(was: Stop?, why: string?, now: number): Stop?
+	if why then
 		return { why = why, at = now }
 	end
 	return if was and now - was.at < StaffTalk.STOP_SECONDS then was else nil
 end
 
+-- What stops someone with job `role` while the booth is stopped (Stop.why):
+-- only the Cashier's work is.
+local function heldBy(role: string, stop: string?): Held?
+	return if role == "Cashier" and stop ~= nil then STOPS[stop] else nil
+end
+
 -- Whether `count` jobs waiting are too many for someone with job `role` who
--- does `rate` a minute (0 = not hired: never). `stop`: why they are stopped
--- (Stop.why); being faster wouldn't help, so then never.
+-- does `rate` a minute (0 = not hired: never). `stop`: why the booth is
+-- stopped (Stop.why). Being faster wouldn't help the Cashier then, so never;
+-- and if it is for dirty seats, the Cleaner has less time.
 function StaffTalk.behind(role: string, count: number, rate: number, stop: string?): boolean
-	local patience = StaffTalk.PATIENCE[role]
-	if patience == nil or rate <= 0 or (stop ~= nil and STOPS[stop] ~= nil) then
+	local patience = if role == "Cleaner" and stop == "trash"
+		then StaffTalk.HURRY
+		else StaffTalk.PATIENCE[role]
+	if patience == nil or rate <= 0 or heldBy(role, stop) then
 		return false
 	end
 	return count * 60 / rate > patience
@@ -119,7 +144,7 @@ end
 -- How someone at work feels, for their face (Shared/StaffOutfit): "busy"
 -- when they can't keep up or something stops them.
 function StaffTalk.mood(role: string, count: number, rate: number, stop: string?): Mood
-	local held = if stop then STOPS[stop] else nil
+	local held = heldBy(role, stop)
 	if held and count > 0 then
 		return held.mood
 	end
@@ -129,7 +154,8 @@ end
 -- What they say with `count` jobs waiting: `rate` jobs a minute is their
 -- speed now (0 = not hired), `maxed` that they can't be trained further.
 -- With `short`, in fewer words: a phone's row, the bubble over a head.
--- `stop`: why they are stopped (Stop.why). Nil for a job this doesn't know.
+-- `stop`: why the booth is stopped (Stop.why). Nil for a job this doesn't
+-- know.
 function StaffTalk.line(
 	role: string,
 	count: number,
@@ -146,7 +172,7 @@ function StaffTalk.line(
 	local one = if short then words.shortOne else words.one
 	local many = if short then words.shortMany else words.many
 	local waiting = `{n} {if n == 1 then one else many}`
-	local held = if stop then STOPS[stop] else nil
+	local held = heldBy(role, stop)
 	local mood: Mood = StaffTalk.mood(role, n, rate, stop)
 	if rate <= 0 then
 		if n >= StaffTalk.CROWD and held == nil then

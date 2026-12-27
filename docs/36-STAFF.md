@@ -49,7 +49,7 @@ Over every worker is a name tag. On your own staff it does more:
 
 | You see | When | Rule |
 | --- | --- | --- |
-| "Penny **Lv 1**" with the job's icon, a gold ring round it | Always, within 40 studs. Lilac ring on other players' staff | Hides while it would lie over a film (`Logic/TagCover`), but never close to your own: at the starter's booth the screen is right behind the cashier. Hides in build mode |
+| "Penny **Lv 1**" with the job's icon, a gold ring round it | Always, within 70 studs: from the booth to the last row of a first cinema. Lilac ring on other players' staff, within 40 | While it would lie over a film it folds to a **round pin** with the job's icon (`Logic/TagCover`), so you always see where your cleaner is. It opens when you come close or they have something to say. While you watch the film in its room the pin goes too (D-098: the film gets the screen). Gone in build mode |
 | A **green spot with an arrow up** | You can afford their next level | |
 | A **TRAIN** button in the tag, with its key: F, or Y on a gamepad | You stand within 10 studs | A ProximityPrompt we draw ourselves, so it never lies on the counter's "E Sell ticket" |
 | "**7 in line! Train me!**" | They can't keep up and you can afford to train them | They ask for 6 seconds, then every 25 seconds, not all the time. They never ask for what you can't pay |
@@ -67,11 +67,12 @@ takes them longer than 25 seconds (75 for the cleaner, who has until the
 next film ends). Seven guests are a problem for a level 1 cashier and
 nothing for a level 5 one.
 
-**Can't sell** is another matter: with every seat dirty the booth stops, the
-line grows, and a faster cashier would change nothing. "12 in line! Train
-me!" sent you to buy the wrong thing. So a cashier who is stopped asks for
-nothing over their head (the DIRTY SEATS sign is up there), and says why on
-their card.
+**Can't sell** is another matter: when the only free seats are dirty the booth
+stops, the line grows, and a faster cashier would change nothing. "12 in
+line! Train me!" sent you to buy the wrong thing. So a cashier who is
+stopped asks for nothing over their head (the DIRTY SEATS sign is up there)
+and says why on their card, and the **cleaner** asks instead: guests stand in
+line for those seats, so their patience is 25 seconds then, not 75.
 
 ## 4. Step 1: the Staff menu
 

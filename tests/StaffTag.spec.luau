@@ -82,6 +82,36 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	describe("shape", function()
+		it("is the whole tag with nothing behind it", function()
+			for _, watching in { false, true } do
+				for _, wanted in { false, true } do
+					expect(StaffTag.shape(false, watching, wanted, false)).toBe("whole")
+				end
+			end
+		end)
+		it("folds to its pin over a film, so you still see where they are", function()
+			expect(StaffTag.shape(true, false, false, false)).toBe("pin")
+		end)
+		it("stays whole close to you, or with something to say", function()
+			expect(StaffTag.shape(true, false, true, false)).toBe("whole")
+		end)
+		it("leaves the screen to the film you are watching", function()
+			expect(StaffTag.shape(true, true, false, false)).toBe("gone")
+			expect(StaffTag.shape(true, true, true, false)).toBe("gone")
+		end)
+		it("never hides a hello", function()
+			expect(StaffTag.shape(true, false, false, true)).toBe("whole")
+			expect(StaffTag.shape(true, true, false, true)).toBe("whole")
+		end)
+		it("has a pin you can see and tap from the booth, 50 studs away, on a phone", function()
+			local pin = StaffTag.pill(PHONE / 50).h * StaffTag.PIN
+			expect(StaffTag.OWN_DISTANCE >= 50).toBe(true)
+			expect(pin >= 24).toBe(true)
+			expect(pin + StaffTag.PAD >= 44).toBe(true) -- a finger's size
+		end)
+	end)
+
 	describe("lift", function()
 		it("clears a hat, or a counter's roof", function()
 			expect(StaffTag.lift(nil)).toBe(StaffTag.OVER_HEAD)

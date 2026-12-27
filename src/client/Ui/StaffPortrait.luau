@@ -237,6 +237,9 @@ function StaffPortrait.new(parent: Instance, id: string): Portrait
 				for _, once in { cheer, wave } do
 					if once then
 						once.Looped = false
+						once.Ended:Connect(function()
+							StaffOutfit.face(model, mood) -- it moved the mouth too
+						end)
 					end
 				end
 			end

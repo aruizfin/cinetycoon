@@ -77,7 +77,7 @@ export type Mood = "happy" | "glad" | "sad"
 
 local FACES: { [Mood]: { smile: number, frown: number, open: number } } = {
 	happy = { smile = 1, frown = 0, open = 0 },
-	glad = { smile = 1, frown = 0, open = 0.7 },
+	glad = { smile = 1, frown = 0, open = 0.75 },
 	sad = { smile = 0, frown = 1, open = 0 },
 }
 
@@ -337,13 +337,15 @@ end
 
 -- Their face, on this client: Roblox's default head is a dynamic one, whose
 -- mouth moves (FaceControls). Each client does it for the workers it sees,
--- because what the server sets on a face never reaches the clients. False
--- when they have no such face (or it hasn't arrived yet).
-function StaffOutfit.face(model: Model, mood: Mood): boolean
+-- because what the server sets on a face never reaches the clients. Roblox's
+-- emotes move the mouth too (the point at each sale, the cheer), and leave
+-- it flat when they end: so set it again after one. Nothing happens when
+-- they have no such face (or it hasn't arrived yet).
+function StaffOutfit.face(model: Model, mood: Mood)
 	local head = model:FindFirstChild("Head")
 	local controls = if head then head:FindFirstChildOfClass("FaceControls") else nil
 	if controls == nil then
-		return false
+		return
 	end
 	local face = FACES[mood]
 	controls.LeftLipCornerPuller = face.smile
@@ -351,7 +353,6 @@ function StaffOutfit.face(model: Model, mood: Mood): boolean
 	controls.LeftLipCornerDown = face.frown
 	controls.RightLipCornerDown = face.frown
 	controls.JawDrop = face.open
-	return true
 end
 
 return StaffOutfit

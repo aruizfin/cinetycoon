@@ -19,13 +19,14 @@
 --
 -- Everyone's staff smile; yours look worried while they can't keep up.
 --
--- A name hides on this screen while it would sit on a cinema screen's
--- picture, and shows again once it is clear (Logic/TagCover). From behind
--- the Cleaner, "CLEANER Lv 1" sat on the film title (playtest 2026-12-24,
--- finding 5). Close to one of yours, or while they say hello, their name
--- stays: at the starter's booth the screen is right behind the Cashier, and
--- it hid where you need it most (PR 114's Studio test). In build mode every
--- name is gone: one thing at a time.
+-- A name folds to a round pin with the job's icon while it would sit on a
+-- cinema screen's picture, and opens again once it is clear (Logic/TagCover,
+-- StaffTag.shape). From behind the Cleaner, "CLEANER Lv 1" sat on the film
+-- title (playtest 2026-12-24, finding 5). Close to one of yours, or while
+-- they have something to say, the name stays: at the starter's booth the
+-- screen is right behind the Cashier (PR 114's Studio test). While you watch
+-- a film in its room the pins go too. In build mode every name is gone: one
+-- thing at a time.
 --
 -- Display only: the server puts who a worker is on their model (Staff.luau),
 -- and training is the Staff menu's request, checked by the server.
@@ -57,6 +58,7 @@ local SoundBank = require(Client:WaitForChild("SoundBank"))
 
 local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
+local CinemaLightController = require(Controllers:WaitForChild("CinemaLightController"))
 local HudController = require(Controllers:WaitForChild("HudController"))
 local TutorialController = require(Controllers:WaitForChild("TutorialController"))
 
@@ -106,10 +108,11 @@ type Own = {
 	box: Part, -- round their body: what a click lands on
 	outline: Highlight?, -- while the mouse is over them
 	near: boolean, -- you are close: TRAIN shows
+	working: boolean, -- their next job is on its way: the bar shows
 	keyed: boolean, -- with its key on it (not on a touch screen)
 	doneAt: number?, -- when their last job was done (os.clock)
 	trouble: StaffTag.Trouble?, -- they can't keep up, and you can afford to train them
-	stop: StaffTalk.Stop?, -- what stops them: no training helps there
+	stop: StaffTalk.Stop?, -- what stops the booth now
 	asked: string?, -- what they say about it now
 	greeting: boolean, -- they say hello under the gold arrow
 	bouncing: boolean,
@@ -127,12 +130,13 @@ type Worker = {
 	icon: GuiObject,
 	label: TextLabel,
 	own: Own?,
-	mood: StaffOutfit.Mood?, -- what their face does now
 	top: StaffTag.Part, -- the highest part that shows now (StaffTag.box)
 	wide: boolean,
+	shape: StaffTag.Shape,
 	covered: boolean, -- a picture is behind it now
 	clearSince: number?, -- when a covered one was first seen clear (TagCover.settle)
 	inView: boolean, -- on this screen now, and close enough to show
+	reach: number, -- studs: how far it shows
 }
 
 local player = Players.LocalPlayer
@@ -161,6 +165,10 @@ end
 local function numberAttribute(instance: Instance, name: string): number?
 	local value = instance:GetAttribute(name)
 	return if type(value) == "number" then value else nil
+end
+
+local function attributeOf(name: string): unknown
+	return player:GetAttribute(name)
 end
 
 local function ownLevel(id: string): number
@@ -194,15 +202,33 @@ local function put(object: GuiObject, part: StaffTag.Part, x: number, width: num
 end
 
 local PILL_SHARE = 1 / StaffTag.WIDE -- the pill's share of the tag's width
+local HIGH_SHARE = StaffTag.MAX.h / StaffTag.MAX.w * PILL_SHARE -- the pill's height as a share of the tag's width
 local KEY_SHARE = 0.62 -- the key's side, in pill heights
 
 -- The name in the middle; close to one of yours it moves to the left and
--- the pill grows to hold TRAIN beside it.
+-- the pill grows to hold TRAIN beside it. Folded, only the icon in its ring.
 local function layout(worker: Worker)
 	local own = worker.own
+	local slot = StaffTag.slot("pill")
+	local pin = worker.shape == "pin"
+	worker.label.Visible = not pin
+	worker.pill.SizeConstraint = if pin
+		then Enum.SizeConstraint.RelativeYY
+		else Enum.SizeConstraint.RelativeXY
+	if pin then
+		local high = slot.h * StaffTag.PIN
+		local top = slot.y + slot.h - high -- it stands where the pill does
+		worker.pill.AnchorPoint = Vector2.new(0.5, 0)
+		worker.pill.Position = UDim2.fromScale(0.5, top)
+		worker.pill.Size = UDim2.fromScale(high, high)
+		worker.icon.Position = UDim2.fromScale(0.5, top + high / 2)
+		if own then
+			own.up.Position = UDim2.fromScale(0.5 + HIGH_SHARE * StaffTag.PIN * 0.45, slot.y + slot.h * 0.85)
+		end
+		return
+	end
 	local train = own ~= nil and own.train.Visible
 	local left = if train then 0 else (1 - PILL_SHARE) / 2
-	local slot = StaffTag.slot("pill")
 	put(worker.pill, "pill", left, if train then 1 else PILL_SHARE)
 	-- The icon over the pill's left end, a little bigger than the pill.
 	worker.icon.Position = UDim2.fromScale(left + PILL_SHARE * 0.09, slot.y + slot.h / 2)
@@ -421,7 +447,7 @@ local function makeOwn(body: Frame, model: Model, root: BasePart): Own
 	weld.Parent = box
 	box.Parent = model
 	local click = Instance.new("ClickDetector")
-	click.MaxActivationDistance = StaffTag.DISTANCE
+	click.MaxActivationDistance = StaffTag.OWN_DISTANCE
 	click.Parent = model
 	return {
 		tap = tap,
@@ -439,6 +465,7 @@ local function makeOwn(body: Frame, model: Model, root: BasePart): Own
 		box = box,
 		outline = nil,
 		near = false,
+		working = false,
 		keyed = false,
 		doneAt = nil,
 		trouble = nil,
@@ -462,7 +489,8 @@ local function makeWorker(model: Model, head: BasePart, root: BasePart, member: 
 	gui.Size =
 		UDim2.new(studs.w * wide, px.w * wide + StaffTag.PAD, studs.h * tall, px.h * tall + StaffTag.PAD)
 	gui.SizeOffset = Vector2.new(0, 0.5) -- its bottom edge stands on the point over the head
-	gui.MaxDistance = StaffTag.DISTANCE
+	local reach = if mine then StaffTag.OWN_DISTANCE else StaffTag.DISTANCE
+	gui.MaxDistance = reach
 	gui.LightInfluence = 0 -- readable in a dark cinema
 	gui.ResetOnSpawn = false
 	gui.Active = mine -- a tap opens their card instead of going through to the world
@@ -491,12 +519,13 @@ local function makeWorker(model: Model, head: BasePart, root: BasePart, member: 
 		icon = icon,
 		label = label,
 		own = if mine then makeOwn(body, model, root) else nil,
-		mood = nil,
 		top = "pill",
 		wide = false,
+		shape = "whole",
 		covered = false,
 		clearSince = nil,
 		inView = false,
+		reach = reach,
 	}
 	layout(worker)
 	local own = worker.own
@@ -554,8 +583,7 @@ local function drawOwn(worker: Worker, own: Own, level: number, cash: number, no
 	local role = worker.role
 	local rate = StaffWork.rate(def, level)
 	local waiting = numberAttribute(player, StaffTalk.COUNTS[role] or "") or 0
-	local stopName = StaffTalk.STOP[role]
-	local stop = StaffTalk.stop(own.stop, if stopName then player:GetAttribute(stopName) else nil, now)
+	local stop = StaffTalk.stop(own.stop, StaffTalk.reason(attributeOf), now)
 	own.stop = stop
 	local why = if stop then stop.why else nil
 	local price = Economy.upgradeCost(level, def)
@@ -599,24 +627,44 @@ local function drawOwn(worker: Worker, own: Own, level: number, cash: number, no
 		Kit.pop(worker.pill, 1.06)
 	end
 
-	own.bar.Visible = StaffTag.working(if own.doneAt then now - own.doneAt else nil, rate, waiting)
+	own.working = StaffTag.working(if own.doneAt then now - own.doneAt else nil, rate, waiting)
 
 	worker.wide = talks or train
 	worker.top = if own.greeting then "arrow" elseif talks then "talk" else "pill"
-	-- The clear button covers what shows, with PAD px round it.
-	local bottom = StaffTag.slot("pill")
-	local top = StaffTag.slot(if talks then "talk" else "pill")
-	own.tap.Position = UDim2.new(0.5, 0, bottom.y + bottom.h, StaffTag.PAD / 2)
-	own.tap.Size = UDim2.new(
-		if worker.wide then 1 else PILL_SHARE,
-		StaffTag.PAD,
-		bottom.y + bottom.h - top.y,
-		StaffTag.PAD
-	)
 	if own.greeting then
 		return "glad"
 	end
 	return if StaffTalk.mood(role, waiting, rate, why) == "busy" then "sad" else "happy"
+end
+
+-- Whole, folded to its pin or gone, from what is behind it now, and the
+-- clear button with it: over what shows, with PAD px round it.
+local function reshape(worker: Worker)
+	local own = worker.own
+	local greeting = own ~= nil and own.greeting
+	local wanted = own ~= nil and (own.near or own.talk.Visible)
+	local shape: StaffTag.Shape =
+		StaffTag.shape(worker.covered, CinemaLightController.isWatching(), wanted, greeting)
+	if shape ~= worker.shape then
+		worker.shape = shape
+		layout(worker)
+	end
+	if own then
+		local pin = shape == "pin"
+		own.bar.Visible = own.working and not pin
+		local bottom = StaffTag.slot("pill")
+		local top = if pin then bottom.h * StaffTag.PIN else bottom.y + bottom.h - StaffTag.slot(worker.top).y
+		own.tap.Position = UDim2.new(0.5, 0, bottom.y + bottom.h, StaffTag.PAD / 2)
+		own.tap.Size = UDim2.new(
+			if pin then HIGH_SHARE * StaffTag.PIN elseif worker.wide then 1 else PILL_SHARE,
+			StaffTag.PAD,
+			top,
+			StaffTag.PAD
+		)
+	end
+	worker.gui.Enabled = shape ~= "gone"
+		and not BuildController.isOpen()
+		and (own ~= nil or not PlayerSettings.hidden(worker.model))
 end
 
 local function drop(model: Model)
@@ -695,18 +743,14 @@ local function update(dt: number)
 		local mood: StaffOutfit.Mood = "happy"
 		if own then
 			mood = drawOwn(worker, own, level, cash, now)
-			own.click.MaxActivationDistance = if building then 0 else StaffTag.DISTANCE
+			own.click.MaxActivationDistance = if building then 0 else worker.reach
 			own.box.CanQuery = not building
 			if building and own.outline then
 				hover(worker, false)
 			end
 		end
-		if worker.mood ~= mood and StaffOutfit.face(model, mood) then
-			worker.mood = mood
-		end
-		worker.gui.Enabled = not building
-			and not worker.covered
-			and (own ~= nil or not PlayerSettings.hidden(model))
+		StaffOutfit.face(model, mood) -- each time: their point at a sale moves the mouth too
+		reshape(worker)
 	end
 end
 
@@ -748,10 +792,9 @@ local function pictureOf(camera: Camera, model: Instance, view: Vector2): Pictur
 	return if box then { box = box, centre = centre, normal = normal } else nil
 end
 
--- Each name is hidden while it would sit on a picture behind it, and shows
--- again once it has been clear for a moment (Logic/TagCover); not the one
--- of yours you stand next to, or who says hello. Also notes which ones are
--- on this screen at all.
+-- Each name folds while it would sit on a picture behind it, and opens again
+-- once it has been clear for a moment (Logic/TagCover, reshape). Also notes
+-- which ones are on this screen at all.
 local function checkCover(camera: Camera)
 	local view = camera.ViewportSize
 	local eye = camera.CFrame.Position
@@ -766,7 +809,7 @@ local function checkCover(camera: Camera)
 	for _, worker in workers do
 		worker.inView = false
 		local over = worker.head.Position + worker.gui.StudsOffsetWorldSpace
-		if (over - eye).Magnitude > StaffTag.DISTANCE then
+		if (over - eye).Magnitude > worker.reach then
 			continue -- too far to show anyway: left as it is
 		end
 		local point = camera:WorldToViewportPoint(over)
@@ -781,19 +824,15 @@ local function checkCover(camera: Camera)
 				table.insert(behind, picture.box) -- the name is in front of it
 			end
 		end
-		local own = worker.own
-		if own and (own.near or own.greeting) then
-			table.clear(behind)
-		end
 		local was = worker.covered
 		local covered, since =
 			TagCover.settle(was, TagCover.hidden(box, behind, was), worker.clearSince, os.clock())
 		worker.covered = covered
 		worker.clearSince = since
-		if covered then
-			worker.gui.Enabled = false -- at once; update shows it again
+		if covered ~= was then
+			reshape(worker) -- at once
 		end
-		worker.inView = not covered and box.x1 > 0 and box.x0 < view.X and box.y1 > 0 and box.y0 < view.Y
+		worker.inView = box.x1 > 0 and box.x0 < view.X and box.y1 > 0 and box.y0 < view.Y
 	end
 end
 

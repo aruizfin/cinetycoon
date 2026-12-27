@@ -2,8 +2,9 @@
 -- TagCover: a staff name tag steps out of the way of a cinema screen's
 -- picture. Seen from behind the Cleaner, "CLEANER Lv 1" sat right on the
 -- film title, "Love in Row F" (playtest 2026-12-24, finding 5). PR 56 made
--- the tags smaller and shorter-sighted; this hides one while it would cover
--- a picture you are looking at, and shows it again once it is clear.
+-- the tags smaller and shorter-sighted; this says when one would cover a
+-- picture you are looking at, and when it is clear again. Such a tag folds
+-- to its icon or goes (StaffTag.shape); "hidden" and "shows" below are that.
 --
 -- Pure and unit tested (tests/TagCover.spec.luau): no Roblox APIs. Boxes are
 -- in viewport pixels, x to the right and y down, the space of

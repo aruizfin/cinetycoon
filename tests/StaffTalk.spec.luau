@@ -147,36 +147,53 @@ return function(t: TestKit.Kit)
 				text = "Hire me! I sell tickets.",
 				mood = "calm",
 			})
+			expect(StaffTalk.line("Cleaner", 12, 0, false, false, "trash")).toEqual({
+				text = "12 dirty seats! Hire me!",
+				mood = "busy",
+			})
+		end)
+	end)
+
+	describe("reason", function()
+		local function booth(why: any, line: any): string?
+			local attributes: { [string]: any } = { SoldOut = why, GuestsWaiting = line }
+			return StaffTalk.reason(function(name)
+				return attributes[name]
+			end)
+		end
+		it("is why the booth can't sell to the guests in line", function()
+			for _, why in STOPS do
+				expect(booth(why, 4)).toBe(why)
+			end
+		end)
+		it("is nothing while it can sell, or nobody waits", function()
+			expect(booth("", 4)).toBeNil()
+			expect(booth("trash", 0)).toBeNil()
+		end)
+		it("is nothing before the server has said, or for a word it doesn't know", function()
+			expect(booth(nil, nil)).toBeNil()
+			expect(booth("trash", nil)).toBeNil()
+			expect(booth("rain", 4)).toBeNil()
 		end)
 	end)
 
 	describe("stop", function()
-		it("knows each reason the booth can't sell, and nothing else", function()
-			for _, why in STOPS do
-				expect(StaffTalk.stop(nil, why, 5)).toEqual({ why = why, at = 5 })
-			end
-			expect(StaffTalk.stop(nil, "", 5)).toBeNil() -- it can sell
-			expect(StaffTalk.stop(nil, nil, 5)).toBeNil() -- the server hasn't said yet
-			expect(StaffTalk.stop(nil, "rain", 5)).toBeNil()
-		end)
 		it("lasts a few seconds more, so the words don't flicker", function()
 			-- One seat is cleaned (at 10), sold, and the booth waits again (at 12).
 			local stop = StaffTalk.stop(nil, "trash", 9)
-			stop = StaffTalk.stop(stop, "", 10)
+			stop = StaffTalk.stop(stop, nil, 10)
 			expect(stop ~= nil and stop.why).toBe("trash")
 			stop = StaffTalk.stop(stop, "trash", 12)
-			stop = StaffTalk.stop(stop, "", 12 + StaffTalk.STOP_SECONDS - 0.1)
+			stop = StaffTalk.stop(stop, nil, 12 + StaffTalk.STOP_SECONDS - 0.1)
 			expect(stop ~= nil and stop.why).toBe("trash")
-			expect(StaffTalk.stop(stop, "", 12 + StaffTalk.STOP_SECONDS)).toBeNil()
+			expect(StaffTalk.stop(stop, nil, 12 + StaffTalk.STOP_SECONDS)).toBeNil()
 		end)
 		it("changes at once to another reason", function()
 			local stop = StaffTalk.stop({ why = "trash", at = 1 }, "full", 2)
 			expect(stop ~= nil and stop.why).toBe("full")
 		end)
-		it("comes from an attribute only a cashier has", function()
-			expect(StaffTalk.STOP.Cashier).toBe("SoldOut")
-			expect(StaffTalk.STOP.SnackWorker).toBeNil()
-			expect(StaffTalk.STOP.Cleaner).toBeNil()
+		it("is nothing while nothing ever stopped it", function()
+			expect(StaffTalk.stop(nil, nil, 5)).toBeNil()
 		end)
 	end)
 
@@ -212,11 +229,22 @@ return function(t: TestKit.Kit)
 			expect(StaffTalk.behind("Cashier", 50, 0)).toBe(false)
 			expect(StaffTalk.behind("TicketBooth", 50, 1)).toBe(false)
 		end)
-		it("is never said of someone who is stopped: faster wouldn't help", function()
+		it("is never said of a cashier who is stopped: faster wouldn't help", function()
 			for _, why in STOPS do
 				expect(StaffTalk.behind("Cashier", 50, 15, why)).toBe(false)
+				expect(StaffTalk.behind("SnackWorker", 50, 10, why)).toBe(true) -- the snack bar goes on
 			end
-			expect(StaffTalk.behind("Cashier", 50, 15, "rain")).toBe(true)
+		end)
+		it("comes sooner for the cleaner while guests stand in line for the dirty seats", function()
+			-- A starter's room after a film, a level 1 cleaner: a minute's work.
+			expect(StaffTalk.behind("Cleaner", 10, 10)).toBe(false)
+			expect(StaffTalk.behind("Cleaner", 10, 10, "trash")).toBe(true)
+			expect(StaffTalk.line("Cleaner", 10, 10, false, true, "trash")).toEqual({
+				text = "10 dirty! Train me!",
+				mood = "busy",
+			})
+			expect(StaffTalk.behind("Cleaner", 10, 26, "trash")).toBe(false) -- 23 s
+			expect(StaffTalk.behind("Cleaner", 10, 10, "full")).toBe(false) -- every seat has its guest
 		end)
 	end)
 
