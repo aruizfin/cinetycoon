@@ -144,9 +144,10 @@ the sidewalk and the crossing: nobody walks through the picture. The photo's
 camera stands on the sidewalk's edge.
 
 **If the sidewalk changes** (the building change makes it deeper, with
-decorations on it and guests walking farther out), the whole set moves with
-it: the camera has to stand beyond the guests' way, or they walk between the
-lens and the star.
+decorations on it and guests walking farther out), the whole set moves out
+with it: everything follows from where the kerb is. The camera has to stand
+beyond the guests' way, or they walk between the lens and the star; a test
+says so.
 
 ## 8. Code
 
