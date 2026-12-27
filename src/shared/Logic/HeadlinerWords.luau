@@ -47,6 +47,23 @@ function HeadlinerWords.banner(star: Star, stars: number, percent: string): stri
 	return `Sales +{percent}. Earn {star.stars} stars and {star.name} visits!`
 end
 
+-- The notice in build mode as the cinema goes from `before` to `stars`
+-- there: when that earns him, he waits until its owner has closed it. Nil
+-- for any other star, and once he visits.
+function HeadlinerWords.waits(star: Star, before: number, stars: number): string?
+	if star.status == "visits" or before >= star.stars or stars < star.stars then
+		return nil
+	end
+	return `{star.name} is on the way! Press DONE and watch the street.`
+end
+
+-- On his first visit his own banner says what brought him, after his name
+-- (BoxOffice): "came for your 3 stars!". Short: with his name and what he
+-- pays it is one line on a phone.
+function HeadlinerWords.came(stars: number): string
+	return `came for your {stars} stars!`
+end
+
 -- What star number `next` brings, on the CINEMA STARS card: "+15%", or
 -- "+15% and the Pellicano!" for his.
 function HeadlinerWords.reward(star: Star, next: number, percent: string): string

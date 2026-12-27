@@ -174,7 +174,10 @@ Cash pass. Knobs to try: `stars=150,350,650,1000,1400 bonus=0.04 room=40`.
   or, until he visits, what brings the Pellicano ("Sales +5%. Earn 3 stars
   and Ciak Ciak Pellicano visits!", D-103).
   It waits until build mode closes (most stars are earned there, and it
-  would cover UNDO and DONE) and the guide ends. **A star lost** (a
+  would cover UNDO and DONE) and the guide ends. The star that brings the
+  Pellicano has a notice in build mode too, because he waits for its owner:
+  "Ciak Ciak Pellicano is on the way! Press DONE and watch the street."
+  **A star lost** (a
   decoration sold): "Your cinema is down to 2 stars: sales +10%."
 - **On the street**: from the first star on, a dark board stands on top of
   the cinema's street sign with one star for each it has, on both faces, lit

@@ -157,12 +157,12 @@ The rules (`src/shared/Logic/Headliner.luau`, numbers in `Config.Headliner`):
    rest of the session, and for good once the goal is done.
 2. The third star brings him. Most stars are earned in build mode, and in the
    playtest a star walked in while its owner was building, so he waits
-   outside until build mode is closed (and the guide is done): 8 seconds
-   later he is the next guest. The banner of the star is up for 4 of them. If
+   outside until build mode is closed (and the guide is done), and a notice
+   there says so: 8 seconds later he is the next guest. The banner of the star is up for 4 of them. If
    the owner's screen never says where they are, he comes 60 seconds after
    the star.
-3. His banner says why: "Ciak Ciak Pellicano came to see your 3-star cinema!
-   It pays x15."
+3. His banner says why: "Ciak Ciak Pellicano came for your 3 stars! It pays
+   x15."
 4. That visit is one more star, on top of the luck rules. After it he shares
    the 1 in 400 with the other two: a creature this session hasn't met first,
    never the same one twice in a row.
@@ -175,6 +175,7 @@ What tells the player:
 | Where | Before | On the way | After |
 | --- | --- | --- | --- |
 | The banner of a new cinema star | "Sales +5%. Earn 3 stars and Ciak Ciak Pellicano visits!", then "Sales +10%. One more star and Ciak Ciak Pellicano visits!" | "Sales +15%. Ciak Ciak Pellicano is on the way!" | As before D-103 |
+| Build mode, as the third star is earned there | | A gold notice: "Ciak Ciak Pellicano is on the way! Press DONE and watch the street." | |
 | The CINEMA STARS card | "Ciak Ciak Pellicano only visits 3-star cinemas.", and the third star is "+15% and the Pellicano!" | "... is on the way!" | "... visits your cinema." |
 | The goal "Earn 3 cinema stars" | A red PELLICANO pill, like NEW FILM | None | None |
 | His statue's plaque | ONLY VISITS 3-STAR CINEMAS, YOUR CINEMA and 3 stars, lit as you earn them | ON THE WAY TO YOU! | A FAN OF YOUR CINEMA |
@@ -204,7 +205,7 @@ for two minutes, one visit only, leaving and coming back, a reset cinema).
 | `src/server/Systems/BoxOffice.luau`, `src/shared/Logic/SpeciesPick.luau`, `src/shared/Creatures/init.luau` | His first visit, who may come, and the order of the lists |
 | `src/shared/Logic/HeadlinerWords.luau` | Every line above |
 | `src/client/Controllers/HeadlinerController.luau` | The plaque, and telling the server when the owner can see the street |
-| `src/client/Controllers/StarsController.luau`, `GoalController.luau` | The banners, the card and the pill |
+| `src/client/Controllers/StarsController.luau`, `GoalController.luau` | The banners, the notice in build mode, the card and the pill |
 
 > **DECISION (D-103, PROPOSED 2026-12-27) [MVP]:** a new save meets Glu Glu
 > Tricheco first and Muah Muah Stellina second; Ciak Ciak Pellicano only visits

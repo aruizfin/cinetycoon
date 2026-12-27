@@ -264,7 +264,7 @@ Rules that keep it healthy:
   of the game (D-024: the icon, the statue), only visits a cinema with 3
   cinema stars (D-082), and the Golden Pellicano never comes before him. The
   third star brings him once its owner is out of build mode, and his banner
-  says it is what he came to see; then he keeps visiting. The first two
+  says he came for the stars; then he keeps visiting. The first two
   stars' banners, the CINEMA STARS card, the goal "Earn 3 cinema stars" and
   the plaque of his statue tell every player what he wants, so a pretty
   cinema has a guest to show for it. A new player can't get him by luck.

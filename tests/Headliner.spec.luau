@@ -223,6 +223,26 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		it("tells a builder that he waits, when their new star is his", function()
+			local text = "Ciak Ciak Pellicano is on the way! Press DONE and watch the street."
+			for _, standing: HeadlinerWords.Status in { "away", "coming" } :: { any } do
+				local each = star(standing)
+				expect(HeadlinerWords.waits(each, 2, 3)).toBe(text)
+				expect(HeadlinerWords.waits(each, 1, 4)).toBe(text) -- two stars at once
+				expect(HeadlinerWords.waits(each, 1, 2)).toBeNil()
+				expect(HeadlinerWords.waits(each, 3, 4)).toBeNil()
+			end
+			expect(HeadlinerWords.waits(star("visits"), 2, 3)).toBeNil()
+			-- Build mode's own button, by its name on the screen.
+			local build = fs.readFile("src/client/Controllers/BuildController.luau")
+			expect(string.find(build, 'text = "DONE"', 1, true) ~= nil).toBe(true)
+		end)
+
+		it("says on his first visit's banner what brought him", function()
+			expect(HeadlinerWords.came(3)).toBe("came for your 3 stars!")
+			expect(HeadlinerWords.came(4)).toBe("came for your 4 stars!")
+		end)
+
 		it("says on the CINEMA STARS card what his star brings", function()
 			local away = star("away")
 			expect(HeadlinerWords.reward(away, 2, "10%")).toBe("+10%")
@@ -249,6 +269,8 @@ return function(t: TestKit.Kit)
 					-- (640 px at 28), one of 60 at 14 px on a small phone.
 					expect(#(HeadlinerWords.banner(each, stars, "25%") or "") <= 60).toBe(true)
 				end
+				-- His own banner, as BoxOffice puts it together.
+				expect(#`{NAME} {HeadlinerWords.came(3)} It pays x15.` <= 60).toBe(true)
 				expect(#HeadlinerWords.card(each) <= 50).toBe(true) -- the card's other lines have 60
 				expect(#HeadlinerWords.plaque(standing) <= 20).toBe(true)
 				expect(#(HeadlinerWords.pill(each) or "") <= 9).toBe(true) -- NEW FILM has 8

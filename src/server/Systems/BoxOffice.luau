@@ -56,6 +56,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 local Economy = require(Logic:WaitForChild("Economy"))
 local GuestQueue = require(Logic:WaitForChild("GuestQueue"))
+local HeadlinerWords = require(Logic:WaitForChild("HeadlinerWords"))
 local Rarity = require(Logic:WaitForChild("Rarity"))
 local RateLimiter = require(Logic:WaitForChild("RateLimiter"))
 local SnackOrders = require(Logic:WaitForChild("SnackOrders"))
@@ -339,8 +340,7 @@ local function announceArrivals(player: Player, guests: { Guest })
 			local doing = "is arriving!"
 			if firstVisits[player] and guest.species == Config.Headliner.species then
 				firstVisits[player] = nil
-				local stars = math.max(Appeal.stars(player), Config.Headliner.stars)
-				doing = `came to see your {stars}-star cinema!`
+				doing = HeadlinerWords.came(math.max(Appeal.stars(player), Config.Headliner.stars))
 			end
 			local ownerText = `{name or `A {upper} guest`} {doing} It pays x{tier.payMultiplier}.`
 			announce:FireClient(player, ownerText, if mythic then "mythic" else "legendary")
