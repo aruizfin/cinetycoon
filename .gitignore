@@ -22,8 +22,9 @@ desktop.ini
 !.vscode/settings.json
 !.vscode/extensions.json
 
-# The icon tools' font (download it, see art/icons/README.md)
+# The icon tools' fonts (download them, see art/icons/README.md and art/hud/README.md)
 art/icons/tools/fonts/
+art/hud/tools/fonts/
 
 # Python caches (art/icons/tools)
 __pycache__/

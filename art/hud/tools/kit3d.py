@@ -1,4 +1,4 @@
-"""Shared Blender helpers for the HUD's props (D-104, docs/36-HUD-PROPS.md).
+"""Shared Blender helpers for the HUD's props (D-104, docs/14-UI-STYLE.md).
 
 Every icon and frame of the HUD is a small object modelled here in code,
 lit by the same lamps and shot by the same camera, so they look like they
@@ -6,6 +6,7 @@ came out of one prop cupboard. Run through render.py with Blender's own
 Python module (pip install bpy).
 """
 import math
+import os
 import random
 
 import bpy
@@ -16,6 +17,15 @@ from mathutils import Vector
 from mathutils import noise as mnoise
 from scipy import ndimage
 from skimage import measure
+
+# The free fonts for words on a prop ("NOW", "2x"), from Google Fonts: Luckiest
+# Guy, Fredoka and Oswald. Not in the repo; see ../README.md.
+FONTS = os.environ.get("HUD_FONTS", os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts"))
+
+
+def font(name):
+    return os.path.join(FONTS, name)
+
 
 # PALETTE ---------------------------------------------------------------------
 # The cinema's own materials: velvet, brass, popcorn cream, ticket ink.

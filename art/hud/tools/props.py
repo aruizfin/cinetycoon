@@ -10,7 +10,7 @@ import kit3d as K
 import bmesh
 from mathutils import Vector
 
-FONT_SIGN = "/tmp/fonts/LuckiestGuy-Regular.ttf"
+FONT_SIGN = font("LuckiestGuy-Regular.ttf")
 
 
 # PARTS SHARED BY SEVERAL PROPS -----------------------------------------------------

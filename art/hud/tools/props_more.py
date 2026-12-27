@@ -11,7 +11,7 @@ import bmesh
 import bpy
 from mathutils import Vector
 
-FONT_ROUND = "/tmp/film-render-fonts/Fredoka.ttf"
+FONT_ROUND = font("Fredoka.ttf")
 
 
 def gold_paint():
@@ -461,7 +461,7 @@ def now_showing():
         cyl(0.26, 0.12, g, loc=(x, 0.05, 0.0), bevel=0.04)
     slab(rect_shape(2.7, 1.62, 0.26), 0.42, red, bevel=0.12, loc=(0, 0, 1.62))
     slab(rect_shape(2.10, 1.02, 0.10), 0.10, lit, bevel=0.02, loc=(0, -0.20, 1.62))
-    words("NOW", 0.86, mat("#241018", rough=0.6, wear=0), "/tmp/fonts/Oswald.ttf", thick=0.03, bevel=0.006, loc=(0, -0.27, 1.63), spacing=1.06)
+    words("NOW", 0.86, mat("#241018", rough=0.6, wear=0), font("Oswald.ttf"), thick=0.03, bevel=0.006, loc=(0, -0.27, 1.63), spacing=1.06)
     bulb = mat("#FFE07A", rough=0.2, wear=0, emit=1.4)
     for i in range(8):
         x = -1.13 + i * 2.26 / 7
