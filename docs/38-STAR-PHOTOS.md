@@ -41,7 +41,9 @@ with a net and keeping them for money a second was looked at and turned down
 2. **"Glu Glu poses for you!"**, a card at the bottom with a **Take photo**
    button and a line that runs out. In build mode or a menu it is a small
    notice at the top, "📷 Take Glu Glu's photo!", and a tap on that does the
-   same.
+   same. The card's X sends the star on without a photo. On a phone the X is
+   on the card's left corner and the card stays under the RUN button, so a
+   thumb that runs never touches it.
 3. **The camera.** The screen goes black for a blink and the player stands
    behind it, wherever they were. On the left a picture says what to wait for
    ("Wait for this"). Three photos; the button, or a tap anywhere.

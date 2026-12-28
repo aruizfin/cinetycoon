@@ -1,11 +1,11 @@
-# PR #120: A small photo notice while you build, and no outline over the Star Wall
+# PR #120: A small photo notice while you build, no outline over the Star Wall, and a clear RUN button
 
 | | |
 | --- | --- |
 | PR | [#120](https://github.com/aruizfin/cinetycoon/pull/120) |
-| Follows | The last look at the star photos in Studio, 2026-12-28 ([PR-119](PR-119-star-photos.md)): the photo invitation lay as a wide bar over the cinema in build mode, and the gold outline of a star that sat behind the Star Wall ran over its photos |
+| Follows | The last look at the star photos in Studio, 2026-12-28 ([PR-119](PR-119-star-photos.md)): the photo invitation lay as a wide bar over the cinema in build mode, and the gold outline of a star that sat behind the Star Wall ran over its photos. And the trial build's play on the smallest phone, the same day: the X of the invitation card lay over RUN |
 | Tag | [Release] |
-| Code tested | `claude/project-thread-q7ntrx`: `Controllers/ToastController`, `Controllers/PhotoController`, `Logic/PhotoWords`, `Systems/GuestNpcs` |
+| Code tested | `claude/project-thread-q7ntrx`: `Controllers/ToastController`, `Controllers/PhotoController`, `Logic/PhotoWords`, `Logic/PhotoLayout`, `Systems/GuestNpcs` |
 | Decision | None. No save change, no new remote, no price or rule, no upload |
 | Tested | 2026-12-28, by Claude. First outside Studio: the test suite, the game played offline, the notice drawn on five screen sizes by the same tool that drew the photo screens. Then by hand in Studio, on a new test save, in the build that joins all open work for Andres's playtest (main, #113, the building rebuild, #114, the booths and this) |
 | Result | **PASS**, 9 of 9 |
@@ -19,6 +19,7 @@
 | "Guests can't reach 4 seats. Tap to show them." | The same bar | As wide as its words too: 32 to 46% |
 | Where a tap counts | On the bar, 28 px high on a phone, 39 on a PC | On the notice and right under it, 44 px in all, what a finger needs (`Theme.MIN_TAP`) |
 | A star's gold outline | Through walls, seats and the Star Wall | Only where you see the star, as its design says (docs/creatures/PELLICANO-AURA.md) and as the Golden Pellicano's already did. Its name still shows through walls |
+| The X of "Glu Glu poses for you!" on a phone | On the card's right corner, over RUN on 5 of 7 phone sizes and over JUMP on the smallest: a thumb there sent the star on without its photo | On the left corner, over the star's picture. The card stays under RUN: nothing of it is on RUN, JUMP or the thumbstick. PCs and tablets keep the right corner, where nothing is in its way |
 
 Passing toasts keep their width: they go away by themselves.
 
@@ -35,6 +36,7 @@ Passing toasts keep their width: they go away by themselves.
 | 7 | Whole suite and checks | PASS | 2,685 passed, 0 failed (2 new); StyLua, Selene and luau-lsp clean |
 | 8 | In Studio: the notice in build mode | PASS | "📷 Take Glu Glu's photo!" is 275 x 38 px in Studio's window, a tap counts on 275 x 44, and the camera ends 8 px before the words. One click closes build mode and puts you behind the camera with 3 photos left. The seat warning is as wide as its words too. No error of ours in the output |
 | 9 | In Studio: stars behind the Star Wall | PASS | Two Glu Glus in the ticket line right behind it: no gold line over the photos. From the other side both have their gold outline, and their name labels are still drawn on top of everything |
+| 10 | The invitation card and a thumb, on every screen the photos are drawn for | PASS | New test: nothing of the card is on RUN, JUMP or the thumbstick, and all of the X is on the screen. It fails on the old card on 5 of 7 phones. Drawn on nine screens, before and after |
 
 Pictures, in `/mnt/project-files/`: `star-ideas/photo-notice/before-after.jpg`
 (drawn), `playtest-2026-12-28-trial/pictures/creatures/` 01 to 06 (Studio), and
