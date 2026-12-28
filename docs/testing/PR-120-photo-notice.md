@@ -1,4 +1,4 @@
-# PR #120: A small photo notice while you build, no outline over the Star Wall, a clear RUN button, and photos on both sides of the wall
+# PR #120: Four small fixes of the star photos
 
 | | |
 | --- | --- |
@@ -7,9 +7,9 @@
 | Tag | [Release] |
 | Code tested | `claude/project-thread-q7ntrx`: `Controllers/ToastController`, `Controllers/PhotoController`, `Logic/PhotoWords`, `Logic/PhotoLayout`, `Controllers/StarWallController`, `Shared/BuildItems` (the Star Wall), `Systems/GuestNpcs` |
 | Decision | None. No save change, no new remote, no price or rule, no upload |
-| Tested | 2026-12-28, by Claude. First outside Studio: the test suite, the game played offline, the notice drawn on five screen sizes by the same tool that drew the photo screens. Then by hand in Studio, on a new test save, in the build that joins all open work for Andres's playtest (main, #113, the building rebuild, #114, the booths and this) |
-| Result | **PASS**, 9 of 9 |
-| Score | **3/10** (expected 3): you see more of your cinema while a star waits for you, and your photos without a line over them; it is polish on the photos (PR #119), nobody stays or comes back for it |
+| Tested | 2026-12-28, by Claude. First outside Studio: the test suite, the game played offline, the notice drawn on five screen sizes by the same tool that drew the photo screens. Then by hand in Studio, on a new test save, in the build that joins all open work for Andres's playtest (main, #113, the building rebuild, #114, the booths and this). The X on the simulator's iPhone 7, the wall in Studio's own window |
+| Result | **PASS**, 13 of 13 |
+| Score | **4/10** (expected 3): you can't hang your photos the wrong way round any more, and a thumb on RUN can't cost you a star's photo; the rest is polish on the photos (PR #119), nobody stays or comes back for it |
 
 ## What changed
 
@@ -34,12 +34,15 @@ Passing toasts keep their width: they go away by themselves.
 | 4 | Two at once | PASS | The photo's and the seat warning's stand one under the other, and their tap areas don't meet |
 | 5 | The seat warning with new words, and its tap | PASS | Offline: the same notice, resized; the tap still marks the seats |
 | 6 | The outline of all stars | PASS | Offline: every star's outline on the server is `Occluded`; a test keeps it so |
-| 7 | Whole suite and checks | PASS | 2,685 passed, 0 failed (2 new); StyLua, Selene and luau-lsp clean |
+| 7 | Whole suite and checks | PASS | 2,696 passed, 0 failed (13 new); StyLua, Selene and luau-lsp clean. In the build for Andres's playtest 3,080 passed |
 | 8 | In Studio: the notice in build mode | PASS | "📷 Take Glu Glu's photo!" is 275 x 38 px in Studio's window, a tap counts on 275 x 44, and the camera ends 8 px before the words. One click closes build mode and puts you behind the camera with 3 photos left. The seat warning is as wide as its words too. No error of ours in the output |
 | 9 | In Studio: stars behind the Star Wall | PASS | Two Glu Glus in the ticket line right behind it: no gold line over the photos. From the other side both have their gold outline, and their name labels are still drawn on top of everything |
 | 10 | The invitation card and a thumb, on every screen the photos are drawn for | PASS | New test: nothing of the card is on RUN, JUMP or the thumbstick, and all of the X is on the screen. It fails on the old card on 5 of 7 phones. Drawn on nine screens, before and after |
 | 11 | The Star Wall from both sides | PASS | Offline, with all nine photos: 10 canvases (nine photos and the brass plate) on the front, 0.15 seconds after the camera goes round all 10 on the back, the same ones, none drawn twice. Far away none, and coming from behind they go up on the back. Drawn from both sides |
+| 12 | In Studio, on the iPhone 7's screen: the X and RUN | PASS | RUN ends at 247 px, the card starts at 248. The X, 44 x 44 px, is over the star's picture on the left. A tap on RUN's lower half: the player runs and the card stays. A tap on the X: the card goes, and Glu Glu walks in and orders popcorn |
+| 13 | In Studio: a walk round the Star Wall with all nine photos | PASS | Letters, lamps, frames, photos and the brass plate on both sides, nothing blank, mirrored or flickering. All 10 canvases had changed sides 0.12 seconds after the camera went behind it, none drawn twice. In build mode the wall in your hand has its "?" frames on both sides, turned with R too. No error of ours in the output |
 
 Pictures, in `/mnt/project-files/`: `star-ideas/photo-notice/before-after.jpg`
-(drawn), `playtest-2026-12-28-trial/pictures/creatures/` 01 to 06 (Studio), and
+(drawn), `playtest-2026-12-28-trial/pictures/` `creatures/` 01 to 06,
+`phone-x/` and `star-wall/` 03 (before) to 08 (Studio), and
 `star-ideas/last-look/pictures/` 08 and 11 (Studio, before).
