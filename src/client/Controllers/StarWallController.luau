@@ -16,6 +16,9 @@
 -- near the camera have them: nine creatures are a lot to draw for a wall
 -- nobody looks at. Each is drawn once and stands still.
 --
+-- The wall is the same on both sides. The photos hang on the one the camera
+-- is on and change over when it goes round: one set of them, never two.
+--
 -- Looks only.
 
 local CollectionService = game:GetService("CollectionService")
@@ -47,6 +50,7 @@ local OWNER_ATTRIBUTE = "OwnerUserId" -- Plots
 local ATTRIBUTE = "Photos" -- Systems/Photos
 local HEADLINER_ATTRIBUTE = "Headliner" -- Systems/Headliner
 local CHECK_SECONDS = 0.4
+local SIDE_CHECKS = 4 -- in that time: which side of the wall the camera is on
 local NEAR, FAR = 85, 105 -- studs from the camera: the photos go up, and come down again
 local PIXELS, PHONE_PIXELS = 100, 64 -- per stud of a photo: sharp from 8 studs away on each
 local LIGHT_INFLUENCE = 0.15 -- they hang under their own lamps
@@ -163,18 +167,25 @@ local function takeDown(wall: Hung, part: BasePart)
 	end
 end
 
--- A blank canvas on the front of `part`, instead of what is there.
+-- The side of `part` that the camera is on.
+local function sideSeen(part: BasePart): Enum.NormalId
+	local camera = Workspace.CurrentCamera
+	local behind = camera ~= nil and part.CFrame:PointToObjectSpace(camera.CFrame.Position).Z > 0
+	return if behind then Enum.NormalId.Back else Enum.NormalId.Front
+end
+
+-- A blank canvas on the side of `part` you see, instead of what is there.
 local function canvasOn(wall: Hung, part: BasePart): SurfaceGui
 	takeDown(wall, part)
 	for _, child in part:GetChildren() do
 		if child:IsA("SurfaceGui") then
-			child:Destroy() -- the server's question mark
+			child:Destroy() -- the server's question marks
 		end
 	end
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = GUI_NAME
 	gui.Adornee = part
-	gui.Face = Enum.NormalId.Front
+	gui.Face = sideSeen(part)
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = if UserInputService.TouchEnabled then PHONE_PIXELS else PIXELS
 	gui.LightInfluence = LIGHT_INFLUENCE
@@ -300,6 +311,15 @@ local function step()
 	end
 end
 
+-- The photos go to the other side with the camera.
+local function turn()
+	for _, wall in walls do
+		for part, print in wall.prints do
+			print.gui.Face = sideSeen(part)
+		end
+	end
+end
+
 function StarWallController.init() end
 
 function StarWallController.start()
@@ -321,7 +341,10 @@ function StarWallController.start()
 	end
 	while true do
 		step()
-		task.wait(CHECK_SECONDS)
+		for _ = 1, SIDE_CHECKS do
+			turn()
+			task.wait(CHECK_SECONDS / SIDE_CHECKS)
+		end
 	end
 end
 
