@@ -130,11 +130,11 @@ local function makeCard(parent: Instance, def: Config.PassDef): Card
 	})
 	local pitch = Kit.label(frame, {
 		name = "Pitch",
-		text = def.pitch,
 		color = Theme.Cards.dim,
 		minText = 10,
 		maxText = 20,
 	})
+	Kit.write(pitch, def.pitch)
 
 	local button = Kit.button(frame, { name = "Buy", style = "go", maxText = 30 })
 

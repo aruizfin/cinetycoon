@@ -58,6 +58,10 @@ local THICK_ATTRIBUTE = "KitThick" -- its edges are as thick as on something thi
 local ICON_WITH_TEXT = 0.8 -- an icon beside text: its side, per pixel of the key's height
 local ICON_ALONE = 0.68 -- an icon with no text
 local ICON_GAP = 0.1 -- between the icon and the text, per pixel of height
+local STACK_ICON = 0.66 -- an icon over its words: its side, per pixel of the face's height...
+local STACK_ICON_AT = 0.02 -- ...how far under the face's top edge it starts...
+local STACK_TEXT = 0.36 -- ...the words' line...
+local STACK_TEXT_OFF = 0.02 -- ...and how far over the bottom edge that ends
 local KEY_SIDE = 0.18 -- a key's rounded ends, which its words keep off, per pixel of height
 local KEY_TEXT = 0.64 -- the words' line on a key, so its capitals are a third of the key: they need room round them
 local KEY_EDGE = 0.035 -- the thin edge round white words on a coloured key, per pixel of them
@@ -601,6 +605,77 @@ local function popOver(object: GuiObject): number
 	return math.max(scale, 0.01)
 end
 
+-- WORDS THAT FIT ----------------------------------------------------------------------
+
+local WORDS_ATTRIBUTE = "Words" -- what a label says, without the line breaks Kit.write puts in
+local MOST_ATTRIBUTE = "MostText" -- how big its letters may be: the two below make them smaller
+local GROUP_ATTRIBUTE = "OneSize" -- Kit.oneSize writes it, with others
+
+local function mostOf(label: TextLabel, limit: UITextSizeConstraint): number
+	local most = label:GetAttribute(MOST_ATTRIBUTE)
+	if type(most) == "number" then
+		return most
+	end
+	label:SetAttribute(MOST_ATTRIBUTE, limit.MaxTextSize)
+	return limit.MaxTextSize
+end
+
+-- What Kit.write wrote on `label`; nil: its Text was set by itself.
+local function writtenOn(label: TextLabel): string?
+	local words = label:GetAttribute(WORDS_ATTRIBUTE)
+	return if type(words) == "string" then words else nil
+end
+
+local function plainOf(label: TextLabel, words: string): string
+	return if label.RichText then TextFit.plain(words) else words
+end
+
+-- Shows `words` on `label` as `broken` has them in lines.
+local function setLines(label: TextLabel, words: string, broken: string)
+	label.Text = if label.RichText then TextFit.carry(words, broken) else broken
+end
+
+local function writeLines(label: TextLabel)
+	local words = writtenOn(label)
+	if words == nil or label:GetAttribute(GROUP_ATTRIBUTE) then
+		return
+	end
+	local limit = label:FindFirstChildWhichIsA("UITextSizeConstraint")
+	local box = label.AbsoluteSize / popOver(label)
+	if limit == nil or box.X < 1 or box.Y < 1 then
+		label.Text = words -- not on the screen yet
+		return
+	end
+	local most = mostOf(label, limit)
+	local room = box.X * TextFit.LINE
+	local block = TextFit.block(plainOf(label, words), room, box.Y, limit.MinTextSize, most)
+	limit.MaxTextSize = block.size
+	setLines(label, words, block.text)
+end
+
+-- Writes `text` on a label from Kit.label that has room for more than one
+-- line. Roblox breaks a line at the last word that fits on it, which leaves
+-- "menu." alone on the next one; here a line ends where a sentence does, or
+-- they are about as long as each other (Logic/TextFit), also after the label
+-- changed size. Never set such a label's Text by yourself.
+function Kit.write(label: TextLabel, text: string)
+	local before = writtenOn(label)
+	if before == text then
+		return
+	end
+	label:SetAttribute(WORDS_ATTRIBUTE, text)
+	if before == nil then
+		label:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			writeLines(label)
+		end)
+	end
+	if label:GetAttribute(GROUP_ATTRIBUTE) then
+		label.Text = text -- Kit.oneSize hears of it and breaks it
+	else
+		writeLines(label)
+	end
+end
+
 -- For the words that do the same job in a list (what its keys say, the line
 -- under each name). Scaled each to its own box, "Buy $40" comes out half
 -- again as big as "Add $25,000" on the next key. Hand every label or
@@ -609,24 +684,33 @@ end
 -- when a word or a box changes.
 function Kit.oneSize(): (object: TextLabel | TextButton) -> ()
 	local limits: { [TextLabel]: UITextSizeConstraint } = {}
-	local most: { [TextLabel]: number } = {} -- what each may be on its own
 	local waiting = false
 
 	local function fit()
 		waiting = false
 		local size = math.huge
+		local rooms: { [TextLabel]: number } = {} -- of a line, px
 		for label, limit in limits do
 			local box = label.AbsoluteSize / popOver(label)
-			local words = if label.RichText then TextFit.plain(label.Text) else label.Text
+			local written = writtenOn(label)
+			local words = plainOf(label, written or label.Text)
 			if words ~= "" and box.X >= 1 and box.Y >= 1 then
-				size = math.min(size, TextFit.size(words, box.X, box.Y, limit.MinTextSize, most[label]))
+				local room = if written then box.X * TextFit.LINE else box.X
+				rooms[label] = room
+				size =
+					math.min(size, TextFit.size(words, room, box.Y, limit.MinTextSize, mostOf(label, limit)))
 			end
 		end
 		if size == math.huge then
 			return -- nothing on screen yet
 		end
 		for label, limit in limits do
-			limit.MaxTextSize = math.clamp(size, limit.MinTextSize, most[label])
+			local own = math.clamp(size, limit.MinTextSize, mostOf(label, limit))
+			limit.MaxTextSize = own
+			local written, room = writtenOn(label), rooms[label]
+			if written and room then
+				setLines(label, written, TextFit.lines(plainOf(label, written), room / own))
+			end
 		end
 	end
 	local function soon()
@@ -644,12 +728,11 @@ function Kit.oneSize(): (object: TextLabel | TextButton) -> ()
 		end
 		local label: TextLabel = found
 		limits[label] = limit
-		most[label] = limit.MaxTextSize
+		label:SetAttribute(GROUP_ATTRIBUTE, true)
 		label:GetPropertyChangedSignal("Text"):Connect(soon)
 		label:GetPropertyChangedSignal("AbsoluteSize"):Connect(soon)
 		label.Destroying:Connect(function()
 			limits[label] = nil
-			most[label] = nil
 			soon()
 		end)
 		soon()
@@ -727,6 +810,7 @@ export type ButtonProps = {
 	style: Theme.ButtonStyle?, -- its colours (Theme.Buttons); default "plain"
 	color: Color3?, -- instead of a style: a dab of paint in this colour (a paint swatch)
 	icon: string?, -- an IconAtlas icon left of the text, or alone with no text
+	stacked: boolean?, -- a big square key: its icon over its text
 	font: FontName?, -- default "title"
 	size: UDim2?,
 	position: UDim2?,
@@ -738,6 +822,7 @@ export type ButtonProps = {
 
 -- What a key is doing now, besides its style.
 type Key = {
+	stacked: boolean, -- its icon is over its words
 	down: boolean, -- pushed in
 	near: boolean, -- the mouse is over it
 	held: boolean, -- something else than a finger or the mouse holds it in (Kit.holdKey)
@@ -787,6 +872,16 @@ local function layoutKey(button: TextButton, key: Key)
 		return
 	end
 	local side = KEY_SIDE * tall
+	if icon and key.stacked then
+		local high = bottom - top -- of its face
+		icon.AnchorPoint = Vector2.new(0.5, 0)
+		icon.Position = UDim2.fromScale(0.5, middle - high / 2 + STACK_ICON_AT * high)
+		icon.Size = UDim2.fromScale(STACK_ICON * high * tall, STACK_ICON * high)
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		label.Size = UDim2.fromScale(math.max(1 - 2 * side, 0), STACK_TEXT * high)
+		label.Position = UDim2.fromScale(side, middle + high / 2 - (STACK_TEXT + STACK_TEXT_OFF) * high)
+		return
+	end
 	if icon == nil then
 		label.TextXAlignment = Enum.TextXAlignment.Center
 		label.Size = UDim2.fromScale(math.max(1 - 2 * side, 0), KEY_TEXT)
@@ -1020,6 +1115,7 @@ function Kit.button(parent: Instance, props: ButtonProps): TextButton
 	label.Parent = button
 
 	local key: Key = {
+		stacked = props.stacked == true,
 		down = false,
 		near = false,
 		held = false,
@@ -1187,7 +1283,7 @@ export type NoteProps = {
 	size: UDim2?, -- the most room it may take
 	position: UDim2?,
 	anchor: Vector2?,
-	low: boolean?, -- it lies at the bottom of its room; else in the middle
+	low: boolean?, -- it lies at the bottom of its room, right under buttons; else in the middle
 	pops: boolean?, -- it pops when it says something new
 }
 
@@ -1240,6 +1336,10 @@ function Kit.note(parent: Instance, props: NoteProps): TextLabel
 		local height = if screen then screen.AbsoluteSize.Y elseif camera then camera.ViewportSize.Y else 0
 		local most = Theme.noteSize(height)
 		local block = TextFit.block(note.Text, room.X, room.Y, Theme.TEXT_MIN, most, NOTE_SIDE, NOTE_OVER)
+		if props.low and not block.fits then
+			plate.Visible = false -- no words rather than the lower half of them
+			return
+		end
 		label.Text = block.text
 		label.TextSize = block.size
 		local wide = math.ceil(block.wide + 2 * NOTE_SIDE * block.size)

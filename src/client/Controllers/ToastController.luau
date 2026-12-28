@@ -85,6 +85,7 @@ type Notice = {
 	card: GuiObject,
 	icon: GuiObject,
 	label: TextLabel,
+	text: string, -- its words, without the line breaks layoutNotice puts in
 	holder: GuiObject?, -- a toast's CanvasGroup, as tall as the card and its shadow
 	least: number, -- px: the card is at least this wide (stand)
 }
@@ -162,8 +163,10 @@ local function layoutNotice(notice: Notice)
 	local over = math.floor(side * 0.2) -- the icon's part outside the card
 	local left = side - over + math.floor(textSize * 0.35)
 	local right = math.floor(textSize * 0.8)
+	local room = math.max(list.AbsoluteSize.X - 2 * over - left - right, 0)
+	label.Text = TextFit.lines(notice.text, room * TextFit.LINE / textSize)
 	label.TextSize = textSize
-	label.Size = UDim2.fromOffset(math.max(list.AbsoluteSize.X - 2 * over - left - right, 0), 0)
+	label.Size = UDim2.fromOffset(room, 0)
 	label.Position = UDim2.new(0, left, 0.5, 0)
 	local words = label.TextBounds
 	local height = math.max(math.ceil(words.Y + textSize * 0.7), math.floor(side * 0.92))
@@ -235,9 +238,15 @@ local function write(card: GuiObject, kind: string, text: string, holder: GuiObj
 	label.TextWrapped = true
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextColor3 = Theme.Colors.ink
-	label.Text = text
 	label.Parent = card
-	local notice: Notice = { card = card, icon = icon, label = label, holder = holder, least = 0 }
+	local notice: Notice = {
+		card = card,
+		icon = icon,
+		label = label,
+		text = text,
+		holder = holder,
+		least = 0,
+	}
 	label:GetPropertyChangedSignal("TextBounds"):Connect(function()
 		layoutNotice(notice)
 		stand(false)
@@ -372,7 +381,8 @@ local function present(text: string, kind: string?, topic: string?)
 	local newest = toasts[#toasts]
 	if newest and not newest.leaving and newest.text == text and newest.kind == k then
 		newest.count += 1
-		newest.notice.label.Text = `{text}  x{newest.count}`
+		newest.notice.text = `{text}  x{newest.count}`
+		layoutNotice(newest.notice)
 		Kit.pop(newest.frame, 1.05)
 		schedule(newest)
 		return
@@ -468,7 +478,8 @@ function ToastController.stick(id: string, text: string, kind: string?, onTap: (
 	local k = if kind and Theme.TOAST_SECONDS[kind] then kind else "warning"
 	local existing = stickies[id]
 	if existing then
-		existing.notice.label.Text = text
+		existing.notice.text = text
+		layoutNotice(existing.notice)
 		Kit.setIcon(existing.notice.icon, Theme.ToastIcons[k] or "sparkle")
 		existing.onTap = onTap
 		return
@@ -602,7 +613,7 @@ local function showNextBanner()
 	bannerBusy = true
 	local b = ensureBanner()
 	b.title.Text = string.upper(entry.title) -- it is a sign's (docs/14, rule 3)
-	b.body.Text = entry.text
+	Kit.write(b.body, entry.text)
 	b.root.Visible = true
 	b.root.GroupTransparency = 0
 	if GuiService.ReducedMotionEnabled then

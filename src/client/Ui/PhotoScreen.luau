@@ -6,7 +6,7 @@
 --     freezes!") and a bar that runs out.
 --   * In the middle: the star, between the corners of a viewfinder.
 --   * On the left: a photo of the moment to wait for, and the three photos
---     of this visit as they are taken.
+--     of this visit: blank paper, until each is taken.
 --   * On the right: a big key. A tap anywhere on the picture takes
 --     a photo too, so the eyes stay on the star.
 --   * After a photo: a white flash, its stars one by one, and what it
@@ -75,6 +75,10 @@ local PhotoScreen = {}
 local function put(object: GuiObject, box: PhotoLayout.Box)
 	object.Position = UDim2.fromOffset(box.x, box.y)
 	object.Size = UDim2.fromOffset(box.w, box.h)
+end
+
+local function tiltOf(index: number): number
+	return TILTS[(index - 1) % #TILTS + 1]
 end
 
 local function bar(parent: Instance, name: string, color: Color3, clear: number): Frame
@@ -174,63 +178,35 @@ function PhotoScreen.new(props: Props): Screen
 	})
 	target.ZIndex = 3
 
-	local left = Instance.new("Frame")
-	left.Name = "PhotosLeft"
-	left.BackgroundTransparency = 1
-	left.Parent = gui
-	local leftIcon = Kit.icon(left, "camera", { name = "Icon", size = UDim2.fromScale(1, 1) })
-	leftIcon.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	local leftLabel = Kit.label(left, {
-		name = "Count",
+	local left = Kit.tag(gui, {
+		name = "PhotosLeft",
+		piece = "chip_dark",
+		icon = "camera",
 		text = PhotoWords.left(props.shots),
-		align = Enum.TextXAlignment.Left,
-		minText = 9,
-		maxText = 24,
-		stroke = true,
+		maxText = 28,
 	})
+	left.frame.ZIndex = 3
 
-	-- The places of the photos to come.
+	-- The photos to come: paper with nothing on it yet.
 	local slots: { Frame } = {}
 	local prints: { [number]: Frame } = {}
 	for index = 1, props.shots do
-		local slot = bar(gui, `Slot{index}`, Theme.Colors.ink, 0.62)
-		Kit.corner(slot, UDim.new(0.08, 0))
-		local rim = Kit.stroke(slot, Theme.Colors.text, 2)
-		rim.Transparency = 0.35
+		local slot = PhotoPicture.blank(gui, `Slot{index}`)
+		slot.Rotation = tiltOf(index)
 		slot.ZIndex = 2
 		table.insert(slots, slot)
 	end
 
 	-- The button under the thumb.
-	local snap = Kit.button(gui, { name = "Snap", style = "gold" })
-	snap.ZIndex = 4
-	local snapIcon = Kit.icon(snap, "camera", {
-		name = "Camera",
-		size = UDim2.fromScale(0.52, 0.52),
-		position = UDim2.fromScale(0.5, 0.37),
-		anchor = Vector2.new(0.5, 0.5),
-	})
-	snapIcon.ZIndex = 3
-	local snapLabel = Kit.label(snap, {
-		name = "Word",
+	local snap = Kit.button(gui, {
+		name = "Snap",
 		text = "Snap!",
-		size = UDim2.fromScale(0.78, 0.25),
-		position = UDim2.fromScale(0.5, 0.71),
-		anchor = Vector2.new(0.5, 0.5),
-		font = "title",
+		icon = "camera",
+		stacked = true,
+		style = "gold",
 		maxText = SNAP_TEXT,
 	})
-	snapLabel.ZIndex = 3
-	-- Its word has the colours of any key's.
-	local snapEdge = Kit.outline(snapLabel, SNAP_TEXT)
-	local function styleSnap(style: Theme.ButtonStyle)
-		local colors = Theme.Buttons[style]
-		Kit.styleButton(snap, style)
-		snapLabel.TextColor3 = colors.text
-		snapEdge.Enabled = colors.edge ~= nil
-		snapEdge.Color = colors.edge or colors.text
-	end
-	styleSnap("gold")
+	snap.ZIndex = 4
 	snap.MouseButton1Down:Connect(function()
 		props.onSnap()
 	end)
@@ -266,10 +242,7 @@ function PhotoScreen.new(props: Props): Screen
 		put(close, places.close)
 		-- Turned a little, about its own middle.
 		put(target, places.target)
-		put(left, places.left)
-		local high = places.left.h
-		leftLabel.Position = UDim2.fromOffset(high + 4, 0)
-		leftLabel.Size = UDim2.new(1, -(high + 4), 1, 0)
+		put(left.frame, places.left)
 		for index, slot in slots do
 			put(slot, places.slots[index])
 			local print = prints[index]
@@ -290,10 +263,10 @@ function PhotoScreen.new(props: Props): Screen
 
 	-- How many are left; after a perfect one there is nothing better to come.
 	local function count(shot: Shot, photosLeft: number)
-		leftLabel.Text = if shot.stars >= 3
+		left.label.Text = if shot.stars >= 3
 			then PhotoWords.verdict("perfect")
 			else PhotoWords.left(photosLeft)
-		styleSnap(if photosLeft > 0 then "gold" else "disabled")
+		Kit.styleButton(snap, if photosLeft > 0 then "gold" else "disabled")
 	end
 
 	-- The photo itself, in its place on the left.
@@ -309,7 +282,7 @@ function PhotoScreen.new(props: Props): Screen
 			rated = true,
 			outlined = true,
 			name = `Print{index}`,
-			rotation = TILTS[(index - 1) % #TILTS + 1],
+			rotation = tiltOf(index),
 		})
 		print.ZIndex = 3
 		prints[index] = print

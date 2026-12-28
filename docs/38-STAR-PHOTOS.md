@@ -43,7 +43,8 @@ with a net and keeping them for money a second was looked at and turned down
    top says it, and a tap on that does the same.
 3. **The camera.** The screen goes black for a blink and the player stands
    behind it, wherever they were. On the left a picture says what to wait for
-   ("Wait for this"). Three photos; the button, or a tap anywhere.
+   ("Wait for this"), with the three photos of the visit under it: blank ones,
+   until you take them. The button takes one, or a tap anywhere.
 4. **"Perfect!"**, or "Too early!", "Too late!", "Cute! But wait for it." A
    perfect photo ends the visit: there is nothing better.
 5. **The photo develops on a card**, under a lit sign that says how good it is.

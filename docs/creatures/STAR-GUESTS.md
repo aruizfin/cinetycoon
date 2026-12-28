@@ -206,7 +206,7 @@ numbers in `Config.StarWait`):
 | --- | --- | --- | --- |
 | The banner of a new cinema star | "Sales +5%. Earn 3 stars and Ciak Ciak Pellicano visits!", then "Sales +10%. One more star and Ciak Ciak Pellicano visits!" | "Sales +15%. Ciak Ciak Pellicano is on the way!" | As before D-103 |
 | Build mode, while he waits outside | | A gold notice: "Ciak Ciak Pellicano is on the way! Press Done." | |
-| The CINEMA STARS card | "Ciak Ciak Pellicano only visits 3-star cinemas.", and the third star is "+15% and the Pellicano!" | "... is on the way!" | "... visits your cinema." |
+| The CINEMA STARS card | "Ciak Ciak Pellicano only visits 3-star cinemas.", and the third star is "3 stars and the Pellicano!" | "... is on the way!" | "... visits your cinema." |
 | The goal "Earn 3 cinema stars" | A red "Pellicano" tag, like "New film" | None | None |
 | His statue's plaque | ONLY VISITS 3-STAR CINEMAS, YOUR CINEMA and 3 stars, lit as you earn them | ON THE WAY TO YOU! | A FAN OF YOUR CINEMA |
 

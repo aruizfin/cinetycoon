@@ -135,7 +135,9 @@ function PhotoCard.show(props: Props): () -> ()
 	local sign = Kit.sign(root, "Sign", props.title, 44)
 	sign.ZIndex = 2
 	local function words(name: string, text: string, color: Color3, most: number): TextLabel
-		return Kit.label(root, { name = name, text = text, color = color, minText = 9, maxText = most })
+		local label = Kit.label(root, { name = name, color = color, minText = 9, maxText = most })
+		Kit.write(label, text)
+		return label
 	end
 	local line = words("Line", props.line, Theme.Colors.text, 26)
 	local more = words("More", props.more or "", Theme.Colors.textDim, 22)

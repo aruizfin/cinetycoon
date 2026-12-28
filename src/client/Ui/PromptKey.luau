@@ -168,6 +168,13 @@ function PromptKey.show(
 		gui.Size = UDim2.fromOffset(wide + 2 * (EDGE + beyond), height + 2 * EDGE)
 	end
 
+	-- Px from the middle of its part, as the prompt says (UIOffset: Roblox's
+	-- own keys do the same). A worker's name that hangs before the counter
+	-- sends the key down that way (StaffController).
+	local function place(): Vector2
+		return Vector2.new(prompt.UIOffset.X / gui.Size.X.Offset, prompt.UIOffset.Y / gui.Size.Y.Offset)
+	end
+
 	local function letUp()
 		state = "up"
 		Kit.holdKey(button, false)
@@ -187,6 +194,9 @@ function PromptKey.show(
 	end
 
 	local connections = {
+		prompt:GetPropertyChangedSignal("UIOffset"):Connect(function()
+			Kit.tween(gui, "place", Theme.Tweens.slide, { SizeOffset = place() })
+		end),
 		-- Only a prompt with a HoldDuration has these two.
 		prompt.PromptButtonHoldBegan:Connect(function()
 			local mine = os.clock()
@@ -246,6 +256,7 @@ function PromptKey.show(
 	end
 
 	draw()
+	gui.SizeOffset = place()
 	gui.Parent = keysFolder() -- on this client only
 	Kit.land(button)
 
@@ -267,6 +278,7 @@ function PromptKey.show(
 		end
 		area:Destroy() -- it takes no more presses while it goes
 		Kit.leave(button, function()
+			Kit.forget(gui)
 			gui:Destroy()
 		end)
 	end

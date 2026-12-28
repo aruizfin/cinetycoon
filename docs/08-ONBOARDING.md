@@ -33,7 +33,7 @@ a time").
 
 | Step | The card says (once you can do it) | While you can't yet | Ends when |
 | --- | --- | --- | --- |
-| 1. Sell 3 tickets | A guest is waiting! Press Sell ticket at your ticket booth. | Walk to your ticket booth. Your first guest is on the way! (After the first: Well done! Stay at your booth: the next guest is on the way.) | You sold 3 tickets |
+| 1. Sell 3 tickets | A guest is waiting! Press Sell ticket at your booth. | Walk to your ticket booth. Your first guest is on the way! (After the first: Well done! Stay at your booth: the next guest is on the way.) | You sold 3 tickets |
 | 2. Serve 2 snacks | Your guest wants popcorn: hold Serve popcorn at your snack bar. | Keep selling tickets. Soon a guest will want popcorn too. | You served 2 orders |
 | 3. Clean 3 seats | Guests left trash! Hold Clean on a seat: nobody sits on trash. | When the film ends, guests leave trash. Keep selling until then. | You cleaned 3 seats |
 | 4. Buy an upgrade | You can afford an upgrade! Press Upgrades and buy one. | Keep selling! Your first upgrade costs $30. | You buy any upgrade or hire anyone |

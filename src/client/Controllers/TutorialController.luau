@@ -103,6 +103,7 @@ type Card = {
 	icon: GuiObject,
 	step: TextLabel,
 	hint: TextLabel,
+	says: string, -- the hint, without its line breaks
 	skip: TextButton,
 }
 
@@ -299,7 +300,7 @@ local function buildCard(): Card
 	layout()
 
 	gui.Parent = player:WaitForChild("PlayerGui")
-	return { frame = frame, icon = icon, step = tag.label, hint = hint, skip = skip }
+	return { frame = frame, icon = icon, step = tag.label, hint = hint, says = "", skip = skip }
 end
 
 local function getCard(): Card
@@ -317,8 +318,9 @@ local function showCard(stepText: string, icon: string, hint: string, visible: b
 	local current = getCard()
 	current.step.Text = stepText
 	Kit.setIcon(current.icon, icon)
-	if current.hint.Text ~= hint then
-		current.hint.Text = hint
+	if current.says ~= hint then
+		current.says = hint
+		Kit.write(current.hint, hint)
 		if visible then
 			Kit.pop(current.frame, 1.04)
 		end
@@ -330,7 +332,7 @@ local function hideCard()
 	local current = card
 	if current then
 		current.frame.Visible = false
-		current.hint.Text = ""
+		current.says = "" -- it pops when it comes back
 	end
 end
 

@@ -72,9 +72,13 @@ says what it means:
   (`stroke = true`), and a thin one on a coloured key.
 * What has to be read over the 3D world stands on a small dark plate: what
   build mode says over its catalog, the price over what is in your hand
-  (`Kit.note`). A line on it ends where a sentence does, and no word stands
-  alone on the last one. Plain red is hard to read on dark: what is wrong, or
-  what you can't pay, is in a lighter one there (`Theme.Colors.wrong`).
+  (`Kit.note`). Plain red is hard to read on dark: what is wrong, or what you
+  can't pay, is in a lighter one there (`Theme.Colors.wrong`).
+* **No word stands alone.** Roblox breaks a long line at any word: "Hire a
+  Cashier in the Staff / menu." Our lines end where a sentence does, if that
+  takes no more of them; else they are about as long as each other. A label
+  whose words may take two lines gets them from `Kit.write(label, words)`,
+  never from its `Text`.
 * Money has a `$` everywhere except on the cash ticket, where the picture
   says it.
 * The three fonts live in `Shared/Fonts`, so signs the server builds use the
@@ -112,10 +116,10 @@ same way looks like a web page, however good its pictures are.
 | --- | --- |
 | `Kit.plate(object, "card")` | Makes any Frame out of a piece. Call it again to change the piece |
 | `Kit.surface(object, top, bottom)` | The same, from a pair of Theme colours (`Theme.pieceOf`), for older code |
-| `Kit.button` | A key: `text`, `icon`, `style`, or `color` for a dab of paint. Set `Text` as usual; change its look only with `Kit.styleButton`, `Kit.colorButton`, `Kit.fillButton` (from the left, green or another style) |
+| `Kit.button` | A key: `text`, `icon`, `style`, or `color` for a dab of paint. Set `Text` as usual; change its look only with `Kit.styleButton`, `Kit.colorButton`, `Kit.fillButton` (from the left, green or another style). `stacked`: its icon over its word, for a big square key (the camera's "Snap!") |
 | `Kit.iconButton`, `Kit.toy` | A toy with its caption: glows while its menu is open, a red "!" badge, in the dark when you can't use it |
 | `Kit.tag` | A ticket or a red tag with a word or an amount on it, and an icon over its left end |
-| `Kit.note` | A line or two on a dark plate just big enough for them, for words over the 3D world. Gives the label to write on |
+| `Kit.note` | A line or two on a dark plate just big enough for them, for words over the 3D world. Gives the label to write on. A `low` one lies right under buttons: where it has no room it isn't there, rather than half under them |
 | `Kit.bar` | A measure: a brass slot and its fill (`fill_gold` for a count, `fill_go` for cash toward a price) |
 | `Kit.lights` | A strip of bulbs: `set(3)` lights three, and a bulb that is new pops |
 | `Kit.tail(bubble, "bottom")` | The tail of a speech bubble, at its bottom, top or left |
@@ -126,6 +130,7 @@ same way looks like a web page, however good its pictures are.
 | `Kit.box(object, x, y, width, height)` | Places a thing in pixels, held by its middle |
 | `Kit.highlight(object, true)` | Marks what is picked: a card turns gold, anything else gets a gold ring |
 | `Kit.label`, `Kit.icon` | Text that fits its box, and an icon from the atlas |
+| `Kit.write(label, words)` | Writes words that may take two lines or more, and breaks them again when the label changes size. Rich text keeps its colours. `TextFit.lines` does the same for words of a size you set yourself |
 | `Kit.oneSize()` | Words that do the same job, written in one size: the biggest that fits all of them. Hand it every key or label of the list |
 
 ## Rules for new UI code

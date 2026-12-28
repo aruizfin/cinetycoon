@@ -242,6 +242,23 @@ local function rating(parent: Instance, count: number, visits: string?, top: num
 	end
 end
 
+-- A photo still to be taken: its paper, with nothing on it yet.
+function PhotoPicture.blank(parent: Instance, name: string): Frame
+	local paper = Instance.new("Frame")
+	paper.Name = name
+	paper.BorderSizePixel = 0
+	Kit.plate(paper, "card_dim")
+	local window = Instance.new("Frame")
+	window.Name = "Picture"
+	window.BackgroundColor3 = hex(PhotoViews.NIGHT.dark)
+	window.BorderSizePixel = 0
+	window.Position = UDim2.fromScale(WINDOW.x, WINDOW.y)
+	window.Size = UDim2.fromScale(WINDOW.w, WINDOW.h)
+	window.Parent = paper
+	paper.Parent = parent
+	return paper
+end
+
 -- A photo, as `props` say. Destroy it like any other GUI object; to change
 -- it, make another.
 function PhotoPicture.new(parent: Instance, props: Props): Frame

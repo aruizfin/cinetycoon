@@ -60,13 +60,14 @@ function HeadlinerWords.came(stars: number): string
 	return `came for your {stars} stars!`
 end
 
--- What star number `next` brings, on the Cinema stars card: "+15%", or
--- "+15% and the Pellicano!" for his.
+-- What the meter on the Cinema stars card leads to ("260 more for ..."):
+-- "2 stars (+10%)", or "3 stars and the Pellicano!" for his.
 function HeadlinerWords.reward(star: Star, next: number, percent: string): string
+	local stars = if next == 1 then "1 star" else `{next} stars`
 	if star.status == "away" and next == star.stars then
-		return `+{percent} and the {HeadlinerWords.short(star.name)}!`
+		return `{stars} and the {HeadlinerWords.short(star.name)}!`
 	end
-	return `+{percent}`
+	return `{stars} (+{percent})`
 end
 
 -- His line on that card.

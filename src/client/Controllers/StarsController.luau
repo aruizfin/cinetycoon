@@ -502,7 +502,7 @@ local function renderCard()
 	local nextAt = Appeal.nextStar(rules(), points)
 	if nextAt then
 		local brings = HeadlinerWords.reward(star, stars + 1, percentText(stars + 1))
-		setText(view.next, `{nextAt - points} more for {plural(stars + 1, "star")} ({brings})`)
+		setText(view.next, `{nextAt - points} more for {brings}`)
 	else
 		setText(view.next, "Top star: the best cinema in town!")
 	end

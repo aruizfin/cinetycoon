@@ -7,11 +7,20 @@
 -- writes a menu like that. Ui/Kit.oneSize writes the words that do the same
 -- job in one size, the biggest that fits all of them; this says what fits.
 -- And a line that is too long breaks at any word: "Pick something to build,
--- or tap what you built. Slide two / fingers to look around." Ui/Kit.note
--- breaks it where a sentence ends (`block`). And a card over words hides them
+-- or tap what you built. Slide two / fingers to look around.", or "Hire a
+-- Cashier in the Staff / menu." Ours end where a sentence does, or are about
+-- as long as each other, so no word is left alone on the last one: `block`
+-- for words that may be smaller (Ui/Kit.note and Kit.write), `lines` for
+-- words of one size (notices, Kit.oneSize). And a card over words hides them
 -- whole or not at all (`cover`).
 
 local TextFit = {}
+
+-- How much of a line's room words that are broken to fit it may take.
+-- Roblox rounds a text's size up to a whole pixel of the screen (at 125%,
+-- 14 px is drawn as 14.4), and a word that then no longer fits would stand
+-- alone after all.
+TextFit.LINE = 0.95
 
 -- How much room each letter of Nunito at its heaviest takes, " " to "~", in
 -- thousandths of the text's size (for Roblox that is the height of a line).
@@ -137,8 +146,8 @@ local EVENER = 0.03 -- how much narrower each try at even lines is, of their roo
 -- on the last one.
 local function wrapEven(text: string, room: number): { string }
 	local lines = wrap(text, room)
-	if #lines == 1 then
-		return lines
+	if #lines == 1 or room <= 0 then
+		return lines -- with no room at all, narrower by a share of it would never end
 	end
 	for narrower = room * (1 - EVENER), room / 2, -room * EVENER do
 		local tried = wrap(text, narrower)
@@ -183,9 +192,10 @@ export type Block = {
 	text: string, -- the words, with a line break where each line ends
 	wide: number, -- the room they take, px
 	tall: number,
+	fits: boolean, -- false: even at the smallest size there is no room for them
 }
 
-local WHOLE = 0.8 -- sentences stay in one piece unless that makes the words smaller than this share
+local WHOLE = 0.8 -- sentences stay in one piece unless that takes more lines, or makes the words smaller than this share
 
 -- How `text` is written in a box of `wide` x `tall` px: the biggest size, in
 -- whole px from `most` down to `least`, and where its lines end. `side` and
@@ -202,8 +212,9 @@ function TextFit.block(
 ): Block
 	local ends, edges = 2 * (side or 0), 2 * (over or 0)
 
-	-- The biggest size at which `break_` leaves lines that fit, and those lines.
-	local function fit(break_: (text: string, room: number) -> { string }): (number, { string }, number)
+	-- The biggest size at which `break_` leaves lines that fit, no more than
+	-- `mostLines` of them.
+	local function fit(break_: (text: string, room: number) -> { string }, mostLines: number): (Block, number)
 		local size = math.floor(most)
 		while true do
 			local room = math.max(wide / size - ends, 0)
@@ -216,19 +227,55 @@ function TextFit.block(
 			for _, line in lines do
 				widest = math.max(widest, TextFit.width(line))
 			end
-			if size <= least or (widest <= room and (#lines + edges) * size <= tall) then
-				return size, lines, widest
+			local fits = widest <= room and #lines <= mostLines and (#lines + edges) * size <= tall
+			if size <= least or fits then
+				local broken = table.concat(lines, "\n")
+				return { size = size, text = broken, wide = widest * size, tall = #lines * size, fits = fits },
+					#lines
 			end
 			size -= 1
 		end
 	end
 
-	local size, lines, widest = fit(wrapEven)
-	local wholeSize, wholeLines, wholeWidest = fit(wrapSentences)
-	if wholeSize >= size * WHOLE then
-		size, lines, widest = wholeSize, wholeLines, wholeWidest
+	local even, lines = fit(wrapEven, math.huge)
+	local whole = fit(wrapSentences, lines)
+	return if whole.fits and whole.size >= even.size * WHOLE then whole else even
+end
+
+-- `text` in lines of at most `room` px per px of its size: on no more of them
+-- than it needs. A sentence stays in one piece where that takes no more
+-- lines; else they are about as long as each other. A line break in `text`
+-- stays.
+function TextFit.lines(text: string, room: number): string
+	local lines: { string } = {}
+	for _, part in string.split(text, "\n") do
+		local even, whole = wrapEven(part, room), wrapSentences(part, room)
+		local broken = if #whole <= #even then whole else even
+		table.move(broken, 1, #broken, #lines + 1, lines)
 	end
-	return { size = size, text = table.concat(lines, "\n"), wide = widest * size, tall = #lines * size }
+	return table.concat(lines, "\n")
+end
+
+-- Rich text with the line breaks of `broken`, which is the same words
+-- without their tags (`plain`) in lines.
+function TextFit.carry(rich: string, broken: string): string
+	if #TextFit.plain(rich) ~= #broken then
+		return rich -- not the same words
+	end
+	local parts: { string } = {}
+	local from, at = 1, 1
+	while true do
+		local first, last = string.find(rich, "<[^>]*>", from)
+		local words = (first or #rich + 1) - from -- up to the next tag
+		table.insert(parts, string.sub(broken, at, at + words - 1))
+		at += words
+		if first == nil or last == nil then
+			break
+		end
+		table.insert(parts, string.sub(rich, first, last))
+		from = last + 1
+	end
+	return table.concat(parts)
 end
 
 -- Where a card `tall` px high stands that may come down on words: its top

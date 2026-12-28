@@ -243,6 +243,12 @@ local function startClient(start: Start?): Client
 	function Kit.shake(button: any)
 		button.shakes += 1
 	end
+	function Kit.tween(object: any, _: string, _: any, goal: { [string]: any })
+		for key, value in goal do
+			object[key] = value
+		end
+	end
+	function Kit.forget() end
 	function Kit.land() end
 	function Kit.leave(_: any, gone: () -> ())
 		if reducedMotion then
@@ -293,6 +299,7 @@ local function startClient(start: Start?): Client
 		Kit = Kit,
 		Theme = {
 			TEXT_GROW = { title = 1.2 },
+			Tweens = {},
 			promptHeight = function(): number
 				return 60
 			end,
@@ -392,6 +399,7 @@ local function startClient(start: Start?): Client
 		prompt.ActionText, prompt.ObjectText, prompt.HoldDuration = words, object or "", hold
 		prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.E, Enum.KeyCode.ButtonX
 		prompt.ClickablePrompt = true
+		prompt.UIOffset = roblox.Vector2.new(0, 0)
 		prompt.held = 0
 		-- As Roblox runs one: it goes off once it is held for HoldDuration.
 		function prompt.InputHoldBegin()
@@ -512,6 +520,21 @@ return function(t: TestKit.Kit)
 			client.service.PromptHidden:Fire(prompt)
 			client.giveCash()
 			expect(#client.keys()).toBe(0)
+		end)
+		it("stands as far from the counter as the prompt says, now and later", function()
+			local client = startClient()
+			local prompt = client.prompt(client.booth, "Sell ticket", 0)
+			prompt.UIOffset = roblox.Vector2.new(0, -40)
+			client.show(prompt)
+			local gui = client.keys()[1]
+			local function up(): number
+				return math.round(gui.SizeOffset.Y * gui.Size.Y.Offset)
+			end
+			expect(up()).toBe(-40)
+			prompt.set("UIOffset", roblox.Vector2.new(0, -64)) -- a name hangs lower
+			expect(up()).toBe(-64)
+			prompt.set("UIOffset", roblox.Vector2.new(0, 0))
+			expect(up()).toBe(0)
 		end)
 		it("is there once when Roblox shows it twice", function()
 			local client = startClient({ reducedMotion = true })

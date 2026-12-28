@@ -136,8 +136,8 @@ function PhotoLayout.camera(width: number, height: number): Camera
 		table.insert(slots, box(side + (index - 1) * (slotWide + gap), slotTop, slotWide, slotHigh))
 	end
 	local row = SHOTS * slotWide + (SHOTS - 1) * gap
-	local leftHigh = between(height * 0.052, 15, 30)
-	local leftTop = slotTop - leftHigh - gap * 0.6
+	local leftHigh = between(height * 0.066, 21, 34) -- a tag, about as wide as its words
+	local leftTop = slotTop - leftHigh - gap
 	local room = leftTop - gap - top
 	local targetHigh = math.min(between(height * 0.33, 86, 250), room)
 
@@ -160,7 +160,7 @@ function PhotoLayout.camera(width: number, height: number): Camera
 		close = box(width - pad - cross, pad, cross, cross),
 		frame = box(middle - frameWide / 2, top, frameWide, tall),
 		target = box(side, top, targetHigh / PhotoLayout.PAPER, targetHigh),
-		left = box(side, leftTop, row, leftHigh),
+		left = box(side, leftTop, math.min(leftHigh * 6.2, row), leftHigh),
 		slots = slots,
 		snap = box(snapLeft, height - pad * 2 - snap, snap, snap),
 		stars = box(middle - frameWide / 2, starsTop, frameWide, starsHigh),

@@ -48,7 +48,7 @@ function PhotoWords.inviteLine(goal: Goal): string
 	elseif goal == "sign" then
 		return "One more photo and it signs yours."
 	end
-	return "Your photo is signed. One more for fun?"
+	return "It's signed! One more for fun?"
 end
 
 -- The star went on in the very moment its owner came.

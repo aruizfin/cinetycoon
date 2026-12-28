@@ -57,7 +57,7 @@ Tutorial.NEEDED = table.freeze({
 
 -- What the hint card says for each step when you can do it now...
 Tutorial.HINTS = table.freeze({
-	ticket = "A guest is waiting! Press Sell ticket at your ticket booth.",
+	ticket = "A guest is waiting! Press Sell ticket at your booth.",
 	snack = "Your guest wants popcorn: hold Serve popcorn at your snack bar.",
 	clean = "Guests left trash! Hold Clean on a seat: nobody sits on trash.",
 	upgrade = "You can afford an upgrade! Press Upgrades and buy one.",

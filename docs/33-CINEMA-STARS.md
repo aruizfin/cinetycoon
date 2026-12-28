@@ -177,9 +177,9 @@ player, the first for $20.)
   first 4 of each one count, so mix them up!"). Its rows size to the card,
   and the meter and "Decorate" share a row, so a phone held sideways (a body
   about 175 px tall) needs no scroll bar. Since D-103 the third star reads
-  "(+15% and the Pellicano!)", and a card with room for it (a body from 194
-  px) ends with what he wants: "Ciak Ciak Pellicano only visits 3-star
-  cinemas."
+  "260 more for 3 stars and the Pellicano!", and a card with room for it (a
+  body from 194 px) ends with what he wants: "Ciak Ciak Pellicano only visits
+  3-star cinemas."
 - **In build mode** the chip becomes the meter: the count and a bar to the
   next star ("720/1000"), so every decoration placed shows what it did
   (one star and the count where the row has no room for a useful bar); a
