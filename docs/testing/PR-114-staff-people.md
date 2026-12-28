@@ -7,9 +7,9 @@
 | Tag | [MVP] |
 | Decision | D-101, step 1 (PROPOSED until he merges it). It changes D-041 |
 | Save | No change |
-| Code tested | Commit `916f845` (its scripts = `c7b8150`): main `d91a688` + this PR's 18 scripts (6 new), 169 scripts, listing `1592148297` |
-| Tested | Offline 2026-12-27: unit tests, the whole game (server and client) outside Studio, and its own menus and name tags drawn on six screen sizes. Studio 2026-12-27, 09:35 to 11:10 UTC and the final version again 15:17 to 15:29 UTC, on Andres's laptop: a PC window of 1530 x 596 and a simulated iPhone 7 (666 x 374), on test stores only |
-| Result | Offline **PASS**: 9 of 9, and once more together with PR #116. Studio **PASS**: 13 of 13, after 16 fixes found there. One fault found after that (the counter's key lay over the name) is fixed and measured outside Studio only. Not tried on a real phone |
+| Code tested | Commit `916f845` (its scripts = `c7b8150`): main `d91a688` + this PR's 18 scripts (6 new), 169 scripts, listing `1592148297`. S14: `311c203` on main `90aba79`, 204 scripts, listing `2217669202` |
+| Tested | Offline 2026-12-27: unit tests, the whole game (server and client) outside Studio, and its own menus and name tags drawn on six screen sizes. Studio 2026-12-27, 09:35 to 11:10 UTC and the final version again 15:17 to 15:29 UTC, on Andres's laptop: a PC window of 1530 x 596 and a simulated iPhone 7 (666 x 374), on test stores only. The counters' key (S14) on both of them on 2026-12-28, 01:39 to 01:50 UTC |
+| Result | Offline **PASS**: 9 of 9, and once more together with PR #116. Studio **PASS**: 14 of 14, after 16 fixes found there and one found after them (the counter's key lay over the name; S14). Not tried on a real phone |
 | Score | **7/10**: you can see who works for you and how fast they are, and one tap on them trains them, on a phone too: a player who has just hired a Cashier finds Mark and his TRAIN button without looking for a menu; held back by one person for each job. At its test they were slow and dear too; PR #116's prices and speeds came in with main since |
 | Expected score (before the test) | 7/10: you can see who works for you, how fast they are and how to train them without looking for a menu; but there is still one person for each job, and they are as slow and as dear as before until "Slow down the early game" merges |
 
@@ -66,9 +66,9 @@ one test needed both changes ("FOR HIRE" with the new numbers).
 | A new player follows all 57 goals, on a phone and with a mouse, and comes back 12 times | No errors and no warnings; every goal paid once |
 | Buttons pressed at random, 10 game minutes in a cinema with four screens and one with three | 571 presses, no errors |
 
-Studio has not seen exactly these two together. It has seen them with PR #117's
-new look and step 2 on top (19:43 to 20:28 UTC the same day): 14 of 14 steps
-passed on a PC and on the simulated iPhone 7.
+Studio saw all of these together on 2026-12-28 (S14), and before that with PR
+#117's new look and step 2 on top (19:43 to 20:28 UTC on 2026-12-27): 14 of 14
+steps passed on a PC and on the simulated iPhone 7.
 
 ## Found after the Studio turns (2026-12-27, 22:30 to 23:00 UTC)
 
@@ -92,15 +92,16 @@ degrees. How often the key covered more than an eighth of the name:
 | iPad (1024 x 768) | 21 of 270 | 0 |
 | Andres's laptop, the whole screen (1536 x 864) | 0 | 0 |
 
-To look at in Studio, next time it is free: the key and the name together, on
-the laptop and on the iPhone 7.
+Looked at in Studio on 2026-12-28, with Roblox's own key: 0 of 72 looks on the
+laptop and 0 of 72 on the iPhone 7 (S14 below).
 
 ## Studio steps
 
 On test stores (`PlayerData_staff101a` to `staff101h`; `staff101b` is a copy
 of a finished cinema with four screens). Never on `PlayerData_v1` nor on
 `PlayerData_playtest3`, Andres's own cinema. The place was never saved, and
-Studio was handed back on main `d91a688`.
+Studio was handed back on main `d91a688`. S14 ran on a new copy of `staff101b`
+(`PlayerData_staff114a`), and Studio was handed back on main `90aba79`.
 
 | # | Step | Result |
 | --- | --- | --- |
@@ -117,6 +118,7 @@ Studio was handed back on main `d91a688`.
 | S11 | Another player's worker | PASS. A lilac ring, no TRAIN, no arrow, nothing opens |
 | S12 | A full cinema: four screens, everybody at level 10 | PASS. 60 frames a second, none slower than 50 ms, no errors in the Output. The Staff menu opened and closed 40 times leaves nothing in memory |
 | S13 | The final version once more: the full cinema on a PC, then a brand-new player on a PC and on the iPhone 7 | PASS. In the full cinema 20 of 20 clicks opened the Staff menu, 3 of them with a guest standing right in front of the Cashier, and the gold outline stays while one walks by. Both new players hired Mark, found him by his hello, opened his card with a click or a tap, and trained him; F at the counter works; no errors in the Output |
+| S14 | The counter's own key and the name together, with PRs #116, #112, #118 and #119 in the game (2026-12-28) | PASS. An old finished cinema opens with the new code. On the PC the key covers the name, TRAIN or what they say in 0 of 72 looks round both counters; E sells a ticket and serves a snack, F opens that person's card, and while the Cashier spoke the key held still. On the iPhone 7 the name hangs under the chin in all 72 looks and is covered in 0; a tap on the key sells, a tap on the name and one on TRAIN open the card; when the Cashier spoke, the key moved down once. No errors in the Output, on the player's side or the server's |
 
 ## What Studio found, and what we did
 
