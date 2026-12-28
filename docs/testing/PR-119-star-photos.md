@@ -68,6 +68,10 @@ stood where the camera is.
 Seen and left alone: a star's gold outline shows through walls, as before;
 the "Photo" button over a Rare has no gamepad key yet.
 
-Still to do: a last look in Studio at the photos and the early game together.
+The last look in Studio at the photos and the early game together, with the
+building rebuild joined in too, was on 2026-12-28 (store `PlayerData_photo3`):
+**PASS**, 7 of 7. It showed two things to polish, and
+[PR #120](PR-120-photo-notice.md) does both: the notice of check 10 lay as a
+wide bar over the cinema, and a star's gold outline ran over the photos.
 
 Pictures: `/mnt/project-files/star-ideas/catch-on-camera/studio/`, 01 to 19.

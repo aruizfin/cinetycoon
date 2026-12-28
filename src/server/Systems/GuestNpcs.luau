@@ -461,19 +461,21 @@ local function decorate(model: Model, rarity: string)
 		end
 	end
 	local highlight = Instance.new("Highlight")
+	-- Only where the star itself is seen: no gold line of one that sits behind
+	-- it runs over the photos on the Star Wall. What shows through walls is its
+	-- name (addStarLabel).
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.FillColor = color
 	-- A creature keeps its own colours (just the outline); a placeholder
 	-- avatar is tinted so it reads as special.
 	highlight.FillTransparency = if creature then 1 else 0.6
 	-- A creature whose look washes it in a colour gets that fill instead: the
-	-- Golden Pellicano's gold over the game-ready model (D-066). Only where it
-	-- is seen, so no gold bird shows through walls.
+	-- Golden Pellicano's gold over the game-ready model (D-066).
 	local tint = model:GetAttribute("TintColor")
 	local tintTransparency = model:GetAttribute("TintTransparency")
 	if creature and typeof(tint) == "Color3" and type(tintTransparency) == "number" then
 		highlight.FillColor = tint
 		highlight.FillTransparency = tintTransparency
-		highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	end
 	highlight.OutlineColor = color
 	highlight.Parent = model

@@ -156,6 +156,19 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
+	-- The gold line of a star that sat behind the Star Wall ran over its photos
+	-- (Studio, 2026-12-28).
+	describe("a star's outline (GuestNpcs)", function()
+		it("ends at whatever stands in front of the star, for every one of them", function()
+			local decorate = functionIn(npcs, "local function decorate(")
+			local made = at(decorate, 'local highlight = Instance.new("Highlight")')
+			local behind = at(decorate, "\n\thighlight.DepthMode = Enum.HighlightDepthMode.Occluded\n")
+			-- Not only for the one that is washed in gold.
+			expect(made < behind).toBe(true)
+			expect(behind < at(decorate, "if creature and typeof(tint)")).toBe(true)
+		end)
+	end)
+
 	-- Andres's playtest, 2026-12-27: "I don't know why I can't see his name,
 	-- but he seems like una foca." A star's label only said LEGENDARY.
 	describe("a star's label (GuestNpcs)", function()

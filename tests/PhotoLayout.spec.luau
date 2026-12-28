@@ -3,6 +3,7 @@
 -- is on the screen, big enough for a finger, and nothing lies over the star.
 local TestKit = require("./TestKit")
 local PhotoLayout = require("../src/shared/Logic/PhotoLayout")
+local TouchButtons = require("../src/shared/Logic/TouchButtons")
 
 type Box = PhotoLayout.Box
 
@@ -24,6 +25,20 @@ local SCREENS = {
 
 local function overlap(a: Box, b: Box): boolean
 	return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+-- What a thumb is on: our RUN, Roblox's JUMP, and the ring of its thumbstick
+-- (PlayerModule, DynamicThumbstick: twice as big on a tablet).
+local function touch(width: number, height: number): { [string]: Box }
+	local area = { x0 = 0, y0 = 0, x1 = width, y1 = height }
+	local jump = TouchButtons.jump(area)
+	local run = TouchButtons.run(jump, area)
+	local ring = if math.min(width, height) > 500 then 2 else 1
+	return {
+		JUMP = { x = jump.x0, y = jump.y0, w = jump.x1 - jump.x0, h = jump.y1 - jump.y0 },
+		RUN = { x = run.x0, y = run.y0, w = run.x1 - run.x0, h = run.y1 - run.y0 },
+		thumbstick = { x = 29 * ring, y = height - 93 * ring, w = 74 * ring, h = 74 * ring },
+	}
 end
 
 local function within(inner: Box, x: number, y: number, w: number, h: number): boolean
@@ -54,6 +69,18 @@ return function(t: TestKit.Kit)
 				end
 			end)
 
+			-- Playtest of 2026-12-28 on the iPhone 7: the X lay on the lower half
+			-- of RUN, and the X sends the star on without its photo.
+			it(`{screen.name}: a thumb on RUN, JUMP or the thumbstick hits nothing of it`, function()
+				local invite = PhotoLayout.invite(screen.width, screen.height, true)
+				local card, close = invite.card, invite.close
+				local cross = { x = card.x + close.x, y = card.y + close.y, w = close.w, h = close.h }
+				for name, thumb in touch(screen.width, screen.height) do
+					check(not overlap(card, thumb), `the card is under {name}`)
+					check(not overlap(cross, thumb), `the X is under {name}`)
+				end
+			end)
+
 			it(`{screen.name}: its parts are inside it and side by side`, function()
 				local invite = PhotoLayout.invite(screen.width, screen.height, true)
 				local w, h = invite.card.w, invite.card.h
@@ -66,10 +93,11 @@ return function(t: TestKit.Kit)
 				check(not overlap(invite.title, invite.go), "title and button")
 				check(not overlap(invite.line, invite.go), "line and button")
 				check(not overlap(invite.go, invite.close), "button and X")
+				check(not overlap(invite.title, invite.close), "title and X")
 				check(invite.go.h >= PhotoLayout.TAP and invite.go.w >= 100, "a thumb hits it")
 				expect(invite.close.w).toBe(PhotoLayout.TAP)
-				local right = invite.card.x + invite.close.x + invite.close.w
-				check(right <= screen.width, "the X is on the screen")
+				local left = invite.card.x + invite.close.x
+				check(left >= 0 and left + invite.close.w <= screen.width, "the X is on the screen")
 			end)
 
 			it(`{screen.name}: without its button it is just as short`, function()

@@ -2175,48 +2175,39 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 	-- sign, with an empty frame for every creature there is to meet. Each
 	-- player's screen turns the frames wood, silver or gold and puts the
 	-- owner's photos in them (StarWallController), by the names "Frame" and
-	-- "Photo" and the creature's.
+	-- "Photo" and the creature's. It is the same on both sides, so there is no
+	-- back to turn to the room by mistake.
 	star_wall = function(model)
 		local half, height = StarWallLayout.WIDTH / 2, StarWallLayout.PANEL_TOP
-		-- The layout is as seen from the front, where +X is on the left.
+		-- The layout is as seen from the front, where +X is on the left. `z` and
+		-- `thick` are a part's on the front half; it goes right through the wall,
+		-- whose middle is the panel's, and comes out the same behind.
+		local middle = 0.7
 		local function board(name: string, box: any, z: number, thick: number, color: Color3): Part
 			return part(
 				model,
 				name,
-				Vector3.new(box.width, box.height, thick),
-				Vector3.new(-box.x, box.y, z),
+				Vector3.new(box.width, box.height, 2 * (middle - z) + thick),
+				Vector3.new(-box.x, box.y, 0),
 				color
 			)
 		end
 		local panel = { x = 0, y = height / 2, width = 2 * half - 0.8, height = height - 0.2 }
-		paintable(board("Panel", panel, 0.7, 0.5, COLORS.velvet)).Material = Enum.Material.Fabric
-		part(model, "Skirting", Vector3.new(2 * half - 0.8, 0.8, 0.7), Vector3.new(0, 0.4, 0.6), COLORS.panel).Material =
-			Enum.Material.Wood
-		metal(
-			part(
-				model,
-				"Rail",
-				Vector3.new(2 * half, 0.4, 0.8),
-				Vector3.new(0, height + 0.1, 0.55),
-				COLORS.brass
-			)
-		)
+		paintable(board("Panel", panel, middle, 0.5, COLORS.velvet)).Material = Enum.Material.Fabric
+		local skirting = { x = 0, y = 0.4, width = 2 * half - 0.8, height = 0.8 }
+		board("Skirting", skirting, 0.6, 0.7, COLORS.panel).Material = Enum.Material.Wood
+		local rail = { x = 0, y = height + 0.1, width = 2 * half, height = 0.4 }
+		metal(board("Rail", rail, 0.55, 0.8, COLORS.brass))
 		for _, x in { -half + 0.25, half - 0.25 } do
-			metal(
-				part(
-					model,
-					"Post",
-					Vector3.new(0.5, height, 0.8),
-					Vector3.new(x, height / 2, 0.55),
-					COLORS.brass
-				)
-			)
+			local post = { x = x, y = height / 2, width = 0.5, height = height }
+			metal(board("Post", post, 0.55, 0.8, COLORS.brass))
 		end
 		local sign = StarWallLayout.SIGN
 		metal(board("SignFrame", sign, 0.3, 0.6, COLORS.gold))
 		local face = { x = sign.x, y = sign.y, width = sign.width - 0.4, height = sign.height - 0.4 }
 		local letters = board("Sign", face, -0.02, 0.1, COLORS.charcoal)
 		text(letters, Enum.NormalId.Front, "STAR WALL", COLORS.gold)
+		text(letters, Enum.NormalId.Back, "STAR WALL", COLORS.gold)
 		bulb(letters, 16, 0.7, COLORS.light)
 		local plate = board("Plate", StarWallLayout.PLATE, 0.38, 0.16, COLORS.brass)
 		metal(plate)
@@ -2227,6 +2218,7 @@ local BUILDERS: { [string]: (Model, ItemDef, number) -> () } = {
 				{ x = spot.x, y = spot.y, width = spot.width - border, height = spot.height - border }
 			local photo = board(`Photo{spot.species}`, inside, 0.15, 0.06, COLORS.night)
 			text(photo, Enum.NormalId.Front, "?", COLORS.gold)
+			text(photo, Enum.NormalId.Back, "?", COLORS.gold)
 			if spot.size == "star" or spot.size == "mythic" then
 				local lamp = { x = spot.x, y = spot.y + spot.height / 2 + 0.3, width = 1.5, height = 0.16 }
 				glow(board("Lamp", lamp, 0, 0.6, COLORS.light), COLORS.light)

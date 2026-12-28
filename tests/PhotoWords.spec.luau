@@ -54,6 +54,14 @@ return function(t: TestKit.Kit)
 			end
 		end)
 
+		it("while you build it is a small notice: what to do, and whose photo", function()
+			expect(PhotoWords.notice("Glu Glu Tricheco")).toBe("Take Glu Glu's photo!")
+			for _, name in NAMES do
+				local line = PhotoWords.notice(name)
+				check(#line <= 30 and plain(line), `"{line}" has {#line} letters`)
+			end
+		end)
+
 		it("a star that just left is no reproach, and fits a notice on a phone", function()
 			for _, name in NAMES do
 				local line = PhotoWords.missed(name)

@@ -39,6 +39,12 @@ function PhotoWords.invite(name: string): string
 	return `{PhotoWords.short(name)} poses for you!`
 end
 
+-- The same while the player builds or reads a menu: a small notice to tap,
+-- over what they are looking at.
+function PhotoWords.notice(name: string): string
+	return `Take {PhotoWords.short(name)}'s photo!`
+end
+
 -- What this visit's photo is for.
 function PhotoWords.inviteLine(goal: Goal): string
 	if goal == "first" then

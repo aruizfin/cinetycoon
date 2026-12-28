@@ -39,8 +39,11 @@ with a net and keeping them for money a second was looked at and turned down
    lights and a dozen fans with phones and signs ("GLU GLU!"). The star walks
    onto its mark and starts its moves.
 2. **"Glu Glu poses for you!"**, a card at the bottom with a **Take photo**
-   button and a line that runs out. In build mode or a menu, a notice at the
-   top says it, and a tap on that does the same.
+   button and a line that runs out. In build mode or a menu it is a small
+   notice at the top, "📷 Take Glu Glu's photo!", and a tap on that does the
+   same. The card's X sends the star on without a photo. On a phone the X is
+   on the card's left corner and the card stays under the RUN button, so a
+   thumb that runs never touches it.
 3. **The camera.** The screen goes black for a blink and the player stands
    behind it, wherever they were. On the left a picture says what to wait for
    ("Wait for this"). Three photos; the button, or a tap anywhere.
@@ -107,6 +110,10 @@ can't move the moment away from its picture.
   drawn in a ViewportFrame that never moves, so it is drawn once. The nine
   models load on the server once and are copied from `ReplicatedStorage`.
 - **Only near walls have photos:** within 85 studs of the camera, gone at 105.
+- **The wall has no back.** Every frame, lamp and sign goes right through it, so
+  it looks the same from both sides. The photos are one set: they hang on the
+  side the camera is on, and change over a tenth of a second after it goes
+  round.
 - **The carpet** is 74 small parts with two lights, there only while a star is.
   Its dozen fans are blocks with no joints, built on each screen by itself.
 - **Settings.** Effects: Low: half the fans, who stand still. Other cinemas:
@@ -208,6 +215,7 @@ Test log: [testing/PR-119-star-photos.md](testing/PR-119-star-photos.md).
 | A second photo for each star, of its other move | Gives visits 4 to 9 something to win, and a second game a star |
 | A photo spot you place yourself, and single frames for any wall | Promised with the idea; a reason to build around it |
 | Guests stop in front of the Star Wall | Shows the wall does something |
+| The first photo goes up in a flash, with the shutter's click, as you place the wall. A new photo on a standing wall flashes already | The best moment to keep something ends in a thud now |
 
 > **DECISION (D-103, second half, DECIDED 2026-12-27) [Release]:** a star stops
 > on a red carpet in front of your cinema and you have three photos to catch

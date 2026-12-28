@@ -8,7 +8,7 @@
 --
 -- Three screens:
 --   * the INVITATION, a card at the bottom while a star waits on its carpet:
---     clear of the thumbstick on the left and JUMP on the right
+--     clear of the thumbstick on the left, and of RUN and JUMP on the right
 --   * the CAMERA: the star in the middle and nothing over it; what to wait
 --     for and the photos so far on the left, the button under the right
 --     thumb
@@ -62,6 +62,7 @@ PhotoLayout.TAP = 44 -- px: the least a finger needs
 PhotoLayout.PAPER = 1.2 -- a photo's paper: its height per pixel of its width
 
 local SHOTS = 3
+local PHONE = 500 -- px: a shorter side up to this is a phone's (as in TouchButtons)
 
 local function box(x: number, y: number, w: number, h: number): Box
 	return { x = math.floor(x), y = math.floor(y), w = math.floor(w), h = math.floor(h) }
@@ -92,7 +93,7 @@ function PhotoLayout.invite(width: number, height: number, button: boolean): Inv
 	local goWide = goHigh * 2.7
 	local words = between(width * 0.24, 150, 300)
 	local wide = pad + inside + pad * 1.4 + words + pad * 1.6 + (if button then goWide + pad * 2 else 0)
-	return {
+	local invite: Invite = {
 		card = box((width - wide) / 2, height - edge(height) - high, wide, high),
 		picture = box(pad, pad, inside, inside),
 		title = box(pad * 2.4 + inside, pad * 1.1, words, inside * 0.48),
@@ -104,6 +105,15 @@ function PhotoLayout.invite(width: number, height: number, button: boolean): Inv
 		time = box(pad * 2.4 + inside, high - pad * 1.05, words, between(high * 0.055, 4, 6)),
 		worth = sticker(pad, pad, between(high * 0.29, 19, 27), 0.62),
 	}
+	-- On a phone that corner is right under RUN, which ends 69 px over the
+	-- screen's bottom (Logic/TouchButtons): a thumb on RUN hit the X and sent
+	-- the star away. So there the card stays under RUN, and its X is on the
+	-- other corner, over the picture.
+	if math.min(width, height) <= PHONE then
+		invite.card.y = math.floor(height - 6 - high)
+		invite.close = box(0, -tap * 0.68, tap, tap)
+	end
+	return invite
 end
 
 function PhotoLayout.camera(width: number, height: number): Camera
