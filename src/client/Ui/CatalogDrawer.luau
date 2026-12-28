@@ -354,25 +354,23 @@ function CatalogDrawer.mount(options: Options): Drawer
 	chipLayout.Padding = UDim.new(0, INSET)
 	chipLayout.Parent = chipRow
 	fitCanvas(chipRow, chipLayout, 2 * SIDE)
+	Kit.scroller(chipRow)
 
 	local cards = Instance.new("ScrollingFrame")
 	cards.Name = "Cards"
 	cards.BackgroundTransparency = 1
 	cards.BorderSizePixel = 0
 	cards.ScrollingDirection = Enum.ScrollingDirection.X
-	cards.ScrollBarThickness = 4
-	-- The bar lies over the bottom padding, not under it: a bar that took
-	-- room would shrink the cards, and so the canvas, and could take itself
-	-- away again.
-	cards.HorizontalScrollBarInset = Enum.ScrollBarInset.None
+	cards.ScrollBarThickness = 0 -- there is no room for it; a shadow at the end says that there is more
 	cards.Parent = frame
-	pad(cards, SIDE, INSET - LOWER, INSET + LOWER)
+	pad(cards, SIDE, INSET - LOWER, INSET + LOWER - RIM)
 	local cardsLayout = Instance.new("UIListLayout")
 	cardsLayout.FillDirection = Enum.FillDirection.Horizontal
 	cardsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	cardsLayout.Padding = UDim.new(0, 8)
 	cardsLayout.Parent = cards
 	fitCanvas(cards, cardsLayout, 2 * SIDE)
+	Kit.scroller(cards)
 
 	-- Other content (the Paint tab's palette) goes here, where the cards are.
 	local body = Instance.new("Frame")
@@ -448,7 +446,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 		chipRow.Position = UDim2.fromOffset(RIM, strip)
 		chipRow.Size = UDim2.new(1, -2 * RIM, 0, chipsTall)
 		cards.Position = UDim2.fromOffset(RIM, strip + chipsTall)
-		cards.Size = UDim2.new(1, -2 * RIM, 1, -(strip + chipsTall))
+		cards.Size = UDim2.new(1, -2 * RIM, 1, -(strip + chipsTall + RIM))
 		body.Position = UDim2.fromOffset(0, strip)
 		body.Size = UDim2.new(1, 0, 1, -strip)
 		if not sliding then

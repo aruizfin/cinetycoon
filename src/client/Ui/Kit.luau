@@ -1797,8 +1797,11 @@ local SIGN_END = 0.3 -- the title's room at the sign's ends with no icon there
 local SIGN_SHINE = 0.72 -- how clear the sign's light on the menu's back is
 local SIGN_CAPS_TOP, SIGN_CAPS_BOTTOM = 0.26, 0.81 -- where Oswald's capitals are in the height of their line (from the font file)
 local PANEL_FROM = 0.78 -- how big a menu is as it comes
-local SHADE, SHADE_MIN, SHADE_MAX = 0.06, 18, 30 -- how deep the shadows at the ends of its list are, per pixel of the screen's height, and in px...
-local SHADE_UNDER = 0.35 -- ...and how clear the lower one is at the frame's edge: what comes next still shows
+local SHADE_DOWN, SHADE_ACROSS = 0.1, 0.03 -- the shadows at a list's ends, per pixel of its window (one that scrolls down, across)...
+local SHADE_MIN, SHADE_MAX = 18, 30 -- ...and in px
+local SHADE_FAR = 0.35 -- how clear the far one is at the window's edge: what comes next still shows
+local SHADE_FULL = 20 -- px hidden there that make a shadow as dark as it gets
+local ROD, ROD_AIR = 4, 3 -- px: how thick a list's scroll bar is, and how far from its window's edge
 
 export type Panel = {
 	root: CanvasGroup,
@@ -1827,53 +1830,108 @@ local function solid(object: GuiObject)
 	floor.Parent = object
 end
 
--- The ends of a long list in its window on `board`. It isn't cut off there:
--- while there is more of it that way, it slides into the shadow of the sign,
--- or of the frame's lower edge, where what comes next still shows. The more
--- is hidden, the darker the shadow, so it comes and goes as you scroll.
--- Returns what puts the two in their places: `inset` px in from the board's
--- edges, from `top` down, `deep` px high.
-function Kit.shades(board: GuiObject, list: ScrollingFrame): (inset: number, top: number, deep: number) -> ()
-	local function shade(name: string, atTop: number, atBottom: number): Frame
+-- A list that scrolls, down or across, in our look. It isn't cut off at its
+-- ends: while there is more of it that way, it slides into a shadow, where
+-- what comes next still shows. The more is hidden, the darker the shadow, so
+-- it comes and goes as you scroll. Its scroll bar is a brass rod; Roblox's
+-- own, a flat half see-through strip, lies there unseen: a mouse drags it.
+-- With a ScrollBarThickness of 0 there is none. Give the list its thickness,
+-- its size and its parent first; nothing in that parent may be laid out by a
+-- UIListLayout.
+function Kit.scroller(list: ScrollingFrame)
+	local across = list.ScrollingDirection == Enum.ScrollingDirection.X
+
+	-- Lies where the list does, over it. It isn't Active: taps and swipes go
+	-- through to the list.
+	local window = Instance.new("Frame")
+	window.Name = "Ends"
+	window.BackgroundTransparency = 1
+	window.ZIndex = list.ZIndex + 1
+	local function follow()
+		window.AnchorPoint = list.AnchorPoint
+		window.Position = list.Position
+		window.Size = list.Size
+		window.Visible = list.Visible
+	end
+	follow()
+	for _, name in { "AnchorPoint", "Position", "Size", "Visible" } do
+		list:GetPropertyChangedSignal(name):Connect(follow)
+	end
+
+	local function shade(name: string, near: number, far: number): Frame
 		local frame = Instance.new("Frame")
 		frame.Name = name
 		frame.BackgroundColor3 = Theme.Colors.panelBottom
 		frame.BorderSizePixel = 0
+		frame.Size = if across then UDim2.fromScale(SHADE_ACROSS, 1) else UDim2.fromScale(1, SHADE_DOWN)
 		frame.Visible = false
-		frame.ZIndex = 3 -- over the list; it isn't Active, so taps and swipes go through
+		local limits = Instance.new("UISizeConstraint")
+		limits.MinSize = if across then Vector2.new(SHADE_MIN, 0) else Vector2.new(0, SHADE_MIN)
+		limits.MaxSize = if across
+			then Vector2.new(SHADE_MAX, math.huge)
+			else Vector2.new(math.huge, SHADE_MAX)
+		limits.Parent = frame
 		local fall = Instance.new("UIGradient")
-		fall.Rotation = 90 -- top to bottom
-		fall.Transparency = NumberSequence.new(atTop, atBottom)
+		fall.Rotation = if across then 0 else 90 -- left to right, top to bottom
+		fall.Transparency = NumberSequence.new(near, far)
 		fall.Parent = frame
-		frame.Parent = board
+		frame.Parent = window
 		return frame
 	end
-	local over = shade("Over", 0, 1)
-	local under = shade("Under", 1, SHADE_UNDER)
-	under.AnchorPoint = Vector2.new(0, 1)
-	local full = SHADE_MIN -- px hidden that make a shadow as dark as it gets
+	local before = shade("Before", 0, 1)
+	local after = shade("After", 1, SHADE_FAR)
+	after.AnchorPoint = if across then Vector2.new(1, 0) else Vector2.new(0, 1)
+	after.Position = if across then UDim2.fromScale(1, 0) else UDim2.fromScale(0, 1)
+
+	local rod: Frame? = nil
+	if list.ScrollBarThickness > 0 then
+		list.ScrollBarImageTransparency = 1
+		local made = Instance.new("Frame")
+		made.Name = "Rod"
+		made.AnchorPoint = if across then Vector2.new(0, 1) else Vector2.new(1, 0)
+		made.BackgroundColor3 = Color3.new(1, 1, 1)
+		made.BorderSizePixel = 0
+		made.ZIndex = 2 -- the shadows don't darken it
+		Kit.corner(made, UDim.new(1, 0))
+		local lit = Instance.new("UIGradient") -- across it: brass, lit from one side
+		lit.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Theme.Colors.bulb),
+			ColorSequenceKeypoint.new(0.45, Theme.Colors.bulbRing),
+			ColorSequenceKeypoint.new(1, Theme.Colors.bulbDim),
+		})
+		lit.Rotation = if across then 90 else 0
+		lit.Parent = made
+		made.Parent = window
+		rod = made
+	end
+
 	local function look()
-		local most = math.max(0, list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y)
-		local above = math.clamp(list.CanvasPosition.Y, 0, most) -- a finger can pull it further
-		local below = most - above
-		over.Visible = above > 1
-		over.BackgroundTransparency = 1 - math.clamp(above / full, 0, 1)
-		under.Visible = below > 1
-		under.BackgroundTransparency = 1 - math.clamp(below / full, 0, 1)
+		local whole, shown, at = list.AbsoluteCanvasSize, list.AbsoluteWindowSize, list.CanvasPosition
+		local long = if across then whole.X else whole.Y
+		local room = if across then shown.X else shown.Y
+		local most = math.max(0, long - room)
+		local passed = math.clamp(if across then at.X else at.Y, 0, most) -- a finger can pull it further
+		local left = most - passed
+		before.Visible = passed > 1
+		before.BackgroundTransparency = 1 - math.clamp(passed / SHADE_FULL, 0, 1)
+		after.Visible = left > 1
+		after.BackgroundTransparency = 1 - math.clamp(left / SHADE_FULL, 0, 1)
+		if rod then
+			rod.Visible = most > 1
+			if most > 1 then
+				local from, share = passed / long, room / long
+				rod.Position = if across
+					then UDim2.new(from, 0, 1, -ROD_AIR)
+					else UDim2.new(1, -ROD_AIR, from, 0)
+				rod.Size = if across then UDim2.new(share, 0, 0, ROD) else UDim2.new(0, ROD, share, 0)
+			end
+		end
 	end
 	for _, name in { "AbsoluteCanvasSize", "AbsoluteWindowSize", "CanvasPosition" } do
 		list:GetPropertyChangedSignal(name):Connect(look)
 	end
 	look()
-	return function(inset, top, deep)
-		local free = inset + list.ScrollBarThickness + 1 -- the scroll bar stays bright
-		over.Position = UDim2.fromOffset(inset, top)
-		over.Size = UDim2.new(1, -(inset + free), 0, deep)
-		under.Position = UDim2.new(0, inset, 1, -inset)
-		under.Size = UDim2.new(1, -(inset + free), 0, deep)
-		full = deep
-		look()
-	end
+	window.Parent = list.Parent
 end
 
 -- A menu (70% x 75% of the screen, at most 720 x 520 px): a dark back in a
@@ -1970,8 +2028,7 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	body.CanvasSize = UDim2.new()
 	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
-	body.ScrollBarThickness = 6
-	body.ScrollBarImageColor3 = Theme.Colors.gold
+	body.ScrollBarThickness = 8 -- easy to grab with a mouse; it shows as a rod (Kit.scroller)
 	body.ZIndex = 2
 	body.Parent = board
 	local layout = Instance.new("UIListLayout")
@@ -1984,7 +2041,7 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	bodyPadding.PaddingBottom = UDim.new(0, 12)
 	bodyPadding.Parent = body
 
-	local putShades = Kit.shades(board, body)
+	Kit.scroller(body)
 
 	local wantedBody: number? = nil -- fit's ask, in px
 	local hugged: ((room: number) -> number)? = nil -- hug's
@@ -2043,7 +2100,6 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 		body.Size = UDim2.new(1, -2 * inset, 1, -(bodyTop + inset))
 		bodyPadding.PaddingLeft = UDim.new(0, 12 - inset)
 		bodyPadding.PaddingRight = UDim.new(0, 16 - inset)
-		putShades(inset, bodyTop, math.floor(math.clamp(height * SHADE, SHADE_MIN, SHADE_MAX)))
 	end
 	local screen = if parent:IsA("ScreenGui") then parent else parent:FindFirstAncestorOfClass("ScreenGui")
 	if screen then
