@@ -7,8 +7,8 @@
 | Tag | [Release] |
 | Code tested | `claude/project-thread-q7ntrx`: `Controllers/ToastController`, `Controllers/PhotoController`, `Logic/PhotoWords`, `Systems/GuestNpcs` |
 | Decision | None. No save change, no new remote, no price or rule, no upload |
-| Tested | 2026-12-28, by Claude, outside Studio: the test suite, the game played offline, the notice drawn on five screen sizes by the same tool that drew the photo screens |
-| Result | **PASS outside Studio**, 7 of 7. **Its look in Studio is still to come**, in the build that joins all open work for Andres's playtest |
+| Tested | 2026-12-28, by Claude. First outside Studio: the test suite, the game played offline, the notice drawn on five screen sizes by the same tool that drew the photo screens. Then by hand in Studio, on a new test save, in the build that joins all open work for Andres's playtest (main, #113, the building rebuild, #114, the booths and this) |
+| Result | **PASS**, 9 of 9 |
 | Score | **3/10** (expected 3): you see more of your cinema while a star waits for you, and your photos without a line over them; it is polish on the photos (PR #119), nobody stays or comes back for it |
 
 ## What changed
@@ -33,7 +33,9 @@ Passing toasts keep their width: they go away by themselves.
 | 5 | The seat warning with new words, and its tap | PASS | Offline: the same notice, resized; the tap still marks the seats |
 | 6 | The outline of all stars | PASS | Offline: every star's outline on the server is `Occluded`; a test keeps it so |
 | 7 | Whole suite and checks | PASS | 2,685 passed, 0 failed (2 new); StyLua, Selene and luau-lsp clean |
-| 8 | In Studio | To do | Build mode with a star on the carpet, and a star that sits behind the Star Wall |
+| 8 | In Studio: the notice in build mode | PASS | "📷 Take Glu Glu's photo!" is 275 x 38 px in Studio's window, a tap counts on 275 x 44, and the camera ends 8 px before the words. One click closes build mode and puts you behind the camera with 3 photos left. The seat warning is as wide as its words too. No error of ours in the output |
+| 9 | In Studio: stars behind the Star Wall | PASS | Two Glu Glus in the ticket line right behind it: no gold line over the photos. From the other side both have their gold outline, and their name labels are still drawn on top of everything |
 
-Pictures: `/mnt/project-files/star-ideas/photo-notice/before-after.jpg`; what
-it looked like in Studio before: `star-ideas/last-look/pictures/`, 08 and 11.
+Pictures, in `/mnt/project-files/`: `star-ideas/photo-notice/before-after.jpg`
+(drawn), `playtest-2026-12-28-trial/pictures/creatures/` 01 to 06 (Studio), and
+`star-ideas/last-look/pictures/` 08 and 11 (Studio, before).
