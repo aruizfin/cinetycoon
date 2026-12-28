@@ -16,7 +16,7 @@
 
 | # | Check | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | Whole suite and checks | PASS | 2,802 passed, 0 failed (119 new, for the pieces, the icons, the top row, how big words can be, where a line ends, where a notice lies, how the cash counts and the prompts); StyLua, Selene, luau-lsp strict clean |
+| 1 | Whole suite and checks | PASS | 2,809 passed, 0 failed (126 new, for the pieces, the icons, the top row, how big words can be, where a line ends, where a notice lies, how the cash counts and the prompts); StyLua, Selene, luau-lsp strict clean |
 | 2 | The code knows where each piece and icon is on its picture | PASS | `tests/Skin.spec.luau`, `tests/IconAtlas.spec.luau`, against the art's own lists |
 | 3 | A piece always fits what it dresses, from 8 x 8 px to 2000 x 1200 | PASS | `tests/Skin.spec.luau` |
 | 4 | No word too small, no button under 44 px, nothing covered or cut off, in 34 screens | PASS | Drawn from the real client code on 10 screen sizes, from the smallest iPhone (568 x 320) to a 1920 x 1080 PC. It found 13 things, all fixed: the "New film" tag lay on the reward's picture, the Shop's cards sat 12 px too far left, speech bubbles had the colour of the paper cards. Looked at all of them once more at the end, 300 pictures, with a new check for what is cut off: 4 more, fixed. The "2x" tag touched the line over the money on the Welcome back card, the clapper board on the "New film!" card had its top cut off, "Name your cinema" touched its icon on the smallest iPhone, and a sliver of the goal's reward showed over the star banner |
@@ -38,6 +38,7 @@
 | 20 | Joined with what was merged on the evening of the 27th: the slower start (#116), the names over the stars (#112), their new order (#118) and the star photos (#119) | PASS | Every test of all of them, all 57 goals by the bots. A new player's first minutes, the camera's 11 screens and what the Pellicano says, drawn on the 11 sizes: about 200 pictures, 4 weak spots, all fixed. "Snap!" hung over its button's edge on phones: it is one of our keys now, the camera over the word. The photos still to take were see-through boxes like on a web page: they are blank instant photos. Two lines came out at 10 and 12 px on the smallest iPhone, and are shorter and 14 and 15 px now ("It's signed! One more for fun?", "260 more for 3 stars and the Pellicano!") |
 | 21 | No word stands alone on a line | PASS | 81 screens on 11 sizes. 170 of the 321 texts that took two lines or more ended with a word alone or began a sentence at a line's end ("Hire a Cashier in the Staff / menu."), in 8 places: notices, the guide, the banner, the Shop, the staff cards, the photo card, the Cinema stars card, a hint. None of 354 now. 18 that had only just fitted on one line take two: Roblox rounds sizes up (check 18), and a word would have dropped off there. It turned up a real fault, too: words in a box with no width would have kept the code that breaks lines busy for ever, and the game would have frozen. It never came to that in the bots' games. Fixed, with a test |
 | 22 | The key on a counter makes way for a worker's name (asked for by the staff thread, which saw it in Studio) | PASS | `Ui/PromptKey` stands where the prompt's `UIOffset` says, as Roblox's own key does, and slides there. With #114 on top the key covers a name in 0 of 270 looks at the counters on 6 screen sizes (the staff thread's count) |
+| 23 | The notices that stay ("Guests can't reach 4 seats. Tap to show them.") are as big as a finger, too | PASS | Check 4 had missed them: none of its screens showed one. The legendaries thread found it. What a finger hits was as thin as the strip, 34 to 36 px on a phone. It is 44 px now on all 11 sizes, and the strip you see is as thin as before. On 3 sizes such a notice cut the letters on the Upgrades menu's sign: it moves up to the cash's edge there, and none of 110 notices cuts a letter now. Seven tests (`tests/Notices.spec.luau`), which fail on the old code |
 
 ## Studio steps (after the upload)
 
@@ -62,6 +63,9 @@
    menu while the "New film!" card is up: it goes at once, and comes back
    when the menu is closed. On a phone a notice over an open menu lies right
    on its sign, or clear of its letters.
+   `/photo tricheco`, then open the Staff menu while the star poses: the
+   notice is clear of the sign's letters, and a tap right under it opens the
+   camera too. Wall a seat in while you build: the same tap flashes it red.
 7. **Over the world**: the bubble over a counter and a guest's order while the
    camera moves close and far: the bubble keeps its shape and its tail.
 8. **Build mode** on a PC and on a phone: the tabs, the cards (every name one

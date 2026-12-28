@@ -19,8 +19,9 @@
 --     up; a second one waits its turn.
 --   * Legendary, Mythic and rarity messages also go in the chat, in gold.
 --   * Sticky toasts stay until taken back (stick / unstick): build mode's
---     warnings that stay (section 5.7). They sit above the passing toasts,
---     and a tap on one calls back.
+--     warnings that stay (section 5.7), and a star that poses for a photo
+--     while you build or read a menu (D-103). They sit above the passing
+--     toasts, and a tap on one, or right under it, calls back.
 --
 -- Server messages arrive on the "Announce" remote as (text, kind?, topic?);
 -- kind defaults to "info". A message with a topic that is muted (mute) is
@@ -87,6 +88,7 @@ type Notice = {
 	label: TextLabel,
 	text: string, -- its words, without the line breaks layoutNotice puts in
 	holder: GuiObject?, -- a toast's CanvasGroup, as tall as the card and its shadow
+	tap: GuiObject?, -- a sticky's button, as tall as a finger needs
 	least: number, -- px: the card is at least this wide (stand)
 }
 
@@ -101,7 +103,7 @@ type Toast = {
 }
 
 type Sticky = {
-	button: TextButton,
+	button: TextButton, -- what a tap hits; the card you see is on it
 	notice: Notice,
 	onTap: (() -> ())?,
 }
@@ -173,17 +175,23 @@ local function layoutNotice(notice: Notice)
 	card.Size = UDim2.fromOffset(math.max(left + math.ceil(words.X) + right, notice.least), height)
 	icon.Size = UDim2.fromOffset(side, side)
 	icon.Position = UDim2.new(0, side // 2 - over, 0.5, 0)
-	local holder = notice.holder
+	local holder, tap = notice.holder, notice.tap
 	if holder then
 		card.Position = UDim2.new(0.5, over // 2, 0, MARGIN_TOP)
 		holder.Size = UDim2.new(1, 0, 0, height + MARGIN_TOP + MARGIN_BOTTOM)
+	elseif tap then
+		-- The card is thinner than a finger needs, so right under it counts too.
+		card.Position = UDim2.new(0.5, 0, 0, height // 2)
+		tap.Size = UDim2.fromOffset(card.Size.X.Offset, math.max(height, Theme.MIN_TAP))
 	end
 end
 
 -- Puts the stack under the cash, as low as the lowest source asks
 -- (setTopOffset). While a menu is open the one toast there is lies right on
 -- the letters of its sign, and hides all of them, where it would hide half
--- of them: on a phone the sign is just under the cash.
+-- of them: on a phone the sign is just under the cash. A sticky stays for as
+-- long as a star poses, so it leaves the letters alone: it goes up to the
+-- cash's edge.
 local function stand(slide: boolean)
 	local list = stack
 	local gui = if list then list.Parent else nil
@@ -192,13 +200,19 @@ local function stand(slide: boolean)
 	end
 	local usual = Theme.PADDING + topOffset
 	local down = 0
+	local from: Vector2?, to: Vector2? = nil, nil
+	if menuLanded then
+		from, to = Panels.letters()
+	end
 	local newest = toasts[#toasts]
-	if newest and next(stickies) == nil then
-		local notice = newest.notice
-		local from: Vector2?, to: Vector2? = nil, nil
-		if menuLanded then
-			from, to = Panels.letters()
+	local _, staying = next(stickies)
+	if staying then
+		if from then
+			local bottom = gui.AbsolutePosition.Y + usual + staying.notice.card.Size.Y.Offset
+			down = -math.clamp(bottom + 1 - from.Y, 0, Theme.PADDING)
 		end
+	elseif newest then
+		local notice = newest.notice
 		local least = 0
 		if from and to then
 			local top = gui.AbsolutePosition.Y + usual + MARGIN_TOP
@@ -224,10 +238,15 @@ local function stand(slide: boolean)
 	end
 end
 
--- Makes `card` a notice: its kind's icon and `text` on it.
-local function write(card: GuiObject, kind: string, text: string, holder: GuiObject?): Notice
+-- The picture on a notice of `kind`.
+local function pictureOf(kind: string): string
+	return Theme.ToastIcons[kind] or "sparkle"
+end
+
+-- Makes `card` a notice of `kind`: `picture` and `text` on it.
+local function write(card: GuiObject, kind: string, picture: string, text: string): Notice
 	paint(card, kind)
-	local icon = Kit.icon(card, Theme.ToastIcons[kind] or "sparkle", { anchor = Vector2.new(0.5, 0.5) })
+	local icon = Kit.icon(card, picture, { anchor = Vector2.new(0.5, 0.5) })
 	icon.ZIndex = 2
 	local label = Instance.new("TextLabel")
 	label.Name = "Text"
@@ -244,7 +263,8 @@ local function write(card: GuiObject, kind: string, text: string, holder: GuiObj
 		icon = icon,
 		label = label,
 		text = text,
-		holder = holder,
+		holder = nil,
+		tap = nil,
 		least = 0,
 	}
 	label:GetPropertyChangedSignal("TextBounds"):Connect(function()
@@ -402,7 +422,8 @@ local function present(text: string, kind: string?, topic: string?)
 	card.Name = "Card"
 	card.AnchorPoint = Vector2.new(0.5, 0)
 	card.Parent = frame
-	local notice = write(card, k, text, frame)
+	local notice = write(card, k, pictureOf(k), text)
+	notice.holder = frame
 	local scale = Instance.new("UIScale")
 	scale.Name = "KitScale" -- Kit.pop reuses it
 	scale.Scale = if GuiService.ReducedMotionEnabled then 1 else 0.7
@@ -470,30 +491,36 @@ end
 
 -- Shows a toast that stays until `unstick(id)`, above the passing toasts,
 -- such as "Guests can't reach 4 seats. Tap to show them." `kind` as in
--- show (default "warning"), for its icon: a sticky is gold card stock, as
--- it can be tapped. A tap on it calls `onTap`. The same id again changes its
--- text, icon and callback.
-function ToastController.stick(id: string, text: string, kind: string?, onTap: (() -> ())?)
+-- show (default "warning"), for its icon, or `picture`, an icon of its own: a
+-- sticky is gold card stock, as it can be tapped. A tap on it calls `onTap`.
+-- The same id again changes its text, icon and callback.
+function ToastController.stick(id: string, text: string, kind: string?, onTap: (() -> ())?, picture: string?)
 	local list = ensureStack()
 	local k = if kind and Theme.TOAST_SECONDS[kind] then kind else "warning"
+	local shown = picture or pictureOf(k)
 	local existing = stickies[id]
 	if existing then
 		existing.notice.text = text
 		layoutNotice(existing.notice)
-		Kit.setIcon(existing.notice.icon, Theme.ToastIcons[k] or "sparkle")
+		Kit.setIcon(existing.notice.icon, shown)
 		existing.onTap = onTap
 		return
 	end
 	local button = Instance.new("TextButton")
 	button.Name = `Sticky_{id}`
 	button.LayoutOrder = -1 -- above the passing toasts (theirs count up from 1)
+	button.BackgroundTransparency = 1
 	button.AutoButtonColor = false
 	button.Text = ""
-	local notice = write(button, "rarity", text)
-	Kit.setIcon(notice.icon, Theme.ToastIcons[k] or "sparkle")
+	local card = Instance.new("Frame")
+	card.Name = "Card"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Parent = button
+	local notice = write(card, "rarity", shown, text)
+	notice.tap = button
 	local sticky: Sticky = { button = button, notice = notice, onTap = onTap }
 	button.Activated:Connect(function()
-		Kit.press(button)
+		Kit.press(card)
 		local tap = sticky.onTap
 		if tap then
 			tap()
@@ -502,7 +529,8 @@ function ToastController.stick(id: string, text: string, kind: string?, onTap: (
 	button.Parent = list
 	stickies[id] = sticky
 	layoutNotice(notice)
-	Kit.pop(button, 1.05)
+	stand(false)
+	Kit.pop(card, 1.05)
 end
 
 -- Takes a sticky toast away (nothing if it is not showing).
@@ -512,8 +540,12 @@ function ToastController.unstick(id: string)
 		return
 	end
 	stickies[id] = nil
-	Kit.forget(sticky.button)
+	local scale = sticky.notice.card:FindFirstChildWhichIsA("UIScale")
+	if scale then
+		Kit.forget(scale)
+	end
 	sticky.button:Destroy()
+	stand(false)
 end
 
 -- LEGENDARY BANNER ------------------------------------------------------------------

@@ -153,15 +153,17 @@ same way looks like a web page, however good its pictures are.
    looked. Leave a line 5% of its room free anyway: Roblox rounds a text's
    size up to a whole pixel of the screen, so on a laptop at 125% a word of
    20 px is as wide as one of 20.8 (measured in Studio, 2026-12-27).
-7. Every button is at least 44 px (`Theme.MIN_TAP`). A tool's key has a
-   picture of what it does beside its word (`Ui/ActionBar`, by its id): on a
-   phone you find it by the picture. The keyboard's key for it is a small
+7. Every button is at least 44 px (`Theme.MIN_TAP`), also one that looks
+   thinner: a notice you can tap has room for a finger under it. A tool's key
+   has a picture of what it does beside its word (`Ui/ActionBar`, by its id):
+   on a phone you find it by the picture. The keyboard's key for it is a small
    dark tag on its corner ("R"), not a word in it ("Rotate (R)").
 8. Things may lie over an edge, never over words: a red tag sits on a
    card's corner or top edge, clear of the lines round it. A notice that
    can't stay clear of the letters on a menu's sign hides all of them for its
-   few seconds (`TextFit.cover`), never half. What leans over a
-   sign's top needs room inside the CanvasGroup, or its tip is cut off.
+   few seconds (`TextFit.cover`), never half. One that stays moves up to the
+   cash's edge instead. What leans over a sign's top needs room inside the
+   CanvasGroup, or its tip is cut off.
 9. A new icon or piece is modelled in [art/hud](../art/hud/README.md), never
    an emoji and never taken from another game.
 10. A `ProximityPrompt` on something in your cinema is never Roblox's black
