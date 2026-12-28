@@ -2,14 +2,17 @@
 -- TagCover: a staff name tag steps out of the way of a cinema screen's
 -- picture. Seen from behind the Cleaner, "CLEANER Lv 1" sat right on the
 -- film title, "Love in Row F" (playtest 2026-12-24, finding 5). PR 56 made
--- the tags smaller and shorter-sighted; this hides one while it would cover
--- a picture you are looking at, and shows it again once it is clear.
+-- the tags smaller and shorter-sighted; this says when one would cover a
+-- picture you are looking at, and when it is clear again. Such a tag folds
+-- to its icon or goes (StaffTag.shape); "hidden" and "shows" below are that.
 --
 -- Pure and unit tested (tests/TagCover.spec.luau): no Roblox APIs. Boxes are
 -- in viewport pixels, x to the right and y down, the space of
 -- Camera:WorldToViewportPoint; a projected point's z is its depth in studs
--- in front of the camera (0 or less: behind it). StaffAnimationController
--- measures the tags and the pictures and hides the tags.
+-- in front of the camera (0 or less: behind it). StaffController measures the
+-- tags (Logic/StaffTag) and the pictures and hides the tags. A picture you
+-- can't see from here covers nothing: StaffController looks past the tag at
+-- each of its `looks`.
 
 local TagCover = {}
 
@@ -17,9 +20,12 @@ export type Point = { x: number, y: number, z: number }
 export type Box = { x0: number, y0: number, x1: number, y1: number }
 
 TagCover.MARGIN = 6 -- px: a tag this close to a picture counts as on it
+TagCover.SWAY = 4 -- px more than that for a folded name to be off a film: a head moves a little all the time
 TagCover.CLEAR = 40 -- px: a hidden tag shows again only this far from every picture, so it never flickers at an edge
+TagCover.HUD_CLEAR = 12 -- px: the same for the boxes of the game's own buttons, which never move
 TagCover.NEAR = 0.1 -- studs: a picture passing the camera is cut this far in front of it (inFront)
 TagCover.SHOW_AFTER = 0.5 -- s: a hidden tag shows again only once it has been clear this long (settle)
+TagCover.CLOSE_AFTER = 2 -- s: the same while a film is off it but less than CLEAR px away (folds)
 
 -- The part of a flat shape in front of the camera: `points` in order round
 -- it (any space, as {x, y, z}), `depths` how far in front of the camera each
@@ -53,7 +59,7 @@ end
 -- The box a picture covers on the screen, from its corners projected.
 -- Nil when they are all behind the camera (or there are none). When only
 -- some are, the picture reaches past the camera's side and fills the view:
--- the whole viewport. StaffAnimationController cuts the picture at the
+-- the whole viewport. StaffController cuts the picture at the
 -- camera first (inFront), so the corners it projects are all in front.
 function TagCover.pictureBox(corners: { Point }, viewWidth: number, viewHeight: number): Box?
 	local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
@@ -77,48 +83,44 @@ function TagCover.pictureBox(corners: { Point }, viewWidth: number, viewHeight: 
 	return { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 end
 
--- The box of a tag centred on `centre` (its middle, projected): `width` x
--- `height` studs at its depth, `pixelsAtOneStud` being how many px one stud
--- covers one stud away (viewport height / (2 tan(field of view / 2))), and
--- never bigger than `maxWidth` x `maxHeight` px, its text's size limit. Nil
--- when the tag is behind the camera.
-function TagCover.tagBox(
-	centre: Point,
-	width: number,
-	height: number,
-	pixelsAtOneStud: number,
-	maxWidth: number,
-	maxHeight: number
-): Box?
-	if centre.z <= 0 then
-		return nil
-	end
-	local scale = pixelsAtOneStud / centre.z
-	local halfWidth = math.min(width * scale, maxWidth) / 2
-	local halfHeight = math.min(height * scale, maxHeight) / 2
-	return {
-		x0 = centre.x - halfWidth,
-		y0 = centre.y - halfHeight,
-		x1 = centre.x + halfWidth,
-		y1 = centre.y + halfHeight,
-	}
-end
-
-local function near(a: Box, b: Box, margin: number): boolean
+-- Whether two boxes touch, or are less than `margin` px apart.
+function TagCover.near(a: Box, b: Box, margin: number): boolean
 	return a.x0 < b.x1 + margin and b.x0 < a.x1 + margin and a.y0 < b.y1 + margin and b.y0 < a.y1 + margin
 end
 
 -- Whether the tag with box `tag` is hidden, given the boxes of the pictures
 -- behind it: while it comes within MARGIN px of one; once hidden (`wasHidden`)
--- until it is CLEAR px from all of them.
-function TagCover.hidden(tag: Box, pictures: { Box }, wasHidden: boolean): boolean
-	local margin = if wasHidden then TagCover.CLEAR else TagCover.MARGIN
+-- until it is `clear` px (CLEAR) from all of them.
+function TagCover.hidden(tag: Box, pictures: { Box }, wasHidden: boolean, clear: number?): boolean
+	local margin = if wasHidden then clear or TagCover.CLEAR else TagCover.MARGIN
 	for _, picture in pictures do
-		if near(tag, picture, margin) then
+		if TagCover.near(tag, picture, margin) then
 			return true
 		end
 	end
 	return false
+end
+
+-- Where to look past the tag for the film: the points of a grid over it and
+-- `margin` px round it, as many across as down, its edges included. A
+-- picture's box on this screen is more than the picture: it goes on where a
+-- wall hides the film, and round a picture seen at a slant. By boxes alone a
+-- four-screen cinema folded the names at the booths nearly everywhere, over
+-- films nobody could see from there (PR 114's Studio test).
+TagCover.GRID = 3
+export type Look = { x: number, y: number }
+function TagCover.looks(tag: Box, margin: number): { Look }
+	local points: { Look } = {}
+	local last = TagCover.GRID - 1
+	for down = 0, last do
+		for across = 0, last do
+			table.insert(points, {
+				x = tag.x0 - margin + (tag.x1 - tag.x0 + 2 * margin) * across / last,
+				y = tag.y0 - margin + (tag.y1 - tag.y0 + 2 * margin) * down / last,
+			})
+		end
+	end
+	return points
 end
 
 -- Whether a tag is hidden after this check, and when it was first seen clear
@@ -131,12 +133,14 @@ end
 -- again 0.1 s apart (PR 66 Studio test, twice in 45 minutes). With a 6-to-16
 -- px gap and 0.3 s, a tag swinging 40 px across the picture's edge once a
 -- second still came back for 0.1 to 0.25 s each swing (PR 71 Studio test);
--- 6 to 40 px and 0.5 s keep it hidden until it is well clear.
+-- 6 to 40 px and 0.5 s keep it hidden until it is well clear. `after`: other
+-- than SHOW_AFTER seconds.
 function TagCover.settle(
 	hidden: boolean,
 	covered: boolean,
 	clearSince: number?,
-	now: number
+	now: number,
+	after: number?
 ): (boolean, number?)
 	if covered then
 		return true, nil
@@ -146,10 +150,26 @@ function TagCover.settle(
 	local since = clearSince or now
 	-- A millisecond of slack: checks 0.1 s apart don't add up to exactly 0.3
 	-- in floating point, and a tag shouldn't wait a fourth check for that.
-	if now - since >= TagCover.SHOW_AFTER - 0.001 then
+	if now - since >= (after or TagCover.SHOW_AFTER) - 0.001 then
 		return false, nil
 	end
 	return true, since
+end
+
+-- The same for a name and the films behind it. `on`: one is behind it or
+-- touches it (MARGIN, and SWAY once folded); `by`: one is less than CLEAR px
+-- away. It folds at once, and opens SHOW_AFTER seconds after it is well
+-- clear, or CLOSE_AFTER seconds after it is just off the film: nothing
+-- swings then. Without that, a name 30 px from a film seen through a window
+-- stayed folded for as long as you stood there (PR 114's Studio test).
+-- `clocks` keeps the two times from check to check.
+export type Clocks = { well: number?, just: number? }
+function TagCover.folds(hidden: boolean, on: boolean, by: boolean, clocks: Clocks, now: number): boolean
+	local close, well = TagCover.settle(hidden, on or by, clocks.well, now)
+	local still, just = TagCover.settle(hidden, on, clocks.just, now, TagCover.CLOSE_AFTER)
+	clocks.well = well
+	clocks.just = just
+	return close and still
 end
 
 return TagCover

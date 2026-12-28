@@ -14,7 +14,8 @@
 --   * the owner gets SeatsToClean too: every seat with trash, for the
 --     Cleaner's card;
 --   * the ticket booth's Counter part gets SoldOut: "" while it can sell,
---     else "trash", "full" or "noSeats";
+--     else "trash", "full" or "noSeats"; the owner gets it too, for what
+--     their Cashier says (Logic/StaffTalk);
 --   * onChanged listeners hear when guests sit or leave, trash appears or
 --     goes, or the seats change: GuestNpcs moves guests, Cleaning draws
 --     the trash.
@@ -158,6 +159,7 @@ local function publish(owner: Player, state: Showtimes.State)
 	owner:SetAttribute("SeatsToClean", Showtimes.trashTotal(state))
 	publishFilms(owner, state)
 	local soldOut: string = Showtimes.soldOut(state) or ""
+	owner:SetAttribute("SoldOut", soldOut)
 	for _, counter in CollectionService:GetTagged(TICKET_TAG) do
 		if Plots.ownerOf(counter) == owner and counter:GetAttribute("SoldOut") ~= soldOut then
 			counter:SetAttribute("SoldOut", soldOut)

@@ -4,13 +4,15 @@
 -- level as gold pips ("LV 5" and 10 pips), what it gives now and at the
 -- next level (the next number in green: "$8 » $9 each") and one big button.
 -- A snack not on the menu yet, or staff not hired yet, wear a dark ribbon
--- over the card's top instead of the level ("NOT ON MENU", "NOT HIRED").
--- Staff cards also show a live line: what waits where they work.
+-- over the card's top instead of the level ("NOT ON MENU", "FOR HIRE").
+-- A staff card is a person (D-101, docs/36-STAFF.md): their portrait
+-- instead of the icon (Ui/StaffPortrait), their name with their job under
+-- it, and what they say about their work, in red when they can't keep up.
 --
 -- On a short screen (a phone held sideways) a card is a row instead, with
--- the same parts: the icon on the left, the name, the level (or the
--- ribbon's words on a dark pill) and the numbers in the middle, the button
--- on the right; a staff row's live line sits at the end of its name line.
+-- the same parts: the icon or the portrait on the left, the name, the level
+-- (or the ribbon's words on a dark pill) and the numbers in the middle, the
+-- button on the right; what a worker says sits at the end of the name line.
 --
 -- The button: green when you can afford it; grey when you can't, with a
 -- green fill that shows how much of the price you have; "..." while the
@@ -29,23 +31,26 @@ local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
 local Format = require(Logic:WaitForChild("Format"))
 local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
 local MenuLayout = require(Logic:WaitForChild("MenuLayout"))
+local StaffTalk = require(Logic:WaitForChild("StaffTalk"))
 local UpgradeRows = require(Logic:WaitForChild("UpgradeRows"))
 
 local Ui = script.Parent
 local Kit = require(Ui:WaitForChild("Kit"))
+local StaffPortrait = require(Ui:WaitForChild("StaffPortrait"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
 local UpgradeCards = {}
 
 -- "small": a snack card (and the ticket card on a narrow screen); "hero":
--- the tall ticket card on a wide screen; "staff": a staff card with its live
--- line; "row" and "staffRow": the same on a short screen (MenuLayout's rows).
+-- the tall ticket card on a wide screen; "staff": a worker's card; "row" and
+-- "staffRow": the same on a short screen (MenuLayout's rows).
 export type Kind = "small" | "hero" | "staff" | "row" | "staffRow"
 
 export type Look = {
 	waiting: boolean, -- a request is out: the button shows "..."
 	note: string?, -- the line under the numbers when the row has none ("Every guest pays")
-	status: UpgradeRows.Status?, -- a staff card's live line
+	who: string?, -- a worker's name; their job is the row's name
+	says: StaffTalk.Line?, -- what they say
 }
 
 export type Card = {
@@ -54,6 +59,7 @@ export type Card = {
 	place: (rect: MenuLayout.Rect, kind: Kind) -> (),
 	draw: (row: UpgradeRows.Row, look: Look) -> (),
 	spotlight: () -> (), -- a gold ring pulses round the card: "this one"
+	portrait: StaffPortrait.Portrait?, -- a worker's
 }
 
 local CORNER = 12 -- px: the card's round corners
@@ -64,6 +70,8 @@ local SPOTLIGHT_PULSES = 3 -- the ring fades out and back this many times
 local SPOTLIGHT_PULSE = TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 local SPOTLIGHT_RING = 3 -- px the ring stands out past the card's edge
 local DIM_HEX = Theme.Cards.dim:ToHex()
+local ROW_FACE = 1.15 -- a row's portrait: this many times as wide as it is tall
+local ROW_JOB = 6.4 -- a row's job title ("Snack Worker"): its width, per px of its line's height
 
 -- A height in px: `share` of the card's height, within min and max.
 type Size = { share: number, min: number, max: number }
@@ -73,6 +81,7 @@ type Sizes = {
 	button: Size,
 	ribbon: Size,
 	name: Size,
+	job: Size?,
 	level: Size,
 	effect: Size,
 	note: Size?,
@@ -100,13 +109,14 @@ local SIZES: { [Kind]: Sizes } = {
 		note = { share = 0.055, min = 12, max = 24 },
 	},
 	staff = {
-		pad = 0.06,
-		button = { share = 0.2, min = Theme.MIN_TAP, max = 56 },
-		ribbon = { share = 0.1, min = 18, max = 26 },
-		name = { share = 0.09, min = 14, max = 24 },
-		level = { share = 0.065, min = 10, max = 16 },
-		effect = { share = 0.16, min = 24, max = 40 }, -- two lines: "Sells 16 » 21 / tickets a minute"
-		status = { share = 0.1, min = 18, max = 28 },
+		pad = 0.05,
+		button = { share = 0.15, min = Theme.MIN_TAP, max = 56 },
+		ribbon = { share = 0.07, min = 18, max = 26 },
+		name = { share = 0.075, min = 16, max = 30 },
+		job = { share = 0.045, min = 11, max = 18 },
+		level = { share = 0.045, min = 10, max = 16 },
+		effect = { share = 0.058, min = 13, max = 22 },
+		status = { share = 0.07, min = 18, max = 28 },
 	},
 }
 
@@ -141,14 +151,31 @@ local function effectText(effect: UpgradeRows.Effect): string
 	return text .. effect.tail
 end
 
+-- What a worker says: the colour of the words, and a light one behind them.
+local function moodColors(mood: StaffTalk.Mood): (Color3, Color3)
+	local cards = Theme.Cards
+	if mood == "calm" then
+		return cards.dim, cards.status
+	end
+	local color = if mood == "busy" then cards.busy else cards.good
+	return color, color:Lerp(Color3.new(1, 1, 1), 0.86)
+end
+
 -- The price in Fredoka One inside the button's Luckiest Guy (its $ reads badly).
 local function priceText(price: number): string
 	return `<font face="{Theme.FONT_NAME}">{Format.price(price)}</font>`
 end
 
--- A card for upgrade `id` (with `maxLevel` levels) in `parent`. Placed and
--- drawn later; `onPressed` runs when its button is pressed.
-function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPressed: () -> ()): Card
+-- A card for upgrade `id` (with `maxLevel` levels) in `parent`; `staff`: a
+-- worker's, with their portrait. Placed and drawn later; `onPressed` runs
+-- when its button is pressed.
+function UpgradeCards.new(
+	parent: Instance,
+	id: string,
+	maxLevel: number,
+	staff: boolean,
+	onPressed: () -> ()
+): Card
 	local cards = Theme.Cards
 	local frame = Instance.new("Frame")
 	frame.Name = id
@@ -182,9 +209,17 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 	ribbonText.ZIndex = 2
 	ribbon.Parent = frame
 
-	local icon = Kit.icon(frame, IconAtlas.UPGRADES[id] or IconAtlas.FALLBACK, { name = "Icon" })
+	local icon: GuiObject? = nil
+	local portrait: StaffPortrait.Portrait? = nil
+	if staff then
+		portrait = StaffPortrait.new(frame, id)
+	else
+		icon = Kit.icon(frame, IconAtlas.UPGRADES[id] or IconAtlas.FALLBACK, { name = "Icon" })
+	end
 
 	local name = Kit.label(frame, { name = "Name", color = cards.text, minText = 10, maxText = 32 })
+	local job = Kit.label(frame, { name = "Job", color = cards.dim, minText = 9, maxText = 20 })
+	job.Visible = false
 
 	-- "LV 5" and a pip per level, centred.
 	local level = Instance.new("Frame")
@@ -215,7 +250,7 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		Kit.label(frame, { name = "Effect", color = cards.text, rich = true, minText = 10, maxText = 28 })
 	local note = Kit.label(frame, { name = "Note", color = cards.dim, minText = 9, maxText = 24 })
 
-	-- A staff card's live line, on a light pill.
+	-- What a worker says, on a light pill.
 	local status = Instance.new("Frame")
 	status.Name = "Status"
 	status.BackgroundColor3 = cards.status
@@ -302,10 +337,17 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		fillCorner.CornerRadius = UDim.new(0, math.floor(Theme.CORNER.Scale * buttonHeight))
 
 		local side = math.min(h - 2 * pad, 64)
-		icon.Position = UDim2.fromOffset(pad + 2, math.floor((h - side) / 2))
-		icon.Size = UDim2.fromOffset(side, side)
+		local wide = side
+		if portrait then
+			side = h - 2 * pad
+			wide = math.floor(side * ROW_FACE)
+			portrait.place(pad, pad, wide, side)
+		elseif icon then
+			icon.Position = UDim2.fromOffset(pad + 2, math.floor((h - side) / 2))
+			icon.Size = UDim2.fromOffset(side, side)
+		end
 
-		local x = pad + 2 + side + 10
+		local x = pad + 2 + wide + 10
 		local textWidth = math.max(0, w - x - buttonWidth - pad - 10)
 		local nameHeight = math.clamp(math.floor(h * 0.28), 14, 22)
 		local levelHeight = math.clamp(math.floor(h * 0.2), 10, 15)
@@ -314,8 +356,8 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 
 		local nameWidth = textWidth
 		if placedKind == "staffRow" then
-			-- The live line on its pill at the end of the name line.
-			nameWidth = math.floor(textWidth * 0.44)
+			-- What they say, on its pill at the end of the name line.
+			nameWidth = math.floor(textWidth * 0.42)
 			status.Position = UDim2.fromOffset(x + nameWidth + 6, y)
 			status.Size = UDim2.fromOffset(math.max(0, textWidth - nameWidth - 6), nameHeight)
 		end
@@ -323,13 +365,22 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		name.Size = UDim2.fromOffset(nameWidth, nameHeight)
 		y += nameHeight + GAP
 
-		level.Position = UDim2.fromOffset(x, y)
-		level.Size = UDim2.fromOffset(textWidth, levelHeight)
-		layoutLevel(textWidth, levelHeight, false)
 		-- The ribbon's words go on a dark pill where the level would be.
 		local ribbonHeight = levelHeight + 4
 		ribbon.Position = UDim2.fromOffset(x, y - 2)
-		ribbon.Size = UDim2.fromOffset(math.min(textWidth, ribbonHeight * 7), ribbonHeight)
+		ribbon.Size =
+			UDim2.fromOffset(math.min(textWidth, ribbonHeight * (if portrait then 5 else 7)), ribbonHeight)
+		-- A worker's job comes before their level, or after FOR HIRE.
+		local jobWidth = 0
+		if portrait then
+			jobWidth = math.min(textWidth, math.floor(levelHeight * ROW_JOB)) + 4
+			local jobX = if hasRibbon then x + ribbon.Size.X.Offset + 6 else x
+			job.Position = UDim2.fromOffset(jobX, y - 1)
+			job.Size = UDim2.fromOffset(jobWidth - 4, levelHeight + 2)
+		end
+		level.Position = UDim2.fromOffset(x + jobWidth, y)
+		level.Size = UDim2.fromOffset(textWidth - jobWidth, levelHeight)
+		layoutLevel(textWidth - jobWidth, levelHeight, false)
 		ribbonText.Size = UDim2.fromScale(0.92, 0.84) -- the pill is short: its words fill it
 		ribbonText.Position = UDim2.fromScale(0.5, 0.5)
 		y += levelHeight + GAP
@@ -349,12 +400,14 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		local row = isRow(placedKind)
 		local align = if row then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
 		name.TextXAlignment = align
+		job.TextXAlignment = align
 		effect.TextXAlignment = align
 		square.Visible = not row -- a card's ribbon is a band, square at the bottom; a row's is a pill
 		frame.Position = UDim2.fromOffset(rect.x, rect.y)
 		frame.Size = UDim2.fromOffset(rect.w, rect.h)
 		if row then
 			note.Visible = false -- a row puts the note after the numbers
+			job.Visible = portrait ~= nil
 			layoutRow(rect)
 			return
 		end
@@ -398,6 +451,11 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 			put(level, levelHeight)
 		end
 		layoutLevel(inner, levelHeight, true)
+		local jobSize = sizes.job
+		if jobSize then
+			put(job, px(jobSize, h))
+		end
+		job.Visible = jobSize ~= nil
 		put(name, px(sizes.name, h))
 
 		local ribbonHeight = px(sizes.ribbon, h)
@@ -407,9 +465,13 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		ribbonText.Position = UDim2.fromScale(0.5, 0.54)
 		local top = if hasRibbon then ribbonHeight + 4 else pad
 		local room = y + GAP - 2 - top
-		local side = math.max(0, math.min(inner, room))
-		icon.Position = UDim2.fromOffset(math.floor((w - side) / 2), top + math.floor((room - side) / 2))
-		icon.Size = UDim2.fromOffset(side, side)
+		if portrait then
+			portrait.place(pad, top, inner, math.max(0, room - 2)) -- as wide as the card
+		elseif icon then
+			local side = math.max(0, math.min(inner, room))
+			icon.Position = UDim2.fromOffset(math.floor((w - side) / 2), top + math.floor((room - side) / 2))
+			icon.Size = UDim2.fromOffset(side, side)
+		end
 	end
 
 	local function place(rect: MenuLayout.Rect, kind: Kind)
@@ -428,7 +490,9 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		ribbon.Visible = showRibbon
 		setText(ribbonText, ribbonWords or "")
 
-		setText(name, row.name)
+		local who = look.who
+		setText(name, who or row.name)
+		setText(job, if who then row.name else "")
 		level.Visible = not showRibbon
 		setText(levelText, `LV {row.level}`)
 		for index, pip in pips do
@@ -445,11 +509,13 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		setText(effect, effectLine)
 		setText(note, noteText)
 
-		local live = look.status
-		status.Visible = live ~= nil and (placedKind == "staff" or placedKind == "staffRow")
-		if live then
-			setText(statusText, live.text)
-			setColor(statusText, if live.busy then Theme.Cards.busy else Theme.Cards.dim)
+		local says = look.says
+		status.Visible = says ~= nil and (placedKind == "staff" or placedKind == "staffRow")
+		if says then
+			local color, behind = moodColors(says.mood)
+			setText(statusText, says.text)
+			setColor(statusText, color)
+			status.BackgroundColor3 = behind
 		end
 
 		local price = row.price
@@ -508,7 +574,14 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		end)
 	end
 
-	return { frame = frame, button = button, place = place, draw = draw, spotlight = spotlight }
+	return {
+		frame = frame,
+		button = button,
+		place = place,
+		draw = draw,
+		spotlight = spotlight,
+		portrait = portrait,
+	}
 end
 
 return UpgradeCards

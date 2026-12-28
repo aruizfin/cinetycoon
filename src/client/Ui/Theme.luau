@@ -410,10 +410,11 @@ export type CardColors = {
 	nextValue: Color3, -- what the next level gives ("$19"), green
 	pipOn: Color3, -- a level you own
 	pipOff: Color3,
-	ribbon: Color3, -- the NOT ON MENU / NOT HIRED tab over a card's top
+	ribbon: Color3, -- the NOT ON MENU / FOR HIRE tab over a card's top
 	ribbonText: Color3,
-	status: Color3, -- the pill behind a staff card's live line
-	busy: Color3, -- that line when a lot is waiting
+	status: Color3, -- the pill behind what a staff card says
+	busy: Color3, -- what it says when they can't keep up
+	good: Color3, -- what it says when all is done
 }
 
 Theme.Cards = table.freeze({
@@ -426,6 +427,15 @@ Theme.Cards = table.freeze({
 	ribbonText = Color3.fromRGB(255, 210, 63), -- Colors.heading
 	status = Color3.fromRGB(233, 225, 255),
 	busy = Color3.fromRGB(224, 51, 75), -- Colors.error
+	good = Color3.fromRGB(24, 128, 48),
 } :: CardColors)
+
+-- Behind each worker's portrait, by job (Ui/StaffPortrait; D-101): a light
+-- version of their uniform's colour, so they stand out from it.
+Theme.StaffBackdrops = table.freeze({
+	Cashier = { top = Color3.fromRGB(255, 214, 214), bottom = Color3.fromRGB(240, 134, 142) },
+	SnackWorker = { top = Color3.fromRGB(255, 240, 196), bottom = Color3.fromRGB(246, 200, 92) },
+	Cleaner = { top = Color3.fromRGB(214, 244, 220), bottom = Color3.fromRGB(116, 196, 142) },
+} :: { [string]: { top: Color3, bottom: Color3 } })
 
 return table.freeze(Theme)

@@ -59,17 +59,19 @@ an open chat they shrink until they fit, never under 44 px.
 * On a phone held sideways the body is too short for a card under the
   header (PR 41's Studio test: 173 px, so most buttons sat below the fold).
   Both menus then show **rows**: the icon on the left; the name, the level
-  (or NOT ON MENU / NOT HIRED on a dark pill) and the numbers with the note
+  (or NOT ON MENU / FOR HIRE on a dark pill) and the numbers with the note
   after them in the middle; the button on the right. Two whole rows are in
-  view at once and the menu scrolls; a staff row's live line sits at the end
-  of its name line.
+  view at once and the menu scrolls; the Staff menu shows all three (D-101),
+  each with what they say at the end of the name line.
 
-**Staff** (who works for you): **YOUR TEAM**, "Staff work your counters for
-you · 2 of 3 hired", a card per staff member: cashier, snack worker,
-cleaner. Each has a live line about where they work, read twice a second
-while the menu is open: "Booth: 7 waiting", "Snack bar: 3 orders", "To
-clean: 4 seats" (red from 5). That is the depth: a busy line tells you who
-to hire or train next.
+**Staff** (who works for you): **YOUR TEAM**, "Tap your staff in the cinema
+to see their card · 2 of 3 hired", a card per person: their face, their name
+and their job (cashier, snack worker, cleaner). Each says how it goes, read
+twice a second while the menu is open: "No line. All good!", "3 in line",
+and in red "12 in line! Train me!" when they can't keep up. That is the
+depth: they tell you who to hire or train next. (D-101,
+[36-STAFF.md](36-STAFF.md), which also has the name tags in the cinema.
+Before it, a line about the place: "Booth: 7 waiting", red from 5.)
 
 **The card**, the same in both menus:
 
@@ -80,7 +82,7 @@ to hire or train next.
 | Level | "LV 5" and a gold pip per level owned (10 or 5 pips) |
 | Effect | What it gives now and at the next level, the next number in green: "$8 » $9 each", "$17 » $19 a ticket", "Sells 15 » 20 tickets a minute" |
 | Note | "18% of guests want one" (a snack not on the menu), "Every guest pays" (tickets) |
-| Ribbon | NOT ON MENU or NOT HIRED over the card's top, instead of the level |
+| Ribbon | NOT ON MENU or FOR HIRE over the card's top, instead of the level |
 | Button | BUY / ADD / HIRE / TRAIN with the price. Green when you can afford it; grey with a **green fill** for how much of the price you have; "..." while the server answers; dark MAX at the top level. A tap you can't afford shakes the cash pill and says how much more you need |
 
 Rules:
@@ -95,14 +97,14 @@ Rules:
 
 | Screen | Body | Upgrades | Staff |
 | --- | --- | --- | --- |
-| 1080p monitor | 692 x 452 px | Hero: ticket card 191 px wide, snack cards 157 x 194 px; no scrolling | 3 cards of 224 x 313 px |
-| PC window 1278 x 607 (1530 x 607 too) | 692 x 346 px, grown to 394 | Hero: snack cards 157 x 168 px. The board grows 47 px to show them whole (it used to scroll 41 px, which read as buttons cut off: playtest 2026-12-09, finding 9) | 3 cards |
-| iPhone SE sideways (Studio measured 173 px; 202 with a thinner top bar) | 439 x 173-202 px | Rows: 439 x 63-76 px, 2 in view, scrolls 4 rows | Rows: 3 of 439 x 63-76 px, 2 in view |
-| Narrow but taller body | 439 x 260 px | Flat: 3 columns of 139 x 168 px; scrolls one row | 3 cards of 139 x 210 px |
+| 1080p monitor | 692 x 452 px | Hero: ticket card 191 px wide, snack cards 157 x 194 px; no scrolling | 3 cards of 224 x 392 px |
+| PC window 1278 x 607 (1530 x 607 too) | 692 x 346 px, grown to 394 | Hero: snack cards 157 x 168 px. The board grows 47 px to show them whole (it used to scroll 41 px, which read as buttons cut off: playtest 2026-12-09, finding 9) | 3 cards of 224 x 305 px |
+| iPhone SE sideways (Studio measured 173 px; 202 with a thinner top bar) | 439 x 173-202 px | Rows: 439 x 63-76 px, 2 in view, scrolls 4 rows | Rows: 3 of 439 x 52-62 px, all in view: the header gives them its room |
+| Narrow but taller body | 439 x 260 px | Flat: 3 columns of 139 x 168 px; scrolls one row | Rows: 3 of 439 x 68 px under the header, all in view |
 
-Cards are never under 120 x 168 px (staff 210 tall), so the 44 px button,
-the icon and the text always fit. Rows are never under 56 px, for the same
-44 px button. Cards whenever one fits under the header; rows otherwise.
+Cards are never under 120 x 168 px (staff 236 tall), so the 44 px button,
+the icon or the face, and the text always fit. Rows are never under 56 px
+(staff 50), for the same 44 px button. Cards whenever one fits under the header; rows otherwise.
 
 ## 4. Next slices
 
@@ -116,7 +118,7 @@ the icon and the text always fit. Rows are never under 56 px, for the same
 | PC keys: B build, U upgrades, T staff | [Release] | Speed for PC players |
 | A CINEMA card with stats (money a minute, guests, best film) | [Release] | Depth for players who like numbers (Retail Tycoon 2 keeps stats in Settings) |
 | Milestones / objectives bar | [Release] | Restaurant Tycoon 3's long-term goals; its own design |
-| Staff portraits and names on their cards | [Post-release] | Fits creature staff (D-007's [Release] idea) |
+| Staff portraits and names on their cards | [MVP], built (D-101, [36-STAFF.md](36-STAFF.md)) | Andres's playtest of 2026-12-27: he had a cashier and found no "menu to see her name or to upgrade her" |
 
 Not doing: tabs inside Upgrades (option B: a tab to find on a phone), and
 cheapest-first sorting (cards jumped under your finger).
@@ -125,11 +127,12 @@ cheapest-first sorting (cards jumped under your finger).
 
 | File | Does |
 | --- | --- |
-| `src/shared/Logic/UpgradeRows.luau` | What each card says: fixed order, BUY/ADD/HIRE/TRAIN/MAX, effect parts, the fill, ribbons, red dots per menu, the live line's words |
+| `src/shared/Logic/UpgradeRows.luau` | What each card says: fixed order, BUY/ADD/HIRE/TRAIN/MAX, effect parts, the fill, ribbons, red dots per menu |
+| `src/shared/Logic/StaffTalk.luau` | What a worker says on their card and over their head (D-101) |
 | `src/shared/Logic/MenuLayout.luau` | Where the cards go in px (hero, flat or rows), the staff cards or rows, the rail's button size |
 | `src/shared/Logic/HoldToBuy.luau` | Hold to buy (slice 2): the wait before the first buy and between buys, when a hold stops, how far a finger may slide |
 | `src/client/Ui/UpgradeCards.luau` | Draws one card; its gold spotlight ring |
-| `src/client/Ui/UpgradesPanel.luau` | Both menus: rows, layout, requests, holds, live lines, toasts; `focus(id)` scrolls a card into view and lights it up |
+| `src/client/Ui/UpgradesPanel.luau` | Both menus: rows, layout, requests, holds, what the staff say, toasts; `focus(id)` scrolls a card into view and lights it up |
 | `src/client/Controllers/HudController.luau` | The rail's 4 buttons, red dots, fitting under the chat, over the backdrop; `openStaff(id)` |
 | `src/client/Controllers/CounterBubbleController.luau` | The "7 waiting" bubbles over your counters; a tap opens Staff (slice 2); they slide clear of Roblox's chat |
 | `src/shared/Logic/ScreenDodge.luau` | How far a bubble slides sideways to clear Roblox's chat (unit tested) |

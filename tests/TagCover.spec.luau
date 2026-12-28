@@ -1,5 +1,6 @@
 --!strict
 local TestKit = require("./TestKit")
+local StaffTag = require("../src/shared/Logic/StaffTag")
 local TagCover = require("../src/shared/Logic/TagCover")
 
 type Box = TagCover.Box
@@ -9,8 +10,11 @@ type Point = TagCover.Point
 -- degree field of view: one stud one stud away covers about 532 px.
 local WIDTH, HEIGHT = 1913, 745
 local AT_ONE_STUD = HEIGHT / (2 * math.tan(math.rad(70) / 2))
--- Staff.luau's tag: 4 x 0.8 studs, text no bigger than 130 x 26 px.
-local TAG_W, TAG_H, MAX_W, MAX_H = 4, 0.8, 130, 26
+
+-- A worker's name with its bottom edge at `at` (its size: tests/StaffTag.spec).
+local function tagAt(at: Point): Box?
+	return StaffTag.box(at, AT_ONE_STUD, "pill", false)
+end
 
 local function corners(x0: number, y0: number, x1: number, y1: number, z: number): { Point }
 	return {
@@ -45,31 +49,11 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
-	describe("tagBox", function()
-		it("is as big as its studs far away", function()
-			-- 40 studs away (its MaxDistance) 4 studs cover about 53 px.
-			local box =
-				TagCover.tagBox({ x = 1000, y = 300, z = 40 }, TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)
-			assert(box, "no box")
-			expect(math.abs((box.x1 - box.x0) - 4 * AT_ONE_STUD / 40) < 0.01).toBe(true)
-			expect(math.abs((box.y1 - box.y0) - 0.8 * AT_ONE_STUD / 40) < 0.01).toBe(true)
-			expect(box.x0 + box.x1).toBe(2000) -- centred
-		end)
-		it("stops at the text's size limit up close", function()
-			-- Screen 16b: the Cleaner about 8 studs away; the tag reads 130 x 26.
-			local box = TagCover.tagBox({ x = 1140, y = 306, z = 8 }, TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)
-			expect(box).toEqual({ x0 = 1075, y0 = 293, x1 = 1205, y1 = 319 })
-		end)
-		it("has no box behind the camera", function()
-			expect(TagCover.tagBox({ x = 0, y = 0, z = 0 }, TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)).toBeNil()
-		end)
-	end)
-
 	describe("hidden", function()
 		local picture: Box = { x0 = 500, y0 = 190, x1 = 1410, y1 = 460 }
 
 		it("hides the tag on the film title in screen 16b", function()
-			local tag = TagCover.tagBox({ x = 1140, y = 306, z = 8 }, TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)
+			local tag = tagAt({ x = 1140, y = 306, z = 8 })
 			assert(tag, "no box")
 			expect(TagCover.hidden(tag, { picture }, false)).toBe(true)
 		end)
@@ -97,6 +81,33 @@ return function(t: TestKit.Kit)
 			local other: Box = { x0 = 1600, y0 = 200, x1 = 1900, y1 = 400 }
 			local tag: Box = { x0 = 1700, y0 = 300, x1 = 1830, y1 = 326 }
 			expect(TagCover.hidden(tag, { picture, other }, false)).toBe(true)
+		end)
+	end)
+
+	describe("looks", function()
+		local tag: Box = { x0 = 100, y0 = 200, x1 = 250, y1 = 234 }
+
+		it("looks past the tag at its corners, its edges and its middle", function()
+			local looks = TagCover.looks(tag, 0)
+			expect(#looks).toBe(TagCover.GRID * TagCover.GRID)
+			expect(looks[1]).toEqual({ x = 100, y = 200 })
+			expect(looks[5]).toEqual({ x = 175, y = 217 })
+			expect(looks[9]).toEqual({ x = 250, y = 234 })
+		end)
+		it("looks as far round it as a picture may be to count", function()
+			local shown = TagCover.looks(tag, TagCover.MARGIN)
+			expect(shown[1]).toEqual({ x = 100 - TagCover.MARGIN, y = 200 - TagCover.MARGIN })
+			local hidden = TagCover.looks(tag, TagCover.CLEAR)
+			expect(hidden[9]).toEqual({ x = 250 + TagCover.CLEAR, y = 234 + TagCover.CLEAR })
+		end)
+		it("leaves no gap a cinema screen fits through", function()
+			-- 40 studs wide, 100 studs away: the farthest a four-screen cinema
+			-- puts one. Between two looks round a full-size, folded name:
+			local wide = StaffTag.MAX.w + 2 * TagCover.CLEAR
+			local tall = StaffTag.MAX.h + 2 * TagCover.CLEAR
+			local px = AT_ONE_STUD / 100
+			expect(wide / (TagCover.GRID - 1) < 40 * px).toBe(true)
+			expect(tall / (TagCover.GRID - 1) < 12 * px).toBe(true)
 		end)
 	end)
 
@@ -140,7 +151,7 @@ return function(t: TestKit.Kit)
 			expect(since).toBeNil()
 		end)
 		it("doesn't blink a tag that is clear for one check (PR 66 Studio test)", function()
-			-- Checks every 0.1 s, as StaffAnimationController does: covered,
+			-- Checks every 0.1 s, as StaffController does: covered,
 			-- clear for one check (the walk took it past the picture's edge),
 			-- covered again. Before, it showed at the clear check and hid 0.1 s
 			-- later.
@@ -187,6 +198,54 @@ return function(t: TestKit.Kit)
 					TagCover.settle(hidden, TagCover.hidden(tag, { picture }, hidden), since, check / 10)
 			end
 			expect(hidden).toBe(false)
+		end)
+	end)
+
+	describe("folds", function()
+		-- The name's checks, 0.1 s apart: when it opened, nil if it never did.
+		local function opens(checks: number, on: (number) -> boolean, by: (number) -> boolean): number?
+			local hidden = true
+			local clocks: TagCover.Clocks = {}
+			for check = 0, checks do
+				local now = check / 10
+				hidden = TagCover.folds(hidden, on(now), by(now), clocks, now)
+				if not hidden then
+					return now
+				end
+			end
+			return nil
+		end
+		local function never(_now: number): boolean
+			return false
+		end
+		local function always(_now: number): boolean
+			return true
+		end
+
+		it("folds a name at once when a film is behind it", function()
+			expect(TagCover.folds(false, true, false, {}, 10)).toBe(true)
+			expect(TagCover.folds(false, false, false, {}, 10)).toBe(false)
+		end)
+		it("opens it soon once every film is well away", function()
+			expect(opens(50, never, never)).toBe(TagCover.SHOW_AFTER)
+		end)
+		it("opens it beside a film after a calm moment", function()
+			expect(opens(50, never, always)).toBe(TagCover.CLOSE_AFTER)
+			expect(opens(50, always, always)).toBeNil()
+		end)
+		it("keeps it folded while it swings across a film's edge", function()
+			-- As in the test over this one: 76 +- 20 px beside the edge.
+			local picture: Box = { x0 = 500, y0 = 190, x1 = 1410, y1 = 460 }
+			for _, perSecond in { 0.5, 1, 2 } do
+				local function within(margin: number): (number) -> boolean
+					return function(now: number): boolean
+						local d = 76 + 20 * math.sin(2 * math.pi * perSecond * now)
+						local tag: Box = { x0 = 1410 + d - 65, y0 = 300, x1 = 1410 + d + 65, y1 = 326 }
+						return TagCover.near(tag, picture, margin)
+					end
+				end
+				expect(opens(200, within(TagCover.MARGIN), within(TagCover.CLEAR))).toBeNil()
+			end
 		end)
 	end)
 
@@ -247,8 +306,7 @@ return function(t: TestKit.Kit)
 				{ x = 5, y = 9, z = 35 },
 			}
 			-- The Cleaner's tag across the room, on the left of the view.
-			local tag =
-				TagCover.tagBox(project({ x = -4, y = 2, z = 11 }), TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)
+			local tag = tagAt(project({ x = -4, y = 2, z = 11 }))
 			assert(tag, "no tag box")
 			local whole = {}
 			for _, point in front do
@@ -266,8 +324,7 @@ return function(t: TestKit.Kit)
 			expect(math.floor(shows.x0)).toBe(math.floor(project(front[1]).x))
 			expect(TagCover.hidden(tag, { shows }, false)).toBe(false)
 			-- A tag in front of that part of the picture still hides.
-			local over =
-				TagCover.tagBox(project({ x = 3, y = 2, z = 11 }), TAG_W, TAG_H, AT_ONE_STUD, MAX_W, MAX_H)
+			local over = tagAt(project({ x = 3, y = 2, z = 11 }))
 			assert(over, "no tag box")
 			expect(TagCover.hidden(over, { shows }, false)).toBe(true)
 		end)
