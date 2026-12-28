@@ -50,9 +50,9 @@ says what it means:
 
 | Style (`Kit.styleButton`) | Colour | For |
 | --- | --- | --- |
-| `go` | Green | What spends or earns money: Buy, Hire, Train, Collect, Place, Sell ticket, Serve. **Nothing else is green** |
+| `go` | Green | What spends or earns money: Buy, Hire, Train, Collect, Place, Sell ticket, Serve. **Nothing else is green**, not even the main key when it is free |
 | `plain` | Cream | Everything else |
-| `gold` | Gold | Done, the picked tab, a switch that is on, something you own |
+| `gold` | Gold | The main key when it costs nothing (Done, Move, Apply, Save name, Hang it), the picked tab, a switch that is on, something you own |
 | `stop` | Red | Close, Sell |
 | `disabled` | Grey | Can't use it now; a tap still says why. While you save up for it, it turns green from the left (`Kit.fillButton`) |
 | `dark` | Dark, gold words | Nothing left to do ("Max"), a price tag over land |
@@ -124,6 +124,7 @@ same way looks like a web page, however good its pictures are.
 | `Kit.lights` | A strip of bulbs: `set(3)` lights three, and a bulb that is new pops |
 | `Kit.tail(bubble, "bottom")` | The tail of a speech bubble, at its bottom, top or left |
 | `Kit.panel` | A menu: frame, sign, the icon on the sign's left end (`Theme.PanelIcons`), a red X. `hug` ends the frame where its contents do, `fit` lets it grow, `width()` is the room inside. A click on it stays on it |
+| `Kit.shades(board, list)` | The ends of a long list. It isn't cut off there: while there is more of it that way, it slides into a shadow, and what comes next still shows a little. Every `Kit.panel` has them |
 | `Kit.sign`, `Kit.bulbs` | The lit board for a title, and bulbs that chase along an edge |
 | `Kit.paper(card, top, bottom)` | Tints a card: notices by kind (`Theme.Toasts`) |
 | `Kit.pop`, `Kit.stamp`, `Kit.press`, `Kit.holdKey`, `Kit.land`, `Kit.leave`, `Kit.flash`, `Kit.shake`, `Kit.lightUp` | How things move (above) |
@@ -141,7 +142,8 @@ same way looks like a web page, however good its pictures are.
    looks nice there.
 3. A Frame made of a piece has no `UIListLayout` and no `UIPadding` of its
    own: they would move the piece. Put them on a clear Frame inside it.
-4. Green is for money. One green key on a card.
+4. Green is for money. One green key on a card. A main key that costs nothing
+   is gold; on build mode's keys `Ui/ActionBar` sees to it, by their ids.
 5. Normal case, short words. If a word doesn't fit, use a shorter word. Words
    that do the same job in a list (the prices on its keys, the line under each
    name) go through `Kit.oneSize()`. Roblox fits each to its own box, and

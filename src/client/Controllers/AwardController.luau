@@ -242,7 +242,7 @@ local function build(): Banner
 	local later = Kit.button(root, { name = "Later", text = "Later", style = "plain" })
 	later.ZIndex = 2
 	later.Activated:Connect(close)
-	local place = Kit.button(root, { name = "Place", text = "Place it", style = "go" })
+	local place = Kit.button(root, { name = "Place", text = "Place it", style = "gold" })
 	place.ZIndex = 2
 	place.Activated:Connect(function()
 		local entry = showing

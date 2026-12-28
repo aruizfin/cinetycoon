@@ -66,6 +66,9 @@ local STYLES: { [Style]: Theme.ButtonStyle } = {
 	danger = "stop",
 	on = "gold", -- like the picked tab
 }
+-- Green is for money (docs/14-UI-STYLE.md). These are the main key too, but
+-- cost nothing: gold, like Done.
+local FREE: { [string]: boolean } = { apply = true, floor = true, move = true }
 
 -- What is on each button beside its words (IconAtlas), by its id. One that is
 -- not here has only words.
@@ -153,7 +156,10 @@ function ActionBar.mount(
 		if slot.key then
 			slot.key.frame.Visible = letter ~= nil
 		end
-		Kit.styleButton(button, if action.enabled then STYLES[action.style] else "disabled")
+		local style: Theme.ButtonStyle = if action.style == "go" and FREE[action.id]
+			then "gold"
+			else STYLES[action.style]
+		Kit.styleButton(button, if action.enabled then style else "disabled")
 	end
 
 	local bar = {} :: Bar

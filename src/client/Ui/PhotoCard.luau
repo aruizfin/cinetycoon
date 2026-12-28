@@ -174,7 +174,7 @@ function PhotoCard.show(props: Props): () -> ()
 	if hang then
 		local later = Kit.button(root, { name = "Later", text = "Later", style = "plain", maxText = 26 })
 		later.Activated:Connect(close)
-		local place = Kit.button(root, { name = "Hang", text = "Hang it", style = "go", maxText = 26 })
+		local place = Kit.button(root, { name = "Hang", text = "Hang it", style = "gold", maxText = 26 })
 		place.Activated:Connect(function()
 			if not gone then
 				close()

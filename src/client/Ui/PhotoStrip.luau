@@ -40,7 +40,6 @@ export type Props = {
 	seconds: number, -- how long the card may stay: the line at its bottom
 	button: string?, -- what its button says; nil: no button
 	icon: string?,
-	style: Theme.ButtonStyle?, -- of the button; default "gold"
 	onTap: (() -> ())?,
 	onClose: (() -> ())?, -- nil: no X
 }
@@ -155,7 +154,7 @@ function PhotoStrip.show(props: Props): () -> ()
 			name = "Go",
 			text = props.button,
 			icon = props.icon,
-			style = props.style or "gold",
+			style = "gold",
 			maxText = 26,
 		})
 		made.Activated:Connect(function()

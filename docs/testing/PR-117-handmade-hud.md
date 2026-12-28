@@ -8,7 +8,7 @@
 | Code tested | `claude/project-thread-osh2wn`: `Ui/Kit`, `Ui/Theme`, `Logic/Skin`, `Logic/IconAtlas`, `Shared/Fonts`, every HUD screen, the prompts in your cinema (`Ui/PromptKey`), the signs of the cinema and the town |
 | Decision | D-104, PROPOSED: it replaces the look of D-035. No save change, no new remote, no price or rule |
 | Tested | 2026-12-27 and 28, by Claude, **outside Studio**: the test suite in Lune, the game's own screens drawn on 10 screen sizes, and the whole game played by bots on a stand-in for Roblox. Its own Studio test waits for the five pictures (Andres's yes). Without them the code has run in Studio already, inside the staff thread's test (check 17) |
-| Result | PASS, 22 of 22. **Its own Studio test: not yet** |
+| Result | PASS, 24 of 24. **Its own Studio test: not yet** |
 | Score | **8/10, provisional**: The screen now looks made for a cinema: every button, card and icon is a modelled and lit object, what it is made of says what it means, and the words are easy to read on a small phone. Held at 8 because it is judged from pictures only, build mode has the new look but still its old layout, and a nicer HUD makes players trust the game but is not what they come back for |
 | Expected score | **8/10**, written down before the Studio test |
 
@@ -16,7 +16,7 @@
 
 | # | Check | Result | Evidence |
 | --- | --- | --- | --- |
-| 1 | Whole suite and checks | PASS | 2,809 passed, 0 failed (126 new, for the pieces, the icons, the top row, how big words can be, where a line ends, where a notice lies, how the cash counts and the prompts); StyLua, Selene, luau-lsp strict clean |
+| 1 | Whole suite and checks | PASS | 2,818 passed, 0 failed (135 new, for the pieces, the icons, the top row, how big words can be, where a line ends, where a notice lies, how the cash counts, the prompts and which keys are green); StyLua, Selene, luau-lsp strict clean |
 | 2 | The code knows where each piece and icon is on its picture | PASS | `tests/Skin.spec.luau`, `tests/IconAtlas.spec.luau`, against the art's own lists |
 | 3 | A piece always fits what it dresses, from 8 x 8 px to 2000 x 1200 | PASS | `tests/Skin.spec.luau` |
 | 4 | No word too small, no button under 44 px, nothing covered or cut off, in 34 screens | PASS | Drawn from the real client code on 10 screen sizes, from the smallest iPhone (568 x 320) to a 1920 x 1080 PC. It found 13 things, all fixed: the "New film" tag lay on the reward's picture, the Shop's cards sat 12 px too far left, speech bubbles had the colour of the paper cards. Looked at all of them once more at the end, 300 pictures, with a new check for what is cut off: 4 more, fixed. The "2x" tag touched the line over the money on the Welcome back card, the clapper board on the "New film!" card had its top cut off, "Name your cinema" touched its icon on the smallest iPhone, and a sliver of the goal's reward showed over the star banner |
@@ -39,6 +39,7 @@
 | 21 | No word stands alone on a line | PASS | 81 screens on 11 sizes. 170 of the 321 texts that took two lines or more ended with a word alone or began a sentence at a line's end ("Hire a Cashier in the Staff / menu."), in 8 places: notices, the guide, the banner, the Shop, the staff cards, the photo card, the Cinema stars card, a hint. None of 354 now. 18 that had only just fitted on one line take two: Roblox rounds sizes up (check 18), and a word would have dropped off there. It turned up a real fault, too: words in a box with no width would have kept the code that breaks lines busy for ever, and the game would have frozen. It never came to that in the bots' games. Fixed, with a test |
 | 22 | The key on a counter makes way for a worker's name (asked for by the staff thread, which saw it in Studio) | PASS | `Ui/PromptKey` stands where the prompt's `UIOffset` says, as Roblox's own key does, and slides there. With #114 on top the key covers a name in 0 of 270 looks at the counters on 6 screen sizes (the staff thread's count) |
 | 23 | The notices that stay ("Guests can't reach 4 seats. Tap to show them.") are as big as a finger, too | PASS | Check 4 had missed them: none of its screens showed one. The legendaries thread found it. What a finger hits was as thin as the strip, 34 to 36 px on a phone. It is 44 px now on all 11 sizes, and the strip you see is as thin as before. On 3 sizes such a notice cut the letters on the Upgrades menu's sign: it moves up to the cash's edge there, and none of 110 notices cuts a letter now. Seven tests (`tests/Notices.spec.luau`), which fail on the old code |
+| 24 | A third look, for what breaks the look's own rules, at 87 screens of the trial build for the next playtest (this look on the new build mode, staff and starter cinema) | PASS | Two things, both fixed. Six keys that cost nothing were green, though green is only for money: Move, Apply and Floor in build mode, "Save name", "Hang it" and "Place it". They are gold now, like Done. And a menu's list was cut off hard under its sign and at its lower edge, like a web page in a window: while there is more of it that way it slides into a shadow now, and the next row still shows a little. Nine tests (`tests/MenuLook.spec.luau`) run the real code for both |
 
 ## Studio steps (after the upload)
 
@@ -55,6 +56,9 @@
    The words on a menu's keys are all one size. A click between two cards, on
    a card's name or on the sign leaves the menu open, a click beside it
    closes it.
+   A long list slides into a shadow under the sign and at its lower edge
+   while there is more of it: swipe it from there, and tap a key half in the
+   shadow. Both work, and the scroll bar stays bright.
 5. **The goal**: finish one ("Goal done!", the coins fly to the cash). A goal
    with a film wears the red "New film" tag. During a film it folds to its
    icon.

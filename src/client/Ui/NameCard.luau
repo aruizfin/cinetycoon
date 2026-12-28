@@ -98,7 +98,7 @@ local function refresh(view: Card)
 		Kit.styleButton(view.save, "disabled")
 	else
 		view.save.Text = "Save name"
-		Kit.styleButton(view.save, if name then "go" else "disabled")
+		Kit.styleButton(view.save, if name then "gold" else "disabled")
 	end
 end
 
@@ -252,7 +252,7 @@ local function build(): Card
 	local save = Kit.button(body, {
 		name = "Save",
 		text = "Save name",
-		style = "go",
+		style = "gold", -- it costs nothing
 		size = UDim2.new(0.5, 0, 0, 56),
 		order = 3,
 		maxText = 30,

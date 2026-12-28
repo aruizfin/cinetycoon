@@ -1797,6 +1797,8 @@ local SIGN_END = 0.3 -- the title's room at the sign's ends with no icon there
 local SIGN_SHINE = 0.72 -- how clear the sign's light on the menu's back is
 local SIGN_CAPS_TOP, SIGN_CAPS_BOTTOM = 0.26, 0.81 -- where Oswald's capitals are in the height of their line (from the font file)
 local PANEL_FROM = 0.78 -- how big a menu is as it comes
+local SHADE, SHADE_MIN, SHADE_MAX = 0.06, 18, 30 -- how deep the shadows at the ends of its list are, per pixel of the screen's height, and in px...
+local SHADE_UNDER = 0.35 -- ...and how clear the lower one is at the frame's edge: what comes next still shows
 
 export type Panel = {
 	root: CanvasGroup,
@@ -1823,6 +1825,48 @@ local function solid(object: GuiObject)
 	floor.Text = ""
 	floor.ZIndex = -10
 	floor.Parent = object
+end
+
+-- The ends of a long list in its window on `board`. It isn't cut off there:
+-- while there is more of it that way, it slides into the shadow of the sign,
+-- or of the frame's lower edge, where what comes next still shows. Returns
+-- what puts the two shadows in their places: `inset` px in from the board's
+-- edges, from `top` down, `deep` px high.
+function Kit.shades(board: GuiObject, list: ScrollingFrame): (inset: number, top: number, deep: number) -> ()
+	local function shade(name: string, atTop: number, atBottom: number): Frame
+		local frame = Instance.new("Frame")
+		frame.Name = name
+		frame.BackgroundColor3 = Theme.Colors.panelBottom
+		frame.BorderSizePixel = 0
+		frame.Visible = false
+		frame.ZIndex = 3 -- over the list; it isn't Active, so taps and swipes go through
+		local fall = Instance.new("UIGradient")
+		fall.Rotation = 90 -- top to bottom
+		fall.Transparency = NumberSequence.new(atTop, atBottom)
+		fall.Parent = frame
+		frame.Parent = board
+		return frame
+	end
+	local over = shade("Over", 0, 1)
+	local under = shade("Under", 1, SHADE_UNDER)
+	under.AnchorPoint = Vector2.new(0, 1)
+	local function look()
+		local above = list.CanvasPosition.Y
+		local below = list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - above
+		over.Visible = above > 1
+		under.Visible = below > 1
+	end
+	for _, name in { "AbsoluteCanvasSize", "AbsoluteWindowSize", "CanvasPosition" } do
+		list:GetPropertyChangedSignal(name):Connect(look)
+	end
+	look()
+	return function(inset, top, deep)
+		local free = inset + list.ScrollBarThickness + 1 -- the scroll bar stays bright
+		over.Position = UDim2.fromOffset(inset, top)
+		over.Size = UDim2.new(1, -(inset + free), 0, deep)
+		under.Position = UDim2.new(0, inset, 1, -inset)
+		under.Size = UDim2.new(1, -(inset + free), 0, deep)
+	end
 end
 
 -- A menu (70% x 75% of the screen, at most 720 x 520 px): a dark back in a
@@ -1933,6 +1977,8 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 	bodyPadding.PaddingBottom = UDim.new(0, 12)
 	bodyPadding.Parent = body
 
+	local putShades = Kit.shades(board, body)
+
 	local wantedBody: number? = nil -- fit's ask, in px
 	local hugged: ((room: number) -> number)? = nil -- hug's
 	local lastHeight: number? = nil
@@ -1990,6 +2036,7 @@ function Kit.panel(parent: Instance, name: string, title: string, onClose: () ->
 		body.Size = UDim2.new(1, -2 * inset, 1, -(bodyTop + inset))
 		bodyPadding.PaddingLeft = UDim.new(0, 12 - inset)
 		bodyPadding.PaddingRight = UDim.new(0, 16 - inset)
+		putShades(inset, bodyTop, math.floor(math.clamp(height * SHADE, SHADE_MIN, SHADE_MAX)))
 	end
 	local screen = if parent:IsA("ScreenGui") then parent else parent:FindFirstAncestorOfClass("ScreenGui")
 	if screen then

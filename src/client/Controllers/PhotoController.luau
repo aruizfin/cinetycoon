@@ -698,7 +698,6 @@ local function onKept(data: { [string]: any })
 			seconds = TAP_SECONDS,
 			button = if stands then nil else "Hang it",
 			icon = if stands then nil else "photo",
-			style = "go", -- it places the wall, like the card's
 			onTap = function()
 				done()
 				hang()
