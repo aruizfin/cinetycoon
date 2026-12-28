@@ -1829,8 +1829,9 @@ end
 
 -- The ends of a long list in its window on `board`. It isn't cut off there:
 -- while there is more of it that way, it slides into the shadow of the sign,
--- or of the frame's lower edge, where what comes next still shows. Returns
--- what puts the two shadows in their places: `inset` px in from the board's
+-- or of the frame's lower edge, where what comes next still shows. The more
+-- is hidden, the darker the shadow, so it comes and goes as you scroll.
+-- Returns what puts the two in their places: `inset` px in from the board's
 -- edges, from `top` down, `deep` px high.
 function Kit.shades(board: GuiObject, list: ScrollingFrame): (inset: number, top: number, deep: number) -> ()
 	local function shade(name: string, atTop: number, atBottom: number): Frame
@@ -1850,11 +1851,15 @@ function Kit.shades(board: GuiObject, list: ScrollingFrame): (inset: number, top
 	local over = shade("Over", 0, 1)
 	local under = shade("Under", 1, SHADE_UNDER)
 	under.AnchorPoint = Vector2.new(0, 1)
+	local full = SHADE_MIN -- px hidden that make a shadow as dark as it gets
 	local function look()
-		local above = list.CanvasPosition.Y
-		local below = list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y - above
+		local most = math.max(0, list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y)
+		local above = math.clamp(list.CanvasPosition.Y, 0, most) -- a finger can pull it further
+		local below = most - above
 		over.Visible = above > 1
+		over.BackgroundTransparency = 1 - math.clamp(above / full, 0, 1)
 		under.Visible = below > 1
+		under.BackgroundTransparency = 1 - math.clamp(below / full, 0, 1)
 	end
 	for _, name in { "AbsoluteCanvasSize", "AbsoluteWindowSize", "CanvasPosition" } do
 		list:GetPropertyChangedSignal(name):Connect(look)
@@ -1866,6 +1871,8 @@ function Kit.shades(board: GuiObject, list: ScrollingFrame): (inset: number, top
 		over.Size = UDim2.new(1, -(inset + free), 0, deep)
 		under.Position = UDim2.new(0, inset, 1, -inset)
 		under.Size = UDim2.new(1, -(inset + free), 0, deep)
+		full = deep
+		look()
 	end
 end
 

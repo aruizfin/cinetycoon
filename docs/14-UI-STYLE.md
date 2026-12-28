@@ -124,7 +124,7 @@ same way looks like a web page, however good its pictures are.
 | `Kit.lights` | A strip of bulbs: `set(3)` lights three, and a bulb that is new pops |
 | `Kit.tail(bubble, "bottom")` | The tail of a speech bubble, at its bottom, top or left |
 | `Kit.panel` | A menu: frame, sign, the icon on the sign's left end (`Theme.PanelIcons`), a red X. `hug` ends the frame where its contents do, `fit` lets it grow, `width()` is the room inside. A click on it stays on it |
-| `Kit.shades(board, list)` | The ends of a long list. It isn't cut off there: while there is more of it that way, it slides into a shadow, and what comes next still shows a little. Every `Kit.panel` has them |
+| `Kit.shades(board, list)` | The ends of a long list. It isn't cut off there: while there is more of it that way, it slides into a shadow (the more is hidden, the darker), and what comes next still shows a little. Every `Kit.panel` has them |
 | `Kit.sign`, `Kit.bulbs` | The lit board for a title, and bulbs that chase along an edge |
 | `Kit.paper(card, top, bottom)` | Tints a card: notices by kind (`Theme.Toasts`) |
 | `Kit.pop`, `Kit.stamp`, `Kit.press`, `Kit.holdKey`, `Kit.land`, `Kit.leave`, `Kit.flash`, `Kit.shake`, `Kit.lightUp` | How things move (above) |
