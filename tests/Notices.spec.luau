@@ -250,6 +250,17 @@ return function(t: TestKit.Kit)
 			expect(short < long and long < 0.56 * 1280).toBe(true)
 		end)
 
+		it("has its picture for a warning sign, not one more before its words", function()
+			local screen = newScreen(1280, 662)
+			local function words(): string
+				return screen.find("seats"):FindFirstChild("Card"):FindFirstChild("Text").Text
+			end
+			screen.toasts.stick("seats", `⚠ {WARNING}`)
+			expect((string.gsub(words(), "\n", " "))).toBe(WARNING)
+			screen.toasts.stick("seats", "⚠ Guests can't reach a seat. Tap to show them.")
+			expect((string.gsub(words(), "\n", " "))).toBe("Guests can't reach a seat. Tap to show them.")
+		end)
+
 		it("shows its kind's picture, or its own", function()
 			local screen = newScreen(667, 317)
 			local function picture(id: string): string

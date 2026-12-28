@@ -493,8 +493,11 @@ end
 -- such as "Guests can't reach 4 seats. Tap to show them." `kind` as in
 -- show (default "warning"), for its icon, or `picture`, an icon of its own: a
 -- sticky is gold card stock, as it can be tapped. A tap on it calls `onTap`.
--- The same id again changes its text, icon and callback.
+-- A "⚠" before its words is left out: the picture says so already, and our
+-- letters have no such sign. The same id again changes its text, icon and
+-- callback.
 function ToastController.stick(id: string, text: string, kind: string?, onTap: (() -> ())?, picture: string?)
+	text = string.gsub(text, "^⚠%s*", "")
 	local list = ensureStack()
 	local k = if kind and Theme.TOAST_SECONDS[kind] then kind else "warning"
 	local shown = picture or pictureOf(k)
