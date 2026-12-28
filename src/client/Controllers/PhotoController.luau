@@ -484,9 +484,8 @@ local function invite()
 	if star == nil or how == "" or shown then
 		return
 	end
-	local title = PhotoWords.invite(star.name)
 	if how == "notice" then
-		ToastController.stick(NOTICE, `{title} Tap to take a photo.`, "rarity", enter)
+		ToastController.stick(NOTICE, PhotoWords.notice(star.name), "rarity", enter, "camera")
 		invited = {
 			guestId = star.guestId,
 			how = how :: string,
@@ -501,7 +500,7 @@ local function invite()
 		how = how :: string,
 		take = PhotoStrip.show({
 			species = star.species,
-			title = title,
+			title = PhotoWords.invite(star.name),
 			line = PhotoWords.inviteLine(star.goal),
 			seconds = star.ends - os.clock(),
 			button = "Take photo",

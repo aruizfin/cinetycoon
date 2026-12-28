@@ -16,8 +16,9 @@
 --     second one waits its turn.
 --   * Legendary, Mythic and rarity messages also go in the chat, in gold.
 --   * Sticky toasts stay until taken back (stick / unstick): build mode's
---     warnings that stay (section 5.7). They sit above the passing toasts,
---     and a tap on one calls back.
+--     warnings that stay (section 5.7), and a star's photo while you build or
+--     read a menu (D-103). They sit above the passing toasts, only as wide as
+--     their words, and a tap on one calls back.
 --
 -- Server messages arrive on the "Announce" remote as (text, kind?, topic?);
 -- kind defaults to "info". A message with a topic that is muted (mute) is
@@ -59,6 +60,7 @@ local BANNER_SECONDS = 4
 local BANNER_TITLE = "LEGENDARY GUEST!"
 local MYTHIC_TITLE = "MYTHIC GUEST!"
 local ICON_SHARE = 1.7 -- a toast's icon, per px of its text size
+local PAD = 7 -- px over and under a toast's words
 local GOLD_HEX = "#FFC828"
 local SOUND_GAP = 0.15 -- seconds: toasts closer together than this make one sound
 local LAND_TOPIC = "land" -- Systems/Land: land bought, a floor unlocked, a basement dug
@@ -86,7 +88,8 @@ type Toast = {
 }
 
 type Sticky = {
-	button: TextButton,
+	button: TextButton, -- what a tap hits: the card, and more under it if a finger needs that
+	card: Frame,
 	icon: GuiObject,
 	label: TextLabel,
 	onTap: (() -> ())?,
@@ -129,21 +132,21 @@ local function faceOf(kind: string): (Color3, Color3)
 	return colors[1], colors[2]
 end
 
--- Fills a toast's card (or a sticky's button): its kind's icon on the left
--- and its outlined text after it. The card grows with the text.
-local function fill(card: GuiObject, kind: string, text: string): (GuiObject, TextLabel)
+-- Fills a toast's or a sticky's card: its kind's icon on the left (or
+-- `picture`) and its outlined text after it. The card grows with the text.
+local function fill(card: GuiObject, kind: string, text: string, picture: string?): (GuiObject, TextLabel)
 	local top, bottom = faceOf(kind)
 	Kit.gradient(card, top, bottom)
 	local iconSize = math.floor(textSize * ICON_SHARE)
 	local padding = Instance.new("UIPadding")
 	padding.Name = "Padding"
-	padding.PaddingTop = UDim.new(0, 7)
-	padding.PaddingBottom = UDim.new(0, 7)
+	padding.PaddingTop = UDim.new(0, PAD)
+	padding.PaddingBottom = UDim.new(0, PAD)
 	padding.PaddingLeft = UDim.new(0, iconSize + 16)
 	padding.PaddingRight = UDim.new(0, 12)
 	padding.Parent = card
 	-- In the padding on the left (a negative offset from the text's side).
-	local icon = Kit.icon(card, Theme.ToastIcons[kind] or "sparkle", {
+	local icon = Kit.icon(card, picture or Theme.ToastIcons[kind] or "sparkle", {
 		name = "Icon",
 		size = UDim2.fromOffset(iconSize, iconSize),
 		position = UDim2.new(0, -(iconSize + 8), 0.5, 0),
@@ -178,6 +181,28 @@ local function resizeCard(card: GuiObject, icon: GuiObject, label: TextLabel)
 	end
 end
 
+-- A sticky stays, so it hides as little as it can: its card is as wide as its
+-- words, at most as wide as the stack. (A star posing while you built lay
+-- over half of the cinema.) The card is thinner than a finger needs, so a tap
+-- right under it counts too.
+local function hug(sticky: Sticky)
+	local list = stack
+	local padding = sticky.card:FindFirstChild("Padding")
+	if list == nil or padding == nil or not padding:IsA("UIPadding") then
+		return
+	end
+	local sides = padding.PaddingLeft.Offset + padding.PaddingRight.Offset
+	local room = list.AbsoluteSize.X - sides
+	if room <= 0 then
+		return -- not on the screen yet
+	end
+	sticky.label.Size = UDim2.fromOffset(room, 0)
+	local words = sticky.label.TextBounds
+	local width, height = sides + math.ceil(words.X), math.ceil(words.Y) + 2 * PAD
+	sticky.card.Size = UDim2.fromOffset(width, height)
+	sticky.button.Size = UDim2.fromOffset(width, math.max(Theme.MIN_TAP, height))
+end
+
 local function ensureStack(): Frame
 	local existing = stack
 	if existing then
@@ -202,7 +227,13 @@ local function ensureStack(): Frame
 			resizeCard(toast.card, toast.icon, toast.label)
 		end
 		for _, sticky in stickies do
-			resizeCard(sticky.button, sticky.icon, sticky.label)
+			resizeCard(sticky.card, sticky.icon, sticky.label)
+			hug(sticky)
+		end
+	end)
+	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		for _, sticky in stickies do
+			hug(sticky)
 		end
 	end)
 	gui.Parent = player:WaitForChild("PlayerGui")
@@ -397,32 +428,38 @@ end
 
 -- Shows a toast that stays until `unstick(id)`, above the passing toasts,
 -- such as "Guests can't reach 4 seats. Tap to show them." `kind` as in
--- show (default "warning"); a tap on it calls `onTap`. The same id again
--- changes its text, colour and callback.
-function ToastController.stick(id: string, text: string, kind: string?, onTap: (() -> ())?)
+-- show (default "warning"); a tap on it calls `onTap`. `picture`: an icon
+-- instead of the kind's. The same id again changes its text, colour and
+-- callback.
+function ToastController.stick(id: string, text: string, kind: string?, onTap: (() -> ())?, picture: string?)
 	local list = ensureStack()
 	local k = if kind and Theme.TOAST_SECONDS[kind] then kind else "warning"
 	local existing = stickies[id]
 	if existing then
 		existing.label.Text = text
 		local top, bottom = faceOf(k)
-		Kit.gradient(existing.button, top, bottom)
-		Kit.setIcon(existing.icon, Theme.ToastIcons[k] or "sparkle")
+		Kit.gradient(existing.card, top, bottom)
+		Kit.setIcon(existing.icon, picture or Theme.ToastIcons[k] or "sparkle")
 		existing.onTap = onTap
+		hug(existing)
 		return
 	end
-	-- Like a toast, with a gold outline: it can be tapped.
 	local button = Instance.new("TextButton")
 	button.Name = `Sticky_{id}`
 	button.LayoutOrder = -1 -- above the passing toasts (theirs count up from 1)
-	button.Size = UDim2.fromScale(1, 0)
-	button.AutomaticSize = Enum.AutomaticSize.Y
-	button.AutoButtonColor = false
+	button.BackgroundTransparency = 1
 	button.Text = ""
-	local outline = Kit.surface(button, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0, 12), 3)
+	-- Like a toast, with a gold outline: it can be tapped.
+	local card = Instance.new("Frame")
+	card.Name = "Card"
+	card.Parent = button
+	local outline = Kit.surface(card, Theme.Colors.panelTop, Theme.Colors.panelBottom, UDim.new(0, 12), 3)
 	outline.Color = Theme.Colors.gold
-	local icon, label = fill(button, k, text)
-	local sticky: Sticky = { button = button, icon = icon, label = label, onTap = onTap }
+	local icon, label = fill(card, k, text, picture)
+	local sticky: Sticky = { button = button, card = card, icon = icon, label = label, onTap = onTap }
+	label:GetPropertyChangedSignal("TextBounds"):Connect(function()
+		hug(sticky)
+	end)
 	button.Activated:Connect(function()
 		Kit.press(button)
 		local tap = sticky.onTap
@@ -432,6 +469,7 @@ function ToastController.stick(id: string, text: string, kind: string?, onTap: (
 	end)
 	button.Parent = list
 	stickies[id] = sticky
+	hug(sticky)
 	Kit.pop(button, 1.05)
 end
 
