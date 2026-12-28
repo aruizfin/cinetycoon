@@ -69,10 +69,10 @@ trip to the server.
 | Not so fast | One request every 2 s, one check at a time | "One moment..." |
 | The same name | Already its name: nothing to do, nothing filtered | "That's its name now. Type a new one!" |
 
-- No # (the filter's own mark), no < > (rich text), no emoji (the sign's
-  font, Fredoka One, draws none), no other alphabets for now (Cyrillic, CJK):
-  they cut the ways to sneak words past the filter and keep every sign
-  readable. More alphabets are [Release] if players ask.
+- No # (the filter's own mark), no < > (rich text), no emoji (a sign has
+  no letters for them), no other alphabets for now (Cyrillic, CJK): they cut
+  the ways to sneak words past the filter and keep every sign readable. More
+  alphabets are [Release] if players ask.
 - **Saved as typed, filtered again on every join**: the filter's rules
   change, and Roblox asks for stored text to be filtered each time it is
   shown again. Until the check passes (4 tries, 2, 4 and 8 s apart), the

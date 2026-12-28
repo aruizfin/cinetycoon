@@ -341,14 +341,14 @@ problem players only meet after 2 hours or more.
 
 * **Tabs:** Counters, Seating, Screens, Walls, Floors, **Lights** (new),
   Decor, then Paint. The Lamp moves from Decor to Lights.
-* **Chips** under the tabs: ALL, then the tab's groups (the Chip column
-  above, for example Seating: ALL, ROWS, COMFY, FUN). The picked chip is
-  gold, the others plain, in Luckiest Guy capitals, at least 44 px tall, the
-  same look the redesigned menus use (agreed with the menus thread). The
-  catalog remembers the last chip of each tab. A tab gets chips once it has
-  8 cards or more in 2 groups or more (after wave 1: Seating, Walls, Floors
-  and Decor; wave 2 adds Counters and Lights); the drawer grows by the chip
-  row, so the cards keep their size on a phone.
+* **Chips** under the tabs: All, then the tab's groups (the Chip column
+  above, for example Seating: All, Rows, Comfy, Fun). The picked chip is
+  gold, the others plain, at least 44 px tall, keys like every other button
+  ([docs/14](14-UI-STYLE.md)). The catalog remembers the last chip of each
+  tab. A tab gets chips once it has 8 cards or more in 2 groups or more
+  (after wave 1: Seating, Walls, Floors and Decor; wave 2 adds Counters and
+  Lights); the drawer grows by the chip row, so the cards keep their size on
+  a phone.
 * **Card pictures:** a 3D picture of each item, drawn by a tool from the
   very model the game builds (tools/catalog-render), packed into a few
   pictures and uploaded to the game's group once per wave (Andres approves

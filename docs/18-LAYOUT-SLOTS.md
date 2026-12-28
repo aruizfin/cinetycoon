@@ -202,7 +202,7 @@ storage.
   (in pcall, with retries); `PromptGamePassPurchaseFinished` unlocks the
   slots at once. If the check fails or the pass is gone, slots 4 to 8 stay
   saved and show locked: they are never deleted.
-- **UI.** In the Marquee Night style
+- **UI.** In the game's own style
   ([14-UI-STYLE.md](14-UI-STYLE.md)); where LAYOUTS sits is agreed with
   the menus rework (D-041) when it is built. Floor plan pictures are
   frames drawn from each item's cells, one floor at a time (cheap on
