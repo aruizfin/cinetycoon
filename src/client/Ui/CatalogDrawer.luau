@@ -33,23 +33,31 @@ local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
-local CARD_WIDTH = 0.9 -- a card's width, per pixel of its height
+local CARD_WIDTH = 1.06 -- a card's width, per pixel of its height
+local CARD_LEAST = 90 -- and at least this many px: "Arcade Machine" in letters of 15 px, on a phone
 local INSET = BuildHud.INSET -- px inside the drawer
+local RIM = 6 -- px: the frame's red edge and gold line (Logic/Skin.FRAME_EDGE); what scrolls goes under them
+local SIDE = 5 -- px between them and what is in it
+local LOWER = 4 -- px the cards leave more under them than over them, where the frame's edge is
 local DIM = 0.5 -- transparency of a card you can't place now (land, limit)
 local DOT = 0.17 -- the paint dot's size, per pixel of the card's height
 local DOT_TOP = 0.25 -- where it starts, per pixel of the card's height: under the badge's ribbon
 local RIBBON = 0.16 -- the badge's ribbon across the top, per pixel of the card's height
 local RIBBON_LETTERS = 1.25 -- its letters' box, per pixel of its height: capitals and digits have no tails, so they fill it
+local MARK = 1.3 -- the star or pin beside them: it sticks out of the ribbon a little
+local MARK_GAP = 0.15
 -- The picture's box, per pixel of the card's height: its top and height,
--- above the name (at 0.53). Under a ribbon it starts below the ribbon.
+-- above the name. Under a ribbon it starts below the ribbon.
 local PICTURE_TOP, PICTURE_HEIGHT = 0.06, 0.46
 local RIBBON_PICTURE_TOP, RIBBON_PICTURE_HEIGHT = 0.2, 0.33
+local NAME_MIDDLE, NAME_HEIGHT = 0.62, 0.25 -- the name's box; the font's air over and under it lies on the picture and the price
 local COMPACT_TAB = 2.6 -- a tab narrower than this many times its height shows only its icon
 local BULBS = 0.045 -- the marquee bulbs on the drawer's top edge, per pixel of its height
 local CHIP_LETTER = 0.34 -- a chip's width per letter of its name, per pixel of its height...
 local CHIP_ENDS = 0.8 -- ...plus this for its rounded ends
 local ALL_CHIP = "All"
-local STATUS_HEIGHT = 0.22 -- the hint line's height, per pixel of the drawer's
+local STATUS_HEIGHT = 0.3 -- the most the hint's plate may take, per pixel of the drawer's height
+local OVER_BULBS = 4 -- px it keeps from the bulbs on the drawer's edge
 
 export type Item = {
 	id: string,
@@ -74,7 +82,7 @@ export type Options = {
 
 export type Drawer = {
 	frame: Frame,
-	status: TextLabel, -- a one-line hint just above the drawer (BuildController's)
+	status: TextLabel, -- a hint on a plate just above the drawer (BuildController's; Kit.note)
 	body: Frame, -- where the cards are, for other content (setContent "body")
 	setTab: (category: string) -> (),
 	setItems: (items: { Item }) -> (),
@@ -93,7 +101,7 @@ export type Drawer = {
 	-- is going now: what stands above it is laid out from these
 	-- (Logic/BuildHud).
 	tops: () -> (BuildHud.Screen, BuildHud.Drawer),
-	-- Puts the hint line just above it, clear of `boxes` (GUI pixels).
+	-- Puts the hint just above it, clear of `boxes` (GUI pixels).
 	placeStatus: (boxes: { BuildHud.Box }) -> (),
 }
 
@@ -103,9 +111,9 @@ type CardView = {
 	name: TextLabel,
 	pill: Frame, -- the green price pill (red when you can't afford it)
 	price: TextLabel,
-	badge: Frame, -- the ribbon across the top: "1/1", "FULL", a pin and "6 tiles"
+	badge: Frame, -- the ribbon across the top: "Swap", a star and "+15", a pin and "6 tiles"
 	badgeText: TextLabel,
-	pin: GuiObject,
+	mark: GuiObject, -- the star or the pin
 	dot: Frame,
 }
 
@@ -142,6 +150,9 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 	button.Text = ""
 	button.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	button.Size = UDim2.fromScale(CARD_WIDTH, 1)
+	local least = Instance.new("UISizeConstraint")
+	least.MinSize = Vector2.new(CARD_LEAST, 0)
+	least.Parent = button
 	button.LayoutOrder = order
 	Kit.surface(button, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0.12, 0))
 
@@ -172,9 +183,9 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 	local name = Kit.label(button, {
 		name = "ItemName",
 		text = item.name,
-		anchor = Vector2.new(0.5, 0),
-		position = UDim2.fromScale(0.5, 0.53),
-		size = UDim2.fromScale(0.94, 0.18),
+		anchor = Vector2.new(0.5, 0.5),
+		position = UDim2.fromScale(0.5, NAME_MIDDLE),
+		size = UDim2.fromScale(0.96, NAME_HEIGHT),
 		color = Theme.Colors.ink,
 		minText = 9,
 		maxText = 18,
@@ -192,15 +203,16 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 		name = "Price",
 		anchor = Vector2.new(0.5, 0.5),
 		position = UDim2.fromScale(0.5, 0.5),
-		size = UDim2.fromScale(0.9, 0.8),
+		size = UDim2.fromScale(0.9, 1),
 		minText = 10,
 		maxText = 20,
 		stroke = true,
 	})
-	-- A ribbon across the top for a badge that comes with a price: "SWAP" on
-	-- a counter style, or a pin and "6 tiles". A badge without a price
-	-- ("1/1", "FULL", "SWAP" at the cap) takes the price's place instead
-	-- (drawer.update). Inset a little so it stays inside the rounded corners.
+	-- A ribbon across the top for a badge that comes with a price: "Swap" on
+	-- a counter style, a star and "+15", or a pin and "6 tiles". A badge
+	-- without a price ("1/1", "Full", "Swap" at the cap) takes the price's
+	-- place instead (drawer.update). Inset a little so it stays inside the
+	-- rounded corners.
 	local badge = Instance.new("Frame")
 	badge.Name = "Badge"
 	badge.AnchorPoint = Vector2.new(0.5, 0)
@@ -210,27 +222,29 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 	badge.Visible = false
 	Kit.surface(badge, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.3, 0), 1.5)
 	badge.Parent = button
-	local pin = Kit.icon(badge, "pin", {
-		name = "Pin",
-		size = UDim2.fromScale(0.9, 0.9),
-		position = UDim2.fromScale(0.03, 0.5),
-		anchor = Vector2.new(0, 0.5),
-	})
-	pin.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	pin.ZIndex = 3
-	pin.Visible = false
-	local badgeText = Kit.label(badge, {
-		name = "Text",
-		anchor = Vector2.new(0.5, 0.5),
-		position = UDim2.fromScale(0.5, 0.5),
-		size = UDim2.fromScale(0.92, RIBBON_LETTERS),
-		minText = 9,
-		maxText = 16,
-		stroke = true,
-	})
+	local mark = Kit.icon(badge, "star", { name = "Mark", anchor = Vector2.new(0.5, 0.5) })
+	mark.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	mark.Size = UDim2.fromScale(MARK, MARK)
+	mark.ZIndex = 3
+	mark.Visible = false
+	local badgeText =
+		Kit.label(badge, { name = "Text", anchor = Vector2.new(0.5, 0.5), minText = 9, maxText = 16 })
 	badgeText.ZIndex = 3
+	-- The mark and the words stand together in the middle.
+	local function centre()
+		local tall = badge.AbsoluteSize.Y
+		local taken = if mark.Visible then math.floor(tall * (MARK + MARK_GAP)) else 0
+		badgeText.Size = UDim2.new(0.94, -taken, RIBBON_LETTERS, 0)
+		badgeText.Position = UDim2.new(0.5, taken // 2, 0.5, 0)
+		local half = math.ceil(badgeText.TextBounds.X / 2)
+		mark.Position = UDim2.new(0.5, taken // 2 - half - math.floor(tall * (MARK_GAP + MARK / 2)), 0.5, 0)
+	end
+	badge:GetPropertyChangedSignal("AbsoluteSize"):Connect(centre)
+	badgeText:GetPropertyChangedSignal("TextBounds"):Connect(centre)
+	mark:GetPropertyChangedSignal("Visible"):Connect(centre)
+	centre()
 	-- The paint a new one comes in (D-030): a round dot at the picture's top
-	-- right, under the ribbon, so it never covers "FULL" or "1/1".
+	-- right, under the ribbon, so it never covers what that says.
 	local dot = Instance.new("Frame")
 	dot.Name = "PaintDot"
 	dot.AnchorPoint = Vector2.new(1, 0)
@@ -256,7 +270,7 @@ local function makeCard(parent: Instance, item: Item, order: number, onCard: (id
 		price = price,
 		badge = badge,
 		badgeText = badgeText,
-		pin = pin,
+		mark = mark,
 		dot = dot,
 	}
 end
@@ -274,19 +288,21 @@ function CatalogDrawer.mount(options: Options): Drawer
 
 	-- The hint line rides on top of the drawer, so it stays just above it
 	-- when the drawer slides down (placeStatus).
-	local status = Kit.label(frame, {
-		name = "Status",
-		anchor = Vector2.new(0, 1),
-		maxText = 24,
-		stroke = true,
-	})
+	local status = Kit.note(frame, { name = "Status", anchor = Vector2.new(0, 1), low = true, pops = true })
 	status.Visible = false
 
 	local tabs = Instance.new("Frame")
 	tabs.Name = "Tabs"
 	tabs.BackgroundTransparency = 1
 	tabs.Parent = frame
-	Kit.padding(tabs, INSET)
+	-- `top` and `bottom` px over and under what is in `holder`, and room
+	-- between it and the frame at its sides.
+	local function pad(holder: GuiObject, sides: number, top: number, bottom: number)
+		local padding = Kit.padding(holder, sides)
+		padding.PaddingTop = UDim.new(0, top)
+		padding.PaddingBottom = UDim.new(0, bottom)
+	end
+	pad(tabs, RIM + SIDE, INSET + 2, INSET - 2)
 	local tabsLayout = Instance.new("UIListLayout")
 	tabsLayout.FillDirection = Enum.FillDirection.Horizontal
 	tabsLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -331,34 +347,30 @@ function CatalogDrawer.mount(options: Options): Drawer
 	chipRow.ScrollBarThickness = 0
 	chipRow.Visible = false
 	chipRow.Parent = frame
-	local chipPadding = Kit.padding(chipRow, INSET)
-	chipPadding.PaddingTop = UDim.new(0, 0) -- the tab strip's own inset is above it
-	chipPadding.PaddingBottom = UDim.new(0, 2 * INSET)
+	pad(chipRow, SIDE, 2, 2 * INSET - 2) -- the tab strip's own inset is above it
 	local chipLayout = Instance.new("UIListLayout")
 	chipLayout.FillDirection = Enum.FillDirection.Horizontal
 	chipLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	chipLayout.Padding = UDim.new(0, INSET)
 	chipLayout.Parent = chipRow
-	fitCanvas(chipRow, chipLayout, 2 * INSET)
+	fitCanvas(chipRow, chipLayout, 2 * SIDE)
+	Kit.scroller(chipRow)
 
 	local cards = Instance.new("ScrollingFrame")
 	cards.Name = "Cards"
 	cards.BackgroundTransparency = 1
 	cards.BorderSizePixel = 0
 	cards.ScrollingDirection = Enum.ScrollingDirection.X
-	cards.ScrollBarThickness = 4
-	-- The bar lies over the bottom padding (INSET), not under it: a bar that
-	-- took room would shrink the cards, and so the canvas, and could take
-	-- itself away again.
-	cards.HorizontalScrollBarInset = Enum.ScrollBarInset.None
+	cards.ScrollBarThickness = 0 -- there is no room for it; a shadow at the end says that there is more
 	cards.Parent = frame
-	Kit.padding(cards, INSET)
+	pad(cards, SIDE, INSET - LOWER, INSET + LOWER - RIM)
 	local cardsLayout = Instance.new("UIListLayout")
 	cardsLayout.FillDirection = Enum.FillDirection.Horizontal
 	cardsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	cardsLayout.Padding = UDim.new(0, 8)
 	cardsLayout.Parent = cards
-	fitCanvas(cards, cardsLayout, 2 * INSET)
+	fitCanvas(cards, cardsLayout, 2 * SIDE)
+	Kit.scroller(cards)
 
 	-- Other content (the Paint tab's palette) goes here, where the cards are.
 	local body = Instance.new("Frame")
@@ -366,7 +378,7 @@ function CatalogDrawer.mount(options: Options): Drawer
 	body.BackgroundTransparency = 1
 	body.Visible = false
 	body.Parent = frame
-	Kit.padding(body, INSET)
+	pad(body, RIM + SIDE, INSET, INSET)
 
 	local views: { [string]: CardView } = {}
 	local chips: { [string]: TextButton } = {} -- by group ("All" for ALL)
@@ -394,8 +406,8 @@ function CatalogDrawer.mount(options: Options): Drawer
 				if chip == nil then
 					return
 				end
-				local left = chip.AbsolutePosition.X - chipRow.AbsolutePosition.X - INSET
-				local past = left + chip.AbsoluteSize.X + 2 * INSET - chipRow.AbsoluteSize.X
+				local left = chip.AbsolutePosition.X - chipRow.AbsolutePosition.X - SIDE
+				local past = left + chip.AbsoluteSize.X + 2 * SIDE - chipRow.AbsoluteSize.X
 				local move = if left < 0 then left elseif past > 0 then past else 0
 				if move ~= 0 then
 					chipRow.CanvasPosition += Vector2.new(move, 0)
@@ -431,10 +443,10 @@ function CatalogDrawer.mount(options: Options): Drawer
 		local chipsTall = if look() == "chips" then BuildHud.CHIP_ROW else 0
 		frame.Size = UDim2.new(1, -2 * Theme.PADDING, 0, height)
 		tabs.Size = UDim2.new(1, 0, 0, strip)
-		chipRow.Position = UDim2.fromOffset(0, strip)
-		chipRow.Size = UDim2.new(1, 0, 0, chipsTall)
-		cards.Position = UDim2.fromOffset(0, strip + chipsTall)
-		cards.Size = UDim2.new(1, 0, 1, -(strip + chipsTall))
+		chipRow.Position = UDim2.fromOffset(RIM, strip)
+		chipRow.Size = UDim2.new(1, -2 * RIM, 0, chipsTall)
+		cards.Position = UDim2.fromOffset(RIM, strip + chipsTall)
+		cards.Size = UDim2.new(1, -2 * RIM, 1, -(strip + chipsTall + RIM))
 		body.Position = UDim2.fromOffset(0, strip)
 		body.Size = UDim2.new(1, 0, 1, -strip)
 		if not sliding then
@@ -460,8 +472,11 @@ function CatalogDrawer.mount(options: Options): Drawer
 			view.button:Destroy()
 		end
 		table.clear(views)
+		local oneSize = Kit.oneSize() -- the names, on every card of this list
 		for index, item in items do
-			views[item.id] = makeCard(cards, item, index, options.onCard)
+			local view = makeCard(cards, item, index, options.onCard)
+			oneSize(view.name)
+			views[item.id] = view
 		end
 		cards.CanvasPosition = Vector2.zero
 	end
@@ -476,15 +491,15 @@ function CatalogDrawer.mount(options: Options): Drawer
 		local kind = card.kind
 		local price = card.price
 		local badge = card.badge
-		-- A badge with no price ("1/1", "FULL", "SWAP" at the cap) goes where
+		-- A badge with no price ("1/1", "Full", "Swap" at the cap) goes where
 		-- the price would be, so the picture keeps its full size. One with a
-		-- price ("SWAP" and a counter style's price, "6 tiles") is a ribbon.
+		-- price ("Swap" and a counter style's price, "6 tiles") is a ribbon.
 		local inPill = badge ~= nil and price == nil
 		local ribbon = badge ~= nil and not inPill
 		view.price.Text = if inPill
 			then badge or ""
 			elseif price == nil then ""
-			elseif price == 0 then "FREE"
+			elseif price == 0 then "Free"
 			else Format.price(price)
 		view.pill.Visible = price ~= nil or inPill
 		-- Green, red when you can't afford it, or the ribbon's plum for a badge.
@@ -495,8 +510,8 @@ function CatalogDrawer.mount(options: Options): Drawer
 			Kit.gradient(view.pill, pill.top, pill.bottom)
 		end
 		-- Cinema stars (D-082): a decoration's ribbon says what one more adds
-		-- ("⭐ +15"), or in grey that enough of it count ("⭐ MAX"). Another
-		-- badge's ribbon comes first.
+		-- (a star and "+15"), or in grey that enough of it count ("Max").
+		-- Another badge's ribbon comes first.
 		local appealText = if ribbon then nil else CatalogCards.appealText(card.appeal)
 		if appealText and (card.appeal or 0) <= 0 then
 			Kit.gradient(view.badge, Theme.Buttons.disabled.top, Theme.Buttons.disabled.bottom)
@@ -510,11 +525,8 @@ function CatalogDrawer.mount(options: Options): Drawer
 		view.picture.Size = UDim2.fromScale(0.74, if ribbon then RIBBON_PICTURE_HEIGHT else PICTURE_HEIGHT)
 		view.badge.Visible = ribbon
 		view.badgeText.Text = if appealText then appealText elseif ribbon then badge or "" else ""
-		local land = kind == "land"
-		view.pin.Visible = land
-		-- With the pin, the text moves right of it.
-		view.badgeText.Position = if land then UDim2.fromScale(0.58, 0.5) else UDim2.fromScale(0.5, 0.5)
-		view.badgeText.Size = UDim2.fromScale(if land then 0.76 else 0.92, RIBBON_LETTERS)
+		Kit.setIcon(view.mark, if appealText then "star" else "pin")
+		view.mark.Visible = appealText ~= nil or kind == "land"
 		local dim = kind == "land" or kind == "limit" or kind == "goal"
 		view.button.BackgroundTransparency = if dim then DIM else 0
 		setPictureTransparency(view.picture, if dim then DIM elseif kind == "expensive" then 0.4 else 0)
@@ -590,8 +602,8 @@ function CatalogDrawer.mount(options: Options): Drawer
 		local screen, tops = drawer.tops()
 		local height = heights()
 		local box = BuildHud.hint(screen, tops, math.floor(height * STATUS_HEIGHT), boxes)
-		status.Position = UDim2.fromOffset(box.x0 - Theme.PADDING, box.y1 - tops.now)
-		status.Size = UDim2.fromOffset(box.x1 - box.x0, box.y1 - box.y0)
+		status.Position = UDim2.fromOffset(box.x0 - Theme.PADDING, box.y1 - tops.now - OVER_BULBS)
+		status.Size = UDim2.fromOffset(box.x1 - box.x0, box.y1 - box.y0 - OVER_BULBS)
 	end
 
 	-- Cards or other content under the tabs. Takes effect at once.

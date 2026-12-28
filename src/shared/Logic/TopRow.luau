@@ -5,8 +5,10 @@
 -- unit tested at real phones' strips (tests/TopRow.spec.luau), so nothing
 -- in the row covers anything else before anyone opens Studio.
 --
---   * A wide strip (a PC, a tablet): the pill in the middle, the chip right
---     of it, the gear at the right end.
+--   * A wide strip (a PC, a tablet): the pill in the middle of the screen,
+--     right over the goal and everything else that sits there, the chip right
+--     of it, the gear at the right end. (Not in the middle of the strip:
+--     Roblox's own buttons take 208 px at the left, so that is 104 px off.)
 --   * A narrower one (a phone held sideways): the pill moves left, as far
 --     as the chip needs to keep its bonus ("⭐3 +15%") clear of the gear.
 --   * With the pill at the left end, the pill gives up spare width next, and
@@ -57,10 +59,10 @@ TopRow.GEAR_MARGIN = 6 -- px from the gear to the strip's right end
 -- Per pixel of the pill's height.
 local PILL_LEAST = 4 -- the narrowest it goes for the chip's bonus: its longest amounts ("99,999", "999.9K") still fit at full size
 local COIN = 0.375 -- how far the coin sticks out of the pill's left end
-local TAG = 0.3 -- how far the 2X tag, turned a little, sticks out of its right end
+local TAG = 0.3 -- how far the 2x tag, turned a little, sticks out of its right end
 
 local EDGE = 4 -- px from Roblox's own buttons to the coin
-local CHIP_GAP = 10 -- px from the 2X tag to the chip, both outlines in it
+local CHIP_GAP = 10 -- px from the 2x tag to the chip, both outlines in it
 local GEAR_GAP = 10 -- px from the chip to the gear, both outlines in it
 
 function TopRow.chipSizes(height: number): ChipSizes
@@ -90,8 +92,10 @@ local function even(width: number): number
 	return math.floor(width / 2) * 2
 end
 
--- The row on a strip `width` x `height` px.
-function TopRow.place(width: number, height: number): Row
+-- The row on a strip `width` x `height` px. `middle`: where the middle of the
+-- screen is, from the strip's left end (the strip's own middle if not given,
+-- and never right of that).
+function TopRow.place(width: number, height: number, middle: number?): Row
 	local pillHeight = math.floor(math.clamp(height * PILL_HEIGHT, PILL_HEIGHT_MIN, PILL_HEIGHT_MAX))
 	local pillWidth = even(math.clamp(height * PILL_WIDTH, PILL_WIDTH_MIN, PILL_WIDTH_MAX))
 	local sizes = TopRow.chipSizes(pillHeight)
@@ -100,7 +104,8 @@ function TopRow.place(width: number, height: number): Row
 	local free = width - TopRow.GEAR_MARGIN - gear - GEAR_GAP - gap -- the pill's and the chip's
 	local leftEnd = math.ceil(pillHeight * COIN) + EDGE
 
-	local left = math.floor(math.min((width - pillWidth) / 2, free - sizes.compact - pillWidth))
+	local centre = math.min(middle or math.huge, width / 2)
+	local left = math.floor(math.min(centre - pillWidth / 2, free - sizes.compact - pillWidth))
 	if left < leftEnd then
 		left = leftEnd
 		local forBonus = free - left - sizes.compact -- the pill's width beside a chip with its bonus

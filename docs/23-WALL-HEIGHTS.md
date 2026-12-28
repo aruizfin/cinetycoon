@@ -111,8 +111,8 @@ a wall piece filled its whole column (nothing could hang over it) and was
 ## Build mode
 
 - **The HEIGHT switch** (D-049's, `Height` in BuildController) shows for
-  wall pieces too: `HEIGHT 10` (studs tall), `ON TOP` when the ghost sits
-  on a wall, `SWAP` when it swaps in. T and G do the same. Each step says
+  wall pieces too: `Height 10` (studs tall), `On top` when the ghost sits
+  on a wall, `Swap` when it swaps in. T and G do the same. Each step says
   "15 studs tall: 1.5 walls." Out of range: "That's as tall as it goes:
   the top of the floor." / "That's as short as it goes."
 - **Pointing at a wall aims at that wall** (`Height.wallAim`): with a wall

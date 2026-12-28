@@ -11,6 +11,8 @@
 --   * PC: hold Shift (either one) to run.
 --   * Phone or tablet: a RUN button by the jump button (ContextActionService
 --     draws it, in Roblox's own style), tapped on and off; gold while on.
+--     A running shoe on it says what it does, like the arrow on Roblox's
+--     jump button (the word RUN until the shoe's picture is uploaded).
 --     ContextActionService's own spot for it is under the jump button on
 --     phones, so it is placed here (Logic/TouchButtons) and follows the jump
 --     button when the screen turns or changes size.
@@ -29,6 +31,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
+local IconAtlas = require(Logic:WaitForChild("IconAtlas"))
 local Sprint = require(Logic:WaitForChild("Sprint"))
 local TouchButtons = require(Logic:WaitForChild("TouchButtons"))
 
@@ -36,9 +39,11 @@ local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
 
 local Ui = Controllers.Parent:WaitForChild("Ui")
+local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
 
 local ACTION = "Sprint"
+local SHOE = 0.86 -- the shoe on the RUN button, per pixel of the button
 local JUMP_BUTTON = "JumpButton" -- Roblox's, in PlayerGui.TouchGui
 local WALK = Config.PLAYER_WALK_SPEED
 local SPRINT = Config.PLAYER_SPRINT_SPEED
@@ -72,6 +77,25 @@ local function showButton()
 	if button then
 		button.ImageColor3 = if toggled then Theme.Colors.gold else Color3.new(1, 1, 1)
 	end
+end
+
+-- The running shoe on it. Roblox keeps the button and hands it out again
+-- after build mode, shoe and all.
+local function putShoe()
+	local button = ContextActionService:GetButton(ACTION)
+	local page = IconAtlas.find("run")
+	if button == nil or page == nil or page == "" then
+		return
+	end
+	if button:FindFirstChild("Shoe") == nil then
+		Kit.icon(button, "run", {
+			name = "Shoe",
+			size = UDim2.fromScale(SHOE, SHOE),
+			position = UDim2.fromScale(0.5, 0.5),
+			anchor = Vector2.new(0.5, 0.5),
+		})
+	end
+	ContextActionService:SetTitle(ACTION, "")
 end
 
 local function boxOf(gui: GuiBase2d): TouchButtons.Box
@@ -163,6 +187,7 @@ local function bind()
 		Enum.KeyCode.ButtonL3
 	)
 	ContextActionService:SetTitle(ACTION, "RUN")
+	putShoe()
 	bound = true
 	showButton()
 	followJump()

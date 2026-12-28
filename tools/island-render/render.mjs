@@ -8,8 +8,10 @@
 //   THREE_DIR=... node tools/island-render/render.mjs /tmp/island.json /tmp/starter.json <out dir> [views]
 //
 // THREE_DIR: a folder holding three.module.js (node_modules/three/build after
-// `npm install three@0.170.0` in a scratch folder). views: a comma list of
-// spawn, back, plaza, statue, mouth, street, aerial, overview (default all). Writes
+// `npm install three@0.170.0` in a scratch folder). FONTS_DIR (optional): a
+// folder with Oswald.ttf (Google Fonts), the signs' letters; without it they
+// are drawn in a stand-in. views: a comma list of
+// spawn, back, plaza, statue, tower, mouth, street, aerial, overview (default all). Writes
 // <view>.jpg, 1600 x 760 (a phone held sideways). The spawn and back views
 // copy Roblox's default camera on plot 1: 12.5 studs behind the owner's head,
 // a little above, 70 degree field of view. The starter JSON is optional
@@ -34,7 +36,7 @@ if (!threeDir) {
 }
 const scene = JSON.parse(readFileSync(islandPath, "utf8"));
 if (starterPath !== "-") scene.starter = JSON.parse(readFileSync(starterPath, "utf8"));
-const views = (viewsArg || "spawn,back,plaza,statue,mouth,street,aerial,overview").split(",");
+const views = (viewsArg || "spawn,back,plaza,statue,tower,mouth,street,aerial,overview").split(",");
 mkdirSync(outDir, { recursive: true });
 const W = Number(process.env.WIDTH || 1600), H = Number(process.env.HEIGHT || 760);
 
@@ -81,6 +83,8 @@ scene.cameras = {
 	plaza: { pos: onCircle(lot1.yaw + 0.2, 70, 7), at: onCircle(wedge1, corner + 40, 12), shadowAt: onCircle(wedge1, corner, 0) },
 	// In front of the statue, near enough to read its plaque.
 	statue: { pos: apply(plaque.cframe, 5, 4, -17), at: apply(plaque.cframe, 0, 5.5, 0), shadowReach: 90 },
+	// On the plaza, the cinema tower in front.
+	tower: { pos: onCircle(lot1.yaw + 0.35, 88, 7), at: [0, 27, 0], shadowAt: [0, 0, 0] },
 	// On the plaza's sidewalk, the street's mouth straight ahead.
 	mouth: { pos: onCircle(wedge1, scene.plazaRadius - 6, 6.5), at: onCircle(wedge1, corner + 60, 14), shadowAt: onCircle(wedge1, corner + 40, 0) },
 	// Down the middle of the town street, looking out to the beach.
@@ -100,6 +104,7 @@ await page.route("http://render.local/**", async (route) => {
 	if (url.pathname === "/" || url.pathname === "/index.html") return route.fulfill({ contentType: "text/html", body: PAGE });
 	if (url.pathname === "/three.module.js") return route.fulfill({ contentType: "text/javascript", path: join(threeDir, "three.module.js") });
 	if (url.pathname === "/three.core.js") return route.fulfill({ contentType: "text/javascript", path: join(threeDir, "three.core.js") });
+	if (url.pathname === "/fonts/Oswald.ttf" && process.env.FONTS_DIR) return route.fulfill({ contentType: "font/ttf", path: join(process.env.FONTS_DIR, "Oswald.ttf") });
 	return route.fulfill({ status: 404, body: "" });
 });
 await page.goto("http://render.local/index.html");

@@ -59,18 +59,21 @@ type Chip = {
 local PaintPalette = {}
 
 local function row(parent: Instance, name: string, order: number): ScrollingFrame
+	local place = Instance.new("Frame") -- the row and the shadows at its ends lie in it
+	place.Name = "Row"
+	place.LayoutOrder = order
+	place.BackgroundTransparency = 1
+	place.Size = UDim2.new(1, 0, 0.5, -GAP / 2)
+	place.Parent = parent
 	local frame = Instance.new("ScrollingFrame")
 	frame.Name = name
-	frame.LayoutOrder = order
 	frame.BackgroundTransparency = 1
 	frame.BorderSizePixel = 0
-	frame.Size = UDim2.new(1, 0, 0.5, -GAP / 2)
+	frame.Size = UDim2.fromScale(1, 1)
 	frame.ScrollingDirection = Enum.ScrollingDirection.X
-	frame.ScrollBarThickness = 3
-	-- Over the chips, not under them: a bar that took room would shrink the
-	-- chips, and so the canvas, and could take itself away again.
-	frame.HorizontalScrollBarInset = Enum.ScrollBarInset.None
-	frame.Parent = parent
+	frame.ScrollBarThickness = 0 -- it would lie across the chips' feet
+	frame.Parent = place
+	Kit.scroller(frame)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center

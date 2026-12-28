@@ -1,15 +1,15 @@
 --!strict
--- ShopPanel: the SHOP menu (D-059, docs/26-GAMEPASSES.md; docs/05-UI.md
+-- ShopPanel: the Shop menu (D-059, docs/26-GAMEPASSES.md; docs/05-UI.md
 -- section 7), opened from the rail's Shop button (HudController). One card
 -- per gamepass in Config.Passes: its picture, its name, one line on what
 -- you get, and one button (Logic/ShopCards says which):
 --
---   R$ 249 / BUY   opens Roblox's purchase window (PromptGamePassPurchase)
+--   R$ 249 / Buy   opens Roblox's purchase window (PromptGamePassPurchase)
 --   ...            while that window is open, and after a purchase until the
 --                  server says the pass is yours (live servers wait for
 --                  Roblox's own check, which can take a few seconds)
---   OWNED          gold: the server says you have it
---   SOON           the pass is not on Roblox yet (id 0)
+--   Owned          gold: the server says you have it
+--   Soon           the pass is not on Roblox yet (id 0)
 --
 -- Prices come from Roblox for this player (GetProductInfoAsync, asked the
 -- first time the Shop opens), never typed into the game: Roblox's regional
@@ -44,12 +44,11 @@ local BUY_TIMEOUT = 60 -- s: a purchase window still "open" after this is taken 
 -- 45 s after the purchase, then every minute).
 local THANKS_AFTER = 1.5
 local CONFIRM_TIMEOUT = 50
-local CORNER = 14 -- px: a card's round corners
+local CORNER = 6 -- px: a card's corners (the focus ring follows them)
 local RING = 3 -- px the focus ring stands out past a card's edge
 local RING_PULSES = 3
 local RING_PULSE = TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-local PAD_X = 28 -- the body's padding left and right (Kit.panel): 12 + 16
-local PAD_Y = 16 -- and top and bottom: 4 + 12
+local PAD_Y = 16 -- the body's padding top and bottom (Kit.panel): 4 + 12
 local SMALL_PRINT = "One-time buys, yours to keep. The whole game stays free to play."
 
 local ShopPanel = {}
@@ -68,96 +67,76 @@ type Card = {
 	def: Config.PassDef,
 	frame: Frame,
 	picture: Frame,
-	disc: Frame,
-	icon: GuiObject,
-	mark: TextLabel?,
-	badge: GuiObject?,
 	name: TextLabel,
 	pitch: TextLabel,
 	button: TextButton,
 	ring: Frame,
 }
 
--- A price in Fredoka One inside the button's Luckiest Guy (its $ reads badly).
-local function buttonText(look: ShopCards.Look): string
-	if look.state == "buy" and look.text ~= "BUY" then
-		return `<font face="{Theme.FONT_NAME}">{look.text}</font>`
-	end
-	return look.text
-end
-
 local function makeCard(parent: Instance, def: Config.PassDef): Card
 	local frame = Instance.new("Frame")
 	frame.Name = def.key
-	Kit.surface(frame, Theme.Colors.cardTop, Theme.Colors.cardBottom, UDim.new(0, CORNER))
+	Kit.plate(frame, "card")
 
-	-- The picture: the icon on a warm disc, with big letters stamped on it
-	-- ("2X") or a small icon on its corner.
+	-- The picture: the icon, lit from behind, with a tag stuck on it ("2x")
+	-- or a small icon on its corner.
 	local picture = Instance.new("Frame")
 	picture.Name = "Picture"
 	picture.BackgroundTransparency = 1
 	picture.Parent = frame
-	local disc = Instance.new("Frame")
-	disc.Name = "Disc"
-	disc.AnchorPoint = Vector2.new(0.5, 0.5)
-	disc.Position = UDim2.fromScale(0.5, 0.5)
-	disc.Size = UDim2.fromScale(0.92, 0.92)
-	Kit.surface(disc, Theme.Colors.creamTop, Theme.Colors.creamBottom, UDim.new(0.5, 0), 2)
-	disc.Parent = picture
+	Kit.picture(picture, "glow", {
+		name = "Glow",
+		size = UDim2.fromScale(1.3, 1.3),
+		position = UDim2.fromScale(0.5, 0.5),
+		anchor = Vector2.new(0.5, 0.5),
+	})
 	local icon = Kit.icon(picture, def.icon, {
-		name = "Icon",
-		size = UDim2.fromScale(0.74, 0.74),
+		size = UDim2.fromScale(1.06, 1.06),
 		position = UDim2.fromScale(0.5, 0.5),
 		anchor = Vector2.new(0.5, 0.5),
 	})
 	icon.ZIndex = 2
-	local mark: TextLabel? = nil
 	if def.mark then
-		local stamp = Kit.label(picture, {
+		local tag = Kit.tag(picture, {
 			name = "Mark",
-			text = string.upper(def.mark),
-			size = UDim2.fromScale(0.62, 0.42),
-			position = UDim2.fromScale(1.02, 1.0),
+			piece = "chip_stop",
+			text = def.mark,
+			size = UDim2.fromScale(0.56, 0.36),
+			position = UDim2.fromScale(1.02, 1),
 			anchor = Vector2.new(1, 1),
-			color = Theme.Colors.gold,
-			minText = 14,
-			maxText = 64,
-			stroke = true,
-			font = "title",
+			rotation = -8,
+			minText = 12,
+			maxText = 48,
 		})
-		stamp.Rotation = -8
-		stamp.ZIndex = 3
-		mark = stamp
+		tag.frame.ZIndex = 3
 	end
-	local badge: GuiObject? = nil
 	if def.badge then
 		local corner = Kit.icon(picture, def.badge, {
 			name = "Badge",
-			size = UDim2.fromScale(0.38, 0.38),
-			position = UDim2.fromScale(0.96, 0.04),
+			size = UDim2.fromScale(0.42, 0.42),
+			position = UDim2.fromScale(1.02, 0),
 			anchor = Vector2.new(1, 0),
 		})
 		corner.ZIndex = 3
-		badge = corner
 	end
 
 	local name = Kit.label(frame, {
 		name = "Name",
-		text = string.upper(def.name),
+		text = def.name,
 		color = Theme.Cards.text,
 		minText = 12,
-		maxText = 30,
+		maxText = 32,
 		font = "title",
 	})
 	local pitch = Kit.label(frame, {
 		name = "Pitch",
-		text = def.pitch,
 		color = Theme.Cards.dim,
 		minText = 10,
 		maxText = 20,
 	})
+	Kit.write(pitch, def.pitch)
 
-	local button = Kit.button(frame, { name = "Buy", style = "go", rich = true, maxText = 30 })
+	local button = Kit.button(frame, { name = "Buy", style = "go", maxText = 30 })
 
 	-- The focus ring: gold, just outside the card.
 	local ring = Instance.new("Frame")
@@ -177,10 +156,6 @@ local function makeCard(parent: Instance, def: Config.PassDef): Card
 		def = def,
 		frame = frame,
 		picture = picture,
-		disc = disc,
-		icon = icon,
-		mark = mark,
-		badge = badge,
 		name = name,
 		pitch = pitch,
 		button = button,
@@ -223,8 +198,8 @@ local function layoutRow(card: Card, w: number, h: number)
 	card.picture.Size = UDim2.fromOffset(side, side)
 	local x = pad + 2 + side + 10
 	local textWidth = math.max(0, w - x - buttonWidth - pad - 10)
-	local nameHeight = math.floor(math.clamp(h * 0.3, 16, 26))
-	local pitchHeight = math.floor(math.clamp(h * 0.4, 14, 34))
+	local nameHeight = math.floor(math.clamp(h * 0.38, 20, 32))
+	local pitchHeight = math.floor(math.clamp(h * 0.46, 18, 40))
 	local y = math.floor((h - nameHeight - pitchHeight - 2) / 2)
 	card.name.Position = UDim2.fromOffset(x, y)
 	card.name.Size = UDim2.fromOffset(textWidth, nameHeight)
@@ -252,6 +227,8 @@ function ShopPanel.mount(options: Options): Mounted
 
 	local cards: { Card } = {}
 	local byKey: { [string]: Card } = {}
+	-- The cards' lines are written in one size, and so are their keys.
+	local pitches, keys = Kit.oneSize(), Kit.oneSize()
 	local infos: { [string]: ShopCards.Info } = {} -- what Roblox said, per pass
 	local asking: { [string]: boolean } = {}
 	local buyingSince: { [string]: number } = {} -- os.clock() when its purchase window opened
@@ -265,9 +242,8 @@ function ShopPanel.mount(options: Options): Mounted
 	local function draw(card: Card)
 		local look = lookOf(card.def)
 		Kit.styleButton(card.button, look.style)
-		local text = buttonText(look)
-		if card.button.Text ~= text then
-			card.button.Text = text
+		if card.button.Text ~= look.text then
+			card.button.Text = look.text
 		end
 		Kit.highlight(card.frame, look.state == "owned")
 	end
@@ -311,6 +287,8 @@ function ShopPanel.mount(options: Options): Mounted
 
 	for _, def in Config.Passes do
 		local card = makeCard(content, def)
+		pitches(card.pitch)
+		keys(card.button)
 		card.button.Activated:Connect(function()
 			press(card)
 		end)
@@ -371,18 +349,17 @@ function ShopPanel.mount(options: Options): Mounted
 		end
 	)
 
-	-- Places the cards in the body's room (ShopCards.layout).
-	local function fit()
-		local size = body.AbsoluteSize
-		local width, height = size.X - PAD_X, size.Y - PAD_Y
+	-- Places the cards in the body's room (ShopCards.layout): `most` px at
+	-- most (Kit.panel's hug). Returns how tall they came out.
+	local function fit(most: number): number
+		local width, height = options.panel.width(), most - PAD_Y
 		if width <= 0 or height <= 0 then
-			return
+			return most
 		end
 		local layout = ShopCards.layout(width, height, #cards)
 		for index, card in cards do
 			local rect = layout.cards[index]
-			card.frame.Position = UDim2.fromOffset(rect.x, rect.y)
-			card.frame.Size = UDim2.fromOffset(rect.w, rect.h)
+			Kit.box(card.frame, rect.x, rect.y, rect.w, rect.h)
 			if layout.mode == "tiles" then
 				layoutTile(card, rect.w, rect.h)
 			else
@@ -393,9 +370,9 @@ function ShopPanel.mount(options: Options): Mounted
 		smallPrint.Position = UDim2.fromOffset(footer.x, footer.y)
 		smallPrint.Size = UDim2.fromOffset(footer.w, footer.h)
 		content.Size = UDim2.new(1, 0, 0, layout.height)
+		return layout.height + PAD_Y
 	end
-	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-	fit()
+	options.panel.hug(fit)
 	drawAll()
 
 	-- Asks Roblox for each pass's price for this player (once each; again

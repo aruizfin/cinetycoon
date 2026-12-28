@@ -1,15 +1,21 @@
 # Icons (D-035)
 
-The game's own icon set, drawn for Cinema Tycoon in the Marquee Night style
-([docs/14-UI-STYLE.md](../../docs/14-UI-STYLE.md)): thick plum outline, two
-flat colours per part, a white shine top left. 65 icons, all original.
+**Since D-104 the interface shows 64 icons made in 3D**: they are on pages 6
+to 9 of `atlas/` and come from [art/hud](../hud/README.md), which is where a
+new icon goes. This file is about the 65 flat icons before them, on pages 1 to
+5. The game still uses some of those: as the stand-in while a rendered page
+can't load, and on a few cards in the build catalog.
+
+The flat set was drawn for the "Marquee Night" look of 2026-12-06: thick plum
+outline, two flat colours per part, a white shine top left. 65 icons, all
+original.
 
 ![All 65 icons](preview.jpg)
 
 | Folder | What |
 | --- | --- |
 | `svg/` | One SVG per icon (128 x 128 grid). Made by the tools, don't edit by hand |
-| `atlas/` | The 5 pictures the game uploads (1024 x 1024, 4 x 4 cells of 256 px, each icon 240 px in the middle of its cell) and `index.json` (name: page, column, row) |
+| `atlas/` | The pictures the game uploads (1024 x 1024, 4 x 4 cells of 256 px) and `index.json` (name: page, column, row). `icons-1.png` to `-5.png` are the flat icons, each 240 px in the middle of its cell; `icons-6.png` to `-9.png` are the rendered ones |
 | `tools/` | `icons.py` and `food_icons.py` draw the SVGs, `export.js` turns them into PNGs, `pack.py` builds the atlas pages, `preview.py` draws `preview.jpg` |
 
 ## How the game shows them
@@ -22,7 +28,9 @@ makes an ImageLabel that shows only that cell (`ImageRectOffset`,
 While a page's id is `""` (not uploaded), `Kit.icon` shows the icon's emoji
 from `Theme.Emoji` instead, so the game never breaks before the art is in.
 
-## Adding or changing an icon
+## Adding or changing a flat icon
+
+A new icon belongs in [art/hud](../hud/README.md) now. For one of these:
 
 1. Draw it in `tools/icons.py` (or a new file like `tools/food_icons.py`) with
    the helpers there (`S` = a part with an outline, `SH` = a flat shade,

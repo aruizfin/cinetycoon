@@ -142,16 +142,28 @@ return function(t: TestKit.Kit)
 				check(within(card.card, 0, 0, screen.width, screen.height), "on the screen")
 				check(card.card.y + card.photo.y >= 0, "the photo is on the screen")
 				check(card.card.y + card.photo.y + card.photo.h <= screen.height, "all of it")
-				for index, part in { card.title, card.line, card.more, card.first, card.second, card.only } do
+				for index, part in { card.line, card.more, card.first, card.second, card.only } do
 					check(within(part, 0, 0, w, h), `part {index} is in the card`)
 					check(not overlap(part, card.photo), `part {index} is beside the photo`)
 				end
-				check(not overlap(card.title, card.line), "title and line")
-				check(not overlap(card.line, card.more), "line and more")
+				check(not overlap(card.sign, card.photo), "the sign is beside the photo")
+				check(card.sign.y < 0 and card.sign.y + card.sign.h > 0, "over the card's top edge")
+				check(card.card.y + card.sign.y >= 0, "and on the screen")
+				check(not overlap(card.sign, card.line), "sign and line")
+				check(
+					within(card.album, 0, 0, w, h) and not overlap(card.album, card.photo),
+					"the album's bulbs"
+				)
+				check(not overlap(card.line, card.album), "line and album")
+				check(not overlap(card.album, card.more), "album and more")
+				check(
+					card.line.h >= 28 and card.more.h >= 28,
+					`room for two lines: {card.line.h}, {card.more.h}`
+				)
 				check(not overlap(card.more, card.only), "more and button")
 				check(not overlap(card.first, card.second), "two buttons")
 				check(card.first.h >= PhotoLayout.TAP and card.first.w >= 60, "a thumb hits them")
-				check(card.title.w >= 120, `room for words: {card.title.w}`)
+				check(card.sign.w >= 120, `room for words: {card.sign.w}`)
 				local worth = card.worth
 				check(overlap(worth, card.photo), "the sticker is on the photo")
 				check(worth.y + worth.h < card.photo.y + card.photo.h * 0.2, "in its top corner")

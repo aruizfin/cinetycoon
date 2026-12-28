@@ -147,7 +147,7 @@ function SeatAim.hint(params: Params, layout: { Placement }, def: ItemDef, place
 	if turn == nil then
 		return "Can't see a screen from here"
 	end
-	return `Not facing a screen: {if UserInputService.KeyboardEnabled then "R" else "ROTATE"} turns it`
+	return `Not facing a screen: {if UserInputService.KeyboardEnabled then "R" else "Rotate"} turns it`
 end
 
 return SeatAim

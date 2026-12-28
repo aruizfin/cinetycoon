@@ -9,7 +9,9 @@
 --
 -- It only draws. BuildController says which buttons to show and gets the
 -- taps back. A button is reused while its id stays, so a tap is never lost
--- to a refresh.
+-- to a refresh. Each has a picture of what it does (PICTURES, by its id), and
+-- all their words are one size (Kit.oneSize). The key that does the same on a
+-- keyboard ("Rotate (R)") is a small tag on its corner, not in its words.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -48,7 +50,13 @@ export type Bar = {
 type Slot = {
 	button: TextButton,
 	action: Action,
+	key: Kit.Tag?, -- the keyboard's key for it, once it had one
 }
+
+-- That tag's side per pixel of the button's height, and how far it hangs
+-- over the button's right side (px): less than a screen edge's room.
+local KEY_TAG = 0.4
+local KEY_OVER = 3
 
 -- Candy colours (Theme.Buttons) for each style; a button you can't use now
 -- is grey ("disabled") and still says why when tapped.
@@ -58,6 +66,31 @@ local STYLES: { [Style]: Theme.ButtonStyle } = {
 	danger = "stop",
 	on = "gold", -- like the picked tab
 }
+-- Green is for money (docs/14-UI-STYLE.md). These are the main key too, but
+-- cost nothing: gold, like Done.
+local FREE: { [string]: boolean } = { apply = true, floor = true, move = true }
+
+-- What is on each button beside its words (IconAtlas), by its id. One that is
+-- not here has only words.
+local PICTURES: { [string]: string } = {
+	apply = "palette", -- Paint
+	back = "arrow", -- turned to the left (TURNED)
+	buy = "pin", -- land
+	cancel = "close",
+	copy = "copy",
+	erase = "delete", -- the floor tool: take floor up
+	floor = "tiles",
+	lay = "tiles",
+	line = "line", -- a whole row at once
+	move = "move",
+	place = "arrow", -- it points down: here
+	rotate = "turnRight",
+	sell = "delete",
+	sure = "delete", -- ...SELL's question
+	up = "floor_up", -- the same on the floor above
+	walls = "bricks",
+}
+local TURNED: { [string]: number } = { back = 90 } -- degrees; the arrow points down
 
 local ActionBar = {}
 
@@ -79,6 +112,7 @@ function ActionBar.mount(
 
 	local slots: { [string]: Slot } = {}
 	local order: { string } = {} -- the ids shown, top to bottom
+	local oneSize = Kit.oneSize()
 
 	-- The frame's corner, and each button's spot in it.
 	local function place()
@@ -102,8 +136,30 @@ function ActionBar.mount(
 	local function paint(slot: Slot)
 		local action = slot.action
 		local button = slot.button
-		button.Text = action.text
-		Kit.styleButton(button, if action.enabled then STYLES[action.style] else "disabled")
+		local words, letter = string.match(action.text, "^(.+) %((%u)%)$")
+		button.Text = words or action.text
+		if letter then
+			local key = slot.key
+				or Kit.tag(button, {
+					name = "Key",
+					piece = "chip_dark",
+					size = UDim2.fromScale(KEY_TAG, KEY_TAG),
+					position = UDim2.new(1, KEY_OVER, 0.06, 0),
+					anchor = Vector2.new(1, 0.5),
+					maxText = 20,
+				})
+			key.frame.SizeConstraint = Enum.SizeConstraint.RelativeYY
+			key.frame.ZIndex = 4 -- over the words and the picture
+			key.label.Text = letter
+			slot.key = key
+		end
+		if slot.key then
+			slot.key.frame.Visible = letter ~= nil
+		end
+		local style: Theme.ButtonStyle = if action.style == "go" and FREE[action.id]
+			then "gold"
+			else STYLES[action.style]
+		Kit.styleButton(button, if action.enabled then style else "disabled")
 	end
 
 	local bar = {} :: Bar
@@ -124,8 +180,13 @@ function ActionBar.mount(
 	end
 
 	local function makeSlot(action: Action): Slot
-		local button = Kit.button(frame, { name = action.id, maxText = 24 })
+		local button = Kit.button(frame, { name = action.id, icon = PICTURES[action.id], maxText = 24 })
 		button.AnchorPoint = Vector2.new(1, 1)
+		oneSize(button)
+		local picture = button:FindFirstChild("Icon")
+		if picture and picture:IsA("GuiObject") then
+			picture.Rotation = TURNED[action.id] or 0
+		end
 		local made: Slot = { button = button, action = action }
 		button.Activated:Connect(function()
 			local current = made.action -- the latest set() for this id

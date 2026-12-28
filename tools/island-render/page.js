@@ -86,16 +86,23 @@ function skyEnvironment() {
 	return environment;
 }
 
-// Text as Roblox's TextScaled draws it, one or more lines, on a part's face.
-function drawLines(g, w, h, lines, rgb) {
-	const rows = lines.length;
-	let size = (h / rows) * 0.78;
-	const fits = (s) => lines.every((line) => { g.font = "900 " + s + "px Arial Black, Arial, sans-serif"; return g.measureText(line).width <= w * 0.92; });
-	while (!fits(size) && size > 6) size -= 2;
-	g.font = "900 " + size + "px Arial Black, Arial, sans-serif";
-	g.fillStyle = "rgb(" + rgb.map((c) => Math.round(c * 255)).join(",") + ")";
-	g.textAlign = "center"; g.textBaseline = "middle";
-	lines.forEach((line, i) => g.fillText(line, w / 2, (i + 0.5) * (h / rows)));
+// Text as Roblox's TextScaled draws it: the biggest that fits its box, at
+// most line.most studs. A line is taller than its letters: `tall` is a
+// font's line in ems, `foot` how much of it is under the letters' feet. A
+// font that isn't here (a film's own) is drawn in a stand-in.
+const FONTS = { Oswald: { css: "700 #px Oswald", tall: 1.482, foot: 0.195 } };
+const STAND_IN = { css: "900 #px Arial Black, Arial, sans-serif", tall: 1.41, foot: 0.22 };
+function drawText(g, w, h, studPixels, line) {
+	const font = FONTS[line.font] || STAND_IN;
+	const rows = String(line.text).split("\n");
+	const set = (size) => { g.font = font.css.replace("#", size / font.tall); };
+	let size = Math.min(h / rows.length, line.most * studPixels);
+	const fits = () => { set(size); return rows.every((row) => g.measureText(row).width <= w); };
+	while (!fits() && size > 6) size -= 2;
+	g.fillStyle = "rgb(" + line.color.map((c) => Math.round(c * 255)).join(",") + ")";
+	g.textAlign = "center"; g.textBaseline = "alphabetic";
+	const top = (h - rows.length * size) / 2;
+	rows.forEach((row, i) => g.fillText(row, w / 2, top + (i + 1 - font.foot) * size));
 }
 function faceCanvas(faceW, faceH) {
 	const canvas = document.createElement("canvas");
@@ -116,7 +123,7 @@ function guiMaterial(part, gui, faceW, faceH) {
 		g.strokeStyle = "rgb(212,170,70)"; g.lineWidth = Math.max(4, W * 0.02); g.strokeRect(0, 0, W, H);
 		for (const line of gui.lines) {
 			g.save(); g.translate(W * 0.06, line.y * H);
-			drawLines(g, W * 0.88, line.h * H, [line.text], line.color);
+			drawText(g, W * 0.88, line.h * H, H / faceH, line);
 			g.restore();
 		}
 	} else {
@@ -130,12 +137,14 @@ function guiMaterial(part, gui, faceW, faceH) {
 					g.beginPath(); g.roundRect(0, 0, piece.w * W, piece.h * H, piece.round * Math.min(piece.w * W, piece.h * H)); g.fill();
 				} else {
 					g.globalAlpha = piece.alpha;
-					drawLines(g, piece.w * W, piece.h * H, [piece.text], piece.color);
+					drawText(g, piece.w * W, piece.h * H, H / faceH, piece);
 				}
 				g.restore();
 			}
-		} else {
-			drawLines(g, W, H, String(gui.text).split("\n"), gui.color);
+		} else for (const line of gui.lines) {
+			g.save(); g.translate(0, line.y * H);
+			drawText(g, W, line.h * H, H / faceH, line);
+			g.restore();
 		}
 	}
 	const texture = new THREE.CanvasTexture(canvas);
@@ -331,4 +340,6 @@ window.renderView = (data, view, W, H) => {
 	renderer.render(scene, camera);
 	return renderer.domElement.toDataURL("image/jpeg", 0.9);
 };
-window.ready = true;
+// The signs' font, if render.mjs was given its folder (FONTS_DIR).
+const oswald = new FontFace("Oswald", "url(http://render.local/fonts/Oswald.ttf)", { weight: "200 700" });
+oswald.load().then((face) => document.fonts.add(face), () => {}).then(() => { window.ready = true; });

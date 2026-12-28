@@ -57,7 +57,7 @@ Tutorial.NEEDED = table.freeze({
 
 -- What the hint card says for each step when you can do it now...
 Tutorial.HINTS = table.freeze({
-	ticket = "A guest is waiting! Press Sell ticket at your ticket booth.",
+	ticket = "A guest is waiting! Press Sell ticket at your booth.",
 	snack = "Your guest wants popcorn: hold Serve popcorn at your snack bar.",
 	clean = "Guests left trash! Hold Clean on a seat: nobody sits on trash.",
 	upgrade = "You can afford an upgrade! Press Upgrades and buy one.",
@@ -143,10 +143,10 @@ function Tutorial.hint(step: Step, ready: boolean, count: number, price: number)
 	return text
 end
 
--- What the card's tab says: "STEP 1 OF 5 · 2/3", with how far along a step
--- is that takes doing more than once.
+-- What the card's red tag says: "Step 1 of 5 · 2/3", with how far along a
+-- step is that takes doing more than once.
 function Tutorial.title(state: State, step: Step): string
-	local text = `STEP {Tutorial.number(step)} OF {#STEPS}`
+	local text = `Step {Tutorial.number(step)} of {#STEPS}`
 	local needed = Tutorial.NEEDED[step]
 	return if needed > 1 then `{text} · {Tutorial.count(state, step)}/{needed}` else text
 end
@@ -167,7 +167,7 @@ function Tutorial.target(step: Step, ready: boolean, jobs: Jobs): Step?
 	return nil
 end
 
--- 1-based number of a step, for "STEP 2 OF 5".
+-- 1-based number of a step, for "Step 2 of 5".
 function Tutorial.number(step: Step): number
 	return table.find(Tutorial.STEPS, step) or 0
 end

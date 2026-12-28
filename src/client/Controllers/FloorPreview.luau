@@ -16,7 +16,6 @@ local Logic = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic")
 local BuildGrid = require(Logic:WaitForChild("BuildGrid"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
-local Theme = require(Ui:WaitForChild("Theme"))
 
 -- Rectangles of cells in one colour.
 export type Layer = { rects: { BuildGrid.Rect }, color: Color3, transparency: number }
@@ -90,13 +89,7 @@ local function ensureLabel(parent: Folder): (BillboardGui, TextLabel, Part)
 	made.Size = UDim2.fromOffset(340, 56)
 	made.StudsOffset = Vector3.new(0, 3, 0)
 	made.AlwaysOnTop = true
-	local madeText = Instance.new("TextLabel")
-	madeText.Size = UDim2.fromScale(1, 1)
-	madeText.BackgroundTransparency = 1
-	madeText.Font = Theme.FONT
-	madeText.TextScaled = true
-	Kit.outline(madeText, 40) -- the plum outline, like the ghost's label (D-035)
-	madeText.Parent = made
+	local madeText = Kit.note(made, { name = "Total" }) -- like the ghost's label
 	made.Adornee = madeSpot
 	made.Parent = madeSpot
 	billboard, label, anchor = made, madeText, madeSpot

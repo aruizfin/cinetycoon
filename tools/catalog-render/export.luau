@@ -7,8 +7,8 @@
 -- From the repo root:
 --   lune run tools/catalog-render/export [out.json] [id,id,...]
 --
--- Lune has no game to run in: this loads BuildItems.luau and PaintLook.luau
--- from their source with a small stand-in for `game` and `require`, and
+-- Lune has no game to run in: this loads BuildItems.luau, PaintLook.luau and
+-- Fonts.luau from their source with a small stand-in for `game` and `require`, and
 -- asks BuildItems for its greybox (the part-built model) of each item.
 
 local fs = require("@lune/fs")
@@ -115,6 +115,7 @@ local function load(path: string, extraTail: string?): any
 end
 
 modules.PaintLook = load("src/shared/PaintLook.luau")
+modules.Fonts = load("src/shared/Fonts.luau")
 local BuildItems = load("src/shared/BuildItems.luau", "BuildItems._greybox = greybox")
 
 local function round(value: number): number

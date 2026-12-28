@@ -159,27 +159,27 @@ player, the first for $20.)
 
 ## 6. What the player sees
 
-- **The stars chip**, right of the cash in Roblox's top bar row, in the cash
-  pill's look: five stars (the earned ones lit) and the bonus in green
-  ("+15%"). A tablet or a phone has no room for five, so there it is one star
-  with the count ("⭐3 +15%"). To keep the bonus on a phone, the cash pill
-  moves left and then gives up spare width (`Logic/TopRow`: with the pill
+- **The stars chip**, right of the cash in Roblox's top bar row, a dark plate
+  in a brass rim (D-104): five stars (the earned ones lit) and the bonus
+  ("+15%"). A phone has no room for five, so there it is one star with the
+  count ("⭐3 +15%"). To keep the bonus on a phone, the cash
+  moves left and then gives up spare width (`Logic/TopRow`: with the cash
   always in the middle, the chip covered the settings gear on phones up to
   705 px wide). Only under about 660 px is it one star and the count. Tap:
   the CINEMA STARS card. Hidden during the new-player guide, and since D-100
   until the first goal that asks for decorations (goal 9), your first star or
   your 80th ticket, whichever comes first (`Logic/HudReveal`).
-- **The CINEMA STARS card**: the five stars big, "+15% ON EVERY TICKET AND
-  SNACK" (or "DECORATE FOR YOUR FIRST STAR"), what the next star needs
+- **The CINEMA STARS card**: the five stars big, "+15% on every ticket and
+  snack" (or "Decorate for your first star"), what the next star needs
   ("280 more for 4 stars (+20%)") over a gold bar with the appeal on it and
-  DECORATE beside them (build mode on the Decor tab), then two rules
+  "Decorate" beside them (build mode on the Decor tab), then two rules
   ("Lights and decorations add appeal: the pricier, the more." and "Only the
   first 4 of each one count, so mix them up!"). Its rows size to the card,
-  and the meter and DECORATE share a row, so a phone held sideways (a body
+  and the meter and "Decorate" share a row, so a phone held sideways (a body
   about 175 px tall) needs no scroll bar. Since D-103 the third star reads
-  "(+15% and the Pellicano!)", and a card with room for it (a body from 186
-  px) ends with what he wants: "Ciak Ciak Pellicano only visits 3-star
-  cinemas."
+  "260 more for 3 stars and the Pellicano!", and a card with room for it (a
+  body from 194 px) ends with what he wants: "Ciak Ciak Pellicano only visits
+  3-star cinemas."
 - **In build mode** the chip becomes the meter: the count and a bar to the
   next star ("720/1000"), so every decoration placed shows what it did
   (one star and the count where the row has no room for a useful bar); a
@@ -187,7 +187,8 @@ player, the first for $20.)
 - **Catalog cards** in the Lights and Decor tabs carry a plum ribbon with
   what one more adds ("⭐ +15"), grey "⭐ MAX" once 4 count. (Gold at first:
   the gold star didn't show on it.)
-- **A star earned**: the chip pops and flashes gold with a fanfare, and the
+- **A star earned**: the new star is stamped on the chip, which lights up
+  gold with a fanfare, and once you have seen it land (0.7 s, D-104) the
   banner says "3-STAR CINEMA!" / "Every ticket and snack now pays 15% more.",
   or, until he visits, what brings the Pellicano ("Sales +5%. Earn 3 stars
   and Ciak Ciak Pellicano visits!", D-103).

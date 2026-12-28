@@ -192,7 +192,7 @@ return function(t: TestKit.Kit)
 
 		it("tells a builder that he waits, only while he does", function()
 			expect(HeadlinerWords.waits(star("coming"))).toBe(
-				"Ciak Ciak Pellicano is on the way! Press DONE."
+				"Ciak Ciak Pellicano is on the way! Press Done."
 			)
 			expect(HeadlinerWords.waits(star("away"))).toBeNil()
 			expect(HeadlinerWords.waits(star("visits"))).toBeNil()
@@ -205,17 +205,18 @@ return function(t: TestKit.Kit)
 
 		it("says on the CINEMA STARS card what his star brings", function()
 			local away = star("away")
-			expect(HeadlinerWords.reward(away, 2, "10%")).toBe("+10%")
-			expect(HeadlinerWords.reward(away, 3, "15%")).toBe("+15% and the Pellicano!")
-			expect(HeadlinerWords.reward(away, 4, "20%")).toBe("+20%")
-			expect(HeadlinerWords.reward(star("visits"), 3, "15%")).toBe("+15%")
+			expect(HeadlinerWords.reward(away, 1, "5%")).toBe("1 star (+5%)")
+			expect(HeadlinerWords.reward(away, 2, "10%")).toBe("2 stars (+10%)")
+			expect(HeadlinerWords.reward(away, 3, "15%")).toBe("3 stars and the Pellicano!")
+			expect(HeadlinerWords.reward(away, 4, "20%")).toBe("4 stars (+20%)")
+			expect(HeadlinerWords.reward(star("visits"), 3, "15%")).toBe("3 stars (+15%)")
 			expect(HeadlinerWords.card(away)).toBe("Ciak Ciak Pellicano only visits 3-star cinemas.")
 			expect(HeadlinerWords.card(star("coming"))).toBe("Ciak Ciak Pellicano is on the way!")
 			expect(HeadlinerWords.card(star("visits"))).toBe("Ciak Ciak Pellicano visits your cinema.")
 		end)
 
 		it("puts his name on the goal's pill until he comes", function()
-			expect(HeadlinerWords.pill(star("away"))).toBe("PELLICANO")
+			expect(HeadlinerWords.pill(star("away"))).toBe("Pellicano")
 			expect(HeadlinerWords.pill(star("coming"))).toBeNil()
 			expect(HeadlinerWords.pill(star("visits"))).toBeNil()
 			expect(HeadlinerWords.short("Pellicano")).toBe("Pellicano")

@@ -38,6 +38,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local FilmReels = require(Shared:WaitForChild("FilmReels"))
+local Fonts = require(Shared:WaitForChild("Fonts"))
 local Logic = Shared:WaitForChild("Logic")
 local FilmLoop = require(Logic:WaitForChild("FilmLoop"))
 local FilmReel = require(Logic:WaitForChild("FilmReel"))
@@ -131,7 +132,7 @@ local function label(parent: Instance, name: string, y: number, height: number, 
 	newLabel.Position = UDim2.fromScale(0.5, y)
 	newLabel.Size = UDim2.fromScale(0.9, height)
 	newLabel.BackgroundTransparency = 1
-	newLabel.Font = Enum.Font.FredokaOne
+	newLabel.FontFace = Fonts.sign
 	newLabel.TextScaled = true
 	newLabel.TextColor3 = color
 	newLabel.TextStrokeTransparency = 0.6
@@ -175,7 +176,7 @@ local function stripLabel(
 	newLabel.Position = UDim2.fromScale(x, 0.55)
 	newLabel.Size = UDim2.fromScale(width, 0.74)
 	newLabel.BackgroundTransparency = 1
-	newLabel.Font = Enum.Font.FredokaOne
+	newLabel.FontFace = Fonts.sign
 	newLabel.TextScaled = true
 	newLabel.TextColor3 = color
 	newLabel.TextXAlignment = align

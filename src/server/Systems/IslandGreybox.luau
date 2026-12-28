@@ -43,6 +43,7 @@ local CinemaLight = require(Shared:WaitForChild("Logic"):WaitForChild("CinemaLig
 local HeadlinerWords = require(Shared:WaitForChild("Logic"):WaitForChild("HeadlinerWords"))
 local IslandLayout = require(Shared:WaitForChild("Logic"):WaitForChild("IslandLayout"))
 local FilmReels = require(Shared:WaitForChild("FilmReels"))
+local Fonts = require(Shared:WaitForChild("Fonts"))
 local Creatures = require(Shared:WaitForChild("Creatures"))
 
 type Params = IslandLayout.Params
@@ -256,28 +257,38 @@ local function column(
 	return part(parent, name, Vector3.new(height, across, across), cframe, color, options)
 end
 
--- Text on one face of a part. Scaled text tops out at 100 pixels, so fewer
--- pixels per stud make bigger letters (the tower's CINE).
-local function label(
-	target: BasePart,
-	face: Enum.NormalId,
-	text: string,
-	color: Color3,
-	pixelsPerStud: number?
-)
+-- One face of a part, to write on. Give it its part once it is written.
+local function writing(face: Enum.NormalId, pixelsPerStud: number): SurfaceGui
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = pixelsPerStud or 20
+	gui.PixelsPerStud = pixelsPerStud
 	gui.LightInfluence = 0
+	return gui
+end
+
+-- A sign's letters (Shared/Fonts, D-104) as big as their box: it is `tall`
+-- of the face's height, with its middle `down` of the way down. Scaled text
+-- tops out at 100 pixels, so fewer pixels per stud make bigger letters.
+local function letters(gui: SurfaceGui, text: string, color: Color3, down: number, tall: number)
 	local textLabel = Instance.new("TextLabel")
-	textLabel.Size = UDim2.fromScale(1, 1)
+	textLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	textLabel.Position = UDim2.fromScale(0.5, down)
+	textLabel.Size = UDim2.fromScale(1, tall)
 	textLabel.BackgroundTransparency = 1
 	textLabel.TextScaled = true
-	textLabel.Font = Enum.Font.FredokaOne
+	textLabel.FontFace = Fonts.sign
 	textLabel.TextColor3 = color
 	textLabel.Text = text
 	textLabel.Parent = gui
+end
+
+-- A sign: text on one face of a part. A line of text keeps air over and
+-- under its letters, so its box goes a little past the part's edges and the
+-- letters fill the sign.
+local function label(target: BasePart, face: Enum.NormalId, text: string, color: Color3)
+	local gui = writing(face, 20)
+	letters(gui, text, color, 0.5, 1 + 0.15 / #string.split(text, "\n"))
 	gui.Parent = target
 end
 
@@ -572,7 +583,13 @@ local function landmark(folder: Folder, facing: number)
 		{ material = Enum.Material.Brick, shadow = true }
 	)
 	for _, face in { Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right } do
-		label(tower, face, "C\nI\nN\nE", COLORS.glow, 8)
+		local gui = writing(face, 6)
+		for index, letter in string.split("CINE", "") do
+			-- 9 studs tall and 11 apart, all of them under the lit crown
+			-- (it hid half of the C until D-104).
+			letters(gui, letter, COLORS.glow, (12.2 + 11 * (index - 1)) / 54, 0.32)
+		end
+		gui.Parent = tower
 	end
 	part(folder, "Crown", Vector3.new(15, 4, 15), CFrame.new(0, GROUND + 50, 0), COLORS.glow, {
 		material = Enum.Material.Neon,
@@ -650,18 +667,12 @@ local function statuePlaque(plaque: BasePart)
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 50
 	gui.LightInfluence = 0
-	local function line(
-		parent: Instance,
-		name: string,
-		text: string,
-		font: Enum.Font,
-		color: Color3
-	): TextLabel
+	local function line(parent: Instance, name: string, text: string, color: Color3): TextLabel
 		local textLabel = Instance.new("TextLabel")
 		textLabel.Name = name
 		textLabel.BackgroundTransparency = 1
 		textLabel.TextScaled = true
-		textLabel.Font = font
+		textLabel.FontFace = Fonts.sign
 		textLabel.TextColor3 = color
 		textLabel.Text = text
 		textLabel.Parent = parent
@@ -670,11 +681,11 @@ local function statuePlaque(plaque: BasePart)
 	local wanted = Config.Headliner.stars
 	local species = Creatures.getSpecies(Config.Headliner.species)
 	local called = string.upper(if species then species.displayName else "Legendary guest")
-	local name = line(gui, "Who", called, Enum.Font.LuckiestGuy, COLORS.dark)
+	local name = line(gui, "Who", called, COLORS.dark)
 	name.Position = UDim2.fromScale(0.04, 0.06)
 	name.Size = UDim2.fromScale(0.92, 0.3)
 	local wish = `ONLY VISITS {wanted}-STAR CINEMAS`
-	local wants = line(gui, "Wants", wish, Enum.Font.FredokaOne, COLORS.dark)
+	local wants = line(gui, "Wants", wish, COLORS.dark)
 	wants.Position = UDim2.fromScale(0.04, 0.37)
 	wants.Size = UDim2.fromScale(0.92, 0.23)
 
@@ -688,11 +699,11 @@ local function statuePlaque(plaque: BasePart)
 	corner.CornerRadius = UDim.new(0.5, 0)
 	corner.Parent = strip
 	strip.Parent = gui
-	local words = line(strip, "Words", HeadlinerWords.plaque("away"), Enum.Font.FredokaOne, COLORS.glow)
+	local words = line(strip, "Words", HeadlinerWords.plaque("away"), COLORS.glow)
 	words.Position = UDim2.fromScale(0.06, 0.14)
 	words.Size = UDim2.fromScale(0.5, 0.72)
 	for index = 1, wanted do
-		local star = line(strip, `Star{index}`, "⭐", Enum.Font.FredokaOne, COLORS.white)
+		local star = line(strip, `Star{index}`, "⭐", COLORS.white)
 		star.Position = UDim2.fromScale(0.59 + (index - 1) * 0.36 / wanted, 0.1)
 		star.Size = UDim2.fromScale(0.36 / wanted, 0.8)
 		star.TextTransparency = 0.72 -- not earned: StarsController's faint star
@@ -1413,20 +1424,20 @@ local function billboard(folder: Folder, spot: IslandLayout.TownSpot, roof: numb
 	stroke.Color = COLORS.gold
 	stroke.Thickness = 10
 	stroke.Parent = paper
-	local function line(text: string, y: number, h: number, font: Enum.Font, color: Color3)
+	local function line(text: string, y: number, h: number, font: Font, color: Color3)
 		local textLabel = Instance.new("TextLabel")
 		textLabel.BackgroundTransparency = 1
 		textLabel.Position = UDim2.fromScale(0.06, y)
 		textLabel.Size = UDim2.fromScale(0.88, h)
 		textLabel.TextScaled = true
-		textLabel.Font = font
+		textLabel.FontFace = font
 		textLabel.TextColor3 = color
 		textLabel.Text = text
 		textLabel.Parent = paper
 	end
-	line("NOW SHOWING", 0.07, 0.14, Enum.Font.FredokaOne, COLORS.glow)
-	line(film.title, 0.25, 0.42, fontOf(film.font), colorOf(film.ink, COLORS.white))
-	line(film.tagline, 0.72, 0.14, Enum.Font.FredokaOne, COLORS.white)
+	line("NOW SHOWING", 0.05, 0.19, Fonts.sign, COLORS.glow)
+	line(film.title, 0.25, 0.42, Font.fromEnum(fontOf(film.font)), colorOf(film.ink, COLORS.white))
+	line(film.tagline, 0.7, 0.18, Fonts.sign, COLORS.white)
 	paper.Parent = gui
 	gui.Parent = board
 end

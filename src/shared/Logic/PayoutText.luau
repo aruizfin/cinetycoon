@@ -21,15 +21,15 @@ function PayoutText.withCommas(amount: number): string
 end
 
 -- "+$5", or "+$75 (x15)" when a rarity multiplier above 1 applied. With a
--- cash pass (`boost` 2: 2x Cash, D-059) it ends in "2X": "+$10 2X",
--- "+$150 (x15) 2X". The amount is already the doubled one.
+-- cash pass (`boost` 2: 2x Cash, D-059) it ends in "2x": "+$10 2x",
+-- "+$150 (x15) 2x". The amount is already the doubled one.
 function PayoutText.format(amount: number, multiplier: number, boost: number?): string
 	local text = `+${PayoutText.withCommas(amount)}`
 	if multiplier > 1 then
 		text ..= ` (x{PayoutText.withCommas(multiplier)})`
 	end
 	if boost and boost > 1 then
-		text ..= ` {PayoutText.withCommas(boost)}X`
+		text ..= ` {PayoutText.withCommas(boost)}x`
 	end
 	return text
 end

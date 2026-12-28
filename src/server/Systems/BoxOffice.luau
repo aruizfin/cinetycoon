@@ -28,7 +28,7 @@
 --
 -- Gamepasses (D-059, docs/26-GAMEPASSES.md): every sale is paid in one
 -- place (`pay`), by hand or by staff, and 2x Cash doubles it there while
--- the owner has it (Passes). The effect shows the doubled amount and a 2X.
+-- the owner has it (Passes). The effect shows the doubled amount and a 2x.
 -- The cinema's stars (D-082, Systems/Appeal) add their bonus there too:
 -- +5% a star, on every ticket and snack, paid in whole dollars.
 --
@@ -105,7 +105,7 @@ local ORDER_ATTRIBUTE = "SnackOrder" -- on the snack bar: the order it would ser
 -- names the seat's prompt, not a key, like the guide (Logic/Tutorial).
 local SOLD_OUT_TEXT: { [string]: string } = {
 	trash = "Dirty seats! Guests won't sit on trash. Hold Clean on a seat to sell more.",
-	full = "SOLD OUT: full house. Build more seats, or wait for a film to end.",
+	full = "Sold out! Build more seats, or wait for a film to end.",
 	noSeats = "No tickets to sell yet: build seats in front of a screen.",
 }
 -- Trash with a Cleaner below the top level: training it is the lasting fix
@@ -664,7 +664,7 @@ local function announceSale(player: Player, sale: Sale)
 		counter = sale.counter,
 		amount = sale.amount,
 		multiplier = sale.multiplier,
-		boost = sale.boost, -- 2: 2x Cash doubled it (the "+$" says 2X)
+		boost = sale.boost, -- 2: 2x Cash doubled it (the "+$" says 2x)
 		rarity = sale.guest.rarity,
 		guestId = sale.guest.id,
 		actorUserId = if sale.byStaff then 0 else player.UserId, -- 0: nobody's hands, no hand-over

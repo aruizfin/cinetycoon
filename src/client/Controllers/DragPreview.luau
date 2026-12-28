@@ -15,7 +15,6 @@ local Workspace = game:GetService("Workspace")
 local BuildCatalog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("BuildCatalog"))
 local Ui = script.Parent.Parent:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
-local Theme = require(Ui:WaitForChild("Theme"))
 local BuildPreview = require(script.Parent:WaitForChild("BuildPreview"))
 
 export type Box = BuildPreview.Item
@@ -64,13 +63,7 @@ local function ensureLabel(): (BillboardGui, TextLabel, Part)
 	made.Size = UDim2.fromOffset(320, 56)
 	made.StudsOffset = Vector3.new(0, 4, 0)
 	made.AlwaysOnTop = true
-	local madeText = Instance.new("TextLabel")
-	madeText.Size = UDim2.fromScale(1, 1)
-	madeText.BackgroundTransparency = 1
-	madeText.Font = Theme.FONT
-	madeText.TextScaled = true
-	Kit.outline(madeText, 40) -- the plum outline, like the ghost's label (D-035)
-	madeText.Parent = made
+	local madeText = Kit.note(made, { name = "Total" }) -- like the ghost's label
 	made.Adornee = madeSpot
 	made.Parent = madeSpot
 	billboard, label, anchor = made, madeText, madeSpot

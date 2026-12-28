@@ -74,7 +74,7 @@ return function(t: TestKit.Kit)
 			expect(card.price).toBeNil()
 		end)
 
-		it("shows FULL when the screens have no seats left", function()
+		it("shows Full when the screens have no seats left", function()
 			-- The starter cinema's screen shows to 24 seats; fill them.
 			local layout = starter()
 			local seats = BuildGrid.seatCount(
@@ -86,7 +86,7 @@ return function(t: TestKit.Kit)
 			end
 			local card = CatalogCards.card(factsFor(layout, "seat", 4, 1e9))
 			expect(card.kind).toBe("limit")
-			expect(card.badge).toBe("FULL")
+			expect(card.badge).toBe("Full")
 		end)
 
 		it("puts what the rules refuse before what the cash refuses", function()
@@ -96,7 +96,7 @@ return function(t: TestKit.Kit)
 			-- No price left at all is a limit too.
 			local none = CatalogCards.card({ count = 3, addReason = nil, price = nil, cash = 0 })
 			expect(none.kind).toBe("limit")
-			expect(none.badge).toBe("FULL")
+			expect(none.badge).toBe("Full")
 		end)
 
 		it("locks an award until its goal is done, whatever else is true (D-093)", function()
@@ -104,7 +104,7 @@ return function(t: TestKit.Kit)
 			facts.goal = 40
 			local locked = CatalogCards.card(facts)
 			expect(locked.kind).toBe("goal")
-			expect(locked.badge).toBe("GOAL 40")
+			expect(locked.badge).toBe("Goal 40")
 			expect(locked.price).toBeNil()
 			-- Won: free to place, even with no cash at all.
 			facts.goal = nil
@@ -125,7 +125,7 @@ return function(t: TestKit.Kit)
 			facts.photo = true
 			local locked = CatalogCards.card(facts)
 			expect(locked.kind).toBe("goal")
-			expect(locked.badge).toBe("PHOTO")
+			expect(locked.badge).toBe("Photo")
 			facts.photo = false
 			local won = CatalogCards.card(facts)
 			expect(won.kind).toBe("buy")
@@ -134,7 +134,7 @@ return function(t: TestKit.Kit)
 
 		it("keeps a wall piece pickable at the cinema's cap, to swap into a wall (D-031)", function()
 			-- 200 things: a new wall can't go in, but a doorway can take a
-			-- wall's place, so its card says SWAP instead of FULL.
+			-- wall's place, so its card says Swap instead of Full.
 			local layout = starter()
 			for index = #layout + 1, BuildCatalog.settings.maxItems do
 				table.insert(layout, { placedId = 100 + index, itemId = "plant", x = 0, z = 0, rotation = 0 })
@@ -143,11 +143,11 @@ return function(t: TestKit.Kit)
 			expect(facts.addReason).toBe("LimitReached")
 			local full = CatalogCards.card(facts)
 			expect(full.kind).toBe("limit")
-			expect(full.badge).toBe("FULL")
+			expect(full.badge).toBe("Full")
 			facts.swapOnly = true
 			local swap = CatalogCards.card(facts)
 			expect(swap.kind).toBe("buy")
-			expect(swap.badge).toBe("SWAP")
+			expect(swap.badge).toBe("Swap")
 			expect(swap.price).toBeNil()
 			expect(swap.swapOnly).toBe(true)
 		end)
@@ -162,7 +162,7 @@ return function(t: TestKit.Kit)
 				styleSwap = 1500,
 			})
 			expect(swap.kind).toBe("buy")
-			expect(swap.badge).toBe("SWAP")
+			expect(swap.badge).toBe("Swap")
 			expect(swap.price).toBe(1500)
 			expect(swap.swapOnly).toBe(true)
 			local short = CatalogCards.card({
@@ -215,10 +215,10 @@ return function(t: TestKit.Kit)
 			expect(CatalogCards.card(facts).appeal).toBe(0)
 		end)
 
-		it("writes the ribbon: what one more adds, or MAX once it adds nothing", function()
+		it("writes the ribbon: what one more adds, or Max once it adds nothing", function()
 			expect(CatalogCards.appealText(nil)).toBeNil()
-			expect(CatalogCards.appealText(15)).toBe("⭐ +15")
-			expect(CatalogCards.appealText(0)).toBe("⭐ MAX")
+			expect(CatalogCards.appealText(15)).toBe("+15")
+			expect(CatalogCards.appealText(0)).toBe("Max")
 		end)
 	end)
 end

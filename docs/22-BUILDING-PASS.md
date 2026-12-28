@@ -132,7 +132,9 @@ layout slots.
   the walk: the plot in about 3.5 s). The walk stays 24 (D-042).
 - Phones and tablets: a RUN button by the jump button
   (`ContextActionService`, Roblox's own button style), tapped on and off,
-  gold while on. Gamepads: the left stick pressed in, on and off.
+  gold while on. A running shoe on it says what it does (D-104), like the
+  arrow on JUMP; the word RUN until the shoe's picture is uploaded.
+  Gamepads: the left stick pressed in, on and off.
 - Where RUN goes: `Logic/TouchButtons`, beside the jump button. Left to
   itself, `ContextActionService` counts its spot from the middle of the
   screen while the jump button is counted from the corner, so on phones RUN

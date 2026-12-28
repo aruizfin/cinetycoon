@@ -1,8 +1,8 @@
 --!strict
 -- Runs the REAL client/Controllers/GoalController.luau on fake instances and
--- a clock the test moves: the NEXT GOAL chip folding to its icon while the
--- player watches a film (D-098), and what opens it; and its pill, for a goal
--- that brings a film or the Pellicano (D-103). The rules are in
+-- a clock the test moves: the goal chip folding to its icon while the
+-- player watches a film (D-098), and what opens it; and its red tag, for a
+-- goal that brings a film or the Pellicano (D-103). The rules are in
 -- tests/GoalFold.spec and tests/Headliner.spec, "watching" in
 -- tests/CinemaLightController.spec.
 
@@ -47,7 +47,12 @@ end
 
 -- An instance: plain fields, and the few methods the controller calls.
 local function newObject(name: string?): any
-	local object: any = { Name = name, Activated = newSignal() }
+	local object: any = {
+		Name = name,
+		Activated = newSignal(),
+		AbsolutePosition = Vector2.new(0, 0),
+		AbsoluteSize = Vector2.new(100, 40),
+	}
 	local changed = newSignal()
 	function object.GetPropertyChangedSignal(): any
 		return changed
@@ -85,6 +90,7 @@ type Client = {
 	reward: () -> string,
 	bar: () -> string,
 	opened: { string }, -- the menus a tap opened
+	paidIn: { any }, -- the coins sent to the cash (HudController.payIn)
 	slides: () -> number, -- how many times it slid
 }
 
@@ -106,14 +112,17 @@ local function startClient(reducedMotion: boolean?): Client
 	local slides, sliding = 0, 0
 	local function nothing() end
 	local Kit = {
-		surface = nothing,
-		gradient = nothing,
-		corner = nothing,
+		plate = nothing,
 		setIcon = nothing,
 		highlight = nothing,
 		pop = nothing,
 		flash = nothing,
 		press = nothing,
+		stamp = function(_mark: any, hit: (() -> ())?)
+			if hit then
+				hit()
+			end
+		end,
 		screenGui = function(name: string): any
 			local gui = object(name)
 			gui.AbsoluteSize = Vector2.new(PHONE[1], PHONE[2])
@@ -127,6 +136,15 @@ local function startClient(reducedMotion: boolean?): Client
 			local label = object(props.name)
 			label.Text = props.text or ""
 			return label
+		end,
+		-- A tag's words are named after it: "RewardWords".
+		tag = function(_parent: any, props: any): any
+			local label = object(`{props.name}Words`)
+			label.Text = props.text or ""
+			return { frame = object(props.name), label = label, icon = object(`{props.name}Icon`) }
+		end,
+		bar = function(_parent: any, name: string): any
+			return { frame = object(name), room = object(), fill = object(), set = nothing }
 		end,
 		tween = function(target: any, _channel: string, _info: any, goal: { [string]: any }): any
 			local tween: any = { Completed = newSignal(), live = true }
@@ -164,7 +182,7 @@ local function startClient(reducedMotion: boolean?): Client
 			return self
 		end,
 	})
-	local Theme = setmetatable({ PADDING = 8 }, {
+	local Theme = setmetatable({ PADDING = 8, Tweens = { slide = {}, close = { Time = 0.12 } } }, {
 		__index = function(): any
 			return anything
 		end,
@@ -190,6 +208,7 @@ local function startClient(reducedMotion: boolean?): Client
 	local panel: string? = nil
 	local panelsChanged = newSignal()
 	local opened: { string } = {}
+	local paidIn: { any } = {}
 	local modules: { [string]: any } = {
 		AwardCard = AwardCard,
 		BuildCatalog = BuildCatalog,
@@ -225,7 +244,9 @@ local function startClient(reducedMotion: boolean?): Client
 			end,
 		},
 		HudController = {
-			cashPill = nothing,
+			payIn = function(coins: any)
+				table.insert(paidIn, coins)
+			end,
 			openCard = function(id: string)
 				table.insert(opened, id)
 			end,
@@ -239,11 +260,6 @@ local function startClient(reducedMotion: boolean?): Client
 				return pointing
 			end,
 		},
-		PlayerSettings = {
-			lowEffects = function(): boolean
-				return false
-			end,
-		},
 		SoundBank = {},
 		Kit = Kit,
 		NameCard = {},
@@ -251,7 +267,7 @@ local function startClient(reducedMotion: boolean?): Client
 			current = function(): string?
 				return panel
 			end,
-			onChanged = function(callback: () -> ())
+			onChanged = function(callback: (open: string?) -> ())
 				panelsChanged:Connect(callback)
 			end,
 		},
@@ -336,6 +352,7 @@ local function startClient(reducedMotion: boolean?): Client
 
 	local client = {} :: Client
 	client.opened = opened
+	client.paidIn = paidIn
 	function client.run(seconds: number)
 		for _ = 1, math.floor(seconds / FRAME + 0.5) do
 			now += FRAME
@@ -358,7 +375,7 @@ local function startClient(reducedMotion: boolean?): Client
 	end
 	function client.menu(open: boolean)
 		panel = if open then "Staff" else nil
-		panelsChanged:Fire()
+		panelsChanged:Fire(panel)
 	end
 	function client.goal(id: string, progress: number, film: string?)
 		for name, value in
@@ -411,10 +428,10 @@ local function startClient(reducedMotion: boolean?): Client
 		return made.Header.Text
 	end
 	function client.pill(): string?
-		return if made.Pill.Visible then made.Label.Text else nil
+		return if made.Pill.Visible then made.PillWords.Text else nil
 	end
 	function client.reward(): string
-		return made.Amount.Text
+		return made.RewardWords.Text
 	end
 	function client.slides(): number
 		return slides
@@ -442,7 +459,7 @@ return function(t: TestKit.Kit)
 		return client
 	end
 
-	describe("the NEXT GOAL chip's bar (the real controller)", function()
+	describe("the goal chip's bar (the real controller)", function()
 		it("moves with every decoration while the goal is a star (D-100)", function()
 			local client = startClient()
 			client.appeal(150)
@@ -461,7 +478,7 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
-	describe("the NEXT GOAL chip at the film (the real controller)", function()
+	describe("the goal chip at the film (the real controller)", function()
 		it("folds to its icon at its right end, and opens after the film", function()
 			local client = atTheFilm()
 			expect(client.width()).toBe(ICON)
@@ -505,18 +522,20 @@ return function(t: TestKit.Kit)
 			client.done("cleaner3", 500)
 			-- At once, before a frame passes: the coins fly from the reward's place.
 			expect(client.face()).toBe("open")
-			expect(client.header()).toBe("GOAL DONE!")
+			expect(client.header()).toBe("Goal done!")
 			expect(client.reward()).toBe("+$500")
+			expect(#client.paidIn).toBe(1)
+			expect(client.paidIn[1].count).toBe(6)
 			client.goal("packedshow", 12)
 			client.run(2)
 			expect(client.face()).toBe("open")
-			expect(client.header()).toBe("GOAL DONE!")
+			expect(client.header()).toBe("Goal done!")
 			client.run(1)
 			expect(client.face()).toBe("open")
-			expect(client.header()).toBe("NEW GOAL! 21/57")
+			expect(client.header()).toBe("New goal! 21/57")
 			client.run(4)
 			expect(client.face()).toBe("folded")
-			expect(client.header()).toBe("NEXT GOAL 21/57")
+			expect(client.header()).toBe("Next goal 21/57")
 		end)
 
 		it("cheers in full too when the next goal arrives first and it is just sliding open", function()
@@ -525,7 +544,7 @@ return function(t: TestKit.Kit)
 			expect(client.face()).toBe("sliding")
 			client.done("cleaner3", 500)
 			expect(client.face()).toBe("open")
-			expect(client.header()).toBe("GOAL DONE!")
+			expect(client.header()).toBe("Goal done!")
 			client.run(1)
 			expect(client.face()).toBe("open")
 		end)
@@ -547,6 +566,8 @@ return function(t: TestKit.Kit)
 			expect(client.face()).toBe("hidden")
 			client.run(5)
 			client.menu(false)
+			expect(client.face()).toBe("hidden") -- the menu is still on its way out
+			client.run(0.25)
 			expect(client.face()).toBe("open")
 			client.run(2)
 			expect(client.face()).toBe("folded")
@@ -561,39 +582,39 @@ return function(t: TestKit.Kit)
 		end)
 	end)
 
-	describe("the pill on the NEXT GOAL chip (the real controller)", function()
+	describe("the red tag on the goal chip (the real controller)", function()
 		local OF_ALL = `/{#GoalChain.CHAIN}`
 
-		it("says NEW FILM on a goal that wins one, and nothing on the others", function()
+		it("says New film on a goal that wins one, and nothing on the others", function()
 			local client = startClient()
 			expect(client.pill()).toBeNil()
 			client.goal("cleaner3", 1, "Zombie Baker")
 			client.run(1)
-			expect(client.pill()).toBe("NEW FILM")
+			expect(client.pill()).toBe("New film")
 			-- The header gives it room: no NEXT in front of the number.
-			expect(client.header()).toBe(`GOAL {GoalChain.number("cleaner3")}{OF_ALL}`)
+			expect(client.header()).toBe(`Goal {GoalChain.number("cleaner3")}{OF_ALL}`)
 			client.goal("cleaner3", 1)
 			client.run(1)
 			expect(client.pill()).toBeNil()
-			expect(client.header()).toBe(`NEXT GOAL {GoalChain.number("cleaner3")}{OF_ALL}`)
+			expect(client.header()).toBe(`Next goal {GoalChain.number("cleaner3")}{OF_ALL}`)
 		end)
 
-		it("says PELLICANO on Earn 3 cinema stars until he comes (D-103)", function()
+		it("says Pellicano on Earn 3 cinema stars until he comes (D-103)", function()
 			local client = startClient()
 			client.headliner("away")
 			client.run(1)
 			expect(client.pill()).toBeNil() -- another goal: nothing of his
 			client.goal("stars3", 1)
 			client.run(4)
-			expect(client.pill()).toBe("PELLICANO")
-			expect(client.header()).toBe(`GOAL {GoalChain.number("stars3")}{OF_ALL}`)
+			expect(client.pill()).toBe("Pellicano")
+			expect(client.header()).toBe(`Goal {GoalChain.number("stars3")}{OF_ALL}`)
 			client.headliner("coming") -- the third star, a moment before the goal is done
 			client.run(0.2)
 			expect(client.pill()).toBeNil()
 			client.headliner("visits")
 			client.run(0.2)
 			expect(client.pill()).toBeNil()
-			expect(client.header()).toBe(`NEXT GOAL {GoalChain.number("stars3")}{OF_ALL}`)
+			expect(client.header()).toBe(`Next goal {GoalChain.number("stars3")}{OF_ALL}`)
 		end)
 
 		it("goes while the chip cheers for the goal", function()
@@ -601,9 +622,9 @@ return function(t: TestKit.Kit)
 			client.goal("stars3", 2)
 			client.headliner("away")
 			client.run(4)
-			expect(client.pill()).toBe("PELLICANO")
+			expect(client.pill()).toBe("Pellicano")
 			client.done("stars3", 1000)
-			expect(client.header()).toBe("GOAL DONE!")
+			expect(client.header()).toBe("Goal done!")
 			expect(client.pill()).toBeNil()
 		end)
 	end)

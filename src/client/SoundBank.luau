@@ -219,7 +219,7 @@ function SoundBank.playUi(soundId: string, volume: number?, speed: number?, stop
 	playOnScreen(soundId, volume, speed, stopAfter)
 end
 
--- A button's quiet click (every candy button, Ui/Kit): on your screen, and
+-- A button's quiet click (every key and toy, Ui/Kit): on your screen, and
 -- it is not the action's sound (sinceUi), so the answer that follows it
 -- still sounds.
 function SoundBank.playClick(cue: Cue)

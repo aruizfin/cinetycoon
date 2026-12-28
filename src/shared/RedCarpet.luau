@@ -12,6 +12,8 @@
 -- looks along -Z, at the camera. The star comes round the wall from +X, so
 -- the ropes leave that corner open. Looks only: nothing touches anything.
 
+local Fonts = require(script.Parent:WaitForChild("Fonts"))
+
 local RedCarpet = {}
 
 RedCarpet.TAG = "RedCarpet"
@@ -40,7 +42,7 @@ local THICK = 0.12
 local TRIM = 0.35
 
 local COLORS = {
-	wall = Color3.fromRGB(74, 40, 140), -- Marquee Night's purple (docs/05-UI.md)
+	wall = Color3.fromRGB(24, 38, 92), -- the navy of a cinema's tiles (docs/14-UI-STYLE.md)
 	carpet = Color3.fromRGB(178, 18, 38), -- as the door's carpet (StarArrivalController)
 	gold = Color3.fromRGB(255, 200, 40),
 	brass = Color3.fromRGB(214, 170, 74),
@@ -113,7 +115,7 @@ end
 local function words(parent: Instance, value: string, color: Color3, at: UDim2, size: UDim2): TextLabel
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.LuckiestGuy
+	label.FontFace = Fonts.sign
 	label.Text = value
 	label.TextColor3 = color
 	label.TextScaled = true
@@ -126,7 +128,8 @@ local function words(parent: Instance, value: string, color: Color3, at: UDim2, 
 end
 
 -- The wall's front: the pattern. Its back, to the plaza: what is going on.
-local function writeWall(wall: Part, cinema: string)
+local function writeWall(wall: Part, name: string)
+	local cinema = string.upper(name) -- the letters of a real sign
 	local front = surface(wall, Enum.NormalId.Front, 40)
 	for row = 1, ROWS do
 		for column = 1, COLUMNS do

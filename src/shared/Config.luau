@@ -200,7 +200,7 @@ export type PassDef = {
 	name: string, -- on its Shop card, in capitals
 	pitch: string, -- one line on its card: what you get
 	icon: string, -- an IconAtlas name: the card's picture
-	mark: string?, -- big letters stamped on the picture ("2X")
+	mark: string?, -- a tag stuck on the picture ("2x")
 	badge: string?, -- a small IconAtlas icon on the picture's corner ("sparkle")
 	price: number, -- Robux, the price set on Roblox. Shown only when Roblox can't be asked: the card shows Roblox's price for that player (regional prices)
 	cashMultiplier: number?, -- every ticket and snack sale is multiplied by this while you have it
@@ -672,9 +672,9 @@ local Passes: { PassDef } = {
 		key = "DoubleCash",
 		id = 2132961525,
 		name = "2x Cash",
-		pitch = "Every ticket and snack pays double, offline too.",
+		pitch = "Tickets and snacks pay double, offline too.",
 		icon = "coin",
-		mark = "2X",
+		mark = "2x",
 		price = 249,
 		cashMultiplier = 2,
 	},
@@ -683,7 +683,7 @@ local Passes: { PassDef } = {
 		key = "StarPaint",
 		id = 2133069019,
 		name = "Star Paint",
-		pitch = "Foil, neon, glass and hologram paint for your cinema.",
+		pitch = "Foil, neon, glass and hologram paint.",
 		icon = "palette",
 		badge = "sparkle",
 		price = 149,

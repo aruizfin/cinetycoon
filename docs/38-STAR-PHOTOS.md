@@ -35,18 +35,21 @@ with a net and keeping them for money a second was looked at and turned down
 ## 2. What the player sees
 
 1. **A star comes.** The banner says who. On the street in front of the cinema
-   a wall with the cinema's name jumps up, a red carpet rolls out of it, ropes,
-   lights and a dozen fans with phones and signs ("GLU GLU!"). The star walks
-   onto its mark and starts its moves.
+   a navy wall with the cinema's name in gold and white jumps up, a red carpet
+   rolls out of it, ropes, lights and a dozen fans with phones and signs ("GLU
+   GLU!"). The star walks onto its mark and starts its moves.
 2. **"Glu Glu poses for you!"**, a card at the bottom with a **Take photo**
-   button and a line that runs out. In build mode or a menu, a notice at the
+   button and a bar that runs out. In build mode or a menu, a notice at the
    top says it, and a tap on that does the same.
 3. **The camera.** The screen goes black for a blink and the player stands
    behind it, wherever they were. On the left a picture says what to wait for
-   ("Wait for this"). Three photos; the button, or a tap anywhere.
+   ("Wait for this"), with the three photos of the visit under it: blank ones,
+   until you take them. The button takes one, or a tap anywhere.
 4. **"Perfect!"**, or "Too early!", "Too late!", "Cute! But wait for it." A
    perfect photo ends the visit: there is nothing better.
-5. **The photo develops on a card.** The first one has a **Hang it** button:
+5. **The photo develops on a card**, under a lit sign that says how good it is.
+   A strip of light bulbs shows how many of the nine photos you have, and a new
+   one's bulb lights up as you look. The first photo has a **Hang it** button:
    the Star Wall is won with it, free, and goes straight into the hand in
    build mode. From then on every photo hangs there by itself.
 6. **The star walks in** through the door like every guest, buys its ticket

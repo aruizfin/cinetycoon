@@ -2,7 +2,7 @@
 -- What the game says about its headliner (D-103; Logic/Headliner): the star
 -- guest who only visits a cinema with enough cinema stars. A player should
 -- know what he wants long before he comes, and why he came when he does, so
--- the banner of each star earned, the CINEMA STARS card, the goal's pill,
+-- the banner of each star earned, the Cinema stars card, the goal's tag,
 -- the statue's plaque and a notice in build mode all say it.
 -- Pure: no Roblox APIs and no requires. tests/Headliner.spec.luau checks
 -- that every line fits where it stands.
@@ -50,7 +50,7 @@ end
 -- The notice in build mode while his first visit is on its way: he waits
 -- until its owner has closed it (Logic/StarWait). Nil at any other time.
 function HeadlinerWords.waits(star: Star): string?
-	return if star.status == "coming" then `{star.name} is on the way! Press DONE.` else nil
+	return if star.status == "coming" then `{star.name} is on the way! Press Done.` else nil
 end
 
 -- On his first visit his own banner says what brought him, after his name
@@ -60,13 +60,14 @@ function HeadlinerWords.came(stars: number): string
 	return `came for your {stars} stars!`
 end
 
--- What star number `next` brings, on the CINEMA STARS card: "+15%", or
--- "+15% and the Pellicano!" for his.
+-- What the meter on the Cinema stars card leads to ("260 more for ..."):
+-- "2 stars (+10%)", or "3 stars and the Pellicano!" for his.
 function HeadlinerWords.reward(star: Star, next: number, percent: string): string
+	local stars = if next == 1 then "1 star" else `{next} stars`
 	if star.status == "away" and next == star.stars then
-		return `+{percent} and the {HeadlinerWords.short(star.name)}!`
+		return `{stars} and the {HeadlinerWords.short(star.name)}!`
 	end
-	return `+{percent}`
+	return `{stars} (+{percent})`
 end
 
 -- His line on that card.
@@ -79,9 +80,9 @@ function HeadlinerWords.card(star: Star): string
 	return `{star.name} only visits {star.stars}-star cinemas.`
 end
 
--- The pill of the goal that asks for his stars; nil once he comes.
+-- The tag on the goal that asks for his stars; nil once he comes.
 function HeadlinerWords.pill(star: Star): string?
-	return if star.status == "away" then string.upper(HeadlinerWords.short(star.name)) else nil
+	return if star.status == "away" then HeadlinerWords.short(star.name) else nil
 end
 
 -- The strip on his statue's plaque, for the player who reads it. While he

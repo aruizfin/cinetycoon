@@ -1,10 +1,12 @@
 --!strict
 -- HudController: the HUD (docs/05-UI.md section 4).
 --
---   * Cash pill, top centre, in Roblox's top bar row: counts up when money
---     comes in (with a pop and a green flash), down when you spend. On a
---     phone it sits further left, so the stars chip (StarsController) fits
---     between it and the gear (Logic/TopRow).
+--   * Cash, on a paper ticket, top centre, in Roblox's top bar row: counts up
+--     when money comes in (with a pop and a green flash when it is much), down
+--     when you spend. On a phone it sits further left, so the stars chip
+--     (StarsController) fits between it and the gear (Logic/TopRow). Money
+--     that comes as coins (payIn: a goal's reward, what your staff made while
+--     you were away) is counted as they land on it (Logic/CashCount).
 --   * Left rail: Build (opens build mode, and the rail hides until you
 --     leave it: build mode has its own DONE), Upgrades (the ticket price and
 --     the snack menu), Staff (hire and train, D-041) and Shop (the
@@ -24,7 +26,7 @@
 --     2: rarely used, so the far corner): opens SETTINGS (Ui/SettingsPanel).
 --     It hides in build mode, like the rail.
 --
---   * A gold "2X" on the cash pill's corner while you have 2x Cash (D-059):
+--   * A red "2x" tag on the ticket's corner while you have 2x Cash (D-059):
 --     the server's Pass_<key> attribute says so.
 --
 -- Toasts and the Legendary banner: ToastController. "N waiting" over your
@@ -43,6 +45,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Logic = Shared:WaitForChild("Logic")
 local AwardReminder = require(Logic:WaitForChild("AwardReminder"))
+local CashCount = require(Logic:WaitForChild("CashCount"))
 local Format = require(Logic:WaitForChild("Format"))
 local GoalChain = require(Logic:WaitForChild("GoalChain"))
 local HudReveal = require(Logic:WaitForChild("HudReveal"))
@@ -54,7 +57,9 @@ local Controllers = script.Parent
 local BuildController = require(Controllers:WaitForChild("BuildController"))
 local ToastController = require(Controllers:WaitForChild("ToastController"))
 
-local Ui = Controllers.Parent:WaitForChild("Ui")
+local Client = Controllers.Parent
+local PlayerSettings = require(Client:WaitForChild("PlayerSettings"))
+local Ui = Client:WaitForChild("Ui")
 local Kit = require(Ui:WaitForChild("Kit"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local Panels = require(Ui:WaitForChild("Panels"))
@@ -72,12 +77,23 @@ local HUD_ORDER = 4
 local RAIL_BOTTOM = 0.16 -- share of the screen kept free under the rail (the thumbstick)
 local CHAT_GAP = 8 -- px between Roblox's chat window and the rail
 local CHAT_CHECK_SECONDS = 0.5
+local GAIN_SECONDS = 0.05 -- a gain is counted this much later: coins that come with it (payIn) stop that
+local COIN_GAP = 0.055 -- s between two coins
+local COIN_UP = 0.2 -- s: they jump out of the prize
+local COIN_OVER = 0.5 -- s: and fly to the cash
+local COIN_THIN = 0.12 -- a coin seen from its edge: its width, of its height
+local COINS_LOST = 3 -- s: they have landed by now, whatever happened to them
+local COIN_POP = 1.3 -- how much the money on the ticket swells as one lands
+local CASH_END = 0.72 -- what the amount keeps off at the ticket's right end, per pixel of its height: the "2x" tag is stuck there
 
 local player = Players.LocalPlayer
 
 local HudController = {}
 
 local cashPill: Frame? = nil
+local cashMoney: GuiObject? = nil -- the money lying on it: coins land there
+local topRow: TopRow.Row? = nil -- where the cash, the stars chip and the gear go now
+local onTopRow: { () -> () } = {}
 local railButtons: { [string]: Kit.IconButton } = {} -- by caption: "Build", "Upgrades", "Staff", "Shop"
 local affordable = false -- something in the Upgrades menu costs no more than your cash
 local pointer: GuiObject? = nil
@@ -90,6 +106,132 @@ local guideReady = false
 local openStaffMenu: ((focusId: string?) -> ())? = nil -- set once the menus exist
 local openCardMenu: ((id: string) -> ())? = nil -- set once the menus exist
 local openShopMenu: ((focusKey: string?) -> ())? = nil -- set once the Shop exists
+
+-- THE NUMBER ON THE TICKET ----------------------------------------------------------
+
+local count = CashCount.new(0) -- what it should show (Logic/CashCount)
+local shownCash = Instance.new("NumberValue") -- what it shows: it counts
+local countingTo = 0
+local flight: {}? = nil -- the coins on their way, if any
+
+-- Counts the ticket to what it should show now. `landing`: coins are
+-- landing on it, which is its pop.
+local function settle(landing: boolean?)
+	local target = CashCount.target(count)
+	if target == countingTo then
+		return
+	end
+	local big = CashCount.isBig(shownCash.Value, target)
+	countingTo = target
+	Kit.tween(shownCash, "count", Theme.Tweens.count, { Value = target })
+	local pill = cashPill
+	if pill and big then
+		Kit.flash(pill, Theme.Colors.go)
+		if not landing then
+			Kit.pop(pill)
+		end
+	end
+end
+
+-- The number is `target` at once.
+local function jump()
+	countingTo = CashCount.target(count)
+	Kit.forget(shownCash)
+	shownCash.Value = countingTo
+end
+
+local function landed()
+	flight = nil
+	CashCount.land(count)
+	settle(true)
+end
+
+-- `amount` of your cash lies on a card that waits for you (Welcome back):
+-- the ticket leaves it out until its coins land (payIn).
+function HudController.setAside(amount: number)
+	CashCount.setBack(count, amount)
+	jump()
+end
+
+export type Coins = {
+	gui: ScreenGui, -- they are drawn in it: over the cash
+	from: Vector2, -- where they come from, in px of the screen
+	count: number,
+	size: number, -- px
+	spread: Vector2, -- how far they jump out of there: px to either side, and up
+}
+
+-- Coins jump out of a prize and fly to the cash, turning over on the way.
+-- The money is already yours, but the ticket counts it as they land. No
+-- coins with Reduced Motion or the Settings' EFFECTS LOW: it counts at once.
+function HudController.payIn(coins: Coins)
+	local pill = cashPill
+	if pill == nil then
+		return
+	end
+	if GuiService.ReducedMotionEnabled or PlayerSettings.lowEffects() or coins.count < 1 then
+		landed()
+		Kit.pop(pill, 1.15)
+		return
+	end
+	CashCount.wait(count, shownCash.Value, os.clock())
+	settle()
+	local mine = {}
+	flight = mine
+	task.delay(COINS_LOST, function()
+		if flight == mine then
+			landed()
+		end
+	end)
+
+	local origin = coins.gui.AbsolutePosition
+	local from = coins.from - origin
+	local money: GuiObject = cashMoney or pill
+	local to = money.AbsolutePosition + money.AbsoluteSize / 2 - origin
+	local up = TweenInfo.new(COIN_UP, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local over = TweenInfo.new(COIN_OVER, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	for index = 1, coins.count do
+		-- The box flies and gets smaller; the coin in it turns over.
+		local box = Instance.new("Frame")
+		box.Name = "FlyingCoin"
+		box.BackgroundTransparency = 1
+		box.AnchorPoint = Vector2.new(0.5, 0.5)
+		box.Position = UDim2.fromOffset(from.X, from.Y)
+		box.Size = UDim2.fromOffset(coins.size, coins.size)
+		box.ZIndex = 5
+		box.Visible = false
+		local coin = Kit.icon(box, "coin", {
+			position = UDim2.fromScale(0.5, 0.5),
+			anchor = Vector2.new(0.5, 0.5),
+		})
+		box.Parent = coins.gui
+		local side = coins.spread.X * (2 * math.random() - 1)
+		local out = from + Vector2.new(side, -coins.spread.Y * math.random())
+		task.delay((index - 1) * COIN_GAP, function()
+			box.Visible = true
+			Kit.tween(coin, "size", Theme.Tweens.flip, { Size = UDim2.fromScale(COIN_THIN, 1) })
+			local jumped = Kit.tween(box, "move", up, { Position = UDim2.fromOffset(out.X, out.Y) })
+			jumped.Completed:Once(function()
+				local flown = Kit.tween(box, "move", over, {
+					Position = UDim2.fromOffset(to.X, to.Y),
+					Size = UDim2.fromOffset(coins.size * 0.6, coins.size * 0.6),
+				})
+				flown.Completed:Once(function()
+					Kit.forget(coin)
+					Kit.forget(box)
+					box:Destroy()
+					if flight == mine then
+						landed() -- the first one: the number goes up while the others land
+					end
+					Kit.pop(money, COIN_POP)
+					if index == coins.count then
+						Kit.pop(pill, 1.12)
+					end
+				end)
+			end)
+		end)
+	end
+end
 
 -- "Can't afford": the pill shakes and flashes red (docs/05-UI.md 4.1).
 function HudController.shakeCash()
@@ -142,6 +284,17 @@ function HudController.cashPill(): Frame?
 	return cashPill
 end
 
+-- Where the things in the top row go now (Logic/TopRow), nil before it is on
+-- screen. `changed` runs whenever that changes. For the stars chip
+-- (StarsController), which stands in the row too.
+function HudController.topRow(): TopRow.Row?
+	return topRow
+end
+
+function HudController.onTopRow(changed: () -> ())
+	table.insert(onTopRow, changed)
+end
+
 -- REVEAL ----------------------------------------------------------------------------
 
 local function numberAttribute(name: string): number?
@@ -183,7 +336,7 @@ local function reveal()
 		if rail and rail.button.Visible ~= visible then
 			rail.button.Visible = visible
 			if visible and not quiet then
-				Kit.pop(rail.button, 1.35)
+				Kit.pop(rail.icon, 1.5)
 			end
 		end
 	end
@@ -245,57 +398,52 @@ end
 
 -- CASH PILL -------------------------------------------------------------------------
 
-local function buildCashPill(): (Frame, TextLabel, ScreenGui)
+-- `screen`: a gui as wide as the screen, in whose middle the goal, the
+-- notices and the menus are.
+local function buildCashPill(screen: ScreenGui): (Frame, TextLabel, ScreenGui)
 	-- TopbarSafeInsets: the strip of Roblox's top bar between its own
 	-- buttons, so the pill costs no height on a phone.
 	local gui = Kit.screenGui("HudTop", HUD_ORDER, Enum.ScreenInsets.TopbarSafeInsets)
-	-- A dark purple pill with a gold ring, a big coin over its left end and
-	-- the amount in Luckiest Guy (no "$": the coin says it).
-	local pill = Instance.new("Frame")
-	pill.Name = "Cash"
-	pill.AnchorPoint = Vector2.new(0.5, 0.5)
-	local ring = Kit.surface(pill, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 3)
-	ring.Color = Theme.Colors.gold
-
-	local coin = Kit.icon(pill, "coin", {
-		name = "Coin",
-		position = UDim2.fromScale(0, 0.5),
-		size = UDim2.fromScale(1.25, 1.25),
-		anchor = Vector2.new(0.3, 0.5),
-	})
-	coin.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	coin.ZIndex = 2
-
-	local amount = Kit.label(pill, {
-		name = "Amount",
+	-- A paper ticket with the money lying on its left end and the amount
+	-- printed on it (no "$": the notes say it).
+	local ticket = Kit.tag(gui, {
+		name = "Cash",
+		piece = "ticket",
 		text = "0",
-		size = UDim2.fromScale(0.74, 0.72),
-		position = UDim2.fromScale(0.57, 0.52),
+		icon = "cash",
 		anchor = Vector2.new(0.5, 0.5),
 		maxText = Theme.CASH_TEXT_MAX,
-		stroke = true,
-		font = "title",
+		rightEnd = CASH_END,
 	})
+	local pill, amount = ticket.frame, ticket.label
+	cashMoney = ticket.icon
 
-	-- In the middle of the strip, or further left where the stars chip and
+	-- In the middle of the screen, or further left where the stars chip and
 	-- the gear need the room (TopRow: a phone).
 	local function place()
 		local strip = gui.AbsoluteSize
-		if strip.X <= 0 or strip.Y <= 0 then
+		if strip.X <= 0 or strip.Y <= 0 or screen.AbsoluteSize.X <= 0 then
 			return -- not on screen yet
 		end
-		local row = TopRow.place(strip.X, strip.Y)
+		local middle = screen.AbsolutePosition.X + screen.AbsoluteSize.X / 2 - gui.AbsolutePosition.X
+		local row = TopRow.place(strip.X, strip.Y, middle)
+		topRow = row
 		pill.Size = UDim2.fromOffset(row.pillWidth, row.pillHeight)
 		pill.Position = UDim2.new(0, row.pillLeft + row.pillWidth / 2, 0.5, 0)
+		for _, changed in onTopRow do
+			changed()
+		end
 	end
-	pill.Parent = gui
 	gui.Parent = player:WaitForChild("PlayerGui")
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	for _, each in { gui, screen } do
+		each:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+		each:GetPropertyChangedSignal("AbsolutePosition"):Connect(place)
+	end
 	place()
 	return pill, amount, gui
 end
 
--- A gold "2X" on the cash pill's top right corner while you have a cash
+-- A red "2x" tag on the ticket's top right corner while you have a cash
 -- pass (2x Cash, D-059). The server's Pass_<key> attribute says so.
 local function watchCashPass(pill: Frame)
 	local def: Config.PassDef? = nil
@@ -308,30 +456,19 @@ local function watchCashPass(pill: Frame)
 	if def == nil then
 		return
 	end
-	local chip = Instance.new("Frame")
-	chip.Name = "CashPass"
-	chip.AnchorPoint = Vector2.new(0.5, 0.5)
-	chip.Position = UDim2.fromScale(0.96, 0.3) -- low enough that the screen's top edge never cuts it
-	chip.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	chip.Size = UDim2.fromScale(0.95, 0.62)
-	chip.Rotation = 8
-	chip.ZIndex = 3
-	chip.Visible = false
-	local gold = Theme.Buttons.gold
-	Kit.surface(chip, gold.top, gold.bottom, UDim.new(0.5, 0), 2)
-	local text = Kit.label(chip, {
-		name = "Text",
-		text = `{def.cashMultiplier}X`,
-		size = UDim2.fromScale(0.84, 0.8),
-		position = UDim2.fromScale(0.5, 0.55),
+	local chip = Kit.tag(pill, {
+		name = "CashPass",
+		piece = "chip_stop",
+		text = `{def.cashMultiplier}x`,
 		anchor = Vector2.new(0.5, 0.5),
-		minText = 9,
+		position = UDim2.fromScale(0.96, 0.3), -- low enough that the screen's top edge never cuts it
+		size = UDim2.fromScale(0.95, 0.62),
+		rotation = 8,
 		maxText = 22,
-		stroke = true,
-		font = "title",
-	})
-	text.ZIndex = 4
-	chip.Parent = pill
+	}).frame
+	chip.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	chip.ZIndex = 4
+	chip.Visible = false
 	local attribute = PassState.attribute(def.key)
 	local function show()
 		local has = player:GetAttribute(attribute) == true
@@ -346,29 +483,26 @@ local function watchCashPass(pill: Frame)
 	show()
 end
 
--- The settings gear: a square candy button at the right end of the top bar
--- row, as tall as Roblox's own buttons there.
-local function buildGear(gui: ScreenGui): TextButton
-	local gear = Kit.button(gui, {
-		name = "Settings",
-		icon = "gear",
-		style = "plain",
-		anchor = Vector2.new(1, 0.5),
-		position = UDim2.new(1, -TopRow.GEAR_MARGIN, 0.5, 0),
-		size = UDim2.fromScale(TopRow.GEAR, TopRow.GEAR),
-	})
-	gear.SizeConstraint = Enum.SizeConstraint.RelativeYY
+-- The settings gear: a toy at the right end of the top bar row, as tall as
+-- Roblox's own buttons there.
+local function buildGear(gui: ScreenGui): Kit.Toy
+	local gear = Kit.toy(gui, "Settings", "gear", 1)
+	local button = gear.button
+	button.AnchorPoint = Vector2.new(1, 0.5)
+	button.Position = UDim2.new(1, -TopRow.GEAR_MARGIN, 0.5, 0)
+	button.Size = UDim2.fromScale(TopRow.GEAR, TopRow.GEAR)
+	button.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	local limits = Instance.new("UISizeConstraint")
 	limits.MinSize = Vector2.new(TopRow.GEAR_MIN, TopRow.GEAR_MIN)
 	limits.MaxSize = Vector2.new(TopRow.GEAR_MAX, TopRow.GEAR_MAX)
-	limits.Parent = gear
+	limits.Parent = button
 	return gear
 end
 
--- Keeps the pill on leaderstats.Cash: counts to each new value in 0.4 s.
-local function watchCash(pill: Frame, amount: TextLabel)
-	local shown = Instance.new("NumberValue")
-	shown.Changed:Connect(function(value: number)
+-- Keeps the ticket on leaderstats.Cash: counts to each new value in 0.4 s,
+-- or as the coins that bring it land (payIn).
+local function watchCash(amount: TextLabel)
+	shownCash.Changed:Connect(function(value: number)
 		amount.Text = Format.cash(value)
 	end)
 	local leaderstats = player:WaitForChild("leaderstats")
@@ -376,16 +510,16 @@ local function watchCash(pill: Frame, amount: TextLabel)
 	if not cash:IsA("NumberValue") then
 		return
 	end
-	local target = cash.Value
-	shown.Value = target
-	amount.Text = Format.cash(target)
+	CashCount.changed(count, cash.Value, cash.Value, -math.huge)
+	jump()
+	amount.Text = Format.cash(shownCash.Value)
 	cash.Changed:Connect(function(value: number)
-		local gained = value > target
-		target = value
-		Kit.tween(shown, "count", Theme.Tweens.count, { Value = value })
+		local gained = value > count.cash
+		CashCount.changed(count, value, shownCash.Value, os.clock())
 		if gained then
-			Kit.pop(pill)
-			Kit.flash(pill, Theme.Colors.go)
+			task.delay(GAIN_SECONDS, settle)
+		else
+			settle()
 		end
 	end)
 end
@@ -475,8 +609,8 @@ local function buildRail(gui: ScreenGui): Rail
 
 	local buttons: Rail = {
 		frame = rail,
-		build = Kit.iconButton(rail, "hammer", "Build", 1),
-		upgrades = Kit.iconButton(rail, "star", "Upgrades", 2),
+		build = Kit.iconButton(rail, "build", "Build", 1),
+		upgrades = Kit.iconButton(rail, "upgrades", "Upgrades", 2),
 		staff = Kit.iconButton(rail, "staff", "Staff", 3),
 		shop = Kit.iconButton(rail, "shop", "Shop", 4),
 	}
@@ -494,20 +628,20 @@ end
 function HudController.init() end
 
 function HudController.start()
-	local pill, amount, top = buildCashPill()
+	local gui = Kit.screenGui("Hud", HUD_ORDER)
+	local pill, amount, top = buildCashPill(gui)
 	cashPill = pill
 	BuildController.keepTagsClear(pill) -- build mode's land price tags stay out from under it
-	task.spawn(watchCash, pill, amount)
+	task.spawn(watchCash, amount)
 	watchCashPass(pill)
 	local gear = buildGear(top)
 
-	local gui = Kit.screenGui("Hud", HUD_ORDER)
 	local rail = buildRail(gui)
 	gui.Parent = player:WaitForChild("PlayerGui")
 
 	local menus = UpgradesPanel.mount({
-		upgrades = Panels.add(UPGRADES, "UPGRADES"),
-		staff = Panels.add(STAFF, "STAFF"),
+		upgrades = Panels.add(UPGRADES, "Upgrades"),
+		staff = Panels.add(STAFF, "Staff"),
 		toast = ToastController.show,
 		onTooExpensive = HudController.shakeCash,
 		onAffordable = function(upgrades: boolean, staff: boolean)
@@ -516,9 +650,9 @@ function HudController.start()
 			rail.staff.setBadge(staff)
 		end,
 	})
-	SettingsPanel.mount(Panels.add(SETTINGS, "SETTINGS"))
+	SettingsPanel.mount(Panels.add(SETTINGS, "Settings"))
 	local shop = ShopPanel.mount({
-		panel = Panels.add(SHOP, "SHOP"),
+		panel = Panels.add(SHOP, "Shop"),
 		toast = ToastController.show,
 	})
 
@@ -567,7 +701,7 @@ function HudController.start()
 	rail.shop.button.Activated:Connect(function()
 		openMenu(SHOP)
 	end)
-	gear.Activated:Connect(function()
+	gear.button.Activated:Connect(function()
 		openMenu(SETTINGS)
 	end)
 	openCardMenu = function(id: string)
@@ -605,7 +739,7 @@ function HudController.start()
 	BuildController.onChanged(function(open: boolean)
 		-- One thing at a time (section 5.1): build mode has its own DONE.
 		rail.frame.Visible = not open
-		gear.Visible = not open
+		gear.button.Visible = not open
 		if open then
 			Panels.close()
 		end
@@ -617,7 +751,7 @@ function HudController.start()
 		if name == SHOP then
 			shop.opened() -- asks Roblox for prices it hasn't said yet
 		end
-		Kit.styleButton(gear, if name == SETTINGS then "gold" else "plain")
+		gear.setActive(name == SETTINGS)
 	end)
 end
 

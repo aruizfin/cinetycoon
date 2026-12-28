@@ -2,30 +2,28 @@
 -- StarsController: the cinema's stars on screen (D-082, PROPOSED;
 -- docs/33-CINEMA-STARS.md). [Release, built early]
 --
---   * The stars chip, right of the cash pill in Roblox's top bar row, in
---     the cash pill's look: five stars, the ones earned lit, and the sales
+--   * The stars chip, right of the cash in Roblox's top bar row, a dark
+--     plate in a brass rim: five stars, the ones earned gold, and the sales
 --     bonus ("+15%"). Where the row has no room for five (a phone), one
 --     star, the count and the bonus ("⭐3 +15%"), or on the narrowest screens
---     one star and the count (Logic/TopRow, which also moves the pill). A
---     tap opens the CINEMA STARS card.
+--     one star and the count (Logic/TopRow, which also moves the cash). A
+--     tap opens the Cinema stars card.
 --   * In build mode the chip is the appeal meter: the count and a bar to the
 --     next star ("720/1000"), so each decoration placed shows what it did
 --     (the catalog's cards say what each would add: CatalogDrawer). A tap
 --     there says the rules in a toast.
---   * The CINEMA STARS card (Panels): the five stars, the bonus, what the
---     next star needs over a bar with the appeal on it, DECORATE beside it
+--   * The Cinema stars card (Panels): the five stars, the bonus, what the
+--     next star needs over a bar with the appeal on it, Decorate beside it
 --     (build mode on the Decor tab), the two rules and, where a phone held
 --     sideways leaves room without a scroll bar, what the headliner wants.
---   * A star earned: the chip pops and flashes gold with a fanfare, and the
---     banner says "3-STAR CINEMA!" once build mode and the guide are closed
---     (most stars are earned in build mode, and the banner would cover UNDO
---     and DONE). A star lost (a decoration sold) gets a toast.
+--   * A star earned: it is stamped on the chip, which lights up gold with a
+--     fanfare, and a moment later the banner says "3-star cinema!" once
+--     build mode and the guide are closed (most stars are earned in build
+--     mode, and the banner would cover UNDO and DONE). A star lost (a
+--     decoration sold) gets a toast.
 --   * The headliner, Ciak Ciak Pellicano, only visits a 3-star cinema (D-103,
 --     Logic/Headliner): the first star's banner tells the player so, the
 --     third's that he is on the way (Logic/HeadlinerWords).
---
--- The stars are emoji (Theme.Emoji.star): the icon set has no plain star,
--- and emoji draw in any font. An unlit star is a faint one.
 --
 -- It hides while the new-player guide runs (a new player has enough to
 -- read) and until the server has counted the cinema. Display only: the
@@ -61,38 +59,39 @@ local STARS_ATTRIBUTE = "CinemaStars"
 local APPEAL_ATTRIBUTE = "CinemaAppeal"
 local PANEL = "CinemaStars"
 local TITLE = "Cinema stars"
-local STAR = Theme.Emoji.star
-local UNLIT = 0.72 -- an unlit star's transparency
+local LIT, UNLIT = "star", "star_off" -- a star you have, and one you don't yet
 local CHECK_SECONDS = 0.5 -- how often it looks at the guide and build mode
+local STAR_SECONDS = 0.7 -- a new star lands on the chip and shines, then its banner comes
 local ROW_MAX_WIDTH = 600
-local GUEST_ROW_FROM = 186 -- px: a card's body this tall has room for the headliner's line too
-local BONUS_COLOR = Theme.Buttons.go.top -- a light green that reads on the plum pill
+local BODY_ENDS = 6 -- px: a little air under the last line on a big screen
+local GUEST_ROW_FROM = 194 -- px: a card's body this tall has room for the headliner's line too
+local BONUS_COLOR = Theme.Colors.creamBottom -- on the chip's dark plate
 
 type Chip = {
-	gui: ScreenGui,
 	button: TextButton,
-	stars: { TextLabel },
+	stars: { GuiObject },
 	count: TextLabel,
 	bonus: TextLabel,
-	track: Frame,
-	fill: Frame,
-	bar: TextLabel,
+	meter: Kit.Bar,
+	words: TextLabel, -- on the meter
 	face: TopRow.Face?, -- how it draws now
 	building: boolean, -- build mode was open when it was placed
 }
 
+type RuleLine = { frame: Frame, icon: GuiObject, words: TextLabel }
+
 type Card = {
 	panel: Kit.Panel,
 	starsRow: Frame,
-	stars: { TextLabel },
+	stars: { GuiObject },
 	bonus: TextLabel,
 	meterRow: Frame,
 	meter: Frame,
+	bar: Kit.Bar,
 	appeal: TextLabel,
 	next: TextLabel,
-	fill: Frame,
-	rules: { TextLabel },
-	guest: TextLabel, -- the headliner's line (D-103)
+	rules: { RuleLine },
+	guest: RuleLine, -- the headliner's line (D-103)
 	decorate: TextButton,
 }
 
@@ -103,7 +102,8 @@ local StarsController = {}
 local chip: Chip? = nil
 local card: Card? = nil
 local known: number? = nil -- the stars last seen (nil: not counted yet)
-local cheerFrom: number? = nil -- a star earned while the banner can't show: the stars before it
+local cheerFrom: number? = nil -- a star earned whose banner hasn't shown yet: the stars before it
+local cheerAt = 0 -- os.clock(): not before this, the star is still landing on the chip
 
 local function rules(): Appeal.Rules
 	return Config.Appeal
@@ -136,43 +136,15 @@ local function setText(label: TextLabel, text: string)
 	end
 end
 
-local function starLabel(parent: Instance, name: string): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.BackgroundTransparency = 1
-	label.Font = Theme.FONT
-	label.Text = STAR
-	label.TextScaled = true
-	label.TextColor3 = Theme.Colors.text
-	label.Parent = parent
-	return label
-end
-
 -- How full the bar to the next star is (0 to 1) and its words ("720/1000";
--- "2140 MAX" at the top star).
+-- "2140, top star" at the top).
 local function meterOf(points: number): (number, string)
 	local nextAt, floorAt = Appeal.nextStar(rules(), points)
 	if nextAt == nil then
-		return 1, `{points} MAX`
+		return 1, `{points}, top star`
 	end
 	local share = math.clamp((points - floorAt) / math.max(1, nextAt - floorAt), 0, 1)
 	return share, `{points}/{nextAt}`
-end
-
--- A bar: a white track with a gold fill (its size set by the caller).
-local function bar(parent: Instance, name: string, top: Color3, bottom: Color3): (Frame, Frame)
-	local track = Instance.new("Frame")
-	track.Name = name
-	Kit.surface(track, top, bottom, UDim.new(0.5, 0), 2)
-	track.Parent = parent
-	local fill = Instance.new("Frame")
-	fill.Name = "Fill"
-	fill.BorderSizePixel = 0
-	fill.Size = UDim2.fromScale(0, 1)
-	Kit.gradient(fill, Theme.Buttons.gold.top, Theme.Buttons.gold.bottom)
-	Kit.corner(fill, UDim.new(0.5, 0))
-	fill.Parent = track
-	return track, fill
 end
 
 -- CHIP ---------------------------------------------------------------------------------
@@ -182,27 +154,23 @@ local function buildChip(gui: ScreenGui): Chip
 	button.Name = "CinemaStars"
 	button.Text = ""
 	button.AutoButtonColor = false
-	button.AnchorPoint = Vector2.new(0, 0.5)
 	button.Visible = false
-	local ring = Kit.surface(button, Theme.Colors.pillTop, Theme.Colors.pillBottom, UDim.new(0.5, 0), 3)
-	ring.Color = Theme.Colors.gold
+	Kit.plate(button, "plaque")
 	button.Parent = gui
 
-	local stars: { TextLabel } = {}
+	local stars: { GuiObject } = {}
 	for index = 1, #rules().stars do
-		local label = starLabel(button, `Star{index}`)
-		label.AnchorPoint = Vector2.new(0, 0.5)
-		label.ZIndex = 2
-		table.insert(stars, label)
+		local star = Kit.icon(button, UNLIT, { name = `Star{index}` })
+		star.ZIndex = 2
+		table.insert(stars, star)
 	end
 	local count = Kit.label(button, {
 		name = "Count",
 		anchor = Vector2.new(0, 0.5),
 		align = Enum.TextXAlignment.Left,
 		font = "title",
-		stroke = true,
 		minText = 9,
-		maxText = 30,
+		maxText = 28, -- as big as the bonus next to it
 	})
 	count.ZIndex = 2
 	local bonus = Kit.label(button, {
@@ -211,82 +179,77 @@ local function buildChip(gui: ScreenGui): Chip
 		align = Enum.TextXAlignment.Right,
 		color = BONUS_COLOR,
 		font = "title",
-		stroke = true,
 		minText = 9,
-		maxText = 30,
+		maxText = 28,
 	})
 	bonus.ZIndex = 2
 
-	local track, fill = bar(button, "Track", Theme.Colors.cardTop, Theme.Colors.cardBottom)
-	track.AnchorPoint = Vector2.new(0, 0.5)
-	track.Visible = false
-	track.ZIndex = 2
-	fill.ZIndex = 3
-	local words = Kit.label(track, {
+	local meter = Kit.bar(button, "Meter", "fill_gold")
+	meter.frame.AnchorPoint = Vector2.new(0, 0.5)
+	meter.frame.Visible = false
+	meter.frame.ZIndex = 2
+	local words = Kit.label(meter.frame, {
 		name = "Words",
-		size = UDim2.fromScale(0.92, 0.8),
-		position = UDim2.fromScale(0.5, 0.5),
+		size = UDim2.fromScale(0.9, 1),
+		position = UDim2.fromScale(0.5, 0.48),
 		anchor = Vector2.new(0.5, 0.5),
-		color = Theme.Colors.ink,
 		font = "title",
+		stroke = true, -- it lies over the gold and the dark
 		minText = 8,
 		maxText = 22,
 	})
-	words.ZIndex = 4
+	words.ZIndex = 2
 
 	return {
-		gui = gui,
 		button = button,
 		stars = stars,
 		count = count,
 		bonus = bonus,
-		track = track,
-		fill = fill,
-		bar = words,
+		meter = meter,
+		words = words,
 		face = nil,
 		building = false,
 	}
 end
 
 -- Puts the chip in the top bar row (TopRow: right of the cash pill and as
--- tall, clear of its 2X tag and of the settings gear), drawn the way the
+-- tall, clear of its 2x tag and of the settings gear), drawn the way the
 -- room there allows.
 local function place(view: Chip)
-	local strip = view.gui.AbsoluteSize
-	if strip.X <= 0 or strip.Y <= 0 then
+	local row = HudController.topRow()
+	if row == nil then
 		return -- not on screen yet
 	end
-	local row = TopRow.place(strip.X, strip.Y)
 	local building = BuildController.isOpen()
 	local face: TopRow.Face, width = TopRow.chip(row, building)
 	local height = row.pillHeight
 	local sizes = TopRow.chipSizes(height)
 	view.face = face
 	view.building = building
-	view.button.Position = UDim2.new(0, row.chipLeft, 0.5, 0)
+	view.button.AnchorPoint = Vector2.new((width // 2) / width, 0.5) -- by its middle: it grows evenly
+	view.button.Position = UDim2.new(0, row.chipLeft + width // 2, 0.5, 0)
 	view.button.Size = UDim2.fromOffset(width, height)
 
 	local middle = UDim.new(0.5, 0)
 	local x = sizes.pad
-	for index, label in view.stars do
+	for index, star in view.stars do
 		local shown = index == 1 or face == "full"
-		label.Visible = shown
+		star.Visible = shown
 		if shown then
-			label.Size = UDim2.fromOffset(sizes.star, sizes.star)
-			label.Position = UDim2.new(UDim.new(0, x), middle)
+			Kit.box(star, x, math.floor((height - sizes.star) / 2), sizes.star, sizes.star)
 			x += sizes.star + sizes.starGap
 		end
 	end
 	view.count.Visible = face ~= "full"
-	view.count.Size = UDim2.fromOffset(sizes.count, math.floor(height * 0.66))
+	view.count.Size = UDim2.fromOffset(sizes.count, height)
 	view.count.Position = UDim2.new(UDim.new(0, x), middle)
 	view.bonus.Visible = face == "full" or face == "compact"
-	view.bonus.Size = UDim2.fromOffset(sizes.bonus, math.floor(height * 0.62))
+	view.bonus.Size = UDim2.fromOffset(sizes.bonus, height)
 	view.bonus.Position = UDim2.new(UDim.new(1, -sizes.pad), middle)
-	view.track.Visible = face == "meter"
-	view.track.Position = UDim2.new(UDim.new(0, sizes.mini - sizes.pad + sizes.inner), middle)
-	view.track.Size =
-		UDim2.fromOffset(math.max(0, width - sizes.mini - sizes.inner), math.floor(height * 0.56))
+	local meter = view.meter.frame
+	meter.Visible = face == "meter"
+	meter.Position = UDim2.new(UDim.new(0, sizes.mini - sizes.pad + sizes.inner), middle)
+	meter.Size = UDim2.fromOffset(math.max(0, width - sizes.mini - sizes.inner), math.floor(height * 0.6))
 end
 
 -- What the chip says now; hidden before the count, during the guide and
@@ -309,17 +272,16 @@ local function renderChip()
 		place(view)
 	end
 	local full = view.face == "full"
-	for index, label in view.stars do
+	for index, star in view.stars do
 		local lit = if full then index <= stars else stars > 0
-		label.TextTransparency = if lit then 0 else UNLIT
+		Kit.setIcon(star, if lit then LIT else UNLIT)
 	end
 	setText(view.count, tostring(stars))
 	setText(view.bonus, `+{percentText(stars)}`)
 	view.bonus.TextColor3 = if stars > 0 then BONUS_COLOR else Theme.Colors.textDim
 	local share, words = meterOf(appealNow())
-	view.fill.Size = UDim2.fromScale(share, 1)
-	view.fill.Visible = share > 0
-	setText(view.bar, words)
+	view.meter.set(share)
+	setText(view.words, words)
 end
 
 -- CARD ---------------------------------------------------------------------------------
@@ -330,38 +292,45 @@ local function widthLimit(object: GuiObject, width: number)
 	limits.Parent = object
 end
 
+-- A line of small print, `height` px tall.
+local function fitRule(line: RuleLine, height: number)
+	line.frame.Size = UDim2.new(1, 0, 0, height)
+	line.icon.Size = UDim2.fromOffset(math.floor(height * 1.45), math.floor(height * 1.45))
+	line.words.Size = UDim2.new(1, -math.floor(height * 1.6), 1.2, 0)
+end
+
 -- Sizes the card's rows from its body's height, like the Welcome Back
 -- card, so a phone's short card needs no scroll bar: the stars take what
 -- the other rows leave (24 to 84 px). The rows and their gaps fit a body
--- 162 px tall, with the headliner's line 186; a phone held sideways gives
+-- 170 px tall, with the headliner's line 194; a phone held sideways gives
 -- about 175 to 215.
-local function fitCard(view: Card)
-	local body = view.panel.body
-	local height = body.AbsoluteSize.Y
-	if height <= 0 then
-		return
-	end
-	local lines = #view.rules + (if height >= GUEST_ROW_FROM then 1 else 0)
-	view.guest.Visible = lines > #view.rules
-	local room = height - 18 - (2 + lines) * Theme.PADDING -- the body's padding, the gaps between the rows, 2 px spare
-	local bonus = math.floor(math.clamp(room * 0.12, 16, 40))
-	local meter = math.floor(math.clamp(room * 0.22, Theme.MIN_TAP, 72)) -- DECORATE is as tall
-	local rule = math.floor(math.clamp(room * 0.1, 14, 34))
+-- `height` is the most the body can be (Kit.panel's hug); returns how tall
+-- the rows came out.
+local function fitCard(view: Card, height: number): number
+	local guestFits = height >= GUEST_ROW_FROM
+	view.guest.frame.Visible = guestFits
+	local lines = #view.rules + (if guestFits then 1 else 0)
+	local around = 18 + (2 + lines) * Theme.PADDING -- the body's padding, the gaps between the rows, 2 px spare
+	local room = height - around
+	local bonus = math.floor(math.clamp(room * 0.15, 20, 44))
+	local meter = math.floor(math.clamp(room * 0.24, Theme.MIN_TAP, 76)) -- Decorate is as tall
+	local rule = math.floor(math.clamp(room * 0.11, 16, 34))
 	local starSize = math.floor(math.clamp(room - bonus - meter - lines * rule, 24, 84))
 	view.starsRow.Size = UDim2.new(1, 0, 0, starSize)
-	for _, label in view.stars do
-		label.Size = UDim2.fromOffset(starSize, starSize)
+	for _, star in view.stars do
+		star.Size = UDim2.fromOffset(starSize, starSize)
 	end
 	view.bonus.Size = UDim2.new(1, 0, 0, bonus)
 	view.meterRow.Size = UDim2.new(1, 0, 0, meter)
-	local width = math.min(body.AbsoluteSize.X - 28, ROW_MAX_WIDTH) -- the body's side padding
+	local width = math.min(view.panel.width(), ROW_MAX_WIDTH)
 	local button = math.floor(math.clamp(width * 0.36, 120, 220))
 	view.decorate.Size = UDim2.new(0, button, 1, 0)
 	view.meter.Size = UDim2.new(1, -(button + Theme.PADDING), 1, 0)
-	for _, label in view.rules do
-		label.Size = UDim2.new(1, 0, 0, rule)
+	for _, line in view.rules do
+		fitRule(line, rule)
 	end
-	view.guest.Size = UDim2.new(1, 0, 0, rule)
+	fitRule(view.guest, rule)
+	return starSize + bonus + meter + lines * rule + around + BODY_ENDS
 end
 
 local function buildCard(): Card
@@ -385,26 +354,23 @@ local function buildCard(): Card
 	rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	rowLayout.Padding = UDim.new(0, 6)
 	rowLayout.Parent = starsRow
-	local stars: { TextLabel } = {}
+	local stars: { GuiObject } = {}
 	for index = 1, #rules().stars do
-		local label = starLabel(starsRow, `Star{index}`)
-		label.LayoutOrder = index
-		table.insert(stars, label)
+		table.insert(stars, Kit.icon(starsRow, UNLIT, { name = `Star{index}`, order = index }))
 	end
 
 	local bonus = Kit.label(body, {
 		name = "Bonus",
 		order = 2,
 		size = UDim2.new(1, 0, 0, 30),
-		color = BONUS_COLOR,
+		color = Theme.Colors.heading,
 		font = "title",
-		stroke = true,
-		maxText = 36,
+		maxText = 34,
 	})
 	widthLimit(bonus, ROW_MAX_WIDTH)
 
 	-- What the next star needs, over a bar with the appeal on it, and
-	-- DECORATE beside them (fitCard sizes both): one row, so the card fits
+	-- Decorate beside them (fitCard sizes both): one row, so the card fits
 	-- a phone held sideways.
 	local meterRow = Instance.new("Frame")
 	meterRow.Name = "MeterRow"
@@ -416,65 +382,78 @@ local function buildCard(): Card
 	local meter = Instance.new("Frame")
 	meter.Name = "Meter"
 	meter.Size = UDim2.fromScale(0.62, 1)
-	Kit.surface(meter, Theme.Colors.rowTop, Theme.Colors.rowBottom, UDim.new(0, 12), 2)
+	Kit.plate(meter, "card")
 	meter.Parent = meterRow
 	local nextLabel = Kit.label(meter, {
 		name = "Next",
-		size = UDim2.fromScale(0.92, 0.42),
-		position = UDim2.fromScale(0.5, 0.07),
+		size = UDim2.fromScale(0.92, 0.56),
+		position = UDim2.fromScale(0.5, 0.02),
 		anchor = Vector2.new(0.5, 0),
-		stroke = true,
+		color = Theme.Colors.ink,
+		font = "title",
 		maxText = 22,
 	})
-	local track, fill = bar(meter, "Track", Theme.Colors.pillTop, Theme.Colors.pillBottom)
-	track.AnchorPoint = Vector2.new(0.5, 0)
-	track.Position = UDim2.fromScale(0.5, 0.54)
-	track.Size = UDim2.fromScale(0.92, 0.36)
-	local appeal = Kit.label(track, {
+	local bar = Kit.bar(meter, "Bar", "fill_gold")
+	bar.frame.AnchorPoint = Vector2.new(0.5, 0)
+	bar.frame.Position = UDim2.fromScale(0.5, 0.52)
+	bar.frame.Size = UDim2.fromScale(0.9, 0.38)
+	local appeal = Kit.label(bar.frame, {
 		name = "Appeal",
-		size = UDim2.fromScale(0.94, 0.86),
-		position = UDim2.fromScale(0.5, 0.5),
+		size = UDim2.fromScale(0.94, 1.04),
+		position = UDim2.fromScale(0.5, 0.48),
 		anchor = Vector2.new(0.5, 0.5),
-		stroke = true,
+		font = "title",
+		stroke = true, -- it lies over the gold and the dark
 		minText = 8,
 		maxText = 20,
 	})
-	appeal.ZIndex = fill.ZIndex + 1 -- over the gold
+	appeal.ZIndex = 2
 
 	local ruleTexts = {
-		`{STAR} Lights and decorations add appeal: the pricier, the more.`,
-		`{STAR} Only the first {rules().perKind} of each one count, so mix them up!`,
+		"Lights and decorations add appeal: the pricier, the more.",
+		`Only the first {rules().perKind} of each one count, so mix them up!`,
 	}
-	local function ruleLine(name: string, text: string, order: number, color: Color3?): TextLabel
-		local label = Kit.label(body, {
-			name = name,
+	-- A line of small print: its icon and its words.
+	local function ruleLine(name: string, icon: string, text: string, order: number, color: Color3): RuleLine
+		local line = Instance.new("Frame")
+		line.Name = name
+		line.LayoutOrder = order
+		line.BackgroundTransparency = 1
+		line.Size = UDim2.new(1, 0, 0, 24)
+		widthLimit(line, ROW_MAX_WIDTH)
+		local mark = Kit.icon(line, icon, {
+			position = UDim2.fromScale(0, 0.5),
+			anchor = Vector2.new(0, 0.5),
+		})
+		local words = Kit.label(line, {
 			text = text,
-			order = order,
-			size = UDim2.new(1, 0, 0, 24),
+			position = UDim2.fromScale(1, 0.5),
+			anchor = Vector2.new(1, 0.5),
 			align = Enum.TextXAlignment.Left,
 			color = color,
-			stroke = true,
-			maxText = 24,
+			maxText = 22,
 		})
-		widthLimit(label, ROW_MAX_WIDTH)
-		return label
+		words.Name = "Words"
+		line.Parent = body
+		return { frame = line, icon = mark, words = words }
 	end
-	local ruleLabels: { TextLabel } = {}
+	local ruleLines: { RuleLine } = {}
 	for index, text in ruleTexts do
-		table.insert(ruleLabels, ruleLine(`Rule{index}`, text, 3 + index))
+		local icon = if index == 1 then "lamp" else "plant"
+		table.insert(ruleLines, ruleLine(`Rule{index}`, icon, text, 3 + index, Theme.Colors.textDim))
 	end
 	-- renderCard writes it: how the headliner stands with this cinema.
-	local guest = ruleLine("Guest", "", 4 + #ruleTexts, Theme.Colors.heading)
+	local guest = ruleLine("Guest", LIT, "", 4 + #ruleTexts, Theme.Colors.heading)
 
 	local decorate = Kit.button(meterRow, {
 		name = "Decorate",
-		text = "DECORATE",
-		style = "go",
+		text = "Decorate",
+		style = "gold",
 		icon = "plant",
 		anchor = Vector2.new(1, 0.5),
 		position = UDim2.fromScale(1, 0.5),
 		size = UDim2.fromScale(0.36, 1),
-		maxText = 30,
+		maxText = 28,
 	})
 
 	local view: Card = {
@@ -484,10 +463,10 @@ local function buildCard(): Card
 		bonus = bonus,
 		meterRow = meterRow,
 		meter = meter,
+		bar = bar,
 		appeal = appeal,
 		next = nextLabel,
-		fill = fill,
-		rules = ruleLabels,
+		rules = ruleLines,
 		guest = guest,
 		decorate = decorate,
 	}
@@ -495,10 +474,9 @@ local function buildCard(): Card
 		Panels.close()
 		BuildController.openOn("Decor")
 	end)
-	body:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		fitCard(view)
+	panel.hug(function(room: number): number
+		return fitCard(view, room)
 	end)
-	fitCard(view)
 	return view
 end
 
@@ -509,29 +487,26 @@ local function renderCard()
 	end
 	local stars = starsNow() or 0
 	local points = appealNow()
-	for index, label in view.stars do
-		label.TextTransparency = if index <= stars then 0 else UNLIT
+	for index, star in view.stars do
+		Kit.setIcon(star, if index <= stars then LIT else UNLIT)
 	end
-	if stars > 0 then
-		setText(view.bonus, `+{percentText(stars)} ON EVERY TICKET AND SNACK`)
-		view.bonus.TextColor3 = BONUS_COLOR
-	else
-		setText(view.bonus, "DECORATE FOR YOUR FIRST STAR")
-		view.bonus.TextColor3 = Theme.Colors.heading
-	end
+	setText(
+		view.bonus,
+		if stars > 0
+			then `+{percentText(stars)} on every ticket and snack`
+			else "Decorate for your first star"
+	)
 	setText(view.appeal, `Appeal {points}`)
 	local star = HeadlinerController.star()
-	setText(view.guest, `{STAR} {HeadlinerWords.card(star)}`)
+	setText(view.guest.words, HeadlinerWords.card(star))
 	local nextAt = Appeal.nextStar(rules(), points)
 	if nextAt then
 		local brings = HeadlinerWords.reward(star, stars + 1, percentText(stars + 1))
-		setText(view.next, `{nextAt - points} more for {plural(stars + 1, "star")} ({brings})`)
+		setText(view.next, `{nextAt - points} more for {brings}`)
 	else
 		setText(view.next, "Top star: the best cinema in town!")
 	end
-	local share = meterOf(points)
-	view.fill.Size = UDim2.fromScale(share, 1)
-	view.fill.Visible = share > 0
+	view.bar.set((meterOf(points)))
 end
 
 local function render()
@@ -547,7 +522,7 @@ local function bannerFree(): boolean
 end
 
 local function banner(stars: number)
-	local title = `{stars}-STAR CINEMA!`
+	local title = `{stars}-star cinema!`
 	local percent = percentText(stars)
 	local text = HeadlinerWords.banner(HeadlinerController.star(), stars, percent)
 		or (
@@ -558,12 +533,13 @@ local function banner(stars: number)
 	ToastController.banner(text, title)
 end
 
--- The banner for a star earned while it couldn't show, if the cinema
--- still has more stars than before it.
+-- The banner for a star earned, once it has landed on the chip (it would
+-- come down over it) and nothing else has the screen, if the cinema still
+-- has more stars than before it.
 local function cheerLater()
 	local from = cheerFrom
 	local stars = starsNow()
-	if from == nil or not bannerFree() then
+	if from == nil or os.clock() < cheerAt or not bannerFree() then
 		return
 	end
 	cheerFrom = nil
@@ -581,16 +557,21 @@ local function changed(before: number?, stars: number)
 	if stars > before then
 		local view = chip
 		if view and view.button.Visible then
-			Kit.pop(view.button, 1.25)
-			Kit.flash(view.button, Theme.Colors.gold)
+			-- The new star is stamped on the plate, which gives under it.
+			local star = view.stars[if view.face == "full" then stars else 1]
+			star.ZIndex = 3 -- over the others while it comes down
+			Kit.stamp(star, function()
+				star.ZIndex = 2
+				Kit.flash(view.button, Theme.Colors.gold)
+				Kit.press(view.button)
+			end)
 		end
 		SoundBank.playCue(Audio.ui.land)
-		if bannerFree() then
-			banner(stars)
-			return
-		elseif cheerFrom == nil then
+		if cheerFrom == nil then
 			cheerFrom = before
 		end
+		cheerAt = os.clock() + STAR_SECONDS
+		task.delay(STAR_SECONDS + 0.02, cheerLater)
 		return
 	end
 	local text = if stars == 0
@@ -602,7 +583,7 @@ end
 local function onTap()
 	if BuildController.isOpen() then
 		ToastController.show(
-			`{STAR} Lights and decorations add appeal: the pricier, the more. Only the first {rules().perKind} of each count.`,
+			`Lights and decorations add appeal: the pricier, the more. Only the first {rules().perKind} of each count.`,
 			"info"
 		)
 		return
@@ -638,7 +619,7 @@ function StarsController.start()
 		place(view)
 		renderChip()
 	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(replace)
+	HudController.onTopRow(replace)
 
 	known = starsNow()
 	player:GetAttributeChangedSignal(STARS_ATTRIBUTE):Connect(function()

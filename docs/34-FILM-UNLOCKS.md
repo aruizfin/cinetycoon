@@ -45,19 +45,20 @@ have today's numbers.
    (superhero), Rex Can't Reach (dinosaur), Don't Feed the Shark (beach
    film), Rescue Me Later (fairy tale) and Revenge of the Nachos (monster
    movie). Each screen plays them in turn.
-2. **8 goals also win a film.** The NEXT GOAL chip shows a red **NEW FILM**
-   pill beside the reward ("GOAL 11/57 · NEW FILM · +$100").
+2. **8 goals also win a film.** The NEXT GOAL chip shows a red **New film**
+   tag beside the reward ("Goal 11/57 · New film · +$100").
 3. **NEW FILM!** When the goal is done the chip cheers as before; a moment
    later a card pops up in the middle of the screen, below the chip, for
-   about 4 seconds (no tap needed, taps go through it): a red velvet
-   ribbon NEW FILM!, the
+   about 4 seconds (no tap needed, taps go through it): a lit sign
+   NEW FILM!, the
    film's own title card playing in a little screen (a still with Reduced
    Motion or EFFECTS LOW), its title, "Its premiere is your next show!",
-   and a row of 14 film tiles (gold for each film owned, red for the new
-   one) with "7 of 14 films". A short fanfare plays. While the guide,
+   and a strip of 14 light bulbs (lit for each film owned, a star for the
+   new one) with "7 of 14 films". A short fanfare plays. While the guide,
    build mode, a menu or a star guest's banner has the screen it waits
    (on a phone the two would overlap); after 45 s of that a toast says it
-   instead.
+   instead. Open a menu or build mode while the card is up and it goes at
+   once; if it stood for less than 2.5 s it comes back when you close that.
 4. **The premiere.** The film plays on the next show whose doors haven't
    opened yet, on whichever screen opens next. That screen's sign says
    **PREMIERE** in gold where it says NEXT SHOW, and on the strip under the
@@ -183,7 +184,7 @@ And the money when D-083 came (same sim, main's code with the cinema stars
   so).
 - A new save starts with `films = {}`.
 - **Every save from before v18 gets all 14** (`MIGRATIONS[17]`): nobody
-  who played before loses a film, sees a NEW FILM pill or a banner.
+  who played before loses a film, sees a "New film" tag or a banner.
 - **Old saves and the two new goals:** goals are saved by id and the chip
   shows the first goal not done (as with D-079), so a player past goal 13
   or 26 gets the new goal next: "Get 20 guests into one show" is paid as
@@ -197,7 +198,7 @@ And the money when D-083 came (same sim, main's code with the cinema stars
 | --- | --- | --- |
 | `FilmUnlocked` | Server to one client | `{ title: string, owned: number, total: number }`: a film just won (the NEW FILM! banner) |
 | Screen attributes `ShowFilm0`, `ShowFilm1` | Server, on each screen model | The film of the even and the odd shows: `"<show>\|<1 = premiere, else 0>\|<title>"` (`FilmLoop.encode`); a client reads its show's with `FilmLoop.titleOf(show, ShowFilm0, ShowFilm1)` and ignores a value for another show |
-| Player attribute `GoalFilm` | Server | The film the goal shown wins, if the player doesn't own it yet; `""` for none (the chip's NEW FILM pill) |
+| Player attribute `GoalFilm` | Server | The film the goal shown wins, if the player doesn't own it yet; `""` for none (the chip's "New film" tag) |
 
 Readers of the picks: the signs (`ShowController`), the film's music
 (`MusicController`), the audience's reactions (`AudienceController`) and
@@ -216,7 +217,7 @@ for a show draws no title (a fraction of a second at most).
 | `src/server/Systems/Shows.luau` | Picks and publishes each show's film; best crowd |
 | `src/server/Systems/Goals.luau` | Facts `crowd` and `tickets`; a goal done wins its film; `GoalFilm` |
 | `src/client/Controllers/NewFilmController.luau` | The NEW FILM! banner |
-| `src/client/Controllers/GoalController.luau` | The NEW FILM pill; the "Booth" tap hint |
+| `src/client/Controllers/GoalController.luau` | The "New film" tag; the "Booth" tap hint |
 | `src/client/Controllers/ShowController.luau` | Signs read the picks; PREMIERE |
 | `Music`/`AudienceController`, `tools/sound-check.luau` | Read the picks |
 | `tools/economy-sim.luau` | Goal facts `crowd` and `tickets`; the `films` report |
@@ -233,8 +234,8 @@ Run on 2026-12-25, all steps passed ([test log](testing/PR-087-film-unlocks.md))
 To run it again:
 
 1. A new save: the screens play the 6 opening films only; the chip's goal
-   2 shows NEW FILM.
-2. Reach 16 seats: GOAL DONE!, then the NEW FILM! banner (Love in Row F's
+   2 shows the red "New film" tag.
+2. Reach 16 seats: "Goal done!", then the NEW FILM! banner (Love in Row F's
    title card, "7 of 14 films"); the next show's sign says PREMIERE, then
    the film plays (music and audience match the sign).
 3. `/films next` in build mode: the banner waits for DONE.
@@ -244,8 +245,8 @@ To run it again:
 5. Goal 13 (`/goals 13`): "Best show: N/20" goes up as guests sit; a tap
    shows the hint; selling by hand packs a show and wins The Butter Did It.
 6. Goal 26 (`/goals 26`): "N/1,000 tickets"; done at 1,000.
-7. A v17 save: migrates to v18 with all 14 films; no NEW FILM pill.
-8. The chip with the pill and the banner at phone size.
+7. A v17 save: migrates to v18 with all 14 films; no "New film" tag.
+8. The chip with the tag and the banner at phone size.
 
 ## 10. Not in this change
 

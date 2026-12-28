@@ -3,11 +3,11 @@
 -- "Catch it on camera"; docs/38-STAR-PHOTOS.md). [Release]
 --
 --   * On top: who poses, what to wait for ("Snap when Glu Glu's brain
---     freezes!") and a line that runs out.
+--     freezes!") and a bar that runs out.
 --   * In the middle: the star, between the corners of a viewfinder.
 --   * On the left: a photo of the moment to wait for, and the three photos
---     of this visit as they are taken.
---   * On the right: a big round button. A tap anywhere on the picture takes
+--     of this visit: blank paper, until each is taken.
+--   * On the right: a big key. A tap anywhere on the picture takes
 --     a photo too, so the eyes stay on the star.
 --   * After a photo: a white flash, its stars one by one, and what it
 --     caught ("Too early!").
@@ -34,6 +34,7 @@ local GUI_ORDER = 7 -- over everything the game has
 local CORNER = 0.13 -- a viewfinder corner's arm, per pixel of the viewfinder's height
 local STAR_GAP = 0.09 -- seconds between the stars of a photo popping up
 local VERDICT_SECONDS = 1.15 -- then its words and stars go
+local SNAP_TEXT = 36 -- px: the most the button's word gets
 local OVER = 80 -- px: the dark top edge starts this much higher, under Roblox's bar
 local TILTS = { -4, 3, -2 } -- degrees: the photos lie as they fall
 local FLASH = TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -74,6 +75,10 @@ local PhotoScreen = {}
 local function put(object: GuiObject, box: PhotoLayout.Box)
 	object.Position = UDim2.fromOffset(box.x, box.y)
 	object.Size = UDim2.fromOffset(box.w, box.h)
+end
+
+local function tiltOf(index: number): number
+	return TILTS[(index - 1) % #TILTS + 1]
 end
 
 local function bar(parent: Instance, name: string, color: Color3, clear: number): Frame
@@ -154,11 +159,8 @@ function PhotoScreen.new(props: Props): Screen
 		maxText = 34,
 		stroke = true,
 	})
-	local time = bar(gui, "Time", Theme.Colors.ink, 0.45)
-	Kit.corner(time, UDim.new(0.5, 0))
-	local timeLeft = bar(time, "Left", Theme.Colors.gold, 0)
-	timeLeft.Size = UDim2.fromScale(1, 1)
-	Kit.corner(timeLeft, UDim.new(0.5, 0))
+	local time = Kit.bar(gui, "Time", "fill_gold")
+	time.set(1)
 
 	local close = Kit.button(gui, { name = "Close", icon = "close", style = "stop" })
 	close.ZIndex = 5
@@ -176,58 +178,35 @@ function PhotoScreen.new(props: Props): Screen
 	})
 	target.ZIndex = 3
 
-	local left = Instance.new("Frame")
-	left.Name = "PhotosLeft"
-	left.BackgroundTransparency = 1
-	left.Parent = gui
-	local leftIcon = Kit.icon(left, "camera", { name = "Icon", size = UDim2.fromScale(1, 1) })
-	leftIcon.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	local leftLabel = Kit.label(left, {
-		name = "Count",
+	local left = Kit.tag(gui, {
+		name = "PhotosLeft",
+		piece = "chip_dark",
+		icon = "camera",
 		text = PhotoWords.left(props.shots),
-		align = Enum.TextXAlignment.Left,
-		minText = 9,
-		maxText = 24,
-		stroke = true,
+		maxText = 28,
 	})
+	left.frame.ZIndex = 3
 
-	-- The places of the photos to come.
+	-- The photos to come: paper with nothing on it yet.
 	local slots: { Frame } = {}
 	local prints: { [number]: Frame } = {}
 	for index = 1, props.shots do
-		local slot = bar(gui, `Slot{index}`, Theme.Colors.ink, 0.62)
-		Kit.corner(slot, UDim.new(0.08, 0))
-		local rim = Kit.stroke(slot, Theme.Colors.text, 2)
-		rim.Transparency = 0.35
+		local slot = PhotoPicture.blank(gui, `Slot{index}`)
+		slot.Rotation = tiltOf(index)
 		slot.ZIndex = 2
 		table.insert(slots, slot)
 	end
 
 	-- The button under the thumb.
-	local snap = Kit.button(gui, { name = "Snap", style = "gold" })
-	local round = snap:FindFirstChildOfClass("UICorner")
-	if round then
-		round.CornerRadius = UDim.new(0.5, 0)
-	end
-	snap.ZIndex = 4
-	local snapIcon = Kit.icon(snap, "camera", {
-		name = "Camera",
-		size = UDim2.fromScale(0.52, 0.52),
-		position = UDim2.fromScale(0.5, 0.37),
-		anchor = Vector2.new(0.5, 0.5),
-	})
-	snapIcon.ZIndex = 3
-	local snapLabel = Kit.label(snap, {
-		name = "Word",
+	local snap = Kit.button(gui, {
+		name = "Snap",
 		text = "Snap!",
-		size = UDim2.fromScale(0.78, 0.25),
-		position = UDim2.fromScale(0.5, 0.71),
-		anchor = Vector2.new(0.5, 0.5),
-		color = snap.TextColor3,
-		maxText = 36,
-		stroke = true,
+		icon = "camera",
+		stacked = true,
+		style = "gold",
+		maxText = SNAP_TEXT,
 	})
-	snapLabel.ZIndex = 3
+	snap.ZIndex = 4
 	snap.MouseButton1Down:Connect(function()
 		props.onSnap()
 	end)
@@ -259,14 +238,11 @@ function PhotoScreen.new(props: Props): Screen
 		shade.Size = UDim2.fromOffset(places.shade.w * 3, places.shade.h + OVER)
 		put(title, places.title)
 		put(tip, places.tip)
-		put(time, places.time)
+		put(time.frame, places.time)
 		put(close, places.close)
 		-- Turned a little, about its own middle.
 		put(target, places.target)
-		put(left, places.left)
-		local high = places.left.h
-		leftLabel.Position = UDim2.fromOffset(high + 4, 0)
-		leftLabel.Size = UDim2.new(1, -(high + 4), 1, 0)
+		put(left.frame, places.left)
 		for index, slot in slots do
 			put(slot, places.slots[index])
 			local print = prints[index]
@@ -287,11 +263,10 @@ function PhotoScreen.new(props: Props): Screen
 
 	-- How many are left; after a perfect one there is nothing better to come.
 	local function count(shot: Shot, photosLeft: number)
-		leftLabel.Text = if shot.stars >= 3
+		left.label.Text = if shot.stars >= 3
 			then PhotoWords.verdict("perfect")
 			else PhotoWords.left(photosLeft)
 		Kit.styleButton(snap, if photosLeft > 0 then "gold" else "disabled")
-		snapLabel.TextColor3 = snap.TextColor3
 	end
 
 	-- The photo itself, in its place on the left.
@@ -307,7 +282,7 @@ function PhotoScreen.new(props: Props): Screen
 			rated = true,
 			outlined = true,
 			name = `Print{index}`,
-			rotation = TILTS[(index - 1) % #TILTS + 1],
+			rotation = tiltOf(index),
 		})
 		print.ZIndex = 3
 		prints[index] = print
@@ -345,9 +320,8 @@ function PhotoScreen.new(props: Props): Screen
 		for index = 1, shot.stars do
 			task.delay((index - 1) * STAR_GAP, function()
 				local star = each[index]
-				if stars == row and star and star:IsA("TextLabel") then
-					star.TextTransparency = 0
-					Kit.pop(star, 1.45)
+				if stars == row and star then
+					PhotoStars.win(star)
 				end
 			end)
 		end
@@ -371,7 +345,7 @@ function PhotoScreen.new(props: Props): Screen
 			return frame, if whole > 0 then whole else height + down
 		end,
 		setTime = function(share: number)
-			timeLeft.Size = UDim2.fromScale(math.clamp(share, 0, 1), 1)
+			time.set(share)
 		end,
 		taken = function(index: number, shot: Shot, photosLeft: number)
 			flash.BackgroundTransparency = if GuiService.ReducedMotionEnabled then 0.7 else 0.05

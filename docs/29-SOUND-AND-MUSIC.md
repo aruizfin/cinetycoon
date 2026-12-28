@@ -43,7 +43,7 @@ What we do with them:
 | A film's score (bed) | From scene 1 (6 s) to the end (40 s), fading in over 1.2 s and out over the last 2.5 s; it dips to 45% for 1.6 s under each audience moment | From the screen, as the sting | MUSIC |
 | The audience | At each FilmMoments moment (D-064): laugh, gasp, boo, aww, cheer; louder for a fuller room (35% with 1 guest, full at 12) | From the screen | SOUNDS |
 | A snore, a snort, a spill | A guest dozes (snores until they wake), wakes with a start at a `wake` moment (snort), spills their popcorn | From that guest, within 45 studs | SOUNDS |
-| A click | Every candy button, as it squashes | Your screen | SOUNDS |
+| A click | Every button, as it goes down | Your screen | SOUNDS |
 | A star at the door (D-103) | A star guest waits outside while you are in build mode: the service bell, once | Your screen | SOUNDS |
 | Buy, hire | An upgrade you bought lands (a register; a counter bell for someone hired) | Your screen | SOUNDS |
 | Build mode | The server says yes: placed, moved, turned, swapped, copied up, a floor laid (a thud, a little higher or lower each time); sold (coins); painted (a spray); UNDO, a starter gift removed, a floor taken up (a swish) | Your screen | SOUNDS |

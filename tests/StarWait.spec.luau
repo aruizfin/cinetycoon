@@ -185,7 +185,7 @@ return function(t: TestKit.Kit)
 		end)
 
 		it("tells a builder which star waits, and names the button that lets it in", function()
-			expect(StarWait.notice("Legendary")).toBe("LEGENDARY guest outside! Press DONE to let them in.")
+			expect(StarWait.notice("Legendary")).toBe("Legendary guest outside! Press Done to let them in.")
 			for _, tier in Config.RarityTiers do
 				if tier.announce then
 					expect(#StarWait.notice(tier.id) <= 53).toBe(true) -- one line on an iPhone 7
@@ -193,7 +193,7 @@ return function(t: TestKit.Kit)
 			end
 			-- Build mode's own button, by its name on the screen.
 			local build = fs.readFile("src/client/Controllers/BuildController.luau")
-			expect(string.find(build, 'text = "DONE"', 1, true) ~= nil).toBe(true)
+			expect(string.find(build, 'text = "Done"', 1, true) ~= nil).toBe(true)
 		end)
 	end)
 end

@@ -6,7 +6,7 @@
 --     build mode, with the guide done. In the playtest of 2026-12-27 a star
 --     walked in while its owner was placing walls.
 --   * While a star waits, a bell rings once in build mode and a gold notice
---     says so: "LEGENDARY guest outside! Press DONE to let them in."
+--     says so: "Legendary guest outside! Press Done to let them in."
 --     The headliner's, on his first visit, says his name instead
 --     (Logic/HeadlinerWords), without the bell: the fanfare of the cinema
 --     star that brings him plays then.

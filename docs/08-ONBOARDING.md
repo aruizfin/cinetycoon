@@ -19,10 +19,10 @@ their step does. The tables below are the new guide;
 ## 1. What a new player sees [MVP]
 
 A small card at the bottom centre of the screen says what to do next, one
-step at a time: **STEP 1 OF 5 · 2/3** (how many of the three are done), a
-one-line hint, and a **Skip** button. A hand bobs over the thing to use (over
-the top of it: above a booth's roof, since the hand is drawn on top of
-everything), and a gold line on the floor runs from your feet to it, so you
+step at a time: **Step 1 of 5 · 2/3** on a red tag (how many of the three are
+done), a one-line hint, and a **Skip** button. A hand bobs over the thing to
+use (over the top of it: above a booth's roof, since the hand is drawn on top
+of everything), and a gold line on the floor runs from your feet to it, so you
 can find it when it is behind the camera. Each step ends when you have done
 it often enough: the card flashes green and shows the next one.
 
@@ -33,7 +33,7 @@ a time").
 
 | Step | The card says (once you can do it) | While you can't yet | Ends when |
 | --- | --- | --- | --- |
-| 1. Sell 3 tickets | A guest is waiting! Press Sell ticket at your ticket booth. | Walk to your ticket booth. Your first guest is on the way! (After the first: Well done! Stay at your booth: the next guest is on the way.) | You sold 3 tickets |
+| 1. Sell 3 tickets | A guest is waiting! Press Sell ticket at your booth. | Walk to your ticket booth. Your first guest is on the way! (After the first: Well done! Stay at your booth: the next guest is on the way.) | You sold 3 tickets |
 | 2. Serve 2 snacks | Your guest wants popcorn: hold Serve popcorn at your snack bar. | Keep selling tickets. Soon a guest will want popcorn too. | You served 2 orders |
 | 3. Clean 3 seats | Guests left trash! Hold Clean on a seat: nobody sits on trash. | When the film ends, guests leave trash. Keep selling until then. | You cleaned 3 seats |
 | 4. Buy an upgrade | You can afford an upgrade! Press Upgrades and buy one. | Keep selling! Your first upgrade costs $30. | You buy any upgrade or hire anyone |
@@ -48,13 +48,13 @@ the first three only want a ticket; then every guest orders popcorn until two
 orders are served, so step 2 never waits on luck (`Config.Crowd`,
 `Logic/Crowd`).
 
-Then: **ALL DONE!** "You're running a cinema! Your next goal is up top,
+Then: **All done!** "You're running a cinema! Your next goal is up top,
 under your cash." for 6 seconds, shown once build mode is closed again,
 and the NEXT GOAL chip pops in under the cash at the same moment: the
 chain of goals that carries on from here (D-054,
 [24-GOALS.md](24-GOALS.md)). (Until D-054 it said "Hire help in Staff to
 make it run itself.") While build mode or a panel is open the card stays
-hidden, the last step's card too, and opening one while ALL DONE is up
+hidden, the last step's card too, and opening one while "All done!" is up
 ends it early. Build mode opens on the Seating tab, so step 5 lands where
 seats are (it opened on Counters until D-054).
 

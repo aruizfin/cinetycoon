@@ -118,7 +118,7 @@ end
 
 -- The notice in build mode while a star of this rarity waits.
 function StarWait.notice(rarity: string): string
-	return `{string.upper(rarity)} guest outside! Press DONE to let them in.`
+	return `{rarity} guest outside! Press Done to let them in.`
 end
 
 return StarWait

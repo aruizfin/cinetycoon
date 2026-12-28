@@ -25,6 +25,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CreaturePose = require(Shared:WaitForChild("Logic"):WaitForChild("CreaturePose"))
+local Fonts = require(Shared:WaitForChild("Fonts"))
 local PlayerSettings = require(script.Parent.Parent:WaitForChild("PlayerSettings"))
 
 local CHALK = Color3.fromRGB(242, 242, 242)
@@ -125,7 +126,7 @@ local function sign(
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Font = Enum.Font.FredokaOne
+	label.FontFace = Fonts.title
 	label.Text = text
 	label.TextColor3 = color
 	label.TextScaled = true

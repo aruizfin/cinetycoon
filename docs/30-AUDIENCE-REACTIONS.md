@@ -48,9 +48,9 @@ Each guest starts up to 0.25 s after the moment, so a room ripples instead
 of moving as one. At most 3 guests say a word at a moment (2 on Effects:
 Low), the nearest ones you can see, at least 6 studs apart, and never the
 same word twice. One time in 8 a guest says the odd word out instead. Words
-are the HUD's lettering (Luckiest Guy, plum outline), pop in, float up and
-fade. A spill throws 14 popcorn kernels (6 on Low) out of the bucket: they
-bounce off the seats and the floor and fade after 2.4 s.
+are the HUD's lettering (Nunito with a dark line round it), pop in, float up
+and fade. A spill throws 14 popcorn kernels (6 on Low) out of the bucket:
+they bounce off the seats and the floor and fade after 2.4 s.
 
 ## 3. The moments
 

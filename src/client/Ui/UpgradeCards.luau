@@ -442,7 +442,7 @@ function UpgradeCards.new(parent: Instance, id: string, maxLevel: number, onPres
 		if isRow(placedKind) and noteText ~= "" then
 			effectLine ..= `  <font color="#{DIM_HEX}">· {noteText}</font>`
 		end
-		setText(effect, effectLine)
+		Kit.write(effect, effectLine)
 		setText(note, noteText)
 
 		local live = look.status
